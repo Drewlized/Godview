@@ -391,6 +391,31 @@
         "Native desktop collector adapter",
         "Independent production state readback"
       ]
+    },
+    {
+      "id": "W05-UIA-TELEMETRY-001",
+      "category": "confirmed_test_harness_telemetry_bug",
+      "affected_commit": "2e46034ed90421beb1b306c28a127873985c7c1d",
+      "reproduction_steps": [
+        "Run P0-18 run #62 Worker05 NativeUiaDelay.ps1 job on pinned commit 2e46034.",
+        "Observe MSVC warning C4477 at uia2_delay_probe.cpp:205: %.3f expects double but argument 7 is unsigned __int64.",
+        "Inspect UIA_DELAY lines with delay_ms=1500; elapsed_ms is 0.000."
+      ],
+      "expected_behavior": "Elapsed time uses a type-correct monotonic measurement cross-checked against an independent coarse clock; invalid clocks fail timing acceptance.",
+      "observed_behavior": "Old pin passes unsigned long long duration to %.3f, producing compiler warning and zero/invalid elapsed_ms in run #62. Provider timeout/result classifications and entry/exit counters are separately logged.",
+      "independent_evidence": [
+        "P0-18 run #62 job 162500518754 logs: C4477 and elapsed_ms=0.000 for delay_ms=1500",
+        "Latest PR #8 head 01bfd88 changes to QPC-derived double duration, coarseElapsed and validClock gate"
+      ],
+      "severity": "P2 test-harness telemetry, not product defect",
+      "responsible_worker": "W05",
+      "proposed_correction": "Retain type-correct QPC duration and coarse-clock validation; add compile-warning-as-error or parser assertion that delayed elapsed_ms is finite and consistent.",
+      "retest_status": "Correction present in latest PR #8 source; P0-18 next run pins latest head and will verify warning-free build and valid elapsed values.",
+      "performance_impact": "Prior elapsed_ms values invalid; no product performance conclusion drawn.",
+      "remaining_dependencies": [
+        "Latest pinned Worker 05 UIA delay CI",
+        "Physical provider stalls remain environment dependent"
+      ]
     }
   ]
 }

@@ -759,8 +759,8 @@
     "evidence_publication": "ATOMIC_FSYNC_REPLACE",
     "crash_recovery": "INTERRUPTED_RUN_REQUIRES_REVIEW",
     "production_path_verified": 0,
-    "worker05_uia_delay": "PASSED_RUN_62",
-    "worker05_native_scroll": "IN_PROGRESS_RUN_62"
+    "worker05_uia_delay": "PASSED_RUN_62_OLD_PIN; ELAPSED_MS_TELEMETRY_INVALID; LATEST_PIN_RETEST_PENDING",
+    "worker05_native_scroll": "PASSED_RUN_62_OLD_PIN; BASELINE/CANDIDATE 100 SAMPLES EACH; LATEST-PIN RETEST PENDING"
   },
   "performance_harness": {
     "required_stages": [

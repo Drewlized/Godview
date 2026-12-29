@@ -61,3 +61,6 @@ Run #62: component, Chromium, Windows Release/offline and Worker 02 held-out job
 
 
 Latest run #62: component, Chromium, Windows Release/offline, Worker 02 frozen corpus generation passed; Worker 05 delayed UIA provider passed and native scroll remains in progress. Production path skipped. Paint differential artifact 18145767434 shows matched hosted baseline missing Paint catalog and disposable synthetic-catalog candidate passing 1,681 checks. Worker 02 held-out job generated audio but did not execute an ASR decoder or score action polarity. Runs #69–#80 were superseded/queued as subsequent evidence and commits arrived; check job-level status before treating them as acceptance.
+
+
+Worker 05 timing note: run #62's older UIA delay probe emitted MSVC C4477 (unsigned long long supplied to %.3f) and reported elapsed_ms=0.000 for delayed calls. This invalidates that elapsed_ms telemetry, not the provider HRESULT/entry-exit classification. Latest PR #8 head 01bfd uses QPC-derived double duration plus coarse clock validation; next P0-18 run retests this exact head.
