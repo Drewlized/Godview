@@ -1,0 +1,198 @@
+name: P0-02 microphone verification
+on:
+  push:
+    branches: ['work/P0-02/6b33766d-cb6c-83ea-990e-de31e976814a']
+permissions:
+  contents: read
+jobs:
+  scorer-regressions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tests/p0-02/english.py --selftest
+      - run: python3 tests/p0-02/arbitration.py
+  packet-regressions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile actual owned sources and execute isolated regressions
+        shell: bash
+        run: |
+          set -euxo pipefail
+          dotnet --info
+          project="$RUNNER_TEMP/packet-regressions"
+          dotnet new console -f net10.0 -o "$project" --no-restore
+          for file in PacketOwnership OwnedPacketRing PacketOwnershipRegression CaptureRetirement CaptureRetirementRegression; do
+            cp "tests/p0-02/wasapi/$file.cs" "$project/"
+          done
+          printf '%s\n' 'PacketOwnershipRegression.Run();' 'System.Console.WriteLine("PASS PacketOwnershipRegression");' 'CaptureRetirementRegression.Run();' 'System.Console.WriteLine("PASS CaptureRetirementRegression");' > "$project/Program.cs"
+          dotnet build "$project" -c Release
+          dotnet run --project "$project" -c Release --no-build
+
+  microphone:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: python tests/p0-02/check.py
+      - name: Compile isolated WASAPI probe (no recording)
+        run: dotnet build tests/p0-02/wasapi/Probe.csproj -c Release
+      - name: Test bounded frame ring without recording
+        run: dotnet run --project tests/p0-02/wasapi/Probe.csproj -c Release --no-build -- --self-test
+      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Offline suite with a synthetic Paint catalog entry on Windows Server
+        shell: pwsh
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP 'p002'
+          New-Item -ItemType Directory -Path "$fixture/src","$fixture/tests" | Out-Null
+          Get-ChildItem src -File | Copy-Item -Destination "$fixture/src"
+          Copy-Item tests/*.ps1 "$fixture/tests"
+          $apps = "$fixture/src/Apps.cs"
+          $source = Get-Content $apps -Raw
+          $marker = 'var result = new List<App>();'
+          if (-not $source.Contains($marker)) { throw 'Check catalog fixture location' }
+          $source.Replace($marker, $marker + ' result.Add(Known.First(a => a.Name == "Paint"));') | Set-Content $apps
+          pwsh -NoProfile -File "$fixture/tests/Offline.ps1"
+
+  freeze-holdout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
+      - run: python tests/p0-02/freeze_holdout.py frozen-holdout
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-holdout
+          path: frozen-holdout
+
+  speech-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare pinned model and synthetic speech
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -hide_banner -filters | grep flite
+          curl --fail --location --retry 3 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin -o "$RUNNER_TEMP/ggml-tiny.en.bin"
+          echo "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f  $RUNNER_TEMP/ggml-tiny.en.bin" | sha256sum -c -
+          git show 06dc8a08aeb47895d3292016845524d3cfd52ae4:src/Voice.cs > "$RUNNER_TEMP/baseline.cs"
+      - name: Compare baseline and candidate on identical synthetic controls
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          GODVIEW_VOICE_SOURCE="$RUNNER_TEMP/baseline.cs" python -u tests/p0-02/english.py "$RUNNER_TEMP/ggml-tiny.en.bin" --controls | tee baseline.txt
+          baseline=${PIPESTATUS[0]}
+          python -u tests/p0-02/english.py "$RUNNER_TEMP/ggml-tiny.en.bin" --controls --ablate | tee candidate.txt
+          candidate=${PIPESTATUS[0]}
+          echo "Baseline exit: $baseline; candidate exit: $candidate"
+          exit "$candidate"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speech-comparison
+          path: |
+            baseline.txt
+            candidate.txt
+
+  parakeet-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Download upstream English INT8 model
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          curl --fail --location --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2 -o "$RUNNER_TEMP/parakeet.tar.bz2"
+          sha256sum "$RUNNER_TEMP/parakeet.tar.bz2"
+          tar -xjf "$RUNNER_TEMP/parakeet.tar.bz2" -C "$RUNNER_TEMP"
+      - name: Measure independent default recognizer
+        run: |
+          set -o pipefail
+          python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" 2>&1 | tee parakeet.txt
+      - name: Measure combined production recognition even if raw model fails
+        if: always()
+        run: |
+          curl --fail --location --retry 3 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin -o "$RUNNER_TEMP/ggml-small.en.bin"
+          sha256sum "$RUNNER_TEMP/ggml-small.en.bin"
+          set -o pipefail
+          python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee combined.txt
+      - name: Diagnose independent small.en verifier
+        if: always()
+        run: |
+          set -o pipefail
+          GODVIEW_VERIFIER_ONLY=1 python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee verifier.txt
+      - name: Compare full-context small.en verifier
+        if: always()
+        run: |
+          set -o pipefail
+          GODVIEW_VERIFIER_ONLY=1 GODVIEW_FULL_CONTEXT=1 python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee verifier-full.txt
+      - name: Compare padded verifier inputs
+        if: always()
+        run: |
+          set +e
+          set -o pipefail
+          result=0
+          for padding in 200 500; do
+            GODVIEW_VERIFIER_ONLY=1 GODVIEW_PADDING_MS="$padding" python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee "padding-$padding.txt"
+            code=${PIPESTATUS[0]}
+            if [ "$code" -ne 0 ]; then result="$code"; fi
+          done
+          exit "$result"
+      - name: Compare independent leading and trailing context
+        if: always()
+        run: |
+          set +e
+          set -o pipefail
+          result=0
+          for pair in 200:0 500:0 0:200 0:500; do
+            pre=${pair%:*}
+            post=${pair#*:}
+            GODVIEW_VERIFIER_ONLY=1 GODVIEW_PRE_MS="$pre" GODVIEW_POST_MS="$post" python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee "context-$pre-$post.txt"
+            code=${PIPESTATUS[0]}
+            if [ "$code" -ne 0 ]; then result="$code"; fi
+          done
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parakeet-benchmark
+          path: |
+            parakeet.txt
+            combined.txt
+            verifier.txt
+            verifier-full.txt
+            padding-200.txt
+            padding-500.txt
+            context-*.txt
