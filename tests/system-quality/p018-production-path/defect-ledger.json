@@ -416,6 +416,57 @@
         "Latest pinned Worker 05 UIA delay CI",
         "Physical provider stalls remain environment dependent"
       ]
+    },
+    {
+      "id": "P018-VERIFIER-003",
+      "category": "confirmed_semantic_effect_cardinality_gap",
+      "affected_commit": "7e961f9a5ec58622d0b4f44fb558732da8ca69e2",
+      "reproduction_steps": [
+        "Supply two authorized dispatch_attempt records with distinct dispatch IDs for one task.",
+        "Supply two external_effect_observation records with distinct effect IDs for the same navigation or final speech.",
+        "Omit external_effect_id from an observed effect record."
+      ],
+      "expected_behavior": "A transition requires exactly one logical action, one dispatch attempt and one semantic external effect. Distinct effect IDs are distinct effects; missing effect attribution fails. Multiple collectors may report the same effect ID and identical semantic identity without inflating cardinality.",
+      "observed_behavior": "Earlier verifier only rejected repeated identical external_effect_id values; it did not enforce dispatch/effect cardinality and missing effect IDs could be ignored.",
+      "independent_evidence": [
+        "Verifier change 567d9fbc1ff070fdde0b93c97ad4010df9ef066c",
+        "Scenario contracts 00b11d771f27578f394e8e78181a34ef071ca185",
+        "Regression tests in 80efdabb9e80d6c04fdd8c9c40baf40f633e044c and af1c1f44c8be94129ccb82cde81718166c6a6827"
+      ],
+      "severity": "P0 acceptance correctness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Explicit role-tagged physical inputs, logical actions, dispatch attempts and independently observed external effects; scenario-specific cardinality and semantic effect identity contracts.",
+      "retest_status": "Implemented on W04 branch; CI retest required.",
+      "performance_impact": "Not measured; verifier-only processing.",
+      "remaining_dependencies": [
+        "Independent native collector must emit authenticated role-tagged evidence",
+        "Current-head CI component/property/Chromium validation",
+        "Production-path evidence on authorized isolated runner"
+      ]
+    },
+    {
+      "id": "P018-VERIFIER-004",
+      "category": "confirmed_noop_acceptance_regression",
+      "affected_commit": "7e961f9a5ec58622d0b4f44fb558732da8ca69e2",
+      "reproduction_steps": [
+        "Set expected final state equal to initial state for a scenario explicitly classified abstention or already_satisfied_noop.",
+        "Provide complete, authenticated, empty evidence and unchanged independently observed final state."
+      ],
+      "expected_behavior": "Valid abstention and intentionally idempotent already-satisfied no-op pass with zero physical inputs, logical actions, dispatch attempts and external effects; pre-existing final state is not a failure for these modes.",
+      "observed_behavior": "The earlier FINAL_STATE_PREEXISTED check was applied to any scenario with expected_final_state, including intentional no-op states.",
+      "independent_evidence": [
+        "Verifier change 567d9fbc1ff070fdde0b93c97ad4010df9ef066c",
+        "No-op regression test in f84d52d20ebe573ca38e47f1c0a8535669464fbe"
+      ],
+      "severity": "P0 acceptance correctness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Apply FINAL_STATE_PREEXISTED only to transition-required scenarios; model abstention and already-satisfied no-op as explicit zero-effect acceptance modes.",
+      "retest_status": "Implemented on W04 branch; CI retest required.",
+      "performance_impact": "Not measured; verifier-only processing.",
+      "remaining_dependencies": [
+        "Current-head CI validation",
+        "Native independent collector evidence for zero-effect and final-state proof"
+      ]
     }
   ]
 }
