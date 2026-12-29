@@ -387,7 +387,7 @@ public partial class Popup
         ListenEdges.IsChecked=ListenEdges.IsChecked!=true;
         GlowButtons();SyncEdges();MarkPreferenceRecoveryAuthorized();Save();
     }
-    void StyleChanged(object s,RoutedEventArgs e){AuthorizePreferenceRecovery(s,e);SetLook();GlowButtons();SyncEdges();Save();}
+    void StyleChanged(object s,RoutedEventArgs e){MarkPreferenceRecoveryAuthorized();SetLook();GlowButtons();SyncEdges();Save();}
     void RadiusChange(object s,RoutedEventArgs e){if(loaded)SetLook();}
     int design,miniStyle,skin;
     void ChooseSkin(object sender,RoutedEventArgs e){
