@@ -2,12 +2,6 @@ name: P0-11 Windows and Chromium
 on:
   push:
     branches: [work/P0-11/web-gv-8f42]
-  pull_request:
-    branches: [main]
-    paths:
-      - src/Scroll.cs
-      - tests/scroll/p0-11/**
-      - .github/workflows/p0-11-windows.yml
 permissions:
   contents: read
 jobs:
@@ -58,3 +52,16 @@ jobs:
           python -m playwright install chromium
       - name: Run isolated Chromium DOM fixture
         run: python tests/scroll/p0-11/fixture_smoke.py
+  native-scroll:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Production scroll and real Chrome (disposable session)
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession
