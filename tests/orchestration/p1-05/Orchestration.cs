@@ -535,6 +535,44 @@ try
         "verified reconciliation checkpoint survives restart and is reusable only with matching fresh readback");
     Call(verifiedAfterRestart, "Dispose");
 
+    string receiptCrashPath = journalPath + ".receipt-crash";
+    var receiptCrashJournal = New("OrchestrationJournal", receiptCrashPath);
+    var preReceiptTask = New("ConversationOrchestrator", "Persisted before receipt publication", 128,
+        receiptCrashJournal, "task-receipt-crash");
+    Call(preReceiptTask, "AddPlan", Plan(Spec("write", "Mail", [], "receipt-crash-key")));
+    object?[] preReceiptStart = ["write", 1L, null];
+    Check((bool)Call(preReceiptTask, "TryStart", preReceiptStart),
+        "receipt-crash fixture persists its intent before simulated external execution");
+    object staleRunningSnapshot = Call(preReceiptTask, "CreateSnapshot");
+    string preReceiptAttempt = (string)Call(preReceiptTask, "CurrentAttemptId", "write");
+    Call(receiptCrashJournal, "RecordVerified", "task-receipt-crash", 1L, "write",
+        "receipt-crash-key", "fresh external readback before process interruption");
+    Call(receiptCrashJournal, "Dispose");
+    var receiptCrashRecoveryJournal = New("OrchestrationJournal", receiptCrashPath);
+    var recoveredBeforeReceipt = New("ConversationOrchestrator", "Persisted before receipt publication", 128,
+        receiptCrashRecoveryJournal, "task-receipt-crash");
+    Call(recoveredBeforeReceipt, "AddPlan", Plan(Spec("write", "Mail", [], "receipt-crash-key")));
+    Check((bool)Call(recoveredBeforeReceipt, "RestoreSnapshot", staleRunningSnapshot,
+        new Dictionary<string, string> { ["write"] = "fresh external readback before process interruption" }) &&
+        Prop(recoveredBeforeReceipt, "Status")!.ToString() == "Completed" &&
+        (string?)Prop(((IEnumerable)Call(recoveredBeforeReceipt, "Receipts")).Cast<object>().Single(), "AttemptId") == preReceiptAttempt,
+        "fresh independent readback restores a verified journal checkpoint after crash before receipt and snapshot publication");
+    Call(receiptCrashRecoveryJournal, "Dispose");
+
+    string inconsistentSnapshotPath = journalPath + ".inconsistent-snapshot";
+    var inconsistentJournal = New("OrchestrationJournal", inconsistentSnapshotPath);
+    Call(inconsistentJournal, "RecordTaskTerminal", "task-snapshot-mismatch", 2L, "Cancelled",
+        "terminal transition was persisted at a newer plan version");
+    var inconsistentTask = New("ConversationOrchestrator", "Older snapshot", 128,
+        inconsistentJournal, "task-snapshot-mismatch", 1L);
+    Call(inconsistentTask, "AddPlan", Plan(Spec("action", "App", [], "snapshot-mismatch-key")));
+    object olderSnapshot = Call(inconsistentTask, "CreateSnapshot");
+    Check(!(bool)Call(inconsistentTask, "RestoreSnapshot", olderSnapshot, new Dictionary<string, string>()) &&
+        Prop(inconsistentTask, "Status")!.ToString() == "Active" &&
+        Strings(Call(inconsistentTask, "ReadyActions")).SequenceEqual(["action"]),
+        "journal/snapshot plan-version disagreement fails closed without partially mutating the in-memory plan");
+    Call(inconsistentJournal, "Dispose");
+
     string cancelJournalPath = journalPath + ".cancelled";
     var cancelJournal = New("OrchestrationJournal", cancelJournalPath);
     var interruptedTask = New("ConversationOrchestrator", "Interrupted external write", 128, cancelJournal, "task-cancelled");
@@ -655,6 +693,8 @@ finally
         journalPath + ".concurrent-reconcile", journalPath + ".concurrent-reconcile.lease",
         journalPath + ".stale-replay", journalPath + ".stale-replay.lease",
         journalPath + ".verified-recovery", journalPath + ".verified-recovery.lease",
+        journalPath + ".receipt-crash", journalPath + ".receipt-crash.lease",
+        journalPath + ".inconsistent-snapshot", journalPath + ".inconsistent-snapshot.lease",
         journalPath + ".compact-test", journalPath + ".compact-test.lease",
         journalPath + ".compact-test.tampered", journalPath + ".compact-test.tampered.lease",
         journalPath + ".compact-test.compact.interrupted.tmp" })
