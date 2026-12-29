@@ -396,8 +396,10 @@ try
     var recoveredTask = New("ConversationOrchestrator", "Recovered task", 128, reopened, journalTaskId, 2L);
     Check((long)Prop(recoveredTask, "PlanVersion")! == 2L, "plan version can be restored explicitly");
     Call(recoveredTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once"), Spec("save-b", "Excel", [], "save-b-once")));
-    Check((bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 2L),
-          "verified checkpoint restores into the matching stable task");
+    Check(!(bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 2L, "different current state"),
+          "historical checkpoint is not restored when fresh readback differs");
+    Check((bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 2L, "fresh state readback"),
+          "verified checkpoint restores only after matching fresh independent readback");
     Check(!(bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "save-b", 2L),
           "unresolved write is not restored as completed");
     object?[] unresolvedStart = ["save-b", 2L, null];
