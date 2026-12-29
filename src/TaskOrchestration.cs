@@ -103,6 +103,7 @@ internal sealed class ConversationOrchestrator
     readonly Dictionary<string, OrchestrationReceipt> receipts = new(StringComparer.Ordinal);
     readonly Queue<OrchestrationEvent> events = new();
     readonly int eventLimit;
+    readonly OrchestrationJournal? journal;
     long sequence;
 
     internal string TaskId { get; } = Guid.NewGuid().ToString("N");
@@ -114,9 +115,13 @@ internal sealed class ConversationOrchestrator
     { get { lock (gate) return new Dictionary<string, OrchestrationActionStatus>(statuses); } }
 
     internal ConversationOrchestrator(string instruction, int eventLimit = 128)
+        : this(instruction, eventLimit, null) { }
+
+    internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal)
     {
         Instruction = string.IsNullOrWhiteSpace(instruction) ? throw new ArgumentException("An instruction is required.") : instruction.Trim();
         this.eventLimit = Math.Clamp(eventLimit, 8, 4096);
+        this.journal = journal;
         AddEvent("created", Instruction);
     }
 
@@ -175,6 +180,8 @@ internal sealed class ConversationOrchestrator
                 return false;
             if (receipts.Values.Any(r => r.IdempotencyKey == actions[actionId].IdempotencyKey))
                 return false;
+            if (journal != null && !journal.TryBegin(TaskId, PlanVersion, actionId, actions[actionId].IdempotencyKey))
+                return false;
             var cts = new CancellationTokenSource();
             running[actionId] = cts;
             statuses[actionId] = OrchestrationActionStatus.Running;
@@ -197,14 +204,29 @@ internal sealed class ConversationOrchestrator
                 AddEvent("late-or-invalid-result-rejected", result.ActionId);
                 return false;
             }
-            running.Remove(result.ActionId);
-            cts.Dispose();
             if (!result.Success || string.IsNullOrWhiteSpace(result.Evidence))
             {
+                running.Remove(result.ActionId);
+                cts.Dispose();
                 statuses[result.ActionId] = OrchestrationActionStatus.Failed;
                 AddEvent("action-failed", result.ActionId + ": " + result.Summary);
                 return false;
             }
+            try
+            {
+                journal?.RecordVerified(TaskId, PlanVersion, result.ActionId, spec.IdempotencyKey, result.Evidence);
+            }
+            catch (Exception ex)
+            {
+                running.Remove(result.ActionId);
+                cts.Cancel();
+                cts.Dispose();
+                statuses[result.ActionId] = OrchestrationActionStatus.Blocked;
+                AddEvent("receipt-persistence-failed", ex.GetType().Name);
+                return false;
+            }
+            running.Remove(result.ActionId);
+            cts.Dispose();
             var receipt = new OrchestrationReceipt(result.ActionId, PlanVersion, spec.IdempotencyKey,
                 true, result.Summary, result.Evidence, Environment.TickCount64);
             receipts.Add(result.ActionId, receipt);
