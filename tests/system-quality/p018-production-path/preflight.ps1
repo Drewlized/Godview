@@ -2,6 +2,13 @@
 param([Parameter(Mandatory)][string]$App,[Parameter(Mandatory)][string]$Output)
 $ErrorActionPreference='Stop'
 $reasons=[System.Collections.Generic.List[string]]::new()
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type @'
+using System.Runtime.InteropServices;
+public static class P018Dpi { [DllImport("user32.dll")] public static extern uint GetDpiForSystem(); }
+'@
+$screens=@([System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [ordered]@{device=$_.DeviceName;primary=$_.Primary;bounds=@{x=$_.Bounds.X;y=$_.Bounds.Y;width=$_.Bounds.Width;height=$_.Bounds.Height};workingArea=@{x=$_.WorkingArea.X;y=$_.WorkingArea.Y;width=$_.WorkingArea.Width;height=$_.WorkingArea.Height}} })
+try{$systemDpi=[P018Dpi]::GetDpiForSystem()}catch{$systemDpi=$null}
 $session=(Get-Process -Id $PID).SessionId
 $interactive=[Environment]::UserInteractive
 $explorer=@(Get-Process explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)
@@ -30,7 +37,7 @@ if(!(Test-Path $chrome -PathType Leaf)){$reasons.Add("Chrome missing: $chrome")}
 if($missing.Count){$reasons.Add('Published runtime assets missing: '+($missing -join ', '))}
 if(!$modelReady){$reasons.Add('GODVIEW_TEST_MODEL_READY is not 1; model/provider readiness not attested.')}
 if(!$modelDirReady){$reasons.Add('GODVIEW_MODEL_ASSET_DIR unset, empty, or invalid.')}
-$result=[ordered]@{utc=[DateTime]::UtcNow.ToString('o');session=$session;interactive=$interactive;explorer=$explorer.Count;inputDesktopOpen=$desktopOpen;existingProcesses=@($busy | ForEach-Object {$_.ProcessName});chromeInstalled=(Test-Path $chrome);appExists=(Test-Path $App);missingRuntimeAssets=$missing;modelReady=$modelReady;modelAssetDirectoryReady=$modelDirReady;blockedReasons=@($reasons)}
+$result=[ordered]@{utc=[DateTime]::UtcNow.ToString('o');session=$session;interactive=$interactive;explorer=$explorer.Count;inputDesktopOpen=$desktopOpen;existingProcesses=@($busy | ForEach-Object {$_.ProcessName});screens=$screens;systemDpi=$systemDpi;chromeInstalled=(Test-Path $chrome);appExists=(Test-Path $App);missingRuntimeAssets=$missing;modelReady=$modelReady;modelAssetDirectoryReady=$modelDirReady;blockedReasons=@($reasons)}
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Output) | Out-Null
 $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $Output -Encoding utf8
 $result | ConvertTo-Json -Depth 5 | Write-Output

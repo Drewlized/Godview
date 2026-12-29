@@ -1,10 +1,11 @@
 from __future__ import annotations
-import tempfile,unittest,itertools,psutil
+import tempfile,unittest,itertools,psutil,json
 from pathlib import Path
 from .recorder import FirstActionRecorder
 from .verifier import classify
 from .runner import percentiles
 from .resources import ResourceSampler
+from .replay import replay_events
 class P018Tests(unittest.TestCase):
     def test_wrong_first_action_not_erased_by_later_success(self):
         s={"id":"x","expected_action":"navigate","expected_path":"/result/kayak"}
@@ -42,9 +43,14 @@ class P018Tests(unittest.TestCase):
                 self.assertEqual(r["correct_abstention"],not bool(ids))
                 self.assertEqual(r["passed"],not bool(ids))
     def test_resource_sampler_emits_process_identity_and_memory(self):
-        sampler=ResourceSampler(process_names=(psutil.Process().name(),))
-        sampler.sample()
-        self.assertTrue(sampler.rows)
-        self.assertIn("rss_bytes",sampler.rows[0]);self.assertIn("handle_count",sampler.rows[0])
+        sampler=ResourceSampler(process_names=(psutil.Process().name(),));sampler.sample()
+        self.assertTrue(sampler.rows);self.assertIn("rss_bytes",sampler.rows[0]);self.assertIn("handle_count",sampler.rows[0])
+    def test_deterministic_event_replay_preserves_first_action_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"events.jsonl"
+            p.write_text("\n".join([json.dumps({"kind":"pointerdown","id":"wrong"}),json.dumps({"kind":"pointerdown","id":"kayak"})]),encoding="utf-8")
+            s={"id":"replay","expected_action":"navigate","expected_path":"/result/kayak"}
+            r=replay_events(p,s,"http://127.0.0.1/result/kayak")
+            self.assertFalse(r["passed"]);self.assertFalse(r["first_action_correct"]);self.assertTrue(r["final_state_correct"])
     def test_empty_percentiles(self):self.assertEqual(percentiles([])["n"],0)
 if __name__=="__main__":unittest.main(verbosity=2)

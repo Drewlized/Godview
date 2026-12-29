@@ -1,5 +1,5 @@
 from __future__ import annotations
-import argparse,hashlib,json,subprocess,time,math
+import argparse,hashlib,json,subprocess,time,math,platform
 from pathlib import Path
 import psutil
 from .fixture import Fixture
@@ -66,7 +66,9 @@ def main():
         for s in selected:
             fixture.reset();page.goto(fixture.url,wait_until="domcontentloaded");start_url=page.url;scenario=dict(s,start_url=start_url)
             c.tracing.start(screenshots=True,snapshots=True,sources=True);trace_active=True
-            run={"scenario":s,"started_utc":time.time(),"app_sha256":sha(app),"app":str(app),"fixture_url":start_url}
+            run={"scenario":s,"started_utc":time.time(),"app_sha256":sha(app),"app":str(app),"fixture_url":start_url,
+                 "environment":{"os":platform.platform(),"machine":platform.machine(),"python":platform.python_version(),
+                                "browser_version":b.version,"viewport":page.viewport_size}}
             try:
                 baseline=read_answer();submit_at=time.time();submit_request(s["request"]);deadline=submit_at+(35 if s["expected_action"]=="abstain" else 100)
                 while time.time()<deadline:
