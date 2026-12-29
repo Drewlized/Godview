@@ -1801,6 +1801,7 @@ async Task DisposeJournalWriter(object target)
 // Bounded async-writer prototype: block the first filesystem append, fill the
 // one-slot queue, cancel a producer before admission, then cancel only a caller's
 // wait after admission. Shutdown must drain both accepted records in FIFO order.
+object writerVerifierProxy = DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy));
 string asyncWriterPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-async-" + Guid.NewGuid().ToString("N") + ".jsonl");
 using (var writerEntered = new ManualResetEventSlim(false))
 using (var releaseWriter = new ManualResetEventSlim(false))
@@ -1814,7 +1815,7 @@ using (var releaseWriter = new ManualResetEventSlim(false))
                 throw new TimeoutException("Async writer test did not release its blocked append.");
         }
     };
-    object asyncJournal = New("OrchestrationJournal", asyncWriterPath, verifierProxy, blockFirstAppend);
+    object asyncJournal = New("OrchestrationJournal", asyncWriterPath, writerVerifierProxy, blockFirstAppend);
     object asyncWriter = Activator.CreateInstance(T("OrchestrationJournalWriter"),
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
         binder: null, args: [asyncJournal, 1], culture: null)!;
@@ -1830,7 +1831,7 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     bool producerWasBackpressured = !thirdAdmission.IsCompleted;
     admissionCancellation.Cancel();
     bool thirdCancelledBeforeAdmission = false;
-    try { _ = await thirdAdmission.ConfigureAwait(false); }
+    try { await thirdAdmission.ConfigureAwait(false); }
     catch (OperationCanceledException) { thirdCancelledBeforeAdmission = true; }
 
     Task<bool> secondDurableAck = (Task<bool>)Prop(secondTicket, "DurableAcknowledgment")!;
@@ -1870,7 +1871,7 @@ Action<string> failBeforeIntent = phase =>
 {
     if (phase == "before-append:intent") throw new IOException("deterministic writer fault");
 };
-object failedWriterJournal = New("OrchestrationJournal", failedWriterPath, verifierProxy, failBeforeIntent);
+object failedWriterJournal = New("OrchestrationJournal", failedWriterPath, writerVerifierProxy, failBeforeIntent);
 object failedWriter = Activator.CreateInstance(T("OrchestrationJournalWriter"),
     BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
     binder: null, args: [failedWriterJournal, 2], culture: null)!;
