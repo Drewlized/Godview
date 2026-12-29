@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json,time,threading,shutil,subprocess,csv,io
 from pathlib import Path
+from .evidence_io import atomic_json
 import psutil
 class ResourceSampler:
     """Process RSS/working-set/CPU/thread/handle samples; NVIDIA GPU metrics when nvidia-smi exists."""
@@ -32,4 +33,4 @@ class ResourceSampler:
     def close(self,path:Path):
         self.stop_event.set()
         if self.thread:self.thread.join(timeout=3)
-        path.write_text(json.dumps({"process_samples":self.rows,"gpu_status":self.gpu_status,"gpu_samples":self.gpu_rows},indent=2),encoding="utf-8")
+        atomic_json(path,{"process_samples":self.rows,"gpu_status":self.gpu_status,"gpu_samples":self.gpu_rows})

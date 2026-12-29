@@ -1,11 +1,13 @@
 from __future__ import annotations
-import argparse,hashlib,json,subprocess,time,math,platform
+import argparse,hashlib,json,subprocess,time,math,platform,uuid
 from pathlib import Path
 import psutil
 from .fixture import Fixture
 from .recorder import FirstActionRecorder
 from .verifier import classify
 from .resources import ResourceSampler
+from .evidence_io import atomic_json,recover_incomplete_runs
+from .process_job import JobProcess
 def sha(path):
     h=hashlib.sha256()
     with open(path,"rb") as f:
@@ -87,20 +89,21 @@ def probe_model(controls,page,fixture,out,timeout=45):
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--app",required=True);ap.add_argument("--out",required=True);ap.add_argument("--scenario");ap.add_argument("--all",action="store_true")
     ap.add_argument("--manifest",default=str(Path(__file__).resolve().parents[1]/"scenarios.json"))
-    args=ap.parse_args();app=Path(args.app).resolve();out=Path(args.out).resolve();out.mkdir(parents=True,exist_ok=True)
+    args=ap.parse_args();app=Path(args.app).resolve();root=Path(args.out).resolve();root.mkdir(parents=True,exist_ok=True);recoveries=recover_incomplete_runs(root);run_id=uuid.uuid4().hex;out=root/("run-"+run_id);out.mkdir(parents=True,exist_ok=False);atomic_json(out/"run-manifest.json",{"run_id":run_id,"status":"RUNNING","started_utc":time.time(),"prior_recoveries":recoveries})
     if not app.is_file():raise SystemExit("BLOCKED: published Godview executable missing: "+str(app))
     guard();manifest=json.loads(Path(args.manifest).read_text(encoding="utf-8"));selected=[s for s in manifest["scenarios"] if args.all or s["id"]==args.scenario]
     if not selected:raise SystemExit("Choose --all or a valid --scenario")
     proc_started_at=time.time()
-    proc=subprocess.Popen([str(app)],cwd=str(app.parent));sampler=ResourceSampler();sampler.start();fixture=Fixture().start()
+    proc=JobProcess.launch(str(app),cwd=str(app.parent));sampler=ResourceSampler();sampler.start();fixture=Fixture().start()
     p=b=c=page=None;results=[]
     try:
         app_controls=find_input(timeout=60)
         app_ready_at=time.time()
         p,b,c,page=launch_browser(fixture.url)
+        readiness=probe_model(app_controls,page,fixture,out)
         for s in selected:
             fixture.reset();page.goto(fixture.url,wait_until="domcontentloaded");start_url=page.url;scenario=dict(s,start_url=start_url)
-            c.tracing.start(screenshots=True,snapshots=True,sources=True);trace_active=True
+            trace_active=False;c.tracing.start(screenshots=True,snapshots=True,sources=True);trace_active=True
             run={"scenario":s,"started_utc":time.time(),"app_sha256":sha(app),"app":str(app),"fixture_url":start_url,"model_readiness":readiness,
                  "environment":{"os":platform.platform(),"machine":platform.machine(),"python":platform.python_version(),
                                 "browser_version":b.version,"viewport":page.viewport_size}}
@@ -121,14 +124,14 @@ def main():
                     result["passed"]=False;result["failure_codes"].append("NO_NEW_GODVIEW_RESPONSE")
                 result["request_to_verified_completion_ms"]=max(0,(time.time()-submit_at)*1000) if result["passed"] else None
                 result["first_action_record"]=rec.snapshot();result["audit"]=audit;result["status"]="EXECUTED"
-                (out/(s["id"]+".audit.json")).write_text(json.dumps(audit,indent=2),encoding="utf-8")
+                atomic_json(out/(s["id"]+".audit.json"),audit)
                 if result["passed"]:c.tracing.stop()
                 else:c.tracing.stop(path=str(out/(s["id"]+".trace.zip")))
                 trace_active=False
             except Exception as e:
                 result={"scenario_id":s["id"],"passed":False,"status":"BLOCKED","failure_codes":["HARNESS_OR_ENVIRONMENT_ERROR"],"error":str(e)}
                 if trace_active:c.tracing.stop(path=str(out/(s["id"]+".trace.zip")));trace_active=False
-            run["finished_utc"]=time.time();run["result"]=result;(out/(s["id"]+".json")).write_text(json.dumps(run,indent=2),encoding="utf-8");results.append(result);page.goto(fixture.url,wait_until="domcontentloaded")
+            run["finished_utc"]=time.time();run["result"]=result;atomic_json(out/(s["id"]+".json"),run);results.append(result);page.goto(fixture.url,wait_until="domcontentloaded")
         executed=[x for x in results if x.get("status")=="EXECUTED"]
         lat=[x["request_to_first_action_ms"] for x in executed if x.get("request_to_first_action_ms") is not None]
         completion=[x["request_to_verified_completion_ms"] for x in executed if x.get("request_to_verified_completion_ms") is not None]
@@ -144,7 +147,7 @@ def main():
           "false_success":"NOT_MEASURED_BY_CURRENT_FIXTURE","cancellation_failure":"NOT_MEASURED_BY_CURRENT_FIXTURE",
           "timeout_count":sum("NO_FIRST_ACTION" in x.get("failure_codes",[]) for x in executed),
           "request_to_first_action_ms":percentiles(lat),"request_to_verified_completion_ms":percentiles(completion)}
-        (out/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8");print(json.dumps(summary,indent=2))
+        atomic_json(out/"summary.json",summary);atomic_json(out/"run-manifest.json",{"run_id":run_id,"status":"FINISHED","finished_utc":time.time(),"summary":summary});print(json.dumps(summary,indent=2))
         return 1 if summary["failed"] or summary["environment_blocked"] else 0
     finally:
         if page:
@@ -157,9 +160,5 @@ def main():
             try:b.close()
             except Exception:pass
         if p:p.stop()
-        fixture.close();sampler.close(out/"resources.json")
-        if proc.poll() is None:
-            proc.terminate()
-            try:proc.wait(timeout=8)
-            except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=3)
+        fixture.close();proc.close();sampler.close(out/"resources.json")
 if __name__=="__main__":raise SystemExit(main())
