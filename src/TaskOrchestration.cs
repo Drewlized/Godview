@@ -220,7 +220,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (Status != OrchestrationTaskStatus.Active || running.Count != 0 ||
+            if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) || running.Count != 0 ||
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] is not (OrchestrationActionStatus.Ready or OrchestrationActionStatus.Pending) ||
                 string.IsNullOrWhiteSpace(operation) || operation.Length > 128 ||
@@ -276,6 +276,19 @@ internal sealed class ConversationOrchestrator
                 return false;
             if (receipts.Values.Any(r => r.IdempotencyKey == actions[actionId].IdempotencyKey))
                 return false;
+            if (approvalRequirements.TryGetValue(actionId, out var approvalRequirement))
+            {
+                if (!approvalGrants.TryGetValue(actionId, out var grant) ||
+                    currentContextRevision != approvalRequirement.ContextRevision ||
+                    !grant.Authorizes(TaskId, actionId, PlanVersion, actions[actionId].Application,
+                        approvalRequirement.Operation, approvalRequirement.TargetIdentity,
+                        approvalRequirement.ParameterSha256, currentContextRevision,
+                        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
+                {
+                    approvalGrants.Remove(actionId);
+                    return false;
+                }
+            }
             if (journal != null &&
                 (!journal.RecordTaskLifecycle(TaskId, PlanVersion, "Executing", "action-dispatch:" + actionId) ||
                  !journal.TryBegin(TaskId, PlanVersion, actionId,
@@ -288,6 +301,8 @@ internal sealed class ConversationOrchestrator
             attemptIds[actionId] = attemptId;
             var cts = new CancellationTokenSource();
             running[actionId] = cts;
+            approvalGrants.Remove(actionId);
+            approvalRequirements.Remove(actionId);
             statuses[actionId] = OrchestrationActionStatus.Running;
             token = cts.Token;
             AddEvent("action-started", actionId);
