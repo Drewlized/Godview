@@ -239,7 +239,7 @@ internal sealed class ConversationOrchestrator
         }
     }
 
-    internal bool ApprovePendingAction(OrchestrationApprovalGrant grant)
+    internal bool ApprovePendingAction(OrchestrationApprovalGrant grant, long currentContextRevision)
     {
         lock (gate)
         {
@@ -248,9 +248,10 @@ internal sealed class ConversationOrchestrator
                 !actions.TryGetValue(grant.ActionId, out var spec) ||
                 !currentPlan.Contains(grant.ActionId) ||
                 journal?.LatestTaskLifecycleState(TaskId) is string lifecycle && lifecycle != "AwaitingApproval" ||
+                currentContextRevision != requirement.ContextRevision ||
                 !grant.Authorizes(TaskId, grant.ActionId, PlanVersion, spec.Application,
                     requirement.Operation, requirement.TargetIdentity, requirement.ParameterSha256,
-                    requirement.ContextRevision, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
+                    currentContextRevision, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
                 return false;
             if (journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion,
                 "Executing", "explicit-user-approval:" + Digest(Encoding.UTF8.GetBytes(grant.ApprovalId))))
