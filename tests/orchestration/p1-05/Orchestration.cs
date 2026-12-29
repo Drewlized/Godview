@@ -1506,6 +1506,25 @@ try
     Check(!snapshotJson.Contains("Private raw instruction", StringComparison.Ordinal),
         "task snapshots persist objective digests rather than raw private instructions");
     File.WriteAllText(snapshotPath + ".orphan.tmp", "incomplete replacement");
+    object replacementSnapshot = Call(NewTask("replacement snapshot survives a post-replace crash"), "CreateSnapshot");
+    string originalSnapshotTaskId = (string)Prop(snapshot, "TaskId")!;
+    bool snapshotPreReplaceInterrupted = false;
+    var snapshotPreReplaceStore = New("OrchestrationSnapshotStore", snapshotPath,
+        (Action<string>)(point => { if (point == "after-temp-flush") throw new IOException("injected before snapshot replace"); }));
+    try { Call(snapshotPreReplaceStore, "Save", replacementSnapshot); }
+    catch (TargetInvocationException) { snapshotPreReplaceInterrupted = true; }
+    Check(snapshotPreReplaceInterrupted &&
+        (string?)Prop(Call(snapshotStore, "Load"), "TaskId") == originalSnapshotTaskId,
+        "snapshot crash after temporary-file flush but before replacement preserves the previous committed snapshot");
+    bool snapshotPostReplaceInterrupted = false;
+    var snapshotPostReplaceStore = New("OrchestrationSnapshotStore", snapshotPath,
+        (Action<string>)(point => { if (point == "after-replace") throw new IOException("injected after snapshot replace"); }));
+    try { Call(snapshotPostReplaceStore, "Save", replacementSnapshot); }
+    catch (TargetInvocationException) { snapshotPostReplaceInterrupted = true; }
+    Check(snapshotPostReplaceInterrupted &&
+        (string?)Prop(Call(snapshotStore, "Load"), "TaskId") == (string?)Prop(replacementSnapshot, "TaskId"),
+        "snapshot crash after atomic replacement recovers the new complete committed snapshot");
+    Call(snapshotStore, "Save", snapshot);
     Check((long)Prop(Call(snapshotStore, "Load"), "PlanVersion")! == snapshotVersion,
         "orphaned temporary snapshot writes do not replace the committed snapshot");
 
