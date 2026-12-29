@@ -1,15 +1,20 @@
 #Requires -Version 7
-#Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][switch]$DisposableSession,
+    [switch]$DisposableSession,
     [switch]$AllowSingleDisplay,
+    [switch]$CompileOnly,
+    [string]$WorkerPath = "worker01",
     [string]$Chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
 )
 $ErrorActionPreference = 'Stop'
-if (-not $DisposableSession) { throw 'Use only a dedicated disposable Windows runner/session.' }
-if (-not (Test-Path -LiteralPath $Chrome -PathType Leaf)) { throw 'Chrome executable not found.' }
-Add-Type -AssemblyName System.Windows.Forms
+if (-not $CompileOnly) {
+    if (-not $DisposableSession) { throw 'Use only a dedicated disposable Windows runner/session.' }
+    $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Runtime acceptance requires an elevated disposable runner.' }
+    if (-not (Test-Path -LiteralPath $Chrome -PathType Leaf)) { throw 'Chrome executable not found.' }
+    Add-Type -AssemblyName System.Windows.Forms
+}
 function Assert-DisposableDesktop {
     if (-not [Environment]::UserInteractive) { throw 'An unlocked interactive Windows session is required.' }
     $session = (Get-Process -Id $PID).SessionId
@@ -20,9 +25,9 @@ function Assert-DisposableDesktop {
         throw 'Extend at least two displays or explicitly use AllowSingleDisplay in the disposable runner.'
     }
 }
-Assert-DisposableDesktop
+if (-not $CompileOnly) { Assert-DisposableDesktop }
 $repo = (git -C $PSScriptRoot rev-parse --show-toplevel).Trim()
-$worker = Join-Path $repo 'worker01'
+$worker = Join-Path $repo $WorkerPath
 if (-not (Test-Path (Join-Path $worker 'src/VisualCards.cs'))) { throw 'Exact W01 source checkout is missing.' }
 $work = Join-Path $repo ("artifacts/p018-visual-targeting-" + $env:GITHUB_RUN_ID)
 $source = Join-Path $work 'src'
@@ -45,6 +50,10 @@ Assert-DisposableDesktop
 $app = Join-Path $work 'app'
 dotnet publish (Join-Path $source 'DrewOrbit.csproj') -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.BrowserTargeting -p:OutputType=Exe -o $app | Out-Host
 if ($LASTEXITCODE) { throw 'Independent W01 targeting acceptance build failed.' }
+if ($CompileOnly) {
+    Write-Host 'PASS W01 independent targeting harness compiled; no Chrome session or desktop interaction was started.'
+    return
+}
 Assert-DisposableDesktop
 $name = 'gv' + [guid]::NewGuid().ToString('N').Substring(0,12)
 $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) + 'Aa9!'
