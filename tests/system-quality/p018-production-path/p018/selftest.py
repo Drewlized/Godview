@@ -556,8 +556,26 @@ class EvidenceEquivalenceTests(unittest.TestCase):
    self.assertFalse(result["equivalent"],changed)
    self.assertIn(changed,result["changed_executable_or_unapproved_paths"])
 
+class NativeCollectorSourceContractTests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  root=Path(__file__).resolve().parents[4]
+  cls.etw=(root/"tests/system-quality/p018-production-path/native/EtwProcessObserver.cs").read_text(encoding="utf-8")
+ def test_etw_kernel_provider_is_enabled_before_source_subscription(self):
+  self.assertLess(self.etw.index("_session.EnableKernelProvider"),self.etw.index("_session.Source.Kernel.ProcessStart"))
+  self.assertIn("StartPaused",self.etw)
+  self.assertIn("StartProcessing",self.etw)
+ def test_etw_dynamic_pid_allowlist_is_bounded_and_synchronized(self):
+  self.assertIn("lock (_allowlistGate)",self.etw)
+  self.assertIn("_allowedProcessIds.Count >= 64",self.etw)
+  self.assertIn("public void AllowProcessId(int processId)",self.etw)
+ def test_etw_queue_overflow_is_reported_as_incomplete_coverage(self):
+  self.assertIn("if (!_events.Writer.TryWrite(observation))",self.etw)
+  self.assertIn("Interlocked.Increment(ref _queueDropped)",self.etw)
+  self.assertIn("kernelLost == 0 && queueDropped == 0 && _processingFailure is null",self.etw)
+
 if __name__=="__main__":
  suite=unittest.TestSuite()
- for cls in (NativeCollectorCoreTests,VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,RunnerReadinessTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests,ApplicationSettingsSourceContractTests,EvidenceEquivalenceTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
+ for cls in (NativeCollectorCoreTests,VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,RunnerReadinessTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests,ApplicationSettingsSourceContractTests,EvidenceEquivalenceTests,NativeCollectorSourceContractTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
  result=unittest.TextTestRunner(verbosity=2).run(suite)
  if not result.wasSuccessful():raise SystemExit(1)
