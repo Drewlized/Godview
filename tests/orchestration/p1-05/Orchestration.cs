@@ -666,6 +666,16 @@ object validGrant = New("OrchestrationApprovalGrant", "approval-valid", "task-ap
     7L, approvalExpiry, true);
 Check((bool)Call(approvalTask, "ApprovePendingAction", validGrant, 7L),
     "matching explicit user approval resumes only the exact approved action");
+Check(!(bool)CallRaw(approvalTask, "TryStart", "save", 1L, 8L, null),
+    "dispatch rechecks the live context revision and rejects a changed desktop target");
+Check((bool)Call(approvalTask, "RequireUserApproval", "save", "save-file",
+    "window:123/document:abc", approvalParameters, 7L, "Reconfirm after context change"),
+    "stale dispatch invalidates the prior approval and returns to approval wait");
+object freshGrant = New("OrchestrationApprovalGrant", "approval-refreshed", "task-approval",
+    "save", 1L, "Paint", "save-file", "window:123/document:abc", approvalParameters,
+    7L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 60_000, true);
+Check((bool)Call(approvalTask, "ApprovePendingAction", freshGrant, 7L),
+    "fresh explicit approval is required after context revision mismatch");
 object?[] approvedStart = ["save", 1L, null];
 Check((bool)Call(approvalTask, "TryStart", approvedStart),
     "approved action dispatch proceeds under its one-use, expiring approval grant");
