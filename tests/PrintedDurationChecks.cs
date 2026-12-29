@@ -393,6 +393,7 @@ internal static class PrintedDurationChecks
         readonly FrameBudget budget;
         readonly int bytes;
         readonly bool exactSmallFrames;
+        readonly int poolSlots;
         CaptureAuthority.SemanticState? semantic;
         IDisposable? semanticLease;
         bool busy;
@@ -400,10 +401,10 @@ internal static class PrintedDurationChecks
         bool closed;
         readonly bool enrolled;
         long recognitionConfiguration=1;
-        internal AuthorizedSource(CaptureAuthority authority,string display,long authorization,long topology,FrameBudget budget,int bytes,bool exactSmallFrames=false){
-            if(bytes<=0 || bytes>64*1024*1024 || (exactSmallFrames && bytes>64*1024))throw new ArgumentException("Invalid source fixture size");
+        internal AuthorizedSource(CaptureAuthority authority,string display,long authorization,long topology,FrameBudget budget,int bytes,bool exactSmallFrames=false,int poolSlots=2){
+            if(poolSlots<2 || poolSlots>4 || bytes<=0 || (long)bytes*poolSlots>128L*1024*1024 || (exactSmallFrames && bytes>64*1024))throw new ArgumentException("Invalid source fixture size");
             this.authority=authority;this.display=display;this.authorization=authorization;this.topology=topology;
-            this.budget=budget;this.bytes=bytes;this.exactSmallFrames=exactSmallFrames;
+            this.budget=budget;this.bytes=bytes;this.exactSmallFrames=exactSmallFrames;this.poolSlots=poolSlots;
             enrolled=authority.Enroll(display,authorization,topology,this);
         }
         // A runtime owner must advance this epoch on model, layout, color, preprocessing, ROI or options changes.
@@ -420,6 +421,15 @@ internal static class PrintedDurationChecks
                 this.source=source;this.stamp=stamp;this.reader=reader;this.semanticGeneration=semanticGeneration;this.configuration=configuration;
             }
             internal string Display=>stamp.Display;
+            internal long Sequence=>stamp.Sequence;
+            internal long CaptureTick=>stamp.Tick;
+            internal long Authorization=>stamp.Authorization;
+            internal Observation? RetainUseful(long now,long maxAge){
+                lock(source.gate){
+                    if(disposed || source.closed || configuration!=source.recognitionConfiguration || !source.authority.Useful(stamp,now,maxAge,default))return null;
+                    return new Observation(source,stamp,reader.Retain(),semanticGeneration,configuration);
+                }
+            }
             internal bool Authorized{get{lock(source.gate)return !disposed && !source.closed && source.authority.Authorized(stamp);}}
             internal byte Read(int offset){
                 lock(source.gate){
@@ -460,7 +470,7 @@ internal static class PrintedDurationChecks
                             semanticLease=budget.Reserve(checked(bytes+128L),0)??throw new InvalidOperationException("Semantic admission denied");
                             semantic=new CaptureAuthority.SemanticState(bytes);
                         }
-                        pool=new FrameSlots(2,bytes,budget);
+                        pool=new FrameSlots(poolSlots,bytes,budget);
                     }catch{
                         semantic=null;semanticLease?.Dispose();semanticLease=null;throw;
                     }
@@ -482,6 +492,122 @@ internal static class PrintedDurationChecks
             }finally{lock(gate){busy=false;}}
         }
         public void Dispose(){lock(gate){if(!closed){closed=true;if(enrolled)authority.Retire(display,this);pool?.Dispose();if(semantic!=null){Array.Clear(semantic.Snapshot);semantic=null;semanticLease?.Dispose();semanticLease=null;}}}}
+    }
+
+    // Isolated consumer scheduler: one active producer and one latest pending observation per display.
+    // A canceled/obsolete producer retains its frame until its actual completion notification.
+    internal sealed class FairRecognitionScheduler:IDisposable {
+        readonly object gate=new();
+        MonitorScope scope;readonly int displayLimit,laneLimit;
+        readonly System.Collections.Generic.Dictionary<string,AuthorizedSource.Observation> pending=new(StringComparer.Ordinal);
+        readonly System.Collections.Generic.Dictionary<string,Work> active=new(StringComparer.Ordinal);
+        string? lastServed;bool closed;long dropped,accepted,rejected;
+        internal FairRecognitionScheduler(MonitorScope scope,int displayLimit,int laneLimit){
+            if(displayLimit<=0 || displayLimit>16 || laneLimit<=0 || laneLimit>displayLimit)throw new ArgumentException("Scheduler capacity");
+            this.scope=scope;this.displayLimit=displayLimit;this.laneLimit=laneLimit;
+        }
+        internal sealed class Work {
+            internal readonly AuthorizedSource.Observation Observation;
+            internal readonly long Start;
+            internal Work(AuthorizedSource.Observation observation,long start){Observation=observation;Start=start;}
+            internal string Display=>Observation.Display;
+            internal long Sequence=>Observation.Sequence;
+            internal long QueueAge=>Start-Observation.CaptureTick;
+        }
+        internal (int Pending,int Active,long Dropped,long Accepted,long Rejected) Stats {
+            get{lock(gate)return(pending.Count,active.Count,dropped,accepted,rejected);}
+        }
+        internal bool Offer(AuthorizedSource.Observation item,long now,long maxAge){
+            lock(gate){
+                if(closed || !scope.Allows(item.Display,item.Authorization) ||
+                    (!pending.ContainsKey(item.Display) && pending.Count>=displayLimit)){dropped++;return false;}
+                // Strict latest publication and current session are independently checked.
+                var owned=item.RetainUseful(now,maxAge);
+                if(owned==null){dropped++;return false;}
+                if(pending.Remove(item.Display,out var prior)){prior.Dispose();dropped++;}
+                pending[item.Display]=owned;return true;
+            }
+        }
+        internal Work? TryStart(long now,long maxAge){
+            lock(gate){
+                if(closed || active.Count>=laneLimit)return null;
+                string? first=null,next=null;
+                // Purge stale queued items before selecting an idle authorized lane.
+                var stale=new System.Collections.Generic.List<string>();
+                foreach(var pair in pending){
+                    var item=pair.Value;
+                    if(!scope.Allows(pair.Key,item.Authorization) || !item.AcceptResult(now,maxAge,default)){stale.Add(pair.Key);continue;}
+                    if(active.ContainsKey(pair.Key))continue;
+                    if(first==null || StringComparer.Ordinal.Compare(pair.Key,first)<0)first=pair.Key;
+                    if((lastServed==null || StringComparer.Ordinal.Compare(pair.Key,lastServed)>0) &&
+                        (next==null || StringComparer.Ordinal.Compare(pair.Key,next)<0))next=pair.Key;
+                }
+                foreach(string id in stale){pending[id].Dispose();pending.Remove(id);dropped++;}
+                string? selected=next??first;if(selected==null)return null;
+                var observation=pending[selected];
+                var work=new Work(observation,now);active.Add(selected,work);
+                pending.Remove(selected);lastServed=selected;return work;
+            }
+        }
+        // Called only when provider has physically returned. Never call on consumer timeout.
+        // The returned boolean is observation admission, not permission to dispatch an action.
+        internal bool Complete(Work work,long now,long maxAge,System.Threading.CancellationToken consumerCancel){
+            lock(gate){
+                if(!active.TryGetValue(work.Display,out var current) || !ReferenceEquals(current,work))return false;
+                active.Remove(work.Display);
+                try{
+                    bool useful=!closed && scope.Allows(work.Display,work.Observation.Authorization) &&
+                        work.Observation.AcceptResult(now,maxAge,consumerCancel);
+                    if(useful)accepted++;else rejected++;
+                    return useful;
+                }finally{work.Observation.Dispose();}
+            }
+        }
+        internal void ChangeScope(MonitorScope next){
+            lock(gate){if(closed || next.Generation<=scope.Generation)throw new InvalidOperationException("Obsolete scope");Clear();scope=next;lastServed=null;}
+        }
+        void Clear(){foreach(var item in pending.Values){item.Dispose();dropped++;}pending.Clear();}
+        public void Dispose(){lock(gate){if(!closed){closed=true;Clear();}}}
+    }
+    internal static void FairRecognitionReplay(Action<bool,string> check,Action<string> log){
+        var scope=new MonitorScope(1,MonitorMode.Multiple,["A","B"],["A","B","C"],"A");
+        var authority=new CaptureAuthority(scope,1);var budget=new FrameBudget(2048,0);
+        using(var a=new AuthorizedSource(authority,"A",1,1,budget,16,true,3))
+        using(var b=new AuthorizedSource(authority,"B",1,1,budget,16,true,3))
+        using(var scheduler=new FairRecognitionScheduler(scope,2,2)){
+            using var cancel=new System.Threading.CancellationTokenSource();
+            void Offer(AuthorizedSource source,long sequence,long tick,byte value){
+                using var obs=source.Capture(sequence,tick,(d,dst)=>{dst.Fill(value);return true;});
+                if(obs==null || !scheduler.Offer(obs,tick,20))throw new InvalidOperationException("Replay scheduler offer");
+            }
+            Offer(a,1,1,1);var slow=scheduler.TryStart(1,20)??throw new InvalidOperationException("Missing slow lane");
+            int bServices=0;long maxBQueueAge=0;
+            for(int i=2;i<=101;i++){
+                Offer(a,i,i,(byte)i);Offer(b,i,i,(byte)i);
+                var work=scheduler.TryStart(i,20)??throw new InvalidOperationException("Hung lane starved B");
+                if(work.Display!="B")throw new InvalidOperationException("Per-display lane limit");
+                maxBQueueAge=Math.Max(maxBQueueAge,work.QueueAge);
+                if(!scheduler.Complete(work,i,20,default))throw new InvalidOperationException("B result rejected");
+                bServices++;
+            }
+            var before=scheduler.Stats;
+            check(before.Active==1 && before.Pending==1 && before.Dropped==99 && bServices==100,"Slow display retains one lane while other display progresses");
+            // Consumer cancels; physical producer remains active until Complete.
+            cancel.Cancel();check(scheduler.Stats.Active==1,"Cancellation does not free active recognition");
+            check(!scheduler.Complete(slow,102,20,cancel.Token),"Late canceled recognition rejected");
+            var latest=scheduler.TryStart(102,20)??throw new InvalidOperationException("Latest pending missing");
+            check(latest.Display=="A" && latest.Sequence==101 && latest.QueueAge==1,"Latest pending coalesced and service age bounded");
+            a.AdvanceRecognitionConfiguration(2);
+            check(!scheduler.Complete(latest,102,20,default),"Recognition configuration change rejects in-flight result");
+            Offer(a,102,103,1);var old=scheduler.TryStart(103,20)??throw new InvalidOperationException("Missing replacement work");
+            var nextScope=new MonitorScope(2,MonitorMode.Single,["B"],["A","B"],"B");
+            authority.Replace(nextScope,2);scheduler.ChangeScope(nextScope);a.Dispose();
+            check(scheduler.Stats.Active==1 && budget.Used.Cpu>0,"Revocation retains active resource ownership");
+            check(!scheduler.Complete(old,104,20,default),"Revoked active result rejected after provider returns");
+            var stats=scheduler.Stats;
+            log($"FAIR_RECOGNITION_REPLAY synthetic=true B_services={bServices} B_max_queue_age_ticks={maxBQueueAge} dropped={stats.Dropped} accepted={stats.Accepted} rejected={stats.Rejected} active={stats.Active} pending={stats.Pending}");
+        }
+        check(budget.Used==(0L,0L),"Fair recognition replay logical ownership retired");
     }
     // Synthetic transfer planner: no native capture, CUDA loading or driver changes.
     internal enum PerceptionTransfer { CpuRegion, D3DLocal, CudaLocal, CrossAdapter }
@@ -1457,6 +1583,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         MetadataReplayBenchmark(check,log);
+        FairRecognitionReplay(check,log);
         var cache=new Desktop.DurationOcrCache();
         using(var crop=new Bitmap(64,32)){
             int calls=0;
