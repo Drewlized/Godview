@@ -31,7 +31,7 @@ public partial class Popup
 {
     async Task<string> FollowInTab(Desktop.BrowserPair plan,nint h,CancellationToken token,int traceId){
         predictions.Reset();
-        var owner=session;
+        var owner=Volatile.Read(ref session);
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(16000);
@@ -43,13 +43,15 @@ public partial class Popup
             Desktop.LinkOutcome? click=null;
             string? navigation=null;
             var first=Desktop.RunTabWork(h,plan.First,ct,RequireReadyToDispatch,recheck=>{
+                ct.ThrowIfCancellationRequested();
+                if(Volatile.Read(ref session)!=owner)throw new OperationCanceledException(ct);
                 Flow(traceId,"tab verified");
                 Dispatcher.InvokeAsync(()=>TaskCheckpoint(ct)).Task.Unwrap().WaitAsync(ct).GetAwaiter().GetResult();
                 void Commit(){
                     ct.ThrowIfCancellationRequested();
-                    if(session!=owner)throw new OperationCanceledException(ct);
+                    if(Volatile.Read(ref session)!=owner)throw new OperationCanceledException(ct);
                     recheck();RequireReadyToDispatch();ct.ThrowIfCancellationRequested();
-                    if(session!=owner)throw new OperationCanceledException(ct);
+                    if(Volatile.Read(ref session)!=owner)throw new OperationCanceledException(ct);
                 }
                 Commit();
                 if(plan.Link!=null)click=Desktop.UsePage(h,plan.Link,null,ct,null,Commit);
@@ -58,7 +60,7 @@ public partial class Popup
             return (first,click,navigation);
         });
         token.ThrowIfCancellationRequested();
-        if(session!=owner)throw new OperationCanceledException(token);
+        if(Volatile.Read(ref session)!=owner)throw new OperationCanceledException(token);
         if(result.click is {} outcome){
             recentPage=outcome.Step;
             pendingChoice=outcome.Choices;
