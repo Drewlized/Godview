@@ -1596,6 +1596,41 @@ string journalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-" + Guid.Ne
 string faultRoot = journalPath + ".faults";
 try
 {
+    string callbackPath = faultRoot + ".callback";
+    try
+    {
+        using var callbackJournal = (IDisposable)New("OrchestrationJournal", callbackPath);
+        var callbackFaultTask = New("ConversationOrchestrator", "Reject missing evidence", 128,
+            callbackJournal, "callback-recovery");
+        Call(callbackFaultTask, "AddPlan", Plan(Spec("write", "App", [], "callback-write")));
+        object?[] callbackFaultStart = ["write", 1L, null];
+        Check((bool)Call(callbackFaultTask, "TryStart", callbackFaultStart), "callback recovery persists its intent");
+        var callbackFaultToken = (CancellationToken)callbackFaultStart[2]!;
+        var transitionReturned = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = callbackFaultToken.Register(() =>
+        {
+            callbackDone.TrySetResult(transitionReturned.Task.Wait(TimeSpan.FromSeconds(5)));
+            throw new InvalidOperationException("injected executor cleanup failure");
+        });
+        var missingProof = Result("write", 1L, "callback-write", true, "unverified",
+            (string)Call(callbackFaultTask, "CurrentAttemptId", "write"));
+        bool proofRejected;
+        try { proofRejected = !(bool)CallRaw(callbackFaultTask, "Complete", missingProof)!; }
+        finally { transitionReturned.TrySetResult(true); }
+        Check(proofRejected && callbackFaultToken.IsCancellationRequested &&
+            await callbackDone.Task.WaitAsync(TimeSpan.FromSeconds(8)) &&
+            Prop(callbackFaultTask, "Status")!.ToString() == "Paused" &&
+            (bool)CallRaw(callbackJournal, "HasUnresolvedForTask", "callback-recovery")! &&
+            !(bool)Call(callbackFaultTask, "TryStart", callbackFaultStart),
+            "slow throwing cleanup cannot block receipt refusal, lose the intent or permit a duplicate");
+    }
+    finally
+    {
+        File.Delete(callbackPath);
+        File.Delete(callbackPath + ".lease");
+    }
+
     var journal = New("OrchestrationJournal", journalPath);
     bool invalidJournalVersion = false;
     try { Call(journal, "TryBegin", "task-a", 0L, "bad", "bad-once"); }

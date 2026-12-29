@@ -608,8 +608,7 @@ internal sealed class ConversationOrchestrator
             catch (Exception ex)
             {
                 running.Remove(result.ActionId);
-                cts.Cancel();
-                cts.Dispose();
+                CancelAndDispose(cts);
                 statuses[result.ActionId] = OrchestrationActionStatus.Blocked;
                 try { _ = journal?.RecordTaskLifecycle(TaskId, PlanVersion, "RecoveryRequired",
                     "verified-receipt-persistence-failed:" + result.ActionId); } catch { /* The journal already failed closed. */ }
@@ -1311,10 +1310,14 @@ internal sealed class ConversationOrchestrator
         }
     }
 
-    static void CancelAndDispose(CancellationTokenSource source)
+    // CancelAsync signals the token synchronously. Never wait under gate for
+    // executor callbacks that may themselves need the task lock.
+    static void CancelAndDispose(CancellationTokenSource source) => _ = RetireAsync(source);
+
+    static async System.Threading.Tasks.Task RetireAsync(CancellationTokenSource source)
     {
-        try { source.Cancel(); }
-        catch (AggregateException) { /* A faulty executor callback must not abort the task transition. */ }
+        try { await source.CancelAsync().ConfigureAwait(false); }
+        catch (AggregateException) { /* Faulty callbacks cannot abort the transition. */ }
         finally { source.Dispose(); }
     }
 
