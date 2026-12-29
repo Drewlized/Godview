@@ -89,18 +89,26 @@ public static partial class Desktop
         const int Limit=4*1024*1024;
         readonly System.Collections.Generic.List<(int Width,int Height,byte[] Pixels,string Caption)> entries=new();
         int bytes;
+        readonly bool png;
+        internal DurationOcrCache(bool png=false){this.png=png;}
         internal async Task<string> Read(Bitmap crop,CancellationToken ct,Func<Bitmap,CancellationToken,Task<string>> read){
             ct.ThrowIfCancellationRequested();
             // Only cache the known 32-bit ARGB crop format. Oversized or
             // unsupported images still go through fresh OCR.
             int width=crop.Width,height=crop.Height;
-            if(crop.PixelFormat!=System.Drawing.Imaging.PixelFormat.Format32bppArgb ||
-                (long)width*height*4>Limit){
+            if(!png && (crop.PixelFormat!=System.Drawing.Imaging.PixelFormat.Format32bppArgb ||
+                (long)width*height*4>Limit)){
                 var uncached=await read(crop,ct).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();return uncached;
             }
+            byte[] pixels;
+            if(png){
+                using var stream=new MemoryStream();
+                crop.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
+                pixels=stream.ToArray();
+            }else{
             int rowBytes=checked(width*4);
-            var pixels=new byte[checked(rowBytes*height)];
+            pixels=new byte[checked(rowBytes*height)];
             var locked=crop.LockBits(new Rectangle(0,0,width,height),
                 System.Drawing.Imaging.ImageLockMode.ReadOnly,crop.PixelFormat);
             try{
@@ -110,6 +118,7 @@ public static partial class Desktop
                         IntPtr.Add(locked.Scan0,checked(y*locked.Stride)),pixels,y*rowBytes,rowBytes);
                 }
             }finally{crop.UnlockBits(locked);}
+            }
             foreach(var entry in entries){
                 ct.ThrowIfCancellationRequested();
                 if(entry.Width==width && entry.Height==height && entry.Pixels.AsSpan().SequenceEqual(pixels))return entry.Caption;
