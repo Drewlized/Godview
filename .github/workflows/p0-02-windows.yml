@@ -13,6 +13,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/p0-02/english.py --selftest
+      - run: python3 tests/p0-02/arbitration.py
   packet-regressions:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
