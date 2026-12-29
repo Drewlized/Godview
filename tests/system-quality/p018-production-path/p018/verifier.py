@@ -86,7 +86,7 @@ def classify(scenario, events, final_url, *, audit=None):
 
     ids = [event.get("event_id") for event in events]
     valid_ids = all(isinstance(value, str) and bool(value) for value in ids)
-    if not valid_ids or len(set(ids)) != len(ids):
+    if not valid_ids or (valid_ids and len(set(ids)) != len(ids)):
         failures.append("MISSING_OR_DUPLICATE_EVENT_ID")
 
     seqs = [event.get("seq") for event in events]
@@ -94,7 +94,7 @@ def classify(scenario, events, final_url, *, audit=None):
         isinstance(value, int) and not isinstance(value, bool) and value >= 1
         for value in seqs
     )
-    if not valid_seqs or len(set(seqs)) != len(seqs):
+    if not valid_seqs or (valid_seqs and len(set(seqs)) != len(seqs)):
         failures.append("INVALID_OR_DUPLICATE_SEQUENCE")
 
     if valid_counts:
