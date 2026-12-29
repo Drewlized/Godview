@@ -115,7 +115,7 @@ internal sealed class ConversationOrchestrator
     long sequence;
 
     internal string TaskId { get; }
-    internal long PlanVersion { get; private set; } = 1;
+    internal long PlanVersion { get; private set; }
     internal OrchestrationTaskStatus Status { get; private set; } = OrchestrationTaskStatus.Active;
     internal string Instruction { get; private set; }
     internal IReadOnlyList<OrchestrationEvent> Events { get { lock (gate) return events.ToArray(); } }
@@ -123,16 +123,21 @@ internal sealed class ConversationOrchestrator
     { get { lock (gate) return new Dictionary<string, OrchestrationActionStatus>(statuses); } }
 
     internal ConversationOrchestrator(string instruction, int eventLimit = 128)
-        : this(instruction, eventLimit, null, null) { }
+        : this(instruction, eventLimit, null, null, 1) { }
 
     internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal)
-        : this(instruction, eventLimit, journal, null) { }
+        : this(instruction, eventLimit, journal, null, 1) { }
 
     internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal, string? taskId)
+        : this(instruction, eventLimit, journal, taskId, 1) { }
+
+    internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal, string? taskId, long initialPlanVersion)
     {
         if (string.IsNullOrWhiteSpace(instruction) || instruction.Length > MaxInstructionLength) throw new ArgumentException("An instruction must contain 1–4000 characters.");
+        if (initialPlanVersion < 1) throw new ArgumentOutOfRangeException(nameof(initialPlanVersion));
         Instruction = instruction.Trim();
         TaskId = string.IsNullOrWhiteSpace(taskId) ? Guid.NewGuid().ToString("N") : taskId.Trim();
+        PlanVersion = initialPlanVersion;
         this.eventLimit = Math.Clamp(eventLimit, 8, 4096);
         this.journal = journal;
         AddEvent("created", Instruction);
