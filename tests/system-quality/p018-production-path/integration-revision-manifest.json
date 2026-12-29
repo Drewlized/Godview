@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "478fd3689856588a8eb6acf9f9711630509a0726",
+  "p018_snapshot_sha": "df18d85fdb5ef1dbeeb8fc9b40cd7a6557892ea0",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -137,10 +137,10 @@
   },
   "latest_executable_validation_candidate_sha": "478fd3689856588a8eb6acf9f9711630509a0726",
   "current_validation": {
-    "latest_run_number": 215,
+    "latest_run_number": 216,
     "latest_run_id": 52537148986,
-    "latest_run_status": "QUEUED",
-    "latest_exact_sha": "478fd3689856588a8eb6acf9f9711630509a0726",
+    "latest_run_status": "PENDING_WORKFLOW_CREATION",
+    "latest_exact_sha": "df18d85fdb5ef1dbeeb8fc9b40cd7a6557892ea0",
     "authored_selftest_count": 121,
     "previously_executed_selftest_count": 120,
     "previous_executed_sha": "a22902dc1cde484d5a6b9cd475bda05b8379866c",
@@ -176,7 +176,7 @@
       "unknown ETW loss query fails completeness"
     ],
     "runtime_activation": "NOT AUTHORIZED OR EXECUTED",
-    "compile_validation": "PENDING RUN #214 (pre-final source) AND #215 (latest source)",
+    "compile_validation": "Pending Windows Release build in run #214/#215 and latest run after path-filter correction.",
     "caveat": "No ETW session is started by CI; compilation does not establish runtime event delivery or complete observation."
   },
   "coordinator_handoff": {
@@ -184,5 +184,20 @@
     "status": "TRANSFER_AND_RESERVATION_CLEARANCE_PENDING",
     "comment": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188092380",
     "no_competing_updater_implementation": true
+  },
+  "ci_strategy": {
+    "push_validation": [
+      "component selftests",
+      "property tests",
+      "fixture smoke",
+      "synthetic performance smoke",
+      "scenario and coverage manifests",
+      "Windows Release and QPC/ETW compile checks",
+      "Chromium fixture"
+    ],
+    "cross_worker_matrix": "Explicit workflow_dispatch input run_cross_worker=true; not rerun on every P018 code/doc commit.",
+    "acceptance_rule": "Cross-worker matrix remains mandatory before acceptance; skipping it on targeted push runs does not waive the gate.",
+    "production_input_default": false,
+    "concurrency": "Per-commit SHA group retains every run; docs and revision-manifest-only edits are excluded."
   }
 }
