@@ -1061,8 +1061,6 @@ setInterval(report,40);report();
                 var wrongGround=Search(1,CancellationToken.None);
                 Require(wrongGround==("Uncertain",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0},"Wrong ground allowed movement");
                 searchItem=originalItem;
-                {
-                }
                 var exhausted=Search(1,CancellationToken.None);
                 var firstSearch=Await(t=>t.A>0,"Bounded search first movement unavailable");
                 Require(exhausted==("BudgetExhausted",1,1,1,1,true)&&firstSearch.ItemVisible==0&&firstSearch.Y==0&&firstSearch.AX==0&&firstSearch.ItemActivations==0,"Bounded search exceeded action budget or wrong target");
