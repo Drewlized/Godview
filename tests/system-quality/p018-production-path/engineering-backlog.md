@@ -2,7 +2,7 @@
 
 | Priority | Work item | State | Exit evidence |
 |---|---|---|---|
-| P0 | Independent verifier: desktop/process/window identity, authenticated receipt, replay guard, late actions, external effects and abstention | COMPONENT-IMPLEMENTED; native collector NOT WIRED | 35 evidence tests; collector key must be external; desktop/process/browser coverage attested |
+| P0 | Independent verifier: desktop/process/window identity, authenticated receipt, replay guard, late actions, external effects and abstention | COMPONENT-IMPLEMENTED; native collector NOT WIRED | 42 evidence tests; semantic cardinality contracts; collector key must be external; desktop/process/browser coverage attested |
 | P0 | Runner model usability probe | INVOKED-BEFORE-SCENARIOS; CI #57 PASSED | Fresh heading answer, unchanged URL, zero fixture actions |
 | P0 | Runner process-tree containment | IMPLEMENTED; Windows Job Object smoke PASSED | Suspended CreateProcess, assign to kill-on-close Job Object, then resume |
 | P0 | Crash-resistant evidence | IMPLEMENTED; component CI RETEST PENDING | fsync + atomic replace; stale RUNNING manifests marked for review |
@@ -64,3 +64,14 @@ Latest run #62: component, Chromium, Windows Release/offline, Worker 02 frozen c
 
 
 Worker 05 timing note: run #62's older UIA delay probe emitted MSVC C4477 (unsigned long long supplied to %.3f) and reported elapsed_ms=0.000 for delayed calls. This invalidates that elapsed_ms telemetry, not the provider HRESULT/entry-exit classification. Latest PR #8 head 01bfd uses QPC-derived double duration plus coarse clock validation; next P0-18 run retests this exact head.
+
+
+## Semantic acceptance contracts — W04 continuation
+
+- Verifier now distinguishes role-tagged physical input, logical authorized action, dispatch attempt, external-effect observation and cancellation records.
+- Transition scenarios require exact physical-input, logical-action, dispatch-attempt and external-effect cardinality, plus exact semantic effect identities. Different dispatch/effect IDs are not collapsed as retries.
+- Multiple independent collectors may observe one effect using the same external-effect ID and matching effect type/key/task generation; that is one effect. Conflicting observations fail. Missing effect attribution fails closed.
+- Abstention and already-satisfied no-op are explicit zero-effect modes. Their pre-existing state is allowed only when the scenario declares the no-op contract; state must remain unchanged. FINAL_STATE_PREEXISTED is reserved for transition scenarios.
+- Cancellation followed by repeated dispatch, delayed input after final receipt, and repeated final speech across task generations have dedicated regression tests. An earlier unauthorized action remains a failure even when final state later matches.
+- Four executable browser scenarios now carry explicit scenario-specific acceptance contracts and expected navigation effect identities. The independent native collector remains NOT IMPLEMENTED; production-path verified count remains zero.
+- Component suite now contains 84 tests, including 42 independent-evidence contract tests. CI workflow and coverage report assert these counts and require acceptance contracts on all four executable scenarios. Latest retest pending.
