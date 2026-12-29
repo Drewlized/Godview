@@ -1,10 +1,12 @@
 name: P1-05 orchestration validation
 
 on:
-  # PR synchronize is the canonical validation for PR branches. Avoid duplicate
-  # push + pull_request runs; workflow_dispatch remains available for unsubmitted work.
-  pull_request:
-    branches: [main]
+  # One canonical push validation per changed P1-05 branch head. This avoids
+  # duplicate push/PR builds; push path filters inspect the current commit diff,
+  # so README/INTEGRATION-only commits do not launch the Windows matrix.
+  push:
+    branches:
+      - "work/P1-05/**"
     paths:
       - ".github/workflows/p1-05-orchestration.yml"
       - "src/TaskOrchestration.cs"
@@ -21,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: p1-05-${{ github.head_ref || github.ref_name }}
+  group: p1-05-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -29,10 +31,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout exact PR head
+      - name: Checkout exact pushed head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Install .NET 10 SDK
         uses: actions/setup-dotnet@v4
@@ -121,7 +123,7 @@ jobs:
             total = [int]$summaryMatch.Groups[2].Value
             failures = $fail
             benchmark = $benchmarkResult
-            commit = '${{ github.event.pull_request.head.sha || github.sha }}'
+            commit = '${{ github.sha }}'
             run_id = '${{ github.run_id }}'
             captured_utc = [DateTime]::UtcNow.ToString('o')
           }
@@ -201,10 +203,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout exact P1-05 head
+      - name: Checkout exact P1-05 pushed head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Install matching .NET 10 SDK
         uses: actions/setup-dotnet@v4
