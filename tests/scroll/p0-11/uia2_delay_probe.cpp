@@ -223,8 +223,10 @@ static bool Sample(bool connection,bool shortTimeout,bool slow,int replicate,int
     }
     return valid;
 }
+#include "uia2_helper_probe.h"
 int wmain(int argc,wchar_t** argv){
     if(argc==3&&wcscmp(argv[1],L"--provider")==0)return ProviderMain(argv[2]);
+    if(argc==3&&wcscmp(argv[1],L"--helper")==0)return HelperMain(argv[2]);
     if(argc!=1)return 1;
     Apartment apartment(COINIT_MULTITHREADED);
     if(FAILED(apartment.hr))return 2;
@@ -237,5 +239,6 @@ int wmain(int argc,wchar_t** argv){
                     if(!Sample(connection,shortTimeout,slow,rep,++sequence))failures++;
                 }
     std::printf("UIA_DELAY_SUMMARY samples=%d fixture_failures=%d; read-only native client, no action dispatch\n",sequence,failures);
-    return failures?3:0;
+    if(failures)return 3;
+    return HelperExperiment()?0:4;
 }
