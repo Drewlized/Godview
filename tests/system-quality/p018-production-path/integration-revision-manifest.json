@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "27cb8cb5c3111211e9e6da7bfd5ad8cb4dbfd31a",
+  "p018_snapshot_sha": "c1d4d85952bb07831e9d72980519f3868db518c1",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -133,5 +133,35 @@
         "no silent voice fallback"
       ]
     }
+  },
+  "latest_executable_validation_candidate_sha": "c1d4d85952bb07831e9d72980519f3868db518c1",
+  "current_validation": {
+    "run_number": 213,
+    "run_id": 52536504805,
+    "status": "QUEUED",
+    "exact_sha": "c1d4d85952bb07831e9d72980519f3868db518c1",
+    "authored_selftest_count": 121,
+    "previously_executed_count": 120,
+    "previous_execution_sha": "a22902dc1cde484d5a6b9cd475bda05b8379866c",
+    "previous_execution_result": "120/120 component tests passed; not evidence for the newer 121-test candidate",
+    "production_path_verified": 0
+  },
+  "native_clock_adapter": {
+    "path": "tests/system-quality/p018-production-path/p018/windows_clock.py",
+    "apis": [
+      "QueryPerformanceCounter",
+      "QueryPerformanceFrequency",
+      "GetSystemTimePreciseAsFileTime"
+    ],
+    "classification": "READ_ONLY_NATIVE_WINDOWS_CLOCK_ADAPTER",
+    "desktop_capture": false,
+    "status": "IMPLEMENTED; WINDOWS_CI_SELF_TEST_PENDING_RUN_211_AND_212",
+    "limitation": "Clock adapter only; ETW, WinEvent, UIA/MSAA, CDP and native input adapters remain unimplemented."
+  },
+  "application_acceptance": {
+    "scenario_count": 20,
+    "execution_status": "SPECIFICATION_ONLY_NOT_EXECUTED",
+    "portable_preview": "side-by-side Windows x64 preview must not overwrite stable install, registration, profile or user data",
+    "updater_owner": "COORDINATOR_TRANSFER_AND_JUAMORROA_RESERVATION_CLEARANCE_PENDING"
   }
 }
