@@ -146,9 +146,9 @@ internal sealed class ApplicationCapabilityRegistry
                 return false;
             }
             bool approvalRequired = capability.RequiresUserApproval ||
-                capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive;
+                (capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive);
             bool evidenceRequired = capability.RequiresIndependentVerification ||
-                capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive;
+                (capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive);
             if (approvalRequired && !approvalGranted)
             {
                 reason = "Explicit user approval is required for this operation risk.";
@@ -238,7 +238,7 @@ internal sealed class ConversationGenerationGate
     {
         lock (gate)
             return IsCurrent(envelope) && envelope.IsUserOrigin &&
-                envelope.Kind is ConversationSegmentKind.Provisional or ConversationSegmentKind.Final or ConversationSegmentKind.Correction &&
+                (envelope.Kind is ConversationSegmentKind.Provisional or ConversationSegmentKind.Final or ConversationSegmentKind.Correction) &&
                 !string.IsNullOrWhiteSpace(envelope.Text) && envelope.Text.Length <= 4000;
     }
 
@@ -246,7 +246,7 @@ internal sealed class ConversationGenerationGate
     {
         lock (gate)
             return IsCurrent(envelope) && envelope.IsUserOrigin &&
-                envelope.Kind is ConversationSegmentKind.Final or ConversationSegmentKind.Correction &&
+                (envelope.Kind is ConversationSegmentKind.Final or ConversationSegmentKind.Correction) &&
                 !envelope.IsNegated && !envelope.IsSuperseded &&
                 !string.IsNullOrWhiteSpace(envelope.Text) && envelope.Text.Length <= 4000;
     }
