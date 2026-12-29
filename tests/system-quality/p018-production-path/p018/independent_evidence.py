@@ -21,6 +21,29 @@ def _finite_number(value: Any) -> bool:
 
 
 _EFFECT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$", re.ASCII)
+_SHA256 = re.compile(r"^[a-fA-F0-9]{64}$", re.ASCII)
+_ATTEMPT_FIELDS = {"task_id", "action_id", "idempotency_key", "plan_version", "attempt_id", "spec_sha256"}
+
+
+def _valid_attempt_identity(value: Any) -> bool:
+    if not isinstance(value, dict) or set(value) != _ATTEMPT_FIELDS:
+        return False
+    for field in ("task_id", "action_id", "idempotency_key", "attempt_id"):
+        if not _valid_effect_identity(value.get(field)):
+            return False
+    version = value.get("plan_version")
+    return (isinstance(version, int) and not isinstance(version, bool) and version > 0
+            and isinstance(value.get("spec_sha256"), str)
+            and _SHA256.fullmatch(value["spec_sha256"]) is not None)
+
+
+def _valid_journal_binding(event: dict) -> bool:
+    sequence = event.get("possible_effect_journal_sequence")
+    return (isinstance(event.get("authorization_stamp_id"), str)
+            and _valid_effect_identity(event.get("authorization_stamp_id"))
+            and isinstance(sequence, int) and not isinstance(sequence, bool) and sequence > 0
+            and isinstance(event.get("possible_effect_journal_hash"), str)
+            and _SHA256.fullmatch(event["possible_effect_journal_hash"]) is not None)
 
 
 def _valid_effect_identity(value: Any) -> bool:
@@ -84,6 +107,14 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         if "observer_id" in event or is_effect_observation:
             if not _valid_effect_identity(event.get("observer_id")):
                 failures.append("MISSING_OR_INVALID_EFFECT_OBSERVER_ID")
+        for identity_field in ("dispatch_id", "native_entry_id", "native_return_id"):
+            if identity_field in event and not _valid_effect_identity(event.get(identity_field)):
+                failures.append("INVALID_NATIVE_CAUSAL_ID:" + identity_field)
+        if event.get("event_role") in {"dispatch_attempt", "native_entry", "native_return", "external_effect_observation"}:
+            if not _valid_attempt_identity(event.get("attempt_identity")):
+                failures.append("MISSING_OR_INVALID_DURABLE_ATTEMPT_IDENTITY")
+            if not _valid_journal_binding(event):
+                failures.append("MISSING_OR_INVALID_POSSIBLE_EFFECT_JOURNAL_BINDING")
     if not isinstance(trust_key, bytes) or len(trust_key) < 32:
         failures.append("TRUST_ROOT_UNAVAILABLE")
     else:
@@ -257,19 +288,27 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     physical_inputs = [e for e in role_events if e.get("event_role") == "physical_input"]
     logical_actions = [e for e in role_events if e.get("event_role") == "logical_action"]
     dispatches = [e for e in role_events if e.get("event_role") == "dispatch_attempt"]
+    native_entries = [e for e in role_events if e.get("event_role") == "native_entry"]
+    native_returns = [e for e in role_events if e.get("event_role") == "native_return"]
     cancellations = [e for e in role_events if e.get("event_role") == "cancellation"]
+    terminal_events = [e for e in role_events if e.get("event_role") == "terminal_reconciliation"]
     effect_observations = [e for e in role_events if e.get("event_role") == "external_effect_observation"]
-    recognized_roles = {"physical_input", "logical_action", "dispatch_attempt",
-                        "cancellation", "external_effect_observation", "state_observation"}
+    recognized_roles = {"physical_input", "logical_action", "dispatch_attempt", "native_entry",
+                        "native_return", "cancellation", "terminal_reconciliation",
+                        "external_effect_observation", "state_observation"}
     for event in role_events:
         role = event.get("event_role")
         if role is not None and (not isinstance(role, str) or role not in recognized_roles):
             failures.append("INVALID_EVENT_ROLE")
-        if isinstance(role, str) and role in {"logical_action", "dispatch_attempt", "cancellation"}:
+        if isinstance(role, str) and role in {"logical_action", "dispatch_attempt", "native_entry", "native_return", "cancellation", "terminal_reconciliation"}:
             if not isinstance(event.get("action_id"), str) or not event.get("action_id"):
                 failures.append("MISSING_ACTION_OR_DISPATCH_ID")
-            if role == "dispatch_attempt" and (not isinstance(event.get("dispatch_id"), str) or not event.get("dispatch_id")):
+            if role == "dispatch_attempt" and not _valid_effect_identity(event.get("dispatch_id")):
                 failures.append("MISSING_ACTION_OR_DISPATCH_ID")
+            if role == "native_entry" and not _valid_effect_identity(event.get("native_entry_id")):
+                failures.append("MISSING_NATIVE_ENTRY_ID")
+            if role == "native_return" and (not _valid_effect_identity(event.get("native_return_id")) or not _valid_effect_identity(event.get("native_entry_id")) or not _valid_effect_identity(event.get("dispatch_id"))):
+                failures.append("MISSING_NATIVE_RETURN_IDENTITY")
         if role == "physical_input" and (not isinstance(event.get("action_id"), str) or not event.get("action_id")):
             failures.append("PHYSICAL_INPUT_MISSING_ACTION_ATTRIBUTION")
     for dispatch in dispatches:
@@ -280,6 +319,72 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         action_id = action.get("action_id")
         if any(c.get("action_id") == action_id and _event_seq_key(c) < _event_seq_key(action) for c in cancellations):
             failures.append("ACTION_AFTER_CANCELLATION")
+
+    # Bind every side-effect observation to one durable W03 attempt, one dispatch,
+    # one actual native-entry event and its matching return. Action IDs alone are
+    # not causal proof. Collector authentication covers these copied source fields;
+    # this verifier does not claim OS-level atomicity.
+    entries_by_id = {x.get("native_entry_id"): x for x in native_entries if _valid_effect_identity(x.get("native_entry_id"))}
+    dispatch_by_id = {x.get("dispatch_id"): x for x in dispatches if _valid_effect_identity(x.get("dispatch_id"))}
+    returns_by_entry = {}
+    for native_return in native_returns:
+        returns_by_entry.setdefault(native_return.get("native_entry_id"), []).append(native_return)
+    if len(dispatch_by_id) != len(dispatches):
+        failures.append("DUPLICATE_OR_INVALID_DISPATCH_ID")
+    if len(entries_by_id) != len(native_entries):
+        failures.append("DUPLICATE_OR_INVALID_NATIVE_ENTRY_ID")
+    for dispatch in dispatches:
+        dispatch_id = dispatch.get("dispatch_id")
+        attempt = dispatch.get("attempt_identity")
+        matches = [x for x in native_entries if x.get("dispatch_id") == dispatch_id]
+        if len(matches) != 1:
+            failures.append("DISPATCH_MUST_HAVE_EXACTLY_ONE_NATIVE_ENTRY")
+            continue
+        entry = matches[0]
+        entry_id = entry.get("native_entry_id")
+        returns = returns_by_entry.get(entry_id, [])
+        if len(returns) != 1:
+            failures.append("NATIVE_ENTRY_MUST_HAVE_EXACTLY_ONE_RETURN")
+        binding = (attempt, dispatch.get("authorization_stamp_id"),
+                   dispatch.get("possible_effect_journal_sequence"), dispatch.get("possible_effect_journal_hash"))
+        for record in [entry, *returns]:
+            record_binding = (record.get("attempt_identity"), record.get("authorization_stamp_id"),
+                              record.get("possible_effect_journal_sequence"), record.get("possible_effect_journal_hash"))
+            if record_binding != binding or record.get("dispatch_id") != dispatch_id or record.get("action_id") != dispatch.get("action_id"):
+                failures.append("NATIVE_CAUSAL_ATTEMPT_BINDING_MISMATCH")
+            if record.get("attempt_identity", {}).get("action_id") != record.get("action_id"):
+                failures.append("DURABLE_ATTEMPT_ACTION_MISMATCH")
+        if _event_seq_key(dispatch) >= _event_seq_key(entry):
+            failures.append("NATIVE_ENTRY_NOT_AFTER_DISPATCH")
+        for native_return in returns:
+            if native_return.get("dispatch_id") != dispatch_id or _event_seq_key(native_return) <= _event_seq_key(entry):
+                failures.append("NATIVE_RETURN_NOT_AFTER_ENTRY")
+        effects = [x for x in effect_observations if x.get("dispatch_id") == dispatch_id]
+        if len(effects) != 1:
+            failures.append("DISPATCH_MUST_HAVE_EXACTLY_ONE_CAUSAL_EFFECT")
+        for effect in effects:
+            effect_binding = (effect.get("attempt_identity"), effect.get("authorization_stamp_id"),
+                              effect.get("possible_effect_journal_sequence"), effect.get("possible_effect_journal_hash"))
+            if (effect_binding != binding or effect.get("native_entry_id") != entry_id
+                    or effect.get("native_entry_seq") != entry.get("seq")
+                    or effect.get("action_id") != dispatch.get("action_id")):
+                failures.append("EFFECT_NOT_BOUND_TO_EXACT_NATIVE_ENTRY")
+            if _event_seq_key(effect) <= _event_seq_key(entry):
+                failures.append("EFFECT_NOT_AFTER_NATIVE_ENTRY")
+            if not _valid_effect_identity(effect.get("process_start_id")):
+                failures.append("EFFECT_MISSING_PROCESS_LIFETIME")
+            if not _valid_effect_identity(effect.get("window_id")):
+                failures.append("EFFECT_MISSING_WINDOW_IDENTITY")
+            if not isinstance(effect.get("window_generation"), int) or isinstance(effect.get("window_generation"), bool) or effect.get("window_generation") < 1:
+                failures.append("EFFECT_MISSING_WINDOW_GENERATION")
+            if effect.get("source") == "browser_dom" and not _valid_effect_identity(effect.get("document_id")):
+                failures.append("EFFECT_MISSING_DOCUMENT_IDENTITY")
+            if any(c.get("action_id") == effect.get("action_id") and _event_seq_key(c) < _event_seq_key(effect) for c in cancellations):
+                failures.append("EFFECT_AFTER_CANCELLATION")
+            if any(t.get("action_id") == effect.get("action_id") and _event_seq_key(t) < _event_seq_key(effect) for t in terminal_events):
+                failures.append("EFFECT_AFTER_TERMINAL_RECONCILIATION")
+    if mode == "transition" and (len(native_entries) != 1 or len(native_returns) != 1):
+        failures.append("TRANSITION_REQUIRES_NATIVE_ENTRY_AND_RETURN")
 
     effects_by_id = {}
     effects_by_instance = {}
