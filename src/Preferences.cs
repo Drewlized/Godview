@@ -135,6 +135,7 @@ public partial class Popup
         }
     }
 
+    void MarkPreferenceRecoveryAuthorized()=>preferencesRecoveryAuthorized=true;
     void AuthorizePreferenceRecovery(object? sender,RoutedEventArgs e)
     {
         if(sender is System.Windows.Controls.Primitives.ButtonBase button && button.Tag is null)return;
@@ -256,7 +257,7 @@ public partial class Popup
     async void ChooseProfile(object s,RoutedEventArgs e){
         string next=(string)((Button)s).Tag;
         if(brain.Online!=null || (brain.Profile==next && !brain.Failed))return;
-        AuthorizePreferenceRecovery(s,e);
+        MarkPreferenceRecoveryAuthorized();
         StopSession();brain.Release();ApplyProfile(next,brain.Model);
         Save();ModelInfo();
         if(!check)await Prepare();
@@ -384,7 +385,7 @@ public partial class Popup
     }
     void ToggleGlow(object sender,RoutedEventArgs e){
         ListenEdges.IsChecked=ListenEdges.IsChecked!=true;
-        GlowButtons();SyncEdges();AuthorizePreferenceRecovery(sender,e);Save();
+        GlowButtons();SyncEdges();MarkPreferenceRecoveryAuthorized();Save();
     }
     void StyleChanged(object s,RoutedEventArgs e){AuthorizePreferenceRecovery(s,e);SetLook();GlowButtons();SyncEdges();Save();}
     void RadiusChange(object s,RoutedEventArgs e){if(loaded)SetLook();}
