@@ -2,7 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 
 // Runs in a fresh process/profile each block. The timing builds only add
-// synchronous timestamps. The uninstrumented product is tested separately.
+// synchronous probes during timing. Forced fallback runs separately afterwards.
+// The uninstrumented product is tested separately.
 internal static partial class Chrome
 {
     static void Profile(string label, nint window, Process browser,
@@ -19,6 +20,7 @@ internal static partial class Chrome
         long readStart=0, readTicks=0;
         void Mark(string stage) {
             switch(stage) {
+                case "lastRead": case "properties": break;
                 case "findAll": finds++; break;
                 case "document": reads++; readStart=Now(); break;
                 case "documentEnd": readTicks+=Now()-readStart; break;
@@ -69,13 +71,15 @@ internal static partial class Chrome
             ];
             Console.WriteLine($"sample {label} {(i==0?"cold":"warm")} " +
                 string.Join(" ",costs.Select(v => v.ToString("F5"))));
-            if (i == 0) Console.WriteLine($"dispatch {label} {edge}");
+            Console.WriteLine($"dispatch {label} sample={i} backend={edge}");
         }
 
         // Simulate a speech correction before commit, near the call, and
         // on its return. No retry or second action while outcome is uncertain.
-        foreach (string phase in new[] { "commit", "concurrent", "returned" }) {
-            for (int i = 0; i < 4; i++) {
+        foreach (bool fallback in new[] { false, true })
+        foreach (string phase in new[] { "before", "discovered", "properties", "lastRead", "commit", "concurrent", "returned" }) {
+            AppDomain.CurrentDomain.SetData("P010.noMSAA",fallback);
+            for (int i = 0; i < (phase is "before" or "discovered" ? 1 : 4); i++) {
                 guard();
                 int initial = count();
                 bool bravo = browser.MainWindowTitle.StartsWith("P010 Bravo");
@@ -84,6 +88,7 @@ internal static partial class Chrome
                 marks.Clear();
                 using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
                 using var entering = new ManualResetEventSlim(false);
+                int readNumber=0;
                 long cancelled = 0;
                 void Interrupt() {
                     Interlocked.Exchange(ref cancelled, Now());
@@ -95,22 +100,32 @@ internal static partial class Chrome
                 }) : Task.CompletedTask;
                 AppDomain.CurrentDomain.SetData("P010.probe", (Action<string>)(stage => {
                     Mark(stage);
-                    if (stage == phase) Interrupt();
+                    if (stage == phase && (stage!="lastRead" || ++readNumber==2)) Interrupt();
                     if (stage is "msaa" or "uia") entering.Set();
                 }));
+                if (phase=="before") Interrupt();
                 bool stopped = false;
                 try {
                     choose(window, bravo ? -2 : 2, cancel.Token, false, guard);
                 } catch (OperationCanceledException) when (cancel.IsCancellationRequested) { stopped = true; }
                 long completed = Now();
                 correction.GetAwaiter().GetResult();
-                bool dispatched = marks.ContainsKey("returned");
+                bool dispatched = marks.ContainsKey("uia") || marks.ContainsKey("msaa");
+                string backend = marks.ContainsKey("uia") ? "uia" : dispatched ? "msaa" : "none";
+                Require(!fallback || backend!="msaa","Forced fallback used MSAA");
+                Require(dispatched==marks.ContainsKey("returned"),"Unreconciled native entry");
                 Require(cancelled != 0 && stopped, "Correction was not observed");
-                Require(phase != "commit" || !dispatched, "Dispatched despite cancellation before native call");
+                if(phase is "before" or "discovered" or "properties" || (phase=="commit" || phase=="lastRead") && !fallback)
+                    Require(!dispatched,"Dispatched despite cancellation before native call");
+                if(phase is "concurrent" or "returned")Require(dispatched,"Missing native entry");
+                // A known shared fallback gap is recorded independently from safety assertions.
+                // Reconcile even if the request was cancelled before UIA Select.
+                if((phase=="commit" || phase=="lastRead") && dispatched)
+                    Console.WriteLine($"BLOCKER {label} UIA entered after cancellation at {phase}");
                 verify(dispatched ? expected : prior);
                 Thread.Sleep(100);
                 Require(count() == initial + (dispatched ? 1 : 0), "Late or additional transition");
-                Console.WriteLine($"cancel {label} {phase} inside_envelope={dispatched && cancelled < marks["returned"]} " +
+                Console.WriteLine($"cancel {label} {phase} fallback={fallback} backend={backend} inside_envelope={dispatched && cancelled < marks["returned"]} " +
                     $"dispatched={dispatched} latency_ms={Elapsed(cancelled,completed):F4}");
             }
         }

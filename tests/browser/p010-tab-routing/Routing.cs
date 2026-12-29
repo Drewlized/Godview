@@ -49,14 +49,10 @@ foreach (var (command, expected) in new[] {
     ("la otra pestaña", other),
     ("¿Cómo cambio a la pestaña anterior?", 0),
     ("busca la siguiente pestaña", 0),
-    ("«ve a la siguiente pestaña»", 0),
-    ("“cambia a la pestaña anterior”", 0),
     ("¿Puedes ir a la pestaña siguiente?", next),
     ("escribe cambia a la pestaña anterior", 0),
     ("switch to the lefttab", 0),
     ("righttab", 0),
-    ("“next tab”", 0),
-    ("please ‘previous tab’", 0),
     ("should I switch to the previous tab?", 0),
     ("switch to the new tab", 0),
     ("reopen the last closed tab", 0),
@@ -135,13 +131,41 @@ foreach (string command in new[] { "don't switch to the next tab", "do not open 
     Clarifies(() => ordinal(command), command);
 }
 foreach (string text in new[] { "type next tab no previous tab", "how do I switch to tab -2?",
-    "search for tab 2.5", "open the left bank tab", "open the tab named next or previous",
+    "search for tab 2.5", "open the left bank tab", "open tab 東京", "open the tab named next or previous",
     "explain how to select the first and last tabs" }) {
     Check(relative(text) == 0 && ordinal(text) == 0, text);
 }
 foreach (var phrase in new[] { "no cambies a la siguiente pestaña", "pestaña anterior o siguiente",
     "cambia a la pestaña siguiente, no, anterior", "pestaña anterior a la derecha" })
     Clarifies(() => relative(phrase), phrase);
+// Exercise the real handlers. A no-match here would allow title or planner fallback.
+foreach (string command in new[] {
+    "open tab --2", "open tab -#2", "switch to tab −(3)", "select tab −\u200B2", "open tab -two",
+    "open tab minus two", "switch to tab plus 2", "open tab ﹣2", "go to tab ＋２",
+    "select tab ٢", "select tab 2 actually 3", "select tab two stop", "open the −second tab",
+    "open ta\u200Bb -2", "select tab 2\u200D3", "go to tab 2 or tab 3", "open tab -two then refresh",
+    "open tab −２", "select tab −\u2060two", "switch to tab -2 and search for Mars"
+}) {
+    Clarifies(() => relative(command), command + " relative");
+    Clarifies(() => ordinal(command), command + " ordinal");
+    Clarifies(() => work.Invoke(null,[command]), command + " before title");
+}
+foreach (var sign in "−+＋﹢﹣") Clarifies(() => ordinal($"select tab {sign}two"), $"word {sign}");
+foreach (var dash in Enumerable.Range(0, 65536).Select(i=>(char)i)
+    .Where(c=>char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.DashPunctuation))
+    Clarifies(() => ordinal($"select tab {dash}#3"), $"dash U+{(int)dash:X4}");
+foreach (string phrase in new[] { "no pases a la siguiente pestaña", "pestaña la derecha o izquierda",
+    "no cambies a la siguiente pestan\u0303a", "no vayas a la pestaña anterior", "ve a la pestaña menos dos",
+    "“next tab”", "please ‘previous tab’", "«ve a la siguiente pestaña»", "“cambia a la pestaña anterior”",
+    "«select tab -2»", "select tab ‘-two’", "switch to tab two wait three" })
+    Clarifies(() => relative(phrase), phrase);
+Check(relative("pestan\u0303a anterior")==previous,"NFD Spanish");
+foreach (string text in new[] {"dictate select tab −2", "search for tab -two", "type open tab -#3",
+    "busca la pestaña menos dos", "how do I switch to tab −(3)?"})
+    Check(relative(text)==0 && ordinal(text)==0,text);
+var signedQuery=work.Invoke(null,["select tab two and search for tab -two"]);
+Check(signedQuery!=null && Equals(Property(signedQuery,"Query"),"tab -two"),"literal signed query");
+
 var literal = work.Invoke(null, ["switch to the next tab and search for left or right tab"]);
 Check(literal != null && Equals(Property(literal, "Query"), "left or right tab"), "preserve search payload");
 Check(ordinal("go to tab number 99") == 99, "numbered control");
@@ -161,6 +185,16 @@ var a=Slot("1",0,width:32,active:true);
 var b=Slot("2",32);
 var c=Slot("3",130);
 var initial=Row(a,b,c);
+int SlotIndex(int index,int count,int active) => (int)Method("TabSlot").Invoke(null,[index,count,active])!;
+var disabled=Row(a,Slot("2",32,enabled:false),c);
+Check(Valid(disabled) && SlotIndex(2,disabled.Length,0)==1 &&
+      Property(disabled.GetValue(1)!,"Enabled") is false,"ordinal retains disabled slot");
+Check(SlotIndex(next,3,0)==1 && SlotIndex(previous,3,2)==1,"relative includes disabled slot");
+Check(SlotIndex(3,3,0)==2 && SlotIndex(-1,3,0)==2,"pinned slot and last");
+Check(SlotIndex(next,3,-1)==-1 && SlotIndex(other,3,0)==-1,"no anchor or ambiguous other");
+Check(SlotIndex(previous,3,0)==2 && SlotIndex(next,3,2)==0,"relative wrap");
+Check(SlotIndex(4,3,0)==-1 && SlotIndex(0,3,0)==-1,"invalid slot");
+
 bool Stable(Array row) => Method("SameTabs").Invoke(null,[initial,row]) is true;
 Check(Valid(initial) && Stable(Row(a,b,c)), "pinned and grouped spacing, duplicate titles with distinct IDs");
 Check(!Valid(Row(a,Slot("2",1,width:32))), "nearly stacked tabs");

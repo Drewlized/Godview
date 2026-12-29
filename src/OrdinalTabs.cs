@@ -21,37 +21,52 @@ public static partial class Desktop{
     [GeneratedRegex(TabLead+@"(?:" +
         TabCue+@"(?: or| and)? "+TabCue+@" (?:browser |chrome )?tabs?|" +
         TabCue+@" (?:browser |chrome )?tabs? (?:from the right|or|no|wait|stop|cancel|not|actually|i mean|(?:and|then) (?:the )?"+TabCue+@")|" +
-        @"tab (?:number )?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:or|no|wait|cancel|not|\d+)|" +
+        @"tab (?:number )?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:or|no|wait|stop|actually|i mean|cancel|not|\d+)|" +
         @"(?:tab (?:number )?(?:0\d*|\d{3,}|\d+[a-z]+)|(?:0\d*|\d{3,})(?:st|nd|rd|th)? tab)|" +
         @"(?:do not|don t|dont|never|not|no|cancel|stop) (?:\w+ ){0,6}tabs?)\b")]
     private static partial Regex UnsafeTabRequest();
 
-    [GeneratedRegex(TabLead+@"(?:tab(?: number)?)?[^\p{L}\p{N}]*?[\p{Pd}−+＋]\s*\d+(?:st|nd|rd|th)?(?: tab)?\b",
-        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)]
+    // Retain the raw lead for authorization. Words alone turns “−(2)” into “2”.
+    // The destructive normalization below is only used for rejection, never selection.
+    internal enum TabDisposition { Candidate, Clarify }
+    internal readonly record struct TabInput(string Raw,string Tokens,TabDisposition Disposition);
+    [GeneratedRegex(@"[\p{Cf}\u034F\uFE00-\uFE0F]")]
+    private static partial Regex InvisibleTabCharacters();
+    [GeneratedRegex(@"[\p{Pd}−+＋﹢⁺⁻₊₋]|\uD803\uDD6E")]
+    private static partial Regex TabSigns();
+    [GeneratedRegex(TabLead+@"(?:(?:tab (?:number )?)?(?:(?:minus|plus|negative|positive|sign) )+(?:\d+\w*|one|two|three|four|five|six|seven|eight|nine|ten|"+TabCue+@")\b|tab (?:number )?[0-9]*[\p{Nd}-[0-9]]\d*)")]
     private static partial Regex SignedTabRequest();
+    [GeneratedRegex(TabLead+@"(?:tab(?:s)?\b|"+TabCue+@" (?:browser |chrome )?tabs?\b)")]
+    private static partial Regex TabCommandLead();
 
-    // Words removes quote marks. Preserve the distinction between a command
-    // and a quoted example after stripping the assistant address.
     static bool QuotedTabText(string command)=>
         command.AsSpan().TrimStart("¿¡ ") is ['«' or '“' or '‘' or '"' or '\'' or '`', ..];
 
-    static bool HasTabDigit(string command){
-        // Match the Unicode decimal digits used by SignedTabRequest.
-        foreach(char c in command)if(char.IsDigit(c))return true;
-        return false;
+    internal static TabInput InspectTabInput(string text){
+        string command=Actions.CommandText(text);
+        string visible=InvisibleTabCharacters().Replace(command,"");
+        string words=Words(visible);
+        bool unsafeLead=UnsafeTabRequest().IsMatch(words) ||
+            SignedTabRequest().IsMatch(words) ||
+            ((visible!=command || QuotedTabText(visible)) && TabCommandLead().IsMatch(words));
+        if(!unsafeLead && TabSigns().IsMatch(visible))
+            unsafeLead=SignedTabRequest().IsMatch(Words(TabSigns().Replace(visible," sign ")));
+        return new(text,words,unsafeLead?TabDisposition.Clarify:TabDisposition.Candidate);
     }
 
     static string TabWords(string text){
-        string command=Actions.CommandText(text);
-        if(QuotedTabText(command))return "";
-        string words=Words(command);
-        if(UnsafeTabRequest().IsMatch(words) || (HasTabDigit(command) && SignedTabRequest().IsMatch(command)))
+        var input=InspectTabInput(text);
+        if(input.Disposition==TabDisposition.Clarify)
             throw Error("Which tab do you mean? I stopped without switching.");
-        return words;
+        return input.Tokens;
     }
 
+    static bool MayMentionTab(string text)=>text.Contains("tab",StringComparison.OrdinalIgnoreCase) ||
+        (text.Contains('t',StringComparison.OrdinalIgnoreCase) && InvisibleTabCharacters().IsMatch(text) &&
+         InvisibleTabCharacters().Replace(text,"").Contains("tab",StringComparison.OrdinalIgnoreCase));
+
     internal static int TabPosition(string text){
-        if(!text.Contains("tab",StringComparison.OrdinalIgnoreCase))return 0;
+        if(!MayMentionTab(text))return 0;
         string words=TabWords(text);
         var m=OrdinalTabPattern().Match(words);
         if(!m.Success)return 0;
@@ -81,15 +96,21 @@ public static partial class Desktop{
     [GeneratedRegex(SpanishLead+@"(?:(anterior|siguiente|otra) pestaña|pestaña (anterior|siguiente|(?:a |de )?la izquierda|(?:a |de )?la derecha))(?: por favor)?$")]
     private static partial Regex SpanishRelativeTab();
 
-    [GeneratedRegex(SpanishLead+@"(?:(?:anterior|siguiente|otra) pestaña|pestaña (?:anterior|siguiente|de la|a la)|(?:anterior|siguiente) o |no (?:cambies|vayas|selecciones))\b")]
+    [GeneratedRegex(SpanishLead+@"(?:(?:anterior|siguiente|otra) pestaña|pestaña (?:anterior|siguiente|de la|a la|la|menos|más|mas|\d+)|(?:anterior|siguiente) o |(?:no|nunca) (?:cambies|vayas|selecciones|pases|cambiar|ir|pasar))\b")]
     private static partial Regex UnclearSpanishTab();
 
     internal static int RelativeTab(string raw){
+        if(raw.Contains("pestan",StringComparison.OrdinalIgnoreCase) && raw.Contains('\u0303')){
+            try{raw=raw.Normalize(System.Text.NormalizationForm.FormC);}
+            catch(ArgumentException){throw Error("Which tab do you mean?");}
+        }
         if(raw.Contains("pestaña",StringComparison.OrdinalIgnoreCase)){
             var command=Actions.CommandText(raw);
-            if(QuotedTabText(command))return 0;
+
             var words=Words(command);
             var match=SpanishRelativeTab().Match(words);
+            if(match.Success && QuotedTabText(command))
+                throw Error("Which tab do you mean? ¿Qué pestaña quieres seleccionar?");
             if(match.Success)return (match.Groups[1].Value+match.Groups[2].Value) switch{
                 "anterior" or "la izquierda" or "a la izquierda" or "de la izquierda"=>PreviousTab,
                 "siguiente" or "la derecha" or "a la derecha" or "de la derecha"=>NextTab,
@@ -99,7 +120,7 @@ public static partial class Desktop{
             if(UnclearSpanishTab().IsMatch(words))
                 throw Error("Which tab do you mean? ¿Qué pestaña quieres seleccionar?");
         }
-        if(!raw.Contains("tab",StringComparison.OrdinalIgnoreCase))return 0;
+        if(!MayMentionTab(raw))return 0;
         string q=TabWords(raw);
         if(Intent.IsDiscussion(raw))return 0;
         var m=RelativeTabPattern().Match(q);
@@ -153,6 +174,20 @@ public static partial class Desktop{
     internal static bool SameTabs(TabStamp[] original,TabStamp[] current)=>
         original.AsSpan().SequenceEqual(current);
 
+    // Count every slot in the ordered strip. Test eligibility only after resolving
+    // the requested slot. A disabled neighbor must never shift the ordinal.
+    internal static int TabSlot(int index,int count,int active){
+        if(index>0)return index<=count?index-1:-1;
+        if(index==-1)return count-1;
+        if(count<2 || active<0 || active>=count)return -1;
+        if(index==OtherTab && count!=2)return -1;
+        return index switch{
+            PreviousTab=>(active+count-1)%count,
+            NextTab or OtherTab=>(active+1)%count,
+            _=>-1
+        };
+    }
+
     internal static string ChooseTab(IntPtr h,int index,CancellationToken ct,bool test=false,Action? before=null){
         ct.ThrowIfCancellationRequested();Check(h);
         var idle=Measure();
@@ -175,20 +210,22 @@ public static partial class Desktop{
                 !t.Cached.BoundingRectangle.IsEmpty && t.Cached.BoundingRectangle.Bottom<=limit)
                 .OrderBy(t=>t.Cached.BoundingRectangle.Left).ToArray();
         }
-        var ix=index==-1?tabs.Length-1:index-1;
-        var selected=tabs.Where(t=>t.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty) is true).Take(2).ToArray();
-        bool relative=index is PreviousTab or NextTab or OtherTab;
-        if((browser || relative) && selected.Length!=1)return "I need one selected tab.";
-        var anchor=selected.Length==1?selected[0]:null;
-        if(relative){
-            if(tabs.Length<2)return "I need two visible tabs and one selected tab.";
-            if(index==OtherTab && tabs.Length!=2)return "Which tab? I see more than two.";
-            ix=(Array.IndexOf(tabs,selected[0])+(index==PreviousTab?-1:1)+tabs.Length)%tabs.Length;
+        int active=-1;
+        for(int i=0;i<tabs.Length;i++){
+            if(tabs[i].GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty) is not true)continue;
+            if(active>=0){active=-2;break;}
+            active=i;
         }
+        bool relative=index is PreviousTab or NextTab or OtherTab;
+        if((browser || relative) && active<0)return "I need one selected tab.";
+        var anchor=active>=0?tabs[active]:null;
+        if(relative && tabs.Length<2)return "I need two visible tabs and one selected tab.";
+        if(index==OtherTab && tabs.Length!=2)return "Which tab? I see more than two.";
+        int ix=TabSlot(index,tabs.Length,active);
         if(ix<0 || ix>=tabs.Length)return "I can identify "+tabs.Length+" visible tabs in that window.";
         var tab=tabs[ix];var name=TabName(tab.Cached.Name);
         var b=tab.Cached.BoundingRectangle;
-        if(!tab.Current.IsEnabled)return "That tab is disabled.";
+        if(!tab.Cached.IsEnabled || !tab.Current.IsEnabled)return "That tab is disabled.";
         // A programmatic switch need not change focus, cursor or last input time.
         // Check the original selection after the caller's guard, including at commit.
         void Recheck(){

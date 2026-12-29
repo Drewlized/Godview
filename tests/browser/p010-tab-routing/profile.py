@@ -6,7 +6,7 @@ import statistics
 import subprocess
 import sys
 
-BASE = "8d59d55c7af3cc49989d4caad4392b2f8d8bdc38"
+BASE = "9a5a1f224f6a2bbf8d0a43cea81cedeb1e6af2cd"
 
 
 def stage(target, variant):
@@ -31,8 +31,10 @@ def stage(target, variant):
     insert(tabs, "public static partial class Desktop{", """public static partial class Desktop{
     static void Probe(string name) =>
         ((Action<string>)AppDomain.CurrentDomain.GetData("P010.probe")!)(name);""")
-    insert(tabs, "var ix=index==", 'Probe("discovered");var ix=index==')
-    insert(tabs, "if(!tab.Current.IsEnabled)", 'Probe("resolved");if(!tab.Current.IsEnabled)')
+    discovery = "var ix=index==" if variant == "baseline" else "int active=-1;"
+    insert(tabs, discovery, 'Probe("discovered");' + discovery)
+    resolved = "var b=tab.Cached.BoundingRectangle;\n        if("
+    insert(tabs, resolved, 'Probe("resolved");' + resolved)
     insert(tabs, "SelectBrowserTab(h,tab,selected,Guard,ct);",
            'Probe("bridge");SelectBrowserTab(h,tab,selected,Guard,ct);Probe("settle");')
     # Count client calls, not RPCs. Only the disposable timing copies carry probes.
@@ -47,6 +49,16 @@ def stage(target, variant):
     insert("AccessibleButton.cs", "commit();\n        token.ThrowIfCancellationRequested();\n        element.accDoDefaultAction(child);",
            'commit();Probe("commit");token.ThrowIfCancellationRequested();'
            'Probe("msaa");element.accDoDefaultAction(child);Probe("returned");')
+    # Simulate bridge unavailability only in the hosted cancellation fixture.
+    # Leave the real Select() call and all guards intact. Never issue a retry.
+    insert("TabWork.cs", "if(title.Length>0 && AccessibleActivation(",
+           'if(AppDomain.CurrentDomain.GetData("P010.noMSAA") is not true && title.Length>0 && AccessibleActivation(')
+    insert("TabWork.cs", "guard();ct.ThrowIfCancellationRequested();\n            if(tab.Current.Name!=title",
+           'guard();ct.ThrowIfCancellationRequested();Probe("properties");if(tab.Current.Name!=title')
+    insert("TabWork.cs", "void Commit(){",
+           'bool ReadSelected(){Probe("lastRead");return pick.Current.IsSelected;}void Commit(){')
+    insert("TabWork.cs", "tab.Current.IsOffscreen || pick.Current.IsSelected)",
+           "tab.Current.IsOffscreen || ReadSelected())")
     insert("TabWork.cs", "Commit();pick.Select();",
            'Commit();Probe("commit");Probe("uia");pick.Select();Probe("returned");')
 

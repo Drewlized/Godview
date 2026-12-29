@@ -154,6 +154,19 @@ internal static partial class Chrome
             Require(choose(window, ordinal("select tab four"), timeout.Token, false, Guard).Contains("3 visible tabs"),
                 "Browser and page tabs were not separated");
             int unchanged = Volatile.Read(ref transitions);
+            // Exercise the real parse → title fallback boundary with Chrome visible.
+            // Any return (including a miss) fails before dispatch. No planner is run.
+            foreach(string command in new[]{"open tab -#2","switch to tab −(3)","select tab −\u200B2","open tab -two"}){
+                Guard();
+                bool clarified=false;
+                try { Method("TabWork").Invoke(null,[command]); }
+                catch(TargetInvocationException e) when(e.InnerException is InvalidOperationException error &&
+                    error.Message.Contains("Which tab")) { clarified=true; }
+                Require(clarified,"Signed lead returned an actionable result or a miss");
+                Verify("Bravo");
+                Require(Volatile.Read(ref transitions)==unchanged,"Unexpected signed-command transition");
+            }
+            Console.WriteLine("PASS signed leads stopped before title resolution, Bravo unchanged");
             foreach (string command in new[] { "switch tabs", "go to the other tab to the left" }) {
                 string reply = choose(window, relative(command), timeout.Token, false, Guard);
                 Require(reply.StartsWith("Which tab"), $"Ambiguous switch accepted: {command}");
