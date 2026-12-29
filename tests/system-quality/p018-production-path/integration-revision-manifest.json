@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "recorded_at_utc": "2026-12-29",
+  "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
+  "p018_snapshot_sha": "27cb8cb5c3111211e9e6da7bfd5ad8cb4dbfd31a",
+  "integration_candidate": {
+    "source": "p0-18-system-quality.yml at p018_snapshot_sha",
+    "pins": {
+      "W01": [
+        "84dee65931f63ec432e0db77d1f53c1aa53d23dd"
+      ],
+      "W02": [
+        "d7be837c29359fbe515ead8a1edf0d34d0dc5277",
+        "57243003189a09b9a6b3aa3ed287f50ae2f56361"
+      ],
+      "W03": [
+        "2a412015eb9b0d045b02f7358d2a780e55a22148"
+      ],
+      "W05": [
+        "1835cb26591606c897b4d7122aebabe821396a46"
+      ],
+      "W06": [
+        "f47d4e24c78b75fb3a227bf336aba325c507afb3"
+      ],
+      "DIAZEL": [
+        "eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64"
+      ]
+    },
+    "status": "Frozen for this validation attempt; do not silently repin while jobs are running."
+  },
+  "latest_available": {
+    "W01": "b1251a9f9b7cbec168292a879302d81b45aea9cc",
+    "W02": "628907fb8194e6ea40152d9ef6a2bf75134a94bf",
+    "W03": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
+    "W05": "32b105a3eb8df0d28b55d0c3dbf4d56a3e99e164",
+    "W06": "138b4512e9db0fc2427041dfb1eb397ce52b6726",
+    "DIAZEL": "eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64",
+    "JUAMORROA": null
+  },
+  "latest_independently_validated": {
+    "W01": {
+      "revision": "84dee65931f63ec432e0db77d1f53c1aa53d23dd",
+      "evidence": "PR #11 integration run #204 Windows Release and isolated Worker 01 offline differential passed; run #105 on newer b1251a9 is in progress.",
+      "qualification": "Latest supplied W01 revision is not yet validated."
+    },
+    "W02": {
+      "revision": "d7be837c29359fbe515ead8a1edf0d34d0dc5277",
+      "evidence": "PR #11 integration run #204 worker02-native and worker02-ownership passed; no recording or physical microphone access. W02 run #110 on newer 628907f is in progress.",
+      "qualification": "These checks validate isolated contracts, not actual capture or end-to-end voice behavior."
+    },
+    "W03": {
+      "revision": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
+      "evidence": "W03 run #601 dedicated orchestration regression step passed (coordinator reports 276/276 deterministic checks).",
+      "qualification": "Overall run #601 failed separate Windows offline and untouched-base comparison jobs; do not label the whole workflow green. PR #11 integration run #204 still pins older 2a412015 and reproduced three reconciliation failures."
+    },
+    "W05": {
+      "revision": "1835cb26591606c897b4d7122aebabe821396a46",
+      "evidence": "Earlier isolated native regression run #56 passed.",
+      "qualification": "Newer 32b105a revision is running in W05 run #57; its native-scroll job is still in progress."
+    },
+    "W06": {
+      "revision": "f47d4e24c78b75fb3a227bf336aba325c507afb3",
+      "evidence": "Earlier scheduler regression run #26 passed; newer supplied 138b4512 revision is not yet independently validated in this snapshot."
+    },
+    "DIAZEL": {
+      "revision": "eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64",
+      "evidence": "P0-10 run #12 passed build/parser/offline/Chrome source stages.",
+      "qualification": "Both mandatory native safety gates failed with 60 unauthorized native-effect findings; hard blocker."
+    },
+    "JUAMORROA": {
+      "revision": null,
+      "evidence": null,
+      "qualification": "No exact PR, commit, reservation or authorized deliverable identified; updater/packaging work remains unassigned pending transfer and reservation clearance."
+    }
+  },
+  "acceptance_policy": {
+    "production_path_verified": 0,
+    "production_execution_enabled": false,
+    "no_repin_during_active_run": true,
+    "require_exact_sha_for_every_result": true,
+    "distinguish_job_success_from_workflow_conclusion": true
+  }
+}
