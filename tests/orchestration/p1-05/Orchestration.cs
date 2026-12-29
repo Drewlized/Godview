@@ -384,6 +384,8 @@ try
     Check((bool)Call(reopened, "ReconcileNotExecuted", "task-a", "save-b", "save-b-once",
         "fresh independent application inspection confirms the write did not occur"),
         "uncertain write can be cleared only by explicit independent not-executed evidence");
+    Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "save-b", "save-b-once"),
+        "reconciled write cannot be retried by an older plan version");
     Check((bool)Call(reopened, "TryBegin", "task-a", 2L, "save-b", "save-b-once"),
         "same idempotency key may be retried only after explicit not-executed reconciliation");
     Call(reopened, "RecordVerified", "task-a", 2L, "save-b", "save-b-once", "fresh readback confirms retry outcome");
