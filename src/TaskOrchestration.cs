@@ -223,8 +223,9 @@ internal sealed class ConversationOrchestrator
     internal bool Complete(OrchestrationActionResult result)
     {
         if (result == null || string.IsNullOrWhiteSpace(result.ActionId) ||
-            result.Summary?.Length > 512 || result.Evidence?.Length > 4096 ||
-            result.IdempotencyKey?.Length > 256)
+            string.IsNullOrWhiteSpace(result.Summary) || result.Summary.Length > 512 ||
+            result.Evidence?.Length > 4096 || string.IsNullOrWhiteSpace(result.IdempotencyKey) ||
+            result.IdempotencyKey.Length > 256 || (result.Success && string.IsNullOrWhiteSpace(result.Evidence)))
             return false;
         lock (gate)
         {
@@ -363,7 +364,8 @@ internal sealed class ConversationOrchestrator
     internal bool RestoreVerifiedCheckpoint(string actionId, long expectedVersion, string freshEvidence,
         string summary = "Restored after independent readback")
     {
-        if (string.IsNullOrWhiteSpace(freshEvidence) || freshEvidence.Length > 4096) return false;
+        if (string.IsNullOrWhiteSpace(freshEvidence) || freshEvidence.Length > 4096 ||
+            string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
             if (journal == null || Status != OrchestrationTaskStatus.Active ||
