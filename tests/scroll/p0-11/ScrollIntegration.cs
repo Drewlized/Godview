@@ -34,6 +34,23 @@ internal static class ScrollIntegration
     // PowerShell harness. No telemetry or timing code is compiled into Release.
     static long stageAt;
     static bool timing;
+    // Separate diagnostic window, with preallocated storage and no logging
+    // on the measured path. Existing timing block does not collect these.
+    static bool allocationStagesActive;
+    static long allocationStageAt;
+    static int allocationStageCount;
+    static readonly string[] allocationStageNames={"focus","target","pre_dispatch","dispatch","settle","final","epilogue"};
+    static readonly long[] allocationStageBytes=new long[allocationStageNames.Length];
+    static void AllocationMark(string name){
+        if(!allocationStagesActive)return;
+        int i=allocationStageCount;
+        if(i>=allocationStageNames.Length || name!=allocationStageNames[i])
+            throw new InvalidOperationException("Allocation stage order changed: "+name);
+        long now=GC.GetAllocatedBytesForCurrentThread();
+        allocationStageBytes[i]=now-allocationStageAt;
+        allocationStageAt=now;
+        allocationStageCount=i+1;
+    }
     static double waitMs;
     static int waitCount;
     static readonly System.Collections.Generic.List<double> waitSamples=new();
@@ -47,6 +64,7 @@ internal static class ScrollIntegration
     }
     static readonly System.Collections.Generic.Dictionary<string,System.Collections.Generic.List<double>> stageSamples=new();
     internal static void Mark(string name){
+        if(allocationStagesActive)AllocationMark(name);
         if(Volatile.Read(ref activeTrace) is {} trace){
             if(name=="pre_dispatch")Interlocked.Exchange(ref trace.DispatchBegin,Stopwatch.GetTimestamp());
             if(name=="dispatch")Interlocked.Exchange(ref trace.Dispatch,Stopwatch.GetTimestamp());
@@ -555,10 +573,29 @@ setInterval(report,40);report();
                 var clock=Stopwatch.StartNew();
                 var currentTrace=Volatile.Read(ref activeTrace);
                 if(currentTrace!=null)Interlocked.Exchange(ref currentTrace.MethodEntry,Stopwatch.GetTimestamp());
+                if(profileCore){
+                    allocationStageCount=0;
+                    allocationStagesActive=true;
+                }
                 long coreBefore=profileCore?GC.GetAllocatedBytesForCurrentThread():0;
-                string result=Desktop.NavigateScroll(h,parsed,timeout.Token,before);
-                long methodReturned=Stopwatch.GetTimestamp();
-                if(profileCore)Console.WriteLine($"PROFILE_CORE variant={args[3]} phrase={phrase} calling_thread_managed_bytes={GC.GetAllocatedBytesForCurrentThread()-coreBefore}");
+                allocationStageAt=coreBefore;
+                string result;
+                long methodReturned,coreAllocated=0;
+                try{
+                    result=Desktop.NavigateScroll(h,parsed,timeout.Token,before);
+                    methodReturned=Stopwatch.GetTimestamp();
+                    if(profileCore){
+                        AllocationMark("epilogue");
+                        coreAllocated=allocationStageAt-coreBefore;
+                    }
+                }finally{allocationStagesActive=false;}
+                if(profileCore){
+                    Require(allocationStageCount==allocationStageNames.Length,"Missing allocation stage marks");
+                    Require(allocationStageBytes.Sum()==coreAllocated,"Allocation stage total mismatch");
+                    Console.WriteLine($"PROFILE_CORE variant={args[3]} phrase={phrase} calling_thread_managed_bytes={coreAllocated}");
+                    for(int stage=0;stage<allocationStageNames.Length;stage++)
+                        Console.WriteLine($"PROFILE_STAGE variant={args[3]} name={allocationStageNames[stage]} bytes={allocationStageBytes[stage]}");
+                }
                 if(currentTrace!=null)Interlocked.Exchange(ref currentTrace.MethodReturn,methodReturned);
                 Console.WriteLine($"SCROLL phrase={phrase} parsed={parsed} reply={result} ms={clock.ElapsedMilliseconds}");
                 return result;
@@ -1127,6 +1164,9 @@ setInterval(report,40);report();
                 searchPoint=new Point((int)(searchBox.X+searchBox.Width*.5),(int)(searchBox.Y+searchBox.Height*.5));
                 revokeAfterMovement=true;
                 var revokedInFlight=Search(6,CancellationToken.None);
+                // Keep the synthetic policy generation monotonic even after
+                // the trigger stops observing the fixture.
+                Interlocked.Increment(ref scopeGeneration);
                 revokeAfterMovement=false;
                 Thread.Sleep(1000);
                 var scopeStopped=latest!;
