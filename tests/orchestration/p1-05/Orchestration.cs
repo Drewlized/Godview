@@ -842,6 +842,37 @@ Call(staleSnapshotJournal, "Dispose");
 foreach (string file in new[] { staleSnapshotPath, staleSnapshotPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
+// A stale pre-correction snapshot must not roll back a later plan correction,
+// even if an older action also has a not-executed journal checkpoint.
+string correctionRollbackPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-correction-rollback-" + Guid.NewGuid().ToString("N") + ".jsonl");
+var correctionRollbackJournal = New("OrchestrationJournal", correctionRollbackPath);
+var correctionRollbackTask = New("ConversationOrchestrator", "Original plan", 128,
+    correctionRollbackJournal, "task-correction-rollback");
+Call(correctionRollbackTask, "AddPlan", Plan(Spec("old", "Excel", [], "correction-rollback-old")));
+object?[] correctionRollbackStart = ["old", 1L, null];
+Check((bool)Call(correctionRollbackTask, "TryStart", correctionRollbackStart) &&
+    (bool)Call(correctionRollbackTask, "YieldToUser", "interrupt before correction"),
+    "correction rollback fixture interrupts the original action");
+Check((bool)Call(correctionRollbackJournal, "ReconcileNotExecuted", "task-correction-rollback",
+    "old", "correction-rollback-old", "independent readback proves old write did not occur"),
+    "old action receives a durable not-executed checkpoint");
+object preCorrectionSnapshot = Call(correctionRollbackTask, "CreateSnapshot");
+Check((bool)Call(correctionRollbackTask, "Revise", "Use a different workbook instead") &&
+    (long)Prop(correctionRollbackTask, "PlanVersion")! == 2L,
+    "correction advances the journal lifecycle after the old action checkpoint");
+Call(correctionRollbackTask, "AddPlan", Plan(Spec("new", "Excel", [], "correction-rollback-new")));
+Call(correctionRollbackJournal, "Dispose");
+correctionRollbackJournal = New("OrchestrationJournal", correctionRollbackPath);
+var staleCorrectionRestore = New("ConversationOrchestrator", "Original plan", 128,
+    correctionRollbackJournal, "task-correction-rollback", 1L);
+Call(staleCorrectionRestore, "AddPlan", Plan(Spec("old", "Excel", [], "correction-rollback-old")));
+Check(!(bool)Call(staleCorrectionRestore, "RestoreSnapshot", preCorrectionSnapshot,
+    new Dictionary<string, string>()),
+    "matching old not-executed evidence cannot be used to roll back a newer conversational correction");
+Call(correctionRollbackJournal, "Dispose");
+foreach (string file in new[] { correctionRollbackPath, correctionRollbackPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 // A conversational correction preserves verified progress but cannot silently
 // abandon an older external write whose outcome is still uncertain.
 string correctionPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-correction-" + Guid.NewGuid().ToString("N") + ".jsonl");
