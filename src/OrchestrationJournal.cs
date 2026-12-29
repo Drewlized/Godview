@@ -35,7 +35,7 @@ internal sealed record OrchestrationJournalSnapshot(
 /// </summary>
 internal sealed class OrchestrationJournal : IDisposable
 {
-    const int CurrentSchemaVersion = 3;
+    const int CurrentSchemaVersion = 4;
     const long MaxJournalBytes = 16L * 1024 * 1024;
     const int MaxLifecycleEvents = 2048;
     const string ZeroHash = "0000000000000000000000000000000000000000000000000000000000000000";
