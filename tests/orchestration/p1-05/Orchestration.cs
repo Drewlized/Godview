@@ -493,10 +493,67 @@ try
     Check(snapshotWriterRejected, "snapshot store rejects a concurrent process writer");
     Check((long)Prop(Call(snapshotStore, "Load"), "PlanVersion")! == snapshotVersion,
         "failed concurrent snapshot writes preserve the previous committed snapshot");
+
+    string recoveryJournalPath = snapshotPath + ".recovery-journal";
+    var recoveryJournal = New("OrchestrationJournal", recoveryJournalPath);
+    string recoveryInstruction = "Rebuild the draft and export it";
+    var recoveryTask = New("ConversationOrchestrator", recoveryInstruction, 128, recoveryJournal, "restore-task", 1L);
+    object recoveryPlan = Plan(Spec("draft", "Word", [], "restore-draft"),
+        Spec("export", "Word", ["draft"], "restore-export"));
+    Call(recoveryTask, "AddPlan", recoveryPlan);
+    object?[] recoveryStart = ["draft", 1L, null];
+    Call(recoveryTask, "TryStart", recoveryStart);
+    Call(recoveryTask, "Complete", Result("draft", 1L, "restore-draft", true, "canonical draft state"));
+    object recoverySnapshot = Call(recoveryTask, "CreateSnapshot");
+    Call(snapshotStore, "Save", recoverySnapshot);
+    Call(recoveryJournal, "Dispose");
+
+    var reopenedRecoveryJournal = New("OrchestrationJournal", recoveryJournalPath);
+    var restoredTask = New("ConversationOrchestrator", recoveryInstruction, 128,
+        reopenedRecoveryJournal, "restore-task", 1L);
+    Call(restoredTask, "AddPlan", recoveryPlan);
+    var mismatchedEvidence = new Dictionary<string, string> { ["draft"] = "different state" };
+    Check(!(bool)Call(restoredTask, "RestoreSnapshot", recoverySnapshot, mismatchedEvidence),
+        "task snapshot cannot restore a succeeded action without matching fresh readback");
+    var matchingEvidence = new Dictionary<string, string> { ["draft"] = "canonical draft state" };
+    Check((bool)Call(restoredTask, "RestoreSnapshot", recoverySnapshot, matchingEvidence) &&
+          Strings(Call(restoredTask, "ReadyActions")).SequenceEqual(["export"]),
+        "task snapshot restores verified dependencies and unlocks the next action after fresh readback");
+    Call(reopenedRecoveryJournal, "Dispose");
+
+    string runningSnapshotPath = snapshotPath + ".running";
+    string runningJournalPath = snapshotPath + ".running-journal";
+    var runningJournal = New("OrchestrationJournal", runningJournalPath);
+    var runningTask = New("ConversationOrchestrator", "Send one approved message", 128,
+        runningJournal, "running-task", 1L);
+    Call(runningTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
+    object?[] runningStart = ["send", 1L, null];
+    Call(runningTask, "TryStart", runningStart);
+    var runningStore = New("OrchestrationSnapshotStore", runningSnapshotPath);
+    Call(runningStore, "Save", Call(runningTask, "CreateSnapshot"));
+    Call(runningJournal, "Dispose");
+    var reopenedRunningJournal = New("OrchestrationJournal", runningJournalPath);
+    var resumedTask = New("ConversationOrchestrator", "Send one approved message", 128,
+        reopenedRunningJournal, "running-task", 1L);
+    Call(resumedTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
+    Check((bool)Call(resumedTask, "RestoreSnapshot", Call(runningStore, "Load"),
+        new Dictionary<string, string>()) &&
+        Prop(resumedTask, "Status")!.ToString() == "Paused",
+        "in-flight action after restart is restored as blocked and paused, never pending");
+    Check(!(bool)Call(resumedTask, "Resume"),
+        "restart recovery cannot resume an unresolved external write");
+    Check((bool)Call(resumedTask, "ReconcileBlockedAsNotExecuted", "send",
+        "fresh application inspection confirms the message was not sent") &&
+        (bool)Call(resumedTask, "Resume"),
+        "explicit independent not-executed reconciliation is required before resuming");
+    object?[] retriedStart = ["send", 1L, null];
+    Check((bool)Call(resumedTask, "TryStart", retriedStart),
+        "same idempotency key can be retried only after restart reconciliation");
+    Call(reopenedRunningJournal, "Dispose");
 }
 finally
 {
-    foreach (string file in new[] { snapshotPath, snapshotPath + ".lock", snapshotPath + ".orphan.tmp" })
+    foreach (string file in new[] { snapshotPath, snapshotPath + ".lock", snapshotPath + ".orphan.tmp", snapshotPath + ".recovery-journal", snapshotPath + ".recovery-journal.lock", snapshotPath + ".running", snapshotPath + ".running.lock", snapshotPath + ".running-journal", snapshotPath + ".running-journal.lock" })
         if (File.Exists(file)) File.Delete(file);
 }
 
