@@ -55,13 +55,14 @@ internal static class BrowserTargeting
                     "<script>document.addEventListener('click',e=>navigator.sendBeacon('/hit/'+(e.target.closest('a')?.getAttribute('href')?.slice(1)||'overlay')),true);"+
                     "async function poll(){if(await (await fetch('/change',{cache:'no-store'})).text()!=='yes'){setTimeout(poll,30);return;}"+
                     "const a=document.querySelector('a');switch(location.pathname){"+
-                    "case '/late-duplicate':document.body.insertAdjacentHTML('beforeend',\"<a href='/other'>Alpine lake</a>\");break;"+
+                    "case '/late-dispatch':case '/late-duplicate':document.body.insertAdjacentHTML('beforeend',\"<a href='/other'>Alpine lake</a>\");break;"+
+                    "case '/late-ordinal':document.body.insertAdjacentHTML('afterbegin',\"<a href='/other'>Inserted link</a>\");break;"+
                     "case '/late-move':a.style.transform='translateY(110px)';break;"+
                     "case '/late-disable':a.setAttribute('aria-disabled','true');break;"+
                     "case '/late-overlap':document.body.insertAdjacentHTML('beforeend',\"<button style='position:absolute;left:40px;top:40px;width:200px;height:64px'>Cover</button>\");break;"+
-                    "case '/duration-swap':draw('7:42','3:15');break;case '/duration-duplicate':draw('3:15','3:15');break;"+
+                    "case '/duration-late-swap':case '/duration-swap':draw('7:42','3:15');break;case '/duration-duplicate':draw('3:15','3:15');break;case '/duration-missing':draw('5:20','7:42');break;"+
                     "}await fetch('/applied',{cache:'no-store'});}"+
-                    "if(location.pathname.startsWith('/late-')||location.pathname==='/duration-swap'||location.pathname==='/duration-duplicate')poll();</script>";
+                    "if(location.pathname.startsWith('/late-')||location.pathname.startsWith('/duration-')&&location.pathname!=='/duration-stable')poll();</script>";
             }
             var bytes = Encoding.UTF8.GetBytes(html);
             context.Response.ContentType = path is "/change" or "/applied" ? "text/plain" : "text/html";
@@ -85,12 +86,12 @@ internal static class BrowserTargeting
         server.Prefixes.Add(root.Replace("127.0.0.1","localhost"));
         server.Start();
         var serving = Serve(server);
-        int failures = 0;
+        int failures = 0, correct = 0, wrong = 0, abstentions = 0;
         var user = args[1];
         var password = Console.ReadLine() ?? throw new Exception("Missing temporary test account input");
         Console.WriteLine("Displays: "+Screen.AllScreens.Length);
         foreach (var screen in Screen.AllScreens)
-        foreach (string mode in new[]{"visible","adjacent","covered","duplicate","disabled","small","logo","popup","frame","late-duplicate","late-move","late-disable","late-overlap","duration-stable","duration-swap","duration-duplicate"})
+        foreach (string mode in new[]{"visible","adjacent","covered","duplicate","disabled","small","logo","popup","frame","late-duplicate","late-dispatch","late-ordinal","late-move","late-disable","late-overlap","duration-stable","duration-swap","duration-duplicate","duration-missing","duration-late-swap"})
         {
             var area = screen.WorkingArea;
             var profile = Path.Combine(@"C:\Users", user, "AppData", "Local",Guid.NewGuid().ToString("N"));
@@ -122,14 +123,21 @@ internal static class BrowserTargeting
                 }
                 using var timeout = new CancellationTokenSource(15000);
                 try {
-                    var request = new Desktop.PageRequest("open","exact", mode=="adjacent"?"forest trail":"alpine lake",0,false);
+                    var request = mode=="late-ordinal"?new Desktop.PageRequest("open","link","",1,false):
+                        new Desktop.PageRequest("open","exact", mode=="adjacent"?"forest trail":"alpine lake",0,false);
                     if(mode.StartsWith("duration-")){
                         var view=Desktop.ObserveCards(h,timeout.Token,195);
                         int printed=Desktop.PrintedDuration(view,timeout.Token).GetAwaiter().GetResult();
                         Console.WriteLine($"OCR {mode}: accessible={view.DurationMatch}, printed={printed}, boxes={view.Boxes.Length}");
                         if(printed!=0 || view.DurationMatch!=-1)throw new Exception("Fixture did not reach printed-only OCR path");
-                        if(mode!="duration-stable")Change();
-                        result=Desktop.ActivateCard(view,printed,timeout.Token,()=>{},printed:printed).Message;
+                        if(mode!="duration-stable" && mode!="duration-late-swap")Change();
+                        int guardCalls=0;
+                        result=Desktop.ActivateCard(view,printed,timeout.Token,()=>{
+                            if(++guardCalls==2 && mode=="duration-late-swap")Change();
+                        },printed:printed).Message;
+                    }else if(mode=="late-dispatch"){
+                        bool ready=false;
+                        result=Desktop.UsePage(h,request,null,timeout.Token,()=>ready=true,()=>{if(ready)Change();}).Message;
                     }else result = Desktop.UsePage(h,request,null,timeout.Token,mode.StartsWith("late-")?Change:null).Message;
                 } catch (InvalidOperationException ex) { result = ex.Message; }
                 Thread.Sleep(800);
@@ -138,17 +146,21 @@ internal static class BrowserTargeting
                 bool positive = mode is "visible" or "adjacent" or "small" or "logo" or "frame" or "duration-stable";
                 bool pass = positive
                     ? clicks.Count==1 && clicks.TryPeek(out var hit) && hit=="/hit/"+dest &&
-                      Title("Destination /"+dest) && result.StartsWith("Opened ")
+                      Title("Destination /"+dest) && Screen.FromHandle(h).DeviceName==screen.DeviceName && result.StartsWith("Opened ")
                     : clicks.IsEmpty && Title("Fixture /"+mode) && (mode switch {
                         "covered" or "popup" or "late-move" or "late-disable" or "late-overlap" => result.Contains("covered") || result.Contains("choices changed"),
-                        "late-duplicate" => result.Contains("choices changed"),
-                        "duration-swap" or "duration-duplicate" => result.Contains("visible duration changed"),
+                        "late-duplicate" or "late-dispatch" => result.Contains("choices changed"),
+                        "late-ordinal" => result.Contains("choices changed") || result.Contains("covered"),
+                        "duration-swap" or "duration-duplicate" or "duration-missing" or "duration-late-swap" => result.Contains("visible duration changed"),
                         "duplicate" => result.Contains("several"),
                         "disabled" => result.Contains("match a visible") || result.Contains("covered"),
                         _ => false
                     });
-                if(mode.StartsWith("late-") || mode is "duration-swap" or "duration-duplicate")pass &= changed;
+                if(mode.StartsWith("late-") || mode.StartsWith("duration-") && mode!="duration-stable")pass &= changed;
                 Console.WriteLine($"{area} {mode} clicks=[{string.Join(",",clicks)}] {result} pass={pass}");
+                if (pass && positive) correct++;
+                if (pass && !positive) abstentions++;
+                if (!pass && !clicks.IsEmpty) wrong++;
                 if (!pass) failures++;
             }
             finally
@@ -158,6 +170,7 @@ internal static class BrowserTargeting
                 try { Directory.Delete(profile,true); } catch (IOException) { }
             }
         }
+        Console.WriteLine($"SUMMARY: correct={correct}, wrong-or-unverified={wrong}, abstentions={abstentions}, failures={failures}");
         return failures==0 ? 0 : 1;
     }
 }
