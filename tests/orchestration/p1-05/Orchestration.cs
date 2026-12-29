@@ -2395,7 +2395,7 @@ async Task DisposeJournalWriter(object target)
 }
 async Task RunMatchedJournalBenchmark()
 {
-    const int sampleCount = 128;
+    const int sampleCount = 1024;
     const int writerCapacity = 32;
     const int concurrentProducers = 16;
     string prefix = Path.Combine(Path.GetTempPath(), "p1-05-matched-" + Guid.NewGuid().ToString("N"));
