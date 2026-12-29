@@ -272,9 +272,11 @@ public partial class Popup
         string[] required=ModelSafety.Required(suffix);
         bool installed=required.Length>0&&required.All(ModelSafety.Present);
         string size=brain.Model switch{"2B"=>"about 1.55 GB","4B"=>"about 2.95 GB","8B"=>"about 5.78 GB","27B"=>"about 14.07 GB",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>"about 36.1 GB",_=>"the selected size"};
-        EngineRuntimeStatus.Text=ModelInstaller.EngineRuntimePresent()
-            ?"Pinned Windows runtime is installed and available locally."
-            :"Install the pinned llama.cpp Windows Vulkan runtime (about 30 MiB) before starting local AI.";
+        EngineRuntimeStatus.Text=ModelInstaller.ManagedRuntimePresent()
+            ?"Pinned Windows runtime is installed and verified."
+            :ModelStore.LegacyRuntimePresent
+                ?"Existing llama.cpp files were found beside the app. Install the pinned runtime for managed local setup."
+                :"Install the pinned llama.cpp Windows Vulkan runtime (about 30 MiB) before starting local AI.";
         ModelInstallStatus.Text=installed
             ?"Model files are present. GODVIEW checks their pinned SHA-256 and GGUF headers before starting local inference."
             :$"Model files are missing. The verified download is {size} and will be stored in your local GODVIEW model folder.";

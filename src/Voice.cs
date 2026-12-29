@@ -406,7 +406,7 @@ public sealed class Voice : IDisposable
         var cfg=new OfflineRecognizerConfig();
         string F(string file)=>AssetPath(Path.Combine("parakeet",file));
         foreach(string file in new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"})
-            if(!File.Exists(F(file)))throw new FileNotFoundException(file);
+            if(!File.Exists(F(file)))throw new FileNotFoundException("The Parakeet speech model pack is incomplete. Open Audio settings and install speech models.",F(file));
         cfg.ModelConfig.Transducer.Encoder=F("encoder.int8.onnx");
         cfg.ModelConfig.Transducer.Decoder=F("decoder.int8.onnx");
         cfg.ModelConfig.Transducer.Joiner=F("joiner.int8.onnx");

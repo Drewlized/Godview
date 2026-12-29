@@ -22,6 +22,7 @@ internal static class ModelInstaller
     static readonly ConcurrentDictionary<string,SemaphoreSlim> Gates=new(StringComparer.OrdinalIgnoreCase);
     static readonly HttpClient Http=new(new HttpClientHandler{AllowAutoRedirect=true}){Timeout=TimeSpan.FromMinutes(45)};
     static readonly Dictionary<string,Asset> Files=ReadManifest();
+    static readonly HashSet<string> WhisperIds=new(StringComparer.Ordinal){"tiny.en","small.en","large-v3-turbo"};
 
     static Dictionary<string,Asset> ReadManifest()
     {
@@ -73,20 +74,20 @@ internal static class ModelInstaller
     static bool FileNonEmpty(string path){try{return new FileInfo(path).Length>0;}catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}}
     static bool FileSized(string path,long size){try{return new FileInfo(path).Length==size;}catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}}
 
-    internal static string WhisperPath(string id)=>Files.TryGetValue(id,out var asset) && id!="vad"
+    internal static string WhisperPath(string id)=>WhisperIds.Contains(id)&&Files.TryGetValue(id,out var asset)
         ? ModelStore.VoiceAsset(asset.File)
         : throw new ArgumentException("Whisper model is not in the verified model catalog.",nameof(id));
-    internal static bool WhisperKnown(string id)=>Files.ContainsKey(id)&&id!="vad";
+    internal static bool WhisperKnown(string id)=>WhisperIds.Contains(id)&&Files.ContainsKey(id);
     internal static string WhisperSize(string id)=>WhisperKnown(id)?$"{Files[id].Bytes/1048576d:0} MiB":"";
     internal static bool WhisperPresent(string id)
     {
-        if(!Files.TryGetValue(id,out var asset)||id=="vad")return false;
+        if(!WhisperKnown(id)||!Files.TryGetValue(id,out var asset))return false;
         try{return new FileInfo(WhisperPath(id)).Length==asset.Bytes;}
         catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
     }
     internal static bool VerifyWhisper(string id)
     {
-        if(!Files.TryGetValue(id,out var asset)||id=="vad")return false;
+        if(!WhisperKnown(id)||!Files.TryGetValue(id,out var asset))return false;
         return VerifyFile(WhisperPath(id),asset.Bytes,asset.Sha256);
     }
 
@@ -114,7 +115,7 @@ internal static class ModelInstaller
     internal static Task InstallWhisperAsync(string id,Action<Progress>? report,CancellationToken ct)
     {
         if(id=="default")return Task.CompletedTask;
-        if(id=="vad")throw new ArgumentException("Select a Whisper model.",nameof(id));
+        if(!WhisperKnown(id))throw new ArgumentException("Select a Whisper model in the verified catalog.",nameof(id));
         return InstallFile(id,report,ct);
     }
 
@@ -137,7 +138,7 @@ internal static class ModelInstaller
 
     internal static async Task InstallEngineRuntimeAsync(Action<Progress>? report,CancellationToken ct)
     {
-        if(EngineRuntimePresent())return;
+        if(ManagedRuntimePresent())return;
         var asset=Files["llama-runtime-vulkan"];
         string cache=Path.Combine(ModelStore.Root,"Downloads",asset.File);
         await Download(asset,cache,report,ct).ConfigureAwait(false);
@@ -302,12 +303,23 @@ internal static class ModelInstaller
             if(VerifyFile(destination,asset.Bytes,asset.Sha256))return;
             Directory.CreateDirectory(Path.GetDirectoryName(key)!);
             string part=key+".partial";
+            if(VerifyFile(part,asset.Bytes,asset.Sha256)){File.Move(part,key,true);return;}
             long offset=0;
             try{offset=new FileInfo(part).Length;}catch(IOException){}
             if(offset<0||(asset.Bytes>0&&offset>=asset.Bytes)){try{File.Delete(part);}catch{}offset=0;}
             using var request=new HttpRequestMessage(HttpMethod.Get,new Uri(asset.Url));
             if(offset>0)request.Headers.Range=new RangeHeaderValue(offset,null);
-            using var response=await Http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false);
+            HttpResponseMessage response=await Http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false);
+            if(response.StatusCode==HttpStatusCode.RequestedRangeNotSatisfiable&&offset>0)
+            {
+                response.Dispose();
+                try{File.Delete(part);}catch{}
+                offset=0;
+                using var restart=new HttpRequestMessage(HttpMethod.Get,new Uri(asset.Url));
+                response=await Http.SendAsync(restart,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false);
+            }
+            using(response)
+            {
             response.EnsureSuccessStatusCode();
             if(response.RequestMessage?.RequestUri?.Scheme!=Uri.UriSchemeHttps)
                 throw new InvalidDataException("Model download redirected away from HTTPS.");
@@ -350,6 +362,7 @@ internal static class ModelInstaller
                 throw new InvalidDataException("Downloaded model did not match the pinned size and SHA-256.");
             }
             File.Move(part,key,true);
+            }
         }
         catch
         {
