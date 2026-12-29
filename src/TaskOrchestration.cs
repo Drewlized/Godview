@@ -91,6 +91,7 @@ internal sealed class ConversationOrchestrator
 {
     readonly object gate = new();
     readonly Dictionary<string, OrchestrationActionSpec> actions = new(StringComparer.Ordinal);
+    readonly HashSet<string> currentPlan = new(StringComparer.Ordinal);
     readonly Dictionary<string, OrchestrationActionStatus> statuses = new(StringComparer.Ordinal);
     readonly Dictionary<string, CancellationTokenSource> running = new(StringComparer.Ordinal);
     readonly Dictionary<string, OrchestrationReceipt> receipts = new(StringComparer.Ordinal);
@@ -120,24 +121,42 @@ internal sealed class ConversationOrchestrator
             EnsureActive();
             var incoming = plan.ToArray();
             if (incoming.Length == 0) throw new ArgumentException("A plan must contain at least one action.");
-            foreach (var action in incoming)
+            var added = new List<string>();
+            try
             {
-                if (string.IsNullOrWhiteSpace(action.Id) || string.IsNullOrWhiteSpace(action.Application) ||
-                    string.IsNullOrWhiteSpace(action.IdempotencyKey))
-                    throw new ArgumentException("Every action needs an ID, application and idempotency key.");
-                if (actions.ContainsKey(action.Id)) throw new InvalidOperationException("Duplicate action ID: " + action.Id);
-                actions.Add(action.Id, action);
-                statuses.Add(action.Id, OrchestrationActionStatus.Pending);
+                var duplicateKeys = actions.Values.Select(x => x.IdempotencyKey).ToHashSet(StringComparer.Ordinal);
+                foreach (var action in incoming)
+                {
+                    if (string.IsNullOrWhiteSpace(action.Id) || string.IsNullOrWhiteSpace(action.Application) ||
+                        string.IsNullOrWhiteSpace(action.IdempotencyKey))
+                        throw new ArgumentException("Every action needs an ID, application and idempotency key.");
+                    if (actions.ContainsKey(action.Id)) throw new InvalidOperationException("Duplicate action ID: " + action.Id);
+                    if (!duplicateKeys.Add(action.IdempotencyKey)) throw new InvalidOperationException("Duplicate idempotency key: " + action.IdempotencyKey);
+                    actions.Add(action.Id, action);
+                    statuses.Add(action.Id, OrchestrationActionStatus.Pending);
+                    currentPlan.Add(action.Id);
+                    added.Add(action.Id);
+                }
+                ValidateGraph();
+                RefreshReady();
+                AddEvent("plan-added", incoming.Length.ToString());
             }
-            ValidateGraph();
-            RefreshReady();
-            AddEvent("plan-added", incoming.Length.ToString());
+            catch
+            {
+                foreach (string id in added)
+                {
+                    actions.Remove(id);
+                    statuses.Remove(id);
+                    currentPlan.Remove(id);
+                }
+                throw;
+            }
         }
     }
 
     internal IReadOnlyList<string> ReadyActions()
     {
-        lock (gate) return actions.Keys.Where(id => statuses[id] == OrchestrationActionStatus.Ready).ToArray();
+        lock (gate) return currentPlan.Where(id => statuses[id] == OrchestrationActionStatus.Ready).OrderBy(id => id, StringComparer.Ordinal).ToArray();
     }
 
     internal bool TryStart(string actionId, long expectedVersion, out CancellationToken token)
@@ -146,7 +165,7 @@ internal sealed class ConversationOrchestrator
         {
             token = new CancellationToken(true);
             if (Status != OrchestrationTaskStatus.Active || expectedVersion != PlanVersion ||
-                !statuses.TryGetValue(actionId, out var state) || state != OrchestrationActionStatus.Ready)
+                !currentPlan.Contains(actionId) || !statuses.TryGetValue(actionId, out var state) || state != OrchestrationActionStatus.Ready)
                 return false;
             if (receipts.Values.Any(r => r.IdempotencyKey == actions[actionId].IdempotencyKey))
                 return false;
@@ -164,7 +183,7 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             if (result.PlanVersion != PlanVersion || Status != OrchestrationTaskStatus.Active ||
-                !actions.TryGetValue(result.ActionId, out var spec) ||
+                !currentPlan.Contains(result.ActionId) || !actions.TryGetValue(result.ActionId, out var spec) ||
                 !running.TryGetValue(result.ActionId, out var cts) || cts.IsCancellationRequested ||
                 statuses[result.ActionId] != OrchestrationActionStatus.Running ||
                 !StringComparer.Ordinal.Equals(result.IdempotencyKey, spec.IdempotencyKey))
@@ -186,7 +205,7 @@ internal sealed class ConversationOrchestrator
             statuses[result.ActionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("action-verified", result.ActionId);
             RefreshReady();
-            if (statuses.Values.All(x => x == OrchestrationActionStatus.Succeeded))
+            if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 Status = OrchestrationTaskStatus.Completed;
             return true;
         }
@@ -206,9 +225,10 @@ internal sealed class ConversationOrchestrator
                 pair.Value.Dispose();
                 running.Remove(pair.Key);
             }
-            foreach (string id in statuses.Keys.ToArray())
+            foreach (string id in currentPlan.ToArray())
                 if (statuses[id] is OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready or OrchestrationActionStatus.Running)
                     statuses[id] = OrchestrationActionStatus.Superseded;
+            currentPlan.Clear();
             Instruction = instruction.Trim();
             Status = OrchestrationTaskStatus.Active;
             AddEvent("instruction-revised", Instruction);
@@ -271,14 +291,15 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             var result = new List<string>();
-            var remaining = new HashSet<string>(actions.Keys, StringComparer.Ordinal);
+            var remaining = new HashSet<string>(currentPlan, StringComparer.Ordinal);
+            var completed = new HashSet<string>(actions.Keys.Where(id => !currentPlan.Contains(id) && statuses[id] == OrchestrationActionStatus.Succeeded), StringComparer.Ordinal);
             while (remaining.Count > 0)
             {
                 string[] ready = remaining.Where(id => actions[id].DependsOn.All(d => result.Contains(d, StringComparer.Ordinal)))
                     .OrderBy(id => id, StringComparer.Ordinal).ToArray();
                 if (ready.Length == 0) throw new InvalidOperationException("The action dependency graph contains a cycle or missing dependency.");
                 result.AddRange(ready);
-                foreach (string id in ready) remaining.Remove(id);
+                foreach (string id in ready) { remaining.Remove(id); completed.Add(id); }
             }
             return result;
         }
@@ -296,7 +317,7 @@ internal sealed class ConversationOrchestrator
     void RefreshReady()
     {
         if (Status != OrchestrationTaskStatus.Active) return;
-        foreach (string id in actions.Keys)
+        foreach (string id in currentPlan)
             if (statuses[id] == OrchestrationActionStatus.Pending &&
                 actions[id].DependsOn.All(d => statuses[d] == OrchestrationActionStatus.Succeeded))
                 statuses[id] = OrchestrationActionStatus.Ready;
