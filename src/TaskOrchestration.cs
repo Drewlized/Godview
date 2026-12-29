@@ -770,7 +770,7 @@ internal sealed class ConversationOrchestrator
             else statuses[actionId] = OrchestrationActionStatus.Superseded;
             AddEvent(isCurrent ? "blocked-action-reconciled-not-executed" :
                 "superseded-action-reconciled-not-executed", actionId + ":version:" + PlanVersion);
-            return true;
+            return CompleteIfCurrentPlanVerified("current plan verified after not-executed reconciliation");
         }
     }
 
@@ -803,19 +803,7 @@ internal sealed class ConversationOrchestrator
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("blocked-action-reconciled-verified", actionId);
             RefreshReady();
-            if (isCurrent && currentPlan.Count > 0 &&
-                currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded) &&
-                !journal.HasUnresolvedForTask(TaskId))
-            {
-                if (!PersistTerminal("Completed", "reconciled plan independently verified"))
-                {
-                    Status = OrchestrationTaskStatus.Paused;
-                    AddEvent("task-completion-persistence-failed", TaskId);
-                    return false;
-                }
-                Status = OrchestrationTaskStatus.Completed;
-            }
-            return true;
+            return CompleteIfCurrentPlanVerified("current plan verified after independent reconciliation");
         }
     }
 
@@ -904,6 +892,22 @@ internal sealed class ConversationOrchestrator
     void EnsureActive()
     {
         if (Status != OrchestrationTaskStatus.Active) throw new InvalidOperationException("The task is not active.");
+    }
+
+    bool CompleteIfCurrentPlanVerified(string detail)
+    {
+        if (currentPlan.Count == 0 ||
+            !currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded) ||
+            journal?.HasUnresolvedForTask(TaskId) == true)
+            return true;
+        if (!PersistTerminal("Completed", detail))
+        {
+            Status = OrchestrationTaskStatus.Paused;
+            AddEvent("task-completion-persistence-failed", TaskId);
+            return false;
+        }
+        Status = OrchestrationTaskStatus.Completed;
+        return true;
     }
 
     bool PersistTerminal(string terminalState, string detail)
