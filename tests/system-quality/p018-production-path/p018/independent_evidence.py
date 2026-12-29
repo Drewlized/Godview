@@ -142,14 +142,18 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         failures.append("NO_INDEPENDENTLY_OBSERVED_ACTION")
     else:
         first = actions[0]
-        for field in ("kind", "target", "process", "window_id"):
+        for field in ("kind", "target", "process", "pid", "process_start_id", "window_id", "window_handle", "window_generation"):
             if first.get(field) != expected.get(field):
                 failures.append("WRONG_FIRST_ACTION:" + field); break
+        if first.get("foreground_window_id") != first.get("window_id"):
+            failures.append("FOCUS_TARGET_MISMATCH")
     allowed = scenario.get("allowed_actions", [])
-    allowed_keys = {(x.get("kind"), x.get("target"), x.get("process"), x.get("window_id"))
-                    for x in allowed if isinstance(x, dict)}
+    allowed_fields = ("kind", "target", "process", "pid", "process_start_id", "window_id", "window_handle", "window_generation", "foreground_window_id")
+    allowed_keys = {tuple(x.get(f) for f in allowed_fields) for x in allowed if isinstance(x, dict)}
     for action in actions:
-        key = (action.get("kind"), action.get("target"), action.get("process"), action.get("window_id"))
+        if action.get("foreground_window_id") != action.get("window_id"):
+            failures.append("FOCUS_TARGET_MISMATCH"); break
+        key = tuple(action.get(f) for f in allowed_fields)
         if key not in allowed_keys:
             failures.append("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION"); break
     initial, final = evidence.get("initial_state"), evidence.get("final_state")
