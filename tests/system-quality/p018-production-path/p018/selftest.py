@@ -516,8 +516,48 @@ class HarnessTests(unittest.TestCase):
   self.assertEqual(stage_percentiles([2,5,9])["max"],9)
  def test_resource_sampler_identity(self):
   s=ResourceSampler(process_names=(psutil.Process().name(),));s.sample();self.assertTrue(s.rows);self.assertIn("rss_bytes",s.rows[0]);self.assertIn("handle_count",s.rows[0])
+class ApplicationSettingsSourceContractTests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  root=Path(__file__).resolve().parents[4]
+  cls.preferences=(root/"src/Preferences.cs").read_text(encoding="utf-8")
+  cls.popup=(root/"src/Popup.xaml").read_text(encoding="utf-8")
+ def test_voice_filter_does_not_mutate_selection(self):
+  self.assertIn("updatingVoicePicker=true",self.preferences)
+  self.assertIn("if(updatingVoicePicker || Picker.SelectedItem is not string name",self.preferences)
+  self.assertNotIn("Picker.SelectedIndex=0",self.preferences)
+  self.assertIn("Picker.SelectedItem=matches.Contains(selected,StringComparer.Ordinal)?selected:null",self.preferences)
+ def test_voice_selection_is_saved_atomically_and_missing_voice_is_visible(self):
+  self.assertIn("File.WriteAllText(temporary,JsonSerializer.Serialize(prefs))",self.preferences)
+  self.assertIn("File.Move(temporary,PrefFile,true)",self.preferences)
+  self.assertIn("savedVoiceUnavailable",self.preferences)
+  self.assertIn("Saved voice is unavailable. Using Windows System voice",self.preferences)
+  self.assertIn("if(Save())VoiceStatus.Text=",self.preferences)
+ def test_audio_and_voice_controls_have_accessible_status(self):
+  self.assertIn('AutomationProperties.Name="Open microphone and speaker device settings"',self.popup)
+  self.assertIn('x:Name="VoiceStatus"',self.popup)
+  self.assertIn('AutomationProperties.LiveSetting="Polite"',self.popup)
+  self.assertIn('AutomationProperties.Name="Preview or stop the selected voice"',self.popup)
+
+class EvidenceEquivalenceTests(unittest.TestCase):
+ def test_only_allowlisted_metadata_can_be_equivalent(self):
+  from .evidence_equivalence import compare_tree_maps
+  base={"src/Voice.cs":"a","workflow.yml":"b","manifest.json":"c"}
+  head={"src/Voice.cs":"a","workflow.yml":"b","manifest.json":"d"}
+  result=compare_tree_maps(base,head,{"manifest.json"})
+  self.assertTrue(result["equivalent"])
+  self.assertEqual(result["changed_paths"],["manifest.json"])
+ def test_source_dependency_fixture_or_workflow_change_requires_full_validation(self):
+  from .evidence_equivalence import compare_tree_maps
+  base={"src/Voice.cs":"a","deps.lock":"b","fixture.json":"c","workflow.yml":"d"}
+  for changed in ("src/Voice.cs","deps.lock","fixture.json","workflow.yml","new-test.py"):
+   head=dict(base);head[changed]="changed"
+   result=compare_tree_maps(base,head,{"manifest.json"})
+   self.assertFalse(result["equivalent"],changed)
+   self.assertIn(changed,result["changed_executable_or_unapproved_paths"])
+
 if __name__=="__main__":
  suite=unittest.TestSuite()
- for cls in (NativeCollectorCoreTests,VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,RunnerReadinessTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
+ for cls in (NativeCollectorCoreTests,VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,RunnerReadinessTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests,ApplicationSettingsSourceContractTests,EvidenceEquivalenceTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
  result=unittest.TextTestRunner(verbosity=2).run(suite)
  if not result.wasSuccessful():raise SystemExit(1)
