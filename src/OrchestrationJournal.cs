@@ -169,7 +169,7 @@ internal sealed class OrchestrationJournal : IDisposable
     /// <summary>
     /// Atomically rewrites the latest state for every idempotency key. An unresolved
     /// intent is retained; verified and not-executed fences are represented by a
-    /// synthetic intent+terminal pair carrying the original IntentSequence identity.
+    /// synthetic intent+terminal pair carrying the original attempt ID and intent identity.
     /// The exclusive lease is held across replacement and reopen.
     /// </summary>
     internal long Compact()
