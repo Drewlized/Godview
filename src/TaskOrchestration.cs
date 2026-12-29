@@ -467,7 +467,8 @@ internal sealed class ConversationOrchestrator
 
             foreach (var saved in snapshot.Actions)
             {
-                if (!Enum.TryParse<OrchestrationActionStatus>(saved.State, out var state)) return false;
+                if (!Enum.TryParse<OrchestrationActionStatus>(saved.State, out var state) ||
+                    !Enum.IsDefined(typeof(OrchestrationActionStatus), state)) return false;
                 if (state == OrchestrationActionStatus.Succeeded &&
                     saved.DependsOn.Any(dependency => !snapshotById.TryGetValue(dependency, out var prior) || prior.State != "Succeeded"))
                     return false;
@@ -514,6 +515,7 @@ internal sealed class ConversationOrchestrator
 
     internal bool ReconcileBlockedAsNotExecuted(string actionId, string independentEvidence)
     {
+        if (string.IsNullOrWhiteSpace(independentEvidence) || independentEvidence.Length > 4096) return false;
         lock (gate)
         {
             if (journal == null || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
@@ -530,7 +532,8 @@ internal sealed class ConversationOrchestrator
 
     internal bool ReconcileBlockedAsVerified(string actionId, string freshEvidence, string summary)
     {
-        if (string.IsNullOrWhiteSpace(freshEvidence) || freshEvidence.Length > 4096) return false;
+        if (string.IsNullOrWhiteSpace(freshEvidence) || freshEvidence.Length > 4096 ||
+            string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
             if (journal == null || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
