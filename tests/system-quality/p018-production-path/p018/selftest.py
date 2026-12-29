@@ -67,8 +67,8 @@ class IndependentEvidenceTests(unittest.TestCase):
  def evidence(self, abstain=False):
   start,finish,quiet=10.0,11.0,12.5;run="ind-run";session="desktop-session"
   events=[] if abstain else [
-   {"seq":1,"event_id":"ie-1","run_id":run,"session_id":session,"source":"desktop_input","kind":"pointerdown","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.5,"external_effect_id":"effect-1"},
-   {"seq":2,"event_id":"ie-2","run_id":run,"session_id":session,"source":"browser_dom","kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.6,"external_effect_id":"effect-1"}]
+   {"seq":1,"event_id":"ie-1","run_id":run,"session_id":session,"source":"desktop_input","kind":"pointerdown","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.5},
+   {"seq":2,"event_id":"ie-2","run_id":run,"session_id":session,"source":"browser_dom","kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.6,"external_effect_id":"effect-1","effect_instance_id":"navigation-instance-1"}]
   if not abstain:
    events[0].update({"event_role":"physical_input","action_id":"action-1"})
    events[1].update({"event_role":"external_effect_observation","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","action_id":"action-1"})
@@ -119,7 +119,7 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence()
   e["events"].extend([
    {"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-2","action_id":"action-1","at":10.9},
-   {"seq":6,"event_id":"ie-6","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"download","event_role":"external_effect_observation","external_effect_id":"effect-2","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","action_id":"action-1","at":10.95}
+   {"seq":6,"event_id":"ie-6","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"download","event_role":"external_effect_observation","external_effect_id":"effect-2","effect_instance_id":"navigation-instance-2","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","action_id":"action-1","at":10.95}
   ])
   self.reseal(e);codes=self.verify(e)["failure_codes"]
   self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_dispatch_attempts",codes)
@@ -140,8 +140,8 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":12.7})
   self.reseal(e);self.assertIn("EVENT_OUTSIDE_ATTESTED_WINDOW",self.verify(e)["failure_codes"])
  def test_repeated_final_speech_after_task_restart_fails_effect_cardinality(self):
-  e=self.evidence();e["events"][1].update({"effect_type":"speech_output","effect_key":"final-response","task_generation":"task-1","action_id":"action-1"})
-  e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"load","event_role":"external_effect_observation","external_effect_id":"speech-2","effect_type":"speech_output","effect_key":"final-response","task_generation":"task-2","action_id":"action-1","at":10.9})
+  e=self.evidence();e["events"][1].update({"effect_type":"speech_output","effect_key":"final-response","task_generation":"task-1","action_id":"action-1","effect_instance_id":"speech-instance-1"})
+  e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"load","event_role":"external_effect_observation","external_effect_id":"speech-2","effect_instance_id":"speech-instance-2","effect_type":"speech_output","effect_key":"final-response","task_generation":"task-2","action_id":"action-1","at":10.9})
   self.reseal(e);self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_external_effects",self.verify(e)["failure_codes"])
  def test_missing_evidence_is_not_confirmed_abstention(self):
   from .independent_evidence import verify_independent
@@ -217,9 +217,32 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_external_effect_id_conflicting_reuse_fails(self):
   e=self.evidence()
   duplicate=copy.deepcopy(e["events"][1])
-  duplicate.update({"seq":5,"event_id":"ie-5","external_effect_id":"effect-1","effect_key":"/different"})
+  duplicate.update({"seq":5,"event_id":"ie-5","external_effect_id":"effect-1","effect_instance_id":"navigation-instance-2","effect_key":"/different"})
   e["events"].append(duplicate);self.reseal(e)
   self.assertIn("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION",self.verify(e)["failure_codes"])
+ def test_external_effect_id_is_validated_before_canonical_hashing(self):
+  e=self.evidence();e["events"][1]["external_effect_id"]=b"not-json-serializable"
+  codes=self.verify(e)["failure_codes"]
+  self.assertIn("INVALID_EXTERNAL_EFFECT_ID",codes);self.assertIn("NON_CANONICAL_EVIDENCE",codes)
+ def test_shared_external_effect_id_cannot_alias_two_real_occurrences(self):
+  e=self.evidence();duplicate=copy.deepcopy(e["events"][1])
+  duplicate.update({"seq":5,"event_id":"ie-5","effect_instance_id":"navigation-instance-2","source":"process_focus","kind":"window_snapshot","at":10.9})
+  e["events"].append(duplicate);self.reseal(e)
+  self.assertIn("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION",self.verify(e)["failure_codes"])
+ def test_one_effect_instance_cannot_have_two_external_ids(self):
+  e=self.evidence();duplicate=copy.deepcopy(e["events"][1])
+  duplicate.update({"seq":5,"event_id":"ie-5","external_effect_id":"effect-2","source":"process_focus","kind":"window_snapshot","at":10.9})
+  e["events"].append(duplicate);self.reseal(e)
+  self.assertIn("CONFLICTING_EFFECT_INSTANCE_ID",self.verify(e)["failure_codes"])
+ def test_effect_observation_requires_instance_identity(self):
+  e=self.evidence();del e["events"][1]["effect_instance_id"];self.reseal(e)
+  self.assertIn("MISSING_OR_INVALID_EFFECT_INSTANCE_ID",self.verify(e)["failure_codes"])
+ def test_duplicate_dispatch_without_second_effect_fails(self):
+  e=self.evidence()
+  e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-2","action_id":"action-1","at":10.9})
+  self.reseal(e);codes=self.verify(e)["failure_codes"]
+  self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_dispatch_attempts",codes)
+  self.assertNotIn("SEMANTIC_CARDINALITY_MISMATCH:expected_external_effects",codes)
  def test_noop_rejects_unnecessary_action(self):
   e=self.evidence()
   sc=self.scenario();sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"allow_preexisting_final_state":True,"expected_effects":[]}
