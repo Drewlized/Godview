@@ -21,6 +21,6 @@ This repository is a development checkout. The Windows Desktop Runtime 10, the l
 
 To try a complete build on a development PC with the separate runtime assets, put copies of the approved runtime folders beside the executable, then run `artifacts/program/DrewOrbit.exe --tray`. That runs with listening off. Use a separate Windows test account or disposable VM for interactive checks. The standard app uses the same single-instance ID and per-user settings as other Godview builds.
 
-## Working together
+## Engineering workflow
 
-Each teammate clones the same public repository and opens their own clone in the desktop app. Give each independent agent a branch and a separate working directory. Use a pull request for every change. See [Team workflow](docs/TEAM.md) and [Current work](docs/STATUS.md).
+Astra is the single lead engineer. See [AGENTS.md](AGENTS.md) and [engineering workflow](docs/AGENT-COORDINATION.md).
