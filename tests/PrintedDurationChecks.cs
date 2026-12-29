@@ -259,6 +259,7 @@ internal static class PrintedDurationChecks
         readonly System.Collections.Generic.Dictionary<string,long> ticks=new(StringComparer.Ordinal);
         readonly System.Collections.Generic.Dictionary<string,long> publishedSequences=new(StringComparer.Ordinal);
         readonly System.Collections.Generic.Dictionary<string,(object Session,long Semantic,long Tick)> publishedSemantic=new(StringComparer.Ordinal);
+        readonly System.Collections.Generic.Dictionary<string,object> sessions=new(StringComparer.Ordinal);
         readonly object issuer=new();
         internal sealed class SemanticState {
             internal readonly byte[] Snapshot;
@@ -271,34 +272,50 @@ internal static class PrintedDurationChecks
         internal sealed class Stamp {
             internal readonly string Display;
             internal readonly long Authorization,Topology,Sequence,Tick;
+            internal readonly object? Session;
             private readonly object issuer;
             internal bool IssuedBy(object candidate)=>ReferenceEquals(issuer,candidate);
-            internal Stamp(object issuer,string display,long authorization,long topology,long sequence,long tick){
-                this.issuer=issuer;
+            internal Stamp(object issuer,string display,long authorization,long topology,long sequence,long tick,object? session){
+                this.issuer=issuer;Session=session;
                 Display=display;Authorization=authorization;Topology=topology;Sequence=sequence;Tick=tick;
             }
         }
-        internal Stamp? Admit(string display,long authorization,long topology,long sequence,long tick){
+        // Enrollment is a separate explicit boundary, not inferred from a successful frame.
+        // A replaced producer cannot re-enroll itself; old stamps fail even before a replacement publishes.
+        internal bool Enroll(string display,long authorization,long topology,object session){
             lock(gate){
-                if(topology!=this.topology || !scope.Allows(display,authorization) || sequence<=0 || tick<0 ||
+                if(topology!=this.topology || !scope.Allows(display,authorization))return false;
+                sessions[display]=session;sequences.Remove(display);ticks.Remove(display);publishedSequences.Remove(display);publishedSemantic.Remove(display);return true;
+            }
+        }
+        internal void Retire(string display,object session){
+            lock(gate){if(sessions.TryGetValue(display,out var current) && ReferenceEquals(current,session)){
+                // Keep a tombstone until scope changes so unbound stamps cannot take over a retired source.
+                sessions[display]=issuer;sequences.Remove(display);ticks.Remove(display);publishedSequences.Remove(display);publishedSemantic.Remove(display);
+            }}
+        }
+        bool SessionLocked(string display,object? session)=>sessions.TryGetValue(display,out var enrolled)?ReferenceEquals(enrolled,session):session==null;
+        internal Stamp? Admit(string display,long authorization,long topology,long sequence,long tick,object? session=null){
+            lock(gate){
+                if(topology!=this.topology || !scope.Allows(display,authorization) || !SessionLocked(display,session) || sequence<=0 || tick<0 ||
                     (sequences.TryGetValue(display,out var seen) && sequence<=seen) ||
                     (ticks.TryGetValue(display,out var priorTick) && tick<priorTick))return null;
                 sequences[display]=sequence;ticks[display]=tick;
-                return new Stamp(issuer,display,authorization,topology,sequence,tick);
+                return new Stamp(issuer,display,authorization,topology,sequence,tick,session);
             }
         }
-        internal bool AllowsSource(string display,long authorization,long topology){
-            lock(gate)return topology==this.topology && scope.Allows(display,authorization);
+        internal bool AllowsSource(string display,long authorization,long topology,object? session=null){
+            lock(gate)return topology==this.topology && scope.Allows(display,authorization) && SessionLocked(display,session);
         }
-        bool AuthorizedLocked(Stamp stamp)=>stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization);
+        bool AuthorizedLocked(Stamp stamp)=>stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization) && SessionLocked(stamp.Display,stamp.Session);
         internal bool Authorized(Stamp stamp){
             lock(gate)return AuthorizedLocked(stamp);
         }
         // Linearize only bounded managed publication/read operations with scope replacement.
         // No provider callback or native acquisition executes under this gate.
-        internal FrameSlots.Reader? PublishAuthorized(Stamp stamp,FrameSlots.Writer writer,object? session=null,SemanticState? semantic=null){
+        internal FrameSlots.Reader? PublishAuthorized(Stamp stamp,FrameSlots.Writer writer,object? session=null,SemanticState? semantic=null,System.Threading.CancellationToken cancel=default){
             lock(gate){
-                if(!AuthorizedLocked(stamp) || (publishedSequences.TryGetValue(stamp.Display,out var prior) && stamp.Sequence<=prior))return null;
+                if(cancel.IsCancellationRequested || !AuthorizedLocked(stamp) || !ReferenceEquals(stamp.Session,session) || (publishedSequences.TryGetValue(stamp.Display,out var prior) && stamp.Sequence<=prior))return null;
                 var reader=writer.Publish();
                 try{
                     // The bounded exact comparison and successful-publication metadata share the authority fence.
@@ -342,7 +359,7 @@ internal static class PrintedDurationChecks
         internal void Replace(MonitorScope next,long topology){
             lock(gate){
                 if(next.Generation<=scope.Generation || topology<this.topology)throw new InvalidOperationException("Obsolete authorization");
-                scope=next;this.topology=topology;sequences.Clear();ticks.Clear();publishedSequences.Clear();publishedSemantic.Clear();
+                scope=next;this.topology=topology;sequences.Clear();ticks.Clear();publishedSequences.Clear();publishedSemantic.Clear();sessions.Clear();
             }
         }
     }
@@ -381,19 +398,26 @@ internal static class PrintedDurationChecks
         bool busy;
         readonly object gate=new();
         bool closed;
+        readonly bool enrolled;
+        long recognitionConfiguration=1;
         internal AuthorizedSource(CaptureAuthority authority,string display,long authorization,long topology,FrameBudget budget,int bytes,bool exactSmallFrames=false){
-            if(exactSmallFrames && (bytes<=0 || bytes>64*1024))throw new ArgumentException("Exact semantic fixture size");
+            if(bytes<=0 || bytes>64*1024*1024 || (exactSmallFrames && bytes>64*1024))throw new ArgumentException("Invalid source fixture size");
             this.authority=authority;this.display=display;this.authorization=authorization;this.topology=topology;
             this.budget=budget;this.bytes=bytes;this.exactSmallFrames=exactSmallFrames;
+            enrolled=authority.Enroll(display,authorization,topology,this);
+        }
+        // A runtime owner must advance this epoch on model, layout, color, preprocessing, ROI or options changes.
+        internal void AdvanceRecognitionConfiguration(long revision){
+            lock(gate){if(closed || revision<=recognitionConfiguration)throw new InvalidOperationException("Obsolete recognition configuration");recognitionConfiguration=revision;}
         }
         internal sealed class Observation:IDisposable {
             readonly AuthorizedSource source;
             readonly CaptureAuthority.Stamp stamp;
             readonly FrameSlots.Reader reader;
-            readonly long semanticGeneration;
+            readonly long semanticGeneration,configuration;
             bool disposed;
-            internal Observation(AuthorizedSource source,CaptureAuthority.Stamp stamp,FrameSlots.Reader reader,long semanticGeneration){
-                this.source=source;this.stamp=stamp;this.reader=reader;this.semanticGeneration=semanticGeneration;
+            internal Observation(AuthorizedSource source,CaptureAuthority.Stamp stamp,FrameSlots.Reader reader,long semanticGeneration,long configuration){
+                this.source=source;this.stamp=stamp;this.reader=reader;this.semanticGeneration=semanticGeneration;this.configuration=configuration;
             }
             internal string Display=>stamp.Display;
             internal bool Authorized{get{lock(source.gate)return !disposed && !source.closed && source.authority.Authorized(stamp);}}
@@ -413,20 +437,22 @@ internal static class PrintedDurationChecks
             }
             // Revalidate late OCR/inference results independently; not an external dispatch permission.
             internal bool AcceptResult(long now,long maxAge,System.Threading.CancellationToken cancel){
-                lock(source.gate)return !disposed && !source.closed && source.authority.Useful(stamp,now,maxAge,cancel);
+                lock(source.gate)return !disposed && !source.closed && configuration==source.recognitionConfiguration && source.authority.Useful(stamp,now,maxAge,cancel);
             }
             // Exact-content semantic reuse is recognition-only. Strict publication freshness remains separate.
             internal bool AcceptSemanticResult(long now,long maxAge,System.Threading.CancellationToken cancel){
-                lock(source.gate)return !disposed && !source.closed && source.authority.SemanticUseful(stamp,source,semanticGeneration,now,maxAge,cancel);
+                lock(source.gate)return !disposed && !source.closed && configuration==source.recognitionConfiguration && source.authority.SemanticUseful(stamp,source,semanticGeneration,now,maxAge,cancel);
             }
             public void Dispose(){lock(source.gate){if(!disposed){disposed=true;reader.Dispose();}}}
         }
-        internal Observation? Capture(long sequence,long tick,FillFrame acquire){
+        internal Observation? Capture(long sequence,long tick,FillFrame acquire,System.Threading.CancellationToken cancel=default){
             CaptureAuthority.Stamp? stamp;
+            long configuration;
             FrameSlots.Writer? writer;
             lock(gate){
-                if(closed || busy || !authority.AllowsSource(display,authorization,topology))return null;
-                stamp=authority.Admit(display,authorization,topology,sequence,tick);
+                if(closed || !enrolled || busy || cancel.IsCancellationRequested || !authority.AllowsSource(display,authorization,topology,this))return null;
+                configuration=recognitionConfiguration;
+                stamp=authority.Admit(display,authorization,topology,sequence,tick,this);
                 if(stamp==null)return null;
                 if(pool==null){
                     try{
@@ -445,17 +471,17 @@ internal static class PrintedDurationChecks
             }
             try{
                 using(writer){
-                    if(!authority.Authorized(stamp))return null;
+                    if(cancel.IsCancellationRequested || !authority.Authorized(stamp))return null;
                     if(!writer.Fill(display,acquire))return null;
                     lock(gate){
-                        if(closed)return null;
-                        var published=authority.PublishAuthorized(stamp,writer,this,semantic);
-                        return published==null?null:new Observation(this,stamp,published,semantic?.Generation??0);
+                        if(closed || cancel.IsCancellationRequested || configuration!=recognitionConfiguration)return null;
+                        var published=authority.PublishAuthorized(stamp,writer,this,semantic,cancel);
+                        return published==null?null:new Observation(this,stamp,published,semantic?.Generation??0,configuration);
                     }
                 }
             }finally{lock(gate){busy=false;}}
         }
-        public void Dispose(){lock(gate){if(!closed){closed=true;pool?.Dispose();if(semantic!=null){Array.Clear(semantic.Snapshot);semantic=null;semanticLease?.Dispose();semanticLease=null;}}}}
+        public void Dispose(){lock(gate){if(!closed){closed=true;if(enrolled)authority.Retire(display,this);pool?.Dispose();if(semantic!=null){Array.Clear(semantic.Snapshot);semantic=null;semanticLease?.Dispose();semanticLease=null;}}}}
     }
     // Synthetic transfer planner: no native capture, CUDA loading or driver changes.
     internal enum PerceptionTransfer { CpuRegion, D3DLocal, CudaLocal, CrossAdapter }
@@ -1586,9 +1612,12 @@ void main(uint3 thread : SV_DispatchThreadID) {
         }
         var semanticAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A"),1);
         var semanticBudget=new FrameBudget(1024,0);
-        using(var oldSemantic=new AuthorizedSource(semanticAuthority,"A",1,1,semanticBudget,16,true))
-        using(var newSemantic=new AuthorizedSource(semanticAuthority,"A",1,1,semanticBudget,16,true)){
+        using(var oldSemantic=new AuthorizedSource(semanticAuthority,"A",1,1,semanticBudget,16,true)){
             using var oldContent=oldSemantic.Capture(1,1,(d,dst)=>{dst.Fill(7);return true;});
+            using var newSemantic=new AuthorizedSource(semanticAuthority,"A",1,1,semanticBudget,16,true);
+            check(oldContent!=null && !oldContent.Authorized && !oldContent.AcceptResult(1,10,default) &&
+                !oldContent.AcceptSemanticResult(1,10,default) && oldSemantic.Capture(2,2,(d,dst)=>throw new Exception("Obsolete session called"))==null,
+                "Replacement enrollment fences old session before any new publication");
             using var replacement=newSemantic.Capture(2,2,(d,dst)=>{dst.Fill(7);return true;});
             check(oldContent!=null && replacement!=null && !oldContent.AcceptSemanticResult(2,10,default) &&
                 replacement.AcceptSemanticResult(2,10,default),"Identical content from a different published session cannot reuse recognition");
@@ -1600,6 +1629,58 @@ void main(uint3 thread : SV_DispatchThreadID) {
             catch(InvalidOperationException){deniedAllocation=true;}
             check(deniedAllocation && deniedSemanticBudget.Used==(0L,0L),"Semantic snapshot plus pool admission failure rolls back");
         }
+
+        var generationAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A"),1);
+        var generationBudget=new FrameBudget(1024,0);
+        using(var generationSource=new AuthorizedSource(generationAuthority,"A",1,1,generationBudget,16,true)){
+            using var first=generationSource.Capture(1,1,(d,dst)=>{dst.Fill(7);return true;});
+            using(var different=generationSource.Capture(2,2,(d,dst)=>{dst.Fill(8);return true;})){
+                check(different!=null && first!=null && !first.AcceptSemanticResult(2,10,default),"Changed content invalidates pending old recognition");
+            }
+            using(var returned=generationSource.Capture(3,3,(d,dst)=>{dst.Fill(7);return true;})){
+                check(returned!=null && first!=null && !first.AcceptSemanticResult(3,10,default) &&
+                    returned.AcceptSemanticResult(3,10,default),"ABA content cannot revive obsolete recognition generation");
+                generationSource.AdvanceRecognitionConfiguration(2);
+                check(returned!=null && !returned.AcceptSemanticResult(3,10,default) && !returned.AcceptResult(3,10,default),
+                    "Recognition configuration evolution invalidates old result before publication");
+            }
+            using(var cts=new System.Threading.CancellationTokenSource()){
+                using var late=generationSource.Capture(4,4,(d,dst)=>{cts.Cancel();dst.Fill(9);return true;},cts.Token);
+                check(late==null,"Provider write after cancellation cannot publish");
+            }
+            using(var changedConfig=generationSource.Capture(5,5,(d,dst)=>{generationSource.AdvanceRecognitionConfiguration(3);dst.Fill(10);return true;})){
+                check(changedConfig==null,"Configuration change during provider fill prevents publication");
+            }
+            using var fresh=generationSource.Capture(long.MaxValue,6,(d,dst)=>{dst.Fill(7);return true;});
+            check(fresh!=null && fresh.AcceptSemanticResult(6,10,default) &&
+                generationSource.Capture(1,7,(d,dst)=>throw new Exception("Sequence rollover admitted"))==null,
+                "Sequence exhaustion requires new enrolled session; no rollover");
+        }
+        check(generationBudget.Used==(0L,0L),"Generation fixtures release logical ownership");
+        var replacementAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A"),1);
+        var replacementBudget=new FrameBudget(1024,0);
+        using(var oldProducer=new AuthorizedSource(replacementAuthority,"A",1,1,replacementBudget,16,true)){
+            using var retained=oldProducer.Capture(1,1,(d,dst)=>{dst.Fill(6);return true;});
+            var started=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resumeOld=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pendingOld=Task.Run(()=>oldProducer.Capture(2,2,(d,dst)=>{
+                started.SetResult(true);resumeOld.Task.GetAwaiter().GetResult();dst.Fill(7);return true;
+            }));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            using var newProducer=new AuthorizedSource(replacementAuthority,"A",1,1,replacementBudget,16,true);
+            try{
+                check(retained!=null && !retained.Authorized && replacementBudget.Used.Cpu>0,
+                    "Session replacement revokes old reader while resources remain charged");
+                using var latest=newProducer.Capture(1,3,(d,dst)=>{dst.Fill(6);return true;});
+                check(latest!=null && latest.AcceptSemanticResult(3,10,default),"New session starts its own sequence");
+                oldProducer.Dispose();
+                check(latest!=null && latest.AcceptResult(3,10,default),"Old retirement cannot revoke replacement source");
+            }finally{resumeOld.TrySetResult(true);}
+            using var late=await pendingOld.WaitAsync(TimeSpan.FromSeconds(5));
+            check(late==null && oldProducer.Capture(3,4,(d,dst)=>throw new Exception("Retired source restarted"))==null,
+                "Replaced blocked producer cannot publish or reacquire");
+        }
+        check(replacementBudget.Used==(0L,0L),"Replacement producer reservations retire after reader and writer return");
         var retirementAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A","B"],"A"),1);
         var retirementBudget=new FrameBudget(32,0);
         using(var denied=new AuthorizedSource(retirementAuthority,"B",1,1,retirementBudget,16)){
