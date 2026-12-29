@@ -130,7 +130,7 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_authenticated_independent_desktop_evidence_passes(self):
   self.assertTrue(self.verify(self.evidence())["passed"])
  def test_effect_requires_exact_durable_attempt_and_dispatch(self):
-  e=self.evidence();e["events"][1]["dispatch_id"]="other-dispatch";self.reseal(e)
+  e=self.evidence();e["events"][1]["native_entry_id"]="other-entry";self.reseal(e)
   self.assertIn("EFFECT_NOT_BOUND_TO_EXACT_NATIVE_ENTRY",self.verify(e)["failure_codes"])
  def test_effect_requires_actual_native_entry_and_return(self):
   e=self.evidence();e["events"]=[x for x in e["events"] if x.get("event_role")!="native_entry"];self.reseal(e)
@@ -173,7 +173,7 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_unauthorized_intermediate_action_fails(self):
   e=self.evidence();e["events"].append({"seq":3,"event_id":"ie-3","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"secret","process":"notepad.exe","pid":901,"process_start_id":"proc-901-start","window_id":"w2","window_handle":"0x200","window_generation":1,"foreground_window_id":"w2","at":10.8});self.reseal(e);self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
  def test_same_collector_repeated_effect_observation_deduplicates(self):
-  e=self.evidence();duplicate=copy.deepcopy(e["events"][1]);duplicate.update({"seq":5,"event_id":"ie-5","source":"process_focus","kind":"window_snapshot","at":10.9})
+  e=self.evidence();duplicate=copy.deepcopy(e["events"][1]);duplicate.update({"seq":7,"event_id":"ie-7","source":"process_focus","kind":"window_snapshot","at":10.9})
   e["events"].append(duplicate);self.reseal(e)
   self.assertTrue(self.verify(e)["passed"])
  def test_matching_ids_do_not_prove_cross_collector_physical_equivalence(self):

@@ -110,7 +110,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         for identity_field in ("dispatch_id", "native_entry_id", "native_return_id"):
             if identity_field in event and not _valid_effect_identity(event.get(identity_field)):
                 failures.append("INVALID_NATIVE_CAUSAL_ID:" + identity_field)
-        if event.get("event_role") in {"dispatch_attempt", "native_entry", "native_return", "external_effect_observation"}:
+        if isinstance(event.get("event_role"), str) and event.get("event_role") in {"dispatch_attempt", "native_entry", "native_return", "external_effect_observation"}:
             if not _valid_attempt_identity(event.get("attempt_identity")):
                 failures.append("MISSING_OR_INVALID_DURABLE_ATTEMPT_IDENTITY")
             if not _valid_journal_binding(event):
@@ -328,7 +328,9 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     dispatch_by_id = {x.get("dispatch_id"): x for x in dispatches if _valid_effect_identity(x.get("dispatch_id"))}
     returns_by_entry = {}
     for native_return in native_returns:
-        returns_by_entry.setdefault(native_return.get("native_entry_id"), []).append(native_return)
+        entry_reference = native_return.get("native_entry_id")
+        if _valid_effect_identity(entry_reference):
+            returns_by_entry.setdefault(entry_reference, []).append(native_return)
     if len(dispatch_by_id) != len(dispatches):
         failures.append("DUPLICATE_OR_INVALID_DISPATCH_ID")
     if len(entries_by_id) != len(native_entries):
@@ -342,7 +344,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             continue
         entry = matches[0]
         entry_id = entry.get("native_entry_id")
-        returns = returns_by_entry.get(entry_id, [])
+        returns = returns_by_entry.get(entry_id, []) if _valid_effect_identity(entry_id) else []
         if len(returns) != 1:
             failures.append("NATIVE_ENTRY_MUST_HAVE_EXACTLY_ONE_RETURN")
         binding = (attempt, dispatch.get("authorization_stamp_id"),
@@ -361,7 +363,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             if native_return.get("dispatch_id") != dispatch_id or _event_seq_key(native_return) <= _event_seq_key(entry):
                 failures.append("NATIVE_RETURN_NOT_AFTER_ENTRY")
         effects = [x for x in effect_observations if x.get("dispatch_id") == dispatch_id]
-        distinct_effect_ids = {x.get("external_effect_id") for x in effects}
+        distinct_effect_ids = {x.get("external_effect_id") for x in effects
+                               if _valid_effect_identity(x.get("external_effect_id"))}
         if len(distinct_effect_ids) != 1:
             failures.append("DISPATCH_MUST_HAVE_EXACTLY_ONE_CAUSAL_EFFECT")
         for effect in effects:

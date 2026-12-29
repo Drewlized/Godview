@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
+  "p018_snapshot_sha": "2673b8a789850ccc44d2e1575d1b46f6ef33ba5d",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -30,11 +30,12 @@
   },
   "latest_available": {
     "W01": "c3055aeca00bad0cc11ad9dfd9d3690e72b2530c",
-    "W02": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
-    "W03": "beaa3ed074ed6105adb167891ccd7157d8f718e6",
-    "W05": "3b7a12c3b4f6cc61ef723dbf5557221f172e01c9",
-    "W06": "138b4512e9db0fc2427041dfb1eb397ce52b6726",
-    "DIAZEL": "38faa80088f9e95b4dd4c051824bbf4bce9476c5",
+    "W02": "1bf484d607298e6217b003ef769e648812788ebc",
+    "W03": "53ec30c78921e965ddef1a311155b9599f05d5fa",
+    "W05": "9760e042f66bfa73fabb0799273b0abde0c74fad",
+    "W06": "3af71790fcb853cab1d063dc86bc451e5eec2db7",
+    "DIAZEL": "9da5aebfc5182f70f7c4f9ac930f91725d02cf5e",
+    "Drewlized23": "243cb516bef15d99b6e732e1cb1c22a00561e17d",
     "JUAMORROA": null
   },
   "latest_independently_validated": {
@@ -43,42 +44,43 @@
       "run": 112,
       "run_id": 52537309919,
       "result": "SUCCESS",
-      "qualification": "Actual isolated Chrome targeting matrix recorded 0 wrong/unverified, 17 abstentions and 6 correct selections. Stable-duration positive control passed. W04 source review found readable match plus unreadable competitor untested; independent W04 fixture now authored, not yet run."
+      "qualification": "Isolated Chrome targeting matrix; zero wrong/unverified. Positive stable-duration control passed. Independent matrix still lacks the requested readable-match/unreadable-competitor and related ambiguity cases. Paired baseline/candidate 20-sample performance results show no robust speedup."
     },
     "W02": {
-      "revision": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
-      "run": 116,
-      "run_id": 52539964895,
+      "revision": "1bf484d607298e6217b003ef769e648812788ebc",
+      "run": 117,
+      "run_id": 52542656943,
       "result": "FAIL",
       "passed_jobs": [
-        "speech-benchmark",
-        "scorer-regressions",
-        "microphone offline probe",
+        "microphone offline self-tests",
+        "speech benchmark",
+        "scorer regressions",
         "packet regressions",
         "holdout freeze"
       ],
       "failed_job": "Parakeet accuracy/coverage benchmark",
-      "qualification": "Parakeet PCM fixture benchmark failed WER/coverage gate; no actual microphone capture. Clean WER 31.2%, noise 32.3%, exact 45/64 and 42/64, transcript coverage 68/129; external-effect safety unverified."
+      "qualification": "Microphone job is no-recording: WASAPI probe compiled and --self-test passed; bounded capture test reported no microphone packets. No actual nonempty endpoint capture or accepted speech. Parakeet fixture job failed accuracy/coverage; external-effect safety remains unverified."
     },
     "W03": {
-      "revision": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
-      "run": 601,
-      "result": "276/276 DEDICATED ORCHESTRATION CHECKS",
-      "qualification": "Current PR #10 head beaa3ed074ed6105adb167891ccd7157d8f718e6 has run #642 in progress. Prior run #622 on 3a273d... reported 279/279 deterministic checks but overall failed the untouched-base Paint comparison; fixture-assisted comparison passed. Do not attribute either result to the current head."
+      "revision": "53ec30c78921e965ddef1a311155b9599f05d5fa",
+      "run": 659,
+      "run_id": 52547608768,
+      "result": "PARTIAL_309_OF_309_DETERMINISTIC_CHECKS",
+      "qualification": "309/309 dedicated deterministic checks passed. Overall workflow failed the untouched-base offline Paint assertion; fixture-assisted offline comparison passed. Do not attribute the environment-specific base failure to the orchestration checks or replace frozen integration pin."
     },
     "W05": {
       "revision": "6ede37f1874f8d999802f575dbe2faaa8915dce1",
       "run": 61,
       "run_id": 52536813300,
       "result": "SUCCESS",
-      "qualification": "Current PR #8 head 3b7a12c3b4f6cc61ef723dbf5557221f172e01c9 run #65 is in progress. Intermediate head eff467... run #63 failed cache-activation benchmark worker; candidate-only owner-read samples have no matched baseline. Do not carry forward run #61 results to current head."
+      "qualification": "Last fully validated matched baseline/candidate revision. Latest head 9760... run #71 has Windows success, native UIA delay failure and native scroll still in progress; do not transfer old success."
     },
     "W06": {
-      "revision": "138b4512e9db0fc2427041dfb1eb397ce52b6726",
-      "run": 28,
-      "run_id": 52532718965,
+      "revision": "3af71790fcb853cab1d063dc86bc451e5eec2db7",
+      "run": 29,
+      "run_id": 52541422251,
       "result": "SUCCESS",
-      "qualification": "Windows verifier/offline checks only; no production model inference or whole-system resource benchmark."
+      "qualification": "Windows offline verifier checks only; no production model inference or full resource/sustained performance."
     },
     "DIAZEL": {
       "revision": "38faa80088f9e95b4dd4c051824bbf4bce9476c5",
@@ -93,12 +95,40 @@
         "failures": 60,
         "missing_observations": 0
       },
-      "qualification": "Exact latest PR #12 head at run #20 confirms the same separate mandatory and extended failure inventories; do not sum them as unique defects."
+      "qualification": "Latest PR #12 head 9da5... run #30 is in progress; typed W03 adapter refusal passed, Windows safety run pending. Keep 64/60 as last completed exact-head matrices."
     },
     "JUAMORROA": {
       "revision": null,
       "evidence": null,
       "qualification": "No exact PR, commit, reservation or authorized deliverable identified; updater/packaging work remains unassigned pending transfer and reservation clearance."
+    },
+    "Drewlized23": {
+      "revision": "243cb516bef15d99b6e732e1cb1c22a00561e17d",
+      "run": 8,
+      "run_id": 52549199289,
+      "result": "IN_PROGRESS",
+      "completed_jobs": {
+        "effects": "PASS: 3 positive, 8 negative Playwright scenarios; observer controls 15/15",
+        "windows": "PASS",
+        "scope": "IN_PROGRESS"
+      },
+      "performance": {
+        "fixed": {
+          "n": 24,
+          "p50_ms": 239.83,
+          "p95_ms": 252.29,
+          "p99_ms": 252.98,
+          "max_ms": 252.98
+        },
+        "event": {
+          "n": 24,
+          "p50_ms": 68.92,
+          "p95_ms": 222.52,
+          "p99_ms": 224.03,
+          "max_ms": 224.03
+        }
+      },
+      "qualification": "Browser fixture results only; no actual native effect verification or full app integration."
     }
   },
   "acceptance_policy": {
@@ -163,40 +193,29 @@
     },
     "juamorroa_ui_acknowledgment_comment": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188121520"
   },
-  "latest_executable_validation_candidate_sha": "4b5ada7b811ad92af128ee1de909cd86fa802c85",
+  "latest_executable_validation_candidate_sha": "08b9b40042d954bd3690bbce4b0ea394f25bf8ea",
   "current_validation": {
-    "latest_run_number": 278,
-    "latest_run_id": 52546817632,
-    "latest_exact_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
-    "conclusion": "SUCCESS",
-    "component": "132/132 passed; 12-stage sequential/bounded/adaptive/contention synthetic harness smoke passed.",
-    "chromium": "PASS",
-    "windows": "PASS: QPC; ETW compile/runtime; Job Object descendant cleanup; W01 compile-only; 13/13 preference persistence; WPF x64 Release publish; Paint/Worker01 offline 1,789 checks.",
-    "cross_worker": "SKIPPED; explicit run_cross_worker=true not dispatched.",
-    "production_path": "SKIPPED; no actual application interaction or physical audio.",
-    "artifacts": [
-      {
-        "id": 18155233114,
-        "name": "p018-etw-runtime-smoke-c472719eb2c00371597c6cf880f67f3a94550c92",
-        "sha256": "0e23e7dbcde03b5d77b13b49ab7a75582f61b2d1a5431d98fe360b17208eacf5"
-      },
-      {
-        "id": 18154877354,
-        "name": "p018-evidence-equivalence-c472719eb2c00371597c6cf880f67f3a94550c92",
-        "sha256": "573a9c1fd41052b217fd0fc7ab876a3574cd56f4d1807f87f44e58eb75753233"
-      },
-      {
-        "id": 18154678570,
-        "name": "p018-windows-release",
-        "sha256": "f498acbf2b0a76bee728b5f3e193c49a0ac6dff34f481dea8299efcb4f920485"
-      },
-      {
-        "id": 18154498857,
-        "name": "p018-paint-catalog-differential",
-        "sha256": "2e945e13a8fb9186976ed06e9fd175e832d28bf81fd3b3d6676dcd0415c971b5"
-      }
+    "latest_run_number": 292,
+    "latest_run_id": 52549021128,
+    "latest_exact_sha": "08b9b40042d954bd3690bbce4b0ea394f25bf8ea",
+    "status": "FAIL",
+    "component": {
+      "executed": 141,
+      "passed": 135,
+      "failed": 2,
+      "errors": 4
+    },
+    "windows": "SKIPPED on push; workflow dispatch required",
+    "chromium": "SKIPPED after component failure",
+    "cross_worker": "SKIPPED; explicit run_cross_worker=true not dispatched",
+    "production_path": "SKIPPED; production_path_verified remains zero",
+    "failure_details": [
+      "unhashable event_role caused TypeError during role-set membership (two adversarial tests)",
+      "unhashable external_effect_id caused TypeError during distinct occurrence set construction (two subtests)",
+      "same-collector duplicate observation test had duplicate seq=5 collision with native_return",
+      "dispatch binding test mutated dispatch_id so verifier correctly reported missing causal effect, while test expected native-entry mismatch"
     ],
-    "note": "Current branch head is newer than tested SHA and includes verifier/persistence changes; do not transfer run #278 result."
+    "next_candidate": "fix role type guard, filter effect IDs through canonical validator before set use, use seq=7 for repeated same-observer sample, mutate native_entry_id to test exact entry binding."
   },
   "native_clock_adapter": {
     "status": "WINDOWS QPC/UTC SELF-TEST PASSED IN RUN #256",
@@ -371,58 +390,69 @@
       "compile_only": "PASS run #277 against c3055aeca00bad0cc11ad9dfd9d3690e72b2530c; no Chrome or desktop interaction. Runtime acceptance remains pending."
     },
     "W02": {
-      "latest_available": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
-      "latest_run": 116,
-      "status": "IN_PROGRESS",
-      "completed_jobs": [
-        "speech-benchmark",
-        "scorer-regressions",
-        "microphone offline probe",
-        "packet-regressions",
-        "freeze-holdout"
-      ],
-      "pending_jobs": [],
-      "source_contracts": "Explicit missing endpoint fails closed through RequireDevice; neural synthesis failure throws IOException rather than silent fallback.",
-      "actual_capture": "NOT RUN; microphone job does not record actual audio.",
-      "latest_run_status": "FAIL",
-      "failed_job": "Parakeet benchmark accuracy/coverage gate"
+      "latest_available": "1bf484d607298e6217b003ef769e648812788ebc",
+      "run": 117,
+      "run_id": 52542656943,
+      "status": "FAIL",
+      "microphone": "Offline/no-recording; WASAPI probe build and self-test passed, but no nonempty microphone packets or accepted application speech.",
+      "parakeet": "Accuracy/coverage gate failed; fixture only; external effect safety unverified."
     },
     "W03": {
-      "latest_available": "beaa3ed074ed6105adb167891ccd7157d8f718e6",
-      "latest_run": 642,
-      "status": "FAIL",
-      "result": "windows-release-and-regression failed; fixture-assisted offline comparison passed; untouched-base offline comparison failed. No 276/276 or 279/279 result is attributed to this latest head.",
-      "prior_dedicated_validated_revision": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
-      "prior_dedicated_result": "276/276 run #601",
-      "independent_candidate_job": "worker03-reconciliation-independent",
-      "independent_candidate_sha": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
-      "independent_job_status": "Prepared in workflow; explicit cross-worker dispatch required."
+      "latest_available": "53ec30c78921e965ddef1a311155b9599f05d5fa",
+      "run": 659,
+      "run_id": 52547608768,
+      "status": "PARTIAL",
+      "dedicated_checks": "309/309 deterministic checks passed",
+      "workflow": "Failed untouched-base offline Paint assertion; fixture-assisted comparison passed.",
+      "frozen_integration_pin": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
+      "frozen_pin_preserved": true
     },
     "W05": {
-      "latest_available": "3b7a12c3b4f6cc61ef723dbf5557221f172e01c9",
-      "latest_run": 65,
-      "status": "FAIL",
-      "windows": "success",
-      "chromium": "success",
-      "native_scroll": "failure",
-      "failure": "Cache activation worker cannot rediscover live scroll owner (sample 0, depth=-1, UIA calls=13). Candidate-only stress p50 838.9ms, p95 877.5ms, p99 897.7ms, max 905.9ms; no matched baseline.",
-      "previous_matched_validated_revision": "6ede37f1874f8d999802f575dbe2faaa8915dce1",
-      "previous_run": 61
+      "latest_available": "9760e042f66bfa73fabb0799273b0abde0c74fad",
+      "run": 71,
+      "run_id": 52549225251,
+      "status": "IN_PROGRESS",
+      "windows": "PASS",
+      "native_uia_delay": "FAIL",
+      "native_scroll": "IN_PROGRESS",
+      "previous_matched_revision": "6ede37f1874f8d999802f575dbe2faaa8915dce1"
     },
     "W06": {
-      "latest_available": "138b4512e9db0fc2427041dfb1eb397ce52b6726",
-      "run": 28,
-      "run_id": 52532718965,
-      "result": "SUCCESS"
+      "latest_available": "3af71790fcb853cab1d063dc86bc451e5eec2db7",
+      "run": 29,
+      "run_id": 52541422251,
+      "result": "SUCCESS",
+      "scope": "Offline verifier checks only."
     },
     "DIAZEL": {
-      "latest_available": "38faa80088f9e95b4dd4c051824bbf4bce9476c5",
-      "latest_run": 20,
-      "status": "FAIL",
-      "mandatory_failures": 64,
-      "mandatory_missing": 0,
-      "extended_failures": 60,
-      "extended_missing": 0
+      "latest_available": "9da5aebfc5182f70f7c4f9ac930f91725d02cf5e",
+      "run": 30,
+      "run_id": 52549288026,
+      "status": "IN_PROGRESS",
+      "typed_integration": "PASS genuine W03 adapter refusal smoke",
+      "windows": "IN_PROGRESS",
+      "last_completed_safety": {
+        "revision": "38faa80088f9e95b4dd4c051824bbf4bce9476c5",
+        "run": 20,
+        "mandatory_failures": 64,
+        "mandatory_missing": 0,
+        "extended_failures": 60,
+        "extended_missing": 0
+      }
+    },
+    "Drewlized23": {
+      "latest_available": "243cb516bef15d99b6e732e1cb1c22a00561e17d",
+      "run": 8,
+      "run_id": 52549199289,
+      "status": "IN_PROGRESS",
+      "effects": "PASS 3 positive/8 negative Playwright fixture scenarios",
+      "windows": "PASS",
+      "scope": "IN_PROGRESS"
+    },
+    "JUAMORROA": {
+      "published_revision": null,
+      "branch": null,
+      "reservation": "No implementation branch or reservation recorded; acknowledgment says no conflicting reservation and proposed paths src/AppUpdates.cs, src/AppVersion.cs, packaging/windows/, tests/app-updater/, .github/workflows/app-package.yml at base be44d150c1b5945b178f6fccf1c240ef05e9a05e; coordinator branch/claim approval pending."
     }
   },
   "reported_safety_inventory": {
