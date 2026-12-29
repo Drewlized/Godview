@@ -148,6 +148,9 @@ internal static class BrowserTargeting
             ("busca en Wikipedia océanos",false,"océanos"),
             ("search google for alpine lakes",true,null),
             ("search for alpine lakes in a new tab",true,null),
+            ("search for alpine lakes in the address bar",true,null),
+            ("search for history of Wikipedia articles",false,null),
+            ("search for alpine lakes on Wikipedia",false,"alpine lakes"),
             ("search for alpine lakes",false,null)
         }){
             string? actual=Desktop.WikiTerm(command,active);
@@ -162,7 +165,7 @@ internal static class BrowserTargeting
             ("https://en.wikipedia.org/w/index.php?search=C%2B%2B&search=other",false),
             ("https://en.wikipedia.org/other?search=C%2B%2B",false)
         })if(Desktop.WikiResult(origin,target,"C++")!=expected)throw new Exception("Wrong result "+target);
-        Console.WriteLine("PASS 15 routing and result controls");
+        Console.WriteLine("PASS 18 routing and result controls");
         string[] modes=["stable","fields","buttons","replace","duplicate-late","alter","cancel","redirect"];
         foreach (var screen in screens)
         foreach (string mode in modes)

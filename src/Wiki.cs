@@ -9,7 +9,7 @@ public static partial class Desktop{
         string q=Actions.CommandText(text);
         q=Regex.Replace(q,@"(?i)^could you (?=search wikipedia for )","");
         q=Regex.Replace(q,@"(?i)^busca en wikipedia (.+)$","search Wikipedia for $1");
-        if(!Regex.IsMatch(q,@"(?i)\bwikipedia\b") && !active)return null;
+        if(!active && !Regex.IsMatch(q,@"(?i)^(?:(?:on|in|using|inside|within) (?:the )?wikipedia\b|(?:search|look up|find|look for|search up) (?:on |in )?wikipedia\b)| (?:on|in|using) wikipedia$"))return null;
         var m=Regex.Match(q,@"(?i)^(?:(?:on|in|using|inside|within) (?:the )?wikipedia(?: tab| page)?[, ]+)?(?:search(?: for)?|look up|find|look for|search up)(?: (?:on |in )?wikipedia(?: for)?)?[, :]+(.+?)(?: (?:on|in|using) wikipedia)?$");
         if(!m.Success)return null;
         string term=m.Groups[1].Value.Trim();
@@ -19,8 +19,8 @@ public static partial class Desktop{
         if((term.StartsWith('“') && term.EndsWith('”') && term.Count(c=>c=='“'||c=='”')==2) ||
            (term.StartsWith('"') && term.EndsWith('"') && term.Count(c=>c=='"')==2))return term;
         if(Regex.IsMatch(term,@"(?i)^(?:the web|google|youtube|github|bing)(?: for |$)"))return null;
-        if(Regex.IsMatch(term,@"(?i)^(?:wikipedia|the web|google|youtube)$|\b(?:on|in|using) (?:google|youtube|github|the web|bing|my screen|my desktop)|\b(?:and then|then click|then open|new tab|instead of)\b"))return null;
-        return term.Length is >0 and <=150 && !term.Any(char.IsControl)?term:null;
+        if(Regex.IsMatch(term,@"(?i)^(?:wikipedia|the web|google|youtube)$|\b(?:on|in|using) (?:google|youtube|github|the web|bing|my screen|my desktop)|\b(?:and then|then click|then open|and open|actually|in the .{1,48} tab|address bar|new tab|instead of)\b"))return null;
+        return term;
     }
     static bool WikiUrl(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var u) &&
         u.Scheme=="https" && u.IsDefaultPort && u.UserInfo=="" &&
@@ -68,6 +68,7 @@ public static partial class Desktop{
         }
         var tabs=Strip(doc);
         if(tabs.Count(k=>k==key)!=1)return "I couldn't verify the Wikipedia tab strip.";
+        ct.ThrowIfCancellationRequested();
         if(!fixture)Focus(h);
         void CheckIdentity(AutomationElement live){
             ct.ThrowIfCancellationRequested();
@@ -120,6 +121,7 @@ public static partial class Desktop{
                 var settled=WikiDoc(h);
                 if(settled==null || !Automation.Compare(page,settled) || Val(settled)!=url)break;
                 CheckIdentity(settled);
+                ct.ThrowIfCancellationRequested();
                 return "Found "+term+" in the same Wikipedia tab.";
             }catch(ElementNotAvailableException){}
         }
