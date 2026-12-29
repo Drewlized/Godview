@@ -1,0 +1,48 @@
+using System;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace DrewOrbit;
+
+internal static class CardDurationEvidence
+{
+    internal const int Missing = -1, Conflict = -2;
+    // Preserve malformed and multiple markers as conflicts even on other cards.
+    static readonly Regex Marker = new(@"(?<![\d:])(?:[0-9]+\s*:\s*)+[0-9]+(?![\d:])");
+    static readonly Regex Valid = new(@"^(?:([0-9]{1,2}):)?([0-9]{1,2}):([0-5][0-9])$");
+
+    internal static int Read(string text)
+    {
+        var marker = Marker.Match(text);
+        if (!marker.Success) return Missing;
+        if (marker.NextMatch().Success) return Conflict;
+        var time = Valid.Match(Regex.Replace(marker.Value, @"\s+", ""));
+        if (!time.Success) return Conflict;
+        int minutes = int.Parse(time.Groups[2].Value);
+        bool hours = time.Groups[1].Success;
+        if (hours && minutes >= 60) return Conflict;
+        int seconds = (hours ? int.Parse(time.Groups[1].Value) * 3600 : 0)
+            + minutes * 60 + int.Parse(time.Groups[3].Value);
+        return seconds > 0 ? seconds : Conflict;
+    }
+
+    internal static int Combine(int previous, int next) =>
+        previous == Missing ? next : next == Missing || previous == next ? previous : Conflict;
+
+    internal static int Select(int[] labels, int[] printed, int requested, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (requested <= 0 || labels.Length is 0 or >12 || labels.Length != printed.Length)
+            return Conflict;
+        int selected = Missing;
+        for (int i = 0; i < printed.Length; i++)
+        {
+            if (printed[i] <= 0 || (labels[i] != Missing && labels[i] != printed[i]))
+                return Conflict;
+            if (printed[i] != requested) continue;
+            if (selected != Missing) return Conflict;
+            selected = i;
+        }
+        return selected;
+    }
+}
