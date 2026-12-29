@@ -667,6 +667,35 @@ try
     Check((bool)Call(resumedTask, "TryStart", retriedStart),
         "same idempotency key can be retried only after restart reconciliation");
     Call(reopenedRunningJournal, "Dispose");
+
+    string cancelledSnapshotJournalPath = snapshotPath + ".cancelled-journal";
+    var cancelledSnapshotJournal = New("OrchestrationJournal", cancelledSnapshotJournalPath);
+    var cancelledSnapshotTask = New("ConversationOrchestrator", "Do not send after stop", 128,
+        cancelledSnapshotJournal, "cancelled-snapshot-task", 1L);
+    Call(cancelledSnapshotTask, "AddPlan", Plan(Spec("send", "Mail", [], "cancelled-snapshot-key")));
+    object?[] cancelledSnapshotStart = ["send", 1L, null];
+    Check((bool)Call(cancelledSnapshotTask, "TryStart", cancelledSnapshotStart),
+        "cancelled snapshot fixture persists a write intent before stop");
+    Check((bool)Call(cancelledSnapshotTask, "Cancel", "User explicitly stopped the task"),
+        "explicit stop makes the in-flight task terminal before snapshot");
+    object cancelledSnapshot = Call(cancelledSnapshotTask, "CreateSnapshot");
+    Call(cancelledSnapshotJournal, "Dispose");
+    var reopenedCancelledSnapshotJournal = New("OrchestrationJournal", cancelledSnapshotJournalPath);
+    var restoredCancelledTask = New("ConversationOrchestrator", "Do not send after stop", 128,
+        reopenedCancelledSnapshotJournal, "cancelled-snapshot-task", 1L);
+    Call(restoredCancelledTask, "AddPlan", Plan(Spec("send", "Mail", [], "cancelled-snapshot-key")));
+    Check((bool)Call(restoredCancelledTask, "RestoreSnapshot", cancelledSnapshot,
+        new Dictionary<string, string>()) &&
+        Prop(restoredCancelledTask, "Status")!.ToString() == "Cancelled",
+        "restart preserves explicit cancellation even when the external effect remains uncertain");
+    Check(!(bool)Call(restoredCancelledTask, "Resume") &&
+          !(bool)Call(restoredCancelledTask, "ReconcileBlockedAsNotExecuted", "send",
+              "post-stop evidence"),
+        "a restored cancelled task cannot be resumed or converted into a retryable task");
+    object?[] cancelledRetryStart = ["send", 1L, null];
+    Check(!(bool)Call(restoredCancelledTask, "TryStart", cancelledRetryStart),
+        "cancelled task's unresolved idempotency key stays fenced after restart");
+    Call(reopenedCancelledSnapshotJournal, "Dispose");
 }
 finally
 {
