@@ -569,6 +569,55 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                     or pre.get("at") != initial_state.get("observed_at")
                     or post.get("at") != final_state.get("observed_at")):
                 failures.append("AUTHORIZED_NOOP_STATE_RECEIPT_MISMATCH")
+            expected_state = scenario.get("expected_final_state")
+            try:
+                expected_state_hash = hashlib.sha256(canonical_bytes(expected_state)).hexdigest()
+                pre_state_hash = hashlib.sha256(canonical_bytes(pre.get("value"))).hexdigest()
+                post_state_hash = hashlib.sha256(canonical_bytes(post.get("value"))).hexdigest()
+                state_identity = {
+                    "source": pre.get("source"), "observer_id": pre.get("observer_id"),
+                    "source_generation": pre.get("source_generation"),
+                    "process_start_id": pre.get("process_start_id"), "window_id": pre.get("window_id"),
+                    "window_generation": pre.get("window_generation"), "document_id": pre.get("document_id"),
+                    "document_revision": pre.get("document_revision")
+                }
+                state_identity_hash = hashlib.sha256(canonical_bytes(state_identity)).hexdigest()
+            except (TypeError, ValueError, OverflowError):
+                expected_state_hash = pre_state_hash = post_state_hash = state_identity_hash = ""
+                failures.append("AUTHORIZED_NOOP_STATE_NOT_CANONICAL")
+            for observation, digest in ((pre, pre_state_hash), (post, post_state_hash)):
+                if observation.get("state_sha256") != digest:
+                    failures.append("AUTHORIZED_NOOP_STATE_DIGEST_MISMATCH")
+            if (not isinstance(expected_state, (str, int, float, bool, dict, list))
+                    or expected_state_hash != pre_state_hash or expected_state_hash != post_state_hash):
+                failures.append("AUTHORIZED_NOOP_EXPECTED_STATE_DIGEST_MISMATCH")
+            if pre.get("source") == "browser_dom":
+                document_revision = pre.get("document_revision")
+                if not isinstance(document_revision, int) or isinstance(document_revision, bool) or document_revision < 1:
+                    failures.append("AUTHORIZED_NOOP_STATE_MISSING_DOCUMENT_REVISION")
+            pre_utc = pre.get("observed_at_utc_ms")
+            post_utc = post.get("observed_at_utc_ms")
+            if (not isinstance(pre_utc, int) or isinstance(pre_utc, bool) or pre_utc < 1
+                    or not isinstance(post_utc, int) or isinstance(post_utc, bool) or post_utc <= pre_utc):
+                failures.append("AUTHORIZED_NOOP_STATE_UTC_ORDER_INVALID")
+            if len(logical_actions) == 1:
+                logical = logical_actions[0]
+                claim_matches = (
+                    logical.get("evidence_receipt_id") == receipt_id
+                    and logical.get("pre_state_observation_id") == pre.get("event_id")
+                    and logical.get("post_state_observation_id") == post.get("event_id")
+                    and logical.get("observer_id") == collector_id
+                    and logical.get("state_identity_sha256") == state_identity_hash
+                    and logical.get("expected_state_sha256") == expected_state_hash
+                    and logical.get("pre_state_sha256") == pre_state_hash
+                    and logical.get("post_state_sha256") == post_state_hash
+                    and logical.get("pre_observed_at_utc_ms") == pre_utc
+                    and logical.get("post_observed_at_utc_ms") == post_utc
+                    and logical.get("outcome") == "already-satisfied"
+                    and logical.get("dispatch_phase") == "not-dispatched"
+                )
+                if not claim_matches:
+                    failures.append("AUTHORIZED_NOOP_CLAIM_BINDING_MISMATCH")
             if len(logical_actions) == 1:
                 pre_at, logical_at, post_at = pre.get("at"), logical.get("at"), post.get("at")
                 if (not (_event_seq_key(pre) < _event_seq_key(logical) < _event_seq_key(post))
