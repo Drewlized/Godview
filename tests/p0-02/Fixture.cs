@@ -201,6 +201,10 @@ class Voice
         Check(await v.Decode([1],default)=="Stop.","corroborated stop near-match");
         v.primary="stopp";v.verification="do not stop";
         Check(await v.Decode([1],default)=="stopp","negated verification cannot promote stop");
+        v.primary="Stop.";v.checks=0;
+        Check(await v.Decode(new float[Rate],default)=="" && v.checks==0,"default decoder rejects digital silence");
+        Check(ResolveControl("do not stop","Stop.")=="do not stop","control resolver preserves negation");
+        Check(ResolveControl("don't mute","Mute.")=="don't mute","control resolver preserves contraction");
         v.primary="do not close";
         v.checks=0;
         Check(await v.Decode([1],default)==v.primary && v.checks==0,"negation preserved in default route");
