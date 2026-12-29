@@ -278,6 +278,47 @@ internal static class PrintedDurationChecks
             public void Dispose(){lock(owner.gate){if(!live)return;live=false;owner.cpu-=c;owner.gpu-=g;}}
         }
     }
+    // Synthetic source-bound acquisition: callers cannot supply a separate frame stamp.
+    internal sealed class AuthorizedSource:IDisposable {
+        readonly CaptureAuthority authority;
+        readonly string display;
+        readonly long authorization,topology;
+        readonly FrameSlots pool;
+        readonly object gate=new();
+        bool closed;
+        internal AuthorizedSource(CaptureAuthority authority,string display,long authorization,long topology,FrameBudget budget,int bytes){
+            this.authority=authority;this.display=display;this.authorization=authorization;this.topology=topology;
+            pool=new FrameSlots(2,bytes,budget);
+        }
+        internal sealed class Observation:IDisposable {
+            readonly CaptureAuthority authority;
+            readonly CaptureAuthority.Stamp stamp;
+            readonly FrameSlots.Reader reader;
+            internal Observation(CaptureAuthority authority,CaptureAuthority.Stamp stamp,FrameSlots.Reader reader){
+                this.authority=authority;this.stamp=stamp;this.reader=reader;
+            }
+            internal string Display=>stamp.Display;
+            internal bool Authorized=>authority.Authorized(stamp);
+            internal byte Read(int offset){
+                if(!Authorized)throw new InvalidOperationException("Revoked observation");
+                return reader.Read(offset);
+            }
+            public void Dispose()=>reader.Dispose();
+        }
+        internal Observation? Capture(long sequence,long tick,Func<string,byte[]> acquire){
+            lock(gate){
+                if(closed)return null;
+                var stamp=authority.Admit(display,authorization,topology,sequence,tick);
+                if(stamp==null)return null;
+                using var writer=pool.Acquire();
+                if(writer==null || !authority.Authorized(stamp))return null;
+                writer.CopyFrom(acquire(display));
+                if(!authority.Authorized(stamp))return null;
+                return new Observation(authority,stamp,writer.Publish());
+            }
+        }
+        public void Dispose(){lock(gate){if(!closed){closed=true;pool.Dispose();}}}
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -651,6 +692,23 @@ internal static class PrintedDurationChecks
         bool exhaustedPool=false;
         try{using var impossible=new FrameSlots(3,32,physicalBudget);}catch(InvalidOperationException){exhaustedPool=true;}
         check(exhaustedPool && physicalBudget.Used==(0L,0L),"Frame pool rejects allocation before exceeding global budget");
+        var sourceAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A","B"],"A"),1);
+        var sourceBudget=new FrameBudget(64,0);
+        using(var allowedSource=new AuthorizedSource(sourceAuthority,"A",1,1,sourceBudget,16))
+        using(var excludedSource=new AuthorizedSource(sourceAuthority,"B",1,1,sourceBudget,16)){
+            int acquisitions=0;
+            byte[] AcquireFixture(string display){acquisitions++;return new byte[16];}
+            check(excludedSource.Capture(1,100,AcquireFixture)==null && acquisitions==0,"Excluded source never invokes acquisition");
+            using var ownedObservation=allowedSource.Capture(1,100,AcquireFixture);
+            check(ownedObservation!=null && ownedObservation.Display=="A" && acquisitions==1,"Source bound observation published");
+            using var revokedDuringCopy=allowedSource.Capture(2,101,d=>{
+                sourceAuthority.Replace(new MonitorScope(2,MonitorMode.Single,["B"],["A","B"],"B"),2);
+                return new byte[16];
+            });
+            check(revokedDuringCopy==null && ownedObservation!=null && !ownedObservation.Authorized,"Revocation during acquisition prevents publication");
+            check(allowedSource.Capture(3,102,AcquireFixture)==null && acquisitions==1,"Revoked source cannot acquire again");
+        }
+        check(sourceBudget.Used==(0L,0L),"Source frame ownership fully retired");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
