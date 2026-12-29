@@ -34,7 +34,7 @@ accounts. It reports each deterministic check and exits nonzero on failure.
 - Recovery policy distinguishes definitely-not-executed, possibly-executed, verified, failed and cancelled outcomes; uncertain writes reconcile instead of retrying. The journal permits a retry with the same idempotency key only after explicit independent evidence records the prior attempt as definitely not executed.
 - Cancellation callback exceptions cannot strand a correction, stop or takeover transition.
 - 2,048 generated concurrent start/complete/cancel sequences check one-dispatch and terminal-state invariants.
-- Optional journal binding on the orchestrator: flush intent before dispatch, append verification before issuing an in-memory receipt, restore verified checkpoints from earlier plan versions after restart, block duplicate keys across restart, hash readback evidence, and require reconciliation for unresolved intents.
+- Optional journal binding on the orchestrator: flush intent before dispatch, append verification before issuing an in-memory receipt, restore verified checkpoints from earlier plan versions only after a fresh matching readback, block duplicate keys across restart, hash readback evidence, and require reconciliation for unresolved intents.
 
 ## Deliberate limits
 
@@ -63,12 +63,12 @@ These references inform the design; no benchmark score or competitor performance
 |---|---|---|
 | P0 | Windows Release compile and execute all dedicated checks | Dedicated workflow is now active; validate its first run and fix any compile/runtime failures. |
 | P0 | Coordinator-approved live-pipeline adapter | The isolated core is not wired into `Live.cs`, `Streaming.cs` or other reserved paths. |
-| P1 | Persist the complete task/plan snapshot | The journal persists action intents and evidence digests, not the full instruction history or DAG. |
+| P1 | Persist the complete task/plan snapshot | The atomic snapshot store persists task identity/version, action DAG metadata, statuses and spec/evidence digests without raw instructions; adapters must rebuild the plan and compare spec hashes before recovery. |
 | P1 | Independent application readback contracts | The core accepts evidence supplied by an adapter; it cannot inspect the actual app itself. |
 | P1 | OS-level takeover detection and guaranteed input release | `YieldToUser` is ready for an adapter but is not connected to mouse/keyboard events. |
 | P1 | Per-app capability discovery and specialized executors | An isolated capability contract and dispatch gate now exist; no live app discovery or AppAgent exists here yet. |
 | P1 | Broader multilingual ellipsis, negation and correction fixtures | Current phrase seeds are deliberately narrow and do not replace a conversational language model. |
-| P1 | Signed receipts, journal integrity policy and compaction | The local journal uses a hash digest and write-through flush, has a 16 MiB hard limit and fails closed on malformed/truncated records; it is not a signed/tamper-evident receipt format and has no compaction policy. |
+| P1 | Signed receipts, journal integrity policy and compaction | The local journal uses a hash digest and write-through flush, has a 16 MiB hard limit and fails closed on malformed/truncated records; it is not a signed/tamper-evident receipt format and has no compaction policy. Task snapshots use schema version 1, a checksum, atomic same-directory replacement, a 1 MiB limit and an exclusive cross-process lock. |
 | P2 | Deterministic replay for validated workflows | Repeatable workflows should bypass unnecessary model calls only after held-out validation. |
 | P2 | WindowsWorld/OSWorld-style end-to-end evaluation | Unit state-machine checks do not measure cross-app task success, latency or wrong-side-effect rates. |
 
@@ -80,7 +80,7 @@ See [INTEGRATION.md](INTEGRATION.md) for the proposed visual, speech, action, ve
 
 ## Validation workflow
 
-The exclusive Windows workflow is `.github/workflows/p1-05-orchestration.yml`. It runs on subsequent P1-05 branch pushes, relevant pull-request changes and manual dispatch. It publishes Windows Release, runs this harness against the published assembly, runs the existing offline regression suite, writes JSON summaries and uploads logs/toolchain evidence. The harness now contains 88 deterministic assertions, includes 2,048 concurrent start/complete/cancel/correction/manual-takeover sequences, and reports p50/p95/p99 for a 1,024-sample reflection-harness lifecycle microbenchmark and checks one-dispatch and terminal-state invariants, plus contextual freshness, capability approval, retry-state classification, journal writer exclusion, explicit not-executed reconciliation before retry, bounded context candidate sets, untrusted transcript-origin rejection, stale-evidence retry blocking and fail-closed behavior for a truncated record.
+The exclusive Windows workflow is `.github/workflows/p1-05-orchestration.yml`. It runs on subsequent P1-05 branch pushes, relevant pull-request changes and manual dispatch. It publishes Windows Release, runs this harness against the published assembly, runs the existing offline regression suite, writes JSON summaries and uploads logs/toolchain evidence. The harness now contains 96 deterministic assertions, includes 2,048 concurrent start/complete/cancel/correction/manual-takeover sequences, and reports p50/p95/p99 for a 1,024-sample reflection-harness lifecycle microbenchmark and checks one-dispatch and terminal-state invariants, plus contextual freshness, capability approval, retry-state classification, journal writer exclusion, atomic snapshot replacement/checksum/schema/privacy/lock tests, explicit not-executed reconciliation before retry, bounded context candidate sets, untrusted transcript-origin rejection, stale-evidence retry blocking and fail-closed behavior for a truncated record.
 
 ## Architecture research refresh
 
