@@ -160,7 +160,7 @@ internal static class Program
                 first.Closing+=(_,args)=>{closeAttempts++;lastCloseCancelled=args.Cancel;closeAttempt.TrySetResult(args.Cancel);};
                 first.Closed+=(_,_)=>firstClosed.TrySetResult();
             });
-            Invoke(Root(first), "Quit Godview");
+            ui.Invoke(()=>first.Close());
             Wait(() => closeAttempt.Task.IsCompleted);
             if(!closeAttempt.Task.Result)throw new InvalidOperationException("The production close guard did not cancel a close after persistence failed.");
             if(firstClosed.Task.IsCompleted)throw new InvalidOperationException("The window closed despite a failed durable save.");
@@ -172,7 +172,7 @@ internal static class Program
         Invoke(Root(first), "Done");
         Wait(() => !OptionsVisible(first));
         if (ReadSpeaker(prefFile) != pendingChoice) throw new InvalidOperationException("Retry did not persist the latest voice choice.");
-        Invoke(Root(first),"Quit Godview");
+        ui.Invoke(()=>first.Close());
         Wait(()=>firstClosed.Task.IsCompleted);
         if(closeAttempts<2 || lastCloseCancelled)throw new InvalidOperationException("The window did not close after the saved preference could be written.");
 
