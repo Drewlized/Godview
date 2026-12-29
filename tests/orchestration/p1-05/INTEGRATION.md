@@ -27,7 +27,7 @@ The isolated gate is deliberately not a replacement for the speech owner's ASR, 
 
 ## Worker 05 — native actions and interruption
 
-1. Ask the orchestrator to start an action with the expected plan version.
+1. Ask the orchestrator to start an action with the expected plan version. The journal persists the action-specific write-ahead intent before the `Executing` lifecycle checkpoint; if the lifecycle append fails, the intent remains unresolved and no native-dispatch token is returned.
 2. Check the returned cancellation token immediately before each consequential native input.
 3. Stop and release held input when cancellation is observed.
 4. Return a structured `OrchestrationActionResult` with action ID, plan version, durable attempt ID (obtained from the orchestrator after start), idempotency key, outcome and an `OrchestrationEvidenceClaim`. The claim binds TaskId, ActionId, AttemptId, PlanVersion, IdempotencyKey, SpecSha256, Outcome, DispatchPhase, SourceId, ObservationId, ObservedAtUtcMilliseconds and EvidenceSha256. Journal construction requires an injected `IOrchestrationEvidenceVerifier`; the verifier must independently compare the claim with fresh native/application state and reject stale, reused, ambiguous or mismatched observations. A hash of caller-supplied text is not proof. Journal-bound completions and reconciliations without the exact attempt ID and matching claim are rejected; receipts preserve the attempt ID.
