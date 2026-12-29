@@ -105,6 +105,7 @@ def generate(root, control_suite=False):
 
 def score(cases, lines):
     results = {}
+    lengths = {}
     for line in lines:
         name, ms, text = line.split("\t", 2)
         if name in results:
@@ -112,6 +113,7 @@ def score(cases, lines):
         words = re.findall("[a-z0-9]+", text.lower())
         errors = distance(cases[name].split(), words)
         results[name] = (errors, int(ms))
+        lengths[name] = (len(cases[name].split()), len(words))
         print(name, ms, errors, text)
     if results.keys() != cases.keys():
         raise ValueError("Incomplete run")
@@ -122,6 +124,8 @@ def score(cases, lines):
         errors = sum(results[n][0] for n in group)
         count = sum(len(cases[n].split()) for n in group)
         exact = sum(results[n][0] == 0 for n in group)
+        excess = sum(max(0, lengths[n][1]-lengths[n][0]) for n in group)
+        print('noise' if noisy else 'clean', 'minimum inserted words', excess, 'overlong transcripts', sum(lengths[n][1]>lengths[n][0] for n in group))
         times = sorted(results[n][1] for n in group if n != cold)
         print("noise" if noisy else "clean", f"WER {errors}/{count} ({errors/count:.1%})",
               f"exact {exact}/{len(group)} median {statistics.median(times)} ms p95 {times[int(.95*len(times))]} ms")
