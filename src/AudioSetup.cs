@@ -498,7 +498,7 @@ public sealed class AudioSetup : Window
         clock.Interval=TimeSpan.FromSeconds(compareSpeech?5:10);
         try
         {
-            if(mic.Index<0 && mic.Id.Length!=0) return;
+            if(mic.Index<0 && mic.Id.Length!=0) { Notice("Saved microphone unavailable. Reconnect it or explicitly select another input.",true); return; }
             int index=RequireDevice(true,mic.Id);
             var source=capture=new WaveInEvent{DeviceNumber=index,WaveFormat=new WaveFormat(16000,16,1),
                 NumberOfBuffers=4,BufferMilliseconds=32};
@@ -520,8 +520,8 @@ public sealed class AudioSetup : Window
                 float amplitude=peak/32768f;
                 Dispatcher.BeginInvoke(()=>{if(capture==source){if(firstPacket<0)firstPacket=elapsed;Level(amplitude);}});
             };
-            source.RecordingStopped+=(_,_)=>Dispatcher.BeginInvoke(()=>{
-                if(capture==source) {StopMic(false);Notice("Microphone disconnected. Try another input.",true);}
+            source.RecordingStopped+=(_,e)=>Dispatcher.BeginInvoke(()=>{
+                if(capture==source) {StopMic(false);Notice(e.Exception==null?"Microphone disconnected. Reconnect the selected input.":MicFailure(e.Exception),true);}
             });
             captureTime.Restart();
             source.StartRecording();
@@ -530,8 +530,15 @@ public sealed class AudioSetup : Window
             if(testing){comparison.Text="Listening · "+Reference;return;}
             Notice(learning?"Describe your day in your normal voice. Keep speaking until the meter stops.":"Speak normally for 10 seconds. Input gain stays unchanged. No audio is saved.");
         }
-        catch{StopMic(false);Notice("Couldn’t open the mic. Check device access or try another input.",true);}
+        catch(Exception ex){StopMic(false);Notice(MicFailure(ex),true);}
     }
+    internal static string MicFailure(Exception error) => error switch
+    {
+        UnauthorizedAccessException => "Microphone access denied. Check Windows microphone privacy settings.",
+        NAudio.MmException native => $"Microphone driver error (0x{native.HResult:X8}). Check the selected input and format.",
+        IOException => "Microphone unavailable or changed. Reconnect the selected input.",
+        _ => $"Microphone initialization failed ({error.GetType().Name}). Check the selected input."
+    };
     void Level(float raw)
     {
         samples.Add(raw);
