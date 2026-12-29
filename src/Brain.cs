@@ -332,6 +332,14 @@ internal sealed class Brain : IDisposable
         }finally{if(adaptive)switching.Release();}
     }
 
+    internal static object BuildUserMessage(string prompt,string preferences,string? picture){
+        object content=preferences.Length==0?prompt:
+            $"Default style for this turn: {preferences}. An explicit preference in the current request takes priority. Earlier one-turn overrides have expired.\nCurrent request: {prompt}";
+        if(picture!=null)
+            content = new object[] { new { type="image_url",image_url=new { url="data:image/jpeg;base64,"+picture } }, new { type="text",text=prompt } };
+        return new {role="user",content};
+    }
+
     async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false)
     {
         var remote=Online;
@@ -360,12 +368,8 @@ internal sealed class Brain : IDisposable
             messages.Add(new { role="user", content=item.q });
             messages.Add(new { role="assistant", content=item.a });
         }
-        object content=preferences.Length==0?prompt:
-            $"Default style for this turn: {preferences}. An explicit preference in the current request takes priority. Earlier one-turn overrides have expired.\nCurrent request: {prompt}";
-        if(picture!=null)
-            content = new object[] { new { type="image_url",image_url=new { url="data:image/jpeg;base64,"+picture } }, new { type="text",text=prompt } };
-        messages.Add(new {role="user",content});
         if(send){
+            messages.Add(BuildUserMessage(prompt,preferences,picture));
             bool started=false;
             try{
                 var output=await remote!.Send(messages,planner!=null,planner!=null?null:s=>{started=true;Report(s);},token);
@@ -390,8 +394,11 @@ internal sealed class Brain : IDisposable
         }
         // A screen attachment can exceed a megabyte. Keep UTF-8 encoding and SSE
         // parsing off the render thread, and coalesce bursts of decoded tokens.
-        byte[] Serialize() => planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=1,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
-            JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=0,temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
+        byte[] Serialize(){
+            messages.Add(BuildUserMessage(prompt,preferences,picture));
+            return planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=1,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
+                JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=0,temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
+        }
         var payloadBuild=Stopwatch.StartNew();
         var payload=picture==null?Serialize():await Task.Run(Serialize,token);
         double payloadBuildMs=payloadBuild.Elapsed.TotalMilliseconds;

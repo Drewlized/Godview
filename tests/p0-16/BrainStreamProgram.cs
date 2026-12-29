@@ -8,6 +8,16 @@ using System.Text.Json;
 
 var passed=0;
 void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);Console.WriteLine("PASS "+name);passed++;}
+void SameUserMessage(string prompt,string preferences,string? picture,string name){
+    object actual=Brain.BuildUserMessage(prompt,preferences,picture);
+    object content=preferences.Length==0?prompt:$"Default style for this turn: {preferences}. An explicit preference in the current request takes priority. Earlier one-turn overrides have expired.\nCurrent request: {prompt}";
+    if(picture!=null)content=new object[]{new{type="image_url",image_url=new{url="data:image/jpeg;base64,"+picture}},new{type="text",text=prompt}};
+    object expected=new{role="user",content};
+    Check(JsonSerializer.SerializeToUtf8Bytes(actual).SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(expected)),name);
+}
+SameUserMessage("check this","",null,"plain text user-message serialization stays byte-identical");
+SameUserMessage("check this","briefly","", "style preference and empty-image serialization stays byte-identical");
+SameUserMessage("describe","briefly",new string('A',1_398_104),"large image data-URI serialization stays byte-identical");
 static HttpClient Client(Func<CancellationToken,Task<HttpResponseMessage>> make)=>new(new StubHandler(make)){BaseAddress=new Uri("http://127.0.0.1/")};
 const string complete="data: {\"choices\":[{\"delta\":{\"content\":\"hello world.\"},\"finish_reason\":\"stop\"}]}\n";
 Brain.CompletionTiming? result=null;
@@ -151,7 +161,7 @@ using(var client=Client(_=>{
     Check(independent=="hello world." && completeSample is {Outcome:"complete"} && threw && canceledSample is {Outcome:"caller cancellation"},"canceling one concurrent request does not cancel its sibling");
 }
 
-Console.WriteLine($"Verified {passed} Brain streaming timing checks.");
+Console.WriteLine($"Verified {passed} Brain message-serialization and streaming-timing checks.");
 
 var window=new BrainTimingWindow();
 for(int i=1;i<=20;i++)window.Add(i);
