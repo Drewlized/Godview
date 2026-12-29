@@ -1,0 +1,196 @@
+using DrewOrbit;
+using System.Diagnostics;
+using System.Security.Cryptography;
+
+var passed=0;
+void Check(bool condition,string name)
+{
+    if(!condition)throw new Exception("FAIL "+name);
+    Console.WriteLine("PASS "+name);
+    passed++;
+}
+
+var ct=CancellationToken.None;
+var fixturePath=Path.Combine(Path.GetTempPath(),"godview-p016-"+Guid.NewGuid().ToString("N")+".gguf");
+try{
+    const int mebibyte=1024*1024;
+    using(var output=new FileStream(fixturePath,FileMode.CreateNew,FileAccess.Write,FileShare.None,mebibyte,FileOptions.SequentialScan)){
+        output.Write("GGUF"u8);
+        var data=new byte[mebibyte];
+        new Random(16016).NextBytes(data);
+        for(int i=0;i<96;i++)output.Write(data);
+    }
+    string expectedHash;
+    using(var input=File.OpenRead(fixturePath))expectedHash=Convert.ToHexString(SHA256.HashData(input));
+    var bytes=new FileInfo(fixturePath).Length;
+    Check(ModelSafety.VerifyFile(fixturePath,expectedHash,ct),"production verifier accepts a complete synthetic GGUF with its expected digest");
+    Check(!ModelSafety.VerifyFile(fixturePath,new string('0',64),ct),"production verifier rejects a mismatched digest");
+    using(var pinned=ModelSafety.VerifyFileAndPin(fixturePath,expectedHash,ct)){
+        Check(pinned is not null,"pinned verifier returns a handle only after a complete digest match");
+        bool replacementBlocked=false;
+        try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);}catch(IOException){replacementBlocked=true;}
+        Check(replacementBlocked,"verified asset lease blocks write/replacement after hashing completes");
+    }
+    bool replacementReleased=false;
+    try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);replacementReleased=true;}catch(IOException){}
+    Check(replacementReleased,"disposing verified asset lease releases the update lock");
+    using(var canceledPinnedHash=new CancellationTokenSource()){
+        bool canceled=false;
+        try{using var lease=ModelSafety.VerifyFileAndPin(fixturePath,expectedHash,canceledPinnedHash.Token,n=>{if(n>=mebibyte)canceledPinnedHash.Cancel();});}catch(OperationCanceledException){canceled=true;}
+        bool releasedAfterCancellation=false;
+        try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);releasedAfterCancellation=true;}catch(IOException){}
+        Check(canceled&&releasedAfterCancellation,"canceled pinned verification releases its file handle");
+    }
+    using(var rejected=ModelSafety.VerifyFileAndPin(fixturePath,new string('0',64),ct))
+        Check(rejected is null,"pinned verifier never returns a lease for a mismatched digest");
+    var siblingPath=Path.Combine(Path.GetDirectoryName(fixturePath)!,"godview-p016-sibling-"+Guid.NewGuid().ToString("N")+".gguf");
+    try{
+        File.WriteAllBytes(siblingPath,"GGUF-sibling"u8.ToArray());
+        var names=new[]{Path.GetFileName(fixturePath),Path.GetFileName(siblingPath)};
+        var hashes=new Dictionary<string,string>{{names[0],expectedHash},{names[1],new string('0',64)}};
+        using var partial=await ModelSafety.VerifyFilesAndPin(names,Path.GetDirectoryName(fixturePath)!,hashes,ct);
+        bool verifiedSiblingReleased=false;try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);verifiedSiblingReleased=true;}catch(IOException){}
+        Check(partial is null&&verifiedSiblingReleased,"multi-asset pin failure releases already verified sibling handles");
+    }finally{if(File.Exists(siblingPath))File.Delete(siblingPath);}
+    var badHeaderPath=Path.Combine(Path.GetTempPath(),"godview-p016-bad-"+Guid.NewGuid().ToString("N")+".gguf");
+    try{
+        File.WriteAllBytes(badHeaderPath,"NOPE"u8.ToArray());
+        Check(!ModelSafety.VerifyFile(badHeaderPath,expectedHash,ct),"production verifier rejects a non-GGUF header");
+    }finally{if(File.Exists(badHeaderPath))File.Delete(badHeaderPath);}
+    var truncatedPath=Path.Combine(Path.GetTempPath(),"godview-p016-short-"+Guid.NewGuid().ToString("N")+".gguf");
+    try{
+        File.WriteAllBytes(truncatedPath,"GG"u8.ToArray());
+        Check(!ModelSafety.VerifyFile(truncatedPath,expectedHash,ct),"production verifier rejects a truncated GGUF header");
+    }finally{if(File.Exists(truncatedPath))File.Delete(truncatedPath);}
+    bool writeBlocked=false,attemptedWrite=false;
+    bool replacementGuarded=ModelSafety.VerifyFile(fixturePath,expectedHash,ct,_=>{
+        if(attemptedWrite)return;
+        attemptedWrite=true;
+        try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);}
+        catch(IOException){writeBlocked=true;}
+    });
+    Check(replacementGuarded && attemptedWrite && writeBlocked,"read-only verification handle blocks replacing file contents during hashing");
+    var concurrent=await Task.WhenAll(Enumerable.Range(0,4).Select(_=>Task.Run(()=>ModelSafety.VerifyFile(fixturePath,expectedHash,ct))));
+    Check(concurrent.All(x=>x),"concurrent independent verification calls preserve complete hash checks");
+    long progressed=0;
+    Check(ModelSafety.VerifyFile(fixturePath,expectedHash,ct,n=>Interlocked.Add(ref progressed,n)) && progressed==bytes,"progress reports every verified byte");
+    using(var canceledHash=new CancellationTokenSource()){
+        canceledHash.Cancel();
+        bool propagated=false;
+        try{ModelSafety.VerifyFile(fixturePath,expectedHash,canceledHash.Token);}catch(OperationCanceledException){propagated=true;}
+        Check(propagated,"file verifier honors cancellation before reading");
+    }
+    using(var canceledDuringHash=new CancellationTokenSource()){
+        bool propagated=false;
+        try{ModelSafety.VerifyFile(fixturePath,expectedHash,canceledDuringHash.Token,n=>{if(n>=mebibyte)canceledDuringHash.Cancel();});}
+        catch(OperationCanceledException){propagated=true;}
+        Check(propagated,"file verifier honors cancellation between read chunks");
+    }
+    // Warm the OS file cache, then compare the current 1 MiB verifier buffer
+    // with larger candidates. This is a local synthetic benchmark, not a model run.
+    _=ModelSafety.VerifyFile(fixturePath,expectedHash,ct);
+    var medians=new List<(int UserBuffer,int StreamBuffer,double Milliseconds,long Allocated)>();
+    foreach(int streamBuffer in new[]{mebibyte,1}){
+        foreach(int buffer in new[]{mebibyte,4*mebibyte,8*mebibyte}){
+            var samples=new double[3];
+            long allocated=0;
+            for(int i=0;i<samples.Length;i++){
+                long before=GC.GetAllocatedBytesForCurrentThread();
+                var timer=Stopwatch.StartNew();
+                bool valid=ModelSafety.VerifyFile(fixturePath,expectedHash,ct,bufferSize:buffer,streamBufferSize:streamBuffer);
+                timer.Stop();
+                if(!valid)throw new Exception("FAIL verifier rejected benchmark fixture");
+                samples[i]=timer.Elapsed.TotalMilliseconds;
+                allocated+=GC.GetAllocatedBytesForCurrentThread()-before;
+            }
+            Array.Sort(samples);
+            medians.Add((buffer,streamBuffer,samples[1],allocated/samples.Length));
+        }
+    }
+    double mib=bytes/(double)mebibyte;
+    foreach(var result in medians)
+        Console.WriteLine($"Warm synthetic hash: read={result.UserBuffer/mebibyte} MiB, FileStream={result.StreamBuffer} B, median={result.Milliseconds:F2} ms, throughput={mib*1000/Math.Max(0.001,result.Milliseconds):F1} MiB/s, allocated={result.Allocated/1024} KiB/run.");
+}finally{if(File.Exists(fixturePath))File.Delete(fixturePath);}
+
+var successful=await ModelSafety.VerifyAll([
+    _=>Task.FromResult(true),
+    _=>Task.FromResult(true)
+],ct);
+Check(successful,"all assets pass only when every complete verifier succeeds");
+
+var invalidObserved=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var canceledSibling=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+async Task<bool> WaitForCancellation(CancellationToken token)
+{
+    invalidObserved.TrySetResult();
+    try{
+        await Task.Delay(Timeout.Infinite,token);
+        return true;
+    }catch(OperationCanceledException){
+        canceledSibling.TrySetResult();
+        throw;
+    }
+}
+var invalid=await ModelSafety.VerifyAll([
+    async token=>{await invalidObserved.Task.WaitAsync(token);return false;},
+    WaitForCancellation
+],ct);
+Check(!invalid && canceledSibling.Task.IsCompleted,"invalid asset cancels sibling verification and returns failure");
+
+async Task<bool> SimulatedRead(CancellationToken token,Action chunk)
+{
+    for(int i=0;i<40;i++){
+        token.ThrowIfCancellationRequested();
+        await Task.Delay(4,token);
+        chunk();
+    }
+    return true;
+}
+var baselineChunks=0;
+var baselineTimer=Stopwatch.StartNew();
+await Task.WhenAll(
+    Task.Run(async()=>{await Task.Delay(80);return false;}),
+    SimulatedRead(ct,()=>Interlocked.Increment(ref baselineChunks))
+);
+baselineTimer.Stop();
+var fastFailChunks=0;
+var fastFailTimer=Stopwatch.StartNew();
+var fastFail=await ModelSafety.VerifyAll([
+    async token=>{await Task.Delay(80,token);return false;},
+    async token=>await SimulatedRead(token,()=>Interlocked.Increment(ref fastFailChunks))
+],ct);
+fastFailTimer.Stop();
+Check(!fastFail && fastFailChunks<baselineChunks,"failed verification avoids remaining synthetic 1 MiB read chunks");
+Console.WriteLine($"Synthetic read-work baseline: {baselineChunks} MiB-equivalent in {baselineTimer.ElapsedMilliseconds} ms; fail-fast: {fastFailChunks} MiB-equivalent in {fastFailTimer.ElapsedMilliseconds} ms. Not physical disk I/O.");
+
+using(var canceled=new CancellationTokenSource())
+{
+    canceled.CancelAfter(20);
+    bool propagated=false;
+    try{
+        await ModelSafety.VerifyAll([async token=>{await Task.Delay(Timeout.Infinite,token);return true;}],canceled.Token);
+    }catch(OperationCanceledException) when(canceled.IsCancellationRequested){propagated=true;}
+    Check(propagated,"caller cancellation remains distinguishable from integrity failure");
+}
+
+var exceptionSiblingCanceled=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+async Task<bool> WaitForExceptionCancellation(CancellationToken token)
+{
+    try{
+        await Task.Delay(Timeout.Infinite,token);
+        return true;
+    }catch(OperationCanceledException){
+        exceptionSiblingCanceled.TrySetResult();
+        throw;
+    }
+}
+bool originalExceptionPreserved=false;
+try{
+    await ModelSafety.VerifyAll([
+        _=>Task.FromException<bool>(new IOException("fixture failure")),
+        WaitForExceptionCancellation
+    ],ct);
+}catch(IOException e) when(e.Message=="fixture failure"){originalExceptionPreserved=true;}
+Check(originalExceptionPreserved && exceptionSiblingCanceled.Task.IsCompleted,"verification errors cancel sibling reads and retain the original error");
+
+Console.WriteLine($"Verified {passed} P0-16 checks.");
