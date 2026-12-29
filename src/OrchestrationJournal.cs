@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace DrewOrbit;
+
+internal sealed record OrchestrationJournalEntry(
+    long Sequence, string TaskId, long PlanVersion, string ActionId,
+    string IdempotencyKey, string Phase, string EvidenceSha256, long UtcMilliseconds);
+
+internal sealed record OrchestrationJournalSnapshot(
+    int IntentCount, int VerifiedCount, IReadOnlyList<string> NeedsReconciliation);
+
+/// <summary>
+/// Local write-ahead ledger. An intent is flushed before dispatch; an unresolved
+/// intent is never silently retried after restart. Evidence is stored as a digest.
+/// </summary>
+internal sealed class OrchestrationJournal : IDisposable
+{
+    readonly object gate = new();
+    readonly FileStream stream;
+    readonly Dictionary<string, OrchestrationJournalEntry> latest = new(StringComparer.Ordinal);
+    long sequence;
+    bool disposed;
+
+    internal OrchestrationJournal(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A local journal path is required.");
+        string full = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        if (File.Exists(full))
+        {
+            foreach (string line in File.ReadLines(full))
+            {
+                if (string.IsNullOrWhiteSpace(line)) throw new InvalidDataException("The orchestration journal contains an empty record.");
+                OrchestrationJournalEntry entry;
+                try { entry = JsonSerializer.Deserialize<OrchestrationJournalEntry>(line) ?? throw new InvalidDataException("Empty journal record."); }
+                catch (JsonException ex) { throw new InvalidDataException("The orchestration journal is corrupt; reconcile it before continuing.", ex); }
+                Apply(entry);
+            }
+        }
+        stream = new FileStream(full, FileMode.Append, FileAccess.Write, FileShare.Read,
+            4096, FileOptions.WriteThrough);
+    }
+
+    internal bool TryBegin(string taskId, long planVersion, string actionId, string idempotencyKey)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            Require(taskId, nameof(taskId)); Require(actionId, nameof(actionId)); Require(idempotencyKey, nameof(idempotencyKey));
+            if (latest.ContainsKey(idempotencyKey)) return false;
+            Append(taskId, planVersion, actionId, idempotencyKey, "intent", "");
+            return true;
+        }
+    }
+
+    internal void RecordVerified(string taskId, long planVersion, string actionId, string idempotencyKey, string evidence)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            Require(evidence, nameof(evidence));
+            if (!latest.TryGetValue(idempotencyKey, out var prior) ||
+                prior.Phase != "intent" || prior.TaskId != taskId ||
+                prior.ActionId != actionId || prior.PlanVersion != planVersion)
+                throw new InvalidOperationException("A matching write-ahead intent is required before recording verification.");
+            string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(evidence)));
+            Append(taskId, planVersion, actionId, idempotencyKey, "verified", digest);
+        }
+    }
+
+    internal OrchestrationJournalSnapshot Inspect()
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            var pending = latest.Values.Where(x => x.Phase == "intent")
+                .Select(x => x.IdempotencyKey).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            return new(latest.Count(x => x.Value.Phase == "intent") + latest.Count(x => x.Value.Phase == "verified"),
+                latest.Values.Count(x => x.Phase == "verified"), pending);
+        }
+    }
+
+    void Append(string taskId, long planVersion, string actionId, string key, string phase, string digest)
+    {
+        var entry = new OrchestrationJournalEntry(++sequence, taskId, planVersion, actionId,
+            key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
+        stream.Write(bytes);
+        stream.Flush(true);
+        Apply(entry);
+    }
+
+    void Apply(OrchestrationJournalEntry entry)
+    {
+        if (entry.Sequence != sequence + 1 || string.IsNullOrWhiteSpace(entry.IdempotencyKey) ||
+            entry.Phase is not ("intent" or "verified") ||
+            (entry.Phase == "verified" && string.IsNullOrWhiteSpace(entry.EvidenceSha256)))
+            throw new InvalidDataException("The orchestration journal sequence or record is invalid.");
+        if (entry.Phase == "intent")
+        {
+            if (latest.ContainsKey(entry.IdempotencyKey))
+                throw new InvalidDataException("The orchestration journal contains a duplicate intent.");
+        }
+        else if (!latest.TryGetValue(entry.IdempotencyKey, out var prior) ||
+                 prior.Phase != "intent" || prior.TaskId != entry.TaskId ||
+                 prior.ActionId != entry.ActionId || prior.PlanVersion != entry.PlanVersion)
+            throw new InvalidDataException("The orchestration journal contains an unmatched verification.");
+        latest[entry.IdempotencyKey] = entry;
+        sequence = entry.Sequence;
+    }
+
+    static void Require(string value, string name)
+    {
+        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("A non-empty value is required.", name);
+    }
+
+    void ThrowIfDisposed()
+    {
+        if (disposed) throw new ObjectDisposedException(nameof(OrchestrationJournal));
+    }
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            if (disposed) return;
+            disposed = true;
+            stream.Dispose();
+        }
+    }
+}
