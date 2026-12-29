@@ -583,14 +583,19 @@ try
         "compaction fixture starts the final verified attempt");
     Call(compactJournal, "RecordVerified", "compact-task", 3L, "write", "compact-key",
         "fresh independent readback confirms final state");
+    string originalAttemptId = (string)Prop(Call(compactJournal, "VerifiedCheckpoint",
+        "compact-task", "write", "compact-key")!, "AttemptId")!;
     Check((bool)Call(compactJournal, "TryBegin", "compact-task", 1L, "pending", "pending-key"),
         "compaction fixture retains a second unresolved external intent");
     long bytesReclaimed = (long)Call(compactJournal, "Compact");
     Check(bytesReclaimed > 0, "atomic journal compaction reclaims superseded lifecycle records");
     object compactState = Call(compactJournal, "Inspect");
+    string compactedAttemptId = (string)Prop(Call(compactJournal, "VerifiedCheckpoint",
+        "compact-task", "write", "compact-key")!, "AttemptId")!;
     Check((int)Prop(compactState, "VerifiedCount")! == 1 &&
-          Strings(Prop(compactState, "NeedsReconciliation")!).SequenceEqual(["pending-key"]),
-        "compaction preserves verified fences and unresolved intents");
+          Strings(Prop(compactState, "NeedsReconciliation")!).SequenceEqual(["pending-key"]) &&
+          compactedAttemptId == originalAttemptId,
+        "compaction preserves verified fences, unresolved intents and original attempt identity");
     Call(compactJournal, "Dispose");
     string orphanCompact = compactPath + ".compact.interrupted.tmp";
     File.WriteAllText(orphanCompact, "partial compaction output");
