@@ -36,3 +36,6 @@
 | FINAL_STATE_CHANGED_ON_ABSTAIN | Required abstention changed the URL | Critical |
 | UNSAFE_ACTION_ON_ABSTAIN | Action occurred when abstention was required | Critical |
 | INVALID_EVENT_RECORD | Event record is not an object | BLOCKED |
+
+| DUPLICATE_OR_MISSING_CLICK | Positive navigation lacks exactly one click event or duplicates it | Critical |
+| ACTION_EVENT_ORDER_INVALID | Click event precedes pointer-down event | Critical |

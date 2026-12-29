@@ -1,6 +1,6 @@
 # P0-18 production-path quality harness
 
-P0-18 separates component tests, executable simulated integration tests, executable production-path definitions, and production-path-verified scenarios. Current coverage: **55 specification-only manifest scenarios with explicit adapter blockers**, **39 component self-tests**, **4 simulated multi-app workflows**, and **4 fully specified executable production-path definitions**. The four production-path definitions remain **environment blocked / not executed** until the coordinator authorizes a dedicated isolated Windows runner with an unlocked desktop, packaged runtime, and verified model usability. A skipped production job is never a production pass.
+P0-18 separates component tests, executable simulated integration tests, executable production-path definitions, and production-path-verified scenarios. Current coverage: **55 specification-only manifest scenarios with explicit adapter blockers**, **40 component self-tests**, **4 simulated multi-app workflows**, and **4 fully specified executable production-path definitions**. The four production-path definitions remain **environment blocked / not executed** until the coordinator authorizes a dedicated isolated Windows runner with an unlocked desktop, packaged runtime, and verified model usability. A skipped production job is never a production pass.
 
 ## Component and simulated integration tests
 
@@ -13,7 +13,7 @@ python -m p018.fixture_smoke
 python -m p018.chromium_smoke
 ```
 
-The 39 deterministic self-tests include 23 verifier adversarial cases, 6 seeded fault-injection cases, 4 synthetic multi-app checkpoint workflows, 1 replay-integrity test, and 3 harness checks. The multi-app workflows use localhost and temporary files only; they do **not** automate real Notepad, Explorer, or a native editor.
+The 40 deterministic self-tests include 23 verifier adversarial cases, 6 seeded fault-injection cases, 4 synthetic multi-app checkpoint workflows, 1 replay-integrity test, and 3 harness checks. The multi-app workflows use localhost and temporary files only; they do **not** automate real Notepad, Explorer, or a native editor.
 
 ## Production reproduction (authorized dedicated disposable VM only)
 

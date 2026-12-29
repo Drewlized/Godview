@@ -26,7 +26,7 @@
 ## Evidence status
 
 - CI #28 on previous P0-18 head `641098205f87e24956f707ad40a2fddbcee9e917`: component, Windows Release/offline and Chromium fixture jobs succeeded; production-path job skipped. https://github.com/Drewlized/Godview/actions/runs/52508212797
-- New verifier/fault/multi-app/replay changes require fresh CI. Local deterministic selftest: 39 passed; localhost fixture smoke: 1 passed; compileall passed. Local Hypothesis package and Chromium browser binary are unavailable; do not claim those local checks passed.
+- New verifier/fault/multi-app/replay changes require fresh CI. Local deterministic selftest: 40 passed; localhost fixture smoke: 1 passed; compileall passed. Local Hypothesis package and Chromium browser binary are unavailable; do not claim those local checks passed.
 - No production-path UIA, native Windows multi-app, microphone, GPU/inference performance, or overnight soak run has executed.
 - GPU/VRAM unavailable is not zero.
 - Confirmed production defects against Workers 01/02/03/05/06: none. Keep suspected interface gaps separate from confirmed defects.
