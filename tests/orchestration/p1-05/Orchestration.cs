@@ -182,6 +182,7 @@ try
     Call(journal, "TryBegin", "task-a", 1L, "save-b", "save-b-once");
 
     var journalTask = New("ConversationOrchestrator", "Journal-bound task", 128, journal);
+    string journalTaskId = (string)Prop(journalTask, "TaskId")!;
     Call(journalTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once")));
     long journalVersion = (long)Prop(journalTask, "PlanVersion")!;
     object?[] journalStart = ["bound", journalVersion, null];
@@ -199,6 +200,15 @@ try
           "unresolved intent is not blindly replayed after restart");
     Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "bound", "bound-once"),
           "verified action remains idempotent after restart");
+    var recoveredTask = New("ConversationOrchestrator", "Recovered task", 128, reopened, journalTaskId);
+    Call(recoveredTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once"), Spec("save-b", "Excel", [], "save-b-once")));
+    Check((bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 1L),
+          "verified checkpoint restores into the matching stable task");
+    Check(!(bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "save-b", 1L),
+          "unresolved write is not restored as completed");
+    object?[] unresolvedStart = ["save-b", 1L, null];
+    Check(!(bool)Call(recoveredTask, "TryStart", unresolvedStart),
+          "unresolved write stays fenced pending independent reconciliation");
     Call(reopened, "Dispose");
 }
 finally
