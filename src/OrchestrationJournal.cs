@@ -177,13 +177,31 @@ internal sealed class OrchestrationJournal : IDisposable
             // The journal itself serializes potentially effectful attempts per task;
             // callers cannot bypass the orchestrator's task-wide unresolved fence.
             if (latest.Values.Any(entry => entry.TaskId == taskId &&
-                entry.Phase is "intent" or "uncertain"))
+                entry.Phase is "intent" or "possible-effect" or "uncertain"))
                 return false;
             if (latest.TryGetValue(idempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId ||
                  prior.PlanVersion >= planVersion || prior.SpecSha256 != specSha256))
                 return false;
             Append(taskId, planVersion, actionId, idempotencyKey, specSha256, "intent", "", "");
+            return true;
+        }
+    }
+
+    internal bool RecordPossibleEffect(OrchestrationAttemptIdentity attempt)
+    {
+        EnsureWriterOwnership();
+        if (attempt == null || !attempt.IsValid) return false;
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            if (!latest.TryGetValue(attempt.IdempotencyKey, out var prior) ||
+                prior.Phase != "intent" || prior.TaskId != attempt.TaskId ||
+                prior.ActionId != attempt.ActionId || prior.PlanVersion != attempt.PlanVersion ||
+                prior.AttemptId != attempt.AttemptId || prior.SpecSha256 != attempt.SpecSha256)
+                return false;
+            Append(attempt.TaskId, attempt.PlanVersion, attempt.ActionId,
+                attempt.IdempotencyKey, attempt.SpecSha256, "possible-effect", "", "");
             return true;
         }
     }
@@ -195,7 +213,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
-                prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "uncertain") ||
+                prior.Phase is not ("intent" or "possible-effect") || !ClaimMatchesIntent(claim, prior, "uncertain") ||
                 !VerifyEvidence(claim))
                 return false;
             Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
@@ -211,7 +229,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
-                prior.Phase is not ("intent" or "uncertain") || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
+                prior.Phase is not ("intent" or "possible-effect" or "uncertain") || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
                 !VerifyEvidence(claim))
                 throw new InvalidOperationException("Fresh independently verified evidence for the exact active attempt is required.");
             Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
@@ -226,7 +244,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
-                prior.Phase is not ("intent" or "uncertain") || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
+                prior.Phase is not ("intent" or "possible-effect" or "uncertain") || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
                 !VerifyEvidence(claim))
                 return false;
             Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
@@ -242,7 +260,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
-                prior.Phase is not ("intent" or "uncertain") || !ClaimMatchesIntent(claim, prior, "proven-not-executed") ||
+                prior.Phase is not ("intent" or "possible-effect" or "uncertain") || !ClaimMatchesIntent(claim, prior, "proven-not-executed") ||
                 claim.DispatchPhase is not ("pre-dispatch-guard" or "independent-readback") ||
                 !VerifyEvidence(claim))
                 return false;
@@ -362,7 +380,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                (entry.Phase is "intent" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
+                (entry.Phase is "intent" or "possible-effect" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.AttemptId : null;
         }
     }
@@ -372,7 +390,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            return latest.TryGetValue(idempotencyKey, out var entry) && (entry.Phase is "intent" or "uncertain")
+            return latest.TryGetValue(idempotencyKey, out var entry) && (entry.Phase is "intent" or "possible-effect" or "uncertain")
                 ? entry.PlanVersion : null;
         }
     }
@@ -382,7 +400,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            return latest.TryGetValue(idempotencyKey, out var entry) && (entry.Phase is "intent" or "uncertain")
+            return latest.TryGetValue(idempotencyKey, out var entry) && (entry.Phase is "intent" or "possible-effect" or "uncertain")
                 ? entry.SpecSha256 : null;
         }
     }
@@ -393,7 +411,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                (entry.Phase is "intent" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
+                (entry.Phase is "intent" or "possible-effect" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.IntentSequence : null;
         }
     }
@@ -404,7 +422,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                (entry.Phase is "intent" or "uncertain") ? entry.AttemptId : null;
+                (entry.Phase is "intent" or "possible-effect" or "uncertain") ? entry.AttemptId : null;
         }
     }
 
@@ -414,7 +432,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                (entry.Phase is "intent" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
+                (entry.Phase is "intent" or "possible-effect" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.PlanVersion : null;
         }
     }
@@ -425,7 +443,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                (entry.Phase is "intent" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
+                (entry.Phase is "intent" or "possible-effect" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.SpecSha256 : null;
         }
     }
@@ -720,7 +738,7 @@ internal sealed class OrchestrationJournal : IDisposable
             !entry.AttemptId.All(Uri.IsHexDigit) || string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) || entry.ActionId.Length > 128 ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.IdempotencyKey.Length > 256 || entry.UtcMilliseconds < 1 ||
-            entry.Phase is not ("intent" or "uncertain" or "verified" or "not-executed" or
+            entry.Phase is not ("intent" or "possible-effect" or "uncertain" or "verified" or "not-executed" or
                 "task-state" or "task-cancelled" or "task-completed" or "task-failed" or "compaction-anchor") ||
             entry.PreviousHash != lastHash || !IsDigest(entry.RecordHash) ||
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(entry.RecordHash),
@@ -729,11 +747,11 @@ internal sealed class OrchestrationJournal : IDisposable
             isCompactionAnchor && entry.SpecSha256 != "" ||
             !entry.Phase.StartsWith("task-", StringComparison.Ordinal) && !isCompactionAnchor && !IsDigest(entry.SpecSha256) ||
             (entry.Phase is "uncertain" or "verified" or "not-executed") && !IsDigest(entry.EvidenceBindingSha256) ||
-            (entry.Phase is "intent" or "task-state" or "task-cancelled" or "task-completed" or "task-failed" or "compaction-anchor") &&
+            (entry.Phase is "intent" or "possible-effect" or "task-state" or "task-cancelled" or "task-completed" or "task-failed" or "compaction-anchor") &&
                 entry.EvidenceBindingSha256 != "" ||
             (entry.Phase is "uncertain" or "verified" or "not-executed" or "task-state" or "task-cancelled" or "task-completed" or "task-failed" or "compaction-anchor") &&
                 !IsDigest(entry.EvidenceSha256) ||
-            entry.Phase == "intent" && (entry.EvidenceSha256 != "" || entry.EvidenceBindingSha256 != ""))
+            entry.Phase is "intent" or "possible-effect" && (entry.EvidenceSha256 != "" || entry.EvidenceBindingSha256 != ""))
             throw new InvalidDataException("The orchestration journal schema, sequence, checksum or hash chain is invalid.");
 
         if (isCompactionAnchor)
@@ -790,8 +808,9 @@ internal sealed class OrchestrationJournal : IDisposable
                 throw new InvalidDataException("The orchestration journal contains an unreconciled duplicate intent.");
         }
         else if (!latest.TryGetValue(entry.IdempotencyKey, out var previous) ||
-                 (entry.Phase == "uncertain" ? previous.Phase != "intent" :
-                     previous.Phase is not ("intent" or "uncertain")) ||
+                 (entry.Phase == "possible-effect" ? previous.Phase != "intent" :
+                     entry.Phase == "uncertain" ? previous.Phase is not ("intent" or "possible-effect") :
+                     previous.Phase is not ("intent" or "possible-effect" or "uncertain")) ||
                  previous.TaskId != entry.TaskId ||
                  previous.ActionId != entry.ActionId || previous.PlanVersion != entry.PlanVersion ||
                  previous.IntentSequence != entry.IntentSequence ||
@@ -858,7 +877,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     bool ClaimMatchesIntent(OrchestrationEvidenceClaim claim, OrchestrationJournalEntry prior, string outcome)
     {
-        if (claim == null || prior.Phase is not ("intent" or "uncertain") || claim.TaskId != prior.TaskId || claim.ActionId != prior.ActionId ||
+        if (claim == null || prior.Phase is not ("intent" or "possible-effect" or "uncertain") || claim.TaskId != prior.TaskId || claim.ActionId != prior.ActionId ||
             claim.AttemptId != prior.AttemptId || claim.PlanVersion != prior.PlanVersion ||
             claim.SpecSha256 != prior.SpecSha256 || claim.IdempotencyKey != prior.IdempotencyKey ||
             claim.Outcome != outcome ||
