@@ -552,7 +552,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                         or observation.get("window_generation") < 1):
                     failures.append("AUTHORIZED_NOOP_STATE_MISSING_PROCESS_WINDOW_IDENTITY")
             identity_fields = ("source", "observer_id", "source_generation", "process_start_id",
-                               "window_id", "window_generation", "document_id")
+                               "window_id", "window_generation", "document_id", "document_revision")
             if any(pre.get(field) != post.get(field) for field in identity_fields):
                 failures.append("AUTHORIZED_NOOP_STATE_IDENTITY_CHANGED")
             if pre.get("source") == "browser_dom" and not _valid_effect_identity(pre.get("document_id")):
