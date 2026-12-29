@@ -2,11 +2,11 @@
 <meta charset="utf-8">
 <title>Printed duration regression</title>
 <style>body{font:18px system-ui;margin:40px}a{display:inline-block;margin:10px}canvas{display:block}</style>
-<!-- Serve on localhost in a disposable browser. Request "play the video that is 3 minutes 15 seconds".
-     Set a debugger breakpoint immediately before TaskCheckpoint in the visual card route.
+<!-- Serve on localhost in a disposable browser. Select a mode, arm the timer and immediately request "Play the 3:15 video".
+     Set a debugger breakpoint at the final TaskCheckpoint before ActivateCard in VisualCards.cs.
      Confirm printed is 0. Use a remote debugger to avoid changing focus. Allow the timer to fire while paused, then resume.
      Stable should record Alpine lake. All other cases must leave the activation count at zero.
-     Repeat with 7:42 for the second card in stable and swap. Reload to reset. -->
+     Repeat with "Play the 7:42 video" for the second card in stable and swap. Reload to reset. -->
 <h1>Printed duration regression</h1>
 <select id="mode">
 <option>stable</option><option>swap</option><option>duplicate</option><option>missing</option>
