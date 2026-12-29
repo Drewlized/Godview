@@ -161,6 +161,9 @@ jobs:
       - name: Verify run-scoped Chromium action ledger and independent verifier
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.chromium_smoke
+      - name: Verify duplicate tabs, redirects, stale document and pre-dispatch cancellation
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.tab_navigation_smoke
 
   worker02-heldout:
     runs-on: ubuntu-24.04
