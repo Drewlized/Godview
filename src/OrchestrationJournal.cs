@@ -10,7 +10,7 @@ namespace DrewOrbit;
 
 internal sealed record OrchestrationJournalEntry(
     int SchemaVersion, long Sequence, long IntentSequence, string AttemptId, string TaskId, long PlanVersion,
-    string ActionId, string IdempotencyKey, string Phase, string EvidenceSha256,
+    string ActionId, string IdempotencyKey, string SpecSha256, string Phase, string EvidenceSha256,
     long UtcMilliseconds, string PreviousHash, string RecordHash);
 
 internal sealed record OrchestrationJournalSnapshot(
@@ -76,13 +76,18 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
-    internal bool TryBegin(string taskId, long planVersion, string actionId, string idempotencyKey)
+    internal bool TryBegin(string taskId, long planVersion, string actionId, string idempotencyKey) =>
+        TryBegin(taskId, planVersion, actionId, idempotencyKey, "");
+
+    internal bool TryBegin(string taskId, long planVersion, string actionId, string idempotencyKey, string specSha256)
     {
         lock (gate)
         {
             ThrowIfDisposed();
             Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128); Require(idempotencyKey, nameof(idempotencyKey), 256);
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
+            if (specSha256 != "" && !IsDigest(specSha256))
+                throw new ArgumentException("A valid action specification digest is required.", nameof(specSha256));
             if (idempotencyKey.StartsWith("$task:", StringComparison.Ordinal) ||
                 latest.TryGetValue("$task:" + taskId, out var terminalTask) &&
                 terminalTask.Phase.StartsWith("task-", StringComparison.Ordinal))
@@ -109,7 +114,7 @@ internal sealed class OrchestrationJournal : IDisposable
                 prior.ActionId != actionId || prior.PlanVersion != planVersion)
                 throw new InvalidOperationException("A matching write-ahead intent is required before recording verification.");
             string digest = Digest(Encoding.UTF8.GetBytes(evidence));
-            Append(taskId, planVersion, actionId, idempotencyKey, "verified", digest);
+            Append(taskId, planVersion, actionId, idempotencyKey, prior.SpecSha256, "verified", digest);
         }
     }
 
@@ -124,7 +129,7 @@ internal sealed class OrchestrationJournal : IDisposable
                 prior.TaskId != taskId || prior.ActionId != actionId)
                 return false;
             string digest = Digest(Encoding.UTF8.GetBytes(independentEvidence));
-            Append(taskId, prior.PlanVersion, actionId, idempotencyKey, "verified", digest);
+            Append(taskId, prior.PlanVersion, actionId, idempotencyKey, prior.SpecSha256, "verified", digest);
             return true;
         }
     }
@@ -140,7 +145,7 @@ internal sealed class OrchestrationJournal : IDisposable
                 prior.TaskId != taskId || prior.ActionId != actionId)
                 return false;
             string digest = Digest(Encoding.UTF8.GetBytes(independentEvidence));
-            Append(taskId, prior.PlanVersion, actionId, idempotencyKey, "not-executed", digest);
+            Append(taskId, prior.PlanVersion, actionId, idempotencyKey, prior.SpecSha256, "not-executed", digest);
             return true;
         }
     }
@@ -243,21 +248,21 @@ internal sealed class OrchestrationJournal : IDisposable
             if (prior.Phase.StartsWith("task-", StringComparison.Ordinal))
             {
                 var terminal = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId,
-                    prior.TaskId, prior.PlanVersion, "$task", prior.IdempotencyKey, prior.Phase,
+                    prior.TaskId, prior.PlanVersion, "$task", prior.IdempotencyKey, "", prior.Phase,
                     prior.EvidenceSha256, prior.UtcMilliseconds, previousHash);
                 compacted.Add(terminal);
                 previousHash = terminal.RecordHash;
                 continue;
             }
             var intent = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId, prior.TaskId,
-                prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, "intent", "",
+                prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, prior.SpecSha256, "intent", "",
                 prior.UtcMilliseconds, previousHash);
             compacted.Add(intent);
             previousHash = intent.RecordHash;
             if (prior.Phase != "intent")
             {
                 var terminal = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId, prior.TaskId,
-                    prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, prior.Phase,
+                    prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, prior.SpecSha256, prior.Phase,
                     prior.EvidenceSha256, prior.UtcMilliseconds, previousHash);
                 compacted.Add(terminal);
                 previousHash = terminal.RecordHash;
@@ -325,7 +330,7 @@ internal sealed class OrchestrationJournal : IDisposable
                     throw new IOException("The orchestration journal reached its 16 MiB safety limit after compaction.");
                 entry = CreateEntry(sequence + 1, entry.IntentSequence, entry.AttemptId,
                     entry.TaskId, entry.PlanVersion, entry.ActionId, entry.IdempotencyKey,
-                    entry.Phase, entry.EvidenceSha256, entry.UtcMilliseconds, lastHash);
+                    entry.SpecSha256, entry.Phase, entry.EvidenceSha256, entry.UtcMilliseconds, lastHash);
                 bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
             }
             stream!.Write(bytes);
@@ -342,12 +347,13 @@ internal sealed class OrchestrationJournal : IDisposable
         Apply(entry);
     }
 
-    void Append(string taskId, long planVersion, string actionId, string key, string phase, string digest)
+    void Append(string taskId, long planVersion, string actionId, string key,
+        string specSha256, string phase, string digest)
     {
         long intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
         string attemptId = phase == "intent" ? Guid.NewGuid().ToString("N") : latest[key].AttemptId;
         var entry = CreateEntry(sequence + 1, intentSequence, attemptId, taskId, planVersion,
-            actionId, key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
+            actionId, key, specSha256, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
         WriteEntry(entry);
     }
 
@@ -356,7 +362,7 @@ internal sealed class OrchestrationJournal : IDisposable
         string digest, long utcMilliseconds, string previousHash)
     {
         var entry = new OrchestrationJournalEntry(CurrentSchemaVersion, recordSequence,
-            intentSequence, attemptId, taskId, planVersion, actionId, key, phase, digest,
+            intentSequence, attemptId, taskId, planVersion, actionId, key, specSha256, phase, digest,
             utcMilliseconds, previousHash, "");
         return entry with { RecordHash = HashEntry(entry) };
     }
@@ -374,7 +380,10 @@ internal sealed class OrchestrationJournal : IDisposable
             entry.PreviousHash != lastHash || !IsDigest(entry.RecordHash) ||
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(entry.RecordHash),
                 Convert.FromHexString(HashEntry(entry))) ||
-            (entry.Phase is "verified" or "not-executed") &&
+            entry.Phase.StartsWith("task-", StringComparison.Ordinal) && entry.SpecSha256 != "" ||
+            !entry.Phase.StartsWith("task-", StringComparison.Ordinal) &&
+                entry.SpecSha256 != "" && !IsDigest(entry.SpecSha256) ||
+            (entry.Phase is "verified" or "not-executed" or "task-cancelled" or "task-completed" or "task-failed") &&
                 !IsDigest(entry.EvidenceSha256) ||
             entry.Phase == "intent" && entry.EvidenceSha256 != "")
             throw new InvalidDataException("The orchestration journal schema, sequence, checksum or hash chain is invalid.");
@@ -391,14 +400,14 @@ internal sealed class OrchestrationJournal : IDisposable
             if (latest.TryGetValue(entry.IdempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != entry.TaskId ||
                  prior.ActionId != entry.ActionId || prior.PlanVersion >= entry.PlanVersion ||
-                 prior.AttemptId == entry.AttemptId))
+                 prior.AttemptId == entry.AttemptId || prior.SpecSha256 != entry.SpecSha256))
                 throw new InvalidDataException("The orchestration journal contains an unreconciled duplicate intent.");
         }
         else if (!latest.TryGetValue(entry.IdempotencyKey, out var previous) ||
                  previous.Phase != "intent" || previous.TaskId != entry.TaskId ||
                  previous.ActionId != entry.ActionId || previous.PlanVersion != entry.PlanVersion ||
                  previous.IntentSequence != entry.IntentSequence ||
-                 previous.AttemptId != entry.AttemptId)
+                 previous.AttemptId != entry.AttemptId || previous.SpecSha256 != entry.SpecSha256)
             throw new InvalidDataException("The orchestration journal contains an unmatched verification or reconciliation.");
 
         latest[entry.IdempotencyKey] = entry;
