@@ -120,7 +120,8 @@ internal static class BrowserScopeChecks
             string html = "<meta charset=utf-8><title>Scope "+path+"</title><style>body{margin:28px;font:18px system-ui} input{width:220px}a{display:block;padding:18px}</style>"+body+
                 "<script>document.addEventListener('focusin',e=>navigator.sendBeacon('/focus?q='+e.target.tagName));"+
                 "document.addEventListener('submit',e=>navigator.sendBeacon('/submit?q='+encodeURIComponent(new FormData(e.target).get('q'))));"+
-                "document.addEventListener('input',e=>navigator.sendBeacon('/typed?q='+encodeURIComponent(e.target.value)));</script>";
+                "document.addEventListener('input',e=>navigator.sendBeacon('/typed?q='+encodeURIComponent(e.target.value)));"+
+                (path.StartsWith("/wp-") ? "document.addEventListener('input',e=>navigator.sendBeacon('/entry?q='+encodeURIComponent(e.target.value)),true);" : "")+"</script>";
             var bytes = Encoding.UTF8.GetBytes(html);
             c.Response.ContentType="text/html; charset=utf-8";
             c.Response.ContentLength64=bytes.Length;
@@ -167,12 +168,14 @@ internal static class BrowserScopeChecks
             finally { Desktop.WikiProbe.AfterValidation=null; }
             Thread.Sleep(400);
             var after=Desktop.ScopeState(h);
-            int writes=hits.Count(e=>e.Path=="/typed");
+            int writes=hits.Count(e=>e.Path=="/entry");
             int submits=hits.Count(e=>e.Path=="/submit");
             int answers=hits.Count(e=>e.Path=="/answer");
             bool same=after.Tab==before.Tab && Tabs(h)==1;
             bool success=result.StartsWith("Found ");
-            bool exact=hits.Where(e=>e.Path is "/typed" or "/submit" or "/answer" or "/wrong").All(e=>e.Value==term);
+            bool exact=hits.Where(e=>e.Path is "/entry" or "/submit" or "/answer" or "/wrong").All(e=>e.Value==term)
+                && hits.Count(e=>e.Path=="/typed")==writes
+                && hits.Where(e=>e.Path=="/typed").All(e=>e.Value==(mode=="wp-retry"?"overwritten":term));
             ok=exact && (mode switch {
                 "wp-ok" => success && same && writes==1 && submits==1 && answers==1 && after.Url==root+"/answer?q=alpine+lakes",
                 "wp-redirect" => !success && same && writes==1 && submits==1 && answers==0 && Title("/wrong") && hits.Count(e=>e.Path=="/wrong")==1,
@@ -277,7 +280,8 @@ internal static class BrowserScopeChecks
                 var after=Desktop.ScopeState(h);
                 int expected=mode=="repeat"?2:1;
                 ok=result.StartsWith("Opened search results") && reached && after.Tab==before.Tab && Tabs(h)==1 &&
-                    after.Url==root+"/answer?q=alpine+lakes+C%2B%2B" &&
+                    after.Url==root+"/answer?q="+(mode=="legitimate" ? Uri.EscapeDataString(query) : "alpine+lakes+C%2B%2B") &&
+                    (mode!="legitimate" || hits.Count(e=>e.Path=="/continue" && e.Value==query)==1) &&
                     hits.Count(e=>e.Path=="/submit")==expected && hits.Count(e=>e.Path=="/answer")==expected &&
                     hits.Where(e=>e.Path is "/submit" or "/answer").All(e=>e.Value==query);
                 result+=" url="+after.Url;
