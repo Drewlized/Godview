@@ -52,6 +52,7 @@ internal sealed class OrchestrationJournal : IDisposable
     FileStream? stream;
     readonly Dictionary<string, OrchestrationJournalEntry> latest = new(StringComparer.Ordinal);
     long sequence;
+    long totalDurableFlushCount;
     long lastIntentSequence;
     OrchestrationJournalEntry? compactionAnchor;
     string lastHash = ZeroHash;
@@ -64,6 +65,7 @@ internal sealed class OrchestrationJournal : IDisposable
     internal double LastDurableFlushMilliseconds { get; private set; }
     internal long LastSerializedRecordBytes { get; private set; }
     internal long LastDurableFlushCount { get; private set; }
+    internal long TotalDurableFlushCount => Interlocked.Read(ref totalDurableFlushCount);
 
     internal OrchestrationJournal(string path, IOrchestrationEvidenceVerifier evidenceVerifier,
         Action<string>? faultInjector = null)
@@ -706,6 +708,7 @@ internal sealed class OrchestrationJournal : IDisposable
             LastDurableFlushMilliseconds = flushMilliseconds;
             LastSerializedRecordBytes = bytes.Length;
             LastDurableFlushCount = durableFlushCount;
+            Interlocked.Add(ref totalDurableFlushCount, durableFlushCount);
             Fault("after-durable-flush:" + entry.Phase);
         }
         catch

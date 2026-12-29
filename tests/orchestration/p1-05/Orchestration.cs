@@ -2436,13 +2436,7 @@ async Task RunMatchedJournalBenchmark()
         int syncGc0Before = GC.CollectionCount(0), syncGc1Before = GC.CollectionCount(1),
             syncGc2Before = GC.CollectionCount(2);
         long syncFlushCount = 0;
-        Action<string> countSyncFlush = phase =>
-        {
-            if (phase == "after-durable-flush:intent")
-                Interlocked.Increment(ref syncFlushCount);
-        };
-        object syncVerifierProxy = DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy));
-        syncJournal = New("OrchestrationJournal", syncPath, syncVerifierProxy, countSyncFlush);
+        syncJournal = New("OrchestrationJournal", syncPath);
         using var syncProducerSlots = new SemaphoreSlim(concurrentProducers, concurrentProducers);
         long syncStart = Stopwatch.GetTimestamp();
         Task[] syncProducers = Enumerable.Range(0, sampleCount).Select(i => Task.Run(async () =>
@@ -2462,6 +2456,7 @@ async Task RunMatchedJournalBenchmark()
             finally { syncProducerSlots.Release(); }
         })).ToArray();
         await Task.WhenAll(syncProducers).ConfigureAwait(false);
+        syncFlushCount = Convert.ToInt64(Prop(syncJournal, "TotalDurableFlushCount"));
         double syncElapsedMs = Stopwatch.GetElapsedTime(syncStart).TotalMilliseconds;
         process.Refresh();
         long syncAllocated = GC.GetTotalAllocatedBytes(true) - syncAllocatedBefore;
