@@ -36,6 +36,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
         public WaveFormat OutputWaveFormat=>source.WaveFormat;
         public float Volume{get;set;}
         public int Samples;
+        public readonly TaskCompletionSource Audible=new(TaskCreationOptions.RunContinuationsAsynchronously);
         public void Init(IWaveProvider provider){}
         public void Pause(){PlaybackState=PlaybackState.Paused;}
         public void Play(){
@@ -45,7 +46,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 while(PlaybackState==PlaybackState.Playing){
                     int n=source.Read(block,0,block.Length);
                     if(n==0)break;
-                    if(block.Any(b=>b!=0))Samples+=n/2;
+                    if(block.Any(b=>b!=0)){Samples+=n/2;Audible.TrySetResult();}
                     await Task.Delay(3);
                 }
                 Stop();
@@ -113,6 +114,86 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             var start=Stopwatch.StartNew();
             Assert(new[]{"Can you refresh the website?","Give this site a quick refresh","Would you mind reloading the page?","Load the page again"}.All(x=>Desktop.ToolbarIntent(x)=="reload"),"Current-page requests go to the browser toolbar");
             Assert(new[]{"Refresh my memory","Do not refresh that tab","Reload twice","Refresh this page and post it","Should I reload?"}.All(x=>Desktop.ToolbarIntent(x,true)==null),"No inferred reload for discussion, negation or multiple actions");
+            using(var liveTest=new CancellationTokenSource()){
+                live=liveTest;
+                try{
+                    foreach(string hush in new[]{"stop","stop talking","wait a second","hold on a moment","please stop speaking","hang on"}){
+                        using var reply=new CancellationTokenSource();
+                        session=reply;State(3,"Speaking");echo="The answer is four.";echoEnd=Now+1400;
+                        OnWords(hush,false,[],liveTest.Token);
+                        Assert(reply.IsCancellationRequested && session==null && mode==1 && Live,"Partial silences playback: "+hush);
+                        OnWords(hush,true,[],liveTest.Token);
+                        Assert(Live && !liveTest.IsCancellationRequested && mode==1 && session==null,"Endpoint keeps microphone live: "+hush);
+                    }
+                    if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_INTERRUPT")=="1"){
+                        using var speech=new Voice{SystemVoice=true};
+                        double[] timings=new double[32];
+                        for(int i=0;i<timings.Length;i++){
+                            using var output=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                            session=output;State(3,"Speaking");echo="The answer is four.";
+                            long stoppedAt=0;
+                            var ready=new TaskCompletionSource<SilentPlayer>(TaskCreationOptions.RunContinuationsAsynchronously);
+                            speech.TestPlayer=provider=>{
+                                var player=new SilentPlayer(provider);
+                                player.PlaybackStopped+=(_,_)=>stoppedAt=Stopwatch.GetTimestamp();
+                                ready.SetResult(player);
+                                return player;
+                            };
+                            var stream=System.Threading.Channels.Channel.CreateUnbounded<string>();
+                            var playback=speech.SpeakAsync(echo,_=>{},output.Token,stream.Reader);
+                            var sink=await ready.Task.WaitAsync(output.Token);
+                            await sink.Audible.Task.WaitAsync(output.Token);
+                            long began=Stopwatch.GetTimestamp();
+                            DeliverWords(StampDelivery(),"stop",false,[],liveTest.Token);
+                            timings[i]=Stopwatch.GetElapsedTime(began,stoppedAt).TotalMilliseconds;
+                            Assert(stoppedAt>=began && output.IsCancellationRequested && sink.PlaybackState==PlaybackState.Stopped &&
+                                PillText.Text=="Listening…" && Live,"Streaming PCM stopped and listening caption restored");
+                            DeliverWords(StampDelivery(),"stop",true,[],liveTest.Token);
+                            try{await playback.WaitAsync(TimeSpan.FromSeconds(2));}
+                            catch(OperationCanceledException)when(output.IsCancellationRequested){}
+                            Assert(Live && mode==1 && session==null,"Streaming stop endpoint is idempotent");
+                        }
+                        Array.Sort(timings);
+                        Log($"Callback to silent player stopped ms n={timings.Length} p50={timings[15]:F3} p95={timings[30]:F3} p99={timings[31]:F3}");
+                    }
+                    using(var verified=new CancellationTokenSource()){
+                        session=verified;State(3,"Speaking");echo="The answer is four.";
+                        speakerPending++;
+                        await CheckSpeaker(Task.CompletedTask,"hang on",[],liveTest.Token,speechEpoch,null,null,null,++matching,false,null,null,holdRevision);
+                        Assert(verified.IsCancellationRequested && Live && mode==1 && session==null && PillText.Text=="Listening…","Ordered final silences speech without running a new request");
+                    }
+                    using(var original=new CancellationTokenSource())
+                    using(var replacement=new CancellationTokenSource()){
+                        session=original;State(3,"Speaking");
+                        var gate=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        speakerPending++;
+                        var delayed=CheckSpeaker(gate.Task,"hang on",[],liveTest.Token,speechEpoch,null,null,null,++matching,false,null,null,holdRevision);
+                        EndTurn();session=replacement;State(3,"Speaking");
+                        gate.SetResult();await delayed;
+                        Assert(!replacement.IsCancellationRequested && session==replacement && mode==3,"Delayed hush cannot cancel replacement playback");
+                        EndTurn();
+                    }
+                    using(var guarded=new CancellationTokenSource()){
+                        session=guarded;State(2,"Acting");
+                        Assert(StopWords("stob") && StopWords("stopper"),"Action stop safeguards preserved");
+                        EndTurn();
+                    }
+                    using var finalOnly=new CancellationTokenSource();
+                    session=finalOnly;State(3,"Speaking");
+                    OnWords("stop",true,[],liveTest.Token);
+                    Assert(finalOnly.IsCancellationRequested && Live && mode==1,"Final-only stop leaves live listening on");
+                    using var playing=new CancellationTokenSource();
+                    session=playing;State(3,"Speaking");echo="Wait a second while I read that.";echoEnd=Now+1400;
+                    OnWords("wait a second",false,[],liveTest.Token);
+                    Assert(!playing.IsCancellationRequested && mode==3,"Playback echo does not interrupt itself");
+                    OnWords("stopper",true,[],liveTest.Token);
+                    OnWords("stob",true,[],liveTest.Token);
+                    Assert(!playing.IsCancellationRequested && Live && mode==3 && !StopWords("do not stop"),"Near matches and negation do not stop listening");
+                    OnWords("stop",false,[],liveTest.Token);
+                    OnWords("stop listening",true,[],liveTest.Token);
+                    Assert(!Live && liveTest.IsCancellationRequested,"Explicit stop listening still ends the microphone session");
+                }finally{EndLive();EndTurn();}
+            }
             Assert(Desktop.UniqueBrowser([])==0 && Desktop.UniqueBrowser([0,11,11])==11,"Only one distinct browser is a safe fallback");
             foreach(nint[] candidates in new nint[][]{[11,22],[22,11],[11,11,0,22]}){
                 bool ambiguous=false;

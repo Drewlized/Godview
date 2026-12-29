@@ -407,6 +407,26 @@ public partial class Popup
         if(tokens.Length==1 && tokens[0] is "pause" or "resume" or "play" or "next" or "back")return false;
         return tokens.Count(t=>spoken.Contains(t))>tokens.Length*.72;
     }
+    // A streaming stop can arrive twice, as a partial and then as its endpoint.
+    // Only silence the speaking turn. Explicit session-ending words stay separate.
+    long hushDeadline;
+    static bool PlaybackHush(string cmd)=>cmd is "stop" or "stop it" or "stop talking" or "stop speaking"
+        or "quiet" or "be quiet" or "wait" or "wait a second" or "wait a moment" or "wait a minute"
+        or "hold on" or "hold up" or "hold on a second" or "hold on a moment" or "hang on";
+    bool HushPlayback(string words,bool final){
+        bool pending=hushDeadline!=0 && Now<=hushDeadline && session==null && mode==1;
+        if(final || !pending)hushDeadline=0;
+        if(!Live || standby || (!pending && (mode!=3 || session==null)))return false;
+        string cmd=Actions.CommandText(words).ToLowerInvariant();
+        if(!PlaybackHush(cmd))return false;
+        if(pending)return true;
+        if(IsEcho(words))return true;
+        ResetTurns();predictions.Reset();EndTurn();State(1,"Listening");
+        heard=earlyDone="";spokenPoint=null;phrase++;DropDraft();Caption("Listening…");
+        if(!final)hushDeadline=Now+4000;
+        return true;
+    }
+
     static bool StopWords(string text)=>Regex.IsMatch(Actions.CommandText(text),@"(?i)^(?:stop(?: it| listening| talking| now| that)?|stob|stopper|cancel(?: that)?|never mind|nevermind|end (?:conversation|voice|session)|go to sleep|quiet|be quiet)$");
     static bool KnownAction(string text)
     {
@@ -421,6 +441,7 @@ public partial class Popup
         lastInterruption=Now;
         bool accepted=await Task.Run(()=>SpeakerFilter.Allow(audio));
         if(!ct.IsCancellationRequested && accepted && mode==3 && session==previousTurn && !IsEcho(text)){
+            if(HushPlayback(text,false))return;
             EndTurn();State(1,"Listening");Caption("Listening…");
         }
     }
@@ -479,7 +500,7 @@ public partial class Popup
         lock(turnLog){while(turnLog.Count>=256)turnLog.Dequeue();turnLog.Enqueue($"{Environment.TickCount64}ms {id} {stage}");}
     }
     
-    void ResetTurns(){ReleaseStopHold();speechEpoch++;pendingTurns.Clear();}
+    void ResetTurns(){hushDeadline=0;ReleaseStopHold();speechEpoch++;pendingTurns.Clear();}
     readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
     async Task FinishWithSpeech(CancellationTokenSource owner){
         if(session!=owner)return;
@@ -539,6 +560,11 @@ public partial class Popup
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length:"interim characters="+words.Length);
+        // Ignore isolated near matches while conversing. Keep fail-closed stops for work and approvals.
+        if(!standby && mode is (1 or 3) && Actions.CommandText(words).ToLowerInvariant() is ("stob" or "stopper")){
+            if(final){heard="";spokenPoint=null;hushDeadline=0;DropDraft();predictions.Reset();}
+            return;
+        }
         if(draft!=null && draftHypothesis!=null && draftHypothesis!=LivePlanner.Key(words)){
             DropDraft();
             Flow(phrase,"revised transcript discarded provisional decode");
@@ -597,7 +623,7 @@ public partial class Popup
             return;
         }
         if(final)matching++;
-        HandleWords(words,final,samples,token);
+        if(!HushPlayback(words,final))HandleWords(words,final,samples,token);
     }
     static bool CanResumeAfterPrefix(string key,string prefix){
         if(key=="resume")return true;
@@ -611,6 +637,7 @@ public partial class Popup
     int speakerPending;
     async Task CheckSpeaker(Task prior,string words,float[] samples,CancellationToken token,int epoch,
         Task<string>? prepared,CancellationTokenSource? source,Desktop.Pointing? point,int ticket,bool verifySpeaker,CancellationTokenSource? owner,TaskCompletionSource? held,long revision){
+        var arrival=session;
         try{
             await prior; // A canceled follower must not report the queue drained ahead of its predecessor.
             if(!StillOwned(owner,epoch,token))return;
@@ -645,6 +672,9 @@ public partial class Popup
                    !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel")Cancel(this,new());
                 return;
             }
+            // A verified endpoint must still see the speaking owner before generic interruption clears it.
+            if(arrival!=session && PlaybackHush(Actions.CommandText(words).ToLowerInvariant()))return;
+            if(HushPlayback(words,true))return;
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
             Task completion=Task.CompletedTask;
             var nextDraft=draft;var nextSource=draftCancel;var nextPoint=spokenPoint;
