@@ -196,8 +196,10 @@ object Spec(string id, string app, string[] deps, string key) =>
     New("OrchestrationActionSpec", id, app, id, deps, key, "target exists", "fresh state confirms outcome");
 object AuthorizationStamp(string stampId, long speechRevision = 1,
     string observationId = "observation-1", long observationRevision = 1,
-    long cancellationEpoch = 0, string processLifetimeId = "process-1",
-    string windowLifetimeId = "window-1", string exactTargetIdentity = "target-1",
+    long cancellationEpoch = 0, long authorizationGeneration = 1,
+    string processLifetimeId = "process-1", string windowLifetimeId = "window-1",
+    string browserDocumentIdentity = "document-1", long browserDocumentRevision = 1,
+    string exactTargetIdentity = "target-1",
     long monitorGrantRevision = 1, long contextRevision = 1,
     bool speechIsFinal = true, bool speechIsUserOrigin = true,
     bool speechIsNegated = false, bool speechIsSuperseded = false,
@@ -210,7 +212,8 @@ object AuthorizationStamp(string stampId, long speechRevision = 1,
         speechIsFinal, speechIsUserOrigin, speechIsNegated, speechIsSuperseded,
         observationId, "capture-backend-1", 1L, observationRevision, now - 2,
         observationExpiresAt ?? now + 30_000, monitorGrantRevision, contextRevision,
-        cancellationEpoch, processLifetimeId, windowLifetimeId, exactTargetIdentity,
+        cancellationEpoch, authorizationGeneration, processLifetimeId, windowLifetimeId,
+        browserDocumentIdentity, browserDocumentRevision, exactTargetIdentity,
         expiresAt ?? now + 10_000, new string('A', 64));
 }
 object Result(string id, long version, string key, bool success = true,
@@ -846,7 +849,8 @@ object authorizationTask = New("ConversationOrchestrator", "Current authorizatio
 Call(authorizationTask, "AddPlan", Plan(Spec("authorize", "Browser", [], "authorization-key")));
 object?[] authorizationStart = ["authorize", 1L, null];
 bool authorizationStarted = (bool)Call(authorizationTask, "TryStart", authorizationStart);
-object authorizationStamp = AuthorizationStamp("stamp-authorization-1");
+object authorizationStamp = AuthorizationStamp("stamp-authorization-1",
+    authorizationGeneration: (long)Prop(authorizationTask, "NextAuthorizationGeneration")!);
 long authorizationNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 object? durableAttempt = CallRaw(authorizationTask, "PublishDispatchAdmission",
     "authorize", authorizationStamp, authorizationNow);
@@ -898,9 +902,12 @@ object oldAttempt = New("OrchestrationAttemptIdentity", "task-gate", "action-gat
 object newAttempt = New("OrchestrationAttemptIdentity", "task-gate", "action-gate",
     "gate-key-2", 2L, new string('2', 32), new string('C', 64));
 object oldStamp = AuthorizationStamp("stamp-old", speechRevision: 1);
+bool oldGrantRevokedForReplacement = (bool)Call(admissionGate, "Invalidate", oldAttempt, oldStamp);
 object newStamp = AuthorizationStamp("stamp-new", speechRevision: 2,
     observationId: "observation-new", observationRevision: 2, cancellationEpoch: 1,
+    authorizationGeneration: (long)Prop(admissionGate, "NextAuthorizationGeneration")!,
     processLifetimeId: "process-2", windowLifetimeId: "window-2",
+    browserDocumentIdentity: "document-2", browserDocumentRevision: 2,
     exactTargetIdentity: "target-2", monitorGrantRevision: 2, contextRevision: 2);
 long gateNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 bool oldStatePublished = (bool)Call(admissionGate, "PublishCurrent", oldAttempt, oldStamp, gateNow);
@@ -925,7 +932,7 @@ bool invalidationClearsCurrent = (bool)Call(admissionGate, "Invalidate",
     newAttempt, newStamp);
 bool invalidatedStateCannotConsume = !(bool)CallRaw(admissionGate,
     "TryConsume", newAttempt, newStamp, gateNow)!;
-Check(oldStatePublished && replacementPublished && obsoleteSpeechObservationTargetRejected &&
+Check(oldStatePublished && oldGrantRevokedForReplacement && replacementPublished && obsoleteSpeechObservationTargetRejected &&
     replacementStateConsumed && expiredObservationRejected && provisionalSpeechRejected &&
     negatedSpeechRejected && invalidationClearsCurrent && invalidatedStateCannotConsume,
     "speech revision, observation freshness, cancellation epoch, process/window and target replacement invalidate old authorization");
