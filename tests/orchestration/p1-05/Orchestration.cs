@@ -154,8 +154,11 @@ object Call(object target, string method, params object?[] values)
         {
             string action = (string)values[0]!;
             string task = (string)Prop(target, "TaskId")!;
-            string attempt = (string)CallRaw(target, "CurrentAttemptId", action)!;
             string key = (string)CallRaw(target, "CurrentEvidenceIdempotencyKey", action)!;
+            object? journal = target.GetType().GetField("journal", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target);
+            // After restart the in-memory attemptIds map is intentionally empty;
+            // reconciliation must bind to the journal's durable original attempt.
+            string attempt = (string)CallRaw(journal!, "CurrentAttemptId", task, action, key)!;
             string spec = (string)CallRaw(target, "CurrentEvidenceSpecDigest", action)!;
             long version = (long)CallRaw(target, "CurrentEvidenceIntentPlanVersion", action)!;
             values[1] = MakeClaim(task, action, attempt, version, key, spec,
