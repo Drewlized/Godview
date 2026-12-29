@@ -75,8 +75,10 @@ object Call(object target, string method, params object?[] values)
                 string task = (string)Prop(target, "TaskId")!;
                 string spec = (string)CallRaw(target, "CurrentEvidenceSpecDigest", action)!;
                 string evidence = (string)Prop(result, "Evidence")!;
+                bool succeeded = (bool)Prop(result, "Success")!;
                 object claim = MakeClaim(task, action, attempt, version, key, spec,
-                    "verified-executed", "post-dispatch-readback", evidence);
+                    succeeded ? "verified-executed" : "uncertain",
+                    succeeded ? "post-dispatch-readback" : "native-call-may-have-started", evidence);
                 result.GetType().GetProperty("EvidenceClaim", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
                     .SetValue(result, claim);
             }
@@ -1152,5 +1154,5 @@ sealed class TestEvidenceVerifier : IOrchestrationEvidenceVerifier
         !string.IsNullOrWhiteSpace(claim.ObservationId) &&
         claim.ObservedAtUtcMilliseconds > 0 && claim.ObservedAtUtcMilliseconds <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30_000 &&
         claim.EvidenceSha256.Length == 64 && claim.EvidenceSha256.All(Uri.IsHexDigit) &&
-        claim.Outcome is "verified-executed" or "proven-not-executed";
+        claim.Outcome is "verified-executed" or "proven-not-executed" or "uncertain";
 }
