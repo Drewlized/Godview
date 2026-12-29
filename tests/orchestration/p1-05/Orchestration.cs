@@ -294,6 +294,11 @@ var finalEnvelope = New("ConversationInstructionEnvelope", "speech-stream-a", ge
     "Open the selected document", true, false, false);
 Check((bool)Call(generationGate, "CanAuthorizeAction", finalEnvelope),
     "final user transcript may authorize a validated instruction");
+var outOfOrderEnvelope = New("ConversationInstructionEnvelope", "speech-stream-a", generation, 1L,
+    "older-instruction", EnumValue("ConversationSegmentKind", "Final"),
+    "Open an outdated target", true, false, false);
+Check(!(bool)Call(generationGate, "CanAuthorizeAction", outOfOrderEnvelope),
+    "out-of-order transcript revisions cannot supersede newer speech segments");
 var negatedEnvelope = New("ConversationInstructionEnvelope", "speech-stream-a", generation, 3L,
     "instruction-negated", EnumValue("ConversationSegmentKind", "Final"),
     "Do not open the document", true, true, false);
