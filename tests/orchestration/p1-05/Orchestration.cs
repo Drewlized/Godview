@@ -431,6 +431,21 @@ try
     catch (TargetInvocationException ex) { duplicateVerificationRejected = ex.InnerException is InvalidOperationException; }
     Check(duplicateVerificationRejected, "verification without a new matching write-ahead intent is rejected");
     Call(reopened, "Dispose");
+    reopened = New("OrchestrationJournal", journalPath);
+    Check(!(bool)Call(reopened, "TryBegin", "task-a", 3L, "save-b", "save-b-once"),
+        "verified idempotency key remains fenced after journal replay");
+    Call(reopened, "Dispose");
+
+    string staleReplayPath = journalPath + ".stale-replay";
+    string replayDigest = new string('A', 64);
+    File.WriteAllText(staleReplayPath,
+        "{\\"Sequence\\":1,\\"TaskId\\":\\"task-replay\\",\\"PlanVersion\\":1,\\"ActionId\\":\\"action-replay\\",\\"IdempotencyKey\\":\\"key-replay\\",\\"Phase\\":\\"intent\\",\\"EvidenceSha256\\":\\"\\",\\"UtcMilliseconds\\":1}\\n" +
+        "{\\"Sequence\\":2,\\"TaskId\\":\\"task-replay\\",\\"PlanVersion\\":1,\\"ActionId\\":\\"action-replay\\",\\"IdempotencyKey\\":\\"key-replay\\",\\"Phase\\":\\"not-executed\\",\\"EvidenceSha256\\":\\"" + replayDigest + "\\",\\"UtcMilliseconds\\":2}\\n" +
+        "{\\"Sequence\\":3,\\"TaskId\\":\\"task-replay\\",\\"PlanVersion\\":1,\\"ActionId\\":\\"action-replay\\",\\"IdempotencyKey\\":\\"key-replay\\",\\"Phase\\":\\"intent\\",\\"EvidenceSha256\\":\\"\\",\\"UtcMilliseconds\\":3}\\n");
+    bool staleRetryReplayRejected = false;
+    try { var invalidReplay = New("OrchestrationJournal", staleReplayPath); Call(invalidReplay, "Dispose"); }
+    catch (TargetInvocationException ex) { staleRetryReplayRejected = ex.InnerException is InvalidDataException; }
+    Check(staleRetryReplayRejected, "journal replay rejects a forged same-version retry after reconciliation");
 
     string cancelJournalPath = journalPath + ".cancelled";
     var cancelJournal = New("OrchestrationJournal", cancelJournalPath);
@@ -497,6 +512,7 @@ finally
     if (File.Exists(journalPath + ".truncated")) File.Delete(journalPath + ".truncated");
     if (File.Exists(journalPath + ".cancelled")) File.Delete(journalPath + ".cancelled");
     if (File.Exists(journalPath + ".concurrent-reconcile")) File.Delete(journalPath + ".concurrent-reconcile");
+    if (File.Exists(journalPath + ".stale-replay")) File.Delete(journalPath + ".stale-replay");
 }
 
 string snapshotPath = journalPath + ".snapshot.json";
