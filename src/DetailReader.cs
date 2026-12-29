@@ -1,0 +1,131 @@
+using System;
+using System.Buffers;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading;
+using System.Threading.Tasks;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+
+namespace DrewOrbit;
+
+// Everything stays in image pixels until the final match. Never infer a click from OCR here.
+internal static class DetailReader {
+    internal readonly record struct Result(string Text,int X,int Y) {
+        internal (string text,int x,int y) Normalized(Size s){
+            if(X<0)return (Text,X,Y);
+            return (Text,(int)Math.Round(X*1000d/Math.Max(1,s.Width-1)),
+                         (int)Math.Round(Y*1000d/Math.Max(1,s.Height-1)));
+        }
+    }
+    const int Pad=16;
+    static readonly SemaphoreSlim lanes=new(2);
+    internal static IEnumerable<(Rectangle core,Rectangle tile)> Regions(Size size,int scale){
+        // A bounded overlap lets words and short phrases span the artificial seams.
+        int max=Math.Min(3072,(int)OcrEngine.MaxImageDimension)-Pad*2;
+        if(scale is <1 or >2 || max/scale<=320)throw new InvalidOperationException("Unsupported OCR resolution.");
+        int width=max/scale-320,height=max/scale-96;
+        int cols=(size.Width+width-1)/width,rows=(size.Height+height-1)/height;
+        for(int row=0;row<rows;row++)for(int col=0;col<cols;col++){
+            var core=Rectangle.FromLTRB(col*size.Width/cols,row*size.Height/rows,
+                (col+1)*size.Width/cols,(row+1)*size.Height/rows);
+            var tile=Rectangle.Intersect(new Rectangle(Point.Empty,size),Rectangle.Inflate(core,160,48));
+            yield return (core,tile);
+        }
+    }
+    static SoftwareBitmap Prepare(Bitmap input,Rectangle tile,int scale){
+        int w=tile.Width*scale+2*Pad,h=tile.Height*scale+2*Pad;
+        using var frame=new Bitmap(w,h,PixelFormat.Format32bppRgb);
+        using(var dc=Graphics.FromImage(frame)){
+            dc.Clear(input.GetPixel(tile.Left,tile.Top));
+            dc.CompositingMode=CompositingMode.SourceCopy;
+            dc.PixelOffsetMode=PixelOffsetMode.Half;
+            dc.InterpolationMode=scale==1?InterpolationMode.NearestNeighbor:InterpolationMode.HighQualityBicubic;
+            dc.DrawImage(input,new Rectangle(Pad,Pad,w-2*Pad,h-2*Pad),tile,GraphicsUnit.Pixel);
+        }
+        int size=checked(w*h*4);
+        byte[] pixels=ArrayPool<byte>.Shared.Rent(size);
+        try{
+            var bits=frame.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
+            try{
+                if(bits.Stride!=w*4)throw new InvalidOperationException("Unexpected OCR stride.");
+                Marshal.Copy(bits.Scan0,pixels,0,size);
+            }finally{frame.UnlockBits(bits);}
+            return SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(0,size),BitmapPixelFormat.Bgra8,w,h,BitmapAlphaMode.Ignore);
+        }finally{ArrayPool<byte>.Shared.Return(pixels,true);}
+    }
+    static bool Same(RectangleF one,RectangleF other){
+        var overlap=RectangleF.Intersect(one,other);
+        return overlap.Width*overlap.Height>.55f*Math.Max(one.Width*one.Height,other.Width*other.Height);
+    }
+    internal static async Task<Result> Read(Bitmap input,string label,CancellationToken token,bool detail=false){
+        await lanes.WaitAsync(token).ConfigureAwait(false);
+        try{
+            token.ThrowIfCancellationRequested();
+            var engine=OcrEngine.TryCreateFromUserProfileLanguages()??throw new InvalidOperationException("Windows needs an OCR language pack.");
+            RectangleF? hit=null;
+            var lines=new List<string>();
+            bool search=label.Length>=2;
+            foreach(int scale in search?new[]{1,2}:new[]{detail?2:1}){
+                foreach(var (core,tile) in Regions(input.Size,scale)){
+                    token.ThrowIfCancellationRequested();
+                    using var image=Prepare(input,tile,scale);
+                    token.ThrowIfCancellationRequested();
+                    var result=await engine.RecognizeAsync(image);
+                    token.ThrowIfCancellationRequested();
+                    // Windows reports boxes in deskewed coordinates. Map each word back
+                    // around the padded tile center before comparing scales or tiles.
+                    double radians=(result.TextAngle??0)*Math.PI/180;
+                    double sin=Math.Sin(radians),cos=Math.Cos(radians);
+                    RectangleF Map(OcrWord w){
+                        var r=w.BoundingRect;
+                        double x=r.X+r.Width/2-image.PixelWidth/2d,y=r.Y+r.Height/2-image.PixelHeight/2d;
+                        double cx=tile.Left+tile.Width/2d+(cos*x-sin*y)/scale;
+                        double cy=tile.Top+tile.Height/2d+(sin*x+cos*y)/scale;
+                        var width=(float)((Math.Abs(cos)*r.Width+Math.Abs(sin)*r.Height)/scale);
+                        var height=(float)((Math.Abs(cos)*r.Height+Math.Abs(sin)*r.Width)/scale);
+                        return new((float)cx-width/2,(float)cy-height/2,width,height);
+                    }
+                    foreach(var line in result.Lines){
+                        var words=line.Words.ToArray();
+                        var boxes=words.Select(Map).ToArray();
+                        if(!search || scale==1){
+                            // Assign words to disjoint cores only for reading, never for matching.
+                            var owned=words.Where((_,i)=>core.Contains((int)(boxes[i].Left+boxes[i].Width/2),
+                                (int)(boxes[i].Top+boxes[i].Height/2))).ToArray();
+                            if(owned.Length>0)lines.Add(owned.Length==words.Length?line.Text:string.Join(" ",owned.Select(w=>w.Text)));
+                        }
+                        if(!search)continue;
+                        for(int start=0;start<words.Length;start++){
+                            var span=boxes[start];
+                            string phrase="";
+                            for(int end=start;end<words.Length;end++){
+                                span=RectangleF.Union(span,boxes[end]);
+                                phrase=VideoGoal.Clean(phrase+" "+words[end].Text);
+                                if(phrase.Length>label.Length)break;
+                                if(phrase!=label)continue;
+                                // Reject clipped words along interior tile edges.
+                                if((tile.Left>0 && span.Left<=tile.Left+2) || (tile.Top>0 && span.Top<=tile.Top+2) ||
+                                   (tile.Right<input.Width && span.Right>=tile.Right-2) ||
+                                   (tile.Bottom<input.Height && span.Bottom>=tile.Bottom-2))break;
+                                if(hit is {} old && !Same(old,span))return new(string.Join("\n",lines),-2,-2);
+                                hit??=span;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            token.ThrowIfCancellationRequested();
+            string text=string.Join("\n",lines);
+            if(hit is not {} r)return new(text,-1,-1);
+            return new(text,Math.Clamp((int)(r.Left+r.Width/2),0,input.Width-1),
+                Math.Clamp((int)(r.Top+r.Height/2),0,input.Height-1));
+        }finally{lanes.Release();}
+    }
+}

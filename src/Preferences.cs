@@ -1,0 +1,295 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace DrewOrbit;
+public partial class Popup
+{
+    sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null);
+    bool savedReferencePreference;
+    void Restore()
+    {
+        Pref p=new();
+        if(!check)try{p=JsonSerializer.Deserialize<Pref>(File.ReadAllText(PrefFile))??p;}catch{}
+        Speak.IsChecked=p.Read; Follow.IsChecked=p.Version<2 || p.FollowUp; Pin.IsChecked=Topmost=p.Top;
+        Navigate.IsChecked=p.Version<2 || p.Auto;savedReferencePreference=p.Web;OnlineReference.IsChecked=false;
+        brain.Model=SavedModel(p);
+        ApplyProfile(string.IsNullOrEmpty(p.Profile) && (brain.Model is "27B" or "8B" || p.Version==0)?"Balanced":p.Profile,brain.Model);
+        PointerSpeed.Value=Math.Clamp(p.MouseSpeed,.5,2);
+        PointerChanged(this,new());ReplyStyle.Text=p.Reply??"";
+        brain.Use(null);
+        ModelInfo();
+        VoiceHint.Text=$"Search {Voice.Voices.Length} voices by name, region or gender";
+        skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
+        theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
+        voice.Selected=Voice.Voices.Contains(p.Speaker)?p.Speaker:Voice.Voices[0];
+        Speed.Value=voice.Speed=Math.Clamp(p.Rate,.85,1.25);
+        FilterVoices(this,new());
+        Examples.Text="Live voice sees all displays. Esc stops capture.";
+        AudioSetup.Restore(voice);
+        SetLook();GlowButtons(); SoundIcon();
+    }
+    static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
+        p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
+    void Save()
+    {
+        if(!loaded || check || fieldMode)return;
+        try
+        {
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,voice.Selected,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true);
+            File.WriteAllText(PrefFile,JsonSerializer.Serialize(prefs));
+        }catch{}
+    }
+    void Quit(object? s,RoutedEventArgs e)=>Close();
+    void NewChat(object? s,RoutedEventArgs e)
+    {
+        CloseOptions();StopSession();Input.Clear();Answer.Clear(); Question.Text="";Question.ToolTip=null;
+        recent="";brain.Dispose();_ = Prepare();SetMini(false); Home();
+    }
+    void Settings(object? s,RoutedEventArgs e)
+    {
+        if(Options.IsVisible){CloseOptions();return;}
+        StopSession();SetMini(false);Home();
+        Options.Visibility=Visibility.Visible;MainPane.Visibility=Controls.Visibility=Visibility.Hidden;
+        ShowPrefs(s,e);Fade(Options);
+    }
+    void CloseOptions()
+    {
+        if(Options.Visibility!=Visibility.Visible)return;
+        LeaveProvider();StopSample();Save();Topmost=Pin.IsChecked==true;SoundIcon();
+        Options.Visibility=Visibility.Collapsed;MainPane.Visibility=Controls.Visibility=Visibility.Visible;
+    }
+    void Switch(int page)
+    {
+        StopSample();
+        LeaveProvider();CloudPane.Visibility=VisibleIf(page==4);
+        General.Visibility=VisibleIf(page==0); VoicesPane.Visibility=VisibleIf(page==1);Looks.Visibility=VisibleIf(page==2);
+        Mark(Prefs,page==0);Mark(Library,page==1);Mark(StyleTab,page==2);
+        ModelsPane.Visibility=VisibleIf(page==3);Mark(ModelTab,page>=3);
+        if(page==1)Picker.ScrollIntoView(voice.Selected);
+        if(page==3){
+            var dir=Path.Combine(AppContext.BaseDirectory,"engine");
+            M4Q.IsEnabled=ModelSafety.Required(ModelSafety.Q4Suffix).All(f=>ModelSafety.Present(dir,f));
+            QwenBadge.Text=M4Q.IsEnabled?"3B active":"Missing files";
+            M4Cpu.IsEnabled=M4Q.IsEnabled;
+            ModelInfo();
+        }
+    }
+    void ShowModels(object? s,RoutedEventArgs e)=>Switch(3);
+    void ModelInfo()
+    {
+        if(ModelHint.ToolTip==null){ModelHint.ToolTip=brain.UsageHint();ModelHint.ToolTipOpening+=(_,_)=>ModelHint.ToolTip=brain.UsageHint();}
+        foreach(var b in new[]{M2B,M4B,M8B,M27B,M4Q,M4Cpu})
+        {
+            bool selected=brain.Profile=="Manual" && brain.Model==b.Tag.ToString();
+            Mark(b,selected);
+            b.BorderBrush=Brush(selected?"#4BA7BE":"#203043");
+        }
+        foreach(Button b in ProfileGrid.Children)Mark(b,(string)b.Tag==brain.Profile);
+        ProfileHint.Text=brain.Profile switch{
+            "Gaming"=>"2B on CPU  ·  Leaves GPU space for games",
+            "Balanced"=>"4B everyday  ·  27B for detail and multi-screen vision",
+            "Maximum"=>"Fixed 27B  ·  Qwen3.8 for every AI request",
+            _ when brain.Model==ModelSafety.Qwen4=>"Qwen4 shares work between RAM and GPU. Images may take 10–25 seconds.",
+            _ when brain.Model==ModelSafety.Qwen4Cpu=>"Uses system memory for inference. Expect slower image responses.",
+            _=>"Fixed model  ·  Choose a profile above to switch back"
+        };
+        ArtModel.Text=DrewOrbit.Art.Available?"Images    ·    Z-Image-Turbo    ·    Local":"Image model unavailable";
+        ModelHint.Text=brain.Online!=null?"Chat • "+brain.Online:brain.Failed?brain.StartupIssue:
+            (brain.Ready?"Ready":brain.LoadingStage)+"  ·  "+(brain.ActiveModel==""?brain.Model:brain.ActiveModel)+" · "+brain.Backend+" · Local";
+    }
+    void ApplyProfile(string name,string manual){
+        brain.SetProfile(name,manual);
+        Desktop.FrameRate=brain.Profile switch{"Gaming"=>5,"Maximum"=>8,_=>6};
+    }
+    async void ChooseProfile(object s,RoutedEventArgs e){
+        string next=(string)((Button)s).Tag;
+        if(brain.Online!=null || (brain.Profile==next && !brain.Failed))return;
+        StopSession();brain.Release();ApplyProfile(next,brain.Model);
+        Save();ModelInfo();
+        if(!check)await Prepare();
+        ModelInfo();
+    }
+    async void ChooseModel(object s,RoutedEventArgs e)
+    {
+        var next=(string)((Button)s).Tag;
+        if(brain.Online!=null){LeaveProvider();brain.Use(null);if(!check)Remote.Save(null);recent="";}
+        if(brain.Profile=="Manual" && next==brain.Model && !brain.Failed){ModelInfo();return;}
+        StopSession();brain.Release();ApplyProfile("Manual",next);
+        Save();ModelInfo();
+        await Prepare();ModelInfo();
+    }
+    void ShowPrefs(object? s,RoutedEventArgs e)=>Switch(0);
+    void ShowLibrary(object? s,RoutedEventArgs e)=>Switch(1);
+    void ShowStyle(object? s,RoutedEventArgs e)=>Switch(2);
+    void Devices(object s,RoutedEventArgs e)=>Modal(()=>new AudioSetup(voice));
+    void Camera(object s,RoutedEventArgs e)=>Modal(()=>new Gestures());
+    void Modal(Func<Window> create)
+    {
+        StopSample();StopSession();modal=true;
+        try {var w=create();w.Owner=this;w.ShowDialog();}
+        catch(Exception ex){Examples.Text=ex.Message;}
+        finally{modal=false;}
+    }
+    void SoundIcon()
+    {
+        Sound.Content=Speak.IsChecked==true?"\uE767":"\uE74F";
+        Sound.ToolTip=Speak.IsChecked==true?"Mute spoken replies":"Enable spoken replies";
+    }
+    void Audio(object? s,RoutedEventArgs e)
+    {
+        Speak.IsChecked=Speak.IsChecked!=true;SoundIcon();Save();
+        if(mode==3)EndTurn();
+    }
+    void FilterVoices(object? s,RoutedEventArgs e)
+    {
+        if(Picker==null)return;
+        string selected=voice.Selected;
+        var q=Search.Text.Trim();
+        VoiceHint.Visibility=VisibleIf(q=="");
+        Picker.ItemsSource=Voice.Voices.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
+           term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male"):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
+        Picker.SelectedItem=selected;
+        if(Picker.SelectedItem==null && Picker.Items.Count>0)Picker.SelectedIndex=0;
+        Sample.Content=Picker.Items.Count==0?"No matching voices":"Preview "+voice.Selected.Split(" · ")[0];
+        Sample.IsEnabled=Picker.Items.Count>0;
+    }
+    void Pick(object s,RoutedEventArgs e)
+    {
+        if(Picker.SelectedItem is not string name)return;
+        StopSample();voice.Selected=name;
+        Sample.Content="Preview "+name.Split(" · ")[0];
+    }
+    void PointerChanged(object? s,RoutedEventArgs e)
+    {
+        if(PointerSpeed==null || PointerLabel==null)return;
+        Desktop.PointerSpeed=(float)PointerSpeed.Value;
+        PointerLabel.Text="Pointer speed   "+PointerSpeed.Value.ToString("0.00")+"×";
+    }
+    void ReplyChanged(object? s,RoutedEventArgs e)
+    {
+        if(ReplyStyle==null || StyleHint==null)return;
+        StyleHint.Visibility=VisibleIf(ReplyStyle.Text.Length==0);
+        brain.ResponseStyle=ReplyStyle.Text.Trim();
+    }
+    void SpeedChange(object s,RoutedEventArgs e)
+    {
+        if(SpeedText==null || Speed==null)return;
+        voice.Speed=Speed.Value; SpeedText.Text="Speed   "+voice.Speed.ToString("0.00")+"×";
+    }
+    void StopSample()
+    {
+        preview?.Cancel();preview=null;
+        Sample.Content="Preview "+voice.Selected.Split(" · ")[0];
+    }
+    async void PreviewVoice(object s,RoutedEventArgs e)
+    {
+        if(preview!=null){StopSample();return;}
+        using var c=new CancellationTokenSource();
+        preview=c;Sample.Content="Stop preview";
+        try {await voice.SpeakAsync("Hi Drew. I'm Godview, your local desktop assistant. How can I help?",_=>{},c.Token);}
+        catch(Exception) when(c.IsCancellationRequested){}
+        catch(Exception ex){Sample.ToolTip=ex.Message;Sample.Content="Playback failed · try again";preview=null;}
+        finally {if(preview==c)StopSample();}
+    }
+    void ThemeClick(object s,RoutedEventArgs e){theme=int.Parse((string)((Button)s).Tag);SetLook();}
+    void GlowButtons(){
+        bool on=ListenEdges.IsChecked==true;
+        bool moving=AnimateEdges.IsChecked==true && Motion.IsChecked!=true;
+        foreach(var button in new[]{GlowMini,GlowQuick}){
+            button.Content=on?"Glow on":"Glow off";
+            button.Foreground=Brush(on?"#79F0FF":"#B0C4D8");
+            button.Background=Brush(on?"#143849":"#14202D");
+            button.ToolTip=on?"Turn off screen edges · "+(moving?"Animated":"Steady"):"Turn on listening lights on all displays";
+        }
+    }
+    internal static bool? GlowRequest(string text){
+        var cmd=Actions.CommandText(text).TrimEnd(' ','.','!','?').ToLowerInvariant();
+        const string target=@"(?:the |my |your )?(?:(?:neon|listening|monitor|screen|edge|animated) )*(?:glow|edge lights|neon lights|screen lights|glowing edges)";
+        var m=System.Text.RegularExpressions.Regex.Match(cmd,
+            @"^(?:(?:turn|switch) (?:(on|off) "+target+"|"+target+@" (on|off))|(enable|disable|show|hide) "+target+@")(?: please| for me)?$");
+        if(!m.Success)return null;
+        return m.Groups[1].Value+m.Groups[2].Value+m.Groups[3].Value is "on" or "show" or "enable";
+    }
+    void ToggleGlow(object sender,RoutedEventArgs e){
+        ListenEdges.IsChecked=ListenEdges.IsChecked!=true;
+        GlowButtons();SyncEdges();Save();
+    }
+    void StyleChanged(object s,RoutedEventArgs e){SetLook();GlowButtons();SyncEdges();Save();}
+    void RadiusChange(object s,RoutedEventArgs e){if(loaded)SetLook();}
+    int design,miniStyle,skin;
+    void ChooseSkin(object sender,RoutedEventArgs e){
+        skin=int.Parse((string)((Button)sender).Tag);SetLook();
+    }
+    void ApplySkin(){
+        foreach(Button button in SkinGrid.Children)Mark(button,(string)button.Tag==skin.ToString());
+        var (top,bottom)=skin switch{
+            1=>("#281940","#0D0D20"),
+            2=>("#093338","#06131D"),
+            3=>("#3A2022","#160F17"),
+            _=>("#080D15","#080D15")
+        };
+        Orb.TransparentPanel=skin!=0;
+        Options.Background=skin!=0?System.Windows.Media.Brushes.Transparent:Brush("#080D15");
+        if(!mini)PanelRoot.Background=serious?Brush("#090204"):skin==0?Brush(top):
+            new System.Windows.Media.LinearGradientBrush(Brush(top).Color,Brush(bottom).Color,62);
+        if(skin!=0 && !serious)MiniBar.Background=Brush("#F5"+top.Substring(1));
+    }
+    void ChooseDesign(object s,RoutedEventArgs e){design=int.Parse((string)((Button)s).Tag);SetLook();}
+    void ChooseMini(object s,RoutedEventArgs e){miniStyle=int.Parse((string)((Button)s).Tag);SetLook();}
+    void VisualOptions(){
+        var shapes=new[]{OriginalStyle,HaloStyle,KnotStyle,GyroStyle,Shape4,Shape5,Shape6,Shape7,Shape8,Shape9,Shape10,Shape11};
+        var sizes=new[]{ClassicMini,GlassMini,DockMini};
+        for(int i=0;i<shapes.Length;i++)Mark(shapes[i],i==design);
+        for(int i=0;i<sizes.Length;i++)Mark(sizes[i],i==miniStyle);
+        DesignTitle.Text=shapes[design].Content+"   ·   "+sizes[miniStyle].Content;
+        Orb.Design=SmallOrb.Design=PreviewCore.Design=design;
+        PreviewCore.Floating=true;PreviewCore.Theme=theme;PreviewCore.Halo=Orb.Halo;PreviewCore.Reduced=Orb.Reduced;
+        bool dock=miniStyle==2,classic=miniStyle==0;
+        MiniArt.Width=SmallOrb.Width=dock?108:classic?238:248;
+        MiniArt.Height=SmallOrb.Height=dock?70:classic?153:159;
+        MiniArt.HorizontalAlignment=dock?HorizontalAlignment.Left:HorizontalAlignment.Center;
+        MiniArt.Margin=dock?new Thickness(43,0,0,0):new Thickness(0);
+        Pill.RowDefinitions[0].Height=new GridLength(MiniArt.Height);
+        Grid.SetRow(MiniBar,dock?0:1);
+        CaptureLabel.MaxWidth=dock?76:130;CaptureLabel.TextTrimming=TextTrimming.CharacterEllipsis;
+        MiniBar.Margin=dock?new Thickness(86,0,0,0):new Thickness(0,classic?-8:-12,0,0);
+        MiniBar.CornerRadius=new CornerRadius(dock?12:classic?18:22);
+        MiniBar.Height=classic?36:40;
+        MiniBar.Background=Brush(classic?"#F10C1422":"#F1081121");
+        MiniBar.BorderBrush=classic?Brush("#5053697E"):new System.Windows.Media.LinearGradientBrush(Brush("#67EDFF").Color,Brush("#CA95FF").Color,25);
+        if(serious){
+            MiniBar.Background=Brush("#FA0B0205");
+            MiniBar.BorderBrush=new System.Windows.Media.LinearGradientBrush(Brush("#FF5245").Color,Brush("#87041F").Color,32);
+        }
+        MiniBar.Effect=null;
+        if(mini)Height=dock?135:classic?249:259;
+    }
+    void SetLook()
+    {
+        Orb.Serious=SmallOrb.Serious=PreviewCore.Serious=serious;
+        LabelSurface.Reduced=Motion.IsChecked==true;
+        Orb.Theme=theme;Orb.Halo=Spark.IsChecked==true;Orb.Reduced=Motion.IsChecked==true;
+        SmallOrb.Theme=theme;SmallOrb.Halo=Orb.Halo;SmallOrb.Reduced=Orb.Reduced;SmallOrb.Floating=true;
+        VisualOptions();
+        ThemeName.Text="Palette   ·   "+new[]{"Aurora","Glacier","Sunset","Tidal","Prism","Eclipse","Solstice","Iris","Polar","Citrus","Rose","Ember","Jade","Pearl","Cobalt"}[theme];
+        foreach(Button choice in PaletteGrid.Children){
+            bool selected=(string)choice.Tag==theme.ToString();
+            choice.BorderBrush=selected?choice.Foreground:Brush("#00000000");
+            System.Windows.Automation.AutomationProperties.SetItemStatus(choice,selected?"Selected":"");
+        }
+        PanelRoot.CornerRadius=new(Radius.Value);
+        PanelRoot.BorderBrush=Edge.IsChecked!=true?Brush("#293848"):new System.Windows.Media.LinearGradientBrush(
+            Brush(new[]{"#3B9DAF","#52C6DF","#DF9250","#10DFAA","#60DBFF","#6582F4","#FF728F","#AD83FF","#97F4FC","#E6FA68","#FFBED1","#FFB14E","#82F9BF","#FFF6EF","#84C5FF"}[theme]).Color,
+            Brush(new[]{"#634DA4","#275C79","#C53962","#136FC3","#EC42CE","#8D4BD3","#9A41ED","#5D36DD","#4682C2","#48BE6B","#E14D8A","#F13733","#11A87C","#9BA6CA","#4F50F2"}[theme]).Color,65);
+        ApplySkin();
+        if(serious){
+            ThemeName.Text="Serious   ·   "+ThemeName.Text.Split('·')[^1].Trim();
+            PanelRoot.BorderBrush=Brush(Edge.IsChecked==true?"#DE2436":"#42101A");
+        }
+    }
+}

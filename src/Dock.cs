@@ -1,0 +1,73 @@
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Point=System.Drawing.Point;
+namespace DrewOrbit;
+
+internal readonly record struct DockArea(nint Monitor, Rectangle Bounds, Rectangle Work, double Scale){
+    internal (Rectangle Box,double Fit) Place(double width,double height){
+        var work=Rectangle.Intersect(Bounds,Work);
+        if(work.IsEmpty || work.Width<=0 || work.Height<=0 || Scale<=0 || width<=0 || height<=0)
+            throw new ArgumentOutOfRangeException(nameof(Work));
+        var fit=Math.Min(1,Math.Min(work.Width/(width*Scale),work.Height/(height*Scale)));
+        int w=Math.Clamp((int)Math.Round(width*Scale*fit),1,work.Width);
+        int h=Math.Clamp((int)Math.Round(height*Scale*fit),1,work.Height);
+        return(new Rectangle(work.Left+(work.Width-w)/2,work.Top+Math.Min(work.Height-h,(int)Math.Round(14*Scale)),w,h),fit);
+    }
+    [StructLayout(LayoutKind.Sequential)]struct Info{public int Size,L,T,R,B,X,Y,U,V,Flags;}
+    [DllImport("user32.dll")]static extern nint MonitorFromPoint(Point point,uint flags);
+    [DllImport("user32.dll",EntryPoint="GetMonitorInfoW")]static extern bool ReadMonitor(nint h,ref Info info);
+    [DllImport("user32.dll")]internal static extern bool GetCursorPos(out Point cursor);
+    internal static DockArea? At(Point p){
+        var h=MonitorFromPoint(p,0);
+        var info=new Info{Size=Marshal.SizeOf<Info>()};
+        if(h==0 || !ReadMonitor(h,ref info))return null;
+        var bounds=Rectangle.FromLTRB(info.L,info.T,info.R,info.B);
+        var work=Rectangle.Intersect(bounds,Rectangle.FromLTRB(info.X,info.Y,info.U,info.V));
+        if(work.Width<=0 || work.Height<=0)return null;
+        return new DockArea(h,bounds,work,LabelSurface.ScaleAt(bounds));
+    }
+}
+public partial class Popup{
+    [DllImport("user32.dll",EntryPoint="SetWindowPos")]static extern bool DockMove(nint h,nint order,int x,int y,int w,int height,uint flags);
+    readonly DispatcherTimer dockPoll=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(60)};
+    (DockArea area,double width,double height)? dockLast;
+    void SetupDock(){
+        dockPoll.Tick+=(_,_)=>PollDock();
+        IsVisibleChanged+=(_,_)=>{if(IsVisible){dockLast=null;PollDock();dockPoll.Start();}else dockPoll.Stop();};
+        DpiChanged+=(_,_)=>dockLast=null;
+        Closed+=(_,_)=>dockPoll.Stop();
+        if(IsVisible){PollDock();dockPoll.Start();}
+    }
+    void PollDock(bool initial=false){
+        if((!initial && !IsVisible) || modal || WindowState!=WindowState.Normal || Mouse.Captured!=null ||
+           Mouse.LeftButton==MouseButtonState.Pressed || Mouse.RightButton==MouseButtonState.Pressed ||
+           Mouse.MiddleButton==MouseButtonState.Pressed || !DockArea.GetCursorPos(out var p))return;
+        if(DockArea.At(p) is {} area)ApplyDock(area);
+    }
+    double designWidth;
+    internal bool ApplyDock(DockArea area){
+        // Native window resizes feed back into WPF Width and Height. Never reuse
+        // those scaled values as the natural size on the next monitor.
+        if(designWidth==0)designWidth=Width;
+        double designHeight=mini?(miniStyle==2?135:miniStyle==0?249:259):552;
+        if(dockLast==(area,designWidth,designHeight))return false;
+        var h=new WindowInteropHelper(this).Handle;
+        if(h==0)return false;
+        var (box,fit)=area.Place(designWidth,designHeight);
+        MaxWidth=fit<1?designWidth*fit:double.PositiveInfinity;
+        MaxHeight=fit<1?designHeight*fit:double.PositiveInfinity;
+        Width=designWidth*fit;
+        Height=designHeight*fit;
+        PanelRoot.LayoutTransform=fit<1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
+        dockLast=(area,designWidth,designHeight);
+        // Physical pixels, no activation, preserve z-order and owner.
+        if(DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214))return true;
+        dockLast=null;
+        return false;
+    }
+}

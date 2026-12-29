@@ -1,0 +1,178 @@
+using System;
+using System.Text;
+using System.Drawing;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Automation;
+
+namespace DrewOrbit;
+
+public static partial class Desktop
+{
+    // Interpret a direction separately from cadence and distance. One turn gets
+    // one bounded move, even if the speaker repeats "down" or says "keep".
+    internal static string? ScrollRequest(string text){
+        if(text.Length>250 || Intent.IsDiscussion(text) || text.IndexOfAny(['"','“','”'])>=0)return null;
+        string q=Words(Actions.CommandText(text));
+        q=Regex.Replace(q,@"^(?:(?:um+|uh+|hey|just|please|can we|could we|mind|do you mind|would you mind|let s) )+","");
+        q=Regex.Replace(q,@"\b(scroll|down|up)(?: (?:uh |um )?\1\b)+","$1");
+        bool smooth=Regex.IsMatch(q,@"\b(?:smooth(?:ly)?|gently|slow(?:ly)?)\b");
+        bool shortStep=Regex.IsMatch(q,@"\b(?:little|bit|slightly|tiny|gently|slow(?:ly)?|touch|tad)\b");
+        q=Regex.Replace(q,@"\b(?:smooth(?:ly)?|gently|slow(?:ly)?)\b","").Trim();
+        q=Regex.Replace(q,@"\s+"," ");
+        const string surface=@"(?:(?:the|this|that) )?(?:web ?page|window|screen|page|list|article|document|feed)";
+        const string amount=@"(?:(?:(?:a (?:tiny )?)?(?:little(?: bit)?|bit|touch|tad)|slightly|some)(?: (?:more|further|farther))?|further|farther|more|another page)";
+        const string verb=@"(?:(?:continue|keep(?: on)?|carry on) (?:to )?scroll(?:ing)?|scroll(?:ing)?|move|go|page|show me|take me)";
+        if(Regex.IsMatch(q,@"^(?:show me|take me) (?:up|down)$"))return null;
+        var m=Regex.Match(q,"^(?:"+verb+"(?: "+surface+")?|(?="+amount+" )) ?(?:"+amount+@" )?(?<dir>up|down)(?: "+amount+")?(?: (?:on |in )?"+surface+@")?(?: again| for me| please)?$");
+        string direction;
+        if(m.Success)direction=m.Groups["dir"].Value;
+        else if(Regex.IsMatch(q,@"^(?:keep(?: on)? scrolling|carry on scrolling|continue scrolling|scroll again|scroll (?:some|a little|a bit) more|scroll (?:further|farther))$"))direction="repeat";
+        else return null;
+        return "scroll "+direction+(shortStep?" small":"")+(smooth?" smooth":"");
+    }
+
+    // Retain only geometry and ephemeral identifiers, never document text.
+    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,int Page,bool Up,double Position,long When);
+    static ScrollStep? lastScroll;
+
+    static AutomationElement? ScrollOwner(Point point,nint h){
+        if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
+        var node=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
+        for(int depth=0;node!=null && depth<32;depth++,node=TreeWalker.ControlViewWalker.GetParent(node)){
+            if(!node.Current.IsOffscreen && node.Current.IsEnabled && node.Current.BoundingRectangle.Contains(point.X,point.Y)
+                && node.TryGetCurrentPattern(ScrollPattern.Pattern,out var pattern) && ((ScrollPattern)pattern).Current.VerticallyScrollable)return node;
+            if(node.Current.NativeWindowHandle==h.ToInt64())break;
+        }
+        return null;
+    }
+    static bool OwnsScroll(AutomationElement node,Point point,nint h)=>
+        ScrollOwner(point,h) is {} current && Automation.Compare(node,current);
+
+    // A fixed detail column or gutter can cover the window centre. In that
+    // case choose only one visible, hit-tested viewport; never a random pane.
+    static (AutomationElement Owner,Point Point) VisibleScroll(nint h,Rectangle bounds,CancellationToken token){
+        var center=new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);
+        if(GetAncestor(WindowFromPoint(center),2)!=h)throw Error("The window is covered.");
+        if(ScrollOwner(center,h) is {} owner)return(owner,center);
+        var root=Browser(h)?WebPage(h):AutomationElement.FromHandle(h);
+        var filter=new AndCondition(new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true),
+            new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
+            new PropertyCondition(AutomationElement.IsEnabledProperty,true));
+        var options=root.FindAll(TreeScope.Subtree,filter);
+        if(options.Count>40)throw Error("Several areas can scroll. Choose the panel first.");
+        (AutomationElement Owner,Point Point)? choice=null;
+        foreach(AutomationElement node in options){
+            token.ThrowIfCancellationRequested();
+            if(!node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw) || !((ScrollPattern)raw).Current.VerticallyScrollable)continue;
+            var box=System.Windows.Rect.Intersect(node.Current.BoundingRectangle,new(bounds.Left,bounds.Top,bounds.Width,bounds.Height));
+            if(box.IsEmpty || box.Width<48 || box.Height<48)continue;
+            var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
+            if(!OwnsScroll(node,p,h))continue;
+            if(choice!=null)throw Error("I see two scrollable areas. Which panel do you mean?");
+            choice=(node,p);
+        }
+        return choice??throw Error("No visible scrollable area in this window.");
+    }
+    static int ScrollPage(nint h,AutomationElement owner){
+        if(!Browser(h))return HashCode.Combine(Name(h),owner.Current.AutomationId);
+        var page=owner.Current.ControlType==ControlType.Document?owner:WebPage(h);
+        return HashCode.Combine(Val(page),string.Join(".",page.GetRuntimeId()));
+    }
+
+    internal static string NavigateScroll(nint h,string value,CancellationToken token,Action? before=null){
+        token.ThrowIfCancellationRequested();
+        var previous=Interlocked.Exchange(ref lastScroll,null);
+        if(!Regex.IsMatch(value,@"^scroll (?:up|down|repeat)(?: small)?(?: smooth)?$"))throw Error("I need a scroll direction.");
+        bool repeat=value.StartsWith("scroll repeat",StringComparison.Ordinal);
+        uint pid=Check(h);
+        var bounds=Bounds(h);
+        const string expired="The scroll context changed. Should I scroll up or down?";
+        if(repeat && (previous==null || previous.Window!=h || previous.Pid!=pid || previous.Bounds!=bounds ||
+                      Environment.TickCount64-previous.When is <0 or >20000))throw Error(expired);
+        before?.Invoke();BrowserFocus(h,token);RequireFocus(h);
+        var idle=Measure();
+        var (owner,p)=VisibleScroll(h,bounds,token);
+        int page=ScrollPage(h,owner);
+        var key=string.Join(".",owner.GetRuntimeId());
+        bool up=repeat?previous!.Up:value.StartsWith("scroll up",StringComparison.Ordinal);
+        var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
+        // The compositor can round the last few pixels after UIA reports a
+        // settled frame. Allow up to 4% of one viewport in the same pane.
+        double visible=scroll.Current.VerticalViewSize;
+        double tolerance=visible>0 && visible<100?Math.Min(1,4*visible/(100-visible)):0;
+        if(repeat && (previous!.Page!=page || previous.Owner!=key ||
+                     Math.Abs(previous.Position-scroll.Current.VerticalScrollPercent)>tolerance))throw Error(expired);
+        void Guard(bool dispatched){
+            if(!dispatched)before?.Invoke();
+            token.ThrowIfCancellationRequested();
+            if(bounds!=Bounds(h))throw Error("The window moved. I stopped scrolling.");
+            GuardLinkInput(idle,bounds,true,dispatched);
+        }
+        Guard(false);
+        ApplyScroll(h,p,owner,scroll,up,token,Guard,value.Contains(" small"),value.Contains(" smooth"));
+        Guard(true);
+        if(page==ScrollPage(h,owner))
+            Interlocked.Exchange(ref lastScroll,new(h,pid,bounds,key,page,up,scroll.Current.VerticalScrollPercent,Environment.TickCount64));
+        return up?"Scrolled up.":"Scrolled down.";
+    }
+    static void IndependentScroll(nint h,Point point,bool up,CancellationToken token,Action<bool>? checkInput=null){
+        token.ThrowIfCancellationRequested();RequireFocus(h);
+        var owner=ScrollOwner(point,h)??throw Error("This area doesn't expose independent scrolling. I left your mouse in place.");
+        var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
+        ApplyScroll(h,point,owner,scroll,up,token,checkInput,false,false);
+    }
+    static void ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth){
+        double start=scroll.Current.VerticalScrollPercent;
+        if(up?start==0:start==100)throw Error(up?"Already at the top.":"Already at the bottom.");
+        if(!double.IsFinite(start) || start<0 || start>100)throw Error("The scroll position is unavailable.");
+        AnnounceIndependent(point,token);
+        token.ThrowIfCancellationRequested();RequireFocus(h);
+        if(!OwnsScroll(owner,point,h) || scroll.Current.VerticalScrollPercent!=start)throw Error("Scroll target changed.");
+        double size=scroll.Current.VerticalViewSize;
+        bool browser=Browser(h);
+        // Chromium can hold a SetScrollPercent call for seconds. Deliver one
+        // wheel message to the verified renderer. This leaves the user's real
+        // pointer untouched and lets Chromium animate according to its settings.
+        var renderer=WindowFromPoint(point);
+        var name=new StringBuilder(128);
+        var role=owner.Current.ControlType;
+        bool wheel=browser && point.X is >=short.MinValue and <=short.MaxValue &&
+            point.Y is >=short.MinValue and <=short.MaxValue && renderer!=h &&
+            GetAncestor(renderer,2)==h && GetClassName(renderer,name,name.Capacity)>0 &&
+            name.ToString()=="Chrome_RenderWidgetHostHWND" &&
+            (role==ControlType.Document || role==ControlType.Group || role==ControlType.Pane || role==ControlType.Custom);
+        check?.Invoke(false);
+        token.ThrowIfCancellationRequested();RequireFocus(h);
+        if(WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
+        if(wheel){
+            // Screen coordinates packed as signed 16-bit halves. No keys or
+            // modifier bits; never resend after an uncertain acknowledgement.
+            int delta=(up?1:-1)*(small?120:smooth?240:360);
+            if(ButtonMessage(renderer,0x020A,delta<<16,(point.X&65535)|(point.Y<<16),0x22,300,out _)==0)
+                throw Error("The browser didn't acknowledge scrolling. I didn't retry.");
+        }else if(browser && size>0 && size<100){
+            double distance=(small?30:85)*size/(100-size);
+            scroll.SetScrollPercent(ScrollPattern.NoScroll,Math.Clamp(start+(up?-distance:distance),0,100));
+        }else scroll.Scroll(ScrollAmount.NoAmount,small?(up?ScrollAmount.SmallDecrement:ScrollAmount.SmallIncrement):
+            (up?ScrollAmount.LargeDecrement:ScrollAmount.LargeIncrement));
+        check?.Invoke(true);
+        // Chrome can report a one-pixel motion and pause during compositor animation.
+        // Wait through that pause before making this a follow-up reference.
+        double last=start;int stable=0;
+        for(int n=0;n<38;n++){
+            token.ThrowIfCancellationRequested();RequireFocus(h);
+            double after=scroll.Current.VerticalScrollPercent;
+            if(!double.IsFinite(after) || after<0 || after>100 || (up?after>start:after<start))
+                throw Error("The scroll position changed unexpectedly.");
+            stable=last==after?stable+1:0;
+            double minimum=size>0 && size<100?Math.Min(100,3*size/(100-size)):0;
+            bool moved=after!=start && (!wheel || after==0 || after==100 || Math.Abs(after-start)>=minimum);
+            if(moved && stable>=4 && (!wheel || n>=22))return;
+            last=after;
+            token.WaitHandle.WaitOne(30);
+        }
+        throw Error(last==start?"No scroll change detected. The page may be at the edge.":"The page was still moving. I stopped.");
+    }
+}

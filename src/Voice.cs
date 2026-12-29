@@ -1,0 +1,662 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Speech.AudioFormat;
+using System.Speech.Synthesis;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using NAudio.Wave;
+using SherpaOnnx;
+using Whisper.net;
+
+namespace DrewOrbit;
+
+/// <summary>Single-owner microphone and speaker. No audio files, network calls or idle recording.</summary>
+public sealed class Voice : IDisposable
+{
+    const int Rate = 16000;
+    internal readonly PlaybackReference OutputReference = new();
+    internal bool RecentOutput => OutputReference.Recent;
+    static readonly string Dir = Path.Combine(AppContext.BaseDirectory, "voice");
+    readonly CancellationTokenSource shutdown = new();
+    readonly SemaphoreSlim audio = new(1, 1);
+    // One native processor at a time per Voice. Never wait on the UI thread at shutdown.
+    readonly SemaphoreSlim whisperGate=new(1,1);
+    int closing;
+    internal Task WhisperClosed {get; private set;}=Task.CompletedTask;
+    internal string Language="en";
+    internal string WhisperModel="default";
+    internal static bool SupportsWhisperModel(string id) => id is "tiny.en" or "tiny" or "base.en" or "base" or "small.en" or "small" or "medium.en" or "medium" or "large-v1" or "large-v2" or "large-v3" or "large-v3-turbo";
+    readonly Dictionary<string,WhisperFactory> chosenModels=new();
+    WhisperFactory ChosenWhisper(string id,string lang)
+    {
+        if(!SupportsWhisperModel(id)) throw new ArgumentException("Unsupported Whisper model",nameof(id));
+        if(id.EndsWith(".en",StringComparison.Ordinal) && lang!="en") throw new InvalidOperationException("English-only model requires English.");
+        string path=Path.Combine(Dir,"ggml-"+id+".bin");
+        if(!File.Exists(path)) throw new FileNotFoundException("Selected Whisper model is not installed.",path);
+        if(!chosenModels.TryGetValue(id,out var chosen)) chosenModels[id]=chosen=WhisperFactory.FromPath(path);
+        return chosen;
+    }
+    internal static readonly string[] Languages="en auto zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha ba jw su yue".Split(' ');
+    volatile TaskCompletionSource? manual;
+    readonly Lazy<OfflineTts> kokoro = new(LoadKokoro);
+    static readonly string[] SpeakerNames = [
+        "Alloy", "Aoede", "Bella", "Heart", "Jessica", "Kore", "Nicole", "Nova", "River", "Sarah", "Sky",
+        "Adam", "Echo", "Eric", "Fenrir", "Liam", "Michael", "Onyx", "Puck", "Santa",
+        "Alice", "Emma", "Isabella", "Lily", "Daniel", "Fable", "George", "Lewis"
+    ];
+    static readonly int[] SpeakerIds = [26,24,25,27,20,21,22,23,11,12,13,14,15,16,17,18,19,0,1,2,3,4,5,6,7,8,9,10];
+    internal sealed record PiperVoice(string Name, string File, int Speaker = -1);
+    static readonly PiperVoice Classic = new("Piper · UK · Male", "en_GB-northern_english_male-medium.onnx");
+    static readonly PiperVoice[] Studio = ReadStudio();
+    static readonly Dictionary<string,PiperVoice> PiperChoices = Studio.Append(Classic).ToDictionary(x=>x.Name);
+    static PiperVoice[] ReadStudio()
+    {
+        var voices=new List<PiperVoice>();
+        bool Available(string name)=>File.Exists(Path.Combine(Dir,"studio",name+".onnx")) &&
+            File.Exists(Path.Combine(Dir,"studio",name+".onnx.json"));
+        if(Available("en_GB-cori-high"))
+            voices.Add(new("Cori · Studio UK · Female", "studio/en_GB-cori-high.onnx"));
+        if(Available("en_US-ljspeech-high"))
+            voices.Add(new("LJSpeech · Studio US · Female", "studio/en_US-ljspeech-high.onnx"));
+        if(Available("en_US-libritts-high"))
+        {
+            // Profile numbers are Piper speaker IDs. Keep labels stable across upgrades.
+            string[] metadata=[];
+            try { metadata=File.ReadAllLines(Path.Combine(Dir,"studio","profiles.txt")); }
+            catch(IOException) { }
+            catch(UnauthorizedAccessException) { }
+            int[] featured=[2,0,6,9];
+            foreach(int sid in featured.Concat(Enumerable.Range(0,904).Except(featured)))
+            {
+                string gender=sid<metadata.Length ? metadata[sid] switch {
+                    var f when f==$"{sid} F"=>" · Female",
+                    var m when m==$"{sid} M"=>" · Male", _=>""
+                } : "";
+                string label=featured.Contains(sid)?"Studio English":"English";
+                voices.Add(new($"Libri {sid:000} · {label}{gender}","studio/en_US-libritts-high.onnx",sid));
+            }
+        }
+        return voices.ToArray();
+    }
+    public static string[] Voices { get; } = SpeakerIds.Select(id =>
+        $"{SpeakerNames[id]} · {(id >= 20 ? "UK" : "US")} · {(id is >= 11 and <= 19 or >= 24 ? "Male" : "Female")}")
+        .Concat(Studio.Select(v=>v.Name)).Append(Classic.Name).Append("Windows · System").ToArray();
+    public string Selected { get; set; } = Voices[0];
+    public int InputDevice { get; set; } = -1;
+    public int OutputDevice { get; set; } = -1;
+    public Func<bool,int,int>? ResolveDevice { get; set; }
+    public float Gain { get; set; } = 1f;
+    public double Speed { get; set; } = 1.0;
+    public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : Voices[0]; }
+    public event Action? Transcribing;
+    public void Finish() => manual?.TrySetResult();
+
+    internal Func<float[],bool>? AcceptSpeaker;
+    public async Task<string> ListenAsync(Action<float> level, CancellationToken token)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token);
+        var ct = linked.Token;
+        await audio.WaitAsync(ct).ConfigureAwait(false);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        manual = finish;
+        try
+        {
+            return await Task.Run(async () =>
+            {
+                float[] data;
+                try { data = await Capture(level, finish, ct, ResolveDevice?.Invoke(true, InputDevice) ?? InputDevice); }
+                catch (NAudio.MmException) when (InputDevice != -1 && !finish.Task.IsCompleted)
+                {
+                    data = await Capture(level, finish, ct, -1);
+                }
+                ct.ThrowIfCancellationRequested();
+                level(0);
+                if (data.Length == 0) return "";
+                if(AcceptSpeaker!=null && !AcceptSpeaker(data))throw new InvalidOperationException("That voice didn’t match your profile.");
+                Transcribing?.Invoke();
+                return await Decode(data, ct);
+            }, ct).ConfigureAwait(false);
+        }
+        finally { manual = null; audio.Release(); }
+    }
+
+    // Compute a speech boundary over short overlapping windows. This rejects keyboard taps,
+    // allows brief natural pauses, and retains the start of speech before detection.
+    internal sealed class Endpoint : IDisposable
+    {
+        readonly WhisperVadFactory vad = WhisperVadFactory.FromPath(Path.Combine(Dir, "ggml-silero-v6.2.0.bin"));
+        readonly WhisperVadProcessor detector;
+        readonly float[] samples = new float[Rate * 30];
+        int count, next = Rate / 5, first = -1, last;
+        public Endpoint()
+        {
+            detector = vad.CreateBuilder().WithThreads(1).WithUseGpu(false)
+                .WithMinSpeechDuration(TimeSpan.FromMilliseconds(110))
+                .WithThreshold(.41f).WithSpeechPadding(TimeSpan.FromMilliseconds(40)).Build();
+        }
+
+        internal bool ContainsSpeech(ReadOnlySpan<float> data){
+            foreach(var segment in detector.DetectSpeech(data.Length>32000?data[^32000..]:data))return true;
+            return false;
+        }
+        public bool Add(ReadOnlySpan<short> pcm)
+        {
+            int n = Math.Min(pcm.Length, samples.Length - count);
+            for (int i=0; i<n; ++i) samples[count++] = pcm[i] / 32768f;
+            if (count >= next || count == samples.Length)
+            {
+                Detect();
+                next = count + 2560;
+            }
+            return count == samples.Length || (first < 0 ? count > 8 * Rate : count - last >= Rate * .83);
+        }
+
+        void Detect()
+        {
+            int start = Math.Max(0, count - Rate * 2);
+            foreach (var segment in detector.DetectSpeech(samples.AsSpan(start, count - start)))
+            {
+                if (first < 0) first = Math.Max(0, start + (int)(segment.Start.TotalSeconds * Rate) - Rate / 3);
+                last = Math.Max(last, start + (int)(segment.End.TotalSeconds * Rate));
+            }
+        }
+
+        public float[] Finish()
+        {
+            if (count >= 2048) Detect();
+            if (first < 0 || last <= first) return [];
+            int len = Math.Min(count, last + Rate / 3) - first;
+            var result = new float[Math.Max(Rate + Rate/4, len)];
+            samples.AsSpan(first, len).CopyTo(result);
+            return result;
+        }
+        public void Dispose() { detector.Dispose(); vad.Dispose(); }
+    }
+
+    async Task<float[]> Capture(Action<float> level, TaskCompletionSource done, CancellationToken ct, int device)
+    {
+        using var detector = new Endpoint();
+        using var mic = new WaveInEvent {
+            DeviceNumber = device, WaveFormat = new WaveFormat(Rate, 16, 1),
+            BufferMilliseconds = 32, NumberOfBuffers = 5
+        };
+        var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        mic.DataAvailable += (_, e) =>
+        {
+            if (ct.IsCancellationRequested || done.Task.IsCompleted) return;
+            try
+            {
+                var pcm = MemoryMarshal.Cast<byte, short>(e.Buffer.AsSpan(0, e.BytesRecorded));
+                float gain = Math.Clamp(Gain, .25f, 4f);
+                if (gain != 1f)
+                    for (int i = 0; i < pcm.Length; ++i)
+                        pcm[i] = (short)Math.Clamp(pcm[i] * gain, short.MinValue, short.MaxValue);
+                level(Meter(pcm));
+                if (detector.Add(pcm)) done.TrySetResult();
+            }
+            catch (Exception error) { done.TrySetException(error); }
+        };
+        mic.RecordingStopped += (_, e) => { stopped.TrySetResult(e.Exception); done.TrySetResult(); };
+        ct.ThrowIfCancellationRequested();
+        if (done.Task.IsCompleted) return [];
+        mic.StartRecording();
+        try { await done.Task.WaitAsync(TimeSpan.FromSeconds(33), ct); }
+        finally
+        {
+            mic.StopRecording();
+            var error = await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            ct.ThrowIfCancellationRequested();
+            if (error != null) throw error;
+        }
+        return detector.Finish();
+    }
+
+    static readonly Lazy<OfflineRecognizer> accurate=new(()=>{
+        var cfg=new OfflineRecognizerConfig();
+        string F(string file)=>Path.Combine(Dir,"parakeet",file);
+        foreach(string file in new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"})
+            if(!File.Exists(F(file)))throw new FileNotFoundException(file);
+        cfg.ModelConfig.Transducer.Encoder=F("encoder.int8.onnx");
+        cfg.ModelConfig.Transducer.Decoder=F("decoder.int8.onnx");
+        cfg.ModelConfig.Transducer.Joiner=F("joiner.int8.onnx");
+        cfg.ModelConfig.ModelType="nemo_transducer";
+        cfg.ModelConfig.Tokens=F("tokens.txt");
+        cfg.ModelConfig.NumThreads=5;
+        cfg.ModelConfig.Provider="cpu";
+        return new OfflineRecognizer(cfg);
+    });
+    internal static string FinalSpeech(float[] data,CancellationToken token)
+    {
+        var decoder=accurate.Value;
+        lock(decoder){
+            token.ThrowIfCancellationRequested();
+            using var stream=decoder.CreateStream();
+            stream.AcceptWaveform(16000,data);
+            decoder.Decode(stream);
+            token.ThrowIfCancellationRequested();
+            return stream.Result.Text.Trim();
+        }
+    }
+    internal async Task<string> Decode(float[] data, CancellationToken ct)
+    {
+        using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
+        ct=lifetime.Token;
+        ct.ThrowIfCancellationRequested();
+        if(Language!="en" || WhisperModel!="default")return await Whisper(data,ct);
+        try{
+            var full=await Task.Run(()=>FinalSpeech(data,ct),ct);
+            if(Regex.IsMatch(full,@"(?i)^(?:stob|stopper|stopp|stop)[.!?]*$"))return "Stop.";
+            if(Regex.IsMatch(full,@"(?i)^[a-z]{2,7}[.!?]*$") && !Regex.IsMatch(full,@"(?i)^(hi|hello|hey|cancel|quiet|wait|mute|unmute|pause|play|yes|no)[.!?]*$")){
+                var second=await Whisper(data,ct);
+                if(Regex.IsMatch(second,@"(?i)^(stop|cancel|wait|quiet)[.!?]*$"))return second;
+            }
+            if(Regex.IsMatch(full,@"(?i)^(?:open notepads|shy desktop)[.!?]*$")){
+                string other=await Whisper(data,ct);
+                if(!string.IsNullOrWhiteSpace(other))return other;
+            }
+            if(!string.IsNullOrWhiteSpace(full))return full;
+        }catch(Exception)when(!ct.IsCancellationRequested){}
+        return await Whisper(data,ct);
+    }
+    internal async Task<string> Whisper(float[] data, CancellationToken ct)
+    {
+        string lang=Language;
+        string modelId=WhisperModel;
+        if(modelId=="default")modelId=lang=="en"?"small.en":"large-v3-turbo";
+        using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
+        ct=lifetime.Token;
+        await whisperGate.WaitAsync(ct).ConfigureAwait(false);
+        try{
+            ct.ThrowIfCancellationRequested();
+            return await Task.Run(()=>ProcessWhisper(data,lang,modelId,ct),ct).ConfigureAwait(false);
+        }finally{whisperGate.Release();}
+    }
+    async Task<string> ProcessWhisper(float[] data,string lang,string modelId,CancellationToken ct)
+    {
+        var selected=ChosenWhisper(modelId,lang);
+        ct.ThrowIfCancellationRequested();
+        // Whisper consumes 50 encoder frames per second. Keep padding for short commands.
+        int context = Math.Clamp(data.Length / 320 + 120, 320, 1500);
+        var builder = selected.CreateBuilder().WithLanguage(lang).WithThreads(8)
+            .WithNoContext().WithAudioContextSize(context).WithTemperature(0).WithTemperatureInc(0)
+            .WithProbabilities();
+        if (data.Length <= 2 * Rate)
+            builder.WithSingleSegment().WithMaxTokensPerSegment(24)
+                .WithBeamSearchSamplingStrategy(x => x.WithBeamSize(4));
+        await using var processor = builder.Build();
+        var words = new StringBuilder();
+        await foreach (var s in processor.ProcessAsync(data, ct))
+        {
+            if (s.NoSpeechProbability > .75 && s.Probability < .5) continue;
+            string part = s.Text.Trim();
+            if (part.Length == 0 || Regex.IsMatch(part, @"^(\[.+\]|\(.+\)|[♪♫\s.]+)$")) continue;
+            if (words.Length > 0) words.Append(' ');
+            words.Append(part);
+        }
+        ct.ThrowIfCancellationRequested();
+        return words.ToString().Trim('"');
+    }
+
+    static float Meter(ReadOnlySpan<short> pcm)
+    {
+        double sum = 0;
+        foreach (int sample in pcm) sum += sample * sample;
+        float rms = (float)(Math.Sqrt(sum / Math.Max(1, pcm.Length)) / 32768);
+        return Math.Clamp(MathF.Sqrt(Math.Max(0, rms - .001f) * 4.5f), 0, 1);
+    }
+
+    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference) : IWaveProvider
+    {
+        public WaveFormat WaveFormat => buffer.WaveFormat;
+        // Keep a fractional source index across WaveOut callbacks. Align all
+        // voices, including Piper's 22.05 kHz output, to the 16 kHz mic.
+        readonly PlaybackReference.Writer output = new(reference,buffer.WaveFormat.SampleRate);
+        public int Read(byte[] bytes, int offset, int count)
+        {
+            var n = buffer.Read(bytes, offset, count);
+            var pcm=MemoryMarshal.Cast<byte, short>(bytes.AsSpan(offset,n));
+            output.Add(pcm);
+            level(Meter(pcm));
+            return n;
+        }
+    }
+
+    static OfflineTts LoadKokoro()
+    {
+        string Asset(string file) => Path.Combine(Dir, "kokoro-multi-lang-v1_0", file);
+        foreach (string file in new[] {"model.onnx", "voices.bin", "tokens.txt", "espeak-ng-data/en_dict"})
+            if (!File.Exists(Asset(file))) throw new FileNotFoundException("Missing Kokoro component.", file);
+        var config = new OfflineTtsConfig();
+        config.Model.Kokoro.Model = Asset("model.onnx");
+        config.Model.Kokoro.Voices = Asset("voices.bin");
+        config.Model.Kokoro.Tokens = Asset("tokens.txt");
+        config.Model.Kokoro.DataDir = Asset("espeak-ng-data");
+        config.Model.Kokoro.Lang = "en";
+        config.Model.NumThreads = 4;
+        config.Model.Provider = "cpu";
+        config.MaxNumSentences = 1;
+        return new OfflineTts(config);
+    }
+
+    public Task WarmupAsync() => Task.Run(() =>
+    {
+        try{_=accurate.Value;}catch{}
+        if (shutdown.IsCancellationRequested || SystemVoice || PiperChoices.ContainsKey(Selected)) return;
+        try { _ = kokoro.Value; }
+        catch (Exception) { /* Playback can still fall back to Windows. */ }
+    });
+
+    internal void GenerateKokoro(string text, int index, double speed, Action<byte[],int> append, CancellationToken ct)
+    {
+        var synth = kokoro.Value;
+        ct.ThrowIfCancellationRequested();
+        int id = SpeakerIds[index];
+        var config = new OfflineTtsGenerationConfig {
+            Sid = id, Speed = (float)speed, SilenceScale = .8f,
+            Extra = new System.Collections.Hashtable { ["lang"] = id >= 20 ? "en" : "en-us" }
+        };
+        Exception? failure = null;
+        int total = 0;
+        // Managed exceptions must never cross the native synthesis callback boundary.
+        int OnSamples(IntPtr address, int n, float progress, IntPtr userData)
+        {
+            if (ct.IsCancellationRequested || failure != null) return 0;
+            try
+            {
+                if (n <= 0 || address == IntPtr.Zero) return 1;
+                float[] samples = new float[n];
+                Marshal.Copy(address, samples, 0, n);
+                byte[] bytes = new byte[2*n];
+                var output = MemoryMarshal.Cast<byte, short>(bytes.AsSpan());
+                for (int i = 0; i < n; ++i)
+                    output[i] = (short)Math.Clamp(samples[i] * 32767f, short.MinValue, short.MaxValue);
+                append(bytes, bytes.Length);
+                total += n;
+                return 1;
+            }
+            catch (Exception ex) { failure = ex; return 0; }
+        }
+        // Bound sentence size so even long responses can start and cancel promptly.
+        foreach (string part in SpeechParts(text))
+        {
+            ct.ThrowIfCancellationRequested();
+            var clip = synth.GenerateWithConfig(part, config, OnSamples);
+            clip?.Dispose();
+            ct.ThrowIfCancellationRequested();
+            if (failure != null) throw failure;
+        }
+        if (total == 0) throw new IOException("Kokoro could not synthesize this reply.");
+    }
+
+    // Start synthesis at the first short sentence or natural clause. Keep following
+    // phrases together for prosody. Avoid separating common titles from names.
+    internal static IEnumerable<string> SpeechParts(string text)
+    {
+        bool first=true;
+        foreach(string sentence in Regex.Split(text,@"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<=[.?!])\s+"))
+        {
+            string rest=sentence.Trim();
+            while(rest.Length>0)
+            {
+                int max=first?88:150;
+                int n=Math.Min(max,rest.Length);
+                if(rest.Length>max || first && rest.Length>55)
+                {
+                    int clause=rest.LastIndexOfAny([',',';',':','—'],n-1,n);
+                    if(clause>=27 && clause<rest.Length-18 && char.IsWhiteSpace(rest[clause+1]))n=clause+1;
+                    else if(n<rest.Length && !char.IsWhiteSpace(rest[n]))
+                    {
+                        int end=rest.LastIndexOf(' ',n);
+                        if(end>=35)n=end;
+                        if(char.IsHighSurrogate(rest[n-1]))n--;
+                    }
+                }
+                yield return rest[..n];
+                first=false;
+                rest=rest[n..].TrimStart();
+            }
+        }
+    }
+
+    internal static string PrepareSpeech(string text)
+    {
+        string spoken = Regex.Replace(text, @"(?s)```.*?```", " See the code on screen. ");
+        spoken = Regex.Replace(spoken, @"\[([^\]]+)\]\(https?://[^\s)]+\)", "$1");
+        spoken = Regex.Replace(spoken, @"https?://[^\s]+(?<![.,?!])", "link");
+        spoken = Regex.Replace(spoken, @"\bChatGPT\b","Chat G P T",RegexOptions.IgnoreCase);
+        spoken = Regex.Replace(spoken, @"\bCtrl\b","Control",RegexOptions.IgnoreCase);
+        spoken = Regex.Replace(spoken, @"\bEsc\b","Escape",RegexOptions.IgnoreCase);
+        spoken = Regex.Replace(spoken, @"\b(?:GPU|CPU|USB|AI|PC|API|URL|HDMI|SSD|PDF|GPT|FPS|UI|TTS|ASR)\b",m=>string.Join(" ",m.Value.ToCharArray()));
+        spoken = Regex.Replace(spoken, @"\b([0-9]+(?:\.[0-9]+)?)\s*%", "$1 percent");
+        spoken = Regex.Replace(spoken, @"\s+\+\s+", " plus ");
+        spoken = Regex.Replace(spoken.Replace('`',' ').Replace("*","").Replace("# ",""), @"\s+", " ").Trim();
+        if (spoken.Length > 3500) spoken = spoken[..(char.IsHighSurrogate(spoken[3499])?3499:3500)] + " … See the rest on screen.";
+        return spoken;
+    }
+    internal Func<IWaveProvider,IWavePlayer>? TestPlayer;
+    public async Task SpeakAsync(string text, Action<float> level, CancellationToken token, System.Threading.Channels.ChannelReader<string>? continuation=null)
+    {
+        string spoken=PrepareSpeech(text);
+        if (spoken.Length == 0) return;
+        double speed = Math.Clamp(Speed, .85, 1.25);
+        string selected=Selected;
+        bool system = selected==Voices[^1];
+        int index = Math.Max(0, Array.IndexOf(Voices, selected));
+        bool piper = PiperChoices.ContainsKey(selected);
+        int rate = piper || system ? 22050 : 24000;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token);
+        var ct = linked.Token;
+        await audio.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await Task.Run(async () =>
+            {
+                var buffer = new BufferedWaveProvider(new WaveFormat(rate, 16, 1)) {
+                    BufferDuration = TimeSpan.FromMinutes(6), ReadFully = true
+                };
+                int device = ResolveDevice?.Invoke(false, OutputDevice) ?? OutputDevice;
+                WaveOutEvent OpenPlayer(int number)
+                {
+                    var output = new WaveOutEvent { DeviceNumber = number, DesiredLatency = 90, NumberOfBuffers = 3 };
+                    try { output.Init(new Metered(buffer, level, OutputReference)); return output; }
+                    catch { output.Dispose(); throw; }
+                }
+                WaveOutEvent Connect()
+                {
+                    try { return OpenPlayer(device); }
+                    catch (NAudio.MmException) when (device != -1) { return OpenPlayer(-1); }
+                }
+                using IWavePlayer player = TestPlayer?.Invoke(new Metered(buffer,level,OutputReference)) ?? Connect();
+                var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                player.PlaybackStopped += (_, e) => stopped.TrySetResult(e.Exception);
+                using var cancel = ct.Register(() => { try { player.Stop(); } catch (NAudio.MmException) { } });
+                bool started = false;
+                void Append(byte[] bytes, int n)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    buffer.AddSamples(bytes, 0, n);
+                    if (!started) { started = true; player.Play(); }
+                }
+                try
+                {
+                    do
+                    {
+                    if (!system)
+                    {
+                        try
+                        {
+                            if (piper) await Piper(spoken, Append, ct, speed, selected);
+                            else GenerateKokoro(spoken, index, speed, Append, ct);
+                        }
+                        catch (Exception) when (!started && !ct.IsCancellationRequested) { system = true; }
+                    }
+                    if (system)
+                    {
+                        byte[] pcm = WindowsVoice(spoken, speed, rate);
+                        Append(pcm, pcm.Length);
+                    }
+                    if(continuation==null || !await continuation.WaitToReadAsync(ct))break;
+                    var rest=new StringBuilder();
+                    while(continuation.TryRead(out var piece))rest.Append(piece).Append(' ');
+                    spoken=PrepareSpeech(rest.ToString());
+                    }while(spoken.Length!=0);
+                    buffer.ReadFully = false;
+                    if (!started) throw new IOException("The local voice produced no sound.");
+                    var error = await stopped.Task.WaitAsync(TimeSpan.FromMinutes(7), ct);
+                    if (error != null) throw error;
+                }
+                finally { player.Stop(); level(0); }
+            }, ct).ConfigureAwait(false);
+        }
+        finally { audio.Release(); }
+    }
+
+    // Send only plain text through standard input, and stream PCM directly into playback.
+    internal static async Task Piper(string text, Action<byte[],int> append, CancellationToken ct, double speed = 1, string? selected=null)
+    {
+        ct.ThrowIfCancellationRequested();
+        var profile=PiperChoices[selected??Classic.Name];
+        string folder = Path.Combine(Dir, "piper");
+        var settings = new ProcessStartInfo(Path.Combine(folder, "piper.exe"))
+        {
+            WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, StandardInputEncoding = new UTF8Encoding(false),
+            RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        settings.ArgumentList.Add("-m");
+        settings.ArgumentList.Add(Path.Combine(Dir,profile.File));
+        if(profile.Speaker>=0)
+        {
+            settings.ArgumentList.Add("--speaker");
+            settings.ArgumentList.Add(profile.Speaker.ToString(CultureInfo.InvariantCulture));
+        }
+        string duration = (0.98 / speed).ToString("F3", CultureInfo.InvariantCulture);
+        foreach (var arg in new[] {"--output_raw", "--sentence_silence", "0.14", "--length_scale", duration, "-q"})
+            settings.ArgumentList.Add(arg);
+        using var process = Process.Start(settings) ?? throw new IOException("Could not start neural voice.");
+        void Stop() { try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) { } }
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        using var abort = timeout.Token.Register(Stop);
+        try
+        {
+            var errors = process.StandardError.ReadToEndAsync();
+            var lines = string.Join('\n',SpeechParts(text));
+            await process.StandardInput.WriteLineAsync(lines.AsMemory(), timeout.Token);
+            process.StandardInput.Close();
+            var data = new byte[4096];
+            int bytes = 0;
+            while (true)
+            {
+                int n = await process.StandardOutput.BaseStream.ReadAsync(data.AsMemory(), timeout.Token);
+                if (n == 0) break;
+                append(data, n);
+                bytes += n;
+                timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            }
+            await process.WaitForExitAsync(timeout.Token);
+            await errors;
+            ct.ThrowIfCancellationRequested();
+            if (bytes == 0 || process.ExitCode != 0) throw new IOException("Neural voice unavailable.");
+        }
+        catch (Exception) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
+        finally { Stop(); }
+    }
+
+    internal static byte[] WindowsVoice(string text, double speed = 1, int sampleRate = 22050)
+    {
+        using var synth = new SpeechSynthesizer();
+        synth.Rate = (int)Math.Round(Math.Log(speed) / Math.Log(1.1));
+        using var stream = new MemoryStream();
+        synth.SetOutputToAudioStream(stream, new SpeechAudioFormatInfo(sampleRate, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+        synth.Speak(text);
+        return stream.ToArray();
+    }
+
+    public void Dispose()
+    {
+        if(Interlocked.Exchange(ref closing,1)!=0)return;
+        shutdown.Cancel();
+        WhisperClosed=Task.Run(async ()=>{
+            await whisperGate.WaitAsync().ConfigureAwait(false);
+            try{
+                foreach(var chosen in chosenModels.Values)chosen.Dispose();
+                chosenModels.Clear();
+            }finally{whisperGate.Release();}
+        });
+        OutputReference.Clear();
+        void Close()
+        {
+            if (kokoro.IsValueCreated) kokoro.Value.Dispose();
+        }
+        if (audio.Wait(0)) { Close(); audio.Release(); }
+        else _ = Task.Run(async () => {
+            await audio.WaitAsync();
+            try { Close(); }
+            finally { audio.Release(); }
+        });
+    }
+}
+
+// A short rolling record of the actual outgoing audio, including underruns.
+// Generated text and not-yet-played samples are intentionally excluded.
+internal sealed class PlaybackReference
+{
+    readonly float[] ring=new float[32768];
+    readonly object gate=new();
+    long written, lastSound=long.MinValue/2;
+    internal bool Recent=>Environment.TickCount64-Interlocked.Read(ref lastSound)<550;
+    internal long Position=>Recent?Interlocked.Read(ref written):0;
+    internal void Clear(){
+        lock(gate){Array.Clear(ring);Interlocked.Exchange(ref lastSound,long.MinValue/2);}
+    }
+    internal bool Copy(long end,float[] buffer){
+        if(end<=0)return false;
+        lock(gate){
+            if(end>written || written-end+buffer.Length>ring.Length)return false;
+            int index=(int)(end-buffer.Length)&(ring.Length-1);
+            int n=Math.Min(buffer.Length,ring.Length-index);
+            ring.AsSpan(index,n).CopyTo(buffer);
+            ring.AsSpan(0,buffer.Length-n).CopyTo(buffer.AsSpan(n));
+            return true;
+        }
+    }
+    internal sealed class Writer(PlaybackReference sink,int inputRate)
+    {
+        long phase;
+        float prior,filtered;
+        // Input rates are all 16 kHz or higher. Use integer time units for
+        // drift-free linear interpolation across callback boundaries.
+        internal void Add(ReadOnlySpan<short> pcm)
+        {
+            if(pcm.Length==0)return;
+            lock(sink.gate){
+                long at=sink.written;
+                bool audible=false;
+                foreach(short s in pcm){
+                    float current=s/32768f;
+                    if(phase<16000){
+                        float a=prior+(current-prior)*(phase/16000f);
+                        float hp=a-filtered;
+                        filtered+=.032f*hp;
+                        sink.ring[(int)at++&(sink.ring.Length-1)]=hp;
+                        audible|=Math.Abs(s)>30;
+                        phase+=inputRate;
+                    }
+                    phase-=16000;
+                    prior=current;
+                }
+                Interlocked.Exchange(ref sink.written,at);
+                if(audible)Interlocked.Exchange(ref sink.lastSound,Environment.TickCount64);
+            }
+        }
+    }
+}
+

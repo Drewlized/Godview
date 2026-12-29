@@ -1,0 +1,65 @@
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Linq;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+namespace DrewOrbit;
+public static partial class Desktop{
+    static readonly object frameGate=new();
+    static Dictionary<Rectangle,Bitmap> panels=new();
+    static Dictionary<Rectangle,Bitmap> spare=new();
+    static long sampled;
+    static int sampling,epoch,skipped,frames;
+    internal static int FrameRate=6;
+    internal static string FrameStatus=>$"{FrameRate} Hz target · {frames} sets · {skipped} skipped · age {(sampled==0?-1:Environment.TickCount64-sampled)} ms";
+    internal static void DropPanels(){
+        PanelReader.Clear();
+        lock(frameGate){epoch++;foreach(var b in panels.Values)b.Dispose();panels.Clear();foreach(var b in spare.Values)b.Dispose();spare.Clear();sampled=0;}
+    }
+    internal static void SamplePanels(CancellationToken ct){
+        if(Interlocked.Exchange(ref sampling,1)!=0){Interlocked.Increment(ref skipped);return;}
+        long started=Environment.TickCount64;
+        int version=Volatile.Read(ref epoch);
+        _=Task.Run(()=>{
+            var fresh=new Dictionary<Rectangle,Bitmap>();
+            try{
+                foreach(var display in Monitors()){
+                    if(ct.IsCancellationRequested || version!=Volatile.Read(ref epoch))return;
+                    var a=display.Bounds;
+                    if(fresh.ContainsKey(a))continue;
+                    Bitmap b;
+                    lock(frameGate){b=spare.Remove(a,out var cached)?cached:new Bitmap(a.Width,a.Height,PixelFormat.Format32bppRgb);}
+                    fresh[a]=b;
+                    using var g=Graphics.FromImage(b);
+                    g.CopyFromScreen(a.Location,Point.Empty,a.Size);
+                }
+                lock(frameGate){
+                    if(ct.IsCancellationRequested || version!=epoch)return;
+                    if(Environment.TickCount64-started>450 || started<=sampled){skipped++;return;}
+                    (spare,panels,fresh)=(panels,fresh,spare);sampled=started;frames++;
+                }
+            }catch(Exception){DropPanels();}
+            finally{foreach(var b in fresh.Values)b.Dispose();Volatile.Write(ref sampling,0);}
+        });
+    }
+    static void Latest(Graphics dc,Rectangle area){
+        lock(frameGate){
+            if(Environment.TickCount64-sampled<375 && panels.TryGetValue(area,out var frame)){
+                dc.DrawImageUnscaled(frame,0,0);return;
+            }
+        }
+        dc.CopyFromScreen(area.Location,Point.Empty,area.Size);
+    }
+    internal static IntPtr AtCursor(IntPtr fallback){
+        if(!GetCursorPos(out var p))return fallback;
+        var h=GetAncestor(WindowFromPoint(p),2);
+        return Viewable(h)?h:fallback;
+    }
+    internal static string PointerInfo(){
+        if(!GetCursorPos(out var p))return "";
+        var m=Monitors().FirstOrDefault(s=>s.Bounds.Contains(p));
+        return m==null?"":$"Mouse on Display {m.Number}, local pixel ({p.X-m.Bounds.X},{p.Y-m.Bounds.Y}) from top left.";
+    }
+}

@@ -1,0 +1,56 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Automation;
+namespace DrewOrbit;
+public static partial class Desktop{
+    internal static string? TabGoal(string cmd){
+        var m=Regex.Match(cmd,@"^(?:(?:hey |drew )?orbit |please |can you |could you |would you |so |now |just )*(?:select |choose |click (?:on )?|activate |open |bring (?:up )?|show |go (?:back )?to |switch (?:over |back )?to |focus |return to |pull up |take me (?:back )?to )(?:my |the )?(?:(?:(?:browser|folder|explorer|file explorer|notepad) )?tab (?:for |with |called |named |titled )?(.+?)|(.+?) (?:(?:browser|folder|explorer|file explorer|notepad) )?tab)(?: to the front| please)?$");
+        if(!m.Success)return null;
+        string title=m.Groups[1].Value+m.Groups[2].Value;
+        return title.Length>=3 && !Regex.IsMatch(title,@"\b(?:and|then|other|previous|next|last|first|new|current|this|that|close|delete|instead|not)\b")?title:null;
+    }
+    internal static string TabName(string text)=>Regex.Replace(text,@"(?i)(?: - memory usage| - playing audio| - high memory usage| - muted).*","").Trim();
+    internal static string FocusNamedTab(string goal,CancellationToken ct,string request="",Action? before=null){
+        var found=new List<(IntPtr h,AutomationElement tab,string name,int score)>();
+        var idle=Measure();
+        foreach(var h in Windows().Take(32)){
+            ct.ThrowIfCancellationRequested();
+            try{
+                var process=ProcessName(Check(h));
+                if(Regex.IsMatch(request,@"\b(?:folder|explorer) tab\b") && process!="explorer" ||
+                   request.Contains("notepad tab") && process!="notepad" ||
+                   request.Contains("browser tab") && process is "notepad" or "explorer")continue;
+                if(process is not ("explorer" or "notepad" or "chrome" or "msedge" or "brave" or "firefox" or "vivaldi" or "opera"))continue;
+                var root=AutomationElement.FromHandle(h);
+                var doc=Controls(root,ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen)?.Current.BoundingRectangle;
+                bool native=process is "explorer" or "notepad";
+                if(!native && doc==null)continue;
+                foreach(var t in Controls(root,ControlType.TabItem)){
+                    var r=t.Current.BoundingRectangle;
+                    if(r.IsEmpty || (native?r.Bottom>root.Current.BoundingRectangle.Top+170:r.Bottom>doc!.Value.Top))continue;
+                    var name=TabName(t.Current.Name);
+                    var key=" "+Words(name)+" ";var title=Words(goal);
+                    int score=Words(name)==title?3:key.StartsWith(" "+title+" ")?2:key.Contains(" "+title+" ")?1:0;
+                    if(score>0)found.Add((h,t,name,score));
+                }
+            }catch(ElementNotAvailableException){}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+        }
+        var best=found.OrderByDescending(x=>x.score).Take(2).ToArray();
+        if(best.Length==0)return "I couldn’t find that title in the visible browser, Explorer or Notepad tabs.";
+        if(best.Length>1 && best[0].score==best[1].score)return "I found more than one. Which title do you mean, "+ShortTitle(best[0].name)+" or "+ShortTitle(best[1].name)+"?";
+        var a=best[0];ct.ThrowIfCancellationRequested();idle.RequireUnchanged();
+        before?.Invoke();
+        bool browser=Browser(a.h);
+        if(browser && idle.Window==a.h)BrowserFocus(a.h,ct);else Focus(a.h);
+        ct.ThrowIfCancellationRequested();idle.RequireInput(Measure(),false);
+        if(TabName(a.tab.Current.Name)!=a.name || !a.tab.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var selection))return "The tab changed.";
+        if(browser)return ActivateTab(a.h,a.tab,(SelectionItemPattern)selection,ct,before,"Showing "+ShortTitle(a.name)+".");
+        before?.Invoke();
+        RequireFocus(a.h);((SelectionItemPattern)selection).Select();
+        return SpinWait.SpinUntil(()=>ct.IsCancellationRequested || ((SelectionItemPattern)selection).Current.IsSelected,1200) && !ct.IsCancellationRequested?"Showing "+ShortTitle(a.name)+".":"I couldn’t verify the tab.";
+    }
+}
+

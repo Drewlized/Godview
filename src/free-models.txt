@@ -1,0 +1,14 @@
+prime-intellect/intellect-4:free|False
+~recursive/flint-latest:free|False
+recursive/flint-v1.1:free|False
+scaledown/toolcall:free|False
+liquid/lfm-3-1.7b:free|False
+particle-ai/particle-1:free|True
+nvidia/nemotron-3.5-super-vl:free|True
+~z-ai/glm-latest:free|False
+z-ai/glm-5.3:free|False
+nvidia/nemotron-3.5-lightning:free|False
+nvidia/nemotron-3-ultra-550b-a55b:free|False
+nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free|True
+google/gemma-4-26b-a4b-it:free|True
+google/gemma-4-31b-it:free|True

@@ -1,0 +1,133 @@
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Runtime.InteropServices;
+namespace DrewOrbit;
+public static partial class Desktop{
+    [DllImport("user32.dll")]static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
+    [DllImport("user32.dll")]static extern bool IsZoomed(IntPtr h);
+    internal static string RemoveDisplay(string cmd){
+        // Only remove an explicit destination suffix understood by the monitor resolver.
+        var suffix=Regex.Match(cmd,@"(?ix)\s+(?:on|to|over\s+(?:on|to)|in)\s+(?:my\s+|the\s+)?
+          (?:(?:left|right|middle|center|centre|main|primary|secondary|other|laptop|(?:portrait|vertical)(?:[ -]+(?:4\s*k|four\s+k))?)\s+(?:screen|monitor|display)
+          |(?:display|screen|monitor)\s+(?:(?:number\s+|\#\s*)?(?:one|two|three|four|five|six|seven|eight|[1-9]\d?)|(?:over\s+)?on\s+(?:the\s+|my\s+)?(?:left|right|middle|center|centre))
+          |laptop)[.!?]?\s*$");
+        return suffix.Success && RequestedMonitor(suffix.Value)!=null ? cmd[..suffix.Index].Trim() : cmd.Trim();
+    }
+    internal static string? DisplayMove(string cmd){
+        if(Intent.IsDiscussion(cmd))return null;
+        cmd=Words(Actions.CommandText(cmd));
+        cmd=Regex.Replace(cmd,@"^(move|bring|put|send|shift|drag) (?:this|that|it|the window|this window|that window|the browser|this app|the app|this browser|this browser window)(?: over)? (?:to|onto|on) (?:the |my )?(left|right|main|primary|middle|center|vertical|portrait|laptop)(?: one| side| monitor| screen| display)?(?: please| for me)?$","move it to the $2 display");
+        var shortForm=RemoveDisplay(cmd);
+        if(shortForm!=cmd && Regex.IsMatch(shortForm,@"^(?:move|bring|put|send) (?:it|this|that|the window|this window|that window|the browser|this app|the app)$"))return cmd;
+        return null;
+    }
+    internal static string Place(IntPtr h,string q,CancellationToken ct){
+        ct.ThrowIfCancellationRequested();
+        if(!Viewable(h) || !Candidate(h))return "I could not verify a visible window to move.";
+        var proc=ProcessName(Check(h));
+        var screens=Monitors();var b=Bounds(h);
+        var selected=SelectMonitor(q,screens,Dominant(screens,b));
+        if(selected==null)return "Which display should I use?";
+        if(Dominant(screens,b)==selected)return "Already on display "+selected.Number+".";
+        var work=System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea;
+        bool zoom=IsZoomed(h);
+        ct.ThrowIfCancellationRequested();
+        if(zoom){
+            ShowWindowAsync(h,9);
+            if(!SpinWait.SpinUntil(()=>!IsZoomed(h),650))return "Windows did not restore that window.";
+            Thread.Sleep(100);b=Bounds(h);
+        }
+        try{
+        var width=Math.Min(work.Width,b.Width);var height=Math.Min(work.Height,b.Height);
+        ct.ThrowIfCancellationRequested();
+        if(!screens.SequenceEqual(Monitors()))return "The display layout changed. Please choose the display again.";
+        if(ProcessName(Check(h))!=proc || !SetWindowPos(h,0,work.Left+(work.Width-width)/2,work.Top+(work.Height-height)/2,width,height,0x14))return "Windows didn’t move that window.";
+        }finally{if(zoom)ShowWindowAsync(h,3);}
+        if(zoom && !SpinWait.SpinUntil(()=>IsZoomed(h),700))return "Windows did not restore maximized view.";
+        ct.ThrowIfCancellationRequested();Thread.Sleep(120);
+        return SpinWait.SpinUntil(()=>Dominant(screens,Bounds(h))==selected,650)?"Moved to display "+selected.Number+".":"I couldn’t verify the new position.";
+    }
+    internal static bool LaunchHost(string expected,string observed){
+        if(!Uri.TryCreate(expected,UriKind.Absolute,out var a)||!Uri.TryCreate(observed,UriKind.Absolute,out var b)
+            || b.Scheme!="https" || !b.IsDefaultPort || b.UserInfo.Length!=0)return false;
+        string host=a.Host.StartsWith("www.")?a.Host.Substring(4):a.Host;
+        return (b.Host==host || b.Host=="www."+host) &&
+            (a.AbsolutePath=="/" || b.AbsolutePath==a.AbsolutePath || b.AbsolutePath.StartsWith(a.AbsolutePath.TrimEnd('/')+"/",StringComparison.Ordinal));
+    }
+    internal static string LaunchDisplay(string q)=>RequestedMonitor(q)==null?"primary display":q;
+    internal static bool BrowserShows(nint h,string expected){
+        if(h==0 || !Browser(h) || IsIconic(h))return false;
+        try{return LaunchHost(expected,Val(WebPage(h)));}
+        catch(InvalidOperationException){return false;}
+        catch(System.Windows.Automation.ElementNotAvailableException){return false;}
+        catch(COMException){return false;}
+    }
+    internal static nint[] BrowserFrames()=>Windows().Where(Browser).ToArray();
+    internal static async Task<string> PositionLaunch(string name,string q,CancellationToken token,Action? checkpoint=null,nint[]? previousFrames=null){
+        token.ThrowIfCancellationRequested();
+        q=LaunchDisplay(q);
+        bool website=Intent.Sites.TryGetValue(name,out var expected);
+        if(!website && !Apps.Has(name) && !Intent.DirectApp(name) && name is not ("Downloads" or "Documents" or "Paint" or "Google Chrome" or "Settings" or "Notepad" or "Calculator" or "File Explorer" or "Microsoft Edge"))return " I could not verify that window.";
+        try{
+            var origin=Measure();var layout=Monitors();
+            for(int n=0;n<32;n++){
+                await Task.Delay(160,token).ConfigureAwait(false);
+                IntPtr h=Target(0);
+                bool newBackground=false;
+                if(website && previousFrames!=null && n%3==2 && !BrowserShows(h,expected!)){
+                    var added=BrowserFrames().Except(previousFrames).Where(w=>BrowserShows(w,expected!)).Take(2).ToArray();
+                    if(added.Length==1){h=added[0];newBackground=true;}
+                }
+                if(h==0 || !Viewable(h))continue;
+                uint pid;string proc;
+                try{pid=Check(h);proc=ProcessName(pid);}
+                catch(InvalidOperationException){continue;}
+                catch(ArgumentException){continue;}
+                var match=name switch{
+                    "Microsoft Edge"=>proc=="msedge","Paint"=>proc=="mspaint","Notepad"=>proc=="notepad","Google Chrome"=>proc=="chrome",
+                    "Settings" or "Sound settings" or "Display settings" or "Bluetooth settings" or "Network settings" or "Volume mixer" or "Power settings" or "Mouse settings" or "Camera settings"=>IsSettings(proc,Name(h)),"Calculator"=>proc is "calculatorapp" or "calculator",
+                    "File Explorer"=>proc=="explorer" && AutomationClass(h)=="CabinetWClass",
+                    "Downloads" or "Documents" or "Videos" or "Music" or "Pictures" or "Desktop"=>proc=="explorer" && AutomationClass(h)=="CabinetWClass" && Name(h).StartsWith(name,StringComparison.OrdinalIgnoreCase),
+                    _=>website?Browser(h):Apps.MatchesProcess(name,(int)pid)
+                };
+                if(!match)continue;
+                if(website){
+                    try{if(!LaunchHost(expected!,Val(WebPage(h))))continue;}
+                    catch(InvalidOperationException){continue;}
+                    catch(System.Windows.Automation.ElementNotAvailableException){continue;}
+                }
+                if(!newBackground && Target(0)!=h)continue;
+                var activeDisplay=Dominant(layout,Bounds(h));
+                if(activeDisplay==SelectMonitor(q,layout,activeDisplay)){
+                    await Task.Delay(180,token).ConfigureAwait(false);
+                    if(!Viewable(h) || Dominant(layout,Bounds(h))!=activeDisplay || (website && !BrowserShows(h,expected!)))continue;
+                    return " Verified on "+DisplayLabel(h)+".";
+                }
+                origin.RequireInput(Measure(),false);
+                if(!layout.SequenceEqual(Monitors()))return " The display layout changed. I left the window in place.";
+                if(!newBackground && Target(0)!=h)continue;
+                if(website && !BrowserShows(h,expected!))continue;
+                origin.RequireInput(Measure(),false);
+                checkpoint?.Invoke();
+                return " "+Place(h,q,token);
+            }
+            return " I could not verify a matching window to move.";
+        }catch(OperationCanceledException){throw;}
+        catch(InvalidOperationException e){return " Placement stopped. "+e.Message;}
+        catch(Exception){return " I could not verify placement. Check the window before retrying.";}
+    }
+}
+
+
+
+
+
+
+
+
+
+
+

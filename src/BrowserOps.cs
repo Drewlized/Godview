@@ -1,0 +1,174 @@
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Automation;
+namespace DrewOrbit;
+public static partial class Desktop{
+    internal static bool Browser(IntPtr h){
+        try{return h!=0 && ProcessName(Check(h)) is "chrome" or "msedge" or "brave" or "firefox" or "vivaldi" or "opera";}catch{return false;}
+    }
+    internal static string? Destination(string text){
+        string q=Words(Actions.CommandText(text));
+        bool polite=Regex.IsMatch(q,@"^(?:mind|do you mind|could we|can we) ");
+        if(polite)q=Regex.Replace(q,@"^(?:mind|do you mind|could we|can we) (?:please )?","");
+        if(polite)q=Regex.Replace(q,@"^(?:(?:pull|bring|load|open)ing up|opening|visiting|(?:taking|bringing|getting) me (?:over )?to) ","open ");
+        q=Regex.Replace(q,@"^(?:(?:pull|bring|load|open) up|(?:take|bring|get) me (?:over )?to|(?:head|go) over to) ","open ");
+        var match=Regex.Match(q,@"^(?:find(?: me)?|bring me to|get me(?: to)?|open|launch|take me to|go to|show me|pull up|navigate to|let s go to|i need|i want to see|i m looking for|i want to visit|i d like to visit) (?:the )?(.+?)(?: site| website| homepage)?$");
+        if(!match.Success||Intent.IsDiscussion(text))return null;
+        return Intent.Sites.Keys.FirstOrDefault(s=>Words(s).Replace(" ","")==match.Groups[1].Value.Replace(" ",""));
+    }
+    internal static int AnotherLink(string q){
+        var text=Words(Actions.CommandText(q));
+        var m=Regex.Match(text,@"^(?:(?:open|choose|try|show me|let s try|go with|click on|take me to) )?(?:the )?(first|second|third|fourth|fifth|last) one(?: please| for me| instead)?$");
+        return m.Success?LinkNumber("open the "+m.Groups[1].Value+" link"):0;
+    }
+    internal static int LinkNumber(string q){
+        var m=Regex.Match(Words(Actions.CommandText(q)),@"^(?:open|click|hit|select|follow|visit|tap|choose|pick)(?: on)? (?:the )?(?:(first|second|third|fourth|fifth|last|[1-9]) (?:visible |search )?(?:link|result)|(?:link|result)(?: number)? ([1-9]|one|two|three|four|five))$");
+        if(!m.Success)return 0;
+        string n=m.Groups[1].Value+m.Groups[2].Value;
+        return n switch{"first" or "one"=>1,"second" or "two"=>2,"third" or "three"=>3,"fourth" or "four"=>4,"fifth" or "five"=>5,"last"=>-1,_=>int.Parse(n)};
+    }
+    internal static string? PageQuery(string cmd){
+        var m=Regex.Match(cmd,@"(?i)^(?:(?:on|in|using|inside) (?:this|the current) (?:page|site|website|tab)[, ]+)?(?:search(?: here| this site| this page| this website)?(?: for)?|look for|look up|find) (.{1,160}?)(?: (?:on|in) (?:this|the current) (?:page|site|website|tab))?$");
+        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"(?i)\b(?:another tab|new tab|and then|then click|on youtube|on google|on wikipedia|on github|password|pin code|token|private|secret|my screen|my desktop|clipboard|in my files|the web)\b|[\p{Cc}\p{Cf}@]"))return null;
+        return m.Groups[1].Value;
+    }
+    internal static bool SearchFocus(string q)=>Regex.IsMatch(Words(Actions.CommandText(q)),@"^(?:go to|select|click|hit|focus|press|tap|activate)(?: on)? (?:the |this )?(?:website |page |wikipedia )?search (?:box|bar|field|input)$");
+    static AutomationElement WebPage(IntPtr h){
+        if(!Browser(h))throw Error("I need a browser window.");
+        var d=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen && Uri.TryCreate(Val(x),UriKind.Absolute,out var uri)&&uri.Scheme is "http" or "https");
+        return d??throw Error("The browser didn’t expose a web page.");
+    }
+    internal static string InPage(IntPtr h,string? text,CancellationToken ct,bool submit=true,Action? guard=null){
+        var doc=WebPage(h);string original=Val(doc);
+        AutomationElement? box=null;
+        for(int attempt=0;attempt<6;attempt++){
+            ct.ThrowIfCancellationRequested();
+            if(Val(doc)!=original || doc.Current.IsOffscreen)throw Error("The page changed before I found the search box.");
+            var fields=Controls(doc,ControlType.Edit,ControlType.ComboBox).Where(e=>
+                UsableText(e) && (SearchName(e.Current.Name) || Regex.IsMatch(e.Current.Name+" "+e.Current.AutomationId+" "+e.Current.HelpText,
+                    @"(?i)\b(search|find|query|buscar|rechercher|suchen)\b|searchbox|searchinput|search[-_]?(?:field|query|text|input)"))).ToArray();
+            var edits=fields.Where(e=>e.Current.ControlType==ControlType.Edit).ToArray();
+            if(edits.Length>0)fields=edits;
+            if(fields.Length>1){
+                var focused=fields.Where(e=>e.Current.HasKeyboardFocus).ToArray();
+                if(focused.Length!=1)return "I found multiple search fields. Which one should I use?";
+                fields=focused;
+            }
+            if(fields.Length==1){box=fields[0];break;}
+            if(attempt<5)ct.WaitHandle.WaitOne(160);
+        }
+        if(box==null)return "I found no accessible search field on this page. I left the tab unchanged.";
+        guard?.Invoke();ct.ThrowIfCancellationRequested();Focus(h);var rect=box.Current.BoundingRectangle;
+        var point=new System.Drawing.Point((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2));
+        if(GetAncestor(WindowFromPoint(point),2)!=h)throw Error("The search field is covered.");
+        RequireFocus(h);if(!Receives(box,point))throw Error("The search box is covered.");
+        AnnounceIndependent(point,ct);guard?.Invoke();ct.ThrowIfCancellationRequested();
+        if(GetAncestor(WindowFromPoint(point),2)!=h || !Receives(box,point))throw Error("The field is covered.");
+        if(Val(doc)!=original||rect!=box.Current.BoundingRectangle)throw Error("The page moved.");
+        ct.ThrowIfCancellationRequested();RequireFocus(h);box.SetFocus();
+        for(int retry=0;retry<16 && !box.Current.HasKeyboardFocus;retry++){
+            if(ct.WaitHandle.WaitOne(40))ct.ThrowIfCancellationRequested();
+            RequireFocus(h);
+            if(Val(doc)!=original||box.Current.BoundingRectangle!=rect)throw Error("The search field moved.");
+        }
+        if(text==null)return box.Current.HasKeyboardFocus?"Search field focused.":"The page didn’t focus the search field.";
+        ct.ThrowIfCancellationRequested();RequireFocus(h);
+        if(!box.Current.HasKeyboardFocus || Val(doc)!=original)throw Error("Search focus changed.");
+        guard?.Invoke();
+        ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);
+        ct.WaitHandle.WaitOne(140);ct.ThrowIfCancellationRequested();RequireFocus(h);
+        if(Val(doc)!=original || Val(box)!=text || !box.Current.HasKeyboardFocus)throw Error("I couldn’t verify the search field after typing.");
+        guard?.Invoke();
+        if(!submit)return "Typed and verified the search text.";
+        var button=SubmitNear(doc,box);
+        guard?.Invoke();ct.ThrowIfCancellationRequested();RequireFocus(h);
+        if(!box.Current.HasKeyboardFocus || Val(box)!=text || Val(doc)!=original)throw Error("Search focus changed.");
+        if(button!=null)Press(button);else Send(Key(13,0),Key(13,2));
+        for(int i=0;i<20;i++){
+            if(ct.WaitHandle.WaitOne(125))ct.ThrowIfCancellationRequested();
+            try{var url=Val(WebPage(h));if(url!=original && Uri.UnescapeDataString(url.Replace("+"," ")).Contains(text,StringComparison.OrdinalIgnoreCase))return "Opened search results in this tab.";}
+            catch(Exception ex)when(ex is InvalidOperationException or ElementNotAvailableException){}
+        }
+        return "I submitted once but could not verify the results.";
+    }
+    internal static string PickLink(IntPtr h,int position,string q,CancellationToken ct,bool test=false,Action<PageStep>? record=null,PageStep? restored=null){
+        var doc=WebPage(h);string original=Val(doc);var area=doc.Current.BoundingRectangle;
+        var tabKey=CurrentTabKey(h,doc);
+        var bounds=Bounds(h);
+        var cache=new CacheRequest();
+        foreach(var prop in new[]{AutomationElement.NameProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty,AutomationElement.BoundingRectangleProperty,ValuePattern.ValueProperty})cache.Add(prop);
+        AutomationElement[] all;
+        using(cache.Activate())all=Controls(doc,ControlType.Hyperlink);
+        var visible=all.Where(e=>{
+            var c=e.Cached;var r=c.BoundingRectangle;
+            if(c.IsOffscreen || !c.IsEnabled || r.IsEmpty || !area.Contains(r.Left+r.Width/2,r.Top+r.Height/2)||string.IsNullOrWhiteSpace(c.Name))return false;
+            if(Regex.IsMatch(c.Name,@"(?i)\b(?:donat\w*|fundrais\w*|sponsor\w*|advertisement|support wikipedia|contributions?|help us|read more|sign up|subscribe|payment|gift)\b"))return false;
+            if(WikiUrl(original)){
+                var raw=e.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string;
+                if(!Uri.TryCreate(raw,UriKind.Absolute,out var link) || !WikiUrl(raw) || !link.AbsolutePath.StartsWith("/wiki/") || link.AbsolutePath.Contains(':') || link.AbsolutePath=="/wiki/Main_Page" || link.Fragment!="" || link.AbsolutePath==new Uri(original).AbsolutePath)return false;
+                if(r.Left<area.Left+area.Width*.14 || r.Top<area.Top+64)return false;
+            }
+            if(Regex.IsMatch(c.Name,@"(?i)^(skip to|jump to|main menu|search|log in|create account|privacy|terms|sign in|wikipedia,? the free encyclopedia)"))return false;
+            return true;
+        }).OrderBy(e=>Math.Round(e.Cached.BoundingRectangle.Top/9)).ThenBy(e=>e.Cached.BoundingRectangle.Left).ToList();
+        bool results=restored?.ResultsOnly??q.Contains("result",StringComparison.OrdinalIgnoreCase);
+        if(results){
+            visible=visible.Where(e=>e.Cached.BoundingRectangle.Height>=19 && e.Cached.Name.Length>8 && !Regex.IsMatch(e.Cached.Name,@"(?i)\b(advertisement|sponsored)\b")).ToList();
+        }
+        string fingerprint=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(string.Join("\n",visible.Select(e=>e.Cached.Name+"\t"+(e.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string))))));
+        if(restored!=null && (restored.LinkSet!=fingerprint || !restored.Matches(h,Check(h),tabKey,original,Environment.TickCount64)))
+            throw Error("The visible links changed. Which link should I open?");
+        int ix=position<0?visible.Count-1:position-1;
+        if(ix<0||ix>=visible.Count)return "That link isn’t visible on this page.";
+        var a=visible[ix];var name=a.Cached.Name;
+        var cachedUrl=a.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string;
+        if(Sensitive(name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
+        var r=a.Cached.BoundingRectangle;
+        if(!test){
+            ct.ThrowIfCancellationRequested();BrowserFocus(h,ct);
+            var p=new System.Drawing.Point((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));
+            if(GetAncestor(WindowFromPoint(p),2)!=h)throw Error("The link is covered.");
+            RequireFocus(h);if(!Receives(a,p))throw Error("The link is covered.");AnnounceIndependent(p,ct);
+        }
+        ct.ThrowIfCancellationRequested();
+        if(Val(doc)!=original || a.Current.Name!=name || r!=a.Current.BoundingRectangle || a.Current.IsOffscreen || !Uri.TryCreate(Val(a),UriKind.Absolute,out var again)||again!=dest)throw Error("The link changed.");
+        var point=ActionPoint(a);
+        if(!a.Current.IsEnabled || Val(WebPage(h))!=original || bounds!=Bounds(h) ||
+           (tabKey!="" && CurrentTabKey(h,doc)!=tabKey) || GetAncestor(WindowFromPoint(point),2)!=h || !Receives(a,point))
+            throw Error("The link or page changed. I stopped.");
+        void BeforeLink(){
+            ct.ThrowIfCancellationRequested();
+            if(!test)RequireFocus(h);
+            if(a.Current.Name!=name || a.Current.BoundingRectangle!=r || !a.Current.IsEnabled || a.Current.IsOffscreen ||
+               Val(a)!=cachedUrl || Val(WebPage(h))!=original || Bounds(h)!=bounds ||
+               (tabKey!="" && CurrentTabKey(h,doc)!=tabKey) || GetAncestor(WindowFromPoint(point),2)!=h || !Receives(a,point))
+                throw Error("The link changed before activation.");
+            ct.ThrowIfCancellationRequested();
+        }
+        if(!AccessibleButton(h,new Item(a,"Hyperlink",name,r),BeforeLink,ct,null)){BeforeLink();Press(a);}
+        for(int i=0;i<32;i++){
+            ct.WaitHandle.WaitOne(140);ct.ThrowIfCancellationRequested();
+            if(!test)RequireFocus(h);
+            try{
+                var after=WebPage(h);
+                var url=Val(after);
+                if(url==original || !Uri.TryCreate(url,UriKind.Absolute,out var loaded) ||
+                   loaded.AbsoluteUri!=dest.AbsoluteUri || string.IsNullOrWhiteSpace(after.Current.Name))continue;
+                if(tabKey!="" && CurrentTabKey(h,after)!=tabKey)break;
+                if(Regex.IsMatch(after.Current.Name,@"(?i)site can.t be reached|privacy error|access denied"))break;
+                var snap=CaptureMoment(h);
+                if(snap.Area!=bounds || Val(after)!=url || !Current(snap))continue;
+                ct.ThrowIfCancellationRequested();
+                if(tabKey!="")record?.Invoke(new PageStep(h,Check(h),tabKey,original,url,Environment.TickCount64){LinkSet=fingerprint,ResultsOnly=results});
+                return "Showing "+ShortTitle(after.Current.Name)+".";
+            }catch(ElementNotAvailableException){}catch(InvalidOperationException){}
+        }
+        throw Error("I activated the link but couldn't verify that page in this tab. I didn't retry.");
+    }
+}
+
+
+

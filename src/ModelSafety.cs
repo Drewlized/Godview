@@ -1,0 +1,73 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace DrewOrbit;
+internal static class ModelSafety
+{
+    // Read only pinned plain model data. The accompanying file on disk is for
+    // people auditing the package. The actual trust list lives in the assembly.
+    internal const string Qwen4="Qwen4";
+    internal const string Qwen4Cpu="Qwen4 CPU";
+    internal static bool IsQwen4(string name)=>name is Qwen4 or Qwen4Cpu;
+    internal const string Q4Suffix="-Qwen4";
+    internal const string Q4Root="Qwen4-35B-A3B/";
+    internal const string Q4First=Q4Root+"Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf";
+    internal const string Q4Second=Q4Root+"Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf";
+    internal const string Q4Vision=Q4Root+"mmproj-F16.gguf";
+    internal const long Q4Bytes=23664328800L+11520258240L+899283200L;
+    internal static string[] Required(string suffix)=>suffix switch{
+        Q4Suffix=>[Q4First,Q4Second,Q4Vision],
+        "" or "-2B" or "-4B" or "-27B"=>["model"+suffix+".gguf","vision"+suffix+".gguf"],
+        _=>[]
+    };
+    internal static bool Present(string dir,string name){
+        try{
+            var f=new FileInfo(Path.Combine(dir,name));
+            return f.Exists && name switch{
+                Q4First=>f.Length==23664328800L,Q4Second=>f.Length==11520258240L,
+                Q4Vision=>f.Length==899283200L,_=>f.Length>0
+            };
+        }catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+    }
+    internal static async Task<bool> Verify(string suffix,CancellationToken ct=default,Action<long>? progress=null)
+    {
+        ct.ThrowIfCancellationRequested();
+        var required=Required(suffix);
+        if(required.Length==0)return false;
+        var dir=Path.Combine(AppContext.BaseDirectory,"engine");
+        if(!required.All(name=>Present(dir,name)))return false;
+        using var stream=typeof(ModelSafety).Assembly.GetManifestResourceStream("models.sha256");
+        if(stream==null)return false;
+        using var reader=new StreamReader(stream);
+        var files=reader.ReadToEnd().Split('\n',StringSplitOptions.RemoveEmptyEntries)
+            .Select(s=>s.Trim().Split(' ',StringSplitOptions.RemoveEmptyEntries))
+            .Where(a=>a.Length>=2 && a[0].Length==64).ToDictionary(a=>a[1],a=>a[0]);
+        long verified=0;
+        bool Check(string name)
+        {
+            ct.ThrowIfCancellationRequested();
+            if(!files.TryGetValue(name,out var hash)) return false;
+            using var f=new FileStream(Path.Combine(dir,name),FileMode.Open,FileAccess.Read,FileShare.Read,1024*1024,FileOptions.SequentialScan);
+            Span<byte> header=stackalloc byte[4];
+            if(f.Read(header)!=4 || !header.SequenceEqual("GGUF"u8))return false;
+            f.Position=0;
+            using var digest=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var block=new byte[1024*1024];
+            while(true){
+                ct.ThrowIfCancellationRequested();
+                int bytes=f.Read(block);
+                if(bytes==0)break;
+                digest.AppendData(block,0,bytes);
+                var read=Interlocked.Add(ref verified,bytes);
+                progress?.Invoke(read);
+            }
+            return Convert.ToHexString(digest.GetHashAndReset()).Equals(hash,StringComparison.OrdinalIgnoreCase);
+        }
+        var checks=await Task.WhenAll(required.Select(name=>Task.Run(()=>Check(name),ct)));
+        return checks.All(x=>x);
+    }
+}

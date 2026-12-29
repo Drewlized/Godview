@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using NAudio.Wave;
+
+namespace DrewOrbit;
+
+public sealed class AudioSetup : Window
+{
+    // WinMM indexes change when devices are unplugged. Save the Windows endpoint
+    // ID and resolve it before each recording or playback, including after sleep.
+    sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false);
+    sealed record Endpoint(int Index,string Id,string Name);
+    static readonly string SettingsFile=Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DrewOrbit","audio.json");
+
+    [DllImport("winmm.dll")] static extern int waveOutGetNumDevs();
+    [DllImport("winmm.dll")] static extern int waveInGetNumDevs();
+    [DllImport("winmm.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern int waveOutMessage(nint device,uint msg,StringBuilder id,nint bytes);
+    [DllImport("winmm.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern int waveInMessage(nint device,uint msg,StringBuilder id,nint bytes);
+    [DllImport("winmm.dll",ExactSpelling=true)]
+    static extern int waveOutGetDevCapsW(nint device,out WaveOutCapabilities caps,int size);
+
+    static string Identity(bool mic,int index)
+    {
+        var id=new StringBuilder(1024);
+        const uint QueryFunctionInstanceId=0x811;
+        int result=mic?waveInMessage(index,QueryFunctionInstanceId,id,2048):waveOutMessage(index,QueryFunctionInstanceId,id,2048);
+        return result==0?id.ToString():"";
+    }
+
+    static int Resolve(bool mic,string id)
+    {
+        if(!string.IsNullOrEmpty(id))
+        {
+            int count=mic?waveInGetNumDevs():waveOutGetNumDevs();
+            for(int i=0;i<count;i++) if(Identity(mic,i)==id) return i;
+        }
+        return -1;
+    }
+
+    static List<Endpoint> ListEndpoints(bool mic)
+    {
+        var list=new List<Endpoint>{new(-1,"","Windows default")};
+        int count=mic?waveInGetNumDevs():waveOutGetNumDevs();
+        for(int i=0;i<count;i++)
+        {
+            try
+            {
+                string id=Identity(mic,i);
+                if(id.Length==0) continue;
+                string name=mic?WaveInEvent.GetCapabilities(i).ProductName:
+                    waveOutGetDevCapsW(i,out var caps,Marshal.SizeOf<WaveOutCapabilities>())==0?caps.ProductName:$"Output {i+1}";
+                // Legacy WinMM display names stop at 31 characters.
+                try
+                {
+                    string type=mic?"Capture":"Render";
+                    if(Guid.TryParse(id.Split('.').Last(),out Guid guid))
+                    {
+                        using var key=Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\{type}\{guid:B}\Properties");
+                        if(key?.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2") is string label &&
+                           key.GetValue("{b3f8fa53-0004-438e-9003-51a46e139bfc},6") is string driver)
+                            name=label==driver?label:$"{label} ({driver})";
+                    }
+                }
+                catch { /* Keep the WinMM name when driver details aren't available. */ }
+                list.Add(new(i,id,name));
+            }
+            catch { /* Endpoint changed while enumerating. */ }
+        }
+        return list;
+    }
+
+    static Config ReadConfig()
+    {
+        try {return JsonSerializer.Deserialize<Config>(File.ReadAllText(SettingsFile))??new();}
+        catch {return new();}
+    }
+    static void Apply(Voice voice,Config settings)
+    {
+        voice.Language=Voice.Languages.Contains(settings.Language)?settings.Language:"en";
+        var selected=ModelStatus(settings.WhisperModel,voice.Language)==""?settings.WhisperModel:"default";
+        voice.WhisperModel=selected;
+        ListeningCue.Enabled=settings.Cue;
+        voice.InputDevice=Resolve(true,settings.Mic);
+        voice.OutputDevice=Resolve(false,settings.Speakers);
+        voice.Gain=Math.Clamp(settings.Gain,.25f,4);
+        voice.ResolveDevice=(input,_)=>input?Resolve(true,settings.Mic):Resolve(false,settings.Speakers);
+    }
+    public static void Restore(Voice voice) => Apply(voice,ReadConfig());
+
+    static SolidColorBrush Paint(string hex)
+    {
+        var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex)); b.Freeze();return b;
+    }
+    static readonly Brush ink=Paint("080D15"), white=Paint("F1F7FF"), cyan=Paint("78E6F5"), dim=Paint("A4B8CD"),
+        amber=Paint("FFBD75"), line=Paint("293E52"), gunmetal=Paint("111D2B"), hover=Paint("1B3348");
+
+    static TextBlock Text(string text,double size=14,Brush? color=null,bool bold=false) =>new()
+    {
+        Text=text,FontSize=size,Foreground=color??white,
+        FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,
+        VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis
+    };
+
+    static Button Button(string label, bool primary=false)
+    {
+        var b=new Button{Content=label,Padding=new Thickness(13,6,13,6),Height=36,Cursor=Cursors.Hand,
+            Foreground=primary?ink:white,FontSize=13,FontWeight=FontWeights.SemiBold,Background=primary?cyan:gunmetal};
+        var border=new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.CornerRadiusProperty,new CornerRadius(10));
+        border.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(BackgroundProperty));
+        border.SetValue(Border.PaddingProperty,new TemplateBindingExtension(PaddingProperty));
+        var content=new FrameworkElementFactory(typeof(ContentPresenter));
+        content.SetValue(HorizontalAlignmentProperty,new TemplateBindingExtension(HorizontalContentAlignmentProperty));
+        content.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);
+        border.AppendChild(content);
+        b.Template=new ControlTemplate(typeof(Button)){VisualTree=border};
+        b.MouseEnter+=(_,_)=>b.Background=primary?white:hover;
+        b.MouseLeave+=(_,_)=>b.Background=primary?cyan:gunmetal;
+        b.IsEnabledChanged+=(_,_)=>b.Opacity=b.IsEnabled?1:.45;
+        return b;
+    }
+
+    static DockPanel Row(UIElement left,FrameworkElement right,double top=0)
+    {
+        var row=new DockPanel{Margin=new Thickness(0,top,0,0)};
+        DockPanel.SetDock(right,Dock.Right); row.Children.Add(right); row.Children.Add(left);
+        return row;
+    }
+
+    internal static readonly string[] RecognitionIds={"default","tiny.en","tiny","base.en","base","small.en","small","medium.en","medium","large-v1","large-v2","large-v3","large-v3-turbo"};
+    internal static string ModelStatus(string id,string lang){
+        if(id=="default")return "";
+        if(!RecognitionIds.Contains(id))return "Unknown model";
+        if(id.EndsWith(".en")&&lang!="en")return "Choose English";
+        if(lang=="yue" && id!="large-v3" && id!="large-v3-turbo")return "Requires v3";
+        if(!File.Exists(Path.Combine(AppContext.BaseDirectory,"voice","ggml-"+id+".bin")))return "Missing file";
+        if(!Voice.SupportsWhisperModel(id))return "Unsupported";
+        if(id=="small.en"||id=="large-v3-turbo")return "";
+        return "Not verified";
+    }
+    internal static bool CheckModelConfig(){
+        var old=JsonSerializer.Deserialize<Config>("{}");
+        return old?.WhisperModel=="default" && RecognitionIds.Distinct().Count()==13 &&
+            RecognitionIds.All(id=>JsonSerializer.Deserialize<Config>(JsonSerializer.Serialize(new Config(WhisperModel:id)))?.WhisperModel==id)
+            && RecognitionIds.Where(id=>id.EndsWith(".en")).All(id=>ModelStatus(id,"auto")!=""&&ModelStatus(id,"es")!="")
+            && ModelStatus("unknown","en")!=""&&ModelStatus("default","auto")=="";
+    }
+    readonly CheckBox cue=new(){Content="Play a soft sound when listening starts",Margin=new Thickness(0,10,0,5),Foreground=white};
+    readonly ComboBox recognizer=new(){Height=34,FontSize=12,Foreground=Brushes.Black,MaxDropDownHeight=435};
+    readonly TextBlock modelHint=Text("",12,dim);
+    string ChosenModel=>(recognizer.SelectedItem as ComboBoxItem)?.Tag as string??"default";
+    void PopulateModels(string desired){
+        string lang=Voice.Languages[Math.Max(0,language.SelectedIndex)];
+        recognizer.Items.Clear();
+        foreach(string id in RecognitionIds){
+            string why=ModelStatus(id,lang);
+            string title=id=="default"?"Automatic · Orbit defaults":
+                (id=="large-v3-turbo"?"Turbo (large v3)":char.ToUpperInvariant(id[0])+id[1..].Replace(".en","").Replace("-"," "))+
+                (id.EndsWith(".en")?" · English only":" · Multilingual");
+            var item=new ComboBoxItem{Content=title+(why==""?"":"  —  "+why),Tag=id,IsEnabled=why==""};
+            recognizer.Items.Add(item);
+            if(id==desired&&item.IsEnabled)recognizer.SelectedItem=item;
+        }
+        if(recognizer.SelectedIndex<0){recognizer.SelectedIndex=0;modelHint.Text="Unavailable selection. Using Automatic · "+ModelStatus(desired,lang);}
+    }
+    readonly ComboBox language=new(){Width=204,Height=30,FontSize=13,Foreground=Brushes.Black};
+    readonly Button enroll=Button("Learn my voice"),forget=Button("Forget");
+    readonly List<float> training=new();
+    bool learning,processing;
+    float[]? pendingVoice;
+    bool changedVoice;
+    readonly Voice voice;
+    readonly Button input=Button(""),output=Button(""),check=Button("Check mic"),play=Button("Test voice"),
+        save=Button("Save audio",true),refresh=Button("Refresh");
+    readonly TextBlock gainText=Text("",14,cyan,true), levelText=Text("Mic idle",13,dim),
+        status=Text("Changes apply only to Godview.",13,dim);
+    readonly Slider gain=new(){Minimum=.25,Maximum=4,TickFrequency=.05,SmallChange=.05,LargeChange=.25,
+        IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,IsDirectionReversed=false,Opacity=.001,Height=26,Cursor=Cursors.Hand};
+    readonly Border[] meter=new Border[36];
+    readonly DispatcherTimer clock=new(){Interval=TimeSpan.FromSeconds(10)};
+    Endpoint mic=null!,speakers=null!;
+    WaveInEvent? capture;
+    CancellationTokenSource? speaking;
+    Action? restoreSpeaker;
+    readonly List<float> samples=new();
+    double displayed;
+    bool closed;
+    System.Windows.Controls.Primitives.Popup? choices;
+
+    public AudioSetup(Voice voice)
+    {
+        this.voice=voice;
+        Title="Audio · Godview";
+        Width=424; SizeToContent=SizeToContent.Height; MaxHeight=SystemParameters.WorkArea.Height;
+        FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground=white; FontSize=14;
+        WindowStyle=WindowStyle.None; AllowsTransparency=true; ResizeMode=ResizeMode.NoResize;
+        Background=Brushes.Transparent; ShowInTaskbar=false; Topmost=true; UseLayoutRounding=true;
+        WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        var panel=new StackPanel{Margin=new Thickness(23,19,23,20)};
+        Content=new Border{Background=ink,CornerRadius=new CornerRadius(25),BorderThickness=new Thickness(1.4),
+            BorderBrush=Paint("344859"),Child=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
+        var title=Text("Audio",24,white,true);
+        title.MouseLeftButtonDown+=(_,_)=>DragMove();
+        refresh.Click+=(_,_)=>Refresh(mic.Id,speakers.Id);
+        panel.Children.Add(Row(title,refresh));
+        panel.Children.Add(Row(Text("Microphone",15,white,true),levelText,18));
+        foreach(var selector in new[]{input,output})
+        {
+            selector.Height=42;selector.Margin=new Thickness(0,7,0,0);
+            selector.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            bool isInput=selector==input;
+            selector.Click+=(_,_)=>ShowPicker(selector,isInput);
+        }
+        panel.Children.Add(input);
+        var bars=new UniformGrid{Rows=1,Height=9,Margin=new Thickness(0,15,0,6)};
+        for(int i=0;i<meter.Length;i++) bars.Children.Add(meter[i]=new Border{Background=line,CornerRadius=new CornerRadius(2),Margin=new Thickness(1,0,1,0)});
+        panel.Children.Add(bars);
+        panel.Children.Add(Row(Text("Input gain",13,dim),gainText,6));
+        var track=new Grid{Height=32};
+        var bed=new Border{Background=line,CornerRadius=new CornerRadius(3),Height=5,Margin=new Thickness(8,0,8,0)};
+        var fill=new Border{Background=cyan,CornerRadius=new CornerRadius(3),Height=5,HorizontalAlignment=HorizontalAlignment.Left};
+        var thumb=new Border{Width=15,Height=15,CornerRadius=new CornerRadius(8),Background=white,HorizontalAlignment=HorizontalAlignment.Left};
+        bed.Child=fill;
+        track.Children.Add(bed);track.Children.Add(thumb);track.Children.Add(gain);
+        void UpdateGain()
+        {
+            double d=Math.Max(0,track.ActualWidth-16)*(gain.Value-.25)/3.75;
+            fill.Width=d;thumb.Margin=new Thickness(d,0,0,0);
+            gainText.Text=gain.Value.ToString("0.00")+"×";
+        }
+        gain.ValueChanged+=(_,_)=>UpdateGain();
+        track.SizeChanged+=(_,_)=>UpdateGain();
+        gain.IsKeyboardFocusedChanged+=(_,_)=>thumb.Background=gain.IsKeyboardFocused?amber:white;
+        AutomationProperties.SetName(gain,"Input gain");
+        gain.Value=voice.Gain; panel.Children.Add(track);
+        check.Click+=(_,_)=>{if(capture==null) StartMic(); else StopMic(false);};
+        panel.Children.Add(Row(Text("10-second local level check",13,dim),check,3));
+        panel.Children.Add(Row(Text("Voice filter",15,white,true),forget,12));
+        var note=Text("Read aloud for 10 seconds. Only an encrypted voice profile is saved on this PC.",12,dim);
+        note.TextWrapping=TextWrapping.Wrap;panel.Children.Add(note);
+        enroll.Margin=new Thickness(0,6,0,0);panel.Children.Add(enroll);
+        enroll.Click+=(_,_)=>{learning=true;StartMic();};
+        forget.Click+=(_,_)=>{pendingVoice=null;changedVoice=true;Notice("Save audio to remove your voice profile.");State();};
+        State();
+        panel.Children.Add(new Border{Height=1,Background=line,Margin=new Thickness(0,19,0,0)});
+        play.Click+=(_,_)=>TestSpeaker();
+        panel.Children.Add(Row(Text("Speakers",15,white,true),play,14));
+        panel.Children.Add(output);
+        foreach(string code in Voice.Languages){
+            string langTitle=code=="auto"?"Auto · detect language":code=="en"?"English":code;
+            if(code!="auto" && code!="en")try{langTitle=System.Globalization.CultureInfo.GetCultureInfo(code).EnglishName+" · "+code;}catch{}
+            language.Items.Add(langTitle);
+        }
+        language.SelectedIndex=Math.Max(0,Array.IndexOf(Voice.Languages,voice.Language));
+        panel.Children.Add(Row(Text("Speech language",14,white,true),language,10));
+        panel.Children.Add(Text("Whisper · decoding and refinement",14,white,true));
+        recognizer.Margin=new Thickness(0,6,0,4);
+        AutomationProperties.SetName(recognizer,"Local Whisper model");
+        panel.Children.Add(recognizer);
+        modelHint.TextWrapping=TextWrapping.Wrap;
+        panel.Children.Add(modelHint);
+        cue.IsChecked=ListeningCue.Enabled;panel.Children.Add(cue);
+        recognizer.SelectionChanged+=(_,_)=>modelHint.Text=ChosenModel=="default"?
+            "Local · Godview chooses the recognition path for this language.":"Local · "+ChosenModel+" · Live English may keep the streaming transcript.";
+        PopulateModels(ReadConfig().WhisperModel);
+        language.SelectionChanged+=(_,_)=>PopulateModels(ChosenModel);
+        refresh.Click+=(_,_)=>PopulateModels(ChosenModel);
+        status.TextWrapping=TextWrapping.Wrap; status.Height=42;status.Margin=new Thickness(0,8,0,5);
+        panel.Children.Add(status);
+        var cancel=Button("Cancel");cancel.Click+=(_,_)=>Close();cancel.HorizontalAlignment=HorizontalAlignment.Left;
+        save.Click+=(_,_)=>Save();
+        panel.Children.Add(Row(cancel,save));
+        var settings=ReadConfig();
+        Refresh(settings.Mic,settings.Speakers);
+        clock.Tick+=(_,_)=>StopMic(true);
+        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){e.Handled=true;if(choices?.IsOpen==true) choices.IsOpen=false; else Close();}};
+        Deactivated+=(_,_)=>StopMic(false);
+        Closed+=(_,_)=>{
+            closed=true;
+            if(choices!=null) choices.IsOpen=false;
+            StopMic(false);speaking?.Cancel();restoreSpeaker?.Invoke();
+        };
+    }
+
+    internal static void CheckRecognizerConfig(Voice voice,string id,string lang){
+        var config=JsonSerializer.Deserialize<Config>(JsonSerializer.Serialize(new Config(Language:lang,WhisperModel:id)))!;
+        Apply(voice,config);
+        if(voice.WhisperModel!=id||voice.Language!=lang)throw new InvalidOperationException("Model selection did not reach Voice");
+    }
+    internal static bool CheckRecognizerUi(Voice voice){
+        var view=new AudioSetup(voice);
+        try{
+            foreach(string lang in new[]{"en","es","auto","yue"}){
+                view.language.SelectedIndex=Array.IndexOf(Voice.Languages,lang);
+                if(view.recognizer.Items.Count!=RecognitionIds.Length)return false;
+                foreach(ComboBoxItem item in view.recognizer.Items){
+                    string id=(string)item.Tag;
+                    if(item.IsEnabled!=(ModelStatus(id,lang)==""))return false;
+                    if(item.IsEnabled){view.recognizer.SelectedItem=item;if(view.ChosenModel!=id)return false;}
+                }
+            }
+            view.PopulateModels("tiny.en");
+            return view.ChosenModel=="default"&&view.modelHint.Text.Contains("Unavailable");
+        }finally{view.Close();}
+    }
+
+    void ShowPicker(Button source,bool isInput)
+    {
+        if(choices!=null) choices.IsOpen=false;
+        var list=new StackPanel();
+        var dropdown=new System.Windows.Controls.Primitives.Popup{PlacementTarget=source,Placement=PlacementMode.Bottom,VerticalOffset=5,
+            Width=source.ActualWidth,StaysOpen=false,AllowsTransparency=true,PopupAnimation=PopupAnimation.Fade,
+            Child=new Border{CornerRadius=new CornerRadius(12),BorderBrush=line,BorderThickness=new Thickness(1),
+            Padding=new Thickness(5),Background=gunmetal,Child=new ScrollViewer{MaxHeight=235,Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}}};
+        choices=dropdown;
+        Button? selected=null;
+        foreach(var item in ListEndpoints(isInput))
+        {
+            bool active=item.Id==(isInput?mic:speakers).Id;
+            var entry=Button("");
+            entry.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            entry.Content=Row(Text(item.Name,13,active?cyan:white),Text(active?"✓":"",14,cyan));
+            entry.ToolTip=item.Name;
+            AutomationProperties.SetName(entry,item.Name);
+            if(active) selected=entry;
+            entry.Click+=(_,_)=>{
+                dropdown.IsOpen=false;source.Focus();
+                Refresh(isInput?item.Id:mic.Id,isInput?speakers.Id:item.Id);
+            };
+            entry.PreviewKeyDown+=(_,e)=>{
+                if(e.Key==Key.Escape){dropdown.IsOpen=false;source.Focus();e.Handled=true;}
+                if(e.Key is Key.Down or Key.Up)
+                {
+                    entry.MoveFocus(new TraversalRequest(e.Key==Key.Down?FocusNavigationDirection.Next:FocusNavigationDirection.Previous));
+                    e.Handled=true;
+                }
+            };
+            list.Children.Add(entry);
+        }
+        dropdown.Opened+=(_,_)=>selected?.Focus();
+        dropdown.IsOpen=true;
+    }
+
+    void Refresh(string micId,string speakerId)
+    {
+        Endpoint Choose(Button b,bool isInput,string id)
+        {
+            var list=ListEndpoints(isInput);
+            var item=list.FirstOrDefault(p=>p.Id==id)??list[0];
+            var arrow=Text("\uE70D",12,dim);arrow.FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+            b.Content=Row(Text(item.Name),arrow);b.ToolTip=item.Name;
+            AutomationProperties.SetName(b,(isInput?"Microphone, ":"Speakers, ")+item.Name);
+            return item;
+        }
+        mic=Choose(input,true,micId);speakers=Choose(output,false,speakerId);
+        bool changed=micId!=mic.Id || speakerId!=speakers.Id;
+        Notice(changed?"A device is unavailable. Using Windows default.":"Changes apply only to Godview.",changed);
+    }
+
+    void Notice(string text,bool warn=false)
+    {
+        status.Text=text;status.Foreground=warn?amber:dim;
+    }
+    void State()
+    {
+        bool idle=capture==null && speaking==null && !processing;
+        forget.IsEnabled=idle && (changedVoice?pendingVoice!=null:SpeakerFilter.Enabled);
+        enroll.IsEnabled=idle;
+        enroll.Content=processing?"Checking voice…":learning?"Speak naturally…":changedVoice && pendingVoice!=null?"Voice learned · not saved":!changedVoice && SpeakerFilter.Enabled?"Voice filter on · retrain":"Learn my voice";
+        
+        input.IsEnabled=output.IsEnabled=save.IsEnabled=refresh.IsEnabled=idle;
+        check.IsEnabled=speaking==null && !processing; play.IsEnabled=capture==null && !processing;
+        check.Content=capture==null?"Check mic":"Stop check";
+        play.Content=speaking==null?"Test voice":"Stop voice";
+    }
+    void Save()
+    {
+        var settings=new Config(mic.Id,speakers.Id,(float)gain.Value,Voice.Languages[language.SelectedIndex],ChosenModel,cue.IsChecked==true);
+        if(ModelStatus(settings.WhisperModel,settings.Language)!=""){PopulateModels(settings.WhisperModel);Notice("Model unavailable. Review the selection.",true);return;}
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
+            File.WriteAllText(SettingsFile+".tmp",JsonSerializer.Serialize(settings));
+            File.Move(SettingsFile+".tmp",SettingsFile,true);
+            if(changedVoice)SpeakerFilter.Save(pendingVoice);
+            Apply(voice,settings);Close();
+        }
+        catch{Notice("Couldn’t save audio settings. Please try again.",true);}
+    }
+
+    async void TestSpeaker()
+    {
+        if(speaking!=null){speaking.Cancel();return;}
+        Refresh(mic.Id,speakers.Id);
+        var prior=voice.ResolveDevice; int old=voice.OutputDevice;
+        restoreSpeaker=()=>{voice.OutputDevice=old;voice.ResolveDevice=prior;restoreSpeaker=null;};
+        string speakerId=speakers.Id;
+        using var cts=speaking=new CancellationTokenSource();
+        State(); Notice("Playing a voice sample…");
+        try
+        {
+            voice.OutputDevice=speakers.Index;
+            voice.ResolveDevice=(input,n)=>input?(prior?.Invoke(true,n)??n):Resolve(false,speakerId);
+            await voice.SpeakAsync("Hello Drew. This is Godview. Your audio is ready.",_=>{},cts.Token);
+            Notice("Sample finished. Save audio to use these settings.");
+        }
+        catch(OperationCanceledException){Notice("Voice check stopped.");}
+        catch{Notice("Couldn’t play audio. Try another speaker.",true);}
+        finally
+        {
+            restoreSpeaker?.Invoke();
+            speaking=null;if(!closed) State();
+        }
+    }
+
+    void StartMic()
+    {
+        Refresh(mic.Id,speakers.Id);
+        samples.Clear();training.Clear();displayed=0;
+        try
+        {
+            var source=capture=new WaveInEvent{DeviceNumber=mic.Index,WaveFormat=new WaveFormat(16000,16,1),
+                NumberOfBuffers=4,BufferMilliseconds=40};
+            source.DataAvailable+=(_,e)=>{
+                int peak=0;
+                foreach(short sample in MemoryMarshal.Cast<byte,short>(e.Buffer.AsSpan(0,e.BytesRecorded)))
+                    peak=Math.Max(peak,Math.Abs((int)sample));
+                if(learning && capture==source)lock(training){
+                    foreach(short v in MemoryMarshal.Cast<byte,short>(e.Buffer.AsSpan(0,e.BytesRecorded)))training.Add(v/32768f);
+                }
+                float amplitude=peak/32768f;
+                Dispatcher.BeginInvoke(()=>{if(capture==source) Level(amplitude);});
+            };
+            source.RecordingStopped+=(_,_)=>Dispatcher.BeginInvoke(()=>{
+                if(capture==source) {StopMic(false);Notice("Microphone disconnected. Try another input.",true);}
+            });
+            source.StartRecording();clock.Start();State();
+            Notice(learning?"Describe your day in your normal voice. Keep speaking until the meter stops.":"Speak normally for 10 seconds. Godview will adjust the gain. No audio is saved.");
+        }
+        catch{StopMic(false);Notice("Couldn’t open the mic. Check device access or try another input.",true);}
+    }
+    void Level(float raw)
+    {
+        samples.Add(raw);
+        displayed=Math.Max(raw*gain.Value,displayed*.81);
+        double db=20*Math.Log10(Math.Max(.001,displayed));
+        levelText.Text=db>=-.05?"Clipping":$"{db:0} dBFS";
+        levelText.Foreground=db>=-3?amber:cyan;
+        for(int i=0;i<meter.Length;i++) meter[i].Background=i>=meter.Length*(db+60)/60?line:i>=33?amber:cyan;
+    }
+    async void StopMic(bool adjust)
+    {
+        if(capture==null)return;
+        clock.Stop();var micInput=capture;capture=null;
+        try{micInput.StopRecording();}catch{}
+        try{micInput.Dispose();}catch{}
+        foreach(var bar in meter) bar.Background=line;
+        levelText.Text="Mic idle";levelText.Foreground=dim;State();
+        if(learning){
+            learning=false;
+            float[] audio;lock(training){audio=training.ToArray();training.Clear();}
+            if(!adjust){State();Notice("Enrollment canceled.");return;}
+            processing=true;State();
+            try{
+                pendingVoice=await System.Threading.Tasks.Task.Run(()=>SpeakerFilter.Train(audio));
+                changedVoice=true;Notice("Voice learned. Select Save audio to enable filtering.");
+            }catch(Exception ex){Notice(ex is InvalidDataException?ex.Message:"Couldn’t learn this voice. Try again.",true);}
+            finally{Array.Clear(audio);processing=false;State();}
+            return;
+        }
+        if(!adjust){Notice("Level check stopped. Gain unchanged.");return;}
+        if(SuggestGain(samples) is not double suggested){Notice("Input was too quiet to calibrate. Check the microphone and speak closer.",true);return;}
+        gain.Value=suggested;
+        Notice($"Gain set to {gain.Value:0.00}×. Save audio to keep it.");
+    }
+
+    // Each sample is a 40 ms peak. Aim for intelligible peaks with room for
+    // louder syllables. Refuse to amplify a silent room.
+    internal static double? SuggestGain(List<float> peaks)
+    {
+        if(peaks.Count<=20) return null;
+        peaks.Sort();
+        float robust=peaks[(int)(peaks.Count*.95)];
+        if(!float.IsFinite(robust) || robust<.008f || !float.IsFinite(peaks[^1])) return null;
+        return Math.Clamp(Math.Round(Math.Min(.42/robust,.91/peaks[^1])*20)/20,.25,4);
+    }
+}
+
