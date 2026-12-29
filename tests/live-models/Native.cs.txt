@@ -1,0 +1,168 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace DrewOrbit;
+
+// Start each model in its own process. A bad native load must not hide the
+// other results. The only speech input is this run's synthetic preview.
+internal static class NativeAcceptance
+{
+    const string Preview = "kokoro-preview.wav";
+    const string Phrase = "Hi Drew. I'm Godview, your local desktop assistant. How can I help?";
+
+    static void Require(bool valid, string message)
+    {
+        if (!valid) throw new InvalidDataException(message);
+    }
+
+    static void Synthesize(CancellationToken ct)
+    {
+        File.Delete(Preview);
+        Require(ModelInstaller.KokoroPresent(), "Missing installed Kokoro pack");
+        var available = Voice.Voices.Take(28).Where(Voice.IsVoiceAvailable).ToArray();
+        Require(available.Length == 28, $"Expected 28 available Kokoro voices, found {available.Length}");
+        using var voice = new Voice { Selected = available.Single(x=>x.StartsWith("Alloy ·",StringComparison.Ordinal)) };
+        using var buffer = new MemoryStream();
+        voice.GenerateKokoro(Phrase, Array.IndexOf(Voice.Voices,voice.Selected), 1.0,
+            (bytes,count)=>buffer.Write(bytes,0,count),ct);
+        var pcm = buffer.ToArray();
+        Require(pcm.Length is >= 48000 and <= 1440000 && pcm.Length % 2 == 0, "Invalid preview duration");
+        double square=0;
+        int peak=0, active=0;
+        for(int i=0;i<pcm.Length;i+=2)
+        {
+            int level=Math.Abs((int)BitConverter.ToInt16(pcm,i));
+            peak=Math.Max(peak,level);
+            if(level>100) active++;
+            square+=(double)level*level;
+        }
+        double rms=Math.Sqrt(square/(pcm.Length/2))/32768;
+        Require(active>2400 && rms>0.001 && rms<0.95, "Empty, silent or saturated synthesized audio");
+        using var wav=new BinaryWriter(File.Create(Preview));
+        wav.Write("RIFF"u8); wav.Write(36+pcm.Length); wav.Write("WAVEfmt "u8);
+        wav.Write(16); wav.Write((short)1); wav.Write((short)1);
+        wav.Write(24000); wav.Write(48000); wav.Write((short)2); wav.Write((short)16);
+        wav.Write("data"u8); wav.Write(pcm.Length); wav.Write(pcm);
+        Console.WriteLine($"Kokoro voices={available.Length} selected={voice.Selected} samples={pcm.Length/2} rate=24000 peak={peak} rms={rms:F5} output=PCM-only");
+    }
+
+    static float[] Input(bool preview)
+    {
+        if(!preview)
+        {
+            Console.WriteLine("No preview. Diagnostic native initialization only.");
+            return Enumerable.Range(0,16000).Select(i=>(float)(0.01*Math.Sin(i*0.1))).ToArray();
+        }
+        using var wav=new BinaryReader(File.OpenRead(Preview));
+        Require(Encoding.ASCII.GetString(wav.ReadBytes(4))=="RIFF" && wav.ReadInt32()==wav.BaseStream.Length-8 &&
+            Encoding.ASCII.GetString(wav.ReadBytes(8))=="WAVEfmt " && wav.ReadInt32()==16 &&
+            wav.ReadInt16()==1 && wav.ReadInt16()==1 && wav.ReadInt32()==24000 &&
+            wav.ReadInt32()==48000 && wav.ReadInt16()==2 && wav.ReadInt16()==16 &&
+            Encoding.ASCII.GetString(wav.ReadBytes(4))=="data" && wav.ReadInt32()==wav.BaseStream.Length-44 &&
+            wav.BaseStream.Length is >= 48044 and <= 1440044, "Unexpected preview format");
+        // 3:2 conversion to 16 kHz plus trailing silence for the online endpoint.
+        int frames=(int)(wav.BaseStream.Length-44)/6;
+        float[] output=new float[frames*2+24000];
+        for(int i=0;i<frames;i++)
+        {
+            int a=wav.ReadInt16(),b=wav.ReadInt16(),c=wav.ReadInt16();
+            output[2*i]=(2*a+b)/98304f;
+            output[2*i+1]=(b+2*c)/98304f;
+        }
+        return output;
+    }
+
+    static async Task<int> Main(string[] args)
+    {
+        AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("clean-profile"));
+        string id=args.Single();
+        var elapsed=Stopwatch.StartNew();
+        using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(4));
+        var ct=timeout.Token;
+        try
+        {
+            Console.WriteLine($"Starting {id} root={ModelStore.ManagedVoiceRoot}");
+            Require(!Directory.Exists(Path.Combine(AppContext.BaseDirectory,"voice")), "Legacy model fallback forbidden in clean acceptance");
+            if(id=="install")
+            {
+                Require(!Directory.Exists(ModelStore.Root), "Clean model directory required");
+                bool passed=true;
+                foreach(string component in new[]{"core","kokoro-int8","small.en","large-v3-turbo"})
+                {
+                    try
+                    {
+                        if(component=="core") await ModelInstaller.InstallSpeechCoreAsync(null,CancellationToken.None);
+                        else if(component=="kokoro-int8") await ModelInstaller.InstallKokoroAsync(null,CancellationToken.None);
+                        else await ModelInstaller.InstallWhisperAsync(component,null,CancellationToken.None);
+                        Console.WriteLine("PASS installation "+component);
+                    }
+                    catch(Exception e){ Console.WriteLine($"FAIL installation {component} {e}"); passed=false; }
+                }
+                return passed?0:1;
+            }
+            if(id=="kokoro-int8") Synthesize(ct);
+            else
+            {
+                bool preview=File.Exists(Preview);
+                var samples=Input(preview);
+                string text="";
+                switch(id)
+                {
+                    case "vad":
+                        using(var gate=new Voice.Endpoint())
+                        {
+                            Require(!gate.ContainsSpeech(new float[16000]),"Silero treated silence as speech");
+                            bool detected=false;
+                            for(int i=0;i+16000<=samples.Length;i+=8000)
+                                detected|=gate.ContainsSpeech(samples.AsSpan(i,16000));
+                            Require(!preview||detected,"Silero did not detect preview speech");
+                        }
+                        break;
+                    case "parakeet":
+                        text=Voice.FinalSpeech(samples,ct);
+                        break;
+                    case "zipformer-en":
+                        using(var engine=new Streaming())
+                        {
+                            var transcript=new StringBuilder();
+                            using var feed=new Streaming.Feed(engine,(s,final,_)=>{
+                                if(!string.IsNullOrWhiteSpace(s))transcript.Append(s).Append(' ');
+                            });
+                            for(int i=0;i<samples.Length;i+=1600)
+                            {
+                                ct.ThrowIfCancellationRequested();
+                                feed.Push(samples[i..Math.Min(i+1600,samples.Length)]);
+                            }
+                            text=transcript.ToString();
+                        }
+                        break;
+                    case "tiny.en" or "small.en" or "large-v3-turbo":
+                        var voice = new Voice { WhisperModel=id, Language="en" };
+                        try { text=await voice.Whisper(samples,ct); }
+                        finally { voice.Dispose(); await voice.WhisperClosed.WaitAsync(TimeSpan.FromSeconds(20)); }
+                        break;
+                    default: throw new ArgumentException("Unexpected model ID");
+                }
+                Require(preview,"Initialization completed but spoken-input acceptance requires Kokoro preview");
+                if(id!="vad")
+                {
+                    Console.WriteLine($"Decoded {id}: {text.Trim()}");
+                    Require(Regex.IsMatch(text,@"(?i)\b(local|desktop|assistant|help)\b"), "No preview phrase keyword decoded");
+                }
+            }
+            Console.WriteLine($"PASS native {id} elapsed_ms={elapsed.ElapsedMilliseconds}");
+            return 0;
+        }
+        catch(Exception ex)
+        {
+            Console.Error.WriteLine($"FAIL native {id}: {ex}");
+            return 1;
+        }
+    }
+}

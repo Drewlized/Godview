@@ -5,11 +5,34 @@ on:
 permissions:
   contents: read
 jobs:
-  sources:
+  install:
     runs-on: windows-2025
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python tests/live-models/Audit.py
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Compile acceptance entry point against production source
+        run: |
+          Copy-Item tests/live-models/Native.cs.txt src/NativeAcceptance.cs
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.NativeAcceptance -p:OutputType=Exe -o artifacts/probe
+      - name: Exercise real downloads on a clean profile
+        run: ./artifacts/probe/DrewOrbit.exe install
+      - name: Initialize each native runtime and recognize spoken preview
+        if: ${{ !cancelled() && hashFiles('artifacts/probe/DrewOrbit.exe') != '' }}
+        run: |
+          $failed = @()
+          foreach ($id in 'kokoro-int8','vad','tiny.en','parakeet','zipformer-en','small.en','large-v3-turbo') {
+            & ./artifacts/probe/DrewOrbit.exe $id
+            if ($LASTEXITCODE -ne 0) { $failed += $id }
+          }
+          if ($failed.Count) { throw "Native failures $failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Kokoro-PCM-${{ github.sha }}
+          path: kokoro-preview.wav
+          if-no-files-found: warn
