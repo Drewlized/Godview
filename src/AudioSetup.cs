@@ -528,14 +528,14 @@ public sealed class AudioSetup : Window
             if(RequireDevice(true,mic.Id)!=index)throw new IOException("Microphone changed.");
             clock.Start();State();
             if(testing){comparison.Text="Listening · "+Reference;return;}
-            Notice(learning?"Describe your day in your normal voice. Keep speaking until the meter stops.":"Speak normally for 10 seconds. Godview will adjust the gain. No audio is saved.");
+            Notice(learning?"Describe your day in your normal voice. Keep speaking until the meter stops.":"Speak normally for 10 seconds. Input gain stays unchanged. No audio is saved.");
         }
         catch{StopMic(false);Notice("Couldn’t open the mic. Check device access or try another input.",true);}
     }
     void Level(float raw)
     {
         samples.Add(raw);
-        displayed=Math.Max(raw*gain.Value,displayed*.81);
+        displayed=Math.Max(raw,displayed*.81);
         double db=20*Math.Log10(Math.Max(.001,displayed));
         levelText.Text=db>=-.05?"Clipping":$"{db:0} dBFS · {firstPacket} ms start";
         levelText.Foreground=db>=-3?amber:cyan;
@@ -591,9 +591,8 @@ public sealed class AudioSetup : Window
             return;
         }
         if(!adjust){Notice("Level check stopped. Gain unchanged.");return;}
-        if(SuggestGain(samples) is not double suggested){Notice("Input was too quiet to calibrate. Check the microphone and speak closer.",true);return;}
-        gain.Value=suggested;
-        Notice($"Gain set to {gain.Value:0.00}×. Save audio to keep it.");
+        var (message,warning)=LevelCheckResult(samples,firstPacket);
+        Notice(message,warning);
     }
 
     internal static int WordEdits(string expected,string decoded)
@@ -610,6 +609,17 @@ public sealed class AudioSetup : Window
             }
         }
         return row[^1];
+    }
+
+    internal static (string Message,bool Warning) LevelCheckResult(List<float> peaks,long firstPacket)
+    {
+        if(firstPacket<0 || peaks.Count==0)
+            return ("No microphone packets received. Gain unchanged.",true);
+        if(peaks.Any(p=>p>=.999f))
+            return ("Input clipped. Gain unchanged.",true);
+        if(!peaks.Any(p=>p>=.008f))
+            return ("Input was quiet. Check the selected microphone. Gain unchanged.",true);
+        return ("Level check complete. Gain unchanged.",false);
     }
 
     // Each sample is a 32 ms peak. Aim for intelligible peaks with room for
