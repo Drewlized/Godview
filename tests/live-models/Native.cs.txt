@@ -78,6 +78,61 @@ internal static class NativeAcceptance
         return output;
     }
 
+    // Exercise actual WPF handlers on a disposable runner. Never open a microphone.
+    static Task InstallFromSettings(CancellationToken ct)
+    {
+        var complete=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread=new Thread(()=>
+        {
+            try
+            {
+                var app=new System.Windows.Application{ShutdownMode=System.Windows.ShutdownMode.OnExplicitShutdown};
+                app.Startup+=async (_,_)=>{
+                    try
+                    {
+                        var shell=new Popup();
+                        shell.ObserveDownloads();
+                        using var voice=new Voice();
+                        var dialog=new AudioSetup(voice);
+                        dialog.ShowDownloads();
+                        dialog.Show();
+                        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                        void Click(string field)
+                        {
+                            var button=(System.Windows.Controls.Button)typeof(AudioSetup)
+                                .GetField(field,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(dialog)!;
+                            Require(button.IsEnabled,field+" unexpectedly disabled");
+                            button.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                        }
+                        Click("installSpeech");
+                        Click("installVoice");
+                        Require(ModelDownloads.Read("kokoro-int8").Active,"Kokoro did not queue");
+                        dialog.Close();
+                        Require(ModelDownloads.Busy,"Closing settings cancelled installation");
+                        Console.WriteLine("PASS speech and Kokoro queued from Audio; settings closed");
+                        ModelDownloads.Queue("kokoro-int8");
+                        ModelDownloads.Queue("small.en");
+                        ModelDownloads.Queue("large-v3-turbo");
+                        while(ModelDownloads.Busy)await Task.Delay(250,ct);
+                        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                        shell.VerifyDownloads();
+                        Require(Voice.Voices.Count(Voice.IsVoiceAvailable)>=29,"Voice list failed to refresh");
+                        Require(AudioSetup.CheckRecognizerUi(voice),"Whisper selection unavailable");
+                        Console.WriteLine("PASS reopened Audio and installed voice inventory");
+                        complete.TrySetResult();
+                    }
+                    catch(Exception ex){complete.TrySetException(ex);}
+                    finally{app.Shutdown();}
+                };
+                app.Run();
+            }
+            catch(Exception ex){complete.TrySetException(ex);}
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return complete.Task;
+    }
+
     static async Task<int> Main(string[] args)
     {
         AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("clean-profile"));
@@ -106,11 +161,9 @@ internal static class NativeAcceptance
                 Console.WriteLine($"PASS cancellation saved {ModelInstaller.PartialBytes("tiny.en")} bytes");
                 var counts=new System.Collections.Concurrent.ConcurrentDictionary<string,int>();
                 ModelDownloads.Installed+=name=>counts.AddOrUpdate(name,1,(_,n)=>n+1);
-                ModelDownloads.InstallSpeech();
-                ModelDownloads.Queue("kokoro-int8");
-                ModelDownloads.Queue("kokoro-int8");
-                ModelDownloads.Queue("small.en");
-                ModelDownloads.Queue("large-v3-turbo");
+                using var cold=new Voice();
+                await cold.WarmupAsync();
+                var settings=InstallFromSettings(lifetime.Token);
                 var states=new System.Collections.Generic.Dictionary<string,string>();
                 do
                 {
@@ -123,15 +176,23 @@ internal static class NativeAcceptance
                         }
                     }
                     await Task.Delay(250,lifetime.Token);
-                }while(ModelDownloads.Busy);
+                }while(!settings.IsCompleted);
                 foreach(var model in ModelDownloads.Models)
                 {
                     var result=ModelDownloads.Read(model.Id);
                     Console.WriteLine($"RESULT {model.Id} {result.Stage} {result.Error}");
                 }
+                await settings;
                 Require(ModelDownloads.Models.All(m=>ModelDownloads.Read(m.Id).Stage=="Installed" &&
                     ModelInstaller.ComponentPresent(m.Id) && counts.TryGetValue(m.Id,out var n)&&n==1),"Installation or event count failed");
                 Require(ModelInstaller.SpeechCorePresent()&&ModelInstaller.KokoroPresent(),"Model readiness failed");
+                foreach(var model in ModelDownloads.Models)
+                    await ModelInstaller.InstallComponentAsync(model.Id,p=>{
+                        if(p.Stage=="Connecting")throw new Exception("Valid installed component downloaded again: "+model.Id);
+                    },lifetime.Token);
+                Console.WriteLine("PASS repeated install verified locally with no HTTP");
+                _=Voice.FinalSpeech(Input(false),lifetime.Token);
+                Console.WriteLine("PASS Parakeet retry after missing-model warmup");
                 return 0;
             }
             if(id=="kokoro-int8") Synthesize(ct);
@@ -192,5 +253,21 @@ internal static class NativeAcceptance
             Console.Error.WriteLine($"FAIL native {id}: {ex}");
             return 1;
         }
+    }
+}
+
+public partial class Popup
+{
+    internal void ObserveDownloads()
+    {
+        FilterVoices(this,new());
+        if(Picker.Items.Count!=1)throw new Exception("Unexpected clean-profile voice inventory");
+        ModelDownloads.Installed+=OnInstalled;
+    }
+    internal void VerifyDownloads()
+    {
+        ModelDownloads.Installed-=OnInstalled;
+        if(Picker.Items.Count<29||speechSetupNeeded)throw new Exception("Speech readiness or automatic picker refresh failed");
+        Console.WriteLine($"PASS automatic picker refresh {Picker.Items.Count} voices");
     }
 }

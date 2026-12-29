@@ -658,6 +658,7 @@ public sealed class AudioSetup : Window
         dropdown.IsOpen=true;
     }
 
+    bool micConnected;
     void Refresh(string micId,string speakerId)
     {
         Endpoint Choose(Button b,bool isInput,string id)
@@ -671,6 +672,8 @@ public sealed class AudioSetup : Window
             return item;
         }
         mic=Choose(input,true,micId);speakers=Choose(output,false,speakerId);
+        micConnected=mic.Id.Length==0?waveInGetNumDevs()>0:mic.Index>=0;
+        UpdateInstallHint();
         if(mic.Index<0 && mic.Id.Length!=0)
             Notice("Reconnect the selected microphone or choose another input.",true);
         else if(speakers.Index<0 && speakers.Id.Length!=0)
@@ -764,7 +767,7 @@ public sealed class AudioSetup : Window
             downloads.Children.Add(bar);
             downloadRows.Add(id,(detail,bar,action));
         }
-        Note("4. Select your microphone, check its level and run Test speech. Use Save audio to keep your choices. Model files are checked against pinned SHA-256 digests.");
+        Note("4. Select your microphone and use Check mic to confirm its level. Use Save audio to keep your choices. Model files are checked against pinned SHA-256 digests.");
         downloads.Children.Add(openModels);
     }
 
@@ -821,8 +824,8 @@ public sealed class AudioSetup : Window
         string lang=Voice.Languages[Math.Max(0,language.SelectedIndex)];
         string selected=ChosenModel=="default"&&lang!="en"?"large-v3-turbo":ChosenModel;
         bool extra=selected!="default"&&!ModelInstaller.WhisperPresent(selected);
-        readiness.Text=!core?"Speech models missing":extra?"Whisper download needed":"Speech models ready";
-        readiness.Foreground=core&&!extra?cyan:amber;
+        readiness.Text=!core?"Install speech models":extra?"Whisper download needed":!micConnected?"Connect or select a mic":"Models ready · Check mic";
+        readiness.Foreground=core&&!extra&&micConnected?cyan:amber;
         installHint.Text=(!core?"Install the English speech pack to enable live recognition.":"English speech files are available.")+
             (extra?" Download "+selected+" below for this language or selection.":"")+
             (ModelInstaller.KokoroPresent()?" Kokoro voices are available in Settings.":"");
@@ -951,7 +954,9 @@ public sealed class AudioSetup : Window
         clock.Interval=TimeSpan.FromSeconds(compareSpeech?5:10);
         try
         {
-            if(mic.Index<0 && mic.Id.Length!=0) { Notice("Saved microphone unavailable. Reconnect it or explicitly select another input.",true); return; }
+            micConnected=mic.Id.Length==0?waveInGetNumDevs()>0:mic.Index>=0;
+        UpdateInstallHint();
+        if(mic.Index<0 && mic.Id.Length!=0) { Notice("Saved microphone unavailable. Reconnect it or explicitly select another input.",true); return; }
             int index=RequireDevice(true,mic.Id);
             var source=capture=new WaveInEvent{DeviceNumber=index,WaveFormat=new WaveFormat(16000,16,1),
                 NumberOfBuffers=4,BufferMilliseconds=32};

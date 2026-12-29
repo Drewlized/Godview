@@ -216,7 +216,8 @@ internal static class ModelInstaller
             if(Directory.Exists(target)){backup=target+".previous-"+Guid.NewGuid().ToString("N");Directory.Move(target,backup);}
             try{Directory.Move(stage,target);}
             catch{if(backup!=null&&!Directory.Exists(target))Directory.Move(backup,target);throw;}
-            if(backup!=null)try{Directory.Delete(backup,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+            // A previous folder may include user files or legacy voices. Never
+            // recursively delete it as part of repairing the managed component.
         }
         finally
         {
@@ -248,10 +249,15 @@ internal static class ModelInstaller
             if(await InstalledMatches(target,asset,extracts,report,ct).ConfigureAwait(false))return;
             await Download(asset,cache,report,ct).ConfigureAwait(false);
             Directory.CreateDirectory(stage);
-            // One streaming pass over the tar, including skipped members. Opening a
-            // tar.bz2 as a random-access archive can resolve only the bzip2 wrapper.
+            // Hold the exact verified bytes through extraction. A concurrent cache
+            // replacement between download and open cannot change what we install.
             using(var source=new FileStream(cache,FileMode.Open,FileAccess.Read,FileShare.Read,128*1024,FileOptions.SequentialScan))
             {
+                if(source.Length!=asset.Bytes ||
+                   !Convert.ToHexString(await SHA256.HashDataAsync(source,ct).ConfigureAwait(false))
+                       .Equals(asset.Sha256,StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException(asset.File+" changed before extraction. Retry installation.");
+                source.Position=0;
                 await ExtractSpeech(asset,source,stage,extracts,report,ct).ConfigureAwait(false);
             }
             ct.ThrowIfCancellationRequested();
@@ -266,7 +272,8 @@ internal static class ModelInstaller
             }
             try{Directory.Move(stage,target);}
             catch{if(backup!=null&&!Directory.Exists(target))Directory.Move(backup,target);throw;}
-            if(backup!=null)try{Directory.Delete(backup,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+            // A previous folder may include user files or legacy voices. Never
+            // recursively delete it as part of repairing the managed component.
             try{File.Delete(cache);}catch(IOException){}catch(UnauthorizedAccessException){}
         }
         finally
@@ -455,6 +462,7 @@ internal static class ModelInstaller
             }
             ct.ThrowIfCancellationRequested();
             report?.Invoke(new(asset.Id,0,1,"Installing"));
+            ct.ThrowIfCancellationRequested();
             File.Move(part,key,true);
         }
         finally{gate.Release();}
