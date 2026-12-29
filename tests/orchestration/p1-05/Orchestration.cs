@@ -1302,11 +1302,12 @@ object blockedEffectTask = New("ConversationOrchestrator", "Cancellation during 
 Call(blockedEffectTask, "AddPlan", Plan(Spec("blocked-effect", "Browser", [], "blocked-effect-key")));
 object?[] blockedEffectStart = ["blocked-effect", 1L, null];
 bool blockedEffectStarted = (bool)Call(blockedEffectTask, "TryStart", blockedEffectStart);
-long beforeBlockedEffectGeneration = (long)Prop(blockedEffectTask, "NextAuthorizationGeneration")!;
+long blockedEffectStampGeneration = (long)Prop(blockedEffectTask, "NextAuthorizationGeneration")!;
 object blockedEffectStamp = AuthorizationStamp("stamp-blocked-effect",
-    authorizationGeneration: beforeBlockedEffectGeneration);
+    authorizationGeneration: blockedEffectStampGeneration);
 object? blockedEffectGrant = CallRaw(blockedEffectTask, "PublishDispatchAdmission",
     "blocked-effect", blockedEffectStamp, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+long beforeBlockedEffectGeneration = (long)Prop(blockedEffectTask, "NextAuthorizationGeneration")!;
 Task<object?> blockedEffectRecord = Task.Run(() => CallRaw(blockedEffectTask,
     "RecordPossibleEffect", blockedEffectGrant!));
 bool possibleEffectFlushBlocked = possibleEffectFlushEntered.Wait(TimeSpan.FromSeconds(5));
