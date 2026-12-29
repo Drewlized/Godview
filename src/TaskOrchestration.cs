@@ -319,8 +319,7 @@ internal sealed class ConversationOrchestrator
             if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused)) return false;
             foreach (var pair in running.ToArray())
             {
-                pair.Value.Cancel();
-                pair.Value.Dispose();
+                CancelAndDispose(pair.Value);
                 running.Remove(pair.Key);
                 statuses[pair.Key] = OrchestrationActionStatus.Blocked;
             }
@@ -338,8 +337,7 @@ internal sealed class ConversationOrchestrator
                 return false;
             foreach (var pair in running.ToArray())
             {
-                pair.Value.Cancel();
-                pair.Value.Dispose();
+                CancelAndDispose(pair.Value);
                 running.Remove(pair.Key);
                 statuses[pair.Key] = OrchestrationActionStatus.Cancelled;
             }
