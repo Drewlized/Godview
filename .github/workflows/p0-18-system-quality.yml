@@ -72,7 +72,7 @@ jobs:
       - name: Checkout Worker 01 reviewed commit for isolated contract regression
         uses: actions/checkout@v4
         with:
-          ref: c0bb8ef87419f7794e2ff6e3679dd9ba5006699d
+          ref: 815e6d6c52338bd938acd10c98cb042532daf9e0
           path: worker01
           persist-credentials: false
       - name: Publish Windows x64 Release
@@ -127,7 +127,7 @@ jobs:
           $passed = @($candidateLines | Where-Object { $_ -match '^PASS' }).Count
           $os = Get-CimInstance Win32_OperatingSystem
           New-Item -ItemType Directory -Path artifacts -Force | Out-Null
-          [ordered]@{worker01_commit='c0bb8ef87419f7794e2ff6e3679dd9ba5006699d';baseline_status=$baselineStatus;baseline_exit=$baselineExit;candidate_status='PASS';candidate_pass_count=$passed;os=$os.Caption;os_version=$os.Version;dotnet=(dotnet --version)} | ConvertTo-Json -Depth 5 | Set-Content artifacts/paint-catalog-differential.json -Encoding utf8
+          [ordered]@{worker01_commit='815e6d6c52338bd938acd10c98cb042532daf9e0';baseline_status=$baselineStatus;baseline_exit=$baselineExit;candidate_status='PASS';candidate_pass_count=$passed;os=$os.Caption;os_version=$os.Version;dotnet=(dotnet --version)} | ConvertTo-Json -Depth 5 | Set-Content artifacts/paint-catalog-differential.json -Encoding utf8
           Write-Host "Matched Paint differential: baseline=$baselineStatus candidate=PASS Worker01 checks=$passed"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -175,7 +175,7 @@ jobs:
       - name: Checkout frozen Worker 02 corpus source commit
         uses: actions/checkout@v4
         with:
-          ref: f8070e9b422b7f8b1b30b3c1b8a1ee23884263d8
+          ref: 57243003189a09b9a6b3aa3ed287f50ae2f56361
           path: worker02
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -226,7 +226,7 @@ jobs:
       - name: Checkout exact Worker 02 packet and clock regression commit
         uses: actions/checkout@v4
         with:
-          ref: f8070e9b422b7f8b1b30b3c1b8a1ee23884263d8
+          ref: 57243003189a09b9a6b3aa3ed287f50ae2f56361
           path: worker02
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -247,7 +247,7 @@ jobs:
       - name: Checkout exact Worker 02 ownership and retirement regressions
         uses: actions/checkout@v4
         with:
-          ref: f8070e9b422b7f8b1b30b3c1b8a1ee23884263d8
+          ref: 57243003189a09b9a6b3aa3ed287f50ae2f56361
           path: worker02
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -276,7 +276,7 @@ jobs:
       - name: Checkout exact Worker 03 orchestration commit
         uses: actions/checkout@v4
         with:
-          ref: 94245f2902d7ac60b833534254e825d4149e94e3
+          ref: 657aa46347161e8dc5f15f35b23d11f874b8d225
           path: worker03
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
