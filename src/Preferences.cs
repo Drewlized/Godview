@@ -11,6 +11,9 @@ public partial class Popup
 {
     sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null);
     bool savedReferencePreference;
+    bool updatingVoicePicker;
+    bool savedVoiceUnavailable;
+    string savedVoiceIdentity="";
     void Restore()
     {
         Pref p=new();
@@ -26,23 +29,41 @@ public partial class Popup
         VoiceHint.Text=$"Search {Voice.Voices.Length} voices by name, region or gender";
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
-        voice.Selected=Voice.Voices.Contains(p.Speaker)?p.Speaker:Voice.Voices[0];
+        savedVoiceIdentity=p.Speaker??"";
+        savedVoiceUnavailable=!string.IsNullOrWhiteSpace(savedVoiceIdentity) &&
+            !Voice.Voices.Contains(savedVoiceIdentity,StringComparer.Ordinal);
+        voice.Selected=savedVoiceUnavailable?Voice.Voices[^1]:
+            Voice.Voices.Contains(savedVoiceIdentity,StringComparer.Ordinal)?savedVoiceIdentity:Voice.Voices[0];
         Speed.Value=voice.Speed=Math.Clamp(p.Rate,.85,1.25);
         FilterVoices(this,new());
+        VoiceStatus.Text=savedVoiceUnavailable
+            ? "Saved voice is unavailable. Using Windows System voice until you choose a replacement."
+            : "";
         Examples.Text="Live voice sees all displays. Esc stops capture.";
         AudioSetup.Restore(voice);
         SetLook();GlowButtons(); SoundIcon();
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
-    void Save()
+    bool Save()
     {
-        if(!loaded || check || fieldMode)return;
+        if(!loaded || check || fieldMode)return false;
+        string temporary=PrefFile+".tmp";
         try
         {
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,voice.Selected,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true);
-            File.WriteAllText(PrefFile,JsonSerializer.Serialize(prefs));
-        }catch{}
+            var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true);
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(temporary,JsonSerializer.Serialize(prefs));
+            File.Move(temporary,PrefFile,true);
+            return true;
+        }
+        catch
+        {
+            try{if(File.Exists(temporary))File.Delete(temporary);}catch{}
+            if(VoiceStatus!=null)VoiceStatus.Text="Could not save settings. Check local storage permissions and try again.";
+            return false;
+        }
     }
     void Quit(object? s,RoutedEventArgs e)=>Close();
     void NewChat(object? s,RoutedEventArgs e)
@@ -147,22 +168,37 @@ public partial class Popup
     }
     void FilterVoices(object? s,RoutedEventArgs e)
     {
-        if(Picker==null)return;
+        if(Picker==null || Search==null)return;
         string selected=voice.Selected;
         var q=Search.Text.Trim();
+        var matches=Voice.Voices.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
+           term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male",StringComparison.OrdinalIgnoreCase):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
         VoiceHint.Visibility=VisibleIf(q=="");
-        Picker.ItemsSource=Voice.Voices.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
-           term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male"):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
-        Picker.SelectedItem=selected;
-        if(Picker.SelectedItem==null && Picker.Items.Count>0)Picker.SelectedIndex=0;
-        Sample.Content=Picker.Items.Count==0?"No matching voices":"Preview "+voice.Selected.Split(" · ")[0];
-        Sample.IsEnabled=Picker.Items.Count>0;
+        updatingVoicePicker=true;
+        try
+        {
+            Picker.ItemsSource=matches;
+            // Filtering is a view operation, never an implicit voice-selection command.
+            Picker.SelectedItem=matches.Contains(selected,StringComparer.Ordinal)?selected:null;
+        }
+        finally{updatingVoicePicker=false;}
+        Sample.Content=Voice.Voices.Contains(selected,StringComparer.Ordinal)
+            ?"Preview "+selected.Split(" · ")[0]:"Voice unavailable";
+        Sample.IsEnabled=Voice.Voices.Contains(selected,StringComparer.Ordinal);
+        if(VoiceStatus!=null && !savedVoiceUnavailable && VoiceStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))
+            VoiceStatus.Text="";
     }
     void Pick(object s,RoutedEventArgs e)
     {
-        if(Picker.SelectedItem is not string name)return;
-        StopSample();voice.Selected=name;
+        if(updatingVoicePicker || Picker.SelectedItem is not string name ||
+           !Voice.Voices.Contains(name,StringComparer.Ordinal))return;
+        StopSample();
+        voice.Selected=name;
+        savedVoiceIdentity=name;
+        savedVoiceUnavailable=false;
+        if(Save())VoiceStatus.Text="Selected voice saved. Preview it to verify playback.";
         Sample.Content="Preview "+name.Split(" · ")[0];
+        Sample.IsEnabled=true;
     }
     void PointerChanged(object? s,RoutedEventArgs e)
     {
@@ -184,7 +220,9 @@ public partial class Popup
     void StopSample()
     {
         preview?.Cancel();preview=null;
-        Sample.Content="Preview "+voice.Selected.Split(" · ")[0];
+        Sample.Content=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal)
+            ?"Preview "+voice.Selected.Split(" · ")[0]:"Voice unavailable";
+        Sample.IsEnabled=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal);
     }
     async void PreviewVoice(object s,RoutedEventArgs e)
     {
