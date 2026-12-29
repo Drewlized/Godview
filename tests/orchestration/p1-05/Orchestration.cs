@@ -170,6 +170,10 @@ string journalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-" + Guid.Ne
 try
 {
     var journal = New("OrchestrationJournal", journalPath);
+    bool invalidJournalVersion = false;
+    try { Call(journal, "TryBegin", "task-a", 0L, "bad", "bad-once"); }
+    catch (TargetInvocationException) { invalidJournalVersion = true; }
+    Check(invalidJournalVersion, "invalid plan version is rejected before journal mutation");
     Check((bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "write-ahead intent is recorded before side effect");
     Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "duplicate side effect is blocked before dispatch");
     Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
