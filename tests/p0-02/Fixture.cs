@@ -181,6 +181,8 @@ class Voice
         Check(ResolveControl("Close.","Pause.")=="Pause.","pause overrides close");
         Check(ResolveControl("Close!","")=="" && ResolveControl("Close","do not close")=="","unverified close abstains");
         Check(ResolveControl("close","Close.")=="Close.","confirmed close preserved");
+        foreach(var conflicting in new[]{"Stop.","Cancel.","Mute.","Wait.","Quiet."})
+            Check(ResolveControl("Close.",conflicting)=="","conflicting close verification abstains: "+conflicting);
         Check(ResolveControl("plus","Close.")=="plus","second pass cannot introduce close");
         Check(ResolveControl("Pods.","Pause.")=="Pods.","unrelated word cannot introduce pause");
         foreach(string command in new[]{"stop","cancel","mute"})
