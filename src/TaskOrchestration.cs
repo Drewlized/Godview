@@ -438,7 +438,7 @@ internal sealed class ConversationOrchestrator
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 return false;
             var checkpoint = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
-            if (checkpoint == null) return false;
+            if (checkpoint == null || checkpoint.SpecSha256 != SpecDigest(spec)) return false;
             byte[] freshDigest = SHA256.HashData(Encoding.UTF8.GetBytes(freshEvidence));
             if (!CryptographicOperations.FixedTimeEquals(freshDigest, Convert.FromHexString(checkpoint.EvidenceSha256)))
                 return false;
@@ -541,7 +541,8 @@ internal sealed class ConversationOrchestrator
                     }
                     else
                     {
-                        if (!CryptographicOperations.FixedTimeEquals(
+                        if (checkpoint.SpecSha256 != saved.SpecDigest ||
+                            !CryptographicOperations.FixedTimeEquals(
                             SHA256.HashData(Encoding.UTF8.GetBytes(evidence)),
                             Convert.FromHexString(checkpoint.EvidenceSha256)) ||
                             parsed == OrchestrationActionStatus.Succeeded &&
