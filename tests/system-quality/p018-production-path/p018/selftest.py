@@ -215,7 +215,7 @@ class IndependentEvidenceTests(unittest.TestCase):
     observation["state_sha256"]=hashlib.sha256(canonical_bytes(observation["value"])).hexdigest()
    return pre,post
 
-  e=self.evidence(True);pre,post=state_pair();e["events"]=[pre,post]
+  e=self.evidence(True);pre,post=state_pair();post["seq"]=2;e["events"]=[pre,post]
   e["initial_state"]={"value":"before","observed_at":10.0};e["final_state"]={"value":"before","observed_at":11.2};self.reseal(e)
   sc={"expected_first_action":"already_satisfied_noop","allowed_actions":[],"expected_final_state":"before","minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"],"acceptance_contract":{"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"expected_effects":[],"allow_preexisting_final_state":True}}
   result=self.verify(e,sc);self.assertTrue(result["passed"],result["failure_codes"])
@@ -244,7 +244,7 @@ class IndependentEvidenceTests(unittest.TestCase):
 
   tampered=copy.deepcopy(e);tampered["events"][1]["attempt_identity"]["attempt_id"]="stale-attempt";self.reseal(tampered)
   self.assertIn("AUTHORIZED_NOOP_ATTEMPT_MISMATCH",self.verify(tampered,sc)["failure_codes"])
-  dispatched=copy.deepcopy(e);dispatched["events"].append({"seq":4,"event_id":"noop-dispatch","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-noop","action_id":"action-noop","at":11.3});self.reseal(dispatched)
+  dispatched=copy.deepcopy(e);dispatched["events"].append({"seq":5,"event_id":"noop-dispatch","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-noop","action_id":"action-noop","at":11.3});self.reseal(dispatched)
   self.assertIn("EFFECT_DURING_AUTHORIZED_NOOP",self.verify(dispatched,sc)["failure_codes"])
  def test_repeated_action_after_cancellation_fails(self):
   e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"cancel","event_role":"cancellation","action_id":"action-1","at":10.9})
