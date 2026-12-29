@@ -182,7 +182,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (result.PlanVersion != PlanVersion || Status != OrchestrationTaskStatus.Active ||
+            if (result.PlanVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(result.ActionId) || !actions.TryGetValue(result.ActionId, out var spec) ||
                 !running.TryGetValue(result.ActionId, out var cts) || cts.IsCancellationRequested ||
                 statuses[result.ActionId] != OrchestrationActionStatus.Running ||
