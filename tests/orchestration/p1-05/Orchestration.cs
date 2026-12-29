@@ -283,6 +283,38 @@ object?[] deniedDestructive = ["Explorer", "Delete", false, true, null];
 Check(!(bool)Call(capabilities, "CanDispatch", deniedDestructive),
     "destructive operations require approval even if a capability is misconfigured");
 
+string approvalDigest = new string('A', 64);
+var approval = New("OrchestrationApprovalGrant", "approval-1", "task-1", "send",
+    4L, "Mail", "Send", "window:mail-compose:42", approvalDigest, 19L, 5000L, true);
+object?[] approvalArgs = ["task-1", "send", 4L, "Mail", "Send",
+    "window:mail-compose:42", approvalDigest, 19L, 4000L];
+Check((bool)Call(approval, "Authorizes", approvalArgs),
+    "explicit approval authorizes the exact action, target, parameters and context revision");
+object?[] changedVersionApproval = ["task-1", "send", 5L, "Mail", "Send",
+    "window:mail-compose:42", approvalDigest, 19L, 4000L];
+Check(!(bool)Call(approval, "Authorizes", changedVersionApproval),
+    "approval cannot cross a plan correction or revision");
+object?[] changedTargetApproval = ["task-1", "send", 4L, "Mail", "Send",
+    "window:mail-compose:other", approvalDigest, 19L, 4000L];
+Check(!(bool)Call(approval, "Authorizes", changedTargetApproval),
+    "approval cannot be rebound to a different target or window");
+object?[] changedParametersApproval = ["task-1", "send", 4L, "Mail", "Send",
+    "window:mail-compose:42", new string('B', 64), 19L, 4000L];
+Check(!(bool)Call(approval, "Authorizes", changedParametersApproval),
+    "approval cannot be reused after operation parameters change");
+object?[] staleContextApproval = ["task-1", "send", 4L, "Mail", "Send",
+    "window:mail-compose:42", approvalDigest, 20L, 4000L];
+Check(!(bool)Call(approval, "Authorizes", staleContextApproval),
+    "approval is invalidated by an authoritative context revision change");
+object?[] expiredApproval = ["task-1", "send", 4L, "Mail", "Send",
+    "window:mail-compose:42", approvalDigest, 19L, 5000L];
+Check(!(bool)Call(approval, "Authorizes", expiredApproval),
+    "expired approval cannot authorize a consequential action");
+var nonUserApproval = New("OrchestrationApprovalGrant", "approval-screen", "task-1", "send",
+    4L, "Mail", "Send", "window:mail-compose:42", approvalDigest, 19L, 5000L, false);
+Check(!(bool)Call(nonUserApproval, "Authorizes", approvalArgs),
+    "application or assistant content cannot impersonate explicit user approval");
+
 Check(Static("OrchestrationRecoveryPolicy", "Decide",
     EnumValue("ExternalEffectState", "DefinitelyNotExecuted"), 0, 2, true).ToString()!.Contains("Retry"),
     "only definitely-not-executed actions with fresh evidence may retry");
