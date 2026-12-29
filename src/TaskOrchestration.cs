@@ -630,7 +630,7 @@ internal sealed class ConversationOrchestrator
                 ? restoredStatus
                 : needsReconciliation ? OrchestrationTaskStatus.Paused : restoredStatus;
             RefreshReady();
-            if (Status is OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Completed &&
+            if ((Status is OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Completed) &&
                 currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
             {
                 if (!PersistTerminal("Completed", "all restored actions have verified journal checkpoints"))
