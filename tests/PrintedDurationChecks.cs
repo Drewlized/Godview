@@ -1615,6 +1615,41 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
 
 
     // D3D11 native copy experiment on generated textures only, no desktop access.
+    // Policy only: real AcquireNextFrame/ReleaseFrame ownership is not exercised here.
+    internal enum DuplicationAdmission { Reject,Retire,Full,Incremental,PointerOnly }
+    internal sealed record DuplicationEvidence(bool Authorized,bool Acquired,bool AccessLost,bool SameSession,
+        bool SameGeometry,bool SameFormat,bool SameRotation,bool HasPrevious,uint AccumulatedFrames,
+        bool MetadataComplete,bool RectanglesValid,bool ProtectedMasked,bool PresentChanged,bool PointerChanged);
+    internal static DuplicationAdmission AdmitDuplication(DuplicationEvidence e){
+        if(!e.Authorized)return DuplicationAdmission.Reject;
+        if(e.AccessLost || !e.SameSession || !e.SameGeometry || !e.SameFormat || !e.SameRotation)return DuplicationAdmission.Retire;
+        if(!e.Acquired)return DuplicationAdmission.Reject;
+        // Protected-content masking is a degraded observation; never bypass via another backend.
+        if(e.ProtectedMasked)return DuplicationAdmission.Reject;
+        if(!e.HasPrevious || !e.MetadataComplete || !e.RectanglesValid || e.AccumulatedFrames>1)return DuplicationAdmission.Full;
+        if(!e.PresentChanged && e.AccumulatedFrames==0)return e.PointerChanged?DuplicationAdmission.PointerOnly:DuplicationAdmission.Reject;
+        if(!e.PresentChanged || e.AccumulatedFrames!=1)return DuplicationAdmission.Full;
+        return DuplicationAdmission.Incremental;
+    }
+    internal static void DuplicationAdmissionReplay(Action<bool,string> check){
+        var f=new DuplicationEvidence(true,true,false,true,true,true,true,true,1,true,true,false,true,false);
+        check(AdmitDuplication(f)==DuplicationAdmission.Incremental,"Complete same-session metadata eligible for reconstruction");
+        check(AdmitDuplication(f with{Authorized=false})==DuplicationAdmission.Reject,"Excluded output cannot use metadata or full fallback");
+        check(AdmitDuplication(f with{Acquired=false})==DuplicationAdmission.Reject,"Acquire timeout not a new frame");
+        check(AdmitDuplication(f with{AccessLost=true})==DuplicationAdmission.Retire,"Access loss invalidates duplication session");
+        check(AdmitDuplication(f with{SameSession=false})==DuplicationAdmission.Retire,"Replaced session cannot reuse prior texture");
+        check(AdmitDuplication(f with{SameGeometry=false})==DuplicationAdmission.Retire,"Changed dimensions retire prior texture");
+        check(AdmitDuplication(f with{SameRotation=false})==DuplicationAdmission.Retire,"Rotation change retires prior texture");
+        check(AdmitDuplication(f with{SameFormat=false})==DuplicationAdmission.Retire,"Format transition retires prior texture");
+        check(AdmitDuplication(f with{ProtectedMasked=true})==DuplicationAdmission.Reject,"Protected content cannot authorize recognition or fallback");
+        check(AdmitDuplication(f with{HasPrevious=false})==DuplicationAdmission.Full,"First frame requires full authorized texture");
+        check(AdmitDuplication(f with{AccumulatedFrames=2})==DuplicationAdmission.Full,"Accumulated frame conservative full fallback");
+        check(AdmitDuplication(f with{MetadataComplete=false})==DuplicationAdmission.Full,"Missing metadata cannot suppress visual work");
+        check(AdmitDuplication(f with{RectanglesValid=false})==DuplicationAdmission.Full,"Invalid boxes never reach native commands");
+        check(AdmitDuplication(f with{PresentChanged=false,AccumulatedFrames=0,PointerChanged=true})==DuplicationAdmission.PointerOnly,"Pointer-only evidence separate from image generation");
+        check(AdmitDuplication(f with{PresentChanged=false,AccumulatedFrames=0})==DuplicationAdmission.Reject,"No image or pointer update cannot invent freshness");
+        check(AdmitDuplication(f with{PresentChanged=true,AccumulatedFrames=0})==DuplicationAdmission.Full,"Contradictory metadata forces full fallback");
+    }
     internal static void NativeMetadataReplay(Action<string> log,System.Threading.CancellationToken cancel){
         var budget=new FrameBudget(512L*1024*1024,0);
         var held=new System.Collections.Generic.List<IDisposable>();
@@ -1689,10 +1724,10 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
                         return(submitted,mappedAt-submitted,clock.Elapsed.TotalMilliseconds-mappedAt,exact);
                     }
                     NativePhase phase=NativePhase.UploadPending;
-                    foreach(string scene in new[]{"static","scroll","two_dirty","missing","gap","topology","video"}){
+                    foreach(string scene in new[]{"static","scroll","two_dirty","missing","gap","topology","cross_moves","dirty_over_move","ambiguous_moves","incomplete","video"}){
                         Buffer.BlockCopy(previous,0,current,0,bytes);
                         ReplayMove[] moves=[];Rectangle[] dirty=[];
-                        bool allowed=scene!="gap" && scene!="topology";
+                        bool allowed=scene!="gap" && scene!="topology" && scene!="ambiguous_moves" && scene!="incomplete";
                         if(scene=="scroll" || scene=="missing" || scene=="gap" || scene=="topology"){
                             int dy=7;
                             for(int y=0;y<h-dy;y++)for(int x=0;x<w;x++){
@@ -1705,6 +1740,22 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
                         if(scene=="two_dirty" || scene=="missing"){
                             current[3]^=1;current[bytes-2]^=1;
                             if(scene=="two_dirty")dirty=[new Rectangle(0,0,1,1),new Rectangle(w-1,h-1,1,1)];
+                        }
+                        if(scene=="cross_moves" || scene=="dirty_over_move" || scene=="ambiguous_moves"){
+                            // Swap two adjacent rectangles; each source overlaps the other destination.
+                            // Independent oracle always samples immutable previous pixels, never output.
+                            int block=Math.Min(32,w/3),rows=Math.Min(17,h/2);
+                            for(int y=0;y<rows;y++)for(int x=0;x<2*block;x++){
+                                int sourceX=x<block?x+block:x-block;
+                                for(int ch=0;ch<4;ch++)current[(y*w+x)*4+ch]=previous[(y*w+sourceX)*4+ch];
+                            }
+                            moves=[new ReplayMove(new Rectangle(0,0,block,rows),new Point(block,0)),
+                                   new ReplayMove(new Rectangle(block,0,block,rows),Point.Empty)];
+                            if(scene=="dirty_over_move"){
+                                current[2]^=0x80;dirty=[new Rectangle(0,0,1,1)];
+                            }
+                            // Ambiguous overlapping destinations are rejected before native copy.
+                            if(scene=="ambiguous_moves")moves=[moves[0],moves[1],new ReplayMove(new Rectangle(0,0,1,1),Point.Empty)];
                         }
                         if(scene=="video"){for(int i=0;i<bytes;i+=4)current[i]^=1;dirty=[full];}
                         var uploadClock=System.Diagnostics.Stopwatch.StartNew();Upload(owner.Source,current,phase);
@@ -1723,7 +1774,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
                                 if(!f.Exact)throw new InvalidOperationException("Native metadata fallback mismatch");
                             }
                             if(fallback)fallbacks++;
-                            if(fallback!=(scene=="missing" || scene=="gap" || scene=="topology"))
+                            if(fallback!=(scene=="missing" || scene=="gap" || scene=="topology" || scene=="ambiguous_moves" || scene=="incomplete"))
                                 throw new InvalidOperationException("Unexpected native fallback decision");
                             hybrid.Add(total);
                         }
@@ -1984,6 +2035,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
     {
         MetadataReplayBenchmark(check,log);
         PanelHashReplay(check,log);
+        DuplicationAdmissionReplay(check);
         FairRecognitionReplay(check,log);
         ObservationReaderReplay(check);
         var cache=new Desktop.DurationOcrCache();
