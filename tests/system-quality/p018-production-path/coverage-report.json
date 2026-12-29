@@ -998,7 +998,40 @@
       "W05": {
         "sha": "1835cb26591606c897b4d7122aebabe821396a46",
         "run": 52530484720,
-        "status": "passed"
+        "status": "passed",
+        "native_scroll_measurement": {
+          "run": 52530484720,
+          "artifact_id": 18147169987,
+          "artifact_sha256": "063f761485cd2cba159e002fcf7c0ed1288cccc2be4b6576f5f9f83127184f0c",
+          "classification": "ISOLATED_NATIVE_WINDOWS_SCROLL_NOT_GODVIEW_PRODUCTION_PATH",
+          "sustained_samples": 100,
+          "baseline": {
+            "p50_ms": 862.4,
+            "p95_ms": 889.1,
+            "p99_ms": 893.8,
+            "max_ms": 899.7
+          },
+          "candidate": {
+            "p50_ms": 844.4,
+            "p95_ms": 875.3,
+            "p99_ms": 889.2,
+            "max_ms": 948.8
+          },
+          "paired_twenty_sample": {
+            "baseline": {
+              "p50_ms": 863.3,
+              "p95_ms": 959.5,
+              "max_ms": 1465
+            },
+            "candidate": {
+              "p50_ms": 858.2,
+              "p95_ms": 919.2,
+              "max_ms": 955
+            }
+          },
+          "order": "baseline_then_candidate_only_not_counterbalanced",
+          "interpretation": "Candidate improves sustained p50/p95/p99 but worst observed sample is higher; single order only, so no robust speedup claim. Counterbalanced P0-18 run #126 remains the stronger comparison."
+        }
       },
       "W06": {
         "sha": "f47d4e24c78b75fb3a227bf336aba325c507afb3",
