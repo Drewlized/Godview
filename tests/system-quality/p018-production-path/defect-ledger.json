@@ -617,6 +617,106 @@
         "GC/alloc/ETW",
         "Concurrent whole-system workload"
       ]
+    },
+    {
+      "id": "APP-UPDATE-001",
+      "category": "user_reported_application_defect_pending_reproduction",
+      "affected_commit": "UNKNOWN_NOT_YET_PINNED",
+      "reproduction_steps": [
+        "User reports application updates were not appearing.",
+        "Run the actual installed-app update detection, download, integrity, install, restart and rollback acceptance scenarios in application-defect-scenarios.json."
+      ],
+      "expected_behavior": "Installed version/build is visible; available updates are detected and delivered with integrity verification, configuration preservation and rollback on failure.",
+      "observed_behavior": "User reports updates were not appearing; no independent application-path reproduction yet.",
+      "independent_evidence": [
+        "W04 application-defect-scenarios.json update_delivery group"
+      ],
+      "severity": "P0 user-reported defect pending reproduction",
+      "responsible_worker": "UNASSIGNED_COORDINATOR_PATH_OWNERSHIP_REQUIRED",
+      "proposed_correction": "Identify updater implementation owner and reserved paths, then wire installed-app acceptance harness without modifying another worker's reservation.",
+      "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
+      "performance_impact": "Unknown.",
+      "remaining_dependencies": [
+        "Updater owner and exact revision",
+        "Disposable update channel/package signing fixture",
+        "Installed-app restart and rollback harness"
+      ]
+    },
+    {
+      "id": "APP-MICROPHONE-SETTINGS-001",
+      "category": "user_reported_application_defect_pending_reproduction",
+      "affected_commit": "UNKNOWN_NOT_YET_PINNED",
+      "reproduction_steps": [
+        "User reports microphone settings were missing.",
+        "Open actual installed application settings and verify visibility, enumeration, selection and persistence."
+      ],
+      "expected_behavior": "Microphone settings UI is visible, device enumeration is correct, default/explicit selection is clear and settings persist after restart.",
+      "observed_behavior": "User reports microphone settings were missing; no independent application-path reproduction yet.",
+      "independent_evidence": [
+        "W04 application-defect-scenarios.json microphone settings scenarios",
+        "PR #4 currently reserves AudioSetup.cs and Voice.cs; exact settings UI ownership is unconfirmed"
+      ],
+      "severity": "P0 user-reported defect pending reproduction",
+      "responsible_worker": "UNASSIGNED_COORDINATOR_PATH_OWNERSHIP_REQUIRED",
+      "proposed_correction": "Coordinator to identify settings UI owner; W02 to confirm whether any AudioSetup path is in scope.",
+      "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
+      "performance_impact": "Unknown.",
+      "remaining_dependencies": [
+        "Settings UI owner and exact revision",
+        "Disposable Windows audio endpoints",
+        "Restart/persistence harness"
+      ]
+    },
+    {
+      "id": "APP-MICROPHONE-CAPTURE-001",
+      "category": "user_reported_application_defect_pending_reproduction",
+      "affected_commit": "UNKNOWN_NOT_YET_PINNED",
+      "reproduction_steps": [
+        "User reports microphone operation failed.",
+        "Run actual selected/default endpoint capture initialization, readiness, disconnect and replacement scenarios."
+      ],
+      "expected_behavior": "Capture initializes against selected device, recognition readiness follows valid stream setup, and disconnect/replacement reports actionable status and recovers.",
+      "observed_behavior": "User reports microphone operation failed; no independent application-path reproduction yet.",
+      "independent_evidence": [
+        "W04 application-defect-scenarios.json microphone capture scenarios",
+        "PR #4 contains AudioSetup.cs and WASAPI capture tests; exact integration status pending owner response"
+      ],
+      "severity": "P0 user-reported defect pending reproduction",
+      "responsible_worker": "W02_CAPTURE_PATH_REVIEW_REQUIRED",
+      "proposed_correction": "Map capture implementation and tests to PR #4 reservation; add actual application-path acceptance, no mock-only pass.",
+      "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
+      "performance_impact": "Unknown.",
+      "remaining_dependencies": [
+        "W02 exact implementation revision and confirmation",
+        "Authorized disposable audio endpoints",
+        "Capture-to-recognition readiness adapter"
+      ]
+    },
+    {
+      "id": "APP-VOICE-SELECTION-001",
+      "category": "user_reported_application_defect_pending_reproduction",
+      "affected_commit": "UNKNOWN_NOT_YET_PINNED",
+      "reproduction_steps": [
+        "User reports changing voices continued producing the same voice.",
+        "Select two distinct supported voices in actual settings; verify backend request identity, preview, normal playback, cache invalidation and restart persistence."
+      ],
+      "expected_behavior": "Selected voice reaches synthesis backend; distinct supported voices produce corresponding output; selection persists; preview and normal playback honor it.",
+      "observed_behavior": "User reports changing voices continued producing the same voice; no independent application-path reproduction yet.",
+      "independent_evidence": [
+        "W04 application-defect-scenarios.json voice_synthesis scenarios",
+        "PR #4 reserves src/Voice.cs; exact backend/UI integration and owner confirmation pending"
+      ],
+      "severity": "P0 user-reported defect pending reproduction",
+      "responsible_worker": "W02_SYNTHESIS_PATH_REVIEW_REQUIRED",
+      "proposed_correction": "Map UI-to-backend voice selection and cache keys to reserved source/tests; validate actual synthesis metadata and output, not UI label alone.",
+      "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
+      "performance_impact": "Unknown.",
+      "remaining_dependencies": [
+        "W02 exact Voice.cs revision and confirmation",
+        "Two distinct available test voices",
+        "Synthesis backend request/output observability",
+        "Cache invalidation and restart harness"
+      ]
     }
   ]
 }
