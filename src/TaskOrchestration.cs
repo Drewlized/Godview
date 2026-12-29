@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -701,7 +702,14 @@ internal sealed class ConversationOrchestrator
     bool PersistTerminal(string terminalState, string detail)
     {
         if (journal == null) return true;
-        try { return journal.RecordTaskTerminal(TaskId, PlanVersion, terminalState, detail ?? ""); }
+        try
+        {
+            var existing = journal.TaskTerminalCheckpoint(TaskId);
+            if (existing != null)
+                return existing.PlanVersion == PlanVersion &&
+                    existing.Phase == "task-" + terminalState.ToLowerInvariant();
+            return journal.RecordTaskTerminal(TaskId, PlanVersion, terminalState, detail ?? "");
+        }
         catch (Exception ex)
         {
             AddEvent("terminal-state-journal-failed", ex.GetType().Name);
