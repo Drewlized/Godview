@@ -272,7 +272,7 @@ internal sealed class ConversationOrchestrator
                     currentContextRevision, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
                 return false;
             if (journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion,
-                "Executing", "explicit-user-approval:" + Digest(Encoding.UTF8.GetBytes(grant.ApprovalId))))
+                "Executing", "explicit-user-approval:" + Digest(grant.ApprovalId)))
                 return false;
             approvalGrants[grant.ActionId] = grant;
             Status = OrchestrationTaskStatus.Active;
