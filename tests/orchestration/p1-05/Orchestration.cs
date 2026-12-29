@@ -1128,17 +1128,20 @@ using (var raceStart = new Barrier(3))
 {
     Task<bool> consumeRace = Task.Run(() =>
     {
-        raceStart.SignalAndWait();
+        if (!raceStart.SignalAndWait(TimeSpan.FromSeconds(5)))
+            throw new TimeoutException("Authorization race barrier did not receive every participant.");
         return (bool)CallRaw(revokeRaceGate, "TryConsume",
             revokeRaceAttempt, revokeRaceStamp, revokeRaceNow)!;
     });
     Task<bool> revokeRace = Task.Run(() =>
     {
-        raceStart.SignalAndWait();
+        if (!raceStart.SignalAndWait(TimeSpan.FromSeconds(5)))
+            throw new TimeoutException("Authorization race barrier did not receive every participant.");
         return (bool)CallRaw(revokeRaceGate, "Invalidate",
             revokeRaceAttempt, revokeRaceStamp)!;
     });
-    raceStart.SignalAndWait();
+    if (!raceStart.SignalAndWait(TimeSpan.FromSeconds(5)))
+            throw new TimeoutException("Authorization race barrier did not receive every participant.");
     await Task.WhenAll(consumeRace, revokeRace).ConfigureAwait(false);
     bool noAdmissionAfterRevocation = !(bool)CallRaw(revokeRaceGate, "TryConsume",
         revokeRaceAttempt, revokeRaceStamp, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())!;
@@ -1146,6 +1149,38 @@ using (var raceStart = new Barrier(3))
         !(bool)Prop(revokeRaceGate, "HasCurrent")!,
         "concurrent revocation and consumption leave no reusable admission after the race");
 }
+
+// A blocking authority verifier models an independent provider read. Revocation
+// while that read is in flight must win before the publisher's final CAS.
+BlockingAuthorizationVerifierProxy.Reset();
+object blockingVerifier = DispatchProxy.Create(
+    T("IOrchestrationAuthorizationVerifier"), typeof(BlockingAuthorizationVerifierProxy));
+object blockedPublicationGate = New("OrchestrationDispatchAdmissionGate", blockingVerifier);
+object blockedPublicationAttempt = New("OrchestrationAttemptIdentity", "task-blocked-publication",
+    "action-blocked-publication", "blocked-publication-key", 1L,
+    new string('a', 32), new string('b', 64));
+object blockedPublicationStamp = AuthorizationStamp("stamp-blocked-publication",
+    authorizationGeneration: 1);
+Task<bool> blockedPublication = Task.Run(() => (bool)CallRaw(blockedPublicationGate,
+    "PublishCurrent", blockedPublicationAttempt, blockedPublicationStamp,
+    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())!);
+bool providerReadEntered = BlockingAuthorizationVerifierProxy.WaitUntilEntered(TimeSpan.FromSeconds(5));
+bool revokedDuringProviderRead = (bool)Call(blockedPublicationGate, "Invalidate", null, null);
+BlockingAuthorizationVerifierProxy.Release();
+bool stalePublicationWon = false;
+try
+{
+    stalePublicationWon = await blockedPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+}
+finally
+{
+    BlockingAuthorizationVerifierProxy.Release();
+    await blockedPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+}
+Check(providerReadEntered && revokedDuringProviderRead && !stalePublicationWon &&
+    !(bool)Prop(blockedPublicationGate, "HasCurrent")! &&
+    (long)Prop(blockedPublicationGate, "NextAuthorizationGeneration")! == 2,
+    "revocation during a blocking authority read defeats stale publication before the final CAS");
 
 object abaGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
 object abaAttempt = New("OrchestrationAttemptIdentity", "task-aba", "action-aba",
@@ -2740,4 +2775,28 @@ public class TestAuthorizationVerifierProxy : DispatchProxy
 {
     protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
         targetMethod?.Name == "Verify" && args?.Length == 1 && args[0] != null;
+}
+
+
+public class BlockingAuthorizationVerifierProxy : DispatchProxy
+{
+    static readonly ManualResetEventSlim entered = new(false);
+    static readonly ManualResetEventSlim release = new(false);
+
+    public static void Reset()
+    {
+        entered.Reset();
+        release.Reset();
+    }
+
+    public static bool WaitUntilEntered(TimeSpan timeout) => entered.Wait(timeout);
+    public static void Release() => release.Set();
+
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        if (targetMethod?.Name != "Verify" || args?.Length != 1 || args[0] == null)
+            return false;
+        entered.Set();
+        return release.Wait(TimeSpan.FromSeconds(5));
+    }
 }
