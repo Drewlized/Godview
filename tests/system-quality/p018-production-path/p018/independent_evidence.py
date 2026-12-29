@@ -8,6 +8,7 @@ from typing import Any
 
 _ACTIONS = {"pointerdown", "click", "submit", "navigate", "key", "uia_invoke", "native_input", "window_activate"}
 _REQUIRED_SOURCES = {"desktop_input", "process_focus", "browser_dom"}
+_PHYSICAL_INPUT_KINDS = _SOURCE_KINDS["desktop_input"]
 _SOURCE_KINDS = {
     "desktop_input": {"pointerdown", "key", "key_down", "key_up", "native_input", "uia_invoke", "window_activate", "mouse_move", "mouse_up", "wheel"},
     "process_focus": {"focus", "foreground_change", "process_start", "process_exit", "window_snapshot", "process_snapshot"},
@@ -129,6 +130,13 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         kind, source_name = event.get("kind"), event.get("source")
         if isinstance(kind, str) and kind in _ACTIONS and isinstance(source_name, str) and kind not in _SOURCE_KINDS.get(source_name, set()):
             failures.append("EVENT_KIND_SOURCE_MISMATCH")
+        if isinstance(kind, str) and kind in _PHYSICAL_INPUT_KINDS and source_name != "desktop_input":
+            failures.append("EVENT_KIND_SOURCE_MISMATCH")
+        if event.get("event_role") == "physical_input":
+            if source_name != "desktop_input":
+                failures.append("PHYSICAL_INPUT_SOURCE_MISMATCH")
+            if not isinstance(kind, str) or kind not in _PHYSICAL_INPUT_KINDS:
+                failures.append("INVALID_PHYSICAL_INPUT_KIND")
     if any(not isinstance(x, str) or not x for x in ids) or len(ids) != len(set(ids)):
         failures.append("MISSING_OR_DUPLICATE_INDEPENDENT_EVENT_ID")
     if any(not isinstance(x, int) or isinstance(x, bool) or x < 1 for x in seqs) or sorted(seqs) != list(range(1, len(events) + 1)):
@@ -175,7 +183,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     def _event_seq_key(event):
         seq=event.get("seq")
         return seq if isinstance(seq,int) and not isinstance(seq,bool) and seq > 0 else 10**18
-    actions = sorted((e for e in events if isinstance(e, dict) and isinstance(e.get("kind"), str) and e.get("kind") in _ACTIONS),
+    actions = sorted((e for e in events if isinstance(e, dict) and isinstance(e.get("kind"), str)
+                      and (e.get("kind") in _ACTIONS or e.get("kind") in _PHYSICAL_INPUT_KINDS or e.get("event_role") == "physical_input")),
                      key=_event_seq_key)
     expected = scenario.get("expected_first_action")
     if expected == "abstain":

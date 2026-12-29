@@ -720,8 +720,8 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 85,
-    "independent_evidence_contract_tests": 43,
+    "total_selftest_tests": 89,
+    "independent_evidence_contract_tests": 47,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
     "chromium_tab_navigation_smoke": "WORKFLOW_STEP_ADDED; NEXT_CI_PENDING",
@@ -768,7 +768,8 @@
         "already_satisfied_noop"
       ],
       "production_path_verified": 0
-    }
+    },
+    "limitation": "The verifier counts all independently recorded physical inputs, including mouse movement, button release, wheel and key-down/up, as actions subject to first-action and allowed-action checks."
   },
   "runner_safety": {
     "windows_job_object_smoke": "PASSED_RUN_62",
