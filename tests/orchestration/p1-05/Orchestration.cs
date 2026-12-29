@@ -52,8 +52,10 @@ object Call(object target, string method, params object?[] values)
         {
             string task = (string)values[0]!, action = (string)values[1]!, key = (string)values[2]!;
             string attempt = LatestAttempt(target, task, action, key);
-            long version = (long)CallRaw(target, "CurrentIntentPlanVersion", task, action, key)!;
-            string spec = (string)CallRaw(target, "CurrentIntentSpecSha256", task, action, key)!;
+            long version = (long)(CallRaw(target, "CurrentIntentPlanVersion", task, action, key) ??
+                CallRaw(target, "LatestIntentPlanVersion", key))!;
+            string spec = (string)(CallRaw(target, "CurrentIntentSpecSha256", task, action, key) ??
+                CallRaw(target, "LatestIntentSpecSha256", key))!;
             values = [MakeClaim(task, action, attempt, version, key, spec,
                 method == "ReconcileVerified" ? "verified-executed" : "proven-not-executed",
                 "independent-readback", (string)values[3]!)];
