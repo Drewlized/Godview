@@ -28,9 +28,9 @@ def find_input(timeout=25):
             except Exception:pass
         time.sleep(.25)
     raise RuntimeError("GODVIEW_INPUT_NOT_FOUND: expected XAML UIA Edit named Input")
-def submit_request(text):
-    w,e=find_input()
-    ui_ready_at=time.time()
+def submit_request(text,controls=None):
+    w,e=controls if controls is not None else find_input()
+    ui_ready_at=time.time() if controls is None else None
     compact=next((b for b in w.descendants(control_type="Button")
                   if b.element_info.automation_id=="Compact"),None)
     if compact is None:raise RuntimeError("GODVIEW_VIEW_MODE_UNKNOWN: Compact control not found")
@@ -77,6 +77,8 @@ def main():
     proc=subprocess.Popen([str(app)],cwd=str(app.parent));sampler=ResourceSampler();sampler.start();fixture=Fixture().start()
     p=b=c=page=None;results=[]
     try:
+        app_controls=find_input(timeout=60)
+        app_ready_at=time.time()
         p,b,c,page=launch_browser(fixture.url)
         for s in selected:
             fixture.reset();page.goto(fixture.url,wait_until="domcontentloaded");start_url=page.url;scenario=dict(s,start_url=start_url)
@@ -85,8 +87,8 @@ def main():
                  "environment":{"os":platform.platform(),"machine":platform.machine(),"python":platform.python_version(),
                                 "browser_version":b.version,"viewport":page.viewport_size}}
             try:
-                baseline=read_answer();submit_at=time.time();ui_ready_at=submit_request(s["request"])
-                if s is selected[0]:run["app_startup_to_ui_ready_ms"]=max(0,(ui_ready_at-proc_started_at)*1000)
+                baseline=read_answer();submit_at=time.time();submit_request(s["request"],app_controls)
+                if s is selected[0]:run["app_startup_to_ui_ready_ms"]=max(0,(app_ready_at-proc_started_at)*1000)
                 deadline=submit_at+(35 if s["expected_action"]=="abstain" else 100)
                 while time.time()<deadline:
                     page.wait_for_timeout(200);events=fixture.events()
