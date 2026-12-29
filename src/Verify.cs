@@ -126,27 +126,27 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                         Assert(Live && !liveTest.IsCancellationRequested && mode==1 && session==null,"Endpoint keeps microphone live: "+hush);
                     }
                     if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_INTERRUPT")=="1"){
-                        using var speech=new Voice{SystemVoice=true};
+                        using var interruptVoice=new Voice{SystemVoice=true};
                         double[] timings=new double[32];
                         for(int i=0;i<timings.Length;i++){
                             using var output=new CancellationTokenSource(TimeSpan.FromSeconds(10));
                             session=output;State(3,"Speaking");echo="The answer is four.";
                             long stoppedAt=0;
                             var ready=new TaskCompletionSource<SilentPlayer>(TaskCreationOptions.RunContinuationsAsynchronously);
-                            speech.TestPlayer=provider=>{
+                            interruptVoice.TestPlayer=provider=>{
                                 var player=new SilentPlayer(provider);
                                 player.PlaybackStopped+=(_,_)=>stoppedAt=Stopwatch.GetTimestamp();
                                 ready.SetResult(player);
                                 return player;
                             };
                             var stream=System.Threading.Channels.Channel.CreateUnbounded<string>();
-                            var playback=speech.SpeakAsync(echo,_=>{},output.Token,stream.Reader);
-                            var sink=await ready.Task.WaitAsync(output.Token);
-                            await sink.Audible.Task.WaitAsync(output.Token);
+                            var playback=interruptVoice.SpeakAsync(echo,_=>{},output.Token,stream.Reader);
+                            var interruptSink=await ready.Task.WaitAsync(output.Token);
+                            await interruptSink.Audible.Task.WaitAsync(output.Token);
                             long began=Stopwatch.GetTimestamp();
                             DeliverWords(StampDelivery(),"stop",false,[],liveTest.Token);
                             timings[i]=Stopwatch.GetElapsedTime(began,stoppedAt).TotalMilliseconds;
-                            Assert(stoppedAt>=began && output.IsCancellationRequested && sink.PlaybackState==PlaybackState.Stopped &&
+                            Assert(stoppedAt>=began && output.IsCancellationRequested && interruptSink.PlaybackState==PlaybackState.Stopped &&
                                 PillText.Text=="Listening…" && Live,"Streaming PCM stopped and listening caption restored");
                             DeliverWords(StampDelivery(),"stop",true,[],liveTest.Token);
                             try{await playback.WaitAsync(TimeSpan.FromSeconds(2));}
