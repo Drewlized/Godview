@@ -256,7 +256,8 @@ internal sealed class ConversationOrchestrator
                 journal.CurrentIntentSpecSha256(TaskId, actionId, spec.IdempotencyKey) != SpecDigest(spec))
                 return false;
             if (journal.CurrentIntentSpecSha256(TaskId, actionId, spec.IdempotencyKey) != SpecDigest(spec) ||
-                !journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey, independentEvidence))
+                !journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey,
+                    journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey) ?? "", independentEvidence))
                 return false;
             running.Remove(actionId);
             CancelAndDispose(cts);
@@ -298,7 +299,9 @@ internal sealed class ConversationOrchestrator
             }
             try
             {
-                journal?.RecordVerified(TaskId, PlanVersion, result.ActionId, spec.IdempotencyKey, result.Evidence);
+                if (journal != null)
+                    journal.RecordVerified(TaskId, PlanVersion, result.ActionId, spec.IdempotencyKey,
+                        result.AttemptId, result.Evidence);
             }
             catch (Exception ex)
             {
@@ -685,7 +688,8 @@ internal sealed class ConversationOrchestrator
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 return false;
             if (journal.CurrentIntentSpecSha256(TaskId, actionId, spec.IdempotencyKey) != SpecDigest(spec) ||
-                !journal.ReconcileVerified(TaskId, actionId, spec.IdempotencyKey, freshEvidence))
+                !journal.ReconcileVerified(TaskId, actionId, spec.IdempotencyKey,
+                    journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey) ?? "", freshEvidence))
                 return false;
             var verifiedAttempt = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
             if (verifiedAttempt == null) return false;
