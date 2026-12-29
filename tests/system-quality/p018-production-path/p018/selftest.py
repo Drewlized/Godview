@@ -237,6 +237,18 @@ class IndependentEvidenceTests(unittest.TestCase):
   e["initial_state"]={"value":"before","observed_at":10.0};e["final_state"]={"value":"before","observed_at":11.2};self.reseal(e)
   sc={"expected_first_action":"authorized_noop","allowed_actions":[],"expected_final_state":"before","minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"],"acceptance_contract":{"mode":"authorized_noop","expected_physical_inputs":0,"expected_logical_actions":1,"expected_dispatch_attempts":0,"expected_external_effects":0,"expected_effects":[],"expected_attempt_identity":attempt,"expected_authorization_stamp_id":"auth-noop"}}
   result=self.verify(e,sc);self.assertTrue(result["passed"],result["failure_codes"])
+  browser=copy.deepcopy(e)
+  for observation in browser["events"]:
+   if observation.get("event_role")=="state_observation":
+    observation["source"]="browser_dom";observation["document_id"]="doc-noop";observation["document_revision"]=12
+  browser_identity={"source":"browser_dom","observer_id":"isolated-collector","source_generation":1,"process_start_id":"proc-900-start","window_id":"w1","window_generation":4,"document_id":"doc-noop","document_revision":12}
+  browser_identity_hash=hashlib.sha256(canonical_bytes(browser_identity)).hexdigest()
+  browser["events"][1]["state_identity_sha256"]=browser_identity_hash
+  browser_claim={"attempt_identity":attempt,"authorization_stamp_id":"auth-noop","evidence_receipt_id":"receipt-1","pre_state_observation_id":"noop-pre","post_state_observation_id":"noop-post","observer_id":"isolated-collector","source_generation":1,"process_start_id":"proc-900-start","window_id":"w1","window_generation":4,"document_id":"doc-noop","document_revision":12,"expected_state_sha256":state_hash,"pre_state_sha256":state_hash,"post_state_sha256":state_hash,"pre_observed_at_utc_ms":10000,"post_observed_at_utc_ms":11200,"pre_state_revision":1,"post_state_revision":2,"outcome":"already-satisfied","dispatch_phase":"not-dispatched"}
+  browser["events"][1]["authorized_noop_claim_sha256"]=hashlib.sha256(canonical_bytes(browser_claim)).hexdigest()
+  self.reseal(browser);browser_result=self.verify(browser,sc);self.assertTrue(browser_result["passed"],browser_result["failure_codes"])
+  bad_claim=copy.deepcopy(e);bad_claim["events"][1]["authorized_noop_claim_sha256"]="0"*64;self.reseal(bad_claim)
+  self.assertIn("AUTHORIZED_NOOP_CLAIM_BINDING_MISMATCH",self.verify(bad_claim,sc)["failure_codes"])
   bad_gap=copy.deepcopy(e);bad_gap["receipt"]["sources"][-1]["gap_count"]=False;self.reseal(bad_gap)
   self.assertIn("INCOMPLETE_OR_MISSING_ORCHESTRATION_JOURNAL_COVERAGE",self.verify(bad_gap,sc)["failure_codes"])
   bad_terminal=copy.deepcopy(e);bad_terminal["events"][3]["journal_sequence"]=8;self.reseal(bad_terminal)
