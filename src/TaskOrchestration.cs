@@ -295,7 +295,7 @@ internal sealed class ConversationOrchestrator
             var completed = new HashSet<string>(actions.Keys.Where(id => !currentPlan.Contains(id) && statuses[id] == OrchestrationActionStatus.Succeeded), StringComparer.Ordinal);
             while (remaining.Count > 0)
             {
-                string[] ready = remaining.Where(id => actions[id].DependsOn.All(d => result.Contains(d, StringComparer.Ordinal)))
+                string[] ready = remaining.Where(id => actions[id].DependsOn.All(d => completed.Contains(d)))
                     .OrderBy(id => id, StringComparer.Ordinal).ToArray();
                 if (ready.Length == 0) throw new InvalidOperationException("The action dependency graph contains a cycle or missing dependency.");
                 result.AddRange(ready);
