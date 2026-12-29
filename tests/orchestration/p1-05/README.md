@@ -29,7 +29,7 @@ accounts. It reports each deterministic check and exits nonzero on failure.
 - A successful action requires a non-empty evidence payload before a receipt is
   issued. The integration adapter must provide evidence from a fresh independent
   observation; this core does not itself inspect an application.
-- Ambiguous contextual references are held rather than guessed.
+- Ambiguous or expired contextual references are held rather than guessed; references are bounded by observation age.
 - Bounded event history and deterministic English/Spanish control-phrase seeds.
 - Local write-ahead journal: flush intent before dispatch, block duplicate keys across restart, hash readback evidence, and require reconciliation for unresolved intents.
 
