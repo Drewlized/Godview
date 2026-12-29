@@ -592,6 +592,7 @@ internal static class PrintedDurationChecks
     // Mark uncertain operations before entering native calls; successful return advances proof.
     internal sealed class NativeOwnership {
         internal IntPtr Factory,Adapter,Output,Device,Context,Source,Staging,Query;
+        internal IntPtr ComputeOutput,InputView,OutputView,Shader,CompilerBlob,CompilerErrors;
         internal NativePhase Phase {get;private set;}
         internal bool Pending=>Phase!=NativePhase.Initializing && Phase!=NativePhase.Ready && Phase!=NativePhase.QueryComplete && Phase!=NativePhase.Unmapped;
         internal bool ReleaseUncertain;
@@ -612,7 +613,9 @@ internal static class PrintedDurationChecks
             failure=null;
             if(Pending || ReleaseUncertain || UploadPin.IsAllocated)return false;
             try{
-                ReleaseOne(ref Query,release);ReleaseOne(ref Staging,release);ReleaseOne(ref Source,release);
+                ReleaseOne(ref Query,release);ReleaseOne(ref Shader,release);ReleaseOne(ref OutputView,release);ReleaseOne(ref InputView,release);
+                ReleaseOne(ref ComputeOutput,release);ReleaseOne(ref CompilerErrors,release);ReleaseOne(ref CompilerBlob,release);
+                ReleaseOne(ref Staging,release);ReleaseOne(ref Source,release);
                 ReleaseOne(ref Context,release);ReleaseOne(ref Device,release);
                 ReleaseOne(ref Output,release);ReleaseOne(ref Adapter,release);ReleaseOne(ref Factory,release);
                 return true;
@@ -887,6 +890,173 @@ internal static class PrintedDurationChecks
             foreach(var reservation in retired)reservation.Dispose();
             try{log($"D3D11_SYNTHETIC_END logical_reserved_cpu={budget.Used.Cpu} logical_reserved_gpu={budget.Used.Gpu} physical_reclamation_verified=false");}
             catch(Exception e) when(benchmarkFailure!=null){benchmarkFailure.Data["D3D11_END_LOG"]=e;}
+        }
+    }
+
+    // Synthetic textures only. No capture, no runtime interoperability claim.
+    [System.Runtime.InteropServices.DllImport("d3dcompiler_47.dll",CallingConvention=System.Runtime.InteropServices.CallingConvention.StdCall,ExactSpelling=true)]
+    static extern int D3DCompile(byte[] source,UIntPtr size,IntPtr sourceName,IntPtr defines,IntPtr include,
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPStr)] string entry,
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPStr)] string target,
+        uint flags1,uint flags2,out IntPtr code,out IntPtr errors);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate IntPtr BlobPointer(IntPtr blob);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate UIntPtr BlobSize(IntPtr blob);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate int CreateComputeShader(IntPtr device,IntPtr code,UIntPtr length,IntPtr linkage,out IntPtr shader);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate int CreateTextureView(IntPtr device,IntPtr resource,IntPtr desc,out IntPtr view);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate void SetComputeInput(IntPtr context,uint start,uint count,in IntPtr view);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate void SetComputeOutput(IntPtr context,uint start,uint count,in IntPtr view,IntPtr initialCounts);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate void SetComputeShader(IntPtr context,IntPtr shader,IntPtr instances,uint count);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate void DispatchCompute(IntPtr context,uint x,uint y,uint z);
+    static void RequireNative(int hr,IntPtr pointer,string operation){
+        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+        if(pointer==IntPtr.Zero)throw new InvalidOperationException(operation+" returned no interface");
+    }
+    internal static void SyntheticComputeBenchmark(Action<string> log,System.Threading.CancellationToken cancel){
+        // WARP validates the shader and ownership on an isolated CI runner. Physical tests use a
+        // separate explicit adapter fixture; do not report this as a physical accelerator.
+        const int ow=320,oh=180,outputBytes=ow*oh*4;
+        const string shaderSource=@"
+Texture2D<uint4> src : register(t0);
+RWTexture2D<uint> dst : register(u0);
+[numthreads(8,8,1)]
+void main(uint3 thread : SV_DispatchThreadID) {
+    uint2 p=thread.xy;
+    if(p.x>=320 || p.y>=180) return;
+    uint w,h; src.GetDimensions(w,h);
+    uint2 q=uint2(w/4 + p.x*(w/2)/320, h/4 + p.y*(h/2)/180);
+    uint4 rgba=src.Load(int3(q,0));
+    dst[p]=(77*rgba.r+150*rgba.g+29*rgba.b+128)>>8;
+}";
+        var budget=new FrameBudget(256L*1024*1024,0);
+        var retired=new System.Collections.Generic.List<IDisposable>();
+        Exception? outer=null;
+        try{
+            foreach(var dims in new[]{(1920,1080),(2560,1440),(3840,2160)}){
+                cancel.ThrowIfCancellationRequested();
+                int width=dims.Item1,height=dims.Item2,bytes=checked(width*height*4);
+                // Admit managed input, texture/upload estimates, output, staging, compiler and driver overhead.
+                // Retain charges across device replacements; not actual RAM/VRAM telemetry.
+                var lease=budget.Reserve(checked(3L*bytes+6L*outputBytes+16L*1024*1024),0)
+                    ??throw new InvalidOperationException("Compute admission denied");
+                var owner=new NativeOwnership();Exception? primary=null;
+                try{
+                    var init=System.Diagnostics.Stopwatch.StartNew();
+                    uint feature=CreateSyntheticDevice(null,0,log,owner);
+                    if(feature<0xb000)throw new InvalidOperationException("Compute requires D3D11 feature level 11");
+                    IntPtr device=owner.Device,ctx=owner.Context;
+                    var source=System.Text.Encoding.ASCII.GetBytes(shaderSource);
+                    RequireNative(D3DCompile(source,(UIntPtr)(uint)source.Length,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,
+                        "main","cs_5_0",0,0,out owner.CompilerBlob,out owner.CompilerErrors),owner.CompilerBlob,"D3DCompile");
+                    var blob=ComMethod<BlobPointer>(owner.CompilerBlob,3)(owner.CompilerBlob);
+                    var size=ComMethod<BlobSize>(owner.CompilerBlob,4)(owner.CompilerBlob);
+                    if(blob==IntPtr.Zero || size.ToUInt64()==0)throw new InvalidOperationException("Empty shader bytecode");
+                    RequireNative(ComMethod<CreateComputeShader>(device,18)(device,blob,size,IntPtr.Zero,out owner.Shader),owner.Shader,"CreateComputeShader");
+                    var create=ComMethod<CreateTexture>(device,5);
+                    var td=new TextureDesc{Width=(uint)width,Height=(uint)height,Mips=1,ArraySize=1,Format=30,SampleCount=1,Bind=8};
+                    RequireNative(create(device,in td,IntPtr.Zero,out owner.Source),owner.Source,"Input RGBA8_UINT");
+                    var od=new TextureDesc{Width=ow,Height=oh,Mips=1,ArraySize=1,Format=42,SampleCount=1,Bind=0x80};
+                    RequireNative(create(device,in od,IntPtr.Zero,out owner.ComputeOutput),owner.ComputeOutput,"Output R32_UINT");
+                    od.Bind=0;od.Usage=3;od.CpuAccess=0x20000;
+                    RequireNative(create(device,in od,IntPtr.Zero,out owner.Staging),owner.Staging,"Staging R32_UINT");
+                    RequireNative(ComMethod<CreateTextureView>(device,7)(device,owner.Source,IntPtr.Zero,out owner.InputView),owner.InputView,"SRV");
+                    RequireNative(ComMethod<CreateTextureView>(device,8)(device,owner.ComputeOutput,IntPtr.Zero,out owner.OutputView),owner.OutputView,"UAV");
+                    var input=new byte[bytes];new Random(707).NextBytes(input);
+                    var expected=new int[ow*oh];var actual=new int[ow*oh];
+                    var setInput=ComMethod<SetComputeInput>(ctx,67);var setOutput=ComMethod<SetComputeOutput>(ctx,68);
+                    var setShader=ComMethod<SetComputeShader>(ctx,69);var dispatch=ComMethod<DispatchCompute>(ctx,41);
+                    var copy=ComMethod<CopyTextureRegion>(ctx,46);var map=ComMethod<MapTexture>(ctx,14);var unmap=ComMethod<UnmapTexture>(ctx,15);
+                    var upload=ComMethod<UploadTexture>(ctx,48);
+                    var removed=ComMethod<DeviceRemovedReason>(device,39);
+                    owner.Advance(NativePhase.Initializing,NativePhase.Ready);
+                    log($"D3D11_COMPUTE_INIT backend=WARP width={width} height={height} init_ms={init.Elapsed.TotalMilliseconds:F4} estimated_cpu_bytes={budget.Used.Cpu}");
+                    cancel.ThrowIfCancellationRequested();
+                    owner.UploadPin=System.Runtime.InteropServices.GCHandle.Alloc(input,System.Runtime.InteropServices.GCHandleType.Pinned);
+                    owner.Advance(NativePhase.Ready,NativePhase.UploadInFlight);
+                    var uploadTimer=System.Diagnostics.Stopwatch.StartNew();
+                    upload(ctx,owner.Source,0,IntPtr.Zero,owner.UploadPin.AddrOfPinnedObject(),(uint)(width*4),0);
+                    owner.Advance(NativePhase.UploadInFlight,NativePhase.UploadPending);owner.UploadPin.Free();
+                    log($"D3D11_COMPUTE_UPLOAD width={width} height={height} bytes={bytes} submit_ms={uploadTimer.Elapsed.TotalMilliseconds:F4}");
+                    void Cpu(){
+                        for(int y=0;y<oh;y++)for(int x=0;x<ow;x++){
+                            int offset=checked(((height/4+y*(height/2)/oh)*width+width/4+x*(width/2)/ow)*4);
+                            expected[y*ow+x]=(77*input[offset]+150*input[offset+1]+29*input[offset+2]+128)>>8;
+                        }
+                    }
+                    var cpu=new System.Collections.Generic.List<double>();var native=new System.Collections.Generic.List<double>();
+                    var submits=new System.Collections.Generic.List<double>();var waits=new System.Collections.Generic.List<double>();
+                    var rows=new System.Collections.Generic.List<double>();uint pitch=0;
+                    void Native(bool measured){
+                        cancel.ThrowIfCancellationRequested();
+                        var t=System.Diagnostics.Stopwatch.StartNew();owner.BeginCopy();
+                        setInput(ctx,0,1,in owner.InputView);setOutput(ctx,0,1,in owner.OutputView,IntPtr.Zero);
+                        setShader(ctx,owner.Shader,IntPtr.Zero,0);dispatch(ctx,(ow+7)/8,(oh+7)/8,1);
+                        // Context retains bound views. Unbind before copying and before retiring.
+                        IntPtr none=IntPtr.Zero;
+                        setOutput(ctx,0,1,in none,IntPtr.Zero);setInput(ctx,0,1,in none);setShader(ctx,none,none,0);
+                        var box=new TextureBox{Right=ow,Bottom=oh,Back=1};
+                        copy(ctx,owner.Staging,0,0,0,0,owner.ComputeOutput,0,in box);
+                        owner.Advance(NativePhase.CopyInFlight,NativePhase.CopySubmitted);
+                        double submitted=t.Elapsed.TotalMilliseconds;
+                        owner.BeginMap();
+                        int hr=map(ctx,owner.Staging,0,1,0,out var mapped);
+                        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                        owner.Advance(NativePhase.MapInFlight,NativePhase.Mapped);
+                        double mappedAt=t.Elapsed.TotalMilliseconds;
+                        try{
+                            pitch=mapped.RowPitch;
+                            if(mapped.Data==IntPtr.Zero || pitch<ow*4 || pitch>int.MaxValue/oh || pitch%4!=0)
+                                throw new InvalidOperationException("Compute staging row pitch");
+                            for(int y=0;y<oh;y++)System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(mapped.Data,checked(y*(int)pitch)),actual,y*ow,ow);
+                        }finally{
+                            unmap(ctx,owner.Staging,0);owner.Advance(NativePhase.Mapped,NativePhase.Unmapped);
+                        }
+                        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(removed(device));
+                        double total=t.Elapsed.TotalMilliseconds;
+                        if(measured){native.Add(total);submits.Add(submitted);waits.Add(mappedAt-submitted);rows.Add(total-mappedAt);}
+                        cancel.ThrowIfCancellationRequested();
+                    }
+                    Cpu();Native(false);
+                    if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Compute warmup mismatch");
+                    using var proc=System.Diagnostics.Process.GetCurrentProcess();double cpuCost=0,nativeCost=0;
+                    void TimeCpu(){var p=proc.TotalProcessorTime;var t=System.Diagnostics.Stopwatch.StartNew();Cpu();cpu.Add(t.Elapsed.TotalMilliseconds);cpuCost+=(proc.TotalProcessorTime-p).TotalMilliseconds;}
+                    void TimeNative(){var p=proc.TotalProcessorTime;Native(true);nativeCost+=(proc.TotalProcessorTime-p).TotalMilliseconds;}
+                    for(int i=0;i<32;i++){
+                        if((i&1)==0){TimeCpu();TimeNative();}else{TimeNative();TimeCpu();}
+                        if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Compute exact pixel mismatch");
+                    }
+                    void Report(string stage,System.Collections.Generic.List<double> v){
+                        v.Sort();double Q(double p)=>v[(int)Math.Ceiling(p*v.Count)-1];
+                        log($"D3D11_COMPUTE backend=WARP width={width} height={height} stage={stage} n={v.Count} p50_ms={Q(.5):F4} p95_ms={Q(.95):F4} p99_ms={Q(.99):F4} readback_bytes={outputBytes} row_pitch={pitch}");
+                    }
+                    Report("cpu_fused",cpu);Report("shader_and_readback",native);Report("dispatch_copy_submit",submits);Report("map_completion",waits);Report("read_unmap",rows);
+                    log($"D3D11_COMPUTE_EXACT width={width} height={height} trials=32 cpu_process_ms={cpuCost:F4} native_process_ms={nativeCost:F4} resident_input_reused=true physical_gpu=false");
+                }catch(Exception e){primary=e;throw;}
+                finally{
+                    if(owner.TryRetire(System.Runtime.InteropServices.Marshal.Release,out var cleanup)){
+                        retired.Add(lease);
+                        try{log($"D3D11_COMPUTE_RETIRE released_refs={owner.Released} phase={owner.Phase} held_estimate={budget.Used.Cpu} physical_reclamation_verified=false");}
+                        catch(Exception e) when(primary!=null){primary.Data["D3D11_COMPUTE_RETIRE_LOG"]=e;}
+                    }else{
+                        nativeQuarantine.Add((lease,owner));
+                        if(primary!=null){if(cleanup!=null)primary.Data["D3D11_COMPUTE_CLEANUP"]=cleanup;}
+                        else throw new InvalidOperationException("Compute retirement unresolved",cleanup);
+                    }
+                }
+            }
+        }catch(Exception e){outer=e;throw;}
+        finally{
+            // Logical admission ends only for proven native ownership. Not physical reclamation.
+            foreach(var lease in retired)lease.Dispose();
+            try{log($"D3D11_COMPUTE_END logical_reserved_cpu={budget.Used.Cpu} physical_reclamation_verified=false");}
+            catch(Exception e) when(outer!=null){outer.Data["D3D11_COMPUTE_LOG"]=e;}
         }
     }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
@@ -1481,6 +1651,8 @@ internal static class PrintedDurationChecks
         if(Environment.GetEnvironmentVariable("GODVIEW_P007_SYNTHETIC_D3D11")=="1"){
             SyntheticTextureBenchmark(log,default);
             check(true,"Native D3D11 synthetic texture crop and staging pixels");
+            SyntheticComputeBenchmark(log,default);
+            check(true,"Native WARP compute crop resize grayscale and exact staging pixels");
         }
         var gpuCaps=new TransferCapabilities(1,1,1,true,true,true,true,true,false,false,true,false,4096);
         check(ChooseTransfer(gpuCaps,1,4096)==PerceptionTransfer.D3DLocal,"GPU capability local D3D");
