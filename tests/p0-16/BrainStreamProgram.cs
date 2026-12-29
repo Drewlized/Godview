@@ -53,6 +53,25 @@ using(var client=Client(async token=>{
 }
 Check(concurrentResults.Count==3 && concurrentResults.All(x=>x.Answer=="hello world." && x.Timing.Outcome=="complete" && x.Timing.ContentChunks==1),"concurrent requests retain independent completion timing");
 
+var firstChunk=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var requestId=0;
+using(var cancellation=new CancellationTokenSource())
+using(var client=Client(_=>{
+    if(Interlocked.Increment(ref requestId)==1)
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new WaitingStream(Encoding.UTF8.GetBytes(pendingContent),firstChunk))});
+    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")});
+})){
+    Brain.CompletionTiming? canceledSample=null;
+    var canceledWork=Brain.Complete(client,[],null,cancellation.Token,observe:timing=>canceledSample=timing);
+    await firstChunk.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    Brain.CompletionTiming? completeSample=null;
+    string independent=await Brain.Complete(client,[],null,default,observe:timing=>completeSample=timing);
+    cancellation.Cancel();
+    bool threw=false;
+    try{await canceledWork;}catch(OperationCanceledException){threw=true;}
+    Check(independent=="hello world." && completeSample is {Outcome:"complete"} && threw && canceledSample is {Outcome:"canceled"},"canceling one concurrent request does not cancel its sibling");
+}
+
 Console.WriteLine($"Verified {passed} Brain streaming timing checks.");
 
 var window=new BrainTimingWindow();
@@ -71,14 +90,14 @@ sealed class StubHandler(Func<CancellationToken,Task<HttpResponseMessage>> make)
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)=>make(token);
 }
 
-sealed class WaitingStream(byte[] prefix):Stream
+sealed class WaitingStream(byte[] prefix,TaskCompletionSource? firstRead=null):Stream
 {
     bool sent;
     public override bool CanRead=>true; public override bool CanSeek=>false; public override bool CanWrite=>false;
     public override long Length=>throw new NotSupportedException(); public override long Position{get=>throw new NotSupportedException();set=>throw new NotSupportedException();}
     public override int Read(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default){
-        if(!sent){sent=true;int count=Math.Min(buffer.Length,prefix.Length);prefix.AsMemory(0,count).CopyTo(buffer);return count;}
+        if(!sent){sent=true;firstRead?.TrySetResult();int count=Math.Min(buffer.Length,prefix.Length);prefix.AsMemory(0,count).CopyTo(buffer);return count;}
         await Task.Delay(Timeout.Infinite,token);return 0;
     }
     public override Task<int> ReadAsync(byte[] buffer,int offset,int count,CancellationToken token)=>ReadAsync(buffer.AsMemory(offset,count),token).AsTask();
