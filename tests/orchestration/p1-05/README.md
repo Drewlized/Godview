@@ -225,3 +225,16 @@ The new deterministic post-flush acknowledgment-loss test blocks after `Flush(tr
 | [#621](https://github.com/Drewlized/Godview/actions/runs/52539806469) | `d90033de1e80fbcf505f9a145e1eca882543eb69` | passed | 279/279 | Paint assertion failed | Paint assertion failed | 121 passed | 18152891719 / `c2d76a6ec1f06c79f82a519f302997572bc5dd1b5658f840bfbbdd310f3d3b7e` |
 
 #620 caught the missing `System.Threading` import for the new CAS gate (`Volatile`/`Interlocked` CS0103). The untouched-base Paint assertion remains independently reproducible. The import correction in #621 restores Windows Release publication and all 279 deterministic harness checks; the offline Paint distinction is unchanged.
+
+### Current recovery checkpoint — authorization, writer lifecycle and #621 provenance
+
+CI #621 tested exact pushed SHA `d90033de1e80fbcf505f9a145e1eca882543eb69`: Windows Release passed and the dedicated harness reported **279/279**. The overall workflow failed only at the candidate offline Paint assertion; the exact untouched-base run independently failed the same assertion, while the disposable synthetic Paint catalog comparison passed 121 checks. These are three distinct results. #620 at `e3c1a3c0a6e933eeaccae9a17dc63676a29969b2` failed compilation because the authorization gate lacked the `System.Threading` import for `Volatile`/`Interlocked`; #621 includes that correction. Artifact #621: 18152891719, SHA-256 `c2d76a6ec1f06c79f82a519f302997572bc5dd1b5658f840bfbbdd310f3d3b7e`.
+
+Subsequent unvalidated source additions (current source: **288 authored `Check` assertions**, not a passing result) include:
+- Monotonic authorization generation, explicit browser document identity/revision, one-use CAS publication and concurrent issuance/revocation/ABA/generation-exhaustion fixtures.
+- An orchestrator-issued attempt receipt remains separate from the ephemeral stamp. Native admission is rejected until a matching durable `possible-effect` journal receipt is flushed.
+- The `possible-effect` phase preserves original task/action/attempt/plan/spec identity, remains unresolved through compaction/replay, blocks retries, and can be reconciled only with independent evidence.
+- Writer shutdown closes admission without waiting for the admission semaphore; `WaitForRetirementAsync` reports bounded retirement without treating timeout as worker termination. Accepted writes drain; concurrent disposal is safe; the journal remains owned until verified retirement.
+- A single asynchronous writer lease fences direct synchronous mutation, compaction, disposal and second writer wrappers. Ownership transfers only after worker and pending admissions retire.
+
+Current exact-head push validation is queued as [#642](https://github.com/Drewlized/Godview/actions/runs/52542918528) for `beaa3ed074ed6105adb167891ccd7157d8f718e6`. No pass is claimed for the new 288-check suite until its Windows job completes.
