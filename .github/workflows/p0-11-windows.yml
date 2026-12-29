@@ -2,10 +2,68 @@ name: P0-11 Windows and Chromium
 on:
   push:
     branches: [work/P0-11/web-gv-8f42]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
+    runs-on: ubuntu-latest
+    outputs:
+      run_native: \${{ steps.scope.outputs.run_native }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        shell: bash
+        env:
+          BEFORE: \${{ github.event.before }}
+          HEAD: \${{ github.sha }}
+          MESSAGE: \${{ github.event.head_commit.message }}
+        run: |
+          if [[ "$MESSAGE" == *"[p011-full]"* ]]; then
+            echo "run_native=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then
+            echo "run_native=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$BEFORE" "$HEAD")"
+          if [[ -z "$changed" ]]; then
+            echo "run_native=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if printf '%s\n' "$changed" | grep -Ev '\.md$' >/dev/null; then
+            echo "run_native=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_native=false" >> "$GITHUB_OUTPUT"
+          fi
+  docs-only-validation:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate documentation-only diff
+        shell: bash
+        env:
+          BEFORE: \${{ github.event.before }}
+          HEAD: \${{ github.sha }}
+        run: |
+          git diff --check "$BEFORE" "$HEAD"
+          changed="$(git diff --name-only "$BEFORE" "$HEAD")"
+          test -n "$changed"
+          if printf '%s\n' "$changed" | grep -Ev '\.md$'; then
+            echo "Documentation-only gate received a non-Markdown path." >&2
+            exit 1
+          fi
   windows:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true'
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -60,6 +118,8 @@ jobs:
           pwsh -NoProfile -File (Join-Path $stage 'tests/Offline.ps1')
           if ($LASTEXITCODE) { throw 'Offline suite failed' }
   chromium-fixture:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true'
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -76,6 +136,8 @@ jobs:
       - name: Run isolated Chromium DOM fixture
         run: python tests/scroll/p0-11/fixture_smoke.py
   native-scroll:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true'
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -108,7 +170,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   allocation-profile:
-    if: contains(github.event.head_commit.message, '[p011-profile]')
+    if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-profile]')
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -133,7 +195,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   allocation-trace-analysis:
-    if: contains(github.event.head_commit.message, '[p011-analyze]')
+    if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-analyze]')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -159,7 +221,7 @@ jobs:
           test "${#baseline[@]}" = 1 && test "${#candidate[@]}" = 1
           dotnet run --project tests/scroll/p0-11/trace-analysis/TraceAnalysis.csproj -c Release -- "${baseline[0]}" "${candidate[0]}"
   native-uia-delay:
-    if: contains(github.event.head_commit.message, '[p011-uia2delay]')
+    if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-uia2delay]')
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
@@ -170,7 +232,7 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -File tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
   parser-comparison:
-    if: contains(github.event.head_commit.message, '[p011-parser]')
+    if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-parser]')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
