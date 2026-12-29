@@ -332,6 +332,66 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(SoundRequest.Resolve("Could you make this a little quieter?")=="volume down" && SoundRequest.Resolve("Please turn it down a bit.")=="volume down" && SoundRequest.Resolve("Set the system volume to thirty five percent")=="set volume to 35%","Conversational volume route without playback changes");
             Assert(SoundRequest.Resolve("Can you hear me?")==null && SoundRequest.Resolve("Don't turn the volume up")==null && SoundRequest.Resolve("Open Windows volume settings")==null,"No inferred mixer change from a question or negation");
             Assert(Desktop.SliderGoal("move the zoom slider to forty percent")==("zoom",40),"Spoken slider percentage");
+            foreach(bool requestedMute in new[]{true,false}){
+                bool simulatedMute=!requestedMute;
+                int attempts=0;
+                Actions.Volume.ApplyMute(requestedMute,v=>{attempts++;simulatedMute=v;},()=>simulatedMute);
+                Assert(simulatedMute==requestedMute && attempts==1,"Verified simulated speaker state "+requestedMute);
+                bool mismatch=false;
+                try{Actions.Volume.ApplyMute(requestedMute,_=>attempts++,()=>!requestedMute);}
+                catch(InvalidOperationException){mismatch=true;}
+                Assert(mismatch && attempts==2,"Readback mismatch never retries or claims success "+requestedMute);
+            }
+            Assert(SoundRequest.Resolve("Please turn the sound off.")=="mute" &&
+                SoundRequest.Resolve("Please turn the sound back on.")=="unmute","Both displayed retry phrases resolve in the direct sound route");
+            foreach(var negativeAudio in new[]{"Mute button.","Can you mute?","Unmute?","The mute.","And mute.","Stay mute.","Quote unmute.",
+                "Do not unmute","Undo mute","mute my microphone","mute and then unmute","say mute","mute the speakers if I ask","I said unmute"}){
+                Actions.Plan(negativeAudio,0,out var proposed);
+                Assert(proposed==null && SoundRequest.Resolve(negativeAudio)==null &&
+                    !Intent.SupportsAudio(negativeAudio,"mute") && !Intent.SupportsAudio(negativeAudio,"unmute"),
+                    "No audio change for "+negativeAudio);
+            }
+            foreach(var positive in new[]{"mute","unmute"}){
+                var explicitRequest=positive+" the speakers";
+                var naturalRequest=positive=="mute"?"Turn the sound off":"Turn the sound back on";
+                Actions.Plan(explicitRequest,0,out var proposed);
+                Assert(proposed!=null && SoundRequest.Resolve(explicitRequest)==positive && SoundRequest.Resolve(naturalRequest)==positive &&
+                    !AudioConflict(explicitRequest,explicitRequest+".") && AudioConflict(explicitRequest,"") &&
+                    AudioConflict("don't "+positive,positive) && AudioConflict(positive,"and mute") &&
+                    !AudioConflict(positive,"stop"),"Confirmed speaker request and preserved interruption for "+positive);
+            }
+            Assert(AudioConflict("turn the sound off","turn the sound back on") && AudioConflict("unmute","mute") &&
+                AudioConflict("mute","unmute"),"Audio polarity cannot change across decoders");
+            Assert(await ConfirmTranscript(Task.FromResult("mute"),()=>Task.FromResult("mute button"),default)=="mute button",
+                "Provisional audio request requires the complete utterance");
+            using(var audioStream=new CancellationTokenSource())
+            using(var inProgress=new CancellationTokenSource()){
+                live=audioStream;session=inProgress;State(2,"Acting");
+                try{
+                    await FinalizeWords("unmute",new float[8000],++phrase,audioStream.Token,null,speechEpoch,inProgress);
+                    Assert(!inProgress.IsCancellationRequested && pendingTurns.Count==0 && PillText.Text.Contains("please turn the sound back on"),
+                        "Unverified audio cannot queue behind an active task and offers an explicit retry");
+                    if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_AUDIO_RETRY")=="1"){
+                        using var retryRecognizer=new Streaming();
+                        foreach(var (line,required) in new[]{("Please turn the sound off","mute"),("Please turn the sound back on","unmute")}){
+                            var retryPcm=Voice.WindowsVoice(line,1,16000);
+                            var blocks=new float[((retryPcm.Length/2+35200+511)/512)*512];
+                            for(int j=0;j<retryPcm.Length/2;j++)blocks[3200+j]=BitConverter.ToInt16(retryPcm,j*2)/32768f;
+                            var finals=new System.Collections.Generic.List<(string words,float[] audio)>();
+                            using(var retryFeed=new Streaming.Feed(retryRecognizer,(words,done,data)=>{if(done)finals.Add((words,data));})){
+                                for(int j=0;j<blocks.Length;j+=512)retryFeed.Push(blocks.AsSpan(j,512).ToArray());
+                            }
+                            Assert(finals.Count==1,"One live endpoint for the displayed "+required+" retry");
+                            var packet=finals.Single();
+                            await FinalizeWords(packet.words,packet.audio,++phrase,audioStream.Token,null,speechEpoch,inProgress);
+                            // Consume the queued request here. Never execute an audio command in verification.
+                            Assert(pendingTurns.Count==1 && pendingTurns.TryDequeue(out var queuedAudio) &&
+                                SoundRequest.Resolve(queuedAudio.words)==required && session==inProgress,
+                                "Streaming and final speech agree on "+required+" retry without device output");
+                        }
+                    }
+                }finally{EndLive();EndTurn();}
+            }
             var testSlider=new System.Windows.Controls.Slider{Minimum=-50,Maximum=150,Value=0};
             var testPeer=new System.Windows.Automation.Peers.SliderAutomationPeer(testSlider);
             var rangeProvider=(System.Windows.Automation.Provider.IRangeValueProvider)testPeer.GetPattern(System.Windows.Automation.Peers.PatternInterface.RangeValue)!;

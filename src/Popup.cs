@@ -859,7 +859,12 @@ public partial class Popup : Window
             }
             else if(!check && Navigate.IsChecked==true && SoundRequest.Resolve(q) is string soundGoal){
                 var adjustment=Actions.Plan(soundGoal,target,out var execute);
-                if(execute!=null){token.ThrowIfCancellationRequested();execute();answer=Actions.Volume.Read().Text;read=false;}
+                if(execute!=null && adjustment!=null){
+                    token.ThrowIfCancellationRequested();
+                    execute();
+                    answer=soundGoal is "mute" or "unmute"?adjustment.Text:Actions.Volume.Read().Text;
+                    read=false;
+                }
                 else answer="I couldn’t safely apply that volume level.";
             }
             else if(!check && Navigate.IsChecked==true && cmd is ("copy this" or "copy that" or "copy it" or "copy the selection" or "copy what i selected")){

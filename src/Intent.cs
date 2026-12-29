@@ -26,10 +26,27 @@ internal sealed record Intent(string Kind,string Value="")
         q=Regex.Replace(q,@"^(?:(?:hello|hey|hi|orbit|um|uh|like|so|okay|ok|well|yo|now) )+","");
         return Regex.IsMatch(q,@"^(?:(?:(?:can|could|do|did|would|will) you |you )?(?:(?:actually|even|still|really|clearly) )?(?:hear|understand|catch|get) (?:me|my voice|what i (?:said|m saying|am saying))|(?:are you |you )(?:listening|hearing me|getting this|picking (?:me|my voice) up|there)|(?:am i |i m )coming (?:through|in)|(?:is )?(?:my |the )?(?:mic|microphone|audio|voice) (?:on|working|coming through|clear|being picked up)|(?:mic|microphone|sound|audio) (?:test|check)|testing(?: one two(?: three)?)?)(?: (?:now|at all|this time|okay|ok|alright|all right|fine|well|better|clearly|loud and clear|properly|still|or not|orbit|right now|today|yet))*$");
     }
+    // Match the entire request before authorizing a mute change. Mentioning a
+    // button, quoting another speaker or asking about a word is not a request.
+    internal static string? MuteRequest(string text){
+        if(text.Length is 0 or >512 || text.IndexOfAny(['\r','\n','\0','"','“','”'])>=0)return null;
+        if(!Regex.IsMatch(text,@"(?i)\b(?:unmute|mute|silence|sound|audio)\b"))return null;
+        string cmd=Actions.CommandText(text).ToLowerInvariant();
+        if(cmd is "mute" or "unmute")return text.Contains('?')?null:cmd;
+        var target=Regex.Match(cmd,@"\A(?<action>mute|unmute) (?:(?:the|my) )?(?:(?:(?:system|computer|pc|windows) )?(?:audio|volume|speakers?|sound)|computer|music|headphones|it)\z");
+        if(target.Success)return target.Groups["action"].Value;
+        return cmd switch{
+            "silence it" or "silence the audio" or "turn the sound off" or "turn sound off" or "turn the audio off" or "turn audio off"=>"mute",
+            "turn the sound on" or "turn sound on" or "turn the audio on" or "turn audio on" or
+            "turn the sound back on" or "turn sound back on" or "turn the audio back on" or "turn audio back on"=>"unmute",
+            _=>null
+        };
+    }
     internal static bool SupportsAudio(string text,string operation)
     {
         if(operation is "time" or "date")return true;
         if(MicCheck(text) || IsDiscussion(text))return false;
+        if(operation is "mute" or "unmute")return MuteRequest(text)==operation;
         string q=Regex.Replace(Actions.CommandText(text).ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
         bool Has(string pattern)=>Regex.IsMatch(q,@"\b(?:"+pattern+@")\b");
         if(Has("never|not|no|don t|don’t|without|avoid|why|what|example|if|already|did you|are you|was|were|microphone|mic|my voice|hear me|talk|speak|your voice|brightness|temperature|speed|scroll|zoom|size"))return false;
@@ -39,8 +56,6 @@ internal sealed record Intent(string Kind,string Value="")
         return operation switch{
             "volume up"=>up && !down && !Has("mute|unmute"),
             "volume down"=>down && !up && !Has("mute|unmute"),
-            "mute"=>Has("mute|silence (?:it|the audio)|turn (?:the )?(?:sound|audio) off") && !Has("unmute"),
-            "unmute"=>Has("unmute|turn (?:the )?(?:sound|audio) (?:back )?on") && !Has("mute"),
             _=>false
         };
     }

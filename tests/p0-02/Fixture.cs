@@ -262,7 +262,12 @@ class Voice
         Check(ResolveControl("don't mute","Mute.")=="don't mute","control resolver preserves contraction");
         v.primary="Mute,";v.verification="Unmute.";
         Check(await v.Decode([1],default)=="","opposite mute polarity abstains");
+        int audioHints=0;
+        Check(await v.Decode([1],default,()=>audioHints++)=="" && audioHints==1,"ambiguous control can prompt without returning a command");
         v.verification="Mute.";
+        v.checks=0;
+        Check(await v.Decode([1],default,()=>audioHints++,rejectBareAudio:true)=="" && v.checks==0 && audioHints==2,
+            "streaming veto skips unnecessary verification and cannot release a control");
         Check(await v.Decode([1],default)=="Mute,","matching mute polarity preserved");
         v.primary="Unmute.";v.verification="missing";
         Check(await v.Decode([1],default)=="","missing mute verifier abstains");

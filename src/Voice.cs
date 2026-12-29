@@ -443,7 +443,7 @@ public sealed class Voice : IDisposable
             return stream.Result.Text.Trim();
         }
     }
-    internal async Task<string> Decode(float[] data, CancellationToken ct)
+    internal async Task<string> Decode(float[] data, CancellationToken ct,Action? audioCandidate=null,bool rejectBareAudio=false)
     {
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
         ct=lifetime.Token;
@@ -457,6 +457,12 @@ public sealed class Voice : IDisposable
             // A verifier can veto a primary hypothesis but cannot supply a new
             // command. Include the observed clothes -> Close this substitution.
             bool volume=AudioControlAgreement.IsCandidate(full);
+            // A per-call UI hint only. Do not expose the rejected words or infer polarity.
+            if(volume){
+                audioCandidate?.Invoke();
+                // A streaming veto can only reject. Never load Whisper for a request already refused.
+                if(rejectBareAudio)return "";
+            }
             if(volume || BareClose(full) || Regex.IsMatch(full,@"(?i)^close (?:this|it)[.,!]*$"))
             {
                 string second;

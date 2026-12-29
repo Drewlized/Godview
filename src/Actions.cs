@@ -169,6 +169,7 @@ public static class Actions
         }
         if (adjustment != null)
         {
+            if(adjustment is ("mute" or "unmute") && !Intent.SupportsAudio(text,adjustment))return null;
             run = () => Volume.Apply(adjustment, 0);
             return new(adjustment switch { "+" => "Volume up.", "-" => "Volume down.", "mute" => "Audio muted.", _ => "Audio unmuted." });
         }
@@ -307,9 +308,19 @@ public static class Actions
             return new(result);
         }
 
+        internal static void ApplyMute(bool requested,Action<bool> write,Func<bool> read)
+        {
+            // Read the same endpoint once. A competing user change must not trigger a retry.
+            write(requested);
+            if(read()!=requested)
+                throw new InvalidOperationException("I could not verify the speaker mute state. Check the output before trying again.");
+        }
+
         public static void Apply(string? mode, int percent) => WithEndpoint(endpoint =>
         {
-            if (mode is "mute" or "unmute") endpoint.SetMute(mode == "mute" ? 1 : 0, IntPtr.Zero);
+            if (mode is "mute" or "unmute")
+                ApplyMute(mode=="mute",value=>endpoint.SetMute(value?1:0,IntPtr.Zero),
+                    ()=>{endpoint.GetMute(out int muted);return muted!=0;});
             else
             {
                 endpoint.GetMasterVolumeLevelScalar(out float level);

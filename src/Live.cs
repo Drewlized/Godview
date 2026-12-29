@@ -409,16 +409,18 @@ public partial class Popup
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
+        // A short preview can end before a negation or an audio target.
+        if(Intent.MuteRequest(heard)!=null)return;
         draftCancel=CancellationTokenSource.CreateLinkedTokenSource(token);
         draftHypothesis=LivePlanner.Key(heard);
-        draft=Refine(samples,draftCancel.Token);
+        draft=Refine(samples,draftCancel.Token,rejectBareAudio:true);
         if(session==null)_=PreviewTranscript(draft,phrase,draftCancel.Token);
     }
-    async Task<string> Refine(float[] samples,CancellationToken token)
+    async Task<string> Refine(float[] samples,CancellationToken token,Action? audioCandidate=null,bool rejectBareAudio=false)
     {
         try{
             await decodeLock.WaitAsync(token);
-            try {return await Task.Run(()=>voice.Decode(samples,token),token);}
+            try {return await Task.Run(()=>voice.Decode(samples,token,audioCandidate,rejectBareAudio),token);}
             finally{decodeLock.Release();}
         }catch(OperationCanceledException)when(token.IsCancellationRequested){return "";}
         catch(Exception ex){Flow(phrase,"local decode failed "+ex.GetType().Name);return "";}
@@ -428,7 +430,7 @@ public partial class Popup
         token.ThrowIfCancellationRequested();
         if(preview!=null){
             string text=await preview.WaitAsync(token);
-            if(!string.IsNullOrWhiteSpace(text))return text;
+            if(!string.IsNullOrWhiteSpace(text) && Intent.MuteRequest(text)==null)return text;
         }
         token.ThrowIfCancellationRequested();
         return await full().WaitAsync(token);
@@ -897,6 +899,16 @@ public partial class Popup
         var scroll=Desktop.ScrollRequest(current);
         return scroll==null || Desktop.ScrollRequest(streaming)!=scroll || Desktop.ScrollRequest(decoded)!=scroll;
     }
+    internal static bool AudioConflict(string streaming,string decoded){
+        if(StopWords(decoded))return false;
+        string? first=Intent.MuteRequest(streaming),last=Intent.MuteRequest(decoded);
+        return first!=last;
+    }
+    void HoldAudio(int id){
+        predictions.Reset();
+        Flow(id,"audio request not confirmed");
+        if(id==phrase && heard=="")Caption("Audio unchanged. Say “please turn the sound off” or “please turn the sound back on”.");
+    }
     async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null)
     {
         try
@@ -908,10 +920,17 @@ public partial class Popup
                 var precomputed=draft;
                 draftCancel=null;draft=null;
                 string refined;
-                try{refined=await ConfirmTranscript(precomputed,()=>Refine(samples,token),token);}
+                bool audioCandidate=false;
+                try{
+                    refined=await ConfirmTranscript(precomputed,
+                        ()=>Refine(samples,token,()=>audioCandidate=true,rejectBareAudio:Intent.MuteRequest(streaming)==null),token);
+                }
                 finally{source?.Dispose();}
                 if(!StillOwned(owner,epoch,token))return;
                 decoded=refined;
+                if((audioCandidate && string.IsNullOrWhiteSpace(decoded)) || AudioConflict(streaming,decoded)){
+                    HoldAudio(id);return;
+                }
                 if(string.IsNullOrWhiteSpace(refined) && owner==null){
                     Flow(id,"full transcript empty");predictions.Reset();
                     if(id==phrase && heard=="" && KnownAction(words))
@@ -933,7 +952,10 @@ public partial class Popup
                     Flow(id,words==decoded?"full transcript selected":"streaming transcript retained");
                 }
             }
-            else DropDraft();
+            else{
+                DropDraft();
+                if(!check && voice.Language=="en" && Intent.MuteRequest(words)!=null){HoldAudio(id);return;}
+            }
             Flow(id,"refined characters="+words.Length);
             if(!StillOwned(owner,epoch,token) || (IsEcho(words) && !Intent.MicCheck(words)))return;
             var repair=RepairKind(decoded);
