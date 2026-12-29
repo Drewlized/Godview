@@ -69,13 +69,21 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     receipt, events = evidence.get("receipt"), evidence.get("events")
     if not isinstance(receipt, dict) or not isinstance(events, list):
         return _result(["MISSING_RECEIPT_OR_EVENT_STREAM"])
-    # Validate effect IDs before canonical serialization/digesting or any map lookup.
+    # Validate all effect/occurrence/observer identities before canonical
+    # serialization, event hashing, role classification or any map lookup.
     for event in events:
-        if isinstance(event, dict):
-            if "external_effect_id" in event and not _valid_effect_identity(event.get("external_effect_id")):
+        if not isinstance(event, dict):
+            continue
+        is_effect_observation = event.get("event_role") == "external_effect_observation"
+        if "external_effect_id" in event or is_effect_observation:
+            if not _valid_effect_identity(event.get("external_effect_id")):
                 failures.append("INVALID_EXTERNAL_EFFECT_ID")
-            if event.get("event_role") == "external_effect_observation" and not _valid_effect_identity(event.get("effect_instance_id")):
+        if "effect_instance_id" in event or is_effect_observation:
+            if not _valid_effect_identity(event.get("effect_instance_id")):
                 failures.append("MISSING_OR_INVALID_EFFECT_INSTANCE_ID")
+        if "observer_id" in event or is_effect_observation:
+            if not _valid_effect_identity(event.get("observer_id")):
+                failures.append("MISSING_OR_INVALID_EFFECT_OBSERVER_ID")
     if not isinstance(trust_key, bytes) or len(trust_key) < 32:
         failures.append("TRUST_ROOT_UNAVAILABLE")
     else:
