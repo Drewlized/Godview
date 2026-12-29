@@ -1,0 +1,60 @@
+name: ASR paired controls
+on:
+  push:
+    branches: [work/astra-02/asr-replay-20261229]
+permissions:
+  contents: read
+jobs:
+  corpus:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1bf484d607298e6217b003ef769e648812788ebc
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          mkdir pcm
+          PYTHONPATH=tests/p0-02 python3 -c 'import english, pathlib; english.generate(pathlib.Path("pcm"),True)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-controls
+          path: pcm/*.pcm
+          retention-days: 1
+  windows:
+    needs: corpus
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: fd570ed43d31c09aaa304f4005402c4d49e2ea40
+          path: recovery
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-controls
+          path: pcm
+      - name: Verify model inputs
+        shell: pwsh
+        run: |
+          foreach ($id in 'tiny.en','parakeet') {
+            $row = Get-Content recovery/src/speech-models.txt | Where-Object { ($_ -split ' ')[2] -eq $id }
+            $hash,$size,$key,$file,$url = $row -split ' '
+            curl.exe --fail --location --retry 3 $url -o $file
+            if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne $hash) { throw $id }
+            if ($id -eq 'parakeet') {
+              mkdir parakeet
+              tar.exe -xjf $file -C parakeet --strip-components 1
+              if ($LASTEXITCODE) { throw 'archive' }
+            }
+          }
+      - run: python tests/asr-pairs/replay.py
+      - run: dotnet run --project probe -c Release
