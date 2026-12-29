@@ -720,7 +720,7 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 141,
+    "total_selftest_tests": 142,
     "independent_evidence_contract_tests": 73,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
@@ -734,9 +734,9 @@
     "application_ui_source_contract_tests": 3,
     "evidence_equivalence_tests": 2,
     "last_executed_selftest_count": 141,
-    "last_executed_sha": "08b9b40042d954bd3690bbce4b0ea394f25bf8ea",
-    "last_executed_run": 292,
-    "last_execution_result": "Run #292 executed 141 tests on exact SHA 08b9b40042d954bd3690bbce4b0ea394f25bf8ea: 135 passed, 2 failed, 4 errors. Defects: unhashable event_role membership TypeError; unhashable external_effect_id set TypeError; same-collector duplicate observation fixture reused seq=5; dispatch-binding test mutated dispatch ID and asserted the wrong failure code. All are corrected in the next candidate; no test was weakened.",
+    "last_executed_sha": "f358ed62fc7d3a04224397a03680d544f9fd0ac9",
+    "last_executed_run": 293,
+    "last_execution_result": "141/141 passed in run #293 on exact SHA f358ed62fc7d3a04224397a03680d544f9fd0ac9; 12-stage sequential, bounded-concurrent, adaptive and full-contention synthetic smoke passed. Windows/Chromium/cross-worker jobs were skipped on push.",
     "native_collector_source_contract_tests": 3,
     "performance_harness": {
       "stages": 12,
@@ -756,9 +756,9 @@
       "equivalent": false,
       "reason": "Executable, dependency, acceptance and workflow paths differ; fresh exact-head Windows/Chromium validation required."
     },
-    "pending_tests": 9,
-    "last_execution_passed": 135,
-    "last_execution_failed": 6
+    "pending_tests": 1,
+    "last_execution_passed": 141,
+    "last_execution_failed": 0
   },
   "policy": {
     "missing_evidence_is_not_pass": true,

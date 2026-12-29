@@ -153,6 +153,16 @@ jobs:
         id: publish
         shell: pwsh
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/p018-program
+      - name: Interact with published WPF settings and audio selectors without starting capture or synthesis
+        shell: pwsh
+        run: ./tests/system-quality/p018-production-path/preferences_ui_acceptance.ps1 -PublishedAppDir artifacts/p018-program
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-preferences-ui-acceptance
+          path: artifacts/preferences-ui-acceptance.log
+          if-no-files-found: warn
+          retention-days: 30
       - name: Matched Paint catalog baseline/candidate and Worker 01 offline regression
         shell: pwsh
         run: |

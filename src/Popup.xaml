@@ -110,7 +110,7 @@
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
      <Button Name="GlowQuick" Click="ToggleGlow" FontSize="11" Height="26" Width="63" Padding="2,0" Margin="0,0,3,0"/>
      <Button Content="&#xE710;" ToolTip="New chat · clear memory" Click="NewChat" Style="{StaticResource Symbol}"/>
-     <Button Content="&#xE713;" ToolTip="Settings, models and voices" Click="Settings" Style="{StaticResource Symbol}"/>
+     <Button Content="&#xE713;" ToolTip="Settings, models and voices" AutomationProperties.Name="Open settings, models and voices" Click="Settings" Style="{StaticResource Symbol}"/>
      <Button Content="&#xE73F;" ToolTip="Switch to mini view" x:Name="Compact" Click="Mini" Style="{StaticResource Symbol}"/>
      <Button Content="&#xE8BB;" ToolTip="Hide to tray · Esc" Click="Dismiss" Style="{StaticResource Symbol}"/>
     </StackPanel>
@@ -208,16 +208,17 @@
        </Grid>
       </Border>
       <TextBlock x:Name="Examples" Foreground="#A0B6CB" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
+       <TextBlock x:Name="SettingsStatus" Foreground="#F0C98A" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
      </StackPanel>
      <Grid Grid.Row="1" x:Name="VoicesPane" Visibility="Collapsed" Margin="0,12,0,4">
       <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/><RowDefinition Height="30"/><RowDefinition Height="36"/><RowDefinition Height="38"/></Grid.RowDefinitions>
       <Border Background="#111E2E" CornerRadius="11" Padding="12,0">
        <Grid>
         <TextBlock Text="Search by name, US, UK or gender" Foreground="#96AEC5" x:Name="VoiceHint" VerticalAlignment="Center"/>
-        <TextBox Background="Transparent" CaretBrush="White" BorderThickness="0" VerticalContentAlignment="Center" Foreground="White" TextChanged="FilterVoices" x:Name="Search"/>
+        <TextBox Background="Transparent" CaretBrush="White" BorderThickness="0" VerticalContentAlignment="Center" Foreground="White" TextChanged="FilterVoices" x:Name="Search" AutomationProperties.Name="Filter available voices"/>
        </Grid>
       </Border>
-      <ListBox x:Name="Picker" Grid.Row="1" Margin="0,7,0,7" SelectionChanged="Pick" Background="Transparent" BorderThickness="0" Foreground="White" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox x:Name="Picker" Grid.Row="1" Margin="0,7,0,7" SelectionChanged="Pick" Background="Transparent" BorderThickness="0" Foreground="White" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Available voices">
        <ListBox.ItemContainerStyle>
         <Style TargetType="ListBoxItem">
          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">

@@ -16,6 +16,7 @@ public partial class Popup
     bool updatingVoicePicker;
     bool savedVoiceUnavailable;
     string savedVoiceIdentity="";
+    bool persistenceCloseGuardAttached;
     void Restore()
     {
         Pref p=new();
@@ -42,6 +43,17 @@ public partial class Popup
             : "";
         Examples.Text="Live voice sees all displays. Esc stops capture.";
         AudioSetup.Restore(voice);
+        if(!persistenceCloseGuardAttached)
+        {
+            Closing+=(_,args)=>{
+                if(loaded && !check && !fieldMode && !Save())
+                {
+                    args.Cancel=true;
+                    if(!Options.IsVisible)Settings(this,new RoutedEventArgs());
+                }
+            };
+            persistenceCloseGuardAttached=true;
+        }
         SetLook();GlowButtons(); SoundIcon();
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
@@ -94,11 +106,17 @@ public partial class Popup
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
             var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
+            if(SettingsStatus!=null && SettingsStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))SettingsStatus.Text="";
+            if(VoiceStatus!=null && VoiceStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))VoiceStatus.Text="";
             return true;
         }
         catch
         {
-            if(VoiceStatus!=null)VoiceStatus.Text="Could not save settings. Check local storage permissions and try again.";
+            const string message="Could not save settings. Check local storage permissions and try again.";
+            if(SettingsStatus!=null)SettingsStatus.Text=message;
+            if(VoiceStatus!=null)VoiceStatus.Text=message;
+            if(Options.Visibility==Visibility.Visible && General.Visibility!=Visibility.Visible && VoicesPane.Visibility!=Visibility.Visible)
+                ShowPrefs(this,new RoutedEventArgs());
             return false;
         }
     }

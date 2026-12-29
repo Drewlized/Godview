@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "2673b8a789850ccc44d2e1575d1b46f6ef33ba5d",
+  "p018_snapshot_sha": "f358ed62fc7d3a04224397a03680d544f9fd0ac9",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -193,29 +193,27 @@
     },
     "juamorroa_ui_acknowledgment_comment": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188121520"
   },
-  "latest_executable_validation_candidate_sha": "08b9b40042d954bd3690bbce4b0ea394f25bf8ea",
+  "latest_executable_validation_candidate_sha": "f358ed62fc7d3a04224397a03680d544f9fd0ac9",
   "current_validation": {
-    "latest_run_number": 292,
-    "latest_run_id": 52549021128,
-    "latest_exact_sha": "08b9b40042d954bd3690bbce4b0ea394f25bf8ea",
-    "status": "FAIL",
+    "latest_run_number": 293,
+    "latest_run_id": 52550372242,
+    "latest_exact_sha": "f358ed62fc7d3a04224397a03680d544f9fd0ac9",
+    "status": "SUCCESS_COMPONENT_ONLY",
     "component": {
       "executed": 141,
-      "passed": 135,
-      "failed": 2,
-      "errors": 4
+      "passed": 141,
+      "failed": 0
     },
-    "windows": "SKIPPED on push; workflow dispatch required",
-    "chromium": "SKIPPED after component failure",
+    "performance_harness": "12-stage sequential, bounded-concurrent, adaptive and full-contention synthetic smoke passed",
+    "windows": "SKIPPED on push; workflow_dispatch required",
+    "chromium": "SKIPPED on push; workflow_dispatch required",
     "cross_worker": "SKIPPED; explicit run_cross_worker=true not dispatched",
     "production_path": "SKIPPED; production_path_verified remains zero",
-    "failure_details": [
-      "unhashable event_role caused TypeError during role-set membership (two adversarial tests)",
-      "unhashable external_effect_id caused TypeError during distinct occurrence set construction (two subtests)",
-      "same-collector duplicate observation test had duplicate seq=5 collision with native_return",
-      "dispatch binding test mutated dispatch_id so verifier correctly reported missing causal effect, while test expected native-entry mismatch"
-    ],
-    "next_candidate": "fix role type guard, filter effect IDs through canonical validator before set use, use seq=7 for repeated same-observer sample, mutate native_entry_id to test exact entry binding."
+    "artifact": {
+      "id": 18155589206,
+      "name": "p018-evidence-equivalence-f358ed62fc7d3a04224397a03680d544f9fd0ac9",
+      "sha256": "f961302459c8ca8ca5bce513a038f940dc96de1ef60420306307f98d7a7aceca"
+    }
   },
   "native_clock_adapter": {
     "status": "WINDOWS QPC/UTC SELF-TEST PASSED IN RUN #256",
@@ -656,16 +654,14 @@
     "qualification": "Offline parser/fixture checks only; not W01 actual native targeting acceptance."
   },
   "component_suite": {
-    "authored": 141,
-    "previously_executed": 132,
-    "previous_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
-    "previous_run": 278,
-    "new_tests": 9,
-    "status": "PENDING_EXECUTION",
+    "authored": 142,
+    "previously_executed": 141,
+    "previous_sha": "f358ed62fc7d3a04224397a03680d544f9fd0ac9",
+    "previous_run": 293,
+    "new_tests": 1,
+    "status": "ONE_NEW_SETTINGS_UI_FAILURE_GUARD_SOURCE_TEST_PENDING",
     "additions": [
-      "seven durable attempt/native-entry/return/effect causality adversarial tests",
-      "concurrent preference write serialization and failed-close visibility regression",
-      "ETW callback/queue/dequeue QPC timing instrumentation regression"
+      "failed settings persistence status is accessible on General page and window close is canceled until retry succeeds"
     ]
   },
   "etw_latency_measurement": {
@@ -680,5 +676,24 @@
       "resume to final dequeue end-to-end"
     ],
     "qualification": "The previous 2,031.61 ms metric was resume-to-observed-start-and-stop delivery and included the ~900 ms child lifetime; it was not pure ETW overhead. New instrumentation cannot isolate kernel buffer wait from ETW callback dispatch, and queue-write timestamp is an attempt time (not proof of successful channel admission). Persistence and independent-verifier consumption remain unmeasured."
+  },
+  "settings_ui_acceptance": {
+    "path": "tests/system-quality/p018-production-path/preferences-ui-acceptance/",
+    "runner": "tests/system-quality/p018-production-path/preferences_ui_acceptance.ps1",
+    "status": "AUTHORED_PENDING_WINDOWS_DISPATCH",
+    "assembly": "Loads exact published artifacts/p018-program/DrewOrbit.dll; bypasses application startup Loaded handler to prevent model warmup, desktop polling and microphone capture.",
+    "tests": [
+      "real WPF settings window displayed",
+      "UIA opens settings and Voices page",
+      "filter no-match preserves selected voice identity",
+      "UIA selects a different catalog voice and persists exact identity",
+      "locked preference destination causes visible error",
+      "Done and Quit cannot dismiss failed-save settings",
+      "unlock and retry persists latest selection",
+      "new Popup instance reloads selected voice",
+      "AudioSetup modal exposes microphone and speaker endpoint selectors",
+      "Check mic remains untouched; no capture or synthesis is started"
+    ],
+    "qualification": "This is UI automation against the exact published app assembly and XAML, but it deliberately does not run the app startup path, capture microphone audio or synthesize speech. It is not full microphone/voice acceptance."
   }
 }

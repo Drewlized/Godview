@@ -563,6 +563,14 @@ class ApplicationSettingsSourceContractTests(unittest.TestCase):
   self.assertIn('x:Name="VoiceStatus"',self.popup)
   self.assertIn('AutomationProperties.LiveSetting="Polite"',self.popup)
   self.assertIn('AutomationProperties.Name="Preview or stop the selected voice"',self.popup)
+ def test_failed_settings_save_is_announced_and_close_is_cancelled(self):
+  self.assertIn("Closing+=(_,args)=>",self.preferences)
+  self.assertIn("args.Cancel=true",self.preferences)
+  self.assertIn("SettingsStatus.Text=message",self.preferences)
+  self.assertIn('x:Name="SettingsStatus"',self.popup)
+  self.assertIn('AutomationProperties.Name="Open settings, models and voices"',self.popup)
+  self.assertIn('AutomationProperties.Name="Filter available voices"',self.popup)
+  self.assertIn('AutomationProperties.Name="Available voices"',self.popup)
 
 class EvidenceEquivalenceTests(unittest.TestCase):
  def test_only_allowlisted_metadata_can_be_equivalent(self):
