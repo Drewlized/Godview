@@ -27,6 +27,16 @@ class NativeCollectorCoreTests(unittest.TestCase):
   self.assertEqual((first.hwnd,second.hwnd),(0x100,0x100))
   self.assertEqual((first.generation,second.generation),(1,2))
   with self.assertRaises(ValueError):registry.destroy(first)
+ def test_collector_restart_uses_new_generation_and_chained_receipt(self):
+  from .collector_core import CollectorSessionRegistry
+  registry=CollectorSessionRegistry()
+  first=registry.start("run-a","collector-a","session-1",100)
+  digest="a"*64;registry.stop(first,digest)
+  second=registry.start("run-a","collector-a","session-2",200)
+  self.assertEqual(second.generation,first.generation+1)
+  self.assertEqual(second.previous_receipt_digest,digest)
+  with self.assertRaises(ValueError):registry.start("run-a","collector-a","session-1",300)
+  with self.assertRaises(ValueError):registry.stop(first,"b"*64)
  def test_qpc_correlation_preserves_uncertainty(self):
   from .collector_core import QpcUtcAnchor
   anchor=QpcUtcAnchor.bracketed(100,1_000_000_000,110,1000,drift_ppm_bound=50)
