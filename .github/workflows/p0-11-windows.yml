@@ -76,3 +76,11 @@ jobs:
           if($logs.Count -ne 2){throw 'Expected both native comparison logs'}
           node tests/scroll/p0-11/settlement_replay.cjs @logs
           if($LASTEXITCODE){throw 'Shadow replay failed'}
+      - name: Preserve synthetic raw trace logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p011-shadow-traces
+          path: artifacts/p011-native-*/*.txt
+          if-no-files-found: warn
+          retention-days: 7
