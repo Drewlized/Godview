@@ -654,6 +654,10 @@ var lifecycleJournal = New("OrchestrationJournal", lifecyclePath);
 var lifecycleTask = New("ConversationOrchestrator", "Lifecycle history", 128, lifecycleJournal, "task-lifecycle");
 Check((string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Preparing",
     "new durable task begins in Preparing lifecycle state");
+Check((bool)Call(lifecycleJournal, "RecordTaskLifecycle", "task-lifecycle", 1L,
+    "Preparing", "idempotent repeated state") &&
+    ((IEnumerable)Call(lifecycleJournal, "TaskLifecycleHistory", "task-lifecycle")).Cast<object>().Count() == 1,
+    "same-state same-version lifecycle updates are idempotent and avoid redundant durable writes");
 Call(lifecycleTask, "AddPlan", Plan(Spec("draft", "Word", [], "lifecycle-draft")));
 Check((bool)Call(lifecycleTask, "Pause") && (string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Paused",
     "pause transition is durably recorded");
