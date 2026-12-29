@@ -176,8 +176,10 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         if event.get("run_id") != run_id or event.get("session_id") != session_id:
             failures.append("CROSS_RUN_OR_SESSION_EVENT")
         source_name = event.get("source")
+        journal_role = event.get("event_role")
         journal_record = (source_name == "orchestration_journal"
-                          and event.get("event_role") in {"logical_action", "terminal_reconciliation"})
+                          and isinstance(journal_role, str)
+                          and journal_role in {"logical_action", "terminal_reconciliation"})
         if not isinstance(source_name, str) or (source_name not in _REQUIRED_SOURCES and not journal_record):
             failures.append("UNTRUSTED_EVENT_SOURCE")
         at = event.get("at")
