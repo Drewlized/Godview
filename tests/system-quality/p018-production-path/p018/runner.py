@@ -43,6 +43,7 @@ def submit_request(text):
                if b.element_info.automation_id=="Talk" or b.element_info.name=="Talk or send"),None)
     if talk is None or not talk.is_enabled() or not talk.is_visible():raise RuntimeError("GODVIEW_TALK_BUTTON_NOT_READY")
     talk.invoke()  # UIA InvokePattern calls Godview's real TalkClick/Run path.
+    return time.time()
 def read_answer():
     from pywinauto import Desktop
     for w in Desktop(backend="uia").windows():
@@ -71,6 +72,7 @@ def main():
     if not app.is_file():raise SystemExit("BLOCKED: published Godview executable missing: "+str(app))
     guard();manifest=json.loads(Path(args.manifest).read_text(encoding="utf-8"));selected=[s for s in manifest["scenarios"] if args.all or s["id"]==args.scenario]
     if not selected:raise SystemExit("Choose --all or a valid --scenario")
+    proc_started_at=time.time()
     proc=subprocess.Popen([str(app)],cwd=str(app.parent));sampler=ResourceSampler();sampler.start();fixture=Fixture().start()
     p=b=c=page=None;results=[]
     try:
@@ -82,7 +84,9 @@ def main():
                  "environment":{"os":platform.platform(),"machine":platform.machine(),"python":platform.python_version(),
                                 "browser_version":b.version,"viewport":page.viewport_size}}
             try:
-                baseline=read_answer();submit_at=time.time();submit_request(s["request"]);deadline=submit_at+(35 if s["expected_action"]=="abstain" else 100)
+                baseline=read_answer();submit_at=time.time();ui_ready_at=submit_request(s["request"])
+                if s is selected[0]:run["app_startup_to_ui_ready_ms"]=max(0,(ui_ready_at-proc_started_at)*1000)
+                deadline=submit_at+(35 if s["expected_action"]=="abstain" else 100)
                 while time.time()<deadline:
                     page.wait_for_timeout(200);events=fixture.events()
                     if any(e.get("kind")=="pointerdown" for e in events):page.wait_for_timeout(500);break
