@@ -188,10 +188,11 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
-    internal bool RecordPossibleEffect(OrchestrationAttemptIdentity attempt)
+    internal OrchestrationPossibleEffectReceipt? RecordPossibleEffect(OrchestrationDispatchGrant grant)
     {
         EnsureWriterOwnership();
-        if (attempt == null || !attempt.IsValid) return false;
+        if (grant == null || !grant.IsValid) return null;
+        OrchestrationAttemptIdentity attempt = grant.Attempt;
         lock (gate)
         {
             ThrowIfDisposed();
@@ -199,10 +200,12 @@ internal sealed class OrchestrationJournal : IDisposable
                 prior.Phase != "intent" || prior.TaskId != attempt.TaskId ||
                 prior.ActionId != attempt.ActionId || prior.PlanVersion != attempt.PlanVersion ||
                 prior.AttemptId != attempt.AttemptId || prior.SpecSha256 != attempt.SpecSha256)
-                return false;
+                return null;
             Append(attempt.TaskId, attempt.PlanVersion, attempt.ActionId,
                 attempt.IdempotencyKey, attempt.SpecSha256, "possible-effect", "", "");
-            return true;
+            OrchestrationJournalEntry receiptEntry = latest[attempt.IdempotencyKey];
+            return new OrchestrationPossibleEffectReceipt(grant, receiptEntry.Sequence,
+                receiptEntry.RecordHash, receiptEntry.UtcMilliseconds);
         }
     }
 
@@ -1142,9 +1145,9 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         EnqueueAsync(j => j.RecordTaskLifecycle(taskId, planVersion, state, detail),
             admissionCancellation);
 
-    internal Task<OrchestrationJournalWriteTicket<bool>> EnqueuePossibleEffectAsync(
-        OrchestrationAttemptIdentity attempt, CancellationToken admissionCancellation = default) =>
-        EnqueueAsync(j => j.RecordPossibleEffect(attempt), admissionCancellation);
+    internal Task<OrchestrationJournalWriteTicket<OrchestrationPossibleEffectReceipt?>> EnqueuePossibleEffectAsync(
+        OrchestrationDispatchGrant grant, CancellationToken admissionCancellation = default) =>
+        EnqueueAsync(j => j.RecordPossibleEffect(grant), admissionCancellation);
 
     internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueMarkUncertainAsync(
         OrchestrationEvidenceClaim claim, CancellationToken admissionCancellation = default) =>
