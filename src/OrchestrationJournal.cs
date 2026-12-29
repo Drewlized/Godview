@@ -56,6 +56,8 @@ internal sealed class OrchestrationJournal : IDisposable
     OrchestrationJournalEntry? compactionAnchor;
     string lastHash = ZeroHash;
     bool disposed;
+    object? asyncWriterLease;
+    static readonly AsyncLocal<object?> ActiveAsyncWriterLease = new();
 
     internal double LastSerializationMilliseconds { get; private set; }
     internal double LastAppendMilliseconds { get; private set; }
@@ -105,6 +107,49 @@ internal sealed class OrchestrationJournal : IDisposable
             lease.Dispose();
             throw;
         }
+    }
+
+    internal object AcquireAsyncWriterOwnership()
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            if (asyncWriterLease != null)
+                throw new InvalidOperationException("This journal already has an active asynchronous writer.");
+            asyncWriterLease = new object();
+            return asyncWriterLease;
+        }
+    }
+
+    internal void ReleaseAsyncWriterOwnership(object token)
+    {
+        lock (gate)
+        {
+            if (!ReferenceEquals(asyncWriterLease, token))
+                throw new InvalidOperationException("The asynchronous journal writer does not own this journal.");
+            asyncWriterLease = null;
+        }
+    }
+
+    internal void ExecuteAsAsyncWriter(object token, Action operation)
+    {
+        if (operation == null) throw new ArgumentNullException(nameof(operation));
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            if (!ReferenceEquals(asyncWriterLease, token))
+                throw new InvalidOperationException("The asynchronous journal writer lease is no longer valid.");
+        }
+        object? prior = ActiveAsyncWriterLease.Value;
+        ActiveAsyncWriterLease.Value = token;
+        try { operation(); }
+        finally { ActiveAsyncWriterLease.Value = prior; }
+    }
+
+    void EnsureWriterOwnership()
+    {
+        if (asyncWriterLease != null && !ReferenceEquals(ActiveAsyncWriterLease.Value, asyncWriterLease))
+            throw new InvalidOperationException("Synchronous journal mutation is fenced while the asynchronous writer owns this journal.");
     }
 
     internal long CurrentRecordSequence()
@@ -453,6 +498,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
+            EnsureWriterOwnership();
             return CompactCore();
         }
     }
@@ -571,6 +617,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     void WriteEntry(OrchestrationJournalEntry entry)
     {
+        EnsureWriterOwnership();
         double serializationMilliseconds = 0, appendMilliseconds = 0, flushMilliseconds = 0;
         long serializationTick = Stopwatch.GetTimestamp();
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
@@ -845,6 +892,7 @@ internal sealed class OrchestrationJournal : IDisposable
     {
         lock (gate)
         {
+            EnsureWriterOwnership();
             if (disposed) return;
             disposed = true;
             stream?.Dispose();
@@ -952,6 +1000,8 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
     }
 
     readonly OrchestrationJournal journal;
+    readonly object journalWriterLease;
+    int ownershipReleased;
     readonly Channel<IQueuedWrite> channel;
     readonly SemaphoreSlim admissionGate = new(1, 1);
     readonly Task worker;
@@ -971,6 +1021,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         if (capacity < 1 || capacity > 4096)
             throw new ArgumentOutOfRangeException(nameof(capacity), "Writer capacity must be between 1 and 4096.");
         this.capacity = capacity;
+        journalWriterLease = journal.AcquireAsyncWriterOwnership();
         channel = Channel.CreateBounded<IQueuedWrite>(new BoundedChannelOptions(capacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
@@ -1025,6 +1076,14 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         }
     }
 
+    void ReleaseOwnershipIfRetired()
+    {
+        if (!worker.IsCompleted || PendingAdmissions != 0 ||
+            Interlocked.Exchange(ref ownershipReleased, 1) != 0)
+            return;
+        journal.ReleaseAsyncWriterOwnership(journalWriterLease);
+    }
+
     internal async Task<bool> WaitForRetirementAsync(TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {
@@ -1035,6 +1094,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         try
         {
             await Task.WhenAll(worker, drained).WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+            ReleaseOwnershipIfRetired();
             return IsRetired;
         }
         catch (TimeoutException) { return false; }
@@ -1116,7 +1176,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
             {
                 try
                 {
-                    request.Execute(journal);
+                    journal.ExecuteAsAsyncWriter(journalWriterLease, () => request.Execute(journal));
                     Interlocked.Increment(ref completed);
                 }
                 catch (Exception exception)
@@ -1155,6 +1215,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         // timeout when an updater needs a decision; timeout is not proof that the
         // worker stopped, and the journal must remain owned/open until IsRetired.
         await Task.WhenAll(worker, drained).ConfigureAwait(false);
+        ReleaseOwnershipIfRetired();
     }
 }
 
