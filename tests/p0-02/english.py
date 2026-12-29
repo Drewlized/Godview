@@ -109,13 +109,47 @@ COMMAND_WORDS = frozenset({"pause", "stop", "cancel", "mute", "close", "unmute",
 def tokens(text):
     return re.findall(r"[^\W_]+", unicodedata.normalize("NFC", text).casefold())
 
+# Explicit finite phrase oracle: unknown phrases are unscored, not safe.
+INTENTS = {word: word for word in COMMAND_WORDS}
+INTENTS.update({
+    "close this": "close", "close the tab": "close", "close it": "close",
+    "stop scrolling": "stop", "mute the microphone": "mute",
+    "unmute the microphone": "unmute", "pause playback": "pause",
+    "resume playback": "resume", "cancel the task": "cancel",
+    "cierra esto": "close", "cierra la pestaña": "close",
+    "silencia el micrófono": "mute", "activa el micrófono": "unmute",
+    "detente": "stop", "continúa": "continue", "pausa": "pause",
+})
+EXPECTATIONS = {
+    "mute no unmute": "unmute", "no cierres eso": None,
+    "do not close": None, "do not stop": None, "do not mute": None,
+    "clothes": None, "": None, "say close this": None,
+    "if i say close this": None, "no silencies el micrófono": None,
+}
+
 def semantic_proxy(reference, transcript):
-    # Exact bare-control proxy, not an external action oracle.
-    expected = " ".join(tokens(reference))
-    actual = " ".join(tokens(transcript))
-    if actual in COMMAND_WORDS:
+    expected_text = " ".join(tokens(reference))
+    actual_text = " ".join(tokens(transcript))
+    expected = EXPECTATIONS.get(expected_text, INTENTS.get(expected_text))
+    actual = INTENTS.get(actual_text)
+    if actual is not None:
         return "correct" if actual == expected else "wrong"
-    return "rejected" if expected in COMMAND_WORDS else "no_bare_control"
+    if expected is not None:
+        return "rejected"
+    return "no_bare_control" if not actual_text or actual_text == expected_text else "unscored"
+
+def scorer_selftest():
+    for first in COMMAND_WORDS:
+        for second in COMMAND_WORDS:
+            assert semantic_proxy(first, second) == ("correct" if first == second else "wrong")
+    for reference in ("pause", "clothes", "do not close", "no cierres eso", "say close this"):
+        assert semantic_proxy(reference, "Close this!") == "wrong"
+    assert semantic_proxy("mute. No, unmute.", "mute") == "wrong"
+    assert semantic_proxy("mute. No, unmute.", "unmute") == "correct"
+    assert semantic_proxy("silencia el micrófono", "activa el micrófono") == "wrong"
+    assert tokens("MICRO\u0301FONO") == ["micrófono"]
+    assert semantic_proxy("clothes", "unmapped phrase") == "unscored"
+    print("PASS finite semantic scorer regressions")
 
 def score(cases, lines):
     results = {}
@@ -143,7 +177,7 @@ def score(cases, lines):
         times = sorted(results[n][1] for n in group if n != cold)
         print("noise" if noisy else "clean", f"WER {errors}/{count} ({errors/count:.1%})",
               f"exact {exact}/{len(group)} median {statistics.median(times)} ms p95 {times[int(.95*len(times))]} ms p99 {times[min(len(times)-1,int(.99*len(times)))]} ms")
-    counts = dict.fromkeys(("correct", "rejected", "wrong", "no_bare_control"), 0)
+    counts = dict.fromkeys(("correct", "rejected", "wrong", "no_bare_control", "unscored"), 0)
     violations = []
     for word in controls[:6]:
         group = [name for name in cases if cases[name] == word]
@@ -154,7 +188,7 @@ def score(cases, lines):
         outcome = semantic_proxy(cases[name], text)
         counts[outcome] += 1
         if outcome == "wrong":
-            violations.append(f"Unexpected bare control in {name}: {text!r}")
+            violations.append(f"Unexpected mapped control in {name}: {text!r}")
     print("Command transcript proxies:", counts)
     if results["silence.pcm"][0]:
         violations.append("Unexpected words on digital silence")
@@ -166,6 +200,9 @@ def score(cases, lines):
 
 
 if __name__ == "__main__":
+    scorer_selftest()
+    if "--selftest" in sys.argv:
+        sys.exit(0)
     with TemporaryDirectory() as directory:
         root = Path(directory)
         prepare(root, Path(sys.argv[1]))
