@@ -54,6 +54,14 @@ public sealed class AudioSetup : Window
         return -1;
     }
 
+    static int ResolveInput(string id)
+    {
+        int index=Resolve(true,id);
+        if(index<0 && !string.IsNullOrEmpty(id))
+            throw new IOException("Selected microphone unavailable. Reconnect it or choose another input.");
+        return index;
+    }
+
     static List<Endpoint> ListEndpoints(bool mic)
     {
         var list=new List<Endpoint>{new(-1,"","Windows default")};
@@ -100,7 +108,7 @@ public sealed class AudioSetup : Window
         voice.InputDevice=Resolve(true,settings.Mic);
         voice.OutputDevice=Resolve(false,settings.Speakers);
         voice.Gain=Math.Clamp(settings.Gain,.25f,4);
-        voice.ResolveDevice=(input,_)=>input?Resolve(true,settings.Mic):Resolve(false,settings.Speakers);
+        voice.ResolveDevice=(input,_)=>input?ResolveInput(settings.Mic):Resolve(false,settings.Speakers);
     }
     public static void Restore(Voice voice) => Apply(voice,ReadConfig());
 
@@ -256,7 +264,7 @@ public sealed class AudioSetup : Window
         var note=Text("Read aloud for 10 seconds. Only an encrypted voice profile is saved on this PC.",12,dim);
         note.TextWrapping=TextWrapping.Wrap;panel.Children.Add(note);
         enroll.Margin=new Thickness(0,6,0,0);panel.Children.Add(enroll);
-        enroll.Click+=(_,_)=>{learning=true;StartMic();};
+        enroll.Click+=(_,_)=>{StartMic(true);};
         forget.Click+=(_,_)=>{pendingVoice=null;changedVoice=true;Notice("Save audio to remove your voice profile.");State();};
         State();
         panel.Children.Add(new Border{Height=1,Background=line,Margin=new Thickness(0,19,0,0)});
@@ -363,15 +371,19 @@ public sealed class AudioSetup : Window
         Endpoint Choose(Button b,bool isInput,string id)
         {
             var list=ListEndpoints(isInput);
-            var item=list.FirstOrDefault(p=>p.Id==id)??list[0];
+            var item=list.FirstOrDefault(p=>p.Id==id) ??
+                (isInput && !string.IsNullOrEmpty(id) ? new Endpoint(-1,id,"Microphone unavailable") : list[0]);
             var arrow=Text("\uE70D",12,dim);arrow.FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
             b.Content=Row(Text(item.Name),arrow);b.ToolTip=item.Name;
             AutomationProperties.SetName(b,(isInput?"Microphone, ":"Speakers, ")+item.Name);
             return item;
         }
         mic=Choose(input,true,micId);speakers=Choose(output,false,speakerId);
-        bool changed=micId!=mic.Id || speakerId!=speakers.Id;
-        Notice(changed?"A device is unavailable. Using Windows default.":"Changes apply only to Godview.",changed);
+        if(mic.Index<0 && mic.Id.Length!=0)
+            Notice("Reconnect the selected microphone or choose another input.",true);
+        else if(speakerId!=speakers.Id)
+            Notice("Speaker unavailable. Using Windows default.",true);
+        else Notice("Changes apply only to Godview.");
     }
 
     void Notice(string text,bool warn=false)
@@ -430,14 +442,17 @@ public sealed class AudioSetup : Window
         }
     }
 
-    void StartMic()
+    void StartMic(bool enrollVoice=false)
     {
         Refresh(mic.Id,speakers.Id);
         samples.Clear();training.Clear();displayed=0;
         try
         {
-            var source=capture=new WaveInEvent{DeviceNumber=mic.Index,WaveFormat=new WaveFormat(16000,16,1),
+            if(mic.Index<0 && mic.Id.Length!=0) return;
+            int index=ResolveInput(mic.Id);
+            var source=capture=new WaveInEvent{DeviceNumber=index,WaveFormat=new WaveFormat(16000,16,1),
                 NumberOfBuffers=4,BufferMilliseconds=40};
+            learning=enrollVoice;
             source.DataAvailable+=(_,e)=>{
                 int peak=0;
                 foreach(short sample in MemoryMarshal.Cast<byte,short>(e.Buffer.AsSpan(0,e.BytesRecorded)))

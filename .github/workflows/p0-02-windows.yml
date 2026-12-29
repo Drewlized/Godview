@@ -1,0 +1,20 @@
+name: P0-02 microphone verification
+on:
+  push:
+    branches: ['work/P0-02/6b33766d-cb6c-83ea-990e-de31e976814a']
+permissions:
+  contents: read
+jobs:
+  microphone:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: python tests/p0-02/check.py
+      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - run: pwsh -NoProfile -File tests/Offline.ps1

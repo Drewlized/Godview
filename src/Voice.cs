@@ -110,12 +110,9 @@ public sealed class Voice : IDisposable
         {
             return await Task.Run(async () =>
             {
-                float[] data;
-                try { data = await Capture(level, finish, ct, ResolveDevice?.Invoke(true, InputDevice) ?? InputDevice); }
-                catch (NAudio.MmException) when (InputDevice != -1 && !finish.Task.IsCompleted)
-                {
-                    data = await Capture(level, finish, ct, -1);
-                }
+                // A device error must never redirect recording to the default microphone.
+                int device = ResolveDevice?.Invoke(true, InputDevice) ?? InputDevice;
+                float[] data = await Capture(level, finish, ct, device);
                 ct.ThrowIfCancellationRequested();
                 level(0);
                 if (data.Length == 0) return "";
