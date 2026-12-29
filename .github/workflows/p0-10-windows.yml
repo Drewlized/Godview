@@ -1,0 +1,44 @@
+name: P0-10 Windows tab routing
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/OrdinalTabs.cs'
+      - 'tests/browser/p010-tab-routing/**'
+      - '.github/workflows/p0-10-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish Windows Release
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Check the published assembly
+        run: dotnet run --file tests/browser/p010-tab-routing/Routing.cs -- artifacts/program/DrewOrbit.dll
+      - name: Offline checks on a private desktop with a disposable Paint catalog entry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Windows Server lacks packaged Paint. Supply just that catalog row
+          # in the offline copy. Keep the Release build and all assertions intact.
+          $stage = Join-Path $env:RUNNER_TEMP ('p010-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path "$stage/src","$stage/tests" | Out-Null
+          Get-ChildItem src -File | Copy-Item -Destination "$stage/src"
+          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$stage/tests"
+          $apps = Join-Path $stage 'src/Apps.cs'
+          $source = Get-Content -LiteralPath $apps -Raw
+          $marker = 'new(() => Task.Run(Discover));'
+          if (!$source.Contains($marker)) { throw 'Review the Paint fixture seam.' }
+          $source.Replace($marker, 'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));') | Set-Content -LiteralPath $apps -Encoding utf8
+          pwsh -NoProfile -File "$stage/tests/Offline.ps1"
+          if ($LASTEXITCODE) { throw "Offline suite failed: $LASTEXITCODE" }
