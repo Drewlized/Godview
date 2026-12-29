@@ -8,7 +8,10 @@ on:
       - ".github/workflows/p1-05-orchestration.yml"
       - "src/TaskOrchestration.cs"
       - "src/OrchestrationJournal.cs"
+      - "src/OrchestrationContracts.cs"
       - "tests/orchestration/p1-05/**"
+      - "tests/Offline.ps1"
+      - "tests/PrivateDesktop.ps1"
       - "src/DrewOrbit.csproj"
   pull_request:
     branches: [main]
