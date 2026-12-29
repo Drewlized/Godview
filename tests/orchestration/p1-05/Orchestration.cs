@@ -424,9 +424,16 @@ object?[] deniedApproval = ["Mail", "Send", false, true, null];
 Check(!(bool)Call(capabilities, "CanDispatch", deniedApproval) &&
       ((string?)deniedApproval[4])!.Contains("approval", StringComparison.OrdinalIgnoreCase),
     "external-write capability requires explicit user approval");
-object?[] deniedEvidence = ["Mail", "Send", true, false, null];
+var readCapability = New("ApplicationCapabilityContract", "Browser", "Read",
+    EnumValue("OrchestrationOperationRisk", "ReadOnly"), false, true, 1);
+Check((bool)Call(capabilities, "TryRegister", readCapability),
+    "read-only capability with independent verification requirement is registered");
+object?[] deniedEvidence = ["Browser", "Read", false, false, null];
 Check(!(bool)Call(capabilities, "CanDispatch", deniedEvidence),
-    "capability requiring verification rejects stale preconditions");
+    "read-only capability requiring verification rejects stale preconditions");
+object?[] allowedRead = ["Browser", "Read", false, true, null];
+Check((bool)Call(capabilities, "CanDispatch", allowedRead),
+    "read-only capability proceeds when its independent preconditions are fresh");
 object?[] allowedDispatch = ["Mail", "Send", true, true, null];
 Check(!(bool)Call(capabilities, "CanDispatch", allowedDispatch),
     "a raw boolean approval flag cannot authorize an external write");
