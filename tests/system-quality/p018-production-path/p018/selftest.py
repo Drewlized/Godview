@@ -23,9 +23,9 @@ class IndependentEvidenceTests(unittest.TestCase):
   receipt["signature"]=receipt_signature(receipt,self.KEY)
   return {"events":events,"receipt":receipt,"initial_state":{"value":"before","observed_at":9.9},"final_state":{"value":"before" if abstain else "after","observed_at":11.2}}
  def scenario(self, abstain=False):
-  if abstain:return {"expected_first_action":"abstain","allowed_actions":[],"expected_final_state":None,"minimum_quiescence_seconds":1.0}
+  if abstain:return {"expected_first_action":"abstain","allowed_actions":[],"expected_final_state":None,"minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"]}
   action={"kind":"pointerdown","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1"}
-  return {"expected_first_action":action,"allowed_actions":[action,{"kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1"}],"expected_final_state":"after","minimum_quiescence_seconds":1.0}
+  return {"expected_first_action":action,"allowed_actions":[action,{"kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1"}],"expected_final_state":"after","minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"]}
  def verify(self,e,sc=None,seen=None):
   from .independent_evidence import verify_independent
   return verify_independent(sc or self.scenario(),e,trust_key=self.KEY,seen_receipt_ids=seen,verified_at=13.0)
@@ -78,6 +78,29 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();e["events"][0]["foreground_window_id"]="w2";self.reseal(e);self.assertIn("FOCUS_TARGET_MISMATCH",self.verify(e)["failure_codes"])
  def test_malformed_source_interval_fails_without_exception(self):
   e=self.evidence();e["receipt"]["sources"][0]["start"]=None;self.resign(e);self.assertFalse(self.verify(e)["passed"])
+ def test_event_must_be_inside_its_source_coverage_interval(self):
+  e=self.evidence();e["receipt"]["sources"][0]["end"]=10.4;self.resign(e)
+  self.assertIn("EVENT_OUTSIDE_SOURCE_INTERVAL",self.verify(e)["failure_codes"])
+ def test_native_input_cannot_be_claimed_by_browser_dom_source(self):
+  e=self.evidence();e["events"][0]["source"]="browser_dom";self.reseal(e)
+  self.assertIn("EVENT_KIND_SOURCE_MISMATCH",self.verify(e)["failure_codes"])
+ def test_dom_click_cannot_be_claimed_by_focus_monitor(self):
+  e=self.evidence();e["events"][1]["source"]="process_focus";self.reseal(e)
+  self.assertIn("EVENT_KIND_SOURCE_MISMATCH",self.verify(e)["failure_codes"])
+ def test_untrusted_collector_id_fails_even_with_valid_signature(self):
+  e=self.evidence();e["receipt"]["collector_id"]="other-collector";self.resign(e)
+  self.assertIn("UNTRUSTED_COLLECTOR_ID",self.verify(e)["failure_codes"])
+ def test_receipt_id_is_consumed_in_reused_seen_set(self):
+  from .independent_evidence import verify_independent
+  seen=set();e=self.evidence()
+  self.assertTrue(verify_independent(self.scenario(),e,trust_key=self.KEY,seen_receipt_ids=seen,verified_at=13.0)["passed"])
+  self.assertIn("REPLAYED_RECEIPT",verify_independent(self.scenario(),e,trust_key=self.KEY,seen_receipt_ids=seen,verified_at=13.0)["failure_codes"])
+ def test_nonfinite_source_coverage_fails_closed(self):
+  e=self.evidence();e["receipt"]["sources"][0]["end"]=float("nan");self.resign(e)
+  self.assertFalse(self.verify(e)["passed"])
+ def test_invalid_quiescence_requirement_fails_without_exception(self):
+  e=self.evidence();sc=self.scenario();sc["minimum_quiescence_seconds"]=float("nan")
+  self.assertIn("INVALID_QUIESCENCE_REQUIREMENT",self.verify(e,sc)["failure_codes"])
  def resign(self,e):
   from .independent_evidence import receipt_signature
   e["receipt"]["signature"]=receipt_signature(e["receipt"],self.KEY)

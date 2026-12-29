@@ -2,12 +2,21 @@ from __future__ import annotations
 """Fail-closed contract for independently authenticated desktop execution evidence."""
 import hashlib
 import hmac
-import json, os
+import json, os, math
 from pathlib import Path
 from typing import Any
 
 _ACTIONS = {"pointerdown", "click", "submit", "navigate", "key", "uia_invoke", "native_input", "window_activate"}
 _REQUIRED_SOURCES = {"desktop_input", "process_focus", "browser_dom"}
+_SOURCE_KINDS = {
+    "desktop_input": {"pointerdown", "key", "key_down", "key_up", "native_input", "uia_invoke", "window_activate", "mouse_move", "mouse_up", "wheel"},
+    "process_focus": {"focus", "foreground_change", "process_start", "process_exit", "window_snapshot", "process_snapshot"},
+    "browser_dom": {"click", "submit", "navigate", "navigation", "dom_mutation", "load", "unload", "download"},
+}
+
+
+def _finite_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def canonical_bytes(value: Any) -> bytes:
@@ -67,17 +76,26 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     run_id, session_id = receipt.get("run_id"), receipt.get("session_id")
     if not isinstance(run_id, str) or not run_id or not isinstance(session_id, str) or not session_id:
         failures.append("MISSING_RUN_OR_SESSION_ID")
-    if not isinstance(receipt.get("collector_id"), str) or not receipt.get("collector_id"):
+    collector_id = receipt.get("collector_id")
+    trusted_collectors = scenario.get("trusted_collector_ids")
+    if not isinstance(collector_id, str) or not collector_id:
         failures.append("MISSING_COLLECTOR_ID")
+    elif (not isinstance(trusted_collectors, list) or
+          collector_id not in trusted_collectors or
+          any(not isinstance(x, str) or not x for x in trusted_collectors)):
+        failures.append("UNTRUSTED_COLLECTOR_ID")
     started, finished = receipt.get("started_at"), receipt.get("finished_at")
     quiet_until, issued = receipt.get("quiescence_until"), receipt.get("issued_at")
-    valid_window = all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (started, finished, quiet_until, issued))
+    valid_window = all(_finite_number(x) for x in (started, finished, quiet_until, issued))
     valid_window = valid_window and started <= finished <= quiet_until <= issued
     if not valid_window:
         failures.append("INVALID_EVIDENCE_TIME_WINDOW")
-    elif quiet_until - finished < float(scenario.get("minimum_quiescence_seconds", 1.0)):
+    minimum_quiet = scenario.get("minimum_quiescence_seconds", 1.0)
+    if not _finite_number(minimum_quiet) or minimum_quiet < 0:
+        failures.append("INVALID_QUIESCENCE_REQUIREMENT")
+    elif valid_window and quiet_until - finished < minimum_quiet:
         failures.append("INSUFFICIENT_POST_COMPLETION_QUIESCENCE")
-    if verified_at is not None and (not isinstance(issued, (int, float)) or verified_at < issued):
+    if verified_at is not None and (not _finite_number(verified_at) or verified_at < issued):
         failures.append("RECEIPT_VERIFIED_BEFORE_ISSUANCE")
     if receipt.get("event_count") != len(events) or receipt.get("sequence_high_water") != len(events):
         failures.append("INDEPENDENT_EVENT_COUNT_MISMATCH")
@@ -87,6 +105,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     except (TypeError, ValueError, OverflowError):
         failures.append("NON_CANONICAL_EVIDENCE")
     ids, seqs = [], []
+    previous_event_time = None
     for event in events:
         if not isinstance(event, dict):
             failures.append("INVALID_INDEPENDENT_EVENT")
@@ -97,10 +116,16 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         if event.get("source") not in _REQUIRED_SOURCES:
             failures.append("UNTRUSTED_EVENT_SOURCE")
         at = event.get("at")
-        if not valid_window or not isinstance(at, (int, float)) or isinstance(at, bool) or not started <= at <= quiet_until:
+        if not valid_window or not _finite_number(at) or not started <= at <= quiet_until:
             failures.append("EVENT_OUTSIDE_ATTESTED_WINDOW")
-        elif at > finished and event.get("kind") in _ACTIONS:
-            failures.append("LATE_ACTION_AFTER_COMPLETION")
+        else:
+            if previous_event_time is not None and at < previous_event_time:
+                failures.append("INDEPENDENT_EVENT_TIME_REGRESSION")
+            previous_event_time = at
+            if at > finished and event.get("kind") in _ACTIONS:
+                failures.append("LATE_ACTION_AFTER_COMPLETION")
+        if event.get("kind") in _ACTIONS and event.get("kind") not in _SOURCE_KINDS.get(event.get("source"), set()):
+            failures.append("EVENT_KIND_SOURCE_MISMATCH")
     if any(not isinstance(x, str) or not x for x in ids) or len(ids) != len(set(ids)):
         failures.append("MISSING_OR_DUPLICATE_INDEPENDENT_EVENT_ID")
     if any(not isinstance(x, int) or isinstance(x, bool) or x < 1 for x in seqs) or sorted(seqs) != list(range(1, len(events) + 1)):
@@ -122,11 +147,21 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("MISSING_SOURCE_COVERAGE:" + required); continue
         cstart, cend = coverage.get("start"), coverage.get("end")
         if (coverage.get("complete") is not True or not valid_window
-                or not isinstance(cstart, (int, float)) or not isinstance(cend, (int, float))
+                or not _finite_number(cstart) or not _finite_number(cend)
                 or cstart > started or cend < quiet_until):
             failures.append("INCOMPLETE_SOURCE_COVERAGE:" + required)
         if coverage.get("gap_count") != 0:
             failures.append("SOURCE_GAP:" + required)
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        coverage = source_by_name.get(event.get("source"))
+        at = event.get("at")
+        if (not isinstance(coverage, dict) or not _finite_number(at)
+                or not _finite_number(coverage.get("start"))
+                or not _finite_number(coverage.get("end"))
+                or not coverage["start"] <= at <= coverage["end"]):
+            failures.append("EVENT_OUTSIDE_SOURCE_INTERVAL")
     actions = sorted((e for e in events if isinstance(e, dict) and e.get("kind") in _ACTIONS),
                      key=lambda e: e.get("seq", 10**18))
     effects = [e.get("external_effect_id") for e in actions if e.get("external_effect_id")]
@@ -162,7 +197,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         failures.append("MISSING_INITIAL_OR_FINAL_STATE")
     elif valid_window:
         initial_at, final_at = initial.get("observed_at"), final.get("observed_at")
-        if not isinstance(initial_at, (int, float)) or not isinstance(final_at, (int, float)) or initial_at > started or final_at < finished or final_at > quiet_until:
+        if not _finite_number(initial_at) or not _finite_number(final_at) or initial_at > started or final_at < finished or final_at > quiet_until:
             failures.append("STATE_OBSERVATION_OUTSIDE_WINDOW")
         if expected_final is not None and initial.get("value") == expected_final:
             failures.append("FINAL_STATE_PREEXISTED")
@@ -172,8 +207,11 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("STATE_CHANGED_DURING_ABSTENTION")
     if failures:
         return _result(failures, receipt_id=receipt_id, action_count=len(actions))
-    if replay_store is not None and not replay_store.consume(receipt_id):
-        return _result(["REPLAYED_RECEIPT"], receipt_id=receipt_id, action_count=len(actions))
+    if replay_store is not None:
+        if not replay_store.consume(receipt_id):
+            return _result(["REPLAYED_RECEIPT"], receipt_id=receipt_id, action_count=len(actions))
+    else:
+        seen_receipt_ids.add(receipt_id)
     abstain = expected == "abstain"
     return {"passed": True, "correct_abstention": abstain, "authenticated": True,
             "receipt_id": receipt_id, "action_count": len(actions), "failure_codes": []}
