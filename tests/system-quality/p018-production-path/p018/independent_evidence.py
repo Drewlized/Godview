@@ -124,7 +124,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         if not valid_window or not _finite_number(at) or not started <= at <= quiet_until:
             failures.append("EVENT_OUTSIDE_ATTESTED_WINDOW")
         else:
-            if at > finished and isinstance(event.get("kind"), str) and event.get("kind") in _ACTIONS:
+            if at > finished and ((isinstance(event.get("kind"), str) and event.get("kind") in _ACTIONS) or event.get("event_role") in {"physical_input", "logical_action", "dispatch_attempt"}):
                 failures.append("LATE_ACTION_AFTER_COMPLETION")
         kind, source_name = event.get("kind"), event.get("source")
         if isinstance(kind, str) and kind in _ACTIONS and isinstance(source_name, str) and kind not in _SOURCE_KINDS.get(source_name, set()):
@@ -261,6 +261,23 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             # Multiple collectors may observe the same effect; that is one effect, not two.
             effects_by_id[effect_id] = fingerprint
     effect_count = len(effects_by_id)
+    expected_effects = contract.get("expected_effects")
+    if not isinstance(expected_effects, list):
+        failures.append("MISSING_EXPECTED_EFFECTS")
+        expected_effects = []
+    expected_effect_keys = []
+    for expected_effect in expected_effects:
+        if (not isinstance(expected_effect, dict)
+                or not isinstance(expected_effect.get("effect_type"), str)
+                or not expected_effect.get("effect_type")
+                or not isinstance(expected_effect.get("effect_key"), str)
+                or not expected_effect.get("effect_key")):
+            failures.append("INVALID_EXPECTED_EFFECT")
+        else:
+            expected_effect_keys.append((expected_effect["effect_type"], expected_effect["effect_key"]))
+    observed_effect_keys = [(fingerprint[0], fingerprint[1]) for fingerprint in effects_by_id.values()]
+    if sorted(expected_effect_keys) != sorted(observed_effect_keys):
+        failures.append("EXTERNAL_EFFECT_IDENTITY_MISMATCH")
     for action in actions:
         if action.get("event_role") == "physical_input" and not action.get("action_id"):
             failures.append("PHYSICAL_INPUT_MISSING_ACTION_ATTRIBUTION")
