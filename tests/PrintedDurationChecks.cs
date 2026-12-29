@@ -760,6 +760,19 @@ internal static class PrintedDurationChecks
         }
         throw new InvalidOperationException("Requested adapter unavailable");
     }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",ExactSpelling=true)]
+    static extern IntPtr GetCurrentThread();
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",ExactSpelling=true)]
+    [return:System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    static extern bool GetThreadTimes(IntPtr thread,out long creation,out long exit,out long kernel,out long user);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",ExactSpelling=true)]
+    [return:System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    static extern bool QueryThreadCycleTime(IntPtr thread,out ulong cycles);
+    static (long Ticks,ulong? Cycles) CallerCpu(){
+        IntPtr thread=GetCurrentThread(); // Pseudo-handle; not owned, do not close.
+        long ticks=GetThreadTimes(thread,out _,out _,out long kernel,out long user)?checked(kernel+user):-1;
+        return(ticks,QueryThreadCycleTime(thread,out ulong cycles)?cycles:(ulong?)null);
+    }
     internal static void SyntheticTextureBenchmark(Action<string> log,System.Threading.CancellationToken cancel){
         if(!TextureAbiValid())throw new InvalidOperationException("D3D11 texture ABI mismatch");
         // WARP exercises real D3D11 API semantics but is software execution, not a physical GPU measurement.
@@ -847,6 +860,7 @@ internal static class PrintedDurationChecks
                 var flushSubmit=new System.Collections.Generic.List<double>();
                 var flush=ComMethod<FlushContext>(context,111);
                 var modeCpu=new double[3];var delayMs=new double[3];var pollCounts=new int[3];
+                var waitPolicy=new[]{new System.Collections.Generic.List<double>(),new System.Collections.Generic.List<double>(),new System.Collections.Generic.List<double>()};
                 using var perfProcess=System.Diagnostics.Process.GetCurrentProcess();
                 uint pitch=0;
                 void Cpu(int x,int y){
@@ -880,7 +894,7 @@ internal static class PrintedDurationChecks
                         },()=>eventTimer.ElapsedMilliseconds>=2000,()=>{
                             long start=System.Diagnostics.Stopwatch.GetTimestamp();
                             cancel.WaitHandle.WaitOne(1);
-                            if(measured)delayMs[mode]+=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                            if(measured){double elapsed=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;delayMs[mode]+=elapsed;waitPolicy[mode].Add(elapsed);}
                         },cancel);
                         if(measured)pollCounts[mode]+=pollCount;
                         owner.CompleteQuery(owner.Query);
@@ -889,10 +903,13 @@ internal static class PrintedDurationChecks
                         completedAt=timer.Elapsed.TotalMilliseconds;
                     }
                     owner.BeginMap();
+                    var callerBefore=measured?CallerCpu():default;
+                    long mapStart=System.Diagnostics.Stopwatch.GetTimestamp();
                     int result=map(context,owner.Staging,0,1,eventMode?0x100000u:0u,out var mapped);
                     System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(result);
                     if(result!=0)throw new InvalidOperationException("Unexpected Map status");
                     owner.Advance(NativePhase.MapInFlight,NativePhase.Mapped);
+                    long mapEnd=System.Diagnostics.Stopwatch.GetTimestamp();
                     double mappedAt=timer.Elapsed.TotalMilliseconds;
                     Exception? readFailure=null;
                     try{
@@ -909,7 +926,14 @@ internal static class PrintedDurationChecks
                     System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(removed(device));
                     double end=timer.Elapsed.TotalMilliseconds;
                     if(measured){
+                        var callerAfter=CallerCpu();
                         modeCpu[mode]+=(perfProcess.TotalProcessorTime-cpuBefore).TotalMilliseconds;
+                        double mapWall=(mapEnd-mapStart)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                        // Caller CPU sampled through unmap, so this is an upper interval bound, not Map-only CPU.
+                        double callerMs=callerBefore.Ticks>=0 && callerAfter.Ticks>=callerBefore.Ticks?(callerAfter.Ticks-callerBefore.Ticks)/10000.0:-1;
+                        ulong? cycles=callerBefore.Cycles.HasValue && callerAfter.Cycles.HasValue && callerAfter.Cycles.Value>=callerBefore.Cycles.Value
+                            ?callerAfter.Cycles.Value-callerBefore.Cycles.Value:null;
+                        if(mapWall>=2)log($"D3D11_MAP_OUTLIER width={width} height={height} mode={mode} map_wall_ms={mapWall:F4} caller_interval_cpu_ms={callerMs:F4} caller_interval_cycles={cycles} submit_ms={submitted:F4} end_ms={end:F4} cause_unresolved=true");
                         if(mode==2){flushTotal.Add(end);flushWait.Add(completedAt-submitted);flushMap.Add(mappedAt-completedAt);}
                         else if(eventMode){eventTotal.Add(end);eventWait.Add(completedAt-submitted);eventMap.Add(mappedAt-completedAt);}
                         else{gpuApi.Add(end);submit.Add(submitted);wait.Add(mappedAt-submitted);read.Add(end-mappedAt);}
@@ -938,6 +962,8 @@ internal static class PrintedDurationChecks
                 Report("cpu_crop",cpu);Report("native_crop_readback",gpuApi);Report("submit",submit);Report("map_wait",wait);Report("row_read_unmap",read);
                 Report("event_crop_readback",eventTotal);Report("event_completion",eventWait);Report("event_map",eventMap);
                 Report("flush_event_crop_readback",flushTotal);Report("flush_event_completion",flushWait);Report("flush_event_map",flushMap);Report("flush_submit",flushSubmit);
+                if(waitPolicy[1].Count>0)Report("default_wait_policy_actual",waitPolicy[1]);
+                if(waitPolicy[2].Count>0)Report("flush_wait_policy_actual",waitPolicy[2]);
                 for(int mode=0;mode<3;mode++)log($"D3D11_COMPLETION_RESOURCE width={width} height={height} mode={mode} samples=42 polls={pollCounts[mode]} poll_wait_wall_ms={delayMs[mode]:F4} process_cpu_ms={modeCpu[mode]:F4} process_wide=true");
             }catch(Exception e){primary=e;throw;}
             finally{
