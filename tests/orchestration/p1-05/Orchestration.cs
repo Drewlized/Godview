@@ -229,13 +229,13 @@ object ReadinessFixture(string unavailableSubsystem = "", bool recoveryInProgres
         bool ready = !string.Equals(name, unavailableSubsystem, StringComparison.Ordinal);
         return New("OrchestrationSubsystemReadiness",
             EnumValue("OrchestrationSubsystemState", ready ? "Ready" : "Unavailable"),
-            ready ? 1L : 0L, now - 10, now + 5_000,
+            ready ? 1L : 0L, now - 1_000, now + 5_000,
             ready ? "fixture ready" : "fixture unavailable");
     }
     return New("OrchestrationTurnReadiness",
         1L, acceptedIntentRevision, speechRevision, observationRevision, cancellationEpoch,
         processLifetime, windowLifetime, browserDocument, browserDocumentRevision, targetIdentity,
-        now - 5, now + turnExpiryOffset, recoveryInProgress,
+        now - 1_000, now + turnExpiryOffset, recoveryInProgress,
         Subsystem("Shell"), Subsystem("Settings"), Subsystem("Microphone"),
         Subsystem("FirstAudioPacket"), Subsystem("Recognition"), Subsystem("Vision"),
         Subsystem("Target"), Subsystem("Inference"), Subsystem("Conversation"),
