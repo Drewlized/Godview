@@ -8,6 +8,25 @@ Copy-Item "$PSScriptRoot/PrivateDesktop.ps1" $test
 Copy-Item "$PSScriptRoot/PrintedDurationChecks.cs" $test
 Push-Location $test
 try {
+    # Contain hangs in this exact disposable child; never enumerate or stop unrelated processes.
+    # The shared launcher source remains untouched.
+    $launcher=Get-Content -Raw -LiteralPath './PrivateDesktop.ps1'
+    $wait='if(WaitForSingleObject(p.process,150000)!=0)throw new Exception("Fixture timeout PID "+p.pid);'
+    $handle='[DllImport("kernel32.dll")]static extern bool CloseHandle(IntPtr h);'
+    if(!$launcher.Contains($wait) -or !$launcher.Contains($handle)){throw 'Update the private fixture containment patch.'}
+    $launcher=$launcher.Replace($handle,$handle+[Environment]::NewLine+'    [DllImport("kernel32.dll",SetLastError=true)]static extern bool TerminateProcess(IntPtr h,uint code);')
+    $replacement=@'
+                uint waitResult=WaitForSingleObject(p.process,150000);
+                if(waitResult!=0){
+                    // Handle belongs to CreateProcess above, not process-name/PID search.
+                    bool requested=TerminateProcess(p.process,124);
+                    uint exitWait=WaitForSingleObject(p.process,5000);
+                    throw new Exception("Fixture wait failed status="+waitResult+" termination_requested="+requested+" exit_confirmed="+(exitWait==0)+" PID "+p.pid);
+                }
+'@
+    $launcher=$launcher.Replace($wait,$replacement.Trim())
+    Set-Content -LiteralPath './PrivateDesktop.ps1' -Value $launcher -Encoding utf8
+
     foreach($file in Get-ChildItem -File -Filter '*.cs'){
         $s=Get-Content -Raw -LiteralPath $file
         $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
