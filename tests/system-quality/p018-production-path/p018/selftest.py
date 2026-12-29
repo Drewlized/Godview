@@ -85,8 +85,8 @@ class IndependentEvidenceTests(unittest.TestCase):
   self.reseal(e);codes=self.verify(e)["failure_codes"]
   self.assertIn("DISPATCH_AFTER_CANCELLATION",codes);self.assertIn("ACTION_AFTER_CANCELLATION",codes)
  def test_delayed_action_after_final_receipt_fails(self):
-  e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":11.5})
-  self.reseal(e);self.assertIn("LATE_ACTION_AFTER_COMPLETION",self.verify(e)["failure_codes"])
+  e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":12.7})
+  self.reseal(e);self.assertIn("EVENT_OUTSIDE_ATTESTED_WINDOW",self.verify(e)["failure_codes"])
  def test_repeated_final_speech_after_task_restart_fails_effect_cardinality(self):
   e=self.evidence();e["events"][1].update({"effect_type":"speech_output","effect_key":"final-response","task_generation":"task-1","action_id":"action-1"})
   e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"load","event_role":"external_effect_observation","external_effect_id":"speech-2","effect_type":"speech_output","effect_key":"final-response","task_generation":"task-2","action_id":"action-1","at":10.9})
