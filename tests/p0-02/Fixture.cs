@@ -54,8 +54,13 @@ class Voice
     string firstPass="", secondPass="go forward", thirdPass="";
     int controlSamples;
     Action? afterRead;
-    string ChosenWhisper(string id,string lang) => id;
-    Task<string> ReadWhisper(string model,float[] data,string lang,int context,CancellationToken ct,bool controls=false)
+    static readonly string Dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
+    sealed class WhisperFactory : IDisposable {
+        public bool Disposed;
+        public static WhisperFactory FromPath(string path)=>new();
+        public void Dispose()=>Disposed=true;
+    }
+    Task<string> ReadWhisper(WhisperFactory model,float[] data,string lang,int context,CancellationToken ct,bool controls=false)
     {
         contexts.Add(context);
         if(controls)controlSamples=data.Length;
@@ -66,12 +71,21 @@ class Voice
     static async Task<int> Main()
     {
         var v=new Voice();
+        Directory.CreateDirectory(Dir);
+        foreach(var id in new[]{"tiny.en","small.en"}) File.WriteAllText(Path.Combine(Dir,"ggml-"+id+".bin"),"fixture");
         int failures=0;
         void Check(bool ok,string name)
         {
             Console.WriteLine((ok?"PASS ":"FAIL ")+name);
             if(!ok) failures++;
         }
+        var first=v.ChosenWhisper("tiny.en","en");
+        Check(ReferenceEquals(first,v.ChosenWhisper("tiny.en","en")),"same model reused");
+        var second=v.ChosenWhisper("small.en","en");
+        Check(first.Disposed && !second.Disposed && v.chosenModels.Count==1,"switch releases previous native model");
+        bool unavailable=false;
+        try{v.ChosenWhisper("base.en","en");}catch(FileNotFoundException){unavailable=true;}
+        Check(unavailable && !second.Disposed,"missing model retains active cache");
         async Task Listen(params int[] expected)
         {
             v.opens.Clear();
@@ -236,6 +250,8 @@ class Voice
         catch(OperationCanceledException) { canceled=true; }
         Check(canceled && v.contexts.Count==1,"cancellation prevents retry");
         await CaptureFixture.Run(Check);
+        foreach(var model in v.chosenModels.Values)model.Dispose();
+        Directory.Delete(Dir,true);
         return failures;
     }
 }
