@@ -47,25 +47,31 @@ internal sealed record ReferenceResolution(string? ReferenceId, bool Ambiguous, 
 internal static class ContextualReferenceResolver
 {
     internal static ReferenceResolution Resolve(string phrase,
-        IReadOnlyList<OrchestrationReference> candidates, string? previousId = null)
+        IReadOnlyList<OrchestrationReference> candidates, string? previousId,
+        long observedNow, long maxAgeMilliseconds = 3000)
     {
         string q = string.Join(" ", (phrase ?? "").Trim().ToLowerInvariant()
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        if (candidates.Count == 0) return new(null, false, "No grounded candidates.");
+        if (maxAgeMilliseconds < 0) throw new ArgumentOutOfRangeException(nameof(maxAgeMilliseconds));
+        var fresh = candidates.Where(x => x.ObservedAt <= observedNow &&
+            observedNow - x.ObservedAt <= maxAgeMilliseconds).ToArray();
+        if (fresh.Length == 0) return new(null, false, "No fresh grounded candidates.");
+        if (fresh.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count() != fresh.Length)
+            return new(null, true, "Candidate identity is duplicated in the observation.");
         if (q is "the other one" or "other one" or "the other")
         {
-            var pool = candidates.Where(x => x.Id != previousId).ToArray();
+            var pool = fresh.Where(x => x.Id != previousId).ToArray();
             return pool.Length == 1
                 ? new(pool[0].Id, false, "Unique alternative to the previous reference.")
                 : new(null, pool.Length > 1, "The alternative reference is not unique.");
         }
         if (q is "that one" or "this one" or "that" or "this" or "it")
         {
-            var selected = candidates.Where(x => x.IsSelected || x.IsFocused).ToArray();
+            var selected = fresh.Where(x => x.IsSelected || x.IsFocused).ToArray();
             if (selected.Length == 1) return new(selected[0].Id, false, "One currently selected or focused reference.");
             if (selected.Length > 1) return new(null, true, "Several references are selected or focused.");
-            return candidates.Count == 1
-                ? new(candidates[0].Id, false, "Only one grounded candidate exists.")
+            return fresh.Length == 1
+                ? new(fresh[0].Id, false, "Only one grounded candidate exists.")
                 : new(null, true, "Several candidates exist and no unique selection is grounded.");
         }
         return new(null, false, "Phrase is not a supported contextual reference.");
