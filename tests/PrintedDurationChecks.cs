@@ -391,7 +391,19 @@ internal static class PrintedDurationChecks
     static T ComMethod<T>(IntPtr obj,int slot) where T:Delegate =>
         System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<T>(
             System.Runtime.InteropServices.Marshal.ReadIntPtr(System.Runtime.InteropServices.Marshal.ReadIntPtr(obj),slot*IntPtr.Size));
+    internal static bool AdapterAbiValid(){
+        int p=IntPtr.Size;
+        return (p==4 || p==8) &&
+            System.Runtime.InteropServices.Marshal.SizeOf<AdapterDesc>()==(p==8?312:296) &&
+            System.Runtime.InteropServices.Marshal.OffsetOf<AdapterDesc>(nameof(AdapterDesc.Vendor)).ToInt32()==256 &&
+            System.Runtime.InteropServices.Marshal.OffsetOf<AdapterDesc>(nameof(AdapterDesc.DedicatedVideo)).ToInt32()==272 &&
+            System.Runtime.InteropServices.Marshal.OffsetOf<AdapterDesc>(nameof(AdapterDesc.LuidLow)).ToInt32()==272+3*p &&
+            System.Runtime.InteropServices.Marshal.OffsetOf<AdapterDesc>(nameof(AdapterDesc.Flags)).ToInt32()==280+3*p;
+    }
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate int FactoryIsCurrent(IntPtr self);
     internal static int DiscoverAdapters(Action<string> log){
+        if(!AdapterAbiValid())throw new InvalidOperationException("DXGI adapter ABI mismatch");
         var iid=new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
         int hr=CreateDXGIFactory1(in iid,out var factory);
         System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
@@ -399,7 +411,11 @@ internal static class PrintedDurationChecks
             int count=0;
             for(uint i=0;i<64;i++){
                 hr=ComMethod<EnumAdapter>(factory,12)(factory,i,out var adapter);
-                if(hr==unchecked((int)0x887A0002))return count;
+                if(hr==unchecked((int)0x887A0002)){
+                    if(ComMethod<FactoryIsCurrent>(factory,13)(factory)==0)
+                        throw new InvalidOperationException("DXGI factory obsolete; retry with new factory");
+                    return count;
+                }
                 System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
                 try{
                     hr=ComMethod<GetAdapterDesc>(adapter,10)(adapter,out var desc);
@@ -847,6 +863,7 @@ internal static class PrintedDurationChecks
             check(full==(long)size.Width*size.Height*4 && crop==230400,"GPU theoretical region payload");
             log($"GPU_TRANSFER_MODEL width={size.Width} height={size.Height} full_bytes={full} crop_bytes={crop} theoretical_only=true");
         }
+        check(AdapterAbiValid(),"DXGI adapter description ABI");
         // Opt-in diagnostic only; never enumerate outputs or acquire pixels here.
         if(Environment.GetEnvironmentVariable("GODVIEW_P007_DXGI_DISCOVERY")=="1")
             check(DiscoverAdapters(log)>0,"Native DXGI adapter discovery");
