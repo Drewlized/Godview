@@ -479,7 +479,13 @@ Check(!(bool)Call(generationGate, "CanAuthorizeAction", nonUserEnvelope),
     "non-user-originated content cannot authorize a conversational action");
 
 var directive = Static("ConversationDirective", "Parse", "Stop.");
-Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "stop directive is recognized");
+Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "stop directive is recognized as task cancellation");
+directive = Static("ConversationDirective", "Parse", "Stop audio");
+Check(directive.ToString()!.Contains("StopSpeechPlayback", StringComparison.Ordinal),
+    "speech playback stop is distinct from task cancellation");
+directive = Static("ConversationDirective", "Parse", "Cancel current action");
+Check(directive.ToString()!.Contains("CancelAction", StringComparison.Ordinal),
+    "current-action cancellation is distinct from whole-task cancellation");
 directive = Static("ConversationDirective", "Parse", "Keep going");
 Check(directive.ToString()!.Contains("Resume", StringComparison.Ordinal), "resume directive is recognized");
 directive = Static("ConversationDirective", "Parse", "Go back");
@@ -496,6 +502,16 @@ directive = Static("ConversationDirective", "Parse", "arrête");
 Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "French stop directive is recognized");
 directive = Static("ConversationDirective", "Parse", "en fait fais plutôt: résume la page");
 Check(directive.ToString()!.Contains("ReplaceInstruction", StringComparison.Ordinal), "French correction directive is recognized");
+
+var actionCancelTask = NewTask("Cancel only the current action");
+Call(actionCancelTask, "AddPlan", Plan(Spec("one", "Paint", [], "cancel-one"), Spec("two", "Excel", [], "cancel-two")));
+object?[] cancelOneStart = ["one", 1L, null];
+Check((bool)Call(actionCancelTask, "TryStart", cancelOneStart), "current-action cancellation fixture starts its selected action");
+string cancelOneAttempt = (string)Call(actionCancelTask, "CurrentAttemptId", "one");
+Check((bool)Call(actionCancelTask, "CancelAction", "one", 1L, cancelOneAttempt, "user cancelled only this action") &&
+    Prop(actionCancelTask, "Status")!.ToString() == "Paused" &&
+    Strings(Prop(actionCancelTask, "ActionStatuses")!).Any(x => x.Contains("Blocked", StringComparison.Ordinal)),
+    "cancelling one running action pauses for reconciliation without cancelling the entire task");
 
 var bounded = NewTask("Bounded history", 8);
 for (int i = 0; i < 12; i++) Call(bounded, "Revise", "Revision " + i);
