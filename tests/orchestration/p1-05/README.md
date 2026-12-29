@@ -194,3 +194,16 @@ The negative reclaimed value means the compacted fixture ledger grew by 550 byte
 | Snapshot load total (32 loads, ms) | 3.2254 | 6.6754 |
 
 These remain exploratory hosted-runner synchronous measurements. The async prototype has not yet been benchmarked against them; no throughput or latency improvement is claimed.
+
+### #617/#618 follow-up validation
+
+| Run | Exact pushed SHA | Windows Release | Harness | Candidate offline | Untouched base | Synthetic fixture | Validation artifact |
+|---|---|---|---:|---|---|---|---|
+| [#617](https://github.com/Drewlized/Godview/actions/runs/52537121233) | `dc56bea3b7a72d1ca8c674c55659e5542f5b4731` | passed | 278/278 | Paint assertion failed | Paint assertion failed | 121 passed | 18150393440 / `53b3418ecc9e01b3b608c4e2efcabee67d54b6fa4014717145e23f0581b87f86` |
+| [#618](https://github.com/Drewlized/Godview/actions/runs/52537630938) | `166744f138f2bcfb3a3b71d1ba8dd298f1a98a57` | passed | 278/278 | Paint assertion failed | Paint assertion failed | 121 passed | 18149854539 / `fa1cc46bbf11dcca9651d6c4d9b05468e02b8c0e6bad90939a964549bbd2825f` |
+
+#617 validates the canonical push-only workflow. #618 validates the per-record writer metric instrumentation and admission-waiter bound. Both retain the same three-way Paint distinction and the overall workflow remains failed by the unmodified offline Paint assertion.
+
+#617 raw synchronous measurements: lifecycle p50/p95/p99 0.0058/0.0081/0.0094 ms (5,120 samples); journal append pair 12.7327/23.0731/26.1894 ms (64 samples); 43,792,432 allocated bytes; GC 3/1/0; compaction 26.1112 ms; replay 3.1051 ms; snapshot save/load totals 561.4839/6.7518 ms; compaction remained 76,122 → 76,672 bytes (-550 reclaimed).
+
+#618 raw synchronous measurements: lifecycle p50/p95/p99 0.0114/0.0258/0.0356 ms (5,120 samples); journal append pair 7.8937/12.3863/29.6650 ms (64 samples); 43,792,432 allocated bytes; GC 3/1/0; compaction 17.8094 ms; replay 3.0266 ms; snapshot save/load totals 423.6060/11.7299 ms; compaction remained 76,122 → 76,672 bytes (-550 reclaimed). These are noisy hosted-runner samples, not a controlled optimization result. The async writer still needs its dedicated comparison benchmark.
