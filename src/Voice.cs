@@ -269,12 +269,15 @@ public sealed class Voice : IDisposable
         if(Language!="en" || WhisperModel!="default")return await Whisper(data,ct);
         try{
             var full=await Task.Run(()=>FinalSpeech(data,ct),ct);
-            if(Regex.IsMatch(full,@"(?i)^(?:stob|stopper|stopp|stop)[.!?]*$"))return "Stop.";
+            if(Regex.IsMatch(full,@"(?i)^stop[.!?]*$"))return "Stop.";
             if(Regex.IsMatch(full,@"(?i)^[a-z]{2,7}[.!?]*$") && !Regex.IsMatch(full,@"(?i)^(hi|hello|hey|cancel|quiet|wait|mute|unmute|pause|play|yes|no)[.!?]*$")){
                 // Never retry a failed close verification as an unchecked fallback.
                 try{
                     var second=await Whisper(data,ct);
                     ct.ThrowIfCancellationRequested();
+                    // A near-match is not a stop command unless independently corroborated.
+                    if(Regex.IsMatch(full,@"(?i)^(?:stob|stopper|stopp)[.!?]*$"))
+                        return Regex.IsMatch(second,@"(?i)^stop[.!?]*$") ? "Stop." : full;
                     return ResolveControl(full,second);
                 }catch(Exception)when(BareClose(full) && !ct.IsCancellationRequested){return "";}
             }
