@@ -108,7 +108,6 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     except (TypeError, ValueError, OverflowError):
         failures.append("NON_CANONICAL_EVIDENCE")
     ids, seqs = [], []
-    previous_event_time = None
     for event in events:
         if not isinstance(event, dict):
             failures.append("INVALID_INDEPENDENT_EVENT")
@@ -118,16 +117,14 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("INVALID_EVENT_KIND_OR_SOURCE")
         if event.get("run_id") != run_id or event.get("session_id") != session_id:
             failures.append("CROSS_RUN_OR_SESSION_EVENT")
-        if event.get("source") not in _REQUIRED_SOURCES:
+        source_name = event.get("source")
+        if not isinstance(source_name, str) or source_name not in _REQUIRED_SOURCES:
             failures.append("UNTRUSTED_EVENT_SOURCE")
         at = event.get("at")
         if not valid_window or not _finite_number(at) or not started <= at <= quiet_until:
             failures.append("EVENT_OUTSIDE_ATTESTED_WINDOW")
         else:
-            if previous_event_time is not None and at < previous_event_time:
-                failures.append("INDEPENDENT_EVENT_TIME_REGRESSION")
-            previous_event_time = at
-            if at > finished and event.get("kind") in _ACTIONS:
+            if at > finished and isinstance(event.get("kind"), str) and event.get("kind") in _ACTIONS:
                 failures.append("LATE_ACTION_AFTER_COMPLETION")
         kind, source_name = event.get("kind"), event.get("source")
         if isinstance(kind, str) and kind in _ACTIONS and isinstance(source_name, str) and kind not in _SOURCE_KINDS.get(source_name, set()):
@@ -156,11 +153,13 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                 or not _finite_number(cstart) or not _finite_number(cend)
                 or cstart > started or cend < quiet_until):
             failures.append("INCOMPLETE_SOURCE_COVERAGE:" + required)
-        if coverage.get("gap_count") != 0:
+        gap_count = coverage.get("gap_count")
+        if not isinstance(gap_count, int) or isinstance(gap_count, bool) or gap_count != 0:
             failures.append("SOURCE_GAP:" + required)
-    for event in events:
-        if not isinstance(event, dict):
-            continue
+    ordered_records = sorted((event for event in events if isinstance(event, dict)),
+                             key=lambda event: event.get("seq") if isinstance(event.get("seq"), int) and not isinstance(event.get("seq"), bool) else 10**18)
+    prior_at = None
+    for event in ordered_records:
         source_name = event.get("source")
         coverage = source_by_name.get(source_name) if isinstance(source_name, str) else None
         at = event.get("at")
@@ -169,6 +168,10 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                 or not _finite_number(coverage.get("end"))
                 or not coverage["start"] <= at <= coverage["end"]):
             failures.append("EVENT_OUTSIDE_SOURCE_INTERVAL")
+        if _finite_number(at):
+            if prior_at is not None and at < prior_at:
+                failures.append("INDEPENDENT_EVENT_TIME_REGRESSION")
+            prior_at = at
     actions = sorted((e for e in events if isinstance(e, dict) and isinstance(e.get("kind"), str) and e.get("kind") in _ACTIONS),
                      key=lambda e: e.get("seq", 10**18))
     effects = []
