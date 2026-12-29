@@ -1232,6 +1232,52 @@ Check(blockedTaskStarted && taskProviderReadEntered && cancellationRevokedBefore
     blockedTaskGrant == null && blockedTaskCancelled,
     "task cancellation revokes authorization before waiting for a blocked publication lock");
 
+string correctionPath = Path.Combine(Path.GetTempPath(),
+    "godview-p1-05-blocked-speech-correction-" + Guid.NewGuid().ToString("N") + ".jsonl");
+object correctionJournal = New("OrchestrationJournal", correctionPath);
+BlockingAuthorizationVerifierProxy.Reset();
+object correctionVerifier = DispatchProxy.Create(
+    T("IOrchestrationAuthorizationVerifier"), typeof(BlockingAuthorizationVerifierProxy));
+object correctionTask = New("ConversationOrchestrator", "Blocked speech correction", 128,
+    correctionJournal, "task-blocked-correction", 1L, null, correctionVerifier);
+Call(correctionTask, "AddPlan", Plan(Spec("correction-action", "Browser", [], "correction-key")));
+object?[] correctionStart = ["correction-action", 1L, null];
+bool correctionStarted = (bool)Call(correctionTask, "TryStart", correctionStart);
+object correctionStamp = AuthorizationStamp("stamp-blocked-correction",
+    authorizationGeneration: (long)Prop(correctionTask, "NextAuthorizationGeneration")!);
+Task<object?> correctionPublication = Task.Run(() => CallRaw(correctionTask,
+    "PublishDispatchAdmission", "correction-action", correctionStamp,
+    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+bool correctionProviderReadEntered = BlockingAuthorizationVerifierProxy.WaitUntilEntered(TimeSpan.FromSeconds(5));
+long correctionGenerationBefore = (long)Prop(correctionTask, "NextAuthorizationGeneration")!;
+Task<bool> speechCorrection = Task.Run(() => (bool)Call(correctionTask,
+    "Revise", "Actually do the corrected request instead."));
+bool speechCorrectionRevokedBeforeLock = SpinWait.SpinUntil(
+    () => (long)Prop(correctionTask, "NextAuthorizationGeneration")! > correctionGenerationBefore,
+    TimeSpan.FromSeconds(2));
+BlockingAuthorizationVerifierProxy.Release();
+object? correctionGrant = null;
+bool correctionApplied = false;
+try
+{
+    correctionGrant = await correctionPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    correctionApplied = await speechCorrection.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+}
+finally
+{
+    BlockingAuthorizationVerifierProxy.Release();
+    await correctionPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    await speechCorrection.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+}
+Check(correctionStarted && correctionProviderReadEntered && speechCorrectionRevokedBeforeLock &&
+    correctionGrant == null && correctionApplied,
+    "speech correction revokes a blocked publication before waiting for the task-state lock");
+Call(correctionJournal, "Dispose");
+foreach (string file in new[] { correctionPath, correctionPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
+
+
 string blockedEffectPath = Path.Combine(Path.GetTempPath(),
     "godview-p1-05-blocked-possible-effect-" + Guid.NewGuid().ToString("N") + ".jsonl");
 using var possibleEffectFlushEntered = new ManualResetEventSlim(false);
