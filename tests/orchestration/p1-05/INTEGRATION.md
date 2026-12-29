@@ -401,3 +401,8 @@ The current harness now includes a bounded blocked-verifier race through the tas
 ### Revocation during possible-effect durability
 
 The task owner rechecks the independent immutable authorization generation after the possible-effect journal append has returned from `Flush(true)` and before publishing the receipt to W05. If revocation wins during storage latency, the conservative journal fence remains unresolved, but the adapter receives no usable receipt and cannot reach its final consume/native-entry boundary. This avoids treating a valid durable record as proof that authorization is still current. A deterministic `after-durable-flush:possible-effect` barrier exercises cancellation while the flush is blocked.
+
+
+### Task-state mutation/publication barrier
+
+All task-state mutators enter a short authorization mutation barrier before acquiring the orchestrator lock and leave it immediately after acquiring that lock. This closes the race where a new grant could be published after a pre-lock invalidation but before the state mutation. Publication checks the barrier both before and after the external verifier and again after its CAS; one-use consumption also fails closed while a mutation is active. This is only a managed admission fence: it does not make native OS entry atomic with cancellation. Explicit monitor/authority revocation remains a direct lock-free invalidation and does not wait for the task lock or journal I/O.

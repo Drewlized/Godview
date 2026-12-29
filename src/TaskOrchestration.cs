@@ -188,9 +188,10 @@ internal sealed class ConversationOrchestrator
 
     internal void AddPlan(IEnumerable<OrchestrationActionSpec> plan)
     {
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             // Plan reconstruction is read-only preparation. Permit rebuilding a
             // candidate plan against a stale snapshot even when the journal has
             // advanced; TryStart remains fenced by HasDurablePlanVersion until
@@ -248,9 +249,10 @@ internal sealed class ConversationOrchestrator
     internal bool RequireUserApproval(string actionId, string operation, string targetIdentity,
         string parameterSha256, long contextRevision, string reason = "Explicit user approval required.")
     {
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             if (!HasDurablePlanVersion() ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) || running.Count != 0 ||
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
@@ -273,9 +275,10 @@ internal sealed class ConversationOrchestrator
 
     internal bool ApprovePendingAction(OrchestrationApprovalGrant grant, long currentContextRevision)
     {
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             bool trustedApproval;
             try { trustedApproval = grant != null && approvalVerifier != null && approvalVerifier.Verify(grant); }
             catch { return false; }
@@ -302,9 +305,10 @@ internal sealed class ConversationOrchestrator
 
     internal bool TryStart(string actionId, long expectedVersion, long currentContextRevision, out CancellationToken token)
     {
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             token = new CancellationToken(true);
             string? lifecycle = journal?.LatestTaskLifecycleState(TaskId);
             if (Status != OrchestrationTaskStatus.Active || expectedVersion != PlanVersion ||
@@ -503,9 +507,10 @@ internal sealed class ConversationOrchestrator
     {
         if (string.IsNullOrWhiteSpace(attemptId) || attemptId.Length > 64 || evidenceClaim == null)
             return false;
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             if (journal == null || PlanVersion == long.MaxValue || expectedVersion != PlanVersion ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
@@ -548,9 +553,10 @@ internal sealed class ConversationOrchestrator
             result.Evidence?.Length > 4096 || string.IsNullOrWhiteSpace(result.IdempotencyKey) ||
             result.IdempotencyKey.Length > 256 || (result.Success && string.IsNullOrWhiteSpace(result.Evidence)))
             return false;
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             if (!HasDurablePlanVersion() || result.PlanVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(result.ActionId) || !actions.TryGetValue(result.ActionId, out var spec) ||
                 !running.TryGetValue(result.ActionId, out var cts) || cts.IsCancellationRequested ||
@@ -642,9 +648,10 @@ internal sealed class ConversationOrchestrator
     internal bool Revise(string instruction)
     {
         if (string.IsNullOrWhiteSpace(instruction) || instruction.Length > MaxInstructionLength) return false;
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             if (!HasDurablePlanVersion() ||
                 Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed ||
                 journal?.TaskTerminalCheckpoint(TaskId) != null)
@@ -676,9 +683,10 @@ internal sealed class ConversationOrchestrator
     internal bool CancelAction(string actionId, long expectedVersion, string attemptId,
         string reason = "User cancelled the current action.")
     {
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             if (!HasDurablePlanVersion() || expectedVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(actionId) || !running.TryGetValue(actionId, out var cts) ||
                 !attemptIds.TryGetValue(actionId, out string? currentAttempt) ||
@@ -699,9 +707,10 @@ internal sealed class ConversationOrchestrator
 
     internal bool Pause()
     {
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             if (Status != OrchestrationTaskStatus.Active || !HasDurablePlanVersion() ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Paused", "user-paused"))
                 return false;
@@ -739,9 +748,10 @@ internal sealed class ConversationOrchestrator
 
     internal bool YieldToUser(string reason = "User took control.")
     {
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !HasDurablePlanVersion() ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Interrupted", "user-takeover:" + reason))
@@ -763,9 +773,10 @@ internal sealed class ConversationOrchestrator
     {
         // Revoke native admission before waiting for the task lock or durable
         // terminal checkpoint. The OS call itself cannot be made atomic here.
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed ||
                 journal?.TaskTerminalCheckpoint(TaskId) != null)
                 return false;
@@ -789,9 +800,10 @@ internal sealed class ConversationOrchestrator
         OrchestrationEvidenceClaim freshClaim, string summary = "Restored after independent readback")
     {
         if (freshClaim == null || string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             var durableTerminal = journal?.TaskTerminalCheckpoint(TaskId);
             if (journal == null || !HasDurablePlanVersion() ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
@@ -864,9 +876,10 @@ internal sealed class ConversationOrchestrator
     internal bool RestoreSnapshot(OrchestrationTaskSnapshot snapshot,
         IReadOnlyDictionary<string, OrchestrationEvidenceClaim> freshEvidence)
     {
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             if (snapshot == null || freshEvidence == null || Status != OrchestrationTaskStatus.Active ||
                 running.Count != 0 || receipts.Count != 0 || snapshot.SchemaVersion != 1 || snapshot.TaskId != TaskId ||
                 snapshot.PlanVersion != PlanVersion || snapshot.InstructionSha256 != Digest(Instruction) ||
@@ -1089,9 +1102,10 @@ internal sealed class ConversationOrchestrator
     internal bool ReconcileBlockedAsNotExecuted(string actionId, OrchestrationEvidenceClaim evidenceClaim)
     {
         if (evidenceClaim == null) return false;
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             bool isCurrent = currentPlan.Contains(actionId);
             if (journal == null || !HasDurablePlanVersion() || journal.TaskTerminalCheckpoint(TaskId) != null ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
@@ -1132,9 +1146,10 @@ internal sealed class ConversationOrchestrator
     internal bool ReconcileBlockedAsVerified(string actionId, OrchestrationEvidenceClaim evidenceClaim, string summary)
     {
         if (evidenceClaim == null || string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
-        dispatchAdmission?.Invalidate();
+        dispatchAdmission?.BeginMutation();
         lock (gate)
         {
+            dispatchAdmission?.EndMutation();
             bool isCurrent = currentPlan.Contains(actionId);
             if (journal == null || !HasDurablePlanVersion() || journal.TaskTerminalCheckpoint(TaskId) != null ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||

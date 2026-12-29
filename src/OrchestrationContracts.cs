@@ -644,6 +644,7 @@ internal sealed class OrchestrationDispatchAdmissionGate
 
     readonly IOrchestrationAuthorizationVerifier verifier;
     AdmissionState current;
+    int mutationCount;
 
     internal OrchestrationDispatchAdmissionGate(IOrchestrationAuthorizationVerifier verifier)
         : this(verifier, 0) { }
@@ -658,13 +659,32 @@ internal sealed class OrchestrationDispatchAdmissionGate
 
     internal bool HasCurrent => Volatile.Read(ref current).Attempt != null;
 
+    // Mutations reserve a short publication barrier before acquiring the task lock.
+    // This prevents a fresh grant from being published in the gap between revocation
+    // and a task-state change, while allowing revocation to win during a blocked
+    // verifier or journal flush.
+    internal void BeginMutation()
+    {
+        Interlocked.Increment(ref mutationCount);
+        Invalidate();
+    }
+
+    internal void EndMutation()
+    {
+        if (Interlocked.Decrement(ref mutationCount) < 0)
+        {
+            Interlocked.Increment(ref mutationCount);
+            throw new InvalidOperationException("Authorization mutation barrier underflow.");
+        }
+    }
+
     // A read-only, callback-free check used before writing the conservative
     // possible-effect fence. It is advisory: final native admission still
     // requires TryConsume after the adapter's last provider/target read.
     internal bool IsCurrent(OrchestrationAttemptIdentity attempt,
         OrchestrationAuthorizationStamp stamp)
     {
-        if (attempt == null || stamp == null) return false;
+        if (attempt == null || stamp == null || Volatile.Read(ref mutationCount) != 0) return false;
         AdmissionState observed = Volatile.Read(ref current);
         return ReferenceEquals(observed.Attempt, attempt) &&
             ReferenceEquals(observed.Stamp, stamp) &&
@@ -684,20 +704,31 @@ internal sealed class OrchestrationDispatchAdmissionGate
         OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
     {
         if (attempt == null || !attempt.IsValid || stamp == null ||
-            !stamp.IsCurrent(nowUtcMilliseconds))
+            !stamp.IsCurrent(nowUtcMilliseconds) || Volatile.Read(ref mutationCount) != 0)
             return false;
         bool verified;
         try { verified = verifier.Verify(stamp); }
         catch { return false; }
-        if (!verified) return false;
+        if (!verified || Volatile.Read(ref mutationCount) != 0) return false;
 
         AdmissionState observed = Volatile.Read(ref current);
-        if (observed.Attempt != null || stamp.AuthorizationGeneration <= observed.Generation)
+        if (Volatile.Read(ref mutationCount) != 0 || observed.Attempt != null ||
+            stamp.AuthorizationGeneration <= observed.Generation)
             return false;
         var replacement = new AdmissionState(stamp.AuthorizationGeneration, attempt, stamp);
         // A concurrent revocation or issuance wins this CAS. Never retry publication
         // with the same stamp after losing the race.
-        return ReferenceEquals(Interlocked.CompareExchange(ref current, replacement, observed), observed);
+        if (!ReferenceEquals(Interlocked.CompareExchange(ref current, replacement, observed), observed))
+            return false;
+        // Close the narrow race where a mutation begins after the pre-CAS check.
+        // The mutation's invalidation normally wins the state CAS; this post-check
+        // also fails closed at generation exhaustion.
+        if (Volatile.Read(ref mutationCount) != 0)
+        {
+            _ = Invalidate(attempt, stamp);
+            return false;
+        }
+        return true;
     }
 
     internal bool Invalidate(OrchestrationAttemptIdentity? expectedAttempt = null,
@@ -721,12 +752,15 @@ internal sealed class OrchestrationDispatchAdmissionGate
     internal bool TryConsume(OrchestrationAttemptIdentity attempt,
         OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
     {
+        if (Volatile.Read(ref mutationCount) != 0) return false;
         AdmissionState observed = Volatile.Read(ref current);
         if (observed.Attempt == null || !ReferenceEquals(observed.Attempt, attempt) ||
-            !ReferenceEquals(observed.Stamp, stamp) || !stamp.IsCurrent(nowUtcMilliseconds))
+            !ReferenceEquals(observed.Stamp, stamp) || !stamp.IsCurrent(nowUtcMilliseconds) ||
+            Volatile.Read(ref mutationCount) != 0)
             return false;
         if (Interlocked.CompareExchange(ref observed.Consumed, 1, 0) != 0)
             return false;
-        return ReferenceEquals(Volatile.Read(ref current), observed);
+        return Volatile.Read(ref mutationCount) == 0 &&
+            ReferenceEquals(Volatile.Read(ref current), observed);
     }
 }
