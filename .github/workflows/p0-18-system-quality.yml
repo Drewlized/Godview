@@ -321,13 +321,16 @@ jobs:
       - name: Verify delayed UIA provider in isolated disposable account
         shell: pwsh
         run: pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
-      - name: Verify native scroll with counterbalanced baseline/candidate order
+      - name: Verify native scroll baseline-first in disposable session
         shell: pwsh
         run: |
-          pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands 100 -ComparisonOrder baseline-first
-          if ($LASTEXITCODE) { throw 'Baseline-first NativeScroll comparison failed.' }
-          pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands 100 -ComparisonOrder candidate-first
-          if ($LASTEXITCODE) { throw 'Candidate-first NativeScroll comparison failed.' }
+          & pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession:$true -SustainedCommands 100 -ComparisonOrder baseline-first
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline-first NativeScroll comparison failed.' }
+      - name: Verify native scroll candidate-first in disposable session
+        shell: pwsh
+        run: |
+          & pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession:$true -SustainedCommands 100 -ComparisonOrder candidate-first
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate-first NativeScroll comparison failed.' }
       - name: Remove build trees while retaining regression logs
         shell: pwsh
         run: |
