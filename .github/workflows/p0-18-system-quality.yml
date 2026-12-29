@@ -65,6 +65,12 @@ jobs:
       - name: Verify Windows Job Object descendant cleanup
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.job_object_smoke
+      - name: Checkout Worker 01 reviewed commit for isolated contract regression
+        uses: actions/checkout@v4
+        with:
+          ref: 168d211c4d6ef05d238b2de750c11bb9a58ab88a
+          path: worker01
+          persist-credentials: false
       - name: Publish Windows x64 Release
         id: publish
         shell: pwsh
@@ -78,14 +84,9 @@ jobs:
           New-Item -ItemType Directory -Path $stage | Out-Null
           Copy-Item -Recurse src (Join-Path $stage 'src')
           New-Item -ItemType Directory -Path (Join-Path $stage 'tests') | Out-Null
-          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 (Join-Path $stage 'tests')
-          $apps = Join-Path $stage 'src/Apps.cs'
-          $code = Get-Content -Raw -LiteralPath $apps
-          $needle = 'new(() => Task.Run(Discover));'
-          if (!$code.Contains($needle)) { throw 'Synthetic Paint fixture seam changed; inspect Apps.cs before updating this isolated test.' }
-          $code = $code.Replace($needle,'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));')
-          Set-Content -LiteralPath $apps -Value $code -Encoding utf8
-          Write-Host 'Synthetic Paint catalog entry added only to runner-temp source copy.'
+          Copy-Item worker01/src/VisualCards.cs,worker01/src/PageLinks.cs -Destination (Join-Path $stage 'src')
+          Copy-Item worker01/tests/Offline.ps1,worker01/tests/PrivateDesktop.ps1,worker01/tests/PrintedDurationChecks.cs (Join-Path $stage 'tests')
+          Write-Host 'Pinned Worker 01 source and offline contract tests copied only into runner-temp stage.'
           pwsh -NoProfile -File (Join-Path $stage 'tests/Offline.ps1')
           if ($LASTEXITCODE) { throw 'Isolated offline suite failed' }
       - uses: actions/upload-artifact@v4

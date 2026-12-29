@@ -1,32 +1,32 @@
 # P0-18 persistent engineering backlog
 
-| Priority | Work item | Owner interface | State | Exit evidence |
-|---|---|---|---|---|
-| P0 | Publish harness and dedicated CI | Worker 04 | DONE-PUBLISHED | PR #11; exact head SHA recorded on PR |
-| P0 | Harden verifier against false passes | Worker 04 | DONE-COMPONENT-LOCAL | 23 adversarial verifier tests; run-boundary audit required |
-| P0 | Deterministic fault injection | Worker 04 | DONE-SIMULATED | 6 seeded tests; OS faults are signals only |
-| P0 | Multi-app checkpoint simulation | Worker 04 / all | DONE-SIMULATED | 4 localhost/temp-file workflows; not native Windows UIA |
-| P0 | Executable production-path scenarios | Worker 04 | BLOCKED-ENVIRONMENT | 4 definitions; 0 production-path verified |
-| P0 | Real model usability | Worker 04 / coordinator | IMPLEMENTED-BOUNDED-PROBE-NOT-RUN | Actual UIA read-only page-grounding probe; isolated runner and approved model required |
-| P0 | Dedicated runner safety | Worker 04 / coordinator | BLOCKED-VERIFICATION | Manual workflow_dispatch only; runner inventory/isolation still unverified |
-| P1 | Worker 01 visual freshness/coordinate regression | Worker 01 adapter | SPECIFIED | Stale frame, generation fencing, negative origins, mixed DPI, OCR ambiguity, occlusion and dispatch-time invalidation |
-| P1 | Worker 02 audio/conversation regression | Worker 02 adapter | SPECIFIED | Synthetic PCM/packet clock tests; no physical microphone |
-| P1 | Worker 03 journal/recovery regression | Worker 03 adapter | SPECIFIED | Write-ahead journal, plan version, idempotency, restart and reconciliation |
-| P1 | Worker 05 native scroll regression | Worker 05 adapter | SPECIFIED | Nested owner, axis, focus, takeover, lease and settlement |
-| P1 | Worker 06 model/resource soak | Worker 06 adapter | SPECIFIED | Missing/corrupt assets, cancellation, memory/handle/thread growth and actual inference latency |
-| P1 | Native Windows multi-app checkpoints | Worker 04 / coordinator | BLOCKED-ADAPTER | Disposable VM + per-process file-state verifier |
-| P1 | Cold/warm and long-duration performance | Worker 04 / Worker 06 | NOT-MEASURED | n>=20 per condition, environment metadata, median/p95/p99 and resource growth |
+| Priority | Work item | State | Exit evidence |
+|---|---|---|---|
+| P0 | Independent verifier: desktop/process/window identity, authenticated receipt, replay guard, late actions, external effects and abstention | COMPONENT-IMPLEMENTED; native collector NOT WIRED | 21 evidence tests; collector key must be external; desktop/process/browser coverage attested |
+| P0 | Runner model usability probe | INVOKED-BEFORE-SCENARIOS; CI RETEST PENDING | Fresh heading answer, unchanged URL, zero fixture actions |
+| P0 | Runner process-tree containment | IMPLEMENTED; Windows Job Object smoke PENDING | Suspended CreateProcess, assign to kill-on-close Job Object, then resume |
+| P0 | Crash-resistant evidence | IMPLEMENTED; component CI RETEST PENDING | fsync + atomic replace; stale RUNNING manifests marked for review |
+| P0 | Executable production path | BLOCKED-ENVIRONMENT | Four definitions; 0 production-path verified |
+| P1 | Worker 01 independent regression | PINNED WINDOWS TEST ADAPTER ADDED | Exact PR #1 head tests run in disposable staging copy; no shared worker file edits |
+| P1 | Worker 02 packet/capture regression | REVIEWED; TEST BUILD BLOCKER REPORTED | Frozen synthetic corpus locked by artifact and manifest SHA; independent held-out cases pending |
+| P1 | Worker 03 durable orchestration / Paint differential | REVIEWED; CI CANCELLED | Matched baseline/candidate Windows runner comparison pending |
+| P1 | Worker 05 native navigation and scroll | REVIEWED; CI QUEUED | Native WPF/UIA and duplicate-tab/redirect/provider-stall cases pending |
+| P1 | Worker 06 whole-system performance | COMPONENT METRICS ONLY | Concurrent capture/OCR/ASR/inference/reasoning/native/playback run, n>=20 per condition, p50/p95/p99 |
+| P1 | Whole-desktop independent collector | CONTRACT ONLY | ETW process lifecycle + UIA focus/structure + low-level input capture in disposable session; source completeness attestation |
+| P1 | Native multi-app checkpoints | BLOCKED-ADAPTER | Disposable Windows VM + per-process independent state verifier |
 
-## Confirmed harness defects and corrections
+## Confirmed failures and corrections
 
-1. Initial Windows offline run lacked a Paint catalog entry; corrected using a temporary staged source copy only. Subsequent Windows Release/offline CI passed.
-2. Component dependency pin 6.183.0 was unavailable in the Actions package index; corrected to 6.179.0 and CI #28 property tests passed.
-3. The original first-action verifier lacked run-boundary evidence and could accept a pre-existing final URL or incomplete/stale event ledger. Hardened with per-run nonce, browser audit receipt, exact URL transition, complete sequence/count checks and timestamp validation. This was a quality-harness false-pass risk, not a confirmed Godview product defect.
+1. P0-18 component syntax regression: initial independent-evidence tests had a literal escaped newline before a method definition. CI run #45 failed with SyntaxError. Corrected in commit 6dafd03972b794494af0181dd937d14e047bab58; latest retest is pending.
+2. Worker 02 probe compile failure: at 3619b37c9bcb8ef4f3216963fa4d5831d853ec9e, Program.cs fails CS0136 due local names cancelled and total. Same declarations remain in latest inspected head 1f0f10fa7ab57751e95403818c8e5de321fab447. Reported on PR #4; Worker 02 owns correction. This is a test-project build blocker, not a confirmed product runtime defect.
+3. P0-18 runner readiness bug: static inspection found readiness used in result metadata without invoking probe_model. Corrected by invoking the bounded no-action probe before scenario execution; component retest pending.
+4. Windows Job Object containment: suspended launch and kill-on-close containment added; hosted Windows smoke test is pending.
 
-## Evidence status
+## Current P0-18 CI evidence
 
-- CI #28 on previous P0-18 head `641098205f87e24956f707ad40a2fddbcee9e917`: component, Windows Release/offline and Chromium fixture jobs succeeded; production-path job skipped. https://github.com/Drewlized/Godview/actions/runs/52508212797
-- New verifier/fault/multi-app/replay changes require fresh CI. Local deterministic selftest: 40 passed; localhost fixture smoke: 1 passed; compileall passed. Local Hypothesis package and Chromium browser binary are unavailable; do not claim those local checks passed.
-- No production-path UIA, native Windows multi-app, microphone, GPU/inference performance, or overnight soak run has executed.
-- GPU/VRAM unavailable is not zero.
-- Confirmed production defects against Workers 01/02/03/05/06: none. Keep suspected interface gaps separate from confirmed defects.
+- Run #42 on coordinator head ea44db2910e05182a67b23d5bf3a594add4c7d59: component, Windows Release/offline and Chromium fixture all passed; production path skipped.
+- Run #45 on 30a039ef7bef647cc0de266ba9f8bc3c07b805aa: component failed on the syntax regression above; Windows Release and Chromium fixture passed; production path skipped.
+- Runs #46 and later contain subsequent fixes and are queued/pending; do not claim pass until job logs complete.
+- Worker 02 frozen artifact: run 52517046873, artifact 18142683189, 192 synthetic WAVs, archive SHA-256 490743d3a7b2bd36e226d0e73025b61a1ea76857e82bb6fec7776b60f901f3c4, manifest SHA-256 645f1c15780ebb8950b27cb8e67d3ec9c6fa7213d27844bb08dacd2e89c2cf91. Exact source JSON remains unchanged.
+- No production-path UIA, native multi-app, microphone, real inference/GPU performance, or overnight soak run has executed.
+- No production source or other worker reservation files have been changed.
