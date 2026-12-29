@@ -81,7 +81,9 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_repeated_action_after_cancellation_fails(self):
   e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"cancel","event_role":"cancellation","action_id":"action-1","at":10.9})
   e["events"].append({"seq":6,"event_id":"ie-6","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-2","action_id":"action-1","at":11.0})
-  self.reseal(e);self.assertIn("DISPATCH_AFTER_CANCELLATION",self.verify(e)["failure_codes"])
+  e["events"].append({"seq":7,"event_id":"ie-7","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"logical_action","event_role":"logical_action","action_id":"action-1","at":11.0})
+  self.reseal(e);codes=self.verify(e)["failure_codes"]
+  self.assertIn("DISPATCH_AFTER_CANCELLATION",codes);self.assertIn("ACTION_AFTER_CANCELLATION",codes)
  def test_delayed_action_after_final_receipt_fails(self):
   e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":11.5})
   self.reseal(e);self.assertIn("LATE_ACTION_AFTER_COMPLETION",self.verify(e)["failure_codes"])
