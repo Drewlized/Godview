@@ -19,7 +19,8 @@
         "src/Preferences.cs",
         "src/Popup.xaml"
       ],
-      "ui_reservation": "Neither UI entry file appears in PR #4 or other currently open PR changed-file reservations; coordinator must assign/confirm owner."
+      "ui_reservation": "Neither UI entry file appears in PR #4 or other currently open PR changed-file reservations; coordinator must assign/confirm owner.",
+      "ci_boundary": "W02 run #107 microphone job passed but only ran offline tests, compiled a WASAPI probe with no recording, and tested a frame ring without recording; it is not actual microphone capture/UI acceptance."
     },
     "voice_synthesis": {
       "backend_path": "src/Voice.cs",
@@ -28,7 +29,8 @@
         "src/Preferences.cs",
         "src/Popup.xaml"
       ],
-      "ui_reservation": "Not in PR #4 or other currently open PR changed-file reservations; do not assume W02 owns UI/persistence."
+      "ui_reservation": "Not in PR #4 or other currently open PR changed-file reservations; do not assume W02 owns UI/persistence.",
+      "ci_boundary": "W02 run #107 speech/scorer jobs passed but no actual installed-app voice-selection-to-synthesis acceptance was demonstrated; Parakeet benchmark remained in progress at retrieval."
     }
   },
   "evidence_common": [
