@@ -97,6 +97,7 @@ internal sealed record OrchestrationActionResult(
     string Evidence, string IdempotencyKey)
 {
     internal string AttemptId { get; init; } = "";
+    internal OrchestrationEvidenceClaim? EvidenceClaim { get; init; }
 }
 
 internal sealed record OrchestrationReceipt(
@@ -239,10 +240,9 @@ internal sealed class ConversationOrchestrator
     /// A guard exception or unknown dispatch phase must remain uncertain instead.
     /// </summary>
     internal bool RefuseBeforeDispatch(string actionId, long expectedVersion,
-        string attemptId, string independentEvidence)
+        string attemptId, OrchestrationEvidenceClaim evidenceClaim)
     {
-        if (string.IsNullOrWhiteSpace(attemptId) || attemptId.Length > 64 ||
-            string.IsNullOrWhiteSpace(independentEvidence) || independentEvidence.Length > 4096)
+        if (string.IsNullOrWhiteSpace(attemptId) || attemptId.Length > 64 || evidenceClaim == null)
             return false;
         lock (gate)
         {
@@ -256,8 +256,11 @@ internal sealed class ConversationOrchestrator
                 journal.CurrentIntentSpecSha256(TaskId, actionId, spec.IdempotencyKey) != SpecDigest(spec))
                 return false;
             if (journal.CurrentIntentSpecSha256(TaskId, actionId, spec.IdempotencyKey) != SpecDigest(spec) ||
-                !journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey,
-                    journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey) ?? "", independentEvidence))
+                evidenceClaim.TaskId != TaskId || evidenceClaim.ActionId != actionId ||
+                evidenceClaim.AttemptId != attemptId || evidenceClaim.PlanVersion != expectedVersion ||
+                evidenceClaim.IdempotencyKey != spec.IdempotencyKey || evidenceClaim.SpecSha256 != SpecDigest(spec) ||
+                evidenceClaim.DispatchPhase != "pre-dispatch-guard" ||
+                !journal.ReconcileNotExecuted(evidenceClaim))
                 return false;
             running.Remove(actionId);
             CancelAndDispose(cts);
@@ -300,8 +303,16 @@ internal sealed class ConversationOrchestrator
             try
             {
                 if (journal != null)
-                    journal.RecordVerified(TaskId, PlanVersion, result.ActionId, spec.IdempotencyKey,
-                        result.AttemptId, result.Evidence);
+                {
+                    if (result.EvidenceClaim == null || result.EvidenceClaim.TaskId != TaskId ||
+                        result.EvidenceClaim.ActionId != result.ActionId ||
+                        result.EvidenceClaim.AttemptId != result.AttemptId ||
+                        result.EvidenceClaim.PlanVersion != PlanVersion ||
+                        result.EvidenceClaim.IdempotencyKey != spec.IdempotencyKey ||
+                        result.EvidenceClaim.SpecSha256 != SpecDigest(spec))
+                        throw new InvalidOperationException("A task-, action-, attempt-, version- and spec-bound independent evidence claim is required.");
+                    journal.RecordVerified(result.EvidenceClaim);
+                }
             }
             catch (Exception ex)
             {
@@ -653,9 +664,9 @@ internal sealed class ConversationOrchestrator
         }
     }
 
-    internal bool ReconcileBlockedAsNotExecuted(string actionId, string independentEvidence)
+    internal bool ReconcileBlockedAsNotExecuted(string actionId, OrchestrationEvidenceClaim evidenceClaim)
     {
-        if (string.IsNullOrWhiteSpace(independentEvidence) || independentEvidence.Length > 4096) return false;
+        if (evidenceClaim == null) return false;
         lock (gate)
         {
             if (journal == null || journal.TaskTerminalCheckpoint(TaskId) != null || PlanVersion == long.MaxValue ||
@@ -664,9 +675,12 @@ internal sealed class ConversationOrchestrator
                 statuses[actionId] != OrchestrationActionStatus.Blocked)
                 return false;
             string? blockedAttempt = journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey);
-            if (string.IsNullOrWhiteSpace(blockedAttempt) ||
-                !journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey,
-                    blockedAttempt, independentEvidence))
+            long? intentVersion = journal.CurrentIntentPlanVersion(TaskId, actionId, spec.IdempotencyKey);
+            if (string.IsNullOrWhiteSpace(blockedAttempt) || intentVersion == null ||
+                evidenceClaim.TaskId != TaskId || evidenceClaim.ActionId != actionId ||
+                evidenceClaim.AttemptId != blockedAttempt || evidenceClaim.PlanVersion != intentVersion ||
+                evidenceClaim.IdempotencyKey != spec.IdempotencyKey || evidenceClaim.SpecSha256 != SpecDigest(spec) ||
+                !journal.ReconcileNotExecuted(evidenceClaim))
                 return false;
             // A reconciled retry is a new execution decision. Advance the plan
             // version so late results from the interrupted version stay fenced.
@@ -678,10 +692,9 @@ internal sealed class ConversationOrchestrator
         }
     }
 
-    internal bool ReconcileBlockedAsVerified(string actionId, string freshEvidence, string summary)
+    internal bool ReconcileBlockedAsVerified(string actionId, OrchestrationEvidenceClaim evidenceClaim, string summary)
     {
-        if (string.IsNullOrWhiteSpace(freshEvidence) || freshEvidence.Length > 4096 ||
-            string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
+        if (evidenceClaim == null || string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
             if (journal == null || journal.TaskTerminalCheckpoint(TaskId) != null ||
@@ -691,15 +704,18 @@ internal sealed class ConversationOrchestrator
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 return false;
             string? blockedAttempt = journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey);
+            long? intentVersion = journal.CurrentIntentPlanVersion(TaskId, actionId, spec.IdempotencyKey);
             if (journal.CurrentIntentSpecSha256(TaskId, actionId, spec.IdempotencyKey) != SpecDigest(spec) ||
-                string.IsNullOrWhiteSpace(blockedAttempt) ||
-                !journal.ReconcileVerified(TaskId, actionId, spec.IdempotencyKey,
-                    blockedAttempt, freshEvidence))
+                string.IsNullOrWhiteSpace(blockedAttempt) || intentVersion == null ||
+                evidenceClaim.TaskId != TaskId || evidenceClaim.ActionId != actionId ||
+                evidenceClaim.AttemptId != blockedAttempt || evidenceClaim.PlanVersion != intentVersion ||
+                evidenceClaim.IdempotencyKey != spec.IdempotencyKey || evidenceClaim.SpecSha256 != SpecDigest(spec) ||
+                !journal.ReconcileVerified(evidenceClaim))
                 return false;
             var verifiedAttempt = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
             if (verifiedAttempt == null) return false;
             receipts[actionId] = new OrchestrationReceipt(actionId, PlanVersion, spec.IdempotencyKey,
-                true, summary ?? "Reconciled by fresh independent readback", Digest(freshEvidence), Environment.TickCount64)
+                true, summary, evidenceClaim.EvidenceSha256, Environment.TickCount64)
             { AttemptId = verifiedAttempt.AttemptId };
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("blocked-action-reconciled-verified", actionId);
