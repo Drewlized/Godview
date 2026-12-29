@@ -295,9 +295,7 @@ internal sealed class Brain : IDisposable
             (reported.HasValue?$" · Vulkan free {reported} MiB":"")+
             (budget.HasValue?$" · DXGI headroom {budget} MiB":"")+" at startup";}
         // Weight size excludes KV cache, projector scratch and desktop allocations.
-        var headroom=AdapterBudget.Limit(reported,budget);
-        var weightMiB=(modelPin.TotalBytes+1048575)>>20;
-        bool tight=headroom.HasValue && headroom.Value<weightMiB+3072;
+        bool tight=AdapterBudget.NeedsFit(modelPin.TotalBytes,reported,budget);
         string placement=q4?Qwen4Placement(device,availableMiB):
             device=="none"?"-ngl 0 --no-mmproj-offload":model=="27B" ? "-ngl auto --fit on --fit-target 4096 --no-mmproj-offload --reasoning off -ub 128 -ctk q8_0 -ctv q8_0 -fa on" : tight?"-ngl auto --fit on --fit-target 2048 -ub 128":"-ngl 99 -ub 128";
         string modelFile=modelPin.ModelPath;

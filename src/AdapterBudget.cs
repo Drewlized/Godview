@@ -27,6 +27,15 @@ internal static class AdapterBudget
         }catch(Exception e) when(e is not OutOfMemoryException){return null;}
     }
 
+    // Unknown capacity must not select unconditional GPU offload. Preserve the
+    // smaller-model reserve and include every pinned model and projector byte.
+    internal static bool NeedsFit(long pinnedBytes,int? reported,int? budget)
+    {
+        int? free=Limit(reported,budget);
+        if(free is not >3072 || pinnedBytes<=0)return true;
+        return pinnedBytes>((long)(free.Value-3072)<<20);
+    }
+
     internal static int? Limit(int? reported,int? budget)=>
         reported is int a && budget is int b?Math.Min(a,b):reported??budget;
 }

@@ -141,6 +141,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             await ProbeLevels([0,0],"Received 2 microphone packets");
             await ProbeLevels([float.NaN,.1f],"The microphone returned invalid");
             await ProbeLevels([0,.1f],"verified");
+            const long oneGiB=1L<<30;
+            Assert(AdapterBudget.NeedsFit(oneGiB,null,null) && AdapterBudget.NeedsFit(oneGiB,0,8192),"Unknown or exhausted GPU headroom requires adaptive fit");
+            Assert(AdapterBudget.NeedsFit(oneGiB,8192,4095) && AdapterBudget.NeedsFit(oneGiB,4095,8192),"GPU fitting uses the lower live estimate");
+            Assert(!AdapterBudget.NeedsFit(oneGiB,4096,null) && !AdapterBudget.NeedsFit(oneGiB,null,4096) &&
+                   AdapterBudget.NeedsFit(oneGiB+1,4096,4096),"Pinned weights and projector must fit with the full reserve");
             Assert(Desktop.ContinueOnTab("Go to the other tab and open the second video") is {First.Index:-3,Link.Index:2,Link.Kind:"video"} &&
                 Desktop.ContinueOnTab("Switch tabs and click here")==null,"Only grounded actions can follow a tab change");
             Assert(Desktop.SupportedTitle("The video on this page about Cedar Hill is what I want to watch","Cedar Hill")=="cedar hill" &&
