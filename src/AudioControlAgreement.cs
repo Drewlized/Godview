@@ -16,7 +16,7 @@ internal static class AudioControlAgreement
             .WithNoContext().WithAudioContextSize(1500).WithTemperature(0).WithTemperatureInc(0)
             .WithProbabilities().WithSingleSegment().WithMaxTokensPerSegment(24);
         if(contrast)
-            builder.WithPrompt("mute, unmute, newt, a newt, nude, the mute, do not mute, do not unmute.");
+            builder.WithPrompt("mute, unmute, and mute, newt, a newt, nude, the mute, do not mute, do not unmute.");
         await using var processor=builder.Build();
         string? result=null;
         await foreach(var s in processor.ProcessAsync(audio,ct))
