@@ -51,6 +51,9 @@ class Voice {
 """ + selection + decoder + """
     static async Task Main(string[] args) {
         var v=new Voice{WhisperModel="tiny.en"};
+        using var process=System.Diagnostics.Process.GetCurrentProcess();
+        var cpuStart=process.TotalProcessorTime;
+        long allocations=GC.GetTotalAllocatedBytes(true);
         foreach(var path in args) {
             var bytes=File.ReadAllBytes(path);
             float[] samples=new float[bytes.Length/4];
@@ -59,6 +62,8 @@ class Voice {
             string text=await v.Whisper(samples,default);
             Console.WriteLine($"{path}\\t{timer.ElapsedMilliseconds}\\t{text}");
         }
+        process.Refresh();
+        Console.Error.WriteLine($"Benchmark CPU ms: {(process.TotalProcessorTime-cpuStart).TotalMilliseconds:0}; peak working set bytes: {process.PeakWorkingSet64}; managed allocated bytes: {GC.GetTotalAllocatedBytes(true)-allocations}");
         foreach(var model in v.chosenModels.Values) model.Dispose();
     }
 }
@@ -151,5 +156,6 @@ if __name__ == "__main__":
         cases = generate(root, "--controls" in sys.argv[2:])
         names = sorted(cases, key=lambda n: (n.startswith("noise"), n == "silence.pcm", n))
         run = subprocess.run(["dotnet", "bin/Release/net10.0/Test.dll", *names],
-                             cwd=root, check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+                             cwd=root, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
+        print(run.stderr, end="")
         score(cases, run.stdout.splitlines())
