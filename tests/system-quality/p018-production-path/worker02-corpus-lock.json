@@ -54,6 +54,15 @@
       "X16"
     ],
     "count": 16,
-    "modifies_frozen_source": false
+    "modifies_frozen_source": false,
+    "generated_artifact": {
+      "run_id": 52521947223,
+      "artifact_id": 18144314611,
+      "archive_sha256": "31ab217cac5a8d398ec27b74f03fb49d0304424ae94645e1976e1d333176f51d",
+      "manifest_sha256": "0bb31819b0e2514090c6c52b74a2b260fd94ddac67e7b44b84ecc176692a869c",
+      "source_sha256": "230a61098c5047cefc6311e0379563eb24b3b6ca8a31459399674adf798a2421",
+      "audio_file_count": 192,
+      "provenance": "Synthetic English/Spanish eSpeak; generated separately; evaluation only."
+    }
   }
 }

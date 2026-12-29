@@ -3,15 +3,15 @@
 | Priority | Work item | State | Exit evidence |
 |---|---|---|---|
 | P0 | Independent verifier: desktop/process/window identity, authenticated receipt, replay guard, late actions, external effects and abstention | COMPONENT-IMPLEMENTED; native collector NOT WIRED | 21 evidence tests; collector key must be external; desktop/process/browser coverage attested |
-| P0 | Runner model usability probe | INVOKED-BEFORE-SCENARIOS; CI RETEST PENDING | Fresh heading answer, unchanged URL, zero fixture actions |
-| P0 | Runner process-tree containment | IMPLEMENTED; Windows Job Object smoke PENDING | Suspended CreateProcess, assign to kill-on-close Job Object, then resume |
+| P0 | Runner model usability probe | INVOKED-BEFORE-SCENARIOS; CI #57 PASSED | Fresh heading answer, unchanged URL, zero fixture actions |
+| P0 | Runner process-tree containment | IMPLEMENTED; Windows Job Object smoke PASSED | Suspended CreateProcess, assign to kill-on-close Job Object, then resume |
 | P0 | Crash-resistant evidence | IMPLEMENTED; component CI RETEST PENDING | fsync + atomic replace; stale RUNNING manifests marked for review |
 | P0 | Executable production path | BLOCKED-ENVIRONMENT | Four definitions; 0 production-path verified |
-| P1 | Worker 01 independent regression | PINNED WINDOWS TEST ADAPTER ADDED | Exact PR #1 head tests run in disposable staging copy; no shared worker file edits |
-| P1 | Worker 02 packet/capture regression | REVIEWED; TEST BUILD BLOCKER REPORTED | Frozen synthetic corpus locked by artifact and manifest SHA; independent held-out cases pending |
-| P1 | Worker 03 durable orchestration / Paint differential | REVIEWED; CI CANCELLED | Matched baseline/candidate Windows runner comparison pending |
+| P1 | Worker 01 independent regression | PINNED WINDOWS TEST ADAPTER PASSED — 1,660 checks | Exact PR #1 head tests run in disposable staging copy; no shared worker file edits |
+| P1 | Worker 02 packet/capture regression | REVIEWED; TEST BUILD BLOCKER REPORTED | Frozen synthetic corpus locked and verified 192/192 WAVs; separate 16-case held-out artifact generated (192 WAVs); compile blocker remains |
+| P1 | Worker 03 durable orchestration / Paint differential | REVIEWED; CI CANCELLED | Matched Windows Server 2025 baseline/candidate differential passed; baseline lacks Paint catalog, synthetic candidate passes |
 | P1 | Worker 05 native navigation and scroll | REVIEWED; CI QUEUED | Native WPF/UIA and duplicate-tab/redirect/provider-stall cases pending |
-| P1 | Worker 06 whole-system performance | COMPONENT METRICS ONLY | Concurrent capture/OCR/ASR/inference/reasoning/native/playback run, n>=20 per condition, p50/p95/p99 |
+| P1 | Worker 06 whole-system performance | HARNESS IMPLEMENTED; SYNTHETIC SMOKE PASSED | Concurrent capture/OCR/ASR/inference/reasoning/native/playback run, n>=20 per condition, p50/p95/p99 |
 | P1 | Whole-desktop independent collector | CONTRACT ONLY | ETW process lifecycle + UIA focus/structure + low-level input capture in disposable session; source completeness attestation |
 | P1 | Native multi-app checkpoints | BLOCKED-ADAPTER | Disposable Windows VM + per-process independent state verifier |
 
@@ -30,3 +30,12 @@
 - Worker 02 frozen artifact: run 52517046873, artifact 18142683189, 192 synthetic WAVs, archive SHA-256 490743d3a7b2bd36e226d0e73025b61a1ea76857e82bb6fec7776b60f901f3c4, manifest SHA-256 645f1c15780ebb8950b27cb8e67d3ec9c6fa7213d27844bb08dacd2e89c2cf91. Exact source JSON remains unchanged.
 - No production-path UIA, native multi-app, microphone, real inference/GPU performance, or overnight soak run has executed.
 - No production source or other worker reservation files have been changed.
+
+
+## Latest completed non-production CI
+
+- Run #57 on head a6be5703a798089716a28419072ddbf597c73748: all jobs passed — 63 component tests, Chromium fixture, Windows Release/offline with 1,660 pinned Worker 01 checks and Job Object descendant cleanup, exact frozen Worker 02 corpus verification plus separately generated 16-case/192-WAV held-out set. Production path skipped.
+- Run #58 on head 7876228675f221eb7a590bb10e1ad2e1f9693bf0: all non-production jobs passed, including the first eight-stage performance harness smoke. Production path skipped.
+- Matched Paint differential artifact: run #56 artifact 18145396016; baseline EXPECTED_MISSING_PAINT_CATALOG, candidate PASS with 1,660 checks on Windows Server 2025 / .NET 11.0.101.
+- Corrected Worker 02 held-out artifact: run #57 artifact 18144314611; 16 cases, 192 WAVs; archive SHA-256 31ab217cac5a8d398ec27b74f03fb49d0304424ae94645e1976e1d333176f51d; manifest SHA-256 0bb31819b0e2514090c6c52b74a2b260fd94ddac67e7b44b84ecc176692a869c.
+- Performance harness: eight concurrent stage adapters, counterbalanced baseline/candidate order, at least 20 paired samples per condition outside smoke, process-tree CPU/RSS/thread/handle sampling, GPU/VRAM peaks and p50/p95/p99. Only synthetic harness smoke is available; no Godview whole-system performance measurements.

@@ -721,7 +721,9 @@
     "replay_tests": 1,
     "harness_tests": 3,
     "total_selftest_tests": 63,
-    "independent_evidence_contract_tests": 21
+    "independent_evidence_contract_tests": 21,
+    "windows_offline_checks": 1660,
+    "performance_harness_smoke": "PASSED_RUN_58"
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
@@ -745,5 +747,48 @@
       "HMAC authenticates possession of the trust key; it does not protect against a compromised collector or key theft.",
       "Browser event ledger alone is insufficient to claim whole-desktop completeness."
     ]
+  },
+  "runner_safety": {
+    "windows_job_object_smoke": "PASSED_RUN_58",
+    "model_readiness_probe": "COMPONENT_TESTED",
+    "evidence_publication": "ATOMIC_FSYNC_REPLACE",
+    "crash_recovery": "INTERRUPTED_RUN_REQUIRES_REVIEW",
+    "production_path_verified": 0
+  },
+  "performance_harness": {
+    "required_stages": [
+      "desktop_capture",
+      "ocr",
+      "speech_recognition",
+      "model_inference",
+      "reasoning",
+      "native_execution",
+      "speech_playback",
+      "interruption"
+    ],
+    "counterbalanced_conditions": true,
+    "minimum_paired_samples": 20,
+    "latency_percentiles": [
+      "p50",
+      "p95",
+      "p99"
+    ],
+    "resource_metrics": [
+      "CPU",
+      "RSS",
+      "working_set",
+      "handles",
+      "threads",
+      "GPU utilization",
+      "VRAM",
+      "allocation",
+      "GC",
+      "queue depth",
+      "dropped observations",
+      "resource recovery"
+    ],
+    "adapter_mode": "EXTERNAL_COMMANDS_REQUIRED",
+    "synthetic_smoke_only": true,
+    "whole_system_measurements": 0
   }
 }
