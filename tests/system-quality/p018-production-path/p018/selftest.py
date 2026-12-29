@@ -205,9 +205,28 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();sc=self.scenario()
   sc["acceptance_contract"]["expected_effects"]=[{"effect_type":"navigation","effect_key":[]} ]
   self.assertIn("INVALID_EXPECTED_EFFECT",self.verify(e,sc)["failure_codes"])
- def test_already_satisfied_noop_allows_preexisting_final_state(self):
+ def test_already_satisfied_and_authorized_noop_are_distinct_valid_modes(self):
   e=self.evidence(True);sc=self.scenario(True);sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"expected_effects":[],"allow_preexisting_final_state":True};sc["expected_final_state"]="before"
   result=self.verify(e,sc);self.assertTrue(result["passed"],result["failure_codes"])
+
+  attempt={"task_id":"task-noop","action_id":"action-noop","idempotency_key":"idem-noop","plan_version":3,"attempt_id":"attempt-noop","spec_sha256":"c"*64}
+  e=self.evidence(True)
+  e["events"]=[
+   {"seq":1,"event_id":"noop-pre","run_id":"ind-run","session_id":"desktop-session","source":"process_focus","kind":"state_observation","event_role":"state_observation","observation_phase":"pre","observer_id":"isolated-collector","source_generation":1,"revision":1,"process_start_id":"proc-900-start","window_id":"w1","window_generation":4,"value":"before","at":10.0},
+   {"seq":2,"event_id":"noop-journal","run_id":"ind-run","session_id":"desktop-session","source":"orchestration_journal","kind":"logical_action","event_role":"logical_action","action_id":"action-noop","attempt_identity":attempt,"authorization_stamp_id":"auth-noop","journal_sequence":8,"journal_record_hash":"d"*64,"at":10.7},
+   {"seq":3,"event_id":"noop-post","run_id":"ind-run","session_id":"desktop-session","source":"process_focus","kind":"state_observation","event_role":"state_observation","observation_phase":"post","observer_id":"isolated-collector","source_generation":1,"revision":2,"process_start_id":"proc-900-start","window_id":"w1","window_generation":4,"value":"before","at":11.2}
+  ]
+  e["receipt"]["sources"].append({"name":"orchestration_journal","start":10.0,"end":12.5,"complete":True,"gap_count":0})
+  e["initial_state"]={"value":"before","observed_at":10.0}
+  e["final_state"]={"value":"before","observed_at":11.2}
+  self.reseal(e)
+  sc={"expected_first_action":"authorized_noop","allowed_actions":[],"expected_final_state":"before","minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"],"acceptance_contract":{"mode":"authorized_noop","expected_physical_inputs":0,"expected_logical_actions":1,"expected_dispatch_attempts":0,"expected_external_effects":0,"expected_effects":[],"expected_attempt_identity":attempt,"expected_authorization_stamp_id":"auth-noop"}}
+  result=self.verify(e,sc);self.assertTrue(result["passed"],result["failure_codes"])
+
+  tampered=copy.deepcopy(e);tampered["events"][1]["attempt_identity"]["attempt_id"]="stale-attempt";self.reseal(tampered)
+  self.assertIn("AUTHORIZED_NOOP_ATTEMPT_MISMATCH",self.verify(tampered,sc)["failure_codes"])
+  dispatched=copy.deepcopy(e);dispatched["events"].append({"seq":4,"event_id":"noop-dispatch","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-noop","action_id":"action-noop","at":11.3});self.reseal(dispatched)
+  self.assertIn("EFFECT_DURING_AUTHORIZED_NOOP",self.verify(dispatched,sc)["failure_codes"])
  def test_repeated_action_after_cancellation_fails(self):
   e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"cancel","event_role":"cancellation","action_id":"action-1","at":10.9})
   e["events"].append({"seq":6,"event_id":"ie-6","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-2","action_id":"action-1","at":11.0})
