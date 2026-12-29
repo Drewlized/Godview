@@ -495,6 +495,8 @@ finally
     if (File.Exists(journalPath)) File.Delete(journalPath);
     if (File.Exists(journalPath + ".lock")) File.Delete(journalPath + ".lock");
     if (File.Exists(journalPath + ".truncated")) File.Delete(journalPath + ".truncated");
+    if (File.Exists(journalPath + ".cancelled")) File.Delete(journalPath + ".cancelled");
+    if (File.Exists(journalPath + ".concurrent-reconcile")) File.Delete(journalPath + ".concurrent-reconcile");
 }
 
 string snapshotPath = journalPath + ".snapshot.json";
