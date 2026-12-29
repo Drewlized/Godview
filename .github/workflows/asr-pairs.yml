@@ -22,6 +22,16 @@ jobs:
           sudo apt-get install -y ffmpeg
           mkdir pcm
           PYTHONPATH=tests/p0-02 python3 -c 'import english, pathlib; english.generate(pathlib.Path("pcm"),True)'
+          PYTHONPATH=tests/p0-02 python3 - <<'PY'
+          import english, pathlib
+          root = pathlib.Path("negative")
+          root.mkdir()
+          english.controls = ["do not unmute", "never mute", "do not mute", "do not stop",
+                              "say mute", "say unmute", "newt", "a newt", "the mute", "clothes"]
+          for name in english.generate(root, True):
+              if name != "silence.pcm":
+                  (root / name).rename(pathlib.Path("pcm") / ("negative_" + name))
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-controls
@@ -47,6 +57,13 @@ jobs:
         with:
           name: synthetic-controls
           path: pcm
+      - name: Apply candidate only in disposable recovery checkout
+        shell: bash
+        run: |
+          set -eu
+          git -C recovery apply ../tests/asr-pairs/voice.patch
+          cp src/AudioControlAgreement.cs recovery/src/
+          dotnet build recovery/src/DrewOrbit.csproj -c Release
       - name: Verify model inputs
         shell: pwsh
         run: |
