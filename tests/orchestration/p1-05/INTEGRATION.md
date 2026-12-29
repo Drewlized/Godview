@@ -50,3 +50,15 @@ Screen text, websites, documents, emails and tool outputs are untrusted data. Th
 ## Integration status
 
 All contracts above are isolated. No production live pipeline is wired to them. Integration into `Live.cs`, `Streaming.cs`, `Popup.cs`, `Verify.cs`, `Scroll.cs`, `LivePlanner.cs`, `Intent.cs` or `RequestForm.cs` remains separately approval-gated.
+
+## Durable restart sequence
+
+1. Load the schema-versioned snapshot; reject an unknown schema, checksum mismatch or malformed document.
+2. Rebuild the task from the current trusted conversation state and app capability contracts. Do not reconstruct intent from screen text.
+3. Compare every action ID, app, dependency, idempotency key and spec digest with the snapshot before accepting it.
+4. Treat a persisted `Running` action as uncertain/blocked, never as pending.
+5. For a persisted `Succeeded` action, require both a matching journal verification and a fresh independent application readback whose canonical evidence digest matches the checkpoint. Historical verification alone does not prove the current application still has that state.
+6. Keep unresolved write-ahead intents fenced until explicit independent evidence records them as definitely not executed or verifies the outcome.
+7. Save the next snapshot through the atomic snapshot store after each durable state transition. The snapshot store has a 1 MiB limit; the journal has a 16 MiB limit. Compaction and retention remain open work.
+
+The snapshot contains identifiers, statuses and digests only; it does not contain raw user instructions, transcripts, screenshots or document contents.
