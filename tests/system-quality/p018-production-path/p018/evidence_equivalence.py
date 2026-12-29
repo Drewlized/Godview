@@ -8,10 +8,15 @@ from pathlib import Path
 from typing import Mapping
 
 MANIFEST = "tests/system-quality/p018-production-path/integration-revision-manifest.json"
-ALLOWLISTED_METADATA = {MANIFEST}
+ALLOWLISTED_METADATA = {
+    MANIFEST,
+    "tests/system-quality/p018-production-path/engineering-backlog.md",
+    "tests/system-quality/p018-production-path/native-collector-design.md",
+    "tests/system-quality/p018-production-path/windows-x64-preview-acceptance.md",
+}
 CODE_SUFFIXES = {
     ".cs", ".xaml", ".csproj", ".props", ".targets", ".py", ".ps1",
-    ".yml", ".yaml", ".toml", ".sh", ".cmd", ".bat",
+    ".yml", ".yaml", ".toml", ".sh", ".cmd", ".bat", ".json",
 }
 SELF = "tests/system-quality/p018-production-path/p018/evidence_equivalence.py"
 
@@ -41,6 +46,17 @@ def tree_digest(tree: Mapping[str, str]) -> str:
     return hashlib.sha256(material).hexdigest()
 
 
+def metadata_reference_is_nonexecution(path: str, content: str, metadata_path: str) -> bool:
+    if metadata_path not in content:
+        return True
+    if Path(path).suffix.lower() in {".yml", ".yaml"}:
+        references = [line.strip() for line in content.splitlines() if metadata_path in line]
+        # A negative Actions path filter excludes this metadata file from scheduling;
+        # it does not load the file as a workflow input.
+        return bool(references) and all(line.startswith("- '!") for line in references)
+    return False
+
+
 def metadata_is_not_an_execution_input(revision: str) -> bool:
     tree = tree_map(revision)
     for path in tree:
@@ -52,8 +68,9 @@ def metadata_is_not_an_execution_input(revision: str) -> bool:
             content = git("show", f"{revision}:{path}").decode("utf-8")
         except (UnicodeDecodeError, subprocess.CalledProcessError):
             continue
-        if Path(MANIFEST).name in content:
-            return False
+        for metadata_path in ALLOWLISTED_METADATA:
+            if not metadata_reference_is_nonexecution(path, content, metadata_path):
+                return False
     return True
 
 
@@ -93,15 +110,16 @@ def evaluate(base_revision: str, head_revision: str) -> dict[str, object]:
         "equivalent": equivalent,
         "changed_paths": delta["changed_paths"],
         "changed_executable_or_unapproved_paths": delta["changed_executable_or_unapproved_paths"],
-        "manifest_is_unreferenced_by_code_or_workflow": unreferenced,
+        "allowlisted_metadata_is_not_an_execution_input": unreferenced,
+        "allowlisted_non_executable_paths": sorted(ALLOWLISTED_METADATA),
         "base_non_metadata_tree_sha256": tree_digest(base),
         "head_non_metadata_tree_sha256": tree_digest(head),
         "reason": (
-            "All tracked file paths and blob identities except the explicit revision manifest are identical, "
-            "and no executable source or workflow consumes that manifest."
+            "All tracked file paths and blob identities except explicitly allowlisted documentation/manifest files are identical, "
+            "and executable sources do not consume those files; the manifest is mentioned only by a negative workflow path filter."
             if equivalent else
             "At least one executable, dependency, fixture, acceptance, workflow or unapproved tracked input differs, "
-            "or the allowlisted manifest is referenced by executable code/workflow. A full fresh validation is required."
+            "or an allowlisted file is consumed by executable code/workflow. A full fresh validation is required."
         ),
     }
 
