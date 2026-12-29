@@ -30,7 +30,7 @@ The isolated gate is deliberately not a replacement for the speech owner's ASR, 
 1. Ask the orchestrator to start an action with the expected plan version.
 2. Check the returned cancellation token immediately before each consequential native input.
 3. Stop and release held input when cancellation is observed.
-4. Return a structured `OrchestrationActionResult` with action ID, plan version, idempotency key, outcome and fresh independent evidence.
+4. Return a structured `OrchestrationActionResult` with action ID, plan version, durable attempt ID (obtained from the orchestrator after start), idempotency key, outcome and fresh independent evidence. Journal-bound completions without the matching attempt ID are rejected; receipts preserve the attempt ID.
 5. Do not convert a UI toast or tool acknowledgement into success without read-after-write observation.
 
 A cancellation token cannot reverse a side effect already accepted by an external application. Return an uncertain result and require reconciliation instead of replay.
