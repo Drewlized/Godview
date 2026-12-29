@@ -433,6 +433,12 @@ public static partial class Desktop
                 throw Error("The native scroll destination changed.");
             RequireFocus(h);
             RequireScrollLease(token);
+            // Grant revocation is independent of the scroll lease. The
+            // monitor/local guard above may have blocked or revoked it.
+            // Last authority callback must be a bounded, local, read-only
+            // check; it cannot query a provider or dispatch another action.
+            RequireCurrent();
+            RequireScrollLease(token);
             if(Attempted>=Authorized)throw Error("No authorized scroll action remains.");
             // External calls cannot be atomically fenced against OS/user changes.
             // Commit the possible-effect record BEFORE crossing the boundary.

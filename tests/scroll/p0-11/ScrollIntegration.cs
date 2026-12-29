@@ -1306,8 +1306,12 @@ setInterval(report,40);report();
                 var permitType=typeof(Desktop).GetNestedType("ScrollMonitorPermit",System.Reflection.BindingFlags.NonPublic)!;
                 long scopeGeneration=1;
                 bool revokeAfterMovement=false;
-                Func<long> currentGeneration=()=>Interlocked.Read(ref scopeGeneration)+
-                    (revokeAfterMovement&&latest is {Layout:"search",A:>0}?1:0);
+                Action? onScopeRead=null;
+                Func<long> currentGeneration=()=>{
+                    onScopeRead?.Invoke();
+                    return Interlocked.Read(ref scopeGeneration)+
+                        (revokeAfterMovement&&latest is {Layout:"search",A:>0}?1:0);
+                };
                 object permit=Activator.CreateInstance(permitType,
                     System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,
                     new object[]{scopeGeneration,currentGeneration,Screen.AllScreens.Select(x=>x.DeviceName).ToArray()},null)!;
@@ -1381,6 +1385,30 @@ setInterval(report,40);report();
                 Require(duplicate==("Uncertain",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0},"Consumed grant reused");
                 forcedGrant=null;
                 Console.WriteLine("PASS durable grant final-barrier revocation and duplicate refusal");
+                // JUAMORROA P0 review: independently revoke only the grant
+                // inside the last local monitor-generation guard, AFTER the
+                // earlier third currentness check. Scope and scroll lease
+                // remain valid. Old code could cross the native boundary.
+                foreach(bool tokenOnly in new[]{false,true}){
+                    using var grantStop=new CancellationTokenSource();
+                    int checks=0;bool live=true,revoked=false;
+                    forcedGrant=NewGrant(()=>{Interlocked.Increment(ref checks);return live;},grantStop.Token);
+                    onScopeRead=()=>{
+                        if(Volatile.Read(ref checks)==3&&!revoked){
+                            revoked=true;
+                            if(tokenOnly)grantStop.Cancel();else live=false;
+                        }
+                    };
+                    try{
+                        var blocked=Search(1,CancellationToken.None);
+                        Thread.Sleep(450);
+                        Require(revoked&&blocked==("Uncertain",0,1,0,0,false)&&
+                            latest is {A:0,Y:0,AX:0,ItemActivations:0}&&GetForegroundWindow()==originalForeground,
+                            "Independent grant revocation inside final local guard crossed native dispatch");
+                        Require(GetCursorPos(out var grantCursor)&&grantCursor==pointer,"Grant revocation moved physical cursor");
+                        Console.WriteLine($"PASS independent grant revocation during final local guard token_only={tokenOnly} authority_checks={checks} attempted={blocked.Attempted}");
+                    }finally{onScopeRead=null;forcedGrant=null;}
+                }
                 var exhausted=Search(1,CancellationToken.None);
                 var firstSearch=Await(t=>t.A>0,"Bounded search first movement unavailable");
                 Require(exhausted==("BudgetExhausted",1,1,1,1,true)&&firstSearch.ItemVisible==0&&firstSearch.Y==0&&firstSearch.AX==0&&firstSearch.ItemActivations==0,"Bounded search exceeded action budget or wrong target");
