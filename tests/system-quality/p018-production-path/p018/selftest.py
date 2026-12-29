@@ -64,7 +64,8 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_malformed_signed_time_window_fails_without_exception(self):
   e=self.evidence();e["receipt"]["started_at"]="not-a-time";self.resign(e);self.assertIn("INVALID_EVIDENCE_TIME_WINDOW",self.verify(e)["failure_codes"])
  def test_malformed_source_interval_fails_without_exception(self):
-  e=self.evidence();e["receipt"]["sources"][0]["start"]=None;self.resign(e);self.assertFalse(self.verify(e)["passed"])\n def resign(self,e):
+  e=self.evidence();e["receipt"]["sources"][0]["start"]=None;self.resign(e);self.assertFalse(self.verify(e)["passed"])
+ def resign(self,e):
   from .independent_evidence import receipt_signature
   e["receipt"]["signature"]=receipt_signature(e["receipt"],self.KEY)
  def reseal(self,e):
