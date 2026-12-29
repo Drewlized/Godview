@@ -101,7 +101,7 @@ public static partial class Desktop
             var b=boxes[i];
             if(b.Width<50 || b.Height<28 || b.Width>1600 || b.Height>900 ||
                 b.Left<area.Left || b.Top<area.Top || b.Right>area.Right || b.Bottom>area.Bottom)return -3;
-            var rect=Rectangle.FromLTRB((int)b.Left-area.Left,(int)b.Top-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
+            var rect=Rectangle.FromLTRB((int)Math.Floor(b.Left)-area.Left,(int)Math.Floor(b.Top)-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
             int zoom=Math.Max(rect.Width,rect.Height)<=700?3:2;
             using var enlarged=new Bitmap(rect.Width*zoom,rect.Height*zoom);
             using(var g=Graphics.FromImage(enlarged)){
