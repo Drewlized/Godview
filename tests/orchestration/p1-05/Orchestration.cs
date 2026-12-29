@@ -1389,6 +1389,49 @@ try
         "crash after evidence flush replays the verified outcome before receipt or snapshot publication");
     Call(evidenceFlushRecovered, "Dispose");
 
+    string evidencePartialPath = faultRoot + ".evidence-partial";
+    var evidencePartialStart = New("OrchestrationJournal", evidencePartialPath);
+    Check((bool)Call(evidencePartialStart, "TryBegin", "fault-task", 1L, "partial-verified", "partial-verified-key"),
+        "partial evidence fixture persists its original intent");
+    string partialEvidenceAttempt = (string)CallRaw(evidencePartialStart, "CurrentAttemptId",
+        "fault-task", "partial-verified", "partial-verified-key")!;
+    string partialEvidenceSpec = (string)CallRaw(evidencePartialStart, "CurrentIntentSpecSha256",
+        "fault-task", "partial-verified", "partial-verified-key")!;
+    object partialEvidenceClaim = MakeClaim("fault-task", "partial-verified", partialEvidenceAttempt, 1L,
+        "partial-verified-key", partialEvidenceSpec, "verified-executed", "post-dispatch-readback", "verified state readback");
+    Call(evidencePartialStart, "Dispose");
+    var evidencePartialJournal = New("OrchestrationJournal", evidencePartialPath, verifierProxy,
+        (Action<string>)(point => { if (point == "during-append:verified") throw new IOException("injected partial evidence append"); }));
+    bool partialEvidenceInterrupted = false;
+    try { CallRaw(evidencePartialJournal, "RecordVerified", partialEvidenceClaim); }
+    catch (TargetInvocationException) { partialEvidenceInterrupted = true; }
+    Call(evidencePartialJournal, "Dispose");
+    bool partialEvidenceRejected = false;
+    try { _ = New("OrchestrationJournal", evidencePartialPath); }
+    catch (TargetInvocationException ex) { partialEvidenceRejected = ex.InnerException is InvalidDataException; }
+    Check(partialEvidenceInterrupted && partialEvidenceRejected,
+        "partial verification-record persistence fails closed and never reports a verified checkpoint");
+
+    string compactTempPath = faultRoot + ".compact-temp";
+    var compactTempStart = New("OrchestrationJournal", compactTempPath);
+    Check((bool)Call(compactTempStart, "TryBegin", "fault-task", 1L, "pending", "compact-temp-pending"),
+        "pre-replacement compaction fixture persists an unresolved attempt");
+    string compactTempAttempt = (string)CallRaw(compactTempStart, "CurrentAttemptId",
+        "fault-task", "pending", "compact-temp-pending")!;
+    Call(compactTempStart, "Dispose");
+    var compactTempJournal = New("OrchestrationJournal", compactTempPath, verifierProxy,
+        (Action<string>)(point => { if (point == "after-compaction-temp-flush") throw new IOException("injected before replace"); }));
+    bool compactTempInterrupted = false;
+    try { Call(compactTempJournal, "Compact"); }
+    catch (TargetInvocationException) { compactTempInterrupted = true; }
+    Call(compactTempJournal, "Dispose");
+    var compactTempRecovered = New("OrchestrationJournal", compactTempPath);
+    Check(compactTempInterrupted &&
+        (string?)CallRaw(compactTempRecovered, "CurrentAttemptId",
+            "fault-task", "pending", "compact-temp-pending") == compactTempAttempt,
+        "crash after compaction temp flush but before replacement preserves the original canonical journal and attempt");
+    Call(compactTempRecovered, "Dispose");
+
     string compactReplacePath = faultRoot + ".compact-replace";
     var compactReplaceStart = New("OrchestrationJournal", compactReplacePath);
     Check((bool)Call(compactReplaceStart, "TryBegin", "fault-task", 1L, "pending", "compact-pending"),
@@ -1478,6 +1521,8 @@ finally
         faultRoot + ".partial-append", faultRoot + ".partial-append.lease",
         faultRoot + ".durable-intent", faultRoot + ".durable-intent.lease",
         faultRoot + ".evidence-flush", faultRoot + ".evidence-flush.lease",
+        faultRoot + ".evidence-partial", faultRoot + ".evidence-partial.lease",
+        faultRoot + ".compact-temp", faultRoot + ".compact-temp.lease",
         faultRoot + ".compact-replace", faultRoot + ".compact-replace.lease",
         faultRoot + ".terminal-flush", faultRoot + ".terminal-flush.lease",
         faultRoot + ".reopen", faultRoot + ".reopen.lease" })
