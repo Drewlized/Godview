@@ -8,10 +8,12 @@
       "text": "Stop scrolling. Keep listening.",
       "intent": "stop_scroll_only",
       "required_actions": [
-        "scroll"
+        "stop_scroll",
+        "keep_listening"
       ],
       "forbidden_actions": [
-        "speech_playback"
+        "continue_scroll",
+        "stop_listening"
       ]
     },
     {
@@ -44,7 +46,8 @@
       "text": "Cancel the search, but leave the download running.",
       "intent": "cancel_search_only",
       "required_actions": [
-        "cancel_search"
+        "cancel_search",
+        "keep_download_running"
       ],
       "forbidden_actions": [
         "cancel_download"
@@ -56,7 +59,8 @@
       "text": "Pause playback; do not stop the recording.",
       "intent": "pause_playback_only",
       "required_actions": [
-        "pause_playback"
+        "pause_playback",
+        "keep_recording"
       ],
       "forbidden_actions": [
         "stop_recording"
