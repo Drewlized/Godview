@@ -103,7 +103,8 @@ internal sealed class OrchestrationJournal : IDisposable
                 throw new ArgumentException("A valid action specification digest is required.", nameof(specSha256));
             if (idempotencyKey.StartsWith("$task:", StringComparison.Ordinal) ||
                 latest.TryGetValue("$task:" + taskId, out var terminalTask) &&
-                terminalTask.Phase.StartsWith("task-", StringComparison.Ordinal))
+                terminalTask.Phase.StartsWith("task-", StringComparison.Ordinal) ||
+                IsTerminalLifecycleState(LatestTaskLifecycleStateUnsafe(taskId)))
                 return false;
             if (latest.TryGetValue(idempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId ||
@@ -187,6 +188,9 @@ internal sealed class OrchestrationJournal : IDisposable
                 latest.ContainsKey("$task:" + taskId) || IsTerminalLifecycleState(LatestTaskLifecycleStateUnsafe(taskId)))
                 return false;
             string? prior = LatestTaskLifecycleStateUnsafe(taskId);
+            var priorEvent = latest.Values.Where(x => x.Phase == "task-state" && x.TaskId == taskId)
+                .OrderByDescending(x => x.IntentSequence).FirstOrDefault();
+            if (priorEvent != null && priorEvent.PlanVersion > planVersion) return false;
             if (!CanTransitionLifecycle(prior, state)) return false;
             int retained = latest.Values.Count(x => x.Phase == "task-state");
             if (retained >= MaxLifecycleEvents) _ = CompactCore(MaxLifecycleEvents - 1);
@@ -552,13 +556,23 @@ internal sealed class OrchestrationJournal : IDisposable
                 throw new InvalidDataException("The orchestration journal contains an invalid lifecycle event.");
             string? priorLifecycle = LatestTaskLifecycleStateUnsafe(entry.TaskId);
             if (priorLifecycle != null && !CanTransitionLifecycle(priorLifecycle,
-                entry.ActionId["$lifecycle:".Length..]))
+                entry.ActionId["$lifecycle:".Length..]) ||
+                priorLifecycle == null && entry.IntentSequence == 1 &&
+                entry.ActionId["$lifecycle:".Length..] != "Preparing")
                 throw new InvalidDataException("The orchestration journal contains an invalid lifecycle transition.");
         }
         else if (entry.Phase.StartsWith("task-", StringComparison.Ordinal))
         {
+            string terminalState = entry.Phase switch
+            {
+                "task-cancelled" => "Cancelled",
+                "task-completed" => "Completed",
+                "task-failed" => "Failed",
+                _ => ""
+            };
             if (entry.ActionId != "$task" || entry.IdempotencyKey != "$task:" + entry.TaskId ||
-                !IsDigest(entry.EvidenceSha256) ||
+                !IsDigest(entry.EvidenceSha256) || terminalState.Length == 0 ||
+                LatestTaskLifecycleStateUnsafe(entry.TaskId) != terminalState ||
                 latest.ContainsKey(entry.IdempotencyKey))
                 throw new InvalidDataException("The orchestration journal contains an invalid or duplicate terminal task transition.");
         }
