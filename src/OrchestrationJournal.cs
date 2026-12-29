@@ -212,7 +212,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                entry.Phase is "intent" or "uncertain" && entry.TaskId == taskId && entry.ActionId == actionId
+                (entry.Phase is "intent" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.AttemptId : null;
         }
     }
@@ -222,7 +222,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            return latest.TryGetValue(idempotencyKey, out var entry) && entry.Phase == "intent"
+            return latest.TryGetValue(idempotencyKey, out var entry) && (entry.Phase is "intent" or "uncertain")
                 ? entry.PlanVersion : null;
         }
     }
@@ -232,7 +232,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            return latest.TryGetValue(idempotencyKey, out var entry) && entry.Phase == "intent"
+            return latest.TryGetValue(idempotencyKey, out var entry) && (entry.Phase is "intent" or "uncertain")
                 ? entry.SpecSha256 : null;
         }
     }
@@ -243,7 +243,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                entry.Phase == "intent" && entry.TaskId == taskId && entry.ActionId == actionId
+                (entry.Phase is "intent" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.IntentSequence : null;
         }
     }
@@ -254,7 +254,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                entry.Phase is "intent" or "uncertain" ? entry.AttemptId : null;
+                (entry.Phase is "intent" or "uncertain") ? entry.AttemptId : null;
         }
     }
 
@@ -264,7 +264,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                entry.Phase == "intent" && entry.TaskId == taskId && entry.ActionId == actionId
+                (entry.Phase is "intent" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.PlanVersion : null;
         }
     }
@@ -275,7 +275,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                entry.Phase == "intent" && entry.TaskId == taskId && entry.ActionId == actionId
+                (entry.Phase is "intent" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.SpecSha256 : null;
         }
     }
