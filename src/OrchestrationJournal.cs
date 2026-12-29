@@ -35,7 +35,7 @@ internal sealed record OrchestrationJournalSnapshot(
 /// </summary>
 internal sealed class OrchestrationJournal : IDisposable
 {
-    const int CurrentSchemaVersion = 4;
+    const int CurrentSchemaVersion = 5;
     const long MaxJournalBytes = 16L * 1024 * 1024;
     const int MaxLifecycleEvents = 2048;
     const long MaxEvidenceAgeMilliseconds = 30_000;
@@ -49,6 +49,7 @@ internal sealed class OrchestrationJournal : IDisposable
     readonly Dictionary<string, OrchestrationJournalEntry> latest = new(StringComparer.Ordinal);
     long sequence;
     long lastIntentSequence;
+    OrchestrationJournalEntry? compactionAnchor;
     string lastHash = ZeroHash;
     bool disposed;
 
@@ -95,6 +96,11 @@ internal sealed class OrchestrationJournal : IDisposable
             lease.Dispose();
             throw;
         }
+    }
+
+    internal long CurrentRecordSequence()
+    {
+        lock (gate) { ThrowIfDisposed(); return sequence; }
     }
 
     internal bool TryBegin(string taskId, long planVersion, string actionId, string idempotencyKey, string specSha256)
@@ -441,6 +447,10 @@ internal sealed class OrchestrationJournal : IDisposable
     {
         stream!.Flush(true);
         long before = stream.Length;
+        long highWaterRecordSequence = sequence;
+        long highWaterIntentSequence = lastIntentSequence;
+        string priorChainHash = lastHash;
+        string priorAnchorDigest = compactionAnchor?.EvidenceSha256 ?? "";
         var compacted = new List<OrchestrationJournalEntry>(latest.Count * 2);
         long nextSequence = 0;
         string previousHash = ZeroHash;
@@ -484,8 +494,14 @@ internal sealed class OrchestrationJournal : IDisposable
             }
         }
 
+        string anchorDigest = Digest(Encoding.UTF8.GetBytes(
+            $"journal-v5|{highWaterRecordSequence}|{highWaterIntentSequence}|{priorChainHash}|{priorAnchorDigest}"));
+        var anchor = CreateEntry(checked(highWaterRecordSequence + 1), highWaterIntentSequence,
+            Guid.NewGuid().ToString("N"), "$journal", 1, "$compaction", "$compaction-anchor", "",
+            "compaction-anchor", anchorDigest, "", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), previousHash);
+        compacted.Add(anchor);
         byte[] document = Encoding.UTF8.GetBytes(string.Join("\n",
-            compacted.Select(entry => JsonSerializer.Serialize(entry))) + (compacted.Count == 0 ? "" : "\n"));
+            compacted.Select(entry => JsonSerializer.Serialize(entry))) + "\n");
         if (document.LongLength > MaxJournalBytes)
             throw new IOException("The compacted journal would exceed its safety limit.");
         string temporary = path + ".compact." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -518,9 +534,9 @@ internal sealed class OrchestrationJournal : IDisposable
             latest.Clear();
             sequence = 0;
             lastIntentSequence = 0;
+            compactionAnchor = null;
             lastHash = ZeroHash;
             foreach (var entry in compacted) Apply(entry);
-            lastIntentSequence = Math.Max(lastIntentSequence, highWaterIntentSequence);
             Fault("after-compaction-reopen");
             return before - stream.Length;
         }
@@ -605,26 +621,41 @@ internal sealed class OrchestrationJournal : IDisposable
 
     void Apply(OrchestrationJournalEntry entry)
     {
+        bool isCompactionAnchor = entry.Phase == "compaction-anchor";
         if (entry.SchemaVersion != CurrentSchemaVersion ||
-            entry.Sequence != sequence + 1 || entry.IntentSequence < 1 ||
+            (isCompactionAnchor ? entry.Sequence <= sequence : entry.Sequence != sequence + 1) ||
+            (isCompactionAnchor ? entry.IntentSequence < 0 : entry.IntentSequence < 1) ||
             string.IsNullOrWhiteSpace(entry.AttemptId) || entry.AttemptId.Length != 32 ||
             !entry.AttemptId.All(Uri.IsHexDigit) || string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) || entry.ActionId.Length > 128 ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.IdempotencyKey.Length > 256 || entry.UtcMilliseconds < 1 ||
             entry.Phase is not ("intent" or "uncertain" or "verified" or "not-executed" or
-                "task-state" or "task-cancelled" or "task-completed" or "task-failed") ||
+                "task-state" or "task-cancelled" or "task-completed" or "task-failed" or "compaction-anchor") ||
             entry.PreviousHash != lastHash || !IsDigest(entry.RecordHash) ||
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(entry.RecordHash),
                 Convert.FromHexString(HashEntry(entry))) ||
             entry.Phase.StartsWith("task-", StringComparison.Ordinal) && entry.SpecSha256 != "" ||
-            !entry.Phase.StartsWith("task-", StringComparison.Ordinal) && !IsDigest(entry.SpecSha256) ||
+            isCompactionAnchor && entry.SpecSha256 != "" ||
+            !entry.Phase.StartsWith("task-", StringComparison.Ordinal) && !isCompactionAnchor && !IsDigest(entry.SpecSha256) ||
             (entry.Phase is "uncertain" or "verified" or "not-executed") && !IsDigest(entry.EvidenceBindingSha256) ||
-            (entry.Phase is "intent" or "task-state" or "task-cancelled" or "task-completed" or "task-failed") &&
+            (entry.Phase is "intent" or "task-state" or "task-cancelled" or "task-completed" or "task-failed" or "compaction-anchor") &&
                 entry.EvidenceBindingSha256 != "" ||
-            (entry.Phase is "uncertain" or "verified" or "not-executed" or "task-state" or "task-cancelled" or "task-completed" or "task-failed") &&
+            (entry.Phase is "uncertain" or "verified" or "not-executed" or "task-state" or "task-cancelled" or "task-completed" or "task-failed" or "compaction-anchor") &&
                 !IsDigest(entry.EvidenceSha256) ||
             entry.Phase == "intent" && (entry.EvidenceSha256 != "" || entry.EvidenceBindingSha256 != ""))
             throw new InvalidDataException("The orchestration journal schema, sequence, checksum or hash chain is invalid.");
+
+        if (isCompactionAnchor)
+        {
+            if (compactionAnchor != null || entry.TaskId != "$journal" || entry.PlanVersion != 1 ||
+                entry.ActionId != "$compaction" || entry.IdempotencyKey != "$compaction-anchor" ||
+                entry.IntentSequence != lastIntentSequence)
+                throw new InvalidDataException("The journal compaction anchor is invalid or out of order.");
+            compactionAnchor = entry;
+            sequence = entry.Sequence;
+            lastHash = entry.RecordHash;
+            return;
+        }
 
         if (entry.Phase == "task-state")
         {
