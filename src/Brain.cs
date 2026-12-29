@@ -74,6 +74,7 @@ internal sealed class Brain : IDisposable
     };
     readonly object lifecycle=new();
     int generation;
+    string releaseReason="worker released";
     internal static Func<string,string>? Vocabulary;
     internal string Backend {get;private set;}="Detecting";
     public string Model { get; set; } = "8B";
@@ -120,8 +121,13 @@ internal sealed class Brain : IDisposable
     public string Profile {get; private set;}="Manual";
     public string ActiveModel {get;private set;}="";
     internal void SetProfile(string name,string manual){
-        Profile=name is "Gaming" or "Balanced" or "Maximum"?name:"Manual";
-        Model=Profile switch{"Gaming"=>"2B","Balanced"=>"4B","Maximum"=>"27B",_=>manual};
+        string profile=name is "Gaming" or "Balanced" or "Maximum"?name:"Manual";
+        string model=profile switch{"Gaming"=>"2B","Balanced"=>"4B","Maximum"=>"27B",_=>manual};
+        lock(lifecycle){
+            if(ActiveModel.Length>0 && (profile!=Profile || model!=Model))releaseReason=model!=Model?"model replacement":"runtime reconfiguration";
+            Profile=profile;
+            Model=model;
+        }
     }
     // The pointer anchor and optional UIA label are generated observation data.
     // Keep them for the current picture, never for complexity scoring or later turns.
@@ -146,7 +152,7 @@ internal sealed class Brain : IDisposable
         lock(lifecycle)
         {
             if(startup is not null && (wanted==null || ActiveModel==wanted) && (!startup.IsCompleted || Ready)) return startup;
-            Release();
+            Release("model replacement");
             ActiveModel=wanted??Model;
             starting=new CancellationTokenSource();
             Volatile.Write(ref integrity,0);
@@ -374,7 +380,14 @@ internal sealed class Brain : IDisposable
                 CloudNotice=started?"Interrupted":"Unavailable";throw;
             }
         }
-        var http=client ?? throw new IOException("The local engine stopped. Please retry.");
+        HttpClient http;
+        Process? measured;
+        int requestGeneration;
+        lock(lifecycle){
+            http=client ?? throw new IOException("The local engine stopped. Please retry.");
+            measured=process;
+            requestGeneration=generation;
+        }
         // A screen attachment can exceed a megabyte. Keep UTF-8 encoding and SSE
         // parsing off the render thread, and coalesce bursts of decoded tokens.
         byte[] Serialize() => planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=1,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
@@ -382,7 +395,6 @@ internal sealed class Brain : IDisposable
         var payloadBuild=Stopwatch.StartNew();
         var payload=picture==null?Serialize():await Task.Run(Serialize,token);
         double payloadBuildMs=payloadBuild.Elapsed.TotalMilliseconds;
-        Process? measured=process;
         TimeSpan? cpuBefore=ReadCpu(measured);
         long? workingSetBefore=ReadWorkingSet(measured);
         var response=await Complete(http,payload,planner!=null?null:Report,token,observe:timing=>{
@@ -392,7 +404,8 @@ internal sealed class Brain : IDisposable
             var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter);
             Volatile.Write(ref latestInference,sample);
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
-        });
+        },requestContext:()=>RequestContext(requestGeneration,measured));
+        lock(lifecycle)if(generation!=requestGeneration)throw new OperationCanceledException("The local model changed while this response was running.");
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
         stream(response);
@@ -416,20 +429,30 @@ internal sealed class Brain : IDisposable
     static TimeSpan? ReadCpu(Process? p){try{return p is {HasExited:false}?p.TotalProcessorTime:null;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}}
     static long? ReadWorkingSet(Process? p){try{if(p is not {HasExited:false})return null;p.Refresh();return p.WorkingSet64;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}}
 
-    internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null,TimeSpan? timeout=null)
+    internal static string CancellationOutcome(OperationCanceledException error,bool callerCanceled,bool requestDeadline,string? requestContext){
+        var causes=new List<string>();
+        if(callerCanceled)causes.Add(requestContext??"caller cancellation");
+        if(requestDeadline)causes.Add("request deadline");
+        for(Exception? inner=error;inner!=null;inner=inner.InnerException)if(inner is TimeoutException){causes.Add("HTTP transport timeout");break;}
+        if(causes.Count==0 && requestContext!=null)causes.Add(requestContext);
+        if(causes.Count==0)causes.Add("unexpected cancellation");
+        return string.Join(" + ",causes.Distinct(StringComparer.Ordinal));
+    }
+
+    internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null,TimeSpan? timeout=null,TimeProvider? timeProvider=null,Func<string?>? requestContext=null)
     {
         var total=Stopwatch.StartNew();
         double? firstContentMs=null;
         int contentChunks=0,outputCharacters=0;
         string outcome="failed";
+        using var deadline = new CancellationTokenSource(timeout??TimeSpan.FromSeconds(100),timeProvider??TimeProvider.System);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token,deadline.Token);
         try{
         using var req=new HttpRequestMessage(HttpMethod.Post,endpoint)
         {
             Content = new ByteArrayContent(payload)
         };
         req.Content.Headers.ContentType=new("application/json");
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-        limit.CancelAfter(timeout??TimeSpan.FromSeconds(100));
         using var result=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,limit.Token).ConfigureAwait(false);
         if(!result.IsSuccessStatusCode) throw new IOException($"{provider} · {Remote.Failure((int)result.StatusCode)}");
         using var reader = new StreamReader(await result.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false));
@@ -469,7 +492,7 @@ internal sealed class Brain : IDisposable
         if(response.Length==0 || !complete) throw new IOException("The reply was interrupted. Please try again.");
         outcome="complete";
         return response;
-        }catch(OperationCanceledException)when(!token.IsCancellationRequested){outcome="timed out";throw;}catch(OperationCanceledException){outcome="canceled";throw;}
+        }catch(OperationCanceledException e){outcome=CancellationOutcome(e,token.IsCancellationRequested,deadline.IsCancellationRequested,requestContext?.Invoke());throw;}catch{outcome=requestContext?.Invoke()??"failed";throw;}
         finally{
             var timing=new CompletionTiming(firstContentMs,firstContentMs is double first?Math.Max(0,total.Elapsed.TotalMilliseconds-first):0,total.Elapsed.TotalMilliseconds,contentChunks,outputCharacters,outcome);
             try{observe?.Invoke(timing);}catch{}
@@ -481,17 +504,25 @@ internal sealed class Brain : IDisposable
         try { if(process is { HasExited:false }) process.Kill(true); } catch { }
         process?.Dispose();process=null;
     }
-    public void Release()
+    string? RequestContext(int expected,Process? measured){
+        lock(lifecycle){
+            if(generation!=expected)return releaseReason;
+            try{if(measured is {HasExited:true})return "server terminated";}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+            return null;
+        }
+    }
+    public void Release(string reason="worker released")
     {
         lock(lifecycle)
         {
+            releaseReason=reason;
             generation++;
             starting?.Cancel();starting?.Dispose();starting=null;
             StopWorker();
             startup=null;
         }
     }
-    public void Dispose(){ history.Clear(); cloudHistory.Clear(); Release(); }
+    public void Dispose(){ history.Clear(); cloudHistory.Clear(); Release("application shutdown"); }
 }
 
 

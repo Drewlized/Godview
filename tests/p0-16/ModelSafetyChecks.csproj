@@ -7,6 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/ModelSafety.cs" Link="ModelSafety.cs" />
-    <Compile Remove="BrainStreamProgram.cs" />
+    <Compile Remove="BrainStreamProgram.cs;benchmark/**/*.cs" />
   </ItemGroup>
 </Project>

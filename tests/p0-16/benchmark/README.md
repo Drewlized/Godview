@@ -1,0 +1,23 @@
+# P0-16 local model benchmark harness
+
+This isolated tool verifies existing local model assets with the production `ModelSafety.VerifyFile` implementation, and can run an opt-in benchmark against an already installed `llama-server.exe`. It never downloads models. Verification-only is the default. Keep the output file private; it records asset hashes, timings, resource snapshots and fixture image hashes, but not prompts or generated text.
+
+## Offline check
+
+```powershell
+dotnet run --project tests/p0-16/benchmark/ModelBenchmark.csproj -c Release -- --self-test
+```
+
+## Verify an existing local model without inference
+
+```powershell
+dotnet run --project tests/p0-16/benchmark/ModelBenchmark.csproj -c Release -- --model 2B --engine-dir <approved-engine-directory> --manifest src/strong-models.txt
+```
+
+## Inference run
+
+Only use in a separate window after verifying the personal Godview application and other inference workloads are idle. Use assets already approved for use and a new output path. The harness refuses to start if known Godview or llama-server processes are active, binds its server to loopback, verifies model files before use, and creates the output without overwriting an existing file. Actual model execution is deliberately excluded from CI and was not run as part of this change.
+
+The first version supports the installed Vulkan or CPU llama.cpp server. It records launch-to-health, payload preparation, first streamed content, full response, optional server token counters, server working set/CPU time, exact asset hashes, host details and optional NVIDIA system-wide snapshots. Stream chunks are not called tokens. GPU snapshots are system-wide, not request-attributable. OS file cache state and independent GPU utilization attribution are unavailable. Percentile p95/p99 are omitted until sample count reaches 20/100 respectively; reports retain individual numeric samples for offline uncertainty analysis.
+
+The harness requires the model assets named by `ModelSafety.Required` for the selected model (including the vision projector where applicable), plus a trusted manifest and matching engine installation. It does not alter production settings, and benchmark results alone do not justify changing defaults.
