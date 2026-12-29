@@ -1086,12 +1086,14 @@ bool cancelAuthStarted = (bool)Call(cancelAuthTask, "TryStart", cancelAuthStart)
 object cancelAuthStamp = AuthorizationStamp("stamp-cancel-auth",
     authorizationGeneration: (long)Prop(cancelAuthTask, "NextAuthorizationGeneration")!);
 long cancelAuthNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-object? cancelAuthAttempt = CallRaw(cancelAuthTask, "PublishDispatchAdmission",
+object? cancelAuthGrant = CallRaw(cancelAuthTask, "PublishDispatchAdmission",
     "cancel", cancelAuthStamp, cancelAuthNow);
-bool cancelInvalidatedGrant = cancelAuthStarted && cancelAuthAttempt != null &&
+object? cancelAuthReceipt = cancelAuthGrant == null ? null :
+    CallRaw(cancelAuthTask, "RecordPossibleEffect", cancelAuthGrant!);
+bool cancelInvalidatedGrant = cancelAuthStarted && cancelAuthReceipt != null &&
     (bool)Call(cancelAuthTask, "Cancel", "task-wide cancellation before native entry") &&
     !(bool)CallRaw(cancelAuthTask, "TryConsumeDispatchAdmission",
-        cancelAuthAttempt!, cancelAuthStamp, cancelAuthNow)!;
+        cancelAuthReceipt!, cancelAuthNow)!;
 Call(cancelAuthJournal, "Dispose");
 Check(cancelInvalidatedGrant,
     "task-wide cancellation invalidates a published grant before native admission");
