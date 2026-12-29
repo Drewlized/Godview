@@ -19,6 +19,8 @@ with TemporaryDirectory() as directory:
 <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType>
 <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
 </Project>""", encoding="utf-8")
+    for name in ("Input48.cs", "MicHealth.cs"):
+        (root / name).write_bytes((src / name).read_bytes())
     fixture = Path(__file__).with_name("Fixture.cs").read_text(encoding="utf-8")
     methods = [
         section(setup, "sealed record Config", "static readonly string SettingsFile"),

@@ -78,6 +78,38 @@ class Voice
         try { await v.ListenAsync(_=>{},new CancellationToken(true)); }
         catch(OperationCanceledException) {}
         Check(v.opens.Count==0,"cancel before capture");
+        // Exercise the actual stereo converter and telemetry with generated PCM.
+        static byte[] Stereo(short left, short right)
+        {
+            byte[] pcm=new byte[48000*4];
+            for(int i=0;i<pcm.Length;i+=4)
+            {
+                BitConverter.TryWriteBytes(pcm.AsSpan(i),left);
+                BitConverter.TryWriteBytes(pcm.AsSpan(i+2),right);
+            }
+            return pcm;
+        }
+        var data=Stereo(12000,12000);
+        var both=new DrewOrbit.Input48().Convert(data,1);
+        var converter=new DrewOrbit.Input48();
+        var split=converter.Convert(data.AsSpan(0,1000),1)
+            .Concat(converter.Convert(data.AsSpan(1000),1));
+        Check(both.Length==16000 && both.SequenceEqual(split),"48 to 16 kHz across uneven buffers");
+        var left=new DrewOrbit.Input48().Convert(Stereo(12000,0),1);
+        var right=new DrewOrbit.Input48().Convert(Stereo(0,12000),1);
+        Check(left.SequenceEqual(right) && Math.Abs(left[^1]-6000f/32768)<0.00001f,
+            "single channel contributes half amplitude");
+        Check(new DrewOrbit.Input48().Convert(Stereo(12000,-12000),1).All(x=>x==0),
+            "opposite channels cancel in current downmix");
+        var loud=new DrewOrbit.Input48().Convert(data,4);
+        Check(loud.All(x=>Math.Abs(x)<=1) && loud[^1]==1,"gain is bounded");
+        var health=new DrewOrbit.MicHealth("fixture",48000,7);
+        health.Observe([.998f,-.999f,1],0);
+        Check(health.Details(9).Contains("2 dropped blocks · 2 clipped samples"),
+            "session drop delta and clipping threshold");
+        health.Observe([0],5000);
+        Check(health.State(5000)=="Low input" && health.State(6301)=="Mic stalled",
+            "quiet packets versus stalled input");
         return failures;
     }
 }

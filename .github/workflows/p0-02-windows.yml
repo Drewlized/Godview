@@ -17,4 +17,16 @@ jobs:
           dotnet-version: '10.0.x'
       - run: python tests/p0-02/check.py
       - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-      - run: pwsh -NoProfile -File tests/Offline.ps1
+      - name: Offline suite with a synthetic Paint catalog entry on Windows Server
+        shell: pwsh
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP 'p002'
+          New-Item -ItemType Directory -Path "$fixture/src","$fixture/tests" | Out-Null
+          Get-ChildItem src -File | Copy-Item -Destination "$fixture/src"
+          Copy-Item tests/*.ps1 "$fixture/tests"
+          $apps = "$fixture/src/Apps.cs"
+          $source = Get-Content $apps -Raw
+          $marker = 'var result = new List<App>();'
+          if (-not $source.Contains($marker)) { throw 'Check catalog fixture location' }
+          $source.Replace($marker, $marker + ' result.Add(Known.First(a => a.Name == "Paint"));') | Set-Content $apps
+          pwsh -NoProfile -File "$fixture/tests/Offline.ps1"
