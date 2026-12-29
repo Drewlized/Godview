@@ -4,6 +4,7 @@
     <Version>0.36.0-preview.1</Version>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <DefineConstants Condition="'$(GodviewLocal)' == 'true'">$(DefineConstants);GODVIEW_LOCAL</DefineConstants>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>

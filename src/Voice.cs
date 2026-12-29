@@ -495,7 +495,8 @@ public sealed class Voice : IDisposable
         if(data.All(sample=>sample==0f))return "";
         var selected=ChosenWhisper(modelId,lang);
         // Whisper consumes 50 encoder frames per second. Keep padding for short commands.
-        int context = Math.Clamp(data.Length / 320 + 120, 320, 1500);
+        // Turbo can loop a whole sentence on a truncated encoder window.
+        int context = modelId=="large-v3-turbo" ? 1500 : Math.Clamp(data.Length / 320 + 120, 320, 1500);
         // Pick one verifier before decoding. Never retry a disagreement or
         // pass the primary hypothesis as a prompt. Both polarities share
         // the same fixed vocabulary and still require exact agreement.
@@ -531,6 +532,7 @@ public sealed class Voice : IDisposable
         }
         // Never infer a command by collapsing a loop or replacing the entire
         // hypothesis on a retry. Keep conversational-length audio unaffected.
+        if(modelId=="large-v3-turbo" && data.Length<=5*Rate && RepeatedPhrase(text))return "";
         if(modelId=="tiny.en" && data.Length<=2*Rate &&
             (RepeatedPhrase(text) || DenseLoop(text)))return "";
         if(!volume && modelId=="tiny.en" && data.Length<=2*Rate && NeedsControlCheck(text))

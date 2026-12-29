@@ -8,7 +8,11 @@ internal static class AppPaths
     static string? isolatedLocalDataRoot;
 
     internal static string LocalDataRoot => isolatedLocalDataRoot ??
+#if GODVIEW_LOCAL
+        Path.Combine(AppContext.BaseDirectory,"LocalProfile");
+#else
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+#endif
 
     // The Windows acceptance harness sets this before touching any app type with persisted state.
     internal static void UseIsolatedLocalDataRoot(string root)

@@ -21,7 +21,11 @@ using Forms=System.Windows.Forms;
 namespace DrewOrbit;
 public partial class Popup : Window
 {
+#if GODVIEW_LOCAL
+    const string Unique=@"Local\DrewOrbit.Development.2026";
+#else
     const string Unique=@"Local\DrewOrbit.Main.2026";
+#endif
     static readonly string Folder=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit");
     static readonly string PrefFile=Path.Combine(Folder,"preferences.json");
     static bool check;
@@ -48,6 +52,12 @@ public partial class Popup : Window
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [STAThread] static void Main(string[] args)
     {
+#if GODVIEW_LOCAL
+        if(args.Contains("--prepare-local") || args.Contains("--verify-local")){
+            RunLocalChecks(args);
+            return;
+        }
+#endif
     if(args.Contains("--virtual-pointer-target")){VirtualPointerTest.Target();return;}
     if(args.Contains("--verify-virtual-pointer")){VirtualPointerTest.Run();return;}
         if(args.Contains("--verify-navigation") || args.Contains("--verify-typed-paint")){

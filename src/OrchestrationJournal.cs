@@ -223,7 +223,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
+            if (string.IsNullOrEmpty(claim?.IdempotencyKey) || !latest.TryGetValue(claim.IdempotencyKey, out var prior) ||
                 prior.Phase is not ("intent" or "possible-effect") || !ClaimMatchesIntent(claim, prior, "uncertain") ||
                 !VerifyEvidence(claim))
                 return false;
@@ -239,7 +239,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
+            if (string.IsNullOrEmpty(claim?.IdempotencyKey) || !latest.TryGetValue(claim.IdempotencyKey, out var prior) ||
                 prior.Phase is not ("intent" or "possible-effect" or "uncertain") || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
                 !VerifyEvidence(claim))
                 throw new InvalidOperationException("Fresh independently verified evidence for the exact active attempt is required.");
@@ -254,7 +254,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
+            if (string.IsNullOrEmpty(claim?.IdempotencyKey) || !latest.TryGetValue(claim.IdempotencyKey, out var prior) ||
                 prior.Phase is not ("intent" or "possible-effect" or "uncertain") || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
                 !VerifyEvidence(claim))
                 return false;
@@ -270,7 +270,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
+            if (string.IsNullOrEmpty(claim?.IdempotencyKey) || !latest.TryGetValue(claim.IdempotencyKey, out var prior) ||
                 prior.Phase is not ("intent" or "possible-effect" or "uncertain") || !ClaimMatchesIntent(claim, prior, "proven-not-executed") ||
                 claim.DispatchPhase is not ("pre-dispatch-guard" or "independent-readback") ||
                 !VerifyEvidence(claim))
