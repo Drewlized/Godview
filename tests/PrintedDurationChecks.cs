@@ -746,13 +746,21 @@ internal static class PrintedDurationChecks
                 var eventTotal=new System.Collections.Generic.List<double>();
                 var eventWait=new System.Collections.Generic.List<double>();
                 var eventMap=new System.Collections.Generic.List<double>();
-                int polls=0;
+                var flushTotal=new System.Collections.Generic.List<double>();
+                var flushWait=new System.Collections.Generic.List<double>();
+                var flushMap=new System.Collections.Generic.List<double>();
+                var flushSubmit=new System.Collections.Generic.List<double>();
+                var flush=ComMethod<FlushContext>(context,111);
+                var modeCpu=new double[3];var delayMs=new double[3];var pollCounts=new int[3];
+                using var perfProcess=System.Diagnostics.Process.GetCurrentProcess();
                 uint pitch=0;
                 void Cpu(int x,int y){
                     for(int row=0;row<ch;row++)
                         Buffer.BlockCopy(input,((y+row)*width+x)*bpp,expected,row*cw*bpp,cw*bpp);
                 }
-                void Native(int x,int y,bool measured,bool eventMode=false){
+                void Native(int x,int y,bool measured,int mode=0){
+                    bool eventMode=mode!=0;
+                    var cpuBefore=measured?perfProcess.TotalProcessorTime:TimeSpan.Zero;
                     var box=new TextureBox{Left=(uint)x,Top=(uint)y,Right=(uint)(x+cw),Bottom=(uint)(y+ch),Back=1};
                     var timer=System.Diagnostics.Stopwatch.StartNew();
                     owner.BeginCopy();
@@ -766,11 +774,20 @@ internal static class PrintedDurationChecks
                         owner.BeginQuery(owner.Query);
                         endQuery(context,owner.Query);
                         owner.Advance(NativePhase.QueryInFlight,NativePhase.QueryPending);
+                        if(mode==2){
+                            var flushClock=System.Diagnostics.Stopwatch.StartNew();flush(context);
+                            if(measured)flushSubmit.Add(flushClock.Elapsed.TotalMilliseconds);
+                        }
                         var eventTimer=System.Diagnostics.Stopwatch.StartNew();
-                        polls+=AwaitEvent(()=>{
-                            int hr=getData(context,owner.Query,out int done,4,0);
+                        int pollCount=AwaitEvent(()=>{
+                            int hr=getData(context,owner.Query,out int done,4,mode==2?1u:0u);
                             return(hr,done);
-                        },()=>eventTimer.ElapsedMilliseconds>=2000,()=>System.Threading.Thread.Sleep(1),cancel);
+                        },()=>eventTimer.ElapsedMilliseconds>=2000,()=>{
+                            long start=System.Diagnostics.Stopwatch.GetTimestamp();
+                            cancel.WaitHandle.WaitOne(1);
+                            if(measured)delayMs[mode]+=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                        },cancel);
+                        if(measured)pollCounts[mode]+=pollCount;
                         owner.CompleteQuery(owner.Query);
                         cancel.ThrowIfCancellationRequested();
                         if(eventTimer.ElapsedMilliseconds>=2000)throw new TimeoutException("D3D11 event completed after deadline");
@@ -797,28 +814,27 @@ internal static class PrintedDurationChecks
                     System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(removed(device));
                     double end=timer.Elapsed.TotalMilliseconds;
                     if(measured){
-                        if(eventMode){eventTotal.Add(end);eventWait.Add(completedAt-submitted);eventMap.Add(mappedAt-completedAt);}
+                        modeCpu[mode]+=(perfProcess.TotalProcessorTime-cpuBefore).TotalMilliseconds;
+                        if(mode==2){flushTotal.Add(end);flushWait.Add(completedAt-submitted);flushMap.Add(mappedAt-completedAt);}
+                        else if(eventMode){eventTotal.Add(end);eventWait.Add(completedAt-submitted);eventMap.Add(mappedAt-completedAt);}
                         else{gpuApi.Add(end);submit.Add(submitted);wait.Add(mappedAt-submitted);read.Add(end-mappedAt);}
                     }
                 }
                 Cpu(0,0);Native(0,0,false);
                 if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("D3D11 initial pixel mismatch");
-                for(int i=0;i<40;i++){
+                // Warm each completion mode separately, then rotate the order across matched regions.
+                Native(0,0,false,1);if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Event warmup mismatch");
+                Native(0,0,false,2);if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Flush warmup mismatch");
+                int[][] orderings=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+                for(int i=0;i<42;i++){
                     cancel.ThrowIfCancellationRequested();
                     int x=random.Next(width-cw+1),y=random.Next(height-ch+1);
-                    if((i&1)==0){
-                        var t=System.Diagnostics.Stopwatch.StartNew();Cpu(x,y);cpu.Add(t.Elapsed.TotalMilliseconds);
-                        Native(x,y,true);
-                        if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Blocking crop mismatch");
-                        Native(x,y,true,true);
-                    }else{
-                        Native(x,y,true,true);
-                        Cpu(x,y);
-                        if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Event crop mismatch");
-                        Native(x,y,true);
-                        var t=System.Diagnostics.Stopwatch.StartNew();Cpu(x,y);cpu.Add(t.Elapsed.TotalMilliseconds);
+                    var t=System.Diagnostics.Stopwatch.StartNew();Cpu(x,y);cpu.Add(t.Elapsed.TotalMilliseconds);
+                    // All six orders occur equally often; same source pixel region for each strategy.
+                    foreach(int mode in orderings[i%6]){
+                        Native(x,y,true,mode);
+                        if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException($"D3D11 crop mismatch mode={mode}");
                     }
-                    if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("D3D11 exact crop pixel mismatch");
                 }
                 void Report(string stage,System.Collections.Generic.List<double> list){
                     list.Sort();double Q(double p)=>list[(int)Math.Ceiling(p*list.Count)-1];
@@ -826,7 +842,8 @@ internal static class PrintedDurationChecks
                 }
                 Report("cpu_crop",cpu);Report("native_crop_readback",gpuApi);Report("submit",submit);Report("map_wait",wait);Report("row_read_unmap",read);
                 Report("event_crop_readback",eventTotal);Report("event_completion",eventWait);Report("event_map",eventMap);
-                log($"D3D11_EVENT_POLLS width={width} height={height} polls={polls} samples={eventTotal.Count}");
+                Report("flush_event_crop_readback",flushTotal);Report("flush_event_completion",flushWait);Report("flush_event_map",flushMap);Report("flush_submit",flushSubmit);
+                for(int mode=0;mode<3;mode++)log($"D3D11_COMPLETION_RESOURCE width={width} height={height} mode={mode} samples=42 polls={pollCounts[mode]} poll_wait_wall_ms={delayMs[mode]:F4} process_cpu_ms={modeCpu[mode]:F4} process_wide=true");
             }catch(Exception e){primary=e;throw;}
             finally{
                 if(owner.TryRetire(System.Runtime.InteropServices.Marshal.Release,out var cleanup)){
