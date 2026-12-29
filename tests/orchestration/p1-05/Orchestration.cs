@@ -625,6 +625,52 @@ Call(lifecycleJournal, "Dispose");
 foreach (string file in new[] { lifecyclePath, lifecyclePath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
+// Approval is an ephemeral capability bound to the exact plan, operation,
+// target, parameter digest and current authoritative context revision.
+string approvalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-approval-" + Guid.NewGuid().ToString("N") + ".jsonl");
+var approvalJournal = New("OrchestrationJournal", approvalPath);
+var approvalTask = New("ConversationOrchestrator", "Save approved document", 128, approvalJournal, "task-approval");
+Call(approvalTask, "AddPlan", Plan(Spec("save", "Paint", [], "approval-save-key")));
+string approvalParameters = new string('B', 64);
+Check((bool)Call(approvalTask, "RequireUserApproval", "save", "save-file",
+    "window:123/document:abc", approvalParameters, 7L, "External write needs confirmation") &&
+    (string)Call(approvalJournal, "LatestTaskLifecycleState", "task-approval") == "AwaitingApproval",
+    "external-write capability enters a durable approval-wait state");
+object?[] prematureApprovalStart = ["save", 1L, null];
+Check(!(bool)Call(approvalTask, "TryStart", prematureApprovalStart),
+    "speech or plan preparation alone cannot authorize a pending external write");
+long approvalExpiry = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 60_000;
+object wrongTargetGrant = New("OrchestrationApprovalGrant", "approval-wrong-target", "task-approval",
+    "save", 1L, "Paint", "save-file", "window:other/document:abc", approvalParameters,
+    7L, approvalExpiry, true);
+Check(!(bool)Call(approvalTask, "ApprovePendingAction", wrongTargetGrant, 7L),
+    "approval for a different desktop target cannot authorize this action");
+object wrongContextGrant = New("OrchestrationApprovalGrant", "approval-wrong-context", "task-approval",
+    "save", 1L, "Paint", "save-file", "window:123/document:abc", approvalParameters,
+    7L, approvalExpiry, true);
+Check(!(bool)Call(approvalTask, "ApprovePendingAction", wrongContextGrant, 8L),
+    "approval is rejected when the authoritative context revision has changed");
+object nonUserGrant = New("OrchestrationApprovalGrant", "approval-not-user", "task-approval",
+    "save", 1L, "Paint", "save-file", "window:123/document:abc", approvalParameters,
+    7L, approvalExpiry, false);
+Check(!(bool)Call(approvalTask, "ApprovePendingAction", nonUserGrant, 7L),
+    "non-user-originated or inferred speech cannot satisfy explicit destructive approval");
+object validGrant = New("OrchestrationApprovalGrant", "approval-valid", "task-approval",
+    "save", 1L, "Paint", "save-file", "window:123/document:abc", approvalParameters,
+    7L, approvalExpiry, true);
+Check((bool)Call(approvalTask, "ApprovePendingAction", validGrant, 7L),
+    "matching explicit user approval resumes only the exact approved action");
+object?[] approvedStart = ["save", 1L, null];
+Check((bool)Call(approvalTask, "TryStart", approvedStart),
+    "approved action dispatch proceeds under its one-use, expiring approval grant");
+string approvedAttempt = (string)Call(approvalTask, "CurrentAttemptId", "save");
+Check((bool)Call(approvalTask, "Complete", Result("save", 1L, "approval-save-key",
+    true, "independent readback verifies saved document", approvedAttempt)),
+    "approved action still requires independent evidence before completion");
+Call(approvalJournal, "Dispose");
+foreach (string file in new[] { approvalPath, approvalPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 // A conversational correction preserves verified progress but cannot silently
 // abandon an older external write whose outcome is still uncertain.
 string correctionPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-correction-" + Guid.NewGuid().ToString("N") + ".jsonl");
