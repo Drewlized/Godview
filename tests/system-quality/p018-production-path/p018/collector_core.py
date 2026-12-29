@@ -87,6 +87,54 @@ class WindowIdentityRegistry:
         del self._active[key]
 
 
+
+@dataclass(frozen=True)
+class CollectorSessionIdentity:
+    run_id: str
+    collector_id: str
+    session_id: str
+    generation: int
+    started_qpc: int
+    previous_receipt_digest: str | None
+
+
+class CollectorSessionRegistry:
+    """Synthetic restart chain: every collector restart gets a fresh session nonce."""
+    def __init__(self):
+        self._generation: dict[tuple[str, str], int] = {}
+        self._last_started_qpc: dict[tuple[str, str], int] = {}
+        self._last_receipt_digest: dict[tuple[str, str], str] = {}
+        self._used_sessions: set[tuple[str, str, str]] = set()
+        self._active: dict[tuple[str, str], CollectorSessionIdentity] = {}
+
+    def start(self, run_id: str, collector_id: str, session_id: str, qpc: int) -> CollectorSessionIdentity:
+        if not all(_nonempty(x) and x.isascii() for x in (run_id, collector_id, session_id)):
+            raise ValueError("collector session identifiers must be nonempty ASCII tokens")
+        if not isinstance(qpc, int) or isinstance(qpc, bool) or qpc <= 0:
+            raise ValueError("invalid collector session QPC")
+        key = (run_id, collector_id)
+        session_key = (run_id, collector_id, session_id)
+        if key in self._active or session_key in self._used_sessions:
+            raise ValueError("collector session already active or nonce reused")
+        prior_qpc = self._last_started_qpc.get(key, 0)
+        if qpc <= prior_qpc:
+            raise ValueError("collector restart QPC did not advance")
+        generation = self._generation.get(key, 0) + 1
+        identity = CollectorSessionIdentity(run_id, collector_id, session_id, generation, qpc,
+                                            self._last_receipt_digest.get(key))
+        self._generation[key] = generation
+        self._last_started_qpc[key] = qpc
+        self._used_sessions.add(session_key)
+        self._active[key] = identity
+        return identity
+
+    def stop(self, identity: CollectorSessionIdentity, final_receipt_digest: str) -> None:
+        key = (identity.run_id, identity.collector_id)
+        if self._active.get(key) != identity or not isinstance(final_receipt_digest, str) or not _SHA256.fullmatch(final_receipt_digest):
+            raise ValueError("stale session or invalid final receipt digest")
+        self._last_receipt_digest[key] = final_receipt_digest
+        del self._active[key]
+
 @dataclass(frozen=True)
 class ClockEstimate:
     utc_ns: int
