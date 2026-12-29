@@ -551,7 +551,7 @@ string uncertainAttempt = (string)Call(uncertainTask, "CurrentAttemptId", "write
 Check(!(bool)Call(uncertainTask, "Complete", Result("write", 1L, "uncertain-write-key",
     false, "native call timed out after entry", uncertainAttempt)) &&
     Prop(uncertainTask, "Status")!.ToString() == "Paused" &&
-    Prop(uncertainTask, "ActionStatuses") is IReadOnlyDictionary<string, object> == false,
+    Strings(Prop(uncertainTask, "ActionStatuses")!).Any(x => x.Contains("Blocked", StringComparison.Ordinal)),
     "ambiguous native failure pauses the task and cannot be marked not-executed");
 var uncertainInspection = Call(uncertainJournal, "Inspect");
 Check(Strings(Prop(uncertainInspection, "NeedsReconciliation")!).Contains("uncertain-write-key"),
