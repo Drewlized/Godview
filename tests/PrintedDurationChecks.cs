@@ -661,7 +661,7 @@ internal static class PrintedDurationChecks
     // Mark uncertain operations before entering native calls; successful return advances proof.
     internal sealed class NativeOwnership {
         internal IntPtr Factory,Adapter,Output,Device,Context,Source,Staging,Query;
-        internal IntPtr ComputeOutput,InputView,OutputView,Shader,CompilerBlob,CompilerErrors;
+        internal IntPtr ComputeOutput,InputView,OutputView,Shader,CompilerBlob,CompilerErrors,PreviousSource,PreviousView;
         internal NativePhase Phase {get;private set;}
         internal bool Pending=>Phase!=NativePhase.Initializing && Phase!=NativePhase.Ready && Phase!=NativePhase.QueryComplete && Phase!=NativePhase.Unmapped;
         internal bool ReleaseUncertain;
@@ -683,7 +683,7 @@ internal static class PrintedDurationChecks
             if(Pending || ReleaseUncertain || UploadPin.IsAllocated)return false;
             try{
                 ReleaseOne(ref Query,release);ReleaseOne(ref Shader,release);ReleaseOne(ref OutputView,release);ReleaseOne(ref InputView,release);
-                ReleaseOne(ref ComputeOutput,release);ReleaseOne(ref CompilerErrors,release);ReleaseOne(ref CompilerBlob,release);
+                ReleaseOne(ref PreviousView,release);ReleaseOne(ref PreviousSource,release);ReleaseOne(ref ComputeOutput,release);ReleaseOne(ref CompilerErrors,release);ReleaseOne(ref CompilerBlob,release);
                 ReleaseOne(ref Staging,release);ReleaseOne(ref Source,release);
                 ReleaseOne(ref Context,release);ReleaseOne(ref Device,release);
                 ReleaseOne(ref Output,release);ReleaseOne(ref Adapter,release);ReleaseOne(ref Factory,release);
@@ -1176,6 +1176,154 @@ void main(uint3 tid : SV_DispatchThreadID) {
             foreach(var lease in retired)lease.Dispose();
             try{log($"D3D11_COMPUTE_END logical_reserved_cpu={budget.Used.Cpu} physical_reclamation_verified=false");}
             catch(Exception e) when(outer!=null){outer.Data["D3D11_COMPUTE_LOG"]=e;}
+        }
+    }
+
+    // No capture: exact tile change mask over two generated resident textures. A changed tile is never
+    // treated as unchanged because a hash collided; complete pixel comparison includes alpha.
+    internal static void SyntheticChangeBenchmark(Action<string> log,System.Threading.CancellationToken cancel){
+        const string shaderText=@"
+Texture2D<uint4> beforeFrame : register(t0);
+Texture2D<uint4> afterFrame : register(t1);
+RWTexture2D<uint> tileMask : register(u0);
+groupshared uint changed;
+[numthreads(8,8,1)]
+void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV_GroupIndex){
+    if(index==0) changed=0;
+    GroupMemoryBarrierWithGroupSync();
+    uint w,h; beforeFrame.GetDimensions(w,h);
+    if(tid.x<w && tid.y<h){
+        if(any(beforeFrame.Load(int3(tid.xy,0))!=afterFrame.Load(int3(tid.xy,0)))) InterlockedOr(changed,1);
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if(index==0) tileMask[gid.xy]=changed;
+}";
+        var budget=new FrameBudget(512L*1024*1024,0);
+        var retired=new System.Collections.Generic.List<IDisposable>();
+        Exception? outer=null;
+        try{
+            foreach(var dims in new[]{(1920,1080),(2560,1440),(3840,2160),(321,197)}){
+                int width=dims.Item1,height=dims.Item2,bytes=checked(width*height*4),tw=(width+7)/8,th=(height+7)/8,tiles=checked(tw*th);
+                var lease=budget.Reserve(checked(6L*bytes+16L*tiles+16L*1024*1024),0)
+                    ??throw new InvalidOperationException("Change mask admission denied");
+                var owner=new NativeOwnership();Exception? primary=null;
+                try{
+                    cancel.ThrowIfCancellationRequested();
+                    uint feature=CreateSyntheticDevice(null,0,log,owner);
+                    if(feature<0xb000)throw new InvalidOperationException("Change mask requires feature level 11");
+                    IntPtr device=owner.Device,ctx=owner.Context;
+                    var source=System.Text.Encoding.ASCII.GetBytes(shaderText);
+                    RequireNative(D3DCompile(source,(UIntPtr)(uint)source.Length,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,
+                        "main","cs_5_0",0,0,out owner.CompilerBlob,out owner.CompilerErrors),owner.CompilerBlob,"Change shader compilation");
+                    var blob=ComMethod<BlobPointer>(owner.CompilerBlob,3)(owner.CompilerBlob);
+                    var size=ComMethod<BlobSize>(owner.CompilerBlob,4)(owner.CompilerBlob);
+                    if(blob==IntPtr.Zero || size.ToUInt64()==0)throw new InvalidOperationException("Empty change shader bytecode");
+                    RequireNative(ComMethod<CreateComputeShader>(device,18)(device,blob,size,IntPtr.Zero,out owner.Shader),owner.Shader,"Change shader");
+                    var create=ComMethod<CreateTexture>(device,5);
+                    var td=new TextureDesc{Width=(uint)width,Height=(uint)height,Mips=1,ArraySize=1,Format=30,SampleCount=1,Bind=8};
+                    RequireNative(create(device,in td,IntPtr.Zero,out owner.PreviousSource),owner.PreviousSource,"Previous texture");
+                    RequireNative(create(device,in td,IntPtr.Zero,out owner.Source),owner.Source,"Current texture");
+                    var od=new TextureDesc{Width=(uint)tw,Height=(uint)th,Mips=1,ArraySize=1,Format=42,SampleCount=1,Bind=0x80};
+                    RequireNative(create(device,in od,IntPtr.Zero,out owner.ComputeOutput),owner.ComputeOutput,"Tile mask UAV texture");
+                    od.Bind=0;od.Usage=3;od.CpuAccess=0x20000;
+                    RequireNative(create(device,in od,IntPtr.Zero,out owner.Staging),owner.Staging,"Tile staging");
+                    var view=ComMethod<CreateTextureView>(device,7);
+                    RequireNative(view(device,owner.PreviousSource,IntPtr.Zero,out owner.PreviousView),owner.PreviousView,"Previous SRV");
+                    RequireNative(view(device,owner.Source,IntPtr.Zero,out owner.InputView),owner.InputView,"Current SRV");
+                    RequireNative(ComMethod<CreateTextureView>(device,8)(device,owner.ComputeOutput,IntPtr.Zero,out owner.OutputView),owner.OutputView,"Tile UAV");
+                    var previous=new byte[bytes];var current=new byte[bytes];new Random(708).NextBytes(previous);
+                    var expected=new int[tiles];var actual=new int[tiles];
+                    var setInput=ComMethod<SetComputeInput>(ctx,67);var setOutput=ComMethod<SetComputeOutput>(ctx,68);
+                    var setShader=ComMethod<SetComputeShader>(ctx,69);var dispatch=ComMethod<DispatchCompute>(ctx,41);
+                    var copy=ComMethod<CopyTextureRegion>(ctx,46);var map=ComMethod<MapTexture>(ctx,14);var unmap=ComMethod<UnmapTexture>(ctx,15);
+                    var upload=ComMethod<UploadTexture>(ctx,48);var removed=ComMethod<DeviceRemovedReason>(device,39);
+                    owner.Advance(NativePhase.Initializing,NativePhase.Ready);
+                    void Upload(IntPtr texture,byte[] pixels,NativePhase prior){
+                        cancel.ThrowIfCancellationRequested();
+                        owner.UploadPin=System.Runtime.InteropServices.GCHandle.Alloc(pixels,System.Runtime.InteropServices.GCHandleType.Pinned);
+                        owner.Advance(prior,NativePhase.UploadInFlight);
+                        upload(ctx,texture,0,IntPtr.Zero,owner.UploadPin.AddrOfPinnedObject(),(uint)(width*4),0);
+                        owner.Advance(NativePhase.UploadInFlight,NativePhase.UploadPending);
+                        owner.UploadPin.Free();
+                    }
+                    Upload(owner.PreviousSource,previous,NativePhase.Ready);
+                    void Cpu(){
+                        for(int ty=0;ty<th;ty++)for(int tx=0;tx<tw;tx++){
+                            int x=tx*8,y=ty*8,count=Math.Min(8,width-x)*4;bool changed=false;
+                            for(int row=y;row<Math.Min(y+8,height);row++){
+                                int offset=(row*width+x)*4;
+                                if(!previous.AsSpan(offset,count).SequenceEqual(current.AsSpan(offset,count))){changed=true;break;}
+                            }
+                            expected[ty*tw+tx]=changed?1:0;
+                        }
+                    }
+                    uint pitch=0;
+                    void Native(){
+                        cancel.ThrowIfCancellationRequested();owner.BeginCopy();
+                        setInput(ctx,0,1,in owner.PreviousView);setInput(ctx,1,1,in owner.InputView);
+                        setOutput(ctx,0,1,in owner.OutputView,IntPtr.Zero);setShader(ctx,owner.Shader,IntPtr.Zero,0);
+                        dispatch(ctx,(uint)tw,(uint)th,1);
+                        IntPtr none=IntPtr.Zero;
+                        setInput(ctx,0,1,in none);setInput(ctx,1,1,in none);setOutput(ctx,0,1,in none,IntPtr.Zero);setShader(ctx,none,none,0);
+                        var box=new TextureBox{Right=(uint)tw,Bottom=(uint)th,Back=1};
+                        copy(ctx,owner.Staging,0,0,0,0,owner.ComputeOutput,0,in box);
+                        owner.Advance(NativePhase.CopyInFlight,NativePhase.CopySubmitted);owner.BeginMap();
+                        int hr=map(ctx,owner.Staging,0,1,0,out var mapped);
+                        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                        owner.Advance(NativePhase.MapInFlight,NativePhase.Mapped);
+                        try{
+                            pitch=mapped.RowPitch;
+                            if(mapped.Data==IntPtr.Zero || pitch<tw*4 || pitch>int.MaxValue/th || pitch%4!=0)throw new InvalidOperationException("Tile row pitch");
+                            for(int y=0;y<th;y++)System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(mapped.Data,checked(y*(int)pitch)),actual,y*tw,tw);
+                        }finally{unmap(ctx,owner.Staging,0);owner.Advance(NativePhase.Mapped,NativePhase.Unmapped);}
+                        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(removed(device));
+                    }
+                    NativePhase phase=NativePhase.UploadPending;
+                    foreach(int rate in new[]{0,1,25,100}){
+                        Buffer.BlockCopy(previous,0,current,0,bytes);
+                        int changes=0;
+                        for(int tile=0;tile<tiles;tile++){
+                            // Distribute sparse changes, including last pixel in a partial edge tile.
+                            if(((long)(tile+1)*rate/100)==((long)tile*rate/100))continue;
+                            int x=Math.Min((tile%tw)*8+7,width-1),y=Math.Min((tile/tw)*8+7,height-1);
+                            current[(y*width+x)*4+tile%4]^=1;changes++;
+                        }
+                        var up=System.Diagnostics.Stopwatch.StartNew();Upload(owner.Source,current,phase);
+                        double uploadMs=up.Elapsed.TotalMilliseconds;
+                        Cpu();Native();phase=NativePhase.Unmapped;
+                        int observed=0;foreach(int v in actual)if(v==1)observed++;
+                        if(!expected.AsSpan().SequenceEqual(actual) || observed!=changes)throw new InvalidOperationException("Exact change mask mismatch");
+                        var cpuTimes=new System.Collections.Generic.List<double>();var nativeTimes=new System.Collections.Generic.List<double>();
+                        void Measure(Action a,System.Collections.Generic.List<double> list){var watch=System.Diagnostics.Stopwatch.StartNew();a();list.Add(watch.Elapsed.TotalMilliseconds);}
+                        for(int trial=0;trial<12;trial++){
+                            if((trial&1)==0){Measure(Cpu,cpuTimes);Measure(Native,nativeTimes);}
+                            else{Measure(Native,nativeTimes);Measure(Cpu,cpuTimes);}
+                            if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Repeated tile mask mismatch");
+                        }
+                        void Report(string mode,System.Collections.Generic.List<double> times){
+                            times.Sort();double Q(double p)=>times[(int)Math.Ceiling(p*times.Count)-1];
+                            log($"D3D11_CHANGE backend=WARP width={width} height={height} changed_percent={rate} changed_tiles={changes} tiles={tiles} mode={mode} n={times.Count} p50_ms={Q(.5):F4} p95_ms={Q(.95):F4} p99_ms={Q(.99):F4} mask_bytes={tiles*4} row_pitch={pitch} upload_submit_ms={uploadMs:F4}");
+                        }
+                        Report("cpu_exact_tiles",cpuTimes);Report("shader_mask_readback",nativeTimes);
+                    }
+                }catch(Exception e){primary=e;throw;}
+                finally{
+                    if(owner.TryRetire(System.Runtime.InteropServices.Marshal.Release,out var cleanup)){
+                        retired.Add(lease);
+                        try{log($"D3D11_CHANGE_RETIRE refs={owner.Released} phase={owner.Phase} held_estimate={budget.Used.Cpu} physical_reclamation_verified=false");}
+                        catch(Exception e) when(primary!=null){primary.Data["D3D11_CHANGE_RETIRE_LOG"]=e;}
+                    }else{
+                        nativeQuarantine.Add((lease,owner));
+                        if(primary!=null){if(cleanup!=null)primary.Data["D3D11_CHANGE_CLEANUP"]=cleanup;}
+                        else throw new InvalidOperationException("Change fixture retirement unresolved",cleanup);
+                    }
+                }
+            }
+        }catch(Exception e){outer=e;throw;}
+        finally{
+            foreach(var lease in retired)lease.Dispose();
+            try{log($"D3D11_CHANGE_END logical_reserved_cpu={budget.Used.Cpu} physical_reclamation_verified=false");}
+            catch(Exception e) when(outer!=null){outer.Data["D3D11_CHANGE_LOG"]=e;}
         }
     }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
@@ -1873,6 +2021,8 @@ void main(uint3 tid : SV_DispatchThreadID) {
             check(true,"Native D3D11 synthetic texture crop and staging pixels");
             SyntheticComputeBenchmark(log,default);
             check(true,"Native WARP compute crop resize grayscale and exact staging pixels");
+            SyntheticChangeBenchmark(log,default);
+            check(true,"Native WARP exact tile change detection and staging map");
         }
         var gpuCaps=new TransferCapabilities(1,1,1,true,true,true,true,true,false,false,true,false,4096);
         check(ChooseTransfer(gpuCaps,1,4096)==PerceptionTransfer.D3DLocal,"GPU capability local D3D");
