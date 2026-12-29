@@ -60,12 +60,15 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_unauthorized_intermediate_action_fails(self):
   e=self.evidence();e["events"].append({"seq":3,"event_id":"ie-3","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"secret","process":"notepad.exe","pid":901,"process_start_id":"proc-901-start","window_id":"w2","window_handle":"0x200","window_generation":1,"foreground_window_id":"w2","at":10.8});self.reseal(e);self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
  def test_same_effect_observed_by_multiple_collectors_counts_once(self):
-  e=self.evidence();duplicate=copy.deepcopy(e["events"][1]);duplicate.update({"seq":5,"event_id":"ie-5","source":"process_focus","at":10.9})
+  e=self.evidence();duplicate=copy.deepcopy(e["events"][1]);duplicate.update({"seq":5,"event_id":"ie-5","source":"process_focus","kind":"window_snapshot","at":10.9})
   e["events"].append(duplicate);self.reseal(e)
   self.assertTrue(self.verify(e)["passed"])
  def test_duplicate_dispatch_with_distinct_effect_ids_fails_cardinality(self):
-  e=self.evidence();e["events"][3]["dispatch_id"]="dispatch-2"
-  e["events"][4:]=[{"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"download","event_role":"external_effect_observation","external_effect_id":"effect-2","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","at":10.9}]
+  e=self.evidence()
+  e["events"].extend([
+   {"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-2","action_id":"action-1","at":10.9},
+   {"seq":6,"event_id":"ie-6","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"download","event_role":"external_effect_observation","external_effect_id":"effect-2","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","at":10.95}
+  ])
   self.reseal(e);codes=self.verify(e)["failure_codes"]
   self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_dispatch_attempts",codes)
   self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_external_effects",codes)
