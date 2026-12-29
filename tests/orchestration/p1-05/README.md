@@ -216,3 +216,12 @@ These remain exploratory hosted-runner synchronous measurements. The async proto
 | [#619](https://github.com/Drewlized/Godview/actions/runs/52538368097) | `c1786d1c03c3aec53585a9a534c4cbadafc465b0` | passed | 279/279 | Paint assertion failed | Paint assertion failed | 121 passed | 18151398026 / `668048948d9c8d8ab467dab487f49844d3b6f382b9677f9b97ec65658ffe3645` |
 
 The new deterministic post-flush acknowledgment-loss test blocks after `Flush(true)`, confirms no durable acknowledgment is delivered while the operation is unresolved, injects acknowledgment loss, reopens the journal, and verifies the intent is recovered unresolved with its idempotency fence intact. The expanded bounded-writer test also checks cancellation while a write is in progress, cancellation before admission, cancellation after durable acknowledgment, bounded admission waiters, and shutdown drain. One injected blocked-write sample measured caller-cancellation-to-writer-quiescence at **33.2916 ms**; this is a single test measurement, not a percentile or production responsiveness result.
+
+### #620/#621 authorization-contract compile correction
+
+| Run | Exact pushed SHA | Windows Release | Harness | Candidate offline | Untouched base | Synthetic fixture | Validation artifact |
+|---|---|---|---|---|---|---|---|
+| [#620](https://github.com/Drewlized/Godview/actions/runs/52539331328) | `e3c1a3c0a6e933eeaccae9a17dc63676a29969b2` | compile failed | not run | compile failed | Paint assertion failed | compile failed | 18152401458 / `88ad75d8de11fe2efab3542aa1672c664df63422b9defcb388e56c5a0989613e` |
+| [#621](https://github.com/Drewlized/Godview/actions/runs/52539806469) | `d90033de1e80fbcf505f9a145e1eca882543eb69` | passed | 279/279 | Paint assertion failed | Paint assertion failed | 121 passed | 18152891719 / `c2d76a6ec1f06c79f82a519f302997572bc5dd1b5658f840bfbbdd310f3d3b7e` |
+
+#620 caught the missing `System.Threading` import for the new CAS gate (`Volatile`/`Interlocked` CS0103). The untouched-base Paint assertion remains independently reproducible. The import correction in #621 restores Windows Release publication and all 279 deterministic harness checks; the offline Paint distinction is unchanged.
