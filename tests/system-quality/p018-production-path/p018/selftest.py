@@ -29,11 +29,13 @@ class NativeCollectorCoreTests(unittest.TestCase):
   with self.assertRaises(ValueError):registry.destroy(first)
  def test_qpc_correlation_preserves_uncertainty(self):
   from .collector_core import QpcUtcAnchor
-  anchor=QpcUtcAnchor.bracketed(100,1_000_000_000,110,1000)
+  anchor=QpcUtcAnchor.bracketed(100,1_000_000_000,110,1000,drift_ppm_bound=50)
   estimate=anchor.convert(1110)
   self.assertGreaterEqual(estimate.uncertainty_ns,5_500_000)
   self.assertTrue(QpcUtcAnchor.definitely_before(anchor.convert(100),estimate))
   self.assertFalse(QpcUtcAnchor.definitely_before(estimate,anchor.convert(1110)))
+  overlapping=anchor.convert(105)
+  self.assertFalse(QpcUtcAnchor.definitely_before(anchor.convert(100),overlapping))
  def test_source_loss_prevents_complete_coverage(self):
   from .collector_core import SourceCoverage
   complete=SourceCoverage("process_focus");complete.start(100);complete.record(110);complete.stop(200)
