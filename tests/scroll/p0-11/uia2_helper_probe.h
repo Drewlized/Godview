@@ -47,7 +47,7 @@ struct alignas(8) HelperWire{
     LONG hr,matched;
 };
 static constexpr LONG WireVersion=1;
-static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4;
+static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4,ReadCached=5;
 static bool NewReadClient(ComPtr<IUIAutomation2>& client){
     return SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation8),nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(client.GetAddressOf())))&&
         SUCCEEDED(client->put_AutoSetFocus(FALSE))&&
@@ -66,6 +66,28 @@ static bool ReadOwned(IUIAutomation2* client,HWND hwnd,DWORD expected,HRESULT& h
     GetWindowThreadProcessId(hwnd,&actual);
     return match&&actual==expected;
 }
+static bool OwnedCache(IUIAutomation2* client,AutomationElementMode mode,ComPtr<IUIAutomationCacheRequest>& cache){
+    return SUCCEEDED(client->CreateCacheRequest(cache.GetAddressOf()))&&
+        SUCCEEDED(cache->put_TreeScope(TreeScope_Element))&&
+        SUCCEEDED(cache->put_AutomationElementMode(mode))&&
+        SUCCEEDED(cache->AddProperty(UIA_NamePropertyId));
+}
+static bool ReadOwnedCached(IUIAutomation2* client,IUIAutomationCacheRequest* cache,HWND hwnd,DWORD expected,HRESULT& hr){
+    DWORD actual=0;GetWindowThreadProcessId(hwnd,&actual);
+    wchar_t klass[80]{};
+    if(!expected||actual!=expected||GetClassNameW(hwnd,klass,80)<=0||wcscmp(klass,L"P011DelayProvider")!=0){
+        hr=E_ACCESSDENIED;return false;
+    }
+    ComPtr<IUIAutomationElement> element;
+    hr=client->ElementFromHandleBuildCache(hwnd,cache,element.GetAddressOf());
+    if(FAILED(hr)||!element)return false;
+    VARIANT value;VariantInit(&value);
+    hr=element->GetCachedPropertyValueEx(UIA_NamePropertyId,TRUE,&value);
+    bool match=SUCCEEDED(hr)&&value.vt==VT_BSTR&&value.bstrVal&&wcscmp(value.bstrVal,ProviderName)==0;
+    VariantClear(&value);
+    GetWindowThreadProcessId(hwnd,&actual);
+    return match&&actual==expected;
+}
 static int HelperMain(const wchar_t* key){
     Handle map(OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,key));
     Handle request(OpenEventW(SYNCHRONIZE,FALSE,(std::wstring(key)+L"-request").c_str()));
@@ -77,12 +99,14 @@ static int HelperMain(const wchar_t* key){
     Apartment apt(COINIT_MULTITHREADED);
     ComPtr<IUIAutomation2> client;
     if(FAILED(apt.hr)||!NewReadClient(client)||wire->version!=WireVersion)return 32;
+    ComPtr<IUIAutomationCacheRequest> cache;
+    if(!OwnedCache(client.Get(),AutomationElementMode_None,cache))return 40;
     const HWND hwnd=reinterpret_cast<HWND>(wire->hwnd);
     const DWORD pid=wire->pid;
     const LONG generation=wire->generation;
     LONG previous=0;
     if(!SetEvent(response.h))return 33;
-    for(int count=0;count<512;count++){
+    for(int count=0;count<1536;count++){
         if(WaitForSingleObject(request.h,30000)!=WAIT_OBJECT_0)return 34;
         LONG id=wire->request,op=wire->operation;
         if(wire->version!=WireVersion||wire->generation!=generation||id<=previous||
@@ -91,6 +115,7 @@ static int HelperMain(const wchar_t* key){
         if(op==Crash)return 36; // deterministic owned-child failure injection
         HRESULT hr=S_OK;bool matched=false;
         if(op==Read)matched=ReadOwned(client.Get(),hwnd,pid,hr);
+        else if(op==ReadCached)matched=ReadOwnedCached(client.Get(),cache.Get(),hwnd,pid,hr);
         else if(op!=Ping&&op!=Exit)return 37;
         wire->responseGeneration=generation;wire->responseRequest=id;wire->responseOperation=op;
         wire->hr=hr;wire->matched=matched?1:0;
@@ -129,7 +154,7 @@ struct HelperSession{
         return ready;
     }
     bool Begin(LONG operation){
-        if(retired||pending||sequence>=510)return false;
+        if(retired||pending||sequence>=1534)return false;
         wire->request=++sequence;wire->operation=operation;
         pending=SetEvent(request.h)!=FALSE;
         return pending;
@@ -249,6 +274,54 @@ static bool HelperExperiment(){
         if(!session.Start(key+L"-recover",hwnd,pid,4)||!session.Run(Read,true)||!session.Run(Exit))return false;
         if(WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0)return false;
         std::puts("PASS helper restart recovery with fresh generation");
+    }
+    {
+        // Same exact fixture and property, fresh acquisition each operation.
+        // Compare full reference, cache-only snapshot, and IPC transport.
+        ComPtr<IUIAutomationCacheRequest> full,none;
+        if(!OwnedCache(direct.Get(),AutomationElementMode_Full,full)||
+           !OwnedCache(direct.Get(),AutomationElementMode_None,none))return false;
+        HelperSession session;
+        if(!session.Start(key+L"-cache",hwnd,pid,5)||
+            !ReadOwnedCached(direct.Get(),full.Get(),hwnd,pid,hr)||
+            !ReadOwnedCached(direct.Get(),none.Get(),hwnd,pid,hr)||
+            !session.Run(ReadCached,true))return false;
+        constexpr int N=120;
+        std::array<std::array<double,N>,4> times{};
+        // Balanced rotation plus reversal; same provider, no state changes.
+        const int orders[8][4]={{0,1,2,3},{1,2,3,0},{2,3,0,1},{3,0,1,2},
+            {3,2,1,0},{0,3,2,1},{1,0,3,2},{2,1,0,3}};
+        for(int i=0;i<N;i++)for(int j=0;j<4;j++){
+            int mode=orders[i%8][j];auto tick=Clock::now();
+            bool ok=mode==0?ReadOwned(direct.Get(),hwnd,pid,hr):
+                mode==1?ReadOwnedCached(direct.Get(),full.Get(),hwnd,pid,hr):
+                mode==2?ReadOwnedCached(direct.Get(),none.Get(),hwnd,pid,hr):session.Run(ReadCached,true);
+            times[mode][i]=Ms(tick);if(!ok)return false;
+        }
+        const char* names[]={"native-live","native-full-cache","native-none-cache","helper-none-cache"};
+        for(int mode=0;mode<4;mode++){
+            auto& a=times[mode];std::sort(a.begin(),a.end());
+            std::printf("NATIVE_CACHE_BENCH mode=%s n=%d median_ms=%.3f p95_ms=%.3f p99_ms=%.3f\n",
+                names[mode],N,(a[59]+a[60])/2,a[113],a[118]);
+        }
+        // Sustained cache-only helper workload; no forced GC or resource
+        // reclamation; independently verify each boolean fixture read.
+        auto cpu=Cpu100ns(session.child.process.h);Resources("helper-before-1000",session.child.process.h,cpu);
+        std::array<double,1000> sustained{};
+        for(int i=0;i<1000;i++){
+            auto tick=Clock::now();if(!session.Run(ReadCached,true))return false;
+            sustained[i]=Ms(tick);
+            if((i+1)%250==0){
+                std::printf("HELPER_CHECKPOINT reads=%d\n",i+1);
+                Resources("helper-sustained",session.child.process.h,cpu);
+            }
+        }
+        std::sort(sustained.begin(),sustained.end());
+        std::printf("HELPER_SUSTAINED n=1000 median_ms=%.3f p95_ms=%.3f p99_ms=%.3f max_ms=%.3f\n",
+            (sustained[499]+sustained[500])/2,sustained[949],sustained[989],sustained[999]);
+        Sleep(1000);Resources("helper-idle-after-1000",session.child.process.h,cpu);
+        if(!session.Run(Exit)||WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0)return false;
+        std::puts("PASS native cached reads and 1000 helper requests");
     }
     direct.Reset();
     PostMessageW(hwnd,WM_CLOSE,0,0);
