@@ -6,7 +6,7 @@ This document defines adapter boundaries. It does not authorize edits to any sha
 
 Produce an `OrchestrationContextSnapshot` only after a fresh observation. The adapter supplies:
 - A monotonically increasing context revision and monotonic observation time in milliseconds.
-- Active application and window identity.
+- Active application and window identity. A native adapter may expose HWND/PID/UIA runtime IDs as ephemeral evidence, but they must be rediscovered after restart or window recreation.
 - Focused-control and selected-object IDs scoped to that window.
 - Bounded `OrchestrationReference` candidates with stable IDs, application identity and observation timestamps.
 - Opaque evidence IDs, completed action IDs, pending action IDs and recent instruction IDs.
@@ -33,7 +33,9 @@ The isolated gate is deliberately not a replacement for the speech owner's ASR, 
 4. Return a structured `OrchestrationActionResult` with action ID, plan version, durable attempt ID (obtained from the orchestrator after start), idempotency key, outcome and fresh independent evidence. Journal-bound completions without the matching attempt ID are rejected; receipts preserve the attempt ID.
 5. Do not convert a UI toast or tool acknowledgement into success without read-after-write observation.
 
-A cancellation token cannot reverse a side effect already accepted by an external application. Return an uncertain result and require reconciliation instead of replay.
+The executor state sequence is Understood → TargetVerified → Dispatched → MovementObserved → CompletionPending → Verified, with Cancelled/Uncertain terminal branches. Dispatched is reached only after the journal's flushed intent and attempt ID are available. MovementObserved and CompletionPending are not success. Only independent readback advances to Verified. A pre-call guard may use RefuseBeforeDispatch only when it proves the native call was never entered; any exception or timeout after call entry is uncertain.
+
+A cancellation token cannot reverse a side effect already accepted by an external application. Return an uncertain result and require reconciliation instead of replay. The stable operation identity is (TaskId, ActionId, IdempotencyKey); PlanVersion binds the authorized revision and AttemptId identifies one execution attempt.
 
 ## Worker 04 — adversarial and outcome verification
 
@@ -41,7 +43,7 @@ Exercise the adapter end-to-end with wrong-target, stale-window, duplicate-submi
 
 ## Worker 06 — inference and performance
 
-Cache only deterministic, non-authorizing intermediate structures under an exact context/version key. Invalidate cache entries on correction, stream-generation change, window change or evidence expiry. Never cache user approval, destructive-action authorization or a claim that an application side effect completed. Measure p50/p95/p99 before changing model routing.
+Cache only deterministic, non-authorizing intermediate structures under an exact context/version key. Invalidate cache entries on correction, stream-generation change, window change or evidence expiry. Never cache user approval, destructive-action authorization or a claim that an application side effect completed. Worker 06's proposed resource measurements include verified-destination latency, dispatcher/UI tick gaps, GC pause duration, allocations, server CPU, working set, GPU engine/VRAM and payloadBuildMs. Keep these end-to-end/resource metrics separate from P1-05 in-memory lifecycle, journal append/flush, replay, compaction and snapshot I/O measurements.
 
 ## Security boundary
 
@@ -54,11 +56,11 @@ An approval adapter may issue an ephemeral OrchestrationApprovalGrant only after
 
 ## Journal integrity and compaction
 
-The journal schema uses monotonically sequenced records and an unkeyed SHA-256 hash chain. This detects accidental corruption and edits that do not recompute the chain, but does not authenticate a malicious writer or prevent rollback to an older valid journal. Do not describe the hash chain as a signature or trusted receipt. Compaction preserves the current verified, unresolved and not-executed fence for each idempotency key, writes and flushes a same-directory temporary file, atomically replaces the canonical journal while holding the exclusive lease, then reopens and replays the compacted state. It is not a complete audit-history archive.
+Journal schema v2 binds every action intent and checkpoint to a canonical action-specification SHA-256 digest, a stable GUID attempt ID and monotonically sequenced records with an unkeyed SHA-256 hash chain. This detects accidental corruption and edits that do not recompute the chain, but does not authenticate a malicious writer or prevent rollback to an older valid journal. Do not describe the hash chain as a signature or trusted receipt. Compaction preserves the current verified, unresolved and not-executed fence for each idempotency key, stable attempt IDs, action-spec digests and terminal task records, writes and flushes a same-directory temporary file, atomically replaces the canonical journal while holding the exclusive lease, then reopens and replays the compacted state. It is not a complete audit-history archive.
 
 ## Crash and uncertain-effect policy
 
-A journal record is authoritative only after the append and Flush(true) complete. A partial tail or invalid hash chain causes fail-closed startup; it is not truncated or repaired automatically. Terminal Cancelled/Completed/Failed transitions are journaled before snapshot publication, and restore gives a matching durable terminal record precedence over a stale active snapshot. Pause/resume and approval-wait state are not yet fully event-sourced. A crash after intent persistence but before a dispatch acknowledgment remains uncertain because the external application may have accepted the input. A crash after an external effect but before verification also remains uncertain. Neither case may be retried without independent readback or explicit evidence that the action definitely did not execute. The test harness currently covers truncated tails, restart with unresolved intent, restart after reconciliation, durable cancellation overriding a stale running snapshot, compacted replay and orphan temporary-file cleanup; filesystem power-loss injection at every write/replace boundary remains backlog work.
+A journal record is authoritative only after the append and Flush(true) complete. A partial tail or invalid hash chain causes fail-closed startup; it is not truncated or repaired automatically. Terminal Cancelled/Completed/Failed transitions are journaled before snapshot publication, and restore gives a matching durable terminal record precedence over a stale active snapshot. Pause/resume and approval-wait state are not yet fully event-sourced. A crash after intent persistence but before a dispatch acknowledgment remains uncertain because the external application may have accepted the input. A crash after an external effect but before verification also remains uncertain. Neither case may be retried without independent readback or explicit evidence that the action definitely did not execute. The test harness currently covers truncated tails, restart with unresolved intent, restart after reconciliation, crash after verification but before receipt/snapshot publication, durable cancellation overriding a stale running snapshot, compacted replay, spec-digest fencing and orphan temporary-file cleanup; filesystem power-loss injection at every write/replace boundary remains backlog work.
 
 ## Integration status
 
@@ -69,9 +71,9 @@ All contracts above are isolated. No production live pipeline is wired to them. 
 1. Load the schema-versioned snapshot; reject an unknown schema, checksum mismatch or malformed document.
 2. Rebuild the task from the current trusted conversation state and app capability contracts. Do not reconstruct intent from screen text.
 3. Compare every action ID, app, dependency, idempotency key and spec digest with the snapshot before accepting it.
-4. Treat a persisted `Running` action as uncertain/blocked, never as pending.
-5. For a persisted `Succeeded` action, require both a matching journal verification and a fresh independent application readback whose canonical evidence digest matches the checkpoint. Historical verification alone does not prove the current application still has that state.
-6. Keep unresolved write-ahead intents fenced until explicit independent evidence records them as definitely not executed or verifies the outcome.
-7. Save the next snapshot through the atomic snapshot store after each durable state transition. The snapshot store has a 1 MiB limit; the journal has a 16 MiB limit. Compaction and retention remain open work.
+4. Treat a persisted `Running` action without a matching verified journal checkpoint as uncertain/blocked, never as pending. If a verified checkpoint exists, restore it only with fresh independent readback whose canonical evidence digest and action-spec digest match.
+5. A persisted `Succeeded` action also requires a matching journal verification and fresh independent application readback; historical verification alone does not prove the current application still has that state.
+6. Keep unresolved write-ahead intents fenced until explicit independent evidence records them as definitely not executed or verifies the outcome. A not-executed retry requires a strictly newer plan version and the same action-spec digest; a materially changed action needs a new idempotency key and new approval.
+7. Save the next snapshot through the atomic snapshot store after each durable state transition. The snapshot store has a 1 MiB limit; the journal has a 16 MiB limit. Compaction is implemented as a prototype; full audit-history retention and filesystem power-loss testing remain open work.
 
 The snapshot contains identifiers, statuses and digests only; it does not contain raw user instructions, transcripts, screenshots or document contents.
