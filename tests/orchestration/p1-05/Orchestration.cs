@@ -2122,11 +2122,25 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     Task thirdAdmission = (Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
         "queue-task-3", 1L, "draw", "queue-key-3", new string('C', 64), admissionCancellation.Token)!;
     bool producerWasBackpressured = !thirdAdmission.IsCompleted;
+    long pendingBeforeFourth = (long)Prop(asyncWriter, "PendingAdmissions")!;
+    using var fourthAdmissionCancellation = new CancellationTokenSource();
     Task fourthAdmission = (Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
-        "queue-task-4", 1L, "draw", "queue-key-4", new string('D', 64), CancellationToken.None)!;
+        "queue-task-4", 1L, "draw", "queue-key-4", new string('D', 64),
+        fourthAdmissionCancellation.Token)!;
     bool fourthRejectedAtWaiterLimit = false;
-    try { _ = await AwaitWriterTicket(fourthAdmission).ConfigureAwait(false); }
-    catch (InvalidOperationException) { fourthRejectedAtWaiterLimit = true; }
+    bool fourthCancelledIfNotRejected = false;
+    if (await Task.WhenAny(fourthAdmission, Task.Delay(100)).ConfigureAwait(false) == fourthAdmission)
+    {
+        try { _ = await AwaitWriterTicket(fourthAdmission).ConfigureAwait(false); }
+        catch (InvalidOperationException) { fourthRejectedAtWaiterLimit = true; }
+    }
+    else
+    {
+        fourthAdmissionCancellation.Cancel();
+        try { await fourthAdmission.ConfigureAwait(false); }
+        catch (OperationCanceledException) { fourthCancelledIfNotRejected = true; }
+    }
+    Console.WriteLine($"TEST_DIAG async_writer_pending_before_fourth={pendingBeforeFourth} fourth_rejected={fourthRejectedAtWaiterLimit} cancelled_fallback={fourthCancelledIfNotRejected}");
 
     Task<bool> firstDurableAck = (Task<bool>)Prop(firstTicket, "DurableAcknowledgment")!;
     using var duringPersistenceCancellation = new CancellationTokenSource();
@@ -2203,6 +2217,7 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     Console.WriteLine($"TEST_METRIC async_writer_release_to_retirement_ms={writerReleaseToRetirementMs:F4} (single injected blocked-write sample; excludes the deliberate 75 ms timeout)");
     Check(entered && producerWasBackpressured && fourthRejectedAtWaiterLimit &&
         firstWaitCancelledDuringPersistence && thirdCancelledBeforeAdmission &&
+        pendingBeforeFourth == 1 && fourthRejectedAtWaiterLimit && !fourthCancelledIfNotRejected &&
         secondWriterRejected && synchronousMutationRejected && compactionRejected &&
         journalDisposeRejected && ownershipTransferredAfterRetirement &&
         fifthWasWaiting && timeoutReportedNotRetired && fifthAdmissionClosed &&
