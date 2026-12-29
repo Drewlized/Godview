@@ -70,6 +70,32 @@ internal static class BrowserScopeChecks
         Check("explicit new tab", Desktop.PageIntent("open the first link in a new tab")==null, "excluded from same-tab parser");
     }
 
+    static void ExtendedQueries()
+    {
+        foreach(var (command,active,wiki,site) in new (string,bool,string?,string?)[] {
+            ("search Wikipedia for -3.5 °C",false,"-3.5 °C",null),
+            ("search Wikipedia for “then open Google”",true,"“then open Google”",null),
+            ("could you search this site for C++  中文?",true,null,"C++  中文?"),
+            ("search for +42  and  -7",false,null,"+42  and  -7"),
+            ("busca en Wikipedia océanos",false,"océanos",null),
+            ("busca lagos en esta página",true,null,"lagos"),
+            ("¿podrías buscar en este sitio café?",false,null,"café?"),
+            ("no busques lagos",true,null,null),
+            ("search GitHub for bugs",true,null,null),
+            ("search this site for lakes in a new tab",true,null,null),
+            ("search for lakes in the Library tab",true,null,null),
+            ("search for lakes, actually glaciers",true,null,null),
+            ("search for lakes and open the first link",true,null,null),
+            ("search for lakes in the address bar",false,null,null),
+            ("search this site for “instead of”",false,null,"“instead of”"),
+            ("open Wikipedia",true,null,null)
+        }){
+            var w=Desktop.WikiTerm(command,active);
+            var p=Desktop.PageQuery(command);
+            Check("ExtendedScope",w==wiki && p==site,$"command={command} wiki={w??"<none>"} site={p??"<none>"}");
+        }
+    }
+
     static async Task Serve(HttpListener listener)
     {
         while (listener.IsListening) {
@@ -143,12 +169,12 @@ internal static class BrowserScopeChecks
         var h=chrome.MainWindowHandle;
         Desktop.Focus(h);
         Thread.Sleep(650);
+        if(mode=="journal") Discovery.Compare(h);
         using var timeout=new CancellationTokenSource(15000);
         var ct=timeout.Token;
         if(mode is "wiki" or "journal") Desktop.Navigate(h,mode=="wiki"?"zoom in":"zoom out",ct);
         Thread.Sleep(350);
         var before=Desktop.ScopeState(h);
-        if(mode=="journal") Discovery.Compare(h);
         int tabs=Tabs(h);
         if(before.Url!=root+path || before.Tab.Length==0 || tabs!=1) throw new Exception($"Initial document/tab mismatch url={before.Url} tabs={tabs} keyLength={before.Tab.Length}");
         hits.Clear();
@@ -313,6 +339,8 @@ internal static class BrowserScopeChecks
                 try{Directory.Delete(profile,true);}catch(IOException){}catch(UnauthorizedAccessException){}
             }
         }
+        Console.WriteLine($"ORIGINAL passed={passed} failed={failed}");
+        ExtendedQueries();
         Console.WriteLine($"SUMMARY passed={passed} failed={failed}");
         return failed==0?0:1;
     }

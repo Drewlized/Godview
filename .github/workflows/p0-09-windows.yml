@@ -2,7 +2,7 @@ name: P0-09 browser scope
 on:
   push:
     branches: [work/P0-09/web-2ebabb2b16f5]
-    paths: ['tests/browser/p009-browser-scope/**', '.github/workflows/p0-09-windows.yml']
+    paths: ['src/Wiki.cs', 'src/BrowserOps.cs', 'tests/browser/p009-browser-scope/**', '.github/workflows/p0-09-windows.yml']
 permissions:
   contents: read
 jobs:
