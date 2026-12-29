@@ -380,7 +380,7 @@ The 309/309 dedicated harness passed; only the separate offline Paint step faile
 
 ## Cancellation and benchmark evidence policy
 
-A workflow concurrency setting of `cancel-in-progress: true` can discard a run that has not yet produced acceptance or benchmark artifacts. That behavior was observed in superseded push runs. The workflow now sets `cancel-in-progress: false`; queued runs retain evidence. Future code changes should be batched into explicit checkpoints. A matched synchronous/asynchronous benchmark with admission wait, queue residence, serialization, append, durable flush, acknowledgment, throughput, allocations, CPU, RAM and queue-depth metrics remains outstanding; the current CI harness does not yet provide that comparison.
+GitHub concurrency groups retain at most one pending run. A branch-wide group can replace an older pending validation even with `cancel-in-progress: false`; this was observed when run #667 was cancelled while pending. The workflow now uses a unique `github.run_id` group so each exact-head run has independent concurrency identity. Future code changes should still be batched into explicit checkpoints. The harness now contains a matched 1,024-record synchronous/asynchronous benchmark with admission wait, queue residence, serialization, append, durable flush, acknowledgment, throughput, allocations, CPU, RAM, GC and queue-depth metrics under identical per-record `Flush(true)` durability; it has not yet been executed.
 
 
 ## W05 / DIAZEL final-admission adapter contract
@@ -395,7 +395,7 @@ The durable attempt and ephemeral authorization grant are deliberately separate.
 6. W05 reports distinct phases: local admission committed, native call entered, native call returned, and native outcome uncertain. W04 independently verifies the actual effect and attributes evidence to the expected process, window, document and target. A managed CAS does not make the following operating-system call atomic with revocation or cancellation.
 7. If native entry or outcome is uncertain, retain the unresolved journal fence and reconcile. Do not call it not-executed based on absent early evidence, and do not automatically repeat the external action. Only independent evidence can establish non-execution or verified completion. Reusing an idempotency identity with a changed specification is rejected.
 
-The current harness now includes a bounded blocked-verifier race through the task-owned API: cancellation must advance the independent authorization generation before waiting for the task lock, and the blocked publication must fail closed. This specifically protects DIAZEL/W05 revocation from being queued behind a potentially slow authority-verifier callback. It still does not prove atomicity with Windows native entry or replace W04's independent effect verification.
+The current exact-head harness includes bounded blocked-verifier races through the task-owned API: task cancellation and speech correction must advance the independent authorization generation before waiting for the task lock, and the blocked publication must fail closed. A separate `after-durable-flush:possible-effect` barrier proves that cancellation during persistence withholds the adapter receipt while preserving the unresolved journal fence. All task-state mutators now enter a short publication barrier before taking the orchestrator lock; publication and final consume fail closed while the mutation is active. These guarantees protect revocation from being queued behind a verifier callback or storage delay, but do not prove atomicity with Windows native entry or replace W04's independent effect verification.
 
 
 ### Revocation during possible-effect durability
@@ -411,3 +411,21 @@ All task-state mutators enter a short authorization mutation barrier before acqu
 ### CI pending-run provenance correction
 
 GitHub concurrency groups retain at most one pending run. Therefore `cancel-in-progress: false` on a branch-wide group prevents cancellation of the running job but does **not** preserve an older queued run: a newer push replaces the pending run in that same group. The workflow now uses a unique `github.run_id` concurrency key, so neither running nor queued exact-head acceptance evidence is silently superseded. Documentation-only commits remain path-filtered; executable changes should still be batched into explicit checkpoints.
+
+
+## Latest exact-head regression checkpoint
+
+CI #670 at exact executable source SHA `10822d26f1e72d5d0868a29850fb165dad81358d` passed Windows Release publication and `SUMMARY 313/313 deterministic checks passed`. The tests include mutation-barrier publication races, cancellation and speech correction during blocked authority verification, and cancellation during a durable possible-effect flush. The current PR head `8178f693d1c79e2cdf95f89d013c99cf99a0a4a6` is documentation-only and preserves executable equivalence with #670.
+
+The overall workflow remains red at the independent offline Paint assertion. Both the unmodified candidate and exact untouched base fail because the hosted environment reports `Paint=`; the disposable synthetic Paint fixture passes `Verified 121 offline checks`. These three outcomes remain separate. No Paint assertion is weakened.
+
+### Authorized no-op coordination (not yet implemented)
+
+W04 has specified `authorized_noop` as distinct from `already_satisfied_noop` (no logical action) and abstention (no authorization/attempt). W03's journal currently has no such phase or typed receipt. W03 will not overload `possible-effect`, `verified-executed` or `task-state`.
+
+A single append-only record cannot both contain a complete claim with a post-state observation that does not yet exist and be ordered before that post-state observation. The proposed protocol is two-phase:
+1. After authenticated pre-state observation, append an `authorized-noop` logical-action record bound to the exact six-field attempt, authorization stamp ID and canonical precondition-claim digest. This record is the required event between pre- and post-observations and consumes the one-use authorization state, preventing native dispatch.
+2. W04 takes the post-state observation only after the first record's durable acknowledgment.
+3. Append at most one terminal `authorized-noop-verified` reconciliation record binding the same attempt/stamp, original no-op record sequence/hash and the complete canonical pre/post claim digest.
+
+W04/W05 confirmation of this ordering is pending before the W03 journal schema and replay/compaction changes are implemented. Until then, W04 keeps the no-op mode fail-closed.
