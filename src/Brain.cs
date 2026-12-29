@@ -59,6 +59,7 @@ internal sealed class Brain : IDisposable
     BrainStartupTiming? latestStartup;
     BrainInferenceTiming? latestInference;
     readonly ConcurrentDictionary<string,BrainTimingWindow> completedRequests=new(StringComparer.Ordinal);
+    readonly ConcurrentDictionary<string,BrainTimingWindow> completedStartups=new(StringComparer.Ordinal);
     int integrity;
     internal string LoadingStage=>Volatile.Read(ref integrity) switch{
         <0=>"Starting local engine",
@@ -83,6 +84,12 @@ internal sealed class Brain : IDisposable
         string measurements="";
         if(startup!=null)measurements+=$"\nLast local startup ({startup.Model}, {startup.EngineVersion}, {startup.Outcome}): asset discovery {startup.DiscoveryMs:F0} ms · integrity {startup.VerificationMs?.ToString("F0")??"—"} ms · hardware scan {startup.HardwareDiscoveryMs?.ToString("F0")??"—"} ms · launch to server ready (includes model load) {startup.EngineReadyMs?.ToString("F0")??"—"} ms"+
             (startup.ReadyWorkingSetBytes is long ready?$" · ready working set {ready/1073741824d:F2} GiB":"");
+        if(startup!=null && completedStartups.TryGetValue(startup.Model,out var startupWindow)){
+            var summary=startupWindow.Snapshot();
+            measurements+=$"\nCompleted startup totals (last {summary.Count}): p50 {summary.MedianMs:F0} ms"+
+                (summary.P95Ms is double p95?$" · p95 {p95:F0} ms":" · p95 after 20 samples")+
+                (summary.P99Ms is double p99?$" · p99 {p99:F0} ms":" · p99 after 100 samples");
+        }
         if(inference!=null)measurements+=$"\nLast local response ({inference.Model}, {inference.Outcome}): payload {inference.PayloadBuildMs:F0} ms · first content {inference.TimeToFirstContentMs?.ToString("F0")??"—"} ms · stream {inference.StreamMs:F0} ms · total {inference.TotalMs:F0} ms · {inference.OutputCharacters} chars/{inference.ContentChunks} chunks"+
             (inference.CpuMs is long cpu?$" · server CPU {cpu} ms":"")+
             (inference.WorkingSetBeforeBytes is long before && inference.WorkingSetAfterBytes is long after?$" · working set {before/1073741824d:F2}→{after/1073741824d:F2} GiB":"");
@@ -158,7 +165,11 @@ internal sealed class Brain : IDisposable
         string outcome="failed";
         try{await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);outcome="ready";}
         catch(OperationCanceledException){outcome="canceled";throw;}
-        finally{lock(lifecycle)if(request==generation)Volatile.Write(ref latestStartup,trace.Snapshot(outcome));}
+        finally{lock(lifecycle)if(request==generation){
+            Volatile.Write(ref latestStartup,trace.Snapshot(outcome));
+            if(outcome=="ready" && trace.VerificationMs is double verify && trace.HardwareDiscoveryMs is double hardware && trace.EngineReadyMs is double ready)
+                completedStartups.GetOrAdd(model,_=>new BrainTimingWindow()).Add(trace.DiscoveryMs+verify+hardware+ready);
+        }}
     }
 
     async Task StartCore(int request,string model,bool gaming,CancellationToken ct,StartupTrace trace)
