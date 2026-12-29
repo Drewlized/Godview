@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: p1-05-\${{ github.ref }}
+  group: p1-05-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -90,8 +90,8 @@ jobs:
             total = [int]$Matches[2]
             failures = $fail
             benchmark = $benchmarkResult
-            commit = '\${{ github.sha }}'
-            run_id = '\${{ github.run_id }}'
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
             captured_utc = [DateTime]::UtcNow.ToString('o')
           }
           $result | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/orchestration-results.json -Encoding utf8
@@ -112,8 +112,8 @@ jobs:
           [ordered]@{
             suite = 'existing-offline'
             passed = [int]$Matches[1]
-            commit = '\${{ github.sha }}'
-            run_id = '\${{ github.run_id }}'
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
             captured_utc = [DateTime]::UtcNow.ToString('o')
           } | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/offline-results.json -Encoding utf8
 
@@ -121,7 +121,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: p1-05-validation-\${{ github.run_id }}
+          name: p1-05-validation-${{ github.run_id }}
           path: |
             artifacts/validation/
             artifacts-dotnet-info.txt
