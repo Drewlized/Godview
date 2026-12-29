@@ -40,7 +40,7 @@ class Voice {
             float[] samples=new float[bytes.Length/4];
             Buffer.BlockCopy(bytes,0,samples,0,bytes.Length);
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            var text=""" + ("await v.Decode(samples,default)" if combined else "FinalSpeech(samples,default)") + """;
+            var text=""" + ("await v.Whisper(samples,default)" if combined and os.environ.get("GODVIEW_VERIFIER_ONLY")=="1" else "await v.Decode(samples,default)" if combined else "FinalSpeech(samples,default)") + """;
             Console.WriteLine($"{path}\\t{timer.ElapsedMilliseconds}\\t{text}");
         }
         process.Refresh();
