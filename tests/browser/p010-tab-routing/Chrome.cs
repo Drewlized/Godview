@@ -25,7 +25,7 @@ internal static class Chrome
             using var response = context.Response;
             var parts = context.Request.Url!.Segments;
             string id = parts[^1];
-            if (id is not ("Alpha" or "Bravo" or "Charlie")) {
+            if (id is not ("Alpha" or "Bravo" or "Charlie" or "Delta")) {
                 response.StatusCode = 404;
                 continue;
             }
@@ -39,6 +39,7 @@ internal static class Chrome
             var html = $$"""
                 <!doctype html><title>P010 {{id}}</title><h1>{{id}}</h1>
                 <div role="tablist"><button role="tab" aria-selected="true">Decoy tab</button></div>
+                <a href="Delta">Visit Delta</a>
                 <script>
                 function report() {
                     if (document.visibilityState === 'visible')
@@ -94,7 +95,7 @@ internal static class Chrome
             Require(SpinWait.SpinUntil(() => {
                 browser.Refresh();
                 return browser.HasExited || browser.MainWindowTitle.StartsWith("P010 ") && Volatile.Read(ref seen) != "";
-            }, 30000) && !browser.HasExited, "Synthetic browser window unavailable");
+            }, 60000) && !browser.HasExited, "Synthetic browser window unavailable");
             nint window = browser.MainWindowHandle;
             Require(window != 0, "Missing fixture window");
             void Guard() {
@@ -134,6 +135,9 @@ internal static class Chrome
             Route("next tab", "Alpha");
             Route("select the second tab", "Bravo");
 
+            // The decoy in-page tab must never be counted as a browser tab.
+            Require(choose(window, ordinal("select tab four"), timeout.Token, false, Guard).Contains("3 visible tabs"),
+                "Browser and page tabs were not separated");
             int unchanged = Volatile.Read(ref transitions);
             foreach (string command in new[] { "switch tabs", "go to the other tab to the left" }) {
                 string reply = choose(window, relative(command), timeout.Token, false, Guard);
@@ -174,8 +178,61 @@ internal static class Chrome
             Require(changed && stopped, $"Stale selection was not stopped. Visible={Volatile.Read(ref seen)}");
             Verify("Charlie");
             Require(Volatile.Read(ref transitions) == unchanged + 1, "Additional dispatch after takeover");
+            Console.WriteLine("PASS stale selection rejected");
+
+            var task = Method("TabWork").Invoke(null, ["switch to the p010 bravo tab"]);
+            Require(task != null, "Named tab not recognized");
+            string named = (string)Method("RunTabWork").Invoke(null, [window, task, timeout.Token, (Action)Guard, null])!;
+            Require(named.StartsWith("Showing "), "Named selection unverified: " + named);
+            Verify("Bravo");
+            Console.WriteLine("PASS named tab -> Bravo");
+
+            AutomationElement Unique(AutomationElement parent, ControlType type, string title) =>
+                parent.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, type))
+                    .Cast<AutomationElement>().Single(e => !e.Current.IsOffscreen && e.Current.IsEnabled &&
+                        e.Current.Name.StartsWith(title, StringComparison.Ordinal));
+            void Invoke(AutomationElement element) {
+                var invoke = (InvokePattern)element.GetCurrentPattern(InvokePattern.Pattern);
+                Guard();
+                invoke.Invoke();
+            }
+            var chrome = AutomationElement.FromHandle(window);
+            // Fixture setup uses only this disposable tab's close button.
+            var bravo = Unique(chrome, ControlType.TabItem, "P010 Bravo");
+            Require(bravo.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true,
+                "Expected Bravo before close");
+            Invoke(Unique(bravo, ControlType.Button, "Close"));
+            Verify("Charlie");
+            Thread.Sleep(500);
+            Route("switch tabs", "Alpha");
+            Route("switch to the other tab", "Charlie");
+            var reopen = Method("ReopenTab").CreateDelegate<Func<nint, CancellationToken, Action, string>>();
+            Guard();
+            string reopened = reopen(window, timeout.Token, Guard);
+            Require(reopened == "The browser reopened a tab.", "Reopen unverified: " + reopened);
+            Verify("Bravo");
+            Console.WriteLine("PASS closed Bravo, switched on a two-tab strip, reopened Bravo by actual browser shortcut");
+            Thread.Sleep(500);
+
+            var toolbar = Method("ToolbarAction").CreateDelegate<Func<nint,string,CancellationToken,Action,Action<string>,string>>();
+            int loaded = Volatile.Read(ref transitions);
+            string reloaded = toolbar(window, "reload", timeout.Token, Guard, _ => {});
+            Require(reloaded == "Refreshed the page." && SpinWait.SpinUntil(() => Volatile.Read(ref transitions) > loaded, 4000),
+                "Reload unverified: " + reloaded);
+            Verify("Bravo");
+            Console.WriteLine("PASS reload -> new Bravo document");
+            Invoke(Unique(chrome, ControlType.Hyperlink, "Visit Delta"));
+            Verify("Delta");
+            Thread.Sleep(300);
+            string back = (string)Method("FollowResult").Invoke(null, [window,"back",timeout.Token,null,false,null,null])!;
+            Require(back.StartsWith("Showing "), "Back unverified: " + back);
+            Verify("Bravo");
+            Console.WriteLine("PASS back -> Bravo");
+            string forward = toolbar(window, "forward", timeout.Token, Guard, _ => {});
+            Require(forward == "Went forward one page.", "Forward unverified: " + forward);
+            Verify("Delta");
             Require(GetCursorPos(out var after) && after == pointer, "Physical pointer moved");
-            Console.WriteLine("PASS stale selection rejected, cursor unchanged");
+            Console.WriteLine("PASS forward -> Delta, cursor unchanged");
         } finally {
             timeout.Cancel();
             if (!browser.HasExited) browser.Kill(entireProcessTree: true);
