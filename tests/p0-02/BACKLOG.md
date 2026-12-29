@@ -62,3 +62,6 @@ Isolated UtteranceGate d88818c/5cacd29 rejects stale session/generation/utteranc
 
 ## Acoustic execution and diagnostic retention
  af27377 adds 200/500ms symmetric padding verifier runs, preserves nonzero exit, captures stderr in all four existing reports, retains both padding reports; recognition timeout 60min. CI #50/#59 recognition logs 404 BlobNotFound, only speech-comparison artifacts listed. #59 Windows and Whisper passed. No exact raw failure established. Cost tradeoff: additional inference; coordinator-approved investigation of fast/expensive split still requires required-check verification before changing triggers. PCM and lifecycle candidates await Windows CI.
+
+## CI50 full context and streaming resampling
+CI50 completed: raw safety assertion 1 violation, combined/short/full 0. Unmute 4/0/0/1 of 8; noisy median 403/1510.5/1182.5/5859ms. Full context not suitable default. 0ac425f/f4a7b1f stateful rational box-filter downsampling prototype 44.1/48/88.2/96kHz to 16kHz; chunk equivalence, clipping, silence, cancellation, NaN fixtures. Not production quality anti-aliasing; measure frequency response and allocations, compare bandlimited alternative. Reset on discontinuity, discard partial output on cancellation. CI pending. #59/#64 Windows/Whisper passed, recognition running. PR mergeable true at abe878b; no history changes.
