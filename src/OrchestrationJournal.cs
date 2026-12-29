@@ -94,9 +94,9 @@ internal sealed class OrchestrationJournal : IDisposable
                 return false;
             if (latest.TryGetValue(idempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId ||
-                 prior.PlanVersion >= planVersion))
+                 prior.PlanVersion >= planVersion || prior.SpecSha256 != specSha256))
                 return false;
-            Append(taskId, planVersion, actionId, idempotencyKey, "intent", "");
+            Append(taskId, planVersion, actionId, idempotencyKey, specSha256, "intent", "");
             return true;
         }
     }
@@ -165,7 +165,7 @@ internal sealed class OrchestrationJournal : IDisposable
             if (latest.ContainsKey(key)) return false;
             string phase = "task-" + terminalState.ToLowerInvariant();
             var entry = CreateEntry(sequence + 1, sequence + 1, Guid.NewGuid().ToString("N"),
-                taskId, planVersion, "$task", key, phase, Digest(Encoding.UTF8.GetBytes(detail)),
+                taskId, planVersion, "$task", key, "", phase, Digest(Encoding.UTF8.GetBytes(detail)),
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
             WriteEntry(entry);
             return true;
@@ -358,8 +358,8 @@ internal sealed class OrchestrationJournal : IDisposable
     }
 
     OrchestrationJournalEntry CreateEntry(long recordSequence, long intentSequence,
-        string attemptId, string taskId, long planVersion, string actionId, string key, string phase,
-        string digest, long utcMilliseconds, string previousHash)
+        string attemptId, string taskId, long planVersion, string actionId, string key,
+        string specSha256, string phase, string digest, long utcMilliseconds, string previousHash)
     {
         var entry = new OrchestrationJournalEntry(CurrentSchemaVersion, recordSequence,
             intentSequence, attemptId, taskId, planVersion, actionId, key, specSha256, phase, digest,
