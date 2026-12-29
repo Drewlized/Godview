@@ -194,6 +194,25 @@ object Plan(params object[] specs) {
 }
 object Spec(string id, string app, string[] deps, string key) =>
     New("OrchestrationActionSpec", id, app, id, deps, key, "target exists", "fresh state confirms outcome");
+object AuthorizationStamp(string stampId, long speechRevision = 1,
+    string observationId = "observation-1", long observationRevision = 1,
+    long cancellationEpoch = 0, string processLifetimeId = "process-1",
+    string windowLifetimeId = "window-1", string exactTargetIdentity = "target-1",
+    long monitorGrantRevision = 1, long contextRevision = 1,
+    bool speechIsFinal = true, bool speechIsUserOrigin = true,
+    bool speechIsNegated = false, bool speechIsSuperseded = false,
+    long? observationExpiresAt = null, long? expiresAt = null)
+{
+    long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    return New("OrchestrationAuthorizationStamp", stampId, "w03", "speech-stream-1",
+        1L, speechRevision, "utterance-" + speechRevision, "endpoint-1",
+        1L, 12L, 0L, 1L, true, now - 2,
+        speechIsFinal, speechIsUserOrigin, speechIsNegated, speechIsSuperseded,
+        observationId, "capture-backend-1", 1L, observationRevision, now - 2,
+        observationExpiresAt ?? now + 30_000, monitorGrantRevision, contextRevision,
+        cancellationEpoch, processLifetimeId, windowLifetimeId, exactTargetIdentity,
+        expiresAt ?? now + 10_000, new string('A', 64));
+}
 object Result(string id, long version, string key, bool success = true,
     string evidence = "fresh state readback", string? attemptId = null)
 {
@@ -813,6 +832,121 @@ Check((bool)Call(approvalTask, "Complete", Result("save", 2L, "approval-save-key
 Call(approvalJournal, "Dispose");
 foreach (string file in new[] { approvalPath, approvalPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
+
+// The journal attempt receipt and current authorization stamp are separate
+// immutable values. Only the journal's flushed intent + Executing lifecycle
+// can produce the attempt receipt; final consumption is a one-use CAS.
+string authorizationPath = Path.Combine(Path.GetTempPath(),
+    "godview-p1-05-authorization-admission-" + Guid.NewGuid().ToString("N") + ".jsonl");
+object authorizationJournal = New("OrchestrationJournal", authorizationPath);
+object authorizationVerifier = DispatchProxy.Create(
+    T("IOrchestrationAuthorizationVerifier"), typeof(TestAuthorizationVerifierProxy));
+object authorizationTask = New("ConversationOrchestrator", "Current authorization gate", 128,
+    authorizationJournal, "task-authorization", 1L, null, authorizationVerifier);
+Call(authorizationTask, "AddPlan", Plan(Spec("authorize", "Browser", [], "authorization-key")));
+object?[] authorizationStart = ["authorize", 1L, null];
+bool authorizationStarted = (bool)Call(authorizationTask, "TryStart", authorizationStart);
+object authorizationStamp = AuthorizationStamp("stamp-authorization-1");
+long authorizationNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+object? durableAttempt = CallRaw(authorizationTask, "PublishDispatchAdmission",
+    "authorize", authorizationStamp, authorizationNow);
+bool publishedOnlyAfterDurableAttempt = durableAttempt != null;
+bool identitiesRemainSeparate =
+    T("OrchestrationAuthorizationStamp").GetProperty("AttemptId") == null &&
+    T("OrchestrationAuthorizationStamp").GetProperty("TaskId") == null &&
+    T("OrchestrationAttemptIdentity").GetProperty("SpeechRevision") == null;
+object conflictingAttempt = New("OrchestrationAttemptIdentity", "task-authorization",
+    "authorize", "authorization-key", 1L, (string)Prop(durableAttempt!, "AttemptId")!,
+    new string('F', 64));
+bool conflictingIdentityRejected = !(bool)CallRaw(authorizationTask,
+    "TryConsumeDispatchAdmission", conflictingAttempt, authorizationStamp, authorizationNow)!;
+bool authorizationConsumed = (bool)CallRaw(authorizationTask,
+    "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
+bool duplicateConsumptionRejected = !(bool)CallRaw(authorizationTask,
+    "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
+bool sameAttemptCannotRepublish = CallRaw(authorizationTask, "PublishDispatchAdmission",
+    "authorize", AuthorizationStamp("stamp-authorization-2"), authorizationNow) == null;
+bool explicitRevocationApplied = (bool)CallRaw(authorizationTask, "InvalidateDispatchAdmission")!;
+bool revokedStampRejected = !(bool)CallRaw(authorizationTask,
+    "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
+Call(authorizationJournal, "Dispose");
+
+// A restart has no in-memory current stamp and cannot reconstruct a live
+// admission from an unresolved journal attempt.
+object replayJournal = New("OrchestrationJournal", authorizationPath);
+object replayTask = New("ConversationOrchestrator", "Current authorization gate", 128,
+    replayJournal, "task-authorization", 1L, null, authorizationVerifier);
+Call(replayTask, "AddPlan", Plan(Spec("authorize", "Browser", [], "authorization-key")));
+object?[] replayStart = ["authorize", 1L, null];
+bool restartDoesNotReissueAttempt = !(bool)Call(replayTask, "TryStart", replayStart);
+bool restartCannotRepublishStamp = CallRaw(replayTask, "PublishDispatchAdmission",
+    "authorize", authorizationStamp, authorizationNow) == null;
+Call(replayJournal, "Dispose");
+Check(authorizationStarted && publishedOnlyAfterDurableAttempt && identitiesRemainSeparate &&
+    conflictingIdentityRejected && authorizationConsumed && duplicateConsumptionRejected &&
+    sameAttemptCannotRepublish && explicitRevocationApplied && revokedStampRejected &&
+    restartDoesNotReissueAttempt && restartCannotRepublishStamp,
+    "durable attempt receipt and current authorization stamp remain separate, one-use, revocable and restart-fenced");
+foreach (string file in new[] { authorizationPath, authorizationPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
+object gateVerifier = DispatchProxy.Create(
+    T("IOrchestrationAuthorizationVerifier"), typeof(TestAuthorizationVerifierProxy));
+object admissionGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
+object oldAttempt = New("OrchestrationAttemptIdentity", "task-gate", "action-gate",
+    "gate-key-1", 1L, new string('1', 32), new string('B', 64));
+object newAttempt = New("OrchestrationAttemptIdentity", "task-gate", "action-gate",
+    "gate-key-2", 2L, new string('2', 32), new string('C', 64));
+object oldStamp = AuthorizationStamp("stamp-old", speechRevision: 1);
+object newStamp = AuthorizationStamp("stamp-new", speechRevision: 2,
+    observationId: "observation-new", observationRevision: 2, cancellationEpoch: 1,
+    processLifetimeId: "process-2", windowLifetimeId: "window-2",
+    exactTargetIdentity: "target-2", monitorGrantRevision: 2, contextRevision: 2);
+long gateNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+bool oldStatePublished = (bool)Call(admissionGate, "PublishCurrent", oldAttempt, oldStamp, gateNow);
+bool replacementPublished = (bool)Call(admissionGate, "PublishCurrent", newAttempt, newStamp, gateNow);
+bool obsoleteSpeechObservationTargetRejected = !(bool)CallRaw(admissionGate,
+    "TryConsume", oldAttempt, oldStamp, gateNow)!;
+bool replacementStateConsumed = (bool)CallRaw(admissionGate,
+    "TryConsume", newAttempt, newStamp, gateNow)!;
+object expiredObservationStamp = AuthorizationStamp("stamp-expired-observation",
+    observationExpiresAt: gateNow - 1, expiresAt: gateNow - 2);
+object provisionalSpeechStamp = AuthorizationStamp("stamp-provisional", speechIsFinal: false);
+object negatedSpeechStamp = AuthorizationStamp("stamp-negated", speechIsNegated: true);
+object staleAttempt = New("OrchestrationAttemptIdentity", "task-stale", "action-stale",
+    "stale-key", 1L, new string('3', 32), new string('D', 64));
+bool expiredObservationRejected = !(bool)Call(admissionGate, "PublishCurrent",
+    staleAttempt, expiredObservationStamp, gateNow);
+bool provisionalSpeechRejected = !(bool)Call(admissionGate, "PublishCurrent",
+    staleAttempt, provisionalSpeechStamp, gateNow);
+bool negatedSpeechRejected = !(bool)Call(admissionGate, "PublishCurrent",
+    staleAttempt, negatedSpeechStamp, gateNow);
+bool invalidationClearsCurrent = (bool)Call(admissionGate, "Invalidate",
+    newAttempt, newStamp);
+bool invalidatedStateCannotConsume = !(bool)CallRaw(admissionGate,
+    "TryConsume", newAttempt, newStamp, gateNow)!;
+Check(oldStatePublished && replacementPublished && obsoleteSpeechObservationTargetRejected &&
+    replacementStateConsumed && expiredObservationRejected && provisionalSpeechRejected &&
+    negatedSpeechRejected && invalidationClearsCurrent && invalidatedStateCannotConsume,
+    "speech revision, observation freshness, cancellation epoch, process/window and target replacement invalidate old authorization");
+
+object concurrentGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
+object concurrentAttempt = New("OrchestrationAttemptIdentity", "task-concurrent-auth",
+    "action-concurrent-auth", "concurrent-auth-key", 1L,
+    new string('4', 32), new string('E', 64));
+object concurrentStamp = AuthorizationStamp("stamp-concurrent");
+long concurrentNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+bool concurrentPublished = (bool)Call(concurrentGate, "PublishCurrent",
+    concurrentAttempt, concurrentStamp, concurrentNow);
+int concurrentWinners = 0;
+Parallel.For(0, 128, _ =>
+{
+    if ((bool)CallRaw(concurrentGate, "TryConsume",
+        concurrentAttempt, concurrentStamp, concurrentNow)!)
+        Interlocked.Increment(ref concurrentWinners);
+});
+Check(concurrentPublished && concurrentWinners == 1,
+    "concurrent consumers cannot consume the same current authorization stamp more than once");
 
 // Crash boundary: the journal has durably recorded "not executed", but the
 // process dies before the orchestrator advances PlanVersion and snapshots it.
@@ -2117,4 +2251,10 @@ public class TestApprovalVerifierProxy : DispatchProxy
         bool explicitUserOrigin = (bool)grant.GetType().GetProperty("ExplicitUserOrigin")!.GetValue(grant)!;
         return explicitUserOrigin && approvalId.StartsWith("trusted-user-confirmation:", StringComparison.Ordinal);
     }
+}
+
+public class TestAuthorizationVerifierProxy : DispatchProxy
+{
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+        targetMethod?.Name == "Verify" && args?.Length == 1 && args[0] != null;
 }
