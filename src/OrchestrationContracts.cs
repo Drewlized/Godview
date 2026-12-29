@@ -150,9 +150,9 @@ internal sealed class ApplicationCapabilityRegistry
                 (capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive);
             bool evidenceRequired = capability.RequiresIndependentVerification ||
                 (capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive);
-            if (approvalRequired && !approvalGranted)
+            if (approvalRequired)
             {
-                reason = "Explicit user approval is required for this operation risk.";
+                reason = "A boolean approval flag is not authorization; a trusted, identity-bound approval grant is required.";
                 return false;
             }
             if (evidenceRequired && !preconditionsFresh)
@@ -161,6 +161,49 @@ internal sealed class ApplicationCapabilityRegistry
                 return false;
             }
             reason = "Capability and dispatch preconditions are satisfied.";
+            return true;
+        }
+    }
+
+    internal bool CanDispatchWithApproval(string application, string operation,
+        string taskId, string actionId, long planVersion, string targetIdentity,
+        string parameterSha256, long contextRevision, OrchestrationApprovalGrant? grant,
+        IOrchestrationApprovalVerifier? verifier, bool preconditionsFresh, long now,
+        out string reason)
+    {
+        lock (gate)
+        {
+            if (!capabilities.TryGetValue(Key(application, operation), out var capability))
+            {
+                reason = "The application operation is not registered.";
+                return false;
+            }
+            bool approvalRequired = capability.RequiresUserApproval ||
+                (capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive);
+            bool evidenceRequired = capability.RequiresIndependentVerification ||
+                (capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive);
+            bool trustedApproval = false;
+            if (approvalRequired)
+            {
+                try
+                {
+                    trustedApproval = grant != null && verifier != null && verifier.Verify(grant) &&
+                        grant.Authorizes(taskId, actionId, planVersion, application, operation,
+                            targetIdentity, parameterSha256, contextRevision, now);
+                }
+                catch { trustedApproval = false; }
+            }
+            if (approvalRequired && !trustedApproval)
+            {
+                reason = "A matching trusted user approval grant is required.";
+                return false;
+            }
+            if (evidenceRequired && !preconditionsFresh)
+            {
+                reason = "Fresh precondition evidence is required.";
+                return false;
+            }
+            reason = "Capability, trusted approval and dispatch preconditions are satisfied.";
             return true;
         }
     }
