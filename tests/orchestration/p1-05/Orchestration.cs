@@ -836,27 +836,29 @@ Console.WriteLine($"BENCHMARK runtime_allocations bytes={allocatedBytes} gc0={gc
 
 // Durable I/O is measured separately from the in-memory state transition loop.
 string perfJournalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-perf-" + Guid.NewGuid().ToString("N") + ".jsonl");
+object? perfJournal = null;
 var journalWriteSamples = new List<double>(64);
 double compactMilliseconds = 0, replayMilliseconds = 0;
 long journalBytesBefore = 0, journalBytesAfter = 0, reclaimedBytes = 0;
 try
 {
-    var perfJournal = New("OrchestrationJournal", perfJournalPath);
+    perfJournal = New("OrchestrationJournal", perfJournalPath);
     for (int i = 0; i < 64; i++)
     {
         long tick = Stopwatch.GetTimestamp();
         string key = "perf-key-" + i;
-        bool began = (bool)Call(perfJournal, "TryBegin", "perf-task", 1L, "action-" + i, key);
-        if (began) Call(perfJournal, "RecordVerified", "perf-task", 1L, "action-" + i, key, "independent readback " + i);
+        bool began = (bool)Call(perfJournal!, "TryBegin", "perf-task", 1L, "action-" + i, key);
+        if (began) Call(perfJournal!, "RecordVerified", "perf-task", 1L, "action-" + i, key, "independent readback " + i);
         journalWriteSamples.Add(Stopwatch.GetElapsedTime(tick).TotalMilliseconds);
         if (!began) benchmarkFailures++;
     }
     journalBytesBefore = new FileInfo(perfJournalPath).Length;
     long compactTick = Stopwatch.GetTimestamp();
-    reclaimedBytes = (long)Call(perfJournal, "Compact");
+    reclaimedBytes = (long)Call(perfJournal!, "Compact");
     compactMilliseconds = Stopwatch.GetElapsedTime(compactTick).TotalMilliseconds;
     journalBytesAfter = new FileInfo(perfJournalPath).Length;
-    Call(perfJournal, "Dispose");
+    Call(perfJournal!, "Dispose");
+    perfJournal = null;
     long replayTick = Stopwatch.GetTimestamp();
     var replayedJournal = New("OrchestrationJournal", perfJournalPath);
     _ = Call(replayedJournal, "Inspect");
@@ -873,6 +875,7 @@ catch (Exception ex)
 }
 finally
 {
+    if (perfJournal != null) try { Call(perfJournal, "Dispose"); } catch { }
     foreach (string file in new[] { perfJournalPath, perfJournalPath + ".lease" })
         if (File.Exists(file)) File.Delete(file);
 }
