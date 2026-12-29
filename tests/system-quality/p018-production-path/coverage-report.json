@@ -790,7 +790,8 @@
         "bounded source-loss ledger and source event count",
         "bounded canonical event count and byte size",
         "synthetic collector restart generation and receipt digest chain",
-        "thread-safe bounded event queue with explicit overflow loss accounting"
+        "thread-safe bounded event queue with explicit overflow loss accounting",
+        "read-only Windows QPC/precise-UTC anchor adapter with bracket uncertainty"
       ],
       "native_api_adapters": "NOT_IMPLEMENTED",
       "limitations": [
@@ -800,7 +801,8 @@
         "Current receipt schema authenticates one collector identity only; it cannot independently authenticate multiple observer identities or prove physical equivalence by matching effect IDs.",
         "Collector restart/session recovery and authenticated multi-collector correlation are not implemented.",
         "Restart registry is a pure synthetic contract; it does not detect or recover a real Windows collector process crash.",
-        "The bounded queue is a synthetic core primitive; no ETW/WinEvent/UIA/CDP adapter currently feeds it."
+        "The bounded queue is a synthetic core primitive; no ETW/WinEvent/UIA/CDP adapter currently feeds it.",
+        "The QPC adapter samples Windows clock APIs only; it does not collect ETW, WinEvent, UIA/MSAA, CDP or input events."
       ]
     },
     "adversarial_cases": [
@@ -968,10 +970,11 @@
   },
   "application_defects": {
     "classification": "APPLICATION_LEVEL_ACCEPTANCE_SPECIFICATION_ONLY",
-    "execution_status": "NOT_EXECUTED",
+    "execution_status": "NOT_EXECUTED; ACCEPTANCE_SPECIFICATIONS_ONLY",
     "production_path_verified": 0,
     "areas": [
       "update_delivery",
+      "portable_preview",
       "microphone",
       "voice_synthesis"
     ],
@@ -981,7 +984,7 @@
       "voice_synthesis": "src/Voice.cs is in W02 PR #4; src/Preferences.cs and src/Popup.xaml UI/persistence paths are not reserved by currently open PRs; owner unassigned"
     },
     "file": "application-defect-scenarios.json",
-    "count": 12
+    "count": 20
   },
   "cross_worker_integration": {
     "classification": "PINNED_COMPONENT_REGRESSIONS_NOT_PRODUCTION_INTEGRATION",

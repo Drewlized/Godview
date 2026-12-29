@@ -3,7 +3,7 @@
   "classification": "APPLICATION_LEVEL_ACCEPTANCE_SPECIFICATION_ONLY",
   "execution_status": "NOT_EXECUTED",
   "production_path_verified": 0,
-  "purpose": "Track four user-reported application defects as end-to-end acceptance contracts. These tests must exercise the installed application path and real application settings/backend boundaries, not mocks alone. No implementation owner is inferred from worker number.",
+  "purpose": "Track application-level end-to-end acceptance contracts for updater delivery, portable Windows x64 preview, microphone and voice defects. Contracts are specification-only until a separately authorized candidate package and isolated test environment exist.",
   "ownership": {
     "update_delivery": {
       "status": "NO_APPLICATION_UPDATER_IDENTIFIED",
@@ -31,6 +31,10 @@
       ],
       "ui_reservation": "Not in PR #4 or other currently open PR changed-file reservations; do not assume W02 owns UI/persistence.",
       "ci_boundary": "W02 run #107 speech/scorer jobs passed but no actual installed-app voice-selection-to-synthesis acceptance was demonstrated; Parakeet benchmark remained in progress at retrieval."
+    },
+    "portable_preview": {
+      "status": "JUAMORROA_TRANSFER_AND_RESERVATION_CLEARANCE_PENDING",
+      "acceptance_boundary": "Side-by-side or portable Windows x64 preview must not silently overwrite an existing install, profile, registry registration or user data."
     }
   },
   "evidence_common": [
@@ -257,6 +261,144 @@
         "No stale queued audio from the previous voice is played after switch."
       ],
       "owner_status": "W02_VOICE_BACKEND_RESERVATION_PR4; UI_PERSISTENCE_PREFERENCES_POPUP_OWNER_UNASSIGNED"
+    },
+    {
+      "id": "update-interrupted-download-resume",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable test channel with a package large enough to interrupt during transfer.",
+      "steps": [
+        "Start update download and interrupt the connection before completion.",
+        "Inspect temporary package state and resume or restart the download.",
+        "Allow installation only after complete size, signature and cryptographic hash validation."
+      ],
+      "acceptance": [
+        "Partial package is never executable or installable.",
+        "Resume validates range/ETag or restarts from a clean transfer; mixed content is rejected.",
+        "Installed version and configuration remain unchanged until a complete verified package is staged."
+      ],
+      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+    },
+    {
+      "id": "update-wrong-version-architecture-or-channel",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Signed test packages with mismatched version metadata, downgrade version, wrong release channel and non-x64 architecture.",
+      "steps": [
+        "Offer each mismatched package through the disposable test channel.",
+        "Observe metadata, signer, channel, architecture and version policy checks.",
+        "Inspect installed package identity after rejection."
+      ],
+      "acceptance": [
+        "Package metadata and signed manifest agree.",
+        "Downgrade, wrong-channel, wrong-architecture and inconsistent-version packages are rejected explicitly.",
+        "No installed files or configuration change on rejection."
+      ],
+      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+    },
+    {
+      "id": "update-insufficient-storage-preflight",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable volume with controlled free space below the package plus staging and rollback requirement.",
+      "steps": [
+        "Begin update preflight with insufficient free space.",
+        "Observe user-facing capacity estimate and failure.",
+        "Inspect install, staging and rollback directories."
+      ],
+      "acceptance": [
+        "Insufficient space is detected before replacing installed files.",
+        "No partial install is reported as success.",
+        "Temporary data is bounded and cleaned or safely resumable; existing install remains launchable."
+      ],
+      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+    },
+    {
+      "id": "update-locked-files-staged-activation",
+      "area": "update_delivery",
+      "priority": "P1",
+      "setup": "Disposable install with a controlled test process holding a replace-target file open.",
+      "steps": [
+        "Stage a valid signed package.",
+        "Attempt normal activation while a designated file remains locked.",
+        "Release the lock and follow the documented restart/deferred-activation path."
+      ],
+      "acceptance": [
+        "Locked files never produce a partially mixed version.",
+        "Application reports restart/defer or rollback status explicitly.",
+        "Activation occurs only after all required files are staged and verified."
+      ],
+      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+    },
+    {
+      "id": "update-failed-restart-health-check-rollback",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Valid staged package with a disposable fault seam that makes the updated process fail its startup/readiness handshake.",
+      "steps": [
+        "Install the staged package transactionally.",
+        "Force the candidate process to fail its bounded health/readiness handshake.",
+        "Observe rollback, restart and final installed version."
+      ],
+      "acceptance": [
+        "Update is not reported successful before readiness is independently confirmed.",
+        "Previous known-good version is restored atomically or recovery mode is explicit.",
+        "Non-secret configuration is preserved and no mixed-version state remains."
+      ],
+      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+    },
+    {
+      "id": "portable-preview-side-by-side-no-overwrite",
+      "area": "portable_preview",
+      "priority": "P0",
+      "setup": "Windows x64 machine with a separately installed stable Godview version and a disposable preview package in a different directory.",
+      "steps": [
+        "Record stable install path, executable/package hashes, version, profile and relevant registration state.",
+        "Extract or install preview only into an explicitly selected separate directory.",
+        "Launch preview only from that directory and inspect its package identity.",
+        "Re-check the stable install and its launch path."
+      ],
+      "acceptance": [
+        "Preview is x64 and reports its own version/build identity.",
+        "Stable install files, version, registration, shortcuts and profile remain byte-for-byte or semantically unchanged.",
+        "No silent overwrite, uninstall, upgrade or path redirection of the stable install occurs."
+      ],
+      "owner_status": "JUAMORROA_TRANSFER_AND_RESERVATION_CLEARANCE_PENDING"
+    },
+    {
+      "id": "portable-preview-profile-and-config-isolation",
+      "area": "portable_preview",
+      "priority": "P1",
+      "setup": "Stable install with representative non-secret preferences and a fresh preview profile.",
+      "steps": [
+        "Snapshot stable profile and selected device/voice settings.",
+        "First-run preview with no explicit import/migration approval.",
+        "Change preview preferences and restart preview.",
+        "Re-check stable profile and stable application behavior."
+      ],
+      "acceptance": [
+        "Preview uses an isolated profile by default or clearly documents a separately consented import.",
+        "Preview writes do not mutate stable configuration, device/voice selections or caches.",
+        "No secrets or private content are copied into test evidence."
+      ],
+      "owner_status": "JUAMORROA_TRANSFER_AND_RESERVATION_CLEARANCE_PENDING"
+    },
+    {
+      "id": "portable-preview-removal-preserves-stable-install",
+      "area": "portable_preview",
+      "priority": "P1",
+      "setup": "Side-by-side preview and stable installation with separate data directories.",
+      "steps": [
+        "Run preview and create disposable preview-only state.",
+        "Remove preview using its documented cleanup procedure.",
+        "Launch stable installation and inspect its profile, files and registrations."
+      ],
+      "acceptance": [
+        "Preview removal leaves stable application and user data intact.",
+        "Cleanup removes only preview-owned files and registrations.",
+        "No global uninstall or shared profile deletion occurs."
+      ],
+      "owner_status": "JUAMORROA_TRANSFER_AND_RESERVATION_CLEARANCE_PENDING"
     }
   ]
 }
