@@ -395,10 +395,10 @@ internal sealed class ConversationOrchestrator
             string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
-            if (journal == null || Status != OrchestrationTaskStatus.Active ||
+            if (journal == null || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 expectedVersion != PlanVersion || !currentPlan.Contains(actionId) ||
                 !actions.TryGetValue(actionId, out var spec) ||
-                statuses[actionId] is not (OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready) ||
+                statuses[actionId] is not (OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready or OrchestrationActionStatus.Blocked) ||
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 return false;
             var checkpoint = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
@@ -485,63 +485,54 @@ internal sealed class ConversationOrchestrator
             var unresolved = journal?.Inspect().NeedsReconciliation.ToHashSet(StringComparer.Ordinal)
                 ?? new HashSet<string>(StringComparer.Ordinal);
             var checkpoints = new Dictionary<string, OrchestrationJournalEntry>(StringComparer.Ordinal);
+            var savedStates = new Dictionary<string, OrchestrationActionStatus>(StringComparer.Ordinal);
             foreach (var saved in snapshot.Actions)
             {
-                if (!Enum.TryParse<OrchestrationActionStatus>(saved.State, out var parsed)) return false;
-                if (parsed == OrchestrationActionStatus.Succeeded)
+                if (!Enum.TryParse<OrchestrationActionStatus>(saved.State, out var parsed) ||
+                    !Enum.IsDefined(typeof(OrchestrationActionStatus), parsed)) return false;
+                savedStates.Add(saved.Id, parsed);
+                var checkpoint = journal?.VerifiedCheckpoint(TaskId, saved.Id, saved.IdempotencyKey);
+                bool mayRecover = parsed is OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready or
+                    OrchestrationActionStatus.Running or OrchestrationActionStatus.Blocked or OrchestrationActionStatus.Succeeded;
+                if (checkpoint != null && mayRecover)
                 {
-                    if (journal == null || !freshEvidence.TryGetValue(saved.Id, out string? evidence) ||
+                    if (!freshEvidence.TryGetValue(saved.Id, out string? evidence) ||
                         string.IsNullOrWhiteSpace(evidence) || evidence.Length > 4096)
-                        return false;
-                    var checkpoint = journal.VerifiedCheckpoint(TaskId, saved.Id, saved.IdempotencyKey);
-                    if (checkpoint == null || checkpoint.EvidenceSha256 != saved.EvidenceSha256 ||
-                        !CryptographicOperations.FixedTimeEquals(
+                    {
+                        if (parsed == OrchestrationActionStatus.Succeeded) return false;
+                    }
+                    else
+                    {
+                        if (!CryptographicOperations.FixedTimeEquals(
                             SHA256.HashData(Encoding.UTF8.GetBytes(evidence)),
-                            Convert.FromHexString(checkpoint.EvidenceSha256)))
-                        return false;
-                    checkpoints.Add(saved.Id, checkpoint);
+                            Convert.FromHexString(checkpoint.EvidenceSha256)) ||
+                            parsed == OrchestrationActionStatus.Succeeded &&
+                            checkpoint.EvidenceSha256 != saved.EvidenceSha256)
+                            return false;
+                        checkpoints.Add(saved.Id, checkpoint);
+                    }
                 }
+                else if (parsed == OrchestrationActionStatus.Succeeded)
+                    return false;
+                else if (checkpoint != null)
+                    return false;
             }
 
             foreach (var saved in snapshot.Actions)
             {
-                if (!Enum.TryParse<OrchestrationActionStatus>(saved.State, out var state) ||
-                    !Enum.IsDefined(typeof(OrchestrationActionStatus), state)) return false;
-                if (state == OrchestrationActionStatus.Succeeded &&
-                    saved.DependsOn.Any(dependency => !snapshotById.TryGetValue(dependency, out var prior) || prior.State != "Succeeded"))
+                var state = savedStates[saved.Id];
+                if ((state == OrchestrationActionStatus.Succeeded || checkpoints.ContainsKey(saved.Id)) &&
+                    saved.DependsOn.Any(dependency =>
+                        !snapshotById.TryGetValue(dependency, out var prior) ||
+                        savedStates[dependency] != OrchestrationActionStatus.Succeeded &&
+                        !checkpoints.ContainsKey(dependency)))
                     return false;
             }
             if (snapshot.Status == "Completed" &&
-                snapshot.Actions.Any(saved => saved.IsCurrent && saved.State != "Succeeded"))
+                snapshot.Actions.Any(saved => saved.IsCurrent &&
+                    savedStates[saved.Id] != OrchestrationActionStatus.Succeeded &&
+                    !checkpoints.ContainsKey(saved.Id)))
                 return false;
-
-            bool needsReconciliation = false;
-            foreach (var saved in snapshot.Actions)
-            {
-                currentPlan.Remove(saved.Id);
-                if (saved.IsCurrent) currentPlan.Add(saved.Id);
-                var state = Enum.Parse<OrchestrationActionStatus>(saved.State);
-                if (state == OrchestrationActionStatus.Running ||
-                    state == OrchestrationActionStatus.Blocked ||
-                    unresolved.Contains(saved.IdempotencyKey))
-                {
-                    statuses[saved.Id] = OrchestrationActionStatus.Blocked;
-                    needsReconciliation = true;
-                }
-                else if (state == OrchestrationActionStatus.Succeeded)
-                {
-                    var checkpoint = checkpoints[saved.Id];
-                    receipts[saved.Id] = new OrchestrationReceipt(saved.Id, checkpoint.PlanVersion,
-                        saved.IdempotencyKey, true, "Restored after fresh independent readback",
-                        "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64)
-                    { AttemptId = checkpoint.AttemptId };
-                    statuses[saved.Id] = OrchestrationActionStatus.Succeeded;
-                }
-                else if (state is OrchestrationActionStatus.Failed or OrchestrationActionStatus.Cancelled or OrchestrationActionStatus.Superseded)
-                    statuses[saved.Id] = state;
-                else
-                    statuses[saved.Id] = OrchestrationActionStatus.Pending;
-            }
 
             var restoredStatus = Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
             var durableTerminal = journal?.TaskTerminalCheckpoint(TaskId);
@@ -559,15 +550,57 @@ internal sealed class ConversationOrchestrator
                     OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed) &&
                     restoredStatus != journalTerminalStatus)
                     return false;
+                if (journalTerminalStatus == OrchestrationTaskStatus.Completed &&
+                    snapshot.Actions.Any(saved => saved.IsCurrent && !checkpoints.ContainsKey(saved.Id)))
+                    return false;
                 restoredStatus = journalTerminalStatus;
             }
+
+            bool needsReconciliation = false;
+            foreach (var saved in snapshot.Actions)
+            {
+                currentPlan.Remove(saved.Id);
+                if (saved.IsCurrent) currentPlan.Add(saved.Id);
+                var state = savedStates[saved.Id];
+                if (checkpoints.TryGetValue(saved.Id, out var checkpoint))
+                {
+                    receipts[saved.Id] = new OrchestrationReceipt(saved.Id, checkpoint.PlanVersion,
+                        saved.IdempotencyKey, true, "Restored after fresh independent readback",
+                        "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64)
+                    { AttemptId = checkpoint.AttemptId };
+                    statuses[saved.Id] = OrchestrationActionStatus.Succeeded;
+                }
+                else if (state == OrchestrationActionStatus.Running ||
+                    state == OrchestrationActionStatus.Blocked ||
+                    unresolved.Contains(saved.IdempotencyKey))
+                {
+                    statuses[saved.Id] = OrchestrationActionStatus.Blocked;
+                    needsReconciliation = true;
+                }
+                else if (state is OrchestrationActionStatus.Failed or OrchestrationActionStatus.Cancelled or OrchestrationActionStatus.Superseded)
+                    statuses[saved.Id] = state;
+                else
+                    statuses[saved.Id] = OrchestrationActionStatus.Pending;
+            }
+
             // A durable terminal journal transition wins over a stale pre-transition
-            // snapshot. Unresolved action intents remain fenced independently.
+            // snapshot. Verified journal records can also recover a crash before receipt
+            // or snapshot publication, but only with matching fresh independent readback.
             Status = restoredStatus is OrchestrationTaskStatus.Cancelled or
                 OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed
                 ? restoredStatus
                 : needsReconciliation ? OrchestrationTaskStatus.Paused : restoredStatus;
             RefreshReady();
+            if (Status == OrchestrationTaskStatus.Active && currentPlan.Count > 0 &&
+                currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
+            {
+                if (!PersistTerminal("Completed", "all restored actions have verified journal checkpoints"))
+                {
+                    Status = OrchestrationTaskStatus.Paused;
+                    AddEvent("task-completion-persistence-failed", TaskId);
+                }
+                else Status = OrchestrationTaskStatus.Completed;
+            }
             AddEvent(needsReconciliation ? "snapshot-restored-needs-reconciliation" : "snapshot-restored",
                 "actions:" + snapshot.Actions.Length);
             return true;
