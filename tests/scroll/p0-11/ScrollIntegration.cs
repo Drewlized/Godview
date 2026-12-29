@@ -796,6 +796,7 @@ setInterval(report,40);report();
             !int.TryParse(args[4],out int sustained) || sustained is not (0 or 100 or 500 or 1000))
             throw new ArgumentException("Chrome, temporary user, fixture file, variant, sustained sample count required");
         bool baseline=args[3]=="baseline";
+        if(!baseline) AuthorityStampPrototype.Run();
         string password=Console.ReadLine()??throw new Exception("Missing temporary account input");
         using var port=new TcpListener(IPAddress.Loopback,0);port.Start();
         string root="http://127.0.0.1:"+((IPEndPoint)port.LocalEndpoint).Port+"/";port.Stop();
@@ -1740,5 +1741,352 @@ setInterval(report,40);report();
             catch(UnauthorizedAccessException){Console.WriteLine("Temporary profile cleanup deferred to disposable session");}
             server.Stop();
         }
+    }
+}
+
+
+
+// Executable, test-only model of immutable authority publication and the
+// pre-native commitment fence. It is compiled only into the disposable
+// ScrollIntegration harness; it is not production dispatch code.
+internal static class AuthorityStampPrototype
+{
+    sealed record Identity(
+        string TaskId,string ActionId,string IdempotencyKey,Guid AttemptId,
+        long PlanRevision,string SpecSha256,long ContextRevision,long SpeechRevision,
+        long MonitorRevision,long WindowLifetimeRevision,long TargetLifetimeRevision,
+        string TargetEvidenceId);
+
+    sealed class AuthorityStamp
+    {
+        internal readonly Guid OwnerId;
+        internal readonly long Issuance;
+        internal readonly Guid IssuanceNonce;
+        internal readonly string TaskId,ActionId,IdempotencyKey,SpecSha256,TargetEvidenceId;
+        internal readonly Guid AttemptId;
+        internal readonly long PlanRevision,ContextRevision,SpeechRevision,MonitorRevision;
+        internal readonly long WindowLifetimeRevision,TargetLifetimeRevision,CancellationEpoch;
+
+        internal AuthorityStamp(Guid ownerId,long issuance,Identity identity,long cancellationEpoch)
+        {
+            OwnerId=ownerId;Issuance=issuance;IssuanceNonce=Guid.NewGuid();
+            TaskId=identity.TaskId;ActionId=identity.ActionId;IdempotencyKey=identity.IdempotencyKey;
+            AttemptId=identity.AttemptId;PlanRevision=identity.PlanRevision;SpecSha256=identity.SpecSha256;
+            ContextRevision=identity.ContextRevision;SpeechRevision=identity.SpeechRevision;
+            MonitorRevision=identity.MonitorRevision;WindowLifetimeRevision=identity.WindowLifetimeRevision;
+            TargetLifetimeRevision=identity.TargetLifetimeRevision;TargetEvidenceId=identity.TargetEvidenceId;
+            CancellationEpoch=cancellationEpoch;
+        }
+    }
+
+    // A single immutable pointer publishes both the high-water issuance and
+    // current stamp. Keeping the high-water in the same CAS state prevents an
+    // old stamp being republished after revocation has set Current to null.
+    sealed class PublishedState
+    {
+        internal readonly long HighWater;
+        internal readonly AuthorityStamp? Current;
+        internal PublishedState(long highWater,AuthorityStamp? current){HighWater=highWater;Current=current;}
+    }
+
+    // The immutable stamp is separate from its one-shot mutable consumption
+    // receipt. Every ledger sharing this per-issuance object shares the CAS.
+    sealed class AttemptReceipt
+    {
+        int phase; // 0 authorized, 1 possible effect committed, 2 native entered, 3 native returned
+        int movementObserved,localVerified,reconciled;
+        internal bool Attempted=>Volatile.Read(ref phase)>=1;
+        internal bool NativeEntered=>Volatile.Read(ref phase)>=2;
+        internal bool NativeReturned=>Volatile.Read(ref phase)>=3;
+        internal bool PossibleEffect=>Attempted;
+        internal bool MovementObserved=>Volatile.Read(ref movementObserved)!=0;
+        internal bool LocalVerified=>Volatile.Read(ref localVerified)!=0;
+        internal bool Reconciled=>Volatile.Read(ref reconciled)!=0;
+        internal bool TryMarkAttempted()=>Interlocked.CompareExchange(ref phase,1,0)==0;
+        internal bool TryMarkNativeEntered()=>Interlocked.CompareExchange(ref phase,2,1)==1;
+        internal bool TryMarkNativeReturned()=>Interlocked.CompareExchange(ref phase,3,2)==2;
+        internal void MarkMovementObserved()=>Interlocked.Exchange(ref movementObserved,1);
+        internal void MarkLocalVerified()=>Interlocked.Exchange(ref localVerified,1);
+        internal bool TryMarkReconciled(bool exactIdentity,bool independentCausalEvidence)
+        {
+            if(!NativeReturned||!MovementObserved||!LocalVerified||!exactIdentity||!independentCausalEvidence)return false;
+            return Interlocked.CompareExchange(ref reconciled,1,0)==0;
+        }
+    }
+
+    sealed class DispatchUse
+    {
+        internal readonly AuthorityStamp Stamp;
+        internal readonly AttemptReceipt Receipt=new();
+        internal DispatchUse(AuthorityStamp stamp){Stamp=stamp;}
+    }
+
+    sealed class AuthorityOwner
+    {
+        readonly Guid ownerId=Guid.NewGuid();
+        readonly object issuanceGate=new();
+        readonly System.Collections.Generic.HashSet<string> actionIds=new(StringComparer.Ordinal);
+        readonly System.Collections.Generic.HashSet<string> idempotencyKeys=new(StringComparer.Ordinal);
+        readonly System.Collections.Generic.HashSet<Guid> attempts=new();
+        long nextIssuance,cancellationEpoch;
+        PublishedState state=new(0,null);
+        internal AuthorityStamp? CurrentForTest=>Volatile.Read(ref state).Current;
+
+        static bool Valid(Identity x)
+        {
+            static bool Text(string s,int max)=>!string.IsNullOrWhiteSpace(s)&&s.Length<=max;
+            static bool Hex(string s)=>s.Length==64&&s.All(c=>(c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F'));
+            return Text(x.TaskId,128)&&Text(x.ActionId,128)&&Text(x.IdempotencyKey,256)&&
+                Text(x.TargetEvidenceId,256)&&x.AttemptId!=Guid.Empty&&x.PlanRevision>0&&
+                x.ContextRevision>0&&x.SpeechRevision>0&&x.MonitorRevision>0&&
+                x.WindowLifetimeRevision>0&&x.TargetLifetimeRevision>0&&Hex(x.SpecSha256);
+        }
+
+        // Issuance and uniqueness bookkeeping are owner-side operations.
+        // None of this lock-protected work is reachable from FinalFence.
+        internal DispatchUse Prepare(Identity identity)
+        {
+            if(!Valid(identity))throw new ArgumentException("Invalid immutable authority identity.");
+            lock(issuanceGate)
+            {
+                if(actionIds.Contains(identity.ActionId)||idempotencyKeys.Contains(identity.IdempotencyKey)||
+                    attempts.Contains(identity.AttemptId))
+                    throw new InvalidOperationException("Conflicting action, idempotency or attempt identity.");
+                actionIds.Add(identity.ActionId);idempotencyKeys.Add(identity.IdempotencyKey);attempts.Add(identity.AttemptId);
+                long issuance=Interlocked.Increment(ref nextIssuance);
+                if(issuance<=0)throw new InvalidOperationException("Authority issuance exhausted.");
+                return new DispatchUse(new AuthorityStamp(ownerId,issuance,identity,Volatile.Read(ref cancellationEpoch)));
+            }
+        }
+
+        internal bool Publish(DispatchUse use)
+        {
+            if(use.Stamp.OwnerId!=ownerId)return false;
+            while(true)
+            {
+                var before=Volatile.Read(ref state);
+                if(use.Stamp.Issuance<=before.HighWater)return false;
+                var after=new PublishedState(use.Stamp.Issuance,use.Stamp);
+                if(ReferenceEquals(Interlocked.CompareExchange(ref state,after,before),before))return true;
+            }
+        }
+
+        internal bool RevokeCurrent()
+        {
+            while(true)
+            {
+                var before=Volatile.Read(ref state);
+                if(before.Current==null)return false;
+                var after=new PublishedState(before.HighWater,null);
+                if(ReferenceEquals(Interlocked.CompareExchange(ref state,after,before),before))return true;
+            }
+        }
+
+        internal long AdvanceCancellationEpoch()=>Interlocked.Increment(ref cancellationEpoch);
+
+        // Bounded, read-only final authority check: two immutable-reference
+        // reads, two epoch reads and token state. No provider, callback, lock,
+        // logging, allocation or UI query. It fences managed authority state,
+        // not the later operating-system dispatch as one atomic operation.
+        internal bool FinalFence(DispatchUse use,CancellationToken token)
+        {
+            if(token.IsCancellationRequested)return false;
+            var first=Volatile.Read(ref state);
+            long firstEpoch=Volatile.Read(ref cancellationEpoch);
+            if(!ReferenceEquals(first.Current,use.Stamp)||firstEpoch!=use.Stamp.CancellationEpoch)return false;
+            if(token.IsCancellationRequested)return false;
+            var last=Volatile.Read(ref state);
+            long lastEpoch=Volatile.Read(ref cancellationEpoch);
+            return ReferenceEquals(last.Current,use.Stamp)&&lastEpoch==use.Stamp.CancellationEpoch&&
+                !token.IsCancellationRequested;
+        }
+    }
+
+    sealed class Ledger
+    {
+        readonly AuthorityOwner owner;
+        internal Ledger(AuthorityOwner owner){this.owner=owner;}
+        // Durable intent is assumed to have been flushed by the real owner.
+        // This prototype only models the local conservative possible-effect
+        // receipt and deliberately does not claim crash durability.
+        internal bool CommitAttempt(DispatchUse use,CancellationToken token)
+        {
+            if(!owner.FinalFence(use,token))return false;
+            return use.Receipt.TryMarkAttempted();
+        }
+        // This is the final bounded recheck after the possible-effect receipt.
+        // If it refuses, the receipt remains attempted/uncertain and is never
+        // silently reset or retried.
+        internal bool EnterNative(DispatchUse use,CancellationToken token)
+        {
+            if(!use.Receipt.Attempted||!owner.FinalFence(use,token))return false;
+            return use.Receipt.TryMarkNativeEntered();
+        }
+    }
+
+    static Identity NewIdentity(string suffix)=>new(
+        "task-"+suffix,"action-"+suffix,"idem-"+suffix,Guid.NewGuid(),1,new string('a',64),
+        1,1,1,1,1,"target-"+suffix);
+
+    static void Check(bool ok,string message)
+    {
+        if(!ok)throw new InvalidOperationException("AUTHORITY_STAMP_TEST_FAILED: "+message);
+    }
+
+    static DispatchUse PrepareAndPublish(AuthorityOwner owner,Identity identity)
+    {
+        var use=owner.Prepare(identity);
+        Check(owner.Publish(use),"fresh authority publication rejected");
+        return use;
+    }
+
+    static void CheckRevisionReplacement(string label,Func<Identity,Identity> change)
+    {
+        var owner=new AuthorityOwner();
+        var first=PrepareAndPublish(owner,NewIdentity(label+"-old"));
+        var replacement=owner.Prepare(change(NewIdentity(label+"-new")));
+        Check(owner.Publish(replacement),"replacement publication failed: "+label);
+        Check(!owner.FinalFence(first,CancellationToken.None)&&owner.FinalFence(replacement,CancellationToken.None),
+            "old authority survived revision replacement: "+label);
+    }
+
+    internal static void Run()
+    {
+        var owner=new AuthorityOwner();
+        var initial=PrepareAndPublish(owner,NewIdentity("initial"));
+        Check(owner.FinalFence(initial,CancellationToken.None),"fresh stamp not current");
+        Console.WriteLine("PASS immutable per-issuance stamp publication and exact reference fence");
+
+        CheckRevisionReplacement("task",x=>x with {TaskId="task-replaced"});
+        CheckRevisionReplacement("plan",x=>x with {PlanRevision=2});
+        CheckRevisionReplacement("speech",x=>x with {SpeechRevision=2});
+        CheckRevisionReplacement("context",x=>x with {ContextRevision=2});
+        CheckRevisionReplacement("monitor",x=>x with {MonitorRevision=2});
+        CheckRevisionReplacement("window-lifetime",x=>x with {WindowLifetimeRevision=2});
+        CheckRevisionReplacement("target-lifetime",x=>x with {TargetLifetimeRevision=2});
+        CheckRevisionReplacement("specification",x=>x with {SpecSha256=new string('b',64)});
+        Console.WriteLine("PASS task/plan/speech/context/monitor/window/target/specification replacement fences");
+
+        var cancellationOwner=new AuthorityOwner();
+        var cancellationUse=PrepareAndPublish(cancellationOwner,NewIdentity("cancel-epoch"));
+        cancellationOwner.AdvanceCancellationEpoch();
+        Check(!cancellationOwner.FinalFence(cancellationUse,CancellationToken.None),
+            "independent cancellation epoch did not revoke stamp");
+        Console.WriteLine("PASS independent cancellation epoch revocation");
+
+        var abaOwner=new AuthorityOwner();
+        var old=PrepareAndPublish(abaOwner,NewIdentity("aba-old"));
+        var newer=PrepareAndPublish(abaOwner,NewIdentity("aba-new"));
+        Check(!abaOwner.Publish(old)&&!abaOwner.FinalFence(old,CancellationToken.None)&&
+            abaOwner.FinalFence(newer,CancellationToken.None),"old issuance was republished (ABA)");
+        Check(abaOwner.RevokeCurrent()&&!abaOwner.Publish(newer)&&!abaOwner.Publish(old),
+            "revoked issuance was republished after null-current state");
+        Console.WriteLine("PASS non-reusable issuance high-water prevents ABA and stale republish");
+
+        var raceOwner=new AuthorityOwner();
+        var raceA=raceOwner.Prepare(NewIdentity("race-a"));
+        var raceB=raceOwner.Prepare(NewIdentity("race-b"));
+        using(var gate=new Barrier(3))
+        {
+            var a=Task.Run(()=>{gate.SignalAndWait();raceOwner.Publish(raceA);});
+            var b=Task.Run(()=>{gate.SignalAndWait();raceOwner.Publish(raceB);});
+            gate.SignalAndWait();
+            Task.WaitAll(a,b);
+        }
+        var highest=raceA.Stamp.Issuance>raceB.Stamp.Issuance?raceA:raceB;
+        Check(ReferenceEquals(raceOwner.CurrentForTest,highest.Stamp),
+            "concurrent publication allowed older issuance to replace newer");
+        Console.WriteLine("PASS concurrent authority replacement preserves monotonic high-water");
+
+        var conflictOwner=new AuthorityOwner();
+        var conflict=PrepareAndPublish(conflictOwner,NewIdentity("conflict"));
+        bool actionConflict=false,keyConflict=false,attemptConflict=false;
+        try{conflictOwner.Prepare(NewIdentity("other") with {ActionId=conflict.Stamp.ActionId,SpecSha256=new string('b',64)});}
+        catch(InvalidOperationException){actionConflict=true;}
+        try{conflictOwner.Prepare(NewIdentity("other-key") with {IdempotencyKey=conflict.Stamp.IdempotencyKey});}
+        catch(InvalidOperationException){keyConflict=true;}
+        try{conflictOwner.Prepare(NewIdentity("other-attempt") with {AttemptId=conflict.Stamp.AttemptId});}
+        catch(InvalidOperationException){attemptConflict=true;}
+        Check(actionConflict&&keyConflict&&attemptConflict,"conflicting durable identities were accepted");
+        Console.WriteLine("PASS conflicting action/specification, idempotency and attempt identities refused");
+
+        var claimOwner=new AuthorityOwner();
+        var sharedUse=PrepareAndPublish(claimOwner,NewIdentity("shared-ledgers"));
+        int accepted=0;
+        Parallel.For(0,64,i=>{
+            var ledger=new Ledger(claimOwner);
+            if(ledger.CommitAttempt(sharedUse,CancellationToken.None))Interlocked.Increment(ref accepted);
+        });
+        Check(accepted==1&&sharedUse.Receipt.Attempted,
+            "separate ledger instances consumed one per-issuance receipt more than once");
+        Console.WriteLine("PASS concurrent claim across 64 independent ledgers accepted=1 refused=63");
+
+        var boundaryOwner=new AuthorityOwner();
+        var boundaryUse=PrepareAndPublish(boundaryOwner,NewIdentity("predicate-after-record"));
+        var boundaryLedger=new Ledger(boundaryOwner);
+        Check(boundaryLedger.CommitAttempt(boundaryUse,CancellationToken.None),"attempt receipt did not commit");
+        Check(boundaryUse.Receipt.PossibleEffect,"attempt commitment lost possible-effect state");
+        Check(boundaryOwner.RevokeCurrent(),"predicate-only revocation failed");
+        bool enteredAfterPredicateRevocation=boundaryLedger.EnterNative(boundaryUse,CancellationToken.None);
+        Check(!enteredAfterPredicateRevocation&&boundaryUse.Receipt.Attempted&&
+            !boundaryUse.Receipt.NativeEntered&&!boundaryUse.Receipt.NativeReturned&&!boundaryUse.Receipt.Reconciled,
+            "predicate-only revocation after attempt record crossed native entry or erased uncertainty");
+        Console.WriteLine("PASS predicate-only revocation after attempted record: attempted=1 possible_effect=1 native_entries=0");
+
+        var tokenOwner=new AuthorityOwner();
+        var tokenUse=PrepareAndPublish(tokenOwner,NewIdentity("token-after-record"));
+        var tokenLedger=new Ledger(tokenOwner);
+        using(var stop=new CancellationTokenSource())
+        {
+            Check(tokenLedger.CommitAttempt(tokenUse,stop.Token),"token-boundary attempt receipt did not commit");
+            stop.Cancel();
+            Check(!tokenLedger.EnterNative(tokenUse,stop.Token)&&tokenUse.Receipt.PossibleEffect&&
+                !tokenUse.Receipt.NativeEntered,"post-record cancellation lost possible effect or entered native call");
+        }
+        Console.WriteLine("PASS cancellation after attempted record preserves conservative possible effect");
+
+        var returnOwner=new AuthorityOwner();
+        var returnUse=PrepareAndPublish(returnOwner,NewIdentity("native-return-expiry"));
+        var returnLedger=new Ledger(returnOwner);
+        Check(returnLedger.CommitAttempt(returnUse,CancellationToken.None)&&
+            returnLedger.EnterNative(returnUse,CancellationToken.None)&&returnUse.Receipt.TryMarkNativeReturned(),
+            "native entry/return model failed");
+        returnUse.Receipt.MarkLocalVerified();
+        Check(returnOwner.RevokeCurrent()&&!returnOwner.FinalFence(returnUse,CancellationToken.None)&&
+            returnUse.Receipt.NativeEntered&&returnUse.Receipt.NativeReturned&&!returnUse.Receipt.Reconciled,
+            "native-return expiry was incorrectly promoted to completion");
+        Check(!returnUse.Receipt.TryMarkReconciled(true,false)&&!returnUse.Receipt.TryMarkReconciled(false,true),
+            "local state without both exact identity and independent causal evidence completed");
+        Console.WriteLine("PASS native-return expiry remains unreconciled without independent causal evidence");
+
+        var visualOnly=new AttemptReceipt();
+        visualOnly.MarkMovementObserved();visualOnly.MarkLocalVerified();
+        Check(!visualOnly.TryMarkReconciled(true,true)&&!visualOnly.PossibleEffect&&!visualOnly.NativeEntered,
+            "visible movement without authorized native entry completed");
+        var noMovement=new AttemptReceipt();
+        Check(noMovement.TryMarkAttempted()&&noMovement.TryMarkNativeEntered()&&noMovement.TryMarkNativeReturned(),
+            "no-movement native evidence setup failed");
+        noMovement.MarkLocalVerified();
+        Check(!noMovement.TryMarkReconciled(true,true),
+            "provider/native success without observed movement completed");
+        Console.WriteLine("PASS movement without native entry and native return without movement both remain incomplete");
+
+        var measuredOwner=new AuthorityOwner();
+        var measuredUse=PrepareAndPublish(measuredOwner,NewIdentity("fence-benchmark"));
+        for(int i=0;i<1000;i++)Check(measuredOwner.FinalFence(measuredUse,CancellationToken.None),"warmup fence failed");
+        var samples=new long[10000];
+        long allocatedBefore=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<samples.Length;i++)
+        {
+            long start=Stopwatch.GetTimestamp();
+            if(!measuredOwner.FinalFence(measuredUse,CancellationToken.None))throw new InvalidOperationException("benchmark fence refused");
+            samples[i]=Stopwatch.GetTimestamp()-start;
+        }
+        long allocated=GC.GetAllocatedBytesForCurrentThread()-allocatedBefore;
+        Array.Sort(samples);
+        double Ns(long ticks)=>ticks*1_000_000_000.0/Stopwatch.Frequency;
+        Check(allocated==0,"final fence allocated managed memory: "+allocated);
+        Console.WriteLine($"AUTHORITY_FENCE_BENCH n={samples.Length} p50_ns={Ns(samples[4999]):F1} p95_ns={Ns(samples[9499]):F1} p99_ns={Ns(samples[9899]):F1} max_ns={Ns(samples[^1]):F1} managed_allocated_bytes={allocated}");
+        Console.WriteLine("PASS bounded side-effect-free authority fence allocation check");
     }
 }
