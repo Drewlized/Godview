@@ -73,7 +73,7 @@ internal static class PreferencesPersistenceAcceptance
             Check(File.ReadAllText(path) == retryJson, "settings save succeeds after locked destination is released");
             Check(Directory.GetFiles(root, tempPattern).Length == 0, "successful retry leaves no unique temp files");
 
-            Console.WriteLine($"SUMMARY {_passed}/11 preference persistence checks passed");
+            Console.WriteLine($"SUMMARY {_passed}/13 preference persistence checks passed");
             return 0;
         }
         finally
