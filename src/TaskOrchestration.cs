@@ -152,6 +152,7 @@ internal sealed class ConversationOrchestrator
                 var duplicateKeys = actions.Values.Select(x => x.IdempotencyKey).ToHashSet(StringComparer.Ordinal);
                 foreach (var action in incoming)
                 {
+                    if (action is null) throw new ArgumentException("A plan cannot contain a null action.");
                     if (string.IsNullOrWhiteSpace(action.Id) || action.Id.Length > 128 ||
                         string.IsNullOrWhiteSpace(action.Application) || action.Application.Length > 128 ||
                         string.IsNullOrWhiteSpace(action.IdempotencyKey) || action.IdempotencyKey.Length > 256 ||
