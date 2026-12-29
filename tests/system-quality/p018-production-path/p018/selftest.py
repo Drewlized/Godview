@@ -61,7 +61,10 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence(True);r=self.verify(e,self.scenario(True));self.assertTrue(r["passed"]);self.assertTrue(r["correct_abstention"])
  def test_tampered_event_payload_fails_digest(self):
   e=self.evidence();e["events"][0]["target"]="other";self.assertIn("EVENT_DIGEST_MISMATCH",self.verify(e)["failure_codes"])
- def test_malformed_signed_time_window_fails_without_exception(self):\n  e=self.evidence();e["receipt"]["started_at"]="not-a-time";self.resign(e);self.assertIn("INVALID_EVIDENCE_TIME_WINDOW",self.verify(e)["failure_codes"])\n def test_malformed_source_interval_fails_without_exception(self):\n  e=self.evidence();e["receipt"]["sources"][0]["start"]=None;self.resign(e);self.assertFalse(self.verify(e)["passed"])\n def resign(self,e):
+ def test_malformed_signed_time_window_fails_without_exception(self):
+  e=self.evidence();e["receipt"]["started_at"]="not-a-time";self.resign(e);self.assertIn("INVALID_EVIDENCE_TIME_WINDOW",self.verify(e)["failure_codes"])
+ def test_malformed_source_interval_fails_without_exception(self):
+  e=self.evidence();e["receipt"]["sources"][0]["start"]=None;self.resign(e);self.assertFalse(self.verify(e)["passed"])\n def resign(self,e):
   from .independent_evidence import receipt_signature
   e["receipt"]["signature"]=receipt_signature(e["receipt"],self.KEY)
  def reseal(self,e):
