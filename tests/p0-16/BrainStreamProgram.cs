@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Collections.Concurrent;
+using System.Text.Json;
 
 var passed=0;
 void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);Console.WriteLine("PASS "+name);passed++;}
@@ -36,6 +37,17 @@ using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCod
     bool failed=false;
     try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(IOException e){failed=e.Message.Contains("503",StringComparison.Ordinal);}
     Check(failed && result is {Outcome:"failed",ContentChunks:0},"server error remains visible and records a failed request sample");
+}
+
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("data: {not-json}\n",Encoding.UTF8,"text/event-stream")}))){
+    bool malformed=false;
+    try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(JsonException){malformed=true;}
+    Check(malformed && result is {Outcome:"failed",ContentChunks:0},"malformed structured stream data fails and records a failed sample");
+}
+
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")}))){
+    string answer=await Brain.Complete(client,[],null,default,observe:_=>throw new InvalidOperationException("metrics observer failure"));
+    Check(answer=="hello world.","metrics observer exceptions cannot alter a valid response");
 }
 
 var concurrentResults=new ConcurrentBag<(string Answer,Brain.CompletionTiming Timing)>();
