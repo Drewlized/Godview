@@ -25,7 +25,7 @@ public sealed class AudioSetup : Window
     sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false);
     sealed record Endpoint(int Index,string Id,string Name);
     static readonly string SettingsFile=Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DrewOrbit","audio.json");
+        AppPaths.LocalDataRoot,"DrewOrbit","audio.json");
     static readonly object SettingsWriteGate=new();
     internal static double LastSettingsWriteMs {get;private set;}
 

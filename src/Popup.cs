@@ -22,7 +22,7 @@ namespace DrewOrbit;
 public partial class Popup : Window
 {
     const string Unique=@"Local\DrewOrbit.Main.2026";
-    static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Drew Orbit");
+    static readonly string Folder=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit");
     static readonly string PrefFile=Path.Combine(Folder,"preferences.json");
     static bool check;
     static EventWaitHandle? wake;

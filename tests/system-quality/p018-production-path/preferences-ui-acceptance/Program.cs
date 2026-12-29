@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Threading;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
@@ -20,7 +21,6 @@ internal static class Program
         string appDir = Path.GetFullPath(args[0]);
         string local = Path.Combine(Path.GetTempPath(), "godview-p018-ui-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(local);
-        Environment.SetEnvironmentVariable("LOCALAPPDATA", local);
         Environment.SetEnvironmentVariable("PATH", appDir + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"));
         AssemblyLoadContext.Default.Resolving += (context, name) =>
         {
@@ -29,13 +29,16 @@ internal static class Program
         };
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(appDir, "DrewOrbit.dll"));
         popupType = assembly.GetType("DrewOrbit.Popup", throwOnError: true)!;
+        ConfigureIsolatedLocalDataRoot(assembly,local);
         string audioFile=AudioSettingsFile(assembly);
+        string initialPreferenceFile = PreferenceFile();
+        EnsureInside(local,audioFile,"audio settings");
+        EnsureInside(local,initialPreferenceFile,"preferences");
         const string malformedAudio="{ deliberately malformed audio settings";
         Directory.CreateDirectory(Path.GetDirectoryName(audioFile)!);
         File.WriteAllText(audioFile,malformedAudio);
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         ui = Dispatcher.CurrentDispatcher;
-        string initialPreferenceFile = PreferenceFile();
         Directory.CreateDirectory(Path.GetDirectoryName(initialPreferenceFile)!);
         const string malformedPreferences = "{ deliberately malformed preferences";
         File.WriteAllText(initialPreferenceFile, malformedPreferences);
@@ -117,9 +120,11 @@ internal static class Program
         string original = SelectedVoice(first);
         string prefFile = PreferenceFile();
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("p018-no-match");
+        DrainUiDispatcher();
         Wait(() => ListItems(picker).Length == 0);
         if (SelectedVoice(first) != original) throw new InvalidOperationException("Voice filter changed the selected voice.");
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("");
+        DrainUiDispatcher();
         Wait(() => ListItems(picker).Length > 1);
         Invoke(Root(first), "Done");
         Wait(() => !OptionsVisible(first));
@@ -140,6 +145,10 @@ internal static class Program
         if (recoveryBackups.Length != 1 || File.ReadAllText(recoveryBackups[0]) != "{ deliberately malformed preferences")
             throw new InvalidOperationException("Explicit recovery did not preserve the exact malformed preferences bytes.");
 
+        var closeAttempt=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstClosed=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int closeAttempts=0;
+        bool lastCloseCancelled=false;
         using (var locked = new FileStream(prefFile, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             pendingChoice = SelectDifferentVoice(picker, firstChoice);
@@ -147,14 +156,25 @@ internal static class Program
             Wait(() => VoiceStatus(first).StartsWith("Could not save settings", StringComparison.Ordinal));
             Invoke(Root(first), "Done");
             Wait(() => OptionsVisible(first));
+            ui.Invoke(()=>{
+                first.Closing+=(_,args)=>{closeAttempts++;lastCloseCancelled=args.Cancel;closeAttempt.TrySetResult(args.Cancel);};
+                first.Closed+=(_,_)=>firstClosed.TrySetResult();
+            });
             Invoke(Root(first), "Quit Godview");
-            Wait(() => ui.Invoke(() => first.IsVisible));
+            Wait(() => closeAttempt.Task.IsCompleted);
+            if(!closeAttempt.Task.Result)throw new InvalidOperationException("The production close guard did not cancel a close after persistence failed.");
+            if(firstClosed.Task.IsCompleted)throw new InvalidOperationException("The window closed despite a failed durable save.");
+            if(ui.Invoke(()=>new WindowInteropHelper(first).Handle)==IntPtr.Zero)
+                throw new InvalidOperationException("The close guard discarded the live window handle.");
+            if(!ui.Invoke(()=>first.IsVisible))throw new InvalidOperationException("The close guard hid the window after a failed durable save.");
             if (!OptionsVisible(first)) throw new InvalidOperationException("Failed persistence closed the settings page.");
         }
         Invoke(Root(first), "Done");
         Wait(() => !OptionsVisible(first));
         if (ReadSpeaker(prefFile) != pendingChoice) throw new InvalidOperationException("Retry did not persist the latest voice choice.");
-        ui.Invoke(() => first.Close());
+        Invoke(Root(first),"Quit Godview");
+        Wait(()=>firstClosed.Task.IsCompleted);
+        if(closeAttempts<2 || lastCloseCancelled)throw new InvalidOperationException("The window did not close after the saved preference could be written.");
 
         Window second = ui.Invoke(CreatePopup);
         var secondRoot = Root(second);
@@ -218,7 +238,8 @@ internal static class Program
         Find(reopenedAudio,"Microphone, Windows default",ControlType.Button);
         Find(reopenedAudio,"Speakers, Windows default",ControlType.Button);
         Invoke(reopenedAudio,"Cancel");
-        ui.Invoke(()=>{if(reopenedAudioWindow.IsVisible)reopenedAudioWindow.Close();second.Close();});
+        Wait(()=>!ui.Invoke(()=>reopenedAudioWindow.IsVisible));
+        ui.Invoke(()=>second.Close());
 
         File.WriteAllText(prefFile, "{ deliberately malformed preferences");
         Window third = ui.Invoke(CreatePopup);
@@ -227,6 +248,7 @@ internal static class Program
         Wait(() => OptionsVisible(third));
         var follow = Find(thirdRoot, "Live voice and all displays", ControlType.CheckBox);
         ((TogglePattern)follow.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        DrainUiDispatcher();
         Invoke(thirdRoot, "Done");
         Wait(() => !OptionsVisible(third));
         using (var recovered = JsonDocument.Parse(File.ReadAllText(prefFile)))
@@ -304,7 +326,13 @@ internal static class Program
     }
 
     static void Invoke(AutomationElement element)
-        =>((InvokePattern)element.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+    {
+        ((InvokePattern)element.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        DrainUiDispatcher();
+    }
+
+    static void DrainUiDispatcher()
+        =>ui.Invoke(new Action(static()=>{}),DispatcherPriority.Background,CancellationToken.None,TimeSpan.FromSeconds(10));
 
     static void Invoke(AutomationElement root, string name)
         =>Invoke(Find(root,name,ControlType.Button));
@@ -321,6 +349,7 @@ internal static class Program
             string name = item.Current.Name;
             if (string.IsNullOrWhiteSpace(name) || name == current) continue;
             ((SelectionItemPattern)item.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            DrainUiDispatcher();
             return name;
         }
         throw new InvalidOperationException("No alternate voice catalog item was exposed to UI Automation.");
@@ -358,6 +387,21 @@ internal static class Program
         var field=type.GetField("SettingsFile",BindingFlags.Static|BindingFlags.NonPublic)
             ??throw new MissingFieldException("AudioSetup.SettingsFile");
         return (string)(field.GetValue(null)??throw new InvalidOperationException("Audio settings path missing."));
+    }
+
+    static void ConfigureIsolatedLocalDataRoot(Assembly assembly,string root)
+    {
+        var type=assembly.GetType("DrewOrbit.AppPaths",throwOnError:true)!;
+        var method=type.GetMethod("UseIsolatedLocalDataRoot",BindingFlags.Static|BindingFlags.NonPublic)
+            ??throw new MissingMethodException("AppPaths.UseIsolatedLocalDataRoot");
+        method.Invoke(null,new object[]{root});
+    }
+
+    static void EnsureInside(string root,string path,string description)
+    {
+        string relative=Path.GetRelativePath(Path.GetFullPath(root),Path.GetFullPath(path));
+        if(Path.IsPathRooted(relative) || relative==".." || relative.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Refusing to write "+description+" outside the unique temporary data root: "+path);
     }
 
     static string PreferenceFile()

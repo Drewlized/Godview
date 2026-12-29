@@ -92,7 +92,7 @@ internal static class AppUpdates
         if(release.ValueKind!=JsonValueKind.Object || !Flag(release,"draft",false) || !Flag(release,"prerelease",false))
             return new(State.InvalidMetadata,"The release service did not return a published stable release.");
         string? tag=Text(release,"tag_name");
-        if(!TryVersion(tag,out var remote))
+        if(tag is null || !TryVersion(tag,out var remote))
             return new(State.InvalidMetadata,"The published release has an unsupported version tag.");
         if(remote<current || remote==current&&!preview)
             return new(State.Current,$"Godview is up to date with the published stable release ({remote}).");

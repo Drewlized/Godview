@@ -121,7 +121,7 @@ try
         try{await AppUpdates.DownloadVerifiedAsync(client,package,unsafeStage,default);Check(false,"application tree cannot be used as update staging");}
         catch(InvalidDataException){Check(handler.Calls==0&&!Directory.Exists(unsafeStage),"application tree cannot be used as update staging");}
     }
-    var conflictPackage=package with {Version="0.36.1",DownloadUri=new Uri("https://github.com/Drewlized/Godview/releases/download/v0.36.1/Godview-windows-x64.zip")};
+    var conflictPackage=package with {Version="v0.36.1",DownloadUri=new Uri("https://github.com/Drewlized/Godview/releases/download/v0.36.1/Godview-windows-x64.zip")};
     using(var client=new HttpClient(new PackageReply(HttpStatusCode.OK,packageBytes,conflictPackage.DownloadUri)))
     {
         string conflict=Path.Combine(stage,"conflict");

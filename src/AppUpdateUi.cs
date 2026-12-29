@@ -33,7 +33,7 @@ public partial class Popup
                 {
                     if(result.Asset is { } package)
                     {
-                        string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                        string local=AppPaths.LocalDataRoot;
                         if(string.IsNullOrWhiteSpace(local)||!Path.IsPathFullyQualified(local))
                             throw new IOException("Windows did not provide an absolute local application data directory.");
                         string staging=Path.Combine(Path.GetFullPath(local),"Drew Orbit","Updates","staging");
