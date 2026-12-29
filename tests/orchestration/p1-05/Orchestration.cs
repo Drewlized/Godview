@@ -1347,9 +1347,9 @@ try
     Call(compactReplaceJournal, "Dispose");
     var compactReplaceRecovered = New("OrchestrationJournal", compactReplacePath);
     Check(compactReplaceInterrupted &&
-        (string?)Prop(CallRaw(compactReplaceRecovered, "CurrentAttemptId",
-            "fault-task", "pending", "compact-pending")!, "Length") == null,
-        "compaction crash after atomic replacement reopens the canonical journal");
+        Strings(Prop(Call(compactReplaceRecovered, "Inspect"), "NeedsReconciliation")!)
+            .Contains("compact-pending"),
+        "compaction crash after atomic replacement reopens the canonical journal with its unresolved fence");
     Check((string?)CallRaw(compactReplaceRecovered, "CurrentAttemptId",
         "fault-task", "pending", "compact-pending") == compactAttempt,
         "compaction replacement preserves the original unresolved attempt identity");
@@ -1414,7 +1414,14 @@ finally
         journalPath + ".inconsistent-snapshot", journalPath + ".inconsistent-snapshot.lease",
         journalPath + ".compact-test", journalPath + ".compact-test.lease",
         journalPath + ".compact-test.tampered", journalPath + ".compact-test.tampered.lease",
-        journalPath + ".compact-test.compact.interrupted.tmp" })
+        journalPath + ".compact-test.compact.interrupted.tmp",
+        faultRoot + ".before-append", faultRoot + ".before-append.lease",
+        faultRoot + ".partial-append", faultRoot + ".partial-append.lease",
+        faultRoot + ".durable-intent", faultRoot + ".durable-intent.lease",
+        faultRoot + ".evidence-flush", faultRoot + ".evidence-flush.lease",
+        faultRoot + ".compact-replace", faultRoot + ".compact-replace.lease",
+        faultRoot + ".terminal-flush", faultRoot + ".terminal-flush.lease",
+        faultRoot + ".reopen", faultRoot + ".reopen.lease" })
         if (File.Exists(file)) File.Delete(file);
 }
 
