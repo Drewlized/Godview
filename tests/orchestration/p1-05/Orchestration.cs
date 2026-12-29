@@ -146,5 +146,28 @@ for (int i = 0; i < 12; i++) Call(bounded, "Revise", "Revision " + i);
 Check(((IEnumerable)Prop(bounded, "Events")!).Cast<object>().Count() == 8,
     "event history is bounded");
 
+string journalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-" + Guid.NewGuid().ToString("N") + ".jsonl");
+try
+{
+    var journal = New("OrchestrationJournal", journalPath);
+    Check((bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "write-ahead intent is recorded before side effect");
+    Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "duplicate side effect is blocked before dispatch");
+    Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
+    Call(journal, "TryBegin", "task-a", 1L, "save-b", "save-b-once");
+    Call(journal, "Dispose");
+    var reopened = New("OrchestrationJournal", journalPath);
+    var snapshot = Call(reopened, "Inspect");
+    Check((int)Prop(snapshot, "VerifiedCount")! == 1 &&
+          Strings(Prop(snapshot, "NeedsReconciliation")!).Length == 1,
+          "restart distinguishes verified writes from unresolved in-flight intents");
+    Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "save-b", "save-b-once"),
+          "unresolved intent is not blindly replayed after restart");
+    Call(reopened, "Dispose");
+}
+finally
+{
+    if (File.Exists(journalPath)) File.Delete(journalPath);
+}
+
 Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks passed");
 return failures == 0 ? 0 : 1;
