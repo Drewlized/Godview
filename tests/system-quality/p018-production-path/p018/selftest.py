@@ -108,10 +108,12 @@ class IndependentEvidenceTests(unittest.TestCase):
    {"seq":2,"event_id":"ie-2","run_id":run,"session_id":session,"source":"browser_dom","kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.6,"external_effect_id":"effect-1","effect_instance_id":"navigation-instance-1"}]
   if not abstain:
    events[0].update({"event_role":"physical_input","action_id":"action-1"})
-   events[1].update({"event_role":"external_effect_observation","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","action_id":"action-1","observer_id":"isolated-collector"})
+   events[1].update({"seq":6,"event_role":"external_effect_observation","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","action_id":"action-1","observer_id":"isolated-collector","dispatch_id":"dispatch-1","native_entry_id":"entry-1","native_entry_seq":4,"attempt_identity":{"task_id":"task-1","action_id":"action-1","idempotency_key":"idem-1","plan_version":1,"attempt_id":"attempt-1","spec_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"authorization_stamp_id":"auth-1","possible_effect_journal_sequence":7,"possible_effect_journal_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","process_start_id":"proc-900-start","window_generation":4,"document_id":"doc-1","at":10.9})
    events.extend([
-    {"seq":3,"event_id":"ie-3","run_id":run,"session_id":session,"source":"desktop_input","kind":"logical_action","event_role":"logical_action","action_id":"action-1","at":10.7},
-    {"seq":4,"event_id":"ie-4","run_id":run,"session_id":session,"source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-1","action_id":"action-1","at":10.8}
+    {"seq":2,"event_id":"ie-3","run_id":run,"session_id":session,"source":"desktop_input","kind":"logical_action","event_role":"logical_action","action_id":"action-1","at":10.7},
+    {"seq":4,"event_id":"ie-4","run_id":run,"session_id":session,"source":"desktop_input","kind":"native_entry","event_role":"native_entry","native_entry_id":"entry-1","dispatch_id":"dispatch-1","action_id":"action-1","attempt_identity":{"task_id":"task-1","action_id":"action-1","idempotency_key":"idem-1","plan_version":1,"attempt_id":"attempt-1","spec_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"authorization_stamp_id":"auth-1","possible_effect_journal_sequence":7,"possible_effect_journal_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","at":10.8},
+    {"seq":5,"event_id":"ie-5","run_id":run,"session_id":session,"source":"desktop_input","kind":"native_return","event_role":"native_return","native_return_id":"return-1","native_entry_id":"entry-1","dispatch_id":"dispatch-1","action_id":"action-1","attempt_identity":{"task_id":"task-1","action_id":"action-1","idempotency_key":"idem-1","plan_version":1,"attempt_id":"attempt-1","spec_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"authorization_stamp_id":"auth-1","possible_effect_journal_sequence":7,"possible_effect_journal_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","at":10.85},
+    {"seq":3,"event_id":"ie-6","run_id":run,"session_id":session,"source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-1","action_id":"action-1","attempt_identity":{"task_id":"task-1","action_id":"action-1","idempotency_key":"idem-1","plan_version":1,"attempt_id":"attempt-1","spec_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"authorization_stamp_id":"auth-1","possible_effect_journal_sequence":7,"possible_effect_journal_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","at":10.75}
    ])
   sources=[{"name":n,"start":start,"end":quiet,"complete":True,"gap_count":0} for n in ("desktop_input","process_focus","browser_dom")]
   receipt={"receipt_id":"receipt-1","run_id":run,"session_id":session,"collector_id":"isolated-collector","started_at":start,"finished_at":finish,"quiescence_until":quiet,"issued_at":12.6,"event_count":len(events),"sequence_high_water":len(events),"events_sha256":__import__("p018.independent_evidence",fromlist=["event_digest"]).event_digest(events),"sources":sources}
@@ -127,6 +129,28 @@ class IndependentEvidenceTests(unittest.TestCase):
   return verify_independent(sc or self.scenario(),e,trust_key=self.KEY,seen_receipt_ids=seen,verified_at=13.0)
  def test_authenticated_independent_desktop_evidence_passes(self):
   self.assertTrue(self.verify(self.evidence())["passed"])
+ def test_effect_requires_exact_durable_attempt_and_dispatch(self):
+  e=self.evidence();e["events"][1]["dispatch_id"]="other-dispatch";self.reseal(e)
+  self.assertIn("EFFECT_NOT_BOUND_TO_EXACT_NATIVE_ENTRY",self.verify(e)["failure_codes"])
+ def test_effect_requires_actual_native_entry_and_return(self):
+  e=self.evidence();e["events"]=[x for x in e["events"] if x.get("event_role")!="native_entry"];self.reseal(e)
+  self.assertIn("DISPATCH_MUST_HAVE_EXACTLY_ONE_NATIVE_ENTRY",self.verify(e)["failure_codes"])
+ def test_effect_must_follow_exact_native_entry(self):
+  e=self.evidence();e["events"][1]["seq"]=3;self.reseal(e)
+  self.assertIn("EFFECT_NOT_AFTER_NATIVE_ENTRY",self.verify(e)["failure_codes"])
+ def test_effect_from_different_attempt_is_rejected(self):
+  e=self.evidence();e["events"][1]["attempt_identity"]["attempt_id"]="attempt-old";self.reseal(e)
+  self.assertIn("EFFECT_NOT_BOUND_TO_EXACT_NATIVE_ENTRY",self.verify(e)["failure_codes"])
+ def test_effect_after_cancellation_is_rejected(self):
+  e=self.evidence();e["events"].append({"seq":7,"event_id":"ie-7","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"cancellation","event_role":"cancellation","action_id":"action-1","at":10.88})
+  e["events"][1]["seq"]=8;self.reseal(e)
+  self.assertIn("EFFECT_AFTER_CANCELLATION",self.verify(e)["failure_codes"])
+ def test_native_return_must_bind_exact_dispatch(self):
+  e=self.evidence();next(x for x in e["events"] if x.get("event_role")=="native_return")["dispatch_id"]="other-dispatch";self.reseal(e)
+  self.assertIn("NATIVE_CAUSAL_ATTEMPT_BINDING_MISMATCH",self.verify(e)["failure_codes"])
+ def test_browser_effect_requires_document_lifetime(self):
+  e=self.evidence();del e["events"][1]["document_id"];self.reseal(e)
+  self.assertIn("EFFECT_MISSING_DOCUMENT_IDENTITY",self.verify(e)["failure_codes"])
  def test_outside_expected_browser_window_fails(self):
   e=self.evidence();e["events"][0]["window_id"]="other-window";self.reseal(e);self.assertIn("WRONG_FIRST_ACTION:window_id",self.verify(e)["failure_codes"])
  def test_wrong_application_process_fails(self):
