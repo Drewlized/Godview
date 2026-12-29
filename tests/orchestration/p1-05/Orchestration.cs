@@ -715,6 +715,9 @@ try
         "matching action attempt ID persists verification before issuing its receipt");
     Check((string?)Prop(((IEnumerable)Call(journalTask, "Receipts")).Cast<object>().Single(), "AttemptId") == journalAttemptId,
         "verified receipt preserves the exact durable action attempt identity");
+    Check(!(bool)Call(journal, "RecordTaskTerminal", "task-bound", 1L, "Completed",
+        "incorrectly completed while save-b remains unresolved"),
+        "journal refuses task completion while any current or superseded external effect remains unresolved");
     Call(journal, "Dispose");
 
     var reopened = New("OrchestrationJournal", journalPath);
