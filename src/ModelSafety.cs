@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -47,9 +48,9 @@ internal static class ModelSafety
             .Select(s=>s.Trim().Split(' ',StringSplitOptions.RemoveEmptyEntries))
             .Where(a=>a.Length>=2 && a[0].Length==64).ToDictionary(a=>a[1],a=>a[0]);
         long verified=0;
-        bool Check(string name)
+        bool Check(string name,CancellationToken checkToken)
         {
-            ct.ThrowIfCancellationRequested();
+            checkToken.ThrowIfCancellationRequested();
             if(!files.TryGetValue(name,out var hash)) return false;
             using var f=new FileStream(Path.Combine(dir,name),FileMode.Open,FileAccess.Read,FileShare.Read,1024*1024,FileOptions.SequentialScan);
             Span<byte> header=stackalloc byte[4];
@@ -58,7 +59,7 @@ internal static class ModelSafety
             using var digest=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var block=new byte[1024*1024];
             while(true){
-                ct.ThrowIfCancellationRequested();
+                checkToken.ThrowIfCancellationRequested();
                 int bytes=f.Read(block);
                 if(bytes==0)break;
                 digest.AppendData(block,0,bytes);
@@ -67,7 +68,26 @@ internal static class ModelSafety
             }
             return Convert.ToHexString(digest.GetHashAndReset()).Equals(hash,StringComparison.OrdinalIgnoreCase);
         }
-        var checks=await Task.WhenAll(required.Select(name=>Task.Run(()=>Check(name),ct)));
-        return checks.All(x=>x);
+        return await VerifyAll(required.Select(name=>(Func<CancellationToken,Task<bool>>)(checkToken=>Task.Run(()=>Check(name,checkToken),checkToken))),ct);
+    }
+
+    // Preserve complete verification on success, but stop sibling reads as soon
+    // as one asset is invalid. This avoids hashing the remaining large files
+    // after a bad header or digest has already made the model unusable.
+    internal static async Task<bool> VerifyAll(IEnumerable<Func<CancellationToken,Task<bool>>> checks,CancellationToken ct)
+    {
+        using var linked=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var work=checks.Select(async check=>{
+            try{
+                bool valid=await check(linked.Token).ConfigureAwait(false);
+                if(!valid)linked.Cancel();
+                return valid;
+            }catch{
+                linked.Cancel();
+                throw;
+            }
+        });
+        try{return (await Task.WhenAll(work).ConfigureAwait(false)).All(x=>x);}
+        catch(OperationCanceledException) when(!ct.IsCancellationRequested){return false;}
     }
 }
