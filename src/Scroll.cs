@@ -34,7 +34,7 @@ public static partial class Desktop
     }
 
     // Retain only geometry and ephemeral identifiers, never document text.
-    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,int Page,bool Up,double Position,long When);
+    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,int Page,bool Up,double Position,double ViewSize,long When);
     static ScrollStep? lastScroll;
 
     static AutomationElement? ScrollOwner(Point point,nint h){
@@ -77,8 +77,17 @@ public static partial class Desktop
     }
     static int ScrollPage(nint h,AutomationElement owner){
         if(!Browser(h))return HashCode.Combine(Name(h),owner.Current.AutomationId);
-        var page=owner.Current.ControlType==ControlType.Document?owner:WebPage(h);
+        // Always observe the active browser document, not a cached/detached owner.
+        var page=WebPage(h);
+        if(page.Current.IsOffscreen)throw Error("The scroll page is no longer visible.");
         return HashCode.Combine(Val(page),string.Join(".",page.GetRuntimeId()));
+    }
+
+    static void RequireScrollTarget(nint h,Point point,AutomationElement owner,int page,Rectangle bounds,CancellationToken token){
+        token.ThrowIfCancellationRequested();RequireFocus(h);
+        if(bounds!=Bounds(h) || !OwnsScroll(owner,point,h) || page!=ScrollPage(h,owner))
+            throw Error("The scroll target or page changed. I couldn't verify the scroll.");
+        token.ThrowIfCancellationRequested();
     }
 
     internal static string NavigateScroll(nint h,string value,CancellationToken token,Action? before=null){
@@ -102,8 +111,9 @@ public static partial class Desktop
         // settled frame. Allow up to 4% of one viewport in the same pane.
         double visible=scroll.Current.VerticalViewSize;
         double tolerance=visible>0 && visible<100?Math.Min(1,4*visible/(100-visible)):0;
-        if(repeat && (previous!.Page!=page || previous.Owner!=key ||
-                     Math.Abs(previous.Position-scroll.Current.VerticalScrollPercent)>tolerance))throw Error(expired);
+        double position=scroll.Current.VerticalScrollPercent;
+        if(repeat && (previous!.Page!=page || previous.Owner!=key || previous.ViewSize!=visible ||
+                     !double.IsFinite(position) || Math.Abs(previous.Position-position)>tolerance))throw Error(expired);
         void Guard(bool dispatched){
             if(!dispatched)before?.Invoke();
             token.ThrowIfCancellationRequested();
@@ -111,26 +121,32 @@ public static partial class Desktop
             GuardLinkInput(idle,bounds,true,dispatched);
         }
         Guard(false);
-        ApplyScroll(h,p,owner,scroll,up,token,Guard,value.Contains(" small"),value.Contains(" smooth"));
+        var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,value.Contains(" small"),value.Contains(" smooth"),page,bounds);
         Guard(true);
-        if(page==ScrollPage(h,owner))
-            Interlocked.Exchange(ref lastScroll,new(h,pid,bounds,key,page,up,scroll.Current.VerticalScrollPercent,Environment.TickCount64));
+        RequireScrollTarget(h,p,owner,page,bounds,token);
+        if(scroll.Current.VerticalScrollPercent!=settled.Position || scroll.Current.VerticalViewSize!=settled.ViewSize)
+            throw Error("The scroll position changed before I could confirm it.");
+        Guard(true);
+        token.ThrowIfCancellationRequested();
+        Interlocked.Exchange(ref lastScroll,new(h,pid,bounds,key,page,up,settled.Position,settled.ViewSize,Environment.TickCount64));
         return up?"Scrolled up.":"Scrolled down.";
     }
     static void IndependentScroll(nint h,Point point,bool up,CancellationToken token,Action<bool>? checkInput=null){
         token.ThrowIfCancellationRequested();RequireFocus(h);
+        Interlocked.Exchange(ref lastScroll,null);
         var owner=ScrollOwner(point,h)??throw Error("This area doesn't expose independent scrolling. I left your mouse in place.");
         var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
-        ApplyScroll(h,point,owner,scroll,up,token,checkInput,false,false);
+        ApplyScroll(h,point,owner,scroll,up,token,checkInput,false,false,ScrollPage(h,owner),Bounds(h));
     }
-    static void ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth){
+    static (double Position,double ViewSize) ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth,int page,Rectangle bounds){
         double start=scroll.Current.VerticalScrollPercent;
         if(up?start==0:start==100)throw Error(up?"Already at the top.":"Already at the bottom.");
         if(!double.IsFinite(start) || start<0 || start>100)throw Error("The scroll position is unavailable.");
         AnnounceIndependent(point,token);
-        token.ThrowIfCancellationRequested();RequireFocus(h);
-        if(!OwnsScroll(owner,point,h) || scroll.Current.VerticalScrollPercent!=start)throw Error("Scroll target changed.");
+        RequireScrollTarget(h,point,owner,page,bounds,token);
+        if(scroll.Current.VerticalScrollPercent!=start)throw Error("Scroll target changed.");
         double size=scroll.Current.VerticalViewSize;
+        if(!double.IsFinite(size) || size<0 || size>100)throw Error("The scroll range is unavailable.");
         bool browser=Browser(h);
         // Chromium can hold a SetScrollPercent call for seconds. Deliver one
         // wheel message to the verified renderer. This leaves the user's real
@@ -144,8 +160,10 @@ public static partial class Desktop
             name.ToString()=="Chrome_RenderWidgetHostHWND" &&
             (role==ControlType.Document || role==ControlType.Group || role==ControlType.Pane || role==ControlType.Custom);
         check?.Invoke(false);
-        token.ThrowIfCancellationRequested();RequireFocus(h);
-        if(WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
+        RequireScrollTarget(h,point,owner,page,bounds,token);
+        if(scroll.Current.VerticalScrollPercent!=start || scroll.Current.VerticalViewSize!=size ||
+            WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
+        token.ThrowIfCancellationRequested();
         if(wheel){
             // Screen coordinates packed as signed 16-bit halves. No keys or
             // modifier bits; never resend after an uncertain acknowledgement.
@@ -163,13 +181,27 @@ public static partial class Desktop
         double last=start;int stable=0;
         for(int n=0;n<38;n++){
             token.ThrowIfCancellationRequested();RequireFocus(h);
+            check?.Invoke(true);
+            // Percent can change without movement if content is added or removed.
+            // Without a stable range, UIA alone cannot prove the intended move.
+            if(scroll.Current.VerticalViewSize!=size)throw Error("The scroll range changed. I couldn't verify the scroll.");
             double after=scroll.Current.VerticalScrollPercent;
             if(!double.IsFinite(after) || after<0 || after>100 || (up?after>start:after<start))
                 throw Error("The scroll position changed unexpectedly.");
             stable=last==after?stable+1:0;
             double minimum=size>0 && size<100?Math.Min(100,3*size/(100-size)):0;
             bool moved=after!=start && (!wheel || after==0 || after==100 || Math.Abs(after-start)>=minimum);
-            if(moved && stable>=4 && (!wheel || n>=22))return;
+            if(moved && stable>=4 && (!wheel || n>=22)){
+                RequireScrollTarget(h,point,owner,page,bounds,token);
+                double confirmed=scroll.Current.VerticalScrollPercent;
+                if(scroll.Current.VerticalViewSize!=size)throw Error("The scroll range changed. I couldn't verify the scroll.");
+                if(!double.IsFinite(confirmed) || confirmed<0 || confirmed>100 || (up?confirmed>start:confirmed<start))
+                    throw Error("The scroll position changed unexpectedly.");
+                check?.Invoke(true);
+                token.ThrowIfCancellationRequested();
+                if(confirmed==after)return (confirmed,size);
+                stable=0;
+            }
             last=after;
             token.WaitHandle.WaitOne(30);
         }

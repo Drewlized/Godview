@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godview P0-11 disposable scroll fixture</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font:16px system-ui,sans-serif;background:#f3f5fa;color:#182238} header{position:sticky;top:0;z-index:1;background:#fff;padding:12px;border-bottom:1px solid #a7b4ca} button,select,input{font:inherit;margin:4px} output{display:block;font:14px monospace;white-space:pre-wrap} main{padding:16px} article{padding:12px;margin:8px 0;border:1px solid #a7b4ca;background:white} .panes{display:grid;grid-template-columns:1fr 1fr;gap:24px;height:66vh}.pane{overflow:auto;border:2px solid #7384a4;padding:12px;background:#e5ebf5;scroll-behavior:smooth} .wide{width:80%;margin:auto;height:66vh}.cover{overscroll-behavior:contain;position:fixed;inset:24% 18% 12%;background:#faf0df;border:3px solid #8d5727;z-index:3;box-shadow:0 0 0 100vmax #0004;overflow:auto;padding:12px} [hidden]{display:none!important}
+</style>
+<header>
+<strong>Godview scroll test — synthetic content only</strong>
+<div><label>Layout <select id="layout"><option value="page">Document</option><option value="single">One pane</option><option value="split">Two panes</option></select></label>
+<label>Race <select id="race"><option value="navigate">Navigate to new document</option><option value="replace">Replace active pane</option><option value="cover">Cover with modal</option><option value="append">Append feed items</option></select></label>
+<label>Delay (ms) <input id="delay" type="number" min="0" max="10000" value="150" style="width:90px"></label>
+<button id="arm">Arm after next scroll</button><button id="timer">Start timer now</button><button id="reset">Reset</button></div>
+<output id="status"></output>
+</header>
+<main id="content"></main>
+<section id="cover" class="cover" role="dialog" aria-modal="true" aria-label="Blocking modal" hidden tabindex="0"><button id="close">Close modal</button><div id="modal-items"></div></section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), q=new URLSearchParams(location.search);
+const pageId=q.get('page')||'A'; $('layout').value=q.get('layout')||'page';
+if(!$('layout').value)$('layout').value='page';
+let armed=false, scheduled=false, timeout=null, events=0, note='Ready';
+function rows(label,n=65){const f=document.createDocumentFragment();for(let i=1;i<=n;i++){const row=document.createElement('article');row.textContent=`${label} • synthetic row ${i}`;f.append(row)}return f}
+function pane(id,label){const el=document.createElement('section');el.className='pane';el.id=id;el.setAttribute('role','region');el.setAttribute('aria-label',label);el.tabIndex=0;el.append(rows(label));return el}
+function draw(){const host=$('content');host.replaceChildren();window.scrollTo(0,0);let layout=$('layout').value;
+ if(layout==='page'){host.append(rows('Document '+pageId));document.documentElement.style.overflowY='auto'}
+ else{document.documentElement.style.overflowY='hidden';const wrap=document.createElement('div');wrap.className=layout==='split'?'panes':'wide';const a=pane('a','Primary pane');if(layout==='single')a.style.height='100%';wrap.append(a);if(layout==='split')wrap.append(pane('b','Secondary pane'));host.append(wrap)}
+ update();}
+function update(){const y=id=>$(id)?Math.round($(id).scrollTop):'-';$('status').textContent=`Document ${pageId} | pageY=${Math.round(window.scrollY)} | primaryY=${y('a')} | secondaryY=${y('b')} | modalY=${y('cover')} | scroll events=${events}\n${note}`;}
+function perform(){scheduled=false;armed=false;let kind=$('race').value;note='Triggered: '+kind;
+ if(kind==='navigate'){const u=new URL(location.href);u.searchParams.set('page',pageId==='A'?'B':'A');u.searchParams.set('layout',$('layout').value);location.assign(u.href);return}
+ if(kind==='replace'){if($('a')){const a=pane('a','Replacement pane');a.style.height=$('layout').value==='single'?'100%':'';$('a').replaceWith(a)}else{$('content').replaceChildren(rows('Replacement document content'))}}
+ if(kind==='cover'){$('cover').hidden=false;$('cover').scrollTop=0;}
+ if(kind==='append'){($('a')||$('content')).append(rows('Appended',20))}
+ update();}
+function schedule(){if(scheduled)return;scheduled=true;armed=false;note='Race scheduled';update();timeout=setTimeout(perform,Math.max(0,Math.min(10000,Number($('delay').value)||0)));}
+window.addEventListener('scroll',()=>{events++;if(armed)schedule();update()},{capture:true,passive:true});
+$('layout').addEventListener('change',draw);$('arm').addEventListener('click',()=>{if(scheduled)return;armed=true;note='Armed for first actual scroll event';update()});$('timer').addEventListener('click',schedule);
+$('reset').addEventListener('click',()=>{clearTimeout(timeout);armed=scheduled=false;events=0;note='Reset';$('cover').hidden=true;draw()});$('close').addEventListener('click',()=>{$('cover').hidden=true;update()});$('modal-items').append(rows('Modal'));draw();
+</script>
+</html>
