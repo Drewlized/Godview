@@ -2172,6 +2172,15 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     Task<bool> boundedRetirement = (Task<bool>)CallRaw(asyncWriter, "WaitForRetirementAsync",
         TimeSpan.FromMilliseconds(75), CancellationToken.None)!;
     bool timeoutReportedNotRetired = !await boundedRetirement.ConfigureAwait(false);
+    bool stillOwnedWhileWriteBlocked = !(bool)Prop(asyncWriter, "IsRetired")!;
+
+    // Release the blocked writer before awaiting a producer that was waiting
+    // for queue capacity: channel completion can wake it only after the reader
+    // drains the full slot on some channel scheduling paths.
+    Task shutdown = DisposeJournalWriter(asyncWriter);
+    Task concurrentShutdown = DisposeJournalWriter(asyncWriter);
+    long retirementTick = Stopwatch.GetTimestamp();
+    releaseWriter.Set();
     bool fifthAdmissionClosed = false;
     try { _ = await AwaitWriterTicket(fifthAdmission).ConfigureAwait(false); }
     catch (ObjectDisposedException) { fifthAdmissionClosed = true; }
@@ -2183,11 +2192,6 @@ using (var releaseWriter = new ManualResetEventSlim(false))
             .ConfigureAwait(false);
     }
     catch (ObjectDisposedException) { postShutdownAdmissionRejected = true; }
-
-    Task shutdown = DisposeJournalWriter(asyncWriter);
-    Task concurrentShutdown = DisposeJournalWriter(asyncWriter);
-    long retirementTick = Stopwatch.GetTimestamp();
-    releaseWriter.Set();
     await Task.WhenAll(shutdown, concurrentShutdown).ConfigureAwait(false);
     double writerReleaseToRetirementMs = Stopwatch.GetElapsedTime(retirementTick).TotalMilliseconds;
     bool firstDurable = await firstDurableAck.ConfigureAwait(false);
@@ -2220,7 +2224,7 @@ using (var releaseWriter = new ManualResetEventSlim(false))
         pendingBeforeFourth == 1 && fourthRejectedAtWaiterLimit && !fourthCancelledIfNotRejected &&
         secondWriterRejected && synchronousMutationRejected && compactionRejected &&
         journalDisposeRejected && ownershipTransferredAfterRetirement &&
-        fifthWasWaiting && timeoutReportedNotRetired && fifthAdmissionClosed &&
+        fifthWasWaiting && timeoutReportedNotRetired && stillOwnedWhileWriteBlocked && fifthAdmissionClosed &&
         postShutdownAdmissionRejected && callerWaitCancelled && cancellationAfterAckPreservesReceipt &&
         firstDurable && secondDurable && firstSequence == 1 && secondSequence == 2 &&
         onlyAcceptedAttemptsPersisted && metricsSane,
