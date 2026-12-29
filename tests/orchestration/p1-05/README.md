@@ -29,7 +29,7 @@ accounts. It reports each deterministic check and exits nonzero on failure.
 - A successful action requires a non-empty evidence payload before a receipt is
   issued. The integration adapter must provide evidence from a fresh independent
   observation; this core does not itself inspect an application.
-- Ambiguous or expired contextual references are held rather than guessed; references are bounded by observation age.
+- Ambiguous or expired contextual references are held rather than guessed; `ObservedAt` and `observedNow` must use the same monotonic millisecond clock (3-second default freshness window).
 - Bounded event history, 512-action task cap, bounded field lengths and deterministic English, Spanish and French control-phrase seeds.
 - Optional journal binding on the orchestrator: flush intent before dispatch, append verification before issuing an in-memory receipt, restore verified checkpoints from earlier plan versions after restart, block duplicate keys across restart, hash readback evidence, and require reconciliation for unresolved intents.
 
