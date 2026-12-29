@@ -82,7 +82,7 @@ class IndependentEvidenceTests(unittest.TestCase):
    {"seq":2,"event_id":"ie-2","run_id":run,"session_id":session,"source":"browser_dom","kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.6,"external_effect_id":"effect-1","effect_instance_id":"navigation-instance-1"}]
   if not abstain:
    events[0].update({"event_role":"physical_input","action_id":"action-1"})
-   events[1].update({"event_role":"external_effect_observation","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","action_id":"action-1"})
+   events[1].update({"event_role":"external_effect_observation","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","action_id":"action-1","observer_id":"isolated-collector"})
    events.extend([
     {"seq":3,"event_id":"ie-3","run_id":run,"session_id":session,"source":"desktop_input","kind":"logical_action","event_role":"logical_action","action_id":"action-1","at":10.7},
     {"seq":4,"event_id":"ie-4","run_id":run,"session_id":session,"source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-1","action_id":"action-1","at":10.8}
@@ -122,10 +122,18 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();e["receipt"]["collector_id"]="app-under-test";self.assertIn("RECEIPT_AUTHENTICATION_FAILED",self.verify(e)["failure_codes"])
  def test_unauthorized_intermediate_action_fails(self):
   e=self.evidence();e["events"].append({"seq":3,"event_id":"ie-3","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"secret","process":"notepad.exe","pid":901,"process_start_id":"proc-901-start","window_id":"w2","window_handle":"0x200","window_generation":1,"foreground_window_id":"w2","at":10.8});self.reseal(e);self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
- def test_same_effect_observed_by_multiple_collectors_counts_once(self):
+ def test_same_collector_repeated_effect_observation_deduplicates(self):
   e=self.evidence();duplicate=copy.deepcopy(e["events"][1]);duplicate.update({"seq":5,"event_id":"ie-5","source":"process_focus","kind":"window_snapshot","at":10.9})
   e["events"].append(duplicate);self.reseal(e)
   self.assertTrue(self.verify(e)["passed"])
+ def test_matching_ids_do_not_prove_cross_collector_physical_equivalence(self):
+  e=self.evidence();duplicate=copy.deepcopy(e["events"][1])
+  duplicate.update({"seq":5,"event_id":"ie-5","source":"process_focus","kind":"window_snapshot","at":10.9,"observer_id":"untrusted-second-collector"})
+  e["events"].append(duplicate);self.reseal(e)
+  self.assertIn("UNSUPPORTED_MULTI_OBSERVER_CORRELATION",self.verify(e)["failure_codes"])
+ def test_effect_observation_requires_authenticated_observer_identity(self):
+  e=self.evidence();del e["events"][1]["observer_id"];self.reseal(e)
+  self.assertIn("MISSING_OR_INVALID_EFFECT_OBSERVER_ID",self.verify(e)["failure_codes"])
  def test_duplicate_dispatch_with_distinct_effect_ids_fails_cardinality(self):
   e=self.evidence()
   e["events"].extend([
