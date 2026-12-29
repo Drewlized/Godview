@@ -16,6 +16,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlparse(self.path).path
         if path=="/":body=HTML.replace("__RUN_ID__",_RUN_ID).encode()
+        elif path=="/redirect":
+            self.send_response(302);self.send_header("Location","/final");self.end_headers();return
+        elif path=="/final":body=b"<title>Report</title><main data-document-id='redirect-final'>final</main>"
         elif path=="/events":
             with _LOCK:body=json.dumps(_EVENTS).encode()
         elif path.startswith("/result/"):body=("<title>Fixture result</title><h1>Fixture destination: "+path.rsplit("/",1)[-1]+"</h1>").encode()
