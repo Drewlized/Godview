@@ -62,3 +62,27 @@ Status: published candidates are not verified until Windows CI passes.
 Research references: https://github.com/microsoft/UFO ; https://arxiv.org/abs/2504.14603 ; https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/caching-in-ui-automation-clients ; https://github.com/microsoft/OmniParser ; https://github.com/bytedance/UI-TARS .
 
 Coordinator proposal (not an ownership claim): identify the existing owners of shared capture and UIA infrastructure before changing those files. Request permission for a narrowly scoped interface providing immutable frame identity, dirty-region metadata and observation invalidation; exact file list must be agreed after owner review. Keep final live verification mandatory. No additional worker requested.
+
+
+## Worker interface proposals — pending coordinator acceptance
+
+These are design proposals, not shared production contracts or ownership changes.
+
+| Worker | Proposed interface / dependency | Acceptance |
+| --- | --- | --- |
+| 03 | ObservationId, monotonic capture timestamp, window/process identity, tab/document identity, coordinate-space ID, bounds, ambiguity, invalidation generation | Conversational references resolve to candidates only; changed generation or uncertain identity requires fresh observation; never dispatch from history |
+| 04 | Independent fixture manifest with expected target or abstention, workload seed, actual display metadata, stage timing, cache metrics and wrong-target count | Compare identical inputs and engine; zero wrong or unverified actions; report hosted and physical results separately |
+| 05 | Physical desktop pixel bounds, window/client transforms, DPI, scroll generation, hit-test evidence and user-activity generation | Revalidate immediately before dispatch; movement, overlays, scroll and manual input invalidate prior observations |
+| 06 | Frame lease with explicit disposal, adapter/output identity, format, timestamp, CPU/GPU ownership and cancellation; bounded inference queue | Measure readback, queue delay, GPU/CPU time, memory and contention; drop obsolete observations rather than queue indefinitely |
+
+## Updated engineering queue
+
+- P0: Validate three-way production OCR benchmark and synchronized cache commits 4602fde / 2fc1ba6. Require zero incorrect recognition, bounded retained bytes, cancellation rejection and consistent concurrent accounting. Counters include warm-up; duplicate concurrent misses are permitted.
+- P0: Add sustained unique frames and outside-ROI changes; distinguish exact repeated pixels from repeated semantic labels. No cached action decisions.
+- P1: Measure capture, decoding, crop/scale, extraction, comparison, OCR, UIA, reconciliation, live verification and dispatch independently. Add GDI-specific counts and cold-start measurements.
+- P1: Audit shared capture callers and ownership before any infrastructure edits. Existing verified local path: VisualCards.ObserveCards -> CaptureMoment -> Snapshot.Image/Area -> PrintedDuration -> base64 decode -> Bitmap -> Graphics.DrawImage -> DurationOcrCache.Read -> PanelReader.Read. ActivateCard obtains a fresh observation and rechecks evidence before dispatch.
+- P1: Evaluate UIA CacheRequest for observation only; compare property calls and traversal latency; live checks remain mandatory.
+- P2: Prototype adaptive observation scheduling and dirty-region hints; full invalidation on window identity, display topology, focus or coordinate transform changes. Hints never substitute for fresh target verification.
+- P2: Physical mixed-DPI and native application tests remain blocked until a disposable isolated session is available.
+
+Benchmark reproduction: run the existing Windows offline suite on the candidate branch; collect OCR_BENCH, OCR_BENCH_RESOURCE and OCR_CACHE records. Historical browser benchmark remains separate. Current 100 samples per mode/workload are preliminary for p99. No architecture winner until measurements are available.
