@@ -2,11 +2,12 @@
 
 | Priority | Work item | State | Exit evidence |
 |---|---|---|---|
-| P0 | Independent verifier: desktop/process/window identity, authenticated receipt, replay guard, late actions, external effects and abstention | COMPONENT-IMPLEMENTED; native collector NOT WIRED | 21 evidence tests; collector key must be external; desktop/process/browser coverage attested |
+| P0 | Independent verifier: desktop/process/window identity, authenticated receipt, replay guard, late actions, external effects and abstention | COMPONENT-IMPLEMENTED; native collector NOT WIRED | 35 evidence tests; collector key must be external; desktop/process/browser coverage attested |
 | P0 | Runner model usability probe | INVOKED-BEFORE-SCENARIOS; CI #57 PASSED | Fresh heading answer, unchanged URL, zero fixture actions |
 | P0 | Runner process-tree containment | IMPLEMENTED; Windows Job Object smoke PASSED | Suspended CreateProcess, assign to kill-on-close Job Object, then resume |
 | P0 | Crash-resistant evidence | IMPLEMENTED; component CI RETEST PENDING | fsync + atomic replace; stale RUNNING manifests marked for review |
 | P0 | Executable production path | BLOCKED-ENVIRONMENT | Four definitions; 0 production-path verified |
+| P1 | Browser action ledger first-action ordering and accessibility click handling | IMPLEMENTED; LATEST CI PENDING | Matching adjacent pointerdown/click coalesced; standalone click retained; mismatched/wrong first action rejected |
 | P1 | Worker 01 independent regression | PINNED WINDOWS TEST ADAPTER PASSED — 1,660 checks | Exact PR #1 head tests run in disposable staging copy; no shared worker file edits |
 | P1 | Worker 02 packet/capture regression | REVIEWED; TEST BUILD BLOCKER REPORTED | Frozen synthetic corpus locked and verified 192/192 WAVs; separate 16-case held-out artifact generated (192 WAVs); compile blocker remains |
 | P1 | Worker 03 durable orchestration / Paint differential | REVIEWED; CI CANCELLED | Matched Windows Server 2025 baseline/candidate differential passed; baseline lacks Paint catalog, synthetic candidate passes |
@@ -45,3 +46,12 @@ Structured cross-worker findings and retest evidence are maintained in defect-le
 
 
 Latest verifier hardening: commit 27aefbe2bc05feeb8c0152c6c6f6391ffe908de0 makes source/gap metadata type checks explicit and orders timestamp validation by event sequence. Commit 3c968cdd3b411905f9a78e5a7eecb589b070e4da adds malformed sequence/source/gap tests and a safe action sort key. The component suite now contains 77 tests (35 independent-evidence contracts); CI retest pending.
+
+
+## Latest verifier continuation
+
+- Independent review finding from comment 8184003254 is now addressed in the current branch: the verifier preserves event sequence across pointerdown and click observations, coalesces only adjacent matching target pairs, and counts standalone accessibility clicks.
+- Exact URL validation compares scheme, authority and path rather than suffix matching. Clarification/abstention still requires a complete audit ledger, unchanged URL, no action, and a new Godview response in the runner.
+- Malformed event IDs and sequence values now fail closed without set/sort exceptions; malformed event kinds are rejected explicitly.
+- Regression tests cover standalone click acceptance, wrong click before later correct action, mismatched pointer/click targets, malformed identifiers and malformed event kinds.
+- Latest branch head requires fresh CI. Run #67 on prior head e437296b646f7966c6f161712b0d2235c957fadd was cancelled; CI #57/#58 passed before these latest verifier changes and are not evidence for them.
