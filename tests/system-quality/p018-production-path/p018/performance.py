@@ -4,7 +4,7 @@ from pathlib import Path
 import psutil
 from .evidence_io import atomic_json
 
-REQUIRED_STAGES=("desktop_capture","ocr","speech_recognition","model_inference","reasoning","native_execution","speech_playback","interruption")
+REQUIRED_STAGES=("desktop_capture","perception","audio_processing","speech_recognition","model_inference","orchestration","native_execution","speech_playback")
 METRIC_KEYS=("cold_start_ms","warm_start_ms","capture_to_context_ms","speech_to_understanding_ms",
  "time_to_first_model_output_ms","end_to_end_verified_action_ms","interruption_latency_ms",
  "alloc_bytes","gc_gen0","gc_gen1","gc_gen2","queue_depth_max","dropped_observations","resource_recovery_ms","cancellation_to_quiescence_ms","instrumentation_overhead_pct")
@@ -40,7 +40,9 @@ async def _run_stage(stage,context,scheduled_perf=None):
     env=os.environ.copy()
     env.update({"GODVIEW_P018_CONDITION":context["condition"],"GODVIEW_P018_TRIAL":str(context["trial"]),
       "GODVIEW_P018_SEED":str(context["seed"]),"GODVIEW_P018_WORKLOAD_ID":context["workload_id"],
-      "GODVIEW_P018_STAGE":stage["name"]})
+      "GODVIEW_P018_STAGE":stage["name"],"GODVIEW_P018_EXECUTION_MODE":context.get("execution_mode","concurrent_contention")})
+    if context.get("upstream_artifact_ref"):
+        env["GODVIEW_P018_UPSTREAM_ARTIFACT_REF"]=context["upstream_artifact_ref"]
     scheduled_perf=scheduled_perf if scheduled_perf is not None else time.perf_counter()
     spawn_start=time.perf_counter()
     start=time.perf_counter_ns()
@@ -101,7 +103,7 @@ async def _resource_sampler(stop,rows):
         except asyncio.TimeoutError:pass
 
 async def run_trial(config,condition,trial,seed):
-    context={"condition":condition,"trial":trial,"seed":seed,"workload_id":config["workload_id"]}
+    context={"condition":condition,"trial":trial,"seed":seed,"workload_id":config["workload_id"],"execution_mode":config.get("execution_mode","concurrent_contention")}
     mode=config.get("execution_mode","concurrent_contention")
     if mode not in ("concurrent_contention","sequential_pipeline"):
         raise ValueError("execution_mode must be concurrent_contention or sequential_pipeline")
@@ -112,7 +114,12 @@ async def run_trial(config,condition,trial,seed):
         if mode=="sequential_pipeline":
             for stage in config["stages"]:
                 scheduled=time.perf_counter()
-                results.append(await _run_stage(stage,context,scheduled))
+                stage_result=await _run_stage(stage,context,scheduled)
+                artifact_ref=stage_result["metrics"].get("artifact_ref")
+                if not isinstance(artifact_ref,str) or not artifact_ref or len(artifact_ref)>512 or not artifact_ref.isprintable():
+                    raise RuntimeError(f"{stage['name']} did not publish a bounded upstream artifact_ref.")
+                results.append(stage_result)
+                context["upstream_artifact_ref"]=artifact_ref
         else:
             scheduled=time.perf_counter()
             tasks=[asyncio.create_task(_run_stage(stage,context,scheduled)) for stage in config["stages"]]
