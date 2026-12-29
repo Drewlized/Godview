@@ -110,6 +110,9 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_boolean_sequence_high_water_is_not_zero_event_proof(self):
   e=self.evidence(True);e["receipt"]["sequence_high_water"]=False;self.resign(e)
   self.assertIn("INDEPENDENT_EVENT_COUNT_MISMATCH",self.verify(e,self.scenario(True))["failure_codes"])
+ def test_unhashable_source_and_kind_fail_without_exception(self):
+  e=self.evidence();e["events"][0]["source"]=[];e["events"][0]["kind"]={"native_input":True}
+  self.reseal(e);self.assertFalse(self.verify(e)["passed"])
  def resign(self,e):
   from .independent_evidence import receipt_signature
   e["receipt"]["signature"]=receipt_signature(e["receipt"],self.KEY)
