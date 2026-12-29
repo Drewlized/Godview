@@ -425,6 +425,158 @@ internal static class ScrollIntegration
 
     // Read-only paired benchmark: same point, exact live reference and fresh
     // cached candidate. Compare returned identity after each pair, outside timing.
+
+    // Read-only MTA experiment: compare the shared immutable CacheRequest,
+    // per-thread clones, a worker-lifetime activation, and fresh definitions.
+    // Every sample performs a fresh FromPoint; no target observation is reused.
+    static void ProbeCacheActivationConcurrency(Point point,nint window,bool horizontal)
+    {
+        const int workers=4,perWorker=24;
+        var axisProperty=horizontal?ScrollPattern.HorizontallyScrollableProperty:ScrollPattern.VerticallyScrollableProperty;
+        CacheRequest CreateCache()
+        {
+            var cache=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.Full};
+            cache.Add(AutomationElement.IsOffscreenProperty);
+            cache.Add(AutomationElement.IsEnabledProperty);
+            cache.Add(AutomationElement.BoundingRectangleProperty);
+            cache.Add(AutomationElement.NativeWindowHandleProperty);
+            cache.Add(AutomationElement.IsScrollPatternAvailableProperty);
+            cache.Add(axisProperty);
+            return cache;
+        }
+        bool ReadOwner(CacheRequest cache,bool activate,out int depth,out int clientCalls)
+        {
+            AutomationElement? node;
+            if(activate)
+            {
+                using(cache.Activate())
+                    node=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
+            }
+            else node=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
+            clientCalls=1;
+            for(depth=0;node!=null&&depth<32;depth++)
+            {
+                var off=node.GetCachedPropertyValue(AutomationElement.IsOffscreenProperty,true);
+                var enabled=node.GetCachedPropertyValue(AutomationElement.IsEnabledProperty,true);
+                var box=node.GetCachedPropertyValue(AutomationElement.BoundingRectangleProperty,true);
+                var hwnd=node.GetCachedPropertyValue(AutomationElement.NativeWindowHandleProperty,true);
+                var pattern=node.GetCachedPropertyValue(AutomationElement.IsScrollPatternAvailableProperty,true);
+                var axis=node.GetCachedPropertyValue(axisProperty,true);
+                bool windowMatches=hwnd is int nativeHwnd&&(nativeHwnd==0||nativeHwnd==window.ToInt64());
+                if(off is bool isOffscreen&&enabled is bool isEnabled&&box is System.Windows.Rect bounds&&
+                    pattern is bool hasScrollPattern&&axis is bool canScroll&&windowMatches&&
+                    !isOffscreen&&isEnabled&&hasScrollPattern&&canScroll&&bounds.Contains(point.X,point.Y))
+                    return true;
+                node=TreeWalker.ControlViewWalker.GetParent(node,cache);
+                clientCalls++;
+            }
+            depth=-1;
+            return false;
+        }
+
+        var sharedSetupBefore=GC.GetAllocatedBytesForCurrentThread();
+        var shared=CreateCache();
+        using(shared.Activate())_ = AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
+        long sharedSetupBytes=GC.GetAllocatedBytesForCurrentThread()-sharedSetupBefore;
+        long cloneSetupBefore=GC.GetAllocatedBytesForCurrentThread();
+        var clones=Enumerable.Range(0,workers).Select(_=>shared.Clone()).ToArray();
+        long cloneSetupBytes=GC.GetAllocatedBytesForCurrentThread()-cloneSetupBefore;
+
+        void Run(string mode)
+        {
+            var latency=Enumerable.Range(0,workers).Select(_=>new double[perWorker]).ToArray();
+            var allocated=Enumerable.Range(0,workers).Select(_=>new long[perWorker]).ToArray();
+            var depths=Enumerable.Range(0,workers).Select(_=>new int[perWorker]).ToArray();
+            var calls=Enumerable.Range(0,workers).Select(_=>new int[perWorker]).ToArray();
+            var activationSetupBytes=new long[workers];
+            var activationSetupMs=new double[workers];
+            var errors=new Exception?[workers];
+            var process=System.Diagnostics.Process.GetCurrentProcess();
+            process.Refresh();
+            var cpuBefore=process.TotalProcessorTime;
+            var threads=new Thread[workers];
+
+            for(int worker=0;worker<workers;worker++)
+            {
+                int index=worker;
+                threads[worker]=new Thread(()=>
+                {
+                    try
+                    {
+                        void Sample(int sample,CacheRequest? definition,bool fresh,bool activate)
+                        {
+                            long bytesBefore=GC.GetAllocatedBytesForCurrentThread();
+                            long tick=Stopwatch.GetTimestamp();
+                            var cache=fresh?CreateCache():definition!;
+                            bool found=ReadOwner(cache,activate,out int depth,out int clientCalls);
+                            latency[index][sample]=Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+                            allocated[index][sample]=GC.GetAllocatedBytesForCurrentThread()-bytesBefore;
+                            depths[index][sample]=depth;
+                            calls[index][sample]=clientCalls;
+                            if(!found)throw new InvalidOperationException("Cache activation benchmark could not rediscover the live scroll owner.");
+                        }
+
+                        if(mode=="thread-persistent")
+                        {
+                            var definition=clones[index];
+                            long bytesBefore=GC.GetAllocatedBytesForCurrentThread();
+                            long tick=Stopwatch.GetTimestamp();
+                            using(definition.Activate())
+                            {
+                                activationSetupBytes[index]=GC.GetAllocatedBytesForCurrentThread()-bytesBefore;
+                                activationSetupMs[index]=Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+                                for(int n=0;n<perWorker;n++)Sample(n,definition,false,false);
+                            }
+                        }
+                        else
+                        {
+                            CacheRequest? definition=mode switch
+                            {
+                                "shared-per-call"=>shared,
+                                "thread-clone-per-call"=>clones[index],
+                                _=>null
+                            };
+                            for(int n=0;n<perWorker;n++)
+                                Sample(n,definition,mode=="fresh-per-call",true);
+                        }
+                    }
+                    catch(Exception ex){errors[index]=ex;}
+                });
+                threads[worker].IsBackground=true;
+                threads[worker].SetApartmentState(ApartmentState.MTA);
+                threads[worker].Start();
+            }
+
+            foreach(var thread in threads)
+                if(!thread.Join(30000))throw new TimeoutException("Dedicated MTA cache worker did not retire.");
+            var failure=errors.FirstOrDefault(x=>x!=null);
+            if(failure!=null)throw new InvalidOperationException("Cache activation benchmark worker failed.",failure);
+            process.Refresh();
+            double cpuMs=(process.TotalProcessorTime-cpuBefore).TotalMilliseconds;
+            var allLatency=latency.SelectMany(x=>x).OrderBy(x=>x).ToArray();
+            var allAllocated=allocated.SelectMany(x=>x).OrderBy(x=>x).ToArray();
+            var allDepths=depths.SelectMany(x=>x).OrderBy(x=>x).ToArray();
+            int totalClientCalls=calls.SelectMany(x=>x).Sum();
+            long perCallTotal=allocated.SelectMany(x=>x).Sum();
+            long modeSetup=mode switch
+            {
+                "shared-per-call"=>sharedSetupBytes,
+                "thread-clone-per-call"=>cloneSetupBytes,
+                "thread-persistent"=>cloneSetupBytes+activationSetupBytes.Sum(),
+                _=>0
+            };
+            double P(double p)=>allLatency[Math.Clamp((int)Math.Ceiling(p*allLatency.Length)-1,0,allLatency.Length-1)];
+            long MedianBytes=allAllocated[allAllocated.Length/2];
+            int MedianDepth=allDepths[allDepths.Length/2];
+            Console.WriteLine($"CACHE_ACTIVATION_BENCH mode={mode} workers={workers} n={allLatency.Length} p50_ms={P(.50):F3} p95_ms={P(.95):F3} p99_ms={P(.99):F3} max_ms={allLatency[^1]:F3} median_per_call_bytes={MedianBytes} per_call_total_bytes={perCallTotal} setup_bytes={modeSetup} cpu_ms={cpuMs:F3} uiAutomationClientCalls={totalClientCalls} median_depth={MedianDepth} failures=0");
+        }
+
+        Run("shared-per-call");
+        Run("thread-clone-per-call");
+        Run("thread-persistent");
+        Run("fresh-per-call");
+    }
+
     static void ProbeOwnerReads(nint window,string variant,Point pointer){
         var flags=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic;
         var batched=typeof(Desktop).GetMethod("ScrollOwnerBatched",flags);
@@ -531,6 +683,7 @@ internal static class ScrollIntegration
                     Require(mtaError==null,"Dedicated read-only MTA failed: "+mtaError?.GetType().Name);
                     Array.Sort(mtaMs);Array.Sort(mtaBytes);
                     Console.WriteLine($"MTA_OWNER_BENCH startup_ms={mtaStartup:F3} n={samples} median_ms={(mtaMs[11]+mtaMs[12])/2:F3} median_managed_bytes={(mtaBytes[11]+mtaBytes[12])/2.0:F1}; separately scheduled, not matched IPC");
+                    if(variant=="candidate") ProbeCacheActivationConcurrency(point,h,horizontal);
                 }
             }
             Require(latest is {A:0,Y:0,X:0,AX:0,C:0,CX:0,ItemActivations:0}&&GetCursorPos(out var cursor)&&cursor==pointer,"Read-only probe changed fixture or cursor");

@@ -286,3 +286,46 @@ Reusable owner discovery in the candidate was approximately 29–30% faster than
 - W02 owns speech-generation authority.
 - W04 owns the independent collector schema; W05 has requested exact AttemptId/dispatch-entry correlation and multi-observer semantics without editing W04 files.
 - W05 has not modified `src/Recovery.cs`, `src/TabContinuation.cs` or `src/TabWork.cs`; those remain exclusively reserved by DIAZEL.
+
+
+### Immutable authority state and final commitment — CI #61
+
+- Commit \`6ede37f1874f8d999802f575dbe2faaa8915dce1\` passed exact-head CI #61 (\`52536813300\`): Windows, Chromium and native-scroll all SUCCESS.
+- The test-only authority model now binds W03's exact six-field durable tuple plus run/task generation, speech/context/monitor revisions, process creation/image identity, HWND/window generation/root runtime ID, document revision and target runtime/evidence identity.
+- The final authority read is a bounded, side-effect-free exact reference check. The one-use commitment is a separate preallocated expected-state → consumed-state \`Interlocked.CompareExchange\`; it allocates nothing and has no provider, callback or lock path.
+- Deterministic tests passed for predicate-only revocation after attempted-effect recording; revocation after the final read but before CAS (CAS refused, native entry 0, possible effect retained); revocation after CAS (commitment is not undone); cancellation epochs; monotonic issuance/ABA; concurrent replacement; 64 ledgers; conflicting action/idempotency/attempt identities; and synthetic in-memory restart snapshot/replay rejection.
+- The 10,000-read final-fence microbenchmark measured 0 managed bytes, p50 below Stopwatch resolution, p95/p99 100 ns and max 1.2 μs. This measures the managed read only, not OS dispatch.
+- Synthetic recovery is not disk durability. W03 still owns the real durable journal, attempt uniqueness and restart recovery. No production integration or OS-boundary atomicity is claimed.
+
+### CI #61 whole-path and late-effect evidence
+
+20 commands per variant, exact commit \`6ede37f\`:
+
+| Metric | Baseline | Candidate |
+|---|---:|---:|
+| Median | 825.5 ms | 842.8 ms |
+| p95 | 916.1 ms | 982.3 ms |
+| Maximum | 983.8 ms | 1,015.3 ms |
+| Process CPU | 1,656.2 ms | 1,875.0 ms |
+| Private-memory delta | 9,986,048 B | 9,269,248 B |
+
+Candidate median was 17.3 ms slower (+2.1%), p95 66.2 ms slower, maximum 31.5 ms slower and process CPU 218.8 ms higher (+13.2%). Stage medians: target 35.085/35.502 ms, pre-dispatch 52.665/58.172 ms, dispatch 0.382/0.419 ms, settlement 717.520/718.502 ms, final verification 17.232/17.901 ms (baseline/candidate). Parser median improved 0.658/0.365 ms, but this did not translate into end-to-end acceleration. Further matched profiling is required; no speedup claim.
+
+Late-movement regressions passed for vertical resume, repeated vertical movement and horizontal resume. The wrapper returned at offset 100; later movement to 280 was independently observed around 1.62 s after return, and the repeated case reached 440 around 2.7 s. Stale continuation was refused. Settlement safeguards remain unchanged.
+
+Candidate owner discovery medians (24 samples): live/batched/reusable were 2.988/2.282/2.273 ms single, 3.001/2.167/2.195 ms nested, 2.814/2.136/2.073 ms mixed vertical, and 2.739/2.061/2.020 ms mixed horizontal. Reusable definitions remained faster in these isolated fixtures, with +168 B vs live. Cache-only snapshots were 0.100–0.149 ms and 344–424 B. Dedicated MTA reusable owner median was 2.192 ms after 4.345 ms startup; it was separately scheduled, not a matched IPC comparison.
+
+Raw CI #61 artifact \`18152475941\` contains baseline/candidate traces (35,559 bytes), SHA-256 \`84915e0b22ddc4300ab66c21b050a8346c7199a60a948615d2cc444e47c0808f\`.
+
+### New caching and Chromium research
+
+- The maintained .NET WPF \`CacheRequest\` implementation supports concurrent \`Push\` of one immutable definition across threads; the active stack is thread-local and activation/disposal must remain on the same thread. \`Push\` still creates property/pattern arrays per activation and takes a shared instance lock. Benchmark shared activation, per-thread clones and persistent per-thread activation rather than assuming shared reuse is unsafe.
+- Microsoft \`IUIAutomation::ElementFromPointBuildCache\` accepts an explicit native cache request and returns the point element with prefetched properties/patterns. This provides a direct native-COM comparison against managed \`CacheRequest.Activate\` and may avoid thread-local push/pop overhead. Cached observations still expire when the UI changes.
+- Chromium accessibility updates are incremental, batched after document lifecycle/layout is clean, and delivered as atomic AXTree updates. Events are delayed/coalesced hints, not proof of settlement; reacquire target identity after tree/document generation changes.
+- Chromium AX-tree security guidance treats renderer-derived accessibility data as untrusted. Keep helper parsing bounded and do not trust arbitrary renderer strings or node IDs.
+
+### Cross-backend source-ordering audit
+
+Read-only inspection of \`AccessibleButton.cs\`, \`NativeButton.cs\` and \`Desktop.Execute\` confirmed that the existing \`commit\`/\`finalCheck\` callbacks perform additional UIA validation and \`checkInput(false)\` work. In the MSAA path, MSAA reads are followed by \`commit()\`, which performs UIA reads, then \`accDoDefaultAction\`. Admission inside the existing callback would be too early. Required ordering is all callbacks/provider reads → fresh final target validation → immutable one-use admission → exactly one native/provider call. W05 has not modified these files or DIAZEL's reservations.
+
+W04's current independent evidence verifier binds external effect observations to action ID and effect identity but does not yet visibly bind them to exact AttemptId/dispatch ID or explicit native-entry/native-return events. W05 requested clarification and a coordinated test schema on PR #11; no W04 acknowledgment or integration is yet verified.
