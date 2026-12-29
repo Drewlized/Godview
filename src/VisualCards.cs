@@ -75,16 +75,18 @@ public static partial class Desktop
     }
     // Chrome can expose only the link's aria-label and omit the visible caption.
     // Read each bounded card at native resolution, never treating OCR as a click location.
-    internal static async Task<int[]> PrintedDuration(CardView view,CancellationToken ct){
-        if(view.Length<=0 || view.Boxes.Length>12)return [];
-        using var data=new MemoryStream(Convert.FromBase64String(view.Frame.Image));
+    internal static Task<int[]> PrintedDuration(CardView view,CancellationToken ct) =>
+        PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Labels,view.Length,ct);
+    internal static async Task<int[]> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct){
+        ct.ThrowIfCancellationRequested();
+        if(length<=0 || boxes.Length is 0 or >12 || labels.Length!=boxes.Length)return [];
+        using var data=new MemoryStream(Convert.FromBase64String(encoded));
         using var image=new Bitmap(data);
-        var area=view.Frame.Area;
         if(image.Size!=area.Size)return [];
-        var printed=new int[view.Boxes.Length];
-        for(int i=0;i<view.Boxes.Length;i++){
+        var printed=new int[boxes.Length];
+        for(int i=0;i<boxes.Length;i++){
             ct.ThrowIfCancellationRequested();
-            var b=view.Boxes[i];
+            var b=boxes[i];
             if(!double.IsFinite(b.Left+b.Top+b.Right+b.Bottom) || b.Width<50 || b.Height<28 || b.Width>1600 || b.Height>900 ||
                 b.Left<area.Left || b.Top<area.Top || b.Right>area.Right || b.Bottom>area.Bottom)return [];
             var rect=Rectangle.FromLTRB((int)Math.Floor(b.Left)-area.Left,(int)Math.Floor(b.Top)-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
@@ -100,7 +102,7 @@ public static partial class Desktop
             catch(InvalidOperationException){return [];}
             ct.ThrowIfCancellationRequested();
             printed[i]=CardDurationEvidence.Read(caption);
-            if(printed[i]<=0 || (view.Labels[i]!=-1 && view.Labels[i]!=printed[i]))return [];
+            if(printed[i]<=0 || (labels[i]!=-1 && labels[i]!=printed[i]))return [];
         }
         return printed;
     }
