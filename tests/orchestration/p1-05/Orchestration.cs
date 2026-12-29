@@ -1251,18 +1251,24 @@ try
     Check((bool)Call(compactJournal, "RecordTaskTerminal", "compact-task", 3L, "Cancelled",
         "user explicitly cancelled while another write remained unresolved"),
         "terminal cancellation is durably journaled independently of the task snapshot");
+    long recordSequenceBeforeCompaction = (long)Call(compactJournal, "CurrentRecordSequence");
     long bytesReclaimed = (long)Call(compactJournal, "Compact");
+    long recordSequenceAfterCompaction = (long)Call(compactJournal, "CurrentRecordSequence");
     Check(bytesReclaimed > 0, "atomic journal compaction reclaims superseded lifecycle records");
-    Check((bool)Call(compactJournal, "TryBegin", "compact-task", 1L, "post-compact", "post-compact-key"),
-        "new action can append after journal compaction");
+    Check(recordSequenceAfterCompaction > recordSequenceBeforeCompaction,
+        "compaction anchor advances the global record sequence instead of reusing compacted record IDs");
+    Check((bool)Call(compactJournal, "TryBegin", "sequence-probe-task", 1L, "post-compact", "post-compact-key"),
+        "a separate task can append after journal compaction without reviving the cancelled task");
     long postCompactIntentIdentity = (long)Call(compactJournal, "CurrentIntentSequence",
-        "compact-task", "post-compact", "post-compact-key");
+        "sequence-probe-task", "post-compact", "post-compact-key");
+    Call(compactJournal, "RecordVerified", "sequence-probe-task", 1L, "post-compact",
+        "post-compact-key", "fresh readback confirms the sequence probe");
     Check(postCompactIntentIdentity > pendingIntentIdentity,
         "global intent identity does not reuse a sequence number after compaction");
     object compactState = Call(compactJournal, "Inspect");
     string compactedAttemptId = (string)Prop(Call(compactJournal, "VerifiedCheckpoint",
         "compact-task", "write", "compact-key")!, "AttemptId")!;
-    Check((int)Prop(compactState, "VerifiedCount")! == 1 &&
+    Check((int)Prop(compactState, "VerifiedCount")! == 2 &&
           Strings(Prop(compactState, "NeedsReconciliation")!).SequenceEqual(["pending-key"]) &&
           compactedAttemptId == originalAttemptId,
         "compaction preserves verified fences, unresolved intents and original attempt identity");
@@ -1271,6 +1277,8 @@ try
     File.WriteAllText(orphanCompact, "partial compaction output");
     var compactReopened = New("OrchestrationJournal", compactPath);
     Check(!File.Exists(orphanCompact), "restart removes orphaned pre-replacement compaction output");
+    Check((long)Call(compactReopened, "CurrentRecordSequence") > recordSequenceBeforeCompaction,
+        "journal restart preserves the global record sequence high-water mark from the compaction anchor");
     object compactedTerminal = Call(compactReopened, "TaskTerminalCheckpoint", "compact-task")!;
     Check(!(bool)Call(compactReopened, "TryBegin", "compact-task", 4L, "write", "compact-key") &&
           !(bool)Call(compactReopened, "TryBegin", "compact-task", 1L, "pending", "pending-key") &&
@@ -1278,7 +1286,16 @@ try
         "compacted verified, unresolved and terminal cancellation fences survive restart");
     Check(!(bool)Call(compactReopened, "TryBegin", "compact-task", 4L, "new-action", "new-key"),
         "durable terminal task state blocks dispatch even under a new action idempotency key");
+    long recordSequenceBeforeSecondCompaction = (long)Call(compactReopened, "CurrentRecordSequence");
+    Call(compactReopened, "Compact");
+    long recordSequenceAfterSecondCompaction = (long)Call(compactReopened, "CurrentRecordSequence");
+    Check(recordSequenceAfterSecondCompaction > recordSequenceBeforeSecondCompaction,
+        "repeated compaction chains a new audit anchor without reusing earlier record identities");
     Call(compactReopened, "Dispose");
+    var secondCompactReopened = New("OrchestrationJournal", compactPath);
+    Check((long)Call(secondCompactReopened, "CurrentRecordSequence") == recordSequenceAfterSecondCompaction,
+        "global record sequence high-water survives a second compaction and restart");
+    Call(secondCompactReopened, "Dispose");
 
     string delayedCompactPath = journalPath + ".delayed-after-compact";
     var delayedCompactJournal = New("OrchestrationJournal", delayedCompactPath);
