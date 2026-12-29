@@ -2,9 +2,13 @@
 // Run after a Release publish:
 // dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/program/DrewOrbit.dll
 // Reflection keeps this deterministic harness outside the production assembly.
+using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
+using System.Threading;
 
 var assembly = Assembly.LoadFrom(Path.GetFullPath(args.Single()));
 Type T(string name) => assembly.GetType("DrewOrbit." + name, true)!;
