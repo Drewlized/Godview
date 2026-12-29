@@ -31,6 +31,7 @@ public sealed class EtwProcessObserver : IAsyncDisposable
     private readonly TraceEventSession _session;
     private readonly Channel<ProcessLifecycleObservation> _events;
     private readonly HashSet<int> _allowedProcessIds;
+    private readonly object _allowlistGate = new();
     private readonly Task _processingTask;
     private long _sequence;
     private long _queueDropped;
@@ -70,9 +71,18 @@ public sealed class EtwProcessObserver : IAsyncDisposable
 
         var sessionName = "Godview.P018.Process." + Guid.NewGuid().ToString("N");
         _session = new TraceEventSession(sessionName);
-        _session.Source.Kernel.ProcessStart += OnProcessStart;
-        _session.Source.Kernel.ProcessStop += OnProcessStop;
-        _session.EnableKernelProvider(KernelTraceEventParser.Keywords.Process);
+        try
+        {
+            _session.Source.Kernel.ProcessStart += OnProcessStart;
+            _session.Source.Kernel.ProcessStop += OnProcessStop;
+            _session.EnableKernelProvider(KernelTraceEventParser.Keywords.Process);
+        }
+        catch
+        {
+            // Do not leak a partially created kernel session if provider setup fails.
+            _session.Dispose();
+            throw;
+        }
 
         _processingTask = Task.Run(() =>
         {
@@ -99,6 +109,22 @@ public sealed class EtwProcessObserver : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(allowedProcessIds);
         return new EtwProcessObserver(allowedProcessIds, capacity);
+    }
+
+    public void AllowProcessId(int processId)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        if (processId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(processId));
+
+        lock (_allowlistGate)
+        {
+            if (_allowedProcessIds.Contains(processId))
+                return;
+            if (_allowedProcessIds.Count >= 64)
+                throw new InvalidOperationException("The ETW process allowlist is full.");
+            _allowedProcessIds.Add(processId);
+        }
     }
 
     public IAsyncEnumerable<ProcessLifecycleObservation> ReadAllAsync(
@@ -131,8 +157,11 @@ public sealed class EtwProcessObserver : IAsyncDisposable
 
     private void Publish(string kind, ProcessTraceData data)
     {
-        if (!_allowedProcessIds.Contains(data.ProcessID))
-            return;
+        lock (_allowlistGate)
+        {
+            if (!_allowedProcessIds.Contains(data.ProcessID))
+                return;
+        }
 
         // TraceEvent instances are reused by the parser. Copy all required
         // scalar/string fields synchronously inside the callback.
