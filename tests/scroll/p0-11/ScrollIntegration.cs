@@ -152,13 +152,13 @@ internal static class ScrollIntegration
                     double range=cachedRange is double r?r:double.NaN;
                     Volatile.Write(ref livePercent,value);
                     var observation=Volatile.Read(ref active);
-                    if(observation!=null&&double.IsFinite(value)){
+                    if(observation!=null){
                         long tick=Stopwatch.GetTimestamp();
-                        if(value!=observation.Initial)Interlocked.CompareExchange(ref observation.FirstPoll,tick,0);
+                        if(double.IsFinite(value)&&value!=observation.Initial)Interlocked.CompareExchange(ref observation.FirstPoll,tick,0);
                         var dom=latest;
                         bool valid=dom is {Layout:"single",X:0,Y:0,AX:0,B:0,C:0,CX:0};
                         if(Interlocked.Increment(ref observation.PollCount)<=256)
-                            observation.Polls.Enqueue(new TracePoll(tick,value,double.IsFinite(range)?range:-1,valid&&double.IsFinite(range)));
+                            observation.Polls.Enqueue(new TracePoll(tick,double.IsFinite(value)?value:-1,double.IsFinite(range)?range:-1,valid&&double.IsFinite(value)&&double.IsFinite(range)));
                     }
                 }
             }catch(Exception e){observerFailure=e;}
@@ -258,6 +258,133 @@ internal static class ScrollIntegration
         Console.WriteLine($"EVENT_COVERAGE variant={variant} event={eventCoverage}/{samples} poll={pollCoverage}/{samples}; observation only; production settlement unchanged");
     }
 
+    // Separate, ordinary standard-user WPF process. Independent offsets are
+    // read directly from the control, not from the UIA provider under test.
+    sealed record NativeSample(double X,double Y,double MaxX,double MaxY,int Sequence);
+    static volatile NativeSample? nativeLatest;
+    static int RunNativeWpf(string root){
+        var app=new System.Windows.Application();
+        var window=new System.Windows.Window{
+            Title="Godview P0-11 native WPF fixture",Width=740,Height=530,
+            WindowStartupLocation=System.Windows.WindowStartupLocation.CenterScreen};
+        var content=new System.Windows.Controls.StackPanel{Width=1800};
+        for(int i=0;i<120;i++)
+            content.Children.Add(new System.Windows.Controls.TextBlock{Text="Synthetic native row "+i,Height=36,Margin=new System.Windows.Thickness(8)});
+        var scroll=new System.Windows.Controls.ScrollViewer{
+            Content=content,
+            HorizontalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Visible,
+            VerticalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Visible,
+            CanContentScroll=false};
+        System.Windows.Automation.AutomationProperties.SetName(scroll,"P0-11 native viewport");
+        window.Content=scroll;
+        using var client=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromSeconds(3)};
+        var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(40)};
+        bool sending=false;int sequence=0;
+        timer.Tick+=async(_,_)=>{
+            if(sending)return;
+            sending=true;
+            try{
+                string F(double x)=>x.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+                string url=root+"native?x="+F(scroll.HorizontalOffset)+"&y="+F(scroll.VerticalOffset)+
+                    "&mx="+F(scroll.ScrollableWidth)+"&my="+F(scroll.ScrollableHeight)+"&seq="+(++sequence);
+                using var response=await client.GetAsync(url);
+                response.EnsureSuccessStatusCode();
+            }catch(System.Net.Http.HttpRequestException){}
+            catch(OperationCanceledException){}
+            catch(ObjectDisposedException){}
+            finally{sending=false;}
+        };
+        window.Loaded+=(_,_)=>{window.Activate();scroll.Focus();timer.Start();};
+        window.Closed+=(_,_)=>timer.Stop();
+        return app.Run(window);
+    }
+    static void ProbeNativeWpf(string root,string user,string password,string variant,Point pointer){
+        nativeLatest=null;
+        string exe=Environment.ProcessPath??throw new Exception("Harness executable path unavailable");
+        var info=new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,UserName=user,
+            Domain=Environment.MachineName,PasswordInClearText=password,LoadUserProfile=true,
+            WorkingDirectory=Path.GetDirectoryName(exe)!};
+        info.ArgumentList.Add("--native-wpf-fixture");info.ArgumentList.Add(root);
+        using var child=Process.Start(info)??throw new Exception("Native fixture startup failed");
+        NativeSample AwaitNative(Func<NativeSample,bool> predicate,string error){
+            Require(SpinWait.SpinUntil(()=>nativeLatest is {} sample&&predicate(sample),6000),error);
+            return nativeLatest!;
+        }
+        try{
+            Require(SpinWait.SpinUntil(()=>{
+                child.Refresh();
+                return child.HasExited||child.MainWindowTitle=="Godview P0-11 native WPF fixture";
+            },30000)&&!child.HasExited,"Native WPF fixture unavailable");
+            nint hwnd=child.MainWindowHandle;
+            Require(hwnd!=0,"Native fixture window unavailable");
+            var initial=AwaitNative(t=>t.MaxX>0&&t.MaxY>0&&t.X==0&&t.Y==0,"Native initial offsets unavailable");
+            var nativeRoot=System.Windows.Automation.AutomationElement.FromHandle(hwnd);
+            var pane=nativeRoot.FindFirst(System.Windows.Automation.TreeScope.Descendants,
+                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty,"P0-11 native viewport"));
+            Require(pane!=null,"Native viewport not grounded");
+            bool supports=pane!.TryGetCurrentPattern(System.Windows.Automation.ScrollPattern.Pattern,out var patternRaw);
+            bool v=supports&&((System.Windows.Automation.ScrollPattern)patternRaw).Current.VerticallyScrollable;
+            bool x=supports&&((System.Windows.Automation.ScrollPattern)patternRaw).Current.HorizontallyScrollable;
+            Console.WriteLine($"NATIVE_PROVIDER variant={variant} type=WPF.ScrollViewer vertical={v} horizontal={x} max_x={initial.MaxX:F1} max_y={initial.MaxY:F1}");
+            string Execute(string phrase,CancellationToken token=default){
+                string parsed=Desktop.ScrollRequest(phrase)??throw new Exception("Native parser rejected "+phrase);
+                using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
+                deadline.CancelAfter(15000);
+                string reply=Desktop.NavigateScroll(hwnd,parsed,deadline.Token);
+                Console.WriteLine($"NATIVE_SCROLL variant={variant} phrase={phrase} reply={reply}");
+                return reply;
+            }
+            if(!v){
+                bool refused=false;
+                try{Execute("scroll down a little");}catch(InvalidOperationException e){Console.WriteLine("NATIVE_UNSUPPORTED "+e.Message);refused=true;}
+                Thread.Sleep(500);
+                Require(refused&&nativeLatest is {X:0,Y:0},"Unsupported native axis moved");
+                Console.WriteLine("NATIVE_CAPABILITY not verified: unsupported vertical provider, safe refusal");
+                return;
+            }
+            Require(Execute("scroll down a little")=="Scrolled down.","WPF vertical reply");
+            var down=AwaitNative(t=>t.Y>0,"Native down movement unavailable");
+            Require(down.X==0,"Native vertical moved horizontal axis");
+            Require(Execute("scroll up a little")=="Scrolled up.","WPF reversal reply");
+            var up=AwaitNative(t=>t.Y<down.Y,"Native reversal unavailable");
+            Require(up.X==0,"Native reversal moved horizontal axis");
+            Console.WriteLine($"PASS WPF vertical down={down.Y:F1} up={up.Y:F1} horizontal=0");
+            if(variant=="candidate"){
+                if(x){
+                    Require(Execute("scroll right a little")=="Scrolled right.","WPF horizontal reply");
+                    var right=AwaitNative(t=>t.X>up.X,"Native horizontal movement unavailable");
+                    Require(right.Y==up.Y,"Native horizontal moved vertical axis");
+                    Require(Execute("scroll left a little")=="Scrolled left.","WPF horizontal reversal reply");
+                    var left=AwaitNative(t=>t.X<right.X,"Native horizontal reversal unavailable");
+                    Require(left.Y==up.Y,"Native horizontal reversal moved vertical axis");
+                    Console.WriteLine($"PASS WPF horizontal right={right.X:F1} left={left.X:F1} vertical={left.Y:F1}");
+                }else{
+                    bool refused=false;
+                    try{Execute("scroll right");}catch(InvalidOperationException e){Console.WriteLine("NATIVE_UNSUPPORTED "+e.Message);refused=true;}
+                    Thread.Sleep(500);
+                    Require(refused&&nativeLatest?.X==up.X&&nativeLatest.Y==up.Y,"Native unsupported axis moved");
+                    Console.WriteLine("NATIVE_CAPABILITY horizontal unsupported, safe refusal");
+                }
+            }
+            using var cancelled=new CancellationTokenSource();cancelled.Cancel();
+            bool stopped=false;
+            var before=nativeLatest!;
+            try{Execute("scroll down",cancelled.Token);}catch(OperationCanceledException){stopped=true;}
+            Thread.Sleep(500);
+            Require(stopped&&nativeLatest?.X==before.X&&nativeLatest.Y==before.Y,"Native pre-cancelled request moved");
+            bool stale=false;
+            try{Execute("keep scrolling");}catch(InvalidOperationException e){stale=e.Message.Contains("context changed");}
+            Thread.Sleep(500);
+            Require(stale&&nativeLatest?.X==before.X&&nativeLatest.Y==before.Y,"Native stale repeat moved");
+            Require(GetCursorPos(out var after)&&after==pointer,"Native fixture moved physical cursor");
+            Console.WriteLine("PASS WPF pre-cancel, stale continuation and physical cursor");
+        }finally{
+            // Only the child created above; never close any unrelated app.
+            if(!child.HasExited)child.CloseMainWindow();
+            if(!child.WaitForExit(5000)){child.Kill(true);child.WaitForExit(5000);}
+        }
+    }
+
     static async Task Serve(HttpListener server,string fixture){
         const string telemetry = """
 <script>
@@ -315,7 +442,12 @@ setInterval(report,40);report();
             try{c=await server.GetContextAsync();}catch(HttpListenerException) when(!server.IsListening){return;}
             string path=c.Request.Url!.AbsolutePath;
             string reply;
-            if(path=="/state"){
+            if(path=="/native"){
+                var q=c.Request.QueryString;
+                double N(string key)=>double.Parse(q[key]!,System.Globalization.CultureInfo.InvariantCulture);
+                nativeLatest=new NativeSample(N("x"),N("y"),N("mx"),N("my"),int.Parse(q["seq"]!));
+                reply="ok";c.Response.ContentType="text/plain";
+            }else if(path=="/state"){
                 var q=c.Request.QueryString;
                 var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!),int.Parse(q["x"]!),int.Parse(q["ax"]!),int.Parse(q["itemvisible"]!),int.Parse(q["itemactivations"]!),int.Parse(q["cx"]!),int.Parse(q["axmax"]!));
                 if(latest is {} previous && previous.Page==next.Page && previous.Layout==next.Layout && next.Ends>previous.Ends)
@@ -359,6 +491,11 @@ setInterval(report,40);report();
 
     [STAThread]
     public static int Main(string[] args){
+        if(args.Length==2&&args[0]=="--native-wpf-fixture"){
+            if(!Uri.TryCreate(args[1],UriKind.Absolute,out var loopback)||loopback.Scheme!="http"||!loopback.IsLoopback)
+                throw new ArgumentException("Synthetic fixture requires loopback HTTP");
+            return RunNativeWpf(args[1]);
+        }
         if(args.Length!=5 || args[3] is not ("baseline" or "candidate") ||
             !int.TryParse(args[4],out int sustained) || sustained is not (0 or 100 or 500 or 1000))
             throw new ArgumentException("Chrome, temporary user, fixture file, variant, sustained sample count required");
@@ -879,6 +1016,7 @@ setInterval(report,40);report();
             }
             ProbeScrollEvents(h,args[3],phrase=>Run(phrase));
             Require(GetCursorPos(out var eventPointer)&&eventPointer==pointer,"Event calibration moved physical cursor");
+            ProbeNativeWpf(root,args[1],password,args[3],pointer);
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
             return 0;
         }finally{
