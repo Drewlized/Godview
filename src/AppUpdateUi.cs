@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,9 +26,29 @@ public partial class Popup
             string title="Godview · "+AppUpdates.InstalledVersion;
             if(result.ReleasePage!=null)
             {
-                if(MessageBox.Show(this,result.Message+"\n\nOpen official release page?",title,MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes)
+                string prompt=result.Asset is null?result.Message:
+                    result.Message+"\n\nDownload the Windows x64 package and verify its SHA-256 in a private staging folder? This will not install it or change your current application.";
+                if(result.Asset is null)prompt+="\n\nOpen the official release page?";
+                if(MessageBox.Show(this,prompt,title,MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes)
                 {
-                    using var browser=Process.Start(new ProcessStartInfo(result.ReleasePage.AbsoluteUri){UseShellExecute=true});
+                    if(result.Asset is { } package)
+                    {
+                        string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                        if(string.IsNullOrWhiteSpace(local)||!Path.IsPathFullyQualified(local))
+                            throw new IOException("Windows did not provide an absolute local application data directory.");
+                        string staging=Path.Combine(Path.GetFullPath(local),"Drew Orbit","Updates","staging");
+                        string staged=await AppUpdates.DownloadVerifiedAsync(package,staging,request.Token);
+                        if(request.IsCancellationRequested)return;
+                        var open=MessageBox.Show(this,"The package was downloaded and its size and SHA-256 were verified. It is staged at:\n"+staged+"\n\nIt has not been installed. Open the official release page?",title,MessageBoxButton.YesNo,MessageBoxImage.Information);
+                        if(open==MessageBoxResult.Yes)
+                        {
+                            using var browser=Process.Start(new ProcessStartInfo(result.ReleasePage.AbsoluteUri){UseShellExecute=true});
+                        }
+                    }
+                    else
+                    {
+                        using var browser=Process.Start(new ProcessStartInfo(result.ReleasePage.AbsoluteUri){UseShellExecute=true});
+                    }
                 }
             }
             else MessageBox.Show(this,result.Message,title,MessageBoxButton.OK,MessageBoxImage.Information);

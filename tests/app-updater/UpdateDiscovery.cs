@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using DrewOrbit;
 
@@ -40,6 +42,98 @@ Check((await Query("{")).Status==AppUpdates.State.InvalidMetadata,"invalid JSON"
 Check((await Query("[]")).Status==AppUpdates.State.InvalidMetadata,"invalid JSON shape");
 Check((await Query(new string('x',300000))).Status==AppUpdates.State.InvalidMetadata,"bounded metadata");
 Check((await Query(Release(),installed:"unknown")).Status==AppUpdates.State.InvalidMetadata,"invalid local build version");
+var discovery=await Query(Release());
+var discovered=discovery.Asset??throw new Exception("Newer package metadata was not retained.");
+byte[] packageBytes=Encoding.UTF8.GetBytes("Godview test update package");
+var package=discovered with {Size=packageBytes.Length,Sha256=Convert.ToHexString(SHA256.HashData(packageBytes)).ToLowerInvariant()};
+string stage=Path.Combine(Path.GetTempPath(),"godview-update-test-"+Guid.NewGuid().ToString("N"));
+try
+{
+    using(var handler=new PackageReply(HttpStatusCode.OK,packageBytes,package.DownloadUri))
+    using(var client=new HttpClient(handler))
+    {
+        string staged=await AppUpdates.DownloadVerifiedAsync(client,package,stage,default);
+        Check(File.ReadAllBytes(staged).SequenceEqual(packageBytes),"verified package bytes atomically staged");
+        Check(!Directory.GetFiles(stage,"*.partial").Any(),"verified staging leaves no partial file");
+    }
+    using(var handler=new PackageReply(HttpStatusCode.NotFound,[],package.DownloadUri))
+    using(var client=new HttpClient(handler))
+    {
+        string staged=await AppUpdates.DownloadVerifiedAsync(client,package,stage,default);
+        Check(File.ReadAllBytes(staged).SequenceEqual(packageBytes)&&handler.Calls==0,"matching staged package reused without network");
+    }
+    using(var client=new HttpClient(new PackageReply(HttpStatusCode.OK,packageBytes,package.DownloadUri)))
+    {
+        var badDigest=package with {Sha256=new string('0',64)};
+        try{await AppUpdates.DownloadVerifiedAsync(client,badDigest,Path.Combine(stage,"bad-digest"),default);Check(false,"package digest mismatch refused");}
+        catch(InvalidDataException){Check(true,"package digest mismatch refused");}
+    }
+    Check(File.ReadAllBytes(Path.Combine(stage,package.Version+"-"+package.Sha256[..12]+"-"+package.FileName)).SequenceEqual(packageBytes),"digest failure preserves prior verified package");
+    using(var client=new HttpClient(new PackageReply(HttpStatusCode.OK,packageBytes[..^1],package.DownloadUri)))
+    {
+        try{await AppUpdates.DownloadVerifiedAsync(client,package,Path.Combine(stage,"truncated"),default);Check(false,"truncated package refused");}
+        catch(InvalidDataException){Check(true,"truncated package refused");}
+    }
+    using(var client=new HttpClient(new PackageReply(HttpStatusCode.NotFound,[],package.DownloadUri)))
+    {
+        try{await AppUpdates.DownloadVerifiedAsync(client,package,Path.Combine(stage,"missing"),default);Check(false,"missing package refused");}
+        catch(HttpRequestException){Check(true,"missing package refused");}
+    }
+    using(var client=new HttpClient(new InterruptedPackageReply(package.DownloadUri,packageBytes[..4])))
+    {
+        try{await AppUpdates.DownloadVerifiedAsync(client,package,Path.Combine(stage,"interrupted"),default);Check(false,"interrupted package stream refused");}
+        catch(IOException){Check(true,"interrupted package stream refused");}
+    }
+    try
+    {
+        var foreign=package with {DownloadUri=new Uri("https://invalid.example/update.zip")};
+        using var client=new HttpClient(new PackageReply(HttpStatusCode.OK,packageBytes,foreign.DownloadUri));
+        await AppUpdates.DownloadVerifiedAsync(client,foreign,Path.Combine(stage,"foreign"),default);
+        Check(false,"foreign package URL refused before request");
+    }
+    catch(InvalidDataException){Check(true,"foreign package URL refused before request");}
+    using(var client=new HttpClient(new RedirectPackageReply(package.DownloadUri,new Uri("https://release-assets.githubusercontent.com/signed?token=private"),packageBytes)))
+    {
+        string redirected=await AppUpdates.DownloadVerifiedAsync(client,package,Path.Combine(stage,"redirect-ok"),default);
+        Check(File.ReadAllBytes(redirected).SequenceEqual(packageBytes),"approved GitHub asset redirect staged and verified");
+    }
+    using(var handler=new RedirectPackageReply(package.DownloadUri,new Uri("https://invalid.example/update.zip"),packageBytes))
+    using(var client=new HttpClient(handler))
+    {
+        try{await AppUpdates.DownloadVerifiedAsync(client,package,Path.Combine(stage,"redirect-bad"),default);Check(false,"foreign redirect refused");}
+        catch(InvalidDataException){Check(handler.Calls==1,"foreign redirect refused before second request");}
+    }
+    using(var client=new HttpClient(new PackageReply(HttpStatusCode.PartialContent,packageBytes,package.DownloadUri)))
+    {
+        try{await AppUpdates.DownloadVerifiedAsync(client,package,Path.Combine(stage,"partial-status"),default);Check(false,"HTTP 206 refused for full package");}
+        catch(HttpRequestException){Check(true,"HTTP 206 refused for full package");}
+    }
+    using(var handler=new PackageReply(HttpStatusCode.OK,packageBytes,package.DownloadUri))
+    using(var client=new HttpClient(handler))
+    {
+        try{await AppUpdates.DownloadVerifiedAsync(client,package,"relative-update-stage",default);Check(false,"relative staging path refused");}
+        catch(InvalidDataException){Check(handler.Calls==0,"relative staging path refused before network");}
+    }
+    using(var handler=new PackageReply(HttpStatusCode.OK,packageBytes,package.DownloadUri))
+    using(var client=new HttpClient(handler))
+    {
+        string unsafeStage=Path.Combine(AppContext.BaseDirectory,"update-stage-must-not-be-created-"+Guid.NewGuid().ToString("N"));
+        try{await AppUpdates.DownloadVerifiedAsync(client,package,unsafeStage,default);Check(false,"application tree cannot be used as update staging");}
+        catch(InvalidDataException){Check(handler.Calls==0&&!Directory.Exists(unsafeStage),"application tree cannot be used as update staging");}
+    }
+    var conflictPackage=package with {Version="0.36.1",DownloadUri=new Uri("https://github.com/Drewlized/Godview/releases/download/v0.36.1/Godview-windows-x64.zip")};
+    using(var client=new HttpClient(new PackageReply(HttpStatusCode.OK,packageBytes,conflictPackage.DownloadUri)))
+    {
+        string conflict=Path.Combine(stage,"conflict");
+        string conflictPath=Path.Combine(conflict,conflictPackage.Version+"-"+conflictPackage.Sha256[..12]+"-"+conflictPackage.FileName);
+        Directory.CreateDirectory(conflict);
+        File.WriteAllText(conflictPath,"pre-existing unverified bytes");
+        try{await AppUpdates.DownloadVerifiedAsync(client,conflictPackage,conflict,default);Check(false,"conflicting staged file is not overwritten");}
+        catch(IOException){Check(File.ReadAllText(conflictPath)=="pre-existing unverified bytes","conflicting staged file is not overwritten");}
+    }
+    Check(!Directory.GetFiles(stage,"*.partial",SearchOption.AllDirectories).Any(),"failed downloads leave no partial package");
+}
+finally{Directory.Delete(stage,recursive:true);}
 using(var cts=new CancellationTokenSource())
 using(var client=new HttpClient(new Reply(HttpStatusCode.OK,Release())))
 {
@@ -57,4 +151,69 @@ sealed class Reply(HttpStatusCode status,string body):HttpMessageHandler
             throw new Exception("Unexpected update request");
         return Task.FromResult(new HttpResponseMessage(status){Content=new StringContent(body)});
     }
+}
+sealed class PackageReply(HttpStatusCode status,byte[] body,Uri expected):HttpMessageHandler
+{
+    internal int Calls;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Calls++;
+        if(request.RequestUri!=expected||request.Method!=HttpMethod.Get||!request.Headers.UserAgent.Any())
+            throw new Exception("Unexpected package request");
+        return Task.FromResult(new HttpResponseMessage(status){Content=new ByteArrayContent(body)});
+    }
+}
+sealed class RedirectPackageReply(Uri expected,Uri location,byte[] body):HttpMessageHandler
+{
+    internal int Calls;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Calls++;
+        if(request.Method!=HttpMethod.Get||!request.Headers.UserAgent.Any())throw new Exception("Unexpected redirected package request");
+        if(Calls==1&&request.RequestUri==expected)
+        {
+            var response=new HttpResponseMessage(HttpStatusCode.Redirect);
+            response.Headers.Location=location;
+            return Task.FromResult(response);
+        }
+        if(Calls==2&&request.RequestUri==location)
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(body)});
+        throw new Exception("An unapproved redirect target received a request");
+    }
+}
+sealed class InterruptedPackageReply(Uri expected,byte[] prefix):HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if(request.RequestUri!=expected||request.Method!=HttpMethod.Get||!request.Headers.UserAgent.Any())
+            throw new Exception("Unexpected interrupted package request");
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new InterruptedStream(prefix))});
+    }
+}
+sealed class InterruptedStream(byte[] prefix):Stream
+{
+    bool sent;
+    public override bool CanRead=>true;
+    public override bool CanSeek=>false;
+    public override bool CanWrite=>false;
+    public override long Length=>throw new NotSupportedException();
+    public override long Position{get=>throw new NotSupportedException();set=>throw new NotSupportedException();}
+    public override void Flush()=>throw new NotSupportedException();
+    public override int Read(byte[] buffer,int offset,int count)
+    {
+        if(sent)throw new IOException("synthetic interrupted HTTP stream");
+        sent=true;prefix.CopyTo(buffer,offset);return prefix.Length;
+    }
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken cancellationToken=default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if(sent)throw new IOException("synthetic interrupted HTTP stream");
+        sent=true;prefix.AsMemory().CopyTo(buffer);return ValueTask.FromResult(prefix.Length);
+    }
+    public override long Seek(long offset,SeekOrigin origin)=>throw new NotSupportedException();
+    public override void SetLength(long value)=>throw new NotSupportedException();
+    public override void Write(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
 }
