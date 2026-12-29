@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: p018-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   component:
     runs-on: ubuntu-24.04
