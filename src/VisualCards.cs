@@ -88,19 +88,19 @@ public static partial class Desktop
         PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Length,ct);
 
     internal static async Task<int> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int seconds,CancellationToken ct){
-        if(seconds<=0 || boxes.Length>12)return -1;
+        if(seconds<=0 || boxes.Length>12)return -3;
         using var data=new MemoryStream(Convert.FromBase64String(encoded));
         using var image=new Bitmap(data);
         return await PrintedDuration(image,area,boxes,seconds,ct).ConfigureAwait(false);
     }
     static async Task<int> PrintedDuration(Bitmap image,Rectangle area,System.Windows.Rect[] boxes,int seconds,CancellationToken ct){
-        if(seconds<=0 || boxes.Length>12 || image.Size!=area.Size)return -1;
+        if(seconds<=0 || boxes.Length>12 || image.Size!=area.Size)return -3;
         int found=-1;
         for(int i=0;i<boxes.Length;i++){
             ct.ThrowIfCancellationRequested();
             var b=boxes[i];
             if(b.Width<50 || b.Height<28 || b.Width>1600 || b.Height>900 ||
-                b.Left<area.Left || b.Top<area.Top || b.Right>area.Right || b.Bottom>area.Bottom)return -1;
+                b.Left<area.Left || b.Top<area.Top || b.Right>area.Right || b.Bottom>area.Bottom)return -3;
             var rect=Rectangle.FromLTRB((int)b.Left-area.Left,(int)b.Top-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
             int zoom=Math.Max(rect.Width,rect.Height)<=700?3:2;
             using var enlarged=new Bitmap(rect.Width*zoom,rect.Height*zoom);
@@ -111,7 +111,7 @@ public static partial class Desktop
             }
             string caption;
             try{caption=await PanelReader.Read(enlarged,ct).ConfigureAwait(false);}
-            catch(InvalidOperationException){return -1;}
+            catch(InvalidOperationException){return -3;}
             caption=Regex.Replace(caption,@"(?<=\d)\s*:\s*(?=\d)",":");
             // A crop with multiple time markers is not reliable duration
             // evidence. Do not silently discard a possible competing match.
@@ -123,8 +123,13 @@ public static partial class Desktop
         }
         return found;
     }
+    internal static int ReconcileDuration(int accessible,int printed){
+        if(accessible==-2 || printed==-2 || accessible>=0 && printed>=0 && accessible!=printed)return -2;
+        if(printed==-3)return -3;
+        return accessible>=0?accessible:printed;
+    }
     internal static int ResolveCard(CardView view,string json){
-        if(json.Length>800)return -1;
+        if(view.Length>0 || json.Length>800)return -1;
         try{
             using var result=JsonDocument.Parse(json);
             var root=result.RootElement;
@@ -160,6 +165,7 @@ public static partial class Desktop
         return changed<12;
     }
     internal static LinkOutcome ActivateCard(CardView original,int index,CancellationToken ct,Action guard,int printed=-1,bool slowModel=false){
+        if(original.Length>0 && (index<0 || ReconcileDuration(original.DurationMatch,printed)!=index))throw Error("I couldn't verify the video length.");
         var h=original.Window;
         void Check(){
             ct.ThrowIfCancellationRequested();guard();original.Idle.RequireUnchanged();
@@ -234,13 +240,15 @@ public partial class Popup
         int printed=-1;
         if(length>0){
             printed=await Task.Run(()=>Desktop.PrintedDuration(view,ct),ct);
-            if(printed==-2 || index>=0 && printed>=0 && index!=printed)return "Several videos have that length. Which title do you mean?";
+            index=Desktop.ReconcileDuration(index,printed);
+            if(index==-2)return "Several videos have that length. Which title do you mean?";
+            if(index<0)return "I couldn't verify the video length. Which title do you mean?";
             if(printed>=0){index=printed;Flow(trace,"matched printed duration");}
             else if(index>=0)Flow(trace,"matched visible duration");
         }
         if(index<0){
             if(brain.Model=="2B")return "I couldn't verify the video length. Which title do you mean?";
-            if(length>0)await brain.Prepare().WaitAsync(ct);
+            if(length>0)return "I couldn't verify the video length. Which title do you mean?";
             if(brain.Online!=null || owner!=session)throw new OperationCanceledException(ct);
             string json=await brain.LocalCards(CardPrompt,goal,view.Frame.Image,ct);
             ct.ThrowIfCancellationRequested();
