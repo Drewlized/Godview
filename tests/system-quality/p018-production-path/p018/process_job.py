@@ -37,10 +37,13 @@ class JobProcess:
         k.CreateJobObjectW.restype=wintypes.HANDLE
         k.SetInformationJobObject.argtypes=[wintypes.HANDLE,wintypes.INT,ctypes.c_void_p,wintypes.DWORD]
         k.CreateProcessW.restype=wintypes.BOOL
+        k.CreateProcessW.argtypes=[wintypes.LPCWSTR,wintypes.LPWSTR,wintypes.LPVOID,wintypes.LPVOID,wintypes.BOOL,wintypes.DWORD,wintypes.LPVOID,wintypes.LPCWSTR,ctypes.POINTER(_StartupInfo),ctypes.POINTER(_ProcessInfo)]
         k.AssignProcessToJobObject.argtypes=[wintypes.HANDLE,wintypes.HANDLE]
         k.ResumeThread.argtypes=[wintypes.HANDLE];k.ResumeThread.restype=wintypes.DWORD
         k.CloseHandle.argtypes=[wintypes.HANDLE]
         k.TerminateProcess.argtypes=[wintypes.HANDLE,wintypes.UINT]
+        k.GetExitCodeProcess.argtypes=[wintypes.HANDLE,ctypes.POINTER(wintypes.DWORD)]
+        k.GetExitCodeProcess.restype=wintypes.BOOL
         k.WaitForSingleObject.argtypes=[wintypes.HANDLE,wintypes.DWORD]
         job=k.CreateJobObjectW(None,None)
         if not job:raise ctypes.WinError(ctypes.get_last_error())

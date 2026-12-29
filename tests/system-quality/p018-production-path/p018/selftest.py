@@ -158,6 +158,17 @@ class ReplayTests(unittest.TestCase):
    ep=Path(d)/"events.jsonl";ap=Path(d)/"audit.json";ep.write_text("\n".join(json.dumps(x) for x in e));ap.write_text(json.dumps(a))
    self.assertTrue(replay_events(ep,s,u,ap)["passed"]);ap.write_text(json.dumps({**a,"browser_run_id":"bad"}))
    self.assertFalse(replay_events(ep,s,u,ap)["passed"]);self.assertFalse(replay_events(ep,s,u,None)["passed"])
+class EvidenceDurabilityTests(unittest.TestCase):
+ def test_atomic_publication_and_interrupted_run_recovery(self):
+  from .evidence_io import atomic_json,recover_incomplete_runs
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);run=root/"run-abcd";run.mkdir();manifest=run/"run-manifest.json"
+   atomic_json(manifest,{"run_id":"abcd","status":"RUNNING"})
+   recovered=recover_incomplete_runs(root)
+   self.assertEqual(recovered[0]["status"],"INTERRUPTED_REQUIRES_REVIEW")
+   self.assertEqual(json.loads((run/"recovery.json").read_text())["run_id"],"abcd")
+   atomic_json(manifest,{"run_id":"abcd","status":"FINISHED"})
+   self.assertEqual(recover_incomplete_runs(root),[])
 class HarnessTests(unittest.TestCase):
  def test_percentiles(self):p=percentiles([10,20,30,40,50,60,70,80,90,100]);self.assertEqual((p["n"],p["median"],p["p95"],p["p99"]),(10,55,100,100))
  def test_empty_percentiles(self):self.assertEqual(percentiles([])["n"],0)
@@ -165,6 +176,6 @@ class HarnessTests(unittest.TestCase):
   s=ResourceSampler(process_names=(psutil.Process().name(),));s.sample();self.assertTrue(s.rows);self.assertIn("rss_bytes",s.rows[0]);self.assertIn("handle_count",s.rows[0])
 if __name__=="__main__":
  suite=unittest.TestSuite()
- for cls in (VerifierAdversarialTests,IndependentEvidenceTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
+ for cls in (VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
  result=unittest.TextTestRunner(verbosity=2).run(suite)
  if not result.wasSuccessful():raise SystemExit(1)
