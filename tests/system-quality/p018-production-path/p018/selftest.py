@@ -533,6 +533,7 @@ class ApplicationSettingsSourceContractTests(unittest.TestCase):
   self.assertIn("savedVoiceUnavailable",self.preferences)
   self.assertIn("Saved voice is unavailable. Using Windows System voice",self.preferences)
   self.assertIn("if(Save())VoiceStatus.Text=",self.preferences)
+  self.assertIn('VoiceStatus.Text="Preview failed: "+ex.Message',self.preferences)
  def test_audio_and_voice_controls_have_accessible_status(self):
   self.assertIn('AutomationProperties.Name="Open microphone and speaker device settings"',self.popup)
   self.assertIn('x:Name="VoiceStatus"',self.popup)
