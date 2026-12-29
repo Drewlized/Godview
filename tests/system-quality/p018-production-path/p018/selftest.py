@@ -229,11 +229,16 @@ class IndependentEvidenceTests(unittest.TestCase):
   state_identity_hash=hashlib.sha256(canonical_bytes(state_identity)).hexdigest()
   state_hash=hashlib.sha256(canonical_bytes("before")).hexdigest()
   logical.update({"evidence_receipt_id":"receipt-1","pre_state_observation_id":"noop-pre","post_state_observation_id":"noop-post","observer_id":"isolated-collector","state_identity_sha256":state_identity_hash,"expected_state_sha256":state_hash,"pre_state_sha256":state_hash,"post_state_sha256":state_hash,"pre_observed_at_utc_ms":10000,"post_observed_at_utc_ms":11200,"outcome":"already-satisfied","dispatch_phase":"not-dispatched"})
-  e["events"]=[pre,logical,post]
+  terminal={"seq":4,"event_id":"noop-terminal","run_id":"ind-run","session_id":"desktop-session","source":"orchestration_journal","kind":"terminal_reconciliation","event_role":"terminal_reconciliation","action_id":"action-noop","attempt_identity":attempt,"authorization_stamp_id":"auth-noop","journal_sequence":9,"journal_record_hash":"e"*64,"at":11.3}
+  e["events"]=[pre,logical,post,terminal]
   e["receipt"]["sources"].append({"name":"orchestration_journal","start":10.0,"end":12.5,"complete":True,"gap_count":0})
   e["initial_state"]={"value":"before","observed_at":10.0};e["final_state"]={"value":"before","observed_at":11.2};self.reseal(e)
   sc={"expected_first_action":"authorized_noop","allowed_actions":[],"expected_final_state":"before","minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"],"acceptance_contract":{"mode":"authorized_noop","expected_physical_inputs":0,"expected_logical_actions":1,"expected_dispatch_attempts":0,"expected_external_effects":0,"expected_effects":[],"expected_attempt_identity":attempt,"expected_authorization_stamp_id":"auth-noop"}}
   result=self.verify(e,sc);self.assertTrue(result["passed"],result["failure_codes"])
+  bad_gap=copy.deepcopy(e);bad_gap["receipt"]["sources"][-1]["gap_count"]=False;self.reseal(bad_gap)
+  self.assertIn("INCOMPLETE_OR_MISSING_ORCHESTRATION_JOURNAL_COVERAGE",self.verify(bad_gap,sc)["failure_codes"])
+  bad_terminal=copy.deepcopy(e);bad_terminal["events"][3]["journal_sequence"]=8;self.reseal(bad_terminal)
+  self.assertIn("AUTHORIZED_NOOP_TERMINAL_RECONCILIATION_MISMATCH",self.verify(bad_terminal,sc)["failure_codes"])
 
   tampered=copy.deepcopy(e);tampered["events"][1]["attempt_identity"]["attempt_id"]="stale-attempt";self.reseal(tampered)
   self.assertIn("AUTHORIZED_NOOP_ATTEMPT_MISMATCH",self.verify(tampered,sc)["failure_codes"])
