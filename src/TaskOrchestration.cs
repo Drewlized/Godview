@@ -233,6 +233,38 @@ internal sealed class ConversationOrchestrator
         }
     }
 
+    /// <summary>
+    /// Records a refusal only when the adapter proves its native call was never entered.
+    /// A guard exception or unknown dispatch phase must remain uncertain instead.
+    /// </summary>
+    internal bool RefuseBeforeDispatch(string actionId, long expectedVersion,
+        string attemptId, string independentEvidence)
+    {
+        if (string.IsNullOrWhiteSpace(attemptId) || attemptId.Length > 64 ||
+            string.IsNullOrWhiteSpace(independentEvidence) || independentEvidence.Length > 4096)
+            return false;
+        lock (gate)
+        {
+            if (journal == null || PlanVersion == long.MaxValue || expectedVersion != PlanVersion ||
+                Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+                !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
+                statuses[actionId] != OrchestrationActionStatus.Running ||
+                !running.TryGetValue(actionId, out var cts) ||
+                !attemptIds.TryGetValue(actionId, out string? currentAttempt) ||
+                !StringComparer.Ordinal.Equals(attemptId, currentAttempt))
+                return false;
+            if (!journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey, independentEvidence))
+                return false;
+            running.Remove(actionId);
+            CancelAndDispose(cts);
+            PlanVersion++;
+            statuses[actionId] = OrchestrationActionStatus.Pending;
+            RefreshReady();
+            AddEvent("refused-before-dispatch", actionId + ":version:" + PlanVersion);
+            return true;
+        }
+    }
+
     internal bool Complete(OrchestrationActionResult result)
     {
         if (result == null || string.IsNullOrWhiteSpace(result.ActionId) ||
@@ -598,8 +630,8 @@ internal sealed class ConversationOrchestrator
                 ? restoredStatus
                 : needsReconciliation ? OrchestrationTaskStatus.Paused : restoredStatus;
             RefreshReady();
-            if (Status == OrchestrationTaskStatus.Active && currentPlan.Count > 0 &&
-                currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
+            if (Status is OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Completed &&
+                currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
             {
                 if (!PersistTerminal("Completed", "all restored actions have verified journal checkpoints"))
                 {
