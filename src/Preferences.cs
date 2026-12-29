@@ -14,6 +14,7 @@ public partial class Popup
     private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
+    int voicePickerUpdateVersion;
     bool savedVoiceUnavailable;
     string savedVoiceIdentity="";
     bool persistenceCloseGuardAttached;
@@ -307,14 +308,17 @@ public partial class Popup
         var matches=Voice.Voices.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
            term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male",StringComparison.OrdinalIgnoreCase):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
         VoiceHint.Visibility=VisibleIf(q=="");
+        // ItemsSource replacement can deliver SelectionChanged after this method returns.
+        // Keep the recovery guard active through WPF data binding, but release it before the
+        // next user-input dispatch so a real voice choice is still authorized.
+        int updateVersion=++voicePickerUpdateVersion;
         updatingVoicePicker=true;
-        try
+        Picker.ItemsSource=matches;
+        Picker.SelectedItem=matches.Contains(selected,StringComparer.Ordinal)?selected:null;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>
         {
-            Picker.ItemsSource=matches;
-            // Filtering is a view operation, never an implicit voice-selection command.
-            Picker.SelectedItem=matches.Contains(selected,StringComparer.Ordinal)?selected:null;
-        }
-        finally{updatingVoicePicker=false;}
+            if(updateVersion==voicePickerUpdateVersion)updatingVoicePicker=false;
+        }));
         Sample.Content=Voice.Voices.Contains(selected,StringComparer.Ordinal)
             ?"Preview "+selected.Split(" · ")[0]:"Voice unavailable";
         Sample.IsEnabled=Voice.Voices.Contains(selected,StringComparer.Ordinal);
