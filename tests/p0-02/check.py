@@ -27,6 +27,7 @@ with TemporaryDirectory() as directory:
         encoding="utf-8")
     fixture = Path(__file__).with_name("Fixture.cs").read_text(encoding="utf-8")
     methods = [
+        section(voice, "internal static bool SupportsWhisperModel", "internal static readonly string[] Languages"),
         section(setup, "sealed record Config", "static readonly string SettingsFile"),
         section(setup, "static int Resolve(", "static List<Endpoint> ListEndpoints"),
         section(setup, "static void Apply(", "public static void Restore"),
