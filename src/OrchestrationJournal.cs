@@ -83,6 +83,7 @@ internal sealed class OrchestrationJournal : IDisposable
             ThrowIfDisposed();
             Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128); Require(idempotencyKey, nameof(idempotencyKey), 256);
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
+            if (idempotencyKey.StartsWith("$task:", StringComparison.Ordinal)) return false;
             if (latest.TryGetValue(idempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId ||
                  prior.PlanVersion >= planVersion))
@@ -141,6 +142,39 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    internal bool RecordTaskTerminal(string taskId, long planVersion, string terminalState, string detail)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            Require(taskId, nameof(taskId), 128);
+            if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
+            if (terminalState is not ("Cancelled" or "Completed" or "Failed"))
+                throw new ArgumentException("Only terminal task states can be journaled.", nameof(terminalState));
+            if (detail == null || detail.Length > 4096)
+                throw new ArgumentException("A bounded terminal transition detail is required.", nameof(detail));
+            string key = "$task:" + taskId;
+            if (latest.ContainsKey(key)) return false;
+            string phase = "task-" + terminalState.ToLowerInvariant();
+            var entry = CreateEntry(sequence + 1, sequence + 1, Guid.NewGuid().ToString("N"),
+                taskId, planVersion, "$task", key, phase, Digest(Encoding.UTF8.GetBytes(detail)),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
+            WriteEntry(entry);
+            return true;
+        }
+    }
+
+    internal OrchestrationJournalEntry? TaskTerminalCheckpoint(string taskId)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            string key = "$task:" + taskId;
+            return latest.TryGetValue(key, out var entry) &&
+                entry.Phase.StartsWith("task-", StringComparison.Ordinal) ? entry : null;
+        }
+    }
+
     internal OrchestrationJournalEntry? VerifiedCheckpoint(string taskId, string actionId, string idempotencyKey)
     {
         lock (gate)
@@ -159,10 +193,11 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            var pending = latest.Values.Where(x => x.Phase == "intent")
+            var actionEntries = latest.Values.Where(x => !x.Phase.StartsWith("task-", StringComparison.Ordinal)).ToArray();
+            var pending = actionEntries.Where(x => x.Phase == "intent")
                 .Select(x => x.IdempotencyKey).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-            return new(latest.Count,
-                latest.Values.Count(x => x.Phase == "verified"), pending);
+            return new(actionEntries.Length,
+                actionEntries.Count(x => x.Phase == "verified"), pending);
         }
     }
 
@@ -191,6 +226,15 @@ internal sealed class OrchestrationJournal : IDisposable
         foreach (var prior in latest.Values.OrderBy(x => x.IntentSequence)
             .ThenBy(x => x.IdempotencyKey, StringComparer.Ordinal))
         {
+            if (prior.Phase.StartsWith("task-", StringComparison.Ordinal))
+            {
+                var terminal = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId,
+                    prior.TaskId, prior.PlanVersion, "$task", prior.IdempotencyKey, prior.Phase,
+                    prior.EvidenceSha256, prior.UtcMilliseconds, previousHash);
+                compacted.Add(terminal);
+                previousHash = terminal.RecordHash;
+                continue;
+            }
             var intent = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId, prior.TaskId,
                 prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, "intent", "",
                 prior.UtcMilliseconds, previousHash);
@@ -255,12 +299,8 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
-    void Append(string taskId, long planVersion, string actionId, string key, string phase, string digest)
+    void WriteEntry(OrchestrationJournalEntry entry)
     {
-        long intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
-        string attemptId = phase == "intent" ? Guid.NewGuid().ToString("N") : latest[key].AttemptId;
-        var entry = CreateEntry(sequence + 1, intentSequence, attemptId, taskId, planVersion,
-            actionId, key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
         try
         {
@@ -269,11 +309,9 @@ internal sealed class OrchestrationJournal : IDisposable
                 _ = CompactCore();
                 if (stream!.Length + bytes.Length > MaxJournalBytes)
                     throw new IOException("The orchestration journal reached its 16 MiB safety limit after compaction.");
-                // Compaction rewrites sequence/hash state; construct the append record again.
-                intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
-                attemptId = phase == "intent" ? Guid.NewGuid().ToString("N") : latest[key].AttemptId;
-                entry = CreateEntry(sequence + 1, intentSequence, attemptId, taskId, planVersion,
-                    actionId, key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
+                entry = CreateEntry(sequence + 1, entry.IntentSequence, entry.AttemptId,
+                    entry.TaskId, entry.PlanVersion, entry.ActionId, entry.IdempotencyKey,
+                    entry.Phase, entry.EvidenceSha256, entry.UtcMilliseconds, lastHash);
                 bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
             }
             stream!.Write(bytes);
@@ -288,6 +326,15 @@ internal sealed class OrchestrationJournal : IDisposable
             throw;
         }
         Apply(entry);
+    }
+
+    void Append(string taskId, long planVersion, string actionId, string key, string phase, string digest)
+    {
+        long intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
+        string attemptId = phase == "intent" ? Guid.NewGuid().ToString("N") : latest[key].AttemptId;
+        var entry = CreateEntry(sequence + 1, intentSequence, attemptId, taskId, planVersion,
+            actionId, key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
+        WriteEntry(entry);
     }
 
     OrchestrationJournalEntry CreateEntry(long recordSequence, long intentSequence,
@@ -308,7 +355,8 @@ internal sealed class OrchestrationJournal : IDisposable
             !entry.AttemptId.All(Uri.IsHexDigit) || string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) || entry.ActionId.Length > 128 ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.IdempotencyKey.Length > 256 || entry.UtcMilliseconds < 1 ||
-            entry.Phase is not ("intent" or "verified" or "not-executed") ||
+            entry.Phase is not ("intent" or "verified" or "not-executed" or
+                "task-cancelled" or "task-completed" or "task-failed") ||
             entry.PreviousHash != lastHash || !IsDigest(entry.RecordHash) ||
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(entry.RecordHash),
                 Convert.FromHexString(HashEntry(entry))) ||
@@ -317,7 +365,14 @@ internal sealed class OrchestrationJournal : IDisposable
             entry.Phase == "intent" && entry.EvidenceSha256 != "")
             throw new InvalidDataException("The orchestration journal schema, sequence, checksum or hash chain is invalid.");
 
-        if (entry.Phase == "intent")
+        if (entry.Phase.StartsWith("task-", StringComparison.Ordinal))
+        {
+            if (entry.ActionId != "$task" || entry.IdempotencyKey != "$task:" + entry.TaskId ||
+                !IsDigest(entry.EvidenceSha256) ||
+                latest.ContainsKey(entry.IdempotencyKey))
+                throw new InvalidDataException("The orchestration journal contains an invalid or duplicate terminal task transition.");
+        }
+        else if (entry.Phase == "intent")
         {
             if (latest.TryGetValue(entry.IdempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != entry.TaskId ||
