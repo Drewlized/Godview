@@ -11,7 +11,11 @@ public static partial class Desktop
         if(speech.Length>350 || Intent.IsDiscussion(speech))return null;
         var m=Regex.Match(Actions.CommandText(speech),@"(?i)^(.{2,98}?\btabs?\b.{0,65}?)\s*[,;.]*\s+(?:and then|then|and|after that)\s+(.+)$");
         if(!m.Success)return null;
-        string lead=Words(m.Groups[1].Value), rest=m.Groups[2].Value;
+        string rawLead=m.Groups[1].Value;
+        // Reject signed tab selectors before Words removes punctuation. The
+        // follow-up text remains untouched, including signed search literals.
+        if(Regex.IsMatch(rawLead,@"[+\-\u2212\uFF0B\uFF0D\uFE62\uFE63]\s*\p{Nd}"))return null;
+        string lead=Words(rawLead), rest=m.Groups[2].Value;
         if(Regex.IsMatch(lead,@"\b(?:new|another|not|never|close|remove|delete|cancel|explorer|folder|notepad|if|unless|or|and|then|instead|without|avoid|stop|why)\b"))return null;
         int n=TabPosition(lead);if(n==0)n=RelativeTab(lead);
         string title=n==0?TabGoal(lead)??"":"";
