@@ -720,8 +720,8 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 77,
-    "independent_evidence_contract_tests": 35,
+    "total_selftest_tests": 84,
+    "independent_evidence_contract_tests": 42,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
     "chromium_tab_navigation_smoke": "PENDING_RUN_71",
@@ -751,7 +751,24 @@
       "No native ETW/UIA/Win32 desktop collector is wired into the production runner yet.",
       "HMAC authenticates possession of the trust key; it does not protect against a compromised collector or key theft.",
       "Browser event ledger alone is insufficient to claim whole-desktop completeness."
-    ]
+    ],
+    "acceptance_model": {
+      "event_roles": [
+        "physical_input",
+        "logical_action",
+        "dispatch_attempt",
+        "external_effect_observation",
+        "cancellation",
+        "state_observation"
+      ],
+      "effect_observation_semantics": "Same external_effect_id and identical effect identity observed by multiple collectors counts once; conflicting attribution fails; distinct effect IDs count as distinct effects.",
+      "scenario_modes": [
+        "transition",
+        "abstention",
+        "already_satisfied_noop"
+      ],
+      "production_path_verified": 0
+    }
   },
   "runner_safety": {
     "windows_job_object_smoke": "PASSED_RUN_62",
