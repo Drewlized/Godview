@@ -218,8 +218,9 @@ internal sealed class ConversationOrchestrator
                 return false;
             if (journal != null && !journal.TryBegin(TaskId, PlanVersion, actionId, actions[actionId].IdempotencyKey))
                 return false;
-            string attemptId = journal?.CurrentAttemptId(TaskId, actionId, actions[actionId].IdempotencyKey)
-                ?? Guid.NewGuid().ToString("N");
+            string? attemptId = journal == null
+                ? Guid.NewGuid().ToString("N")
+                : journal.CurrentAttemptId(TaskId, actionId, actions[actionId].IdempotencyKey);
             if (string.IsNullOrWhiteSpace(attemptId)) return false;
             attemptIds[actionId] = attemptId;
             var cts = new CancellationTokenSource();
@@ -640,6 +641,12 @@ internal sealed class ConversationOrchestrator
             completionCriteria = spec.CompletionCriteria
         });
         return Digest(canonical);
+    }
+
+    internal string? CurrentAttemptId(string actionId)
+    {
+        lock (gate)
+            return attemptIds.TryGetValue(actionId, out var attemptId) ? attemptId : null;
     }
 
     internal IReadOnlyList<OrchestrationReceipt> Receipts()
