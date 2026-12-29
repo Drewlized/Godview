@@ -70,7 +70,7 @@ def main():
                 print('PASS modal offset isolated from underlying pane')
                 ready('single'); move('a'); initial=page.locator('#a').evaluate('(e)=>e.scrollHeight')
                 race('append', False)
-                page.wait_for_function('n=>document.getElementById("a").scrollHeight>n', initial)
+                page.wait_for_function('n=>document.getElementById("a").scrollHeight>n', arg=initial)
                 assert position('a') == 550
                 print('PASS feed range changes without offset movement')
                 ready('single'); move('a'); page.click('#reset')
