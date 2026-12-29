@@ -54,8 +54,6 @@ public partial class Popup
         PointerChanged(this,new());ReplyStyle.Text=p.Reply??"";
         brain.Use(null);
         ModelInfo();
-        int availableVoices=Voice.Voices.Count(Voice.IsVoiceAvailable);
-        VoiceHint.Text=$"Search {availableVoices} installed voices by name, region or gender. Install Kokoro in Audio settings for more.";
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
         var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
@@ -396,6 +394,8 @@ public partial class Popup
         if(Picker==null || Search==null)return;
         string selected=voice.Selected;
         var q=Search.Text.Trim();
+        int availableVoices=Voice.Voices.Count(Voice.IsVoiceAvailable);
+        VoiceHint.Text=$"Search {availableVoices} installed voice{(availableVoices==1?"":"s")} by name, region or gender. Install Kokoro in Audio settings for more.";
         var matches=Voice.Voices.Where(Voice.IsVoiceAvailable).Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
            term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male",StringComparison.OrdinalIgnoreCase):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
         VoiceHint.Visibility=VisibleIf(q=="");

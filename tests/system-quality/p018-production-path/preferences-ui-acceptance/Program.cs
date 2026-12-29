@@ -30,7 +30,6 @@ internal static class Program
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(appDir, "DrewOrbit.dll"));
         popupType = assembly.GetType("DrewOrbit.Popup", throwOnError: true)!;
         ConfigureIsolatedLocalDataRoot(assembly,local);
-        InstallVoiceFixture(local);
         string audioFile=AudioSettingsFile(assembly);
         string initialPreferenceFile = PreferenceFile();
         EnsureInside(local,audioFile,"audio settings");
@@ -127,12 +126,16 @@ internal static class Program
         Invoke(Root(first), "Voices");
         var search = Find(Root(first), "Filter available voices", ControlType.Edit);
         var picker = Find(Root(first), "Available voices", ControlType.List);
+        var initiallyAvailable=ListItems(picker);
+        if(initiallyAvailable.Length!=1 || !initiallyAvailable[0].Current.Name.Contains("Windows",StringComparison.Ordinal))
+            throw new InvalidOperationException("Uninstalled model-backed voices were exposed before Kokoro setup.");
         string original = SelectedVoice(first);
         string prefFile = PreferenceFile();
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("p018-no-match");
         DrainUiDispatcher();
         Wait(() => ListItems(picker).Length == 0);
         if (SelectedVoice(first) != original) throw new InvalidOperationException("Voice filter changed the selected voice.");
+        InstallVoiceFixture(local);
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("");
         DrainUiDispatcher();
         Wait(() => ListItems(picker).Length > 1);
