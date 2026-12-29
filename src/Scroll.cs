@@ -176,6 +176,19 @@ public static partial class Desktop
         var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
         ApplyScroll(h,point,owner,scroll,up,token,checkInput,false,false,ScrollPage(h,owner),Bounds(h));
     }
+    // A new element-only snapshot per polling iteration batches the two
+    // cross-process properties. Never reuse a snapshot across iterations.
+    // Final dispatch and settlement confirmation still use live reads.
+    static (double Position,double Size) ReadScrollSample(AutomationElement owner,ScrollPattern scroll,CacheRequest cache){
+        var snapshot=owner.GetUpdatedCache(cache);
+        var position=snapshot.GetCachedPropertyValue(ScrollPattern.VerticalScrollPercentProperty,true);
+        var size=snapshot.GetCachedPropertyValue(ScrollPattern.VerticalViewSizeProperty,true);
+        if(position is double p && size is double v)return(p,v);
+        // Some providers do not expose cached pattern properties. Read live
+        // instead; do not swallow element-unavailable or other provider errors.
+        return(scroll.Current.VerticalScrollPercent,scroll.Current.VerticalViewSize);
+    }
+
     static (double Position,double ViewSize) ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth,int page,Rectangle bounds,bool unpointed=false){
         double start=scroll.Current.VerticalScrollPercent;
         if(up?start==0:start==100)throw Error(up?"Already at the top.":"Already at the bottom.");
@@ -222,17 +235,21 @@ public static partial class Desktop
         // Chrome can report a one-pixel motion and pause during compositor animation.
         // Wait through that pause before making this a follow-up reference.
         double last=start;int stable=0;
+        var sampleCache=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.None};
+        sampleCache.Add(ScrollPattern.VerticalScrollPercentProperty);
+        sampleCache.Add(ScrollPattern.VerticalViewSizeProperty);
+        double minimum=size>0 && size<100?Math.Min(100,3*size/(100-size)):0;
         for(int n=0;n<38;n++){
             token.ThrowIfCancellationRequested();RequireFocus(h);
             check?.Invoke(true);
             // Percent can change without movement if content is added or removed.
             // Without a stable range, UIA alone cannot prove the intended move.
-            if(scroll.Current.VerticalViewSize!=size)throw Error("The scroll range changed. I couldn't verify the scroll.");
-            double after=scroll.Current.VerticalScrollPercent;
+            var sample=ReadScrollSample(owner,scroll,sampleCache);
+            if(sample.Size!=size)throw Error("The scroll range changed. I couldn't verify the scroll.");
+            double after=sample.Position;
             if(!double.IsFinite(after) || after<0 || after>100 || (up?after>start:after<start))
                 throw Error("The scroll position changed unexpectedly.");
             stable=last==after?stable+1:0;
-            double minimum=size>0 && size<100?Math.Min(100,3*size/(100-size)):0;
             bool moved=after!=start && (!wheel || after==0 || after==100 || Math.Abs(after-start)>=minimum);
             if(moved && stable>=4 && (!wheel || n>=22)){
                 RequireScrollTarget(h,point,owner,page,bounds,token);

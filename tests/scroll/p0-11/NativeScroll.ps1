@@ -16,7 +16,7 @@ function Build-Fixture([string]$variant) {
     Get-ChildItem -LiteralPath (Join-Path $root 'src') -File | Copy-Item -Destination $src
     Copy-Item "$PSScriptRoot/ScrollIntegration.cs" $src
     if ($variant -eq 'baseline') {
-        $original=git -C $root show '94fcdf2a900d9e12afd338ed826885c670f22bd2:src/Scroll.cs'
+        $original=git -C $root show '2a41392cd6448b2f24a41184361e17b13b6739ca:src/Scroll.cs'
         if ($LASTEXITCODE) {throw 'Cannot fetch verified comparison source'}
         $original | Set-Content -LiteralPath (Join-Path $src 'Scroll.cs') -Encoding utf8NoBOM
     }

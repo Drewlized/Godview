@@ -17,7 +17,8 @@ namespace DrewOrbit;
 // pixel offsets independently of UIA. No real profiles, external sites or input hooks.
 internal static class ScrollIntegration
 {
-    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C);
+    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends);
+    static long scrollEndReceivedAt;
     static volatile Sample? latest;
     static volatile bool navigate;
     static volatile string desiredLayout="page";
@@ -55,14 +56,17 @@ internal static class ScrollIntegration
     static async Task Serve(HttpListener server,string fixture){
         const string telemetry = """
 <script>
-let sending=false;
+let sending=false,ends=0;
+// scrollend is a test-only independent completion signal, not a production
+// shortcut or an instruction to trust an arbitrary website.
+document.addEventListener('scrollend',()=>ends++,true);
 async function report(){
  if(sending)return;sending=true;
  try{
   let q=new URLSearchParams({page:new URLSearchParams(location.search).get('page')||'A',
    y:Math.round(scrollY),a:Math.round(document.getElementById('a')?.scrollTop??0),
    b:Math.round(document.getElementById('b')?.scrollTop??0),
-   c:Math.round(document.getElementById('c')?.scrollTop??0),layout:document.getElementById('layout').value});
+   c:Math.round(document.getElementById('c')?.scrollTop??0),layout:document.getElementById('layout').value,ends});
   let command=await (await fetch('/state?'+q,{cache:'no-store'})).text();
   if(command==='navigate'){
    let next=new URL(location.href);next.searchParams.set('page','B');location.assign(next.href);
@@ -82,7 +86,10 @@ setInterval(report,40);report();
             string reply;
             if(path=="/state"){
                 var q=c.Request.QueryString;
-                latest=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!));
+                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!));
+                if(latest is {} previous && previous.Page==next.Page && previous.Layout==next.Layout && next.Ends>previous.Ends)
+                    Interlocked.Exchange(ref scrollEndReceivedAt,Stopwatch.GetTimestamp());
+                latest=next;
                 Interlocked.Increment(ref received);
                 reply=navigate && latest.Page=="A"?"navigate":latest.Layout!=desiredLayout?"layout:"+desiredLayout:"ok";
                 c.Response.ContentType="text/plain";
@@ -128,10 +135,12 @@ setInterval(report,40);report();
             Thread.Sleep(800);
             Console.WriteLine($"Chrome={chrome.MainModule?.FileVersionInfo.FileVersion} display={area}");
             string Run(string phrase,Action? before=null,CancellationToken token=default){
-                string parsed=Desktop.ScrollRequest(phrase)??throw new Exception("Parser rejected: "+phrase);
-                using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(15000);
-                var clock=Stopwatch.StartNew();
                 stageAt=Stopwatch.GetTimestamp();
+                string parsed=Desktop.ScrollRequest(phrase)??throw new Exception("Parser rejected: "+phrase);
+                Mark("parse");
+                using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(15000);
+                Mark("setup");
+                var clock=Stopwatch.StartNew();
                 string result=Desktop.NavigateScroll(h,parsed,timeout.Token,before);
                 Console.WriteLine($"SCROLL phrase={phrase} parsed={parsed} reply={result} ms={clock.ElapsedMilliseconds}");
                 return result;
@@ -143,6 +152,7 @@ setInterval(report,40);report();
             Require(Run("scroll down")=="Scrolled down.","Benchmark warmup failed");
             Await(s=>s.Y>0,"Benchmark warmup offset unavailable");
             var times=new double[20];
+            var completionLag=new System.Collections.Generic.List<double>();
             using var self=Process.GetCurrentProcess();
             self.Refresh();long cpuStart=self.TotalProcessorTime.Ticks, memoryStart=self.PrivateMemorySize64;
             long peakWorking=self.WorkingSet64;
@@ -154,10 +164,16 @@ setInterval(report,40);report();
                 var observed=Await(t=>t.Page=="A" && (upDirection?t.Y<old.Y:t.Y>old.Y),"Benchmark pixel movement");
                 Require(observed.A==0&&observed.B==0,"Unexpected pane movement during benchmark");
                 times[i]=clock.Elapsed.TotalMilliseconds;
+                long done=Interlocked.Read(ref scrollEndReceivedAt);
+                if(observed.Ends>old.Ends && done>0)
+                    completionLag.Add(Stopwatch.GetElapsedTime(done).TotalMilliseconds);
                 self.Refresh();peakWorking=Math.Max(peakWorking,self.WorkingSet64);
             }
             timing=false;
             PrintStages(args[3]);
+            var lags=completionLag.OrderBy(x=>x).ToArray();
+            if(lags.Length>0)Console.WriteLine($"DOM_END variant={args[3]} observed={lags.Length}/{times.Length} lag_median_ms={lags[lags.Length/2]:F1} lag_min_ms={lags[0]:F1} lag_max_ms={lags[^1]:F1} telemetry_interval_ms=40");
+            else Console.WriteLine($"DOM_END variant={args[3]} observed=0/{times.Length}; no event evidence");
             self.Refresh();Array.Sort(times);
             Console.WriteLine($"BENCH variant={args[3]} n={times.Length} median_ms={(times[9]+times[10])/2:F1} p95_ms={times[18]:F1} min_ms={times[0]:F1} max_ms={times[19]:F1} cpu_ms={TimeSpan.FromTicks(self.TotalProcessorTime.Ticks-cpuStart).TotalMilliseconds:F1} private_delta_bytes={self.PrivateMemorySize64-memoryStart} sampled_peak_working_bytes={peakWorking}");
             Require(GetCursorPos(out var benchEnd)&&benchEnd==pointer,"Benchmark physical cursor moved");
