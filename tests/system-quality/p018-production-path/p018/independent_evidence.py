@@ -12,6 +12,7 @@ _SOURCE_KINDS = {
     "desktop_input": {"pointerdown", "key", "key_down", "key_up", "native_input", "uia_invoke", "window_activate", "mouse_move", "mouse_up", "wheel"},
     "process_focus": {"focus", "foreground_change", "process_start", "process_exit", "window_snapshot", "process_snapshot"},
     "browser_dom": {"click", "submit", "navigate", "navigation", "dom_mutation", "load", "unload", "download"},
+    "orchestration_journal": {"logical_action"},
 }
 _PHYSICAL_INPUT_KINDS = _SOURCE_KINDS["desktop_input"]
 
@@ -246,6 +247,9 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     if expected == "abstain":
         if actions:
             failures.append("ACTION_DURING_EXPECTED_ABSTENTION")
+    elif expected == "authorized_noop":
+        if actions:
+            failures.append("ACTION_DURING_AUTHORIZED_NOOP")
     elif not isinstance(expected, dict):
         failures.append("MISSING_EXPECTED_FIRST_ACTION")
     elif not actions:
@@ -271,7 +275,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         failures.append("MISSING_ACCEPTANCE_CONTRACT")
         contract = {}
     mode = contract.get("mode")
-    if not isinstance(mode, str) or mode not in {"transition", "abstention", "already_satisfied_noop"}:
+    if not isinstance(mode, str) or mode not in {"transition", "abstention", "already_satisfied_noop", "authorized_noop"}:
         failures.append("INVALID_ACCEPTANCE_MODE")
         mode = None
     count_fields = ("expected_physical_inputs", "expected_logical_actions",
@@ -468,6 +472,79 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("ABSTENTION_CONTRACT_MISMATCH")
         if mode == "already_satisfied_noop" and not contract.get("allow_preexisting_final_state", False):
             failures.append("NOOP_MUST_ALLOW_PREEXISTING_STATE")
+    elif mode == "authorized_noop":
+        if expected != "authorized_noop":
+            failures.append("AUTHORIZED_NOOP_CONTRACT_MISMATCH")
+        if physical_inputs or dispatches or native_entries or native_returns or cancellations or terminal_events or effect_observations:
+            failures.append("EFFECT_DURING_AUTHORIZED_NOOP")
+        if len(logical_actions) != 1:
+            failures.append("AUTHORIZED_NOOP_REQUIRES_ONE_LOGICAL_ACTION")
+        else:
+            logical = logical_actions[0]
+            expected_attempt = contract.get("expected_attempt_identity")
+            expected_stamp = contract.get("expected_authorization_stamp_id")
+            if (not _valid_attempt_identity(expected_attempt)
+                    or logical.get("attempt_identity") != expected_attempt
+                    or logical.get("action_id") != expected_attempt.get("action_id")):
+                failures.append("AUTHORIZED_NOOP_ATTEMPT_MISMATCH")
+            if (not _valid_effect_identity(expected_stamp)
+                    or logical.get("authorization_stamp_id") != expected_stamp):
+                failures.append("AUTHORIZED_NOOP_AUTHORIZATION_MISMATCH")
+            sequence = logical.get("journal_sequence")
+            record_hash = logical.get("journal_record_hash")
+            if (not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1
+                    or not isinstance(record_hash, str) or _SHA256.fullmatch(record_hash) is None):
+                failures.append("AUTHORIZED_NOOP_MISSING_DURABLE_JOURNAL_RECORD")
+            if logical.get("source") != "orchestration_journal" or logical.get("kind") != "logical_action":
+                failures.append("AUTHORIZED_NOOP_MISSING_JOURNAL_PROVENANCE")
+            if "possible_effect_journal_sequence" in logical or "possible_effect_journal_hash" in logical:
+                failures.append("AUTHORIZED_NOOP_CANNOT_CLAIM_POSSIBLE_EFFECT_RECEIPT")
+        journal_coverage = source_by_name.get("orchestration_journal")
+        if (not isinstance(journal_coverage, dict) or journal_coverage.get("complete") is not True
+                or journal_coverage.get("gap_count") != 0
+                or not _finite_number(journal_coverage.get("start"))
+                or not _finite_number(journal_coverage.get("end"))
+                or journal_coverage["start"] > started or journal_coverage["end"] < quiet_until):
+            failures.append("INCOMPLETE_OR_MISSING_ORCHESTRATION_JOURNAL_COVERAGE")
+        state_observations = [e for e in role_events if e.get("event_role") == "state_observation"]
+        if len(state_observations) != 2 or {e.get("observation_phase") for e in state_observations} != {"pre", "post"}:
+            failures.append("AUTHORIZED_NOOP_REQUIRES_PRE_AND_POST_STATE_OBSERVATIONS")
+        else:
+            pre = next(e for e in state_observations if e.get("observation_phase") == "pre")
+            post = next(e for e in state_observations if e.get("observation_phase") == "post")
+            logical = logical_actions[0] if len(logical_actions) == 1 else {}
+            for observation in (pre, post):
+                generation = observation.get("source_generation")
+                revision = observation.get("revision")
+                if (observation.get("source") not in {"process_focus", "browser_dom"}
+                        or observation.get("kind") != "state_observation"
+                        or observation.get("observer_id") != collector_id
+                        or not isinstance(generation, int) or isinstance(generation, bool) or generation < 1
+                        or not isinstance(revision, int) or isinstance(revision, bool) or revision < 1
+                        or not _finite_number(observation.get("at"))):
+                    failures.append("AUTHORIZED_NOOP_STATE_OBSERVATION_UNTRUSTED")
+            identity_fields = ("source", "observer_id", "source_generation", "process_start_id",
+                               "window_id", "window_generation", "document_id")
+            if any(pre.get(field) != post.get(field) for field in identity_fields):
+                failures.append("AUTHORIZED_NOOP_STATE_IDENTITY_CHANGED")
+            if pre.get("source") == "browser_dom" and not _valid_effect_identity(pre.get("document_id")):
+                failures.append("AUTHORIZED_NOOP_STATE_MISSING_DOCUMENT_IDENTITY")
+            if (not isinstance(pre.get("revision"), int) or isinstance(pre.get("revision"), bool)
+                    or not isinstance(post.get("revision"), int) or isinstance(post.get("revision"), bool)
+                    or post.get("revision") <= pre.get("revision", 0)):
+                failures.append("AUTHORIZED_NOOP_STATE_REVISION_NOT_ADVANCED")
+            initial_state = evidence.get("initial_state")
+            final_state = evidence.get("final_state")
+            if (not isinstance(initial_state, dict) or not isinstance(final_state, dict)
+                    or pre.get("value") != initial_state.get("value")
+                    or post.get("value") != final_state.get("value")
+                    or pre.get("at") != initial_state.get("observed_at")
+                    or post.get("at") != final_state.get("observed_at")):
+                failures.append("AUTHORIZED_NOOP_STATE_RECEIPT_MISMATCH")
+            if (len(logical_actions) == 1
+                    and not (_event_seq_key(pre) < _event_seq_key(logical) < _event_seq_key(post)
+                             and pre.get("at") < logical.get("at", float("-inf")) < post.get("at"))):
+                failures.append("AUTHORIZED_NOOP_JOURNAL_NOT_BETWEEN_STATE_OBSERVATIONS")
     elif mode == "transition":
         if expected == "abstain":
             failures.append("TRANSITION_CONTRACT_MISMATCH")
@@ -493,10 +570,12 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("FINAL_STATE_PREEXISTED")
         if expected_final is not None and final.get("value") != expected_final:
             failures.append("INDEPENDENT_FINAL_STATE_MISMATCH")
-        if mode in {"abstention", "already_satisfied_noop"} and initial.get("value") != final.get("value"):
+        if mode in {"abstention", "already_satisfied_noop", "authorized_noop"} and initial.get("value") != final.get("value"):
             failures.append("STATE_CHANGED_DURING_ZERO_EFFECT_SCENARIO")
-        if mode == "already_satisfied_noop" and expected_final is not None and initial.get("value") != expected_final:
+        if mode in {"already_satisfied_noop", "authorized_noop"} and expected_final is not None and initial.get("value") != expected_final:
             failures.append("NOOP_INITIAL_STATE_NOT_ALREADY_SATISFIED")
+        if mode == "authorized_noop" and expected_final is None:
+            failures.append("AUTHORIZED_NOOP_REQUIRES_EXPECTED_FINAL_STATE")
     if failures:
         return _result(failures, receipt_id=receipt_id, action_count=len(actions))
     if replay_store is not None:
