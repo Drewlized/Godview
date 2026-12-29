@@ -136,16 +136,32 @@ Parallel.For(0, 2048, i =>
         });
         if (winners != 1 || winner.IsCancellationRequested) { Interlocked.Increment(ref stressFailures); return; }
         using var startRace = new ManualResetEventSlim(false);
-        bool completed = false, cancelled = false;
+        int mutationKind = i % 3;
+        bool completed = false, mutated = false;
         Task completion = Task.Run(() => { startRace.Wait(); completed = (bool)Call(candidate, "Complete", Result("action", v, "race-" + i)); });
-        Task cancellation = Task.Run(() => { startRace.Wait(); cancelled = (bool)Call(candidate, "Cancel", "generated race"); });
+        Task mutation = Task.Run(() =>
+        {
+            startRace.Wait();
+            mutated = mutationKind switch
+            {
+                0 => (bool)Call(candidate, "Cancel", "generated race"),
+                1 => (bool)Call(candidate, "Revise", "generated correction"),
+                _ => (bool)Call(candidate, "YieldToUser", "generated manual takeover")
+            };
+        });
         startRace.Set();
-        Task.WaitAll(completion, cancellation);
+        Task.WaitAll(completion, mutation);
         string state = Prop(candidate, "Status")!.ToString()!;
         int receiptCount = ((IEnumerable)Call(candidate, "Receipts")).Cast<object>().Count();
-        if (completed == cancelled ||
-            (completed && (state != "Completed" || receiptCount != 1)) ||
-            (cancelled && (state != "Cancelled" || receiptCount != 0)))
+        bool tokenCancelled = winner.IsCancellationRequested;
+        bool mutationStateMatches = mutationKind switch
+        {
+            0 => state == "Cancelled",
+            1 => state == "Active",
+            _ => state == "Paused"
+        };
+        if ((completed && (mutated || state != "Completed" || receiptCount != 1 || tokenCancelled)) ||
+            (!completed && (!mutated || !mutationStateMatches || receiptCount != 0 || !tokenCancelled)))
             Interlocked.Increment(ref stressFailures);
     }
     catch { Interlocked.Increment(ref stressFailures); }
