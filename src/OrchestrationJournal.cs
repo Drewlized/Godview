@@ -76,15 +76,15 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
-    internal string? VerifiedEvidenceDigest(string taskId, long planVersion, string actionId, string idempotencyKey)
+    internal OrchestrationJournalEntry? VerifiedCheckpoint(string taskId, string actionId, string idempotencyKey)
     {
         lock (gate)
         {
             ThrowIfDisposed();
             if (latest.TryGetValue(idempotencyKey, out var entry) &&
                 entry.Phase == "verified" && entry.TaskId == taskId &&
-                entry.PlanVersion == planVersion && entry.ActionId == actionId)
-                return entry.EvidenceSha256;
+                entry.ActionId == actionId)
+                return entry;
             return null;
         }
     }
