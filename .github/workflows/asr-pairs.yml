@@ -12,6 +12,11 @@ jobs:
         with:
           ref: 1bf484d607298e6217b003ef769e648812788ebc
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - run: PYTHONPATH=tests/p0-02 python3 candidate/tests/asr-pairs/test_pairs.py
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
@@ -48,7 +53,7 @@ jobs:
           foreach ($id in 'tiny.en','parakeet') {
             $row = Get-Content recovery/src/speech-models.txt | Where-Object { ($_ -split ' ')[2] -eq $id }
             $hash,$size,$key,$file,$url = $row -split ' '
-            curl.exe --fail --location --retry 3 $url -o $file
+            curl.exe --silent --show-error --fail --location --retry 3 $url -o $file
             if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne $hash) { throw $id }
             if ($id -eq 'parakeet') {
               mkdir parakeet

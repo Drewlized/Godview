@@ -52,4 +52,4 @@ class Probe {
         }
     }
 }
-""")
+""", encoding="utf-8")
