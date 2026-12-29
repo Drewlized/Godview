@@ -217,7 +217,8 @@ internal sealed class ConversationOrchestrator
                 return false;
             if (receipts.Values.Any(r => r.IdempotencyKey == actions[actionId].IdempotencyKey))
                 return false;
-            if (journal != null && !journal.TryBegin(TaskId, PlanVersion, actionId, actions[actionId].IdempotencyKey))
+            if (journal != null && !journal.TryBegin(TaskId, PlanVersion, actionId,
+                actions[actionId].IdempotencyKey, SpecDigest(actions[actionId])))
                 return false;
             string? attemptId = journal == null
                 ? Guid.NewGuid().ToString("N")
