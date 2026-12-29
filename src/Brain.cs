@@ -332,6 +332,8 @@ internal sealed class Brain : IDisposable
         }finally{if(adaptive)switching.Release();}
     }
 
+    internal static Task AwaitStartup(Task startup,CancellationToken token)=>startup.WaitAsync(token);
+
     internal static object BuildUserMessage(string prompt,string preferences,string? picture){
         object content=preferences.Length==0?prompt:
             $"Default style for this turn: {preferences}. An explicit preference in the current request takes priority. Earlier one-turn overrides have expired.\nCurrent request: {prompt}";
@@ -351,7 +353,7 @@ internal sealed class Brain : IDisposable
         if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
             throw new IOException("Use a local model or enable vision and desktop context for this provider.");
-        if(!send)await Ensure(wanted).WaitAsync(token);
+        if(!send)await AwaitStartup(Ensure(wanted),token);
         token.ThrowIfCancellationRequested();
         string identity=send?remote!.Model:ModelSafety.IsQwen4(wanted)?"Qwen4-35B-A3B":wanted=="27B"?"Qwen3.8-27B":$"Qwen3-VL-{wanted}";
         string userWords=planner==null && !localFrame?UserWords(prompt,picture!=null):prompt;

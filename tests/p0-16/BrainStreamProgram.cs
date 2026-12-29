@@ -15,6 +15,18 @@ void SameUserMessage(string prompt,string preferences,string? picture,string nam
     object expected=new{role="user",content};
     Check(JsonSerializer.SerializeToUtf8Bytes(actual).SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(expected)),name);
 }
+var startup=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+using(var abandonedWait=new CancellationTokenSource()){
+    var canceledStartupWait=Brain.AwaitStartup(startup.Task,abandonedWait.Token);
+    var sharedStartupWait=Brain.AwaitStartup(startup.Task,default);
+    abandonedWait.Cancel();bool canceled=false;try{await canceledStartupWait;}catch(OperationCanceledException){canceled=true;}
+    startup.SetResult();await sharedStartupWait;
+    Check(canceled&&sharedStartupWait.IsCompletedSuccessfully,"canceling one startup waiter preserves shared initialization for another request");
+}
+var failedStartup=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var failedStartupWait=Brain.AwaitStartup(failedStartup.Task,default);failedStartup.SetException(new IOException("synthetic startup failure"));
+bool startupFailurePropagated=false;try{await failedStartupWait;}catch(IOException){startupFailurePropagated=true;}
+Check(startupFailurePropagated,"shared startup failures propagate to waiting requests");
 SameUserMessage("check this","",null,"plain text user-message serialization stays byte-identical");
 SameUserMessage("check this","briefly","", "style preference and empty-image serialization stays byte-identical");
 SameUserMessage("describe","briefly",new string('A',1_398_104),"large image data-URI serialization stays byte-identical");
