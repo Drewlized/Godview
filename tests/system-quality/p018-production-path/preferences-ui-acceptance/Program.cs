@@ -53,7 +53,7 @@ internal static class Program
             Console.Error.WriteLine("P018_UI FAIL " + failure);
             return 1;
         }
-        Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, voice filter, voice selection persistence, locked-save recovery, close guard and audio endpoint selectors; capture and synthesis deliberately not started.");
+        Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, general checkbox recovery, voice filter, voice selection persistence, locked-save recovery, close guard and audio endpoint selectors; capture and synthesis deliberately not started.");
         return 0;
     }
 
@@ -154,7 +154,26 @@ internal static class Program
             throw new InvalidOperationException("Microphone level-check control is missing.");
         Invoke(audio, "Cancel");
         ui.Invoke(() => second.Close());
-        Console.WriteLine($"P018_UI detail voice='{pendingChoice}' microphone_selector='{mic}' speaker_selector='{speakers}' capture_started=false synthesis_started=false");
+
+        File.WriteAllText(prefFile, "{ deliberately malformed preferences");
+        Window third = ui.Invoke(CreatePopup);
+        var thirdRoot = Root(third);
+        Invoke(thirdRoot, "Open settings, models and voices");
+        Wait(() => OptionsVisible(third));
+        var follow = Find(thirdRoot, "Live voice and all displays", ControlType.CheckBox);
+        ((TogglePattern)follow.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        Invoke(thirdRoot, "Done");
+        Wait(() => !OptionsVisible(third));
+        using (var recovered = JsonDocument.Parse(File.ReadAllText(prefFile)))
+        {
+            if (recovered.RootElement.GetProperty("FollowUp").GetBoolean())
+                throw new InvalidOperationException("A general settings checkbox edit was not persisted during malformed-settings recovery.");
+        }
+        var allRecoveryBackups = Directory.GetFiles(Path.GetDirectoryName(prefFile)!, Path.GetFileName(prefFile) + ".corrupt-*.bak");
+        if (allRecoveryBackups.Length != 2 || allRecoveryBackups.Any(path => File.ReadAllText(path) != "{ deliberately malformed preferences"))
+            throw new InvalidOperationException("General settings recovery did not preserve the exact corrupt original.");
+        ui.Invoke(() => third.Close());
+        Console.WriteLine($"P018_UI detail voice='{pendingChoice}' microphone_selector='{mic}' speaker_selector='{speakers}' corrupt_recovery_backups={allRecoveryBackups.Length} capture_started=false synthesis_started=false");
     }
 
     static AutomationElement Root(Window window)
