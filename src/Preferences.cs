@@ -11,6 +11,7 @@ namespace DrewOrbit;
 public partial class Popup
 {
     internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null);
+    private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
     bool savedVoiceUnavailable;
@@ -64,21 +65,24 @@ public partial class Popup
         string fullPath=Path.GetFullPath(path);
         string directory=Path.GetDirectoryName(fullPath)??throw new IOException("Preference directory is unavailable.");
         Directory.CreateDirectory(directory);
-        string temporary=Path.Combine(directory,$".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
-        try
+        lock(PreferenceWriteGate)
         {
-            byte[] bytes=new System.Text.UTF8Encoding(false).GetBytes(json);
-            using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough))
+            string temporary=Path.Combine(directory,$".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+            try
             {
-                stream.Write(bytes,0,bytes.Length);
-                stream.Flush(true);
+                byte[] bytes=new System.Text.UTF8Encoding(false).GetBytes(json);
+                using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough))
+                {
+                    stream.Write(bytes,0,bytes.Length);
+                    stream.Flush(true);
+                }
+                // Same-directory replacement is atomic on supported local Windows filesystems.
+                File.Move(temporary,fullPath,true);
             }
-            // Temp and destination share a directory/volume: replace is atomic on local Windows filesystems.
-            File.Move(temporary,fullPath,true);
-        }
-        finally
-        {
-            try{if(File.Exists(temporary))File.Delete(temporary);}catch{}
+            finally
+            {
+                try{if(File.Exists(temporary))File.Delete(temporary);}catch{}
+            }
         }
     }
 
@@ -114,7 +118,10 @@ public partial class Popup
     void CloseOptions()
     {
         if(Options.Visibility!=Visibility.Visible)return;
-        LeaveProvider();StopSample();Save();Topmost=Pin.IsChecked==true;SoundIcon();
+        LeaveProvider();StopSample();
+        // Keep the settings page open when durable save fails so the error remains visible.
+        if(loaded && !check && !fieldMode && !Save())return;
+        Topmost=Pin.IsChecked==true;SoundIcon();
         Options.Visibility=Visibility.Collapsed;MainPane.Visibility=Controls.Visibility=Visibility.Visible;
     }
     void Switch(int page)
