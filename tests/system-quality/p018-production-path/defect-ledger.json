@@ -431,12 +431,15 @@
       "independent_evidence": [
         "Verifier change 567d9fbc1ff070fdde0b93c97ad4010df9ef066c",
         "Scenario contracts 00b11d771f27578f394e8e78181a34ef071ca185",
-        "Regression tests in 80efdabb9e80d6c04fdd8c9c40baf40f633e044c and af1c1f44c8be94129ccb82cde81718166c6a6827"
+        "Regression tests in 80efdabb9e80d6c04fdd8c9c40baf40f633e044c and af1c1f44c8be94129ccb82cde81718166c6a6827",
+        "Action-ID linkage and cardinality hardening commit a16c33777ec1e5708fe6de7cf6a465f088800730",
+        "Malformed action-attribution regression 2fc969857470bf287cdf0f380b2e69adbe4dcb1d",
+        "Final duplicate-effect fixture correction 18fec2e1b74bb1c32601113c8ebe4b2a4e264141"
       ],
       "severity": "P0 acceptance correctness",
       "responsible_worker": "W04",
       "proposed_correction": "Explicit role-tagged physical inputs, logical actions, dispatch attempts and independently observed external effects; scenario-specific cardinality and semantic effect identity contracts.",
-      "retest_status": "Implemented on W04 branch; CI retest required.",
+      "retest_status": "Semantic counts, expected effect identity and action-ID linkage implemented; latest CI #111 pending with no job results yet.",
       "performance_impact": "Not measured; verifier-only processing.",
       "remaining_dependencies": [
         "Independent native collector must emit authenticated role-tagged evidence",
@@ -456,12 +459,15 @@
       "observed_behavior": "The earlier FINAL_STATE_PREEXISTED check was applied to any scenario with expected_final_state, including intentional no-op states.",
       "independent_evidence": [
         "Verifier change 567d9fbc1ff070fdde0b93c97ad4010df9ef066c",
-        "No-op regression test in f84d52d20ebe573ca38e47f1c0a8535669464fbe"
+        "No-op regression test in f84d52d20ebe573ca38e47f1c0a8535669464fbe",
+        "No-op pre-existing state test in f84d52d20ebe573ca38e47f1c0a8535669464fbe",
+        "Malformed mode hardening 298118797ad99c77c86552ef6e1a07cb87dbf397",
+        "Latest 44 independent evidence contract tests in 18fec2e1b74bb1c32601113c8ebe4b2a4e264141"
       ],
       "severity": "P0 acceptance correctness",
       "responsible_worker": "W04",
       "proposed_correction": "Apply FINAL_STATE_PREEXISTED only to transition-required scenarios; model abstention and already-satisfied no-op as explicit zero-effect acceptance modes.",
-      "retest_status": "Implemented on W04 branch; CI retest required.",
+      "retest_status": "Explicit zero-effect abstention/no-op modes implemented; latest CI #111 pending with no job results yet.",
       "performance_impact": "Not measured; verifier-only processing.",
       "remaining_dependencies": [
         "Current-head CI validation",
