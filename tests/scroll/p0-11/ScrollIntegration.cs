@@ -66,8 +66,8 @@ internal static class ScrollIntegration
     internal static void Mark(string name){
         if(allocationStagesActive)AllocationMark(name);
         if(Volatile.Read(ref activeTrace) is {} trace){
-            if(name=="pre_dispatch")Interlocked.Exchange(ref trace.DispatchBegin,Stopwatch.GetTimestamp());
-            if(name=="dispatch")Interlocked.Exchange(ref trace.Dispatch,Stopwatch.GetTimestamp());
+            if(name=="pre_dispatch")Interlocked.Exchange(ref trace.PreDispatchStage,Stopwatch.GetTimestamp());
+            if(name=="dispatch")Interlocked.Exchange(ref trace.PostDispatchStage,Stopwatch.GetTimestamp());
         }
         if(!timing)return;
         if(name=="dispatch"){waitMs=0;waitCount=0;}
@@ -76,6 +76,14 @@ internal static class ScrollIntegration
         if(!stageSamples.TryGetValue(name,out var samples))stageSamples[name]=samples=new();
         samples.Add(Stopwatch.GetElapsedTime(stageAt,now).TotalMilliseconds);
         stageAt=now;
+    }
+    internal static void NativeEntered(){
+        if(Volatile.Read(ref activeTrace) is {} trace)
+            Interlocked.Exchange(ref trace.DispatchBegin,Stopwatch.GetTimestamp());
+    }
+    internal static void NativeReturned(){
+        if(Volatile.Read(ref activeTrace) is {} trace)
+            Interlocked.Exchange(ref trace.Dispatch,Stopwatch.GetTimestamp());
     }
     static EventObservation? activeTrace;
     static int requestedTraceId; // accessed only through Volatile.Read/Write
@@ -121,7 +129,7 @@ internal static class ScrollIntegration
         internal int EventWakeups;
         internal long ShadowProposal;
         internal readonly long Started=Stopwatch.GetTimestamp();
-        internal long FirstEvent,FirstPoll,Dispatch,DispatchBegin,RequestEntry,MethodEntry,MethodReturn;
+        internal long FirstEvent,FirstPoll,Dispatch,DispatchBegin,PreDispatchStage,PostDispatchStage,RequestEntry,MethodEntry,MethodReturn;
         internal int Events,PollCount,DomCount,Id,Direction;
         internal readonly System.Collections.Concurrent.ConcurrentQueue<DomObservation> Dom=new();
         internal readonly System.Collections.Concurrent.ConcurrentQueue<TracePoll> Polls=new();
@@ -215,7 +223,9 @@ internal static class ScrollIntegration
                     Volatile.Write(ref livePair,new LiveScrollPair(value,range));
                     var observation=Volatile.Read(ref active);
                     lastPoll=Stopwatch.GetTimestamp();
-                    if(observation!=null){
+                    // Never assign a read begun under a prior observation to
+                        // a newer command. Notifications remain wake hints only.
+                    if(observation!=null&&ReferenceEquals(current,observation)){
                         long tick=lastPoll;
                         if(woke&&ReferenceEquals(current,observation))Interlocked.Increment(ref observation.EventWakeups);
                         if(double.IsFinite(value)&&value!=observation.Initial)Interlocked.CompareExchange(ref observation.FirstPoll,tick,0);
@@ -292,7 +302,9 @@ internal static class ScrollIntegration
                 string Delay(long tick)=>tick>0&&tick<=returned?Stopwatch.GetElapsedTime(observation.Started,tick).TotalMilliseconds.ToString("F1"):"missing";
                 Console.WriteLine($"EVENT_SAMPLE variant={variant} i={i+1} dom_delta={seen.A-old.A} first_event_ms={Delay(firstEvent)} first_poll_ms={Delay(firstPoll)} events={Volatile.Read(ref observation.Events)} return_ms={Stopwatch.GetElapsedTime(observation.Started,returned).TotalMilliseconds:F1}");
                 long dispatch=Interlocked.Read(ref observation.Dispatch);
-                Require(dispatch>0&&observation.DispatchBegin>0&&observation.MethodEntry>0&&observation.RequestEntry>0,"Missing calibration timing mark");
+                Require(dispatch>0&&observation.DispatchBegin>0&&observation.MethodEntry>0&&observation.RequestEntry>0&&
+                    observation.PreDispatchStage<=observation.DispatchBegin&&observation.DispatchBegin<=dispatch&&
+                    dispatch<=observation.PostDispatchStage&&observation.PostDispatchStage<=returned,"Missing or misordered calibration timing mark");
                 double Relative(long tick)=>(tick-dispatch)*1000.0/Stopwatch.Frequency;
                 double? Optional(long tick)=>tick>0?Relative(tick):null;
                 var dom=observation.Dom.ToArray().Where(d=>d.Receipt<=observationEnd&&d.Id==traceId&&d.Origin==ack.Origin).OrderBy(d=>d.Receipt).ToArray();
@@ -309,6 +321,8 @@ internal static class ScrollIntegration
                     shadowProposal=Optional(Interlocked.Read(ref observation.ShadowProposal)),
                     requestEntry=Relative(observation.RequestEntry),methodEntry=Relative(observation.MethodEntry),
                     dispatchBegin=Relative(observation.DispatchBegin),dispatchEnd=0,
+                    dispatchTiming="external-call",preDispatchStage=Relative(observation.PreDispatchStage),
+                    postDispatchStage=Relative(observation.PostDispatchStage),
                     firstIndependentMovement=movement==null?null:(double?)Relative(movement.Receipt),
                     firstUiaNotification=Optional(firstEvent),firstUiaPoll=Optional(firstPoll),
                     returned=Relative(returned),verificationComplete=Relative(verified),observationEnd=Relative(observationEnd),

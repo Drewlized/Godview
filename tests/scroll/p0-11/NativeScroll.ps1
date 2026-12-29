@@ -51,6 +51,34 @@ function Build-Fixture([string]$variant) {
     if($applyStart -lt 0){throw 'ApplyScroll seam changed'}
     $prefix=$code.Substring(0,$applyStart)
     $suffix=$code.Substring($applyStart)
+    # Separate actual external-call entry/return from the older stage
+    # marker, which also includes argument setup and the post-call guard.
+    $wheelSeam='(?m)^([ \t]*)if\((ButtonMessage\([^\r\n]+\))==0\)'
+    $percentSeam='(?m)^([ \t]*)(scroll\.SetScrollPercent\([^\r\n]+\);)'
+    $scrollSeam='(?m)^([ \t]*)(\}else )?(scroll\.Scroll\([^;]+\);)'
+    foreach($seam in @($wheelSeam,$percentSeam,$scrollSeam)){
+        if(([regex]::Matches($suffix,$seam)).Count -ne 1){throw "Native boundary timing seam changed: $seam"}
+    }
+    $suffix=[regex]::Replace($suffix,$wheelSeam,{
+        param($m)
+        $i=$m.Groups[1].Value
+        $nl=[Environment]::NewLine
+        return $i+'ScrollIntegration.NativeEntered();'+$nl+$i+'var p011Ack='+$m.Groups[2].Value+';'+$nl+$i+'ScrollIntegration.NativeReturned();'+$nl+$i+'if(p011Ack==0)'
+    })
+    $suffix=[regex]::Replace($suffix,$percentSeam,{
+        param($m)
+        $i=$m.Groups[1].Value
+        $nl=[Environment]::NewLine
+        return $i+'ScrollIntegration.NativeEntered();'+$nl+$i+$m.Groups[2].Value+$nl+$i+'ScrollIntegration.NativeReturned();'
+    })
+    $suffix=[regex]::Replace($suffix,$scrollSeam,{
+        param($m)
+        $i=$m.Groups[1].Value
+        $nl=[Environment]::NewLine
+        $body=$i+'ScrollIntegration.NativeEntered();'+$nl+$i+$m.Groups[3].Value+$nl+$i+'ScrollIntegration.NativeReturned();'
+        if($m.Groups[2].Success){return $i+'}else{'+$nl+$body+$nl+$i+'}'}
+        return $body
+    })
     $wait='token.WaitHandle.WaitOne(30);'
     if(([regex]::Matches($suffix,[regex]::Escape($wait))).Count -ne 1){throw 'ApplyScroll wait seam changed'}
     $code=$prefix+$suffix.Replace($wait,'ScrollIntegration.WaitSample(token);')
