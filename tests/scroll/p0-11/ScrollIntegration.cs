@@ -17,9 +17,10 @@ namespace DrewOrbit;
 // pixel offsets independently of UIA. No real profiles, external sites or input hooks.
 internal static class ScrollIntegration
 {
-    sealed record Sample(string Page, int Y, int A, int B);
+    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C);
     static volatile Sample? latest;
     static volatile bool navigate;
+    static volatile string desiredLayout="page";
     static int received;
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);
     [DllImport("user32.dll",SetLastError=true)]
@@ -40,9 +41,14 @@ async function report(){
  try{
   let q=new URLSearchParams({page:new URLSearchParams(location.search).get('page')||'A',
    y:Math.round(scrollY),a:Math.round(document.getElementById('a')?.scrollTop??0),
-   b:Math.round(document.getElementById('b')?.scrollTop??0)});
-  if(await (await fetch('/state?'+q,{cache:'no-store'})).text()==='navigate'){
+   b:Math.round(document.getElementById('b')?.scrollTop??0),
+   c:Math.round(document.getElementById('c')?.scrollTop??0),layout:document.getElementById('layout').value});
+  let command=await (await fetch('/state?'+q,{cache:'no-store'})).text();
+  if(command==='navigate'){
    let next=new URL(location.href);next.searchParams.set('page','B');location.assign(next.href);
+  }else if(command.startsWith('layout:')){
+   let next=new URL(location.href);next.searchParams.set('layout',command.slice(7));
+   next.searchParams.set('page','C');location.assign(next.href);
   }
  }finally{sending=false;}
 }
@@ -56,9 +62,9 @@ setInterval(report,40);report();
             string reply;
             if(path=="/state"){
                 var q=c.Request.QueryString;
-                latest=new Sample(q["page"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!));
+                latest=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!));
                 Interlocked.Increment(ref received);
-                reply=navigate && latest.Page=="A"?"navigate":"ok";
+                reply=navigate && latest.Page=="A"?"navigate":latest.Layout!=desiredLayout?"layout:"+desiredLayout:"ok";
                 c.Response.ContentType="text/plain";
             }else{
                 reply=fixture+telemetry;
@@ -74,7 +80,8 @@ setInterval(report,40);report();
 
     [STAThread]
     public static int Main(string[] args){
-        if(args.Length!=3)throw new ArgumentException("Chrome, temporary user, fixture file required");
+        if(args.Length!=4 || args[3] is not ("baseline" or "candidate"))throw new ArgumentException("Chrome, temporary user, fixture file, variant required");
+        bool baseline=args[3]=="baseline";
         string password=Console.ReadLine()??throw new Exception("Missing temporary account input");
         using var port=new TcpListener(IPAddress.Loopback,0);port.Start();
         string root="http://127.0.0.1:"+((IPEndPoint)port.LocalEndpoint).Port+"/";port.Stop();
@@ -109,6 +116,29 @@ setInterval(report,40);report();
                 return result;
             }
             Require(GetCursorPos(out var pointer),"Cannot sample physical pointer");
+            // Warm the same production path before the timed block. Twenty alternating
+            // moves keep the page away from its boundaries and exercise immediate turns.
+            Require(Run("scroll down")=="Scrolled down.","Benchmark warmup failed");
+            Await(s=>s.Y>0,"Benchmark warmup offset unavailable");
+            var times=new double[20];
+            using var self=Process.GetCurrentProcess();
+            self.Refresh();long cpuStart=self.TotalProcessorTime.Ticks, memoryStart=self.PrivateMemorySize64;
+            long peakWorking=self.WorkingSet64;
+            for(int i=0;i<times.Length;i++){
+                var old=latest!;
+                bool upDirection=i%2==0;
+                var clock=Stopwatch.StartNew();
+                Require(Run(upDirection?"scroll up":"scroll down")==(upDirection?"Scrolled up.":"Scrolled down."),"Benchmark reply");
+                var observed=Await(t=>t.Page=="A" && (upDirection?t.Y<old.Y:t.Y>old.Y),"Benchmark pixel movement");
+                Require(observed.A==0&&observed.B==0,"Unexpected pane movement during benchmark");
+                times[i]=clock.Elapsed.TotalMilliseconds;
+                self.Refresh();peakWorking=Math.Max(peakWorking,self.WorkingSet64);
+            }
+            self.Refresh();Array.Sort(times);
+            Console.WriteLine($"BENCH variant={args[3]} n={times.Length} median_ms={(times[9]+times[10])/2:F1} p95_ms={times[18]:F1} min_ms={times[0]:F1} max_ms={times[19]:F1} cpu_ms={TimeSpan.FromTicks(self.TotalProcessorTime.Ticks-cpuStart).TotalMilliseconds:F1} private_delta_bytes={self.PrivateMemorySize64-memoryStart} sampled_peak_working_bytes={peakWorking}");
+            Require(GetCursorPos(out var benchEnd)&&benchEnd==pointer,"Benchmark physical cursor moved");
+            Require(Run("scroll up")=="Scrolled up.","Reset to top failed");
+            Await(t=>t.Y==0,"Benchmark reset did not reach top");
             Require(Run("scroll down")=="Scrolled down.","Down not verified");
             var down=Await(s=>s.Y>0,"No real downward movement");
             Require(Run("keep scrolling")=="Scrolled down.","Continuation not verified");
@@ -117,6 +147,30 @@ setInterval(report,40);report();
             var up=Await(s=>s.Y<repeat.Y,"No real upward movement");
             Require(GetCursorPos(out var end)&&pointer==end,"Physical cursor moved");
             Console.WriteLine($"PASS production page down={down.Y} repeat={repeat.Y} up={up.Y} cursor_unchanged=True");
+
+            // This defect is deterministic: a cancelled-at-entry call used to return
+            // before consuming the previous continuation. Run both versions on the
+            // exact same disposable fixture, preserving original assertions below.
+            using(var alreadyStopped=new CancellationTokenSource()){
+                alreadyStopped.Cancel();
+                bool cancelled=false;
+                try{Run("scroll down",token:alreadyStopped.Token);}
+                catch(OperationCanceledException){cancelled=true;}
+                Require(cancelled,"Pre-cancelled call was not cancelled");
+                bool staleAccepted=false;
+                try{staleAccepted=Run("keep scrolling")=="Scrolled up.";}
+                catch(InvalidOperationException e){Require(e.Message.Contains("context changed"),"Unexpected repeat refusal: "+e.Message);}
+                if(baseline){
+                    Require(staleAccepted,"Expected baseline stale continuation was not reproduced");
+                    Await(t=>t.Y<up.Y,"Baseline stale repeat did not move");
+                    Console.WriteLine("REPRODUCED baseline pre-cancelled request retained stale continuation");
+                    return 0;
+                }
+                Require(!staleAccepted,"Pre-cancelled request retained stale continuation");
+                Thread.Sleep(350);
+                Require(latest?.Y==up.Y,"Pre-cancelled request moved document");
+                Console.WriteLine("PASS pre-cancelled request invalidates continuation and leaves pixels unchanged");
+            }
 
             using(var stop=new CancellationTokenSource()){
                 int calls=0;bool cancelled=false;
@@ -146,6 +200,25 @@ setInterval(report,40);report();
             Thread.Sleep(700);
             Require(changed&&rejected&&latest is {Page:"B",Y:0},"Changed page was not safely refused");
             Console.WriteLine("PASS page navigation at final dispatch guard; new document unchanged");
+            navigate=false;
+            desiredLayout="split";
+            Await(t=>t.Layout=="split"&&t.Y==0&&t.A==0&&t.B==0,"Split fixture unavailable");
+            Thread.Sleep(450);
+            rejected=false;
+            try{Run("scroll down");}catch(InvalidOperationException e){
+                Console.WriteLine("Split refusal: "+e.Message);
+                rejected=e.Message.Contains("scrollable areas")||e.Message.Contains("scrollable area")||e.Message.Contains("panel");
+            }
+            Thread.Sleep(450);
+            Require(rejected&&latest is {Y:0,A:0,B:0},"Ambiguous split moved or reported success");
+            Console.WriteLine("PASS ambiguous split leaves both panes unchanged");
+            desiredLayout="nested";
+            Await(t=>t.Layout=="nested"&&t.Y==0&&t.A==0&&t.C==0,"Nested fixture unavailable");
+            Thread.Sleep(450);
+            Require(Run("scroll down a little")=="Scrolled down.","Nested child scroll failed");
+            var nested=Await(t=>t.C>0,"Nested child did not move");
+            Require(nested.Y==0&&nested.A==0&&nested.B==0,"Wrong ancestor/sibling moved");
+            Console.WriteLine($"PASS nested child moved={nested.C} ancestor={nested.A} page={nested.Y}");
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
             return 0;
         }finally{

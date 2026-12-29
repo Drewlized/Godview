@@ -91,8 +91,9 @@ public static partial class Desktop
     }
 
     internal static string NavigateScroll(nint h,string value,CancellationToken token,Action? before=null){
-        token.ThrowIfCancellationRequested();
+        // Consume continuation even if the new request was cancelled before entry.
         var previous=Interlocked.Exchange(ref lastScroll,null);
+        token.ThrowIfCancellationRequested();
         if(!Regex.IsMatch(value,@"^scroll (?:up|down|repeat)(?: small)?(?: smooth)?$"))throw Error("I need a scroll direction.");
         bool repeat=value.StartsWith("scroll repeat",StringComparison.Ordinal);
         uint pid=Check(h);
@@ -132,8 +133,8 @@ public static partial class Desktop
         return up?"Scrolled up.":"Scrolled down.";
     }
     static void IndependentScroll(nint h,Point point,bool up,CancellationToken token,Action<bool>? checkInput=null){
-        token.ThrowIfCancellationRequested();RequireFocus(h);
         Interlocked.Exchange(ref lastScroll,null);
+        token.ThrowIfCancellationRequested();RequireFocus(h);
         var owner=ScrollOwner(point,h)??throw Error("This area doesn't expose independent scrolling. I left your mouse in place.");
         var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
         ApplyScroll(h,point,owner,scroll,up,token,checkInput,false,false,ScrollPage(h,owner),Bounds(h));
