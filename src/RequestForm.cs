@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows;
 namespace DrewOrbit;
-partial class Popup{
+public partial class Popup{
     void RecentActivity(object sender,RoutedEventArgs e){
         string[] rows;
         lock(turnLog) rows=turnLog.TakeLast(80).ToArray();
