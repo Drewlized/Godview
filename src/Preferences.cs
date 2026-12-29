@@ -138,6 +138,7 @@ public partial class Popup
     void MarkPreferenceRecoveryAuthorized()=>preferencesRecoveryAuthorized=true;
     void AuthorizePreferenceRecovery(object? sender,RoutedEventArgs e)
     {
+        if(sender is CheckBox){preferencesRecoveryAuthorized=true;return;}
         if(sender is System.Windows.Controls.Primitives.ButtonBase button && button.Tag is null)return;
         if(sender is System.Windows.Controls.Primitives.Selector selector && selector.Name!="Picker")return;
         if(sender is System.Windows.Controls.Primitives.TextBoxBase textBox && textBox.Name!="ReplyStyle")return;
