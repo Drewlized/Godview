@@ -19,3 +19,11 @@ jobs:
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
       - name: Run private desktop suite
         run: pwsh -NoProfile -File tests/Offline.ps1
+      - name: Test Godview against isolated Chrome
+        shell: pwsh
+        run: |
+          Copy-Item src artifacts/browser -Recurse
+          Copy-Item tests/BrowserTargeting.cs artifacts/browser/
+          dotnet publish artifacts/browser/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.BrowserTargeting -p:OutputType=Exe -o artifacts/browser-app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ./artifacts/browser-app/DrewOrbit.exe "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
