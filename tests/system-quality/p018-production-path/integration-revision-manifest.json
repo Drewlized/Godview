@@ -167,14 +167,36 @@
   "current_validation": {
     "latest_run_number": 278,
     "latest_run_id": 52546817632,
-    "latest_run_status": "IN_PROGRESS",
     "latest_exact_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
-    "authored_selftest_count": 132,
-    "last_executed_selftest_count": 132,
-    "last_executed_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
-    "last_executed_run": 278,
-    "last_execution_result": "132/132 component tests passed; 12-stage sequential/bounded/adaptive/full-contention harness passed; 55 planned scenario contracts, 20 application scenarios and coverage checks passed; evidence-equivalence artifact 18154877354 generated. Chromium and Windows still in progress; QPC passed, ETW compile running. W01 compile-only, 13-case persistence, WPF publish and Paint comparison pending.",
-    "production_path_verified": 0
+    "conclusion": "SUCCESS",
+    "component": "132/132 passed; 12-stage sequential/bounded/adaptive/contention synthetic harness smoke passed.",
+    "chromium": "PASS",
+    "windows": "PASS: QPC; ETW compile/runtime; Job Object descendant cleanup; W01 compile-only; 13/13 preference persistence; WPF x64 Release publish; Paint/Worker01 offline 1,789 checks.",
+    "cross_worker": "SKIPPED; explicit run_cross_worker=true not dispatched.",
+    "production_path": "SKIPPED; no actual application interaction or physical audio.",
+    "artifacts": [
+      {
+        "id": 18155233114,
+        "name": "p018-etw-runtime-smoke-c472719eb2c00371597c6cf880f67f3a94550c92",
+        "sha256": "0e23e7dbcde03b5d77b13b49ab7a75582f61b2d1a5431d98fe360b17208eacf5"
+      },
+      {
+        "id": 18154877354,
+        "name": "p018-evidence-equivalence-c472719eb2c00371597c6cf880f67f3a94550c92",
+        "sha256": "573a9c1fd41052b217fd0fc7ab876a3574cd56f4d1807f87f44e58eb75753233"
+      },
+      {
+        "id": 18154678570,
+        "name": "p018-windows-release",
+        "sha256": "f498acbf2b0a76bee728b5f3e193c49a0ac6dff34f481dea8299efcb4f920485"
+      },
+      {
+        "id": 18154498857,
+        "name": "p018-paint-catalog-differential",
+        "sha256": "2e945e13a8fb9186976ed06e9fd175e832d28bf81fd3b3d6676dcd0415c971b5"
+      }
+    ],
+    "note": "Current branch head is newer than tested SHA and includes verifier/persistence changes; do not transfer run #278 result."
   },
   "native_clock_adapter": {
     "status": "WINDOWS QPC/UTC SELF-TEST PASSED IN RUN #256",
@@ -602,5 +624,22 @@
     "worker01_offline_checks": 1789,
     "artifact_id": 18154618059,
     "qualification": "Offline parser/fixture checks only; not W01 actual native targeting acceptance."
+  },
+  "component_suite": {
+    "authored": 140,
+    "previously_executed": 132,
+    "previous_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
+    "previous_run": 278,
+    "new_tests": 8,
+    "status": "PENDING_EXECUTION",
+    "additions": [
+      "durable W03 attempt tuple binding",
+      "authorization stamp and possible-effect journal hash binding",
+      "distinct dispatch/native entry/native return linkage",
+      "effect sequence after exact entry and before cancellation/terminal reconciliation",
+      "process/window/document lifetime binding",
+      "concurrent preference writer serialization",
+      "failed-save settings window remains open"
+    ]
   }
 }
