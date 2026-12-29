@@ -641,7 +641,7 @@ object?[] oldWriteStart = ["old-write", 1L, null];
 Check((bool)Call(correctionTask, "TryStart", oldWriteStart), "old plan's external write is durably started");
 string oldWriteAttempt = (string)Call(correctionTask, "CurrentAttemptId", "old-write");
 Check((bool)Call(correctionTask, "Revise", "Use the verified document and update the workbook") &&
-    (string)Prop(correctionTask, "PlanVersion")! == "2",
+    (long)Prop(correctionTask, "PlanVersion")! == 2L,
     "user correction advances the plan while preserving completed work and superseding the active action");
 Call(correctionTask, "AddPlan", Plan(Spec("new-write", "Excel", ["done"], "correction-new-write")));
 object?[] blockedNewStart = ["new-write", 2L, null];
