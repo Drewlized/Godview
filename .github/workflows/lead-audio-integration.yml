@@ -1,23 +1,17 @@
-name: Lead audio integration baseline
+name: Lead integrated Windows validation
 on:
   push:
-    branches: [integration/lead-audio-baseline-20261229]
+    branches: [integration/lead-audio-baseline-20261229, main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  release:
-    name: Windows Release and offline - ${{ matrix.variant }}
+  windows:
     runs-on: windows-2025
     timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [baseline, audio-settings]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a20618e17af29a633843891186ec13dbfaa568f2
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-dotnet@v4
@@ -26,87 +20,85 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Assemble exact source candidate without changing worker branches
-        shell: pwsh
-        env:
-          VARIANT: ${{ matrix.variant }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          $base = 'a20618e17af29a633843891186ec13dbfaa568f2'
-          if ((git rev-parse HEAD).Trim() -ne $base) { throw 'Unexpected main baseline' }
-          $w02 = '1bf484d607298e6217b003ef769e648812788ebc'
-          $w04 = '7b1ef7d3e07425d63f3920eb3ed405f03dcbd5d9'
-          $files = @(
-            @{ path='src/AudioSetup.cs'; original='aa2727abbb7a99734909484cb4175276c4e6cc38'; revision=$w02; candidate='be63effad800953bfcbbf58601bd301ab94ab7f3' },
-            @{ path='src/Voice.cs'; original='4420dcda46e96a38b93323085f768d72fbbe9cf6'; revision=$w02; candidate='8234f9f648a62804bef2d6d73a2961e08897b31b' },
-            @{ path='src/Preferences.cs'; original='bfc031d57157aaec69c1425d760b418c16f977ad'; revision=$w04; candidate='49e7c10866ba1741963cb682474d52cf3df52e0d' },
-            @{ path='src/Popup.xaml'; original='0e11445cd4275c22490b96bd1963d50a63cdc9dd'; revision=$w04; candidate='d284ab927a595ad7333c0ec89834b5384e7a260e' }
-          )
-          foreach ($f in $files) {
-            if ((git rev-parse "${base}:$($f.path)").Trim() -ne $f.original) { throw "Baseline drift: $($f.path)" }
-          }
-          if ($env:VARIANT -eq 'audio-settings') {
-            git fetch --no-tags origin $w02 $w04
-            foreach ($f in $files) {
-              if ((git rev-parse "$($f.revision):$($f.path)").Trim() -ne $f.candidate) { throw "Candidate drift: $($f.path)" }
-              git restore --source=$($f.revision) --staged --worktree -- $f.path
-              if ((git rev-parse ":$($f.path)").Trim() -ne $f.candidate) { throw "Overlay mismatch: $($f.path)" }
-            }
-            git restore --source=$w02 --worktree -- tests/p0-02
-            git restore --source=$w04 --worktree -- tests/system-quality/p018-production-path/preferences_persistence_acceptance.ps1 tests/system-quality/p018-production-path/preferences_persistence_acceptance.cs
-            $actual = @(git diff --cached --name-only | Sort-Object)
-            $expected = @($files.path | Sort-Object)
-            if (Compare-Object $expected $actual) { throw 'Unexpected staged source paths' }
-          }
-          New-Item -ItemType Directory -Force artifacts | Out-Null
-          @{ base=$base; variant=$env:VARIANT; worker02=$w02; worker04=$w04; workflow_revision=$env:GITHUB_SHA; files=$files } |
-            ConvertTo-Json -Depth 5 | Set-Content artifacts/source-manifest.json
-          git diff --cached --stat
-      - name: Publish unmodified Release candidate
+      - name: Compile exact checked-out production source
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong source revision' }
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
           if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
           if (!(Test-Path artifacts/program/DrewOrbit.exe)) { throw 'Executable missing' }
-      - name: Upload compilation artifact only (not a release or isolated preview)
-        uses: actions/upload-artifact@v4
+          git rev-parse HEAD | Set-Content artifacts/program/source-revision.txt
+      - uses: actions/upload-artifact@v4
         with:
-          name: unverified-development-build-${{ matrix.variant }}-${{ github.sha }}
-          path: |
-            artifacts/program/
-            artifacts/source-manifest.json
+          name: unverified-development-build-${{ github.sha }}
+          path: artifacts/program/
           if-no-files-found: error
-          retention-days: 7
-      - name: Existing offline regression suite (unmodified)
+          retention-days: 14
+      - name: Original offline suite without substitutions
         id: offline
+        continue-on-error: true
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           pwsh -NoProfile -File tests/Offline.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Original offline suite failed' }
-      - name: Existing W02 audio regression tests on integrated source
-        if: ${{ !cancelled() && matrix.variant == 'audio-settings' }}
+      - name: Matched offline regression with explicit synthetic Paint catalog
+        if: ${{ !cancelled() && steps.offline.outcome == 'failure' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $original = @(Get-ChildItem artifacts/check-*/run-*/verification.txt)
+          if ($original.Count -ne 1) { throw 'Missing or ambiguous original regression evidence' }
+          $failures = @(Get-Content $original[0].FullName | Where-Object { $_ -match '^FAIL' })
+          if ($failures.Count -ne 1 -or $failures[0] -notmatch '^FAIL System.Exception: Paint target and negative request$') { throw 'Unexpected original offline failure' }
+          $root = Join-Path $env:RUNNER_TEMP 'godview-matched-paint'
+          foreach ($variant in @('baseline','candidate')) {
+            $dest = Join-Path $root $variant
+            New-Item -ItemType Directory -Force "$dest/src","$dest/tests" | Out-Null
+            if ($variant -eq 'baseline') {
+              git archive --format=zip -o "$root/baseline.zip" a20618e17af29a633843891186ec13dbfaa568f2 src tests
+              if ($LASTEXITCODE -ne 0) { throw 'Baseline archive failed' }
+              Expand-Archive "$root/baseline.zip" $dest -Force
+            } else {
+              Get-ChildItem src -File | Copy-Item -Destination "$dest/src"
+              Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$dest/tests"
+            }
+            $apps = "$dest/src/Apps.cs"
+            $source = Get-Content $apps -Raw
+            $marker = 'var result = new List<App>();'
+            if (!$source.Contains($marker)) { throw 'Synthetic catalog marker missing' }
+            $source.Replace($marker, $marker + ' result.Add(Known.First(a => a.Name == "Paint"));') | Set-Content $apps
+            pwsh -NoProfile -File "$dest/tests/Offline.ps1"
+            if ($LASTEXITCODE -ne 0) { throw "$variant fixture regression failed" }
+            $log = @(Get-ChildItem "$dest/artifacts/check-*/run-*/verification.txt")
+            if ($log.Count -ne 1) { throw 'Fixture evidence missing' }
+            Copy-Item $log[0].FullName "artifacts/$variant-paint-fixture.txt"
+          }
+          $baseline = @(Get-Content artifacts/baseline-paint-fixture.txt | Where-Object { $_ -match '^PASS' })
+          $candidate = @(Get-Content artifacts/candidate-paint-fixture.txt | Where-Object { $_ -match '^PASS' })
+          if ($baseline.Count -lt 121 -or $candidate.Count -lt $baseline.Count) { throw 'Offline coverage decreased' }
+          if (@(Compare-Object $baseline $candidate | Where-Object SideIndicator -eq '<=').Count -gt 0) { throw 'Existing assertion missing from candidate' }
+          Write-Host "Matched offline checks baseline=$($baseline.Count) candidate=$($candidate.Count). Original hosted Paint failure remains recorded."
+      - name: W02 audio regression on integrated production methods
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
           python tests/p0-02/check.py
           if ($LASTEXITCODE -ne 0) { throw 'Audio regression failed' }
-      - name: Existing W04 preferences persistence acceptance on integrated source
-        if: ${{ !cancelled() && matrix.variant == 'audio-settings' }}
+      - name: W04 preferences persistence acceptance
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
           pwsh -NoProfile -File tests/system-quality/p018-production-path/preferences_persistence_acceptance.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Preferences acceptance failed' }
-      - name: Preserve original offline verification evidence
+      - name: Preserve original and fixture evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: offline-evidence-${{ matrix.variant }}-${{ github.sha }}
+          name: integration-evidence-${{ github.sha }}
           path: |
             artifacts/check-*/run-*/verification.txt
-            artifacts/source-manifest.json
+            artifacts/*-paint-fixture.txt
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 14

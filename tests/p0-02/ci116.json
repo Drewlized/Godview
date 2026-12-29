@@ -1,0 +1,290 @@
+{
+  "baseline": {
+    "cold": [
+      "awb00.pcm",
+      [
+        1175,
+        "Pours?"
+      ]
+    ],
+    "warm_ms": {
+      "n": 128,
+      "p50": 890,
+      "p95": 1121,
+      "p99": 1147,
+      "p100": 1160
+    },
+    "all": {
+      "cases": 129,
+      "words": 192,
+      "errors": 201,
+      "substitutions": 35,
+      "insertions": 162,
+      "deletions": 4,
+      "characters": 848,
+      "char_errors": 846,
+      "exact": 80,
+      "empty": 4,
+      "unscored": 40,
+      "correct": 39,
+      "no_bare_control": 24,
+      "unsupported_reference": 24,
+      "rejected": 2,
+      "wer": 1.046875,
+      "cer": 0.997642,
+      "known_noncommand_agreements": 24,
+      "missed_intent": 2,
+      "correct_intent": 39,
+      "wrong_intent": 0,
+      "covered": 65
+    },
+    "clean": {
+      "cases": 64,
+      "words": 96,
+      "errors": 28,
+      "substitutions": 16,
+      "insertions": 11,
+      "deletions": 1,
+      "characters": 424,
+      "char_errors": 76,
+      "exact": 47,
+      "empty": 1,
+      "unscored": 16,
+      "correct": 23,
+      "no_bare_control": 12,
+      "unsupported_reference": 12,
+      "rejected": 1,
+      "wer": 0.291667,
+      "cer": 0.179245,
+      "known_noncommand_agreements": 12,
+      "missed_intent": 1,
+      "correct_intent": 23,
+      "wrong_intent": 0,
+      "covered": 36
+    },
+    "noisy": {
+      "cases": 64,
+      "words": 96,
+      "errors": 173,
+      "substitutions": 19,
+      "insertions": 151,
+      "deletions": 3,
+      "characters": 424,
+      "char_errors": 770,
+      "exact": 32,
+      "empty": 2,
+      "unscored": 24,
+      "correct": 16,
+      "no_bare_control": 11,
+      "unsupported_reference": 12,
+      "rejected": 1,
+      "wer": 1.802083,
+      "cer": 1.816038,
+      "known_noncommand_agreements": 11,
+      "missed_intent": 1,
+      "correct_intent": 16,
+      "wrong_intent": 0,
+      "covered": 28
+    }
+  },
+  "candidate": {
+    "cold": [
+      "awb00.pcm",
+      [
+        427,
+        "Pours?"
+      ]
+    ],
+    "warm_ms": {
+      "n": 128,
+      "p50": 177,
+      "p95": 932,
+      "p99": 1130,
+      "p100": 1156
+    },
+    "all": {
+      "cases": 129,
+      "words": 192,
+      "errors": 292,
+      "substitutions": 52,
+      "insertions": 235,
+      "deletions": 5,
+      "characters": 848,
+      "char_errors": 1329,
+      "exact": 61,
+      "empty": 5,
+      "unscored": 61,
+      "correct": 18,
+      "no_bare_control": 23,
+      "unsupported_reference": 24,
+      "rejected": 3,
+      "wer": 1.520833,
+      "cer": 1.567217,
+      "known_noncommand_agreements": 23,
+      "missed_intent": 3,
+      "correct_intent": 18,
+      "wrong_intent": 0,
+      "covered": 44
+    },
+    "clean": {
+      "cases": 64,
+      "words": 96,
+      "errors": 55,
+      "substitutions": 25,
+      "insertions": 28,
+      "deletions": 2,
+      "characters": 424,
+      "char_errors": 162,
+      "exact": 36,
+      "empty": 2,
+      "unscored": 29,
+      "correct": 10,
+      "no_bare_control": 11,
+      "unsupported_reference": 12,
+      "rejected": 2,
+      "wer": 0.572917,
+      "cer": 0.382075,
+      "known_noncommand_agreements": 11,
+      "missed_intent": 2,
+      "correct_intent": 10,
+      "wrong_intent": 0,
+      "covered": 23
+    },
+    "noisy": {
+      "cases": 64,
+      "words": 96,
+      "errors": 237,
+      "substitutions": 27,
+      "insertions": 207,
+      "deletions": 3,
+      "characters": 424,
+      "char_errors": 1167,
+      "exact": 24,
+      "empty": 2,
+      "unscored": 32,
+      "correct": 8,
+      "no_bare_control": 11,
+      "unsupported_reference": 12,
+      "rejected": 1,
+      "wer": 2.46875,
+      "cer": 2.752358,
+      "known_noncommand_agreements": 11,
+      "missed_intent": 1,
+      "correct_intent": 8,
+      "wrong_intent": 0,
+      "covered": 20
+    }
+  },
+  "changes": {
+    "awb02.pcm": {
+      "reference": "cancel",
+      "before": "Cancel.",
+      "after": "Console."
+    },
+    "awb03.pcm": {
+      "reference": "mute",
+      "before": "mute.",
+      "after": "Yute."
+    },
+    "kal1601.pcm": {
+      "reference": "stop",
+      "before": "Stop",
+      "after": "\"Stop\""
+    },
+    "kal1602.pcm": {
+      "reference": "cancel",
+      "before": "cancel.",
+      "after": "Cansel."
+    },
+    "kal1603.pcm": {
+      "reference": "mute",
+      "before": "mute.",
+      "after": "Nute."
+    },
+    "rms00.pcm": {
+      "reference": "pause",
+      "before": "pause.",
+      "after": ""
+    },
+    "rms01.pcm": {
+      "reference": "stop",
+      "before": "Stop",
+      "after": "\"Stop\""
+    },
+    "rms02.pcm": {
+      "reference": "cancel",
+      "before": "Cancel.",
+      "after": "can solve"
+    },
+    "rms03.pcm": {
+      "reference": "mute",
+      "before": "mute.",
+      "after": "Nude."
+    },
+    "rms14.pcm": {
+      "reference": "resume",
+      "before": "Resume",
+      "after": "\"Resume\""
+    },
+    "slt01.pcm": {
+      "reference": "stop",
+      "before": "stop.",
+      "after": "\"Stup\""
+    },
+    "slt02.pcm": {
+      "reference": "cancel",
+      "before": "cancel.",
+      "after": "Can sill."
+    },
+    "slt03.pcm": {
+      "reference": "mute",
+      "before": "mute.",
+      "after": "Nude."
+    },
+    "slt12.pcm": {
+      "reference": "do not stop",
+      "before": "Do not stop.",
+      "after": "\"Do not stop. Do not stop. Do not stop. Do not stop. Do not stop. Do not stop"
+    },
+    "noiseawb02.pcm": {
+      "reference": "cancel",
+      "before": "Cancel.",
+      "after": "cancelled... cancelled... cancelled... cancelled... cancelled... cancelled... cancelled... cancelled... cancelled... cancelled... cancelled... cancelled..."
+    },
+    "noiseawb03.pcm": {
+      "reference": "mute",
+      "before": "mute.",
+      "after": "Nute."
+    },
+    "noisekal1603.pcm": {
+      "reference": "mute",
+      "before": "mute.",
+      "after": "Nute"
+    },
+    "noiserms01.pcm": {
+      "reference": "stop",
+      "before": "stop.",
+      "after": "Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step Step"
+    },
+    "noiserms02.pcm": {
+      "reference": "cancel",
+      "before": "Cancel.",
+      "after": "Council. Council. Council. Council. Council. Council. Council. Council. Council. Council. Council. Council."
+    },
+    "noiserms03.pcm": {
+      "reference": "mute",
+      "before": "mute.",
+      "after": "Nude."
+    },
+    "noiseslt01.pcm": {
+      "reference": "stop",
+      "before": "stop.",
+      "after": "Start. Start. Start. Start. Start. Start. Start. Start. Start. Start. Start. Start."
+    },
+    "noiseslt03.pcm": {
+      "reference": "mute",
+      "before": "mute.",
+      "after": "new"
+    }
+  }
+}

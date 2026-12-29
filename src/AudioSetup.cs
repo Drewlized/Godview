@@ -54,6 +54,14 @@ public sealed class AudioSetup : Window
         return -1;
     }
 
+    static int RequireDevice(bool input,string id)
+    {
+        int index=Resolve(input,id);
+        if(index<0 && !string.IsNullOrEmpty(id))
+            throw new IOException(input?"Selected microphone unavailable. Reconnect it or choose another input.":"Selected speakers unavailable. Reconnect them or choose another output.");
+        return index;
+    }
+
     static List<Endpoint> ListEndpoints(bool mic)
     {
         var list=new List<Endpoint>{new(-1,"","Windows default")};
@@ -88,8 +96,17 @@ public sealed class AudioSetup : Window
 
     static Config ReadConfig()
     {
-        try {return JsonSerializer.Deserialize<Config>(File.ReadAllText(SettingsFile))??new();}
-        catch {return new();}
+        // Only absence means first launch. A damaged settings file must not
+        // turn an explicit endpoint into permission to use the Windows mapper.
+        try
+        {
+            var saved=JsonSerializer.Deserialize<Config>(File.ReadAllText(SettingsFile));
+            if(saved?.Mic!=null && saved.Speakers!=null)return saved;
+        }
+        catch(FileNotFoundException){return new();}
+        catch(DirectoryNotFoundException){return new();}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException or JsonException){}
+        return new("Unavailable saved microphone","Unavailable saved output");
     }
     static void Apply(Voice voice,Config settings)
     {
@@ -97,10 +114,9 @@ public sealed class AudioSetup : Window
         var selected=ModelStatus(settings.WhisperModel,voice.Language)==""?settings.WhisperModel:"default";
         voice.WhisperModel=selected;
         ListeningCue.Enabled=settings.Cue;
-        voice.InputDevice=Resolve(true,settings.Mic);
-        voice.OutputDevice=Resolve(false,settings.Speakers);
         voice.Gain=Math.Clamp(settings.Gain,.25f,4);
-        voice.ResolveDevice=(input,_)=>input?Resolve(true,settings.Mic):Resolve(false,settings.Speakers);
+        voice.BindDevices(Resolve(true,settings.Mic),Resolve(false,settings.Speakers),
+            (input,_)=>RequireDevice(input,input?settings.Mic:settings.Speakers));
     }
     public static void Restore(Voice voice) => Apply(voice,ReadConfig());
 
@@ -181,6 +197,14 @@ public sealed class AudioSetup : Window
         if(recognizer.SelectedIndex<0){recognizer.SelectedIndex=0;modelHint.Text="Unavailable selection. Using Automatic · "+ModelStatus(desired,lang);}
     }
     readonly ComboBox language=new(){Width=204,Height=30,FontSize=13,Foreground=Brushes.Black};
+    readonly Button compare=Button("Test speech");
+    readonly TextBlock comparison=Text("",13,dim);
+    readonly List<string> results=new();
+    readonly System.Diagnostics.Stopwatch captureTime=new();
+    long firstPacket;
+    bool testing;
+    CancellationTokenSource? scoring;
+    const string Reference="pause stop cancel mute";
     readonly Button enroll=Button("Learn my voice"),forget=Button("Forget");
     readonly List<float> training=new();
     bool learning,processing;
@@ -229,6 +253,7 @@ public sealed class AudioSetup : Window
             selector.Click+=(_,_)=>ShowPicker(selector,isInput);
         }
         panel.Children.Add(input);
+        var settings=ReadConfig();
         var bars=new UniformGrid{Rows=1,Height=9,Margin=new Thickness(0,15,0,6)};
         for(int i=0;i<meter.Length;i++) bars.Children.Add(meter[i]=new Border{Background=line,CornerRadius=new CornerRadius(2),Margin=new Thickness(1,0,1,0)});
         panel.Children.Add(bars);
@@ -249,14 +274,21 @@ public sealed class AudioSetup : Window
         track.SizeChanged+=(_,_)=>UpdateGain();
         gain.IsKeyboardFocusedChanged+=(_,_)=>thumb.Background=gain.IsKeyboardFocused?amber:white;
         AutomationProperties.SetName(gain,"Input gain");
-        gain.Value=voice.Gain; panel.Children.Add(track);
+        gain.Value=Math.Clamp(settings.Gain,.25f,4); panel.Children.Add(track);
         check.Click+=(_,_)=>{if(capture==null) StartMic(); else StopMic(false);};
         panel.Children.Add(Row(Text("10-second local level check",13,dim),check,3));
+        compare.Click+=(_,_)=>StartMic(compareSpeech:true);
+        var instructions=Text("Say “"+Reference+"” once in 5 seconds. Repeat on the other input. Local only, no actions.",13,dim);
+        instructions.TextWrapping=TextWrapping.Wrap;
+        panel.Children.Add(Row(instructions,compare,8));
+        comparison.TextWrapping=TextWrapping.Wrap;
+        comparison.Margin=new Thickness(0,5,0,0);
+        panel.Children.Add(comparison);
         panel.Children.Add(Row(Text("Voice filter",15,white,true),forget,12));
         var note=Text("Read aloud for 10 seconds. Only an encrypted voice profile is saved on this PC.",12,dim);
         note.TextWrapping=TextWrapping.Wrap;panel.Children.Add(note);
         enroll.Margin=new Thickness(0,6,0,0);panel.Children.Add(enroll);
-        enroll.Click+=(_,_)=>{learning=true;StartMic();};
+        enroll.Click+=(_,_)=>{StartMic(true);};
         forget.Click+=(_,_)=>{pendingVoice=null;changedVoice=true;Notice("Save audio to remove your voice profile.");State();};
         State();
         panel.Children.Add(new Border{Height=1,Background=line,Margin=new Thickness(0,19,0,0)});
@@ -279,7 +311,7 @@ public sealed class AudioSetup : Window
         cue.IsChecked=ListeningCue.Enabled;panel.Children.Add(cue);
         recognizer.SelectionChanged+=(_,_)=>modelHint.Text=ChosenModel=="default"?
             "Local · Godview chooses the recognition path for this language.":"Local · "+ChosenModel+" · Live English may keep the streaming transcript.";
-        PopulateModels(ReadConfig().WhisperModel);
+        PopulateModels(settings.WhisperModel);
         language.SelectionChanged+=(_,_)=>PopulateModels(ChosenModel);
         refresh.Click+=(_,_)=>PopulateModels(ChosenModel);
         status.TextWrapping=TextWrapping.Wrap; status.Height=42;status.Margin=new Thickness(0,8,0,5);
@@ -287,13 +319,35 @@ public sealed class AudioSetup : Window
         var cancel=Button("Cancel");cancel.Click+=(_,_)=>Close();cancel.HorizontalAlignment=HorizontalAlignment.Left;
         save.Click+=(_,_)=>Save();
         panel.Children.Add(Row(cancel,save));
-        var settings=ReadConfig();
         Refresh(settings.Mic,settings.Speakers);
         clock.Tick+=(_,_)=>StopMic(true);
+        // WinMM indexes can move during a hot-plug. Re-enumerate after the
+        // device-change burst without polling or changing either selection.
+        var devices=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
+        devices.Tick+=(_,_)=>{
+            devices.Stop();
+            if(closed || processing || speaking!=null)return;
+            if(capture!=null){
+                if(mic.Id.Length==0 || Resolve(true,mic.Id)==mic.Index)return;
+                StopMic(false);
+            }
+            if(choices!=null)choices.IsOpen=false;
+            Refresh(mic.Id,speakers.Id);
+        };
+        System.Windows.Interop.HwndSource? window=null;
+        nint OnDeviceChange(nint hwnd,int message,nint wParam,nint lParam,ref bool handled){
+            const int DeviceChange=0x0219;
+            if(message==DeviceChange){devices.Stop();devices.Start();}
+            return 0;
+        }
+        SourceInitialized+=(_,_)=>{
+            window=System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+            window?.AddHook(OnDeviceChange);
+        };
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){e.Handled=true;if(choices?.IsOpen==true) choices.IsOpen=false; else Close();}};
         Deactivated+=(_,_)=>StopMic(false);
         Closed+=(_,_)=>{
-            closed=true;
+            closed=true;devices.Stop();window?.RemoveHook(OnDeviceChange);scoring?.Cancel();
             if(choices!=null) choices.IsOpen=false;
             StopMic(false);speaking?.Cancel();restoreSpeaker?.Invoke();
         };
@@ -363,15 +417,19 @@ public sealed class AudioSetup : Window
         Endpoint Choose(Button b,bool isInput,string id)
         {
             var list=ListEndpoints(isInput);
-            var item=list.FirstOrDefault(p=>p.Id==id)??list[0];
+            var item=list.FirstOrDefault(p=>p.Id==id) ??
+                (!string.IsNullOrEmpty(id) ? new Endpoint(-1,id,isInput?"Microphone unavailable":"Speakers unavailable") : list[0]);
             var arrow=Text("\uE70D",12,dim);arrow.FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
             b.Content=Row(Text(item.Name),arrow);b.ToolTip=item.Name;
             AutomationProperties.SetName(b,(isInput?"Microphone, ":"Speakers, ")+item.Name);
             return item;
         }
         mic=Choose(input,true,micId);speakers=Choose(output,false,speakerId);
-        bool changed=micId!=mic.Id || speakerId!=speakers.Id;
-        Notice(changed?"A device is unavailable. Using Windows default.":"Changes apply only to Godview.",changed);
+        if(mic.Index<0 && mic.Id.Length!=0)
+            Notice("Reconnect the selected microphone or choose another input.",true);
+        else if(speakers.Index<0 && speakers.Id.Length!=0)
+            Notice("Reconnect the selected speakers or choose another output.",true);
+        else Notice("Changes apply only to Godview.");
     }
 
     void Notice(string text,bool warn=false)
@@ -381,9 +439,12 @@ public sealed class AudioSetup : Window
     void State()
     {
         bool idle=capture==null && speaking==null && !processing;
+        gain.IsEnabled=idle;
+        compare.IsEnabled=idle;
+        recognizer.IsEnabled=language.IsEnabled=idle;
         forget.IsEnabled=idle && (changedVoice?pendingVoice!=null:SpeakerFilter.Enabled);
         enroll.IsEnabled=idle;
-        enroll.Content=processing?"Checking voice…":learning?"Speak naturally…":changedVoice && pendingVoice!=null?"Voice learned · not saved":!changedVoice && SpeakerFilter.Enabled?"Voice filter on · retrain":"Learn my voice";
+        enroll.Content=scoring!=null?"Testing speech…":processing?"Checking voice…":learning?"Speak naturally…":changedVoice && pendingVoice!=null?"Voice learned · not saved":!changedVoice && SpeakerFilter.Enabled?"Voice filter on · retrain":"Learn my voice";
         
         input.IsEnabled=output.IsEnabled=save.IsEnabled=refresh.IsEnabled=idle;
         check.IsEnabled=speaking==null && !processing; play.IsEnabled=capture==null && !processing;
@@ -409,6 +470,7 @@ public sealed class AudioSetup : Window
     {
         if(speaking!=null){speaking.Cancel();return;}
         Refresh(mic.Id,speakers.Id);
+        if(speakers.Index<0 && speakers.Id.Length!=0)return;
         var prior=voice.ResolveDevice; int old=voice.OutputDevice;
         restoreSpeaker=()=>{voice.OutputDevice=old;voice.ResolveDevice=prior;restoreSpeaker=null;};
         string speakerId=speakers.Id;
@@ -417,7 +479,7 @@ public sealed class AudioSetup : Window
         try
         {
             voice.OutputDevice=speakers.Index;
-            voice.ResolveDevice=(input,n)=>input?(prior?.Invoke(true,n)??n):Resolve(false,speakerId);
+            voice.ResolveDevice=(input,n)=>input?(prior?.Invoke(true,n)??n):RequireDevice(false,speakerId);
             await voice.SpeakAsync("Hello Drew. This is Godview. Your audio is ready.",_=>{},cts.Token);
             Notice("Sample finished. Save audio to use these settings.");
         }
@@ -430,38 +492,68 @@ public sealed class AudioSetup : Window
         }
     }
 
-    void StartMic()
+    void StartMic(bool enrollVoice=false,bool compareSpeech=false)
     {
         Refresh(mic.Id,speakers.Id);
-        samples.Clear();training.Clear();displayed=0;
+        if(compareSpeech && (mic.Id.Length==0 || Voice.Languages[language.SelectedIndex]!="en"))
+        {
+            comparison.Text="Choose a specific microphone and English for a comparison.";
+            return;
+        }
+        samples.Clear();displayed=0;
+        lock(training){CollectionsMarshal.AsSpan(training).Clear();training.Clear();}
+        firstPacket=-1;
+        clock.Interval=TimeSpan.FromSeconds(compareSpeech?5:10);
         try
         {
-            var source=capture=new WaveInEvent{DeviceNumber=mic.Index,WaveFormat=new WaveFormat(16000,16,1),
-                NumberOfBuffers=4,BufferMilliseconds=40};
+            if(mic.Index<0 && mic.Id.Length!=0) { Notice("Saved microphone unavailable. Reconnect it or explicitly select another input.",true); return; }
+            int index=RequireDevice(true,mic.Id);
+            var source=capture=new WaveInEvent{DeviceNumber=index,WaveFormat=new WaveFormat(16000,16,1),
+                NumberOfBuffers=4,BufferMilliseconds=32};
+            learning=enrollVoice;
+            testing=compareSpeech;
             source.DataAvailable+=(_,e)=>{
+                if(e.BytesRecorded==0)return;
+                long elapsed=captureTime.ElapsedMilliseconds;
                 int peak=0;
                 foreach(short sample in MemoryMarshal.Cast<byte,short>(e.Buffer.AsSpan(0,e.BytesRecorded)))
                     peak=Math.Max(peak,Math.Abs((int)sample));
-                if(learning && capture==source)lock(training){
-                    foreach(short v in MemoryMarshal.Cast<byte,short>(e.Buffer.AsSpan(0,e.BytesRecorded)))training.Add(v/32768f);
+                if(enrollVoice || compareSpeech)lock(training){
+                    if(capture!=source)return;
+                    foreach(short v in MemoryMarshal.Cast<byte,short>(e.Buffer.AsSpan(0,e.BytesRecorded))){
+                        if(training.Count>=16000*(compareSpeech?5:10))break;
+                        training.Add(v/32768f);
+                    }
                 }
                 float amplitude=peak/32768f;
-                Dispatcher.BeginInvoke(()=>{if(capture==source) Level(amplitude);});
+                Dispatcher.BeginInvoke(()=>{if(capture==source){if(firstPacket<0)firstPacket=elapsed;Level(amplitude);}});
             };
-            source.RecordingStopped+=(_,_)=>Dispatcher.BeginInvoke(()=>{
-                if(capture==source) {StopMic(false);Notice("Microphone disconnected. Try another input.",true);}
+            source.RecordingStopped+=(_,e)=>Dispatcher.BeginInvoke(()=>{
+                if(capture==source) {StopMic(false);Notice(e.Exception==null?"Microphone disconnected. Reconnect the selected input.":MicFailure(e.Exception),true);}
             });
-            source.StartRecording();clock.Start();State();
-            Notice(learning?"Describe your day in your normal voice. Keep speaking until the meter stops.":"Speak normally for 10 seconds. Godview will adjust the gain. No audio is saved.");
+            captureTime.Restart();
+            source.StartRecording();
+            if(RequireDevice(true,mic.Id)!=index)throw new IOException("Microphone changed.");
+            clock.Start();State();
+            if(testing){comparison.Text="Listening · "+Reference;return;}
+            Notice(learning?"Describe your day in your normal voice. Keep speaking until the meter stops.":"Speak normally for 10 seconds. Input gain stays unchanged. No audio is saved.");
         }
-        catch{StopMic(false);Notice("Couldn’t open the mic. Check device access or try another input.",true);}
+        catch(Exception ex){StopMic(false);Notice(MicFailure(ex),true);}
     }
+    internal static string MicFailure(Exception error) => error switch
+    {
+        UnauthorizedAccessException => "Microphone access denied. Check Windows microphone privacy settings.",
+        NAudio.MmException native when (int)native.Result == 32 => "Microphone format unsupported (WinMM 32). Check the selected input.",
+        NAudio.MmException native => $"Microphone driver error (WinMM {(int)native.Result}). Check the selected input and format.",
+        IOException => "Microphone unavailable or changed. Reconnect the selected input.",
+        _ => $"Microphone initialization failed ({error.GetType().Name}). Check the selected input."
+    };
     void Level(float raw)
     {
         samples.Add(raw);
-        displayed=Math.Max(raw*gain.Value,displayed*.81);
+        displayed=Math.Max(raw,displayed*.81);
         double db=20*Math.Log10(Math.Max(.001,displayed));
-        levelText.Text=db>=-.05?"Clipping":$"{db:0} dBFS";
+        levelText.Text=db>=-.05?"Clipping":$"{db:0} dBFS · {firstPacket} ms start";
         levelText.Foreground=db>=-3?amber:cyan;
         for(int i=0;i<meter.Length;i++) meter[i].Background=i>=meter.Length*(db+60)/60?line:i>=33?amber:cyan;
     }
@@ -473,10 +565,39 @@ public sealed class AudioSetup : Window
         try{micInput.Dispose();}catch{}
         foreach(var bar in meter) bar.Background=line;
         levelText.Text="Mic idle";levelText.Foreground=dim;State();
+        if(testing){
+            testing=false;
+            float[] data;
+            lock(training){data=training.ToArray();CollectionsMarshal.AsSpan(training).Clear();training.Clear();}
+            try{
+                if(!adjust){comparison.Text="Speech test canceled.";return;}
+                if(firstPacket<0 || !data.Any(x=>x!=0)){
+                    comparison.Text="No signal. Check the selected input. Input unchanged.";
+                    return;
+                }
+                using var cancel=scoring=new CancellationTokenSource();
+                processing=true;State();
+                comparison.Text="Checking words locally…";
+                float scale=(float)gain.Value;
+                for(int i=0;i<data.Length;i++)data[i]=Math.Clamp(data[i]*scale,-1,1);
+                using var testVoice=new Voice{Language="en",WhisperModel=ChosenModel};
+                var timer=System.Diagnostics.Stopwatch.StartNew();
+                string decoded=await testVoice.Decode(data,cancel.Token);
+                timer.Stop();
+                if(closed)return;
+                int edits=WordEdits(Reference,decoded);
+                results.Add($"{mic.Name} · {ChosenModel}\n{edits}/4 word errors · {firstPacket} ms start · {timer.ElapsedMilliseconds} ms decode");
+                if(results.Count>2)results.RemoveAt(0);
+                comparison.Text=string.Join("\n",results);
+            }catch(OperationCanceledException){comparison.Text="Speech test canceled.";}
+            catch(Exception){comparison.Text="Recognition failed. Check the installed local English model.";}
+            finally{Array.Clear(data);scoring=null;processing=false;if(!closed)State();}
+            return;
+        }
         if(learning){
             learning=false;
-            float[] audio;lock(training){audio=training.ToArray();training.Clear();}
-            if(!adjust){State();Notice("Enrollment canceled.");return;}
+            float[] audio;lock(training){audio=training.ToArray();CollectionsMarshal.AsSpan(training).Clear();training.Clear();}
+            if(!adjust){Array.Clear(audio);State();Notice("Enrollment canceled.");return;}
             processing=true;State();
             try{
                 pendingVoice=await System.Threading.Tasks.Task.Run(()=>SpeakerFilter.Train(audio));
@@ -486,12 +607,38 @@ public sealed class AudioSetup : Window
             return;
         }
         if(!adjust){Notice("Level check stopped. Gain unchanged.");return;}
-        if(SuggestGain(samples) is not double suggested){Notice("Input was too quiet to calibrate. Check the microphone and speak closer.",true);return;}
-        gain.Value=suggested;
-        Notice($"Gain set to {gain.Value:0.00}×. Save audio to keep it.");
+        var (message,warning)=LevelCheckResult(samples,firstPacket);
+        Notice(message,warning);
     }
 
-    // Each sample is a 40 ms peak. Aim for intelligible peaks with room for
+    internal static int WordEdits(string expected,string decoded)
+    {
+        string[] words=System.Text.RegularExpressions.Regex.Matches(decoded.ToLowerInvariant(),@"[a-z0-9]+")
+            .Select(m=>m.Value).ToArray();
+        int[] row=Enumerable.Range(0,words.Length+1).ToArray();
+        foreach(string word in expected.Split(' ')){
+            int diagonal=row[0]++;
+            for(int i=1;i<=words.Length;i++){
+                int before=row[i];
+                row[i]=Math.Min(Math.Min(before,row[i-1])+1,diagonal+(word==words[i-1]?0:1));
+                diagonal=before;
+            }
+        }
+        return row[^1];
+    }
+
+    internal static (string Message,bool Warning) LevelCheckResult(List<float> peaks,long firstPacket)
+    {
+        if(firstPacket<0 || peaks.Count==0)
+            return ("No microphone packets received. Gain unchanged.",true);
+        if(peaks.Any(p=>p>=.999f))
+            return ("Input clipped. Gain unchanged.",true);
+        if(!peaks.Any(p=>p>=.008f))
+            return ("Input was quiet. Check the selected microphone. Gain unchanged.",true);
+        return ("Level check complete. Gain unchanged.",false);
+    }
+
+    // Each sample is a 32 ms peak. Aim for intelligible peaks with room for
     // louder syllables. Refuse to amplify a silent room.
     internal static double? SuggestGain(List<float> peaks)
     {
@@ -502,4 +649,3 @@ public sealed class AudioSetup : Window
         return Math.Clamp(Math.Round(Math.Min(.42/robust,.91/peaks[^1])*20)/20,.25,4);
     }
 }
-
