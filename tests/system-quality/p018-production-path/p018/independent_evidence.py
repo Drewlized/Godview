@@ -287,6 +287,15 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         if not _valid_effect_identity(instance_id):
             failures.append("MISSING_OR_INVALID_EFFECT_INSTANCE_ID")
             continue
+        observer_id = observation.get("observer_id")
+        if not _valid_effect_identity(observer_id):
+            failures.append("MISSING_OR_INVALID_EFFECT_OBSERVER_ID")
+            continue
+        if observer_id != collector_id:
+            # A single-collector HMAC receipt cannot authenticate a second
+            # observer. Matching opaque IDs are not physical-correlation proof.
+            failures.append("UNSUPPORTED_MULTI_OBSERVER_CORRELATION")
+            continue
         fingerprint = (instance_id, observation.get("effect_type"), observation.get("effect_key"),
                        observation.get("task_generation"), observation.get("action_id"))
         if (not isinstance(fingerprint[1], str) or not fingerprint[1]
