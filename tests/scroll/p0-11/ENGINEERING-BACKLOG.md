@@ -232,8 +232,8 @@ Run53 native-uia-delay job162518072894 PASS at 7dd579c05d75fbe909031a61c1177d843
 
 ### Executable authority-stamp prototype
 
-- Test-only prototype published in \`32b105a3eb8df0d28b55d0c3dbf4d56a3e99e164\`, in \`tests/scroll/p0-11/ScrollIntegration.cs\`.
-- CI #57 (\`52533676044\`) passed Windows, Chromium and native-scroll.
+- Test-only prototype published in `32b105a3eb8df0d28b55d0c3dbf4d56a3e99e164`, in `tests/scroll/p0-11/ScrollIntegration.cs`.
+- CI #57 (`52533676044`) passed Windows, Chromium and native-scroll.
 - Executable checks passed for immutable per-issuance reference publication, monotonic high-water ABA protection, independent cancellation epochs, task/plan/speech/context/monitor/window/target/specification replacement, concurrent publication, conflicting action/idempotency/attempt identities, and 64 independent ledgers sharing one one-shot receipt.
 - Predicate-only revocation after attempted-effect recording was deterministically refused before native entry; the conservative attempted/possible-effect receipt remained set.
 - Native-return without independent causal evidence and visible movement without native entry remained incomplete.
@@ -260,16 +260,18 @@ Reusable owner discovery in the candidate was approximately 29–30% faster than
 
 ### Cross-backend source audit
 
-- Ordinary \`Desktop.Navigate\` reaches \`NavigateScroll\` without a durable authority stamp.
-- Pointed \`Desktop.Execute\` reaches \`IndependentScroll\`; its \`checkInput\` callback precedes final target verification rather than serving as a bounded immutable final fence.
-- The typed \`FindGroundedScrollItem\` grant remains explicitly unwired and predicate-callback based.
+- Ordinary `Desktop.Navigate` reaches `NavigateScroll` without a durable authority stamp.
+- Pointed `Desktop.Execute` reaches `IndependentScroll`; its `checkInput` callback precedes final target verification rather than serving as a bounded immutable final fence.
+- The typed `FindGroundedScrollItem` grant remains explicitly unwired and predicate-callback based.
 - These are source-level integration findings, not yet deterministic native exploit reproductions. No ordinary/pointed production route was changed.
 
 ### CI efficiency
 
-- Workflow commit \`d71396f60f1c3d93e4a498e613777692845e8097\` adds a conservative change-scope job: only all-Markdown diffs may skip Windows/Chromium/native workloads; any non-Markdown change or \`[p011-full]\` runs the full matrix. \`workflow_dispatch\` always runs the full matrix.
-- CI #59 validated the workflow and began the full native matrix; docs-only behavior still requires a dedicated Markdown-only push.
-- CI #58 was an invalid first draft of the workflow change and failed before jobs; the malformed insertion was corrected in \`d71396f\`.
+- Workflow commit `d71396f60f1c3d93e4a498e613777692845e8097` adds a conservative change-scope job: only all-Markdown diffs may skip Windows/Chromium/native workloads; any non-Markdown change or `[p011-full]` runs the full matrix. `workflow_dispatch` always runs the full matrix.
+- The next workflow revision adds job-level native-scroll concurrency: a newer non-Markdown branch revision cancels an older in-flight native job; the newer full run includes all prior branch commits. Documentation-only pushes do not start or cancel native work.
+- CI #59 (`52534561788`) passed the full Windows, Chromium and native-scroll matrix on `d71396f`.
+- CI #60 (`52535849578`) passed a Markdown-only diff check; Windows, Chromium and native-scroll were correctly skipped. The docs-only gate is now exercised.
+- CI #58 was an invalid first draft of the workflow change and failed before jobs; the malformed insertion was corrected in `d71396f`.
 
 ### Technical references reviewed
 
@@ -283,4 +285,4 @@ Reusable owner discovery in the candidate was approximately 29–30% faster than
 - W01 owns monitor/target lifetime generation semantics.
 - W02 owns speech-generation authority.
 - W04 owns the independent collector schema; W05 has requested exact AttemptId/dispatch-entry correlation and multi-observer semantics without editing W04 files.
-- W05 has not modified \`src/Recovery.cs\`, \`src/TabContinuation.cs\` or \`src/TabWork.cs\`; those remain exclusively reserved by DIAZEL.
+- W05 has not modified `src/Recovery.cs`, `src/TabContinuation.cs` or `src/TabWork.cs`; those remain exclusively reserved by DIAZEL.

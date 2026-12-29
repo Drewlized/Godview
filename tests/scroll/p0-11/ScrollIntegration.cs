@@ -1751,46 +1751,74 @@ setInterval(report,40);report();
 // ScrollIntegration harness; it is not production dispatch code.
 internal static class AuthorityStampPrototype
 {
+    // Test-only immutable identity envelope. The first six fields preserve
+    // W03's durable tuple exactly; the remaining fields bind live context.
     sealed record Identity(
-        string TaskId,string ActionId,string IdempotencyKey,Guid AttemptId,
-        long PlanRevision,string SpecSha256,long ContextRevision,long SpeechRevision,
-        long MonitorRevision,long WindowLifetimeRevision,long TargetLifetimeRevision,
-        string TargetEvidenceId);
+        string RunId,string TaskId,string ActionId,string IdempotencyKey,Guid AttemptId,
+        long PlanVersion,string SpecSha256,long TaskGeneration,long ContextRevision,long SpeechRevision,
+        long MonitorRevision,int ProcessId,long ProcessCreationQpc,string ProcessImagePath,string ProcessImageSha256,
+        nint WindowHandle,long WindowGeneration,long WindowCreatedQpc,string WindowRootRuntimeId,
+        long DocumentRevision,long TargetLifetimeRevision,string TargetRuntimeId,string TargetEvidenceId);
 
     sealed class AuthorityStamp
     {
         internal readonly Guid OwnerId;
         internal readonly long Issuance;
         internal readonly Guid IssuanceNonce;
-        internal readonly string TaskId,ActionId,IdempotencyKey,SpecSha256,TargetEvidenceId;
+        internal readonly string RunId,TaskId,ActionId,IdempotencyKey,SpecSha256;
+        internal readonly string ProcessImagePath,ProcessImageSha256,WindowRootRuntimeId,TargetRuntimeId,TargetEvidenceId;
         internal readonly Guid AttemptId;
-        internal readonly long PlanRevision,ContextRevision,SpeechRevision,MonitorRevision;
-        internal readonly long WindowLifetimeRevision,TargetLifetimeRevision,CancellationEpoch;
+        internal readonly long PlanVersion,TaskGeneration,ContextRevision,SpeechRevision,MonitorRevision;
+        internal readonly int ProcessId;
+        internal readonly long ProcessCreationQpc,WindowGeneration,WindowCreatedQpc,DocumentRevision,TargetLifetimeRevision;
+        internal readonly nint WindowHandle;
+        internal readonly long CancellationEpoch;
 
         internal AuthorityStamp(Guid ownerId,long issuance,Identity identity,long cancellationEpoch)
         {
             OwnerId=ownerId;Issuance=issuance;IssuanceNonce=Guid.NewGuid();
-            TaskId=identity.TaskId;ActionId=identity.ActionId;IdempotencyKey=identity.IdempotencyKey;
-            AttemptId=identity.AttemptId;PlanRevision=identity.PlanRevision;SpecSha256=identity.SpecSha256;
-            ContextRevision=identity.ContextRevision;SpeechRevision=identity.SpeechRevision;
-            MonitorRevision=identity.MonitorRevision;WindowLifetimeRevision=identity.WindowLifetimeRevision;
-            TargetLifetimeRevision=identity.TargetLifetimeRevision;TargetEvidenceId=identity.TargetEvidenceId;
-            CancellationEpoch=cancellationEpoch;
+            RunId=identity.RunId;TaskId=identity.TaskId;ActionId=identity.ActionId;
+            IdempotencyKey=identity.IdempotencyKey;AttemptId=identity.AttemptId;
+            PlanVersion=identity.PlanVersion;SpecSha256=identity.SpecSha256;TaskGeneration=identity.TaskGeneration;
+            ContextRevision=identity.ContextRevision;SpeechRevision=identity.SpeechRevision;MonitorRevision=identity.MonitorRevision;
+            ProcessId=identity.ProcessId;ProcessCreationQpc=identity.ProcessCreationQpc;
+            ProcessImagePath=identity.ProcessImagePath;ProcessImageSha256=identity.ProcessImageSha256;
+            WindowHandle=identity.WindowHandle;WindowGeneration=identity.WindowGeneration;WindowCreatedQpc=identity.WindowCreatedQpc;
+            WindowRootRuntimeId=identity.WindowRootRuntimeId;DocumentRevision=identity.DocumentRevision;
+            TargetLifetimeRevision=identity.TargetLifetimeRevision;TargetRuntimeId=identity.TargetRuntimeId;
+            TargetEvidenceId=identity.TargetEvidenceId;CancellationEpoch=cancellationEpoch;
         }
     }
 
-    // A single immutable pointer publishes both the high-water issuance and
-    // current stamp. Keeping the high-water in the same CAS state prevents an
-    // old stamp being republished after revocation has set Current to null.
+    // One atomic publication pointer contains the current immutable stamp,
+    // cancellation epoch, monotonic issuance high-water and consumption state.
     sealed class PublishedState
     {
-        internal readonly long HighWater;
+        internal readonly long HighWater,CancellationEpoch;
         internal readonly AuthorityStamp? Current;
-        internal PublishedState(long highWater,AuthorityStamp? current){HighWater=highWater;Current=current;}
+        internal readonly bool Consumed;
+        internal PublishedState(long highWater,AuthorityStamp? current,long cancellationEpoch,bool consumed)
+        {HighWater=highWater;Current=current;CancellationEpoch=cancellationEpoch;Consumed=consumed;}
     }
 
-    // The immutable stamp is separate from its one-shot mutable consumption
-    // receipt. Every ledger sharing this per-issuance object shares the CAS.
+    // In-memory synthetic recovery snapshot only. The real durable journal and
+    // restart persistence remain W03-owned; this fixture verifies the required
+    // restore semantics without claiming disk durability.
+    sealed class RecoverySnapshot
+    {
+        internal readonly Guid OwnerId;
+        internal readonly long HighWater,CancellationEpoch;
+        internal readonly string[] ActionIds,IdempotencyKeys;
+        internal readonly Guid[] Attempts;
+        internal RecoverySnapshot(Guid ownerId,long highWater,long cancellationEpoch,
+            string[] actionIds,string[] idempotencyKeys,Guid[] attempts)
+        {
+            OwnerId=ownerId;HighWater=highWater;CancellationEpoch=cancellationEpoch;
+            ActionIds=(string[])actionIds.Clone();IdempotencyKeys=(string[])idempotencyKeys.Clone();
+            Attempts=(Guid[])attempts.Clone();
+        }
+    }
+
     sealed class AttemptReceipt
     {
         int phase; // 0 authorized, 1 possible effect committed, 2 native entered, 3 native returned
@@ -1817,33 +1845,56 @@ internal static class AuthorityStampPrototype
     sealed class DispatchUse
     {
         internal readonly AuthorityStamp Stamp;
+        internal readonly PublishedState UnconsumedState,ConsumedState;
         internal readonly AttemptReceipt Receipt=new();
-        internal DispatchUse(AuthorityStamp stamp){Stamp=stamp;}
+        internal DispatchUse(AuthorityStamp stamp)
+        {
+            Stamp=stamp;
+            // Both states are allocated before target validation/dispatch.
+            // The post-validation compare-and-consume path allocates nothing.
+            UnconsumedState=new PublishedState(stamp.Issuance,stamp,stamp.CancellationEpoch,false);
+            ConsumedState=new PublishedState(stamp.Issuance,stamp,stamp.CancellationEpoch,true);
+        }
     }
 
     sealed class AuthorityOwner
     {
-        readonly Guid ownerId=Guid.NewGuid();
+        readonly Guid ownerId;
         readonly object issuanceGate=new();
         readonly System.Collections.Generic.HashSet<string> actionIds=new(StringComparer.Ordinal);
         readonly System.Collections.Generic.HashSet<string> idempotencyKeys=new(StringComparer.Ordinal);
         readonly System.Collections.Generic.HashSet<Guid> attempts=new();
-        long nextIssuance,cancellationEpoch;
-        PublishedState state=new(0,null);
+        long nextIssuance;
+        PublishedState state;
         internal AuthorityStamp? CurrentForTest=>Volatile.Read(ref state).Current;
+
+        internal AuthorityOwner()
+        {
+            ownerId=Guid.NewGuid();state=new PublishedState(0,null,0,false);
+        }
+
+        internal AuthorityOwner(RecoverySnapshot snapshot)
+        {
+            ownerId=snapshot.OwnerId;nextIssuance=snapshot.HighWater;
+            state=new PublishedState(snapshot.HighWater,null,snapshot.CancellationEpoch,false);
+            actionIds.UnionWith(snapshot.ActionIds);idempotencyKeys.UnionWith(snapshot.IdempotencyKeys);
+            attempts.UnionWith(snapshot.Attempts);
+        }
 
         static bool Valid(Identity x)
         {
             static bool Text(string s,int max)=>!string.IsNullOrWhiteSpace(s)&&s.Length<=max;
-            static bool Hex(string s)=>s.Length==64&&s.All(c=>(c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F'));
-            return Text(x.TaskId,128)&&Text(x.ActionId,128)&&Text(x.IdempotencyKey,256)&&
-                Text(x.TargetEvidenceId,256)&&x.AttemptId!=Guid.Empty&&x.PlanRevision>0&&
-                x.ContextRevision>0&&x.SpeechRevision>0&&x.MonitorRevision>0&&
-                x.WindowLifetimeRevision>0&&x.TargetLifetimeRevision>0&&Hex(x.SpecSha256);
+            static bool Sha(string s)=>s.Length==64&&s.All(c=>(c>='0'&&c<='9')||(c>='a'&&c<='f'));
+            return Text(x.RunId,128)&&Text(x.TaskId,128)&&Text(x.ActionId,128)&&Text(x.IdempotencyKey,256)&&
+                Text(x.ProcessImagePath,1024)&&Sha(x.ProcessImageSha256)&&Text(x.WindowRootRuntimeId,256)&&
+                Text(x.TargetRuntimeId,256)&&Text(x.TargetEvidenceId,256)&&x.AttemptId!=Guid.Empty&&
+                x.PlanVersion>0&&x.TaskGeneration>0&&x.ContextRevision>0&&x.SpeechRevision>0&&x.MonitorRevision>0&&
+                x.ProcessId>0&&x.ProcessCreationQpc>0&&x.WindowHandle!=(nint)0&&x.WindowGeneration>0&&
+                x.WindowCreatedQpc>0&&x.DocumentRevision>0&&x.TargetLifetimeRevision>0&&Sha(x.SpecSha256);
         }
 
         // Issuance and uniqueness bookkeeping are owner-side operations.
-        // None of this lock-protected work is reachable from FinalFence.
+        // No lock or arbitrary callback is reachable from FinalFence/TryConsume.
         internal DispatchUse Prepare(Identity identity)
         {
             if(!Valid(identity))throw new ArgumentException("Invalid immutable authority identity.");
@@ -1855,7 +1906,8 @@ internal static class AuthorityStampPrototype
                 actionIds.Add(identity.ActionId);idempotencyKeys.Add(identity.IdempotencyKey);attempts.Add(identity.AttemptId);
                 long issuance=Interlocked.Increment(ref nextIssuance);
                 if(issuance<=0)throw new InvalidOperationException("Authority issuance exhausted.");
-                return new DispatchUse(new AuthorityStamp(ownerId,issuance,identity,Volatile.Read(ref cancellationEpoch)));
+                long epoch=Volatile.Read(ref state).CancellationEpoch;
+                return new DispatchUse(new AuthorityStamp(ownerId,issuance,identity,epoch));
             }
         }
 
@@ -1865,40 +1917,68 @@ internal static class AuthorityStampPrototype
             while(true)
             {
                 var before=Volatile.Read(ref state);
-                if(use.Stamp.Issuance<=before.HighWater)return false;
-                var after=new PublishedState(use.Stamp.Issuance,use.Stamp);
-                if(ReferenceEquals(Interlocked.CompareExchange(ref state,after,before),before))return true;
+                if(use.Stamp.Issuance<=before.HighWater||use.Stamp.CancellationEpoch!=before.CancellationEpoch)return false;
+                if(ReferenceEquals(Interlocked.CompareExchange(ref state,use.UnconsumedState,before),before))return true;
             }
         }
 
+        // Revocation invalidates both the published stamp and every prepared
+        // but unpublished stamp by advancing the shared epoch/high-water state.
         internal bool RevokeCurrent()
         {
             while(true)
             {
                 var before=Volatile.Read(ref state);
-                if(before.Current==null)return false;
-                var after=new PublishedState(before.HighWater,null);
-                if(ReferenceEquals(Interlocked.CompareExchange(ref state,after,before),before))return true;
+                var after=new PublishedState(before.HighWater,null,before.CancellationEpoch+1,false);
+                if(ReferenceEquals(Interlocked.CompareExchange(ref state,after,before),before))return before.Current!=null;
             }
         }
 
-        internal long AdvanceCancellationEpoch()=>Interlocked.Increment(ref cancellationEpoch);
+        internal long AdvanceCancellationEpoch()
+        {
+            lock(issuanceGate)
+            {
+                while(true)
+                {
+                    var before=Volatile.Read(ref state);
+                    var after=new PublishedState(before.HighWater,null,before.CancellationEpoch+1,false);
+                    if(ReferenceEquals(Interlocked.CompareExchange(ref state,after,before),before))return after.CancellationEpoch;
+                }
+            }
+        }
 
-        // Bounded, read-only final authority check: two immutable-reference
-        // reads, two epoch reads and token state. No provider, callback, lock,
-        // logging, allocation or UI query. It fences managed authority state,
-        // not the later operating-system dispatch as one atomic operation.
+        // Bounded, side-effect-free final authority read. One immutable state
+        // reference and token state; no provider, callback, lock, logging,
+        // allocation or UI query. The subsequent CAS is a separate managed
+        // one-use commitment, not an atomic operating-system dispatch.
         internal bool FinalFence(DispatchUse use,CancellationToken token)
         {
             if(token.IsCancellationRequested)return false;
-            var first=Volatile.Read(ref state);
-            long firstEpoch=Volatile.Read(ref cancellationEpoch);
-            if(!ReferenceEquals(first.Current,use.Stamp)||firstEpoch!=use.Stamp.CancellationEpoch)return false;
+            var observed=Volatile.Read(ref state);
+            return ReferenceEquals(observed,use.UnconsumedState)&&!observed.Consumed&&!token.IsCancellationRequested;
+        }
+
+        // Preallocated compare-and-consume closes the managed read→claim gap:
+        // if revocation/replacement wins after FinalFence, this CAS fails.
+        // If consumption wins first, later revocation cannot uncommit the
+        // action; the possible-effect receipt remains conservative.
+        internal bool TryConsume(DispatchUse use,CancellationToken token)
+        {
             if(token.IsCancellationRequested)return false;
-            var last=Volatile.Read(ref state);
-            long lastEpoch=Volatile.Read(ref cancellationEpoch);
-            return ReferenceEquals(last.Current,use.Stamp)&&lastEpoch==use.Stamp.CancellationEpoch&&
-                !token.IsCancellationRequested;
+            return ReferenceEquals(
+                Interlocked.CompareExchange(ref state,use.ConsumedState,use.UnconsumedState),
+                use.UnconsumedState);
+        }
+
+        internal RecoverySnapshot CaptureRecoverySnapshot()
+        {
+            lock(issuanceGate)
+            {
+                var current=Volatile.Read(ref state);
+                long highWater=Math.Max(current.HighWater,Volatile.Read(ref nextIssuance));
+                return new RecoverySnapshot(ownerId,highWater,current.CancellationEpoch,
+                    actionIds.ToArray(),idempotencyKeys.ToArray(),attempts.ToArray());
+            }
         }
     }
 
@@ -1907,26 +1987,26 @@ internal static class AuthorityStampPrototype
         readonly AuthorityOwner owner;
         internal Ledger(AuthorityOwner owner){this.owner=owner;}
         // Durable intent is assumed to have been flushed by the real owner.
-        // This prototype only models the local conservative possible-effect
-        // receipt and deliberately does not claim crash durability.
+        // This model records the conservative possible-effect commitment only.
         internal bool CommitAttempt(DispatchUse use,CancellationToken token)
         {
             if(!owner.FinalFence(use,token))return false;
             return use.Receipt.TryMarkAttempted();
         }
-        // This is the final bounded recheck after the possible-effect receipt.
-        // If it refuses, the receipt remains attempted/uncertain and is never
-        // silently reset or retried.
+        // The receipt is already committed. Re-read current authority, then
+        // atomically consume the exact preallocated publication state.
         internal bool EnterNative(DispatchUse use,CancellationToken token)
         {
             if(!use.Receipt.Attempted||!owner.FinalFence(use,token))return false;
+            if(!owner.TryConsume(use,token))return false;
             return use.Receipt.TryMarkNativeEntered();
         }
     }
 
     static Identity NewIdentity(string suffix)=>new(
-        "task-"+suffix,"action-"+suffix,"idem-"+suffix,Guid.NewGuid(),1,new string('a',64),
-        1,1,1,1,1,"target-"+suffix);
+        "run-"+suffix,"task-"+suffix,"action-"+suffix,"idem-"+suffix,Guid.NewGuid(),
+        1,new string('a',64),1,1,1,1,4242,1000,"C:\\fixture\\chrome.exe",new string('c',64),
+        (nint)0x1234,1,2000,"window-root-"+suffix,1,1,"target-runtime-"+suffix,"target-"+suffix);
 
     static void Check(bool ok,string message)
     {
@@ -1957,15 +2037,25 @@ internal static class AuthorityStampPrototype
         Check(owner.FinalFence(initial,CancellationToken.None),"fresh stamp not current");
         Console.WriteLine("PASS immutable per-issuance stamp publication and exact reference fence");
 
-        CheckRevisionReplacement("task",x=>x with {TaskId="task-replaced"});
-        CheckRevisionReplacement("plan",x=>x with {PlanRevision=2});
+        CheckRevisionReplacement("run",x=>x with {RunId="run-replaced"});
+        CheckRevisionReplacement("task",x=>x with {TaskId="task-replaced",TaskGeneration=2});
+        CheckRevisionReplacement("plan-version",x=>x with {PlanVersion=2});
         CheckRevisionReplacement("speech",x=>x with {SpeechRevision=2});
         CheckRevisionReplacement("context",x=>x with {ContextRevision=2});
         CheckRevisionReplacement("monitor",x=>x with {MonitorRevision=2});
-        CheckRevisionReplacement("window-lifetime",x=>x with {WindowLifetimeRevision=2});
+        CheckRevisionReplacement("process-id",x=>x with {ProcessId=4243});
+        CheckRevisionReplacement("process-creation",x=>x with {ProcessCreationQpc=1001});
+        CheckRevisionReplacement("process-image",x=>x with {ProcessImageSha256=new string('d',64)});
+        CheckRevisionReplacement("window-handle",x=>x with {WindowHandle=(nint)0x1235});
+        CheckRevisionReplacement("window-generation",x=>x with {WindowGeneration=2});
+        CheckRevisionReplacement("window-created",x=>x with {WindowCreatedQpc=2001});
+        CheckRevisionReplacement("window-root-runtime",x=>x with {WindowRootRuntimeId="window-root-replaced"});
+        CheckRevisionReplacement("document",x=>x with {DocumentRevision=2});
+        CheckRevisionReplacement("target-runtime",x=>x with {TargetRuntimeId="target-runtime-replaced"});
         CheckRevisionReplacement("target-lifetime",x=>x with {TargetLifetimeRevision=2});
+        CheckRevisionReplacement("target-evidence",x=>x with {TargetEvidenceId="target-replaced"});
         CheckRevisionReplacement("specification",x=>x with {SpecSha256=new string('b',64)});
-        Console.WriteLine("PASS task/plan/speech/context/monitor/window/target/specification replacement fences");
+        Console.WriteLine("PASS six-field durable tuple plus task/speech/context/monitor/process/window/document/target/spec replacement fences");
 
         var cancellationOwner=new AuthorityOwner();
         var cancellationUse=PrepareAndPublish(cancellationOwner,NewIdentity("cancel-epoch"));
@@ -1979,9 +2069,27 @@ internal static class AuthorityStampPrototype
         var newer=PrepareAndPublish(abaOwner,NewIdentity("aba-new"));
         Check(!abaOwner.Publish(old)&&!abaOwner.FinalFence(old,CancellationToken.None)&&
             abaOwner.FinalFence(newer,CancellationToken.None),"old issuance was republished (ABA)");
-        Check(abaOwner.RevokeCurrent()&&!abaOwner.Publish(newer)&&!abaOwner.Publish(old),
-            "revoked issuance was republished after null-current state");
+        Check(!abaOwner.Publish(newer)&&!abaOwner.Publish(old),
+            "revoked/consumed issuance was republished");
         Console.WriteLine("PASS non-reusable issuance high-water prevents ABA and stale republish");
+
+        var restartOwner=new AuthorityOwner();
+        var preRestart=PrepareAndPublish(restartOwner,NewIdentity("restart-prior"));
+        var recoveredOwner=new AuthorityOwner(restartOwner.CaptureRecoverySnapshot());
+        Check(!recoveredOwner.Publish(preRestart)&&!recoveredOwner.FinalFence(preRestart,CancellationToken.None),
+            "pre-restart stamp was restored as current");
+        bool replayRejected=false;
+        try
+        {
+            recoveredOwner.Prepare(NewIdentity("restart-replay") with
+            {ActionId=preRestart.Stamp.ActionId,IdempotencyKey=preRestart.Stamp.IdempotencyKey,AttemptId=preRestart.Stamp.AttemptId});
+        }
+        catch(InvalidOperationException){replayRejected=true;}
+        var afterRestart=PrepareAndPublish(recoveredOwner,NewIdentity("restart-new"));
+        Check(replayRejected&&afterRestart.Stamp.Issuance>preRestart.Stamp.Issuance&&
+            recoveredOwner.FinalFence(afterRestart,CancellationToken.None),
+            "synthetic restart recovery lost replay protection or fresh issuance");
+        Console.WriteLine("PASS synthetic restart snapshot retires old stamps and preserves replay protection");
 
         var raceOwner=new AuthorityOwner();
         var raceA=raceOwner.Prepare(NewIdentity("race-a"));
@@ -2018,20 +2126,51 @@ internal static class AuthorityStampPrototype
             if(ledger.CommitAttempt(sharedUse,CancellationToken.None))Interlocked.Increment(ref accepted);
         });
         Check(accepted==1&&sharedUse.Receipt.Attempted,
-            "separate ledger instances consumed one per-issuance receipt more than once");
-        Console.WriteLine("PASS concurrent claim across 64 independent ledgers accepted=1 refused=63");
+            "separate ledger instances committed one possible-effect receipt more than once");
+        int entered=0;
+        Parallel.For(0,64,i=>{
+            var ledger=new Ledger(claimOwner);
+            if(ledger.EnterNative(sharedUse,CancellationToken.None))Interlocked.Increment(ref entered);
+        });
+        Check(entered==1&&sharedUse.Receipt.NativeEntered&&!claimOwner.FinalFence(sharedUse,CancellationToken.None),
+            "separate ledgers consumed the same authority state more than once");
+        Console.WriteLine("PASS 64 independent ledgers: one attempted receipt and one atomic native-entry commitment");
 
         var boundaryOwner=new AuthorityOwner();
         var boundaryUse=PrepareAndPublish(boundaryOwner,NewIdentity("predicate-after-record"));
         var boundaryLedger=new Ledger(boundaryOwner);
         Check(boundaryLedger.CommitAttempt(boundaryUse,CancellationToken.None),"attempt receipt did not commit");
         Check(boundaryUse.Receipt.PossibleEffect,"attempt commitment lost possible-effect state");
-        Check(boundaryOwner.RevokeCurrent(),"predicate-only revocation failed");
+        boundaryOwner.RevokeCurrent();
         bool enteredAfterPredicateRevocation=boundaryLedger.EnterNative(boundaryUse,CancellationToken.None);
         Check(!enteredAfterPredicateRevocation&&boundaryUse.Receipt.Attempted&&
             !boundaryUse.Receipt.NativeEntered&&!boundaryUse.Receipt.NativeReturned&&!boundaryUse.Receipt.Reconciled,
             "predicate-only revocation after attempt record crossed native entry or erased uncertainty");
         Console.WriteLine("PASS predicate-only revocation after attempted record: attempted=1 possible_effect=1 native_entries=0");
+
+        var gapOwner=new AuthorityOwner();
+        var gapUse=PrepareAndPublish(gapOwner,NewIdentity("revocation-between-read-and-cas"));
+        var gapLedger=new Ledger(gapOwner);
+        Check(gapLedger.CommitAttempt(gapUse,CancellationToken.None)&&gapOwner.FinalFence(gapUse,CancellationToken.None),
+            "pre-consume read fence did not establish current stamp");
+        gapOwner.RevokeCurrent();
+        bool staleConsume=gapOwner.TryConsume(gapUse,CancellationToken.None);
+        Check(!staleConsume&&!gapLedger.EnterNative(gapUse,CancellationToken.None)&&
+            gapUse.Receipt.PossibleEffect&&!gapUse.Receipt.NativeEntered,
+            "revocation between final read and compare-and-consume crossed native entry");
+        Console.WriteLine("PASS revocation between final read and preallocated CAS: consume=0 native_entries=0 possible_effect=1");
+
+        var postCommitOwner=new AuthorityOwner();
+        var postCommitUse=PrepareAndPublish(postCommitOwner,NewIdentity("revocation-after-commit"));
+        var postCommitLedger=new Ledger(postCommitOwner);
+        Check(postCommitLedger.CommitAttempt(postCommitUse,CancellationToken.None)&&
+            postCommitOwner.FinalFence(postCommitUse,CancellationToken.None)&&
+            postCommitOwner.TryConsume(postCommitUse,CancellationToken.None),
+            "managed one-use commitment failed");
+        postCommitOwner.RevokeCurrent();
+        Check(postCommitUse.Receipt.TryMarkNativeEntered()&&postCommitUse.Receipt.PossibleEffect,
+            "revocation after managed commitment incorrectly erased the possible effect");
+        Console.WriteLine("PASS revocation after managed commitment preserves possible effect; OS boundary remains non-atomic");
 
         var tokenOwner=new AuthorityOwner();
         var tokenUse=PrepareAndPublish(tokenOwner,NewIdentity("token-after-record"));
@@ -2051,7 +2190,7 @@ internal static class AuthorityStampPrototype
         Check(returnLedger.CommitAttempt(returnUse,CancellationToken.None)&&
             returnLedger.EnterNative(returnUse,CancellationToken.None)&&returnUse.Receipt.TryMarkNativeReturned(),
             "native entry/return model failed");
-        returnUse.Receipt.MarkLocalVerified();
+        returnUse.Receipt.MarkMovementObserved();returnUse.Receipt.MarkLocalVerified();
         Check(returnOwner.RevokeCurrent()&&!returnOwner.FinalFence(returnUse,CancellationToken.None)&&
             returnUse.Receipt.NativeEntered&&returnUse.Receipt.NativeReturned&&!returnUse.Receipt.Reconciled,
             "native-return expiry was incorrectly promoted to completion");

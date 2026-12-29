@@ -139,6 +139,9 @@ jobs:
   native-scroll:
     needs: change-scope
     if: needs.change-scope.outputs.run_native == 'true'
+    concurrency:
+      group: p011-native-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
