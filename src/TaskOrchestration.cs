@@ -131,7 +131,8 @@ internal sealed class ConversationOrchestrator
     readonly Dictionary<string, OrchestrationReceipt> receipts = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> attemptIds = new(StringComparer.Ordinal);
     readonly HashSet<string> dispatchAdmissionAttempts = new(StringComparer.Ordinal);
-    readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> possibleEffectAttempts = new(StringComparer.Ordinal);
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, OrchestrationDispatchGrant> dispatchAdmissionGrants = new(StringComparer.Ordinal);
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, OrchestrationPossibleEffectReceipt> possibleEffectReceipts = new(StringComparer.Ordinal);
     readonly Dictionary<string, (string Operation, string TargetIdentity, string ParameterSha256, long ContextRevision)> approvalRequirements = new(StringComparer.Ordinal);
     readonly Dictionary<string, OrchestrationApprovalGrant> approvalGrants = new(StringComparer.Ordinal);
     readonly IOrchestrationApprovalVerifier? approvalVerifier;
@@ -368,10 +369,10 @@ internal sealed class ConversationOrchestrator
     /// <summary>
     /// Publishes a one-use current authorization stamp only for the exact journal
     /// attempt whose intent and Executing lifecycle have already been durably acknowledged.
-    /// Call before potentially blocking provider reads; the returned attempt and stamp
-    /// must be passed separately to TryConsumeDispatchAdmission at the native-entry boundary.
+    /// Call before potentially blocking provider reads. The returned typed grant binds
+    /// the exact durable attempt to the immutable authority stamp; W05 must echo it unchanged.
     /// </summary>
-    internal OrchestrationAttemptIdentity? PublishDispatchAdmission(string actionId,
+    internal OrchestrationDispatchGrant? PublishDispatchAdmission(string actionId,
         OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
     {
         if (dispatchAdmission == null || stamp == null) return null;
@@ -406,7 +407,14 @@ internal sealed class ConversationOrchestrator
                 dispatchAdmissionAttempts.Remove(attemptId);
                 return null;
             }
-            return attempt;
+            var grant = new OrchestrationDispatchGrant(attempt, stamp, nowUtcMilliseconds);
+            if (!dispatchAdmissionGrants.TryAdd(attemptId, grant))
+            {
+                _ = dispatchAdmission.Invalidate(attempt, stamp);
+                dispatchAdmissionAttempts.Remove(attemptId);
+                return null;
+            }
+            return grant;
         }
     }
 
@@ -418,12 +426,15 @@ internal sealed class ConversationOrchestrator
     /// occurred, not that native entry is proven. If final admission is refused,
     /// independent proof of non-entry is still required before not-executed reconciliation.
     /// </summary>
-    internal bool RecordPossibleEffect(OrchestrationAttemptIdentity attempt)
+    internal OrchestrationPossibleEffectReceipt? RecordPossibleEffect(OrchestrationDispatchGrant grant)
     {
-        if (attempt == null || !attempt.IsValid) return false;
+        if (grant == null || !grant.IsValid) return null;
+        OrchestrationAttemptIdentity attempt = grant.Attempt;
         lock (gate)
         {
             if (journal == null || attempt.TaskId != TaskId ||
+                !dispatchAdmissionGrants.TryGetValue(attempt.AttemptId, out var currentGrant) ||
+                !ReferenceEquals(currentGrant, grant) ||
                 Status != OrchestrationTaskStatus.Active || !HasDurablePlanVersion() ||
                 !running.ContainsKey(attempt.ActionId) || !currentPlan.Contains(attempt.ActionId) ||
                 !actions.TryGetValue(attempt.ActionId, out var spec) ||
@@ -433,9 +444,12 @@ internal sealed class ConversationOrchestrator
                 currentAttempt != attempt.AttemptId || attempt.PlanVersion != PlanVersion ||
                 attempt.IdempotencyKey != spec.IdempotencyKey ||
                 attempt.SpecSha256 != SpecDigest(spec))
-                return false;
-            if (!journal.RecordPossibleEffect(attempt)) return false;
-            return possibleEffectAttempts.TryAdd(attempt.AttemptId, 0);
+                return null;
+            OrchestrationPossibleEffectReceipt? receipt = journal.RecordPossibleEffect(grant);
+            if (receipt == null || !receipt.IsValid ||
+                !possibleEffectReceipts.TryAdd(attempt.AttemptId, receipt))
+                return null;
+            return receipt;
         }
     }
 
@@ -448,12 +462,17 @@ internal sealed class ConversationOrchestrator
     internal long NextAuthorizationGeneration =>
         dispatchAdmission?.NextAuthorizationGeneration ?? 0;
 
-    internal bool TryConsumeDispatchAdmission(OrchestrationAttemptIdentity attempt,
-        OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
+    internal bool TryConsumeDispatchAdmission(OrchestrationPossibleEffectReceipt receipt,
+        long nowUtcMilliseconds)
     {
-        if (attempt == null || !possibleEffectAttempts.ContainsKey(attempt.AttemptId))
+        if (receipt == null || !receipt.IsValid ||
+            !possibleEffectReceipts.TryGetValue(receipt.Grant.Attempt.AttemptId, out var currentReceipt) ||
+            !ReferenceEquals(currentReceipt, receipt) ||
+            !dispatchAdmissionGrants.TryGetValue(receipt.Grant.Attempt.AttemptId, out var currentGrant) ||
+            !ReferenceEquals(currentGrant, receipt.Grant))
             return false;
-        return dispatchAdmission?.TryConsume(attempt, stamp, nowUtcMilliseconds) ?? false;
+        return dispatchAdmission?.TryConsume(receipt.Grant.Attempt,
+            receipt.Grant.AuthorizationStamp, nowUtcMilliseconds) ?? false;
     }
 
     /// <summary>
