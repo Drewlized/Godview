@@ -865,6 +865,11 @@ internal sealed class ConversationOrchestrator
                     return false;
             }
 
+            // The journal checkpoint is authoritative. Apply the recovered version
+            // only after its durable lifecycle append succeeds, and before mutating
+            // action state or returning a resumable task.
+            PlanVersion = restoredPlanVersion;
+
             bool needsReconciliation = false;
             foreach (var saved in snapshot.Actions)
             {
