@@ -2402,9 +2402,6 @@ async Task RunMatchedJournalBenchmark()
     string syncPath = prefix + "-sync.jsonl";
     string asyncPath = prefix + "-async.jsonl";
     double[] syncLatency = new double[sampleCount];
-    double[] syncSerialization = new double[sampleCount];
-    double[] syncAppend = new double[sampleCount];
-    double[] syncFlush = new double[sampleCount];
     double[] asyncLatency = new double[sampleCount];
     double[] asyncAdmission = new double[sampleCount];
     double[] asyncQueue = new double[sampleCount];
@@ -2439,23 +2436,31 @@ async Task RunMatchedJournalBenchmark()
         int syncGc0Before = GC.CollectionCount(0), syncGc1Before = GC.CollectionCount(1),
             syncGc2Before = GC.CollectionCount(2);
         long syncFlushCount = 0;
-        syncJournal = New("OrchestrationJournal", syncPath);
-        long syncStart = Stopwatch.GetTimestamp();
-        for (int i = 0; i < sampleCount; i++)
+        Action<string> countSyncFlush = phase =>
         {
-            long operationStart = Stopwatch.GetTimestamp();
-            string suffix = i.ToString("D4");
-            bool accepted = (bool)CallRaw(syncJournal, "TryBegin",
-                "bench-task-" + suffix, 1L, "write", "bench-key-" + suffix,
-                new string('A', 64))!;
-            long operationEnd = Stopwatch.GetTimestamp();
-            if (!accepted) throw new InvalidOperationException("Synchronous benchmark intent was not accepted.");
-            syncLatency[i] = Stopwatch.GetElapsedTime(operationStart, operationEnd).TotalMilliseconds;
-            syncSerialization[i] = (double)Prop(syncJournal, "LastSerializationMilliseconds")!;
-            syncAppend[i] = (double)Prop(syncJournal, "LastAppendMilliseconds")!;
-            syncFlush[i] = (double)Prop(syncJournal, "LastDurableFlushMilliseconds")!;
-            syncFlushCount += (long)Prop(syncJournal, "LastDurableFlushCount")!;
-        }
+            if (phase == "after-durable-flush:intent")
+                Interlocked.Increment(ref syncFlushCount);
+        };
+        syncJournal = New("OrchestrationJournal", syncPath, writerVerifierProxy, countSyncFlush);
+        using var syncProducerSlots = new SemaphoreSlim(concurrentProducers, concurrentProducers);
+        long syncStart = Stopwatch.GetTimestamp();
+        Task[] syncProducers = Enumerable.Range(0, sampleCount).Select(i => Task.Run(async () =>
+        {
+            await syncProducerSlots.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                long operationStart = Stopwatch.GetTimestamp();
+                string suffix = i.ToString("D4");
+                bool accepted = (bool)CallRaw(syncJournal!, "TryBegin",
+                    "bench-task-" + suffix, 1L, "write", "bench-key-" + suffix,
+                    new string('A', 64))!;
+                long operationEnd = Stopwatch.GetTimestamp();
+                if (!accepted) throw new InvalidOperationException("Synchronous benchmark intent was not accepted.");
+                syncLatency[i] = Stopwatch.GetElapsedTime(operationStart, operationEnd).TotalMilliseconds;
+            }
+            finally { syncProducerSlots.Release(); }
+        })).ToArray();
+        await Task.WhenAll(syncProducers).ConfigureAwait(false);
         double syncElapsedMs = Stopwatch.GetElapsedTime(syncStart).TotalMilliseconds;
         process.Refresh();
         long syncAllocated = GC.GetTotalAllocatedBytes(true) - syncAllocatedBefore;
@@ -2532,9 +2537,11 @@ async Task RunMatchedJournalBenchmark()
         int asyncGc2 = GC.CollectionCount(2) - asyncGc2Before;
         long asyncBytes = new FileInfo(asyncPath).Length;
 
-        Console.WriteLine($"BENCHMARK persistence_sync_matched n={sampleCount} p50={Quantile(syncLatency, .50):F4} p95={Quantile(syncLatency, .95):F4} p99={Quantile(syncLatency, .99):F4} max={syncLatency.Max():F4} throughput_ops_s={sampleCount / (syncElapsedMs / 1000.0):F2} alloc_bytes={syncAllocated} cpu_ms={syncCpuMs:F2} heap_delta_bytes={syncHeapDelta} working_set_delta_bytes={syncWorkingSetDelta} gc0={syncGc0} gc1={syncGc1} gc2={syncGc2} flushes={syncFlushCount} bytes={syncBytes}");
-        Console.WriteLine($"BENCHMARK persistence_sync_stages serialization_p50={Quantile(syncSerialization, .50):F4} append_p50={Quantile(syncAppend, .50):F4} flush_p50={Quantile(syncFlush, .50):F4} admission_p50=0 queue_p50=0 ack_delivery_p50=0");
-        Console.WriteLine($"BENCHMARK persistence_async_matched n={sampleCount} p50={Quantile(asyncLatency, .50):F4} p95={Quantile(asyncLatency, .95):F4} p99={Quantile(asyncLatency, .99):F4} max={asyncLatency.Max():F4} throughput_ops_s={sampleCount / (asyncElapsedMs / 1000.0):F2} alloc_bytes={asyncAllocated} cpu_ms={asyncCpuMs:F2} heap_delta_bytes={asyncHeapDelta} working_set_delta_bytes={asyncWorkingSetDelta} gc0={asyncGc0} gc1={asyncGc1} gc2={asyncGc2} max_outstanding={maxOutstanding} max_queue_depth={maxQueueDepth} peak_pending_admissions={peakPending} rejected={asyncRejected} cancelled={asyncCancelled} flushes={asyncFlushCount} bytes={asyncBytes}");
+        Check(syncFlushCount == sampleCount && asyncFlushCount == sampleCount &&
+            asyncRejected == 0 && asyncCancelled == 0 && syncBytes == asyncBytes,
+            "matched synchronous/asynchronous journal paths preserve one durable flush per identical record");
+        Console.WriteLine($"BENCHMARK persistence_sync_matched n={sampleCount} concurrency={concurrentProducers} p50={Quantile(syncLatency, .50):F4} p95={Quantile(syncLatency, .95):F4} p99={Quantile(syncLatency, .99):F4} max={syncLatency.Max():F4} throughput_ops_s={sampleCount / (syncElapsedMs / 1000.0):F2} alloc_bytes={syncAllocated} cpu_ms={syncCpuMs:F2} heap_delta_bytes={syncHeapDelta} working_set_delta_bytes={syncWorkingSetDelta} gc0={syncGc0} gc1={syncGc1} gc2={syncGc2} flushes={syncFlushCount} bytes={syncBytes}");
+        Console.WriteLine($"BENCHMARK persistence_async_matched n={sampleCount} concurrency={concurrentProducers} p50={Quantile(asyncLatency, .50):F4} p95={Quantile(asyncLatency, .95):F4} p99={Quantile(asyncLatency, .99):F4} max={asyncLatency.Max():F4} throughput_ops_s={sampleCount / (asyncElapsedMs / 1000.0):F2} alloc_bytes={asyncAllocated} cpu_ms={asyncCpuMs:F2} heap_delta_bytes={asyncHeapDelta} working_set_delta_bytes={asyncWorkingSetDelta} gc0={asyncGc0} gc1={asyncGc1} gc2={asyncGc2} max_outstanding={maxOutstanding} max_queue_depth={maxQueueDepth} peak_pending_admissions={peakPending} rejected={asyncRejected} cancelled={asyncCancelled} flushes={asyncFlushCount} bytes={asyncBytes}");
         Console.WriteLine($"BENCHMARK persistence_async_stages admission_p50={Quantile(asyncAdmission, .50):F4} admission_p95={Quantile(asyncAdmission, .95):F4} admission_p99={Quantile(asyncAdmission, .99):F4} queue_p50={Quantile(asyncQueue, .50):F4} queue_p95={Quantile(asyncQueue, .95):F4} queue_p99={Quantile(asyncQueue, .99):F4} serialization_p50={Quantile(asyncSerialization, .50):F4} append_p50={Quantile(asyncAppend, .50):F4} flush_p50={Quantile(asyncFlush, .50):F4} ack_delivery_p50={Quantile(asyncAckDelivery, .50):F4}");
         Console.WriteLine($"BENCHMARK persistence_comparison records={sampleCount} sync_flushes_per_record={(double)syncFlushCount / sampleCount:F2} async_flushes_per_record={(double)asyncFlushCount / sampleCount:F2} sync_bytes={syncBytes} async_bytes={asyncBytes} group_commit=false durability=Flush(true)-per-record");
     }
