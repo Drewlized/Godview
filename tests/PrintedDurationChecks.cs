@@ -9,14 +9,14 @@ namespace DrewOrbit;
 internal static class PrintedDurationChecks
 {
     // Isolated contract, timestamps in explicitly identified monotonic tick domains.
-    internal sealed record Generation(long Stream,long Window,long ProcessLifetime,long Focus,long Movement,long Topology,long Revision,long VisualStream=1){
+    internal sealed record Generation(long Stream,long Window,long ProcessLifetime,long Focus,long Movement,long Topology,long Revision,long VisualStream){
         internal bool Valid=>Stream>0 && Window>0 && ProcessLifetime>0 && Focus>0 && Movement>0 && Topology>0 && Revision>0 && VisualStream>0;
     }
-    internal sealed record ContextStamp(long Tick,long Completed,long Clock,long Frequency,Generation State,bool Complete);
-    internal sealed record ContextIntent(long Tick,long Clock,long Frequency,Generation State,long Completed=115,bool Final=true,bool Complete=true,bool Discontinuous=false,bool Superseded=false);
-    internal sealed record CurrentContext(long Clock,long Frequency,Generation State);
+    internal sealed record ContextStamp(long Tick,long Completed,long Clock,long Frequency,Generation State,bool Complete,long Sequence,bool TimestampReliable);
+    internal sealed record ContextIntent(long Tick,long Clock,long Frequency,Generation State,long Completed,bool Final,bool Complete,bool Discontinuous,bool Superseded,long Utterance,long UtteranceRevision,bool TimestampReliable);
+    internal sealed record CurrentContext(long Clock,long Frequency,Generation State,long Sequence,long Utterance,long UtteranceRevision);
     internal static bool ContextFresh(ContextStamp f,ContextIntent i,CurrentContext current,long now,long frameAge,long utteranceAge,long skew,System.Threading.CancellationToken ct=default)=>
-        !ct.IsCancellationRequested && current.State.Valid && f.Complete && i.Final && i.Complete && !i.Discontinuous && !i.Superseded && i.Completed>=i.Tick && now>=i.Completed &&
+        !ct.IsCancellationRequested && current.State.Valid && f.Sequence>0 && f.Sequence==current.Sequence && i.Utterance>0 && i.Utterance==current.Utterance && i.UtteranceRevision>0 && i.UtteranceRevision==current.UtteranceRevision && f.TimestampReliable && i.TimestampReliable && f.Complete && i.Final && i.Complete && !i.Discontinuous && !i.Superseded && i.Completed>=i.Tick && now>=i.Completed &&
         current.Clock>0 && current.Frequency>0 && f.Clock==current.Clock && i.Clock==current.Clock &&
         f.Frequency==current.Frequency && i.Frequency==current.Frequency &&
         f.Tick>=0 && i.Tick>=0 && f.Completed>=f.Tick && now>=f.Completed && now>=i.Tick &&
@@ -148,10 +148,10 @@ internal static class PrintedDurationChecks
             log($"OCR_CONCURRENCY workers={concurrency} n={concurrency*20} elapsed_ms={clock.Elapsed.TotalMilliseconds:F3} allocated={GC.GetTotalAllocatedBytes(false)-alloc}");
         }
         // Re-read authoritative state at dispatch; history is never action authority.
-        var generation=new Generation(1,2,3,4,5,6,7);
-        var observation=new ContextStamp(100,115,1,1000,generation,true);
-        var intent=new ContextIntent(110,1,1000,generation);
-        var current=new CurrentContext(1,1000,generation);
+        var generation=new Generation(1,2,3,4,5,6,7,1);
+        var observation=new ContextStamp(100,115,1,1000,generation,true,1,true);
+        var intent=new ContextIntent(110,1,1000,generation,115,true,true,false,false,1,1,true);
+        var current=new CurrentContext(1,1000,generation,1,1,1);
         bool Fresh(ContextStamp f,ContextIntent i,CurrentContext c,long now=120,System.Threading.CancellationToken ct=default)=>
             ContextFresh(f,i,c,now,50,30,20,ct);
         check(Fresh(observation,intent,current),"Context matching authoritative generations");
@@ -181,6 +181,12 @@ internal static class PrintedDurationChecks
         check(!Fresh(observation,intent with {Superseded=true},current),"Context superseded speech rejected");
         check(!Fresh(observation,intent with {Completed=121},current),"Context pending speech recognition rejected");
         check(!Fresh(observation,intent,current with {State=generation with {VisualStream=2}}),"Context independent visual restart rejected");
+        check(!Fresh(observation with {Sequence=0},intent,current),"Context missing observation identity");
+        check(!Fresh(observation,intent,current with {Sequence=2}),"Context obsolete observation sequence");
+        check(!Fresh(observation,intent with {Utterance=0},current),"Context missing utterance identity");
+        check(!Fresh(observation,intent,current with {UtteranceRevision=2}),"Context obsolete utterance revision");
+        check(!Fresh(observation with {TimestampReliable=false},intent,current),"Context unreliable visual clock");
+        check(!Fresh(observation,intent with {TimestampReliable=false},current),"Context unreliable audio clock");
         // Deterministic simulated dispatch boundary, no native calls.
         foreach(var changed in new[]{generation with {Focus=8},generation with {Movement=8},
             generation with {Topology=8},generation with {Revision=8},generation with {ProcessLifetime=8},
