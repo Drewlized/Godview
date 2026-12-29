@@ -158,3 +158,14 @@ jobs:
           mapfile -t candidate < <(find "${RUNNER_TEMP}/p011-profile" -type f -name 'candidate-*.nettrace')
           test "${#baseline[@]}" = 1 && test "${#candidate[@]}" = 1
           dotnet run --project tests/scroll/p0-11/trace-analysis/TraceAnalysis.csproj -c Release -- "${baseline[0]}" "${candidate[0]}"
+  native-uia-delay:
+    if: contains(github.event.head_commit.message, '[p011-uia2delay]')
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Owned standard-user read-only delayed provider experiment
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
