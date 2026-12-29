@@ -178,7 +178,7 @@ public static partial class Desktop
             // samples belong to the immutable observation, not a live-screen cache.
             using var freshData=new MemoryStream(Convert.FromBase64String(fresh.Frame.Image));
             using var image=new Bitmap(freshData);
-            if(printed>=0 && PrintedDuration(image,fresh.Frame.Area,fresh.Boxes,fresh.Length,ct).GetAwaiter().GetResult()!=printed)
+            if((printed>=0 || original.DurationMatch>=0) && PrintedDuration(image,fresh.Frame.Area,fresh.Boxes,fresh.Length,ct).GetAwaiter().GetResult()!=printed)
                 throw Error("The visible duration changed. I stopped.");
             if(originalSamples==null){
                 using var originalData=new MemoryStream(Convert.FromBase64String(original.Frame.Image));
@@ -232,11 +232,11 @@ public partial class Popup
         int index=view.DurationMatch;
         if(index==-2)return "Several lengths match. Which title do you mean?";
         int printed=-1;
-        if(index>=0)Flow(trace,"matched visible duration");
-        else if(length>0){
+        if(length>0){
             printed=await Task.Run(()=>Desktop.PrintedDuration(view,ct),ct);
-            if(printed==-2)return "Several videos have that length. Which title do you mean?";
+            if(printed==-2 || index>=0 && printed>=0 && index!=printed)return "Several videos have that length. Which title do you mean?";
             if(printed>=0){index=printed;Flow(trace,"matched printed duration");}
+            else if(index>=0)Flow(trace,"matched visible duration");
         }
         if(index<0){
             if(brain.Model=="2B")return "I couldn't verify the video length. Which title do you mean?";
