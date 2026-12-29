@@ -113,6 +113,17 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             var start=Stopwatch.StartNew();
             Assert(new[]{"Can you refresh the website?","Give this site a quick refresh","Would you mind reloading the page?","Load the page again"}.All(x=>Desktop.ToolbarIntent(x)=="reload"),"Current-page requests go to the browser toolbar");
             Assert(new[]{"Refresh my memory","Do not refresh that tab","Reload twice","Refresh this page and post it","Should I reload?"}.All(x=>Desktop.ToolbarIntent(x,true)==null),"No inferred reload for discussion, negation or multiple actions");
+            Assert(Desktop.UniqueBrowser([])==0 && Desktop.UniqueBrowser([0,11,11])==11,"Only one distinct browser is a safe fallback");
+            foreach(nint[] candidates in new nint[][]{[11,22],[22,11],[11,11,0,22]}){
+                bool ambiguous=false;
+                try{Desktop.UniqueBrowser(candidates);}
+                catch(InvalidOperationException ex) when(ex.Message.Contains("Several browser")){ambiguous=true;}
+                Assert(ambiguous,"Ambiguous browser selection stops regardless of display order "+string.Join(",",candidates));
+            }
+            bool staleBrowser=false;
+            try{Desktop.BrowserTarget(new IntPtr(-1));}
+            catch(InvalidOperationException ex) when(ex.Message.Contains("original window")){staleBrowser=true;}
+            Assert(staleBrowser,"Stale window never falls through to a different browser");
             Assert(Desktop.ContinueOnTab("Go to the other tab and open the second video") is {First.Index:-3,Link.Index:2,Link.Kind:"video"} &&
                 Desktop.ContinueOnTab("Switch tabs and click here")==null,"Only grounded actions can follow a tab change");
             Assert(Desktop.SupportedTitle("The video on this page about Cedar Hill is what I want to watch","Cedar Hill")=="cedar hill" &&

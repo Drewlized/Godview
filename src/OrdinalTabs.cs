@@ -354,12 +354,29 @@ public static partial class Desktop{
         }
         return "I couldn't verify that the requested tab is active.";
     }
+    // A display preference is not evidence of which browser a user meant.
+    internal static nint UniqueBrowser(System.Collections.Generic.IEnumerable<nint> candidates){
+        nint only=0;
+        foreach(var h in candidates){
+            if(h==0 || h==only)continue;
+            if(only!=0)throw Error("Several browser windows are open. Select the one you mean and try again.");
+            only=h;
+        }
+        return only;
+    }
     internal static IntPtr BrowserTarget(IntPtr old){
-        if(Browser(old)&&!IsIconic(old))return old;
+        if(old!=0 && !Viewable(old))throw Error("The original window is unavailable. Select the intended window and try again.");
+        if(Browser(old))return old;
         var under=AtCursorForBrowser();
-        if(Browser(under)&&!IsIconic(under))return under;
-        var screens=Monitors();
-        return Windows().Where(w=>!IsIconic(w)&&Browser(w)).OrderByDescending(w=>Dominant(screens,Bounds(w))?.Primary==true).FirstOrDefault();
+        if(Browser(under) && Viewable(under))return under;
+        // Windows() caps its list. Stop as soon as a second candidate disproves uniqueness.
+        var matches=new System.Collections.Generic.List<nint>(2);
+        bool complete=EnumWindows((h,_)=>{
+            if(!IsIconic(h) && Browser(h))matches.Add(h);
+            return matches.Count<2;
+        },IntPtr.Zero);
+        if(!complete && matches.Count<2)throw Error("I couldn't check the available browsers. Select one and try again.");
+        return UniqueBrowser(matches);
     }
     static IntPtr AtCursorForBrowser()=>GetCursorPos(out var pt)?GetAncestor(WindowFromPoint(pt),2):0;
 }
