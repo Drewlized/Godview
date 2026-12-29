@@ -51,7 +51,7 @@ class Voice
     // Isolate the retry policy from native inference. english.py exercises real inference.
     const int Rate=16000;
     List<int> contexts=[];
-    string firstPass="", secondPass="second pass";
+    string firstPass="", secondPass="go forward", thirdPass="";
     int controlSamples;
     Action? afterRead;
     string ChosenWhisper(string id,string lang) => id;
@@ -60,7 +60,7 @@ class Voice
         contexts.Add(context);
         if(controls)controlSamples=data.Length;
         afterRead?.Invoke();
-        return Task.FromResult(contexts.Count==1 ? firstPass : secondPass);
+        return Task.FromResult(contexts.Count==1 ? firstPass : contexts.Count==2 ? secondPass : thirdPass);
     }
 
     static async Task<int> Main()
@@ -193,7 +193,7 @@ class Voice
             v.contexts.Clear();
             var result=await v.ProcessWhisper(new float[size],"en",model,default);
             int[] expected=retry ? [320,1500] : [320];
-            Check(v.contexts.SequenceEqual(expected) && result==(retry ? "second pass" : phrase),
+            Check(v.contexts.SequenceEqual(expected) && result==(retry ? "go forward" : phrase),
                 $"decode contexts {string.Join(",",v.contexts)} for {model} {size} {phrase}");
         }
         await Probe(loop,true);
@@ -213,6 +213,14 @@ class Voice
         var resolved=await v.ProcessWhisper(original,"en","tiny.en",default);
         Check(resolved=="Pause." && v.controlSamples==Rate+Rate/5 && original[1]==.5f &&
             v.contexts.SequenceEqual([320,1500]),"pause verification shifts only the temporary audio");
+        v.contexts.Clear();
+        v.firstPass=loop;v.secondPass="Close.";v.thirdPass="Pause.";
+        Check(await v.ProcessWhisper(original,"en","tiny.en",default)=="Pause." &&
+            v.contexts.SequenceEqual([320,1500,1500]),"repetition recovery cannot bypass close verification");
+        v.contexts.Clear();
+        v.thirdPass="do not close";
+        Check(await v.ProcessWhisper(original,"en","tiny.en",default)=="" &&
+            v.contexts.Count==3,"unverified recovered close abstains");
         using var cancel=new CancellationTokenSource();
         v.contexts.Clear();
         v.firstPass=loop;
