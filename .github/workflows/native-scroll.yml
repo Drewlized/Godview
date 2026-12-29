@@ -26,6 +26,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ad778445ab76367b3cc10d8afbd981d4b339f91e
           persist-credentials: false
-      - run: pwsh -NoProfile -File tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
+      - run: pwsh -NoProfile -File tests/native-scroll/NativeUiaDelay.ps1 -DisposableSession
