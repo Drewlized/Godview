@@ -62,7 +62,8 @@ public partial class Popup : Window
 #endif
     if(args.Contains("--virtual-pointer-target")){VirtualPointerTest.Target();return;}
     if(args.Contains("--verify-virtual-pointer")){VirtualPointerTest.Run();return;}
-        if(args.Contains("--verify-navigation") || args.Contains("--verify-typed-paint")){
+        if(args.Contains("--verify-navigation") || args.Contains("--verify-typed-paint") || args.Contains("--verify-offline")){
+            check=args.Contains("--verify-offline");
             fieldMode=true;var trial=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
             trial.Run(new Popup());return;
         }
@@ -148,7 +149,12 @@ public partial class Popup : Window
         if(fieldMode){
             loaded=true;ShowInTaskbar=false;Opacity=0;Navigate.IsChecked=true;Speak.IsChecked=false;
             using var source=new CancellationTokenSource();live=source;
-            try{if(Environment.GetCommandLineArgs().Contains("--verify-typed-paint"))await TypedPaint();else await Task.Run(()=>FieldTrial.Run(this));}finally{EndLive();Close();}return;
+            try{
+                if(check)await Verify(offline:true);
+                else if(Environment.GetCommandLineArgs().Contains("--verify-typed-paint"))await TypedPaint();
+                else await Task.Run(()=>FieldTrial.Run(this));
+            }finally{EndLive();Close();}
+            return;
         }
         HwndSource.FromHwnd(handle)?.AddHook(Message);
         if(!check)

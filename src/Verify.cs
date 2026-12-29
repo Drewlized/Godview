@@ -87,7 +87,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
         }
         log.WriteLine("PASS model switching");
     }
-    async Task Verify()
+    async Task Verify(bool offline=false)
     {
         string result=Path.GetFullPath("verification.txt");
         File.WriteAllText(result,"Drew Orbit • local checks\n");
@@ -534,6 +534,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 !Desktop.MatchesMedia(new(Age:"10d"),"110 days ago"),"Posted time and unit checks");
             Assert(Desktop.PageIntent("Play the video with 1.4 million views or 7 million views")==null &&
                 Desktop.PageIntent("Don't open the video with 4 million views")==null,"Conflicting and negated metadata abstention");
+            if(offline){Log("END OF OFFLINE SUBSET");return;}
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");
