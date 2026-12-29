@@ -27,9 +27,6 @@ def main():
         after=[x.locator("main").get_attribute("data-document-id") for x in context.pages]
         assert before!=after and a2 in context.pages;checks.append("tab reorder invalidates ordinal snapshot")
         old_document=a2.locator("main").get_attribute("data-document-id")
-        def redirect(route):route.fulfill(status=302,headers={"Location":"/final"})
-        def final(route):route.fulfill(status=200,content_type="text/html",body='<title>Report</title><main data-document-id="redirect-final">final</main>')
-        a2.route("**/redirect",redirect);a2.route("**/final",final)
         a2.goto(fixture.url.rstrip("/")+"/redirect",wait_until="domcontentloaded")
         new_document=a2.locator("main").get_attribute("data-document-id")
         assert a2.url.endswith("/final") and new_document=="redirect-final" and new_document!=old_document
