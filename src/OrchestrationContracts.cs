@@ -145,12 +145,16 @@ internal sealed class ApplicationCapabilityRegistry
                 reason = "The application operation is not registered.";
                 return false;
             }
-            if (capability.RequiresUserApproval && !approvalGranted)
+            bool approvalRequired = capability.RequiresUserApproval ||
+                capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive;
+            bool evidenceRequired = capability.RequiresIndependentVerification ||
+                capability.Risk is OrchestrationOperationRisk.ExternalWrite or OrchestrationOperationRisk.Destructive;
+            if (approvalRequired && !approvalGranted)
             {
-                reason = "Explicit user approval is required.";
+                reason = "Explicit user approval is required for this operation risk.";
                 return false;
             }
-            if (capability.RequiresIndependentVerification && !preconditionsFresh)
+            if (evidenceRequired && !preconditionsFresh)
             {
                 reason = "Fresh precondition evidence is required.";
                 return false;
