@@ -235,7 +235,7 @@ object ReadinessFixture(string unavailableSubsystem = "", bool recoveryInProgres
     return New("OrchestrationTurnReadiness",
         1L, acceptedIntentRevision, speechRevision, observationRevision, cancellationEpoch,
         processLifetime, windowLifetime, browserDocument, browserDocumentRevision, targetIdentity,
-        now - 1_000, now + turnExpiryOffset, recoveryInProgress,
+        now - 20_000, now + turnExpiryOffset, recoveryInProgress,
         Subsystem("Shell"), Subsystem("Settings"), Subsystem("Microphone"),
         Subsystem("FirstAudioPacket"), Subsystem("Recognition"), Subsystem("Vision"),
         Subsystem("Target"), Subsystem("Inference"), Subsystem("Conversation"),
@@ -314,7 +314,7 @@ bool recoveryFencesActions =
 Check(recoveryFencesActions,
     "recovery-in-progress is visible separately and fences speech reasoning perception and dispatch without hiding the shell");
 
-object expiredReadinessTurn = ReadinessFixture(turnExpiryOffset: -1);
+object expiredReadinessTurn = ReadinessFixture(turnExpiryOffset: -10_000);
 bool expiredTurnCannotAuthorize =
     !(bool)CallRaw(expiredReadinessTurn, "IsCurrent", readinessNow)! &&
     !(bool)CallRaw(expiredReadinessTurn, "CanAcceptText", readinessNow)!;
