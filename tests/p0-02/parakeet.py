@@ -66,6 +66,16 @@ class Voice {
     (root / "Test.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup><PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/><PackageReference Include="Whisper.net" Version="1.9.6"/><PackageReference Include="Whisper.net.Runtime" Version="1.9.6"/></ItemGroup></Project>""")
     subprocess.run(["dotnet","build","-c","Release"],cwd=root,check=True)
     cases=generate(root,True)
+    # Controlled zero padding only; preserve every original PCM sample.
+    padding = int(os.environ.get("GODVIEW_PADDING_MS","0"))
+    if not 0 <= padding <= 1000:
+        raise ValueError("Padding must be 0-1000 ms")
+    if padding:
+        zeros = bytes(16000 * padding // 1000 * 4)
+        for name in cases:
+            path = root / name
+            path.write_bytes(zeros + path.read_bytes() + zeros)
+    print("Symmetric zero padding ms:", padding)
     names=sorted(cases,key=lambda n:(n.startswith("noise"),n=="silence.pcm",n))
     run=subprocess.run(["dotnet","bin/Release/net10.0/Test.dll",*names],cwd=root,check=True,capture_output=True,text=True)
     print(run.stderr)
