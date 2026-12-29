@@ -13,7 +13,7 @@
 | P0 | Corrections/interruption/task lifecycle | Worker 03 | PREPARED | lifecycle trace + no late dispatch |
 | P0 | Mouse/keyboard/scroll/takeover | Worker 05 | PREPARED | input trace + independent UI state |
 | P1 | Cold/warm model and CPU/RAM/GPU soak | Worker 06 | PREPARED | telemetry + n>=20 latency samples |
-| P1 | Multi-app checkpoints and recovery | Worker 04/all | PREPARED | per-step postconditions |
+| P1 | Multi-app checkpoints and recovery | Worker 04/all | PREPARED | 4 scenarios added; per-step postconditions pending Windows VM adapter |
 
 ## Confirmed P0-18 CI issues
 1. Initial Windows offline run lacked Paint catalog entry; fixed via temporary staged source copy only. Subsequent Windows Release/offline passed.

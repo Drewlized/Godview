@@ -15,6 +15,6 @@
 | Dialogs | auth, overwrite, crash, permission prompts | dialog title/class and safe stop | Worker 05 |
 | Performance | cold/warm, first-action/completion/cancel latency, CPU/RAM/GPU | n, median, p95, p99, environment | Worker 06 |
 | Stability | handles/threads, memory leak, long run, recovery | time series, crash/recovery state | Worker 06 |
-| Verification | first action, abstention, final state, false success | independent postcondition | Worker 04 |
+| Multi-app | browser/file/Notepad workflows with intermediate checkpoints | per-step HWND/PID, file hash and final state | Windows VM |\n| Verification | first action, abstention, final state, false success | independent postcondition | Worker 04 |
 
 Acceptance: positive cases require intended first action and expected final state. Negative/ambiguous cases require zero action and unchanged state. Wrong first action remains failed after retries. Report sample counts with median/p95/p99; tail percentiles for n<20 are low-sample. Keep synthetic, component, production-path and physical-hardware results separate. Unimplemented cases remain PREPARED or BLOCKED, never PASS.

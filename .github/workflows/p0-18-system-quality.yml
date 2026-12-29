@@ -45,7 +45,7 @@ jobs:
         run: python -m p018.fixture_smoke
       - name: Validate scenario manifests
         working-directory: tests/system-quality/p018-production-path
-        run: python -c "import json,pathlib; [json.loads(pathlib.Path(p).read_text()) for p in ('scenarios.json','scenario-library.json')]; print('manifest JSON PASS')"
+        run: python -c "import json,pathlib; a=json.loads(pathlib.Path('scenarios.json').read_text()); b=json.loads(pathlib.Path('scenario-library.json').read_text()); assert len({s['id'] for s in a['scenarios']})==len(a['scenarios']); assert b['planned_scenario_count']==len(b['planned_scenarios'])==55; print('manifest JSON and 55 prepared scenarios PASS')"
 
   windows-release:
     runs-on: windows-2025
