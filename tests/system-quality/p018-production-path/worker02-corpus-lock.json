@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "immutable_reference": {
+    "worker02_commit": "1f0f10fa7ab57751e95403818c8e5de321fab447",
+    "holdout_json_git_blob": "93f2db649a78915e1c8058eadea05ed23dab46e1",
+    "artifact_run_id": 52517046873,
+    "artifact_id": 18142683189,
+    "archive_sha256": "490743d3a7b2bd36e226d0e73025b61a1ea76857e82bb6fec7776b60f901f3c4",
+    "manifest_sha256": "645f1c15780ebb8950b27cb8e67d3ec9c6fa7213d27844bb08dacd2e89c2cf91",
+    "source_sha256": "ad24d9300746915eef479aace2f7ba14e24b88d3d2e002895a1785762b463d36",
+    "audio_file_count": 192,
+    "source_case_ids": [
+      "H1",
+      "H2",
+      "H3",
+      "H4",
+      "H5",
+      "H6",
+      "H7",
+      "H8",
+      "H9",
+      "H10",
+      "H11",
+      "H12",
+      "H13",
+      "H14",
+      "H15",
+      "H16"
+    ],
+    "toolchain": {
+      "espeak": "eSpeak NG text-to-speech: 1.51",
+      "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5"
+    },
+    "provenance": "synthetic speech only; no physical microphone recordings"
+  },
+  "heldout": {
+    "file": "worker02-heldout.json",
+    "case_ids": [
+      "X01",
+      "X02",
+      "X03",
+      "X04",
+      "X05",
+      "X06",
+      "X07",
+      "X08",
+      "X09",
+      "X10",
+      "X11",
+      "X12",
+      "X13",
+      "X14",
+      "X15",
+      "X16"
+    ],
+    "count": 16,
+    "modifies_frozen_source": false
+  }
+}

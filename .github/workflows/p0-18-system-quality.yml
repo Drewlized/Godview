@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: p018-v2-${{ github.ref }}
@@ -114,6 +115,57 @@ jobs:
       - name: Verify run-scoped Chromium action ledger and independent verifier
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.chromium_smoke
+
+  worker02-heldout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout frozen Worker 02 corpus source commit
+        uses: actions/checkout@v4
+        with:
+          ref: 1f0f10fa7ab57751e95403818c8e5de321fab447
+          path: worker02
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install deterministic audio toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng ffmpeg unzip
+      - name: Verify immutable frozen acoustic artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          test "$(git -C worker02 rev-parse HEAD:tests/p0-02/holdout.json)" = "93f2db649a78915e1c8058eadea05ed23dab46e1"
+          curl -fsSL -L -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/Drewlized/Godview/actions/artifacts/18142683189/zip" -o frozen-worker02.zip
+          echo "490743d3a7b2bd36e226d0e73025b61a1ea76857e82bb6fec7776b60f901f3c4  frozen-worker02.zip" | sha256sum -c -
+          mkdir frozen-worker02
+          unzip -q frozen-worker02.zip -d frozen-worker02
+          echo "645f1c15780ebb8950b27cb8e67d3ec9c6fa7213d27844bb08dacd2e89c2cf91  frozen-worker02/manifest.json" | sha256sum -c -
+          python - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path("frozen-worker02")
+          m=json.loads((root/"manifest.json").read_text())
+          assert m["source_sha256"]=="ad24d9300746915eef479aace2f7ba14e24b88d3d2e002895a1785762b463d36"
+          assert len(m["cases"])==192 and len(list(root.glob("*.wav")))==192
+          for item in m["cases"]:
+              p=root/item["file"]
+              assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest()==item["sha256"],item["file"]
+          print("PASS immutable corpus: 192 WAV files; every manifest SHA-256 verified")
+          PY
+      - name: Generate separately identified held-out audio
+        run: python tests/system-quality/p018-production-path/p018/freeze_audio.py tests/system-quality/p018-production-path/worker02-heldout.json artifacts/p018-worker02-heldout
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p018-worker02-heldout
+          path: artifacts/p018-worker02-heldout/
+          if-no-files-found: error
+          retention-days: 30
 
   production-path:
     if: github.event_name == 'workflow_dispatch' && inputs.run_production_path == true
