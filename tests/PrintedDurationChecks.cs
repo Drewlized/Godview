@@ -1752,6 +1752,90 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
             catch(Exception e)when(outer!=null){outer.Data["NATIVE_METADATA_LOG"]=e;}
         }
     }
+    // Executable scheduler workload: real Windows OCR on generated target images,
+    // one deliberately stalled producer. No physical desktop, dispatch or VLM.
+    internal static async Task RecognitionWorkloadReplay(Action<bool,string> check,Action<string> log){
+        if(Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages()==null){
+            log("RECOGNITION_WORKLOAD_SKIP no installed Windows OCR language");return;
+        }
+        var scope=new MonitorScope(1,MonitorMode.Multiple,["A","B"],["A","B"],"A");
+        var authority=new CaptureAuthority(scope,1);
+        var budget=new FrameBudget(8*1024*1024,0);
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        long Now()=>clock.ElapsedMilliseconds+1;
+        const long maxAge=60000;
+        using(var a=new AuthorizedSource(authority,"A",1,1,budget,16,true,3))
+        using(var b=new AuthorizedSource(authority,"B",1,1,budget,16,true,3))
+        using(var scheduler=new FairRecognitionScheduler(scope,2,2)){
+            using var cancel=new System.Threading.CancellationTokenSource();
+            var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Offer(AuthorizedSource source,long seq,byte value){
+                long tick=Now();
+                using var obs=source.Capture(seq,tick,(d,dst)=>{dst.Fill(value);return true;});
+                if(obs==null || !scheduler.Offer(obs,Now(),maxAge))throw new InvalidOperationException("Workload offer");
+            }
+            Offer(a,1,1);
+            var slow=scheduler.TryStart(Now(),maxAge)??throw new InvalidOperationException("Slow producer missing");
+            async Task<bool> Stalled(){
+                await release.Task;
+                // Simulated provider failure, not a successful inference.
+                return scheduler.Complete(slow,Now(),maxAge,cancel.Token);
+            }
+            var producer=Stalled();
+            var ages=new System.Collections.Generic.List<double>();
+            var recognition=new System.Collections.Generic.List<double>();
+            int exact=0,accepted=0;
+            double cancelToQuiesce=0,stallMs=0;
+            try {
+                cancel.Cancel();
+                check(!producer.IsCompleted && scheduler.Stats.Active==1,"Canceled consumer retains executing producer");
+                for(int i=2;i<=13;i++){
+                    Offer(a,i,(byte)i);Offer(b,i,(byte)(i%2));
+                    var work=scheduler.TryStart(Now(),maxAge)??throw new InvalidOperationException("Stalled A starved B");
+                    if(work.Display!="B")throw new InvalidOperationException("Unexpected display");
+                    bool success=false;
+                    try {
+                        // Conservative fixture allowance, not measured OCR heap or OS memory.
+                        using var resources=budget.Reserve(4*1024*1024,0)??throw new InvalidOperationException("OCR fixture budget");
+                        byte[] tag=new byte[1];
+                        if(!work.Observation.CopyUseful(0,tag,Now(),maxAge,default))throw new InvalidOperationException("Stale recognition input");
+                        int expected=tag[0];
+                        using var image=new Bitmap(680,190,PixelFormat.Format32bppArgb);
+                        using(var g=Graphics.FromImage(image))
+                        using(var font=new Font("Arial",32,FontStyle.Bold,GraphicsUnit.Pixel)){
+                            g.Clear(Color.White);g.DrawString(expected==0?"3:15":"7:42",font,Brushes.Black,80,65);
+                            g.DrawString(expected==1?"3:15":"7:42",font,Brushes.Black,420,65);
+                        }
+                        using var stream=new MemoryStream();image.Save(stream,ImageFormat.Png);
+                        var started=System.Diagnostics.Stopwatch.StartNew();
+                        int actual=await Desktop.PrintedDuration(Convert.ToBase64String(stream.ToArray()),new Rectangle(0,0,680,190),
+                            [new System.Windows.Rect(0,0,340,190),new System.Windows.Rect(340,0,340,190)],195,default);
+                        recognition.Add(started.Elapsed.TotalMilliseconds);
+                        if(actual==expected)exact++;
+                        ages.Add(Now()-work.Observation.CaptureTick);
+                        success=true;
+                    }finally{
+                        // Failed recognition is never recorded as accepted.
+                        if(scheduler.Complete(work,Now(),maxAge,success?default:new System.Threading.CancellationToken(true)))accepted++;
+                    }
+                }
+                stallMs=Now()-slow.Observation.CaptureTick;
+                var stats=scheduler.Stats;
+                check(stats.Active==1 && stats.Pending==1 && stats.Dropped==11 && accepted==12,
+                    "Real OCR on B progresses while A is stalled; pending A coalesces");
+            }finally{
+                var quiesce=System.Diagnostics.Stopwatch.StartNew();
+                release.TrySetResult(true);
+                bool late=await producer;
+                cancelToQuiesce=quiesce.Elapsed.TotalMilliseconds;
+                check(!late && scheduler.Stats.Active==0,"Canceled slow completion cannot publish");
+            }
+            ages.Sort();recognition.Sort();
+            double P(System.Collections.Generic.List<double> x,double q)=>x.Count==0?0:x[Math.Max(0,(int)Math.Ceiling(x.Count*q)-1)];
+            log($"RECOGNITION_WORKLOAD real_windows_ocr=true generated_images=true samples={recognition.Count} exact={exact} accepted={accepted} age_p50_ms={P(ages,.5):F3} age_p95_ms={P(ages,.95):F3} age_max_ms={P(ages,1):F3} ocr_p50_ms={P(recognition,.5):F3} ocr_p95_ms={P(recognition,.95):F3} ocr_p99_ms={P(recognition,.99):F3} stall_ms={stallMs:F3} release_to_quiescence_ms={cancelToQuiesce:F3} dropped={scheduler.Stats.Dropped} actual_action=false");
+        }
+        check(budget.Used==(0L,0L),"Recognition workload logical reservations retired");
+    }
     internal static async Task OcrPreprocessingReplay(Action<string> log){
         var engine=Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
         if(engine==null){log("OCR_PREPROCESS_SKIP no installed Windows OCR language");return;}
@@ -2542,6 +2626,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
             return;
         }
         await OcrPreprocessingReplay(log);
+        await RecognitionWorkloadReplay(check,log);
         // Same production crop/OCR path, same immutable synthetic frames.
         using(var stable=new Bitmap(340,190))
         using(var changed=new Bitmap(340,190)){
