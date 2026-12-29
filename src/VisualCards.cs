@@ -44,11 +44,12 @@ public static partial class Desktop
     // Keep a possible competing match instead of discarding the entire label.
     static int DurationEvidence(string text,int requested){
         var markers=clipTime.Matches(text);
-        if(markers.Count>1 && markers.Cast<Match>().Any(m=>ParseClipTime(m)==requested))return -2;
+        if(markers.Count>1)return -2;
         return markers.Count==1?ParseClipTime(markers[0]):-1;
     }
     static int DurationIndex(WebLink[] cards,int seconds,CancellationToken ct){
         int found=-1;
+        bool unknown=false;
         for(int i=0;i<cards.Length;i++){
             ct.ThrowIfCancellationRequested();
             var c=cards[i];
@@ -56,12 +57,13 @@ public static partial class Desktop
                 .Where(t=>!t.Current.IsOffscreen && !t.Current.BoundingRectangle.IsEmpty && c.Box.Contains(t.Current.BoundingRectangle))
                 .Select(t=>DurationEvidence(t.Current.Name??"",seconds)).Append(DurationEvidence(c.Title,seconds))
                 .Where(n=>n!=-1).Distinct().ToArray();
-            if(times.Contains(-2))return -2;
+            if(times.Contains(-2) || times.Length>1)return -2;
+            if(times.Length==0){unknown=true;continue;}
             if(!times.Contains(seconds))continue;
             if(found>=0 || times.Length!=1)return -2;
             found=i;
         }
-        return found;
+        return unknown?-3:found;
     }
     internal sealed record CardView(nint Window,string Tab,string Url,int[] Document,Snapshot Frame,
         string[] Keys,string[] Titles,System.Windows.Rect[] Boxes,Activity Idle,int Length,int DurationMatch);
@@ -211,6 +213,7 @@ public static partial class Desktop
             // evidence. Do not silently discard a possible competing match.
             int evidence=DurationEvidence(caption,seconds);
             if(evidence==-2)return -2;
+            if(evidence<0)return -3;
             if(evidence!=seconds)continue;
             if(found>=0)return -2;
             found=i;
@@ -220,7 +223,9 @@ public static partial class Desktop
     internal static int ReconcileDuration(int accessible,int printed){
         if(accessible==-2 || printed==-2 || accessible>=0 && printed>=0 && accessible!=printed)return -2;
         if(printed==-3)return -3;
-        return accessible>=0?accessible:printed;
+        // OCR must establish uniqueness across the entire visible card set.
+        if(accessible>=0 && printed<0)return -2;
+        return printed;
     }
     internal static int ResolveCard(CardView view,string json){
         if(view.Length>0 || json.Length>800)return -1;
