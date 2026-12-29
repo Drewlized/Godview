@@ -762,13 +762,21 @@ internal sealed class ConversationOrchestrator
             var restoredStatus = Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
             long? lifecyclePlanVersion = journal?.LatestTaskLifecyclePlanVersion(TaskId);
             string? lifecycleState = journal?.LatestTaskLifecycleState(TaskId);
-            bool hasCurrentNotExecutedAtSnapshotVersion = snapshot.Actions.Any(saved =>
-                saved.IsCurrent && notExecutedCheckpoints.TryGetValue(saved.Id, out var entry) &&
-                entry.PlanVersion == snapshot.PlanVersion);
+            var expectedReconciliationDigests = notExecutedCheckpoints
+                .Where(pair => snapshotById[pair.Key].IsCurrent && pair.Value.PlanVersion == snapshot.PlanVersion)
+                .SelectMany(pair => new[]
+                {
+                    Digest("plan-version-advanced-after-not-executed-reconciliation:" + pair.Key),
+                    Digest("plan-version-advanced-after-pre-dispatch-refusal:" + pair.Key),
+                    Digest("recovered-not-executed-checkpoint-before-plan-version-advance")
+                }).ToHashSet(StringComparer.Ordinal);
+            bool hasCurrentNotExecutedAtSnapshotVersion = expectedReconciliationDigests.Count > 0;
             bool lifecycleVersionAlreadyAdvanced = journal != null &&
                 snapshot.PlanVersion < long.MaxValue &&
                 lifecyclePlanVersion == snapshot.PlanVersion + 1 &&
-                hasCurrentNotExecutedAtSnapshotVersion;
+                journal.TaskLifecycleHistory(TaskId).Any(entry =>
+                    entry.PlanVersion == snapshot.PlanVersion + 1 && entry.Phase == "task-state" &&
+                    expectedReconciliationDigests.Contains(entry.EvidenceSha256));
             if (journal != null && (lifecyclePlanVersion == null ||
                 lifecyclePlanVersion != snapshot.PlanVersion && !lifecycleVersionAlreadyAdvanced))
                 return false;
