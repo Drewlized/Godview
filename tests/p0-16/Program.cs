@@ -50,16 +50,16 @@ try{
     var medians=new List<(int UserBuffer,int StreamBuffer,double Milliseconds,long Allocated)>();
     foreach(int streamBuffer in new[]{mebibyte,1}){
         foreach(int buffer in new[]{mebibyte,4*mebibyte,8*mebibyte}){
-            var samples=new long[3];
+            var samples=new double[3];
             long allocated=0;
             for(int i=0;i<samples.Length;i++){
-                long before=GC.GetTotalAllocatedBytes(false);
+                long before=GC.GetAllocatedBytesForCurrentThread();
                 var timer=Stopwatch.StartNew();
                 bool valid=ModelSafety.VerifyFile(fixturePath,expectedHash,ct,bufferSize:buffer,streamBufferSize:streamBuffer);
                 timer.Stop();
                 if(!valid)throw new Exception("FAIL verifier rejected benchmark fixture");
-                samples[i]=timer.ElapsedMilliseconds;
-                allocated+=GC.GetTotalAllocatedBytes(false)-before;
+                samples[i]=timer.Elapsed.TotalMilliseconds;
+                allocated+=GC.GetAllocatedBytesForCurrentThread()-before;
             }
             Array.Sort(samples);
             medians.Add((buffer,streamBuffer,samples[1],allocated/samples.Length));
@@ -67,7 +67,7 @@ try{
     }
     double mib=bytes/(double)mebibyte;
     foreach(var result in medians)
-        Console.WriteLine($"Warm synthetic hash: read={result.UserBuffer/mebibyte} MiB, FileStream={result.StreamBuffer} B, median={result.Milliseconds} ms, throughput={mib*1000/Math.Max(1,result.Milliseconds):F1} MiB/s, allocated={result.Allocated/1024} KiB/run.");
+        Console.WriteLine($"Warm synthetic hash: read={result.UserBuffer/mebibyte} MiB, FileStream={result.StreamBuffer} B, median={result.Milliseconds:F2} ms, throughput={mib*1000/Math.Max(0.001,result.Milliseconds):F1} MiB/s, allocated={result.Allocated/1024} KiB/run.");
 }finally{if(File.Exists(fixturePath))File.Delete(fixturePath);}
 
 var successful=await ModelSafety.VerifyAll([
