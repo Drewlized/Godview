@@ -1829,6 +1829,21 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     Task thirdAdmission = (Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
         "queue-task-3", 1L, "draw", "queue-key-3", new string('C', 64), admissionCancellation.Token)!;
     bool producerWasBackpressured = !thirdAdmission.IsCompleted;
+    Task fourthAdmission = (Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
+        "queue-task-4", 1L, "draw", "queue-key-4", new string('D', 64), CancellationToken.None)!;
+    bool fourthRejectedAtWaiterLimit = false;
+    try { _ = await AwaitWriterTicket(fourthAdmission).ConfigureAwait(false); }
+    catch (InvalidOperationException) { fourthRejectedAtWaiterLimit = true; }
+
+    Task<bool> firstDurableAck = (Task<bool>)Prop(firstTicket, "DurableAcknowledgment")!;
+    using var duringPersistenceCancellation = new CancellationTokenSource();
+    Task firstAbandonedWait = firstDurableAck.WaitAsync(duringPersistenceCancellation.Token);
+    long cancellationTick = Stopwatch.GetTimestamp();
+    duringPersistenceCancellation.Cancel();
+    bool firstWaitCancelledDuringPersistence = false;
+    try { await firstAbandonedWait.ConfigureAwait(false); }
+    catch (OperationCanceledException) { firstWaitCancelledDuringPersistence = true; }
+
     admissionCancellation.Cancel();
     bool thirdCancelledBeforeAdmission = false;
     try { await thirdAdmission.ConfigureAwait(false); }
@@ -1846,24 +1861,34 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     Task shutdown = DisposeJournalWriter(asyncWriter);
     releaseWriter.Set();
     await shutdown.ConfigureAwait(false);
-    bool firstDurable = await ((Task<bool>)Prop(firstTicket, "DurableAcknowledgment")!).ConfigureAwait(false);
+    double cancellationToQuiescenceMs = Stopwatch.GetElapsedTime(cancellationTick).TotalMilliseconds;
+    bool firstDurable = await firstDurableAck.ConfigureAwait(false);
     bool secondDurable = await secondDurableAck.ConfigureAwait(false);
+    using var afterAckCancellation = new CancellationTokenSource();
+    Task<bool> afterAckWait = firstDurableAck.WaitAsync(afterAckCancellation.Token);
+    afterAckCancellation.Cancel();
+    bool cancellationAfterAckPreservesReceipt = afterAckWait.IsCompletedSuccessfully;
     long firstSequence = (long)Prop(firstTicket, "Sequence")!;
     long secondSequence = (long)Prop(secondTicket, "Sequence")!;
     bool onlyAcceptedAttemptsPersisted =
         CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-1", "draw", "queue-key-1") is string &&
         CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-2", "draw", "queue-key-2") is string &&
-        CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-3", "draw", "queue-key-3") == null;
+        CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-3", "draw", "queue-key-3") == null &&
+        CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-4", "draw", "queue-key-4") == null;
     bool metricsSane = (int)Prop(asyncWriter, "Capacity")! == 1 &&
         (long)Prop(asyncWriter, "AcceptedCount")! == 2 &&
         (long)Prop(asyncWriter, "CompletedCount")! == 2 &&
+        (long)Prop(asyncWriter, "PendingAdmissions")! == 0 &&
         (double)Prop(firstTicket, "QueueResidenceMilliseconds")! >= 0 &&
         (double)Prop(secondTicket, "QueueResidenceMilliseconds")! >= 0;
     Call(asyncJournal, "Dispose");
-    Check(entered && producerWasBackpressured && thirdCancelledBeforeAdmission &&
-        callerWaitCancelled && firstDurable && secondDurable && firstSequence == 1 &&
-        secondSequence == 2 && onlyAcceptedAttemptsPersisted && metricsSane,
-        "bounded async journal writer applies backpressure, preserves FIFO durable acknowledgments, and never retracts an admitted record on caller cancellation");
+    Console.WriteLine($"TEST_METRIC async_writer_caller_cancel_to_quiescence_ms={cancellationToQuiescenceMs:F4} (single injected blocked-write sample)");
+    Check(entered && producerWasBackpressured && fourthRejectedAtWaiterLimit &&
+        firstWaitCancelledDuringPersistence && thirdCancelledBeforeAdmission &&
+        callerWaitCancelled && cancellationAfterAckPreservesReceipt &&
+        firstDurable && secondDurable && firstSequence == 1 && secondSequence == 2 &&
+        onlyAcceptedAttemptsPersisted && metricsSane,
+        "bounded async journal writer bounds admission waiters, preserves FIFO durable acknowledgments, and never retracts an admitted record on cancellation");
 }
 
 string failedWriterPath = asyncWriterPath + ".failed";
@@ -1895,6 +1920,46 @@ Check(durableFailurePropagated && laterAdmissionRejected &&
 foreach (string file in new[] { asyncWriterPath, asyncWriterPath + ".lease",
     failedWriterPath, failedWriterPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
+string afterFlushPath = asyncWriterPath + ".after-flush";
+using (var afterFlushEntered = new ManualResetEventSlim(false))
+using (var releaseAfterFlush = new ManualResetEventSlim(false))
+{
+    Action<string> loseAckAfterFlush = phase =>
+    {
+        if (phase == "after-durable-flush:intent")
+        {
+            afterFlushEntered.Set();
+            if (!releaseAfterFlush.Wait(TimeSpan.FromSeconds(20)))
+                throw new TimeoutException("Post-flush acknowledgment test was not released.");
+            throw new IOException("deterministic acknowledgment loss after durable flush");
+        }
+    };
+    object afterFlushJournal = New("OrchestrationJournal", afterFlushPath, writerVerifierProxy, loseAckAfterFlush);
+    object afterFlushWriter = Activator.CreateInstance(T("OrchestrationJournalWriter"),
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+        binder: null, args: [afterFlushJournal, 1], culture: null)!;
+    object afterFlushTicket = await AwaitWriterTicket((Task)CallRaw(afterFlushWriter, "EnqueueBeginAsync",
+        "ack-lost-task", 1L, "draw", "ack-lost-key", new string('F', 64), CancellationToken.None)!);
+    Task<bool> afterFlushAck = (Task<bool>)Prop(afterFlushTicket, "DurableAcknowledgment")!;
+    bool reachedAfterFlush = afterFlushEntered.Wait(TimeSpan.FromSeconds(10));
+    bool acknowledgmentWithheldUntilOperationReturns = !afterFlushAck.IsCompleted;
+    releaseAfterFlush.Set();
+    bool acknowledgementFailed = false;
+    try { _ = await afterFlushAck.ConfigureAwait(false); }
+    catch (IOException) { acknowledgementFailed = true; }
+    await DisposeJournalWriter(afterFlushWriter);
+    Call(afterFlushJournal, "Dispose");
+
+    object replayedAfterFlushJournal = New("OrchestrationJournal", afterFlushPath);
+    bool unresolvedIntentRecovered =
+        CallRaw(replayedAfterFlushJournal, "CurrentAttemptId", "ack-lost-task", "draw", "ack-lost-key") is string;
+    bool duplicateKeyStillFenced = !(bool)CallRaw(replayedAfterFlushJournal, "TryBegin",
+        "ack-lost-task", 1L, "draw", "ack-lost-key", new string('F', 64))!;
+    Call(replayedAfterFlushJournal, "Dispose");
+    Check(reachedAfterFlush && acknowledgmentWithheldUntilOperationReturns &&
+        acknowledgementFailed && unresolvedIntentRecovered && duplicateKeyStillFenced,
+        "lost acknowledgment after Flush(true) replays as an unresolved intent and preserves the idempotency fence");
+}
 
 // Warm the in-memory path before collecting samples. Five balanced repetitions
 // reduce dependence on one short scheduling window; reflection lookup is kept
