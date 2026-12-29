@@ -11,6 +11,28 @@ permissions:
   contents: read
 
 jobs:
+  typed-integration:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b4167388c8d997fddc7280cda78590bfa8b0b54c
+          path: w03-pinned
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile and execute genuine typed adapter
+        shell: pwsh
+        run: |
+          $actual = git -C w03-pinned rev-parse HEAD
+          if ($LASTEXITCODE -or $actual -ne 'b4167388c8d997fddc7280cda78590bfa8b0b54c') { throw 'W03 revision mismatch' }
+          dotnet run --project tests/browser/p010-tab-routing/admission/TypedIntegration.csproj -c Release "-p:W03Source=$env:GITHUB_WORKSPACE/w03-pinned"
+          if ($LASTEXITCODE) { throw 'Typed integration failed' }
   windows:
     runs-on: windows-2025
     timeout-minutes: 25
