@@ -100,6 +100,10 @@ public static partial class Desktop
             try{caption=await PanelReader.Read(enlarged,ct).ConfigureAwait(false);}
             catch(InvalidOperationException){return -1;}
             caption=Regex.Replace(caption,@"(?<=\d)\s*:\s*(?=\d)",":");
+            // A crop with multiple time markers is not reliable duration
+            // evidence. Do not silently discard a possible competing match.
+            var markers=clipTime.Matches(caption);
+            if(markers.Count>1 && markers.Cast<Match>().Any(m=>ClipLength(m.Value)==seconds))return -2;
             if(ClipLength(caption)!=seconds)continue;
             if(found>=0)return -2;
             found=i;

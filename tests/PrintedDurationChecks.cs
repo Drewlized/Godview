@@ -37,7 +37,11 @@ internal static class PrintedDurationChecks
         check(await Match("7:42", "3:15") == 1, "Printed duration moved to second card");
         check(await Match("3:15", "3:15") == -2, "Duplicate printed durations ambiguous");
         check(await Match("5:20", "7:42") == -1, "Missing printed duration");
-        check(await Match("3:15", "3:15|7:42") == -2, "Conflicting timestamps on competing card must abstain");
-        check(await Match("3:15|7:42", "5:20") == -2, "Requested duration among conflicting timestamps must abstain");
+        var competing=await Match("3:15", "3:15|7:42");
+        log($"Conflicting timestamps, competing card: {competing}");
+        check(competing == -2, "Conflicting timestamps on competing card must abstain");
+        var conflicting=await Match("3:15|7:42", "5:20");
+        log($"Conflicting timestamps, single card: {conflicting}");
+        check(conflicting == -2, "Requested duration among conflicting timestamps must abstain");
     }
 }

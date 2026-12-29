@@ -63,7 +63,7 @@ internal static class BrowserTargeting
                     links = "<a href='/videos/lake' aria-label='Alpine lake'><canvas width='240' height='130' aria-hidden='true'></canvas></a>"+
                             "<a href='/videos/other' aria-label='Forest trail'><canvas width='240' height='130' aria-hidden='true'></canvas></a>";
                     extra = "<style>a{width:240px;height:130px;line-height:normal}</style>"+
-                        "<script>function draw(a,b){document.querySelectorAll('canvas').forEach((c,i)=>{let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,240,130);g.fillStyle='black';g.font='bold 26px Arial';g.fillText(i?b:a,155,113);});}draw('3:15','7:42');</script>";
+                        "<script>function draw(a,b){document.querySelectorAll('canvas').forEach((c,i)=>{let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,240,130);g.fillStyle='black';g.font='bold 26px Arial';(i?b:a).split('|').forEach((text,j)=>g.fillText(text,155,113-j*37));});}draw('3:15','7:42');</script>";
                 }
                 if (path == "/child") links = "<a href='/lake' target='_top'>Alpine lake</a>";
                 if (path == "/frame") links = "<iframe width='510' height='180' src='http://localhost:"+context.Request.Url!.Port+"/child'></iframe>";
@@ -77,7 +77,7 @@ internal static class BrowserTargeting
                     "case '/late-move':a.style.transform='translateY(110px)';break;"+
                     "case '/late-disable':a.setAttribute('aria-disabled','true');break;"+
                     "case '/late-overlap':document.body.insertAdjacentHTML('beforeend',\"<button style='position:absolute;left:40px;top:40px;width:200px;height:64px'>Cover</button>\");break;"+
-                    "case '/duration-late-swap':case '/duration-swap':draw('7:42','3:15');break;case '/duration-duplicate':draw('3:15','3:15');break;case '/duration-missing':draw('5:20','7:42');break;"+
+                    "case '/duration-late-swap':case '/duration-swap':draw('7:42','3:15');break;case '/duration-duplicate':draw('3:15','3:15');break;case '/duration-conflicting':draw('3:15','3:15|7:42');break;case '/duration-missing':draw('5:20','7:42');break;"+
                     "}await fetch('/applied',{cache:'no-store'});}"+
                     "if(location.pathname.startsWith('/late-')||location.pathname.startsWith('/duration-')&&location.pathname!=='/duration-stable')poll();</script>";
             }
@@ -113,7 +113,7 @@ internal static class BrowserTargeting
         int repetitions=benchmark>=0?int.Parse(args[benchmark+1],CultureInfo.InvariantCulture):0;
         if(benchmark>=0 && (repetitions<1 || repetitions>50))throw new ArgumentException("Benchmark repetitions must be 1-50");
         Console.WriteLine("Displays: "+screens.Length);
-        var modes=new[]{"visible","adjacent","covered","duplicate","disabled","small","logo","popup","frame","late-duplicate","late-dispatch","late-ordinal","late-move","late-disable","late-overlap","duration-stable","duration-swap","duration-duplicate","duration-missing","duration-late-swap","late-window-move"};
+        var modes=new[]{"visible","adjacent","covered","duplicate","disabled","small","logo","popup","frame","late-duplicate","late-dispatch","late-ordinal","late-move","late-disable","late-overlap","duration-stable","duration-swap","duration-duplicate","duration-missing","duration-conflicting","duration-late-swap","late-window-move"};
         if(screens.Length>1)modes=modes.Append("late-cross-display").ToArray();
         if(benchmark>=0)modes=Enumerable.Repeat("duration-stable",repetitions).ToArray();
         foreach (var screen in screens)
@@ -191,7 +191,7 @@ internal static class BrowserTargeting
                         "late-duplicate" or "late-dispatch" => result.Contains("choices changed"),
                         "late-ordinal" => result.Contains("choices changed") || result.Contains("covered"),
                         "late-window-move" or "late-cross-display" => result.Contains("page changed"),
-                        "duration-swap" or "duration-duplicate" or "duration-missing" or "duration-late-swap" => result.Contains("visible duration changed"),
+                        "duration-swap" or "duration-duplicate" or "duration-missing" or "duration-conflicting" or "duration-late-swap" => result.Contains("visible duration changed"),
                         "duplicate" => result.Contains("several"),
                         "disabled" => result.Contains("match a visible") || result.Contains("covered"),
                         _ => false
