@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Linq;
 using System.Threading.Channels;
 using Microsoft.Diagnostics.Tracing.Parsers;
@@ -13,7 +15,13 @@ public sealed record ProcessLifecycleObservation(
     int ProcessId,
     int ParentProcessId,
     string ProcessName,
-    long Qpc);
+    long Qpc,
+    long CallbackQpc,
+    long QueueWriteAttemptQpc);
+
+public sealed record ProcessLifecycleDelivery(
+    ProcessLifecycleObservation Observation,
+    long DequeuedQpc);
 
 public sealed record EtwLossSnapshot(
     int KernelEventsLost,
@@ -162,6 +170,17 @@ public sealed class EtwProcessObserver : IAsyncDisposable
         CancellationToken cancellationToken = default) =>
         _events.Reader.ReadAllAsync(cancellationToken);
 
+    /// <summary>
+    /// Returns QPC stamps for callback receipt, queue-write attempt and consumer dequeue.
+    /// QueueWriteAttemptQpc is deliberately not called queue admission: TryWrite can fail.
+    /// </summary>
+    public async IAsyncEnumerable<ProcessLifecycleDelivery> ReadAllTimedAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        await foreach (var observation in _events.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+            yield return new ProcessLifecycleDelivery(observation, Stopwatch.GetTimestamp());
+    }
+
     public EtwLossSnapshot SnapshotLoss()
     {
         int kernelLost;
@@ -199,13 +218,16 @@ public sealed class EtwProcessObserver : IAsyncDisposable
 #pragma warning disable CS0618 // Exact QPC ticks are required for cross-source ordering.
         var qpc = data.TimeStampQPC;
 #pragma warning restore CS0618
+        var callbackQpc = Stopwatch.GetTimestamp();
         var observation = new ProcessLifecycleObservation(
             Interlocked.Increment(ref _sequence),
             kind,
             data.ProcessID,
             data.ParentID,
             data.ProcessName ?? string.Empty,
-            qpc);
+            qpc,
+            callbackQpc,
+            Stopwatch.GetTimestamp());
 
         if (!_events.Writer.TryWrite(observation))
             Interlocked.Increment(ref _queueDropped);
