@@ -39,6 +39,7 @@ jobs:
           New-Item -ItemType Directory artifacts | Out-Null
           Copy-Item src artifacts/browser -Recurse
           Copy-Item tests/browser/p009-browser-scope/*.cs artifacts/browser/
+          ./tests/browser/p009-browser-scope/candidate-overlay.ps1
           ./tests/browser/p009-browser-scope/wiki-probe.ps1
           dotnet publish artifacts/browser/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.BrowserScopeChecks -p:OutputType=Exe -o artifacts/browser-app
       - name: Exercise actual Chrome and routing predicates
