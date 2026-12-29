@@ -63,8 +63,12 @@ def stage(target, variant):
     insert("TabWork.cs", "if(tab.Current.Name!=title || tab.Current.BoundingRectangle!=box || !tab.Current.IsEnabled ||\n               tab.Current.IsOffscreen || pick.Current.IsSelected)",
            'if(Read("readName",tab.Current.Name)!=title || Read("readBounds",tab.Current.BoundingRectangle)!=box || '
            '!Read("readEnabled",tab.Current.IsEnabled) || Read("readOffscreen",tab.Current.IsOffscreen) || ReadSelected())')
-    insert("TabWork.cs", "Commit();pick.Select();",
-           'Probe("transition");Commit();Probe("commit");Probe("uia");pick.Select();Probe("returned");')
+    # Preserve each revision's actual cancellation boundary. The commit probe
+    # remains before the candidate's new check; the native probe remains after it.
+    final_check = "" if variant == "baseline" else "ct.ThrowIfCancellationRequested();"
+    insert("TabWork.cs", "Commit();" + final_check + "pick.Select();",
+           'Probe("transition");Commit();Probe("commit");' + final_check +
+           'Probe("uia");pick.Select();Probe("returned");')
 
 
 def report(lines):
