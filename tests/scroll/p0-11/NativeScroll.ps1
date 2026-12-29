@@ -2,7 +2,8 @@
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][switch]$DisposableSession,
     [string]$Chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
-    [ValidateSet(0,100,500,1000)][int]$SustainedCommands=100)
+    [ValidateSet(0,100,500,1000)][int]$SustainedCommands=100,
+    [ValidateSet('baseline-first','candidate-first')][string]$ComparisonOrder='baseline-first')
 $ErrorActionPreference='Stop'
 if (!$DisposableSession -or ![Environment]::UserInteractive) { throw 'Use an isolated interactive Windows test session.' }
 if (!(Test-Path -LiteralPath $Chrome -PathType Leaf)) { throw 'Chrome not found.' }
@@ -64,7 +65,9 @@ $password=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator
 $account=New-LocalUser -Name $name -Password (ConvertTo-SecureString $password -AsPlainText -Force)
 try {
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
-    foreach($variant in 'baseline','candidate') {
+    $variants=if($ComparisonOrder -eq 'baseline-first'){@('baseline','candidate')}else{@('candidate','baseline')}
+    Write-Host "COMPARISON_ORDER $ComparisonOrder sustained=$SustainedCommands"
+    foreach($variant in $variants) {
         $exe=if($variant -eq 'baseline'){$baseline}else{$candidate}
         $password | & $exe $Chrome $name (Join-Path $PSScriptRoot 'fixture.html') $variant $SustainedCommands | Tee-Object -FilePath (Join-Path $work "$variant.txt")
         if ($LASTEXITCODE) { throw "$variant native scroll regression failed" }

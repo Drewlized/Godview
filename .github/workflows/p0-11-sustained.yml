@@ -1,0 +1,45 @@
+name: P0-11 long resource comparison
+on:
+  push:
+    branches: [work/P0-11/web-gv-8f42]
+    paths:
+      - .github/workflows/p0-11-sustained.yml
+permissions:
+  contents: read
+jobs:
+  sustained:
+    runs-on: windows-2025
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        commands: [500, 1000]
+        replicate: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Counterbalanced sustained comparison
+        shell: pwsh
+        run: |
+          # Randomize which replicate is baseline-first, with exactly one
+          # of each order per sample count; repeat pairs on separate runners.
+          $seed=[int]([long]$env:GITHUB_RUN_ID % 2147483647)
+          $random=[System.Random]::new($seed)
+          $first=$random.Next(0,2)
+          $order=if (($first + ${{ matrix.replicate }}) % 2 -eq 0) {'baseline-first'} else {'candidate-first'}
+          Write-Host "ORDER_SEED=$seed replicate=${{ matrix.replicate }} order=$order"
+          pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands ${{ matrix.commands }} -ComparisonOrder $order
+      - name: Preserve synthetic native benchmark logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p011-${{ matrix.commands }}-replicate-${{ matrix.replicate }}
+          path: artifacts/p011-native-*/*.txt
+          if-no-files-found: warn
+          retention-days: 7
