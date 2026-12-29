@@ -360,3 +360,10 @@ W04's current independent evidence verifier binds external effect observations t
 - Source audit found `OwnedChild::Retire()` waited only on the helper root process handle and could return while a job descendant remained. The helper fixture now has explicit descendant-spawn operations, waits on the job handle after `TerminateJobObject`, tests root-live and root-exited descendant cleanup, and verifies last-job-handle close (`KILL_ON_JOB_CLOSE`) terminates both. Provider execution outside the helper remains intentionally independent and is not claimed cancelled by job termination.
 
 - Follow-up review corrected the descendant fixture's wide command-line quoting and stores the child PID as an unsigned `DWORD`; CI #67 was already running on the preceding draft and will be superseded by this exact source revision.
+
+
+### Helper retirement correction (coordinator P0 review)
+
+- Removed the undocumented ordinary Job Object wait assumption. Retirement now closes admission, retains root and controlled leaf process handles, checks exact job membership, checks historical process count against retained identities, verifies process-handle termination and empty job accounting under one observation deadline. Completion-port messages are supplementary only. Unknown identities, query/termination failures and timeout report unresolved; the job handle stays open until object disposal. Last-handle close is separately tested using independently retained process handles.
+- Replaced shell/ping descendants with a controlled same-executable leaf (no grandchildren); tests cover two descendant generations, live/exited root, natural exit, last-handle close, lost reply and expired budget. Nested jobs, assignment/resume/termination fault injection, pipe inheritance and in-flight creation races remain unverified. No external provider retirement claim. Windows CI is required.
+- Sources: https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects and https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-terminatejobobject and https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information .

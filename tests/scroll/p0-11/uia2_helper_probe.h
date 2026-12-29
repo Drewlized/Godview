@@ -15,6 +15,32 @@ static double Ms(Clock::time_point from){return std::chrono::duration<double,std
 struct OwnedChild{
     Handle job,process;
     DWORD pid=0;
+    bool assigned=false,closing=false,confirmed=false,attemptedRetirement=false;
+    Handle completionPort;
+    std::array<Handle,16> descendants{};
+    size_t descendantCount=0;
+    bool TrackDescendant(DWORD id){
+        if(closing||!id||id==pid||descendantCount==descendants.size())return false;
+        for(size_t i=0;i<descendantCount;i++)
+            if(GetProcessId(descendants[i].h)==id)return false;
+        Handle observed(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,id));
+        BOOL member=FALSE;
+        if(!observed.h||GetProcessId(observed.h)!=id||
+            !IsProcessInJob(observed.h,job.h,&member)||!member||
+            WaitForSingleObject(observed.h,0)!=WAIT_TIMEOUT)return false;
+        descendants[descendantCount++].h=observed.h;observed.h=nullptr;
+        return true;
+    }
+    bool Accounting(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION& info){
+        return job.h&&QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,
+            &info,sizeof(info),nullptr)!=FALSE;
+    }
+    bool AllKnownExited(){
+        if(process.h&&WaitForSingleObject(process.h,0)!=WAIT_OBJECT_0)return false;
+        for(size_t i=0;i<descendantCount;i++)
+            if(WaitForSingleObject(descendants[i].h,0)!=WAIT_OBJECT_0)return false;
+        return true;
+    }
     bool Start(const wchar_t* mode,const std::wstring& map){
         return StartCommand(std::wstring(mode)+L" \""+map+L"\"",nullptr,0);
     }
@@ -24,6 +50,15 @@ struct OwnedChild{
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
         limit.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         if(!SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limit,sizeof(limit)))return false;
+        // Notifications are optional observations, never a retirement condition.
+        completionPort.h=CreateIoCompletionPort(INVALID_HANDLE_VALUE,nullptr,0,1);
+        if(completionPort.h){
+            JOBOBJECT_ASSOCIATE_COMPLETION_PORT association{};
+            association.CompletionKey=this;association.CompletionPort=completionPort.h;
+            if(!SetInformationJobObject(job.h,JobObjectAssociateCompletionPortInformation,&association,sizeof(association))){
+                CloseHandle(completionPort.h);completionPort.h=nullptr;
+            }
+        }
         wchar_t exe[32768]{};
         DWORD n=GetModuleFileNameW(nullptr,exe,32768);
         if(!n||n>=32768)return false;
@@ -52,26 +87,73 @@ struct OwnedChild{
         process.h=pi.hProcess;pid=pi.dwProcessId;
         Handle thread(pi.hThread);
         if(!AssignProcessToJobObject(job.h,process.h)){
-            TerminateProcess(process.h,1);WaitForSingleObject(process.h,3000);return false;
+            Retire();return false;
         }
-        return ResumeThread(thread.h)!=static_cast<DWORD>(-1);
+        assigned=true;
+        if(ResumeThread(thread.h)==static_cast<DWORD>(-1)){
+            Retire();return false;
+        }
+        return true;
     }
-    bool Retire(){
-        // The job, not the root process, is the lifetime boundary. The helper
-        // may have exited while a descendant remains alive in the same job.
-        if(!job.h)return !process.h||WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0;
-        DWORD state=WaitForSingleObject(job.h,0);
-        if(state==WAIT_FAILED)return false;
-        if(state==WAIT_TIMEOUT){
-            if(!TerminateJobObject(job.h,1)){
-                state=WaitForSingleObject(job.h,0);
-                if(state!=WAIT_OBJECT_0)return false;
-            }
+    bool Retire(DWORD budgetMs=5000,bool closeLastHandle=false){
+        if(confirmed)return true;
+        if(attemptedRetirement)return false; // no hidden second timeout budget
+        closing=true;attemptedRetirement=true;
+        auto started=Clock::now();
+        auto deadline=started+std::chrono::milliseconds(budgetMs);
+        JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info{};
+        bool accounting=Accounting(info);
+        DWORD expected=(assigned?1u:0u)+static_cast<DWORD>(descendantCount);
+        bool covered=accounting&&info.TotalProcesses==expected;
+        bool requested=false;
+        DWORD error=0,notifications=0;
+        if(budgetMs==0){
+            std::puts("HELPER_RETIRE unresolved=deadline-before-request");return false;
         }
-        // A job handle becomes signaled only when every process assigned to
-        // the job has terminated. Never report retirement from root exit alone.
-        if(WaitForSingleObject(job.h,5000)!=WAIT_OBJECT_0)return false;
-        return !process.h||WaitForSingleObject(process.h,0)==WAIT_OBJECT_0;
+        if(!assigned&&process.h&&WaitForSingleObject(process.h,0)!=WAIT_OBJECT_0){
+            requested=TerminateProcess(process.h,1)!=FALSE;
+            if(!requested)error=GetLastError();
+        }
+        if(job.h&&closeLastHandle){
+            // The dedicated fixture has no work in flight and all descendants
+            // are known before close; independent process handles remain live.
+            if(!covered)return false;
+            if(!CloseHandle(job.h))return false;
+            job.h=nullptr;requested=true;
+        }else if(job.h&&(!accounting||info.ActiveProcesses!=0)){
+            requested=TerminateJobObject(job.h,1)!=FALSE;
+            if(!requested)error=GetLastError();
+        }
+        // TerminateJobObject is not a documented job-handle signaling barrier.
+        // One deadline for all process waits, accounting polls and notifications.
+        do{
+            if(completionPort.h){
+                for(int n=0;n<64;n++){
+                    DWORD message=0;ULONG_PTR key=0;LPOVERLAPPED value=nullptr;
+                    if(!GetQueuedCompletionStatus(completionPort.h,&message,&key,&value,0))break;
+                    if(key==reinterpret_cast<ULONG_PTR>(this))notifications++;
+                }
+            }
+            if(job.h){
+                accounting=Accounting(info);
+                covered=accounting&&info.TotalProcesses==expected;
+            }
+            bool knownExited=AllKnownExited();
+            bool empty=job.h?(accounting&&info.ActiveProcesses==0):closeLastHandle;
+            // A missing descendant response or an extra process generation
+            // cannot be promoted to verified cleanup just by an empty job.
+            if(knownExited&&covered&&empty&&error==0){
+                confirmed=true;break;
+            }
+            if(Clock::now()>=deadline)break;
+            Sleep(1);
+        }while(true);
+        std::printf("HELPER_RETIRE confirmed=%d requested=%d error=%lu known=%lu total=%lu active=%lu notifications=%lu elapsed_ms=%.3f close_last=%d\n",
+            (int)confirmed,(int)requested,(unsigned long)error,(unsigned long)expected,
+            (unsigned long)info.TotalProcesses,(unsigned long)info.ActiveProcesses,
+            (unsigned long)notifications,Ms(started),(int)closeLastHandle);
+        if(!confirmed)std::puts("HELPER_RETIRE unresolved=identity-accounting-or-process-exit; no verified retirement");
+        return confirmed;
     }
 };
 struct alignas(8) HelperWire{
@@ -172,26 +254,20 @@ static int HelperMain(const wchar_t* mapArg,const wchar_t* requestArg,const wcha
         if(op==Read)matched=ReadOwned(client.Get(),hwnd,pid,hr);
         else if(op==ReadCached)matched=ReadOwnedCached(client.Get(),cache.Get(),hwnd,pid,hr);
         else if(op==SpawnDescendant||op==SpawnDescendantExit){
-            wchar_t system[MAX_PATH]{};
-            UINT systemLength=GetSystemDirectoryW(system,MAX_PATH);
-            if(!systemLength||systemLength>=MAX_PATH)hr=HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
+            // Controlled leaf executable, no shell, ping or grandchildren.
+            // It stays alive until the parent has retained its process handle.
+            wchar_t exe[32768]{};
+            DWORD length=GetModuleFileNameW(nullptr,exe,32768);
+            if(!length||length>=32768)hr=E_FAIL;
             else{
-                std::wstring exe=std::wstring(system)+L"\\cmd.exe";
-                std::wstring command=L"\"" + exe + L"\" /c ping -n 60 127.0.0.1 >nul";
+                std::wstring command=L"\""+std::wstring(exe)+L"\" --retirement-leaf";
                 STARTUPINFOW startup{};startup.cb=sizeof(startup);
                 PROCESS_INFORMATION child{};
-                if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
+                if(!CreateProcessW(exe,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
                     nullptr,nullptr,&startup,&child))hr=HRESULT_FROM_WIN32(GetLastError());
                 else{
-                    BOOL inJob=FALSE;
-                    BOOL queried=IsProcessInJob(child.hProcess,nullptr,&inJob);
-                    if(!queried||!inJob){
-                        hr=queried?E_ACCESSDENIED:HRESULT_FROM_WIN32(GetLastError());
-                        TerminateProcess(child.hProcess,1);WaitForSingleObject(child.hProcess,3000);
-                    }else{
-                        wire->descendantPid=static_cast<LONG>(child.dwProcessId);
-                        matched=true;
-                    }
+                    wire->descendantPid=static_cast<LONG>(child.dwProcessId);
+                    matched=true;
                     CloseHandle(child.hThread);CloseHandle(child.hProcess);
                 }
             }
@@ -254,7 +330,7 @@ struct HelperSession{
         // Deliberately no queue. A second caller receives busy/refused;
         // only the owning thread may read/write the single shared slot.
         if(GetCurrentThreadId()!=ownerThread)return false;
-        if(retired||pending||!wire||sequence>=MaxRequests-1||budgetMs==0||budgetMs>5000||
+        if(child.closing||retired||pending||!wire||sequence>=MaxRequests-1||budgetMs==0||budgetMs>5000||
             operation<Ping||operation>SpawnDescendantExit)return false;
         deadline=Clock::now()+std::chrono::milliseconds(budgetMs);
         pendingOperation=operation;
@@ -283,6 +359,10 @@ struct HelperSession{
             wire->responseRequest!=sequence||wire->responseOperation!=operation||
             wire->responseAttempt!=AttemptIdentity(generation,sequence)){retired=true;return Result::Stale;}
         if(FAILED(wire->hr)||(requireMatch&&!wire->matched)){retired=true;return Result::Invalid;}
+        if(operation==SpawnDescendant||operation==SpawnDescendantExit){
+            if(!child.TrackDescendant(static_cast<DWORD>(wire->descendantPid))){retired=true;return Result::Invalid;}
+            if(operation==SpawnDescendantExit)retired=true;
+        }else if(operation==Exit)retired=true;
         return Result::Accepted;
     }
     bool Run(LONG op,bool match=false){
@@ -494,38 +574,46 @@ static bool HelperExperiment(){
             WaitForSingleObject(recovered.child.process.h,5000)!=WAIT_OBJECT_0)return false;
         std::puts("PASS helper repeated timeout storm and fresh recovery");
     }
-    // The job handle, not the helper root, owns descendant cleanup.
-    // One fixture keeps the helper alive; another exits the helper while its
-    // child remains. Both must retire the entire job before reporting success.
+    // Controlled leaf handles survive root exit. Keep every historical handle,
+    // not merely the most recently returned descendant PID.
     for(LONG op:{SpawnDescendant,SpawnDescendantExit}){
         HelperSession session;
         LONG generation=50+op;
-        if(!session.Start(hwnd,pid,generation)||!session.Run(op,true))return false;
-        DWORD descendantPid=static_cast<DWORD>(session.wire->descendantPid);
-        Handle descendant(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,descendantPid));
-        DWORD active=JobActiveProcesses(session.child.job.h);
-        if(!descendant.h||WaitForSingleObject(descendant.h,0)!=WAIT_TIMEOUT||active<2)return false;
+        if(!session.Start(hwnd,pid,generation)||!session.Run(SpawnDescendant,true)||!session.Run(op,true))return false;
+        if(session.child.descendantCount!=2)return false;
         bool rootExited=op==SpawnDescendantExit;
         if(rootExited&&WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0)return false;
         auto retiredAt=Clock::now();
-        if(!session.child.Retire()||WaitForSingleObject(descendant.h,0)!=WAIT_OBJECT_0)return false;
-        std::printf("HELPER_DESCENDANT_CLEANUP mode=%s job_active_before=%lu retire_ms=%.3f descendant_exit=1\n",
-            rootExited?"root-exited":"root-live",(unsigned long)active,Ms(retiredAt));
-        std::printf("PASS helper Job Object descendant cleanup mode=%s\n",rootExited?"root-exited":"root-live");
+        if(!session.child.Retire()||!session.child.AllKnownExited()||session.Begin(Ping))return false;
+        if(WaitForSingleObject(provider.process.h,0)!=WAIT_TIMEOUT)return false;
+        std::printf("PASS helper descendant retirement mode=%s generations=2 elapsed_ms=%.3f unrelated_provider_alive=1\n",
+            rootExited?"root-exited":"root-live",Ms(retiredAt));
     }
     {
-        // Closing the last job handle models parent death: KILL_ON_JOB_CLOSE
-        // must terminate both the helper and its independently held child.
         HelperSession session;
         if(!session.Start(hwnd,pid,70)||!session.Run(SpawnDescendant,true))return false;
-        DWORD descendantPid=static_cast<DWORD>(session.wire->descendantPid);
-        Handle descendant(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,descendantPid));
-        if(!descendant.h||JobActiveProcesses(session.child.job.h)<2)return false;
-        HANDLE job=session.child.job.h;session.child.job.h=nullptr;
-        if(!CloseHandle(job)||
-            WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0||
-            WaitForSingleObject(descendant.h,5000)!=WAIT_OBJECT_0)return false;
-        std::puts("PASS JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE terminates helper and descendants");
+        if(!session.child.Retire(5000,true)||!session.child.AllKnownExited())return false;
+        std::puts("PASS last-job-handle close independently confirmed by retained root and descendant process handles");
+    }
+    {
+        HelperSession session;
+        if(!session.Start(hwnd,pid,71)||!session.Run(Exit)||
+            WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0||!session.child.Retire())return false;
+        std::puts("PASS natural root completion and accounting");
+    }
+    {
+        // Simulate a lost descendant reply: a known process may exist but
+        // the owner did not acquire its identity-bound handle. No success.
+        HelperSession session;
+        if(!session.Start(hwnd,pid,72)||!session.Begin(SpawnDescendant)||
+            WaitForSingleObject(session.response.h,5000)!=WAIT_OBJECT_0)return false;
+        if(session.child.Retire(100)||session.Begin(Ping)||!session.child.job.h)return false;
+        std::puts("PASS unknown descendant identity remains unresolved; job query handle retained");
+    }
+    {
+        HelperSession session;
+        if(!session.Start(hwnd,pid,73)||session.child.Retire(0)||session.Begin(Ping)||!session.child.job.h)return false;
+        std::puts("PASS expired retirement deadline closes admission without claiming cleanup");
     }
     direct.Reset();
     PostMessageW(hwnd,WM_CLOSE,0,0);
