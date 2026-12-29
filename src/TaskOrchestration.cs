@@ -93,11 +93,17 @@ internal sealed record OrchestrationActionSpec(
 
 internal sealed record OrchestrationActionResult(
     string ActionId, long PlanVersion, bool Success, string Summary,
-    string Evidence, string IdempotencyKey);
+    string Evidence, string IdempotencyKey)
+{
+    internal string AttemptId { get; init; } = "";
+}
 
 internal sealed record OrchestrationReceipt(
     string ActionId, long PlanVersion, string IdempotencyKey,
-    bool Success, string Summary, string Evidence, long CompletedAt);
+    bool Success, string Summary, string Evidence, long CompletedAt)
+{
+    internal string AttemptId { get; init; } = "";
+}
 
 internal sealed record OrchestrationEvent(long Sequence, long PlanVersion, string Kind, string Detail);
 
@@ -112,6 +118,7 @@ internal sealed class ConversationOrchestrator
     readonly Dictionary<string, OrchestrationActionStatus> statuses = new(StringComparer.Ordinal);
     readonly Dictionary<string, CancellationTokenSource> running = new(StringComparer.Ordinal);
     readonly Dictionary<string, OrchestrationReceipt> receipts = new(StringComparer.Ordinal);
+    readonly Dictionary<string, string> attemptIds = new(StringComparer.Ordinal);
     readonly Queue<OrchestrationEvent> events = new();
     readonly int eventLimit;
     readonly OrchestrationJournal? journal;
@@ -211,6 +218,10 @@ internal sealed class ConversationOrchestrator
                 return false;
             if (journal != null && !journal.TryBegin(TaskId, PlanVersion, actionId, actions[actionId].IdempotencyKey))
                 return false;
+            string attemptId = journal?.CurrentAttemptId(TaskId, actionId, actions[actionId].IdempotencyKey)
+                ?? Guid.NewGuid().ToString("N");
+            if (string.IsNullOrWhiteSpace(attemptId)) return false;
+            attemptIds[actionId] = attemptId;
             var cts = new CancellationTokenSource();
             running[actionId] = cts;
             statuses[actionId] = OrchestrationActionStatus.Running;
@@ -233,7 +244,9 @@ internal sealed class ConversationOrchestrator
                 !currentPlan.Contains(result.ActionId) || !actions.TryGetValue(result.ActionId, out var spec) ||
                 !running.TryGetValue(result.ActionId, out var cts) || cts.IsCancellationRequested ||
                 statuses[result.ActionId] != OrchestrationActionStatus.Running ||
-                !StringComparer.Ordinal.Equals(result.IdempotencyKey, spec.IdempotencyKey))
+                !StringComparer.Ordinal.Equals(result.IdempotencyKey, spec.IdempotencyKey) ||
+                journal != null && (!attemptIds.TryGetValue(result.ActionId, out string? expectedAttempt) ||
+                    string.IsNullOrWhiteSpace(result.AttemptId) || !StringComparer.Ordinal.Equals(result.AttemptId, expectedAttempt)))
             {
                 AddEvent("late-or-invalid-result-rejected", result.ActionId);
                 return false;
@@ -262,7 +275,8 @@ internal sealed class ConversationOrchestrator
             running.Remove(result.ActionId);
             cts.Dispose();
             var receipt = new OrchestrationReceipt(result.ActionId, PlanVersion, spec.IdempotencyKey,
-                true, result.Summary, result.Evidence, Environment.TickCount64);
+                true, result.Summary, result.Evidence, Environment.TickCount64)
+            { AttemptId = attemptIds.GetValueOrDefault(result.ActionId) ?? "" };
             receipts.Add(result.ActionId, receipt);
             statuses[result.ActionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("action-verified", result.ActionId);
@@ -389,7 +403,8 @@ internal sealed class ConversationOrchestrator
             if (!CryptographicOperations.FixedTimeEquals(freshDigest, Convert.FromHexString(checkpoint.EvidenceSha256)))
                 return false;
             receipts.Add(actionId, new OrchestrationReceipt(actionId, checkpoint.PlanVersion, spec.IdempotencyKey,
-                true, summary, "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64));
+                true, summary, "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64)
+            { AttemptId = checkpoint.AttemptId });
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("checkpoint-restored", actionId);
             RefreshReady();
@@ -514,7 +529,8 @@ internal sealed class ConversationOrchestrator
                     var checkpoint = checkpoints[saved.Id];
                     receipts[saved.Id] = new OrchestrationReceipt(saved.Id, checkpoint.PlanVersion,
                         saved.IdempotencyKey, true, "Restored after fresh independent readback",
-                        "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64);
+                        "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64)
+                    { AttemptId = checkpoint.AttemptId };
                     statuses[saved.Id] = OrchestrationActionStatus.Succeeded;
                 }
                 else if (state is OrchestrationActionStatus.Failed or OrchestrationActionStatus.Cancelled or OrchestrationActionStatus.Superseded)
@@ -589,8 +605,11 @@ internal sealed class ConversationOrchestrator
                 return false;
             if (!journal.ReconcileVerified(TaskId, actionId, spec.IdempotencyKey, freshEvidence))
                 return false;
+            var verifiedAttempt = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
+            if (verifiedAttempt == null) return false;
             receipts[actionId] = new OrchestrationReceipt(actionId, PlanVersion, spec.IdempotencyKey,
-                true, summary ?? "Reconciled by fresh independent readback", Digest(freshEvidence), Environment.TickCount64);
+                true, summary ?? "Reconciled by fresh independent readback", Digest(freshEvidence), Environment.TickCount64)
+            { AttemptId = verifiedAttempt.AttemptId };
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("blocked-action-reconciled-verified", actionId);
             RefreshReady();
