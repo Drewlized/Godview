@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Channels;
+using Microsoft.Diagnostics.Tracing.Parsers;
 using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
 using Microsoft.Diagnostics.Tracing.Session;
 
@@ -40,7 +41,7 @@ public sealed class EtwProcessObserver : IAsyncDisposable
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("ETW process collection is Windows-only.");
-        if (!TraceEventSession.IsElevated())
+        if (TraceEventSession.IsElevated() != true)
             throw new UnauthorizedAccessException("ETW kernel process observation requires an elevated isolated test process.");
         if (capacity is < 1 or > 65536)
             throw new ArgumentOutOfRangeException(nameof(capacity));
