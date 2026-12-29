@@ -32,7 +32,7 @@ internal static class AudioHardwareCheck
     {
         void Check(){token.ThrowIfCancellationRequested();verifyEndpoints();token.ThrowIfCancellationRequested();}
         Check();
-        int packets=0,input=0,output=0;
+        int packets=0,input=0,output=0,invalid=0;
         long first=-1;
         var watch=Stopwatch.StartNew();
         report("Opening microphone…");
@@ -42,10 +42,14 @@ internal static class AudioHardwareCheck
                 Interlocked.Exchange(ref first,watch.ElapsedMilliseconds);
                 report("Listening · Say “The sky is blue” once, then pause.");
             }
-            if(float.IsFinite(level)&&level>0)Interlocked.Increment(ref input);
+            if(!float.IsFinite(level)||level<0)Interlocked.Increment(ref invalid);
+            else if(level>0)Interlocked.Increment(ref input);
         },token).ConfigureAwait(false);
         Check();
-        if(packets<2||input==0)throw new IOException("No microphone signal. Check mute, input gain and Windows microphone access.");
+        // ListenAsync sends one trailing reset even when capture produced no usable audio.
+        if(packets<2)throw new IOException("No microphone packets arrived. Check the selected input and microphone access.");
+        if(invalid>0)throw new IOException("The microphone returned invalid level readings. Reselect the input and retry.");
+        if(input==0)throw new IOException($"Received {packets-1} microphone packets, first at {first} ms. All levels were below the meter threshold. Check the selected microphone and mute state.");
         if(AudioSetup.WordEdits(Phrase,decoded)!=0)
             throw new IOException("Microphone signal received. Phrase mismatch. Say “The sky is blue” once in English and pause.");
         report("Microphone and phrase passed · Playing the selected voice…");

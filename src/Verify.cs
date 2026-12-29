@@ -124,6 +124,23 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             try{Desktop.BrowserTarget(new IntPtr(-1));}
             catch(InvalidOperationException ex) when(ex.Message.Contains("original window")){staleBrowser=true;}
             Assert(staleBrowser,"Stale window never falls through to a different browser");
+            async Task ProbeLevels(float[] levels,string expected){
+                int plays=0;
+                string result="";
+                try{
+                    await AudioHardwareCheck.Run((meter,ct)=>{
+                        foreach(float sample in levels)meter(sample);
+                        meter(0);
+                        return Task.FromResult(AudioHardwareCheck.Phrase);
+                    },(meter,ct)=>{plays++;meter(.1f);return Task.CompletedTask;},()=>{},_=>{},default);
+                    result="verified";
+                }catch(IOException ex){result=ex.Message;}
+                Assert(result.StartsWith(expected,StringComparison.Ordinal) && plays==(expected=="verified"?1:0),"Hardware check: "+expected);
+            }
+            await ProbeLevels([],"No microphone packets");
+            await ProbeLevels([0,0],"Received 2 microphone packets");
+            await ProbeLevels([float.NaN,.1f],"The microphone returned invalid");
+            await ProbeLevels([0,.1f],"verified");
             Assert(Desktop.ContinueOnTab("Go to the other tab and open the second video") is {First.Index:-3,Link.Index:2,Link.Kind:"video"} &&
                 Desktop.ContinueOnTab("Switch tabs and click here")==null,"Only grounded actions can follow a tab change");
             Assert(Desktop.SupportedTitle("The video on this page about Cedar Hill is what I want to watch","Cedar Hill")=="cedar hill" &&
