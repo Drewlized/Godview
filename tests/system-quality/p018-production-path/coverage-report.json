@@ -988,12 +988,12 @@
       "W02": {
         "sha": "d7be837c29359fbe515ead8a1edf0d34d0dc5277",
         "run": 52532041493,
-        "status": "in_progress"
+        "status": "microphone_probe_success_no_recording; speech_benchmark_and_scorer_passed; parakeet_job_in_progress"
       },
       "W03": {
         "sha": "2a412015eb9b0d045b02f7358d2a780e55a22148",
         "run": 52533065109,
-        "status": "failed_272_of_275_deterministic_checks"
+        "status": "failed_272_of_275_deterministic_checks; three_verified_reconciliation_assertions"
       },
       "W05": {
         "sha": "1835cb26591606c897b4d7122aebabe821396a46",
@@ -1008,7 +1008,7 @@
       "DIAZEL": {
         "sha": "eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64",
         "run": 52532470158,
-        "status": "failed_mandatory_safety_gate"
+        "status": "failed_mandatory_safety_gate_60_failures_zero_missing"
       }
     },
     "JUAMORROA": {
