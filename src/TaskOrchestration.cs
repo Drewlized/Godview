@@ -296,8 +296,21 @@ internal sealed class ConversationOrchestrator
             {
                 running.Remove(result.ActionId);
                 cts.Dispose();
-                statuses[result.ActionId] = OrchestrationActionStatus.Failed;
-                AddEvent("action-failed", result.ActionId + ": " + result.Summary);
+                if (journal != null)
+                {
+                    // A failed callback after write-ahead intent is not proof that the
+                    // external effect did not happen. Keep the fence and require readback.
+                    if (result.EvidenceClaim?.Outcome == "uncertain")
+                        _ = journal.MarkUncertain(result.EvidenceClaim);
+                    statuses[result.ActionId] = OrchestrationActionStatus.Blocked;
+                    Status = OrchestrationTaskStatus.Paused;
+                    AddEvent("action-outcome-uncertain", result.ActionId + ": " + result.Summary);
+                }
+                else
+                {
+                    statuses[result.ActionId] = OrchestrationActionStatus.Failed;
+                    AddEvent("action-failed", result.ActionId + ": " + result.Summary);
+                }
                 return false;
             }
             try
