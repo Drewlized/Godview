@@ -556,6 +556,12 @@ class EvidenceEquivalenceTests(unittest.TestCase):
    result=compare_tree_maps(base,head,{"manifest.json"})
    self.assertFalse(result["equivalent"],changed)
    self.assertIn(changed,result["changed_executable_or_unapproved_paths"])
+ def test_metadata_reference_is_allowed_only_in_negative_workflow_path_filter(self):
+  from .evidence_equivalence import metadata_reference_is_nonexecution
+  manifest="integration-revision-manifest.json"
+  self.assertTrue(metadata_reference_is_nonexecution(".github/workflows/a.yml",f"      - '!tests/{manifest}'",manifest))
+  self.assertFalse(metadata_reference_is_nonexecution(".github/workflows/a.yml",f"      - 'tests/{manifest}'",manifest))
+  self.assertFalse(metadata_reference_is_nonexecution("src/App.cs",f"const string path = \"{manifest}\";",manifest))
 
 class NativeCollectorSourceContractTests(unittest.TestCase):
  @classmethod
