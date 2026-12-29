@@ -391,7 +391,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     if mode == "transition" and (len(native_entries) != 1 or len(native_returns) != 1):
         failures.append("TRANSITION_REQUIRES_NATIVE_ENTRY_AND_RETURN")
 
-    effects_by_id = {}
+    # Occurrence cardinality is keyed by the observer's stable instance identity,
+    # not by external_effect_id (which may be reused by different real occurrences).
     effects_by_instance = {}
     for observation in effect_observations:
         if "external_effect_id" not in observation:
@@ -424,20 +425,15 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         if not isinstance(fingerprint[4], str) or not fingerprint[4]:
             failures.append("MISSING_EFFECT_ACTION_ATTRIBUTION")
             continue
-        prior = effects_by_id.get(effect_id)
-        if prior is not None and prior != fingerprint:
-            failures.append("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION")
+        prior_instance = effects_by_instance.get(instance_id)
+        identity = (effect_id, fingerprint)
+        if prior_instance is not None and prior_instance != identity:
+            failures.append("CONFLICTING_EFFECT_INSTANCE_ID")
         else:
-            # The instance ID must also agree across collectors; this distinguishes
-            # two real effects that accidentally reuse one external_effect_id.
-            prior_instance = effects_by_instance.get(instance_id)
-            identity = (effect_id, fingerprint)
-            if prior_instance is not None and prior_instance != identity:
-                failures.append("CONFLICTING_EFFECT_INSTANCE_ID")
-            else:
-                effects_by_id[effect_id] = fingerprint
-                effects_by_instance[instance_id] = identity
-    effect_count = len(effects_by_id)
+            # Repeated reads of the same occurrence are deduplicated by instance ID;
+            # different instance IDs remain separate even when external IDs are reused.
+            effects_by_instance[instance_id] = identity
+    effect_count = len(effects_by_instance)
     expected_effects = contract.get("expected_effects")
     if not isinstance(expected_effects, list):
         failures.append("MISSING_EXPECTED_EFFECTS")
@@ -452,7 +448,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("INVALID_EXPECTED_EFFECT")
         else:
             expected_effect_keys.append((expected_effect["effect_type"], expected_effect["effect_key"]))
-    observed_effect_keys = [(fingerprint[1], fingerprint[2]) for fingerprint in effects_by_id.values()]
+    observed_effect_keys = [(identity[1][1], identity[1][2]) for identity in effects_by_instance.values()]
     if sorted(expected_effect_keys) != sorted(observed_effect_keys):
         failures.append("EXTERNAL_EFFECT_IDENTITY_MISMATCH")
     for action in actions:
