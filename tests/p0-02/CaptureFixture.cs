@@ -40,11 +40,15 @@ class CaptureFixture
     public static async Task Run(Action<bool,string> check)
     {
         var fixture=new CaptureFixture();
-        foreach(string scenario in new[]{"disconnect","reindexed","during open","stable"})
+        foreach(string scenario in new[]{"disconnect","reindexed","during open","after capture","stable"})
         {
             disconnect=scenario=="disconnect";
             int lookups=0;
-            fixture.ResolveDevice=(_,_)=>scenario=="reindexed" || (scenario=="during open" && ++lookups==2)?0:1;
+            fixture.ResolveDevice=(_,_)=>{
+                lookups++;
+                return scenario=="reindexed" || (scenario=="during open" && lookups==2) ||
+                    (scenario=="after capture" && lookups==3)?0:1;
+            };
             try{
                 var data=await fixture.Capture(_=>{},new TaskCompletionSource(),default,1);
                 check(scenario=="stable" && data.Length==1,"capture completed on stable input");
