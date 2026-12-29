@@ -532,7 +532,11 @@ Check(!(bool)Call(generationGate, "CanAuthorizeAction", nonUserEnvelope),
     "non-user-originated content cannot authorize a conversational action");
 
 var directive = Static("ConversationDirective", "Parse", "Stop.");
-Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "stop directive is recognized as task cancellation");
+Check(directive.ToString()!.Contains("ClarifyStop", StringComparison.Ordinal),
+    "ambiguous stop is clarified instead of cancelling the task");
+directive = Static("ConversationDirective", "Parse", "Stop task");
+Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal),
+    "explicit whole-task stop is recognized separately");
 directive = Static("ConversationDirective", "Parse", "Stop audio");
 Check(directive.ToString()!.Contains("StopSpeechPlayback", StringComparison.Ordinal),
     "speech playback stop is distinct from task cancellation");
