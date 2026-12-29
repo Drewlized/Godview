@@ -74,3 +74,6 @@ ca6d496/b4db02a isolated 129-tap Blackman FIR plus rational conversion, 1kHz/12k
 
 ## Native packet clock checkpoint
 9c742ff/ee7ac94 synthetic native device position/QPC100ns/flags validator, generation invalidation, nominal drift and -100ppm regression; premature capture stop now fails. Native GetBuffer integration, silent payload zeroing, rate-change invalidation and hardware tests pending. CI72 recognition still running, CI76 queued, no frozen corpus artifact. PR mergeable false at 0d907bc base 50d31b2; no history changes. FIR and context tests pending. Worker01/03 use monotonic frame/QPC mapping only after continuity validation.
+
+## Format and cancellation correction
+4f5c399/9bd1c31 bind rate to generation, reject equal timestamps/unknown flags, require successful duration and no cancellation. Dedicated race tests and timestamp quality degradation pending. CI76 Windows/Whisper/holdout passed; freeze artifact 18140068832 SHA256 3bb5c73c0c333492ee88e78d2e13151f8e8b2371d4e45dd9b77c068e2a29db8b; reuse this artifact, contents not independently inspected. CI72 recognition running; CI82 52510741870 queued. Native integration and alternate models pending.
