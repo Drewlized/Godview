@@ -475,15 +475,9 @@ public sealed class Voice : IDisposable
 
     static bool BareClose(string text)=>Regex.IsMatch(text,@"^(?:close[.,!?]*\s*)+$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
-    static bool NeedsControlCheck(string text)
-    {
-        const RegexOptions flags=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-        if(BareClose(text))return true;
-        if(Regex.IsMatch(text,@"^([a-z]+)(?:[.,!?]*\s+\1){2,}[.,!?]*$",flags) &&
-           !Regex.IsMatch(text,@"^(?:stop|cancel|pause|mute|unmute|no|not|never|wait)\b",flags))return true;
-        if(Regex.IsMatch(text,@"\b(?:no|not|never|unmute|mute|pause|stop|cancel|play|wait|resume|close|open|go|yes|quiet|abort)\b",flags))return false;
-        return Regex.IsMatch(text,@"^(?:[a-z]+[.,!?]*)(?:\s+[a-z]+[.,!?]*)?$",flags);
-    }
+    // ResolveControl can only veto a bare close. A padded prompted pass
+    // on other hypotheses cannot change the decision and delays interruption.
+    static bool NeedsControlCheck(string text)=>BareClose(text);
 
     static string ResolveControl(string first,string check)
     {

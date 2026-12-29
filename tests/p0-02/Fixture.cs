@@ -259,6 +259,8 @@ class Voice
             Check(v.contexts.SequenceEqual(expected) && result==(retry ? "go forward" : phrase),
                 $"decode contexts {string.Join(",",v.contexts)} for {model} {size} {phrase}");
         }
+        foreach(var untouched in new[]{"Nute.","Stup","Console.","can solve","Nude.","cancelled... cancelled... cancelled..."})
+            await Probe(untouched,false);
         await Probe(loop,true);
         await Probe("Open three tabs. Open three tabs. Open three tabs.",true,size:2*Rate);
         await Probe("Go back, go back.",false);

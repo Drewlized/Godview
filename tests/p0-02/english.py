@@ -148,9 +148,18 @@ SEMANTICS.update({semantic_key(k): NONCOMMAND for k,v in EXPECTATIONS.items() if
 SEMANTICS["mute. no, unmute"] = SEMANTICS["unmute"]
 SEMANTICS["mute no unmute"] = SEMANTICS["unmute"]
 
+def interpreted(text):
+    key = semantic_key(text)
+    # A trailing comma in an otherwise bare control is a decoder boundary.
+    # Restrict this rule to known controls. Preserve decimal commas, quoted
+    # content, questions and qualifiers for independent interpretation.
+    if key.endswith(",") and key[:-1] in COMMAND_WORDS:
+        key = key[:-1]
+    return SEMANTICS.get(key, UNKNOWN)
+
 def semantic_proxy(reference, transcript):
-    expected = SEMANTICS.get(semantic_key(reference), UNKNOWN)
-    actual = SEMANTICS.get(semantic_key(transcript), UNKNOWN)
+    expected = interpreted(reference)
+    actual = interpreted(transcript)
     if actual not in (UNKNOWN, NONCOMMAND):
         return "correct" if actual == expected else "wrong"
     if expected == UNKNOWN:
@@ -184,6 +193,12 @@ def scorer_selftest():
     assert semantic_key("scroll -2") != semantic_key("scroll +2")
     assert semantic_key('"close"') != semantic_key("close")
     assert semantic_key("close?") != semantic_key("close")
+    assert semantic_proxy("unmute", "Mute,") == "wrong"
+    assert semantic_proxy("mute", "Unmute,") == "wrong"
+    assert semantic_proxy("mute", "Mute?") == "unscored"
+    assert semantic_proxy("mute", '"Mute,"') == "unscored"
+    assert semantic_proxy("mute", "Mute, then unmute") == "unscored"
+    assert interpreted("scroll −2,5") == UNKNOWN
     assert percentile([], .95) is None
     assert percentile([7], .99) == 7
     assert percentile([1,2,3,4], .5) == 2

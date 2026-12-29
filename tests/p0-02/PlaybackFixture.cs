@@ -167,6 +167,20 @@ class PlaybackFixture
             try {await t.WaitAsync(TimeSpan.FromSeconds(4));return false;}
             catch(OperationCanceledException){return true;}
         }
+        foreach(var name in new[]{Voices[0],Classic.Name})
+        {
+            v.Selected=name;
+            v.beforeAppend=()=>throw new FileNotFoundException("missing model");
+            try {await Speak();check(false,"silent backend substitution");}
+            catch(IOException error)
+            {
+                check(error.InnerException is FileNotFoundException && v.Selected==name &&
+                    v.backend!="Windows" && sink!.plays==0 && sink.disposals==1,
+                    "selected neural model failure surfaced without Windows substitution "+name);
+            }
+        }
+        v.beforeAppend=null;
+        sink=null;
         v.Selected="absent";
         try {await Speak();check(false,"invalid voice");}
         catch(InvalidOperationException){check(sink==null,"invalid voice rejected before open");}
