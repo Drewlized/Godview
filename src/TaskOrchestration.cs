@@ -662,6 +662,10 @@ internal sealed class ConversationOrchestrator
 
             var restoredStatus = Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
             string? lifecycleState = journal?.LatestTaskLifecycleState(TaskId);
+            if (lifecycleState == "Completed" &&
+                (journal?.HasUnresolvedForTask(TaskId) == true ||
+                 snapshot.Actions.Any(saved => saved.IsCurrent && !checkpoints.ContainsKey(saved.Id))))
+                return false;
             if (lifecycleState is "Cancelled" or "Completed" or "Failed")
                 restoredStatus = Enum.Parse<OrchestrationTaskStatus>(lifecycleState);
             else if (lifecycleState is "Paused" or "Interrupted" or "RecoveryRequired" or "AwaitingApproval")
