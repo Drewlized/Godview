@@ -109,7 +109,7 @@ internal sealed class ConversationOrchestrator
     readonly OrchestrationJournal? journal;
     long sequence;
 
-    internal string TaskId { get; } = Guid.NewGuid().ToString("N");
+    internal string TaskId { get; }
     internal long PlanVersion { get; private set; } = 1;
     internal OrchestrationTaskStatus Status { get; private set; } = OrchestrationTaskStatus.Active;
     internal string Instruction { get; private set; }
@@ -118,11 +118,15 @@ internal sealed class ConversationOrchestrator
     { get { lock (gate) return new Dictionary<string, OrchestrationActionStatus>(statuses); } }
 
     internal ConversationOrchestrator(string instruction, int eventLimit = 128)
-        : this(instruction, eventLimit, null) { }
+        : this(instruction, eventLimit, null, null) { }
 
     internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal)
+        : this(instruction, eventLimit, journal, null) { }
+
+    internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal, string? taskId)
     {
         Instruction = string.IsNullOrWhiteSpace(instruction) ? throw new ArgumentException("An instruction is required.") : instruction.Trim();
+        TaskId = string.IsNullOrWhiteSpace(taskId) ? Guid.NewGuid().ToString("N") : taskId.Trim();
         this.eventLimit = Math.Clamp(eventLimit, 8, 4096);
         this.journal = journal;
         AddEvent("created", Instruction);
