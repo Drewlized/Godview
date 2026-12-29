@@ -73,7 +73,34 @@ internal static class PreferencesPersistenceAcceptance
             Check(File.ReadAllText(path) == retryJson, "settings save succeeds after locked destination is released");
             Check(Directory.GetFiles(root, tempPattern).Length == 0, "successful retry leaves no unique temp files");
 
-            Console.WriteLine($"SUMMARY {_passed}/13 preference persistence checks passed");
+            var concurrentPath = Path.Combine(root, "concurrent-preferences.json");
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Parallel.For(0, 32, index =>
+            {
+                var payload = JsonSerializer.Serialize(new { Version = 4, Speaker = $"Voice-{index}", Revision = index });
+                Popup.AtomicWritePreferences(concurrentPath, payload);
+            });
+            watch.Stop();
+            using (var document = JsonDocument.Parse(File.ReadAllText(concurrentPath)))
+            {
+                var revision = document.RootElement.GetProperty("Revision").GetInt32();
+                Check(revision >= 0 && revision < 32, "concurrent writers leave one complete valid JSON document");
+            }
+            Check(Directory.GetFiles(root, "." + Path.GetFileName(concurrentPath) + ".*.tmp").Length == 0,
+                "concurrent preference writers retire all temporary files");
+
+            var samples = new List<double>();
+            for (var index = 0; index < 25; index++)
+            {
+                var payload = JsonSerializer.Serialize(new { Version = 4, Speaker = "Voice-A", Revision = index });
+                var sample = System.Diagnostics.Stopwatch.StartNew();
+                Popup.AtomicWritePreferences(concurrentPath, payload);
+                sample.Stop();
+                samples.Add(sample.Elapsed.TotalMilliseconds);
+            }
+            samples.Sort();
+            Console.WriteLine($"PERSISTENCE_LATENCY n={samples.Count} median_ms={samples[samples.Count / 2]:F3} p95_ms={samples[(int)Math.Ceiling(samples.Count * .95) - 1]:F3} max_ms={samples[^1]:F3} concurrent_32_total_ms={watch.Elapsed.TotalMilliseconds:F3}");
+            Console.WriteLine($"SUMMARY {_passed}/15 preference persistence checks passed");
             return 0;
         }
         finally
