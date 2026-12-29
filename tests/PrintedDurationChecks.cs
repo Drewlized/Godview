@@ -141,12 +141,12 @@ internal static class PrintedDurationChecks
             var random=new Random(707);
             foreach(bool dynamic in new[]{false,true}){
                 var samples=new System.Collections.Generic.Dictionary<string,System.Collections.Generic.List<double>>();
-                foreach(string mode in new[]{"none","png","pixels"})samples[mode]=new();
+                foreach(string mode in new[]{"none","png","legacy","pixels"})samples[mode]=new();
                 for(int block=0;block<5;block++){
-                    var modes=new[]{"none","png","pixels"};
+                    var modes=new[]{"none","png","legacy","pixels"};
                     random.Shuffle(modes.AsSpan());
                     foreach(string mode in modes){
-                        var c=mode=="none"?null:new Desktop.DurationOcrCache(mode=="png");
+                        var c=mode=="none"?null:new Desktop.DurationOcrCache(mode=="png",mode=="legacy");
                         await Desktop.PrintedDuration(first,area,boxes,seconds,default,c);
                         using var process=System.Diagnostics.Process.GetCurrentProcess();
                         var cpu=process.TotalProcessorTime;
