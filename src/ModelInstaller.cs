@@ -156,7 +156,7 @@ internal static class ModelInstaller
                 {
                     ct.ThrowIfCancellationRequested();
                     if(entry.IsDirectory)continue;
-                    string relative=entry.Key.Replace('\\','/');
+                    string relative=(entry.Key??throw new InvalidDataException("The verified llama.cpp archive contains an unnamed file.")).Replace('\\','/');
                     if(relative.StartsWith("/",StringComparison.Ordinal)||Path.IsPathRooted(relative)||
                         relative.Split('/').Any(part=>part is "" or "." or ".."))
                         throw new InvalidDataException("The verified llama.cpp archive contains an unsafe relative path.");
@@ -217,7 +217,7 @@ internal static class ModelInstaller
                 {
                     ct.ThrowIfCancellationRequested();
                     if(entry.IsDirectory)continue;
-                    string keyName=entry.Key.Replace('\\','/');
+                    string keyName=(entry.Key??throw new InvalidDataException("The verified speech archive contains an unnamed file.")).Replace('\\','/');
                     string file=Path.GetFileName(keyName);
                     Extract? item=wanted.TryGetValue(file,out var exact)?exact:null;
                     string? targetRelative=item?.Target;
