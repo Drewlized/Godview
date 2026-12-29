@@ -88,19 +88,31 @@ internal sealed class OrchestrationJournal : IDisposable
 
     void Append(string taskId, long planVersion, string actionId, string key, string phase, string digest)
     {
-        var entry = new OrchestrationJournalEntry(++sequence, taskId, planVersion, actionId,
+        var entry = new OrchestrationJournalEntry(sequence + 1, taskId, planVersion, actionId,
             key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
-        stream.Write(bytes);
-        stream.Flush(true);
+        try
+        {
+            stream.Write(bytes);
+            stream.Flush(true);
+        }
+        catch
+        {
+            disposed = true;
+            stream.Dispose();
+            throw;
+        }
         Apply(entry);
     }
 
     void Apply(OrchestrationJournalEntry entry)
     {
-        if (entry.Sequence != sequence + 1 || string.IsNullOrWhiteSpace(entry.IdempotencyKey) ||
+        if (entry.Sequence != sequence + 1 || string.IsNullOrWhiteSpace(entry.TaskId) ||
+            entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) ||
+            string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.UtcMilliseconds < 1 ||
             entry.Phase is not ("intent" or "verified") ||
-            (entry.Phase == "verified" && string.IsNullOrWhiteSpace(entry.EvidenceSha256)))
+            (entry.Phase == "verified" && (entry.EvidenceSha256.Length != 64 ||
+                !entry.EvidenceSha256.All(Uri.IsHexDigit))))
             throw new InvalidDataException("The orchestration journal sequence or record is invalid.");
         if (entry.Phase == "intent")
         {
