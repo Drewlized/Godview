@@ -8,7 +8,8 @@ def main():
     stages=[]
     code="import json,time; time.sleep(.015); print(json.dumps({'capture_to_context_ms':3.0,'speech_to_understanding_ms':4.0,'time_to_first_model_output_ms':5.0,'end_to_end_verified_action_ms':8.0,'interruption_latency_ms':2.0,'alloc_bytes':128,'gc_gen0':1,'gc_gen1':0,'gc_gen2':0,'queue_depth_max':1,'dropped_observations':0,'resource_recovery_ms':4.0,'artifact_ref':'synthetic-'+__import__('os').environ['GODVIEW_P018_STAGE'],'seen_upstream':__import__('os').environ.get('GODVIEW_P018_UPSTREAM_ARTIFACT_REF','')}))"
     for name in REQUIRED_STAGES:stages.append({"name":name,"command":[sys.executable,"-c",code],"timeout_seconds":5})
-    config={"source_commit":"synthetic-smoke","workload_id":"p018-performance-smoke","model_id":"synthetic","model_hash":"none",
+    config={"source_commit":"synthetic-smoke","baseline_revision":"synthetic-base","candidate_revision":"synthetic-candidate",
+      "application_revision":"synthetic-app","workload_id":"p018-performance-smoke","model_id":"synthetic","model_hash":"none",
       "runtime":{"python":sys.version},"runtime_settings":{"cache":"synthetic"},"hardware":{"kind":"CI-host"},
       "conditions":["baseline","candidate"],"sample_count":2,"seed":42,"stages":stages}
     with tempfile.TemporaryDirectory() as d:
