@@ -349,3 +349,12 @@ W04's current independent evidence verifier binds external effect observations t
 
 
 - CI #65 (`52543013217`) passed Windows Release, native UIA2 probe, offline fixture suite and Chromium, and all ordinary browser/WPF/authority/ledger tests passed. The candidate-only CacheRequest benchmark then failed in `shared-per-call` sample 0 (`depth=-1`, 13 UIA client API calls). Source comparison found the harness was incorrectly requiring each ancestor's `NativeWindowHandle` to equal the top-level HWND. Production `ScrollOwnerBatchedCore` uses the HWND only as a root-boundary stop condition; Chromium descendants may expose child HWNDs. The benchmark now mirrors that behavior and uses the same ordinary cached property defaults as production. No production behavior changed and no cache benchmark result is claimed from #65.
+
+
+### CI #66 and helper containment follow-up
+
+- CI #66 (`52545156792`) passed Windows Release, Chromium, production scroll/real Chrome, settlement shadow replay and artifact preservation on `e5228825ecbfd544035f08b8a4baa6eaaac7d88b`.
+- Whole-path n=20 baseline/candidate: median 810.9/819.3 ms, p95 878.8/848.5 ms, maximum 886.5/908.7 ms, process CPU 1,281.2/1,531.2 ms, private delta 9,781,248/9,957,376 B, sampled peak working set 82,919,424/84,336,640 B. No end-to-end speedup; candidate median/max/CPU are worse while p95 improves.
+- Cache activation comparison (4 workers, n=96/mode, candidate only): shared-per-call p50/p95/p99 5.407/6.663/8.313 ms; per-thread clone 5.334/6.437/7.074 ms; lifetime activation 5.853/7.936/15.519 ms; fresh per call 5.770/10.702/12.037 ms. No mode selected; this is contended only and fixed-order. The client-call counter excludes cached-property access and is not a provider round-trip count.
+- Authority fence microbenchmark: n=10,000, zero managed allocations, p50 0 ns, p95/p99 100 ns, max 1.4 μs. Timer-pair overhead is not yet calibrated; values remain below reliable single-operation timing resolution.
+- Source audit found `OwnedChild::Retire()` waited only on the helper root process handle and could return while a job descendant remained. The helper fixture now has explicit descendant-spawn operations, waits on the job handle after `TerminateJobObject`, tests root-live and root-exited descendant cleanup, and verifies last-job-handle close (`KILL_ON_JOB_CLOSE`) terminates both. Provider execution outside the helper remains intentionally independent and is not claimed cancelled by job termination.

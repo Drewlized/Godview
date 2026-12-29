@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <thread>
+#include <string>
 using Clock=std::chrono::steady_clock;
 static double Ms(Clock::time_point from){return std::chrono::duration<double,std::milli>(Clock::now()-from).count();}
 struct OwnedChild{
@@ -56,11 +57,21 @@ struct OwnedChild{
         return ResumeThread(thread.h)!=static_cast<DWORD>(-1);
     }
     bool Retire(){
-        if(!process.h)return true;
-        if(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT){
-            if(!TerminateJobObject(job.h,1))return false;
+        // The job, not the root process, is the lifetime boundary. The helper
+        // may have exited while a descendant remains alive in the same job.
+        if(!job.h)return !process.h||WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0;
+        DWORD state=WaitForSingleObject(job.h,0);
+        if(state==WAIT_FAILED)return false;
+        if(state==WAIT_TIMEOUT){
+            if(!TerminateJobObject(job.h,1)){
+                state=WaitForSingleObject(job.h,0);
+                if(state!=WAIT_OBJECT_0)return false;
+            }
         }
-        return WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0;
+        // A job handle becomes signaled only when every process assigned to
+        // the job has terminated. Never report retirement from root exit alone.
+        if(WaitForSingleObject(job.h,5000)!=WAIT_OBJECT_0)return false;
+        return !process.h||WaitForSingleObject(process.h,0)==WAIT_OBJECT_0;
     }
 };
 struct alignas(8) HelperWire{
@@ -71,11 +82,11 @@ struct alignas(8) HelperWire{
     ULONGLONG attempt;
     LONG responseVersion,responseBytes,responseGeneration,responseRequest,responseOperation;
     ULONGLONG responseAttempt;
-    LONG hr,matched;
+    LONG hr,matched,descendantPid;
 };
 static_assert(sizeof(HelperWire)<=128,"Bounded fixture schema");
 static constexpr LONG WireVersion=2,MaxRequests=11000;
-static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4,ReadCached=5,Partial=6,WrongAttempt=7,BadFlag=8;
+static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4,ReadCached=5,Partial=6,WrongAttempt=7,BadFlag=8,SpawnDescendant=9,SpawnDescendantExit=10;
 static ULONGLONG AttemptIdentity(LONG generation,LONG sequence){
     return (static_cast<ULONGLONG>(static_cast<DWORD>(generation))<<32)|static_cast<DWORD>(sequence);
 }
@@ -159,6 +170,31 @@ static int HelperMain(const wchar_t* mapArg,const wchar_t* requestArg,const wcha
         HRESULT hr=S_OK;bool matched=false;
         if(op==Read)matched=ReadOwned(client.Get(),hwnd,pid,hr);
         else if(op==ReadCached)matched=ReadOwnedCached(client.Get(),cache.Get(),hwnd,pid,hr);
+        else if(op==SpawnDescendant||op==SpawnDescendantExit){
+            wchar_t system[MAX_PATH]{};
+            UINT systemLength=GetSystemDirectoryW(system,MAX_PATH);
+            if(!systemLength||systemLength>=MAX_PATH)hr=HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
+            else{
+                std::wstring exe=std::wstring(system)+L"\\cmd.exe";
+                std::wstring command=L"\\""+exe+L"\\" /c ping -n 60 127.0.0.1 >nul";
+                STARTUPINFOW startup{};startup.cb=sizeof(startup);
+                PROCESS_INFORMATION child{};
+                if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
+                    nullptr,nullptr,&startup,&child))hr=HRESULT_FROM_WIN32(GetLastError());
+                else{
+                    BOOL inJob=FALSE;
+                    BOOL queried=IsProcessInJob(child.hProcess,nullptr,&inJob);
+                    if(!queried||!inJob){
+                        hr=queried?E_ACCESSDENIED:HRESULT_FROM_WIN32(GetLastError());
+                        TerminateProcess(child.hProcess,1);WaitForSingleObject(child.hProcess,3000);
+                    }else{
+                        wire->descendantPid=static_cast<LONG>(child.dwProcessId);
+                        matched=true;
+                    }
+                    CloseHandle(child.hThread);CloseHandle(child.hProcess);
+                }
+            }
+        }
         else if(op!=Ping&&op!=Exit&&op!=Partial&&op!=WrongAttempt&&op!=BadFlag)return 37;
         // Controlled malformed responses, used only by this test executable.
         wire->responseVersion=WireVersion;wire->responseBytes=op==Partial?0:sizeof(HelperWire);
@@ -166,7 +202,7 @@ static int HelperMain(const wchar_t* mapArg,const wchar_t* requestArg,const wcha
         wire->responseAttempt=AttemptIdentity(generation,id)+(op==WrongAttempt?1:0);
         wire->hr=hr;wire->matched=op==BadFlag?2:(matched?1:0);
         if(!SetEvent(response.h))return 38;
-        if(op==Exit)return 0;
+        if(op==Exit||op==SpawnDescendantExit)return 0;
     }
     return 39;
 }
@@ -218,11 +254,11 @@ struct HelperSession{
         // only the owning thread may read/write the single shared slot.
         if(GetCurrentThreadId()!=ownerThread)return false;
         if(retired||pending||!wire||sequence>=MaxRequests-1||budgetMs==0||budgetMs>5000||
-            operation<Ping||operation>BadFlag)return false;
+            operation<Ping||operation>SpawnDescendantExit)return false;
         deadline=Clock::now()+std::chrono::milliseconds(budgetMs);
         pendingOperation=operation;
         wire->request=++sequence;wire->operation=operation;wire->attempt=AttemptIdentity(generation,sequence);
-        wire->responseVersion=0;wire->responseBytes=0;wire->responseAttempt=0;
+        wire->responseVersion=0;wire->responseBytes=0;wire->responseAttempt=0;wire->descendantPid=0;
         pending=SetEvent(request.h)!=FALSE;
         if(!pending)retired=true;
         return pending;
@@ -252,6 +288,11 @@ struct HelperSession{
         return Begin(op)&&Finish(generation,op,5000,match)==Result::Accepted;
     }
 };
+static DWORD JobActiveProcesses(HANDLE job){
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info{};
+    if(!job||!QueryInformationJobObject(job,JobObjectBasicAccountingInformation,&info,sizeof(info),nullptr))return 0;
+    return info.ActiveProcesses;
+}
 static unsigned long long Cpu100ns(HANDLE process){
     FILETIME create{},exit{},kernel{},user{};
     if(!GetProcessTimes(process,&create,&exit,&kernel,&user))return 0;
@@ -451,6 +492,39 @@ static bool HelperExperiment(){
         if(!recovered.Start(hwnd,pid,40)||!recovered.Run(ReadCached,true)||!recovered.Run(Exit)||
             WaitForSingleObject(recovered.child.process.h,5000)!=WAIT_OBJECT_0)return false;
         std::puts("PASS helper repeated timeout storm and fresh recovery");
+    }
+    // The job handle, not the helper root, owns descendant cleanup.
+    // One fixture keeps the helper alive; another exits the helper while its
+    // child remains. Both must retire the entire job before reporting success.
+    for(LONG op:{SpawnDescendant,SpawnDescendantExit}){
+        HelperSession session;
+        LONG generation=50+op;
+        if(!session.Start(hwnd,pid,generation)||!session.Run(op,true))return false;
+        DWORD descendantPid=static_cast<DWORD>(session.wire->descendantPid);
+        Handle descendant(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,descendantPid));
+        DWORD active=JobActiveProcesses(session.child.job.h);
+        if(!descendant.h||WaitForSingleObject(descendant.h,0)!=WAIT_TIMEOUT||active<2)return false;
+        bool rootExited=op==SpawnDescendantExit;
+        if(rootExited&&WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0)return false;
+        auto retiredAt=Clock::now();
+        if(!session.child.Retire()||WaitForSingleObject(descendant.h,0)!=WAIT_OBJECT_0)return false;
+        std::printf("HELPER_DESCENDANT_CLEANUP mode=%s job_active_before=%lu retire_ms=%.3f descendant_exit=1\\n",
+            rootExited?"root-exited":"root-live",(unsigned long)active,Ms(retiredAt));
+        std::printf("PASS helper Job Object descendant cleanup mode=%s\\n",rootExited?"root-exited":"root-live");
+    }
+    {
+        // Closing the last job handle models parent death: KILL_ON_JOB_CLOSE
+        // must terminate both the helper and its independently held child.
+        HelperSession session;
+        if(!session.Start(hwnd,pid,70)||!session.Run(SpawnDescendant,true))return false;
+        DWORD descendantPid=static_cast<DWORD>(session.wire->descendantPid);
+        Handle descendant(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,descendantPid));
+        if(!descendant.h||JobActiveProcesses(session.child.job.h)<2)return false;
+        HANDLE job=session.child.job.h;session.child.job.h=nullptr;
+        if(!CloseHandle(job)||
+            WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0||
+            WaitForSingleObject(descendant.h,5000)!=WAIT_OBJECT_0)return false;
+        std::puts("PASS JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE terminates helper and descendants");
     }
     direct.Reset();
     PostMessageW(hwnd,WM_CLOSE,0,0);
