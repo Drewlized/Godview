@@ -1,0 +1,19 @@
+from __future__ import annotations
+import asyncio,json,platform,sys,tempfile
+from pathlib import Path
+from .performance import REQUIRED_STAGES,counterbalanced_orders,run_benchmark
+
+def main():
+    assert counterbalanced_orders(["baseline","candidate"],4)==[["baseline","candidate"],["candidate","baseline"],["baseline","candidate"],["candidate","baseline"]]
+    stages=[]
+    code="import json,time; time.sleep(.015); print(json.dumps({'capture_to_context_ms':3.0,'speech_to_understanding_ms':4.0,'time_to_first_model_output_ms':5.0,'end_to_end_verified_action_ms':8.0,'interruption_latency_ms':2.0,'alloc_bytes':128,'gc_gen0':1,'gc_gen1':0,'gc_gen2':0,'queue_depth_max':1,'dropped_observations':0,'resource_recovery_ms':4.0}))"
+    for name in REQUIRED_STAGES:stages.append({"name":name,"command":[sys.executable,"-c",code],"timeout_seconds":5})
+    config={"source_commit":"synthetic-smoke","workload_id":"p018-performance-smoke","model_id":"synthetic","model_hash":"none",
+      "runtime":{"python":sys.version},"runtime_settings":{"cache":"synthetic"},"hardware":{"kind":"CI-host"},
+      "conditions":["baseline","candidate"],"sample_count":2,"seed":42,"stages":stages}
+    with tempfile.TemporaryDirectory() as d:
+        out=Path(d)/"result.json";r=asyncio.run(run_benchmark(config,out,smoke=True))
+        assert r["sample_count_per_condition"]==2 and len(r["results"]["baseline"])==2
+        assert r["results"]["baseline"][0]["stage_results"][0]["metrics"]["end_to_end_verified_action_ms"]==8.0
+    print("PASS counterbalanced concurrent 8-stage performance harness smoke")
+if __name__=="__main__":main()
