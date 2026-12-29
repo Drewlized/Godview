@@ -9,14 +9,31 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
 var assembly = Assembly.LoadFrom(Path.GetFullPath(args.Single()));
 Type T(string name) => assembly.GetType("DrewOrbit." + name, true)!;
-object New(string name, params object?[] values) =>
-    Activator.CreateInstance(T(name), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+object New(string name, params object?[] values)
+{
+    if (name == "OrchestrationJournal" && values.Length == 1)
+        values = [values[0], new TestEvidenceVerifier()];
+    return Activator.CreateInstance(T(name), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
         binder: null, args: values, culture: null)!;
+}
+object? CallRaw(object target, string method, params object?[] values) =>
+    target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+        .Invoke(target, values);
+object MakeClaim(string taskId, string actionId, string attemptId, long planVersion,
+    string key, string specDigest, string outcome, string dispatchPhase, string evidence)
+{
+    string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(evidence)));
+    return New("OrchestrationEvidenceClaim", taskId, actionId, attemptId, planVersion, key,
+        specDigest, outcome, dispatchPhase, "test-harness", Guid.NewGuid().ToString("N"),
+        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), digest);
+}
 object Call(object target, string method, params object?[] values)
 {
     if (target.GetType().Name == "OrchestrationJournal")
@@ -24,12 +41,68 @@ object Call(object target, string method, params object?[] values)
         if (method == "TryBegin" && values.Length == 4)
             values = [.. values, new string('A', 64)];
         else if (method == "RecordVerified" && values.Length == 5)
-            values = [.. values, LatestAttempt(target, (string)values[0]!, (string)values[2]!, (string)values[3]!)];
+        {
+            string task = (string)values[0]!, action = (string)values[2]!, key = (string)values[3]!;
+            string attempt = LatestAttempt(target, task, action, key);
+            string spec = (string)CallRaw(target, "CurrentIntentSpecSha256", task, action, key)!;
+            values = [MakeClaim(task, action, attempt, (long)values[1]!, key, spec,
+                "verified-executed", "post-dispatch-readback", (string)values[4]!)];
+        }
         else if (method is "ReconcileVerified" or "ReconcileNotExecuted" && values.Length == 4)
-            values = [.. values, LatestAttempt(target, (string)values[0]!, (string)values[1]!, (string)values[2]!)];
+        {
+            string task = (string)values[0]!, action = (string)values[1]!, key = (string)values[2]!;
+            string attempt = LatestAttempt(target, task, action, key);
+            long version = (long)CallRaw(target, "CurrentIntentPlanVersion", task, action, key)!;
+            string spec = (string)CallRaw(target, "CurrentIntentSpecSha256", task, action, key)!;
+            values = [MakeClaim(task, action, attempt, version, key, spec,
+                method == "ReconcileVerified" ? "verified-executed" : "proven-not-executed",
+                "independent-readback", (string)values[3]!)];
+        }
     }
-    return target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
-        .Invoke(target, values)!;
+    else if (target.GetType().Name == "ConversationOrchestrator")
+    {
+        if (method == "Complete" && values.Length == 1)
+        {
+            var result = values[0]!;
+            string attempt = (string)Prop(result, "AttemptId")!;
+            if (!string.IsNullOrWhiteSpace(attempt))
+            {
+                string action = (string)Prop(result, "ActionId")!;
+                long version = (long)Prop(result, "PlanVersion")!;
+                string key = (string)Prop(result, "IdempotencyKey")!;
+                string task = (string)Prop(target, "TaskId")!;
+                string spec = (string)CallRaw(target, "CurrentEvidenceSpecDigest", action)!;
+                string evidence = (string)Prop(result, "Evidence")!;
+                object claim = MakeClaim(task, action, attempt, version, key, spec,
+                    "verified-executed", "post-dispatch-readback", evidence);
+                result.GetType().GetProperty("EvidenceClaim", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+                    .SetValue(result, claim);
+            }
+        }
+        else if (method == "RefuseBeforeDispatch" && values.Length == 4 && values[3] is string refusalEvidence)
+        {
+            string action = (string)values[0]!, attempt = (string)values[2]!;
+            string task = (string)Prop(target, "TaskId")!;
+            string key = (string)CallRaw(target, "CurrentEvidenceIdempotencyKey", action)!;
+            string spec = (string)CallRaw(target, "CurrentEvidenceSpecDigest", action)!;
+            values[3] = MakeClaim(task, action, attempt, (long)values[1]!, key, spec,
+                "proven-not-executed", "pre-dispatch-guard", refusalEvidence);
+        }
+        else if (method is "ReconcileBlockedAsNotExecuted" or "ReconcileBlockedAsVerified" &&
+            values.Length >= 2 && values[1] is string reconcileEvidence)
+        {
+            string action = (string)values[0]!;
+            string task = (string)Prop(target, "TaskId")!;
+            string attempt = (string)CallRaw(target, "CurrentAttemptId", action)!;
+            string key = (string)CallRaw(target, "CurrentEvidenceIdempotencyKey", action)!;
+            string spec = (string)CallRaw(target, "CurrentEvidenceSpecDigest", action)!;
+            long version = (long)CallRaw(target, "CurrentEvidenceIntentPlanVersion", action)!;
+            values[1] = MakeClaim(task, action, attempt, version, key, spec,
+                method == "ReconcileBlockedAsVerified" ? "verified-executed" : "proven-not-executed",
+                "independent-readback", reconcileEvidence);
+        }
+    }
+    return CallRaw(target, method, values);
 }
 string LatestAttempt(object journal, string taskId, string actionId, string key)
 {
@@ -37,9 +110,6 @@ string LatestAttempt(object journal, string taskId, string actionId, string key)
     if (attempt != null) return (string)attempt;
     return (string)(CallRaw(journal, "LatestAttemptId", key) ?? "");
 }
-object? CallRaw(object target, string method, params object?[] values) =>
-    target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
-        .Invoke(target, values);
 object Static(string type, string method, params object?[] values) =>
     T(type).GetMethod(method, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!
         .Invoke(null, values)!;
