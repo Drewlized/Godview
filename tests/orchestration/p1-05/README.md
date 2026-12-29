@@ -96,7 +96,7 @@ See [INTEGRATION.md](INTEGRATION.md) for the proposed visual, speech, action, ve
 
 ## Validation workflow
 
-The exclusive Windows workflow is `.github/workflows/p1-05-orchestration.yml`. It publishes Windows Release, runs this harness against the published assembly, runs the unchanged offline regression suite, and separates exact-base and disposable-fixture offline comparisons into distinct jobs/artifacts. It writes JSON summaries and uploads logs/toolchain evidence. The harness now contains 278 authored deterministic assertions. CI #600 executed 276/276 at exact pushed head `b0d6a4751332fbe9a89e1ffb51b044b8500d9005`; CI #601 executed 276/276 on PR merge ref `f60ec160e1e51c0d303c2b4944af8537ea8a3494` while the PR head was `b0d6a4751332fbe9a89e1ffb51b044b8500d9005`. The two new async-writer checks then executed in CI #612 at exact pushed head `43b2c1f61239da3976ac9cbdc56ca6627f08ea2e` and in CI #613 on merge ref `f877f8a6ad0d420b04cb7ff5198c304d3c5461d4` (PR head `43b2c1f61239da3976ac9cbdc56ca6627f08ea2e`); both runs report 278/278 and zero harness failures. The current workflow is push-only on the claimed branch, checks out and records `github.sha`, avoids the duplicate PR merge-ref run, and uses push-diff path filters so README/INTEGRATION-only commits skip the Windows matrix. The harness includes 2,048 concurrent start/complete/cancel/correction/manual-takeover sequences, and reports p50/p95/p99 for lifecycle and storage operations. New journal checks cover exact attempt identity, evidence-verifier rejection, empty-spec refusal, journal-level task-wide unresolved fencing, uncertain outcome reconciliation, delayed callback fencing across retry/compaction/restart, deterministic partial/durable-write crash injection, globally monotonic intent identity across compaction, durable lifecycle transitions, ambiguous-stop clarification, idempotent lifecycle writes, approval renewal after refusal, explicit approval wait/grant binding, stale-context reapproval, fresh-readback checkpoint restore, crash before and after durable plan-version advancement, including stale snapshot recovery without rolling back newer corrections, correction history, historical side-effect reconciliation and lifecycle replay after compaction. New checks cover stale-plan retry rejection, strictly newer-version retry, post-verification duplicate fencing, verification without a matching intent, crash recovery immediately after reconciliation, cancellation/interrupted external writes, and concurrent reconciliation serialization. Existing checks cover one-dispatch and terminal-state invariants, contextual freshness, capability approval, retry-state classification, journal writer exclusion, atomic snapshot replacement/checksum/schema/privacy/lock and restart recovery, bounded context candidate sets, untrusted transcript-origin rejection including high-revision watermark poisoning, stale-evidence retry blocking and fail-closed behavior for a truncated record. Compaction tests verify monotonic record IDs, chained anchors across two compactions and replay after restart. The isolated orchestration harness is verified at 278/278 on both CI #612 and #613. Workflow-level failures in those runs remain confined to the separately reported offline Paint assertion.
+The exclusive Windows workflow is `.github/workflows/p1-05-orchestration.yml`. It publishes Windows Release, runs this harness against the published assembly, runs the unchanged offline regression suite, and separates exact-base and disposable-fixture offline comparisons into distinct jobs/artifacts. It writes JSON summaries and uploads logs/toolchain evidence. The current harness contains 313 executable deterministic checks; exact-head CI #670 passed all 313. CI #600 executed 276/276 at exact pushed head `b0d6a4751332fbe9a89e1ffb51b044b8500d9005`; CI #601 executed 276/276 on PR merge ref `f60ec160e1e51c0d303c2b4944af8537ea8a3494` while the PR head was `b0d6a4751332fbe9a89e1ffb51b044b8500d9005`. The two new async-writer checks then executed in CI #612 at exact pushed head `43b2c1f61239da3976ac9cbdc56ca6627f08ea2e` and in CI #613 on merge ref `f877f8a6ad0d420b04cb7ff5198c304d3c5461d4` (PR head `43b2c1f61239da3976ac9cbdc56ca6627f08ea2e`); both runs report 278/278 and zero harness failures. The current workflow is push-only on the claimed branch, checks out and records `github.sha`, avoids the duplicate PR merge-ref run, and uses push-diff path filters so README/INTEGRATION-only commits skip the Windows matrix. The harness includes 2,048 concurrent start/complete/cancel/correction/manual-takeover sequences, and reports p50/p95/p99 for lifecycle and storage operations. New journal checks cover exact attempt identity, evidence-verifier rejection, empty-spec refusal, journal-level task-wide unresolved fencing, uncertain outcome reconciliation, delayed callback fencing across retry/compaction/restart, deterministic partial/durable-write crash injection, globally monotonic intent identity across compaction, durable lifecycle transitions, ambiguous-stop clarification, idempotent lifecycle writes, approval renewal after refusal, explicit approval wait/grant binding, stale-context reapproval, fresh-readback checkpoint restore, crash before and after durable plan-version advancement, including stale snapshot recovery without rolling back newer corrections, correction history, historical side-effect reconciliation and lifecycle replay after compaction. New checks cover stale-plan retry rejection, strictly newer-version retry, post-verification duplicate fencing, verification without a matching intent, crash recovery immediately after reconciliation, cancellation/interrupted external writes, and concurrent reconciliation serialization. Existing checks cover one-dispatch and terminal-state invariants, contextual freshness, capability approval, retry-state classification, journal writer exclusion, atomic snapshot replacement/checksum/schema/privacy/lock and restart recovery, bounded context candidate sets, untrusted transcript-origin rejection including high-revision watermark poisoning, stale-evidence retry blocking and fail-closed behavior for a truncated record. Compaction tests verify monotonic record IDs, chained anchors across two compactions and replay after restart. The isolated orchestration harness is verified at 278/278 on both CI #612 and #613. Workflow-level failures in those runs remain confined to the separately reported offline Paint assertion.
 
 ## Architecture research refresh
 
@@ -238,5 +238,62 @@ CI #642 exposed a small-journal compaction assertion that incorrectly treated ne
 
 The 309/309 result is the accepted isolated orchestration regression milestone; it does not clear the application Paint failure or authorize production integration. The 64/272 mandatory and 60 extended DIAZEL unauthorized-selection matrices remain separate critical release blockers.
 
-The canonical push workflow checks exact pushed heads, keeps manual dispatch, and filters documentation-only commits. The old `cancel-in-progress: true` could discard acceptance/benchmark evidence (superseded runs were observed); the current workflow now uses `cancel-in-progress: false` so a queued validation is not canceled by a later push. Executable changes are being batched into explicit checkpoints to avoid excessive runs. Documentation-only commits after b416 are executable-equivalent and reuse #656 evidence.
+The canonical push workflow checks exact pushed heads, keeps manual dispatch, and filters documentation-only commits. GitHub concurrency groups retain at most one pending run: even with `cancel-in-progress: false`, a newer push can replace an older pending run in the same branch-wide group. Run #667 was observed cancelled while pending. The workflow now keys concurrency by unique `github.run_id`, preserving distinct exact-head runs; executable changes should still be batched into explicit checkpoints. Documentation-only commits remain path-filtered and may reuse prior executable evidence only when source equivalence is established.
 
+
+
+## Latest exact-head validation — 2026-12-29
+
+**Current tested source revision:** `10822d26f1e72d5d0868a29850fb165dad81358d`  
+**CI #670:** [Windows exact-head validation](https://github.com/Drewlized/Godview/actions/runs/52555587613)  
+**Result:** Windows Release publication passed; `SUMMARY 313/313 deterministic checks passed`.
+
+The 313-check run includes:
+- Immutable six-field durable attempt identity kept separate from the authorization stamp.
+- One-use CAS admission and ABA/generation-exhaustion protections.
+- Task-state mutation barriers that revoke before lock acquisition and block grant publication until the mutation completes.
+- Blocked-verifier races proving task cancellation and speech correction revoke before waiting for the task-state lock.
+- A fault-injected `after-durable-flush:possible-effect` barrier: cancellation during storage latency advances the authorization generation, withholds the adapter receipt, and preserves the unresolved journal fence.
+- Recheck of the authorization stamp after durable possible-effect persistence; a durable record alone does not establish current authorization.
+- Bounded async-writer backpressure, ordered acknowledgments, exclusive journal ownership, failure propagation and retirement tests.
+
+CI #670's overall workflow is still red only at the separate offline Paint gate. The three offline outcomes remain distinct:
+- Unmodified candidate: `Paint=` and `FAIL System.Exception: Paint target and negative request`.
+- Exact untouched base: the same missing Paint target and assertion failure.
+- Disposable synthetic-catalog fixture: `Paint=Paint` and `Verified 121 offline checks.`
+
+No offline assertion was weakened. The fixture-assisted run is not an unmodified candidate/base pass and does not resolve the environment/catalog defect.
+
+### Raw CI #670 hosted-runner measurements
+
+Exploratory values from the Windows runner; not a production or end-to-end responsiveness claim:
+
+| Measurement | Result |
+|---|---:|
+| Lifecycle reflection samples | 5,120 |
+| Lifecycle p50 / p95 / p99 | 0.0087 / 0.0127 / 0.0155 ms |
+| Runtime allocated bytes | 50,341,992 |
+| GC collections (0 / 1 / 2) | 3 / 0 / 0 |
+| Journal append samples | 64 |
+| Journal append p50 / p95 / p99 | 6.8467 / 120.4424 / 239.1804 ms |
+| Compaction / replay | 13.9105 / 1.8215 ms |
+| Journal bytes before → after | 76,122 → 76,672 |
+| Bytes reclaimed | -550 |
+| Snapshot save total (32 saves) | 1,499.6922 ms |
+| Snapshot load total (32 loads) | 4.8775 ms |
+
+The high append tail and snapshot-save total show substantial hosted-runner noise/contention; these values are not a controlled before/after optimization. The compacted fixture retains all current records and adds an anchor, so its 550-byte growth is expected for this retention distribution rather than evidence of reclaimed history.
+
+### Matched synchronous/asynchronous journal benchmark
+
+The harness now contains an explicit matched benchmark checkpoint (`--benchmark-checkpoint`) that compares 1,024 synchronous and asynchronous writes under the same per-record `Flush(true)` durability requirement. It reports admission wait, queue residence, serialization, append, flush, acknowledgment delivery, throughput, allocations, CPU time, heap/working-set deltas, GC counts, queue depth, outstanding work, rejection/cancellation and bytes written. It does not enable group commit; every record is acknowledged only after its own durable flush. This matched benchmark has not yet been executed on an accepted exact head, so no async speedup or throughput advantage is claimed.
+
+### Authorization revocation contract update
+
+All task-state mutation paths use an independent mutation counter/generation barrier before taking the orchestrator lock. A publication that is already inside the external verifier loses its final CAS when a correction/cancellation begins; a publication that starts during a mutation is rejected. The barrier is released only after the task-state lock is acquired, preventing a new grant from slipping between revocation and the state update. One-use consumption also fails closed while a mutation is active. This remains a managed-state admission guarantee only; Windows native entry is not atomic with cancellation/revocation.
+
+A durable `possible-effect` record means the external effect may have occurred; it does not prove native entry. If cancellation wins during the flush, the record remains unresolved, the adapter receives no usable receipt, and W04 must independently reconcile. No automatic retry is authorized.
+
+### Current branch and integration boundary
+
+PR #10 remains draft/open/unmerged with eight changed files. At this checkpoint the PR head is `10822d26f1e72d5d0868a29850fb165dad81358d`, 467 commits ahead and one behind `main`; GitHub reports mergeable. No rebase or merge was performed. The eight-file reservation is unchanged. W05/DIAZEL own provider reads/native entry; W04 owns independent effect verification. The historical DIAZEL safety matrices (64/272 mandatory and 60 extended) remain critical unresolved release blockers. Production integration remains withheld.
