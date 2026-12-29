@@ -195,7 +195,7 @@
       <CheckBox x:Name="Pin" Content="Keep Godview on top"/>
       <CheckBox x:Name="Navigate" Content="Automatic desktop navigation" ToolTip="Execute verified actions without prompts. Stop if the target is uncertain or the action is sensitive."/>
       <CheckBox x:Name="OnlineReference" IsEnabled="False" Content="Saved references only" ToolTip="Local build. No automatic online lookup."/>
-      <Button Content="Audio devices and calibration" BorderBrush="#2B435A" HorizontalContentAlignment="Left" Click="Devices" Foreground="#94EFFF" Margin="0,9,0,8" Height="38"/>
+      <Button Content="Microphone, speakers and calibration" BorderBrush="#2B435A" HorizontalContentAlignment="Left" Click="Devices" Foreground="#94EFFF" Margin="0,9,0,8" Height="38" AutomationProperties.Name="Open microphone and speaker device settings" ToolTip="Select persistent audio endpoints, check microphone signal, test speakers and configure recognition."/>
       <UniformGrid Columns="2">
        <Button Content="Hand tracking and camera" BorderBrush="#2B435A" Click="Camera" Foreground="#94EFFF" Height="38" FontSize="12" Padding="3,4" Margin="0,0,4,0"/>
        <Button Content="Local memory" BorderBrush="#2B435A" Click="OpenMemory" Foreground="#94EFFF" Height="38" Margin="4,0,0,0" ToolTip="Private notes and opt-in preferences for local replies"/>
@@ -210,7 +210,7 @@
       <TextBlock x:Name="Examples" Foreground="#A0B6CB" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
      </StackPanel>
      <Grid Grid.Row="1" x:Name="VoicesPane" Visibility="Collapsed" Margin="0,12,0,4">
-      <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/><RowDefinition Height="36"/><RowDefinition Height="38"/></Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/><RowDefinition Height="30"/><RowDefinition Height="36"/><RowDefinition Height="38"/></Grid.RowDefinitions>
       <Border Background="#111E2E" CornerRadius="11" Padding="12,0">
        <Grid>
         <TextBlock Text="Search by name, US, UK or gender" Foreground="#96AEC5" x:Name="VoiceHint" VerticalAlignment="Center"/>
@@ -230,8 +230,9 @@
         </Style>
        </ListBox.ItemContainerStyle>
       </ListBox>
-      <DockPanel Grid.Row="2"><TextBlock x:Name="SpeedText" Width="100" VerticalAlignment="Center"/><Slider x:Name="Speed" Minimum="0.85" Maximum="1.25" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="SpeedChange" VerticalAlignment="Center"/></DockPanel>
-      <Button Grid.Row="3" x:Name="Sample" Click="PreviewVoice" Content="Preview" Background="#202D49" Foreground="#AEEFFF"/>
+      <TextBlock Grid.Row="2" x:Name="VoiceStatus" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#F0C98A" FontSize="11" AutomationProperties.LiveSetting="Polite"/>
+       <DockPanel Grid.Row="3"><TextBlock x:Name="SpeedText" Width="100" VerticalAlignment="Center"/><Slider x:Name="Speed" Minimum="0.85" Maximum="1.25" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="SpeedChange" VerticalAlignment="Center"/></DockPanel>
+       <Button Grid.Row="4" x:Name="Sample" Click="PreviewVoice" Content="Preview" Background="#202D49" Foreground="#AEEFFF" AutomationProperties.Name="Preview or stop the selected voice"/>
      </Grid>
      <ScrollViewer Grid.Row="1" x:Name="ModelsPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <UniformGrid Columns="3" Margin="0,6,0,2" Name="ProfileGrid">
