@@ -824,20 +824,21 @@
   "performance_harness": {
     "required_stages": [
       "desktop_capture",
-      "ocr",
+      "perception",
+      "audio_processing",
       "speech_recognition",
       "model_inference",
-      "reasoning",
+      "orchestration",
       "native_execution",
-      "speech_playback",
-      "interruption"
+      "speech_playback"
     ],
     "counterbalanced_conditions": true,
     "minimum_paired_samples": 20,
     "latency_percentiles": [
       "p50",
       "p95",
-      "p99"
+      "p99",
+      "max"
     ],
     "resource_metrics": [
       "CPU",
@@ -949,10 +950,12 @@
       "dropped observations",
       "cancellation-to-quiescence adapter metric",
       "resource recovery adapter metric",
-      "instrumentation overhead adapter metric"
+      "instrumentation overhead adapter metric",
+      "bounded upstream artifact references"
     ],
     "limitations": [
       "Sequential pipeline and concurrent contention are distinct modes; synthetic smoke exercises both only.",
+      "Sequential mode requires each stage to publish a bounded artifact_ref which is handed to the next stage; real stage data remains owned by adapters.",
       "Missing metrics are reported, never synthesized.",
       "No actual GODVIEW production adapters or whole-system hardware measurements exist."
     ]
