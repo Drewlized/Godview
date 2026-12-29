@@ -785,7 +785,7 @@
         "Observe provider activation failure before lifecycle assertions."
       ],
       "expected_behavior": "Enable the kernel provider before opening the event source; cleanly start and stop an elevated, PID-allowlisted ETW session and report kernel/collector event loss.",
-      "observed_behavior": "Run #239 compiled the ETW library and smoke project, but runtime activation failed because Source access implicitly started a normal session before EnableKernelProvider.",
+      "observed_behavior": "Run #239 compiled the ETW library and smoke project, but runtime activation failed because Source access implicitly started a normal session before EnableKernelProvider. The provider-order correction passed in run #256: clean start/stop pair, QPC order, zero loss; induced bounded-queue overflow reported nine drops and incomplete coverage; a restarted session delivered another pair.",
       "independent_evidence": [
         "Run #239 Windows log job 162557801491",
         "TraceEvent maintained source API review",
@@ -793,11 +793,34 @@
       ],
       "severity": "P0 native evidence collector validation",
       "responsible_worker": "W04",
-      "retest_status": "ACTIVATION ORDER CORRECTED; EXACT-HEAD RUNTIME SMOKE PENDING RUN #254.",
+      "retest_status": "INITIAL ISOLATED ETW PROCESS-LIFECYCLE RUNTIME SMOKE PASSED IN RUN #256 ON EXACT SHA 4b5ada7b811ad92af128ee1de909cd86fa802c85; PID REUSE, PROVIDER INTERRUPTION, SUSPEND/RESUME AND NON-PROCESS EFFECT SOURCES REMAIN OPEN.",
       "remaining_dependencies": [
         "Run #254 exact-head ETW runtime result",
         "PID reuse and provider interruption tests",
         "Suspend/resume and long-duration loss behavior"
+      ]
+    },
+    {
+      "id": "P018-W01-HARNESS-COMPILE-001",
+      "category": "independent_test_harness",
+      "affected_commit": "1728a220764809dbf64dc0103885fe4cb98ffaa1",
+      "reproduction_steps": [
+        "Run Windows Release job with W01 current source checkout and `visual_targeting_acceptance.ps1 -CompileOnly`.",
+        "PowerShell parses the Assert-DisposableDesktop function before the conditional Add-Type statement and cannot resolve System.Windows.Forms.Screen."
+      ],
+      "expected_behavior": "Compile-only mode loads required types without querying display state, Chrome, or desktop; then compiles the isolated W01 targeting acceptance harness.",
+      "observed_behavior": "Run #263 failed before compilation because System.Windows.Forms.Screen was unavailable at PowerShell parse time. No desktop interaction occurred.",
+      "independent_evidence": [
+        "Run #263 Windows job 162565198356",
+        "Fix commit ce0703fe4cad7b7663bdc9f5f6c112dac053c69a loads WinForms type before function parsing"
+      ],
+      "severity": "P0-18 acceptance harness reliability",
+      "responsible_worker": "W04",
+      "retest_status": "FIX COMMITTED; RUN #267 EXACT HEAD e2fad7cd108bf2f1469ce0f085ab359150ab17a2 IN PROGRESS.",
+      "remaining_dependencies": [
+        "Run #267 compile-only harness result",
+        "W01 correction of unreadable competitor ambiguity",
+        "Explicit cross-worker Chrome acceptance run"
       ]
     }
   ]
