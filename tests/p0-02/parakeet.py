@@ -20,6 +20,11 @@ with TemporaryDirectory() as directory:
         selection=source[start:source.index("internal static readonly string[] Languages",start)]
         start=source.index("internal async Task<string> Decode(")
         decoder += selection + source[start:source.index("static float Meter(",start)]
+    if combined and os.environ.get("GODVIEW_FULL_CONTEXT")=="1":
+        old = "int context = Math.Clamp(data.Length / 320 + 120, 320, 1500);"
+        if old not in decoder:
+            raise ValueError("Encoder context experiment anchor missing")
+        decoder = decoder.replace(old, "int context = 1500;")
     (root / "Program.cs").write_text("""using SherpaOnnx;
 using Whisper.net;
 using System.Text;
