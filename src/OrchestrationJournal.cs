@@ -499,7 +499,7 @@ internal sealed class OrchestrationJournal : IDisposable
     }
 
     bool HasUnresolvedForTaskUnsafe(string taskId) =>
-        latest.Values.Any(x => x.TaskId == taskId && (x.Phase is "intent" or "uncertain"));
+        latest.Values.Any(x => x.TaskId == taskId && (x.Phase is "intent" or "possible-effect" or "uncertain"));
 
     internal OrchestrationJournalSnapshot Inspect()
     {
@@ -507,7 +507,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             var actionEntries = latest.Values.Where(x => !x.Phase.StartsWith("task-", StringComparison.Ordinal)).ToArray();
-            var pending = actionEntries.Where(x => x.Phase is "intent" or "uncertain")
+            var pending = actionEntries.Where(x => x.Phase is "intent" or "possible-effect" or "uncertain")
                 .Select(x => x.IdempotencyKey).OrderBy(x => x, StringComparer.Ordinal).ToArray();
             return new(actionEntries.Length,
                 actionEntries.Count(x => x.Phase == "verified"), pending);
@@ -751,7 +751,7 @@ internal sealed class OrchestrationJournal : IDisposable
                 entry.EvidenceBindingSha256 != "" ||
             (entry.Phase is "uncertain" or "verified" or "not-executed" or "task-state" or "task-cancelled" or "task-completed" or "task-failed" or "compaction-anchor") &&
                 !IsDigest(entry.EvidenceSha256) ||
-            entry.Phase is "intent" or "possible-effect" && (entry.EvidenceSha256 != "" || entry.EvidenceBindingSha256 != ""))
+            (entry.Phase is "intent" or "possible-effect") && (entry.EvidenceSha256 != "" || entry.EvidenceBindingSha256 != ""))
             throw new InvalidDataException("The orchestration journal schema, sequence, checksum or hash chain is invalid.");
 
         if (isCompactionAnchor)
