@@ -650,7 +650,7 @@ internal sealed class OrchestrationJournal : IDisposable
         if (prior == next) return true;
         return prior switch
         {
-            "Preparing" => next is "AwaitingApproval" or "Executing" or "Paused" or "Interrupted" or "RecoveryRequired" or "Cancelled" or "Failed",
+            "Preparing" => next is "AwaitingApproval" or "Executing" or "Paused" or "Interrupted" or "RecoveryRequired" or "Completed" or "Cancelled" or "Failed",
             "AwaitingApproval" => next is "Preparing" or "Executing" or "Paused" or "Interrupted" or "Cancelled" or "Failed",
             "Executing" => next is "Preparing" or "AwaitingApproval" or "Paused" or "Interrupted" or "RecoveryRequired" or "Completed" or "Cancelled" or "Failed",
             "Paused" => next is "Preparing" or "AwaitingApproval" or "Executing" or "Interrupted" or "RecoveryRequired" or "Completed" or "Cancelled" or "Failed",
