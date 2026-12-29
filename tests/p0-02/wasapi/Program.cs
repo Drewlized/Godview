@@ -2,6 +2,21 @@ using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using System.Diagnostics;
 
+if(args.Length==1 && args[0]=="--self-test"){
+    var ring=new FrameRing(3,2);
+    void Check(bool ok){if(!ok)throw new InvalidOperationException("Frame ring regression");}
+    Check(ring.Write(new byte[]{1,2,3,4})==2);
+    var first=new byte[2];
+    Check(ring.Read(first)==1 && first.SequenceEqual(new byte[]{1,2}));
+    Check(ring.Write(new byte[]{5,6,7,8,9,10})==2 && ring.DroppedFrames==1);
+    var rest=new byte[6];
+    Check(ring.Read(rest)==3 && rest.SequenceEqual(new byte[]{3,4,5,6,7,8}));
+    Check(ring.Read(rest)==0);
+    try{ring.Write(new byte[1]);throw new InvalidOperationException("Partial frame accepted");}
+    catch(ArgumentException){}
+    Console.WriteLine("Frame ring self-test passed");
+    return;
+}
 using var devices = new MMDeviceEnumerator();
 if (args.Length == 0) {
     foreach (var flow in new[]{DataFlow.Capture,DataFlow.Render})
