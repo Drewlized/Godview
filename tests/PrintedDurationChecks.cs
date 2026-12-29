@@ -10,6 +10,35 @@ internal static class PrintedDurationChecks
 {
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
+        var cache=new Desktop.DurationOcrCache();
+        using(var crop=new Bitmap(64,32)){
+            int calls=0;
+            Task<string> Read(Bitmap b,System.Threading.CancellationToken t){
+                calls++;return Task.FromResult("3:15");
+            }
+            await cache.Read(crop,default,Read);
+            await cache.Read(crop,default,Read);
+            check(calls==1,"Exact OCR crop cache hit");
+            crop.SetPixel(0,0,Color.Red);
+            await cache.Read(crop,default,Read);
+            check(calls==2,"Single pixel change invalidates OCR");
+            await new Desktop.DurationOcrCache().Read(crop,default,Read);
+            check(calls==3,"OCR cache isolated to request");
+            using var cancelled=new System.Threading.CancellationTokenSource();
+            cancelled.Cancel();
+            bool stopped=false;
+            try{await cache.Read(crop,cancelled.Token,Read);}
+            catch(OperationCanceledException){stopped=true;}
+            check(stopped && calls==3,"Cancelled cache hit cannot return evidence");
+            for(int i=0;i<13;i++){
+                crop.SetPixel(0,0,Color.FromArgb(255,i,100,200));
+                await cache.Read(crop,default,Read);
+            }
+            int before=calls;
+            crop.SetPixel(0,0,Color.Red);
+            await cache.Read(crop,default,Read);
+            check(calls==before+1,"Bounded cache evicts oldest crops");
+        }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
