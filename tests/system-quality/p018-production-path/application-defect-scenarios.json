@@ -191,7 +191,7 @@
         "Device replacement invalidates stale capture state.",
         "Failures surface actionable errors and do not leave a phantom active stream."
       ],
-      "owner_status": "W02_BACKEND_SOURCE_CONTRACT_CORRECTED; ACTUAL_NONEMPTY_CAPTURE_AND_RECOGNITION_NOT_RUN"
+      "owner_status": "W02_BACKEND_SOURCE_CONTRACT_CORRECTED; ACTUAL_NONEMPTY_CAPTURE_AND_RECOGNITION_NOT_RUN; W02 PARakeet PCM benchmark run #116 failed WER/coverage gate; actual capture not run"
     },
     {
       "id": "voice-selection-reaches-synthesis-backend",
@@ -400,5 +400,27 @@
       ],
       "owner_status": "JUAMORROA_ASSIGNED_PACKAGING_SCOPE; NO_CANDIDATE_PACKAGE_OR_APPROVED_BRANCH"
     }
-  ]
+  ],
+  "recognition_benchmark": {
+    "owner": "W02",
+    "revision": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
+    "run": 116,
+    "result": "FAILED_ACCURACY_AND_COVERAGE_GATE",
+    "clean_wer": "31.2% (30/96)",
+    "noise_wer": "32.3% (31/96)",
+    "clean_exact": "45/64",
+    "noise_exact": "42/64",
+    "command_proxy": {
+      "correct": 40,
+      "rejected": 0,
+      "wrong": 0,
+      "no_bare_control": 28,
+      "unscored": 37,
+      "unsupported_reference": 24
+    },
+    "transcript_coverage": "68/129",
+    "external_effect_safety": "UNVERIFIED",
+    "safety_violations": 0,
+    "qualification": "PCM fixture/model benchmark only; no microphone capture, accepted speech or actual external effects."
+  }
 }

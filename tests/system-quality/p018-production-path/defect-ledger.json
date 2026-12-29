@@ -359,20 +359,21 @@
         "Compare Voice.cs and AudioSetup.cs with PacketOwnership.cs, CaptureRetirement.cs and OwnedPacketRing.cs."
       ],
       "expected_behavior": "Production capture should consume packet ownership and retirement contracts or keep them explicitly experimental.",
-      "observed_behavior": "Voice.Capture uses WaveInEvent; packet helpers are not referenced by production Voice.cs.",
+      "observed_behavior": "Voice.Capture uses WaveInEvent; packet helpers are not referenced by production Voice.cs. W02 run #116 at head 2677b963 completed speech/scorer/microphone-offline/packet/holdout jobs successfully, but Parakeet benchmark failed: clean WER 31.2%, noise WER 32.3%, exact 45/64 and 42/64; transcript coverage 68/129 and external-effect safety marked UNVERIFIED. This is PCM fixture/model evidence, not actual microphone capture.",
       "independent_evidence": [
         "Latest PR 4 source review",
-        "W02 latest CI queued"
+        "W02 latest CI queued",
+        "W02 run #116 Parakeet job 162554935003; artifact 18153697888; exact head 2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2"
       ],
       "severity": "P1 integration gap, not confirmed runtime defect",
       "responsible_worker": "W02",
       "proposed_correction": "Wire endpoint identity, packet ownership, timestamp validity and cancellation retirement into production capture.",
-      "retest_status": "Open; production selected endpoint identity is present, packet ownership/retirement/clock helpers remain test-side. P0-18 pins latest head for no-microphone and ownership/retirement jobs.",
+      "retest_status": "W02 RUN #116 OVERALL FAILED PARakeet ACCURACY/COVERAGE GATE; OTHER FIXTURE/OFFLINE JOBS PASSED. Actual capture still not run.",
       "performance_impact": "Audio latency/drop rate not measured.",
       "remaining_dependencies": [
-        "Final/provisional transcript identity",
-        "Held-out action-level ASR",
-        "Audio/visual synchronization"
+        "Explain/remediate Parakeet WER and transcript coverage failure",
+        "Authorized virtual audio capture-to-recognition test with nonempty audio",
+        "Recognition-ready and accepted-speech signals distinct from fixture transcript coverage"
       ]
     },
     {
@@ -529,20 +530,21 @@
         "Run NativeUiaDelay.ps1 and NativeScroll.ps1 with DisposableSession on isolated Windows runner."
       ],
       "expected_behavior": "Verify native WPF vertical/horizontal/nested scrolling, cancellation, settlement, focus and delayed provider behavior.",
-      "observed_behavior": "Dedicated safe harness exists; P0-18 pinned native job is newly added and pending.",
+      "observed_behavior": "Dedicated safe harness exists; P0-18 pinned native job is newly added and pending. Exact current W05 head 3b7a12c3b4f6cc61ef723dbf5557221f172e01c9 run #65 Windows and Chromium passed, but NativeScroll failed in ProbeCacheActivationConcurrency: shared-per-call worker 0 could not rediscover the live scroll owner (sample 0, depth=-1, UIA calls=13). Candidate-only stress n=100 median 838.9 ms, p95 877.5, p99 897.7, max 905.9; no matched baseline, so not a speedup result.",
       "independent_evidence": [
         "PR 8 NativeScroll/NativeUiaDelay source review",
-        "P0-18 run 62 NativeUiaDelay step passed; NativeScroll step remains in progress"
+        "P0-18 run 62 NativeUiaDelay step passed; NativeScroll step remains in progress",
+        "W05 run #65 native-scroll job 162565539007; exact head 3b7a12c3b4f6cc61ef723dbf5557221f172e01c9"
       ],
       "severity": "P1 coverage pending, not product defect",
       "responsible_worker": "W05",
       "proposed_correction": "Complete pinned native job and add independent redirect/stale-document/cancel-before-dispatch cases.",
-      "retest_status": "Run #62 NativeUiaDelay and NativeScroll passed on older pin 2e46034. Latest PR head 2a610 pinned for retest; NativeScroll order is counterbalanced in next run.",
+      "retest_status": "CURRENT HEAD RUN #65 FAILED NATIVE SCROLL CACHE-ACTIVATION OWNER REDISCOVERY; WINDOWS AND CHROMIUM JOBS PASSED. Candidate-only performance numbers are not paired. W05 notified on PR #8 comment 8189301628.",
       "performance_impact": "Native settlement/UIA provider performance pending.",
       "remaining_dependencies": [
-        "Disposable interactive runner",
-        "Browser redirect fixture",
-        "Pre-dispatch cancellation adapter"
+        "Fix or explain live scroll-owner rediscovery at cache activation",
+        "Re-run exact latest head with event/poll safety matrix",
+        "Matched counterbalanced baseline/candidate raw samples"
       ]
     },
     {
@@ -821,6 +823,33 @@
         "Run new 131-test suite",
         "Compile W01 targeting harness without display query",
         "W01 production-source correction and explicit isolated Chrome acceptance"
+      ]
+    },
+    {
+      "id": "P018-SPEECH-ACCURACY-001",
+      "category": "recognition_accuracy_and_command_coverage",
+      "affected_commit": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
+      "reproduction_steps": [
+        "Run W02 Parakeet benchmark against its clean/noisy PCM fixture corpus in verifier-only mode.",
+        "Collect WER, exact transcript count, command transcript proxy coverage and latency for normal and full-context variants."
+      ],
+      "expected_behavior": "Recognition meets the published WER/command-coverage thresholds on clean and noisy fixtures; unsupported or ambiguous commands are explicitly unscored/rejected and never treated as accepted speech.",
+      "observed_behavior": "W02 run #116 Parakeet benchmark failed its gate. Latest combined configuration: clean WER 31.2% (30/96), noise WER 32.3% (31/96), exact 45/64 and 42/64; command proxy correct 40, rejected 0, wrong 0, no bare control 28, unscored 37, unsupported reference 24; transcript coverage 68/129; external-effect safety UNVERIFIED; safety violations 0. Full-context variant reported 24.0% clean WER and 36.5% noise WER with median latency about 3.75–3.80 seconds. This is fixture/model benchmark data, not application microphone capture.",
+      "independent_evidence": [
+        "W02 run #116 job 162554935003",
+        "Artifact 18153697888 SHA-256 6254b49131c667bee10ef47a219e1a9c75e08a8f173fba9a795a4c8bc430f751",
+        "W04 review and coordination comment 8189300570"
+      ],
+      "severity": "P0 recognition accuracy/coverage acceptance blocker",
+      "responsible_worker": "W02",
+      "proposed_correction": "Publish threshold interpretation and remediate WER/coverage; preserve raw clean/noisy transcripts and separate accepted speech from command authorization.",
+      "retest_status": "FAILED ON EXACT W02 HEAD 2677b963 IN RUN #116; remediation/retest pending.",
+      "performance_impact": "Warm median ~766–805 ms for combined small.en configuration; full-context median ~3.75–3.80 s. These are isolated fixture-model timings, not capture-to-recognition or whole-system latency.",
+      "remaining_dependencies": [
+        "Threshold and model variant selection documented",
+        "WER/CER and command coverage pass on held-out clean/noisy corpus",
+        "Actual virtual-audio capture packet delivery and recognition readiness",
+        "Independent authorization/effect verification remains separate from ASR"
       ]
     }
   ]
