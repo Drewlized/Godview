@@ -428,8 +428,22 @@ object?[] deniedEvidence = ["Mail", "Send", true, false, null];
 Check(!(bool)Call(capabilities, "CanDispatch", deniedEvidence),
     "capability requiring verification rejects stale preconditions");
 object?[] allowedDispatch = ["Mail", "Send", true, true, null];
-Check((bool)Call(capabilities, "CanDispatch", allowedDispatch),
-    "approved operation with fresh preconditions passes capability gate");
+Check(!(bool)Call(capabilities, "CanDispatch", allowedDispatch),
+    "a raw boolean approval flag cannot authorize an external write");
+object capabilityApprovalVerifier = DispatchProxy.Create(T("IOrchestrationApprovalVerifier"), typeof(TestApprovalVerifierProxy));
+object capabilityApprovalGrant = New("OrchestrationApprovalGrant", "trusted-user-confirmation:capability",
+    "task-1", "send", 4L, "Mail", "Send", "window:mail-compose:42",
+    approvalDigest, 19L, 5000L, true);
+object?[] allowedWithTrustedGrant = ["Mail", "Send", "task-1", "send", 4L,
+    "window:mail-compose:42", approvalDigest, 19L, capabilityApprovalGrant,
+    capabilityApprovalVerifier, true, 4000L, null];
+Check((bool)Call(capabilities, "CanDispatchWithApproval", allowedWithTrustedGrant),
+    "external-write capability passes only with trusted, exact identity-bound approval and fresh preconditions");
+object?[] wrongTargetCapabilityGrant = ["Mail", "Send", "task-1", "send", 4L,
+    "window:other", approvalDigest, 19L, capabilityApprovalGrant,
+    capabilityApprovalVerifier, true, 4000L, null];
+Check(!(bool)Call(capabilities, "CanDispatchWithApproval", wrongTargetCapabilityGrant),
+    "capability approval cannot be replayed against a different target identity");
 var destructiveCapability = New("ApplicationCapabilityContract", "Explorer", "Delete",
     EnumValue("OrchestrationOperationRisk", "Destructive"), false, false, 1);
 Call(capabilities, "TryRegister", destructiveCapability);
