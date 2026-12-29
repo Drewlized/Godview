@@ -64,6 +64,20 @@ internal static class PrintedDurationChecks
                 Buffer.BlockCopy(d.Pixels,y*d.Pitch,output,(d.Area.Y+y)*packed+d.Area.X*pixelStride,d.Area.Width*pixelStride);
         return true;
     }
+    // Single-use internal authorization; external application state is not atomic.
+    internal sealed class DispatchPermit {
+        readonly CurrentContext bound;
+        readonly long task,target,expires;
+        int consumed;
+        internal DispatchPermit(CurrentContext bound,long task,long target,long expires){
+            this.bound=bound;this.task=task;this.target=target;this.expires=expires;
+        }
+        internal bool TryConsume(CurrentContext current,long task,long target,long now,System.Threading.CancellationToken ct){
+            if(ct.IsCancellationRequested || !bound.State.Valid || bound!=current || this.task<=0 ||
+                this.target<=0 || task!=this.task || target!=this.target || now<0 || now>expires)return false;
+            return System.Threading.Interlocked.CompareExchange(ref consumed,1,0)==0;
+        }
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -303,6 +317,25 @@ internal static class PrintedDurationChecks
             }
             check(!ReconstructInto(src,src,size.Width,size.Height,pitchBytes,4,1,1,1,2,noMoves,noDirty),"Reconstruction rejects aliased destination");
             check(!ReconstructInto(dst,src,size.Width,size.Height,pitchBytes,4,1,1,long.MaxValue,long.MinValue,noMoves,noDirty),"Reconstruction rejects sequence overflow");
+        }
+        var permit=new DispatchPermit(current,1,2,130);
+        int authorized=0;
+        var attempts=new Task[32];
+        var releaseAttempts=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        for(int j=0;j<attempts.Length;j++)attempts[j]=Task.Run(async ()=>{
+            await releaseAttempts.Task;
+            if(permit.TryConsume(current,1,2,120,default))System.Threading.Interlocked.Increment(ref authorized);
+        });
+        releaseAttempts.SetResult(true);
+        await Task.WhenAll(attempts);
+        check(authorized==1,"Dispatch permit authorizes exactly one concurrent attempt");
+        check(!new DispatchPermit(current,1,2,130).TryConsume(current,1,3,120,default),"Dispatch replaced target rejected");
+        check(!new DispatchPermit(current,1,2,130).TryConsume(current,1,2,131,default),"Dispatch expired permit rejected");
+        check(!new DispatchPermit(current,1,2,130).TryConsume(current with {Sequence=2},1,2,120,default),"Dispatch obsolete observation rejected");
+        using(var lateCancel=new System.Threading.CancellationTokenSource()){
+            var pending=new DispatchPermit(current,1,2,130);
+            lateCancel.Cancel();
+            check(!pending.TryConsume(current,1,2,120,lateCancel.Token),"Dispatch late cancellation rejected");
         }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
