@@ -171,9 +171,9 @@
     "latest_exact_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
     "authored_selftest_count": 132,
     "last_executed_selftest_count": 132,
-    "last_executed_sha": "47fe2084665164a882ae9b91c41825898985405f",
-    "last_executed_run": 277,
-    "last_execution_result": "Run #277 executed 132 tests (130 pass, 1 stale assertion fail, 1 string-search error). Windows job fully passed QPC, ETW compile/runtime, W01 compile-only harness, 13/13 preference persistence checks, WPF Release publish and Paint/Worker01 offline 1,789 checks; Chromium passed. Run #278 repeats corrected component suite and Windows validation.",
+    "last_executed_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
+    "last_executed_run": 278,
+    "last_execution_result": "132/132 component tests passed; 12-stage sequential/bounded/adaptive/full-contention harness passed; 55 planned scenario contracts, 20 application scenarios and coverage checks passed; evidence-equivalence artifact 18154877354 generated. Chromium and Windows still in progress; QPC passed, ETW compile running. W01 compile-only, 13-case persistence, WPF publish and Paint comparison pending.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -555,6 +555,11 @@
       "run": 278,
       "sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
       "result": "IN_PROGRESS; reruns corrected 132-test suite and Windows acceptance."
+    },
+    {
+      "run": 278,
+      "sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
+      "result": "132/132 component pass; 12-stage synthetic harness pass; evidence-equivalence artifact 18154877354; QPC pass; Windows/Chromium still in progress."
     }
   ],
   "controlled_integration_candidate": {
