@@ -421,8 +421,11 @@ internal sealed record OrchestrationAuthorizationStamp(
     long MonitorGrantRevision,
     long ContextRevision,
     long CancellationEpoch,
+    long AuthorizationGeneration,
     string ProcessLifetimeId,
     string WindowLifetimeId,
+    string BrowserDocumentIdentity,
+    long BrowserDocumentRevision,
     string ExactTargetIdentity,
     long ExpiresAtUtcMilliseconds,
     string SignatureSha256)
@@ -441,7 +444,9 @@ internal sealed record OrchestrationAuthorizationStamp(
         ObservationObservedAtUtcMilliseconds > 0 && ObservationObservedAtUtcMilliseconds <= nowUtcMilliseconds &&
         ObservationExpiresAtUtcMilliseconds > nowUtcMilliseconds &&
         MonitorGrantRevision > 0 && ContextRevision > 0 && CancellationEpoch >= 0 &&
+        AuthorizationGeneration > 0 &&
         IsBounded(ProcessLifetimeId, 128) && IsBounded(WindowLifetimeId, 128) &&
+        IsBounded(BrowserDocumentIdentity, 512) && BrowserDocumentRevision > 0 &&
         IsBounded(ExactTargetIdentity, 1024) &&
         ExpiresAtUtcMilliseconds > nowUtcMilliseconds &&
         ExpiresAtUtcMilliseconds <= ObservationExpiresAtUtcMilliseconds &&
@@ -474,54 +479,87 @@ internal sealed class OrchestrationDispatchAdmissionGate
 {
     sealed class AdmissionState
     {
-        internal readonly OrchestrationAttemptIdentity Attempt;
-        internal readonly OrchestrationAuthorizationStamp Stamp;
+        internal readonly long Generation;
+        internal readonly OrchestrationAttemptIdentity? Attempt;
+        internal readonly OrchestrationAuthorizationStamp? Stamp;
         internal int Consumed;
 
-        internal AdmissionState(OrchestrationAttemptIdentity attempt, OrchestrationAuthorizationStamp stamp)
+        internal AdmissionState(long generation, OrchestrationAttemptIdentity? attempt,
+            OrchestrationAuthorizationStamp? stamp)
         {
+            Generation = generation;
             Attempt = attempt;
             Stamp = stamp;
         }
     }
 
     readonly IOrchestrationAuthorizationVerifier verifier;
-    AdmissionState? current;
+    AdmissionState current;
 
-    internal OrchestrationDispatchAdmissionGate(IOrchestrationAuthorizationVerifier verifier) =>
+    internal OrchestrationDispatchAdmissionGate(IOrchestrationAuthorizationVerifier verifier)
+        : this(verifier, 0) { }
+
+    internal OrchestrationDispatchAdmissionGate(IOrchestrationAuthorizationVerifier verifier,
+        long initialGeneration)
+    {
         this.verifier = verifier ?? throw new ArgumentNullException(nameof(verifier));
+        if (initialGeneration < 0) throw new ArgumentOutOfRangeException(nameof(initialGeneration));
+        current = new AdmissionState(initialGeneration, null, null);
+    }
 
-    internal bool HasCurrent => Volatile.Read(ref current) != null;
+    internal bool HasCurrent => Volatile.Read(ref current).Attempt != null;
+    internal long NextAuthorizationGeneration
+    {
+        get
+        {
+            long generation = Volatile.Read(ref current).Generation;
+            return generation == long.MaxValue ? long.MaxValue : generation + 1;
+        }
+    }
 
     internal bool PublishCurrent(OrchestrationAttemptIdentity attempt,
         OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
     {
-        if (attempt == null || !attempt.IsValid || stamp == null || !stamp.IsCurrent(nowUtcMilliseconds))
+        if (attempt == null || !attempt.IsValid || stamp == null ||
+            !stamp.IsCurrent(nowUtcMilliseconds))
             return false;
         bool verified;
         try { verified = verifier.Verify(stamp); }
         catch { return false; }
         if (!verified) return false;
-        Interlocked.Exchange(ref current, new AdmissionState(attempt, stamp));
-        return true;
+
+        AdmissionState observed = Volatile.Read(ref current);
+        if (observed.Attempt != null || stamp.AuthorizationGeneration <= observed.Generation)
+            return false;
+        var replacement = new AdmissionState(stamp.AuthorizationGeneration, attempt, stamp);
+        // A concurrent revocation or issuance wins this CAS. Never retry publication
+        // with the same stamp after losing the race.
+        return ReferenceEquals(Interlocked.CompareExchange(ref current, replacement, observed), observed);
     }
 
     internal bool Invalidate(OrchestrationAttemptIdentity? expectedAttempt = null,
         OrchestrationAuthorizationStamp? expectedStamp = null)
     {
-        AdmissionState? observed = Volatile.Read(ref current);
-        if (observed == null ||
-            (expectedAttempt != null && !ReferenceEquals(observed.Attempt, expectedAttempt)) ||
-            (expectedStamp != null && !ReferenceEquals(observed.Stamp, expectedStamp)))
-            return false;
-        return ReferenceEquals(Interlocked.CompareExchange(ref current, null, observed), observed);
+        while (true)
+        {
+            AdmissionState observed = Volatile.Read(ref current);
+            if ((expectedAttempt != null && !ReferenceEquals(observed.Attempt, expectedAttempt)) ||
+                (expectedStamp != null && !ReferenceEquals(observed.Stamp, expectedStamp)))
+                return false;
+            if (observed.Generation == long.MaxValue && observed.Attempt == null)
+                return false;
+            long next = observed.Generation == long.MaxValue ? long.MaxValue : observed.Generation + 1;
+            var invalidated = new AdmissionState(next, null, null);
+            if (ReferenceEquals(Interlocked.CompareExchange(ref current, invalidated, observed), observed))
+                return true;
+        }
     }
 
     internal bool TryConsume(OrchestrationAttemptIdentity attempt,
         OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
     {
-        AdmissionState? observed = Volatile.Read(ref current);
-        if (observed == null || !ReferenceEquals(observed.Attempt, attempt) ||
+        AdmissionState observed = Volatile.Read(ref current);
+        if (observed.Attempt == null || !ReferenceEquals(observed.Attempt, attempt) ||
             !ReferenceEquals(observed.Stamp, stamp) || !stamp.IsCurrent(nowUtcMilliseconds))
             return false;
         if (Interlocked.CompareExchange(ref observed.Consumed, 1, 0) != 0)
