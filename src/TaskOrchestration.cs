@@ -415,6 +415,9 @@ internal sealed class ConversationOrchestrator
     /// provider read, lock or fallback may intervene. This does not make the
     /// following operating-system call atomic with revocation or cancellation.
     /// </summary>
+    internal long NextAuthorizationGeneration =>
+        dispatchAdmission?.NextAuthorizationGeneration ?? 0;
+
     internal bool TryConsumeDispatchAdmission(OrchestrationAttemptIdentity attempt,
         OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds) =>
         dispatchAdmission?.TryConsume(attempt, stamp, nowUtcMilliseconds) ?? false;
