@@ -204,3 +204,47 @@ jobs:
           path: baseline/
           if-no-files-found: warn
           retention-days: 30
+
+  fixture-assisted-offline:
+    name: Fixture-assisted offline comparison (synthetic Paint catalog)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout P1-05 source
+        uses: actions/checkout@v4
+
+      - name: Install matching .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run offline regression with disposable Paint catalog fixture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fixture = Join-Path $env:RUNNER_TEMP ('p105-offline-fixture-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path "$fixture/src","$fixture/tests" | Out-Null
+          Get-ChildItem src -File | Copy-Item -Destination "$fixture/src"
+          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$fixture/tests"
+          # This is fixture-assisted validation only. The repository and its Apps.cs
+          # remain untouched; Windows Server does not include packaged Paint.
+          $apps = Join-Path $fixture 'src/Apps.cs'
+          $source = Get-Content -LiteralPath $apps -Raw
+          $marker = 'new(() => Task.Run(Discover));'
+          if (!$source.Contains($marker)) { throw 'Update the disposable Paint catalog fixture.' }
+          $replacement = 'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));'
+          $source.Replace($marker, $replacement) | Set-Content -LiteralPath $apps -Encoding utf8
+          pwsh -NoProfile -File "$fixture/tests/Offline.ps1" 2>&1 |
+            Tee-Object -FilePath "$fixture/offline-fixture-assisted.log"
+          if ($LASTEXITCODE -ne 0) { throw "Fixture-assisted offline regression failed: $LASTEXITCODE" }
+          "validation_mode=fixture-assisted; synthetic_catalog=Paint" |
+            Set-Content "$fixture/validation-mode.txt"
+
+      - name: Upload fixture-assisted evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-05-offline-fixture-assisted-${{ github.run_id }}
+          path: ${{ runner.temp }}/p105-offline-fixture-*/
+          if-no-files-found: warn
+          retention-days: 30
