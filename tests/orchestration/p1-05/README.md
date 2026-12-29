@@ -74,6 +74,10 @@ These references inform the design; no benchmark score or competitor performance
 
 The coordinator approved the exclusive `.github/workflows/p1-05-orchestration.yml` workflow. Other workflow changes and all shared integration remain separately approval-gated. Do not merge or deploy this branch.
 
+## Integration contracts
+
+See [INTEGRATION.md](INTEGRATION.md) for the proposed visual, speech, action, verification and inference adapter boundaries. These are proposals, not live integration.
+
 ## Validation workflow
 
-The exclusive Windows workflow is `.github/workflows/p1-05-orchestration.yml`. It runs on subsequent P1-05 branch pushes, relevant pull-request changes and manual dispatch. It publishes Windows Release, runs this harness against the published assembly, runs the existing offline regression suite, writes JSON summaries and uploads logs/toolchain evidence. The harness now includes 2,048 concurrent start/complete/cancel sequences and checks one-dispatch and terminal-state invariants, plus contextual freshness, capability approval, retry-state classification, journal writer exclusion and fail-closed behavior for a truncated record.
+The exclusive Windows workflow is `.github/workflows/p1-05-orchestration.yml`. It runs on subsequent P1-05 branch pushes, relevant pull-request changes and manual dispatch. It publishes Windows Release, runs this harness against the published assembly, runs the existing offline regression suite, writes JSON summaries and uploads logs/toolchain evidence. The harness now contains 79 deterministic assertions and includes 2,048 concurrent start/complete/cancel sequences and checks one-dispatch and terminal-state invariants, plus contextual freshness, capability approval, retry-state classification, journal writer exclusion and fail-closed behavior for a truncated record.
