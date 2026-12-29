@@ -63,7 +63,24 @@ object Call(object target, string method, params object?[] values)
     }
     else if (target.GetType().Name == "ConversationOrchestrator")
     {
-        if (method == "TryStart" && values.Length == 3)
+        if (method == "RestoreVerifiedCheckpoint" && values.Length >= 3 && values[2] is string freshEvidence)
+        {
+            string action = (string)values[0]!;
+            string task = (string)Prop(target, "TaskId")!;
+            string key = (string)CallRaw(target, "CurrentEvidenceIdempotencyKey", action)!;
+            object? journal = target.GetType().GetField("journal", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target);
+            object? checkpoint = journal == null ? null : CallRaw(journal, "VerifiedCheckpoint", task, action, key);
+            if (checkpoint == null) values[2] = null;
+            else
+            {
+                string attempt = (string)Prop(checkpoint, "AttemptId")!;
+                long planVersion = (long)Prop(checkpoint, "PlanVersion")!;
+                string spec = (string)Prop(checkpoint, "SpecSha256")!;
+                values[2] = MakeClaim(task, action, attempt, planVersion, key, spec,
+                    "verified-executed", "fresh-restore-readback", freshEvidence);
+            }
+        }
+        else if (method == "TryStart" && values.Length == 3)
         {
             string action = (string)values[0]!;
             long contextRevision = (long)CallRaw(target, "CurrentApprovalContextRevision", action)!;
