@@ -13,7 +13,6 @@ internal static class Program
     private const uint CreateNoWindow = 0x08000000;
     private const uint WaitObject0 = 0x00000000;
     private const uint WaitTimeout = 0x00000102;
-    private const uint Infinite = 0xFFFFFFFF;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct StartupInfo
@@ -217,9 +216,13 @@ internal static class Program
             observer.StartProcessing();
             foreach (var child in children) child.Resume();
             foreach (var child in children) child.WaitForExit(TimeSpan.FromSeconds(8));
-            await Task.Delay(1200);
-
+            var wait = Stopwatch.StartNew();
             var loss = observer.SnapshotLoss();
+            while (loss.CollectorQueueEventsDropped == 0 && wait.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                await Task.Delay(100);
+                loss = observer.SnapshotLoss();
+            }
             if (loss.KernelEventsLost < 0)
                 throw new InvalidOperationException("ETW kernel event-loss counter is unknown.");
             if (loss.CollectorQueueEventsDropped == 0 || loss.CoverageComplete)
