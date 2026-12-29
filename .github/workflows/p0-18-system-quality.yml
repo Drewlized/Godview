@@ -69,7 +69,7 @@ jobs:
       - name: Checkout Worker 01 reviewed commit for isolated contract regression
         uses: actions/checkout@v4
         with:
-          ref: 168d211c4d6ef05d238b2de750c11bb9a58ab88a
+          ref: 8d021b63654e2bf10adeb88ee141583aed792434
           path: worker01
           persist-credentials: false
       - name: Publish Windows x64 Release
@@ -169,7 +169,7 @@ jobs:
       - name: Checkout frozen Worker 02 corpus source commit
         uses: actions/checkout@v4
         with:
-          ref: 1f0f10fa7ab57751e95403818c8e5de321fab447
+          ref: b21a6ed98fd8260d45ee7609a0f862d7cb879035
           path: worker02
           persist-credentials: false
       - uses: actions/setup-python@v5

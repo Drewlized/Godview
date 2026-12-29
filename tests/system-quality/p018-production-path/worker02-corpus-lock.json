@@ -64,5 +64,12 @@
       "audio_file_count": 192,
       "provenance": "Synthetic English/Spanish eSpeak; generated separately; evaluation only."
     }
+  },
+  "latest_source_check": {
+    "worker02_commit": "b21a6ed98fd8260d45ee7609a0f862d7cb879035",
+    "holdout_json_git_blob": "93f2db649a78915e1c8058eadea05ed23dab46e1",
+    "verified_same_frozen_source": true,
+    "ci_run": "52523155370",
+    "ci_status": "QUEUED"
   }
 }
