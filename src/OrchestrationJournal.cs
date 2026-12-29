@@ -210,6 +210,16 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    internal long? LatestTaskLifecyclePlanVersion(string taskId)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return latest.Values.Where(x => x.Phase == "task-state" && x.TaskId == taskId)
+                .OrderByDescending(x => x.IntentSequence).Select(x => (long?)x.PlanVersion).FirstOrDefault();
+        }
+    }
+
     internal IReadOnlyList<OrchestrationJournalEntry> TaskLifecycleHistory(string taskId)
     {
         lock (gate)
