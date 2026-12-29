@@ -281,6 +281,14 @@ public sealed class Voice : IDisposable
         try{
             var full=await Task.Run(()=>FinalSpeech(data,ct),ct);
             if(Regex.IsMatch(full,@"(?i)^stop[.!?]*$"))return "Stop.";
+            // Opposite audio controls must agree; a lost prefix can reverse intent.
+            if(Regex.IsMatch(full,@"(?i)^(?:mute|unmute)[.,!?]*$")){
+                try{
+                    var second=await Whisper(data,ct);
+                    ct.ThrowIfCancellationRequested();
+                    return SameAudioControl(full,second) ? full : "";
+                }catch(Exception)when(!ct.IsCancellationRequested){return "";}
+            }
             if(Regex.IsMatch(full,@"(?i)^[a-z]{2,7}[.!?]*$") && !Regex.IsMatch(full,@"(?i)^(hi|hello|hey|cancel|quiet|wait|mute|unmute|pause|play|yes|no)[.!?]*$")){
                 // Never retry a failed close verification as an unchecked fallback.
                 try{
@@ -345,6 +353,9 @@ public sealed class Voice : IDisposable
         return text;
     }
 
+    static bool SameAudioControl(string first,string second)=>
+        string.Equals(first.Trim().TrimEnd('.',',','!','?'),second.Trim().TrimEnd('.',',','!','?'),StringComparison.OrdinalIgnoreCase);
+
     static bool BareClose(string text)=>Regex.IsMatch(text,@"^(?:close[.,!?]*\s*)+$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
     static bool NeedsControlCheck(string text)
@@ -362,7 +373,7 @@ public sealed class Voice : IDisposable
         const RegexOptions flags=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
         // A verifier must not turn a negated or qualified instruction into a bare control.
         if(Regex.IsMatch(first,@"\b(?:no|not|never|don[’\x27]t|cannot|can[’\x27]t)\b",flags))return first;
-        if(BareClose(first))return Regex.IsMatch(check,@"^(?:pause|close)[.!?]*$",flags) ? check : "";
+        if(BareClose(first))return Regex.IsMatch(check,@"^close[.!?]*$",flags) ? check : "";
         if(Regex.IsMatch(check,@"^(?:stop|cancel|mute|wait|quiet)[.!?]*$",flags))return check;
         return first;
     }
