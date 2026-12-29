@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godview P0-11 disposable scroll fixture</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font:16px system-ui,sans-serif;background:#f3f5fa;color:#182238} header{position:sticky;top:0;z-index:1;background:#fff;padding:12px;border-bottom:1px solid #a7b4ca} button,select,input{font:inherit;margin:4px} output{display:block;font:14px monospace;white-space:pre-wrap} main{padding:16px} article{padding:12px;margin:8px 0;border:1px solid #a7b4ca;background:white} .panes{display:grid;grid-template-columns:1fr 1fr;gap:24px;height:66vh}.pane{overflow:auto;border:2px solid #7384a4;padding:12px;background:#e5ebf5;scroll-behavior:smooth} .wide{width:80%;margin:auto;height:66vh}.cover{overscroll-behavior:contain;position:fixed;inset:24% 18% 12%;background:#faf0df;border:3px solid #8d5727;z-index:3;box-shadow:0 0 0 100vmax #0004;overflow:auto;padding:12px} [hidden]{display:none!important}
+</style>
+<header>
+<strong>Godview scroll test — synthetic content only</strong>
+<div><label>Layout <select id="layout"><option value="page">Document</option><option value="single">One pane</option><option value="split">Two panes</option><option value="nested">Nested panes</option><option value="mixed">Mixed-axis pane</option><option value="nested-x">Nested horizontal panes</option><option value="rtl">Right-to-left pane</option><option value="item">Grounded item</option><option value="search">Bounded grounded pane</option><option value="late-resume">Delayed second movement</option><option value="late-repeat">Repeated delayed movement</option><option value="late-horizontal">Delayed horizontal movement</option></select></label>
+<label>Race <select id="race"><option value="navigate">Navigate to new document</option><option value="replace">Replace active pane</option><option value="cover">Cover with modal</option><option value="append">Append feed items</option></select></label>
+<label>Delay (ms) <input id="delay" type="number" min="0" max="10000" value="150" style="width:90px"></label>
+<button id="arm">Arm after next scroll</button><button id="timer">Start timer now</button><button id="reset">Reset</button></div>
+<output id="status"></output>
+</header>
+<main id="content"></main>
+<section id="cover" class="cover" role="dialog" aria-modal="true" aria-label="Blocking modal" hidden tabindex="0"><button id="close">Close modal</button><div id="modal-items"></div></section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), q=new URLSearchParams(location.search);
+const pageId=q.get('page')||'A'; $('layout').value=q.get('layout')||'page';
+if(!$('layout').value)$('layout').value='page';
+let armed=false, scheduled=false, timeout=null, events=0, note='Ready';
+let lateTimer=null,lateScheduled=false,lateFired=0,lateStart=-1,lateAt=-1;
+function rows(label,n=65){const f=document.createDocumentFragment();for(let i=1;i<=n;i++){const row=document.createElement('article');row.textContent=`${label} • synthetic row ${i}`;f.append(row)}return f}
+function pane(id,label){const el=document.createElement('section');el.className='pane';el.id=id;el.setAttribute('role','region');el.setAttribute('aria-label',label);el.tabIndex=0;el.append(rows(label));return el}
+function draw(){clearTimeout(lateTimer);lateScheduled=false;lateFired=0;lateStart=lateAt=-1;const host=$('content');host.replaceChildren();window.scrollTo(0,0);let layout=$('layout').value;
+ if(layout==='page'||layout==='item'){host.append(rows('Document '+pageId));document.documentElement.style.overflowY='auto';if(layout==='item'){const button=document.createElement('button');button.id='reveal-target';button.textContent='P0-11 reveal target';button.dataset.activations='0';button.addEventListener('click',()=>button.dataset.activations=String(Number(button.dataset.activations)+1));host.append(button);host.append(rows('After item',15))}}
+ else{document.documentElement.style.overflowY='hidden';const wrap=document.createElement('div');wrap.className=layout==='split'?'panes':'wide';const a=pane('a','Primary pane');if(layout==='single'||layout==='nested'||layout==='mixed'||layout==='nested-x'||layout==='rtl'||layout==='search'||layout.startsWith('late-'))a.style.height='100%';if(layout==='search'){const target=document.createElement('button');target.id='reveal-target';target.textContent='P0-11 bounded target';target.dataset.activations='0';target.addEventListener('click',()=>target.dataset.activations=String(Number(target.dataset.activations)+1));a.children[18].before(target)}if(layout==='rtl')a.dir='rtl';if(layout==='mixed'||layout==='rtl'||layout==='nested-x'||layout==='late-horizontal'){for(const row of a.children)row.style.width='2200px'}if(layout==='nested'||layout==='nested-x'){const c=pane('c','Nested child');c.style.height='320px';if(layout==='nested-x'){for(const row of c.children)row.style.width='2200px'}a.prepend(c)}wrap.append(a);if(layout==='split')wrap.append(pane('b','Secondary pane'));host.append(wrap)}
+ update();}
+function update(){const y=id=>$(id)?Math.round($(id).scrollTop):'-';$('status').textContent=`Document ${pageId} | pageY=${Math.round(window.scrollY)} | primaryY=${y('a')} | secondaryY=${y('b')} | modalY=${y('cover')} | scroll events=${events}\n${note}`;}
+function perform(){scheduled=false;armed=false;let kind=$('race').value;note='Triggered: '+kind;
+ if(kind==='navigate'){const u=new URL(location.href);u.searchParams.set('page',pageId==='A'?'B':'A');u.searchParams.set('layout',$('layout').value);location.assign(u.href);return}
+ if(kind==='replace'){if($('a')){const a=pane('a','Replacement pane');a.style.height=$('layout').value==='single'?'100%':'';$('a').replaceWith(a)}else{$('content').replaceChildren(rows('Replacement document content'))}}
+ if(kind==='cover'){$('cover').hidden=false;$('cover').scrollTop=0;}
+ if(kind==='append'){($('a')||$('content')).append(rows('Appended',20))}
+ update();}
+function schedule(){if(scheduled)return;scheduled=true;armed=false;note='Race scheduled';update();timeout=setTimeout(perform,Math.max(0,Math.min(10000,Number($('delay').value)||0)));}
+window.addEventListener('scroll',e=>{
+ events++;if(armed)schedule();
+ // Test-only page-script movement. The first real pane scroll schedules
+ // a second displacement well beyond the nominal quiet window.
+ const layout=$('layout').value, pane=$('a'), horizontal=layout==='late-horizontal';
+ if(layout.startsWith('late-')&&e.target===pane&&(horizontal?pane.scrollLeft:pane.scrollTop)>0&&!lateScheduled){
+  lateScheduled=true;lateStart=performance.now();
+  function resume(){
+   if(pane!==$('a')||$('layout').value!==layout)return;
+   lateAt=performance.now();lateFired++;
+   const distance=lateFired===1?180:160;
+   pane.scrollTo(horizontal?{left:pane.scrollLeft+distance,behavior:'instant'}:
+                             {top:pane.scrollTop+distance,behavior:'instant'});
+   note='Late scripted movement';update();
+   if(layout==='late-repeat'&&lateFired===1)lateTimer=setTimeout(resume,1100);
+  }
+  lateTimer=setTimeout(resume,1500);
+ }
+ update()
+},{capture:true,passive:true});
+$('layout').addEventListener('change',draw);$('arm').addEventListener('click',()=>{if(scheduled)return;armed=true;note='Armed for first actual scroll event';update()});$('timer').addEventListener('click',schedule);
+$('reset').addEventListener('click',()=>{clearTimeout(timeout);armed=scheduled=false;events=0;note='Reset';$('cover').hidden=true;draw()});$('close').addEventListener('click',()=>{$('cover').hidden=true;update()});$('modal-items').append(rows('Modal'));draw();
+</script>
+</html>

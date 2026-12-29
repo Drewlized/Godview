@@ -1,0 +1,255 @@
+name: P0-11 Windows and Chromium
+on:
+  push:
+    branches: [work/P0-11/web-gv-8f42]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  change-scope:
+    runs-on: ubuntu-latest
+    outputs:
+      run_native: ${{ steps.scope.outputs.run_native }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [[ "$MESSAGE" == *"[p011-full]"* ]]; then
+            echo "run_native=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then
+            echo "run_native=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$BEFORE" "$HEAD")"
+          if [[ -z "$changed" ]]; then
+            echo "run_native=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if printf '%s\n' "$changed" | grep -Ev '\.md$' >/dev/null; then
+            echo "run_native=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_native=false" >> "$GITHUB_OUTPUT"
+          fi
+  docs-only-validation:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate documentation-only diff
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          git diff --check "$BEFORE" "$HEAD"
+          changed="$(git diff --name-only "$BEFORE" "$HEAD")"
+          test -n "$changed"
+          if printf '%s\n' "$changed" | grep -Ev '\.md$'; then
+            echo "Documentation-only gate received a non-Markdown path." >&2
+            exit 1
+          fi
+  windows:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Windows Release publish
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Native UIA2 read-only settings probe
+        shell: pwsh
+        run: |
+          $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if(!$install){throw 'Windows C++ build tools unavailable'}
+          $vcvars=Join-Path $install 'VC\Auxiliary\Build\vcvars64.bat'
+          $source=Join-Path $PWD 'tests\scroll\p0-11\uia2_probe.cpp'
+          $out=Join-Path $env:RUNNER_TEMP ('p011-uia2-'+[guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $out | Out-Null
+          $batch=Join-Path $out 'build.cmd'
+          @(
+            '@echo off'
+            "call `"$vcvars`""
+            'if errorlevel 1 exit /b 1'
+            "cd /d `"$out`""
+            "cl.exe /nologo /W4 /EHsc /std:c++17 `"$source`" /Fe:uia2_probe.exe /link ole32.lib oleaut32.lib"
+            'if errorlevel 1 exit /b 1'
+            'uia2_probe.exe'
+            'exit /b %errorlevel%'
+          ) | Set-Content -LiteralPath $batch -Encoding ascii
+          & cmd.exe /d /c $batch
+          if($LASTEXITCODE){throw 'Native UIA2 settings probe failed'}
+      - name: Offline private desktop suite (isolated Paint catalog fixture)
+        shell: pwsh
+        run: |
+          # Match the existing P0-07 runner-only fixture; never change the
+          # repository's shared tests or production app discovery.
+          $stage = Join-Path $env:RUNNER_TEMP ('p011-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item -Recurse src (Join-Path $stage 'src')
+          New-Item -ItemType Directory -Path (Join-Path $stage 'tests') | Out-Null
+          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 (Join-Path $stage 'tests')
+          $app = Join-Path $stage 'src/Apps.cs'
+          $code = Get-Content -Raw -LiteralPath $app
+          $needle = 'new(() => Task.Run(Discover));'
+          if (!$code.Contains($needle)) { throw 'Paint fixture seam changed' }
+          $code = $code.Replace($needle,'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));')
+          Set-Content -LiteralPath $app -Value $code -Encoding utf8
+          Write-Host 'Synthetic Paint catalog entry only; all baseline assertions retained.'
+          pwsh -NoProfile -File (Join-Path $stage 'tests/Offline.ps1')
+          if ($LASTEXITCODE) { throw 'Offline suite failed' }
+  chromium-fixture:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install fixture test dependencies
+        run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install chromium
+      - name: Run isolated Chromium DOM fixture
+        run: python tests/scroll/p0-11/fixture_smoke.py
+  native-scroll:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true'
+    concurrency:
+      group: p011-native-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Production scroll and real Chrome (disposable session)
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Replay settlement policies (shadow only)
+        shell: pwsh
+        run: |
+          $logs=@(Get-ChildItem artifacts/p011-native-*/*.txt | ForEach-Object FullName)
+          if($logs.Count -ne 2){throw 'Expected both native comparison logs'}
+          node tests/scroll/p0-11/settlement_replay.cjs @logs
+          if($LASTEXITCODE){throw 'Shadow replay failed'}
+      - name: Preserve synthetic raw trace logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p011-shadow-traces
+          path: artifacts/p011-native-*/*.txt
+          if-no-files-found: warn
+          retention-days: 7
+  allocation-profile:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-profile]')
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Separate synthetic EventPipe diagnostic run
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands 0 -CaptureAllocationTrace
+      - name: Preserve synthetic GC and allocation traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p011-allocation-profile
+          path: |
+            artifacts/p011-native-*/*.nettrace
+            artifacts/p011-native-*/*.txt
+          if-no-files-found: warn
+          retention-days: 7
+  allocation-trace-analysis:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-analyze]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Download only the verified synthetic profile artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52513416291 -R Drewlized/Godview -n p011-allocation-profile -D "${RUNNER_TEMP}/p011-profile"
+      - name: Analyze recorded managed allocation ticks (offline)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t baseline < <(find "${RUNNER_TEMP}/p011-profile" -type f -name 'baseline-*.nettrace')
+          mapfile -t candidate < <(find "${RUNNER_TEMP}/p011-profile" -type f -name 'candidate-*.nettrace')
+          test "${#baseline[@]}" = 1 && test "${#candidate[@]}" = 1
+          dotnet run --project tests/scroll/p0-11/trace-analysis/TraceAnalysis.csproj -c Release -- "${baseline[0]}" "${candidate[0]}"
+  native-uia-delay:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-uia2delay]')
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Owned standard-user read-only delayed provider experiment
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
+  parser-comparison:
+    needs: change-scope
+    if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-parser]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Exact extracted parser comparison and allocation benchmark
+        run: python3 tests/scroll/p0-11/parser_benchmark.py
