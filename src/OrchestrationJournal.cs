@@ -202,6 +202,26 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    internal long? LatestIntentPlanVersion(string idempotencyKey)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return latest.TryGetValue(idempotencyKey, out var entry) && entry.Phase == "intent"
+                ? entry.PlanVersion : null;
+        }
+    }
+
+    internal string? LatestIntentSpecSha256(string idempotencyKey)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return latest.TryGetValue(idempotencyKey, out var entry) && entry.Phase == "intent"
+                ? entry.SpecSha256 : null;
+        }
+    }
+
     internal long? CurrentIntentSequence(string taskId, string actionId, string idempotencyKey)
     {
         lock (gate)
