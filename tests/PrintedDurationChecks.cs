@@ -105,6 +105,32 @@ internal static class PrintedDurationChecks
             catch(OperationCanceledException){stopped=true;}
             check(stopped,"Cancellation during OCR rejects evidence");
         }
+        foreach(int concurrency in new[]{1,2,4,8,16,32}){
+            var shared=new Desktop.DurationOcrCache();
+            using(var seed=new Bitmap(127,63)){
+                seed.SetPixel(126,62,Color.FromArgb(127,20,40,60));
+                await shared.Read(seed,default,(b,t)=>Task.FromResult("3:15"));
+            }
+            int unexpected=0;
+            long alloc=GC.GetTotalAllocatedBytes(false);
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            var jobs=new Task[concurrency];
+            for(int j=0;j<jobs.Length;j++)jobs[j]=Task.Run(async ()=>{
+                using var b=new Bitmap(127,63);
+                b.SetPixel(126,62,Color.FromArgb(127,20,40,60));
+                for(int k=0;k<20;k++){
+                    var caption=await shared.Read(b,default,(image,t)=>{
+                        System.Threading.Interlocked.Increment(ref unexpected);
+                        return Task.FromResult("3:15");
+                    });
+                    if(caption!="3:15")throw new InvalidOperationException("Unexpected cached text");
+                }
+            });
+            await Task.WhenAll(jobs);
+            clock.Stop();
+            check(unexpected==0 && shared.Metrics.Hits==concurrency*20,"Concurrent exact hits preserve odd dimensions and alpha");
+            log($"OCR_CONCURRENCY workers={concurrency} n={concurrency*20} elapsed_ms={clock.Elapsed.TotalMilliseconds:F3} allocated={GC.GetTotalAllocatedBytes(false)-alloc}");
+        }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
