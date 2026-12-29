@@ -226,7 +226,7 @@ static bool Sample(bool connection,bool shortTimeout,bool slow,int replicate,int
 #include "uia2_helper_probe.h"
 int wmain(int argc,wchar_t** argv){
     if(argc==3&&wcscmp(argv[1],L"--provider")==0)return ProviderMain(argv[2]);
-    if(argc==3&&wcscmp(argv[1],L"--helper")==0)return HelperMain(argv[2]);
+    if(argc==5&&wcscmp(argv[1],L"--helper-handles")==0)return HelperMain(argv[2],argv[3],argv[4]);
     if(argc!=1)return 1;
     Apartment apartment(COINIT_MULTITHREADED);
     if(FAILED(apartment.hr))return 2;

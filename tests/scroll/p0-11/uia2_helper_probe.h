@@ -5,12 +5,19 @@
 #include <array>
 #include <chrono>
 #include <psapi.h>
+#include <tlhelp32.h>
+#include <cstdint>
+#include <cstdlib>
+#include <thread>
 using Clock=std::chrono::steady_clock;
 static double Ms(Clock::time_point from){return std::chrono::duration<double,std::milli>(Clock::now()-from).count();}
 struct OwnedChild{
     Handle job,process;
     DWORD pid=0;
     bool Start(const wchar_t* mode,const std::wstring& map){
+        return StartCommand(std::wstring(mode)+L" \""+map+L"\"",nullptr,0);
+    }
+    bool StartCommand(const std::wstring& args,HANDLE* inherited,SIZE_T count){
         job.h=CreateJobObjectW(nullptr,nullptr);
         if(!job.h)return false;
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
@@ -19,10 +26,28 @@ struct OwnedChild{
         wchar_t exe[32768]{};
         DWORD n=GetModuleFileNameW(nullptr,exe,32768);
         if(!n||n>=32768)return false;
-        std::wstring command=L"\""+std::wstring(exe)+L"\" "+mode+L" \""+map+L"\"";
-        STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
-        if(!CreateProcessW(exe,command.data(),nullptr,nullptr,FALSE,CREATE_SUSPENDED|CREATE_NO_WINDOW,
-            nullptr,nullptr,&si,&pi))return false;
+        std::wstring command=L"\""+std::wstring(exe)+L"\" "+args;
+        STARTUPINFOEXW si{};
+        si.StartupInfo.cb=count?sizeof(si):sizeof(STARTUPINFOW);
+        struct Attributes{
+            LPPROC_THREAD_ATTRIBUTE_LIST list=nullptr;bool initialized=false;
+            ~Attributes(){if(initialized)DeleteProcThreadAttributeList(list);if(list)HeapFree(GetProcessHeap(),0,list);}
+        } attributes;
+        if(count){
+            SIZE_T bytes=0;
+            InitializeProcThreadAttributeList(nullptr,1,0,&bytes);
+            if(!bytes)return false;
+            attributes.list=static_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(HeapAlloc(GetProcessHeap(),0,bytes));
+            if(!attributes.list||!InitializeProcThreadAttributeList(attributes.list,1,0,&bytes))return false;
+            attributes.initialized=true;
+            if(!UpdateProcThreadAttribute(attributes.list,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,inherited,
+                count*sizeof(HANDLE),nullptr,nullptr))return false;
+            si.lpAttributeList=attributes.list;
+        }
+        PROCESS_INFORMATION pi{};
+        DWORD flags=CREATE_SUSPENDED|CREATE_NO_WINDOW|(count?EXTENDED_STARTUPINFO_PRESENT:0);
+        if(!CreateProcessW(exe,command.data(),nullptr,nullptr,count?TRUE:FALSE,flags,
+            nullptr,nullptr,&si.StartupInfo,&pi))return false;
         process.h=pi.hProcess;pid=pi.dwProcessId;
         Handle thread(pi.hThread);
         if(!AssignProcessToJobObject(job.h,process.h)){
@@ -39,15 +64,33 @@ struct OwnedChild{
     }
 };
 struct alignas(8) HelperWire{
-    LONG version;
+    LONG version,requestBytes;
     LONG64 hwnd;
     DWORD pid;
     LONG generation,request,operation;
-    LONG responseGeneration,responseRequest,responseOperation;
+    ULONGLONG attempt;
+    LONG responseVersion,responseBytes,responseGeneration,responseRequest,responseOperation;
+    ULONGLONG responseAttempt;
     LONG hr,matched;
 };
-static constexpr LONG WireVersion=1;
-static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4,ReadCached=5;
+static_assert(sizeof(HelperWire)<=128,"Bounded fixture schema");
+static constexpr LONG WireVersion=2,MaxRequests=11000;
+static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4,ReadCached=5,Partial=6,WrongAttempt=7,BadFlag=8;
+static ULONGLONG AttemptIdentity(LONG generation,LONG sequence){
+    return (static_cast<ULONGLONG>(static_cast<DWORD>(generation))<<32)|static_cast<DWORD>(sequence);
+}
+static HANDLE ParseInherited(const wchar_t* arg){
+    wchar_t* end=nullptr;
+    unsigned long long raw=_wcstoui64(arg,&end,10);
+    if(!raw||!end||*end||raw>UINTPTR_MAX)return nullptr;
+    HANDLE value=reinterpret_cast<HANDLE>(static_cast<uintptr_t>(raw));
+    DWORD flags=0;
+    if(!GetHandleInformation(value,&flags)||!SetHandleInformation(value,HANDLE_FLAG_INHERIT,0))return nullptr;
+    return value;
+}
+static bool DuplicateForChild(HANDLE from,DWORD access,Handle& to){
+    return DuplicateHandle(GetCurrentProcess(),from,GetCurrentProcess(),&to.h,access,TRUE,0)!=FALSE;
+}
 static bool NewReadClient(ComPtr<IUIAutomation2>& client){
     return SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation8),nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(client.GetAddressOf())))&&
         SUCCEEDED(client->put_AutoSetFocus(FALSE))&&
@@ -88,12 +131,11 @@ static bool ReadOwnedCached(IUIAutomation2* client,IUIAutomationCacheRequest* ca
     GetWindowThreadProcessId(hwnd,&actual);
     return match&&actual==expected;
 }
-static int HelperMain(const wchar_t* key){
-    Handle map(OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,key));
-    Handle request(OpenEventW(SYNCHRONIZE,FALSE,(std::wstring(key)+L"-request").c_str()));
-    Handle response(OpenEventW(EVENT_MODIFY_STATE,FALSE,(std::wstring(key)+L"-response").c_str()));
-    if(!map.h||!request.h||!response.h)return 30;
-    auto* wire=static_cast<HelperWire*>(MapViewOfFile(map.h,FILE_MAP_ALL_ACCESS,0,0,sizeof(HelperWire)));
+static int HelperMain(const wchar_t* mapArg,const wchar_t* requestArg,const wchar_t* responseArg){
+    // Anonymous objects, inherited through an explicit three-handle list.
+    Handle map(ParseInherited(mapArg)),request(ParseInherited(requestArg)),response(ParseInherited(responseArg));
+    if(!map.h||!request.h||!response.h||map.h==request.h||map.h==response.h||request.h==response.h)return 30;
+    auto* wire=static_cast<HelperWire*>(MapViewOfFile(map.h,FILE_MAP_READ|FILE_MAP_WRITE,0,0,sizeof(HelperWire)));
     if(!wire)return 31;
     struct Unmap{void* p;~Unmap(){UnmapViewOfFile(p);}} mapped{wire};
     Apartment apt(COINIT_MULTITHREADED);
@@ -106,19 +148,23 @@ static int HelperMain(const wchar_t* key){
     const LONG generation=wire->generation;
     LONG previous=0;
     if(!SetEvent(response.h))return 33;
-    for(int count=0;count<1536;count++){
+    for(int count=0;count<MaxRequests;count++){
         if(WaitForSingleObject(request.h,30000)!=WAIT_OBJECT_0)return 34;
         LONG id=wire->request,op=wire->operation;
-        if(wire->version!=WireVersion||wire->generation!=generation||id<=previous||
+        if(wire->version!=WireVersion||wire->requestBytes!=sizeof(HelperWire)||wire->generation!=generation||
+            id<=previous||id>MaxRequests||wire->attempt!=AttemptIdentity(generation,id)||
             wire->hwnd!=reinterpret_cast<LONG64>(hwnd)||wire->pid!=pid)return 35;
         previous=id;
         if(op==Crash)return 36; // deterministic owned-child failure injection
         HRESULT hr=S_OK;bool matched=false;
         if(op==Read)matched=ReadOwned(client.Get(),hwnd,pid,hr);
         else if(op==ReadCached)matched=ReadOwnedCached(client.Get(),cache.Get(),hwnd,pid,hr);
-        else if(op!=Ping&&op!=Exit)return 37;
+        else if(op!=Ping&&op!=Exit&&op!=Partial&&op!=WrongAttempt&&op!=BadFlag)return 37;
+        // Controlled malformed responses, used only by this test executable.
+        wire->responseVersion=WireVersion;wire->responseBytes=op==Partial?0:sizeof(HelperWire);
         wire->responseGeneration=generation;wire->responseRequest=id;wire->responseOperation=op;
-        wire->hr=hr;wire->matched=matched?1:0;
+        wire->responseAttempt=AttemptIdentity(generation,id)+(op==WrongAttempt?1:0);
+        wire->hr=hr;wire->matched=op==BadFlag?2:(matched?1:0);
         if(!SetEvent(response.h))return 38;
         if(op==Exit)return 0;
     }
@@ -128,48 +174,77 @@ struct HelperSession{
     Handle mapping,request,response;
     OwnedChild child;
     HelperWire* wire=nullptr;
-    LONG generation=0,sequence=0;
+    LONG generation=0,sequence=0,pendingOperation=0;
+    const DWORD ownerThread=GetCurrentThreadId();
+    Clock::time_point deadline{};
     bool pending=false,retired=false;
     ~HelperSession(){
         child.Retire();
         if(wire)UnmapViewOfFile(wire);
     }
-    bool Start(const std::wstring& key,HWND hwnd,DWORD pid,LONG gen){
+    bool Start(HWND hwnd,DWORD pid,LONG gen){
+        if(GetCurrentThreadId()!=ownerThread||mapping.h||gen<=0)return false;
         generation=gen;
-        mapping.h=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,sizeof(HelperWire),key.c_str());
-        if(!mapping.h||GetLastError()==ERROR_ALREADY_EXISTS)return false;
-        request.h=CreateEventW(nullptr,FALSE,FALSE,(key+L"-request").c_str());
-        if(!request.h||GetLastError()==ERROR_ALREADY_EXISTS)return false;
-        response.h=CreateEventW(nullptr,FALSE,FALSE,(key+L"-response").c_str());
-        if(!response.h||GetLastError()==ERROR_ALREADY_EXISTS)return false;
+        mapping.h=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,sizeof(HelperWire),nullptr);
+        if(!mapping.h)return false;
+        request.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        if(!request.h)return false;
+        response.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        if(!response.h)return false;
         wire=static_cast<HelperWire*>(MapViewOfFile(mapping.h,FILE_MAP_ALL_ACCESS,0,0,sizeof(HelperWire)));
         if(!wire)return false;
-        ZeroMemory(wire,sizeof(*wire));wire->version=WireVersion;wire->hwnd=reinterpret_cast<LONG64>(hwnd);
-        wire->pid=pid;wire->generation=gen;
+        ZeroMemory(wire,sizeof(*wire));wire->version=WireVersion;wire->requestBytes=sizeof(HelperWire);
+        wire->hwnd=reinterpret_cast<LONG64>(hwnd);wire->pid=pid;wire->generation=gen;
         auto started=Clock::now();
-        if(!child.Start(L"--helper",key))return false;
+        {
+            Handle childMap,childRequest,childResponse;
+            if(!DuplicateForChild(mapping.h,FILE_MAP_READ|FILE_MAP_WRITE,childMap)||
+               !DuplicateForChild(request.h,SYNCHRONIZE,childRequest)||
+               !DuplicateForChild(response.h,EVENT_MODIFY_STATE,childResponse))return false;
+            HANDLE allowed[]={childMap.h,childRequest.h,childResponse.h};
+            std::wstring args=L"--helper-handles";
+            for(HANDLE value:allowed)args+=L" "+std::to_wstring(reinterpret_cast<uintptr_t>(value));
+            if(!child.StartCommand(args,allowed,3))return false;
+        } // Parent closes the temporary inheritable duplicates immediately.
+        std::puts("HELPER_TRANSPORT anonymous_objects=3 inherited_allowlist=3 single_owner=1");
+
         HANDLE handles[]={response.h,child.process.h};
         bool ready=WaitForMultipleObjects(2,handles,FALSE,8000)==WAIT_OBJECT_0;
         std::printf("HELPER_START generation=%ld ready=%d ms=%.3f\n",(long)gen,(int)ready,Ms(started));
         return ready;
     }
-    bool Begin(LONG operation){
-        if(retired||pending||sequence>=1534)return false;
-        wire->request=++sequence;wire->operation=operation;
+    bool Begin(LONG operation,DWORD budgetMs=5000){
+        // Deliberately no queue. A second caller receives busy/refused;
+        // only the owning thread may read/write the single shared slot.
+        if(GetCurrentThreadId()!=ownerThread)return false;
+        if(retired||pending||!wire||sequence>=MaxRequests-1||budgetMs==0||budgetMs>5000||
+            operation<Ping||operation>BadFlag)return false;
+        deadline=Clock::now()+std::chrono::milliseconds(budgetMs);
+        pendingOperation=operation;
+        wire->request=++sequence;wire->operation=operation;wire->attempt=AttemptIdentity(generation,sequence);
+        wire->responseVersion=0;wire->responseBytes=0;wire->responseAttempt=0;
         pending=SetEvent(request.h)!=FALSE;
+        if(!pending)retired=true;
         return pending;
     }
     enum class Result{Accepted,Stale,Timeout,Exited,Invalid};
     Result Finish(LONG expectedGeneration,LONG operation,DWORD wait,bool requireMatch){
-        if(!pending)return Result::Invalid;
+        if(GetCurrentThreadId()!=ownerThread||!pending||retired||operation!=pendingOperation)return Result::Invalid;
+        auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-Clock::now()).count();
+        if(remaining<=0){retired=true;return Result::Timeout;}
+        DWORD allowed=static_cast<DWORD>((std::min)(static_cast<long long>(wait),static_cast<long long>(remaining)));
         HANDLE handles[]={response.h,child.process.h};
-        DWORD status=WaitForMultipleObjects(2,handles,FALSE,wait);
+        DWORD status=WaitForMultipleObjects(2,handles,FALSE,allowed);
         if(status==WAIT_TIMEOUT){retired=true;return Result::Timeout;}
         pending=false;
         if(status==WAIT_OBJECT_0+1){retired=true;return Result::Exited;}
         if(status!=WAIT_OBJECT_0){retired=true;return Result::Invalid;}
+        if(Clock::now()>=deadline){retired=true;return Result::Timeout;}
+        if(wire->responseVersion!=WireVersion||wire->responseBytes!=sizeof(HelperWire)||
+            (wire->matched!=0&&wire->matched!=1)){retired=true;return Result::Invalid;}
         if(wire->responseGeneration!=expectedGeneration||expectedGeneration!=generation||
-            wire->responseRequest!=sequence||wire->responseOperation!=operation){retired=true;return Result::Stale;}
+            wire->responseRequest!=sequence||wire->responseOperation!=operation||
+            wire->responseAttempt!=AttemptIdentity(generation,sequence)){retired=true;return Result::Stale;}
         if(FAILED(wire->hr)||(requireMatch&&!wire->matched)){retired=true;return Result::Invalid;}
         return Result::Accepted;
     }
@@ -183,14 +258,22 @@ static unsigned long long Cpu100ns(HANDLE process){
     ULARGE_INTEGER k{},u{};k.LowPart=kernel.dwLowDateTime;k.HighPart=kernel.dwHighDateTime;
     u.LowPart=user.dwLowDateTime;u.HighPart=user.dwHighDateTime;return k.QuadPart+u.QuadPart;
 }
+static DWORD ThreadCountForOwnedProcess(DWORD pid){
+    Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD,0));
+    if(snapshot.h==INVALID_HANDLE_VALUE)return 0;
+    THREADENTRY32 entry{};entry.dwSize=sizeof(entry);
+    DWORD count=0;
+    if(Thread32First(snapshot.h,&entry))do{if(entry.th32OwnerProcessID==pid)count++;}while(Thread32Next(snapshot.h,&entry));
+    return count;
+}
 static void Resources(const char* name,HANDLE process,unsigned long long startCpu){
     PROCESS_MEMORY_COUNTERS_EX counters{};counters.cb=sizeof(counters);
     if(!GetProcessMemoryInfo(process,reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),sizeof(counters)))return;
     DWORD handles=0;GetProcessHandleCount(process,&handles);
     auto cpu=Cpu100ns(process);
-    std::printf("HELPER_RESOURCES mode=%s cpu_ms=%.3f private_bytes=%llu working_bytes=%llu handles=%lu\n",
+    std::printf("HELPER_RESOURCES mode=%s cpu_ms=%.3f private_bytes=%llu working_bytes=%llu handles=%lu threads=%lu\n",
         name,cpu>=startCpu?(cpu-startCpu)/10000.0:-1.0,(unsigned long long)counters.PrivateUsage,
-        (unsigned long long)counters.WorkingSetSize,(unsigned long)handles);
+        (unsigned long long)counters.WorkingSetSize,(unsigned long)handles,(unsigned long)ThreadCountForOwnedProcess(GetProcessId(process)));
 }
 static bool HelperExperiment(){
     std::wstring key=L"Local\\P011Helper-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64());
@@ -213,7 +296,7 @@ static bool HelperExperiment(){
     if(!ReadOwned(direct.Get(),hwnd,pid,hr))return false;
     {
         HelperSession session;
-        if(!session.Start(key+L"-one",hwnd,pid,1)||!session.Run(Read,true))return false;
+        if(!session.Start(hwnd,pid,1)||!session.Run(Read,true))return false;
         constexpr int N=100;
         std::array<std::array<double,N>,3> times{};
         auto parentCpu=Cpu100ns(GetCurrentProcess()),helperCpu=Cpu100ns(session.child.process.h);
@@ -233,6 +316,12 @@ static bool HelperExperiment(){
         }
         Resources("parent-mixed-workload",GetCurrentProcess(),parentCpu);
         Resources("helper-read-and-ping",session.child.process.h,helperCpu);
+        // One outstanding request, no queue and no cross-thread access.
+        if(!session.Begin(Ping)||session.Begin(Ping))return false;
+        bool otherAccepted=false;
+        std::thread other([&]{otherAccepted=session.Begin(Ping);});other.join();
+        if(otherAccepted||session.Finish(1,Ping,5000,false)!=HelperSession::Result::Accepted)return false;
+        std::puts("PASS helper bounded single-flight and non-owner refusal");
         // Reject a reply from a now-obsolete generation. No provider data
         // leaves this process, and no stale result can authorize an action.
         if(!session.Begin(Read)||session.Finish(2,Read,5000,true)!=HelperSession::Result::Stale||!session.child.Retire())return false;
@@ -240,13 +329,13 @@ static bool HelperExperiment(){
     }
     {
         HelperSession session;
-        if(!session.Start(key+L"-crash",hwnd,pid,2)||!session.Begin(Crash)||
+        if(!session.Start(hwnd,pid,2)||!session.Begin(Crash)||
             session.Finish(2,Crash,5000,false)!=HelperSession::Result::Exited)return false;
         std::puts("PASS helper controlled crash detected");
     }
     {
         HelperSession session;
-        if(!session.Start(key+L"-hung",hwnd,pid,3)||!session.Run(Read,true))return false;
+        if(!session.Start(hwnd,pid,3)||!session.Run(Read,true))return false;
         LONG beforeEnter=Load(&s->nameEnter),beforeExit=Load(&s->nameExit);
         InterlockedExchange(&s->nameDelay,3000);
         auto tick=Clock::now();
@@ -271,7 +360,7 @@ static bool HelperExperiment(){
     }
     {
         HelperSession session;
-        if(!session.Start(key+L"-recover",hwnd,pid,4)||!session.Run(Read,true)||!session.Run(Exit))return false;
+        if(!session.Start(hwnd,pid,4)||!session.Run(Read,true)||!session.Run(Exit))return false;
         if(WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0)return false;
         std::puts("PASS helper restart recovery with fresh generation");
     }
@@ -282,7 +371,7 @@ static bool HelperExperiment(){
         if(!OwnedCache(direct.Get(),AutomationElementMode_Full,full)||
            !OwnedCache(direct.Get(),AutomationElementMode_None,none))return false;
         HelperSession session;
-        if(!session.Start(key+L"-cache",hwnd,pid,5)||
+        if(!session.Start(hwnd,pid,5)||
             !ReadOwnedCached(direct.Get(),full.Get(),hwnd,pid,hr)||
             !ReadOwnedCached(direct.Get(),none.Get(),hwnd,pid,hr)||
             !session.Run(ReadCached,true))return false;
@@ -306,22 +395,62 @@ static bool HelperExperiment(){
         }
         // Sustained cache-only helper workload; no forced GC or resource
         // reclamation; independently verify each boolean fixture read.
-        auto cpu=Cpu100ns(session.child.process.h);Resources("helper-before-1000",session.child.process.h,cpu);
-        std::array<double,1000> sustained{};
-        for(int i=0;i<1000;i++){
+        constexpr int sustainedCount=10000;
+        auto cpu=Cpu100ns(session.child.process.h);Resources("helper-before-10000",session.child.process.h,cpu);
+        std::array<double,sustainedCount> sustained{};
+        for(int i=0;i<sustainedCount;i++){
             auto tick=Clock::now();if(!session.Run(ReadCached,true))return false;
             sustained[i]=Ms(tick);
-            if((i+1)%250==0){
+            if((i+1)%1000==0){
                 std::printf("HELPER_CHECKPOINT reads=%d\n",i+1);
                 Resources("helper-sustained",session.child.process.h,cpu);
             }
         }
         std::sort(sustained.begin(),sustained.end());
-        std::printf("HELPER_SUSTAINED n=1000 median_ms=%.3f p95_ms=%.3f p99_ms=%.3f max_ms=%.3f\n",
-            (sustained[499]+sustained[500])/2,sustained[949],sustained[989],sustained[999]);
-        Sleep(1000);Resources("helper-idle-after-1000",session.child.process.h,cpu);
+        std::printf("HELPER_SUSTAINED n=%d median_ms=%.3f p95_ms=%.3f p99_ms=%.3f max_ms=%.3f\n",
+            sustainedCount,(sustained[4999]+sustained[5000])/2,sustained[9499],sustained[9899],sustained[9999]);
+        auto idleCpu=Cpu100ns(session.child.process.h);
+        Sleep(1000);Resources("helper-idle-after-10000",session.child.process.h,idleCpu);
         if(!session.Run(Exit)||WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0)return false;
-        std::puts("PASS native cached reads and 1000 helper requests");
+        std::puts("PASS native cached reads and 10000 helper requests");
+    }
+    // Malformed responses must retire the exact session; no queue or retry.
+    for(LONG op:{Partial,WrongAttempt,BadFlag}){
+        HelperSession session;
+        if(!session.Start(hwnd,pid,10+op)||!session.Begin(op))return false;
+        auto expected=op==WrongAttempt?HelperSession::Result::Stale:HelperSession::Result::Invalid;
+        if(session.Finish(10+op,op,5000,false)!=expected||session.Begin(Ping)||!session.child.Retire())return false;
+        std::printf("PASS malformed helper response op=%ld refused\n",(long)op);
+    }
+    // Repeated actual delayed provider entry with an absolute read deadline.
+    // Backoff is bounded and a new observation requires an explicit fresh
+    // session. This is NOT an action retry policy.
+    for(int cycle=0;cycle<4;cycle++){
+        HelperSession session;
+        LONG generation=30+cycle;
+        if(!session.Start(hwnd,pid,generation)||!session.Run(Read,true))return false;
+        LONG beforeEnter=Load(&s->nameEnter),beforeExit=Load(&s->nameExit);
+        InterlockedExchange(&s->nameDelay,900);
+        auto started=Clock::now();
+        if(!session.Begin(Read,200)||session.Finish(generation,Read,5000,true)!=HelperSession::Result::Timeout||
+            session.Begin(Ping)||!session.child.Retire())return false;
+        double retiredMs=Ms(started);
+        LONG entered=Load(&s->nameEnter)-beforeEnter,exitAtRetirement=Load(&s->nameExit)-beforeExit;
+        auto observe=Clock::now();
+        while(Load(&s->nameExit)==beforeExit&&Ms(observe)<3000)Sleep(10);
+        LONG lateExit=Load(&s->nameExit)-beforeExit;
+        InterlockedExchange(&s->nameDelay,0);
+        DWORD backoff=100u<<cycle;
+        std::printf("HELPER_STORM cycle=%d deadline_ms=200 retired_ms=%.3f provider_enter=%ld exit_at_retirement=%ld late_exit=%ld backoff_ms=%lu\n",
+            cycle,retiredMs,(long)entered,(long)exitAtRetirement,(long)lateExit,(unsigned long)backoff);
+        if(entered<1||exitAtRetirement!=0||lateExit<1)return false;
+        Sleep(backoff);
+    }
+    {
+        HelperSession recovered;
+        if(!recovered.Start(hwnd,pid,40)||!recovered.Run(ReadCached,true)||!recovered.Run(Exit)||
+            WaitForSingleObject(recovered.child.process.h,5000)!=WAIT_OBJECT_0)return false;
+        std::puts("PASS helper repeated timeout storm and fresh recovery");
     }
     direct.Reset();
     PostMessageW(hwnd,WM_CLOSE,0,0);
