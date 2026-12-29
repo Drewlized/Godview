@@ -84,14 +84,14 @@ internal static class PacketOwnershipRegression
         using var gate=new Barrier(2);
         using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
         void Step()=>gate.SignalAndWait(timeout.Token);
-        Exception? error=null;
+        Exception? error=null,producerError=null;
         var reader=new Thread(()=>{
             try{
                 var bytes=new byte[4];
                 Step();Check(!ring.TryRead(bytes,out _));Step();
                 Step();Check(ring.LossEpoch==1);
                 Check(ring.TryRead(bytes,out var first) && first.Sequence==0 && first.LossEpoch==0);
-                Check(ring.TryRead(bytes,out var second) && second.Sequence==1);
+                Check(ring.TryRead(bytes,out var second) && second.Sequence==1 && second.LossEpoch==0);
                 Check(!ring.TryRead(bytes,out _));Step();
                 Step();Check(!ring.TryRead(bytes,out _));Step();
                 Step();Check(ring.TryRead(bytes,out var last) && last.Sequence==4 && last.LossEpoch==2);
@@ -107,8 +107,18 @@ internal static class PacketOwnershipRegression
             Check(!Stage(2));Step();Step();
             Check(Stage(3));Check(!ring.Commit(new CancellationToken(true)));Step();Step();
             Check(Stage(4));Check(ring.Commit(default));Step();Step();
-        }finally{timeout.Cancel();Check(reader.Join(12000));}
-        Check(error==null);
+        }catch(Exception e){
+            producerError=e;
+            timeout.Cancel();
+        }
+        bool joined=reader.Join(12000);
+        if(!joined)timeout.Cancel();
+        var failures=new System.Collections.Generic.List<Exception>();
+        if(producerError!=null)failures.Add(producerError);
+        if(joined && error!=null)failures.Add(error);
+        if(!joined)failures.Add(new TimeoutException("Boundary consumer did not terminate"));
+        if(failures.Count==1)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        if(failures.Count>1)throw new AggregateException(failures);
         Console.WriteLine("PASS controlled publication boundaries");
     }
     static void More(){
