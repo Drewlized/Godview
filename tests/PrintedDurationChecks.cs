@@ -204,7 +204,7 @@ internal static class PrintedDurationChecks
         readonly object gate=new();
         readonly System.Collections.Generic.Dictionary<string,(long Sequence,FrameSlots.Reader Lease)> pending=new(StringComparer.Ordinal);
         readonly System.Collections.Generic.Dictionary<string,long> last=new(StringComparer.Ordinal);
-        readonly int limit;MonitorScope scope;bool closed;long dropped;
+        readonly int limit;MonitorScope scope;bool closed;long dropped;string? lastServed;
         internal LatestFrames(MonitorScope scope,int limit){if(limit<=0)throw new ArgumentException("Capacity");this.scope=scope;this.limit=limit;}
         internal long Dropped {get{lock(gate)return dropped;}}
         internal bool Offer(string display,long generation,long sequence,FrameSlots.Reader lease){
@@ -221,8 +221,24 @@ internal static class PrintedDurationChecks
         internal FrameSlots.Reader? Take(string display,long generation){
             lock(gate){if(closed || !scope.Allows(display,generation) || !pending.Remove(display,out var item))return null;return item.Lease;}
         }
+        // Round-robin over pending authorized identities: a busy source cannot monopolize selection.
+        internal (string Display,long Sequence,FrameSlots.Reader Lease)? TakeFair(long generation){
+            lock(gate){
+                if(closed || generation!=scope.Generation)return null;
+                string? first=null,next=null;
+                foreach(string candidate in pending.Keys){
+                    if(!scope.Allows(candidate,generation))continue;
+                    if(first==null || StringComparer.Ordinal.Compare(candidate,first)<0)first=candidate;
+                    if((lastServed==null || StringComparer.Ordinal.Compare(candidate,lastServed)>0) &&
+                        (next==null || StringComparer.Ordinal.Compare(candidate,next)<0))next=candidate;
+                }
+                string? selected=next??first;
+                if(selected==null || !pending.Remove(selected,out var item))return null;
+                lastServed=selected;return(selected,item.Sequence,item.Lease);
+            }
+        }
         internal void ChangeScope(MonitorScope next){
-            lock(gate){if(closed || next.Generation<=scope.Generation)throw new InvalidOperationException("Obsolete scope");Clear();scope=next;}
+            lock(gate){if(closed || next.Generation<=scope.Generation)throw new InvalidOperationException("Obsolete scope");Clear();lastServed=null;scope=next;}
         }
         void Clear(){foreach(var item in pending.Values){item.Lease.Dispose();dropped++;}pending.Clear();last.Clear();}
         public void Dispose(){lock(gate){if(!closed){closed=true;Clear();}}}
@@ -234,6 +250,7 @@ internal static class PrintedDurationChecks
         long topology;
         readonly System.Collections.Generic.Dictionary<string,long> sequences=new(StringComparer.Ordinal);
         readonly System.Collections.Generic.Dictionary<string,long> ticks=new(StringComparer.Ordinal);
+        readonly System.Collections.Generic.Dictionary<string,long> publishedSequences=new(StringComparer.Ordinal);
         readonly object issuer=new();
         internal CaptureAuthority(MonitorScope initial,long topology){
             if(topology<=0)throw new ArgumentException("Topology");scope=initial;this.topology=topology;
@@ -267,7 +284,12 @@ internal static class PrintedDurationChecks
         // Linearize only bounded managed publication/read operations with scope replacement.
         // No provider callback or native acquisition executes under this gate.
         internal FrameSlots.Reader? PublishAuthorized(Stamp stamp,FrameSlots.Writer writer){
-            lock(gate)return AuthorizedLocked(stamp)?writer.Publish():null;
+            lock(gate){
+                if(!AuthorizedLocked(stamp) || (publishedSequences.TryGetValue(stamp.Display,out var prior) && stamp.Sequence<=prior))return null;
+                var reader=writer.Publish();
+                try{publishedSequences[stamp.Display]=stamp.Sequence;return reader;}
+                catch{reader.Dispose();throw;}
+            }
         }
         internal byte ReadAuthorized(Stamp stamp,FrameSlots.Reader reader,int offset){
             lock(gate){
@@ -280,7 +302,8 @@ internal static class PrintedDurationChecks
         internal bool Current(Stamp stamp){lock(gate)return CurrentLocked(stamp);}
         // Synthetic clock domain only: caller must supply ticks from the same authoritative clock.
         bool UsefulLocked(Stamp stamp,long now,long maxAge,System.Threading.CancellationToken cancel)=>
-            !cancel.IsCancellationRequested && maxAge>=0 && now>=stamp.Tick && now-stamp.Tick<=maxAge && CurrentLocked(stamp);
+            !cancel.IsCancellationRequested && maxAge>=0 && now>=stamp.Tick && now-stamp.Tick<=maxAge && AuthorizedLocked(stamp) &&
+            publishedSequences.TryGetValue(stamp.Display,out var published) && published==stamp.Sequence;
         internal bool Useful(Stamp stamp,long now,long maxAge,System.Threading.CancellationToken cancel){
             lock(gate)return UsefulLocked(stamp,now,maxAge,cancel);
         }
@@ -295,7 +318,7 @@ internal static class PrintedDurationChecks
         internal void Replace(MonitorScope next,long topology){
             lock(gate){
                 if(next.Generation<=scope.Generation || topology<this.topology)throw new InvalidOperationException("Obsolete authorization");
-                scope=next;this.topology=topology;sequences.Clear();ticks.Clear();
+                scope=next;this.topology=topology;sequences.Clear();ticks.Clear();publishedSequences.Clear();
             }
         }
     }
@@ -1194,6 +1217,24 @@ internal static class PrintedDurationChecks
             queue.ChangeScope(removed);
             check(queue.Take("A",1)==null && !queue.Offer("A",6,4,f1),"Latest frame scope change purges pending and rejects removed display");
         }
+        using(var fairPool=new FrameSlots(1,16))
+        using(var fairWriter=fairPool.Acquire()!){
+            using var fairFrame=fairWriter.Publish();
+            var fairScope=new MonitorScope(1,MonitorMode.Multiple,["A","B","C"],["A","B","C","D"],"A");
+            using var fairQueue=new LatestFrames(fairScope,3);
+            check(fairQueue.Offer("A",1,1,fairFrame) && fairQueue.Offer("B",1,1,fairFrame) &&
+                fairQueue.Offer("C",1,1,fairFrame) && !fairQueue.Offer("D",1,1,fairFrame),"Fair queue only selected displays");
+            var served=new System.Collections.Generic.List<string>();
+            for(int turn=0;turn<9;turn++){
+                var nextFair=fairQueue.TakeFair(1);
+                if(nextFair.HasValue){
+                    served.Add(nextFair.Value.Display);nextFair.Value.Lease.Dispose();
+                    fairQueue.Offer(nextFair.Value.Display,1,turn+2,fairFrame);
+                }
+                fairQueue.Offer("A",1,100+turn,fairFrame);
+            }
+            check(string.Join("",served)=="ABCABCABC","Continuous display offers preserve round-robin service");
+        }
         var authority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A","B"],"A"),1);
         var admitted=authority.Admit("A",1,1,1,100);
         check(admitted!=null && authority.Current(admitted),"Authoritative capture admission");
@@ -1209,6 +1250,17 @@ internal static class PrintedDurationChecks
         var otherStamp=otherAuthority.Admit("B",2,2,1,102);
         check(otherStamp!=null && !authority.Current(otherStamp),"Capture cross-authority stamp rejected");
         check(authority.Admit("B",2,2,2,101)==null,"Capture timestamp rollback rejected");
+        var publicationAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A"),1);
+        using(var publicationPool=new FrameSlots(2,16)){
+            var older=publicationAuthority.Admit("A",1,1,1,100)!;
+            var newer=publicationAuthority.Admit("A",1,1,2,101)!;
+            using var oldWriter=publicationPool.Acquire()!;
+            using var newWriter=publicationPool.Acquire()!;
+            using var newReader=publicationAuthority.PublishAuthorized(newer,newWriter);
+            check(newReader!=null && publicationAuthority.Useful(newer,101,10,default) &&
+                publicationAuthority.PublishAuthorized(older,oldWriter)==null &&
+                !publicationAuthority.Useful(older,101,10,default),"Late older frame cannot replace current successful publication");
+        }
         var globalBudget=new FrameBudget(128L*1024*1024,64L*1024*1024);
         const long frame4k=3840L*2160*4;
         var reservationA=globalBudget.Reserve(frame4k*2,frame4k);
@@ -1254,11 +1306,14 @@ internal static class PrintedDurationChecks
             check(ownedObservation!=null && !ownedObservation.CopyUseful(12,regionFixture,100,10,default) &&
                 Array.TrueForAll(regionFixture,x=>x==0),"Out-of-bounds region fails closed");
             check(ownedObservation!=null && ownedObservation.AcceptResult(100,10,default) && !ownedObservation.AcceptResult(111,10,default),"Recognition result freshness and expiry");
+            using var failedNewer=allowedSource.Capture(2,101,(d,dst)=>false);
+            check(failedNewer==null && ownedObservation!=null && ownedObservation.AcceptResult(101,10,default),
+                "Failed newer capture does not invalidate last published observation");
             using(var regionCancel=new System.Threading.CancellationTokenSource()){
                 regionCancel.Cancel();
                 check(ownedObservation!=null && !ownedObservation.AcceptResult(101,10,regionCancel.Token),"Cancelled recognition result rejected");
             }
-            using var revokedDuringCopy=allowedSource.Capture(2,101,(d,destination)=>{
+            using var revokedDuringCopy=allowedSource.Capture(3,102,(d,destination)=>{
                 sourceAuthority.Replace(new MonitorScope(2,MonitorMode.Single,["B"],["A","B"],"B"),2);
                 destination.Fill(17);return true;
             });
@@ -1270,7 +1325,7 @@ internal static class PrintedDurationChecks
             check(ownedObservation!=null && !ownedObservation.CopyUseful(0,regionFixture,101,10,default) &&
                 Array.TrueForAll(regionFixture,x=>x==0) && !ownedObservation.AcceptResult(101,10,default),
                 "Revoked bulk read clears destination and rejects late result");
-            check(allowedSource.Capture(3,102,AcquireFixture)==null && acquisitions==1,"Revoked source cannot acquire again");
+            check(allowedSource.Capture(4,103,AcquireFixture)==null && acquisitions==1,"Revoked source cannot acquire again");
         }
         check(sourceBudget.Used==(0L,0L),"Source frame ownership fully retired");
         var sessionAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A"),1);
