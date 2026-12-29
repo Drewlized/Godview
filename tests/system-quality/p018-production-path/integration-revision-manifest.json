@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "e2fad7cd108bf2f1469ce0f085ab359150ab17a2",
+  "p018_snapshot_sha": "0f4f5492d74d9baedda1430563cfbce090361274",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -158,15 +158,15 @@
   },
   "latest_executable_validation_candidate_sha": "4b5ada7b811ad92af128ee1de909cd86fa802c85",
   "current_validation": {
-    "latest_run_number": 267,
-    "latest_run_id": 52543833374,
-    "latest_run_status": "IN_PROGRESS",
-    "latest_exact_sha": "e2fad7cd108bf2f1469ce0f085ab359150ab17a2",
+    "latest_run_number": 268,
+    "latest_run_id": 52543958352,
+    "latest_run_status": "QUEUED",
+    "latest_exact_sha": "0f4f5492d74d9baedda1430563cfbce090361274",
     "authored_selftest_count": 130,
     "last_executed_selftest_count": 130,
-    "last_executed_sha": "1728a220764809dbf64dc0103885fe4cb98ffaa1",
-    "last_executed_run": 263,
-    "last_execution_result": "130/130 component tests and 12-stage harness passed in run #263 on exact SHA 1728a220764809dbf64dc0103885fe4cb98ffaa1. Windows job failed only in W01 compile-only script type loading; no desktop action. Fix committed at ce0703. Run #267 validates the fix and repeats Windows ETW/WPF/Chromium.",
+    "last_executed_sha": "e2fad7cd108bf2f1469ce0f085ab359150ab17a2",
+    "last_executed_run": 267,
+    "last_execution_result": "130/130 component tests; 12-stage sequential/bounded/adaptive/full-contention harness smoke; 20-case application matrix; 55/four scenario manifests; evidence-equivalence artifact 18152933969 all passed on exact SHA e2fad7cd108bf2f1469ce0f085ab359150ab17a2. Windows job was canceled before compile-only W01 harness, ETW runtime or WPF publish. Run #268 queued to validate the subsequent defect-ledger change and corrected compile-only script.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -304,6 +304,13 @@
         "workflow_job": "worker01-visual-targeting",
         "runtime_execution": "PENDING explicit run_cross_worker=true dispatch and W01 correction",
         "compile_only": "Run #263 failed during PowerShell parse because System.Windows.Forms.Screen type was loaded conditionally; fixed by Add-Type before function parsing in ce0703. Run #267 pending."
+      },
+      "compile_only": {
+        "latest_candidate": "c3055aeca00bad0cc11ad9dfd9d3690e72b2530c",
+        "prior_failure_run": 263,
+        "cause": "PowerShell parsed System.Windows.Forms.Screen before Add-Type",
+        "fix": "ce0703fe4cad7b7663bdc9f5f6c112dac053c69a",
+        "validation": "Run #268 queued; no desktop interaction in compile-only mode."
       }
     },
     "W02": {
@@ -320,7 +327,14 @@
       "run_id": 52542918528,
       "status": "IN_PROGRESS",
       "prior_dedicated_validated_revision": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
-      "prior_dedicated_result": "276/276 run #601"
+      "prior_dedicated_result": "276/276 run #601",
+      "independent_reconciliation_job": {
+        "job": "worker03-reconciliation-independent",
+        "candidate_sha": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
+        "required_assertions": 3,
+        "status": "WORKFLOW JOB ADDED; ONLY RUNS UNDER run_cross_worker=true; NOT YET DISPATCHED",
+        "frozen_pin_unchanged": "2a412015eb9b0d045b02f7358d2a780e55a22148"
+      }
     },
     "W05": {
       "latest_available": "3b7a12c3b4f6cc61ef723dbf5557221f172e01c9",
@@ -456,6 +470,16 @@
       "run": 267,
       "sha": "e2fad7cd108bf2f1469ce0f085ab359150ab17a2",
       "result": "IN_PROGRESS; component, Chromium and Windows Release running; cross-worker and production jobs skipped."
+    },
+    {
+      "run": 267,
+      "sha": "e2fad7cd108bf2f1469ce0f085ab359150ab17a2",
+      "result": "130/130 tests, 12-stage harness, scenario/coverage checks and evidence-equivalence artifact passed; Windows canceled before compile-only harness; Chromium still in progress at last poll."
+    },
+    {
+      "run": 268,
+      "sha": "0f4f5492d74d9baedda1430563cfbce090361274",
+      "result": "QUEUED; validates defect-ledger and W01 compile-only harness fix."
     }
   ],
   "controlled_integration_candidate": {
