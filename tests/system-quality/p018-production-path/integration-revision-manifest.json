@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "47fe2084665164a882ae9b91c41825898985405f",
+  "p018_snapshot_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -165,15 +165,15 @@
   },
   "latest_executable_validation_candidate_sha": "4b5ada7b811ad92af128ee1de909cd86fa802c85",
   "current_validation": {
-    "latest_run_number": 277,
-    "latest_run_id": 52546156135,
-    "latest_run_status": "COMPLETED_FAILURE",
-    "latest_exact_sha": "47fe2084665164a882ae9b91c41825898985405f",
+    "latest_run_number": 278,
+    "latest_run_id": 52546817632,
+    "latest_run_status": "IN_PROGRESS",
+    "latest_exact_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
     "authored_selftest_count": 132,
     "last_executed_selftest_count": 132,
     "last_executed_sha": "47fe2084665164a882ae9b91c41825898985405f",
     "last_executed_run": 277,
-    "last_execution_result": "Component: 132 tests, 130 passed, 1 stale preference assertion failure, 1 visual harness string-search error. Windows: QPC PASS, ETW compile/runtime PASS, W01 targeting harness compile-only PASS, 13/13 atomic preferences checks PASS, WPF Release publish PASS, Paint/Worker01 offline candidate PASS (1,789 checks). Chromium PASS. Cross-worker and production jobs skipped.",
+    "last_execution_result": "Run #277 executed 132 tests (130 pass, 1 stale assertion fail, 1 string-search error). Windows job fully passed QPC, ETW compile/runtime, W01 compile-only harness, 13/13 preference persistence checks, WPF Release publish and Paint/Worker01 offline 1,789 checks; Chromium passed. Run #278 repeats corrected component suite and Windows validation.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -346,7 +346,7 @@
         "runtime_execution": "PENDING explicit run_cross_worker=true dispatch and W01 correction",
         "compile_only": "Run #263 failed during PowerShell parse because System.Windows.Forms.Screen type was loaded conditionally; fixed by Add-Type before function parsing in ce0703. Run #267 pending."
       },
-      "compile_only": "PASS in run #277 against exact W01 candidate c3055aeca00bad0cc11ad9dfd9d3690e72b2530c; no Chrome session or desktop interaction was started. Runtime targeting acceptance remains pending."
+      "compile_only": "PASS run #277 against c3055aeca00bad0cc11ad9dfd9d3690e72b2530c; no Chrome or desktop interaction. Runtime acceptance remains pending."
     },
     "W02": {
       "latest_available": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
@@ -550,6 +550,11 @@
       "run": 277,
       "sha": "47fe2084665164a882ae9b91c41825898985405f",
       "result": "Component 130/132; two test-source assertions fixed next. Windows Release job success: QPC, ETW runtime, W01 compile-only, 13/13 preferences persistence, WPF publish, Paint/Worker01 offline 1,789 checks. Chromium pass."
+    },
+    {
+      "run": 278,
+      "sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
+      "result": "IN_PROGRESS; reruns corrected 132-test suite and Windows acceptance."
     }
   ],
   "controlled_integration_candidate": {
@@ -582,7 +587,7 @@
       "temporary cleanup",
       "retry after unlock"
     ],
-    "status": "PASS 13/13 WINDOWS FILESYSTEM CHECKS IN RUN #277; NO UI OR AUDIO/MODEL ACTIVATION"
+    "status": "PASS 13/13 in run #277; rerun in #278."
   },
   "paint_catalog_differential": {
     "run": 277,
