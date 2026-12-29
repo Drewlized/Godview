@@ -70,7 +70,8 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            Require(evidence, nameof(evidence), 4096);
+            Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128);
+            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(evidence, nameof(evidence), 4096);
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
             if (!latest.TryGetValue(idempotencyKey, out var prior) ||
                 prior.Phase != "intent" || prior.TaskId != taskId ||
@@ -145,9 +146,9 @@ internal sealed class OrchestrationJournal : IDisposable
 
     void Apply(OrchestrationJournalEntry entry)
     {
-        if (entry.Sequence != sequence + 1 || string.IsNullOrWhiteSpace(entry.TaskId) ||
-            entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) ||
-            string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.UtcMilliseconds < 1 ||
+        if (entry.Sequence != sequence + 1 || string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
+            entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) || entry.ActionId.Length > 128 ||
+            string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.IdempotencyKey.Length > 256 || entry.UtcMilliseconds < 1 ||
             entry.Phase is not ("intent" or "verified" or "not-executed") ||
             (entry.Phase is "verified" or "not-executed") &&
                 (string.IsNullOrEmpty(entry.EvidenceSha256) || entry.EvidenceSha256.Length != 64 ||
