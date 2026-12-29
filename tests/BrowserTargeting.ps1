@@ -30,15 +30,16 @@ function Build-Fixture([string]$variant) {
     Get-ChildItem -LiteralPath (Join-Path $root 'src') -File | Copy-Item -Destination $source
     Copy-Item "$PSScriptRoot/BrowserTargeting.cs" -Destination $source
     if ($variant -eq 'baseline') {
-        # Only these two production files differ between the pre-final-guard
-        # baseline and the verified revision. Use original tracked contents.
-        $base = '7532d9cad9b38069d85a1a078cda4ddec492eb51'
+        # Compare to the last verified revision with the same final visual guard.
+        # Use original tracked contents for both production files.
+        $base = '34a79e55ef7f22675af3623b92bb7d593eff4c88'
         foreach ($file in 'PageLinks.cs','VisualCards.cs') {
             $original = git -C $root show "${base}:src/$file"
             if ($LASTEXITCODE -ne 0) { throw "Cannot read baseline $base; fetch branch history." }
             $original | Set-Content -LiteralPath (Join-Path $source $file) -Encoding utf8NoBOM
         }
-    } elseif ($Benchmark) {
+    }
+    if ($Benchmark) {
         # Timing instrumentation exclusively in the throwaway test source copy.
         $path = Join-Path $source 'VisualCards.cs'
         $code = Get-Content -LiteralPath $path -Raw
@@ -90,15 +91,15 @@ try {
                 $p95 = $ordered[[int][math]::Ceiling($ordered.Count*0.95)-1]
                 Write-Host "BENCH SUMMARY variant=$variant metric=$metric n=$($ordered.Count) min=$($ordered[0]) median=$median p95=$p95 max=$($ordered[-1]) ms"
             }
+            $guard = @(Get-Content $files.FullName | ForEach-Object {
+                if ($_ -match 'FINAL_VERIFY_MS=([\d.,]+)') { [double]::Parse($Matches[1].Replace(',','.'),[cultureinfo]::InvariantCulture) }
+            } | Sort-Object)
+            if ($guard.Count -ne ($count*12)) { throw "Missing $variant final verification timings: $($guard.Count)" }
+            $mid = [int][math]::Floor($guard.Count/2)
+            $median = if ($guard.Count % 2) { $guard[$mid] } else { ($guard[$mid-1]+$guard[$mid])/2 }
+            $p95 = $guard[[int][math]::Ceiling($guard.Count*0.95)-1]
+            Write-Host "BENCH SUMMARY variant=$variant metric=FinalVerify n=$($guard.Count) min=$($guard[0]) median=$median p95=$p95 max=$($guard[-1]) ms"
         }
-        $guard = @(Get-Content (Get-ChildItem $work -Filter 'candidate-*.txt').FullName | ForEach-Object {
-            if ($_ -match 'FINAL_VERIFY_MS=([\d.,]+)') { [double]::Parse($Matches[1].Replace(',','.'),[cultureinfo]::InvariantCulture) }
-        } | Sort-Object)
-        if ($guard.Count -ne ($count*12)) { throw "Missing final verification timings: $($guard.Count)" }
-        $mid = [int][math]::Floor($guard.Count/2)
-        $median = if ($guard.Count % 2) { $guard[$mid] } else { ($guard[$mid-1]+$guard[$mid])/2 }
-        $p95 = $guard[[int][math]::Ceiling($guard.Count*0.95)-1]
-        Write-Host "BENCH SUMMARY variant=candidate metric=FinalVerify n=$($guard.Count) min=$($guard[0]) median=$median p95=$p95 max=$($guard[-1]) ms"
     }
 } finally {
     # Test fixture disposes each Chrome process/profile; never kill personal browsers.

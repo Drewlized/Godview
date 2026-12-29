@@ -81,7 +81,10 @@ public static partial class Desktop
         if(seconds<=0 || boxes.Length>12)return -1;
         using var data=new MemoryStream(Convert.FromBase64String(encoded));
         using var image=new Bitmap(data);
-        if(image.Size!=area.Size)return -1;
+        return await PrintedDuration(image,area,boxes,seconds,ct).ConfigureAwait(false);
+    }
+    static async Task<int> PrintedDuration(Bitmap image,Rectangle area,System.Windows.Rect[] boxes,int seconds,CancellationToken ct){
+        if(seconds<=0 || boxes.Length>12 || image.Size!=area.Size)return -1;
         int found=-1;
         for(int i=0;i<boxes.Length;i++){
             ct.ThrowIfCancellationRequested();
@@ -125,9 +128,7 @@ public static partial class Desktop
             return Match(view.Titles[n-1]) && view.Titles.Count(Match)==1 ? n-1:-1;
         }catch(JsonException){return -1;}
     }
-    static Color[] Samples(CardView view,int i){
-        using var data=new MemoryStream(Convert.FromBase64String(view.Frame.Image));
-        using var image=new Bitmap(data);
+    static Color[] Samples(CardView view,int i,Bitmap image){
         var bounds=view.Frame.Area;var box=view.Boxes[i];
         if(box.Width<50 || box.Height<32 || box.Left<bounds.Left || box.Top<bounds.Top ||
            box.Right>bounds.Right || box.Bottom>bounds.Bottom)return [];
@@ -139,8 +140,7 @@ public static partial class Desktop
         }
         return colors;
     }
-    static bool SameCardImage(CardView a,CardView b,int i){
-        var left=Samples(a,i);var right=Samples(b,i);
+    static bool SameCardImage(Color[] left,Color[] right){
         if(left.Length==0 || left.Length!=right.Length)return false;
         int changed=0;
         for(int j=0;j<left.Length;j++){
@@ -156,15 +156,27 @@ public static partial class Desktop
             if(!Current(original.Frame) || Environment.TickCount64-original.Frame.At>(slowModel?40000:18000))
                 throw Error("The view changed before I could act.");
         }
+        Color[]? originalSamples=null;
         void VerifyVisual(){
             var fresh=ObserveCards(h,ct,original.Length);
-            if(printed>=0 && PrintedDuration(fresh,ct).GetAwaiter().GetResult()!=printed)
-                throw Error("The visible duration changed. I stopped.");
             if(fresh.DurationMatch!=original.DurationMatch || fresh.DurationMatch==-2 ||
                fresh.DurationMatch>=0 && fresh.DurationMatch!=index)throw Error("The visible lengths changed. I stopped.");
             if(fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
-               !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes) ||
-               !SameCardImage(original,fresh,index))throw Error("The video choices changed. I stopped before clicking.");
+               !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes))
+                throw Error("The video choices changed. I stopped before clicking.");
+            // Decode this freshly captured frame once for both proofs. Original
+            // samples belong to the immutable observation, not a live-screen cache.
+            using var freshData=new MemoryStream(Convert.FromBase64String(fresh.Frame.Image));
+            using var image=new Bitmap(freshData);
+            if(printed>=0 && PrintedDuration(image,fresh.Frame.Area,fresh.Boxes,fresh.Length,ct).GetAwaiter().GetResult()!=printed)
+                throw Error("The visible duration changed. I stopped.");
+            if(originalSamples==null){
+                using var originalData=new MemoryStream(Convert.FromBase64String(original.Frame.Image));
+                using var originalImage=new Bitmap(originalData);
+                originalSamples=Samples(original,index,originalImage);
+            }
+            if(!SameCardImage(originalSamples,Samples(fresh,index,image)))
+                throw Error("The video choices changed. I stopped before clicking.");
             // Recognition may take time. Recheck the original observation's
             // lifetime and user activity without running another external guard.
             ct.ThrowIfCancellationRequested();original.Idle.RequireUnchanged();
