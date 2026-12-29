@@ -243,6 +243,9 @@ internal static class PrintedDurationChecks
                 return new Stamp(issuer,display,authorization,topology,sequence,tick);
             }
         }
+        internal bool AllowsSource(string display,long authorization,long topology){
+            lock(gate)return topology==this.topology && scope.Allows(display,authorization);
+        }
         internal bool Authorized(Stamp stamp){
             lock(gate)return stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization);
         }
@@ -283,12 +286,15 @@ internal static class PrintedDurationChecks
         readonly CaptureAuthority authority;
         readonly string display;
         readonly long authorization,topology;
-        readonly FrameSlots pool;
+        FrameSlots? pool;
+        readonly FrameBudget budget;
+        readonly int bytes;
+        bool busy;
         readonly object gate=new();
         bool closed;
         internal AuthorizedSource(CaptureAuthority authority,string display,long authorization,long topology,FrameBudget budget,int bytes){
             this.authority=authority;this.display=display;this.authorization=authorization;this.topology=topology;
-            pool=new FrameSlots(2,bytes,budget);
+            this.budget=budget;this.bytes=bytes;
         }
         internal sealed class Observation:IDisposable {
             readonly CaptureAuthority authority;
@@ -306,18 +312,29 @@ internal static class PrintedDurationChecks
             public void Dispose()=>reader.Dispose();
         }
         internal Observation? Capture(long sequence,long tick,Func<string,byte[]> acquire){
+            CaptureAuthority.Stamp? stamp;
+            FrameSlots.Writer? writer;
             lock(gate){
-                if(closed)return null;
-                var stamp=authority.Admit(display,authorization,topology,sequence,tick);
+                if(closed || busy || !authority.AllowsSource(display,authorization,topology))return null;
+                stamp=authority.Admit(display,authorization,topology,sequence,tick);
                 if(stamp==null)return null;
-                using var writer=pool.Acquire();
-                if(writer==null || !authority.Authorized(stamp))return null;
-                writer.CopyFrom(acquire(display));
-                if(!authority.Authorized(stamp))return null;
-                return new Observation(authority,stamp,writer.Publish());
+                pool??=new FrameSlots(2,bytes,budget);
+                writer=pool.Acquire();
+                if(writer==null)return null;
+                busy=true;
             }
+            try{
+                using(writer){
+                    if(!authority.Authorized(stamp))return null;
+                    writer.CopyFrom(acquire(display));
+                    lock(gate){
+                        if(closed || !authority.Authorized(stamp))return null;
+                        return new Observation(authority,stamp,writer.Publish());
+                    }
+                }
+            }finally{lock(gate){busy=false;}}
         }
-        public void Dispose(){lock(gate){if(!closed){closed=true;pool.Dispose();}}}
+        public void Dispose(){lock(gate){if(!closed){closed=true;pool?.Dispose();}}}
     }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
@@ -709,6 +726,25 @@ internal static class PrintedDurationChecks
             check(allowedSource.Capture(3,102,AcquireFixture)==null && acquisitions==1,"Revoked source cannot acquire again");
         }
         check(sourceBudget.Used==(0L,0L),"Source frame ownership fully retired");
+        var retirementAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A","B"],"A"),1);
+        var retirementBudget=new FrameBudget(32,0);
+        using(var denied=new AuthorizedSource(retirementAuthority,"B",1,1,retirementBudget,16)){
+            check(denied.Capture(1,100,d=>throw new Exception("Excluded provider"))==null && retirementBudget.Used==(0L,0L),"Excluded source allocates no frame pool");
+        }
+        using(var stalledSource=new AuthorizedSource(retirementAuthority,"A",1,1,retirementBudget,16)){
+            var entered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resumeProvider=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pendingCapture=Task.Run(()=>stalledSource.Capture(1,100,d=>{
+                entered.SetResult(true);resumeProvider.Task.GetAwaiter().GetResult();return new byte[16];
+            }));
+            await entered.Task;
+            try{
+                await Task.Run(stalledSource.Dispose).WaitAsync(TimeSpan.FromSeconds(5));
+                check(retirementBudget.Used==(32L,0L),"Stalled provider retirement retains physical reservation");
+            }finally{resumeProvider.TrySetResult(true);}
+            using var lateObservation=await pendingCapture;
+            check(lateObservation==null && retirementBudget.Used==(0L,0L),"Retired provider cannot publish and releases on physical return");
+        }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
