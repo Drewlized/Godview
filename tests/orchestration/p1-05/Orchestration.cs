@@ -1221,6 +1221,12 @@ finally
     await blockedTaskPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
     await cancelDuringProviderRead.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
 }
+Console.WriteLine("TEST_DIAG blocked_task started=" + blockedTaskStarted +
+    " provider_entered=" + taskProviderReadEntered +
+    " initial_generation=" + (long)Prop(blockedTask, "NextAuthorizationGeneration")! +
+    " revoked_before_lock=" + cancellationRevokedBeforeTaskLock +
+    " grant_null=" + (blockedTaskGrant == null) +
+    " cancelled=" + blockedTaskCancelled);
 Check(blockedTaskStarted && taskProviderReadEntered && cancellationRevokedBeforeTaskLock &&
     blockedTaskGrant == null && blockedTaskCancelled,
     "task cancellation revokes authorization before waiting for a blocked publication lock");
