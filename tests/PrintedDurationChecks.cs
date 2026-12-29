@@ -358,6 +358,46 @@ internal static class PrintedDurationChecks
             (long)region.Y+region.Height>height)throw new ArgumentException("Invalid region");
         return checked((long)region.Width*region.Height*stride);
     }
+    // Read-only native DXGI adapter enumeration. No device creation or desktop acquisition.
+    [System.Runtime.InteropServices.DllImport("dxgi.dll",ExactSpelling=true)]
+    static extern int CreateDXGIFactory1(in Guid iid,out IntPtr factory);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate int EnumAdapter(IntPtr self,uint index,out IntPtr adapter);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate int GetAdapterDesc(IntPtr self,out AdapterDesc desc);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential,CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    struct AdapterDesc {
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr,SizeConst=128)]
+        public string Description;
+        public uint Vendor,Device,Subsystem,Revision;
+        public UIntPtr DedicatedVideo,DedicatedSystem,SharedSystem;
+        public uint LuidLow;
+        public int LuidHigh;
+        public uint Flags;
+    }
+    static T ComMethod<T>(IntPtr obj,int slot) where T:Delegate =>
+        System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<T>(
+            System.Runtime.InteropServices.Marshal.ReadIntPtr(System.Runtime.InteropServices.Marshal.ReadIntPtr(obj),slot*IntPtr.Size));
+    internal static int DiscoverAdapters(Action<string> log){
+        var iid=new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
+        int hr=CreateDXGIFactory1(in iid,out var factory);
+        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+        try{
+            int count=0;
+            for(uint i=0;i<64;i++){
+                hr=ComMethod<EnumAdapter>(factory,12)(factory,i,out var adapter);
+                if(hr==unchecked((int)0x887A0002))return count;
+                System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                try{
+                    hr=ComMethod<GetAdapterDesc>(adapter,10)(adapter,out var desc);
+                    System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                    log($"DXGI_ADAPTER index={i} luid={desc.LuidHigh:X8}:{desc.LuidLow:X8} vendor={desc.Vendor:X4} device={desc.Device:X4} flags={desc.Flags} dedicated_bytes={desc.DedicatedVideo.ToUInt64()}");
+                    count++;
+                }finally{System.Runtime.InteropServices.Marshal.Release(adapter);}
+            }
+            throw new InvalidOperationException("Adapter enumeration limit");
+        }finally{System.Runtime.InteropServices.Marshal.Release(factory);}
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -794,6 +834,9 @@ internal static class PrintedDurationChecks
             check(full==(long)size.Width*size.Height*4 && crop==230400,"GPU theoretical region payload");
             log($"GPU_TRANSFER_MODEL width={size.Width} height={size.Height} full_bytes={full} crop_bytes={crop} theoretical_only=true");
         }
+        // Opt-in diagnostic only; never enumerate outputs or acquire pixels here.
+        if(Environment.GetEnvironmentVariable("GODVIEW_P007_DXGI_DISCOVERY")=="1")
+            check(DiscoverAdapters(log)>0,"Native DXGI adapter discovery");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
