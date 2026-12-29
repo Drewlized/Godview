@@ -12,6 +12,16 @@ internal static class PrintedDurationChecks
     {
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
+        check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
+        check(Desktop.ReconcileDuration(0,0)==0, "Cross-method agreement");
+        check(Desktop.ReconcileDuration(-1,-1)==-1, "No duration evidence");
+        check(Desktop.ReconcileDuration(0,-3)==-3, "Unavailable OCR fails closed");
+        check(Desktop.ReconcileDuration(-1,-3)==-3, "Unavailable OCR without accessible evidence");
+        check(Desktop.ReconcileDuration(0,-2)==-2, "Printed ambiguity");
+        check(Desktop.ReconcileDuration(-2,0)==-2, "Accessible ambiguity");
+        check(Desktop.ReconcileDuration(-1,1)==1, "Printed-only evidence");
+        check(Desktop.ReconcileDuration(1,-1)==1, "Accessible-only evidence with completed OCR");
+        check(await Desktop.PrintedDuration("",new Rectangle(),new System.Windows.Rect[13],seconds,default)==-3, "Unsupported crop count is unavailable");
         if (Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages() == null)
         {
             log("SKIP Printed duration OCR: no Windows OCR language installed");
@@ -33,6 +43,7 @@ internal static class PrintedDurationChecks
                 new Rectangle(-680, 30, 680, 190),
                 [new(-680, 30, 340, 190), new(-340, 30, 340, 190)], seconds, default);
         }
+        check(Desktop.ReconcileDuration(0,await Match("7:42", "3:15")) == -2, "Actual OCR conflicts with accessible first card");
         check(await Match("3:15", "7:42") == 0, "Printed duration on first card");
         check(await Match("7:42", "3:15") == 1, "Printed duration moved to second card");
         check(await Match("3:15", "3:15") == -2, "Duplicate printed durations ambiguous");
