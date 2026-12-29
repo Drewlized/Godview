@@ -14,8 +14,8 @@ internal sealed record OrchestrationJournalEntry(
     string EvidenceBindingSha256, long UtcMilliseconds, string PreviousHash, string RecordHash);
 
 public sealed record OrchestrationEvidenceClaim(
-    string TaskId, string ActionId, string AttemptId, long PlanVersion, string SpecSha256,
-    string Outcome, string DispatchPhase, string SourceId, string ObservationId,
+    string TaskId, string ActionId, string AttemptId, long PlanVersion, string IdempotencyKey,
+    string SpecSha256, string Outcome, string DispatchPhase, string SourceId, string ObservationId,
     long ObservedAtUtcMilliseconds, string EvidenceSha256);
 
 public interface IOrchestrationEvidenceVerifier
@@ -208,6 +208,17 @@ internal sealed class OrchestrationJournal : IDisposable
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
                 entry.Phase == "intent" ? entry.AttemptId : null;
+        }
+    }
+
+    internal long? CurrentIntentPlanVersion(string taskId, string actionId, string idempotencyKey)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return latest.TryGetValue(idempotencyKey, out var entry) &&
+                entry.Phase == "intent" && entry.TaskId == taskId && entry.ActionId == actionId
+                ? entry.PlanVersion : null;
         }
     }
 
@@ -412,8 +423,10 @@ internal sealed class OrchestrationJournal : IDisposable
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(entry.RecordHash),
                 Convert.FromHexString(HashEntry(entry))) ||
             entry.Phase.StartsWith("task-", StringComparison.Ordinal) && entry.SpecSha256 != "" ||
-            !entry.Phase.StartsWith("task-", StringComparison.Ordinal) &&
-                !IsDigest(entry.SpecSha256) ||
+            !entry.Phase.StartsWith("task-", StringComparison.Ordinal) && !IsDigest(entry.SpecSha256) ||
+            entry.Phase is "verified" or "not-executed" && !IsDigest(entry.EvidenceBindingSha256) ||
+            entry.Phase is "intent" or "task-cancelled" or "task-completed" or "task-failed" &&
+                entry.EvidenceBindingSha256 != "" ||
             (entry.Phase is "verified" or "not-executed" or "task-cancelled" or "task-completed" or "task-failed") &&
                 !IsDigest(entry.EvidenceSha256) ||
             entry.Phase == "intent" && entry.EvidenceSha256 != "")
