@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
+  "p018_snapshot_sha": "47fe2084665164a882ae9b91c41825898985405f",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -49,9 +49,16 @@
       "revision": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
       "run": 116,
       "run_id": 52539964895,
-      "result": "PARTIAL_PER_JOB_VALIDATION",
-      "evidence": "Windows fixture job 162554934733 passed 158 injected fixture checks and 121 offline checks, including explicit missing endpoint fail-closed and neural synthesis failure assertions.",
-      "qualification": "Overall workflow remains in progress (Parakeet benchmark pending). Microphone job is offline/no-recording and does not establish actual nonempty audio capture. No distinct voice output was captured."
+      "result": "FAIL",
+      "passed_jobs": [
+        "speech-benchmark",
+        "scorer-regressions",
+        "microphone offline probe",
+        "packet regressions",
+        "holdout freeze"
+      ],
+      "failed_job": "Parakeet accuracy/coverage benchmark",
+      "qualification": "Parakeet PCM fixture benchmark failed WER/coverage gate; no actual microphone capture. Clean WER 31.2%, noise 32.3%, exact 45/64 and 42/64, transcript coverage 68/129; external-effect safety unverified."
     },
     "W03": {
       "revision": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
@@ -158,15 +165,15 @@
   },
   "latest_executable_validation_candidate_sha": "4b5ada7b811ad92af128ee1de909cd86fa802c85",
   "current_validation": {
-    "latest_run_number": 276,
-    "latest_run_id": 52545676324,
-    "latest_run_status": "QUEUED",
-    "latest_exact_sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
+    "latest_run_number": 277,
+    "latest_run_id": 52546156135,
+    "latest_run_status": "IN_PROGRESS",
+    "latest_exact_sha": "47fe2084665164a882ae9b91c41825898985405f",
     "authored_selftest_count": 132,
-    "last_executed_selftest_count": 130,
-    "last_executed_sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
-    "last_executed_run": 276,
-    "last_execution_result": "130 tests executed: 129 passed, 1 stale source assertion failed; suite registration omitted the two new source-contract classes. Windows QPC/ETW runtime passed; W01 compile-only publish reached Preferences.cs and failed CS0246 due missing System.Collections.Generic. Added import, corrected assertion, registered both new tests; next exact-head validation pending.",
+    "last_executed_selftest_count": 132,
+    "last_executed_sha": "47fe2084665164a882ae9b91c41825898985405f",
+    "last_executed_run": 277,
+    "last_execution_result": "132 tests executed: 130 passed, 1 stale assertion failure and 1 test-source error. Windows QPC/ETW compile/runtime smoke in progress. W01 compile-only harness, 13-case persistence harness and WPF publish pending.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -178,9 +185,9 @@
     "desktop_capture": false,
     "qualification": "QPC ordering and precise UTC bracketing passed; actual OS suspend/resume and long-duration drift remain untested.",
     "latest_validation": {
-      "run": 268,
-      "sha": "0f4f5492d74d9baedda1430563cfbce090361274",
-      "qpc_self_test": "PASS"
+      "run": 277,
+      "sha": "47fe2084665164a882ae9b91c41825898985405f",
+      "qpc_self_test": "IN_PROGRESS"
     }
   },
   "application_acceptance": {
@@ -229,11 +236,10 @@
     "scope": "Allowlisted process start/stop only; no command lines; test executable's own suspended child processes; elevated hosted Windows runner.",
     "qualification": "This validates ETW process lifecycle delivery, monotonic QPC order, explicit queue-loss reporting and a second session after disposal. It does not prove PID reuse correlation, provider interruption, click/scroll/navigation observation, system suspend/resume or production-path effect cardinality.",
     "latest_validation": {
-      "run": 268,
-      "sha": "0f4f5492d74d9baedda1430563cfbce090361274",
-      "compile": "PASS",
-      "runtime_smoke": "PASS",
-      "detailed_log": "PENDING final Windows job completion"
+      "run": 277,
+      "sha": "47fe2084665164a882ae9b91c41825898985405f",
+      "compile": "PENDING",
+      "runtime_smoke": "IN_PROGRESS"
     }
   },
   "coordinator_handoff": {
@@ -331,11 +337,11 @@
         "packet-regressions",
         "freeze-holdout"
       ],
-      "pending_jobs": [
-        "parakeet-benchmark"
-      ],
+      "pending_jobs": [],
       "source_contracts": "Explicit missing endpoint fails closed through RequireDevice; neural synthesis failure throws IOException rather than silent fallback.",
-      "actual_capture": "NOT RUN; microphone job does not record actual audio."
+      "actual_capture": "NOT RUN; microphone job does not record actual audio.",
+      "latest_run_status": "FAIL",
+      "failed_job": "Parakeet benchmark accuracy/coverage gate"
     },
     "W03": {
       "latest_available": "beaa3ed074ed6105adb167891ccd7157d8f718e6",
@@ -351,15 +357,13 @@
     "W05": {
       "latest_available": "3b7a12c3b4f6cc61ef723dbf5557221f172e01c9",
       "latest_run": 65,
-      "status": "IN_PROGRESS",
+      "status": "FAIL",
       "windows": "success",
       "chromium": "success",
-      "native_scroll": "in_progress",
-      "prior_failure": {
-        "revision": "eff4679d1eecf1bd26c0d6ecf43b7c77e0f7b0a5",
-        "run": 63,
-        "reason": "Cache activation benchmark worker threw; candidate-only samples are not paired."
-      }
+      "native_scroll": "failure",
+      "failure": "Cache activation worker cannot rediscover live scroll owner (sample 0, depth=-1, UIA calls=13). Candidate-only stress p50 838.9ms, p95 877.5ms, p99 897.7ms, max 905.9ms; no matched baseline.",
+      "previous_matched_validated_revision": "6ede37f1874f8d999802f575dbe2faaa8915dce1",
+      "previous_run": 61
     },
     "W06": {
       "latest_available": "138b4512e9db0fc2427041dfb1eb397ce52b6726",
@@ -391,7 +395,7 @@
         "verified_revision": "38faa80088f9e95b4dd4c051824bbf4bce9476c5",
         "run": 20
       },
-      "note": "Separate mandatory and extended matrices; do not sum as unique defects."
+      "note": "Separate matrices, not 124 unique defects."
     }
   },
   "last_fully_completed_validation": {
@@ -514,6 +518,11 @@
       "run": 276,
       "sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
       "result": "Component 129/130 passed; one stale assertion. Windows QPC and ETW runtime pass; W01 compile-only publish failed on W04 Preferences.cs missing System.Collections.Generic; persistence harness and app publish skipped."
+    },
+    {
+      "run": 277,
+      "sha": "47fe2084665164a882ae9b91c41825898985405f",
+      "result": "132 tests executed; 130 pass, 1 stale assertion fail, 1 source-contract test error. Windows ETW runtime in progress; compile-only W01/persistence/app build pending."
     }
   ],
   "controlled_integration_candidate": {
@@ -546,6 +555,6 @@
       "temporary cleanup",
       "retry after unlock"
     ],
-    "status": "AUTHORED; WINDOWS EXECUTION PENDING RUN #276"
+    "status": "AUTHORED; RUN #277 WINDOWS STEP PENDING (component selftest source assertion currently failing)"
   }
 }
