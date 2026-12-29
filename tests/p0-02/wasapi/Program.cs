@@ -147,6 +147,23 @@ if(args.Length==1 && args[0]=="--self-test"){
         }
         Check(offset==total && expected.AsSpan().SequenceEqual(result.AsSpan(0,total)));
     }
+    var packetClock=new PacketClock();
+    packetClock.Begin(1);
+    Check(packetClock.Accept(new(1,0,100,48000,PacketFlags.Silent),48000));
+    Check(packetClock.Accept(new(1,48000,10000100,48000,PacketFlags.None),48000));
+    Check(packetClock.DriftPpm is double ppm && Math.Abs(ppm)<.001);
+    Check(!packetClock.Accept(new(1,96001,20000100,48000,PacketFlags.None),48000));
+    Check(!packetClock.Valid);
+    packetClock.Begin(2);
+    Check(!packetClock.Accept(new(1,0,0,1,PacketFlags.None),48000) && packetClock.Valid);
+    Check(!packetClock.Accept(new(2,0,0,1,PacketFlags.TimestampError),48000));
+    packetClock.Begin(3);
+    Check(!packetClock.Accept(new(3,0,0,1,PacketFlags.Discontinuity),48000));
+    packetClock.Begin(4);
+    Check(packetClock.Accept(new(4,0,100,48000,PacketFlags.None),48000));
+    Check(packetClock.Accept(new(4,48000,10001100,48000,PacketFlags.None),48000));
+    Check(packetClock.DriftPpm is double drift && drift < -99 && drift > -101);
+    Console.WriteLine("Packet clock synthetic checks passed");
     Console.WriteLine("Frame ring self-test passed");
     return;
 }
@@ -184,11 +201,13 @@ capture.DataAvailable+=(_,e)=>{
 };
 capture.RecordingStopped+=(_,e)=>stopped.TrySetResult(e.Exception);
 capture.StartRecording();
-await Task.WhenAny(Task.Delay(TimeSpan.FromSeconds(seconds),cancel.Token),stopped.Task);
+var duration=Task.Delay(TimeSpan.FromSeconds(seconds),cancel.Token);
+var completed=await Task.WhenAny(duration,stopped.Task);
+bool premature=completed==stopped.Task && !duration.IsCompleted;
 if(!stopped.Task.IsCompleted)capture.StopRecording();
 var failure=await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
 Console.WriteLine($"Packets={packets} bytes={bytes} invalid={invalid} max callback gap ms={maxGap*1000.0/Stopwatch.Frequency:F2}");
 process.Refresh();
 Console.WriteLine($"Received frames={bytes/format.BlockAlign}; nominal audio ms={bytes*1000.0/format.AverageBytesPerSecond:F2}; elapsed ms={clock.Elapsed.TotalMilliseconds:F2}; CPU ms={(process.TotalProcessorTime-cpuStart).TotalMilliseconds:F2}; peak working set={process.PeakWorkingSet64}; handles={process.HandleCount}; managed allocations={GC.GetTotalAllocatedBytes(true)-allocationStart}");
 if(failure!=null)throw new IOException("Capture stopped; no fallback endpoint used.",failure);
-if(invalid!=0 || packets==0)Environment.ExitCode=1;
+if(premature || invalid!=0 || packets==0)Environment.ExitCode=1;
