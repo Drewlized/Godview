@@ -242,6 +242,27 @@ internal static class PrintedDurationChecks
             }
         }
     }
+    // Shared admission budget; reservations survive cancellation until physical ownership ends.
+    internal sealed class FrameBudget {
+        readonly object gate=new();
+        readonly long cpuLimit,gpuLimit;
+        long cpu,gpu;
+        internal FrameBudget(long cpuLimit,long gpuLimit){
+            if(cpuLimit<0 || gpuLimit<0)throw new ArgumentException("Budget");this.cpuLimit=cpuLimit;this.gpuLimit=gpuLimit;
+        }
+        internal (long Cpu,long Gpu) Used {get{lock(gate)return(cpu,gpu);}}
+        internal IDisposable? Reserve(long c,long g){
+            lock(gate){
+                if(c<0 || g<0 || (c==0 && g==0) || c>cpuLimit-cpu || g>gpuLimit-gpu)return null;
+                var lease=new Reservation(this,c,g);cpu+=c;gpu+=g;return lease;
+            }
+        }
+        sealed class Reservation:IDisposable{
+            readonly FrameBudget owner;readonly long c,g;bool live=true;
+            internal Reservation(FrameBudget owner,long c,long g){this.owner=owner;this.c=c;this.g=g;}
+            public void Dispose(){lock(owner.gate){if(!live)return;live=false;owner.cpu-=c;owner.gpu-=g;}}
+        }
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -585,6 +606,16 @@ internal static class PrintedDurationChecks
         var otherStamp=otherAuthority.Admit("B",2,2,1,102);
         check(otherStamp!=null && !authority.Current(otherStamp),"Capture cross-authority stamp rejected");
         check(authority.Admit("B",2,2,2,101)==null,"Capture timestamp rollback rejected");
+        var globalBudget=new FrameBudget(128L*1024*1024,64L*1024*1024);
+        const long frame4k=3840L*2160*4;
+        var reservationA=globalBudget.Reserve(frame4k*2,frame4k);
+        var reservationB=globalBudget.Reserve(frame4k*2,frame4k);
+        check(reservationA!=null && reservationB!=null && globalBudget.Reserve(frame4k,0)==null,"Global frame budget across displays");
+        check(globalBudget.Used==(frame4k*4,frame4k*2),"Global frame budget retains active resources");
+        if(reservationA!=null)await Task.WhenAll(Task.Run(reservationA.Dispose),Task.Run(reservationA.Dispose));
+        check(globalBudget.Used==(frame4k*2,frame4k),"Global frame budget exactly once concurrent release");
+        reservationB?.Dispose();
+        check(globalBudget.Used==(0L,0L),"Global frame budget fully recovered");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
