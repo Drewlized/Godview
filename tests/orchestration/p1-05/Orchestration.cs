@@ -1000,8 +1000,12 @@ try
     Check((bool)Call(journalTask, "Complete", Result("bound", journalVersion, "bound-once",
         true, "fresh state readback", journalAttemptId)),
         "matching action attempt ID persists verification before issuing its receipt");
-    Check((string?)Prop(((IEnumerable)Call(journalTask, "Receipts")).Cast<object>().Single(), "AttemptId") == journalAttemptId,
+    object verifiedReceipt = ((IEnumerable)Call(journalTask, "Receipts")).Cast<object>().Single();
+    Check((string?)Prop(verifiedReceipt, "AttemptId") == journalAttemptId,
         "verified receipt preserves the exact durable action attempt identity");
+    string receiptEvidenceDigest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("fresh state readback")));
+    Check((string?)Prop(verifiedReceipt, "Evidence") == "sha256:" + receiptEvidenceDigest,
+        "completion receipt stores only the evidence digest accepted by the independent verifier");
     Check(!(bool)Call(journal, "RecordTaskTerminal", "task-bound", 1L, "Completed",
         "incorrectly completed while save-b remains unresolved"),
         "journal refuses task completion while any current or superseded external effect remains unresolved");
