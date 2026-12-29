@@ -67,7 +67,10 @@ object Call(object target, string method, params object?[] values)
         {
             string action = (string)values[0]!;
             long contextRevision = (long)CallRaw(target, "CurrentApprovalContextRevision", action)!;
-            values = [values[0], values[1], contextRevision, values[2]];
+            object?[] expanded = [values[0], values[1], contextRevision, values[2]];
+            object? started = CallRaw(target, method, expanded);
+            values[2] = expanded[3];
+            return started!;
         }
         else if (method == "Complete" && values.Length == 1)
         {
