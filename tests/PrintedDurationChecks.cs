@@ -146,6 +146,7 @@ internal static class PrintedDurationChecks
             displays.Length>0 && Array.TrueForAll(displays,d=>Allows(d,generation));
     }
     // Fixed capacity, no raw buffer escapes. Publication transfers writer ownership.
+    internal delegate bool FillFrame(string display,Span<byte> destination);
     internal sealed class FrameSlots:IDisposable {
         readonly object gate=new();
         readonly byte[][] buffers;
@@ -171,11 +172,17 @@ internal static class PrintedDurationChecks
         }
         public void Dispose(){lock(gate){retired=true;RetireIfIdle();}}
         internal sealed class Writer:IDisposable {
-            readonly FrameSlots owner;readonly int slot;bool live=true;
+            readonly FrameSlots owner;readonly int slot;bool live=true;bool filling;
             internal Writer(FrameSlots owner,int slot){this.owner=owner;this.slot=slot;}
-            internal void CopyFrom(byte[] source){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Writer));if(source.Length!=owner.buffers[slot].Length)throw new ArgumentException("Frame size");source.CopyTo(owner.buffers[slot],0);}}
+            internal void CopyFrom(byte[] source){lock(owner.gate){if(!live || filling)throw new InvalidOperationException("Writer unavailable");if(source.Length!=owner.buffers[slot].Length)throw new ArgumentException("Frame size");source.CopyTo(owner.buffers[slot],0);}}
+            internal bool Fill(string display,FillFrame fill){
+                byte[] buffer;
+                lock(owner.gate){if(!live || filling)throw new InvalidOperationException("Writer unavailable");filling=true;buffer=owner.buffers[slot];}
+                try{return fill(display,buffer.AsSpan());}
+                finally{lock(owner.gate){filling=false;}}
+            }
             internal Reader Publish(){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Writer));if(owner.retired)throw new ObjectDisposedException(nameof(FrameSlots));live=false;owner.refs[slot]=1;return new Reader(owner,slot);}}
-            public void Dispose(){lock(owner.gate){if(live){live=false;owner.refs[slot]=0;owner.RetireIfIdle();}}}
+            public void Dispose(){lock(owner.gate){if(filling)throw new InvalidOperationException("Writer filling");if(live){live=false;owner.refs[slot]=0;owner.RetireIfIdle();}}}
         }
         internal sealed class Reader:IDisposable {
             readonly FrameSlots owner;readonly int slot;bool live=true;
@@ -311,7 +318,7 @@ internal static class PrintedDurationChecks
             }
             public void Dispose()=>reader.Dispose();
         }
-        internal Observation? Capture(long sequence,long tick,Func<string,byte[]> acquire){
+        internal Observation? Capture(long sequence,long tick,FillFrame acquire){
             CaptureAuthority.Stamp? stamp;
             FrameSlots.Writer? writer;
             lock(gate){
@@ -326,7 +333,7 @@ internal static class PrintedDurationChecks
             try{
                 using(writer){
                     if(!authority.Authorized(stamp))return null;
-                    writer.CopyFrom(acquire(display));
+                    if(!writer.Fill(display,acquire))return null;
                     lock(gate){
                         if(closed || !authority.Authorized(stamp))return null;
                         return new Observation(authority,stamp,writer.Publish());
@@ -714,13 +721,13 @@ internal static class PrintedDurationChecks
         using(var allowedSource=new AuthorizedSource(sourceAuthority,"A",1,1,sourceBudget,16))
         using(var excludedSource=new AuthorizedSource(sourceAuthority,"B",1,1,sourceBudget,16)){
             int acquisitions=0;
-            byte[] AcquireFixture(string display){acquisitions++;return new byte[16];}
+            bool AcquireFixture(string display,Span<byte> destination){acquisitions++;destination.Fill(42);return true;}
             check(excludedSource.Capture(1,100,AcquireFixture)==null && acquisitions==0,"Excluded source never invokes acquisition");
             using var ownedObservation=allowedSource.Capture(1,100,AcquireFixture);
-            check(ownedObservation!=null && ownedObservation.Display=="A" && acquisitions==1,"Source bound observation published");
-            using var revokedDuringCopy=allowedSource.Capture(2,101,d=>{
+            check(ownedObservation!=null && ownedObservation.Display=="A" && ownedObservation.Read(15)==42 && acquisitions==1,"Source bound observation published");
+            using var revokedDuringCopy=allowedSource.Capture(2,101,(d,destination)=>{
                 sourceAuthority.Replace(new MonitorScope(2,MonitorMode.Single,["B"],["A","B"],"B"),2);
-                return new byte[16];
+                destination.Fill(17);return true;
             });
             check(revokedDuringCopy==null && ownedObservation!=null && !ownedObservation.Authorized,"Revocation during acquisition prevents publication");
             check(allowedSource.Capture(3,102,AcquireFixture)==null && acquisitions==1,"Revoked source cannot acquire again");
@@ -729,13 +736,13 @@ internal static class PrintedDurationChecks
         var retirementAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A","B"],"A"),1);
         var retirementBudget=new FrameBudget(32,0);
         using(var denied=new AuthorizedSource(retirementAuthority,"B",1,1,retirementBudget,16)){
-            check(denied.Capture(1,100,d=>throw new Exception("Excluded provider"))==null && retirementBudget.Used==(0L,0L),"Excluded source allocates no frame pool");
+            check(denied.Capture(1,100,(d,destination)=>throw new Exception("Excluded provider"))==null && retirementBudget.Used==(0L,0L),"Excluded source allocates no frame pool");
         }
         using(var stalledSource=new AuthorizedSource(retirementAuthority,"A",1,1,retirementBudget,16)){
             var entered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var resumeProvider=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var pendingCapture=Task.Run(()=>stalledSource.Capture(1,100,d=>{
-                entered.SetResult(true);resumeProvider.Task.GetAwaiter().GetResult();return new byte[16];
+            var pendingCapture=Task.Run(()=>stalledSource.Capture(1,100,(d,destination)=>{
+                entered.SetResult(true);resumeProvider.Task.GetAwaiter().GetResult();destination.Fill(9);return true;
             }));
             await entered.Task;
             try{
