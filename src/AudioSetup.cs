@@ -134,6 +134,8 @@ public sealed class AudioSetup : Window
     }
     public static void Restore(Voice voice) => Apply(voice,ReadConfig(out _));
 
+    static string Fingerprint(string id)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..12].ToLowerInvariant();
+
     // Physical acceptance must bind to two explicit, currently present endpoints.
     // Windows default is intentionally rejected because it can silently resolve to
     // a different device after unplug/replug or when the default changes.
@@ -149,10 +151,16 @@ public sealed class AudioSetup : Window
             ??throw new IOException("Selected microphone changed during endpoint enumeration.");
         Endpoint speakers=ListEndpoints(false).FirstOrDefault(x=>x.Id==settings.Speakers)
             ??throw new IOException("Selected speakers changed during endpoint enumeration.");
-        static string Fingerprint(string id)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..12].ToLowerInvariant();
         return new(microphone.Name,speakers.Name,Fingerprint(settings.Mic),Fingerprint(settings.Speakers),
             input,output,Voice.Languages.Contains(settings.Language)?settings.Language:"en",
             settings.WhisperModel,Math.Clamp(settings.Gain,.25f,4));
+    }
+
+    internal static bool IsNamedMicrophonePresent(string fingerprint)
+    {
+        Config settings=ReadConfig(out string? error);
+        return error is null && !string.IsNullOrWhiteSpace(settings.Mic) &&
+            Fingerprint(settings.Mic)==fingerprint && Resolve(true,settings.Mic)>=0;
     }
 
     static SolidColorBrush Paint(string hex)

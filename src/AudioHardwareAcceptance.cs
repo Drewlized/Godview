@@ -187,8 +187,11 @@ internal static class AudioHardwareAcceptance
                 throw new IOException("Streaming returned normally after the selected microphone was unplugged.");
             if (failure is OperationCanceledException)
                 throw new IOException("Streaming was cancelled instead of reporting the removed microphone.");
+            if (AudioSetup.IsNamedMicrophonePresent(original.MicrophoneFingerprint))
+                throw new IOException("The selected microphone still enumerates; physical removal was not verified.");
             // A native driver error also proves fail-closed behavior here: the
-            // selected capture task ended, and no second/default route is opened.
+            // named endpoint is absent, the selected capture task ended, and no
+            // second/default route is opened.
             Console.WriteLine($"disconnect fail_closed exception={failure.GetType().Name} elapsed_ms={unplug.Elapsed.TotalMilliseconds:0.0}");
 
             Console.WriteLine("Reconnect the same named microphone. Press Enter only after Windows shows it ready.");
