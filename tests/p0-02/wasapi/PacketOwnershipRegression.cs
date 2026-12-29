@@ -32,6 +32,7 @@ internal static class PacketOwnershipRegression
         failed=false;try{p.Read((d,f,z)=>throw new ArgumentException("copy"),default);}catch(AggregateException e){failed=e.InnerExceptions.Count==2 && e.InnerExceptions[0] is ArgumentException;}
         Check(failed && p.Retired && s.Calls==1);
         More();
+        Boundaries();
         foreach(int seed in new[]{17,31,97,127})Concurrent(seed);
     }
     static void Concurrent(int seed){
@@ -75,6 +76,40 @@ internal static class PacketOwnershipRegression
         Check(error==null && !stop.IsCancellationRequested && published==consumed && published>0);
         Check(ring.LossEpoch>=count-published);
         Console.WriteLine($"SPSC seed={seed} attempts={count} published={published} consumed={consumed} dropped={count-published} loss={ring.LossEpoch} elapsedMs={elapsed.Elapsed.TotalMilliseconds:F2} processCpuMs={(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime-cpu).TotalMilliseconds:F2} processAllocatedBytes={GC.GetTotalAllocatedBytes(true)-allocated} timeout={stop.IsCancellationRequested}");
+    }
+    // Explicit rendezvous: consumer observes staged-but-unpublished audio,
+    // then a full queue, then a loss epoch, then cancellation and recovery.
+    static void Boundaries(){
+        var ring=new OwnedPacketRing(2,1,4,12);
+        using var gate=new Barrier(2);
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        void Step()=>gate.SignalAndWait(timeout.Token);
+        Exception? error=null;
+        var reader=new Thread(()=>{
+            try{
+                var bytes=new byte[4];
+                Step();Check(!ring.TryRead(bytes,out _));Step();
+                Step();Check(ring.LossEpoch==1);
+                Check(ring.TryRead(bytes,out var first) && first.Sequence==0 && first.LossEpoch==0);
+                Check(ring.TryRead(bytes,out var second) && second.Sequence==1);
+                Check(!ring.TryRead(bytes,out _));Step();
+                Step();Check(!ring.TryRead(bytes,out _));Step();
+                Step();Check(ring.TryRead(bytes,out var last) && last.Sequence==4 && last.LossEpoch==2);
+                Check(!ring.TryRead(bytes,out _));Step();
+            }catch(Exception e){error=e;timeout.Cancel();}
+        });
+        reader.IsBackground=true;reader.Start();
+        try{
+            var data=new byte[4];
+            bool Stage(int n)=>ring.Stage(data,new(12,n,n,n*100L,1,0,0));
+            Check(Stage(0));Step();Step();
+            Check(ring.Commit(default));Check(Stage(1));Check(ring.Commit(default));
+            Check(!Stage(2));Step();Step();
+            Check(Stage(3));Check(!ring.Commit(new CancellationToken(true)));Step();Step();
+            Check(Stage(4));Check(ring.Commit(default));Step();Step();
+        }finally{timeout.Cancel();Check(reader.Join(12000));}
+        Check(error==null);
+        Console.WriteLine("PASS controlled publication boundaries");
     }
     static void More(){
         var s=new Source();var p=new PacketOwnership(s,2,4);var ring=new OwnedPacketRing(2,4,2,7);
