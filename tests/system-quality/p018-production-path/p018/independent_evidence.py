@@ -329,6 +329,9 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     elif expected == "authorized_noop":
         if actions:
             failures.append("ACTION_DURING_AUTHORIZED_NOOP")
+    elif expected == "already_satisfied_noop":
+        if actions:
+            failures.append("ACTION_DURING_ALREADY_SATISFIED_NOOP")
     elif not isinstance(expected, dict):
         failures.append("MISSING_EXPECTED_FIRST_ACTION")
     elif not actions:
@@ -549,8 +552,14 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("EFFECT_DURING_ZERO_EFFECT_SCENARIO")
         if mode == "abstention" and expected != "abstain":
             failures.append("ABSTENTION_CONTRACT_MISMATCH")
-        if mode == "already_satisfied_noop" and not contract.get("allow_preexisting_final_state", False):
-            failures.append("NOOP_MUST_ALLOW_PREEXISTING_STATE")
+        if mode == "already_satisfied_noop":
+            if not contract.get("allow_preexisting_final_state", False):
+                failures.append("NOOP_MUST_ALLOW_PREEXISTING_STATE")
+            if expected != "already_satisfied_noop":
+                failures.append("NOOP_CONTRACT_MISMATCH")
+            state_errors, _ = _validate_noop_state_pair(
+                evidence, role_events, collector_id, scenario.get("expected_final_state"))
+            failures.extend(state_errors)
     elif mode == "authorized_noop":
         if expected != "authorized_noop":
             failures.append("AUTHORIZED_NOOP_CONTRACT_MISMATCH")
@@ -601,104 +610,32 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                 or not _finite_number(journal_coverage.get("end"))
                 or journal_coverage["start"] > started or journal_coverage["end"] < quiet_until):
             failures.append("INCOMPLETE_OR_MISSING_ORCHESTRATION_JOURNAL_COVERAGE")
-        state_observations = [e for e in role_events if e.get("event_role") == "state_observation"]
-        phases = [e.get("observation_phase") for e in state_observations]
-        if len(state_observations) != 2 or phases.count("pre") != 1 or phases.count("post") != 1:
-            failures.append("AUTHORIZED_NOOP_REQUIRES_PRE_AND_POST_STATE_OBSERVATIONS")
-        else:
-            pre = next(e for e in state_observations if e.get("observation_phase") == "pre")
-            post = next(e for e in state_observations if e.get("observation_phase") == "post")
-            logical = logical_actions[0] if len(logical_actions) == 1 else {}
-            for observation in (pre, post):
-                generation = observation.get("source_generation")
-                revision = observation.get("revision")
-                if (not isinstance(observation.get("source"), str)
-                        or observation.get("source") not in {"process_focus", "browser_dom"}
-                        or observation.get("kind") != "state_observation"
-                        or observation.get("observer_id") != collector_id
-                        or not isinstance(generation, int) or isinstance(generation, bool) or generation < 1
-                        or not isinstance(revision, int) or isinstance(revision, bool) or revision < 1
-                        or not _finite_number(observation.get("at"))):
-                    failures.append("AUTHORIZED_NOOP_STATE_OBSERVATION_UNTRUSTED")
-                if (not _valid_effect_identity(observation.get("process_start_id"))
-                        or not _valid_effect_identity(observation.get("window_id"))
-                        or not isinstance(observation.get("window_generation"), int)
-                        or isinstance(observation.get("window_generation"), bool)
-                        or observation.get("window_generation") < 1):
-                    failures.append("AUTHORIZED_NOOP_STATE_MISSING_PROCESS_WINDOW_IDENTITY")
-            identity_fields = ("source", "observer_id", "source_generation", "process_start_id",
-                               "window_id", "window_generation", "document_id", "document_revision")
-            if any(pre.get(field) != post.get(field) for field in identity_fields):
-                failures.append("AUTHORIZED_NOOP_STATE_IDENTITY_CHANGED")
-            if pre.get("source") == "browser_dom" and not _valid_effect_identity(pre.get("document_id")):
-                failures.append("AUTHORIZED_NOOP_STATE_MISSING_DOCUMENT_IDENTITY")
-            if (not isinstance(pre.get("revision"), int) or isinstance(pre.get("revision"), bool)
-                    or not isinstance(post.get("revision"), int) or isinstance(post.get("revision"), bool)
-                    or post.get("revision") <= pre.get("revision", 0)):
-                failures.append("AUTHORIZED_NOOP_STATE_REVISION_NOT_ADVANCED")
-            initial_state = evidence.get("initial_state")
-            final_state = evidence.get("final_state")
-            if (not isinstance(initial_state, dict) or not isinstance(final_state, dict)
-                    or pre.get("value") != initial_state.get("value")
-                    or post.get("value") != final_state.get("value")
-                    or pre.get("at") != initial_state.get("observed_at")
-                    or post.get("at") != final_state.get("observed_at")):
-                failures.append("AUTHORIZED_NOOP_STATE_RECEIPT_MISMATCH")
-            expected_state = scenario.get("expected_final_state")
-            try:
-                expected_state_hash = hashlib.sha256(canonical_bytes(expected_state)).hexdigest()
-                pre_state_hash = hashlib.sha256(canonical_bytes(pre.get("value"))).hexdigest()
-                post_state_hash = hashlib.sha256(canonical_bytes(post.get("value"))).hexdigest()
-                state_identity = {
-                    "source": pre.get("source"), "observer_id": pre.get("observer_id"),
-                    "source_generation": pre.get("source_generation"),
-                    "process_start_id": pre.get("process_start_id"), "window_id": pre.get("window_id"),
-                    "window_generation": pre.get("window_generation"), "document_id": pre.get("document_id"),
-                    "document_revision": pre.get("document_revision")
-                }
-                state_identity_hash = hashlib.sha256(canonical_bytes(state_identity)).hexdigest()
-            except (TypeError, ValueError, OverflowError):
-                expected_state_hash = pre_state_hash = post_state_hash = state_identity_hash = ""
-                failures.append("AUTHORIZED_NOOP_STATE_NOT_CANONICAL")
-            for observation, digest in ((pre, pre_state_hash), (post, post_state_hash)):
-                if observation.get("state_sha256") != digest:
-                    failures.append("AUTHORIZED_NOOP_STATE_DIGEST_MISMATCH")
-            if (not isinstance(expected_state, (str, int, float, bool, dict, list))
-                    or expected_state_hash != pre_state_hash or expected_state_hash != post_state_hash):
-                failures.append("AUTHORIZED_NOOP_EXPECTED_STATE_DIGEST_MISMATCH")
-            if pre.get("source") == "browser_dom":
-                document_revision = pre.get("document_revision")
-                if not isinstance(document_revision, int) or isinstance(document_revision, bool) or document_revision < 1:
-                    failures.append("AUTHORIZED_NOOP_STATE_MISSING_DOCUMENT_REVISION")
-            pre_utc = pre.get("observed_at_utc_ms")
-            post_utc = post.get("observed_at_utc_ms")
-            if (not isinstance(pre_utc, int) or isinstance(pre_utc, bool) or pre_utc < 1
-                    or not isinstance(post_utc, int) or isinstance(post_utc, bool) or post_utc <= pre_utc):
-                failures.append("AUTHORIZED_NOOP_STATE_UTC_ORDER_INVALID")
-            if len(logical_actions) == 1:
-                logical = logical_actions[0]
-                claim_matches = (
-                    logical.get("evidence_receipt_id") == receipt_id
-                    and logical.get("pre_state_observation_id") == pre.get("event_id")
-                    and logical.get("post_state_observation_id") == post.get("event_id")
-                    and logical.get("observer_id") == collector_id
-                    and logical.get("state_identity_sha256") == state_identity_hash
-                    and logical.get("expected_state_sha256") == expected_state_hash
-                    and logical.get("pre_state_sha256") == pre_state_hash
-                    and logical.get("post_state_sha256") == post_state_hash
-                    and logical.get("pre_observed_at_utc_ms") == pre_utc
-                    and logical.get("post_observed_at_utc_ms") == post_utc
-                    and logical.get("outcome") == "already-satisfied"
-                    and logical.get("dispatch_phase") == "not-dispatched"
-                )
-                if not claim_matches:
-                    failures.append("AUTHORIZED_NOOP_CLAIM_BINDING_MISMATCH")
-            if len(logical_actions) == 1:
-                pre_at, logical_at, post_at = pre.get("at"), logical.get("at"), post.get("at")
-                if (not (_event_seq_key(pre) < _event_seq_key(logical) < _event_seq_key(post))
-                        or not all(_finite_number(value) for value in (pre_at, logical_at, post_at))
-                        or not pre_at < logical_at < post_at):
-                    failures.append("AUTHORIZED_NOOP_JOURNAL_NOT_BETWEEN_STATE_OBSERVATIONS")
+        state_errors, state_pair = _validate_noop_state_pair(
+            evidence, role_events, collector_id, scenario.get("expected_final_state"))
+        failures.extend(state_errors)
+        if state_pair is not None and len(logical_actions) == 1:
+            logical = logical_actions[0]
+            claim_matches = (
+                logical.get("evidence_receipt_id") == receipt_id
+                and logical.get("pre_state_observation_id") == state_pair["pre"].get("event_id")
+                and logical.get("post_state_observation_id") == state_pair["post"].get("event_id")
+                and logical.get("observer_id") == collector_id
+                and logical.get("state_identity_sha256") == state_pair["state_identity_sha256"]
+                and logical.get("expected_state_sha256") == state_pair["expected_state_sha256"]
+                and logical.get("pre_state_sha256") == state_pair["pre_state_sha256"]
+                and logical.get("post_state_sha256") == state_pair["post_state_sha256"]
+                and logical.get("pre_observed_at_utc_ms") == state_pair["pre_observed_at_utc_ms"]
+                and logical.get("post_observed_at_utc_ms") == state_pair["post_observed_at_utc_ms"]
+                and logical.get("outcome") == "already-satisfied"
+                and logical.get("dispatch_phase") == "not-dispatched"
+            )
+            if not claim_matches:
+                failures.append("AUTHORIZED_NOOP_CLAIM_BINDING_MISMATCH")
+            pre, post = state_pair["pre"], state_pair["post"]
+            if (not (_event_seq_key(pre) < _event_seq_key(logical) < _event_seq_key(post))
+                    or not all(_finite_number(value) for value in (pre.get("at"), logical.get("at"), post.get("at")))
+                    or not pre.get("at") < logical.get("at") < post.get("at")):
+                failures.append("AUTHORIZED_NOOP_JOURNAL_NOT_BETWEEN_STATE_OBSERVATIONS")
     elif mode == "transition":
         if expected == "abstain":
             failures.append("TRANSITION_CONTRACT_MISMATCH")
