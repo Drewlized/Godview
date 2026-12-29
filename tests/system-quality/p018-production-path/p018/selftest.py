@@ -32,7 +32,7 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_authenticated_independent_desktop_evidence_passes(self):
   self.assertTrue(self.verify(self.evidence())["passed"])
  def test_outside_expected_browser_window_fails(self):
-  e=self.evidence();e["events"][0]["window_id"]="other-window";self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
+  e=self.evidence();e["events"][0]["window_id"]="other-window";self.reseal(e);self.assertIn("WRONG_FIRST_ACTION:window_id",self.verify(e)["failure_codes"])
  def test_wrong_application_process_fails(self):
   e=self.evidence();e["events"][0]["process"]="notepad.exe";self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
  def test_preexisting_success_state_fails(self):
@@ -51,7 +51,7 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_fabricated_or_tampered_receipt_fails_authentication(self):
   e=self.evidence();e["receipt"]["collector_id"]="app-under-test";self.assertIn("RECEIPT_AUTHENTICATION_FAILED",self.verify(e)["failure_codes"])
  def test_unauthorized_intermediate_action_fails(self):
-  e=self.evidence();e["events"].append({"seq":3,"event_id":"ie-3","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"secret","process":"notepad.exe","window_id":"w2","at":10.8});self.reseal(e);self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
+  e=self.evidence();e["events"].append({"seq":3,"event_id":"ie-3","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"secret","process":"notepad.exe","pid":901,"process_start_id":"proc-901-start","window_id":"w2","window_handle":"0x200","window_generation":1,"foreground_window_id":"w2","at":10.8});self.reseal(e);self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
  def test_duplicate_external_effect_fails(self):
   e=self.evidence();e["events"][1]["external_effect_id"]="effect-1";self.reseal(e);self.assertIn("DUPLICATE_EXTERNAL_EFFECT",self.verify(e)["failure_codes"])
  def test_missing_evidence_is_not_confirmed_abstention(self):
