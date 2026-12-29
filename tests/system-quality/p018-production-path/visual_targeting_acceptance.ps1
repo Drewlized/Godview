@@ -8,13 +8,14 @@ param(
     [string]$Chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
 )
 $ErrorActionPreference = 'Stop'
+# Load the type for PowerShell parsing; compile-only mode never queries display state.
+Add-Type -AssemblyName System.Windows.Forms
 if (-not $CompileOnly) {
     if (-not $DisposableSession) { throw 'Use only a dedicated disposable Windows runner/session.' }
     $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
     if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Runtime acceptance requires an elevated disposable runner.' }
     if (-not (Test-Path -LiteralPath $Chrome -PathType Leaf)) { throw 'Chrome executable not found.' }
-    Add-Type -AssemblyName System.Windows.Forms
-}
+ }
 function Assert-DisposableDesktop {
     if (-not [Environment]::UserInteractive) { throw 'An unlocked interactive Windows session is required.' }
     $session = (Get-Process -Id $PID).SessionId
