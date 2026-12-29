@@ -311,7 +311,7 @@ public sealed class Voice : IDisposable
             ct.ThrowIfCancellationRequested();
             text=await ReadWhisper(selected,data,lang,1500,ct).ConfigureAwait(false);
         }
-        else if(modelId=="tiny.en" && data.Length<=2*Rate && NeedsControlCheck(text))
+        if(modelId=="tiny.en" && data.Length<=2*Rate && NeedsControlCheck(text))
         {
             ct.ThrowIfCancellationRequested();
             // Give the control check 200 ms of leading silence. It must never
