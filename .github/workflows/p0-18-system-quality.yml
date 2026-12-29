@@ -320,7 +320,9 @@ jobs:
         run: pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
       - name: Verify production native scroll, axes, settlement and cancellation in disposable session
         shell: pwsh
-        run: pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession
+        run: pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands 100 -ComparisonOrder baseline-first
+          if ($LASTEXITCODE) { throw 'Baseline-first NativeScroll comparison failed.' }
+          pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands 100 -ComparisonOrder candidate-first
       - uses: actions/upload-artifact@v4
         if: always()
         with:
