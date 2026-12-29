@@ -168,7 +168,7 @@ internal sealed class ApplicationCapabilityRegistry
     internal bool CanDispatchWithApproval(string application, string operation,
         string taskId, string actionId, long planVersion, string targetIdentity,
         string parameterSha256, long contextRevision, OrchestrationApprovalGrant? grant,
-        IOrchestrationApprovalVerifier? verifier, bool preconditionsFresh, long now,
+        IOrchestrationApprovalVerifier? verifier, bool preconditionsFresh,
         out string reason)
     {
         lock (gate)
@@ -189,7 +189,8 @@ internal sealed class ApplicationCapabilityRegistry
                 {
                     trustedApproval = grant != null && verifier != null && verifier.Verify(grant) &&
                         grant.Authorizes(taskId, actionId, planVersion, application, operation,
-                            targetIdentity, parameterSha256, contextRevision, now);
+                            targetIdentity, parameterSha256, contextRevision,
+                            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 }
                 catch { trustedApproval = false; }
             }
