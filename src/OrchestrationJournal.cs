@@ -192,6 +192,16 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    internal string? LatestAttemptId(string idempotencyKey)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return latest.TryGetValue(idempotencyKey, out var entry) &&
+                entry.Phase == "intent" ? entry.AttemptId : null;
+        }
+    }
+
     internal string? CurrentIntentSpecSha256(string taskId, string actionId, string idempotencyKey)
     {
         lock (gate)
