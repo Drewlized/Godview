@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "948dea255fc1c5357f75591e6066608afbf06392",
+  "p018_snapshot_sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -158,15 +158,15 @@
   },
   "latest_executable_validation_candidate_sha": "4b5ada7b811ad92af128ee1de909cd86fa802c85",
   "current_validation": {
-    "latest_run_number": 272,
-    "latest_run_id": 52544709463,
-    "latest_run_status": "PENDING",
-    "latest_exact_sha": "948dea255fc1c5357f75591e6066608afbf06392",
-    "authored_selftest_count": 131,
+    "latest_run_number": 276,
+    "latest_run_id": 52545676324,
+    "latest_run_status": "QUEUED",
+    "latest_exact_sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
+    "authored_selftest_count": 132,
     "last_executed_selftest_count": 130,
     "last_executed_sha": "0f4f5492d74d9baedda1430563cfbce090361274",
     "last_executed_run": 268,
-    "last_execution_result": "130/130 passed in run #268; 12-stage harness, Chromium, QPC and ETW runtime smoke passed. Windows failed only in compile-only W01 harness due unguarded display topology query. Fix and 131st source-contract test are in this candidate; run #272 pending.",
+    "last_execution_result": "130/130 tests passed in run #268; 12-stage harness, Chromium, QPC and ETW runtime smoke passed. Windows failed compile-only W01 harness due unguarded display check. Current candidate adds a guard regression test and 13-case atomic preference persistence acceptance; 132-test run #276 queued.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -271,7 +271,8 @@
       "prevent voice-search filtering from implicitly changing selected voice",
       "persist explicit voice selection immediately using temp-file atomic replacement",
       "preserve unavailable saved voice identity and surface explicit Windows System fallback status",
-      "expose accessible microphone/speaker settings entry and live voice status"
+      "expose accessible microphone/speaker settings entry and live voice status",
+      "Write-through settings persistence using a unique same-directory temporary file, Flush(true), atomic replace and failure cleanup."
     ],
     "backend_contract": "W02 owns AudioSetup.cs and Voice.cs. UI uses exact Voice.Voices catalog identity and Voice.Selected; audio configuration continues through AudioSetup.Restore and the existing AudioSetup modal. No backend files changed.",
     "acknowledgments": {
@@ -279,7 +280,7 @@
       "JUAMORROA": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188121520",
       "coordinator": "Conditional W04 approval in current coordinator directive."
     },
-    "validation": "WPF Release application publish passed in run #256 exact SHA 4b5ada7b811ad92af128ee1de909cd86fa802c85. Current run #268 is rebuilding after acceptance/workflow changes; actual settings-window interaction, microphone capture and distinct voice output remain untested."
+    "validation": "WPF Release app publish passed in run #256 before the latest durable-write helper. Run #276 is queued to compile the latest Preferences.cs and execute the 13-case Windows atomic persistence harness. Actual settings-window interaction, microphone capture, recognition and distinct voice output remain unverified."
   },
   "updater_handoff": {
     "owner": "JUAMORROA",
@@ -503,6 +504,11 @@
       "run": 272,
       "sha": "948dea255fc1c5357f75591e6066608afbf06392",
       "result": "PENDING: 131-test suite, ETW runtime, compile-only W01 harness, WPF Release and Chromium."
+    },
+    {
+      "run": 276,
+      "sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
+      "result": "QUEUED: 132 component tests; W01 compile-only harness; 13-case atomic preference persistence; ETW/QPC; WPF Release; Chromium."
     }
   ],
   "controlled_integration_candidate": {
@@ -519,5 +525,22 @@
       "note": "Separate from frozen W03 integration pin 2a412015... and current latest available head beaa3ed...; no pin was replaced."
     }
   },
-  "production_path_verified": 0
+  "production_path_verified": 0,
+  "preferences_persistence_acceptance": {
+    "source": "tests/system-quality/p018-production-path/preferences_persistence_acceptance.cs",
+    "runner": "tests/system-quality/p018-production-path/preferences_persistence_acceptance.ps1",
+    "checks": 13,
+    "coverage": [
+      "legacy settings deserialize",
+      "default voice resolution",
+      "stable voice identity",
+      "missing voice fallback preserves saved ID",
+      "interrupted stale temp is not committed",
+      "atomic replacement",
+      "locked destination failure preserves original",
+      "temporary cleanup",
+      "retry after unlock"
+    ],
+    "status": "AUTHORED; WINDOWS EXECUTION PENDING RUN #276"
+  }
 }
