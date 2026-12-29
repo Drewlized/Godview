@@ -734,6 +734,25 @@ internal sealed class ConversationOrchestrator
         }
     }
 
+    internal string? CurrentEvidenceSpecDigest(string actionId)
+    {
+        lock (gate) return actions.TryGetValue(actionId, out var spec) ? SpecDigest(spec) : null;
+    }
+
+    internal string? CurrentEvidenceIdempotencyKey(string actionId)
+    {
+        lock (gate) return actions.TryGetValue(actionId, out var spec) ? spec.IdempotencyKey : null;
+    }
+
+    internal long? CurrentEvidenceIntentPlanVersion(string actionId)
+    {
+        lock (gate)
+        {
+            if (journal == null || !actions.TryGetValue(actionId, out var spec)) return null;
+            return journal.CurrentIntentPlanVersion(TaskId, actionId, spec.IdempotencyKey);
+        }
+    }
+
     static string SpecDigest(OrchestrationActionSpec spec)
     {
         string canonical = JsonSerializer.Serialize(new
