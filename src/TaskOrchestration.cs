@@ -663,8 +663,10 @@ internal sealed class ConversationOrchestrator
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] != OrchestrationActionStatus.Blocked)
                 return false;
-            if (!journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey,
-                journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey) ?? "", independentEvidence))
+            string? blockedAttempt = journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey);
+            if (string.IsNullOrWhiteSpace(blockedAttempt) ||
+                !journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey,
+                    blockedAttempt, independentEvidence))
                 return false;
             // A reconciled retry is a new execution decision. Advance the plan
             // version so late results from the interrupted version stay fenced.
@@ -688,9 +690,11 @@ internal sealed class ConversationOrchestrator
                 statuses[actionId] != OrchestrationActionStatus.Blocked ||
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 return false;
+            string? blockedAttempt = journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey);
             if (journal.CurrentIntentSpecSha256(TaskId, actionId, spec.IdempotencyKey) != SpecDigest(spec) ||
+                string.IsNullOrWhiteSpace(blockedAttempt) ||
                 !journal.ReconcileVerified(TaskId, actionId, spec.IdempotencyKey,
-                    journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey) ?? "", freshEvidence))
+                    blockedAttempt, freshEvidence))
                 return false;
             var verifiedAttempt = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
             if (verifiedAttempt == null) return false;
