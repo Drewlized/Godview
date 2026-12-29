@@ -37,8 +37,9 @@ function evaluate(trace,mode){
   const lower=trace.browserEndLower??null,upper=trace.browserEndUpper??null;
   const completion=at===null?"none":lower!==null&&at<lower?"definitely-before-bracket":upper!==null&&at>=upper?"after-bracket":lower!==null&&upper!==null?"clock-uncertain":trace.synthetic&&trace.oracle!=null?(at<trace.oracle?"before-synthetic-completion":"after-synthetic-completion"):"unknown";
   const early=at===null?null:trace.synthetic&&trace.oracle!=null?at<trace.oracle:lower!==null&&at<lower?true:upper!==null&&at>=upper?false:null;
-  const auditedSafe=at!==null&&!invalidBefore&&!invalidAfter&&!resumed&&early!==true;
-  return {at,polls:count,skipped,early,invalid,invalidBefore,invalidAfter,resumed,completion,auditedSafe,receiptWarning:at!==null&&trace.oracle!=null?at<trace.oracle:null};
+  const auditNoContradiction=at!==null&&!invalidBefore&&!invalidAfter&&!resumed&&early!==true;
+  const auditedSafe=auditNoContradiction&&early===false;
+  return {at,polls:count,skipped,early,invalid,invalidBefore,invalidAfter,resumed,completion,auditNoContradiction,auditedSafe,receiptWarning:at!==null&&trace.oracle!=null?at<trace.oracle:null};
 }
 function synthetic(name,moves,oracle,options={}){
   const polls=[];let pos=options.initial??0;

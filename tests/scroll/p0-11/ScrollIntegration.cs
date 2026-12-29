@@ -1072,9 +1072,9 @@ setInterval(report,40);report();
             try{
                 for(int i=0;i<10;i++){
                     var old=latest!;
-                    bool up=i%2==0;
-                    Require(Run(up?"scroll up a little":"scroll down a little")==(up?"Scrolled up.":"Scrolled down."),"Profile core reply");
-                    var measured=Await(t=>t.Layout=="page"&&(up?t.Y<old.Y:t.Y>old.Y)&&t.Ends>old.Ends,"Profile independent movement unavailable");
+                    bool profileUp=i%2==0;
+                    Require(Run(profileUp?"scroll up a little":"scroll down a little")==(profileUp?"Scrolled up.":"Scrolled down."),"Profile core reply");
+                    var measured=Await(t=>t.Layout=="page"&&(profileUp?t.Y<old.Y:t.Y>old.Y)&&t.Ends>old.Ends,"Profile independent movement unavailable");
                     Require(measured.X==0&&measured.A==0&&measured.B==0&&measured.C==0,"Profile wrong axis");
                 }
             }finally{profileCore=false;}
