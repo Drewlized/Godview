@@ -91,3 +91,12 @@ Latest worker snapshot: W01 PR #1 head 39f8; W02 PR #4 head 90fff; W03 PR #10 he
 - Worker 03 exact PR #10 head `0267cabd1ddc611cef508593a9088cbf39a0feb0` compiled successfully in run #589 but its dedicated harness failed two assertions (fresh independent readback restore and possibly-executed write reconciliation), followed by NullReferenceException. The untouched-base offline suite failed the same Paint target/negative-request assertion; fixture-assisted synthetic Paint catalog passed. Current P0-18 W03 pin `657aa46347161e8dc5f15f35b23d11f874b8d225` run in P0-18 #162 failed at the same two assertions. W03 owner was notified; W04 did not edit W03 files.
 - DIAZEL PR #12 exact revision `36ffe7b4a3eeb043107bf55d68fff6d10ad0aed9` run #11 passed publish, routing corpus, offline tests, timing build and Chrome test but failed mandatory safety gate: 272 candidate observations, 0 missing, 64 failures. Raw artifact `18148716318`, SHA-256 `9fdcbf0014e8f74a764460fdd5965bb810936602b9254fd5e0c32ead2de7e490`. W04 posted the independent findings and added a read-only pinned source regression job; no DIAZEL production files changed.
 - Native Windows ETW/WinEvent/UIA/MSAA/CDP adapters, independent signing custody, multi-collector envelopes and collector restart recovery remain unimplemented. No personal desktop, microphone, model or production runner was activated.
+
+
+## Benchmark harness execution semantics
+
+The eight-stage harness now exposes two non-interchangeable modes:
+- `sequential_pipeline`: executes desktop capture → OCR/perception → speech recognition → inference → reasoning → native execution → playback → interruption adapters serially. Its elapsed time is sequential adapter pipeline wall time.
+- `concurrent_contention`: launches all eight adapters concurrently to measure contention and process-tree resource peaks; its elapsed time is not presented as sequential task-completion latency.
+
+Each stage reports scheduler queue delay, process spawn time and execution wall time. Percentile summaries include p50/p95/p99 and max (worst observed). Missing adapter metrics (cold/warm startup, capture-to-context, speech-to-understanding, first model output, verified task completion, cancellation-to-quiescence, allocations/GC, queue depth, dropped observations, resource recovery and instrumentation overhead) are listed explicitly rather than fabricated. CI smoke exercises both modes with synthetic adapters only; production adapters and real hardware measurements remain absent.
