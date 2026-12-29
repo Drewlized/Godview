@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "c1d4d85952bb07831e9d72980519f3868db518c1",
+  "p018_snapshot_sha": "478fd3689856588a8eb6acf9f9711630509a0726",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -135,16 +135,16 @@
       ]
     }
   },
-  "latest_executable_validation_candidate_sha": "c1d4d85952bb07831e9d72980519f3868db518c1",
+  "latest_executable_validation_candidate_sha": "478fd3689856588a8eb6acf9f9711630509a0726",
   "current_validation": {
-    "run_number": 213,
-    "run_id": 52536504805,
-    "status": "QUEUED",
-    "exact_sha": "c1d4d85952bb07831e9d72980519f3868db518c1",
+    "latest_run_number": 215,
+    "latest_run_id": 52537148986,
+    "latest_run_status": "QUEUED",
+    "latest_exact_sha": "478fd3689856588a8eb6acf9f9711630509a0726",
     "authored_selftest_count": 121,
-    "previous_execution_count": 120,
-    "previous_execution_sha": "a22902dc1cde484d5a6b9cd475bda05b8379866c",
-    "previous_execution_result": "120/120 component tests passed; separate run #212 also passed 120 tests and the 20-case scenario manifest at a573a1c81adc9fea3606f73645146f20f629ccfe; neither validates the 121-test candidate.",
+    "previously_executed_selftest_count": 120,
+    "previous_executed_sha": "a22902dc1cde484d5a6b9cd475bda05b8379866c",
+    "previous_result": "120/120 component tests passed; scenario manifest 20/20 passed in run #212 at a573a1c81adc9fea3606f73645146f20f629ccfe. This does not validate the 121-test suite.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -156,7 +156,7 @@
     ],
     "classification": "READ_ONLY_NATIVE_WINDOWS_CLOCK_ADAPTER",
     "desktop_capture": false,
-    "status": "IMPLEMENTED; WINDOWS QPC/UTC SELF-TEST PASSED IN RUN #211; 121-TEST DRIFT-UNIT REGRESSION PENDING RUN #213",
+    "status": "WINDOWS QPC/UTC SELF-TEST PASSED IN RUN #213; ELAPSED-TIME DRIFT-UNIT REGRESSION PENDING COMPONENT JOB",
     "limitation": "Clock adapter only; ETW, WinEvent, UIA/MSAA, CDP and native input adapters remain unimplemented."
   },
   "application_acceptance": {
@@ -164,5 +164,25 @@
     "execution_status": "SPECIFICATION_ONLY_NOT_EXECUTED",
     "portable_preview": "side-by-side Windows x64 preview must not overwrite stable install, registration, profile or user data",
     "updater_owner": "COORDINATOR_TRANSFER_AND_JUAMORROA_RESERVATION_CLEARANCE_PENDING"
+  },
+  "native_etw_adapter": {
+    "project": "tests/system-quality/p018-production-path/native/EtwProcessCollector.csproj",
+    "source": "tests/system-quality/p018-production-path/native/EtwProcessObserver.cs",
+    "package": "Microsoft.Diagnostics.Tracing.TraceEvent 4.0.2",
+    "scope": "explicit start; elevated isolated test process; caller allowlist of 1-64 PIDs; process start/stop only; no command lines",
+    "loss_accounting": [
+      "TraceEventSession.EventsLost",
+      "bounded channel drop count",
+      "unknown ETW loss query fails completeness"
+    ],
+    "runtime_activation": "NOT AUTHORIZED OR EXECUTED",
+    "compile_validation": "PENDING RUN #214 (pre-final source) AND #215 (latest source)",
+    "caveat": "No ETW session is started by CI; compilation does not establish runtime event delivery or complete observation."
+  },
+  "coordinator_handoff": {
+    "updater_owner": "JUAMORROA",
+    "status": "TRANSFER_AND_RESERVATION_CLEARANCE_PENDING",
+    "comment": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188092380",
+    "no_competing_updater_implementation": true
   }
 }
