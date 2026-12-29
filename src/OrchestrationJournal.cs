@@ -119,7 +119,7 @@ internal sealed class OrchestrationJournal : IDisposable
             ThrowIfDisposed();
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
                 prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
-                !evidenceVerifier.Verify(claim))
+                !VerifyEvidence(claim))
                 throw new InvalidOperationException("Fresh independently verified evidence for the exact active attempt is required.");
             Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
                 claim.SpecSha256, "verified", claim.EvidenceSha256, EvidenceBindingDigest(claim));
@@ -424,8 +424,8 @@ internal sealed class OrchestrationJournal : IDisposable
                 Convert.FromHexString(HashEntry(entry))) ||
             entry.Phase.StartsWith("task-", StringComparison.Ordinal) && entry.SpecSha256 != "" ||
             !entry.Phase.StartsWith("task-", StringComparison.Ordinal) && !IsDigest(entry.SpecSha256) ||
-            entry.Phase is "verified" or "not-executed" && !IsDigest(entry.EvidenceBindingSha256) ||
-            entry.Phase is "intent" or "task-cancelled" or "task-completed" or "task-failed" &&
+            (entry.Phase is "verified" or "not-executed") && !IsDigest(entry.EvidenceBindingSha256) ||
+            (entry.Phase is "intent" or "task-cancelled" or "task-completed" or "task-failed") &&
                 entry.EvidenceBindingSha256 != "" ||
             (entry.Phase is "verified" or "not-executed" or "task-cancelled" or "task-completed" or "task-failed") &&
                 !IsDigest(entry.EvidenceSha256) ||
@@ -464,13 +464,23 @@ internal sealed class OrchestrationJournal : IDisposable
         if (claim == null || claim.TaskId != prior.TaskId || claim.ActionId != prior.ActionId ||
             claim.AttemptId != prior.AttemptId || claim.PlanVersion != prior.PlanVersion ||
             claim.SpecSha256 != prior.SpecSha256 || claim.IdempotencyKey != prior.IdempotencyKey ||
-            claim.Outcome != outcome || string.IsNullOrWhiteSpace(claim.SourceId) || claim.SourceId.Length > 128 ||
+            claim.Outcome != outcome ||
+            (outcome == "verified-executed" && claim.DispatchPhase != "post-dispatch-readback") ||
+            (outcome == "proven-not-executed" && claim.DispatchPhase is not ("pre-dispatch-guard" or "independent-readback")) ||
+            string.IsNullOrWhiteSpace(claim.DispatchPhase) || claim.DispatchPhase.Length > 64 ||
+            string.IsNullOrWhiteSpace(claim.SourceId) || claim.SourceId.Length > 128 ||
             string.IsNullOrWhiteSpace(claim.ObservationId) || claim.ObservationId.Length > 256 ||
             claim.ObservedAtUtcMilliseconds < 1 ||
             claim.ObservedAtUtcMilliseconds > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30_000 ||
             !IsDigest(claim.EvidenceSha256))
             return false;
         return true;
+    }
+
+    bool VerifyEvidence(OrchestrationEvidenceClaim claim)
+    {
+        try { return evidenceVerifier.Verify(claim); }
+        catch { return false; }
     }
 
     static string EvidenceBindingDigest(OrchestrationEvidenceClaim claim) =>
