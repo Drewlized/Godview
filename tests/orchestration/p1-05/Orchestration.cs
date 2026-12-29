@@ -439,9 +439,9 @@ try
     string staleReplayPath = journalPath + ".stale-replay";
     string replayDigest = new string('A', 64);
     File.WriteAllText(staleReplayPath,
-        "{\\"Sequence\\":1,\\"TaskId\\":\\"task-replay\\",\\"PlanVersion\\":1,\\"ActionId\\":\\"action-replay\\",\\"IdempotencyKey\\":\\"key-replay\\",\\"Phase\\":\\"intent\\",\\"EvidenceSha256\\":\\"\\",\\"UtcMilliseconds\\":1}\\n" +
-        "{\\"Sequence\\":2,\\"TaskId\\":\\"task-replay\\",\\"PlanVersion\\":1,\\"ActionId\\":\\"action-replay\\",\\"IdempotencyKey\\":\\"key-replay\\",\\"Phase\\":\\"not-executed\\",\\"EvidenceSha256\\":\\"" + replayDigest + "\\",\\"UtcMilliseconds\\":2}\\n" +
-        "{\\"Sequence\\":3,\\"TaskId\\":\\"task-replay\\",\\"PlanVersion\\":1,\\"ActionId\\":\\"action-replay\\",\\"IdempotencyKey\\":\\"key-replay\\",\\"Phase\\":\\"intent\\",\\"EvidenceSha256\\":\\"\\",\\"UtcMilliseconds\\":3}\\n");
+        "{\"Sequence\":1,\"TaskId\":\"task-replay\",\"PlanVersion\":1,\"ActionId\":\"action-replay\",\"IdempotencyKey\":\"key-replay\",\"Phase\":\"intent\",\"EvidenceSha256\":\"\",\"UtcMilliseconds\":1}\n" +
+        "{\"Sequence\":2,\"TaskId\":\"task-replay\",\"PlanVersion\":1,\"ActionId\":\"action-replay\",\"IdempotencyKey\":\"key-replay\",\"Phase\":\"not-executed\",\"EvidenceSha256\":\"" + replayDigest + "\",\"UtcMilliseconds\":2}\n" +
+        "{\"Sequence\":3,\"TaskId\":\"task-replay\",\"PlanVersion\":1,\"ActionId\":\"action-replay\",\"IdempotencyKey\":\"key-replay\",\"Phase\":\"intent\",\"EvidenceSha256\":\"\",\"UtcMilliseconds\":3}\n");
     bool staleRetryReplayRejected = false;
     try { var invalidReplay = New("OrchestrationJournal", staleReplayPath); Call(invalidReplay, "Dispose"); }
     catch (TargetInvocationException ex) { staleRetryReplayRejected = ex.InnerException is InvalidDataException; }
