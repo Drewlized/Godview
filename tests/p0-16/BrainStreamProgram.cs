@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading;
+using System.Collections.Concurrent;
 
 var passed=0;
 void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);Console.WriteLine("PASS "+name);passed++;}
@@ -30,6 +31,27 @@ using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCod
     try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(IOException){failed=true;}
     Check(failed && result is {Outcome:"failed",ContentChunks:1,OutputCharacters:3},"incomplete stream failure is recorded without weakening completion checks");
 }
+
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)))){
+    bool failed=false;
+    try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(IOException e){failed=e.Message.Contains("503",StringComparison.Ordinal);}
+    Check(failed && result is {Outcome:"failed",ContentChunks:0},"server error remains visible and records a failed request sample");
+}
+
+var concurrentResults=new ConcurrentBag<(string Answer,Brain.CompletionTiming Timing)>();
+var responseNumber=0;
+using(var client=Client(async token=>{
+    int number=Interlocked.Increment(ref responseNumber);
+    await Task.Delay(number*10,token);
+    return new(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")};
+})){
+    await Task.WhenAll(Enumerable.Range(0,3).Select(async _=>{
+        Brain.CompletionTiming? sample=null;
+        string answer=await Brain.Complete(client,[],null,default,observe:timing=>sample=timing);
+        concurrentResults.Add((answer,sample!.Value));
+    }));
+}
+Check(concurrentResults.Count==3 && concurrentResults.All(x=>x.Answer=="hello world." && x.Timing.Outcome=="complete" && x.Timing.ContentChunks==1),"concurrent requests retain independent completion timing");
 
 Console.WriteLine($"Verified {passed} Brain streaming timing checks.");
 
