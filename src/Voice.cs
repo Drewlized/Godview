@@ -475,6 +475,9 @@ public sealed class Voice : IDisposable
         }
     }
     internal Task<string> Whisper(float[] data, CancellationToken ct)=>VerifyWhisper(data,ct,false);
+    // Memory only. Do not retain audio, hypothesis, device names or speaker data.
+    string? lastWhisper;
+    internal string? LastWhisper=>Volatile.Read(ref lastWhisper);
     async Task<string> VerifyWhisper(float[] data,CancellationToken ct,bool volume)
     {
         string lang=Language;
@@ -485,7 +488,15 @@ public sealed class Voice : IDisposable
         await whisperGate.WaitAsync(ct).ConfigureAwait(false);
         try{
             ct.ThrowIfCancellationRequested();
-            return await Task.Run(()=>ProcessWhisper(data,lang,modelId,ct,volume),ct).ConfigureAwait(false);
+            var timer=Stopwatch.StartNew();
+            bool resident=chosenModels.ContainsKey(modelId);
+            var result=await Task.Run(()=>ProcessWhisper(data,lang,modelId,ct,volume),ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if(data.Length>0 && chosenModels.ContainsKey(modelId)){
+                string runtime=global::Whisper.net.LibraryLoader.RuntimeOptions.LoadedLibrary?.ToString()??"local";
+                Volatile.Write(ref lastWhisper,$"Last Whisper · {modelId} · {runtime} runtime · {timer.ElapsedMilliseconds} ms"+(resident?"":" including load"));
+            }
+            return result;
         }finally{whisperGate.Release();}
     }
     async Task<string> ProcessWhisper(float[] data,string lang,string modelId,CancellationToken ct,bool volume)

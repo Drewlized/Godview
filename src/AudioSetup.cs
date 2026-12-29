@@ -533,6 +533,7 @@ public sealed partial class AudioSetup : Window
             if(!initializing)settingsChanged=true;
             modelHint.Text=ChosenModel=="default"?
                 "Local · Godview chooses the recognition path for this language.":"Local · "+ChosenModel+" · Live English may keep the streaming transcript.";
+            if(voice.LastWhisper is { } timing)modelHint.Text+="\n"+timing;
             if(!initializing)UpdateInstallHint();
         };
         PopulateModels(settings.WhisperModel);

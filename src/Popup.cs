@@ -22,7 +22,9 @@ namespace DrewOrbit;
 public partial class Popup : Window
 {
 #if GODVIEW_LOCAL
-    const string Unique=@"Local\DrewOrbit.Development.2026";
+    static readonly string Unique=@"Local\DrewOrbit.Development.2026."+
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(AppContext.BaseDirectory.ToUpperInvariant())))[..16];
 #else
     const string Unique=@"Local\DrewOrbit.Main.2026";
 #endif
@@ -53,7 +55,7 @@ public partial class Popup : Window
     [STAThread] static void Main(string[] args)
     {
 #if GODVIEW_LOCAL
-        if(args.Contains("--prepare-local") || args.Contains("--verify-local")){
+        if(args.Contains("--local-browser") || args.Contains("--local-large") || args.Contains("--local-audio") || args.Contains("--prepare-local") || args.Contains("--verify-local")){
             RunLocalChecks(args);
             return;
         }
