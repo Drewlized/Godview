@@ -1,0 +1,31 @@
+name: Native scroll acceptance
+on:
+  pull_request:
+    branches: [integration/lead-audio-baseline-20261229]
+    paths: ['src/Scroll.cs','tests/native-scroll/**','.github/workflows/native-scroll.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - run: python tests/native-scroll/prepare.py
+      - run: pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -ComparisonOrder candidate-first
+  delay:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ad778445ab76367b3cc10d8afbd981d4b339f91e
+          persist-credentials: false
+      - run: pwsh -NoProfile -File tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
