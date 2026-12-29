@@ -233,7 +233,8 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) || running.Count != 0 ||
+            if (!HasDurablePlanVersion() ||
+                Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) || running.Count != 0 ||
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] is not (OrchestrationActionStatus.Ready or OrchestrationActionStatus.Pending) ||
                 string.IsNullOrWhiteSpace(operation) || operation.Length > 128 ||
@@ -259,7 +260,8 @@ internal sealed class ConversationOrchestrator
             bool trustedApproval;
             try { trustedApproval = grant != null && approvalVerifier != null && approvalVerifier.Verify(grant); }
             catch { return false; }
-            if (!trustedApproval || grant == null || Status != OrchestrationTaskStatus.Paused ||
+            if (!trustedApproval || grant == null || !HasDurablePlanVersion() ||
+                Status != OrchestrationTaskStatus.Paused ||
                 !approvalRequirements.TryGetValue(grant.ActionId, out var requirement) ||
                 !actions.TryGetValue(grant.ActionId, out var spec) ||
                 !currentPlan.Contains(grant.ActionId) ||
@@ -388,7 +390,7 @@ internal sealed class ConversationOrchestrator
             return false;
         lock (gate)
         {
-            if (result.PlanVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+            if (!HasDurablePlanVersion() || result.PlanVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(result.ActionId) || !actions.TryGetValue(result.ActionId, out var spec) ||
                 !running.TryGetValue(result.ActionId, out var cts) || cts.IsCancellationRequested ||
                 statuses[result.ActionId] != OrchestrationActionStatus.Running ||
@@ -510,7 +512,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (expectedVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+            if (!HasDurablePlanVersion() || expectedVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(actionId) || !running.TryGetValue(actionId, out var cts) ||
                 !attemptIds.TryGetValue(actionId, out string? currentAttempt) ||
                 !StringComparer.Ordinal.Equals(attemptId, currentAttempt))
@@ -532,7 +534,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (Status != OrchestrationTaskStatus.Active ||
+            if (Status != OrchestrationTaskStatus.Active || !HasDurablePlanVersion() ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Paused", "user-paused"))
                 return false;
             approvalGrants.Clear();
@@ -572,6 +574,7 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+                !HasDurablePlanVersion() ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Interrupted", "user-takeover:" + reason))
                 return false;
             approvalGrants.Clear();
@@ -909,7 +912,7 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             bool isCurrent = currentPlan.Contains(actionId);
-            if (journal == null || journal.TaskTerminalCheckpoint(TaskId) != null ||
+            if (journal == null || !HasDurablePlanVersion() || journal.TaskTerminalCheckpoint(TaskId) != null ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] is not (OrchestrationActionStatus.Blocked or OrchestrationActionStatus.Superseded) ||
@@ -951,7 +954,7 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             bool isCurrent = currentPlan.Contains(actionId);
-            if (journal == null || journal.TaskTerminalCheckpoint(TaskId) != null ||
+            if (journal == null || !HasDurablePlanVersion() || journal.TaskTerminalCheckpoint(TaskId) != null ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] is not (OrchestrationActionStatus.Blocked or OrchestrationActionStatus.Superseded) ||
@@ -1068,9 +1071,13 @@ internal sealed class ConversationOrchestrator
                 statuses[id] = OrchestrationActionStatus.Ready;
     }
 
+    bool HasDurablePlanVersion() =>
+        journal == null || journal.LatestTaskLifecyclePlanVersion(TaskId) == PlanVersion;
+
     void EnsureActive()
     {
-        if (Status != OrchestrationTaskStatus.Active) throw new InvalidOperationException("The task is not active.");
+        if (Status != OrchestrationTaskStatus.Active || !HasDurablePlanVersion())
+            throw new InvalidOperationException("The task is not active at the journal-authoritative plan version.");
     }
 
     bool CompleteIfCurrentPlanVerified(string detail)
