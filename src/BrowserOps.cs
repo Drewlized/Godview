@@ -32,7 +32,7 @@ public static partial class Desktop{
     internal static string? PageQuery(string cmd){
         cmd=Regex.Replace(cmd,@"(?i)^could you (?=search this (?:site|page|website) for )","");
         cmd=Regex.Replace(cmd,@"(?i)^busca (.+) en esta página$","search this page for $1");
-        cmd=Regex.Replace(cmd,@"(?i)^¿podrías buscar en este sitio (.+)\?$","search this site for $1");
+        cmd=Regex.Replace(cmd,@"(?i)^¿podrías buscar en este sitio (.+)$","search this site for $1");
         var m=Regex.Match(cmd,@"(?i)^(?:(?:on|in|using|inside) (?:this|the current) (?:page|site|website|tab)[, ]+)?(?:search(?: here| this site| this page| this website)?(?: for)?|look for|look up|find) (.{1,160}?)(?: (?:on|in) (?:this|the current) (?:page|site|website|tab))?$");
         if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"(?i)\b(?:another tab|new tab|in the .{1,48} tab|actually|and (?:then|open|click|send|submit)|then (?:click|open|press|submit)|address bar|search on google|on youtube|on google|on wikipedia|on github|password|pin code|token|private|secret|my screen|my desktop|clipboard|in my files|the web)\b|[\p{Cc}\p{Cf}@]"))return null;
         if(Regex.IsMatch(m.Groups[1].Value,@"(?i)^(?:google|bing|github|youtube|wikipedia)(?: for |$)"))return null;
