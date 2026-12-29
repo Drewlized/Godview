@@ -41,12 +41,18 @@ accounts. It reports each deterministic check and exits nonzero on failure.
 - A possibly-executed write can be reconciled as verified against its original intent version after the plan advances; the resulting checkpoint remains restartable only with matching fresh independent readback.
 - Explicit cancellation remains terminal across restart even if the journal contains an unresolved write intent; recovery never turns a cancelled task into a resumable paused task.
 - Successful not-executed reconciliation advances the restored plan version before retry; stale-version dispatches and late results remain fenced.
+- Journal schema v1 includes monotonic record sequence numbers, intent identity, per-record SHA-256 checksums and a SHA-256 hash chain. Replay rejects schema mismatch, gaps, duplicate transitions, truncation, edits that do not recompute the chain, and malformed evidence digests.
+- The journal owns an exclusive sidecar lease across replay and append, closing the replay-then-open race. Atomic compaction writes and flushes a same-directory temporary ledger, replaces the canonical file, and reopens it while holding the lease.
+- Compaction retains every key's current logical state: verified idempotency fences, unresolved intents, not-executed reconciliation fences, task/action/key/plan identity and evidence digests. It never drops an unresolved intent merely due to age. Startup removes orphaned pre-replacement temp files.
+- Approval grants are short-lived, in-memory capabilities bound to task/action/plan version, app operation, target/window identity, parameter digest and authoritative context revision. They are not restored from snapshots; restart requires fresh approval.
 
-## Deliberate limits
+## Journal integrity and compaction policy
 
-This is an isolated state and planning core, not an NLP model, UI executor,
-application capability registry, durable database, or live cancellation adapter.
-Phrase parsing is intentionally narrow and deterministic. Multilingual coverage
+The journal's unkeyed SHA-256 chain detects accidental corruption and ordinary record edits when the attacker does not recompute the entire chain. It does **not** authenticate the writer: anyone able to rewrite the file can recompute an unkeyed hash chain. No secret key is stored in the journal, and no claim is made about protection from rollback to an older valid copy. Authenticated integrity would require an OS-protected key, explicit key ownership/rotation and rollback-resistant state; that is not implemented in this isolated prototype.
+
+Compaction is serialized by an exclusive sidecar lease. A complete compacted ledger is flushed to a same-directory temporary file before atomic replacement. If the process exits before replacement, the original journal remains canonical and the orphan temp is removed on next open. If replacement completes, the compacted journal is canonical. The test harness covers pre-replacement orphan recovery and replay after compaction; it does not yet inject power loss inside the filesystem atomic-replace primitive or simulate storage hardware that lies about flush durability. Compaction rewrites historical records to the latest state per idempotency key, retaining current safety fences and logical action identity, not a full audit history.
+
+This is an isolated state and planning core, not an NLP model, UI executor, durable event-sourced task database, or live cancellation adapter. The task snapshot is durable metadata, while the journal durably fences external action attempts; task lifecycle transitions are not yet a complete replayable event stream. Approval grants are deliberately ephemeral and require reapproval after restart. Phrase parsing is intentionally narrow and deterministic. Multilingual coverage
 must be expanded using tested language-specific fixtures. "Go back" is exposed as
 a directive only; no undo or reverse action is dispatched. Task state and orchestration receipts are in-memory; when supplied, the separate journal durably persists action intent and evidence digests for recovery. No existing live pipeline is wired to this code.
 
@@ -67,7 +73,11 @@ These references inform the design; no benchmark score or competitor performance
 
 | Priority | Item | Why it remains open |
 |---|---|---|
-| P0 | Re-run Windows Release and all dedicated checks after strict-version fix | Run #106 compiled successfully but exposed a stale-plan retry guard defect and a downstream unmatched-verification exception; new regressions cover the corrected lifecycle. Validate the full suite and offline run on the updated branch. |
+| P0 | Establish an untouched-baseline Windows offline comparison | CI #145's existing offline subset failed at the unchanged Verify.cs:197 Paint catalog assertion. The runner reported Paint=, Steam=, and Photoshop installed=False. Worker 04 previously used a synthetic Paint catalog entry on Windows Server. Obtain fixture details and run baseline/fixture comparisons; do not suppress or weaken the assertion. |
+| P0 | Complete durable task lifecycle event replay | The journal now protects action intent and evidence; task pause, approval wait, interruption, correction history and terminal transitions still need a versioned durable lifecycle record and snapshot/journal reconciliation. |
+| P0 | Exercise crash boundaries and compaction under fault injection | Current tests cover unresolved intent restart, partial/truncated record rejection, compaction replay and orphan temp cleanup. Add deterministic failure injection at append, replacement, snapshot/journal ordering and cancellation boundaries. |
+| P0 | Re-run the expanded 147-check suite on the current head | Commit-specific Windows CI must confirm chained journal replay, atomic compaction, approval binding and the expanded harness before claiming pass. |
+| P0 | Coordinator-approved live-pipeline adapter | The isolated core is not wired into Live.cs, Streaming.cs or other reserved paths. |
 | P0 | Coordinator-approved live-pipeline adapter | The isolated core is not wired into `Live.cs`, `Streaming.cs` or other reserved paths. |
 | P1 | Persist the complete task/plan snapshot | The atomic snapshot store persists task identity/version, action DAG metadata, statuses and spec/evidence digests without raw instructions; adapters must rebuild the plan and compare spec hashes before recovery. |
 | P1 | Independent application readback contracts | The core accepts evidence supplied by an adapter; it cannot inspect the actual app itself. |
