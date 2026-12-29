@@ -35,6 +35,20 @@ jobs:
           $source.Replace($marker, $marker + ' result.Add(Known.First(a => a.Name == "Paint"));') | Set-Content $apps
           pwsh -NoProfile -File "$fixture/tests/Offline.ps1"
 
+  freeze-holdout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
+      - run: python tests/p0-02/freeze_holdout.py frozen-holdout
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-holdout
+          path: frozen-holdout
+
   speech-benchmark:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
