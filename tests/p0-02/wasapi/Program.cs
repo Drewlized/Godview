@@ -100,6 +100,30 @@ if(args.Length==1 && args[0]=="--self-test"){
     System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(floats,float.NaN);
     try{PcmConvert.Mono(floats,mono,SampleKind.Float32,1);throw new InvalidOperationException("NaN accepted");}catch(ArgumentException){}
     Console.WriteLine("PCM conversion checks passed");
+    foreach(int rate in new[]{44100,48000,88200,96000}){
+        var input=new float[rate];
+        for(int i=0;i<input.Length;i++)input[i]=(float)Math.Sin(i*.031);
+        var whole=new float[16000];var chunked=new float[16000];
+        var resampler=new StreamingResampler(rate);
+        Check(resampler.Process(input,whole)==16000);
+        resampler.Reset();
+        int count=0;
+        for(int i=0;i<input.Length;i+=137)
+            count+=resampler.Process(input.AsSpan(i,Math.Min(137,input.Length-i)),chunked.AsSpan(count));
+        Check(count==16000 && whole.AsSpan().SequenceEqual(chunked));
+        resampler.Reset();
+        Array.Fill(input,2f);
+        Check(resampler.Process(input,whole)==16000 && whole.All(v=>v==1f));
+        resampler.Reset();
+        Array.Clear(input);
+        Check(resampler.Process(input,whole)==16000 && whole.All(v=>v==0f));
+        using var cancelledResample=new CancellationTokenSource();
+        cancelledResample.Cancel();
+        try{resampler.Process(input,whole,cancelledResample.Token);throw new InvalidOperationException("Cancellation ignored");}catch(OperationCanceledException){}
+        input[0]=float.NaN;
+        try{resampler.Process(input,whole);throw new InvalidOperationException("NaN accepted");}catch(ArgumentException){}
+        Console.WriteLine($"Resampler {rate}Hz chunk equivalence passed");
+    }
     Console.WriteLine("Frame ring self-test passed");
     return;
 }
