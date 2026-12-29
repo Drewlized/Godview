@@ -45,7 +45,12 @@ public partial class Popup
             var first=Desktop.RunTabWork(h,plan.First,ct,RequireReadyToDispatch,recheck=>{
                 Flow(traceId,"tab verified");
                 Dispatcher.InvokeAsync(()=>TaskCheckpoint(ct)).Task.Unwrap().WaitAsync(ct).GetAwaiter().GetResult();
-                void Commit(){recheck();RequireReadyToDispatch();ct.ThrowIfCancellationRequested();}
+                void Commit(){
+                    ct.ThrowIfCancellationRequested();
+                    if(session!=owner)throw new OperationCanceledException(ct);
+                    recheck();RequireReadyToDispatch();ct.ThrowIfCancellationRequested();
+                    if(session!=owner)throw new OperationCanceledException(ct);
+                }
                 Commit();
                 if(plan.Link!=null)click=Desktop.UsePage(h,plan.Link,null,ct,null,Commit);
                 else navigation=Desktop.ToolbarAction(h,plan.Toolbar!,ct,Commit,s=>Flow(traceId,s));
