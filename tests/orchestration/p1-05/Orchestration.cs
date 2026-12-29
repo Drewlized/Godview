@@ -1113,10 +1113,17 @@ try
 
     string verifiedRecoveryPath = journalPath + ".verified-recovery";
     var firstVerifiedJournal = New("OrchestrationJournal", verifiedRecoveryPath);
-    Check((bool)Call(firstVerifiedJournal, "TryBegin", "task-verified-reconcile", 1L,
-        "send", "send-once"), "interrupted write is journaled at its original plan version");
+    var firstVerifiedTask = New("ConversationOrchestrator", "Send the approved message", 128,
+        firstVerifiedJournal, "task-verified-reconcile", 1L);
+    Call(firstVerifiedTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
+    object?[] interruptedVerifiedStart = ["send", 1L, null];
+    Check((bool)Call(firstVerifiedTask, "TryStart", interruptedVerifiedStart),
+        "interrupted write is journaled at its original plan version with its canonical action digest");
     Call(firstVerifiedJournal, "Dispose");
     var verifiedRecoveryJournal = New("OrchestrationJournal", verifiedRecoveryPath);
+    Check((bool)Call(verifiedRecoveryJournal, "RecordTaskLifecycle", "task-verified-reconcile", 2L,
+        "Executing", "fixture: corrected plan revision after interrupted write"),
+        "verified recovery fixture durably advances the corrected plan version");
     Check(!(bool)Call(verifiedRecoveryJournal, "ReconcileVerified", "different-task",
         "send", "send-once", "unrelated readback"),
         "verified reconciliation rejects an intent belonging to a different task");
