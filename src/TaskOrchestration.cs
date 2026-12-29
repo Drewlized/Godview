@@ -273,8 +273,7 @@ internal sealed class ConversationOrchestrator
             PlanVersion++;
             foreach (var pair in running.ToArray())
             {
-                pair.Value.Cancel();
-                pair.Value.Dispose();
+                CancelAndDispose(pair.Value);
                 running.Remove(pair.Key);
             }
             foreach (string id in currentPlan.ToArray())
@@ -421,6 +420,13 @@ internal sealed class ConversationOrchestrator
     void EnsureActive()
     {
         if (Status != OrchestrationTaskStatus.Active) throw new InvalidOperationException("The task is not active.");
+    }
+
+    static void CancelAndDispose(CancellationTokenSource source)
+    {
+        try { source.Cancel(); }
+        catch (AggregateException) { /* A faulty executor callback must not abort the task transition. */ }
+        finally { source.Dispose(); }
     }
 
     void AddEvent(string kind, string detail)
