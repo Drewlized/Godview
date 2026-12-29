@@ -30,6 +30,10 @@ internal static class Program
         popupType = assembly.GetType("DrewOrbit.Popup", throwOnError: true)!;
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         ui = Dispatcher.CurrentDispatcher;
+        string initialPreferenceFile = PreferenceFile();
+        Directory.CreateDirectory(Path.GetDirectoryName(initialPreferenceFile)!);
+        const string malformedPreferences = "{ deliberately malformed preferences";
+        File.WriteAllText(initialPreferenceFile, malformedPreferences);
         Window first = CreatePopup();
         var frame = new DispatcherFrame();
         Exception? failure = null;
@@ -49,7 +53,7 @@ internal static class Program
             Console.Error.WriteLine("P018_UI FAIL " + failure);
             return 1;
         }
-        Console.WriteLine("P018_UI PASS settings window, voice filter, voice selection persistence, locked-save recovery, close guard and audio endpoint selectors; capture and synthesis deliberately not started.");
+        Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, voice filter, voice selection persistence, locked-save recovery, close guard and audio endpoint selectors; capture and synthesis deliberately not started.");
         return 0;
     }
 
@@ -82,6 +86,14 @@ internal static class Program
         var root = Root(first);
         Invoke(root, "Open settings, models and voices");
         Wait(() => OptionsVisible(first));
+        if (!ReadText(first, "SettingsStatus").StartsWith("Settings could not be read", StringComparison.Ordinal))
+            throw new InvalidOperationException("Malformed preferences were not surfaced to the user.");
+        Invoke(root, "Done");
+        Wait(() => !OptionsVisible(first));
+        if (File.ReadAllText(PreferenceFile()) != "{ deliberately malformed preferences")
+            throw new InvalidOperationException("Closing unchanged settings overwrote the malformed original.");
+        Invoke(root, "Open settings, models and voices");
+        Wait(() => OptionsVisible(first));
         Invoke(root, "Voices");
         var search = Find(root, "Filter available voices", ControlType.Edit);
         var picker = Find(root, "Available voices", ControlType.List);
@@ -98,6 +110,9 @@ internal static class Program
             throw new InvalidOperationException("Selecting a voice did not report a successful save.");
         string prefFile = PreferenceFile();
         if (ReadSpeaker(prefFile) != firstChoice) throw new InvalidOperationException("Persisted voice identity differs from the selected catalog entry.");
+        var recoveryBackups = Directory.GetFiles(Path.GetDirectoryName(prefFile)!, Path.GetFileName(prefFile) + ".corrupt-*.bak");
+        if (recoveryBackups.Length != 1 || File.ReadAllText(recoveryBackups[0]) != "{ deliberately malformed preferences")
+            throw new InvalidOperationException("Explicit recovery did not preserve the exact malformed preferences bytes.");
 
         using (var locked = new FileStream(prefFile, FileMode.Open, FileAccess.Read, FileShare.None))
         {
