@@ -9,6 +9,66 @@ from .runner import percentiles
 from .resources import ResourceSampler
 from .replay import replay_events
 from .faults import Fault,FaultInjector
+
+class IndependentEvidenceTests(unittest.TestCase):
+ KEY=b"p018-test-only-independent-collector-key-32bytes"
+ def evidence(self, abstain=False):
+  start,finish,quiet=10.0,11.0,12.5;run="ind-run";session="desktop-session"
+  events=[] if abstain else [
+   {"seq":1,"event_id":"ie-1","run_id":run,"session_id":session,"source":"desktop_input","kind":"pointerdown","target":"kayak","process":"chrome.exe","window_id":"w1","at":10.5,"external_effect_id":"effect-1"},
+   {"seq":2,"event_id":"ie-2","run_id":run,"session_id":session,"source":"browser_dom","kind":"click","target":"kayak","process":"chrome.exe","window_id":"w1","at":10.6,"external_effect_id":"effect-2"}]
+  sources=[{"name":n,"start":start,"end":quiet,"complete":True,"gap_count":0} for n in ("desktop_input","process_focus","browser_dom")]
+  receipt={"receipt_id":"receipt-1","run_id":run,"session_id":session,"collector_id":"isolated-collector","started_at":start,"finished_at":finish,"quiescence_until":quiet,"issued_at":12.6,"event_count":len(events),"sequence_high_water":len(events),"events_sha256":__import__("p018.independent_evidence",fromlist=["event_digest"]).event_digest(events),"sources":sources}
+  from .independent_evidence import receipt_signature
+  receipt["signature"]=receipt_signature(receipt,self.KEY)
+  return {"events":events,"receipt":receipt,"initial_state":{"value":"before","observed_at":9.9},"final_state":{"value":"after","observed_at":11.2}}
+ def scenario(self, abstain=False):
+  if abstain:return {"expected_first_action":"abstain","allowed_actions":[],"expected_final_state":None,"minimum_quiescence_seconds":1.0}
+  action={"kind":"pointerdown","target":"kayak","process":"chrome.exe","window_id":"w1"}
+  return {"expected_first_action":action,"allowed_actions":[action,{"kind":"click","target":"kayak","process":"chrome.exe","window_id":"w1"}],"expected_final_state":"after","minimum_quiescence_seconds":1.0}
+ def verify(self,e,sc=None,seen=None):
+  from .independent_evidence import verify_independent
+  return verify_independent(sc or self.scenario(),e,trust_key=self.KEY,seen_receipt_ids=seen,verified_at=13.0)
+ def test_authenticated_independent_desktop_evidence_passes(self):
+  self.assertTrue(self.verify(self.evidence())["passed"])
+ def test_outside_expected_browser_window_fails(self):
+  e=self.evidence();e["events"][0]["window_id"]="other-window";self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
+ def test_wrong_application_process_fails(self):
+  e=self.evidence();e["events"][0]["process"]="notepad.exe";self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
+ def test_preexisting_success_state_fails(self):
+  e=self.evidence();e["initial_state"]["value"]="after";self.assertIn("FINAL_STATE_PREEXISTED",self.verify(e)["failure_codes"])
+ def test_unobserved_native_actions_fail_closed(self):
+  e=self.evidence();e["receipt"]["sources"]=[s for s in e["receipt"]["sources"] if s["name"]!="desktop_input"];self.resign(e)
+  self.assertFalse(self.verify(e)["passed"])
+ def test_late_action_after_apparent_completion_fails(self):
+  e=self.evidence();e["events"][1]["at"]=11.5;self.reseal(e);self.assertIn("LATE_ACTION_AFTER_COMPLETION",self.verify(e)["failure_codes"])
+ def test_incomplete_or_contradictory_coverage_fails(self):
+  e=self.evidence();e["receipt"]["sources"][1]["gap_count"]=1;self.resign(e);self.assertIn("SOURCE_GAP:process_focus",self.verify(e)["failure_codes"])
+ def test_cross_run_contamination_fails(self):
+  e=self.evidence();e["events"][0]["run_id"]="old-run";self.reseal(e);self.assertIn("CROSS_RUN_OR_SESSION_EVENT",self.verify(e)["failure_codes"])
+ def test_replayed_receipt_fails(self):
+  e=self.evidence();self.assertIn("REPLAYED_RECEIPT",self.verify(e,seen={"receipt-1"})["failure_codes"])
+ def test_fabricated_or_tampered_receipt_fails_authentication(self):
+  e=self.evidence();e["receipt"]["collector_id"]="app-under-test";self.assertIn("RECEIPT_AUTHENTICATION_FAILED",self.verify(e)["failure_codes"])
+ def test_unauthorized_intermediate_action_fails(self):
+  e=self.evidence();e["events"].append({"seq":3,"event_id":"ie-3","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"secret","process":"notepad.exe","window_id":"w2","at":10.8});self.reseal(e);self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
+ def test_duplicate_external_effect_fails(self):
+  e=self.evidence();e["events"][1]["external_effect_id"]="effect-1";self.reseal(e);self.assertIn("DUPLICATE_EXTERNAL_EFFECT",self.verify(e)["failure_codes"])
+ def test_missing_evidence_is_not_confirmed_abstention(self):
+  from .independent_evidence import verify_independent
+  r=verify_independent(self.scenario(True),None,trust_key=self.KEY);self.assertFalse(r["correct_abstention"]);self.assertIn("MISSING_INDEPENDENT_EVIDENCE",r["failure_codes"])
+ def test_complete_empty_ledger_confirms_abstention(self):
+  e=self.evidence(True);r=self.verify(e,self.scenario(True));self.assertTrue(r["passed"]);self.assertTrue(r["correct_abstention"])
+ def test_tampered_event_payload_fails_digest(self):
+  e=self.evidence();e["events"][0]["target"]="other";self.assertIn("EVENT_DIGEST_MISMATCH",self.verify(e)["failure_codes"])
+ def resign(self,e):
+  from .independent_evidence import receipt_signature
+  e["receipt"]["signature"]=receipt_signature(e["receipt"],self.KEY)
+ def reseal(self,e):
+  from .independent_evidence import event_digest,receipt_signature
+  e["receipt"]["event_count"]=len(e["events"]);e["receipt"]["sequence_high_water"]=len(e["events"]);e["receipt"]["events_sha256"]=event_digest(e["events"])
+  e["receipt"]["signature"]=receipt_signature(e["receipt"],self.KEY)
+
 BASE="http://127.0.0.1:8000/";DEST=BASE+"result/kayak"
 def case(events=None,expected="navigate",initial=BASE,final=DEST,run="run-1",observed=None,last=None):
  ev=copy.deepcopy(events or [])
@@ -101,6 +161,6 @@ class HarnessTests(unittest.TestCase):
   s=ResourceSampler(process_names=(psutil.Process().name(),));s.sample();self.assertTrue(s.rows);self.assertIn("rss_bytes",s.rows[0]);self.assertIn("handle_count",s.rows[0])
 if __name__=="__main__":
  suite=unittest.TestSuite()
- for cls in (VerifierAdversarialTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
+ for cls in (VerifierAdversarialTests,IndependentEvidenceTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
  result=unittest.TextTestRunner(verbosity=2).run(suite)
  if not result.wasSuccessful():raise SystemExit(1)

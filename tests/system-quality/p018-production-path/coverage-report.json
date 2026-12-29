@@ -720,11 +720,30 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 40
+    "total_selftest_tests": 55,
+    "independent_evidence_contract_tests": 15
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
     "production_path_unexecuted_is_not_pass": true,
     "simulated_workflows_are_not_native_windows_app_tests": true
+  },
+  "independent_evidence_contract": {
+    "classification": "COMPONENT_EXECUTABLE",
+    "execution_status": "CI_COMPONENT_TESTED",
+    "native_desktop_collector": "NOT_IMPLEMENTED",
+    "production_path_verified": 0,
+    "required_sources": [
+      "desktop_input",
+      "process_focus",
+      "browser_dom"
+    ],
+    "authentication": "HMAC-SHA256 with collector key external to application under test",
+    "limitations": [
+      "Completeness depends on an independently operated collector and its signed source coverage attestation.",
+      "No native ETW/UIA/Win32 desktop collector is wired into the production runner yet.",
+      "HMAC authenticates possession of the trust key; it does not protect against a compromised collector or key theft.",
+      "Browser event ledger alone is insufficient to claim whole-desktop completeness."
+    ]
   }
 }

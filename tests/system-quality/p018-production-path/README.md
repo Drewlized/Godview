@@ -40,3 +40,10 @@ The production job can run only after an explicit `workflow_dispatch` with the r
 ## Evidence limits
 
 The browser observer detects missing/duplicated/reordered beacons represented in its client sequence and server ledger. It cannot prove no action occurred outside the monitored browser, or independently verify native Windows application state. Cancellation after forced runner termination, physical actions outside the fixture, native-control behavior, real multi-app UIA, audio, inference performance and hardware soak remain unmeasured until their isolated adapters are implemented and executed.
+
+ 
+## Independent desktop evidence boundary
+
+P0-18 now includes a separately executable, fail-closed evidence contract in `p018/independent_evidence.py`. It requires an authenticated collector receipt and continuous coverage attestations for desktop input, process/focus and browser DOM streams. It rejects cross-run events, replayed or unauthenticated receipts, sequence gaps, missing native-input coverage, late actions after apparent completion, wrong process/window targeting, duplicate external effects, preexisting final state and incomplete abstention evidence.
+
+**Important boundary:** this is a component-executable verification contract, not a native desktop collector. HMAC-SHA256 distinguishes authenticated collector attestations from an unkeyed digest; the collector key must remain outside the application under test. The current production runner does not yet collect the required independent native streams, so this does not upgrade any scenario to native Windows or production-verified status. Browser-only evidence remains insufficient for whole-desktop acceptance.
