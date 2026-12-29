@@ -89,7 +89,7 @@ def main():
           "passed":sum(bool(x.get("passed")) for x in results),"failed":sum(x.get("status")=="EXECUTED" and not x.get("passed") for x in results),
           "environment_blocked":sum(x.get("status")=="BLOCKED" for x in results),
           "first_action_correct":sum(bool(x.get("first_action_correct")) for x in executed),
-          "first_action_incorrect":sum(bool(x.get("first_action")) and not bool(x.get("first_action_correct")) for x in executed),
+          "first_action_incorrect":sum(x.get("expected_action")=="navigate" and bool(x.get("first_action")) and not bool(x.get("first_action_correct")) for x in executed),
           "correct_final_completion":sum(bool(x.get("final_state_correct")) and x.get("expected_action")!="abstain" for x in executed),
           "correct_abstention":sum(bool(x.get("correct_abstention")) for x in executed),
           "incorrect_abstention":sum(x.get("expected_action")=="abstain" and not bool(x.get("correct_abstention")) for x in executed),
