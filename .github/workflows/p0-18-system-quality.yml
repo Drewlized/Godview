@@ -56,12 +56,29 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Publish Windows x64 Release
+        id: publish
         shell: pwsh
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/p018-program
-      - name: Existing isolated offline suite
+      - name: Existing isolated offline suite with synthetic Paint catalog entry
         shell: pwsh
-        run: pwsh -NoProfile -File tests/Offline.ps1
+        run: |
+          # Match the established P0-11/P0-16 runner-only fixture pattern.
+          # Shared source and tests are never edited; only a throwaway stage is patched.
+          $stage = Join-Path $env:RUNNER_TEMP ('p018-offline-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path "$stage/src","$stage/tests" | Out-Null
+          Get-ChildItem src -File | Copy-Item -Destination "$stage/src"
+          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$stage/tests"
+          $apps = Join-Path $stage 'src/Apps.cs'
+          $code = Get-Content -Raw -LiteralPath $apps
+          $needle = 'new(() => Task.Run(Discover));'
+          if (!$code.Contains($needle)) { throw 'Synthetic Paint fixture seam changed; inspect Apps.cs before updating this isolated test.' }
+          $code = $code.Replace($needle,'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));')
+          Set-Content -LiteralPath $apps -Value $code -Encoding utf8
+          Write-Host 'Synthetic Paint catalog entry added only to runner-temp source copy.'
+          pwsh -NoProfile -File (Join-Path $stage 'tests/Offline.ps1')
+          if ($LASTEXITCODE) { throw 'Isolated offline suite failed' }
       - uses: actions/upload-artifact@v4
+        if: always() && steps.publish.outcome == 'success'
         with:
           name: p018-windows-release
           path: artifacts/p018-program/
