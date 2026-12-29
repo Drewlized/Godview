@@ -117,6 +117,11 @@ internal sealed class OrchestrationJournal : IDisposable
                 terminalTask.Phase.StartsWith("task-", StringComparison.Ordinal) ||
                 IsTerminalLifecycleState(LatestTaskLifecycleStateUnsafe(taskId)))
                 return false;
+            // The journal itself serializes potentially effectful attempts per task;
+            // callers cannot bypass the orchestrator's task-wide unresolved fence.
+            if (latest.Values.Any(entry => entry.TaskId == taskId &&
+                entry.Phase is "intent" or "uncertain"))
+                return false;
             if (latest.TryGetValue(idempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId ||
                  prior.PlanVersion >= planVersion || prior.SpecSha256 != specSha256))
