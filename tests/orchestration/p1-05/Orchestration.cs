@@ -116,17 +116,21 @@ Check(!(bool)Call(takeover, "Resume"), "blocked action cannot resume without rec
 var refs = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(T("OrchestrationReference")))!;
 refs.Add(New("OrchestrationReference", "left", "First card", "Browser", 1L, false, false));
 refs.Add(New("OrchestrationReference", "right", "Second card", "Browser", 2L, false, false));
-var ambiguous = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null);
+var ambiguous = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 1000L);
 Check((bool)Prop(ambiguous, "Ambiguous")!,
     "that one is held when multiple unselected candidates exist");
-var other = Static("ContextualReferenceResolver", "Resolve", "the other one", refs, "left");
+var other = Static("ContextualReferenceResolver", "Resolve", "the other one", refs, "left", 1000L);
 Check((bool)Prop(other, "Resolved")! &&
       (string?)Prop(other, "ReferenceId") == "right",
     "the other one resolves only the unique alternative");
 refs[0] = New("OrchestrationReference", "left", "First card", "Browser", 1L, true, false);
-var selected = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null);
+var selected = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 1000L);
 Check((string?)Prop(selected, "ReferenceId") == "left",
     "that one follows a uniquely focused grounded reference");
+var staleReference = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 10000L, 3000L);
+Check(!(bool)Prop(staleReference, "Resolved")! && !(bool)Prop(staleReference, "Ambiguous")!,
+    "expired references are not reused");
+
 
 var directive = Static("ConversationDirective", "Parse", "Stop.");
 Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "stop directive is recognized");
