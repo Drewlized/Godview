@@ -29,7 +29,7 @@ python -m p018.replay --events artifacts/p018-evidence/smoke-card.events.jsonl -
 
 The runner uses UIA ValuePattern on Input and InvokePattern on Talk/Send to call Godview's actual TalkClick/Run path. It refuses mini mode and unready controls. Before scenarios, it performs a bounded read-only inference/grounding probe against the synthetic gallery and requires the expected heading, an updated answer, unchanged URL, and zero actions. The readiness environment variable and model directory are operator preflight signals, not proof of inference usability.
 
-Each scenario receives a unique run nonce. The fixture records run/session identity, event IDs, contiguous client sequence, monotonic client timestamps, server receipt time, observer-side event count, initial URL and execution window. A pass requires complete audit evidence, exact same-origin destination, a non-preexisting final state, one intended pointer action and no unauthorized intermediate action. Missing observation is not abstention. Replay requires both the event ledger and its audit JSON.
+Each scenario receives a unique run nonce. The fixture records run/session identity, event IDs, contiguous client sequence, monotonic client timestamps, server receipt time, observer-side event count, initial URL and execution window. A pass requires complete audit evidence, exact same-origin destination, a non-preexisting final state, one intended input action (a standalone accessibility click or a matching adjacent pointerdown/click pair) and no unauthorized intermediate action. Missing observation is not abstention. Replay requires both the event ledger and its audit JSON.
 
 ## Telemetry and isolation
 
