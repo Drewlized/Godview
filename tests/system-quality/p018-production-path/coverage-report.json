@@ -976,5 +976,44 @@
     },
     "file": "application-defect-scenarios.json",
     "count": 12
+  },
+  "cross_worker_integration": {
+    "classification": "PINNED_COMPONENT_REGRESSIONS_NOT_PRODUCTION_INTEGRATION",
+    "pins": {
+      "W01": {
+        "sha": "84dee65931f63ec432e0db77d1f53c1aa53d23dd",
+        "run": 52532208220,
+        "status": "passed"
+      },
+      "W02": {
+        "sha": "d7be837c29359fbe515ead8a1edf0d34d0dc5277",
+        "run": 52532041493,
+        "status": "in_progress"
+      },
+      "W03": {
+        "sha": "2a412015eb9b0d045b02f7358d2a780e55a22148",
+        "run": 52533065109,
+        "status": "failed_272_of_275_deterministic_checks"
+      },
+      "W05": {
+        "sha": "1835cb26591606c897b4d7122aebabe821396a46",
+        "run": 52530484720,
+        "status": "passed"
+      },
+      "W06": {
+        "sha": "f47d4e24c78b75fb3a227bf336aba325c507afb3",
+        "run": 52531972387,
+        "status": "passed"
+      },
+      "DIAZEL": {
+        "sha": "eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64",
+        "run": 52532470158,
+        "status": "failed_mandatory_safety_gate"
+      }
+    },
+    "JUAMORROA": {
+      "status": "NO_EXACT_REVISION_OR_PR_IDENTIFIED",
+      "search": "Repository PR/issue search for JUAMORROA returned no results; cross-review remains unverified."
+    }
   }
 }
