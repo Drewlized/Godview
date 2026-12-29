@@ -84,19 +84,35 @@ public static partial class Desktop
     }
     // Chrome can expose only the link's aria-label and omit the visible caption.
     // Read each bounded card at native resolution, never treating OCR as a click location.
-    // Request-local cache: exact lossless crop bytes, never a cached click decision.
+    // Request-local cache: exact ARGB crop bytes, never a cached click decision.
     internal sealed class DurationOcrCache {
         const int Limit=4*1024*1024;
-        readonly System.Collections.Generic.List<(byte[] Pixels,string Caption)> entries=new();
+        readonly System.Collections.Generic.List<(int Width,int Height,byte[] Pixels,string Caption)> entries=new();
         int bytes;
         internal async Task<string> Read(Bitmap crop,CancellationToken ct,Func<Bitmap,CancellationToken,Task<string>> read){
             ct.ThrowIfCancellationRequested();
-            using var stream=new MemoryStream();
-            crop.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
-            var pixels=stream.ToArray();
+            // Only cache the known 32-bit ARGB crop format. Oversized or
+            // unsupported images still go through fresh OCR.
+            int width=crop.Width,height=crop.Height;
+            if(crop.PixelFormat!=System.Drawing.Imaging.PixelFormat.Format32bppArgb ||
+                (long)width*height*4>Limit){
+                var uncached=await read(crop,ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();return uncached;
+            }
+            int rowBytes=checked(width*4);
+            var pixels=new byte[checked(rowBytes*height)];
+            var locked=crop.LockBits(new Rectangle(0,0,width,height),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly,crop.PixelFormat);
+            try{
+                for(int y=0;y<height;y++){
+                    ct.ThrowIfCancellationRequested();
+                    System.Runtime.InteropServices.Marshal.Copy(
+                        IntPtr.Add(locked.Scan0,checked(y*locked.Stride)),pixels,y*rowBytes,rowBytes);
+                }
+            }finally{crop.UnlockBits(locked);}
             foreach(var entry in entries){
                 ct.ThrowIfCancellationRequested();
-                if(entry.Pixels.AsSpan().SequenceEqual(pixels))return entry.Caption;
+                if(entry.Width==width && entry.Height==height && entry.Pixels.AsSpan().SequenceEqual(pixels))return entry.Caption;
             }
             var caption=await read(crop,ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
@@ -104,7 +120,7 @@ public static partial class Desktop
                 while(entries.Count>=12 || bytes+pixels.Length>Limit){
                     bytes-=entries[0].Pixels.Length;entries.RemoveAt(0);
                 }
-                entries.Add((pixels,caption));bytes+=pixels.Length;
+                entries.Add((width,height,pixels,caption));bytes+=pixels.Length;
             }
             return caption;
         }
