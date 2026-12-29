@@ -720,7 +720,7 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 140,
+    "total_selftest_tests": 141,
     "independent_evidence_contract_tests": 73,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
@@ -736,7 +736,7 @@
     "last_executed_selftest_count": 132,
     "last_executed_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
     "last_executed_run": 278,
-    "last_execution_result": "132/132 passed in run #278 on exact SHA c472719eb2c00371597c6cf880f67f3a94550c92; 140-test suite including new causal-binding and persistence-close regressions is authored but not yet executed.",
+    "last_execution_result": "132/132 passed in run #278 at exact SHA c472719eb2c00371597c6cf880f67f3a94550c92. The 141-test suite (including nine subsequent causal, persistence and ETW timing regressions) is authored but pending execution.",
     "native_collector_source_contract_tests": 3,
     "performance_harness": {
       "stages": 12,
@@ -756,7 +756,7 @@
       "equivalent": false,
       "reason": "Executable, dependency, acceptance and workflow paths differ; fresh exact-head Windows/Chromium validation required."
     },
-    "pending_tests": 8
+    "pending_tests": 9
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
