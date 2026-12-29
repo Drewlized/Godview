@@ -210,6 +210,8 @@ internal sealed class ConversationGenerationGate
 {
     readonly object gate = new();
     long generation;
+    long latestSegmentRevision;
+    string? latestInstructionId;
     string? activeStream;
 
     internal long Begin(string streamId)
@@ -219,6 +221,8 @@ internal sealed class ConversationGenerationGate
         lock (gate)
         {
             activeStream = streamId;
+            latestSegmentRevision = 0;
+            latestInstructionId = null;
             return ++generation;
         }
     }
@@ -229,6 +233,8 @@ internal sealed class ConversationGenerationGate
         {
             if (activeStream != streamId || generation != expectedGeneration) return false;
             activeStream = null;
+            latestSegmentRevision = 0;
+            latestInstructionId = null;
             generation++;
             return true;
         }
@@ -251,9 +257,21 @@ internal sealed class ConversationGenerationGate
                 !string.IsNullOrWhiteSpace(envelope.Text) && envelope.Text.Length <= 4000;
     }
 
-    bool IsCurrent(ConversationInstructionEnvelope envelope) =>
-        envelope != null && envelope.Generation == generation &&
-        StringComparer.Ordinal.Equals(envelope.StreamId, activeStream) &&
-        envelope.SegmentRevision > 0 && !string.IsNullOrWhiteSpace(envelope.InstructionId) &&
-        envelope.InstructionId.Length <= 128;
+    bool IsCurrent(ConversationInstructionEnvelope envelope)
+    {
+        if (envelope == null || envelope.Generation != generation ||
+            !StringComparer.Ordinal.Equals(envelope.StreamId, activeStream) ||
+            envelope.SegmentRevision < 1 || string.IsNullOrWhiteSpace(envelope.InstructionId) ||
+            envelope.InstructionId.Length > 128 || envelope.SegmentRevision < latestSegmentRevision)
+            return false;
+        if (envelope.SegmentRevision == latestSegmentRevision &&
+            latestInstructionId != null && !StringComparer.Ordinal.Equals(latestInstructionId, envelope.InstructionId))
+            return false;
+        if (envelope.SegmentRevision > latestSegmentRevision)
+        {
+            latestSegmentRevision = envelope.SegmentRevision;
+            latestInstructionId = envelope.InstructionId;
+        }
+        return true;
+    }
 }
