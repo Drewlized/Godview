@@ -464,6 +464,38 @@ internal sealed record OrchestrationAuthorizationStamp(
     }
 }
 
+internal sealed record OrchestrationDispatchGrant(
+    OrchestrationAttemptIdentity Attempt,
+    OrchestrationAuthorizationStamp AuthorizationStamp,
+    long PublishedAtUtcMilliseconds)
+{
+    internal bool IsValid => Attempt != null && Attempt.IsValid &&
+        AuthorizationStamp != null && PublishedAtUtcMilliseconds > 0;
+}
+
+/// <summary>
+/// Exact durable receipt for the pre-native possible-effect record. It echoes the
+/// immutable grant and identifies the flushed journal record; it is not proof that
+/// native entry or a visible effect occurred.
+/// </summary>
+internal sealed record OrchestrationPossibleEffectReceipt(
+    OrchestrationDispatchGrant Grant,
+    long JournalSequence,
+    string JournalRecordHash,
+    long RecordedAtUtcMilliseconds)
+{
+    internal bool IsValid => Grant != null && Grant.IsValid && JournalSequence > 0 &&
+        RecordedAtUtcMilliseconds > 0 && IsDigest(JournalRecordHash);
+
+    static bool IsDigest(string? value)
+    {
+        if (value == null || value.Length != 64) return false;
+        for (int i = 0; i < value.Length; i++)
+            if (!Uri.IsHexDigit(value[i])) return false;
+        return true;
+    }
+}
+
 internal interface IOrchestrationAuthorizationVerifier
 {
     bool Verify(OrchestrationAuthorizationStamp stamp);
