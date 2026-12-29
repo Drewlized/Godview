@@ -154,6 +154,10 @@ directive = Static("ConversationDirective", "Parse", "Don't stop");
 Check(directive.ToString()!.Contains("None", StringComparison.Ordinal), "negated stop phrase is not treated as cancellation");
 directive = Static("ConversationDirective", "Parse", "pausa");
 Check(directive.ToString()!.Contains("Pause", StringComparison.Ordinal), "Spanish pause directive is recognized");
+directive = Static("ConversationDirective", "Parse", "arrête");
+Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "French stop directive is recognized");
+directive = Static("ConversationDirective", "Parse", "en fait fais plutôt: résume la page");
+Check(directive.ToString()!.Contains("ReplaceInstruction", StringComparison.Ordinal), "French correction directive is recognized");
 
 var bounded = NewTask("Bounded history", 8);
 for (int i = 0; i < 12; i++) Call(bounded, "Revise", "Revision " + i);
