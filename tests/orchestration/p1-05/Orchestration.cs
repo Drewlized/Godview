@@ -663,9 +663,14 @@ try
         "fresh application inspection confirms the message was not sent") &&
         (bool)Call(resumedTask, "Resume"),
         "explicit independent not-executed reconciliation is required before resuming");
-    object?[] retriedStart = ["send", 1L, null];
+    Check((long)Prop(resumedTask, "PlanVersion")! == 2L,
+        "successful not-executed reconciliation advances the restored plan version");
+    object?[] staleRetriedStart = ["send", 1L, null];
+    Check(!(bool)Call(resumedTask, "TryStart", staleRetriedStart),
+        "pre-reconciliation plan version cannot dispatch the retried action");
+    object?[] retriedStart = ["send", 2L, null];
     Check((bool)Call(resumedTask, "TryStart", retriedStart),
-        "same idempotency key can be retried only after restart reconciliation");
+        "same idempotency key can be retried only after restart reconciliation in the new plan version");
     Call(reopenedRunningJournal, "Dispose");
 
     string cancelledSnapshotJournalPath = snapshotPath + ".cancelled-journal";
