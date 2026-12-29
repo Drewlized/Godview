@@ -263,6 +263,12 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_effect_observation_requires_instance_identity(self):
   e=self.evidence();del e["events"][1]["effect_instance_id"];self.reseal(e)
   self.assertIn("MISSING_OR_INVALID_EFFECT_INSTANCE_ID",self.verify(e)["failure_codes"])
+ def test_simultaneous_identical_effects_are_not_collapsed(self):
+  e=self.evidence();second=copy.deepcopy(e["events"][1])
+  second.update({"seq":5,"event_id":"ie-5","external_effect_id":"effect-2","effect_instance_id":"navigation-instance-2","at":10.6})
+  e["events"].append(second);self.reseal(e)
+  codes=self.verify(e)["failure_codes"]
+  self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_external_effects",codes)
  def test_duplicate_dispatch_without_second_effect_fails(self):
   e=self.evidence()
   e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-2","action_id":"action-1","at":10.9})
