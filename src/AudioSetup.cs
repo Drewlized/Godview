@@ -11,6 +11,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -168,7 +169,139 @@ public sealed class AudioSetup : Window
         var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex)); b.Freeze();return b;
     }
     static readonly Brush ink=Paint("080D15"), white=Paint("F1F7FF"), cyan=Paint("78E6F5"), dim=Paint("A4B8CD"),
-        amber=Paint("FFBD75"), line=Paint("293E52"), gunmetal=Paint("111D2B"), hover=Paint("1B3348");
+        amber=Paint("FFBD75"), line=Paint("293E52"), gunmetal=Paint("111D2B"), hover=Paint("1B3348"),
+        menuHover=Paint("25475D"), menuSelected=Paint("1C394D");
+
+    static Binding Templated(string path)=>new(path){RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)};
+
+    // Native WPF ComboBox popups inherit the system light theme even inside this
+    // transparent dark settings window. Give both selectors an explicit template
+    // so the closed control and every popup state use the same readable palette.
+    static void StyleDropdown(ComboBox combo)
+    {
+        combo.Background=gunmetal;
+        combo.Foreground=white;
+        combo.BorderBrush=line;
+        combo.BorderThickness=new Thickness(1);
+        combo.Padding=new Thickness(11,0,34,0);
+        combo.Focusable=true;
+        combo.IsTabStop=true;
+        combo.Template=DropdownTemplate();
+
+        var itemBorder=new FrameworkElementFactory(typeof(Border),"surface");
+        itemBorder.SetValue(Border.BackgroundProperty,Brushes.Transparent);
+        itemBorder.SetValue(Border.BorderBrushProperty,Brushes.Transparent);
+        itemBorder.SetValue(Border.BorderThicknessProperty,new Thickness(1));
+        itemBorder.SetValue(Border.CornerRadiusProperty,new CornerRadius(6));
+        itemBorder.SetValue(Border.PaddingProperty,new Thickness(9,7,9,7));
+        var content=new FrameworkElementFactory(typeof(ContentPresenter));
+        content.SetValue(ContentPresenter.ContentProperty,new TemplateBindingExtension(ContentControl.ContentProperty));
+        content.SetValue(ContentPresenter.ContentTemplateProperty,new TemplateBindingExtension(ContentControl.ContentTemplateProperty));
+        content.SetValue(ContentPresenter.ContentTemplateSelectorProperty,new TemplateBindingExtension(ContentControl.ContentTemplateSelectorProperty));
+        content.SetValue(ContentPresenter.ContentStringFormatProperty,new TemplateBindingExtension(ContentControl.ContentStringFormatProperty));
+        content.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);
+        content.SetValue(ContentPresenter.RecognizesAccessKeyProperty,true);
+        itemBorder.AppendChild(content);
+        var itemTemplate=new ControlTemplate(typeof(ComboBoxItem)){VisualTree=itemBorder};
+        var selected=new Trigger{Property=ComboBoxItem.IsSelectedProperty,Value=true};
+        selected.Setters.Add(new Setter(Border.BackgroundProperty,menuSelected,"surface"));
+        selected.Setters.Add(new Setter(Border.BorderBrushProperty,line,"surface"));
+        itemTemplate.Triggers.Add(selected);
+        var highlighted=new Trigger{Property=ComboBoxItem.IsHighlightedProperty,Value=true};
+        highlighted.Setters.Add(new Setter(Border.BackgroundProperty,menuHover,"surface"));
+        highlighted.Setters.Add(new Setter(Border.BorderBrushProperty,menuHover,"surface"));
+        itemTemplate.Triggers.Add(highlighted);
+        var focused=new Trigger{Property=UIElement.IsKeyboardFocusedProperty,Value=true};
+        focused.Setters.Add(new Setter(Border.BorderBrushProperty,cyan,"surface"));
+        itemTemplate.Triggers.Add(focused);
+        var disabled=new Trigger{Property=UIElement.IsEnabledProperty,Value=false};
+        disabled.Setters.Add(new Setter(Control.ForegroundProperty,dim));
+        disabled.Setters.Add(new Setter(UIElement.OpacityProperty,.62));
+        itemTemplate.Triggers.Add(disabled);
+
+        var itemStyle=new Style(typeof(ComboBoxItem));
+        itemStyle.Setters.Add(new Setter(Control.ForegroundProperty,white));
+        itemStyle.Setters.Add(new Setter(Control.BackgroundProperty,Brushes.Transparent));
+        itemStyle.Setters.Add(new Setter(Control.TemplateProperty,itemTemplate));
+        combo.ItemContainerStyle=itemStyle;
+    }
+
+    static ControlTemplate DropdownTemplate()
+    {
+        var root=new FrameworkElementFactory(typeof(Grid));
+        var frame=new FrameworkElementFactory(typeof(Border),"surface");
+        frame.SetValue(Border.BackgroundProperty,gunmetal);
+        frame.SetValue(Border.BorderBrushProperty,line);
+        frame.SetValue(Border.BorderThicknessProperty,new Thickness(1));
+        frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));
+        root.AppendChild(frame);
+
+        var content=new FrameworkElementFactory(typeof(ContentPresenter));
+        content.SetValue(ContentPresenter.ContentSourceProperty,"SelectionBoxItem");
+        content.SetValue(ContentPresenter.MarginProperty,new Thickness(11,0,34,0));
+        content.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);
+        content.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Left);
+        content.SetValue(ContentPresenter.IsHitTestVisibleProperty,false);
+        content.SetValue(ContentPresenter.RecognizesAccessKeyProperty,true);
+        root.AppendChild(content);
+
+        var toggle=new FrameworkElementFactory(typeof(ToggleButton));
+        toggle.SetValue(ToggleButton.FocusableProperty,false);
+        toggle.SetBinding(ToggleButton.IsCheckedProperty,new Binding("IsDropDownOpen"){
+            RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent),Mode=BindingMode.TwoWay});
+        toggle.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Stretch);
+        toggle.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Stretch);
+        var toggleGrid=new FrameworkElementFactory(typeof(Grid));
+        toggleGrid.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
+        var arrow=new FrameworkElementFactory(typeof(TextBlock));
+        arrow.SetValue(TextBlock.TextProperty,"⌄");
+        arrow.SetValue(TextBlock.FontSizeProperty,17d);
+        arrow.SetValue(TextBlock.ForegroundProperty,cyan);
+        arrow.SetValue(TextBlock.HorizontalAlignmentProperty,HorizontalAlignment.Right);
+        arrow.SetValue(TextBlock.VerticalAlignmentProperty,VerticalAlignment.Center);
+        arrow.SetValue(FrameworkElement.MarginProperty,new Thickness(0,-2,10,0));
+        arrow.SetValue(UIElement.IsHitTestVisibleProperty,false);
+        toggleGrid.AppendChild(arrow);
+        toggle.SetValue(Control.TemplateProperty,new ControlTemplate(typeof(ToggleButton)){VisualTree=toggleGrid});
+        root.AppendChild(toggle);
+
+        var popup=new FrameworkElementFactory(typeof(Popup),"PART_Popup");
+        popup.SetValue(Popup.AllowsTransparencyProperty,true);
+        popup.SetValue(Popup.FocusableProperty,false);
+        popup.SetValue(Popup.PlacementProperty,PlacementMode.Bottom);
+        popup.SetValue(Popup.PopupAnimationProperty,PopupAnimation.Fade);
+        popup.SetValue(Popup.StaysOpenProperty,false);
+        popup.SetBinding(Popup.PlacementTargetProperty,new Binding{
+            RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)});
+        popup.SetBinding(Popup.IsOpenProperty,new Binding("IsDropDownOpen"){
+            RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent),Mode=BindingMode.TwoWay});
+        var shell=new FrameworkElementFactory(typeof(Border));
+        shell.SetValue(Border.BackgroundProperty,gunmetal);
+        shell.SetValue(Border.BorderBrushProperty,line);
+        shell.SetValue(Border.BorderThicknessProperty,new Thickness(1));
+        shell.SetValue(Border.CornerRadiusProperty,new CornerRadius(9));
+        shell.SetValue(Border.PaddingProperty,new Thickness(4));
+        shell.SetBinding(FrameworkElement.WidthProperty,Templated("ActualWidth"));
+        var scroll=new FrameworkElementFactory(typeof(ScrollViewer));
+        scroll.SetValue(ScrollViewer.BackgroundProperty,gunmetal);
+        scroll.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty,ScrollBarVisibility.Auto);
+        scroll.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty,ScrollBarVisibility.Disabled);
+        scroll.SetValue(ScrollViewer.CanContentScrollProperty,true);
+        scroll.SetBinding(ScrollViewer.MaxHeightProperty,Templated("MaxDropDownHeight"));
+        scroll.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter)));
+        shell.AppendChild(scroll);
+        popup.AppendChild(shell);
+        root.AppendChild(popup);
+
+        var template=new ControlTemplate(typeof(ComboBox)){VisualTree=root};
+        var focused=new Trigger{Property=UIElement.IsKeyboardFocusWithinProperty,Value=true};
+        focused.Setters.Add(new Setter(Border.BorderBrushProperty,cyan,"surface"));
+        template.Triggers.Add(focused);
+        var disabled=new Trigger{Property=UIElement.IsEnabledProperty,Value=false};
+        disabled.Setters.Add(new Setter(UIElement.OpacityProperty,.58));
+        template.Triggers.Add(disabled);
+        return template;
+    }
 
     static TextBlock Text(string text,double size=14,Brush? color=null,bool bold=false) =>new()
     {
@@ -222,7 +355,7 @@ public sealed class AudioSetup : Window
             && ModelStatus("unknown","en")!=""&&ModelStatus("default","auto")=="";
     }
     readonly CheckBox cue=new(){Content="Play a soft sound when listening starts",Margin=new Thickness(0,10,0,5),Foreground=white};
-    readonly ComboBox recognizer=new(){Height=34,FontSize=12,Foreground=Brushes.Black,MaxDropDownHeight=435};
+    readonly ComboBox recognizer=new(){Height=36,FontSize=12,MaxDropDownHeight=315};
     readonly TextBlock modelHint=Text("",12,dim);
     string ChosenModel=>(recognizer.SelectedItem as ComboBoxItem)?.Tag as string??"default";
     void PopulateModels(string desired){
@@ -239,7 +372,7 @@ public sealed class AudioSetup : Window
         }
         if(recognizer.SelectedIndex<0){recognizer.SelectedIndex=0;modelHint.Text="Unavailable selection. Using Automatic · "+ModelStatus(desired,lang);}
     }
-    readonly ComboBox language=new(){Width=204,Height=30,FontSize=13,Foreground=Brushes.Black};
+    readonly ComboBox language=new(){Width=204,Height=36,FontSize=13,MaxDropDownHeight=270};
     readonly Button compare=Button("Test speech");
     readonly TextBlock comparison=Text("",13,dim);
     readonly List<string> results=new();
@@ -275,6 +408,8 @@ public sealed class AudioSetup : Window
     public AudioSetup(Voice voice)
     {
         this.voice=voice;
+        StyleDropdown(recognizer);
+        StyleDropdown(language);
         Title="Audio · Godview";
         AutomationProperties.SetName(this,"Audio · Godview");
         Width=424; SizeToContent=SizeToContent.Height; MaxHeight=SystemParameters.WorkArea.Height;
@@ -348,9 +483,14 @@ public sealed class AudioSetup : Window
         }
         language.SelectedIndex=Math.Max(0,Array.IndexOf(Voice.Languages,voice.Language));
         panel.Children.Add(Row(Text("Speech language",14,white,true),language,10));
+        AutomationProperties.SetName(language,"Speech language");
+        AutomationProperties.SetHelpText(language,"Choose the language used for local speech recognition.");
+        language.ToolTip="Language for speech recognition";
         panel.Children.Add(Text("Whisper · decoding and refinement",14,white,true));
         recognizer.Margin=new Thickness(0,6,0,4);
         AutomationProperties.SetName(recognizer,"Local Whisper model");
+        AutomationProperties.SetHelpText(recognizer,"Choose Automatic or an installed local Whisper model. Use the model status below to check availability.");
+        recognizer.ToolTip="Local speech recognition model";
         panel.Children.Add(recognizer);
         modelHint.TextWrapping=TextWrapping.Wrap;
         panel.Children.Add(modelHint);
@@ -420,6 +560,7 @@ public sealed class AudioSetup : Window
     internal static bool CheckRecognizerUi(Voice voice){
         var view=new AudioSetup(voice);
         try{
+            if(!DarkDropdownConfigured(view.language)||!DarkDropdownConfigured(view.recognizer))return false;
             foreach(string lang in new[]{"en","es","auto","yue"}){
                 view.language.SelectedIndex=Array.IndexOf(Voice.Languages,lang);
                 if(view.recognizer.Items.Count!=RecognitionIds.Length)return false;
@@ -432,6 +573,19 @@ public sealed class AudioSetup : Window
             view.PopulateModels("tiny.en");
             return view.ChosenModel=="default"&&view.modelHint.Text.Contains("Unavailable");
         }finally{view.Close();}
+    }
+
+    static bool DarkDropdownConfigured(ComboBox combo)
+    {
+        if(combo.Background!=gunmetal||combo.Foreground!=white||combo.BorderBrush!=line||combo.Template==null)return false;
+        var setters=combo.ItemContainerStyle?.Setters.OfType<Setter>().ToArray();
+        if(setters==null||combo.ItemContainerStyle?.TargetType!=typeof(ComboBoxItem)||combo.Height<34||combo.MaxDropDownHeight<200)return false;
+        var itemTemplate=setters.FirstOrDefault(x=>x.Property==Control.TemplateProperty)?.Value as ControlTemplate;
+        return itemTemplate!=null&&setters.Any(x=>x.Property==Control.ForegroundProperty&&Equals(x.Value,white))&&
+            itemTemplate.Triggers.OfType<Trigger>().Any(x=>x.Property==ComboBoxItem.IsSelectedProperty)&&
+            itemTemplate.Triggers.OfType<Trigger>().Any(x=>x.Property==ComboBoxItem.IsHighlightedProperty)&&
+            itemTemplate.Triggers.OfType<Trigger>().Any(x=>x.Property==UIElement.IsEnabledProperty)&&
+            combo.Template.Triggers.OfType<Trigger>().Any(x=>x.Property==UIElement.IsKeyboardFocusWithinProperty);
     }
 
     void ShowPicker(Button source,bool isInput)
