@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Printed duration regression</title>
+<style>body{font:18px system-ui;margin:40px}a{display:inline-block;margin:10px}canvas{display:block}</style>
+<!-- Serve on localhost in a disposable browser. Request "play the video that is 3 minutes 15 seconds".
+     Set a debugger breakpoint immediately before TaskCheckpoint in the visual card route.
+     Confirm printed is 0. Use a remote debugger to avoid changing focus. Allow the timer to fire while paused, then resume.
+     Stable should record Alpine lake. All other cases must leave the activation count at zero.
+     Repeat with 7:42 for the second card in stable and swap. Reload to reset. -->
+<h1>Printed duration regression</h1>
+<select id="mode">
+<option>stable</option><option>swap</option><option>duplicate</option><option>missing</option>
+</select>
+<button id="arm">Apply in 8 seconds</button>
+<span id="status">Ready</span>
+<p>
+<a href="/watch?v=lake0000001" aria-label="Alpine lake"><canvas width="340" height="190" aria-hidden="true"></canvas>Alpine lake</a>
+<a href="/watch?v=trail000001" aria-label="Forest trail"><canvas width="340" height="190" aria-hidden="true"></canvas>Forest trail</a>
+</p>
+<output>Activations 0</output>
+<script>
+const cards = [...document.querySelectorAll('a')];
+const times = {stable:['3:15','7:42'], swap:['7:42','3:15'], duplicate:['3:15','3:15'], missing:['5:20','7:42']};
+function draw(mode) {
+  cards.forEach((card,i) => {
+    const ctx = card.querySelector('canvas').getContext('2d');
+    ctx.fillStyle = i ? '#284938' : '#24476a';
+    ctx.fillRect(0,0,340,190);
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(times[mode][i],265,177);
+  });
+}
+draw('stable');
+let hits = 0;
+for (const card of cards) card.onclick = event => {
+  event.preventDefault();
+  document.querySelector('output').textContent = 'Activations ' + (++hits) + ' — ' + card.textContent;
+};
+document.querySelector('#arm').onclick = event => {
+  event.target.disabled = true;
+  const mode = document.querySelector('#mode').value;
+  const status = document.querySelector('#status');
+  status.textContent = 'Waiting';
+  setTimeout(() => { draw(mode); status.textContent = 'Applied'; },8000);
+};
+</script>
