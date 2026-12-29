@@ -28,3 +28,16 @@ jobs:
       - name: Release build
         shell: pwsh
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/p0-16-ci-program
+      - name: Full offline suite with an isolated synthetic Paint catalog entry
+        shell: pwsh
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP 'p016-offline'
+          New-Item -ItemType Directory -Path "$fixture/src","$fixture/tests" | Out-Null
+          Get-ChildItem src -File | Copy-Item -Destination "$fixture/src"
+          Copy-Item tests/*.ps1 "$fixture/tests"
+          $apps = "$fixture/src/Apps.cs"
+          $source = Get-Content $apps -Raw
+          $marker = 'var result = new List<App>();'
+          if (-not $source.Contains($marker)) { throw 'Check isolated catalog fixture location' }
+          $source.Replace($marker, $marker + ' result.Add(Known.First(a => a.Name == "Paint"));') | Set-Content $apps
+          pwsh -NoProfile -File "$fixture/tests/Offline.ps1"
