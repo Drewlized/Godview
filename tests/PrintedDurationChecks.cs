@@ -1976,62 +1976,95 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
     // Generated screen cards: evaluate accuracy independently from scheduling admission.
     // Half-resolution is preliminary only; every consequential candidate uses full-resolution verification.
     internal static async Task AllLaneStallReplay(Action<bool,string> check,Action<string> log){
-        var scope=new MonitorScope(1,MonitorMode.Multiple,["A","B","C"],["A","B","C"],"A");
-        var authority=new CaptureAuthority(scope,1);var budget=new FrameBudget(4096,0);
-        var timer=System.Diagnostics.Stopwatch.StartNew();
-        long Now()=>timer.ElapsedMilliseconds+1;
-        const long age=10000;
-        using(var a=new AuthorizedSource(authority,"A",1,1,budget,16,true,3))
-        using(var b=new AuthorizedSource(authority,"B",1,1,budget,16,true,3))
-        using(var c=new AuthorizedSource(authority,"C",1,1,budget,16,true,3))
-        using(var scheduler=new FairRecognitionScheduler(scope,3,2)){
-            using var consumer=new System.Threading.CancellationTokenSource();
-            var exitA=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var exitB=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            void Offer(AuthorizedSource s,long seq){
-                long tick=Now();
-                using var obs=s.Capture(seq,tick,(d,dst)=>{dst.Fill((byte)seq);return true;});
-                if(obs==null || !scheduler.Offer(obs,Now(),age))throw new InvalidOperationException("All-lane offer");
+        // Account independently for lazy frame pools and semantic snapshots.
+        // Neither is a count of native execution slots or measured physical RSS.
+        const long framePool=3*16,semantic=16+128,sourceBytes=framePool+semantic;
+        for(int round=0;round<3;round++){
+            var scope=new MonitorScope(1,MonitorMode.Multiple,["A","B","C"],["A","B","C"],"A");
+            var authority=new CaptureAuthority(scope,1);var budget=new FrameBudget(3*sourceBytes,0);
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            long Now()=>timer.ElapsedMilliseconds+1;
+            const long age=60000;
+            using(var a=new AuthorizedSource(authority,"A",1,1,budget,16,true,3))
+            using(var b=new AuthorizedSource(authority,"B",1,1,budget,16,true,3))
+            using(var c=new AuthorizedSource(authority,"C",1,1,budget,16,true,3))
+            using(var scheduler=new FairRecognitionScheduler(scope,3,2)){
+                using var consumer=new System.Threading.CancellationTokenSource();
+                var enterA=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var enterB=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var exitA=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var exitB=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                void Offer(AuthorizedSource source,long seq){
+                    long tick=Now();
+                    using var obs=source.Capture(seq,tick,(d,dst)=>{dst.Fill((byte)seq);return true;});
+                    if(obs==null || !scheduler.Offer(obs,Now(),age))throw new InvalidOperationException("All-lane offer");
+                }
+                Offer(a,1);Offer(b,1);
+                check(budget.Used.Cpu==2*sourceBytes,"Only captured A/B sources allocate pools");
+                var wa=scheduler.TryStart(Now(),age)??throw new InvalidOperationException("First lane");
+                var wb=scheduler.TryStart(Now(),age)??throw new InvalidOperationException("Second lane");
+                if(wa.Display!="A" || wb.Display!="B")throw new InvalidOperationException("Expected A/B lanes");
+                async Task<bool> Producer(FairRecognitionScheduler.Work work,TaskCompletionSource<bool> entered,Task<bool> gate,System.Threading.CancellationToken cancel){
+                    entered.TrySetResult(true);
+                    await gate; // Controlled provider ownership ends here, not at consumer cancellation.
+                    return scheduler.Complete(work,Now(),age,cancel);
+                }
+                var pa=Producer(wa,enterA,exitA.Task,consumer.Token);
+                var pb=Producer(wb,enterB,exitB.Task,default);
+                await Task.WhenAll(enterA.Task,enterB.Task);
+                double blockedMs=0,releaseMs=0;long queueAge=-1;int coalesced=0;
+                try{
+                    consumer.Cancel();
+                    bool callerCanceled=false;
+                    try{await pa.WaitAsync(consumer.Token);}catch(OperationCanceledException){callerCanceled=true;}
+                    check(callerCanceled && !pa.IsCompleted && !pb.IsCompleted && scheduler.Stats.Active==2,
+                        "All-lane consumer cancellation cannot release active producer ownership");
+                    check(budget.Used.Cpu==2*sourceBytes,"Cancellation retains both producer frame pools and snapshots");
+                    Offer(c,1);long saturated=budget.Used.Cpu;
+                    check(saturated==3*sourceBytes,"First pending C frame admits its own bounded pool and snapshot");
+                    for(int i=2;i<=20;i++){
+                        Offer(c,i);
+                        check(scheduler.TryStart(Now(),age)==null && scheduler.Stats.Active==2 &&
+                            scheduler.Stats.Pending==1 && budget.Used.Cpu==saturated && !pa.IsCompleted && !pb.IsCompleted,
+                            "Exhausted physical lanes fail closed rather than overcommit");
+                    }
+                    check(scheduler.Stats.Dropped==19,"Repeated saturation coalesces exactly 19 obsolete C observations");
+                    blockedMs=timer.Elapsed.TotalMilliseconds;
+                    a.Dispose();
+                    long afterRetire=budget.Used.Cpu;
+                    check(afterRetire==saturated-semantic && scheduler.Stats.Active==2 && !pa.IsCompleted &&
+                        scheduler.TryStart(Now(),age)==null,"Retirement releases only unused semantic snapshot; active frame pool and lane remain");
+                    var release=System.Diagnostics.Stopwatch.StartNew();
+                    exitA.TrySetResult(true);
+                    check(!await pa,"Canceled first producer completion rejected");
+                    releaseMs=release.Elapsed.TotalMilliseconds;
+                    check(budget.Used.Cpu==afterRetire-framePool && scheduler.Stats.Active==1,
+                        "Actual return releases exactly the retired frame pool and one execution lane");
+                    var wc=scheduler.TryStart(Now(),age)??throw new InvalidOperationException("C starved after actual lane recovery");
+                    queueAge=wc.QueueAge;coalesced=(int)scheduler.Stats.Dropped;
+                    check(wc.Display=="C" && wc.Sequence==20,"Latest C observation services after actual lane recovery");
+                    Offer(c,21);
+                    check(scheduler.TryStart(Now(),age)==null && scheduler.Stats.Active==2,
+                        "Newer C publication cannot free outstanding old C recognition");
+                    check(!scheduler.Complete(wc,Now(),age,default),"Old C producer result rejected after newer publication");
+                    var newest=scheduler.TryStart(Now(),age)??throw new InvalidOperationException("Newest C missing");
+                    check(newest.Display=="C" && newest.Sequence==21 && scheduler.Complete(newest,Now(),age,default),
+                        "Newest C observation accepted after obsolete producer returns");
+                    check(!pb.IsCompleted && scheduler.Stats.Active==1 && budget.Used.Cpu==2*sourceBytes,
+                        "Other stalled producer remains owned");
+                    b.AdvanceRecognitionConfiguration(2);
+                    exitB.TrySetResult(true);
+                    check(!await pb,"Uncanceled but obsolete recognition configuration rejects late B result");
+                    check(scheduler.Stats.Active==0 && scheduler.Stats.Pending==0 && scheduler.Stats.Accepted==1 && scheduler.Stats.Rejected==3,
+                        "All-lane recovery accounts for each accepted and obsolete completion");
+                    log($"ALL_LANE_STALL round={round} synthetic=true blocked_ms={blockedMs:F3} release_to_quiescence_ms={releaseMs:F3} recovered_queue_age_ms={queueAge} coalesced={coalesced} reserved_ab={2*sourceBytes} reserved_abc={saturated} after_retire={afterRetire} after_a_return={afterRetire-framePool} active={scheduler.Stats.Active} indefinite_stall_recovery_verified=false");
+                }finally{
+                    exitA.TrySetResult(true);exitB.TrySetResult(true);
+                    await pa;await pb;
+                }
             }
-            Offer(a,1);Offer(b,1);
-            var wa=scheduler.TryStart(Now(),age)??throw new InvalidOperationException("First lane");
-            var wb=scheduler.TryStart(Now(),age)??throw new InvalidOperationException("Second lane");
-            if(wa.Display!="A" || wb.Display!="B")throw new InvalidOperationException("Expected A/B lanes");
-            async Task<bool> Producer(FairRecognitionScheduler.Work work,Task<bool> gate){
-                await gate;return scheduler.Complete(work,Now(),age,consumer.Token);
-            }
-            var pa=Producer(wa,exitA.Task);var pb=Producer(wb,exitB.Task);
-            long before=budget.Used.Cpu;double blockedMs=0,releaseMs=0;long queueAge=-1;int coalesced=0;
-            try{
-                consumer.Cancel();
-                bool callerCanceled=false;
-                try{await pa.WaitAsync(consumer.Token);}catch(OperationCanceledException){callerCanceled=true;}
-                check(callerCanceled && !pa.IsCompleted && !pb.IsCompleted && scheduler.Stats.Active==2,
-                    "All-lane consumer cancellation cannot release active producer ownership");
-                for(int i=1;i<=20;i++)Offer(c,i);
-                await Task.Delay(25);
-                check(scheduler.TryStart(Now(),age)==null && scheduler.Stats.Pending==1 && budget.Used.Cpu==before,
-                    "Exhausted physical lanes fail closed rather than overcommit");
-                blockedMs=timer.Elapsed.TotalMilliseconds;
-                a.Dispose();check(budget.Used.Cpu==before,"Retired source remains charged with retained active reader");
-                var release=System.Diagnostics.Stopwatch.StartNew();
-                exitA.TrySetResult(true);
-                check(!await pa,"Canceled first producer completion rejected");
-                releaseMs=release.Elapsed.TotalMilliseconds;
-                check(budget.Used.Cpu<before && scheduler.Stats.Active==1,"Actual producer return frees only its retained ownership");
-                var wc=scheduler.TryStart(Now(),age)??throw new InvalidOperationException("C starved after actual lane recovery");
-                queueAge=wc.QueueAge;coalesced=(int)scheduler.Stats.Dropped;
-                check(wc.Display=="C" && wc.Sequence==20 && scheduler.Complete(wc,Now(),age,default),
-                    "Latest C observation services immediately after actual lane recovery");
-                check(!pb.IsCompleted && scheduler.Stats.Active==1,"Other stalled producer remains owned");
-            }finally{
-                exitA.TrySetResult(true);exitB.TrySetResult(true);
-                await pa;await pb;
-            }
-            check(scheduler.Stats.Active==0 && scheduler.Stats.Pending==0,"All-lane recovery ends with no active work");
-            log($"ALL_LANE_STALL synthetic=true blocked_ms={blockedMs:F3} release_to_quiescence_ms={releaseMs:F3} recovered_queue_age_ms={queueAge} coalesced={coalesced} reservation_before={before} active={scheduler.Stats.Active} indefinite_stall_recovery_verified=false");
+            check(budget.Used==(0L,0L),"All-lane logical resource reservations retired");
         }
-        check(budget.Used==(0L,0L),"All-lane logical resource reservations retired");
     }
     internal static async Task ExpandedOcrReplay(Action<string> log){
         var engine=Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
