@@ -95,3 +95,21 @@ Audio utterance ID, stream generation, monotonic start/end timestamps and cancel
 ## Allocation investigation
 
 CI 33 passed 600 OCR observations and concurrent/cancellation assertions. Static median ms none/PNG/pixels: 15.082/23.641/12.835; alternating frames: 14.801/23.345/15.132. CI 30 showed roughly 2.33 MB managed allocations per pixel-cache observation. Candidate 1822d9e compares locked rows using exact spans, allocates owned storage on miss only; 325b9fa retains legacy comparator for four-way benchmark. Acceptance: zero recognition regressions, lower hit allocations, no unacceptable miss/lock contention regression. Pending Windows verification. Coalescing remains separate: bound in-flight bytes/count, own immutable image lifetime, independent waiter cancellation, never hold metadata lock across OCR, reject failed/cancelled evidence, test all-waiter cancellation and exceptions before adoption.
+
+
+## Capture audit and synchronized context experiment
+
+Verified source paths (read-only inspection):
+- src/Operator.cs: Capture(h,native) creates 24bpp bitmap, PrintWindow(h,dc,2), visible-region CopyFromScreen fallback, optional resize, JPEG encode and Base64. Model path in src/Brain.cs constructs data:image/jpeg;base64 URL.
+- src/Panorama.cs: panels/spare bitmap dictionaries, frameGate, epoch, sampling guard, CopyFromScreen, disposal on invalidation. Investigate reuse before adding capture loop.
+- src/FullDisplays.cs: EncodeView, composed display sheet, Scan, per-display 32bpp bitmap; JPEG output.
+- src/SearchDisplays.cs: per-display 24bpp bitmap and CopyFromScreen.
+- src/ScreenText.cs: Base64 decode, Bitmap, Operator.Capture(h,true), timeout wrapper.
+- src/PanelReader.cs: Read, per-call OcrEngine creation, padded BGRA SoftwareBitmap, RecognizeAsync.
+- src/Desktop.cs: accessibility document and descendant enumeration.
+- src/VisualCards.cs: fresh observation, crop/scale, exact recognition cache, independent verification.
+These are inspected paths, not exhaustive caller or ownership graph. No shared edits. Candidate experiment: compare existing Panorama reuse against on-demand capture with identical synthetic window content; measure freshness, CPU, allocations, copy/encode times, and display topology recovery. Do not migrate without owner approval.
+
+Context prototype a5f3b4a: nine isolated assertions for monotonic time, stream/window/focus/movement/topology/revision generations. No native action authority. Pending CI. Extend with explicit utterance/observation IDs, current authoritative generation, cancellation, manual takeover and out-of-order publication tests.
+
+P0: retrieve four-way and concurrency results from CI 34–38; compare snapshot candidate ab2ef32 and 7f510cf. P1: measure transient retained bytes, lock timings and concurrent misses; implement bounded single-flight with immutable owned input and independent cancellation. P1: finish capture ownership audit and stage instrumentation. P2: adaptive perception prototype and held-out visual recognition. Physical mixed-DPI remains blocked.
