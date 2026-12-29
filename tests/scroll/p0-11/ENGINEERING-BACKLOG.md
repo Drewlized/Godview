@@ -346,3 +346,6 @@ W04's current independent evidence verifier binds external effect observations t
 
 
 - CI #64 (`52542636350`) caught one additional compile-scope issue in the baseline source copy: the new test helper referenced `AxisScrollable`, which is a private member of the production `Desktop` type and is not in scope in the harness. The fallback now reads the selected axis directly from the fresh `ScrollPattern.Current` value. This is test-only; CI #64's native job failed before any cache measurements and no runtime result is claimed.
+
+
+- CI #65 (`52543013217`) passed Windows Release, native UIA2 probe, offline fixture suite and Chromium, and all ordinary browser/WPF/authority/ledger tests passed. The candidate-only CacheRequest benchmark then failed in `shared-per-call` sample 0 (`depth=-1`, 13 UIA client API calls). Source comparison found the harness was incorrectly requiring each ancestor's `NativeWindowHandle` to equal the top-level HWND. Production `ScrollOwnerBatchedCore` uses the HWND only as a root-boundary stop condition; Chromium descendants may expose child HWNDs. The benchmark now mirrors that behavior and uses the same ordinary cached property defaults as production. No production behavior changed and no cache benchmark result is claimed from #65.

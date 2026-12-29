@@ -457,15 +457,14 @@ internal static class ScrollIntegration
             clientCalls=1;
             for(depth=0;node!=null&&depth<32;depth++)
             {
-                var off=node.GetCachedPropertyValue(AutomationElement.IsOffscreenProperty,true);
-                var enabled=node.GetCachedPropertyValue(AutomationElement.IsEnabledProperty,true);
-                var box=node.GetCachedPropertyValue(AutomationElement.BoundingRectangleProperty,true);
-                var hwnd=node.GetCachedPropertyValue(AutomationElement.NativeWindowHandleProperty,true);
+                var off=node.GetCachedPropertyValue(AutomationElement.IsOffscreenProperty);
+                var enabled=node.GetCachedPropertyValue(AutomationElement.IsEnabledProperty);
+                var box=node.GetCachedPropertyValue(AutomationElement.BoundingRectangleProperty);
+                var hwnd=node.GetCachedPropertyValue(AutomationElement.NativeWindowHandleProperty);
                 var pattern=node.GetCachedPropertyValue(AutomationElement.IsScrollPatternAvailableProperty,true);
                 var axis=node.GetCachedPropertyValue(axisProperty,true);
-                bool windowMatches=hwnd is int nativeHwnd&&(nativeHwnd==0||nativeHwnd==window.ToInt64());
                 if(off is bool isOffscreen&&enabled is bool isEnabled&&box is System.Windows.Rect bounds&&
-                    windowMatches&&!isOffscreen&&isEnabled&&bounds.Contains(point.X,point.Y))
+                    hwnd is int nativeHwnd&&!isOffscreen&&isEnabled&&bounds.Contains(point.X,point.Y))
                 {
                     // Match production ScrollOwnerBatchedCore semantics: a provider
                     // may return NotSupported for cached pattern/axis properties.
@@ -477,6 +476,9 @@ internal static class ScrollIntegration
                             (horizontal?((ScrollPattern)raw).Current.HorizontallyScrollable:((ScrollPattern)raw).Current.VerticallyScrollable);
                     if(supported)return true;
                 }
+                // The native HWND is a root boundary, not an equality predicate:
+                // Chromium descendants can legitimately expose child HWNDs.
+                if(hwnd is int rootHwnd&&rootHwnd==window.ToInt64())break;
                 node=TreeWalker.ControlViewWalker.GetParent(node,cache);
                 clientCalls++;
             }
