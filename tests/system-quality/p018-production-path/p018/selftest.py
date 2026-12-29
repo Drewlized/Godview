@@ -144,6 +144,9 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_invalid_quiescence_requirement_fails_without_exception(self):
   e=self.evidence();sc=self.scenario();sc["minimum_quiescence_seconds"]=float("nan")
   self.assertIn("INVALID_QUIESCENCE_REQUIREMENT",self.verify(e,sc)["failure_codes"])
+ def test_unhashable_acceptance_mode_fails_closed(self):
+  e=self.evidence();sc=self.scenario();sc["acceptance_contract"]["mode"]=[]
+  self.assertIn("INVALID_ACCEPTANCE_MODE",self.verify(e,sc)["failure_codes"])
  def test_unhashable_event_role_fails_closed(self):
   e=self.evidence();e["events"][0]["event_role"]=[]
   self.reseal(e);self.assertIn("INVALID_EVENT_ROLE",self.verify(e)["failure_codes"])
