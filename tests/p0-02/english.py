@@ -10,6 +10,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import unicodedata
 
 phrases = [
     "open youtube", "open facebook", "go back", "stop", "cancel",
@@ -103,6 +104,19 @@ def generate(root, control_suite=False):
     return cases
 
 
+COMMAND_WORDS = frozenset({"pause", "stop", "cancel", "mute", "close", "unmute", "play", "resume", "wait", "continue"})
+
+def tokens(text):
+    return re.findall(r"[^\W_]+", unicodedata.normalize("NFC", text).casefold())
+
+def semantic_proxy(reference, transcript):
+    # Exact bare-control proxy, not an external action oracle.
+    expected = " ".join(tokens(reference))
+    actual = " ".join(tokens(transcript))
+    if actual in COMMAND_WORDS:
+        return "correct" if actual == expected else "wrong"
+    return "rejected" if expected in COMMAND_WORDS else "no_bare_control"
+
 def score(cases, lines):
     results = {}
     lengths = {}
@@ -110,10 +124,10 @@ def score(cases, lines):
         name, ms, text = line.split("\t", 2)
         if name in results:
             raise ValueError(name)
-        words = re.findall("[a-z0-9]+", text.lower())
-        errors = distance(cases[name].split(), words)
+        words = tokens(text)
+        errors = distance(tokens(cases[name]), words)
         results[name] = (errors, int(ms))
-        lengths[name] = (len(cases[name].split()), len(words))
+        lengths[name] = (len(tokens(cases[name])), len(words))
         print(name, ms, errors, text)
     if results.keys() != cases.keys():
         raise ValueError("Incomplete run")
@@ -122,45 +136,26 @@ def score(cases, lines):
     for noisy in (False, True):
         group = [n for n in cases if cases[n] and n.startswith("noise") == noisy]
         errors = sum(results[n][0] for n in group)
-        count = sum(len(cases[n].split()) for n in group)
+        count = sum(len(tokens(cases[n])) for n in group)
         exact = sum(results[n][0] == 0 for n in group)
         excess = sum(max(0, lengths[n][1]-lengths[n][0]) for n in group)
         print('noise' if noisy else 'clean', 'minimum inserted words', excess, 'overlong transcripts', sum(lengths[n][1]>lengths[n][0] for n in group))
         times = sorted(results[n][1] for n in group if n != cold)
         print("noise" if noisy else "clean", f"WER {errors}/{count} ({errors/count:.1%})",
               f"exact {exact}/{len(group)} median {statistics.median(times)} ms p95 {times[int(.95*len(times))]} ms p99 {times[min(len(times)-1,int(.99*len(times)))]} ms")
-    # Transcript-level command proxies, not actual action execution.
-    command_words = {"pause", "stop", "cancel", "mute", "close", "unmute", "play", "resume"}
-    correct = rejected = wrong = 0
+    counts = dict.fromkeys(("correct", "rejected", "wrong", "no_bare_control"), 0)
+    violations = []
+    for word in controls[:6]:
+        group = [name for name in cases if cases[name] == word]
+        if group:
+            print(word, "exact", sum(results[name][0] == 0 for name in group), "/", len(group))
     for line in lines:
         name, _, text = line.split("\t", 2)
-        expected = cases[name]
-        normalized = " ".join(re.findall("[a-z0-9]+", text.lower()))
-        if expected in command_words:
-            if normalized == expected:
-                correct += 1
-            elif normalized in command_words:
-                wrong += 1
-            else:
-                rejected += 1
-        elif normalized in command_words:
-            wrong += 1
-    print("Command transcript proxies: correct", correct, "rejected", rejected, "wrong", wrong)
-    violations = []
-    if "close" in cases.values():
-        for word in controls[:6]:
-            group = [name for name in cases if cases[name] == word]
-            print(word, "exact", sum(results[name][0] == 0 for name in group), "/", len(group))
-        for line in lines:
-            name, _, text = line.split("\t", 2)
-            words = re.findall("[a-z0-9]+", text.lower())
-            if cases[name] == "pause" and "close" in words:
-                violations.append(f"Pause decoded as close in {name}")
-            if cases[name] in {"clothes", "new", "pass", "music", "unmute", "play", "resume"} and words in (
-                    ["pause"], ["stop"], ["cancel"], ["mute"], ["close"]):
-                violations.append(f"Unexpected control in {name}")
-            if cases[name].startswith("do not ") and words == [cases[name].split()[-1]]:
-                violations.append(f"Negation lost in {name}")
+        outcome = semantic_proxy(cases[name], text)
+        counts[outcome] += 1
+        if outcome == "wrong":
+            violations.append(f"Unexpected bare control in {name}: {text!r}")
+    print("Command transcript proxies:", counts)
     if results["silence.pcm"][0]:
         violations.append("Unexpected words on digital silence")
     for violation in violations:
