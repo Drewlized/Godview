@@ -9,7 +9,7 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null);
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null);
     bool savedReferencePreference;
     bool updatingVoicePicker;
     bool savedVoiceUnavailable;
@@ -29,11 +29,10 @@ public partial class Popup
         VoiceHint.Text=$"Search {Voice.Voices.Length} voices by name, region or gender";
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
-        savedVoiceIdentity=p.Speaker??"";
-        savedVoiceUnavailable=!string.IsNullOrWhiteSpace(savedVoiceIdentity) &&
-            !Voice.Voices.Contains(savedVoiceIdentity,StringComparer.Ordinal);
-        voice.Selected=savedVoiceUnavailable?Voice.Voices[^1]:
-            Voice.Voices.Contains(savedVoiceIdentity,StringComparer.Ordinal)?savedVoiceIdentity:Voice.Voices[0];
+        var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
+        savedVoiceIdentity=voiceResolution.SavedIdentity;
+        savedVoiceUnavailable=voiceResolution.Unavailable;
+        voice.Selected=voiceResolution.Selected;
         Speed.Value=voice.Speed=Math.Clamp(p.Rate,.85,1.25);
         FilterVoices(this,new());
         VoiceStatus.Text=savedVoiceUnavailable
@@ -45,22 +44,55 @@ public partial class Popup
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
+    internal static (string Selected,string SavedIdentity,bool Unavailable) ResolveSavedVoice(
+        string? savedIdentity,IReadOnlyCollection<string> catalog,string fallback)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if(string.IsNullOrWhiteSpace(fallback))throw new ArgumentException("A visible fallback voice is required.",nameof(fallback));
+        string identity=savedIdentity??"";
+        bool exists=catalog.Contains(identity,StringComparer.Ordinal);
+        bool unavailable=!string.IsNullOrWhiteSpace(identity)&&!exists;
+        string selected=unavailable?fallback:exists?identity:catalog.FirstOrDefault()??fallback;
+        return (selected,identity,unavailable);
+    }
+
+    internal static void AtomicWritePreferences(string path,string json)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(json);
+        string fullPath=Path.GetFullPath(path);
+        string directory=Path.GetDirectoryName(fullPath)??throw new IOException("Preference directory is unavailable.");
+        Directory.CreateDirectory(directory);
+        string temporary=Path.Combine(directory,$".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            byte[] bytes=new System.Text.UTF8Encoding(false).GetBytes(json);
+            using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough))
+            {
+                stream.Write(bytes,0,bytes.Length);
+                stream.Flush(true);
+            }
+            // Temp and destination share a directory/volume: replace is atomic on local Windows filesystems.
+            File.Move(temporary,fullPath,true);
+        }
+        finally
+        {
+            try{if(File.Exists(temporary))File.Delete(temporary);}catch{}
+        }
+    }
+
     bool Save()
     {
         if(!loaded || check || fieldMode)return false;
-        string temporary=PrefFile+".tmp";
         try
         {
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
             var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true);
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(temporary,JsonSerializer.Serialize(prefs));
-            File.Move(temporary,PrefFile,true);
+            AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             return true;
         }
         catch
         {
-            try{if(File.Exists(temporary))File.Delete(temporary);}catch{}
             if(VoiceStatus!=null)VoiceStatus.Text="Could not save settings. Check local storage permissions and try again.";
             return false;
         }
