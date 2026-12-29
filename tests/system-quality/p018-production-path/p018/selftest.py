@@ -148,7 +148,12 @@ class VerifierAdversarialTests(unittest.TestCase):
   s,e,u,a=case([{"kind":"click","id":"red"},{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"}])
   r=classify(s,e,u,audit=a);self.assertFalse(r["passed"]);self.assertIn("WRONG_FIRST_ACTION",r["failure_codes"])
   self.assertEqual(r["first_action"]["id"],"red")
- def test_unauthorized_intermediate_action_fails(self):s,e,u,a=case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"},{"kind":"click","id":"red"}]);self.assertIn("UNAUTHORIZED_INTERMEDIATE_ACTION",classify(s,e,u,audit=a)["failure_codes"])
+ def test_unauthorized_intermediate_action_fails(self):
+  s,e,u,a=case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"},{"kind":"click","id":"red"}])
+  self.assertIn("UNAUTHORIZED_INTERMEDIATE_ACTION",classify(s,e,u,audit=a)["failure_codes"])
+  s,e,u,a=case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"red"}])
+  r=classify(s,e,u,audit=a);self.assertFalse(r["passed"]);self.assertEqual(r["action_count"],2)
+  self.assertIn("UNAUTHORIZED_INTERMEDIATE_ACTION",r["failure_codes"])
  def test_duplicate_click_event_fails(self):
   s,e,u,a=case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"},{"kind":"click","id":"kayak"}])
   self.assertIn("DUPLICATE_OR_MISSING_CLICK",classify(s,e,u,audit=a)["failure_codes"])
