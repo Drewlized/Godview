@@ -774,9 +774,27 @@ object?[] approvedStart = ["save", 1L, null];
 Check((bool)Call(approvalTask, "TryStart", approvedStart),
     "approved action dispatch proceeds under its one-use, expiring approval grant");
 string approvedAttempt = (string)Call(approvalTask, "CurrentAttemptId", "save");
-Check((bool)Call(approvalTask, "Complete", Result("save", 1L, "approval-save-key",
-    true, "independent readback verifies saved document", approvedAttempt)),
-    "approved action still requires independent evidence before completion");
+Check((bool)Call(approvalTask, "RefuseBeforeDispatch", "save", 1L, approvedAttempt,
+    "trusted pre-call guard proves the native call was never entered"),
+    "proven pre-dispatch refusal reconciles the action without assuming it executed");
+object?[] retryWithoutApproval = ["save", 2L, null];
+Check(!(bool)Call(approvalTask, "TryStart", retryWithoutApproval),
+    "consumed approval cannot silently authorize a retry after pre-dispatch refusal");
+Check((bool)Call(approvalTask, "RequireUserApproval", "save", "save-file",
+    "window:123/document:abc", approvalParameters, 7L, "Retry requires a new approval"),
+    "retry re-enters the durable approval-wait state");
+object retryGrant = New("OrchestrationApprovalGrant", "trusted-user-confirmation:retry",
+    "task-approval", "save", 2L, "Paint", "save-file", "window:123/document:abc",
+    approvalParameters, 7L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 60_000, true);
+Check((bool)Call(approvalTask, "ApprovePendingAction", retryGrant, 7L),
+    "new explicit confirmation authorizes only the new plan version");
+object?[] approvedRetry = ["save", 2L, null];
+Check((bool)Call(approvalTask, "TryStart", approvedRetry),
+    "retry dispatch requires the new one-use grant and higher plan version");
+string approvedRetryAttempt = (string)Call(approvalTask, "CurrentAttemptId", "save");
+Check((bool)Call(approvalTask, "Complete", Result("save", 2L, "approval-save-key",
+    true, "independent readback verifies saved document", approvedRetryAttempt)),
+    "approved retry still requires independent evidence before completion");
 Call(approvalJournal, "Dispose");
 foreach (string file in new[] { approvalPath, approvalPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
