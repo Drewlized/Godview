@@ -590,6 +590,41 @@ Call(uncertainJournal, "Dispose");
 foreach (string file in new[] { uncertainPath, uncertainPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
+// Lifecycle history is a separate, bounded durable stream; it does not replace
+// action intent/verification records or store raw conversational instructions.
+string lifecyclePath = Path.Combine(Path.GetTempPath(), "godview-p1-05-lifecycle-" + Guid.NewGuid().ToString("N") + ".jsonl");
+var lifecycleJournal = New("OrchestrationJournal", lifecyclePath);
+var lifecycleTask = New("ConversationOrchestrator", "Lifecycle history", 128, lifecycleJournal, "task-lifecycle");
+Check((string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Preparing",
+    "new durable task begins in Preparing lifecycle state");
+Call(lifecycleTask, "AddPlan", Plan(Spec("draft", "Word", [], "lifecycle-draft")));
+Check((bool)Call(lifecycleTask, "Pause") && (string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Paused",
+    "pause transition is durably recorded");
+Check((bool)Call(lifecycleTask, "Resume") && (string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Executing",
+    "resume transition is durably recorded as Executing");
+Check((bool)Call(lifecycleTask, "Revise", "Corrected task objective") &&
+    (string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Preparing",
+    "active conversational correction advances the plan and preserves lifecycle history");
+Call(lifecycleTask, "AddPlan", Plan(Spec("replacement", "Excel", [], "lifecycle-replacement")));
+Check((bool)Call(lifecycleTask, "Cancel", "user cancelled corrected task") &&
+    (string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Cancelled",
+    "terminal cancellation is also a durable lifecycle transition");
+var lifecycleHistory = (IEnumerable)Call(lifecycleJournal, "TaskLifecycleHistory", "task-lifecycle");
+string[] lifecycleStates = lifecycleHistory.Cast<object>()
+    .Select(x => ((string)Prop(x, "ActionId")!).Replace("$lifecycle:", "", StringComparison.Ordinal)).ToArray();
+Check(lifecycleStates.SequenceEqual(["Preparing", "Paused", "Executing", "Preparing", "Cancelled"]),
+    "journal preserves ordered lifecycle and correction history without raw instruction text");
+_ = Call(lifecycleJournal, "Compact");
+Call(lifecycleJournal, "Dispose");
+lifecycleJournal = New("OrchestrationJournal", lifecyclePath);
+Check((string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Cancelled" &&
+    ((IEnumerable)Call(lifecycleJournal, "TaskLifecycleHistory", "task-lifecycle")).Cast<object>().Count() == 5 &&
+    !(bool)Call(lifecycleJournal, "TryBegin", "task-lifecycle", 3L, "late-action", "late-action-key"),
+    "lifecycle state and terminal dispatch fence survive compaction and restart");
+Call(lifecycleJournal, "Dispose");
+foreach (string file in new[] { lifecyclePath, lifecyclePath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 string journalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-" + Guid.NewGuid().ToString("N") + ".jsonl");
 try
 {
