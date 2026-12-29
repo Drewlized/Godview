@@ -125,6 +125,9 @@ internal sealed class ConversationOrchestrator
     readonly Dictionary<string, CancellationTokenSource> running = new(StringComparer.Ordinal);
     readonly Dictionary<string, OrchestrationReceipt> receipts = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> attemptIds = new(StringComparer.Ordinal);
+    readonly Dictionary<string, (string Operation, string TargetIdentity, string ParameterSha256, long ContextRevision)> approvalRequirements = new(StringComparer.Ordinal);
+    readonly Dictionary<string, OrchestrationApprovalGrant> approvalGrants = new(StringComparer.Ordinal);
+    readonly IOrchestrationApprovalVerifier? approvalVerifier;
     readonly Queue<OrchestrationEvent> events = new();
     readonly int eventLimit;
     readonly OrchestrationJournal? journal;
@@ -147,7 +150,12 @@ internal sealed class ConversationOrchestrator
     internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal, string? taskId)
         : this(instruction, eventLimit, journal, taskId, 1) { }
 
-    internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal, string? taskId, long initialPlanVersion)
+    internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal,
+        string? taskId, long initialPlanVersion)
+        : this(instruction, eventLimit, journal, taskId, initialPlanVersion, null) { }
+
+    internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal,
+        string? taskId, long initialPlanVersion, IOrchestrationApprovalVerifier? approvalVerifier)
     {
         if (string.IsNullOrWhiteSpace(instruction) || instruction.Length > MaxInstructionLength) throw new ArgumentException("An instruction must contain 1–4000 characters.");
         if (initialPlanVersion < 1) throw new ArgumentOutOfRangeException(nameof(initialPlanVersion));
@@ -156,6 +164,7 @@ internal sealed class ConversationOrchestrator
         PlanVersion = initialPlanVersion;
         this.eventLimit = Math.Clamp(eventLimit, 8, 4096);
         this.journal = journal;
+        this.approvalVerifier = approvalVerifier;
         AddEvent("created", TaskId);
         if (this.journal != null && this.journal.LatestTaskLifecycleState(TaskId) == null &&
             !this.journal.RecordTaskLifecycle(TaskId, PlanVersion, "Preparing", "task-created"))
@@ -243,7 +252,8 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (grant == null || Status != OrchestrationTaskStatus.Paused ||
+            if (grant == null || approvalVerifier == null || !approvalVerifier.Verify(grant) ||
+                Status != OrchestrationTaskStatus.Paused ||
                 !approvalRequirements.TryGetValue(grant.ActionId, out var requirement) ||
                 !actions.TryGetValue(grant.ActionId, out var spec) ||
                 !currentPlan.Contains(grant.ActionId) ||
