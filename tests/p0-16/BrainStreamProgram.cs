@@ -39,6 +39,12 @@ using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCod
     Check(failed && result is {Outcome:"failed",ContentChunks:0},"server error remains visible and records a failed request sample");
 }
 
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new WaitingStream(Encoding.UTF8.GetBytes(pendingContent)))}))){
+    bool timedOut=false;
+    try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing,timeout:TimeSpan.FromMilliseconds(60));}catch(OperationCanceledException){timedOut=true;}
+    Check(timedOut && result is {Outcome:"timed out",ContentChunks:1},"request deadline is distinguished from caller cancellation");
+}
+
 using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("data: {not-json}\n",Encoding.UTF8,"text/event-stream")}))){
     bool malformed=false;
     try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(JsonException){malformed=true;}

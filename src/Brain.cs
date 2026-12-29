@@ -416,7 +416,7 @@ internal sealed class Brain : IDisposable
     static TimeSpan? ReadCpu(Process? p){try{return p is {HasExited:false}?p.TotalProcessorTime:null;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}}
     static long? ReadWorkingSet(Process? p){try{if(p is not {HasExited:false})return null;p.Refresh();return p.WorkingSet64;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}}
 
-    internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null)
+    internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null,TimeSpan? timeout=null)
     {
         var total=Stopwatch.StartNew();
         double? firstContentMs=null;
@@ -429,7 +429,7 @@ internal sealed class Brain : IDisposable
         };
         req.Content.Headers.ContentType=new("application/json");
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-        limit.CancelAfter(TimeSpan.FromSeconds(100));
+        limit.CancelAfter(timeout??TimeSpan.FromSeconds(100));
         using var result=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,limit.Token).ConfigureAwait(false);
         if(!result.IsSuccessStatusCode) throw new IOException($"{provider} · {Remote.Failure((int)result.StatusCode)}");
         using var reader = new StreamReader(await result.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false));
@@ -469,7 +469,7 @@ internal sealed class Brain : IDisposable
         if(response.Length==0 || !complete) throw new IOException("The reply was interrupted. Please try again.");
         outcome="complete";
         return response;
-        }catch(OperationCanceledException){outcome="canceled";throw;}
+        }catch(OperationCanceledException)when(!token.IsCancellationRequested){outcome="timed out";throw;}catch(OperationCanceledException){outcome="canceled";throw;}
         finally{
             var timing=new CompletionTiming(firstContentMs,firstContentMs is double first?Math.Max(0,total.Elapsed.TotalMilliseconds-first):0,total.Elapsed.TotalMilliseconds,contentChunks,outputCharacters,outcome);
             try{observe?.Invoke(timing);}catch{}
