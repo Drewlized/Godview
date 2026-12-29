@@ -512,6 +512,44 @@ internal sealed class ConversationOrchestrator
         }
     }
 
+    internal bool ReconcileBlockedAsNotExecuted(string actionId, string independentEvidence)
+    {
+        lock (gate)
+        {
+            if (journal == null || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+                !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
+                statuses[actionId] != OrchestrationActionStatus.Blocked)
+                return false;
+            if (!journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey, independentEvidence))
+                return false;
+            statuses[actionId] = OrchestrationActionStatus.Pending;
+            AddEvent("blocked-action-reconciled-not-executed", actionId);
+            return true;
+        }
+    }
+
+    internal bool ReconcileBlockedAsVerified(string actionId, string freshEvidence, string summary)
+    {
+        if (string.IsNullOrWhiteSpace(freshEvidence) || freshEvidence.Length > 4096) return false;
+        lock (gate)
+        {
+            if (journal == null || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+                !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
+                statuses[actionId] != OrchestrationActionStatus.Blocked ||
+                !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
+                return false;
+            journal.RecordVerified(TaskId, PlanVersion, actionId, spec.IdempotencyKey, freshEvidence);
+            receipts[actionId] = new OrchestrationReceipt(actionId, PlanVersion, spec.IdempotencyKey,
+                true, summary ?? "Reconciled by fresh independent readback", Digest(freshEvidence), Environment.TickCount64);
+            statuses[actionId] = OrchestrationActionStatus.Succeeded;
+            AddEvent("blocked-action-reconciled-verified", actionId);
+            RefreshReady();
+            if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
+                Status = OrchestrationTaskStatus.Completed;
+            return true;
+        }
+    }
+
     static string SpecDigest(OrchestrationActionSpec spec)
     {
         string canonical = JsonSerializer.Serialize(new
