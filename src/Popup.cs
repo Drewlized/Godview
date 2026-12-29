@@ -136,7 +136,7 @@ public partial class Popup : Window
                 return;
             }
             if(mode==0 && !Live && (Status.Text!="Mic off" || CaptionPill.IsVisible || PillTitle.Text!="Godview"))UpdateIdle();
-            if(ModelsPane.IsVisible)ModelInfo();
+            if(ModelsPane.IsVisible)UpdateModelStatus();
             SyncEdges();
             if(Live && !check) CaptureLive();
         };

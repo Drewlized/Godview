@@ -12,6 +12,36 @@ void Check(bool condition,string name)
 
 var ct=CancellationToken.None;
 Check(ModelInstaller.CheckManifest(),"pinned speech, Whisper and llama.cpp setup manifest is complete");
+if(Environment.GetEnvironmentVariable("GODVIEW_TEST_RUNTIME_ZIP") is string archive){
+    var sandbox=Directory.CreateTempSubdirectory("runtime-repair-");
+    AppPaths.UseIsolatedLocalDataRoot(sandbox.FullName);
+    try{
+        var target=ModelStore.ManagedRuntimeRoot;
+        var cache=Path.Combine(ModelStore.Root,"Downloads","llama-b13805-bin-win-vulkan-x64.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
+        async Task Repair(){
+            File.Copy(archive,cache,true);
+            await ModelInstaller.InstallEngineRuntimeAsync(null,ct);
+            Check(ModelInstaller.ManagedRuntimePresent(),"pinned runtime installed");
+        }
+        await Repair();
+        var dll=Path.Combine(target,"llama.dll");
+        File.Delete(dll);
+        Check(!ModelInstaller.ManagedRuntimePresent(),"missing DLL invalidates runtime");
+        await Repair();
+        File.WriteAllBytes(dll,[1]);
+        Check(!ModelInstaller.ManagedRuntimePresent(),"truncated DLL invalidates runtime");
+        File.Copy(archive,cache,true);
+        using var cancel=new CancellationTokenSource();
+        try{
+            await ModelInstaller.InstallEngineRuntimeAsync(p=>{if(p.Stage=="Extracting")cancel.Cancel();},cancel.Token);
+            throw new Exception("expected cancellation");
+        }catch(OperationCanceledException){}
+        Check(new FileInfo(dll).Length==1&&!Directory.EnumerateDirectories(ModelStore.ManagedEngineRoot,"*.install-*").Any(),"cancel preserves target and cleans stage");
+        await Repair();
+        Check(Directory.EnumerateDirectories(ModelStore.ManagedEngineRoot,"*.previous-*").Count()==2,"both backups retained");
+    }finally{sandbox.Delete(true);}
+}
 var fixturePath=Path.Combine(Path.GetTempPath(),"godview-p016-"+Guid.NewGuid().ToString("N")+".gguf");
 try{
     const int mebibyte=1024*1024;

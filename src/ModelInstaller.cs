@@ -87,10 +87,26 @@ internal static class ModelInstaller
     internal static bool KokoroPresent()=>new[]{"model.onnx","voices.bin","tokens.txt","espeak-ng-data/en_dict"}
         .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("kokoro-multi-lang-v1_0",name))));
     internal static bool EngineRuntimePresent()=>ManagedRuntimePresent()||ModelStore.LegacyRuntimePresent;
-    internal static bool ManagedRuntimePresent()
+    // SHA256 of sorted "SHA256 filename" records from the pinned b13805 Vulkan zip.
+    const string RuntimeDigest="6C7B5B12A95352B7F1B58A3BC073A11B221CB269228636E250296BF2D9E00E54";
+    internal static bool ManagedRuntimePresent()=>RuntimeMatches(ModelStore.ManagedRuntimeRoot,default);
+    static bool RuntimeMatches(string root,CancellationToken ct)
     {
-        try{return File.ReadAllText(Path.Combine(ModelStore.ManagedRuntimeRoot,".godview-model")).Trim()==Files["llama-runtime-vulkan"].Sha256 &&
-            FileNonEmpty(Path.Combine(ModelStore.ManagedRuntimeRoot,"llama-server.exe"));}
+        try
+        {
+            if(File.ReadAllText(Path.Combine(root,".godview-model")).Trim()!=Files["llama-runtime-vulkan"].Sha256)return false;
+            var records=new List<string>();
+            foreach(string path in Directory.EnumerateFiles(root))
+            {
+                ct.ThrowIfCancellationRequested();
+                if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return false;
+                string name=Path.GetFileName(path);
+                if(name==".godview-model")continue;
+                using var input=File.OpenRead(path);
+                records.Add(Convert.ToHexString(SHA256.HashData(input))+" "+name);
+            }
+            return ContentsDigest(records)==RuntimeDigest;
+        }
         catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
     }
     internal static bool VerifyVad()=>VerifyFile(ModelStore.VoiceAsset(Files["vad"].File),Files["vad"].Bytes,Files["vad"].Sha256);
@@ -176,11 +192,19 @@ internal static class ModelInstaller
 
     internal static async Task InstallEngineRuntimeAsync(Action<Progress>? report,CancellationToken ct)
     {
-        if(ManagedRuntimePresent())return;
+        string target=ModelStore.ManagedRuntimeRoot;
+        var gate=Gates.GetOrAdd(target,_=>new SemaphoreSlim(1,1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try{await RepairRuntime(target,report,ct).ConfigureAwait(false);}
+        finally{gate.Release();}
+    }
+
+    static async Task RepairRuntime(string target,Action<Progress>? report,CancellationToken ct)
+    {
+        if(await Task.Run(()=>RuntimeMatches(target,ct),ct).ConfigureAwait(false))return;
         var asset=Files["llama-runtime-vulkan"];
         string cache=Path.Combine(ModelStore.Root,"Downloads",asset.File);
         await Download(asset,cache,report,ct).ConfigureAwait(false);
-        string target=ModelStore.ManagedRuntimeRoot;
         string parent=Path.GetDirectoryName(target)!;
         Directory.CreateDirectory(parent);
         string stage=target+".install-"+Guid.NewGuid().ToString("N");
@@ -188,7 +212,13 @@ internal static class ModelInstaller
         try
         {
             var written=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            using(var archive=ArchiveFactory.OpenArchive(cache))
+            using var source=new FileStream(cache,FileMode.Open,FileAccess.Read,FileShare.Read,1048576,true);
+            if(source.Length!=asset.Bytes || !Convert.ToHexString(await SHA256.HashDataAsync(source,ct).ConfigureAwait(false))
+                .Equals(asset.Sha256,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Runtime archive verification failed.");
+            source.Position=0;
+            report?.Invoke(new(asset.Id,0,asset.Bytes,"Extracting"));
+            using(var archive=ArchiveFactory.OpenArchive(source))
             {
                 foreach(var entry in archive.Entries)
                 {
@@ -212,6 +242,8 @@ internal static class ModelInstaller
             if(!File.Exists(Path.Combine(stage,"llama-server.exe")))
                 throw new InvalidDataException("The pinned llama.cpp archive does not contain llama-server.exe.");
             File.WriteAllText(Path.Combine(stage,".godview-model"),asset.Sha256+Environment.NewLine,new UTF8Encoding(false));
+            if(!RuntimeMatches(stage,ct))throw new InvalidDataException("Staged runtime verification failed.");
+            ct.ThrowIfCancellationRequested();
             string? backup=null;
             if(Directory.Exists(target)){backup=target+".previous-"+Guid.NewGuid().ToString("N");Directory.Move(target,backup);}
             try{Directory.Move(stage,target);}

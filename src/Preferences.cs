@@ -238,15 +238,21 @@ public partial class Popup
         ModelsPane.Visibility=VisibleIf(page==3);Mark(ModelTab,page>=3);
         if(page==1)Picker.ScrollIntoView(voice.Selected);
         if(page==3){
-            bool q4=ModelSafety.Required(ModelSafety.Q4Suffix).All(ModelSafety.Present);
+
             M4Q.IsEnabled=true;
-            QwenBadge.Text=q4?"Installed":"Download";
+
             M4Cpu.IsEnabled=true;
             ModelInfo();
         }
     }
     void ShowModels(object? s,RoutedEventArgs e)=>Switch(3);
-    void ModelInfo()
+    int modelScan;
+    void UpdateModelStatus()
+    {
+        ModelHint.Text=brain.Online!=null?"Chat • "+brain.Online:brain.Failed?brain.StartupIssue:
+            (brain.Ready?"Ready":brain.LoadingStage)+"  ·  "+(brain.ActiveModel==""?brain.Model:brain.ActiveModel)+" · "+brain.Backend+" · Local";
+    }
+    async void ModelInfo()
     {
         if(ModelHint.ToolTip==null){ModelHint.ToolTip=brain.UsageHint();ModelHint.ToolTipOpening+=(_,_)=>ModelHint.ToolTip=brain.UsageHint();}
         foreach(var b in new[]{M2B,M4B,M8B,M27B,M4Q,M4Cpu})
@@ -265,15 +271,20 @@ public partial class Popup
             _=>"Fixed model  ·  Choose a profile above to switch back"
         };
         ArtModel.Text=DrewOrbit.Art.Available?"Images    ·    Z-Image-Turbo    ·    Local":"Image model unavailable";
-        ModelHint.Text=brain.Online!=null?"Chat • "+brain.Online:brain.Failed?brain.StartupIssue:
-            (brain.Ready?"Ready":brain.LoadingStage)+"  ·  "+(brain.ActiveModel==""?brain.Model:brain.ActiveModel)+" · "+brain.Backend+" · Local";
+        UpdateModelStatus();
+        if(aiModelInstall!=null)return;
+        int scan=++modelScan;
         string suffix=brain.Model switch{"2B"=>"-2B","4B"=>"-4B","8B"=>"","27B"=>"-27B",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>ModelSafety.Q4Suffix,_=>""};
         string[] required=ModelSafety.Required(suffix);
-        bool installed=required.Length>0&&required.All(ModelSafety.Present);
+        var (installed,managed,legacy,q4)=await Task.Run(()=>
+            (required.Length>0&&required.All(ModelSafety.Present),ModelInstaller.ManagedRuntimePresent(),
+             ModelStore.LegacyRuntimePresent,ModelSafety.Required(ModelSafety.Q4Suffix).All(ModelSafety.Present)));
+        if(scan!=modelScan||aiModelInstall!=null)return;
+        QwenBadge.Text=q4?"Installed":"Download";
         string size=brain.Model switch{"2B"=>"about 1.55 GB","4B"=>"about 2.95 GB","8B"=>"about 5.78 GB","27B"=>"about 14.07 GB",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>"about 36.1 GB",_=>"the selected size"};
-        EngineRuntimeStatus.Text=ModelInstaller.ManagedRuntimePresent()
+        EngineRuntimeStatus.Text=managed
             ?"Pinned Windows runtime is installed and verified."
-            :ModelStore.LegacyRuntimePresent
+            :legacy
                 ?"Existing llama.cpp files were found beside the app. Install the pinned runtime for managed local setup."
                 :"Install the pinned llama.cpp Windows Vulkan runtime (about 30 MiB) before starting local AI.";
         ModelInstallStatus.Text=installed
@@ -284,14 +295,15 @@ public partial class Popup
     async void InstallEngineRuntimeClick(object? sender,RoutedEventArgs e)
     {
         if(aiModelInstall!=null){aiModelInstall.Cancel();return;}
+        ++modelScan;
         var cancellation=aiModelInstall=new CancellationTokenSource();
         InstallEngineRuntime.Content="Cancel runtime download";
         InstallLocalModel.IsEnabled=false;
         EngineRuntimeStatus.Text="Downloading the pinned llama.cpp Windows runtime. SHA-256 is checked before installation.";
         try
         {
-            await ModelInstaller.InstallEngineRuntimeAsync(progress=>Dispatcher.BeginInvoke(()=>
-                EngineRuntimeStatus.Text=$"Downloading {progress.Item} · {progress.Completed/1048576d:F1} / {Math.Max(progress.Total,1)/1048576d:F1} MiB"),cancellation.Token);
+            await ModelInstaller.InstallEngineRuntimeAsync(progress=>Dispatcher.BeginInvoke(()=>{if(aiModelInstall==cancellation)
+                EngineRuntimeStatus.Text=$"{progress.Stage} {progress.Item} · {progress.Completed/1048576d:F1} / {Math.Max(progress.Total,1)/1048576d:F1} MiB";}),cancellation.Token);
             EngineRuntimeStatus.Text="Windows AI runtime installed and verified. Choose the selected model again to start local inference.";
         }
         catch(OperationCanceledException){EngineRuntimeStatus.Text="Runtime download cancelled. Partial data can resume on retry.";}
@@ -301,7 +313,7 @@ public partial class Popup
             aiModelInstall=null;cancellation.Dispose();
             InstallEngineRuntime.Content="Install Windows AI runtime";
             InstallLocalModel.IsEnabled=true;
-            ModelInfo();
+            UpdateModelStatus();
         }
     }
 
@@ -311,6 +323,7 @@ public partial class Popup
         string model=brain.Model;
         string suffix=model switch{"2B"=>"-2B","4B"=>"-4B","8B"=>"","27B"=>"-27B",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>ModelSafety.Q4Suffix,_=>""};
         if(ModelSafety.Required(suffix).Length==0){ModelInstallStatus.Text="Choose a supported local model first.";return;}
+        ++modelScan;
         var cancellation=aiModelInstall=new CancellationTokenSource();
         InstallLocalModel.Content="Cancel model download";
         InstallLocalModel.IsEnabled=true;
@@ -323,7 +336,7 @@ public partial class Popup
                 string detail=progress.Total>0
                     ?$"{progress.Completed/1073741824d:F2} / {progress.Total/1073741824d:F2} GiB"
                     :$"{progress.Completed/1073741824d:F2} GiB";
-                Dispatcher.BeginInvoke(()=>ModelInstallStatus.Text=$"Downloading {progress.Item} · {detail}");
+                Dispatcher.BeginInvoke(()=>{if(aiModelInstall==cancellation)ModelInstallStatus.Text=$"Downloading {progress.Item} · {detail}";});
             });
             ModelInstallStatus.Text="Model installed and passed SHA-256 and GGUF checks. Choose it again to start local inference.";
         }
@@ -335,7 +348,7 @@ public partial class Popup
             InstallLocalModel.Content="Install or verify selected model";
             InstallEngineRuntime.IsEnabled=true;
             OpenModelsFolder.IsEnabled=true;
-            ModelInfo();
+            UpdateModelStatus();
         }
     }
 
