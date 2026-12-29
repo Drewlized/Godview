@@ -855,6 +855,12 @@ long authorizationNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 object? durableAttempt = CallRaw(authorizationTask, "PublishDispatchAdmission",
     "authorize", authorizationStamp, authorizationNow);
 bool publishedOnlyAfterDurableAttempt = durableAttempt != null;
+bool finalAdmissionBlockedWithoutPossibleEffect = !(bool)CallRaw(authorizationTask,
+    "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
+bool possibleEffectReceiptDurable = durableAttempt != null &&
+    (bool)CallRaw(authorizationTask, "RecordPossibleEffect", durableAttempt!)!;
+bool duplicatePossibleEffectRejected = !(bool)CallRaw(authorizationTask,
+    "RecordPossibleEffect", durableAttempt!)!;
 bool identitiesRemainSeparate =
     T("OrchestrationAuthorizationStamp").GetProperty("AttemptId") == null &&
     T("OrchestrationAuthorizationStamp").GetProperty("TaskId") == null &&
@@ -866,6 +872,8 @@ bool conflictingIdentityRejected = !(bool)CallRaw(authorizationTask,
     "TryConsumeDispatchAdmission", conflictingAttempt, authorizationStamp, authorizationNow)!;
 bool authorizationConsumed = (bool)CallRaw(authorizationTask,
     "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
+bool possibleEffectCompactionRetainsAttempt =
+    (long)CallRaw(authorizationJournal, "Compact")! >= 0;
 bool duplicateConsumptionRejected = !(bool)CallRaw(authorizationTask,
     "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
 bool sameAttemptCannotRepublish = CallRaw(authorizationTask, "PublishDispatchAdmission",
@@ -883,13 +891,19 @@ object replayTask = New("ConversationOrchestrator", "Current authorization gate"
 Call(replayTask, "AddPlan", Plan(Spec("authorize", "Browser", [], "authorization-key")));
 object?[] replayStart = ["authorize", 1L, null];
 bool restartDoesNotReissueAttempt = !(bool)Call(replayTask, "TryStart", replayStart);
+bool possibleEffectSurvivesReplay =
+    (string?)CallRaw(replayJournal, "CurrentAttemptId", "task-authorization", "authorize", "authorization-key") ==
+        (string)Prop(durableAttempt!, "AttemptId")! &&
+    (bool)CallRaw(replayJournal, "HasUnresolvedForTask", "task-authorization")!;
 bool restartCannotRepublishStamp = CallRaw(replayTask, "PublishDispatchAdmission",
     "authorize", authorizationStamp, authorizationNow) == null;
 Call(replayJournal, "Dispose");
-Check(authorizationStarted && publishedOnlyAfterDurableAttempt && identitiesRemainSeparate &&
-    conflictingIdentityRejected && authorizationConsumed && duplicateConsumptionRejected &&
+Check(authorizationStarted && publishedOnlyAfterDurableAttempt &&
+    finalAdmissionBlockedWithoutPossibleEffect && possibleEffectReceiptDurable &&
+    duplicatePossibleEffectRejected && possibleEffectCompactionRetainsAttempt &&
+    identitiesRemainSeparate && conflictingIdentityRejected && authorizationConsumed && duplicateConsumptionRejected &&
     sameAttemptCannotRepublish && explicitRevocationApplied && revokedStampRejected &&
-    restartDoesNotReissueAttempt && restartCannotRepublishStamp,
+    restartDoesNotReissueAttempt && possibleEffectSurvivesReplay && restartCannotRepublishStamp,
     "durable attempt receipt and current authorization stamp remain separate, one-use, revocable and restart-fenced");
 foreach (string file in new[] { authorizationPath, authorizationPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
