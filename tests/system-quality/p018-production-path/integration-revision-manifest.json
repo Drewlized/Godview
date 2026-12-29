@@ -79,5 +79,42 @@
     "no_repin_during_active_run": true,
     "require_exact_sha_for_every_result": true,
     "distinguish_job_success_from_workflow_conclusion": true
+  },
+  "reservation_audit": {
+    "checked_at_utc": "2026-12-29",
+    "open_pr_changed_file_lists": [
+      4,
+      5,
+      6,
+      7,
+      9,
+      11,
+      12
+    ],
+    "open_prs_checked": true,
+    "published_claim_branches_checked": [
+      "claims/P0-01",
+      "claims/P0-02",
+      "claims/P0-04",
+      "claims/P0-05",
+      "claims/P0-07",
+      "claims/P0-08",
+      "claims/P0-09",
+      "claims/P0-10",
+      "claims/P0-11",
+      "claims/P0-16",
+      "claims/P0-18",
+      "claims/P1-05"
+    ],
+    "published_reservations_found_for_preferences_cs": false,
+    "published_reservations_found_for_popup_xaml": false,
+    "adjacent_reservation_notes": [
+      "P0-02 claims src/AudioSetup.cs and src/Voice.cs; PR #4 changed-file list confirms both. W04 will not edit them.",
+      "P0-01 and P0-05 mention Popup.cs, not Popup.xaml; no claim branch lists Popup.xaml as a reserved path.",
+      "PR #4 changed-file list does not include Preferences.cs or Popup.xaml."
+    ],
+    "unpublished_reservation_status": "UNRESOLVED_PENDING_EXPLICIT_W02_ACKNOWLEDGMENT",
+    "w02_acknowledgment_comment": "https://github.com/Drewlized/Godview/pull/4#issuecomment-8187747005",
+    "write_permission": "Do not modify Preferences.cs or Popup.xaml until W02 explicitly confirms no unpublished reservation and coordinator resolves any conflict."
   }
 }
