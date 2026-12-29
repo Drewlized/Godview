@@ -202,17 +202,17 @@ Check(!(bool)Call(takeover, "Resume"), "blocked action cannot resume without rec
 var refs = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(T("OrchestrationReference")))!;
 refs.Add(New("OrchestrationReference", "left", "First card", "Browser", 1L, false, false));
 refs.Add(New("OrchestrationReference", "right", "Second card", "Browser", 2L, false, false));
-var ambiguous = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 1000L);
+var ambiguous = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 1000L, 3000L);
 Check((bool)Prop(ambiguous, "Ambiguous")!,
     "that one is held when multiple unselected candidates exist");
-var other = Static("ContextualReferenceResolver", "Resolve", "the other one", refs, "left", 1000L);
+var other = Static("ContextualReferenceResolver", "Resolve", "the other one", refs, "left", 1000L, 3000L);
 Check((bool)Prop(other, "Resolved")! &&
       (string?)Prop(other, "ReferenceId") == "right",
     "the other one resolves only the unique alternative");
-var otherWithoutPrior = Static("ContextualReferenceResolver", "Resolve", "the other one", refs, null, 1000L);
+var otherWithoutPrior = Static("ContextualReferenceResolver", "Resolve", "the other one", refs, null, 1000L, 3000L);
 Check(!(bool)Prop(otherWithoutPrior, "Resolved")!, "the other one requires a previous grounded reference");
 refs[0] = New("OrchestrationReference", "left", "First card", "Browser", 1L, true, false);
-var selected = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 1000L);
+var selected = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 1000L, 3000L);
 Check((string?)Prop(selected, "ReferenceId") == "left",
     "that one follows a uniquely focused grounded reference");
 var staleReference = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 10000L, 3000L);
@@ -220,12 +220,12 @@ Check(!(bool)Prop(staleReference, "Resolved")! && !(bool)Prop(staleReference, "A
     "expired references are not reused");
 var futureRefs = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(T("OrchestrationReference")))!;
 futureRefs.Add(New("OrchestrationReference", "future", "Future card", "Browser", 2000L, true, false));
-var futureReference = Static("ContextualReferenceResolver", "Resolve", "that one", futureRefs, null, 1000L);
+var futureReference = Static("ContextualReferenceResolver", "Resolve", "that one", futureRefs, null, 1000L, 3000L);
 Check(!(bool)Prop(futureReference, "Resolved")!, "future-dated references are not used");
 var duplicateRefs = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(T("OrchestrationReference")))!;
 duplicateRefs.Add(New("OrchestrationReference", "same", "Card A", "Browser", 900L, true, false));
 duplicateRefs.Add(New("OrchestrationReference", "same", "Card B", "Browser", 950L, false, true));
-var duplicateReference = Static("ContextualReferenceResolver", "Resolve", "that one", duplicateRefs, null, 1000L);
+var duplicateReference = Static("ContextualReferenceResolver", "Resolve", "that one", duplicateRefs, null, 1000L, 3000L);
 Check((bool)Prop(duplicateReference, "Ambiguous")!, "duplicate grounded identities are rejected");
 
 
