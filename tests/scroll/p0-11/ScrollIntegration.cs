@@ -17,7 +17,7 @@ namespace DrewOrbit;
 // pixel offsets independently of UIA. No real profiles, external sites or input hooks.
 internal static class ScrollIntegration
 {
-    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax);
+    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax,int X,int AX);
     sealed record StopOnMove(int StartingY,CancellationTokenSource Source);
     static StopOnMove? stopOnMove;
     static long cancellationAt;
@@ -71,7 +71,8 @@ async function report(){
    y:Math.round(scrollY),a:Math.round(document.getElementById('a')?.scrollTop??0),
    b:Math.round(document.getElementById('b')?.scrollTop??0),
    c:Math.round(document.getElementById('c')?.scrollTop??0),layout:document.getElementById('layout').value,ends,
-   cmax:document.getElementById('c')?document.getElementById('c').scrollHeight-document.getElementById('c').clientHeight:0});
+   cmax:document.getElementById('c')?document.getElementById('c').scrollHeight-document.getElementById('c').clientHeight:0,
+   x:Math.round(scrollX),ax:Math.round(document.getElementById('a')?.scrollLeft??0)});
   let command=await (await fetch('/state?'+q,{cache:'no-store'})).text();
   if(command==='navigate'){
    let next=new URL(location.href);next.searchParams.set('page','B');location.assign(next.href);
@@ -94,7 +95,7 @@ setInterval(report,40);report();
             string reply;
             if(path=="/state"){
                 var q=c.Request.QueryString;
-                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!));
+                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!),int.Parse(q["x"]!),int.Parse(q["ax"]!));
                 if(latest is {} previous && previous.Page==next.Page && previous.Layout==next.Layout && next.Ends>previous.Ends)
                     Interlocked.Exchange(ref scrollEndReceivedAt,Stopwatch.GetTimestamp());
                 latest=next;
@@ -368,14 +369,49 @@ setInterval(report,40);report();
             int repeatAfterOverride=Step("keep scrolling");
             Console.WriteLine($"CADENCE variant={args[3]} small={smallStep} bare_repeat={bareRepeat} ordinary={ordinary} explicit_small={explicitSmall} repeat_after_override={repeatAfterOverride}");
             Require(smallStep>0&&ordinary>smallStep&&explicitSmall==smallStep,"Fixture did not distinguish short and ordinary steps");
-            if(baseline){
-                Require(bareRepeat==ordinary&&repeatAfterOverride==ordinary,"Expected baseline lost cadence not reproduced");
-                Console.WriteLine("REPRODUCED baseline bare repeat loses short cadence");
-            }else{
-                Require(bareRepeat==smallStep&&repeatAfterOverride==explicitSmall,"Repeat did not retain verified short cadence");
-                Console.WriteLine("PASS bare repeat retains short cadence; explicit direction and modifier override");
-            }
+            Require(bareRepeat==smallStep&&repeatAfterOverride==explicitSmall,"Repeat did not retain verified short cadence");
+            Console.WriteLine("PASS bare repeat retains short cadence; explicit direction and modifier override");
             Require(GetCursorPos(out var cadencePointer)&&cadencePointer==pointer,"Cadence moved physical cursor");
+            // Explicit horizontal requests must not capture generic pointing or
+            // movement phrases. Test the parser and actual mixed-axis Chrome pane.
+            Require(Desktop.ScrollRequest("move left")==null,"Generic move left captured");
+            Require(Desktop.ScrollRequest("scroll inside the left panel")==null,"Ungrounded panel request captured");
+            desiredLayout="mixed";
+            Await(t=>t.Layout=="mixed"&&t.X==0&&t.AX==0&&t.A==0,"Mixed-axis fixture unavailable");
+            Thread.Sleep(450);
+            if(baseline){
+                Require(Desktop.ScrollRequest("scroll right")==null,"Expected baseline missing horizontal parser");
+                Console.WriteLine("BASELINE horizontal scrolling not supported");
+            }else{
+                Require(Desktop.ScrollRequest("scroll right a little")=="scroll right small","Horizontal parser");
+                int lastX=0;
+                int HorizontalStep(string phrase,bool left){
+                    var old=latest!;
+                    Require(old.AX==lastX,"Unexpected horizontal start");
+                    Require(Run(phrase)==(left?"Scrolled left.":"Scrolled right."),"Horizontal reply");
+                    var next=Await(t=>t.Layout=="mixed"&&(left?t.AX<old.AX:t.AX>old.AX),"Horizontal pixel movement unavailable");
+                    Require(next.X==0&&next.Y==0&&next.A==0&&next.B==0&&next.C==0,"Horizontal request moved wrong axis/pane");
+                    lastX=next.AX;
+                    return Math.Abs(next.AX-old.AX);
+                }
+                int right=HorizontalStep("scroll right a little",false);
+                int same=HorizontalStep("keep scrolling",false);
+                int left=HorizontalStep("scroll left a little",true);
+                Require(right==same&&left==right,"Horizontal repeat/reversal distance mismatch");
+                Console.WriteLine($"PASS horizontal axis right={right} repeat={same} left={left}; vertical unchanged");
+                desiredLayout="page";
+                Await(t=>t.Layout=="page"&&t.X==0&&t.Y==0,"Vertical-only fixture unavailable");
+                Thread.Sleep(450);
+                rejected=false;
+                try{Run("scroll right");}catch(InvalidOperationException e){
+                    Console.WriteLine("Unsupported axis refusal: "+e.Message);
+                    rejected=e.Message.Contains("scrollable area");
+                }
+                Thread.Sleep(450);
+                Require(rejected&&latest is {X:0,Y:0},"Unsupported axis caused movement");
+                Console.WriteLine("PASS unsupported horizontal axis refused without vertical fallback");
+            }
+            Require(GetCursorPos(out var finalPointer)&&finalPointer==pointer,"Horizontal route moved physical pointer");
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
             return 0;
         }finally{

@@ -28,13 +28,17 @@ public static partial class Desktop
         var m=Regex.Match(q,"^(?:"+verb+"(?: "+surface+")?|(?="+amount+" )) ?(?:"+amount+@" )?(?<dir>up|down)(?: "+amount+")?(?: (?:on |in )?"+surface+@")?(?: again| for me| please)?$");
         string direction;
         if(m.Success)direction=m.Groups["dir"].Value;
+        // Explicit horizontal scroll only; do not consume general "move left"
+        // or pointing commands owned by other interaction routes.
+        else if(Regex.Match(q,@"^scroll (?:the (?:page|window|spreadsheet|panel) )?(?<dir>left|right)(?: "+amount+@")?(?: again| for me| please)?$") is {Success:true} horizontalMatch)
+            direction=horizontalMatch.Groups["dir"].Value;
         else if(Regex.IsMatch(q,@"^(?:keep(?: on)? scrolling|carry on scrolling|continue scrolling|scroll again|scroll (?:some|a little|a bit) more|scroll (?:further|farther))$"))direction="repeat";
         else return null;
         return "scroll "+direction+(shortStep?" small":"")+(smooth?" smooth":"");
     }
 
     // Retain only geometry and ephemeral identifiers, never document text.
-    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,int Page,bool Up,bool Small,bool Smooth,double Position,double ViewSize,long When);
+    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,int Page,bool Up,bool Horizontal,bool Small,bool Smooth,double Position,double ViewSize,long When);
     static ScrollStep? lastScroll;
     // No concurrent dispatches or stale continuation publication. This lock
     // protects only small in-memory state; never hold it across UIA or callbacks.
@@ -65,20 +69,23 @@ public static partial class Desktop
         lock(scrollLeaseLock){scrollActive=false;scrollSuperseded=false;}
     }
 
-    static AutomationElement? ScrollOwner(Point point,nint h,CancellationToken token){
+    static AutomationElement? ScrollOwner(Point point,nint h,CancellationToken token,bool horizontal=false){
         RequireScrollLease(token);
         if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
         var node=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
         for(int depth=0;node!=null && depth<32;depth++,node=TreeWalker.ControlViewWalker.GetParent(node)){
             RequireScrollLease(token);
             if(!node.Current.IsOffscreen && node.Current.IsEnabled && node.Current.BoundingRectangle.Contains(point.X,point.Y)
-                && node.TryGetCurrentPattern(ScrollPattern.Pattern,out var pattern) && ((ScrollPattern)pattern).Current.VerticallyScrollable)return node;
+                && node.TryGetCurrentPattern(ScrollPattern.Pattern,out var pattern) && AxisScrollable((ScrollPattern)pattern,horizontal))return node;
             if(node.Current.NativeWindowHandle==h.ToInt64())break;
         }
         return null;
     }
-    static bool OwnsScroll(AutomationElement node,Point point,nint h,CancellationToken token)=>
-        ScrollOwner(point,h,token) is {} current && Automation.Compare(node,current);
+    static bool AxisScrollable(ScrollPattern scroll,bool horizontal)=>horizontal?scroll.Current.HorizontallyScrollable:scroll.Current.VerticallyScrollable;
+    static double AxisPosition(ScrollPattern scroll,bool horizontal)=>horizontal?scroll.Current.HorizontalScrollPercent:scroll.Current.VerticalScrollPercent;
+    static double AxisSize(ScrollPattern scroll,bool horizontal)=>horizontal?scroll.Current.HorizontalViewSize:scroll.Current.VerticalViewSize;
+    static bool OwnsScroll(AutomationElement node,Point point,nint h,CancellationToken token,bool horizontal=false)=>
+        ScrollOwner(point,h,token,horizontal) is {} current && Automation.Compare(node,current);
 
     // An ancestor and its nested child are one branch; two independent branches
     // are ambiguous without a pointing request. Use actual UIA ancestry, not
@@ -93,10 +100,10 @@ public static partial class Desktop
         return false;
     }
 
-    static (AutomationElement Owner,Point Point) VisibleScroll(nint h,Rectangle bounds,CancellationToken token){
+    static (AutomationElement Owner,Point Point) VisibleScroll(nint h,Rectangle bounds,CancellationToken token,bool horizontal=false){
         var center=new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);
         if(GetAncestor(WindowFromPoint(center),2)!=h)throw Error("The window is covered.");
-        var centerOwner=ScrollOwner(center,h,token);
+        var centerOwner=ScrollOwner(center,h,token,horizontal);
         bool browser=Browser(h);
         // Keep the existing native center route. In a browser a center hit is
         // insufficient: UIA can return one of two independent panes at a gutter.
@@ -109,7 +116,8 @@ public static partial class Desktop
         // across scans or used as proof of final dispatch/settlement.
         var cache=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.Full};
         cache.Add(AutomationElement.BoundingRectangleProperty);
-        cache.Add(ScrollPattern.VerticallyScrollableProperty);
+        var axisProperty=horizontal?ScrollPattern.HorizontallyScrollableProperty:ScrollPattern.VerticallyScrollableProperty;
+        cache.Add(axisProperty);
         AutomationElementCollection options;
         using(cache.Activate())options=root.FindAll(TreeScope.Subtree,filter);
         RequireScrollLease(token);
@@ -118,10 +126,10 @@ public static partial class Desktop
         (AutomationElement Owner,Point Point)? choice=null;
         foreach(AutomationElement node in options){
             RequireScrollLease(token);
-            var vertical=node.GetCachedPropertyValue(ScrollPattern.VerticallyScrollableProperty,true);
-            if(vertical is bool canScroll){
+            var axis=node.GetCachedPropertyValue(axisProperty,true);
+            if(axis is bool canScroll){
                 if(!canScroll)continue;
-            }else if(!node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw) || !((ScrollPattern)raw).Current.VerticallyScrollable)continue;
+            }else if(!node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw) || !AxisScrollable((ScrollPattern)raw,horizontal))continue;
             var box=System.Windows.Rect.Intersect(node.Cached.BoundingRectangle,new(bounds.Left,bounds.Top,bounds.Width,bounds.Height));
             if(box.IsEmpty || box.Width<48 || box.Height<48)continue;
             if(browser){
@@ -130,7 +138,7 @@ public static partial class Desktop
                 if(centerOwner!=null)continue;
             }
             var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
-            if(!OwnsScroll(node,p,h,token))continue;
+            if(!OwnsScroll(node,p,h,token,horizontal))continue;
             if(choice!=null){
                 if(!browser)throw Error("I see two scrollable areas. Which panel do you mean?");
                 if(!ScrollAncestor(choice.Value.Owner,node,token))continue;
@@ -148,9 +156,9 @@ public static partial class Desktop
         return HashCode.Combine(Val(page),string.Join(".",page.GetRuntimeId()));
     }
 
-    static void RequireScrollTarget(nint h,Point point,AutomationElement owner,int page,Rectangle bounds,CancellationToken token){
+    static void RequireScrollTarget(nint h,Point point,AutomationElement owner,int page,Rectangle bounds,CancellationToken token,bool horizontal=false){
         RequireScrollLease(token);RequireFocus(h);
-        if(bounds!=Bounds(h) || !OwnsScroll(owner,point,h,token) || page!=ScrollPage(h,owner))
+        if(bounds!=Bounds(h) || !OwnsScroll(owner,point,h,token,horizontal) || page!=ScrollPage(h,owner))
             throw Error("The scroll target or page changed. I couldn't verify the scroll.");
         RequireScrollLease(token);
     }
@@ -160,19 +168,20 @@ public static partial class Desktop
         var previous=BeginScroll(token);
         try{
             RequireScrollLease(token);
-            if(!Regex.IsMatch(value,@"^scroll (?:up|down|repeat)(?: small)?(?: smooth)?$"))throw Error("I need a scroll direction.");
+            if(!Regex.IsMatch(value,@"^scroll (?:up|down|left|right|repeat)(?: small)?(?: smooth)?$"))throw Error("I need a scroll direction.");
             bool repeat=value.StartsWith("scroll repeat",StringComparison.Ordinal);
             uint pid=Check(h);
             var bounds=Bounds(h);
             const string expired="The scroll context changed. Should I scroll up or down?";
             if(repeat && (previous==null || previous.Window!=h || previous.Pid!=pid || previous.Bounds!=bounds ||
                           Environment.TickCount64-previous.When is <0 or >20000))throw Error(expired);
+            bool horizontal=repeat?previous!.Horizontal:value.StartsWith("scroll left",StringComparison.Ordinal)||value.StartsWith("scroll right",StringComparison.Ordinal);
             before?.Invoke();RequireScrollLease(token);BrowserFocus(h,token);RequireFocus(h);
             var idle=Measure();
-            var (owner,p)=VisibleScroll(h,bounds,token);
+            var (owner,p)=VisibleScroll(h,bounds,token,horizontal);
             int page=ScrollPage(h,owner);
             var key=string.Join(".",owner.GetRuntimeId());
-            bool up=repeat?previous!.Up:value.StartsWith("scroll up",StringComparison.Ordinal);
+            bool up=repeat?previous!.Up:value.StartsWith("scroll up",StringComparison.Ordinal)||value.StartsWith("scroll left",StringComparison.Ordinal);
             bool small=value.Contains(" small"),smooth=value.Contains(" smooth");
             // A bare continuation keeps the last verified step size/cadence.
             // Explicit modifiers or a fresh direction select a new cadence.
@@ -180,9 +189,9 @@ public static partial class Desktop
             var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
             // The compositor can round the last few pixels after UIA reports a
             // settled frame. Allow up to 4% of one viewport in the same pane.
-            double visible=scroll.Current.VerticalViewSize;
+            double visible=AxisSize(scroll,horizontal);
             double tolerance=visible>0 && visible<100?Math.Min(1,4*visible/(100-visible)):0;
-            double position=scroll.Current.VerticalScrollPercent;
+            double position=AxisPosition(scroll,horizontal);
             if(repeat && (previous!.Page!=page || previous.Owner!=key || previous.ViewSize!=visible ||
                          !double.IsFinite(position) || Math.Abs(previous.Position-position)>tolerance))throw Error(expired);
             void Guard(bool dispatched){
@@ -191,18 +200,21 @@ public static partial class Desktop
                 if(bounds!=Bounds(h))throw Error("The window moved. I stopped scrolling.");
                 GuardLinkInput(idle,bounds,true,dispatched);
             }
+            double otherStart=horizontal?AxisPosition(scroll,false):0;
             Guard(false);
-            var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,small,smooth,page,bounds,true);
+            var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,small,smooth,page,bounds,true,horizontal,otherStart);
             Guard(true);
-            RequireScrollTarget(h,p,owner,page,bounds,token);
-            if(scroll.Current.VerticalScrollPercent!=settled.Position || scroll.Current.VerticalViewSize!=settled.ViewSize)
+            RequireScrollTarget(h,p,owner,page,bounds,token,horizontal);
+            if(AxisPosition(scroll,horizontal)!=settled.Position || AxisSize(scroll,horizontal)!=settled.ViewSize ||
+               (horizontal && AxisPosition(scroll,false)!=otherStart))
                 throw Error("The scroll position changed before I could confirm it.");
             Guard(true);
             token.ThrowIfCancellationRequested();
             lock(scrollLeaseLock){
                 RequireScrollLease(token);
-                lastScroll=new(h,pid,bounds,key,page,up,small,smooth,settled.Position,settled.ViewSize,Environment.TickCount64);
+                lastScroll=new(h,pid,bounds,key,page,up,horizontal,small,smooth,settled.Position,settled.ViewSize,Environment.TickCount64);
             }
+            if(horizontal)return up?"Scrolled left.":"Scrolled right.";
             return up?"Scrolled up.":"Scrolled down.";
         }finally{EndScroll();}
     }
@@ -219,24 +231,29 @@ public static partial class Desktop
     // A new element-only snapshot per polling iteration batches the two
     // cross-process properties. Never reuse a snapshot across iterations.
     // Final dispatch and settlement confirmation still use live reads.
-    static (double Position,double Size) ReadScrollSample(AutomationElement owner,ScrollPattern scroll,CacheRequest cache){
+    static (double Position,double Size) ReadScrollSample(AutomationElement owner,ScrollPattern scroll,CacheRequest cache,bool horizontal){
         var snapshot=owner.GetUpdatedCache(cache);
-        var position=snapshot.GetCachedPropertyValue(ScrollPattern.VerticalScrollPercentProperty,true);
-        var size=snapshot.GetCachedPropertyValue(ScrollPattern.VerticalViewSizeProperty,true);
+        var position=snapshot.GetCachedPropertyValue(horizontal?ScrollPattern.HorizontalScrollPercentProperty:ScrollPattern.VerticalScrollPercentProperty,true);
+        var size=snapshot.GetCachedPropertyValue(horizontal?ScrollPattern.HorizontalViewSizeProperty:ScrollPattern.VerticalViewSizeProperty,true);
         if(position is double p && size is double v)return(p,v);
         // Some providers do not expose cached pattern properties. Read live
         // instead; do not swallow element-unavailable or other provider errors.
-        return(scroll.Current.VerticalScrollPercent,scroll.Current.VerticalViewSize);
+        return(AxisPosition(scroll,horizontal),AxisSize(scroll,horizontal));
     }
 
-    static (double Position,double ViewSize) ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth,int page,Rectangle bounds,bool unpointed=false){
-        double start=scroll.Current.VerticalScrollPercent;
-        if(up?start==0:start==100)throw Error(up?"Already at the top.":"Already at the bottom.");
+    static (double Position,double ViewSize) ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth,int page,Rectangle bounds,bool unpointed=false,bool horizontal=false,double otherStart=0){
+        double start=AxisPosition(scroll,horizontal);
+        void CheckOtherAxis(){
+            if(horizontal && AxisPosition(scroll,false)!=otherStart)
+                throw Error("The other scroll axis changed. I couldn't verify the scroll.");
+        }
+        CheckOtherAxis();
+        if(up?start==0:start==100)throw Error(horizontal?(up?"Already at the left edge.":"Already at the right edge."):(up?"Already at the top.":"Already at the bottom."));
         if(!double.IsFinite(start) || start<0 || start>100)throw Error("The scroll position is unavailable.");
         AnnounceIndependent(point,token);
-        RequireScrollTarget(h,point,owner,page,bounds,token);
-        if(scroll.Current.VerticalScrollPercent!=start)throw Error("Scroll target changed.");
-        double size=scroll.Current.VerticalViewSize;
+        RequireScrollTarget(h,point,owner,page,bounds,token,horizontal);
+        if(AxisPosition(scroll,horizontal)!=start)throw Error("Scroll target changed.");
+        double size=AxisSize(scroll,horizontal);
         if(!double.IsFinite(size) || size<0 || size>100)throw Error("The scroll range is unavailable.");
         bool browser=Browser(h);
         // Chromium can hold a SetScrollPercent call for seconds. Deliver one
@@ -253,32 +270,37 @@ public static partial class Desktop
         check?.Invoke(false);
         RequireScrollLease(token);
         if(unpointed && browser){
-            var selected=VisibleScroll(h,bounds,token);
+            var selected=VisibleScroll(h,bounds,token,horizontal);
             if(selected.Point!=point || !Automation.Compare(selected.Owner,owner))
                 throw Error("The scroll target changed. I stopped scrolling.");
         }
-        RequireScrollTarget(h,point,owner,page,bounds,token);
-        if(scroll.Current.VerticalScrollPercent!=start || scroll.Current.VerticalViewSize!=size ||
+        RequireScrollTarget(h,point,owner,page,bounds,token,horizontal);
+        CheckOtherAxis();
+        if(AxisPosition(scroll,horizontal)!=start || AxisSize(scroll,horizontal)!=size ||
             WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
         RequireScrollLease(token);
         if(wheel){
             // Screen coordinates packed as signed 16-bit halves. No keys or
             // modifier bits; never resend after an uncertain acknowledgement.
-            int delta=(up?1:-1)*(small?120:smooth?240:360);
-            if(ButtonMessage(renderer,0x020A,delta<<16,(point.X&65535)|(point.Y<<16),0x22,300,out _)==0)
+            int delta=(horizontal?(up?-1:1):(up?1:-1))*(small?120:smooth?240:360);
+            if(ButtonMessage(renderer,horizontal?0x020E:0x020A,delta<<16,(point.X&65535)|(point.Y<<16),0x22,300,out _)==0)
                 throw Error("The browser didn't acknowledge scrolling. I didn't retry.");
         }else if(browser && size>0 && size<100){
             double distance=(small?30:85)*size/(100-size);
-            scroll.SetScrollPercent(ScrollPattern.NoScroll,Math.Clamp(start+(up?-distance:distance),0,100));
-        }else scroll.Scroll(ScrollAmount.NoAmount,small?(up?ScrollAmount.SmallDecrement:ScrollAmount.SmallIncrement):
-            (up?ScrollAmount.LargeDecrement:ScrollAmount.LargeIncrement));
+            double destination=Math.Clamp(start+(up?-distance:distance),0,100);
+            scroll.SetScrollPercent(horizontal?destination:ScrollPattern.NoScroll,horizontal?ScrollPattern.NoScroll:destination);
+        }else{
+            var amount=small?(up?ScrollAmount.SmallDecrement:ScrollAmount.SmallIncrement):
+                (up?ScrollAmount.LargeDecrement:ScrollAmount.LargeIncrement);
+            scroll.Scroll(horizontal?amount:ScrollAmount.NoAmount,horizontal?ScrollAmount.NoAmount:amount);
+        }
         check?.Invoke(true);
         // Chrome can report a one-pixel motion and pause during compositor animation.
         // Wait through that pause before making this a follow-up reference.
         double last=start;int stable=0;
         var sampleCache=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.None};
-        sampleCache.Add(ScrollPattern.VerticalScrollPercentProperty);
-        sampleCache.Add(ScrollPattern.VerticalViewSizeProperty);
+        sampleCache.Add(horizontal?ScrollPattern.HorizontalScrollPercentProperty:ScrollPattern.VerticalScrollPercentProperty);
+        sampleCache.Add(horizontal?ScrollPattern.HorizontalViewSizeProperty:ScrollPattern.VerticalViewSizeProperty);
         double minimum=size>0 && size<100?Math.Min(100,3*size/(100-size)):0;
         for(int n=0;n<38;n++){
             RequireScrollLease(token);RequireFocus(h);
@@ -286,7 +308,8 @@ public static partial class Desktop
             RequireScrollLease(token);
             // Percent can change without movement if content is added or removed.
             // Without a stable range, UIA alone cannot prove the intended move.
-            var sample=ReadScrollSample(owner,scroll,sampleCache);
+            CheckOtherAxis();
+            var sample=ReadScrollSample(owner,scroll,sampleCache,horizontal);
             if(sample.Size!=size)throw Error("The scroll range changed. I couldn't verify the scroll.");
             double after=sample.Position;
             if(!double.IsFinite(after) || after<0 || after>100 || (up?after>start:after<start))
@@ -294,9 +317,10 @@ public static partial class Desktop
             stable=last==after?stable+1:0;
             bool moved=after!=start && (!wheel || after==0 || after==100 || Math.Abs(after-start)>=minimum);
             if(moved && stable>=4 && (!wheel || n>=22)){
-                RequireScrollTarget(h,point,owner,page,bounds,token);
-                double confirmed=scroll.Current.VerticalScrollPercent;
-                if(scroll.Current.VerticalViewSize!=size)throw Error("The scroll range changed. I couldn't verify the scroll.");
+                RequireScrollTarget(h,point,owner,page,bounds,token,horizontal);
+                CheckOtherAxis();
+                double confirmed=AxisPosition(scroll,horizontal);
+                if(AxisSize(scroll,horizontal)!=size)throw Error("The scroll range changed. I couldn't verify the scroll.");
                 if(!double.IsFinite(confirmed) || confirmed<0 || confirmed>100 || (up?confirmed>start:confirmed<start))
                     throw Error("The scroll position changed unexpectedly.");
                 check?.Invoke(true);
