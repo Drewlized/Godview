@@ -230,7 +230,9 @@ internal sealed class OrchestrationJournal : IDisposable
             if (detail == null || detail.Length > 4096)
                 throw new ArgumentException("A bounded terminal transition detail is required.", nameof(detail));
             string key = "$task:" + taskId;
-            if (latest.ContainsKey(key)) return false;
+            if (latest.ContainsKey(key) ||
+                terminalState == "Completed" && HasUnresolvedForTaskUnsafe(taskId))
+                return false;
             string lifecycleTerminal = terminalState;
             string? priorLifecycle = LatestTaskLifecycleStateUnsafe(taskId);
             if (IsTerminalLifecycleState(priorLifecycle) && priorLifecycle != lifecycleTerminal) return false;
@@ -347,6 +349,18 @@ internal sealed class OrchestrationJournal : IDisposable
             return null;
         }
     }
+
+    internal bool HasUnresolvedForTask(string taskId)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return HasUnresolvedForTaskUnsafe(taskId);
+        }
+    }
+
+    bool HasUnresolvedForTaskUnsafe(string taskId) =>
+        latest.Values.Any(x => x.TaskId == taskId && x.Phase is "intent" or "uncertain");
 
     internal OrchestrationJournalSnapshot Inspect()
     {
