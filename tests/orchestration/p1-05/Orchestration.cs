@@ -955,6 +955,100 @@ Parallel.For(0, 128, _ =>
 Check(concurrentPublished && concurrentWinners == 1,
     "concurrent consumers cannot consume the same current authorization stamp more than once");
 
+object issuanceGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
+int issuanceWinners = 0;
+Parallel.For(0, 128, i =>
+{
+    string id = i.ToString("x32");
+    object issuedAttempt = New("OrchestrationAttemptIdentity", "task-issuance-" + i,
+        "action-issuance", "key-issuance-" + i, 1L, id, new string('F', 64));
+    object issuedStamp = AuthorizationStamp("stamp-issuance-" + i, authorizationGeneration: 1);
+    if ((bool)CallRaw(issuanceGate, "PublishCurrent", issuedAttempt, issuedStamp, gateNow)!)
+        Interlocked.Increment(ref issuanceWinners);
+});
+Check(issuanceWinners == 1 && (bool)Prop(issuanceGate, "HasCurrent")!,
+    "concurrent authorization issuance admits exactly one immutable current state");
+
+object revokeRaceGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
+object revokeRaceAttempt = New("OrchestrationAttemptIdentity", "task-revoke-race",
+    "action-revoke-race", "key-revoke-race", 1L, new string('5', 32), new string('6', 64));
+object revokeRaceStamp = AuthorizationStamp("stamp-revoke-race", authorizationGeneration: 1);
+bool revokeRacePublished = (bool)Call(revokeRaceGate, "PublishCurrent",
+    revokeRaceAttempt, revokeRaceStamp, gateNow);
+using (var raceStart = new Barrier(3))
+{
+    Task<bool> consumeRace = Task.Run(() =>
+    {
+        raceStart.SignalAndWait();
+        return (bool)CallRaw(revokeRaceGate, "TryConsume",
+            revokeRaceAttempt, revokeRaceStamp, gateNow)!;
+    });
+    Task<bool> revokeRace = Task.Run(() =>
+    {
+        raceStart.SignalAndWait();
+        return (bool)CallRaw(revokeRaceGate, "Invalidate",
+            revokeRaceAttempt, revokeRaceStamp)!;
+    });
+    raceStart.SignalAndWait();
+    await Task.WhenAll(consumeRace, revokeRace).ConfigureAwait(false);
+    bool noAdmissionAfterRevocation = !(bool)CallRaw(revokeRaceGate, "TryConsume",
+        revokeRaceAttempt, revokeRaceStamp, gateNow)!;
+    Check(revokeRacePublished && revokeRace.Result && noAdmissionAfterRevocation &&
+        !(bool)Prop(revokeRaceGate, "HasCurrent")!,
+        "concurrent revocation and consumption leave no reusable admission after the race");
+}
+
+object abaGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
+object abaAttempt = New("OrchestrationAttemptIdentity", "task-aba", "action-aba",
+    "key-aba", 1L, new string('7', 32), new string('8', 64));
+object stampA1 = AuthorizationStamp("stamp-aba-a1", authorizationGeneration: 1);
+bool a1Published = (bool)Call(abaGate, "PublishCurrent", abaAttempt, stampA1, gateNow);
+bool a1Revoked = (bool)Call(abaGate, "Invalidate", abaAttempt, stampA1);
+object stampB = AuthorizationStamp("stamp-aba-b", speechRevision: 2,
+    contextRevision: 2, authorizationGeneration: 3);
+bool bPublished = (bool)Call(abaGate, "PublishCurrent", abaAttempt, stampB, gateNow);
+bool bRevoked = (bool)Call(abaGate, "Invalidate", abaAttempt, stampB);
+object stampA2 = AuthorizationStamp("stamp-aba-a2", authorizationGeneration: 5);
+bool a2Published = (bool)Call(abaGate, "PublishCurrent", abaAttempt, stampA2, gateNow);
+bool oldARejectedAfterABA = !(bool)CallRaw(abaGate, "TryConsume", abaAttempt, stampA1, gateNow)!;
+bool newAConsumed = (bool)CallRaw(abaGate, "TryConsume", abaAttempt, stampA2, gateNow)!;
+Check(a1Published && a1Revoked && bPublished && bRevoked && a2Published &&
+    oldARejectedAfterABA && newAConsumed,
+    "A-B-A value restoration cannot resurrect an older immutable authorization generation");
+
+object exhaustedGate = New("OrchestrationDispatchAdmissionGate", gateVerifier, long.MaxValue);
+object exhaustedAttempt = New("OrchestrationAttemptIdentity", "task-generation-max",
+    "action-generation-max", "key-generation-max", 1L, new string('9', 32), new string('A', 64));
+object exhaustedStamp = AuthorizationStamp("stamp-generation-max",
+    authorizationGeneration: long.MaxValue);
+bool generationExhaustionFailsClosed =
+    !(bool)Call(exhaustedGate, "PublishCurrent", exhaustedAttempt, exhaustedStamp, gateNow) &&
+    !(bool)Call(exhaustedGate, "Invalidate") &&
+    (long)Prop(exhaustedGate, "NextAuthorizationGeneration")! == long.MaxValue;
+Check(generationExhaustionFailsClosed,
+    "authorization generation exhaustion fails closed without wraparound or resurrection");
+
+string cancelAuthPath = authorizationPath + ".cancel";
+object cancelAuthJournal = New("OrchestrationJournal", cancelAuthPath);
+object cancelAuthTask = New("ConversationOrchestrator", "Cancel before native entry", 128,
+    cancelAuthJournal, "task-cancel-auth", 1L, null, authorizationVerifier);
+Call(cancelAuthTask, "AddPlan", Plan(Spec("cancel", "Browser", [], "cancel-auth-key")));
+object?[] cancelAuthStart = ["cancel", 1L, null];
+bool cancelAuthStarted = (bool)Call(cancelAuthTask, "TryStart", cancelAuthStart);
+object cancelAuthStamp = AuthorizationStamp("stamp-cancel-auth",
+    authorizationGeneration: (long)Prop(cancelAuthTask, "NextAuthorizationGeneration")!);
+object? cancelAuthAttempt = CallRaw(cancelAuthTask, "PublishDispatchAdmission",
+    "cancel", cancelAuthStamp, authorizationNow);
+bool cancelInvalidatedGrant = cancelAuthStarted && cancelAuthAttempt != null &&
+    (bool)Call(cancelAuthTask, "Cancel", "task-wide cancellation before native entry") &&
+    !(bool)CallRaw(cancelAuthTask, "TryConsumeDispatchAdmission",
+        cancelAuthAttempt!, cancelAuthStamp, authorizationNow)!;
+Call(cancelAuthJournal, "Dispose");
+Check(cancelInvalidatedGrant,
+    "task-wide cancellation invalidates a published grant before native admission");
+foreach (string file in new[] { cancelAuthPath, cancelAuthPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 // Crash boundary: the journal has durably recorded "not executed", but the
 // process dies before the orchestrator advances PlanVersion and snapshots it.
 string crashWindowPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-not-executed-crash-window-" + Guid.NewGuid().ToString("N") + ".jsonl");
