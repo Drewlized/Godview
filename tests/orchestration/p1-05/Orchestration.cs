@@ -931,13 +931,13 @@ Check(oldStatePublished && replacementPublished && obsoleteSpeechObservationTarg
     "speech revision, observation freshness, cancellation epoch, process/window and target replacement invalidate old authorization");
 
 object concurrentGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
-object concurrentAttempt = New("OrchestrationAttemptIdentity", "task-concurrent-auth",
+object authConcurrentAttempt = New("OrchestrationAttemptIdentity", "task-concurrent-auth",
     "action-concurrent-auth", "concurrent-auth-key", 1L,
     new string('4', 32), new string('E', 64));
-object concurrentStamp = AuthorizationStamp("stamp-concurrent");
+object authConcurrentStamp = AuthorizationStamp("stamp-concurrent");
 long concurrentNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 bool concurrentPublished = (bool)Call(concurrentGate, "PublishCurrent",
-    concurrentAttempt, concurrentStamp, concurrentNow);
+    authConcurrentAttempt, authConcurrentStamp, concurrentNow);
 int concurrentWinners = 0;
 Parallel.For(0, 128, _ =>
 {
