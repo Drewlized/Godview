@@ -92,8 +92,8 @@ public static partial class Desktop
         readonly object gate=new();
         long hits,misses,evictions;
         internal (long Hits,long Misses,long Evictions,int Bytes,int Entries) Metrics { get { lock(gate)return (hits,misses,evictions,bytes,entries.Count); } }
-        readonly bool png;
-        internal DurationOcrCache(bool png=false){this.png=png;}
+        readonly bool png,legacy;
+        internal DurationOcrCache(bool png=false,bool legacy=false){this.png=png;this.legacy=legacy;}
         internal async Task<string> Read(Bitmap crop,CancellationToken ct,Func<Bitmap,CancellationToken,Task<string>> read){
             ct.ThrowIfCancellationRequested();
             // Only cache the known 32-bit ARGB crop format. Oversized or
@@ -106,6 +106,34 @@ public static partial class Desktop
                 ct.ThrowIfCancellationRequested();return uncached;
             }
             byte[] pixels;
+            if(!png && !legacy){
+                int rowBytes=checked(width*4);
+                var locked=crop.LockBits(new Rectangle(0,0,width,height),
+                    System.Drawing.Imaging.ImageLockMode.ReadOnly,crop.PixelFormat);
+                try{
+                    lock(gate){
+                        foreach(var entry in entries){
+                            ct.ThrowIfCancellationRequested();
+                            if(entry.Width!=width || entry.Height!=height)continue;
+                            bool equal=true;
+                            for(int y=0;y<height && equal;y++){
+                                ct.ThrowIfCancellationRequested();
+                                unsafe{
+                                    var row=new ReadOnlySpan<byte>((void*)IntPtr.Add(locked.Scan0,checked(y*locked.Stride)),rowBytes);
+                                    equal=row.SequenceEqual(entry.Pixels.AsSpan(y*rowBytes,rowBytes));
+                                }
+                            }
+                            if(equal){ct.ThrowIfCancellationRequested();hits++;return entry.Caption;}
+                        }
+                        misses++;
+                    }
+                    pixels=new byte[checked(rowBytes*height)];
+                    for(int y=0;y<height;y++){
+                        ct.ThrowIfCancellationRequested();
+                        System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(locked.Scan0,checked(y*locked.Stride)),pixels,y*rowBytes,rowBytes);
+                    }
+                }finally{crop.UnlockBits(locked);}
+            }else{
             if(png){
                 using var stream=new MemoryStream();
                 crop.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
@@ -129,6 +157,7 @@ public static partial class Desktop
                 if(entry.Width==width && entry.Height==height && entry.Pixels.AsSpan().SequenceEqual(pixels)){ct.ThrowIfCancellationRequested();hits++;return entry.Caption;}
             }
             misses++;
+            }
             }
             var caption=await read(crop,ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
