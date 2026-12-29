@@ -146,6 +146,15 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_missing_required_effect_attribution_fails(self):
   e=self.evidence();del e["events"][1]["external_effect_id"];self.reseal(e)
   self.assertIn("MISSING_REQUIRED_EFFECT_ATTRIBUTION",self.verify(e)["failure_codes"])
+ def test_null_or_nonlist_expected_effect_contract_fails_closed(self):
+  for value in (None,{}, "navigation"):
+   with self.subTest(value=repr(value)):
+    e=self.evidence();sc=self.scenario();sc["acceptance_contract"]["expected_effects"]=value
+    self.assertIn("MISSING_EXPECTED_EFFECTS",self.verify(e,sc)["failure_codes"])
+ def test_malformed_expected_effect_entry_fails_closed(self):
+  e=self.evidence();sc=self.scenario()
+  sc["acceptance_contract"]["expected_effects"]=[{"effect_type":"navigation","effect_key":[]} ]
+  self.assertIn("INVALID_EXPECTED_EFFECT",self.verify(e,sc)["failure_codes"])
  def test_already_satisfied_noop_allows_preexisting_final_state(self):
   e=self.evidence(True);sc=self.scenario(True);sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"expected_effects":[],"allow_preexisting_final_state":True};sc["expected_final_state"]="before"
   result=self.verify(e,sc);self.assertTrue(result["passed"],result["failure_codes"])
