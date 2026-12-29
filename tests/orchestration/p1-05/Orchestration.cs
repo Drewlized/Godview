@@ -2247,7 +2247,11 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     if (await Task.WhenAny(fourthAdmission, Task.Delay(100)).ConfigureAwait(false) == fourthAdmission)
     {
         try { _ = await AwaitWriterTicket(fourthAdmission).ConfigureAwait(false); }
-        catch (InvalidOperationException) { fourthRejectedAtWaiterLimit = true; }
+        catch (Exception ex)
+        {
+            fourthRejectedAtWaiterLimit = ex.GetType().Name == "OrchestrationJournalBackpressureException";
+            Console.WriteLine("TEST_DIAG fourth_admission_exception=" + ex.GetType().Name);
+        }
     }
     else
     {

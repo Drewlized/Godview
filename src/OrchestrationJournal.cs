@@ -111,10 +111,15 @@ internal sealed class OrchestrationJournal : IDisposable
 
     internal object AcquireAsyncWriterOwnership()
     {
+        // Reject an already-owned journal before taking its I/O lock. The active
+        // writer holds that lock across append/flush; a second wrapper must not
+        // wait behind a stalled durable operation and deadlock shutdown.
+        if (Volatile.Read(ref asyncWriterLease) != null)
+            throw new InvalidOperationException("This journal already has an active asynchronous writer.");
         lock (gate)
         {
             ThrowIfDisposed();
-            if (asyncWriterLease != null)
+            if (Volatile.Read(ref asyncWriterLease) != null)
                 throw new InvalidOperationException("This journal already has an active asynchronous writer.");
             object token = new();
             Volatile.Write(ref asyncWriterLease, token);
