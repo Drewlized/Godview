@@ -1,31 +1,5 @@
-# Parallel development
+# Single-lead engineering workflow
 
-Use individual GitHub accounts for contributions. People working on different computers each use their own clone. A shared chat snapshot supplies context only. Git carries the code and history.
+Owner-directed transition: Astra is the sole lead engineer for GODVIEW, with application-wide engineering ownership. Previous AI-specific file reservations, claims, worker partitions and Luna-only integration requirements are superseded. Brain.cs and AdapterBudget.cs (if present, otherwise create only if justified), related production files and focused tests are approved for Astra's candidate work. Before editing, stop concurrent writers and reconcile existing candidate diffs, preserving all useful work and history. Astra may integrate reviewed candidates itself; retain normal build, regression, security, privacy, rollback and release safeguards. No force-push, blind overwrite, deployment or external audio configuration changes. Use current source and actual evidence; implement functionality, not merely tests. Historical comments remain evidence, not active ownership rules.
 
-~~~powershell
-git clone https://github.com/Drewlized/Godview.git Godview
-cd Godview
-git switch -c speech/improve-recognition
-~~~
-
-For a second independent agent on the same computer, create another folder from main and open it in a separate chat.
-
-~~~powershell
-git worktree add ../Godview-browser -b browser/card-targeting main
-~~~
-
-Without write access, fork the repository on GitHub and push your branch to that fork. Use Drewlized/Godview as the pull request target. Before starting, fetch the latest main branch. Give each agent one work area. When done, run the offline checks, review the staged diff, push the branch with `git push -u origin HEAD` and open a pull request. Recheck after integrating changes. Keep the production desktop and credentials out of test runs.
-
-| Area | Suggested ownership | Check |
-| --- | --- | --- |
-| Speech | Live.cs, Streaming.cs, Voice.cs | Pauses, noise, conflicting final transcripts, stop, repeated requests |
-| Browser | PageLinks.cs, MediaDetails.cs, VisualCards.cs | Same-title cards, counts, menus, hot navigation, occlusion |
-| Desktop | Scroll.cs, Desktop.cs, WindowControl.cs | Focus, takeover, two scrolling panes, restore and display changes |
-| Inference | Brain.cs, ModelSafety.cs, LivePlanner.cs | Cold start, peak memory, stale requests, CPU fallback |
-| Interface | Popup.xaml, Preferences.cs | Model availability, text fit, keyboard access, input indicators |
-
-Have one integrator own Popup.cs and Verify.cs at a time. Never let two testers issue desktop input in the same user session. Each pull request should identify the exact commit, files, test conditions, failures and remaining uncertainty.
-
-## Starter request for another agent
-
-> Open this local Godview repository. Read README.md and docs/STATUS.md. Inspect the assigned area and reproduce one failure before changing code. Work on your own branch. Keep the existing interface, settings and technical identifiers intact. Use synthetic or disposable fixtures, avoid live accounts, and never publish personal data. Run tests/Offline.ps1 and the relevant integration checks. Report before and after evidence, limitations and changed files in a pull request.
+Use a candidate branch, reconcile current integration and prior changes, build and verify, then integrate reviewed changes. Preserve prior history. No separate AI ownership or reservation approval is required.
