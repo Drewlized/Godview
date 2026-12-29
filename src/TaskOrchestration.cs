@@ -574,11 +574,10 @@ internal sealed class ConversationOrchestrator
         }
     }
 
-    internal bool RestoreVerifiedCheckpoint(string actionId, long expectedVersion, string freshEvidence,
-        string summary = "Restored after independent readback")
+    internal bool RestoreVerifiedCheckpoint(string actionId, long expectedVersion,
+        OrchestrationEvidenceClaim freshClaim, string summary = "Restored after independent readback")
     {
-        if (string.IsNullOrWhiteSpace(freshEvidence) || freshEvidence.Length > 4096 ||
-            string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
+        if (freshClaim == null || string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
             var durableTerminal = journal?.TaskTerminalCheckpoint(TaskId);
@@ -592,9 +591,11 @@ internal sealed class ConversationOrchestrator
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 return false;
             var checkpoint = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
-            if (checkpoint == null || checkpoint.SpecSha256 != SpecDigest(spec)) return false;
-            byte[] freshDigest = SHA256.HashData(Encoding.UTF8.GetBytes(freshEvidence));
-            if (!CryptographicOperations.FixedTimeEquals(freshDigest, Convert.FromHexString(checkpoint.EvidenceSha256)))
+            if (checkpoint == null || checkpoint.SpecSha256 != SpecDigest(spec) ||
+                freshClaim.TaskId != TaskId || freshClaim.ActionId != actionId ||
+                freshClaim.IdempotencyKey != spec.IdempotencyKey ||
+                freshClaim.SpecSha256 != SpecDigest(spec) ||
+                !journal.VerifyFreshReadback(freshClaim))
                 return false;
             receipts.Add(actionId, new OrchestrationReceipt(actionId, checkpoint.PlanVersion, spec.IdempotencyKey,
                 true, summary, "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64)
