@@ -212,7 +212,7 @@ class IndependentEvidenceTests(unittest.TestCase):
   invalid_values=[None,True,7,[],{}, "", "   ", "x"*257]
   for value in invalid_values:
    with self.subTest(value=repr(value)):
-    e=self.evidence();e["events"][0]["external_effect_id"]=value;self.reseal(e)
+    e=self.evidence();e["events"][1]["external_effect_id"]=value;self.reseal(e)
     self.assertIn("INVALID_EXTERNAL_EFFECT_ID",self.verify(e)["failure_codes"])
  def test_external_effect_id_conflicting_reuse_fails(self):
   e=self.evidence()
@@ -227,9 +227,14 @@ class IndependentEvidenceTests(unittest.TestCase):
   self.assertIn("EFFECT_DURING_ZERO_EFFECT_SCENARIO",self.verify(e,sc)["failure_codes"])
  def test_noop_requires_initial_state_already_satisfied(self):
   e=self.evidence(True);sc=self.scenario(True)
-  sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"allow_preexisting_final_state":True}
+  sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"allow_preexisting_final_state":True,"expected_effects":[]}
   sc["expected_final_state"]="after"
   self.assertIn("NOOP_INITIAL_STATE_NOT_ALREADY_SATISFIED",self.verify(e,sc)["failure_codes"])
+ def test_noop_requires_explicit_empty_expected_effects(self):
+  e=self.evidence(True);sc=self.scenario(True)
+  sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"allow_preexisting_final_state":True}
+  sc["expected_final_state"]="before"
+  self.assertIn("MISSING_EXPECTED_EFFECTS",self.verify(e,sc)["failure_codes"])
  def test_transition_rejects_zero_effect_even_if_final_state_matches(self):
   e=self.evidence(True);e["final_state"]["value"]="after";self.reseal(e)
   sc=self.scenario()
