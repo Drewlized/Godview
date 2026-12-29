@@ -138,6 +138,11 @@ public partial class Popup
     void AuthorizePreferenceRecovery(object? sender,RoutedEventArgs e)
     {
         if(sender is System.Windows.Controls.Primitives.ButtonBase button && button.Tag is null)return;
+        if(sender is System.Windows.Controls.Primitives.Selector selector && selector.Name!="Picker")return;
+        if(sender is System.Windows.Controls.Primitives.TextBoxBase textBox && textBox.Name!="ReplyStyle")return;
+        if(sender is System.Windows.Controls.Primitives.RangeBase range &&
+            range.Name is not ("PointerSpeed" or "Radius" or "Speed"))return;
+        if(updatingVoicePicker)return;
         preferencesRecoveryAuthorized=true;
     }
     internal static bool ShouldWritePreferences(bool loadFailed,bool explicitlyChanged)
