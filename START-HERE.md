@@ -1,5 +1,7 @@
 # Start a Godview team task
 
+**Parallel sessions:** Read [the multi-agent coordination protocol](docs/AGENT-COORDINATION.md) and reserve a unique backlog ID before editing. This applies to every desktop and browser session, even when accounts are shared.
+
 **Start with the [shared goal and release rules](docs/GOAL.md).** The six areas below are ownership suggestions. Pick an open ID from the [full work queue](docs/BACKLOG.md) for each worker. Assign different IDs and coordinate overlapping files. The next release starts with P0.
 
 **Drew** can invite people from [Settings → Collaborators](https://github.com/Drewlized/Godview/settings/access). Each person must accept their invitation with their own GitHub account. The repository is public. Anyone can read and clone it. Accepted collaborators can push branches directly. Other contributors can fork the repository, push to their own fork and open a pull request. Do not share account passwords, authentication codes, API keys or personal voice profiles.
