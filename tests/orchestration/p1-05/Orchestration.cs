@@ -546,7 +546,10 @@ try
     Check((bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "write-ahead intent is recorded before side effect");
     string saveAAttempt = (string)Call(journal, "CurrentAttemptId", "task-a", "save-a", "save-a-once");
     bool forgedJournalReceiptRejected = false;
-    try { CallRaw(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", new string('F', 32), "forged evidence"); }
+    string saveASpec = (string)CallRaw(journal, "CurrentIntentSpecSha256", "task-a", "save-a", "save-a-once")!;
+    object forgedClaim = MakeClaim("task-a", "save-a", new string('F', 32), 1L, "save-a-once",
+        saveASpec, "verified-executed", "post-dispatch-readback", "forged evidence");
+    try { CallRaw(journal, "RecordVerified", forgedClaim); }
     catch (TargetInvocationException ex) { forgedJournalReceiptRejected = ex.InnerException is InvalidOperationException; }
     Check(forgedJournalReceiptRejected, "journal rejects completion carrying a different attempt ID");
     Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "duplicate side effect is blocked before dispatch");
@@ -612,8 +615,10 @@ try
         "same idempotency key may be retried only in a strictly newer plan after explicit reconciliation");
     string retryJournalAttempt = (string)Call(reopened, "CurrentAttemptId", "task-bound", "save-b", "save-b-once");
     bool delayedOldAttemptRejected = false;
-    try { CallRaw(reopened, "RecordVerified", "task-bound", 2L, "save-b", "save-b-once",
-        saveBAttempt, "late result from prior attempt"); }
+    string saveBSpec = (string)CallRaw(reopened, "CurrentIntentSpecSha256", "task-bound", "save-b", "save-b-once")!;
+    object delayedClaim = MakeClaim("task-bound", "save-b", saveBAttempt, 2L, "save-b-once",
+        saveBSpec, "verified-executed", "post-dispatch-readback", "late result from prior attempt");
+    try { CallRaw(reopened, "RecordVerified", delayedClaim); }
     catch (TargetInvocationException ex) { delayedOldAttemptRejected = ex.InnerException is InvalidOperationException; }
     Check(delayedOldAttemptRejected && retryJournalAttempt != saveBAttempt,
         "delayed completion from a reconciled attempt cannot verify its newer retry");
@@ -1124,3 +1129,14 @@ Check(benchmarkFailures == 0, "1,024-sample x 5-round benchmark and durable stor
 
 Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks passed");
 return failures == 0 ? 0 : 1;
+
+
+sealed class TestEvidenceVerifier : IOrchestrationEvidenceVerifier
+{
+    public bool Verify(OrchestrationEvidenceClaim claim) =>
+        claim != null && claim.SourceId == "test-harness" &&
+        !string.IsNullOrWhiteSpace(claim.ObservationId) &&
+        claim.ObservedAtUtcMilliseconds > 0 && claim.ObservedAtUtcMilliseconds <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30_000 &&
+        claim.EvidenceSha256.Length == 64 && claim.EvidenceSha256.All(Uri.IsHexDigit) &&
+        claim.Outcome is "verified-executed" or "proven-not-executed";
+}
