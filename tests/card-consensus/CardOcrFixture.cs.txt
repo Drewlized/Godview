@@ -1,0 +1,40 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Threading.Tasks;
+using System.Diagnostics;
+
+namespace DrewOrbit;
+internal static class CardOcrFixture
+{
+    public static async Task Main()
+    {
+        async Task Case(string left,string right,int[] labels,int expected)
+        {
+            using var bitmap=new Bitmap(680,190);
+            using(var g=Graphics.FromImage(bitmap))
+            using(var font=new Font("Arial",32,FontStyle.Bold,GraphicsUnit.Pixel)){
+                g.Clear(Color.White);
+                g.DrawString(left,font,Brushes.Black,80,65);
+                g.DrawString(right,font,Brushes.Black,420,65);
+            }
+            using var stream=new MemoryStream();
+            bitmap.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
+            var watch=Stopwatch.StartNew();
+            var printed=await Desktop.PrintedDuration(Convert.ToBase64String(stream.ToArray()),
+                new Rectangle(-680,-190,680,190),
+                [new System.Windows.Rect(-679.75,-189.75,339.75,189.75),new System.Windows.Rect(-340,-190,340,190)],
+                labels,195,default);
+            int actual=CardDurationEvidence.Select(labels,printed,195,default);
+            Console.WriteLine($"OCR {left}/{right} labels={string.Join(",",labels)} readings={string.Join(",",printed)} index={actual} ms={watch.Elapsed.TotalMilliseconds:F2}");
+            if(Math.Max(-1,actual)!=expected)throw new Exception("Unexpected OCR decision");
+        }
+        await Case("3:15","7:42",[-1,-1],0);
+        await Case("7:42","3:15",[462,195],1);
+        await Case("3:15","",[-1,-1],-1);
+        await Case("","3:15",[-1,195],-1);
+        await Case("3:15","3:15",[-1,-1],-1);
+        await Case("3:15","7:42",[-1,195],-1);
+        await Case("3:15","7:42",[195,460],-1);
+    }
+}
