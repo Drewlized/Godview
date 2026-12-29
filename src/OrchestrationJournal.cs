@@ -684,6 +684,7 @@ internal sealed class OrchestrationJournal : IDisposable
         return claim != null && !string.IsNullOrWhiteSpace(claim.TaskId) && claim.TaskId.Length <= 128 &&
             !string.IsNullOrWhiteSpace(claim.ActionId) && claim.ActionId.Length <= 128 &&
             !string.IsNullOrWhiteSpace(claim.AttemptId) && claim.AttemptId.Length == 32 &&
+            claim.AttemptId.All(Uri.IsHexDigit) &&
             !string.IsNullOrWhiteSpace(claim.IdempotencyKey) && claim.IdempotencyKey.Length <= 256 &&
             IsDigest(claim.SpecSha256) && !string.IsNullOrWhiteSpace(claim.DispatchPhase) &&
             claim.DispatchPhase.Length <= 64 && !string.IsNullOrWhiteSpace(claim.SourceId) &&
