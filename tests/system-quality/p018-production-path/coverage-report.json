@@ -720,7 +720,7 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 115,
+    "total_selftest_tests": 116,
     "independent_evidence_contract_tests": 63,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
@@ -932,7 +932,30 @@
       },
       "correctness": "Event/poll coverage 12/12 for both variants; post-return movement observed in dedicated late-movement probe; stale continuation refused; WPF vertical/horizontal native scroll checks passed.",
       "interpretation": "Small order-dependent latency differences; no consistent end-to-end speedup claim. Candidate allocated process bytes were lower in both runs; private-memory delta was higher. Treat as isolated native harness evidence only."
-    }
+    },
+    "execution_modes": [
+      "sequential_pipeline",
+      "concurrent_contention"
+    ],
+    "reported_metrics": [
+      "per-stage queue delay",
+      "process spawn time",
+      "per-stage execution wall time",
+      "end-to-end p50/p95/p99/max",
+      "CPU/RSS/threads/handles",
+      "GPU utilization/VRAM when nvidia-smi available",
+      "cold/warm start adapter metrics",
+      "allocation/GC adapter metrics",
+      "dropped observations",
+      "cancellation-to-quiescence adapter metric",
+      "resource recovery adapter metric",
+      "instrumentation overhead adapter metric"
+    ],
+    "limitations": [
+      "Sequential pipeline and concurrent contention are distinct modes; synthetic smoke exercises both only.",
+      "Missing metrics are reported, never synthesized.",
+      "No actual GODVIEW production adapters or whole-system hardware measurements exist."
+    ]
   },
   "application_defects": {
     "classification": "APPLICATION_LEVEL_ACCEPTANCE_SPECIFICATION_ONLY",
