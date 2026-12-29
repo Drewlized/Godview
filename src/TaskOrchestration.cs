@@ -292,7 +292,7 @@ internal sealed class ConversationOrchestrator
             if (journal != null &&
                 (!journal.RecordTaskLifecycle(TaskId, PlanVersion, "Executing", "action-dispatch:" + actionId) ||
                  !journal.TryBegin(TaskId, PlanVersion, actionId,
-                    actions[actionId].IdempotencyKey, SpecDigest(actions[actionId])))
+                    actions[actionId].IdempotencyKey, SpecDigest(actions[actionId]))))
                 return false;
             string? attemptId = journal == null
                 ? Guid.NewGuid().ToString("N")
