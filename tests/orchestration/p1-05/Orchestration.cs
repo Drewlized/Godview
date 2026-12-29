@@ -181,7 +181,7 @@ try
     Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
     Call(journal, "TryBegin", "task-a", 1L, "save-b", "save-b-once");
 
-    var journalTask = New("ConversationOrchestrator", "Journal-bound task", 128, journal);
+    var journalTask = New("ConversationOrchestrator", "Journal-bound task", 128, journal, "task-a");
     string journalTaskId = (string)Prop(journalTask, "TaskId")!;
     Call(journalTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once")));
     long journalVersion = (long)Prop(journalTask, "PlanVersion")!;
