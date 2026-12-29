@@ -1,3 +1,6 @@
-# Astra parallel engineering
+# Integrated engineering workstreams
 
-Active on work/astra/duration-consensus-20261229 from 1c06b7810ac67d0f4649a3d492c5838a1b990523. Exclusive paths are src/VisualCards.cs, src/CardDurationEvidence.cs, tests/card-consensus/** and .github/workflows/card-consensus.yml. Require complete printed evidence, per-card UIA compatibility and unchanged evidence before dispatch. Exercise duplicates, missing competitors, cancellation and positive controls in Release. Handoff SHA and measurements in task PR. Luna owns integration.
+- PR #14 card duration consensus is integrated from exact baseline `0dcfbf5` at `c24284c` and regression follow-up `7066a70`. Windows Release tests passed on the PR head; canonical push validation is enabled in `card-consensus.yml`.
+- PR #15 final link dispatch revalidation is integrated at `2730140`, `072e92a` and `7c4f967`. Its stale source overlay was removed; the canonical workflow now runs both card-consensus and page-dispatch Chrome fixtures on the integrated tree.
+- Audio dropdown styling is integrated at `5d15cff`; model installation and startup recovery are in the current application implementation.
+- Luna owns canonical integration and runs Windows validation against each pushed exact source revision.

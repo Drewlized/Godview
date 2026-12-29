@@ -23,7 +23,7 @@ public sealed class Voice : IDisposable
     const int Rate = 16000;
     internal readonly PlaybackReference OutputReference = new();
     internal bool RecentOutput => OutputReference.Recent;
-    static readonly string Dir = Path.Combine(AppContext.BaseDirectory, "voice");
+    static string AssetPath(string relative)=>ModelStore.VoiceAsset(relative);
     readonly CancellationTokenSource shutdown = new();
     readonly SemaphoreSlim audio = new(1, 1);
     // One native processor at a time per Voice. Never wait on the UI thread at shutdown.
@@ -38,10 +38,12 @@ public sealed class Voice : IDisposable
     {
         if(!SupportsWhisperModel(id)) throw new ArgumentException("Unsupported Whisper model",nameof(id));
         if(id.EndsWith(".en",StringComparison.Ordinal) && lang!="en") throw new InvalidOperationException("English-only model requires English.");
-        string path=Path.Combine(Dir,"ggml-"+id+".bin");
-        if(!File.Exists(path)) throw new FileNotFoundException("Selected Whisper model is not installed.",path);
+        string path=ModelInstaller.WhisperPath(id);
+        if(!ModelInstaller.WhisperPresent(id))
+            throw new FileNotFoundException("This Whisper model is missing or incomplete. Open Audio settings and install the selected model.",path);
         if(!chosenModels.TryGetValue(id,out var chosen))
         {
+            if(!ModelInstaller.VerifyWhisper(id))throw new InvalidDataException("This Whisper model failed SHA-256 verification. Reinstall it from Audio settings.");
             // Whisper calls are serialized by whisperGate. Retain only the active model
             // rather than accumulating native model weights across settings changes.
             foreach(var previous in chosenModels.Values) previous.Dispose();
@@ -66,8 +68,8 @@ public sealed class Voice : IDisposable
     static PiperVoice[] ReadStudio()
     {
         var voices=new List<PiperVoice>();
-        bool Available(string name)=>File.Exists(Path.Combine(Dir,"studio",name+".onnx")) &&
-            File.Exists(Path.Combine(Dir,"studio",name+".onnx.json"));
+        bool Available(string name)=>File.Exists(AssetPath(Path.Combine("studio",name+".onnx"))) &&
+            File.Exists(AssetPath(Path.Combine("studio",name+".onnx.json")));
         if(Available("en_GB-cori-high"))
             voices.Add(new("Cori · Studio UK · Female", "studio/en_GB-cori-high.onnx"));
         if(Available("en_US-ljspeech-high"))
@@ -76,7 +78,7 @@ public sealed class Voice : IDisposable
         {
             // Profile numbers are Piper speaker IDs. Keep labels stable across upgrades.
             string[] metadata=[];
-            try { metadata=File.ReadAllLines(Path.Combine(Dir,"studio","profiles.txt")); }
+            try { metadata=File.ReadAllLines(AssetPath(Path.Combine("studio","profiles.txt"))); }
             catch(IOException) { }
             catch(UnauthorizedAccessException) { }
             int[] featured=[2,0,6,9];
@@ -95,8 +97,15 @@ public sealed class Voice : IDisposable
     public static string[] Voices { get; } = SpeakerIds.Select(id =>
         $"{SpeakerNames[id]} · {(id >= 20 ? "UK" : "US")} · {(id is >= 11 and <= 19 or >= 24 ? "Male" : "Female")}")
         .Concat(Studio.Select(v=>v.Name)).Append(Classic.Name).Append("Windows · System").ToArray();
+    internal static string DefaultVoice=>ModelInstaller.KokoroPresent()?Voices[0]:Voices[^1];
+    internal static bool IsVoiceAvailable(string name)
+    {
+        if(name==Voices[^1])return true;
+        if(Voices.Take(SpeakerNames.Length).Contains(name))return ModelInstaller.KokoroPresent();
+        return PiperChoices.TryGetValue(name,out var piper)&&File.Exists(AssetPath(piper.File));
+    }
     readonly object selectionLock = new();
-    string selectedVoice = Voices[0];
+    string selectedVoice = DefaultVoice;
     // Object identity fences A -> B -> A. CancelAsync never invokes native stop
     // on the settings thread. No token wait handles are allocated here.
     CancellationTokenSource selection = new(), route = new();
@@ -166,7 +175,7 @@ public sealed class Voice : IDisposable
     }
     public float Gain { get; set; } = 1f;
     public double Speed { get; set; } = 1.0;
-    public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : Voices[0]; }
+    public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : DefaultVoice; }
     public event Action? Transcribing;
     public void Finish() => manual?.TrySetResult();
 
@@ -223,12 +232,17 @@ public sealed class Voice : IDisposable
     // allows brief natural pauses, and retains the start of speech before detection.
     internal sealed class Endpoint : IDisposable
     {
-        readonly WhisperVadFactory vad = WhisperVadFactory.FromPath(Path.Combine(Dir, "ggml-silero-v6.2.0.bin"));
+        readonly WhisperVadFactory vad;
         readonly WhisperVadProcessor detector;
         readonly float[] samples = new float[Rate * 30];
         int count, next = Rate / 5, first = -1, last;
         public Endpoint()
         {
+            string model=AssetPath("ggml-silero-v6.2.0.bin");
+            if(!ModelInstaller.VerifyVad())throw new FileNotFoundException("The verified Silero speech gate is missing or damaged. Open Audio settings and install speech models.",model);
+            try{vad=WhisperVadFactory.FromPath(model);}
+            catch(Exception error) when(error is IOException or InvalidDataException or ArgumentException)
+            {throw new InvalidDataException("The local speech gate could not load its verified VAD model. Reinstall speech models in Audio settings.",error);}
             detector = vad.CreateBuilder().WithThreads(1).WithUseGpu(false)
                 .WithMinSpeechDuration(TimeSpan.FromMilliseconds(110))
                 .WithThreshold(.41f).WithSpeechPadding(TimeSpan.FromMilliseconds(40)).Build();
@@ -390,7 +404,7 @@ public sealed class Voice : IDisposable
 
     static readonly Lazy<OfflineRecognizer> accurate=new(()=>{
         var cfg=new OfflineRecognizerConfig();
-        string F(string file)=>Path.Combine(Dir,"parakeet",file);
+        string F(string file)=>AssetPath(Path.Combine("parakeet",file));
         foreach(string file in new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"})
             if(!File.Exists(F(file)))throw new FileNotFoundException(file);
         cfg.ModelConfig.Transducer.Encoder=F("encoder.int8.onnx");
@@ -446,7 +460,7 @@ public sealed class Voice : IDisposable
     {
         string lang=Language;
         string modelId=WhisperModel;
-        if(modelId=="default")modelId=lang=="en"?"small.en":"large-v3-turbo";
+        if(modelId=="default")modelId=lang=="en"?"tiny.en":"large-v3-turbo";
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
         ct=lifetime.Token;
         await whisperGate.WaitAsync(ct).ConfigureAwait(false);
@@ -592,7 +606,7 @@ public sealed class Voice : IDisposable
 
     static OfflineTts LoadKokoro()
     {
-        string Asset(string file) => Path.Combine(Dir, "kokoro-multi-lang-v1_0", file);
+        string Asset(string file) => AssetPath(Path.Combine("kokoro-multi-lang-v1_0",file));
         foreach (string file in new[] {"model.onnx", "voices.bin", "tokens.txt", "espeak-ng-data/en_dict"})
             if (!File.Exists(Asset(file))) throw new FileNotFoundException("Missing Kokoro component.", file);
         var config = new OfflineTtsConfig();
@@ -872,7 +886,7 @@ public sealed class Voice : IDisposable
     internal static ProcessStartInfo PiperSettings(string selected,double speed)
     {
         var profile=PiperChoices[selected];
-        string folder = Path.Combine(Dir, "piper");
+        string folder = AssetPath("piper");
         var settings = new ProcessStartInfo(Path.Combine(folder, "piper.exe"))
         {
             WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,
@@ -880,7 +894,7 @@ public sealed class Voice : IDisposable
             RedirectStandardOutput = true, RedirectStandardError = true
         };
         settings.ArgumentList.Add("-m");
-        settings.ArgumentList.Add(Path.Combine(Dir,profile.File));
+        settings.ArgumentList.Add(AssetPath(profile.File));
         if(profile.Speaker>=0)
         {
             settings.ArgumentList.Add("--speaker");

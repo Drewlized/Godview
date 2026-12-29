@@ -78,6 +78,7 @@ internal static class AudioHardwareAcceptance
             throw new InvalidDataException("Choose and save a named GODVIEW voice before acceptance.");
 
         var resolved = Popup.ResolveSavedVoice(preferences.Speaker, Voice.Voices, Voice.Voices[^1]);
+        if(!Voice.IsVoiceAvailable(resolved.Selected))resolved=(Voice.Voices[^1],resolved.SavedIdentity,true);
         if (resolved.Unavailable || !Voice.Voices.Contains(resolved.Selected, StringComparer.Ordinal))
             throw new InvalidDataException("The saved voice is unavailable. Select an installed voice in GODVIEW.");
 

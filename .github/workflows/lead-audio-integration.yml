@@ -25,7 +25,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong source revision' }
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained true -o artifacts/program
           if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
           if (!(Test-Path artifacts/program/DrewOrbit.exe)) { throw 'Executable missing' }
           git rev-parse HEAD | Set-Content artifacts/program/source-revision.txt

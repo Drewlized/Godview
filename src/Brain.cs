@@ -30,7 +30,7 @@ internal sealed class Brain : IDisposable
         _=>"Checking local files"
     };
     internal string StartupIssue=>startup?.Exception?.GetBaseException() switch{
-        FileNotFoundException=>"The model files are missing or incomplete.",
+        FileNotFoundException=>"The model or llama.cpp runtime files are missing. Open Settings · Models to install the selected model and check the runtime folder.",
         InvalidDataException=>"A model file failed verification. Loading stopped.",
         UnauthorizedAccessException=>"Windows denied access to the local model.",
         _=>"The local engine could not load this model. Check available memory or choose another model."
@@ -104,12 +104,14 @@ internal sealed class Brain : IDisposable
 
     async Task Start(int request,string model,bool gaming,CancellationToken ct)
     {
-        string dir = Path.Combine(AppContext.BaseDirectory, "engine");
+        string runtime=ModelStore.EngineRuntimeDirectory;
+        if(!File.Exists(Path.Combine(runtime,"llama-server.exe")))
+            throw new FileNotFoundException("The local llama.cpp engine is not installed. Open Settings · Models and install the Windows Vulkan runtime.",Path.Combine(runtime,"llama-server.exe"));
         string suffix = model switch { "2B"=>"-2B", "4B"=>"-4B", "8B"=>"", "27B"=>"-27B", ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>ModelSafety.Q4Suffix, _=>throw new ArgumentException("Unknown local model.") };
         var assets=ModelSafety.Required(suffix);
         bool q4=ModelSafety.IsQwen4(model);
-        if(!assets.All(name=>ModelSafety.Present(dir,name)))
-            throw new FileNotFoundException($"The {model} model or vision file is missing. Select another installed model.");
+        if(!assets.All(ModelSafety.Present))
+            throw new FileNotFoundException($"The {model} model or vision file is missing. Use Settings · Models to download and verify it.");
         // Verification, device discovery and server warmup must not take over
         // the window's dispatcher when listening starts or the model changes.
         void Progress(long bytes){
@@ -133,7 +135,7 @@ internal sealed class Brain : IDisposable
         string device="none";
         int availableMiB=0;
         if(!gaming && model!=ModelSafety.Qwen4Cpu)try{
-            using var scan=Process.Start(new ProcessStartInfo(Path.Combine(dir,"llama-server.exe"),"--list-devices"){WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true});
+            using var scan=Process.Start(new ProcessStartInfo(Path.Combine(runtime,"llama-server.exe"),"--list-devices"){WorkingDirectory=runtime,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true});
             if(scan!=null){
                 var stdout=scan.StandardOutput.ReadToEndAsync();var stderr=scan.StandardError.ReadToEndAsync();
                 using var timeout=new CancellationTokenSource(TimeSpan.FromMilliseconds(5500));
@@ -153,10 +155,12 @@ internal sealed class Brain : IDisposable
         lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=device=="none"?"CPU":device;}
         string placement=q4?Qwen4Placement(device,availableMiB):
             device=="none"?"-ngl 0 --no-mmproj-offload":model=="27B" ? "-ngl auto --fit on --fit-target 1600 --reasoning off -ub 256 -ctk q8_0 -ctv q8_0 -fa on" : "-ngl 99 -ub 128";
-        var info = new ProcessStartInfo(Path.Combine(dir,"llama-server.exe"),
-            $"--host 127.0.0.1 --port {port} -m {assets[0]} --mmproj {assets[^1]} -c 12288 -np 2 -kvu --kv-unified-per-slot 11264 --no-cache-idle-slots --offline --no-slots -t {(gaming?4:6)} {placement} -dev {device} --no-webui --log-disable --sleep-idle-seconds 180 --cache-ram 0")
+        string modelFile=ModelStore.EngineFile(assets[0]);
+        string visionFile=ModelStore.EngineFile(assets[^1]);
+        var info = new ProcessStartInfo(Path.Combine(runtime,"llama-server.exe"),
+            $"--host 127.0.0.1 --port {port} -m \"{modelFile}\" --mmproj \"{visionFile}\" -c 12288 -np 2 -kvu --kv-unified-per-slot 11264 --no-cache-idle-slots --offline --no-slots -t {(gaming?4:6)} {placement} -dev {device} --no-webui --log-disable --sleep-idle-seconds 180 --cache-ram 0")
         {
-            WorkingDirectory=dir, CreateNoWindow=true, UseShellExecute=false
+            WorkingDirectory=runtime, CreateNoWindow=true, UseShellExecute=false
         };
         info.Environment["LLAMA_API_KEY"] = key;
         Process worker;
