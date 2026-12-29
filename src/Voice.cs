@@ -160,6 +160,7 @@ public sealed class Voice : IDisposable
         Func<bool,int,int>? lookup;
         int input;
         lock(selectionLock) { binding=route;lookup=resolver;input=inputDevice; }
+        bool Current() { lock(selectionLock)return binding==route; }
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token, binding.Token);
         var ct = linked.Token;
         await audio.WaitAsync(ct).ConfigureAwait(false);
@@ -174,11 +175,14 @@ public sealed class Voice : IDisposable
                 for(int attempt=0;;attempt++)
                 {
                     ct.ThrowIfCancellationRequested();
+                    if(!Current())throw new OperationCanceledException("Capture superseded.");
                     if(finish.Task.IsCompleted)return "";
                     try { device=lookup?.Invoke(true,input)??input; break; }
                     catch(IOException) when(attempt<2) { await Task.Delay(200*(attempt+1),ct); }
                 }
-                float[] data = await Capture(level, finish, ct, device);
+                if(!Current())throw new OperationCanceledException("Capture superseded.");
+                float[] data = await Capture(level, finish, ct, device, Current);
+                if(!Current())throw new OperationCanceledException("Capture superseded.");
                 ct.ThrowIfCancellationRequested();
                 level(0);
                 if (data.Length == 0) return "";
@@ -251,18 +255,18 @@ public sealed class Voice : IDisposable
         public void Dispose() { detector.Dispose(); vad.Dispose(); }
     }
 
-    async Task<float[]> Capture(Action<float> level, TaskCompletionSource done, CancellationToken ct, int device)
+    async Task<float[]> Capture(Action<float> level, TaskCompletionSource done, CancellationToken ct, int device,Func<bool> current)
     {
-        try { return await CaptureFormat(level,done,ct,device,false); }
+        try { return await CaptureFormat(level,done,ct,device,false,current); }
         catch(FormatRejected)
         {
             // Retry only a failed open, never a discontinuity in accepted audio.
             ct.ThrowIfCancellationRequested();
-            return await CaptureFormat(level,done,ct,device,true);
+            return await CaptureFormat(level,done,ct,device,true,current);
         }
     }
     sealed class FormatRejected : Exception {}
-    async Task<float[]> CaptureFormat(Action<float> level,TaskCompletionSource done,CancellationToken ct,int device,bool stereo)
+    async Task<float[]> CaptureFormat(Action<float> level,TaskCompletionSource done,CancellationToken ct,int device,bool stereo,Func<bool> current)
     {
         using var detector = new Endpoint();
         var converter=stereo?new DrewOrbit.Input48():null;
@@ -280,7 +284,7 @@ public sealed class Voice : IDisposable
         {
             lock(callbacks)
             {
-                if (retired || ct.IsCancellationRequested || done.Task.IsCompleted) return;
+                if (retired || ct.IsCancellationRequested || done.Task.IsCompleted || !current()) return;
                 try
                 {
                     if(e.BytesRecorded<0 || e.BytesRecorded>e.Buffer.Length || (e.BytesRecorded & 1)!=0)
@@ -331,6 +335,7 @@ public sealed class Voice : IDisposable
         {
             CheckDevice();
             ct.ThrowIfCancellationRequested();
+            if(!current())throw new OperationCanceledException("Capture superseded.");
             try { mic.StartRecording(); }
             catch(NAudio.MmException ex) when(!stereo && (int)ex.Result==32 && !done.Task.IsCompleted && Interlocked.Read(ref lastPacket)==0)
             { throw new FormatRejected(); }
@@ -528,7 +533,7 @@ public sealed class Voice : IDisposable
             words.Append(part);
         }
         ct.ThrowIfCancellationRequested();
-        return words.ToString().Trim('"');
+        return words.ToString();
     }
 
     static float Meter(ReadOnlySpan<short> pcm)
@@ -672,12 +677,12 @@ public sealed class Voice : IDisposable
     internal Func<IWaveProvider,IWavePlayer>? TestPlayer;
     public async Task SpeakAsync(string text, Action<float> level, CancellationToken token, System.Threading.Channels.ChannelReader<string>? continuation=null)
     {
-        string spoken=PrepareSpeech(text);
-        if (spoken.Length == 0) return;
         double speed = Math.Clamp(Speed, .85, 1.25);
         string selected;
         CancellationTokenSource generation,binding;
         lock(selectionLock) { selected=selectedVoice; generation=selection; binding=route; }
+        string spoken=PrepareSpeech(text);
+        if (spoken.Length == 0) return;
         void CheckSelection()
         {
             lock(selectionLock)
@@ -701,6 +706,7 @@ public sealed class Voice : IDisposable
                     BufferDuration = TimeSpan.FromMinutes(6), ReadFully = true
                 };
                 int device = ResolveDevice?.Invoke(false, OutputDevice) ?? OutputDevice;
+                CheckSelection();
                 // Commit PCM and retire the provider under the same short lock
                 // as selection changes. Never call a driver while holding it.
                 bool retired=false;
@@ -717,6 +723,9 @@ public sealed class Voice : IDisposable
                     catch { output.Dispose(); throw; }
                 }
                 using IWavePlayer player = TestPlayer?.Invoke(provider) ?? OpenPlayer(device);
+                CheckSelection();
+                if((ResolveDevice?.Invoke(false,OutputDevice)??OutputDevice)!=device)
+                    throw new IOException("Selected output changed during initialization.");
                 var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 player.PlaybackStopped += (_, e) => stopped.TrySetResult(e.Exception);
                 object transport=new();
@@ -795,11 +804,9 @@ public sealed class Voice : IDisposable
         finally { audio.Release(); }
     }
 
-    // Send only plain text through standard input, and stream PCM directly into playback.
-    internal static async Task Piper(string text, Action<byte[],int> append, CancellationToken ct, double speed = 1, string? selected=null)
+    internal static ProcessStartInfo PiperSettings(string selected,double speed)
     {
-        ct.ThrowIfCancellationRequested();
-        var profile=PiperChoices[selected??Classic.Name];
+        var profile=PiperChoices[selected];
         string folder = Path.Combine(Dir, "piper");
         var settings = new ProcessStartInfo(Path.Combine(folder, "piper.exe"))
         {
@@ -817,8 +824,21 @@ public sealed class Voice : IDisposable
         string duration = (0.98 / speed).ToString("F3", CultureInfo.InvariantCulture);
         foreach (var arg in new[] {"--output_raw", "--sentence_silence", "0.14", "--length_scale", duration, "-q"})
             settings.ArgumentList.Add(arg);
+        return settings;
+    }
+
+    // Send only plain text through standard input, and stream PCM directly into playback.
+    internal static async Task Piper(string text, Action<byte[],int> append, CancellationToken ct, double speed = 1, string? selected=null)
+    {
+        ct.ThrowIfCancellationRequested();
+        var settings=PiperSettings(selected??Classic.Name,speed);
         using var process = Process.Start(settings) ?? throw new IOException("Could not start neural voice.");
-        void Stop() { try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) { } }
+        void Stop()
+        {
+            try { if(!process.HasExited)process.Kill(); }
+            catch(InvalidOperationException) { } // exit raced Kill
+            catch(System.ComponentModel.Win32Exception) { } // finally verifies exit
+        }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         using var abort = timeout.Token.Register(Stop);
@@ -844,7 +864,12 @@ public sealed class Voice : IDisposable
             if (bytes == 0 || process.ExitCode != 0) throw new IOException("Neural voice unavailable.");
         }
         catch (Exception) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
-        finally { Stop(); }
+        finally
+        {
+            Stop();
+            // Kill requests termination. Observe process exit independently.
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
+        }
     }
 
     internal static byte[] WindowsVoice(string text, double speed = 1, int sampleRate = 22050)

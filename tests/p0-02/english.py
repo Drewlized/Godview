@@ -42,10 +42,17 @@ def prepare(root, model):
     selection = source[start:source.index("internal static readonly string[] Languages", start)]
     start = source.index("internal async Task<string> Whisper(")
     decoder = source[start:source.index("static float Meter(", start)]
+    # Trace synthetic Pause only. Never add transcript logging to installed Voice.
+    boundary = "        return words.ToString()"
+    if decoder.count(boundary) != 1:
+        raise ValueError("Whisper trace boundary changed")
+    decoder = decoder.replace(boundary,
+        '        if(tracePause) Console.Error.WriteLine($"rms00 pass frames={data.Length} context={context} controls={controls} text={words}");\n' + boundary)
     (root / "Program.cs").write_text("""using System.Text;
 using System.Text.RegularExpressions;
 using Whisper.net;
 class Voice {
+    static bool tracePause;
     const int Rate=16000;
     static readonly string Dir="voice";
     readonly CancellationTokenSource shutdown=new();
@@ -60,6 +67,8 @@ class Voice {
             var bytes=File.ReadAllBytes(path);
             float[] samples=new float[bytes.Length/4];
             Buffer.BlockCopy(bytes,0,samples,0,bytes.Length);
+            tracePause=path=="rms00.pcm";
+            if(tracePause) Console.Error.WriteLine($"rms00 input sha256={Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))} peak={samples.Max(x=>Math.Abs(x))}");
             var timer=System.Diagnostics.Stopwatch.StartNew();
             string text=await v.Whisper(samples,default);
             Console.WriteLine($"{path}\\t{timer.ElapsedMilliseconds}\\t{text}");
@@ -152,6 +161,10 @@ def semantic_proxy(reference, transcript):
 
 def percentile(samples, p):
     # Nearest rank, including all samples; empty groups have no estimate.
+    if not math.isfinite(p) or not 0 < p <= 1:
+        raise ValueError("Percentile must be in (0, 1]")
+    if any(not math.isfinite(x) or x < 0 for x in samples):
+        raise ValueError("Expected finite nonnegative milliseconds")
     return sorted(samples)[max(0, math.ceil(p * len(samples)) - 1)] if samples else None
 
 def scorer_selftest():
@@ -174,14 +187,35 @@ def scorer_selftest():
     assert percentile([], .95) is None
     assert percentile([7], .99) == 7
     assert percentile([1,2,3,4], .5) == 2
+    for values,p in [([],0), ([1],1.01), ([1],math.nan), ([-1],.9), ([math.inf],1)]:
+        try:
+            percentile(values,p)
+        except ValueError:
+            continue
+        raise AssertionError("invalid percentile input")
+    import contextlib, io
+    cases={"silence.pcm":"", "a":"pause"}
+    records=["silence.pcm\t1\t","a\t2\tpause"]
+    with contextlib.redirect_stdout(io.StringIO()) as output:
+        score(cases,iter(records))
+        for invalid in [records[:1], records*2, ["a\t2ms\tx"],["a\t-1\tx"],["missing\t2\tx"]]:
+            try:
+                score(cases,invalid)
+            except ValueError:
+                continue
+            raise AssertionError("invalid timing record")
+    assert "warm n=1" in output.getvalue() and "'correct': 1" in output.getvalue()
     print("PASS finite semantic scorer regressions")
 
 def score(cases, lines):
+    lines = list(lines)
+    if "silence.pcm" not in cases:
+        raise ValueError("Missing mandatory silence reference")
     results = {}
     lengths = {}
     for line in lines:
         name, ms, text = line.split("\t", 2)
-        if name in results:
+        if name in results or name not in cases or not re.fullmatch(r"[0-9]+",ms):
             raise ValueError(name)
         words = tokens(text)
         errors = distance(tokens(cases[name]), words)
@@ -220,6 +254,9 @@ def score(cases, lines):
         if outcome == "wrong":
             violations.append(f"Unexpected mapped control in {name}: {text!r}")
     print("Command transcript proxies:", counts)
+    unresolved = counts["unscored"] + counts["unsupported_reference"]
+    print("Transcript coverage", len(results)-unresolved, "/", len(results),
+          "external effect safety UNVERIFIED")
     if results["silence.pcm"][0]:
         violations.append("Unexpected words on digital silence")
     for violation in violations:

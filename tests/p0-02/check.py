@@ -38,7 +38,7 @@ with TemporaryDirectory() as directory:
         section(voice, "internal static bool SupportsWhisperModel", "internal static readonly string[] Languages"),
         section(setup, "sealed record Config", "static readonly string SettingsFile"),
         section(setup, "static int Resolve(", "static List<Endpoint> ListEndpoints"),
-        section(setup, "static void Apply(", "public static void Restore"),
+        section(setup, "static Config ReadConfig()", "public static void Restore"),
         section(setup, "void Refresh(", "void Notice("),
         section(setup, "internal static int WordEdits(", "// Each sample is"),
         section(voice, "internal async Task<string> Decode(", "internal async Task<string> Whisper("),

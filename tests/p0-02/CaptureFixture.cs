@@ -76,7 +76,7 @@ class CaptureFixture
                     (scenario=="after capture" && lookups==3)?0:1;
             };
             try{
-                var data=await fixture.Capture(_=>{},new TaskCompletionSource(),default,1);
+                var data=await fixture.Capture(_=>{},new TaskCompletionSource(),default,1,()=>true);
                 check(scenario=="stable" && data.Length==1,"capture completed on stable input");
             }
             catch(IOException){
@@ -93,7 +93,7 @@ class CaptureFixture
             cancel=source;
             string outcome="ok";
             var done=new TaskCompletionSource();
-            try{await fixture.Capture(_=>packets++,done,source.Token,1).WaitAsync(TimeSpan.FromSeconds(6));}
+            try{await fixture.Capture(_=>packets++,done,source.Token,1,()=>true).WaitAsync(TimeSpan.FromSeconds(6));}
             catch(IOException ex){outcome=ex.Message;}
             catch(OperationCanceledException){outcome="cancel";}
             string expected=fault switch{

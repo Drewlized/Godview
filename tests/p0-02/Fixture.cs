@@ -7,6 +7,7 @@ class Voice
 {
     static string[] Voices=["A","B"];
     // METHODS
+    static readonly string SettingsFile=Path.Combine(Directory.GetCurrentDirectory(),"audio.json");
     static string[] ids = ["A", "B"];
     static int waveInGetNumDevs() => ids.Length;
     static string[] outputs=["X","Y"];
@@ -42,7 +43,7 @@ class Voice
     }
     List<int> opens=[];
     bool fail;
-    Task<float[]> Capture(Action<float> meter,TaskCompletionSource done,CancellationToken ct,int index)
+    Task<float[]> Capture(Action<float> meter,TaskCompletionSource done,CancellationToken ct,int index,Func<bool> current)
     {
         opens.Add(index);
         if(fail && index>=0) throw new NAudio.MmException((NAudio.MmResult)4,"open");
@@ -85,6 +86,14 @@ class Voice
         Check(MicFailure(new NAudio.MmException((NAudio.MmResult)4,"open")).Contains("WinMM 4"),"diagnostic native result");
         Check(MicFailure(new IOException("private")).Contains("unavailable"),"diagnostic device failure");
         Check(!MicFailure(new InvalidOperationException("private")).Contains("private"),"diagnostic redaction");
+        Check(ReadConfig().Mic=="","fresh install may use Windows default");
+        foreach(var broken in new[]{"{","null","{\"Mic\":null}"})
+        {
+            File.WriteAllText(SettingsFile,broken);
+            Apply(v,ReadConfig());
+            try{v.ResolveDevice!(true,0);Check(false,"damaged settings selected mapper");}
+            catch(IOException){Check(true,"damaged settings block microphone fallback");}
+        }
         var first=v.ChosenWhisper("tiny.en","en");
         Check(ReferenceEquals(first,v.ChosenWhisper("tiny.en","en")),"same model reused");
         var second=v.ChosenWhisper("small.en","en");
@@ -119,6 +128,17 @@ class Voice
         await Listen(0);
         Apply(v,new Config());
         await Listen(-1);
+        int attempts=0;
+        v.ResolveDevice=(_,_)=>++attempts<3?throw new IOException("disconnected"):1;
+        await Listen(1);
+        Check(attempts==3,"same endpoint recovered at bounded retry");
+        v.opens.Clear();
+        await v.audio.WaitAsync();
+        var obsolete=v.ListenAsync(_=>{},default);
+        Apply(v,new Config("A"));
+        v.audio.Release();
+        try {await obsolete;Check(false,"retired queued input opened");}
+        catch(OperationCanceledException){Check(v.opens.Count==0,"queued input retired before open");}
         v.opens.Clear();
         try { await v.ListenAsync(_=>{},new CancellationToken(true)); }
         catch(OperationCanceledException) {}

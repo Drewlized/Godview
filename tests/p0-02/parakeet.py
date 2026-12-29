@@ -28,7 +28,7 @@ with TemporaryDirectory() as directory:
     if combined:
         anchors = {
             "var full=await Task.Run(()=>FinalSpeech(data,ct),ct);": 'var primaryTimer=System.Diagnostics.Stopwatch.StartNew(); var full=await Task.Run(()=>FinalSpeech(data,ct),ct); Console.Error.WriteLine($"primary ms={primaryTimer.ElapsedMilliseconds} transcript={full}");',
-            "return SameAudioControl(full,second) ? full : \"\";": 'Console.Error.WriteLine($"polarity primary={full} secondary={second} agree={SameAudioControl(full,second)}"); return SameAudioControl(full,second) ? full : "";',
+            "try { second=await Whisper(data,ct); }": 'try { var verifyTimer=System.Diagnostics.Stopwatch.StartNew(); second=await Whisper(data,ct); Console.Error.WriteLine($"verification ms={verifyTimer.ElapsedMilliseconds} primary={full} secondary={second}"); }',
         }
         for old,new in anchors.items():
             if old not in decoder:

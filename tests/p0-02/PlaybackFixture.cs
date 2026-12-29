@@ -1,6 +1,8 @@
 // Real Voice selection, SpeakAsync, Metered and NAudio buffer. No native player or model.
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Globalization;
+using System.Diagnostics;
 using NAudio.Wave;
 
 class PlaybackFixture
@@ -71,9 +73,92 @@ class PlaybackFixture
         }
         public void Dispose()=>disposals++;
     }
+    // Drain one simulated device period after cancellation. Confirmation comes
+    // from the sink, never from token observation. No sound device is opened.
+    sealed class Drain(IWaveProvider provider):IWavePlayer
+    {
+        public event EventHandler<StoppedEventArgs>? PlaybackStopped;
+        public PlaybackState PlaybackState {get;private set;}
+        public WaveFormat OutputWaveFormat=>provider.WaveFormat;
+        public float Volume {get;set;}
+        public TaskCompletionSource first=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public long silent;
+        int stop;
+        public void Init(IWaveProvider source){}
+        public void Pause()=>throw new NotSupportedException();
+        public void Play()
+        {
+            PlaybackState=PlaybackState.Playing;
+            _=Task.Run(async ()=>{
+                var block=new byte[480];
+                if(provider.Read(block,0,block.Length)<2 || block[0]!=1)
+                    first.TrySetException(new Exception("Missing PCM"));
+                else first.TrySetResult();
+                do { await Task.Delay(10); } while(Volatile.Read(ref stop)==0);
+                PlaybackState=PlaybackState.Stopped;
+                silent=System.Diagnostics.Stopwatch.GetTimestamp();
+                PlaybackStopped?.Invoke(this,new StoppedEventArgs());
+            });
+        }
+        public void Stop()=>Volatile.Write(ref stop,1);
+        public void Dispose()=>Stop();
+    }
+    static async Task Measure(Action<bool,string> check)
+    {
+        foreach(int rate in new[]{22050,24000})
+        {
+            var buffer=new BufferedWaveProvider(new WaveFormat(rate,16,1)){BufferDuration=TimeSpan.FromMinutes(6)};
+            byte[] block=new byte[rate/50];
+            long start=GC.GetAllocatedBytesForCurrentThread();
+            buffer.AddSamples(block,0,block.Length);
+            long allocated=GC.GetAllocatedBytesForCurrentThread()-start;
+            Console.WriteLine($"buffer rate={rate} capacity={buffer.BufferLength} firstAppendAllocated={allocated} queued={buffer.BufferedDuration.TotalMilliseconds}ms");
+            check(buffer.BufferLength==rate*720 && buffer.BufferedBytes==block.Length,"measured six-minute buffer "+rate);
+        }
+        var v=new PlaybackFixture();
+        List<double> durations=[];
+        for(int i=0;i<32;i++)
+        {
+            using var cancel=new CancellationTokenSource();
+            var ready=new TaskCompletionSource<Drain>(TaskCreationOptions.RunContinuationsAsynchronously);
+            v.TestPlayer=p=>{var sink=new Drain(p);ready.SetResult(sink);return sink;};
+            var play=v.SpeakAsync("fixture",_=>{},cancel.Token);
+            var drain=await ready.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            await drain.first.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            await Task.Delay(i%9);
+            var now=System.Diagnostics.Stopwatch.GetTimestamp();
+            if(i%2==0)cancel.Cancel();
+            else v.Selected=Voices[1-Array.IndexOf(Voices,v.Selected)];
+            try { await play.WaitAsync(TimeSpan.FromSeconds(4));throw new Exception("stale success"); }
+            catch(OperationCanceledException){}
+            if(drain.silent<now)throw new Exception("reported completion before drain");
+            durations.Add(System.Diagnostics.Stopwatch.GetElapsedTime(now,drain.silent).TotalMilliseconds);
+        }
+        Console.WriteLine("simulated drain ms (even cancellation, odd switch) "+System.Text.Json.JsonSerializer.Serialize(durations));
+        check(durations.Count==32,"simulated playback cessation");
+    }
     public static async Task Run(Action<bool,string> check)
     {
         var v=new PlaybackFixture();
+        var classic=PiperSettings(Classic.Name,1).ArgumentList;
+        check(classic.Contains(Path.Combine(Dir,Classic.File)) && !classic.Contains("--speaker"),"single speaker model path");
+        foreach(int id in new[]{0,2,903})
+        {
+            var choice=new PiperVoice($"Fixture {id}","studio/en_US-libritts-high.onnx",id);
+            PiperChoices.Add(choice.Name,choice);
+            var args=PiperSettings(choice.Name,1).ArgumentList;
+            check(args.Contains("--speaker") && args[args.IndexOf("--speaker")+1]==id.ToString(CultureInfo.InvariantCulture)
+                && args.Contains(Path.Combine(Dir,choice.File)),"Piper explicit speaker "+id);
+        }
+        v.TestPlayer=p=>{v.Selected=Voices[2];return new Sink(p);};
+        try {await v.SpeakAsync("sample",_=>{},default);check(false,"old model opened");}
+        catch(OperationCanceledException){check(v.backend=="","selection changed during player initialization");}
+        int lookup=0;
+        v.ResolveDevice=(_,_)=>lookup++;
+        try {await v.SpeakAsync("sample",_=>{},default);check(false,"reindexed player admitted");}
+        catch(IOException){check(v.backend=="","output reindexed at open");}
+        v.ResolveDevice=null;
+        await Measure(check);
         Sink? sink=null;
         v.TestPlayer=p=>sink=new Sink(p);
         Task Speak()=>v.SpeakAsync("preview",_=>{},default);
