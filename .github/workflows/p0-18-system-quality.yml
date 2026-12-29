@@ -44,6 +44,9 @@ jobs:
       - name: Disposable localhost fixture smoke
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.fixture_smoke
+      - name: Synthetic concurrent whole-system benchmark harness smoke
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.performance_smoke
       - name: Validate scenario manifests
         working-directory: tests/system-quality/p018-production-path
         run: python -c "import json,pathlib; a=json.loads(pathlib.Path('scenarios.json').read_text()); b=json.loads(pathlib.Path('scenario-library.json').read_text()); assert len({s['id'] for s in a['scenarios']})==len(a['scenarios']); assert b['planned_scenario_count']==len(b['planned_scenarios'])==55; assert all(s['classification']=='SPECIFICATION_ONLY' and s['test_contract']['adapter_blockers'] for s in b['planned_scenarios']); assert len(a['scenarios'])==4 and all(s['timeout_seconds']>0 and s['cleanup_procedure'] for s in a['scenarios']); c=json.loads(pathlib.Path('coverage-report.json').read_text()); assert c['manifest_coverage']['count']==55 and c['executable_coverage']['production_path_verified']==0 and c['component_coverage']['total_selftest_tests']==77 and c['component_coverage']['independent_evidence_contract_tests']==35; print('tiered scenario contracts and coverage report PASS')"
@@ -69,7 +72,7 @@ jobs:
       - name: Checkout Worker 01 reviewed commit for isolated contract regression
         uses: actions/checkout@v4
         with:
-          ref: 8d021b63654e2bf10adeb88ee141583aed792434
+          ref: 85d1fa5724a4ad32fa44f4b0a9823cfd66cff642
           path: worker01
           persist-credentials: false
       - name: Publish Windows x64 Release
@@ -124,7 +127,7 @@ jobs:
           $passed = @($candidateLines | Where-Object { $_ -match '^PASS' }).Count
           $os = Get-CimInstance Win32_OperatingSystem
           New-Item -ItemType Directory -Path artifacts -Force | Out-Null
-          [ordered]@{worker01_commit='168d211c4d6ef05d238b2de750c11bb9a58ab88a';baseline_status=$baselineStatus;baseline_exit=$baselineExit;candidate_status='PASS';candidate_pass_count=$passed;os=$os.Caption;os_version=$os.Version;dotnet=(dotnet --version)} | ConvertTo-Json -Depth 5 | Set-Content artifacts/paint-catalog-differential.json -Encoding utf8
+          [ordered]@{worker01_commit='85d1fa5724a4ad32fa44f4b0a9823cfd66cff642';baseline_status=$baselineStatus;baseline_exit=$baselineExit;candidate_status='PASS';candidate_pass_count=$passed;os=$os.Caption;os_version=$os.Version;dotnet=(dotnet --version)} | ConvertTo-Json -Depth 5 | Set-Content artifacts/paint-catalog-differential.json -Encoding utf8
           Write-Host "Matched Paint differential: baseline=$baselineStatus candidate=PASS Worker01 checks=$passed"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -210,6 +213,91 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  worker02-native:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact Worker 02 packet and clock regression commit
+        uses: actions/checkout@v4
+        with:
+          ref: daa4a56928c7dbaf63af552f655fe41a9ed4e450
+          path: worker02
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build isolated WASAPI probe without recording
+        run: dotnet build worker02/tests/p0-02/wasapi/Probe.csproj -c Release
+      - name: Run packet ring, PCM, resampler and clock regressions without microphone access
+        run: dotnet run --project worker02/tests/p0-02/wasapi/Probe.csproj -c Release --no-build -- --self-test
+
+  worker02-ownership:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact Worker 02 ownership and retirement regressions
+        uses: actions/checkout@v4
+        with:
+          ref: daa4a56928c7dbaf63af552f655fe41a9ed4e450
+          path: worker02
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile and run packet ownership and capture retirement contracts
+        shell: bash
+        run: |
+          set -euxo pipefail
+          project="$RUNNER_TEMP/p018-worker02-packets"
+          dotnet new console -f net10.0 -o "$project" --no-restore
+          for file in PacketOwnership OwnedPacketRing PacketOwnershipRegression CaptureRetirement CaptureRetirementRegression; do
+            cp "worker02/tests/p0-02/wasapi/$file.cs" "$project/"
+          done
+          printf '%s\n' 'PacketOwnershipRegression.Run();' 'System.Console.WriteLine("PASS PacketOwnershipRegression");' 'CaptureRetirementRegression.Run();' 'System.Console.WriteLine("PASS CaptureRetirementRegression");' > "$project/Program.cs"
+          dotnet build "$project" -c Release
+          dotnet run --project "$project" -c Release --no-build
+
+  worker03-orchestration:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact Worker 03 orchestration commit
+        uses: actions/checkout@v4
+        with:
+          ref: bfe83d46fea7d4ad78ef7abd14e522d6e9f03593
+          path: worker03
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish isolated reflection target
+        shell: pwsh
+        run: dotnet publish worker03/src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/worker03-program
+      - name: Run durable orchestration, recovery and journal regressions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force artifacts/worker03-validation | Out-Null
+          dotnet run --file worker03/tests/orchestration/p1-05/Orchestration.cs -- artifacts/worker03-program/DrewOrbit.dll 2>&1 |
+            Tee-Object -FilePath artifacts/worker03-validation/orchestration.log
+          if ($LASTEXITCODE -ne 0) { throw "Worker 03 orchestration regression failed: $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-worker03-orchestration
+          path: artifacts/worker03-validation/
+          if-no-files-found: warn
+          retention-days: 30
+
   worker05-native:
     runs-on: windows-2025
     timeout-minutes: 35
@@ -220,7 +308,7 @@ jobs:
       - name: Checkout Worker 05 exact native regression commit
         uses: actions/checkout@v4
         with:
-          ref: 2e46034ed90421beb1b306c28a127873985c7c1d
+          ref: 01bfd88c67cc857e3e80004d55411b7921a4a885
           path: worker05
           fetch-depth: 0
           persist-credentials: false
