@@ -576,7 +576,20 @@ public partial class Popup : Window
             State(2,"Thinking");
             var toolbar=!check && !discussingName && !conversationOnly && request!=1 && Navigate.IsChecked==true
                 ?Desktop.ToolbarIntent(q):null;
-            if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
+            var audioContext=!check && request==0 && !conversationOnly && !discussingName && AboutPlayback(cmd)
+                ?playbackPanel:null;
+            var listeningToOutput=audioContext?.Session;
+            using var stopAudioReply=listeningToOutput?.Register(current.Cancel)??default;
+            if(listeningToOutput!=null && audioContext!=null){
+                predictions.Reset();
+                TraceStep("local playback question");
+                Thread(q,"Reading recent computer audio locally…");
+                answer=await audioContext.Explain(q,s=>{
+                    if(token.IsCancellationRequested)return;
+                    Answer.Text=s;Caption(s);speechTurn.Push(s);
+                },token);
+            }
+            else if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
                Desktop.ContinueOnTab(q) is {} steps && Desktop.Browser(target)){
                 answer=await FollowInTab(steps,target,token,traceId);
             }
@@ -979,7 +992,7 @@ public partial class Popup : Window
             }
             token.ThrowIfCancellationRequested();
             TraceStep("response");Thread(q,answer);
-            if(Diagnostic(cmd)==null && !cmd.StartsWith("copy "))recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
+            if(listeningToOutput==null && Diagnostic(cmd)==null && !cmd.StartsWith("copy "))recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
             {

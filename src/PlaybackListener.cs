@@ -14,6 +14,11 @@ internal sealed class PlaybackListener(Voice voice)
     long lastPacket,ignoreUntil;
     bool overflow;
 
+    TaskCompletionSource? pending;
+    internal Task Flush(){
+        lock(buffer)return (pending??=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+    }
+
     void Append(object? sender,WaveInEventArgs packet){
         long now=Environment.TickCount64;
         lock(buffer){
@@ -63,10 +68,12 @@ internal sealed class PlaybackListener(Voice voice)
                 float[] pcm;
                 long at;
                 bool gap;
+                TaskCompletionSource? request;
                 lock(buffer){
                     at=lastPacket;
-                    if(count<Rate*3.6 && Environment.TickCount64-at<420)continue;
-                    if(count<Rate/2){Reset();continue;}
+                    request=pending;pending=null;
+                    if(request==null && count<Rate*3.6 && Environment.TickCount64-at<420)continue;
+                    if(count<Rate/2){request?.TrySetResult();if(Environment.TickCount64-at>420)Reset();continue;}
                     pcm=new float[count];
                     int first=Math.Min(count,buffer.Length-start);
                     Array.Copy(buffer,start,pcm,0,first);
@@ -81,11 +88,11 @@ internal sealed class PlaybackListener(Voice voice)
                     var words=await voice.CaptionOutput(pcm,token).ConfigureAwait(false);
                     token.ThrowIfCancellationRequested();
                     publish(at,words==null?"Mic has priority · skipped a segment":gap?"Listening · gap in captions":"Listening · local captions",words??"");
-                }finally{Array.Clear(pcm);}
+                }finally{Array.Clear(pcm);request?.TrySetResult();}
             }
         }finally{
             source.DataAvailable-=Append;
-            try{source.StopRecording();}finally{lock(buffer)Reset();}
+            try{source.StopRecording();}finally{lock(buffer){Reset();pending?.TrySetCanceled();pending=null;}}
         }
     }
 }

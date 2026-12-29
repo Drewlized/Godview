@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -13,6 +14,15 @@ namespace DrewOrbit;
 
 public partial class Popup
 {
+    // Only questions about already captured speech. No spoken request may start capture.
+    static bool AboutPlayback(string command)=>Regex.IsMatch(command,@"(?ix)^
+        (?:(?:hey|please|can\s+you|could\s+you|would\s+you|tell\s+me)[,\s]+)*
+        (?:
+           (?:what|why|how|when|where|who|which|did|does|was|were|is|are|explain|translate|summari[sz]e|repeat|recap)\b
+           .{0,140}\b(?:computer\s+audio|desktop\s+audio|system\s+audio|audio\s+captions|the\s+(?:speaker|presenter|narrator)|(?:in|from|on)\s+(?:the|this|that)\s+(?:video|recording|podcast|meeting|call|audio))\b |
+           (?:what|why|how|when|where|who|which|did|does|can\s+you\s+repeat|repeat|explain|translate|summari[sz]e)\b
+           .{0,100}\b(?:they|he|she)\s+(?:just\s+)?(?:say|said|mention|explain|mean|talking\s+about)\b
+        )");
     PlaybackPanel? playbackPanel;
     void OpenPlayback(object sender,RoutedEventArgs args){
         if(playbackPanel!=null){playbackPanel.Activate();return;}
@@ -40,6 +50,7 @@ internal sealed class PlaybackPanel : Window
     readonly Voice voice;
     readonly Brain brain;
     readonly Func<bool> allowed;
+    PlaybackListener? listener;
     CancellationTokenSource? listening;
     CancellationTokenSource? inquiry;
 
@@ -86,7 +97,7 @@ internal sealed class PlaybackPanel : Window
 
     public void Stop(string message="Off"){
         var active=listening;
-        listening=null;
+        listening=null;listener=null;
         active?.Cancel();
         inquiry?.Cancel();inquiry=null;
         clock.Stop();recent.Clear();
@@ -118,25 +129,40 @@ internal sealed class PlaybackPanel : Window
                     Refresh();
                 });
             }
-            await Task.Run(()=>new PlaybackListener(voice).Listen(Publish,session.Token),session.Token);
+            var receiver=listener=new PlaybackListener(voice);
+            await Task.Run(()=>receiver.Listen(Publish,session.Token),session.Token);
         }catch(OperationCanceledException)when(session.IsCancellationRequested){}
         catch(Exception){
             if(listening==session)Stop("Stopped. Check the default audio output and local speech model, then restart.");
         }finally{if(listening==session)Stop();}
     }
 
+    internal CancellationToken? Session=>listening?.Token;
+    internal async Task<string> Explain(string prompt,Action<string> progress,CancellationToken token){
+        if(listening==null || listener==null)return "Computer audio is off.";
+        if(brain.Online!=null)return "Choose a local model to ask about computer audio.";
+        if(inquiry!=null)return "I’m still answering the previous audio question.";
+        using var work=CancellationTokenSource.CreateLinkedTokenSource(listening.Token,token);
+        inquiry=work;ask.IsEnabled=false;
+        answer.Text="Reading recent captions locally…";
+        try{
+            try{await listener.Flush().WaitAsync(TimeSpan.FromMilliseconds(1400),work.Token);}
+            catch(TimeoutException){return answer.Text="The latest speech is still being transcribed. Please ask again shortly.";}
+            work.Token.ThrowIfCancellationRequested();
+            Refresh();
+            if(captions.Text.Length==0)return answer.Text="I haven’t picked up clear speech in the last 45 seconds.";
+            var result=await brain.ExplainPlayback(prompt.Length==0?"Summarize the recent speech.":prompt,captions.Text,
+                text=>{if(inquiry==work){answer.Text=text;progress(text);}},work.Token);
+            work.Token.ThrowIfCancellationRequested();
+            return answer.Text=result;
+        }catch(Exception)when(!work.IsCancellationRequested){
+            return answer.Text="Local explanation unavailable. Check your local model.";
+        }finally{if(inquiry==work){inquiry=null;Refresh();}}
+    }
     async void Ask(){
         Refresh();
         if(!ask.IsEnabled || listening==null)return;
-        using var work=CancellationTokenSource.CreateLinkedTokenSource(listening.Token);
-        inquiry=work;ask.IsEnabled=false;
-        answer.Text="Reading recent captions locally…";
-        var prompt=question.Text.Trim();
-        try{
-            var result=await brain.ExplainPlayback(prompt.Length==0?"Summarize the recent speech.":prompt,captions.Text,
-                text=>{if(inquiry==work)answer.Text=text;},work.Token);
-            if(inquiry==work)answer.Text=result;
-        }catch(Exception){if(inquiry==work)answer.Text="Local explanation unavailable. Check your local model.";}
-        finally{if(inquiry==work){inquiry=null;Refresh();}}
+        try{await Explain(question.Text.Trim(),_=>{},listening.Token);}
+        catch(OperationCanceledException){}
     }
 }
