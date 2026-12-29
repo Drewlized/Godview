@@ -9,10 +9,15 @@ from dataclasses import dataclass
 import hashlib
 import json
 import re
+import math
 from typing import Any
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_MAX_METADATA_FIELDS = 64
+_MAX_GAP_RECORDS = 4096
+_MAX_EVENTS_PER_DIGEST = 100_000
+_MAX_CANONICAL_BYTES = 16 * 1024 * 1024
 _FORBIDDEN_PAYLOAD_KEYS = {
     "text", "typed_text", "keystroke_text", "clipboard", "clipboard_text",
     "password", "credential", "secret", "document_content", "page_content",
@@ -145,12 +150,18 @@ class SourceCoverage:
                 or not isinstance(qpc, int) or isinstance(qpc, bool) or qpc < self.started_qpc
                 or (self.last_event_qpc is not None and qpc < self.last_event_qpc)):
             raise ValueError("event outside or out of order within active source interval")
+        if self.event_count >= 1_000_000:
+            raise ValueError("source event count exceeds run bound")
         self.event_count += 1
         self.last_event_qpc = qpc
 
     def mark_loss(self, reason: str, lost_events: int = 1) -> None:
         if not _nonempty(reason) or not isinstance(lost_events, int) or isinstance(lost_events, bool) or lost_events < 1:
             raise ValueError("invalid source loss record")
+        if len(reason) > 128 or len(self.gaps) >= _MAX_GAP_RECORDS:
+            raise ValueError("source loss ledger exceeds bound")
+        if self.lost_events + lost_events > 2**63 - 1:
+            raise ValueError("source loss count exceeds bound")
         self.gaps.append(reason)
         self.lost_events += lost_events
 
@@ -202,15 +213,28 @@ def validate_bounded_metadata(payload: dict[str, Any]) -> None:
     """Reject obvious personal-content fields before any event is journaled."""
     if not isinstance(payload, dict):
         raise ValueError("metadata payload must be an object")
+    if len(payload) > _MAX_METADATA_FIELDS:
+        raise ValueError("metadata field count exceeds bound")
     for key, value in payload.items():
-        if not isinstance(key, str) or key.casefold() in _FORBIDDEN_PAYLOAD_KEYS:
-            raise ValueError("sensitive content field is forbidden")
-        if isinstance(value, str) and len(value) > 1024:
-            raise ValueError("metadata value exceeds bound")
-        if isinstance(value, (dict, list, tuple, bytes, bytearray)):
+        if (not isinstance(key, str) or not key.isascii() or not key
+                or len(key) > 64 or key.casefold() in _FORBIDDEN_PAYLOAD_KEYS):
+            raise ValueError("invalid or sensitive metadata field")
+        if isinstance(value, str) and (len(value) > 1024 or not value.isprintable()):
+            raise ValueError("metadata value exceeds bound or contains controls")
+        if isinstance(value, int) and not isinstance(value, bool) and not -(2**63) <= value < 2**63:
+            raise ValueError("metadata integer exceeds bound")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("metadata number must be finite")
+        if not (value is None or isinstance(value, (str, int, float, bool))):
             raise ValueError("nested or binary payloads are forbidden")
 
 
 def canonical_event_digest(events: list[dict[str, Any]]) -> str:
+    if not isinstance(events, list) or len(events) > _MAX_EVENTS_PER_DIGEST:
+        raise ValueError("event ledger exceeds count bound")
+    for event in events:
+        validate_bounded_metadata(event)
     encoded = json.dumps(events, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    if len(encoded) > _MAX_CANONICAL_BYTES:
+        raise ValueError("canonical event ledger exceeds byte bound")
     return hashlib.sha256(encoded).hexdigest()
