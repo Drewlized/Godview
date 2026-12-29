@@ -205,6 +205,61 @@ Check((bool)Prop(duplicateReference, "Ambiguous")!, "duplicate grounded identiti
 
 
 
+var contextReferences = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(T("OrchestrationReference")))!;
+contextReferences.Add(New("OrchestrationReference", "left", "First card", "Browser", 950L, false, false));
+contextReferences.Add(New("OrchestrationReference", "right", "Second card", "Browser", 960L, false, true));
+var contextInstructions = new List<string> { "instruction-1", "instruction-2" };
+var contextCompleted = new List<string> { "draft" };
+var contextPending = new List<string> { "export" };
+var contextSnapshot = New("OrchestrationContextSnapshot", 1L, 1000L, "goal-1", 1L,
+    "Browser", "window-1", "search-box", "right", contextReferences,
+    contextInstructions, contextCompleted, contextPending, "evidence-1");
+var contextStore = New("OrchestrationContextStore");
+Check((bool)Call(contextStore, "TryUpdate", contextSnapshot), "versioned contextual snapshot is accepted");
+var contextResolution = Call(contextStore, "ResolveReference", "the other one", 1000L);
+Check((bool)Prop(contextResolution, "Resolved")! &&
+      (string?)Prop(contextResolution, "ReferenceId") == "left",
+    "context store resolves the alternative against the selected object");
+var staleContext = New("OrchestrationContextSnapshot", 1L, 900L, "goal-1", 1L,
+    "Browser", "window-1", "search-box", "right", contextReferences,
+    contextInstructions, contextCompleted, contextPending, "evidence-0");
+Check(!(bool)Call(contextStore, "TryUpdate", staleContext), "stale context revisions cannot replace newer observations");
+contextReferences.Add(New("OrchestrationReference", "extra", "Extra card", "Browser", 970L, false, false));
+Check(((IList)Prop(Call(contextStore, "Snapshot"), "References")!).Count == 2,
+    "context snapshots defensively copy bounded reference collections");
+
+var capabilities = New("ApplicationCapabilityRegistry");
+var sendCapability = New("ApplicationCapabilityContract", "Mail", "Send",
+    EnumValue("OrchestrationOperationRisk", "ExternalWrite"), true, true, 2);
+Check((bool)Call(capabilities, "TryRegister", sendCapability), "application capability contract is registered");
+Check(!(bool)Call(capabilities, "TryRegister", sendCapability), "duplicate application operation capability is rejected");
+object?[] deniedApproval = ["Mail", "Send", false, true, null];
+Check(!(bool)Call(capabilities, "CanDispatch", deniedApproval) &&
+      ((string?)deniedApproval[4])!.Contains("approval", StringComparison.OrdinalIgnoreCase),
+    "external-write capability requires explicit user approval");
+object?[] deniedEvidence = ["Mail", "Send", true, false, null];
+Check(!(bool)Call(capabilities, "CanDispatch", deniedEvidence),
+    "capability requiring verification rejects stale preconditions");
+object?[] allowedDispatch = ["Mail", "Send", true, true, null];
+Check((bool)Call(capabilities, "CanDispatch", allowedDispatch),
+    "approved operation with fresh preconditions passes capability gate");
+
+Check(Static("OrchestrationRecoveryPolicy", "Decide",
+    EnumValue("ExternalEffectState", "DefinitelyNotExecuted"), 0, 2, true).ToString()!.Contains("Retry"),
+    "only definitely-not-executed actions with fresh evidence may retry");
+Check(Static("OrchestrationRecoveryPolicy", "Decide",
+    EnumValue("ExternalEffectState", "PossiblyExecuted"), 0, 2, true).ToString()!.Contains("Reconcile"),
+    "possibly executed external writes require reconciliation");
+Check(Static("OrchestrationRecoveryPolicy", "Decide",
+    EnumValue("ExternalEffectState", "IndependentlyVerified"), 1, 2, true).ToString()!.Contains("Continue"),
+    "independently verified outcomes may continue");
+Check(Static("OrchestrationRecoveryPolicy", "Decide",
+    EnumValue("ExternalEffectState", "Cancelled"), 0, 2, true).ToString()!.Contains("Stop"),
+    "cancelled actions are never automatically retried");
+Check(Static("OrchestrationRecoveryPolicy", "Decide",
+    EnumValue("ExternalEffectState", "DefinitelyNotExecuted"), 2, 2, true).ToString()!.Contains("AskUser"),
+    "exhausted retry budgets require user direction");
+
 var directive = Static("ConversationDirective", "Parse", "Stop.");
 Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "stop directive is recognized");
 directive = Static("ConversationDirective", "Parse", "Keep going");
