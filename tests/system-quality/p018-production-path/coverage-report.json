@@ -734,9 +734,9 @@
     "application_ui_source_contract_tests": 3,
     "evidence_equivalence_tests": 2,
     "last_executed_selftest_count": 130,
-    "last_executed_sha": "0f4f5492d74d9baedda1430563cfbce090361274",
-    "last_executed_run": 268,
-    "last_execution_result": "130/130 component tests passed; 12-stage harness, Chromium, QPC and ETW runtime smoke passed. Windows failed compile-only W01 harness due unguarded display check. New atomic preference persistence harness and source-contract regression are authored; 132-test candidate pending.",
+    "last_executed_sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
+    "last_executed_run": 276,
+    "last_execution_result": "130 tests executed; 129 passed and 1 failed due stale source assertion expecting File.WriteAllText(temporary,...). Implementation now correctly delegates to AtomicWritePreferences; assertion and test-suite registration corrected in next candidate. Windows ETW runtime smoke passed; W01 compile-only publish reached W04 Preferences.cs and failed CS0246 for missing System.Collections.Generic. No app build or persistence harness execution.",
     "native_collector_source_contract_tests": 3,
     "performance_harness": {
       "stages": 12,

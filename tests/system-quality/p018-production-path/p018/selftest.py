@@ -605,6 +605,6 @@ class NativeCollectorSourceContractTests(unittest.TestCase):
 
 if __name__=="__main__":
  suite=unittest.TestSuite()
- for cls in (NativeCollectorCoreTests,VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,RunnerReadinessTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests,ApplicationSettingsSourceContractTests,EvidenceEquivalenceTests,NativeCollectorSourceContractTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
+ for cls in (NativeCollectorCoreTests,VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,RunnerReadinessTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests,ApplicationSettingsSourceContractTests,PreferencesPersistenceSourceContractTests,VisualTargetingHarnessSourceContractTests,EvidenceEquivalenceTests,NativeCollectorSourceContractTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
  result=unittest.TextTestRunner(verbosity=2).run(suite)
  if not result.wasSuccessful():raise SystemExit(1)

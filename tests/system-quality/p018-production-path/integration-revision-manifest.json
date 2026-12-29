@@ -164,9 +164,9 @@
     "latest_exact_sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
     "authored_selftest_count": 132,
     "last_executed_selftest_count": 130,
-    "last_executed_sha": "0f4f5492d74d9baedda1430563cfbce090361274",
-    "last_executed_run": 268,
-    "last_execution_result": "130/130 tests passed in run #268; 12-stage harness, Chromium, QPC and ETW runtime smoke passed. Windows failed compile-only W01 harness due unguarded display check. Current candidate adds a guard regression test and 13-case atomic preference persistence acceptance; 132-test run #276 queued.",
+    "last_executed_sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
+    "last_executed_run": 276,
+    "last_execution_result": "130 tests executed: 129 passed, 1 stale source assertion failed; suite registration omitted the two new source-contract classes. Windows QPC/ETW runtime passed; W01 compile-only publish reached Preferences.cs and failed CS0246 due missing System.Collections.Generic. Added import, corrected assertion, registered both new tests; next exact-head validation pending.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -509,6 +509,11 @@
       "run": 276,
       "sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
       "result": "QUEUED: 132 component tests; W01 compile-only harness; 13-case atomic preference persistence; ETW/QPC; WPF Release; Chromium."
+    },
+    {
+      "run": 276,
+      "sha": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
+      "result": "Component 129/130 passed; one stale assertion. Windows QPC and ETW runtime pass; W01 compile-only publish failed on W04 Preferences.cs missing System.Collections.Generic; persistence harness and app publish skipped."
     }
   ],
   "controlled_integration_candidate": {

@@ -811,18 +811,18 @@
         "PowerShell parses the Assert-DisposableDesktop function before the conditional Add-Type statement and cannot resolve System.Windows.Forms.Screen."
       ],
       "expected_behavior": "Compile-only mode loads required types without querying display state, Chrome, or desktop; then compiles the isolated W01 targeting acceptance harness.",
-      "observed_behavior": "Run #263 failed before compilation because System.Windows.Forms.Screen was unavailable at PowerShell parse time. No desktop interaction occurred. After the first Add-Type fix, run #268 reached the script but an unconditional Assert-DisposableDesktop call still queried hosted display count in compile-only mode. It failed before compilation; no Chrome, clicks or user-profile actions occurred.",
+      "observed_behavior": "Run #263 failed before compilation because System.Windows.Forms.Screen was unavailable at PowerShell parse time. No desktop interaction occurred. After the first Add-Type fix, run #268 reached the script but an unconditional Assert-DisposableDesktop call still queried hosted display count in compile-only mode. It failed before compilation; no Chrome, clicks or user-profile actions occurred. The next run #276 passed PowerShell parsing and the desktop-guard step, but the isolated publish then failed because W04 Preferences.cs referenced IReadOnlyCollection<string> without System.Collections.Generic. This is a W04 source compile issue, not evidence of a W01 source defect.",
       "independent_evidence": [
         "Run #263 Windows job 162565198356",
         "Fix commit ce0703fe4cad7b7663bdc9f5f6c112dac053c69a loads WinForms type before function parsing"
       ],
       "severity": "P0-18 acceptance harness reliability",
       "responsible_worker": "W04",
-      "retest_status": "SECOND COMPILE-ONLY FAILURE IN RUN #268: UNGUARDED DISPLAY TOPOLOGY QUERY. FIXED BY GUARDING THE CALL IN f48b5cea1d6d4d417dafe612174d4f803eb0baf4; ADDED A SOURCE-CONTRACT REGRESSION TEST. NEXT EXACT-HEAD RUN PENDING.",
+      "retest_status": "POWERSHELL COMPILE-ONLY GUARD FIXED; RUN #276 REACHED DOTNET PUBLISH BUT FAILED ON W04 PREFERENCES.CS MISSING NAMESPACE. W01 SOURCE COMPILE NOT YET ISOLATED.",
       "remaining_dependencies": [
-        "Run new 131-test suite",
-        "Compile W01 targeting harness without display query",
-        "W01 production-source correction and explicit isolated Chrome acceptance"
+        "Fix W04 Preferences.cs compile error",
+        "Rerun compile-only targeting harness against W01 pin c3055",
+        "W01 source correction and explicit isolated Chrome acceptance"
       ]
     },
     {
@@ -850,6 +850,32 @@
         "WER/CER and command coverage pass on held-out clean/noisy corpus",
         "Actual virtual-audio capture packet delivery and recognition readiness",
         "Independent authorization/effect verification remains separate from ASR"
+      ]
+    },
+    {
+      "id": "P018-PREFERENCES-COMPILE-001",
+      "category": "authorized_settings_ui_compile",
+      "affected_commit": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
+      "reproduction_steps": [
+        "Run Windows Release job #276.",
+        "Compile W04 Preferences.cs as part of the isolated targeting harness build.",
+        "Compiler reports CS0246 for IReadOnlyCollection<> at Preferences.cs line 48."
+      ],
+      "expected_behavior": "The authorized Preferences.cs source compiles under the project's target framework with explicit namespace imports.",
+      "observed_behavior": "The new ResolveSavedVoice helper used IReadOnlyCollection<string> without importing System.Collections.Generic; project implicit usings are not enabled.",
+      "independent_evidence": [
+        "Run #276 Windows job 162574687399",
+        "Compiler error CS0246 at Preferences.cs(48,31)"
+      ],
+      "severity": "P0 Windows build blocker",
+      "responsible_worker": "W04",
+      "proposed_correction": "Add explicit using System.Collections.Generic and rerun Windows Release plus atomic persistence harness.",
+      "retest_status": "FIX INCLUDED IN NEXT EXACT-HEAD CANDIDATE; RUN PENDING.",
+      "remaining_dependencies": [
+        "132-test suite pass",
+        "W01 compile-only harness build",
+        "13-case Windows atomic preference persistence result",
+        "Full WPF Release publish"
       ]
     }
   ]
