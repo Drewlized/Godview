@@ -1,0 +1,15 @@
+name: Live Windows model acceptance
+on:
+  push:
+    branches: [work/astra/voice-recovery-20261229]
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python tests/live-models/Audit.py
