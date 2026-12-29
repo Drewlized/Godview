@@ -626,20 +626,29 @@
     "qualification": "Offline parser/fixture checks only; not W01 actual native targeting acceptance."
   },
   "component_suite": {
-    "authored": 140,
+    "authored": 141,
     "previously_executed": 132,
     "previous_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
     "previous_run": 278,
-    "new_tests": 8,
+    "new_tests": 9,
     "status": "PENDING_EXECUTION",
     "additions": [
-      "durable W03 attempt tuple binding",
-      "authorization stamp and possible-effect journal hash binding",
-      "distinct dispatch/native entry/native return linkage",
-      "effect sequence after exact entry and before cancellation/terminal reconciliation",
-      "process/window/document lifetime binding",
-      "concurrent preference writer serialization",
-      "failed-save settings window remains open"
+      "seven durable attempt/native-entry/return/effect causality adversarial tests",
+      "concurrent preference write serialization and failed-close visibility regression",
+      "ETW callback/queue/dequeue QPC timing instrumentation regression"
     ]
+  },
+  "etw_latency_measurement": {
+    "status": "INSTRUMENTATION_AUTHORED_PENDING_WINDOWS_RUNTIME",
+    "exact_revision": "PENDING_CI",
+    "metrics": [
+      "child process lifetime from ETW event QPC",
+      "event QPC to TraceEvent callback receipt QPC",
+      "callback receipt to queue-write-attempt QPC",
+      "queue-write-attempt to consumer dequeue QPC",
+      "event occurrence to dequeue QPC",
+      "resume to final dequeue end-to-end"
+    ],
+    "qualification": "The previous 2,031.61 ms metric was resume-to-observed-start-and-stop delivery and included the ~900 ms child lifetime; it was not pure ETW overhead. New instrumentation cannot isolate kernel buffer wait from ETW callback dispatch, and queue-write timestamp is an attempt time (not proof of successful channel admission). Persistence and independent-verifier consumption remain unmeasured."
   }
 }
