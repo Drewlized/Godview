@@ -165,7 +165,10 @@ internal static class Program
         var audioWindow=ui.Invoke(()=>OpenAudioForAcceptance(second));
         var audioWindowState=ui.Invoke(()=>(audioWindow.IsVisible,audioWindow.Title));
         Console.WriteLine("P018_UI audio window visible="+audioWindowState.Item1+" title="+audioWindowState.Item2);
-        var audio = FindDesktopWindow("Audio · Godview");
+        var audioHandle=ui.Invoke(()=>new WindowInteropHelper(audioWindow).Handle);
+        if(audioHandle==IntPtr.Zero)throw new InvalidOperationException("AudioSetup HWND was not created.");
+        var audio=AutomationElement.FromHandle(audioHandle);
+        if(audio.Current.Name!="Audio · Godview")throw new InvalidOperationException("AudioSetup UIA identity mismatch: "+audio.Current.Name);
         var buttons = audio.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
         string mic = buttons.Cast<AutomationElement>().Select(x => x.Current.Name).FirstOrDefault(x => x.StartsWith("Microphone, ", StringComparison.Ordinal)) ?? "";
         string speakers = buttons.Cast<AutomationElement>().Select(x => x.Current.Name).FirstOrDefault(x => x.StartsWith("Speakers, ", StringComparison.Ordinal)) ?? "";
