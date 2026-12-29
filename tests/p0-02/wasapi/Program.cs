@@ -75,12 +75,12 @@ if(args.Length==1 && args[0]=="--self-test"){
     Check(gate.AcceptFinal(latest));
     Check(!gate.AcceptFinal(latest));
     gate.Begin(1,20);
-    var cancelled=gate.Issue(30);
+    var cancelledTicket=gate.Issue(30);
     gate.Invalidate();
-    Check(!gate.AcceptFinal(cancelled));
+    Check(!gate.AcceptFinal(cancelledTicket));
     gate.Begin(2,0);
     var restarted=gate.Issue(10);
-    Check(!gate.AcceptFinal(cancelled));
+    Check(!gate.AcceptFinal(cancelledTicket));
     gate.Begin(2,10);
     var current=gate.Issue(20);
     Check(!gate.AcceptFinal(restarted));
@@ -138,14 +138,14 @@ if(args.Length==1 && args[0]=="--self-test"){
         Check(pass>.60 && stop<.08);
         Console.WriteLine($"FIR {hz}: 1kHz RMS={pass:F6}, 12kHz RMS={stop:F6}, delay frames={fir.DelayInputFrames}");
         fir.Reset();
-        int total=fir.Process(signal,scratch,result);
-        var expected=result.Take(total).ToArray();
+        int firCount=fir.Process(signal,scratch,result);
+        var expected=result.Take(firCount).ToArray();
         fir.Reset();int offset=0;
         for(int i=0;i<hz;i+=137){
             int n=Math.Min(137,hz-i);
             offset+=fir.Process(signal.AsSpan(i,n),scratch.AsSpan(0,n),result.AsSpan(offset));
         }
-        Check(offset==total && expected.AsSpan().SequenceEqual(result.AsSpan(0,total)));
+        Check(offset==firCount && expected.AsSpan().SequenceEqual(result.AsSpan(0,firCount)));
     }
     var packetClock=new PacketClock();
     packetClock.Begin(1);
@@ -180,6 +180,7 @@ if(args.Length==1 && args[0]=="--self-test"){
     Check(packetClock.Accept(new(8,32*48000L,920000000,48000,PacketFlags.None),48000));
     Check(packetClock.Accept(new(8,33*48000L,930000000,48000,PacketFlags.None),48000));
     Check(packetClock.DriftPpm is double recovered && Math.Abs(recovered)<.001);
+    PacketClockRegression.Run();
     Console.WriteLine("Packet clock synthetic checks passed");
     Console.WriteLine("Frame ring self-test passed");
     return;
@@ -229,3 +230,116 @@ process.Refresh();
 Console.WriteLine($"Received frames={bytes/format.BlockAlign}; nominal audio ms={bytes*1000.0/format.AverageBytesPerSecond:F2}; elapsed ms={clock.Elapsed.TotalMilliseconds:F2}; CPU ms={(process.TotalProcessorTime-cpuStart).TotalMilliseconds:F2}; peak working set={process.PeakWorkingSet64}; handles={process.HandleCount}; managed allocations={GC.GetTotalAllocatedBytes(true)-allocationStart}");
 if(failure!=null)throw new IOException("Capture stopped; no fallback endpoint used.",failure);
 if(cancelled || cancel.IsCancellationRequested || premature || !duration.IsCompletedSuccessfully || invalid!=0 || packets==0)Environment.ExitCode=1;
+
+
+static class PacketClockRegression
+{
+    const int Rate = 48000;
+    static void Require(bool ok, string test)
+    {
+        if (!ok) throw new InvalidOperationException("Packet clock: " + test);
+    }
+
+    internal static void Run()
+    {
+        double worst = 0;
+        int cases = 0;
+        foreach (int frames in new[] { 48, 120, 240, 480, 960, 1920 })
+        foreach (int target in new[] { -250, 0, 250 })
+        foreach (int noise in new[] { 0, 1, 2 })
+        {
+            var clock = new PacketClock();
+            clock.Begin(1);
+            long origin = long.MaxValue - 200_000_000;
+            long q = origin;
+            int ready = 0;
+            for (int i = 0; i <= 15 * Rate / frames; i++)
+            {
+                long position = (long)i * frames;
+                long ticks = (long)Math.Round(position * 10_000_000.0 / Rate / (1 + target / 1e6));
+                if (noise == 1) ticks += (i * 7919 % 2001) - 1000;
+                if (noise == 2) ticks = (ticks + 1000) / 2000 * 2000;
+                q = origin + ticks;
+                Require(clock.Accept(new(1, origin + position, q, frames, PacketFlags.None), Rate), "replay");
+                Require(clock.Observations <= 121, "capacity");
+                bool available = clock.TryGetDrift(1, q, out double estimate);
+                if (position < Rate) Require(!available, "premature readiness");
+                if (position >= 11 * Rate)
+                {
+                    Require(available, "lost readiness");
+                    worst = Math.Max(worst, Math.Abs(estimate - target));
+                    ready++;
+                }
+            }
+            Require(ready > 0 && worst < 35, "steady-state drift");
+            Require(!clock.TryGetDrift(1, q + 2_500_001, out _) &&
+                    !clock.TryGetDrift(1, q - 1, out _) && !clock.TryGetDrift(0, q, out _), "expiry");
+            cases++;
+        }
+        Console.WriteLine($"Clock matrix cases={cases} worst steady error={worst:F4} ppm");
+
+        foreach (long offset in new long[] { -1, 0, 10000, 107000, 100000, 200000000 })
+        {
+            var clock = new PacketClock();
+            clock.Begin(2);
+            for (int i = 0; i <= 300; i++)
+                Require(clock.Accept(new(2, i * 480, i * 100000, 480, PacketFlags.None), Rate), "warmup");
+            Require(!clock.Accept(new(1, 0, 0, 1, PacketFlags.None), Rate) &&
+                    clock.TryGetDrift(2, 30000000, out _), "stale generation");
+            long q = 30000000 + offset;
+            var flags = offset == 100000 ? PacketFlags.TimestampError : PacketFlags.None;
+            Require(clock.Accept(new(2, 301 * 480, q, 480, flags), Rate) && clock.Valid &&
+                    !clock.TimestampValid && clock.DriftPpm == null && !clock.TryGetDrift(2, q, out _), "bad timestamp");
+            for (int i = 302; i <= 602; i++)
+                Require(clock.Accept(new(2, i * 480, i * 100000, 480, PacketFlags.None), Rate), "recovery");
+            Require(clock.TryGetDrift(2, 60200000, out _), "recovered readiness");
+            clock.Invalidate();
+            Require(!clock.TryGetDrift(2, 60200000, out _) &&
+                    !clock.Accept(new(2, 603 * 480, 60300000, 480, PacketFlags.None), Rate), "cancelled generation");
+            clock.Begin(3);
+            Require(clock.Accept(new(3, 0, -1, 1, PacketFlags.None), Rate) && !clock.TimestampValid, "missing QPC");
+            clock.Begin(long.MaxValue);
+            Require(!clock.Accept(new(long.MaxValue, long.MaxValue, 0, 1, PacketFlags.None), Rate), "position overflow");
+            try { clock.Begin(long.MinValue); throw new InvalidOperationException("generation wrapped"); }
+            catch (ArgumentException) { }
+        }
+        // A finite, contiguous 30-second trace with a rate change in the
+        // device clock only. The first slope must age out of the fit.
+        var sliding = new PacketClock();
+        sliding.Begin(1);
+        long tick = 0;
+        for (int i = 0; i <= 3000; i++)
+        {
+            if (i > 0) tick += i <= 1500 ? 100010 : 99990;
+            Require(sliding.Accept(new(1, i * 480, tick, 480, PacketFlags.None), Rate), "sliding");
+            if (i == 1500) Require(sliding.TryGetDrift(1, tick, out double firstSlope) && firstSlope < -99, "first slope");
+        }
+        Require(sliding.TryGetDrift(1, tick, out double lastSlope) && Math.Abs(lastSlope - 100.01) < .01, "window eviction");
+        ReplayHour();
+    }
+
+    static void ReplayHour()
+    {
+        var clock = new PacketClock();
+        clock.Begin(1);
+        var times = new long[3600];
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int second = 0; second < times.Length; second++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            for (int j = 0; j < 1000; j++)
+            {
+                long i = second * 1000L + j;
+                long q = i * 10001;
+                Require(clock.Accept(new(1, i * 48, q, 48, PacketFlags.None), Rate), "hour continuity");
+                if (second >= 3)
+                    Require(clock.TryGetDrift(1, q, out double ppm) && Math.Abs(ppm + 99.990001) < .001, "hour drift");
+            }
+            times[second] = Stopwatch.GetTimestamp() - start;
+        }
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Array.Sort(times);
+        double Us(int rank) => times[rank - 1] * 1e6 / Stopwatch.Frequency;
+        Console.WriteLine($"Clock hour 3600000 packets, managed bytes={bytes}, us/1000 packets p50={Us(1800):F2} p95={Us(3420):F2} p99={Us(3564):F2}");
+    }
+}
