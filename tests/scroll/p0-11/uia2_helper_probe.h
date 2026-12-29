@@ -20,9 +20,13 @@ struct OwnedChild{
     std::array<Handle,16> descendants{};
     size_t descendantCount=0;
     bool TrackDescendant(DWORD id){
-        if(closing||!id||id==pid||descendantCount==descendants.size())return false;
+        // A bare PID is only a lookup hint. Retain a live process handle and
+        // prove exact membership in this job before counting the descendant.
+        if(!id)return false;
+        if(id==pid)return true;
         for(size_t i=0;i<descendantCount;i++)
-            if(GetProcessId(descendants[i].h)==id)return false;
+            if(GetProcessId(descendants[i].h)==id)return true;
+        if(!job.h||descendantCount==descendants.size())return false;
         Handle observed(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,id));
         BOOL member=FALSE;
         if(!observed.h||GetProcessId(observed.h)!=id||
@@ -35,23 +39,29 @@ struct OwnedChild{
         return job.h&&QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,
             &info,sizeof(info),nullptr)!=FALSE;
     }
+    bool TrackActiveMembers(){
+        // The PID list is an enumeration hint only. Every PID must be converted
+        // immediately into a retained handle and verified against this exact job.
+        struct alignas(ULONG_PTR) IdList{DWORD assigned,returned;ULONG_PTR ids[32];} list{};
+        if(!job.h||!QueryInformationJobObject(job.h,JobObjectBasicProcessIdList,&list,sizeof(list),nullptr)||
+            list.returned>32||list.assigned!=list.returned)return false;
+        for(DWORD i=0;i<list.returned;i++){
+            DWORD id=static_cast<DWORD>(list.ids[i]);
+            if(id!=pid&&!TrackDescendant(id))return false;
+        }
+        return true;
+    }
     void ObserveMembers(const char* stage){
-        // Diagnostic only: the documented process-ID list describes current
-        // membership, not all historical processes. Never turn a PID into a
-        // retirement receipt or adjust historical accounting to make it pass.
-        struct alignas(ULONG_PTR) IdList{
-            DWORD assigned,returned;
-            ULONG_PTR ids[32];
-        } list{};
+        struct alignas(ULONG_PTR) IdList{DWORD assigned,returned;ULONG_PTR ids[32];} list{};
         JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info{};
         bool account=Accounting(info);
-        BOOL listed=job.h&&QueryInformationJobObject(job.h,JobObjectBasicProcessIdList,
-            &list,sizeof(list),nullptr);
+        BOOL listed=job.h&&QueryInformationJobObject(job.h,JobObjectBasicProcessIdList,&list,sizeof(list),nullptr);
         DWORD error=listed?0:GetLastError();
-        std::printf("HELPER_JOB stage=%s root=%lu accounting=%d total=%lu active=%lu listed=%d assigned=%lu returned=%lu error=%lu\n",
+        bool tracked=TrackActiveMembers();
+        std::printf("HELPER_JOB stage=%s root=%lu accounting=%d total=%lu active=%lu listed=%d assigned=%lu returned=%lu tracked=%d error=%lu\n",
             stage,(unsigned long)pid,(int)account,(unsigned long)info.TotalProcesses,
             (unsigned long)info.ActiveProcesses,(int)listed,(unsigned long)list.assigned,
-            (unsigned long)list.returned,(unsigned long)error);
+            (unsigned long)list.returned,(int)tracked,(unsigned long)error);
         if(listed&&list.returned<=32)
             for(DWORD i=0;i<list.returned;i++)
                 std::printf("HELPER_JOB_MEMBER stage=%s pid=%llu root=%d\n",
@@ -127,22 +137,24 @@ struct OwnedChild{
         auto started=Clock::now();
         auto deadline=started+std::chrono::milliseconds(budgetMs);
         JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info{};
-        bool accounting=Accounting(info);
-        DWORD expected=(assigned?1u:0u)+static_cast<DWORD>(descendantCount);
-        bool covered=accounting&&info.TotalProcesses==expected;
-        bool requested=false;
-        DWORD error=0,notifications=0;
+        bool accounting=false,covered=false,requested=false;
+        DWORD expected=0,error=0,notifications=0;
         if(budgetMs==0){
             std::puts("HELPER_RETIRE unresolved=deadline-before-request");return false;
         }
+        // Acquire live descendant handles before termination. This list is
+        // not historical proof; TotalProcesses must still equal our handles.
         ObserveMembers("pre-termination");
+        expected=(assigned?1u:0u)+static_cast<DWORD>(descendantCount);
+        accounting=Accounting(info);
+        covered=accounting&&info.TotalProcesses==expected;
         if(!assigned&&process.h&&WaitForSingleObject(process.h,0)!=WAIT_OBJECT_0){
             requested=TerminateProcess(process.h,1)!=FALSE;
             if(!requested)error=GetLastError();
         }
         if(job.h&&closeLastHandle){
-            // The dedicated fixture has no work in flight and all descendants
-            // are known before close; independent process handles remain live.
+            // No work is in flight; all current and historical members must
+            // already have exact retained handles before the final close.
             if(!covered)return false;
             if(!CloseHandle(job.h))return false;
             job.h=nullptr;requested=true;
@@ -150,28 +162,44 @@ struct OwnedChild{
             requested=TerminateJobObject(failTermination?nullptr:job.h,1)!=FALSE;
             if(!requested)error=GetLastError();
         }
-        // TerminateJobObject is not a documented job-handle signaling barrier.
-        // One deadline for all process waits, accounting polls and notifications.
+        // Job notifications are identity-discovery hints only, never proof.
+        // A bounded process-handle + historical-count check is authoritative.
         do{
+            DWORD before=static_cast<DWORD>(descendantCount);
             if(completionPort.h){
                 for(int n=0;n<64;n++){
                     DWORD message=0;ULONG_PTR key=0;LPOVERLAPPED value=nullptr;
                     if(!GetQueuedCompletionStatus(completionPort.h,&message,&key,&value,0))break;
                     if(key==reinterpret_cast<ULONG_PTR>(this)){
                         notifications++;
+                        if(job.h&&(message==JOB_OBJECT_MSG_NEW_PROCESS||
+                            message==JOB_OBJECT_MSG_EXIT_PROCESS||message==JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS)){
+                            DWORD id=static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(value));
+                            TrackDescendant(id); // failure leaves TotalProcesses > known handles
+                        }
                         std::printf("HELPER_JOB_NOTIFICATION code=%lu value=%llu\n",
                             (unsigned long)message,static_cast<unsigned long long>(reinterpret_cast<ULONG_PTR>(value)));
                     }
                 }
             }
+            if(job.h)TrackActiveMembers(); // retry active PIDs; every accepted PID becomes a verified handle
+            bool newDescendant=descendantCount>before;
+            expected=(assigned?1u:0u)+static_cast<DWORD>(descendantCount);
             if(job.h){
                 accounting=Accounting(info);
                 covered=accounting&&info.TotalProcesses==expected;
             }
+            // An admitted child can appear after the first termination request.
+            // Re-terminate only when a new exact member was discovered.
+            if(newDescendant&&job.h&&accounting&&info.ActiveProcesses!=0){
+                if(TerminateJobObject(job.h,1))requested=true;
+                else{
+                    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION after{};
+                    if(!Accounting(after)||after.ActiveProcesses!=0)error=GetLastError();
+                }
+            }
             bool knownExited=AllKnownExited();
             bool empty=job.h?(accounting&&info.ActiveProcesses==0):closeLastHandle;
-            // A missing descendant response or an extra process generation
-            // cannot be promoted to verified cleanup just by an empty job.
             if(Clock::now()<deadline&&knownExited&&covered&&empty&&error==0){
                 confirmed=true;break;
             }
@@ -199,7 +227,7 @@ struct alignas(8) HelperWire{
 };
 static_assert(sizeof(HelperWire)<=128,"Bounded fixture schema");
 static constexpr LONG WireVersion=2,MaxRequests=11000;
-static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4,ReadCached=5,Partial=6,WrongAttempt=7,BadFlag=8,SpawnDescendant=9,SpawnDescendantExit=10,SpawnDuringShutdown=11;
+static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4,ReadCached=5,Partial=6,WrongAttempt=7,BadFlag=8,SpawnDescendant=9,SpawnDescendantExit=10,SpawnDuringShutdown=11,SpawnQuickDescendant=12;
 static ULONGLONG AttemptIdentity(LONG generation,LONG sequence){
     return (static_cast<ULONGLONG>(static_cast<DWORD>(generation))<<32)|static_cast<DWORD>(sequence);
 }
@@ -284,22 +312,24 @@ static int HelperMain(const wchar_t* mapArg,const wchar_t* requestArg,const wcha
         HRESULT hr=S_OK;bool matched=false;
         if(op==Read)matched=ReadOwned(client.Get(),hwnd,pid,hr);
         else if(op==ReadCached)matched=ReadOwnedCached(client.Get(),cache.Get(),hwnd,pid,hr);
-        else if(op==SpawnDescendant||op==SpawnDescendantExit||op==SpawnDuringShutdown){
+        else if(op==SpawnDescendant||op==SpawnDescendantExit||op==SpawnDuringShutdown||op==SpawnQuickDescendant){
             // Test-only barrier: an admitted creation can outlive closed admission.
             if(op==SpawnDuringShutdown&&(!SetEvent(response.h)||WaitForSingleObject(request.h,5000)!=WAIT_OBJECT_0))return 42;
-            // Controlled leaf executable, no shell, ping or grandchildren.
-            // It stays alive until the parent has retained its process handle.
             wchar_t exe[32768]{};
             DWORD length=GetModuleFileNameW(nullptr,exe,32768);
             if(!length||length>=32768)hr=E_FAIL;
             else{
-                std::wstring command=L"\""+std::wstring(exe)+L"\" --retirement-leaf";
+                // Quick-exit mode exercises a historical process whose PID is
+                // unavailable if both the completion-port receipt is lost and
+                // the process has already left the active-member list.
+                const wchar_t* leaf=op==SpawnQuickDescendant?L"--retirement-leaf-fast":L"--retirement-leaf";
+                std::wstring command=L"\""+std::wstring(exe)+L"\" "+leaf;
                 STARTUPINFOW startup{};startup.cb=sizeof(startup);
                 PROCESS_INFORMATION child{};
                 if(!CreateProcessW(exe,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
                     nullptr,nullptr,&startup,&child))hr=HRESULT_FROM_WIN32(GetLastError());
                 else{
-                    wire->descendantPid=static_cast<LONG>(child.dwProcessId);
+                    wire->descendantPid=child.dwProcessId;
                     matched=true;
                     CloseHandle(child.hThread);CloseHandle(child.hProcess);
                 }
@@ -383,7 +413,7 @@ struct HelperSession{
         // only the owning thread may read/write the single shared slot.
         if(GetCurrentThreadId()!=ownerThread)return false;
         if(child.closing||retired||pending||!wire||sequence>=MaxRequests-1||budgetMs==0||budgetMs>5000||
-            operation<Ping||operation>SpawnDuringShutdown)return false;
+            operation<Ping||operation>SpawnQuickDescendant)return false;
         deadline=Clock::now()+std::chrono::milliseconds(budgetMs);
         pendingOperation=operation;
         wire->request=++sequence;wire->operation=operation;wire->attempt=AttemptIdentity(generation,sequence);
@@ -411,7 +441,7 @@ struct HelperSession{
             wire->responseRequest!=sequence||wire->responseOperation!=operation||
             wire->responseAttempt!=AttemptIdentity(generation,sequence)){retired=true;return Result::Stale;}
         if(FAILED(wire->hr)||(requireMatch&&!wire->matched)){retired=true;return Result::Invalid;}
-        if(operation==SpawnDescendant||operation==SpawnDescendantExit||operation==SpawnDuringShutdown){
+        if(operation==SpawnDescendant||operation==SpawnDescendantExit||operation==SpawnDuringShutdown||operation==SpawnQuickDescendant){
             if(!child.TrackDescendant(static_cast<DWORD>(wire->descendantPid))){retired=true;return Result::Invalid;}
             if(operation==SpawnDescendantExit)retired=true;
         }else if(operation==Exit)retired=true;
@@ -492,15 +522,27 @@ static bool HelperExperiment(){
         std::puts("PASS natural root completion and accounting");
     }
     {
-        // Simulate a lost descendant reply: a known process may exist but
-        // the owner did not acquire its identity-bound handle. No success.
+        // Lose the completion-port receipt and let the child exit before the
+        // active PID list is sampled. Historical count without a retained
+        // process handle must remain unresolved, even when ActiveProcesses=0.
         HelperSession session;
-        if(!session.Start(hwnd,pid,72,true)||!session.Begin(SpawnDescendant)||
-            WaitForSingleObject(session.response.h,5000)!=WAIT_OBJECT_0)return false;
+        if(!session.Start(hwnd,pid,72,true))return false;
+        HANDLE port=session.child.completionPort.h;session.child.completionPort.h=nullptr;
+        if(port&&!CloseHandle(port))return false;
+        if(!session.Begin(SpawnQuickDescendant)||
+            WaitForSingleObject(session.response.h,5000)!=WAIT_OBJECT_0||
+            !session.wire->descendantPid)return false;
+        auto deadline=Clock::now()+std::chrono::seconds(5);
         JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info{};
-        if(!session.child.Accounting(info)||info.TotalProcesses!=2||
-            session.Retire(500)||session.Begin(Ping)||!session.child.job.h||session.IpcClosed())return false;
-        std::puts("PASS unknown descendant identity remains unresolved; job query handle retained");
+        do{
+            if(!session.child.Accounting(info))return false;
+            if(info.ActiveProcesses==1)break;
+            Sleep(10);
+        }while(Clock::now()<deadline);
+        if(info.ActiveProcesses!=1||info.TotalProcesses!=2||
+            session.Retire(500)||session.child.Begin(Ping)||!session.child.job.h||
+            session.child.confirmed||session.IpcClosed())return false;
+        std::puts("PASS lost notification after quick-exit descendant remains unresolved; no fabricated cleanup receipt");
     }
     {
         HelperSession session;
@@ -510,9 +552,10 @@ static bool HelperExperiment(){
         if(session.Begin(Ping)||!SetEvent(session.request.h)||
             WaitForSingleObject(session.response.h,5000)!=WAIT_OBJECT_0)return false;
         JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info{};
-        if(!session.child.Accounting(info)||info.TotalProcesses!=2||session.Retire(500)||
-            !session.child.job.h||session.IpcClosed())return false;
-        std::puts("PASS creation after admission closure remains unresolved without identity receipt");
+        if(!session.child.Accounting(info)||info.TotalProcesses!=2||
+            !session.Retire(5000)||!session.child.confirmed||
+            !session.child.AllKnownExited()||!session.IpcClosed())return false;
+        std::puts("PASS admitted descendant after admission closure recovered by exact job-member handle and retired");
     }
     {
         HelperSession session;
