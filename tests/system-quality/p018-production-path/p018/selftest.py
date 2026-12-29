@@ -528,8 +528,8 @@ class ApplicationSettingsSourceContractTests(unittest.TestCase):
   self.assertNotIn("Picker.SelectedIndex=0",self.preferences)
   self.assertIn("Picker.SelectedItem=matches.Contains(selected,StringComparer.Ordinal)?selected:null",self.preferences)
  def test_voice_selection_is_saved_atomically_and_missing_voice_is_visible(self):
-  self.assertIn("File.WriteAllText(temporary,JsonSerializer.Serialize(prefs))",self.preferences)
-  self.assertIn("File.Move(temporary,PrefFile,true)",self.preferences)
+  self.assertIn("AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs))",self.preferences)
+  self.assertIn("File.Move(temporary,fullPath,true)",self.preferences)
   self.assertIn("savedVoiceUnavailable",self.preferences)
   self.assertIn("Saved voice is unavailable. Using Windows System voice",self.preferences)
   self.assertIn("if(Save())VoiceStatus.Text=",self.preferences)
@@ -582,7 +582,7 @@ class VisualTargetingHarnessSourceContractTests(unittest.TestCase):
  def test_compile_only_mode_skips_all_desktop_interaction_guards(self):
   self.assertIn("if (-not $CompileOnly) { Assert-DisposableDesktop }",self.script)
   self.assertIn("if ($CompileOnly) {",self.script)
-  self.assertLess(self.script.index("if ($CompileOnly) {"),self.script.index("\\nAssert-DisposableDesktop\\n$name"))
+  self.assertLess(self.script.index("if ($CompileOnly) {"),self.script.index("\nAssert-DisposableDesktop\n$name"))
   self.assertIn("Add-Type -AssemblyName System.Windows.Forms",self.script)
 
 class NativeCollectorSourceContractTests(unittest.TestCase):

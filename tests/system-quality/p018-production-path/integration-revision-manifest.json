@@ -167,13 +167,13 @@
   "current_validation": {
     "latest_run_number": 277,
     "latest_run_id": 52546156135,
-    "latest_run_status": "IN_PROGRESS",
+    "latest_run_status": "COMPLETED_FAILURE",
     "latest_exact_sha": "47fe2084665164a882ae9b91c41825898985405f",
     "authored_selftest_count": 132,
     "last_executed_selftest_count": 132,
     "last_executed_sha": "47fe2084665164a882ae9b91c41825898985405f",
     "last_executed_run": 277,
-    "last_execution_result": "132 tests executed: 130 passed, 1 stale assertion failure and 1 test-source error. Windows QPC/ETW compile/runtime smoke in progress. W01 compile-only harness, 13-case persistence harness and WPF publish pending.",
+    "last_execution_result": "Component: 132 tests, 130 passed, 1 stale preference assertion failure, 1 visual harness string-search error. Windows: QPC PASS, ETW compile/runtime PASS, W01 targeting harness compile-only PASS, 13/13 atomic preferences checks PASS, WPF Release publish PASS, Paint/Worker01 offline candidate PASS (1,789 checks). Chromium PASS. Cross-worker and production jobs skipped.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -187,7 +187,7 @@
     "latest_validation": {
       "run": 277,
       "sha": "47fe2084665164a882ae9b91c41825898985405f",
-      "qpc_self_test": "IN_PROGRESS"
+      "qpc_self_test": "PASS"
     }
   },
   "application_acceptance": {
@@ -238,8 +238,30 @@
     "latest_validation": {
       "run": 277,
       "sha": "47fe2084665164a882ae9b91c41825898985405f",
-      "compile": "PENDING",
-      "runtime_smoke": "IN_PROGRESS"
+      "compile": "PASS",
+      "runtime_smoke": "PASS",
+      "clean_cycle": {
+        "pid": 4148,
+        "start_qpc": 12766048475,
+        "stop_qpc": 12776095811,
+        "start_to_stop_ticks": 10047336,
+        "delivery_ms": 2031.61,
+        "kernel_lost": 0,
+        "queue_dropped": 0
+      },
+      "induced_overflow": {
+        "children": 8,
+        "kernel_lost": 0,
+        "queue_dropped": 7,
+        "coverage_complete": false
+      },
+      "restart_cycle": {
+        "pid": 2792,
+        "start_qpc": 12800506055,
+        "stop_qpc": 12810249026,
+        "kernel_lost": 0,
+        "queue_dropped": 0
+      }
     }
   },
   "coordinator_handoff": {
@@ -286,7 +308,7 @@
       "JUAMORROA": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188121520",
       "coordinator": "Conditional W04 approval in current coordinator directive."
     },
-    "validation": "WPF Release app publish passed in run #256 before the latest durable-write helper. Run #276 is queued to compile the latest Preferences.cs and execute the 13-case Windows atomic persistence harness. Actual settings-window interaction, microphone capture, recognition and distinct voice output remain unverified."
+    "validation": "Latest WPF Release publish passed in run #277 after durable atomic write helper. The 13/13 filesystem acceptance passed. Actual settings-window interaction, microphone capture, recognition and distinct voice output remain unverified."
   },
   "updater_handoff": {
     "owner": "JUAMORROA",
@@ -324,7 +346,7 @@
         "runtime_execution": "PENDING explicit run_cross_worker=true dispatch and W01 correction",
         "compile_only": "Run #263 failed during PowerShell parse because System.Windows.Forms.Screen type was loaded conditionally; fixed by Add-Type before function parsing in ce0703. Run #267 pending."
       },
-      "compile_only": "Compile-only harness failed run #268 due unguarded display check; fix and 131st regression test included at exact candidate 948dea255fc1c5357f75591e6066608afbf06392; run #272 pending."
+      "compile_only": "PASS in run #277 against exact W01 candidate c3055aeca00bad0cc11ad9dfd9d3690e72b2530c; no Chrome session or desktop interaction was started. Runtime targeting acceptance remains pending."
     },
     "W02": {
       "latest_available": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
@@ -523,6 +545,11 @@
       "run": 277,
       "sha": "47fe2084665164a882ae9b91c41825898985405f",
       "result": "132 tests executed; 130 pass, 1 stale assertion fail, 1 source-contract test error. Windows ETW runtime in progress; compile-only W01/persistence/app build pending."
+    },
+    {
+      "run": 277,
+      "sha": "47fe2084665164a882ae9b91c41825898985405f",
+      "result": "Component 130/132; two test-source assertions fixed next. Windows Release job success: QPC, ETW runtime, W01 compile-only, 13/13 preferences persistence, WPF publish, Paint/Worker01 offline 1,789 checks. Chromium pass."
     }
   ],
   "controlled_integration_candidate": {
@@ -555,6 +582,15 @@
       "temporary cleanup",
       "retry after unlock"
     ],
-    "status": "AUTHORED; RUN #277 WINDOWS STEP PENDING (component selftest source assertion currently failing)"
+    "status": "PASS 13/13 WINDOWS FILESYSTEM CHECKS IN RUN #277; NO UI OR AUDIO/MODEL ACTIVATION"
+  },
+  "paint_catalog_differential": {
+    "run": 277,
+    "sha": "47fe2084665164a882ae9b91c41825898985405f",
+    "baseline": "EXPECTED_MISSING_PAINT_CATALOG",
+    "candidate": "PASS",
+    "worker01_offline_checks": 1789,
+    "artifact_id": 18154618059,
+    "qualification": "Offline parser/fixture checks only; not W01 actual native targeting acceptance."
   }
 }
