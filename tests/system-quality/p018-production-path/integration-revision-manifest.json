@@ -113,8 +113,25 @@
       "P0-01 and P0-05 mention Popup.cs, not Popup.xaml; no claim branch lists Popup.xaml as a reserved path.",
       "PR #4 changed-file list does not include Preferences.cs or Popup.xaml."
     ],
-    "unpublished_reservation_status": "UNRESOLVED_PENDING_EXPLICIT_W02_ACKNOWLEDGMENT",
-    "w02_acknowledgment_comment": "https://github.com/Drewlized/Godview/pull/4#issuecomment-8187747005",
-    "write_permission": "Do not modify Preferences.cs or Popup.xaml until W02 explicitly confirms no unpublished reservation and coordinator resolves any conflict."
+    "unpublished_reservation_status": "PARTIALLY_RESOLVED_BACKEND_BOUNDARY_ACKNOWLEDGED; EXPLICIT_NO_UNPUBLISHED_RESERVATION_FOR_PREFERENCES_AND_POPUP_XAML_STILL_PENDING",
+    "w02_acknowledgment_comment": "https://github.com/Drewlized/Godview/pull/4#issuecomment-8187800292",
+    "write_permission": "Do not modify Preferences.cs or Popup.xaml until W02 explicitly confirms no unpublished reservation and coordinator resolves any conflict.",
+    "w02_backend_boundary_acknowledgment": {
+      "comment": "https://github.com/Drewlized/Godview/pull/4#issuecomment-8187800292",
+      "acknowledged_scope": [
+        "src/AudioSetup.cs",
+        "src/Voice.cs"
+      ],
+      "endpoint_contract": [
+        "persisted endpoint identity, not WinMM index or label",
+        "explicit unavailable state",
+        "first packet/signal and recognition readiness are separate"
+      ],
+      "voice_contract": [
+        "exact catalog identity",
+        "synthesis failure reported explicitly",
+        "no silent voice fallback"
+      ]
+    }
   }
 }
