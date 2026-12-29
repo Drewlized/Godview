@@ -94,25 +94,27 @@ class QpcUtcAnchor:
     utc_midpoint_ns: int
     frequency: int
     uncertainty_ns: int
+    drift_ppm_bound: int
 
     @classmethod
-    def bracketed(cls, qpc_before: int, utc_midpoint_ns: int, qpc_after: int, frequency: int) -> "QpcUtcAnchor":
-        if any(not isinstance(x, int) or isinstance(x, bool) for x in (qpc_before, utc_midpoint_ns, qpc_after, frequency)):
+    def bracketed(cls, qpc_before: int, utc_midpoint_ns: int, qpc_after: int, frequency: int,
+                  drift_ppm_bound: int) -> "QpcUtcAnchor":
+        if any(not isinstance(x, int) or isinstance(x, bool) for x in (qpc_before, utc_midpoint_ns, qpc_after, frequency, drift_ppm_bound)):
             raise ValueError("clock anchor values must be integers")
-        if qpc_before <= 0 or qpc_after < qpc_before or utc_midpoint_ns <= 0 or frequency <= 0:
+        if qpc_before <= 0 or qpc_after < qpc_before or utc_midpoint_ns <= 0 or frequency <= 0 or drift_ppm_bound < 0:
             raise ValueError("invalid clock anchor")
         midpoint = (qpc_before + qpc_after) // 2
         # Half the bracketing interval plus one QPC tick is a conservative
         # minimum uncertainty; it is not a guarantee against later clock drift.
         uncertainty = ((qpc_after - qpc_before + 1) * 1_000_000_000 + 2 * frequency - 1) // (2 * frequency)
-        return cls(midpoint, utc_midpoint_ns, frequency, uncertainty)
+        return cls(midpoint, utc_midpoint_ns, frequency, uncertainty, drift_ppm_bound)
 
     def convert(self, qpc: int) -> ClockEstimate:
         if not isinstance(qpc, int) or isinstance(qpc, bool):
             raise ValueError("QPC value must be an integer")
         delta = qpc - self.qpc_midpoint
         utc = self.utc_midpoint_ns + (delta * 1_000_000_000) // self.frequency
-        drift_margin = (abs(delta) * 50) // 1_000_000  # conservative 50 ppm holdover budget
+        drift_margin = (abs(delta) * self.drift_ppm_bound) // 1_000_000  # caller-supplied, validated holdover bound
         return ClockEstimate(utc, self.uncertainty_ns + drift_margin)
 
     @staticmethod
@@ -129,6 +131,7 @@ class SourceCoverage:
         self.started_qpc: int | None = None
         self.ended_qpc: int | None = None
         self.event_count = 0
+        self.last_event_qpc: int | None = None
         self.lost_events = 0
         self.gaps: list[str] = []
 
@@ -138,9 +141,12 @@ class SourceCoverage:
         self.started_qpc = qpc
 
     def record(self, qpc: int) -> None:
-        if self.started_qpc is None or self.ended_qpc is not None or not isinstance(qpc, int) or isinstance(qpc, bool) or qpc < self.started_qpc:
-            raise ValueError("event outside active source interval")
+        if (self.started_qpc is None or self.ended_qpc is not None
+                or not isinstance(qpc, int) or isinstance(qpc, bool) or qpc < self.started_qpc
+                or (self.last_event_qpc is not None and qpc < self.last_event_qpc)):
+            raise ValueError("event outside or out of order within active source interval")
         self.event_count += 1
+        self.last_event_qpc = qpc
 
     def mark_loss(self, reason: str, lost_events: int = 1) -> None:
         if not _nonempty(reason) or not isinstance(lost_events, int) or isinstance(lost_events, bool) or lost_events < 1:
@@ -149,7 +155,9 @@ class SourceCoverage:
         self.lost_events += lost_events
 
     def stop(self, qpc: int) -> None:
-        if self.started_qpc is None or self.ended_qpc is not None or not isinstance(qpc, int) or isinstance(qpc, bool) or qpc < self.started_qpc:
+        if (self.started_qpc is None or self.ended_qpc is not None
+                or not isinstance(qpc, int) or isinstance(qpc, bool) or qpc < self.started_qpc
+                or (self.last_event_qpc is not None and qpc < self.last_event_qpc)):
             raise ValueError("invalid source stop")
         self.ended_qpc = qpc
 
