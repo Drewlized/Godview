@@ -232,6 +232,7 @@ int wmain(int argc,wchar_t** argv){
         Sleep(60000);return 0;
     }
     if(argc==3&&wcscmp(argv[1],L"--provider")==0)return ProviderMain(argv[2]);
+    if(argc==5&&wcscmp(argv[1],L"--helper-retirement-handles")==0)return HelperMain(argv[2],argv[3],argv[4],true);
     if(argc==5&&wcscmp(argv[1],L"--helper-handles")==0)return HelperMain(argv[2],argv[3],argv[4]);
     if(argc!=1)return 1;
     Apartment apartment(COINIT_MULTITHREADED);
