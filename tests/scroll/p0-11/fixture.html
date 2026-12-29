@@ -8,7 +8,7 @@
 </style>
 <header>
 <strong>Godview scroll test — synthetic content only</strong>
-<div><label>Layout <select id="layout"><option value="page">Document</option><option value="single">One pane</option><option value="split">Two panes</option><option value="nested">Nested panes</option><option value="mixed">Mixed-axis pane</option><option value="nested-x">Nested horizontal panes</option><option value="rtl">Right-to-left pane</option><option value="item">Grounded item</option><option value="search">Bounded grounded pane</option></select></label>
+<div><label>Layout <select id="layout"><option value="page">Document</option><option value="single">One pane</option><option value="split">Two panes</option><option value="nested">Nested panes</option><option value="mixed">Mixed-axis pane</option><option value="nested-x">Nested horizontal panes</option><option value="rtl">Right-to-left pane</option><option value="item">Grounded item</option><option value="search">Bounded grounded pane</option><option value="late-resume">Delayed second movement</option></select></label>
 <label>Race <select id="race"><option value="navigate">Navigate to new document</option><option value="replace">Replace active pane</option><option value="cover">Cover with modal</option><option value="append">Append feed items</option></select></label>
 <label>Delay (ms) <input id="delay" type="number" min="0" max="10000" value="150" style="width:90px"></label>
 <button id="arm">Arm after next scroll</button><button id="timer">Start timer now</button><button id="reset">Reset</button></div>
@@ -22,11 +22,12 @@ const $=id=>document.getElementById(id), q=new URLSearchParams(location.search);
 const pageId=q.get('page')||'A'; $('layout').value=q.get('layout')||'page';
 if(!$('layout').value)$('layout').value='page';
 let armed=false, scheduled=false, timeout=null, events=0, note='Ready';
+let lateTimer=null,lateScheduled=false,lateFired=0,lateStart=-1,lateAt=-1;
 function rows(label,n=65){const f=document.createDocumentFragment();for(let i=1;i<=n;i++){const row=document.createElement('article');row.textContent=`${label} • synthetic row ${i}`;f.append(row)}return f}
 function pane(id,label){const el=document.createElement('section');el.className='pane';el.id=id;el.setAttribute('role','region');el.setAttribute('aria-label',label);el.tabIndex=0;el.append(rows(label));return el}
-function draw(){const host=$('content');host.replaceChildren();window.scrollTo(0,0);let layout=$('layout').value;
+function draw(){clearTimeout(lateTimer);lateScheduled=false;lateFired=0;lateStart=lateAt=-1;const host=$('content');host.replaceChildren();window.scrollTo(0,0);let layout=$('layout').value;
  if(layout==='page'||layout==='item'){host.append(rows('Document '+pageId));document.documentElement.style.overflowY='auto';if(layout==='item'){const button=document.createElement('button');button.id='reveal-target';button.textContent='P0-11 reveal target';button.dataset.activations='0';button.addEventListener('click',()=>button.dataset.activations=String(Number(button.dataset.activations)+1));host.append(button);host.append(rows('After item',15))}}
- else{document.documentElement.style.overflowY='hidden';const wrap=document.createElement('div');wrap.className=layout==='split'?'panes':'wide';const a=pane('a','Primary pane');if(layout==='single'||layout==='nested'||layout==='mixed'||layout==='nested-x'||layout==='rtl'||layout==='search')a.style.height='100%';if(layout==='search'){const target=document.createElement('button');target.id='reveal-target';target.textContent='P0-11 bounded target';target.dataset.activations='0';target.addEventListener('click',()=>target.dataset.activations=String(Number(target.dataset.activations)+1));a.children[18].before(target)}if(layout==='rtl')a.dir='rtl';if(layout==='mixed'||layout==='rtl'||layout==='nested-x'){for(const row of a.children)row.style.width='2200px'}if(layout==='nested'||layout==='nested-x'){const c=pane('c','Nested child');c.style.height='320px';if(layout==='nested-x'){for(const row of c.children)row.style.width='2200px'}a.prepend(c)}wrap.append(a);if(layout==='split')wrap.append(pane('b','Secondary pane'));host.append(wrap)}
+ else{document.documentElement.style.overflowY='hidden';const wrap=document.createElement('div');wrap.className=layout==='split'?'panes':'wide';const a=pane('a','Primary pane');if(layout==='single'||layout==='nested'||layout==='mixed'||layout==='nested-x'||layout==='rtl'||layout==='search'||layout==='late-resume')a.style.height='100%';if(layout==='search'){const target=document.createElement('button');target.id='reveal-target';target.textContent='P0-11 bounded target';target.dataset.activations='0';target.addEventListener('click',()=>target.dataset.activations=String(Number(target.dataset.activations)+1));a.children[18].before(target)}if(layout==='rtl')a.dir='rtl';if(layout==='mixed'||layout==='rtl'||layout==='nested-x'){for(const row of a.children)row.style.width='2200px'}if(layout==='nested'||layout==='nested-x'){const c=pane('c','Nested child');c.style.height='320px';if(layout==='nested-x'){for(const row of c.children)row.style.width='2200px'}a.prepend(c)}wrap.append(a);if(layout==='split')wrap.append(pane('b','Secondary pane'));host.append(wrap)}
  update();}
 function update(){const y=id=>$(id)?Math.round($(id).scrollTop):'-';$('status').textContent=`Document ${pageId} | pageY=${Math.round(window.scrollY)} | primaryY=${y('a')} | secondaryY=${y('b')} | modalY=${y('cover')} | scroll events=${events}\n${note}`;}
 function perform(){scheduled=false;armed=false;let kind=$('race').value;note='Triggered: '+kind;
@@ -36,7 +37,22 @@ function perform(){scheduled=false;armed=false;let kind=$('race').value;note='Tr
  if(kind==='append'){($('a')||$('content')).append(rows('Appended',20))}
  update();}
 function schedule(){if(scheduled)return;scheduled=true;armed=false;note='Race scheduled';update();timeout=setTimeout(perform,Math.max(0,Math.min(10000,Number($('delay').value)||0)));}
-window.addEventListener('scroll',()=>{events++;if(armed)schedule();update()},{capture:true,passive:true});
+window.addEventListener('scroll',e=>{
+ events++;if(armed)schedule();
+ // Test-only page-script movement. The first real pane scroll schedules
+ // a second displacement well beyond the nominal quiet window.
+ if($('layout').value==='late-resume'&&e.target===$('a')&&$('a').scrollTop>0&&!lateScheduled){
+  lateScheduled=true;lateStart=performance.now();
+  const pane=$('a');
+  lateTimer=setTimeout(()=>{
+   if(pane!==$('a')||$('layout').value!=='late-resume')return;
+   lateAt=performance.now();lateFired=1;
+   pane.scrollTo({top:pane.scrollTop+180,behavior:'instant'});
+   note='Late scripted movement';update();
+  },1500);
+ }
+ update()
+},{capture:true,passive:true});
 $('layout').addEventListener('change',draw);$('arm').addEventListener('click',()=>{if(scheduled)return;armed=true;note='Armed for first actual scroll event';update()});$('timer').addEventListener('click',schedule);
 $('reset').addEventListener('click',()=>{clearTimeout(timeout);armed=scheduled=false;events=0;note='Reset';$('cover').hidden=true;draw()});$('close').addEventListener('click',()=>{$('cover').hidden=true;update()});$('modal-items').append(rows('Modal'));draw();
 </script>

@@ -77,6 +77,12 @@ def main():
                 expect(page.locator('#status')).to_contain_text('Reset')
                 assert position('a') == 0
                 print('PASS reset clears scroll position')
+                ready('late-resume'); move('a',100)
+                expect(page.locator('#status')).to_contain_text('Late scripted movement',timeout=5000)
+                page.wait_for_function('document.getElementById("a").scrollTop === 280')
+                assert page.evaluate('lateFired === 1 && lateAt-lateStart >= 1400')
+                assert page.evaluate('window.scrollY') == 0
+                print('PASS late resumed movement after quiet interval (fixture only)')
                 ready('split'); page.select_option('#layout', 'page')
                 page.evaluate('window.scrollTo(0, 500)')
                 page.wait_for_function('window.scrollY === 500')
