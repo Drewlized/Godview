@@ -145,7 +145,9 @@ internal static class Program
         if (SelectedVoice(second) != pendingChoice) throw new InvalidOperationException("Voice identity did not survive application-window restart.");
         Invoke(secondRoot, "Open settings, models and voices");
         Wait(() => OptionsVisible(second));
-        Invoke(secondRoot, "Open microphone and speaker device settings");
+        // The Audio button opens a modal with ShowDialog; UIA Invoke may wait for the
+        // click handler to return. Run the invocation separately while the test drives the modal.
+        var openAudio = Task.Run(() => Invoke(secondRoot, "Open microphone and speaker device settings"));
         var audio = FindDesktopWindow("Audio · Godview");
         var buttons = audio.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
         string mic = buttons.Cast<AutomationElement>().Select(x => x.Current.Name).FirstOrDefault(x => x.StartsWith("Microphone, ", StringComparison.Ordinal)) ?? "";
@@ -154,6 +156,7 @@ internal static class Program
         if (!buttons.Cast<AutomationElement>().Any(x => x.Current.Name == "Check mic"))
             throw new InvalidOperationException("Microphone level-check control is missing.");
         Invoke(audio, "Cancel");
+        if(!openAudio.Wait(TimeSpan.FromSeconds(15)))throw new TimeoutException("Audio modal UIA invocation did not retire after Cancel.");
         ui.Invoke(() => second.Close());
 
         File.WriteAllText(prefFile, "{ deliberately malformed preferences");
