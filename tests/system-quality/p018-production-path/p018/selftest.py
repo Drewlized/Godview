@@ -631,6 +631,11 @@ class NativeCollectorSourceContractTests(unittest.TestCase):
   self.assertIn("if (!_events.Writer.TryWrite(observation))",self.etw)
   self.assertIn("Interlocked.Increment(ref _queueDropped)",self.etw)
   self.assertIn("kernelLost == 0 && queueDropped == 0 && _processingFailure is null",self.etw)
+ def test_etw_latency_stamps_distinguish_callback_queue_and_dequeue(self):
+  self.assertIn("CallbackQpc",self.etw)
+  self.assertIn("QueueWriteAttemptQpc",self.etw)
+  self.assertIn("ReadAllTimedAsync",self.etw)
+  self.assertIn("Stopwatch.GetTimestamp()",self.etw)
 
 if __name__=="__main__":
  suite=unittest.TestSuite()
