@@ -25,8 +25,12 @@ function Build-Fixture([string]$variant) {
     # since the test began. No timing probes are included in production builds.
     $scrollPath=Join-Path $src 'Scroll.cs'
     $code=Get-Content -Raw -LiteralPath $scrollPath
+    # The item-reveal prototype also measures input. Anchor the focus probe
+    # specifically to NavigateScroll's immediately following target discovery.
+    $focusSeam='var idle=Measure\(\);(?=\s+var \(owner,p\)=VisibleScroll\()'
+    if(([regex]::Matches($code,$focusSeam)).Count -ne 1){throw 'NavigateScroll focus seam changed'}
+    $code=[regex]::Replace($code,$focusSeam,'var idle=Measure(); ScrollIntegration.Mark("focus");')
     $marks=@(
-        @('var idle=Measure();','var idle=Measure(); ScrollIntegration.Mark("focus");'),
         @('Guard(false);','ScrollIntegration.Mark("target"); Guard(false);'),
         @('if(wheel){','ScrollIntegration.Mark("pre_dispatch"); if(wheel){'),
         @('double last=start;int stable=0;','ScrollIntegration.Mark("dispatch"); double last=start;int stable=0;'),

@@ -424,11 +424,11 @@ setInterval(report,40);report();
             Thread.Sleep(450);
             var reveal=typeof(Desktop).GetMethod("RevealScrollItem",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
             if(reveal!=null){
-                var root=System.Windows.Automation.AutomationElement.FromHandle(h);
+                var itemRoot=System.Windows.Automation.AutomationElement.FromHandle(h);
                 var condition=new System.Windows.Automation.AndCondition(
                     new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty,"P0-11 reveal target"),
                     new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty,System.Windows.Automation.ControlType.Button));
-                var matches=root.FindAll(System.Windows.Automation.TreeScope.Descendants,condition);
+                var matches=itemRoot.FindAll(System.Windows.Automation.TreeScope.Descendants,condition);
                 Require(matches.Count==1,"Synthetic item was not uniquely grounded");
                 var item=matches[0];
                 string Reveal(CancellationToken token){
