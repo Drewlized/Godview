@@ -243,6 +243,12 @@ Check(!(bool)Call(capabilities, "CanDispatch", deniedEvidence),
 object?[] allowedDispatch = ["Mail", "Send", true, true, null];
 Check((bool)Call(capabilities, "CanDispatch", allowedDispatch),
     "approved operation with fresh preconditions passes capability gate");
+var destructiveCapability = New("ApplicationCapabilityContract", "Explorer", "Delete",
+    EnumValue("OrchestrationOperationRisk", "Destructive"), false, false, 1);
+Call(capabilities, "TryRegister", destructiveCapability);
+object?[] deniedDestructive = ["Explorer", "Delete", false, true, null];
+Check(!(bool)Call(capabilities, "CanDispatch", deniedDestructive),
+    "destructive operations require approval even if a capability is misconfigured");
 
 Check(Static("OrchestrationRecoveryPolicy", "Decide",
     EnumValue("ExternalEffectState", "DefinitelyNotExecuted"), 0, 2, true).ToString()!.Contains("Retry"),
