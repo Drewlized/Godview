@@ -1,5 +1,5 @@
 # Build a nested test adapter from the exact SearchWiki method. Never edit Wiki.cs.
-$source = Get-Content src/Wiki.cs -Raw
+$source = Get-Content artifacts/browser/Wiki.cs -Raw
 $start = $source.IndexOf('internal static string SearchWiki(')
 $end = $source.LastIndexOf('}')
 if ($start -lt 0 -or $end -le $start) { throw 'Review SearchWiki fixture binding' }
