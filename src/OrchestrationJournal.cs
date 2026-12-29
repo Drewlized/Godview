@@ -113,13 +113,28 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    internal bool MarkUncertain(OrchestrationEvidenceClaim claim)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
+                prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "uncertain") ||
+                !VerifyEvidence(claim))
+                return false;
+            Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
+                claim.SpecSha256, "uncertain", claim.EvidenceSha256, EvidenceBindingDigest(claim));
+            return true;
+        }
+    }
+
     internal void RecordVerified(OrchestrationEvidenceClaim claim)
     {
         lock (gate)
         {
             ThrowIfDisposed();
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
-                prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
+                prior.Phase is not ("intent" or "uncertain") || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
                 !VerifyEvidence(claim))
                 throw new InvalidOperationException("Fresh independently verified evidence for the exact active attempt is required.");
             Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
@@ -148,7 +163,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
-                prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "proven-not-executed") ||
+                prior.Phase is not ("intent" or "uncertain") || !ClaimMatchesIntent(claim, prior, "proven-not-executed") ||
                 claim.DispatchPhase is not ("pre-dispatch-guard" or "independent-readback") ||
                 !VerifyEvidence(claim))
                 return false;
@@ -197,7 +212,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                entry.Phase == "intent" && entry.TaskId == taskId && entry.ActionId == actionId
+                entry.Phase is "intent" or "uncertain" && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.AttemptId : null;
         }
     }
@@ -239,7 +254,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             return latest.TryGetValue(idempotencyKey, out var entry) &&
-                entry.Phase == "intent" ? entry.AttemptId : null;
+                entry.Phase is "intent" or "uncertain" ? entry.AttemptId : null;
         }
     }
 
@@ -284,7 +299,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             var actionEntries = latest.Values.Where(x => !x.Phase.StartsWith("task-", StringComparison.Ordinal)).ToArray();
-            var pending = actionEntries.Where(x => x.Phase == "intent")
+            var pending = actionEntries.Where(x => x.Phase is "intent" or "uncertain")
                 .Select(x => x.IdempotencyKey).OrderBy(x => x, StringComparer.Ordinal).ToArray();
             return new(actionEntries.Length,
                 actionEntries.Count(x => x.Phase == "verified"), pending);
@@ -449,19 +464,19 @@ internal sealed class OrchestrationJournal : IDisposable
             !entry.AttemptId.All(Uri.IsHexDigit) || string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) || entry.ActionId.Length > 128 ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.IdempotencyKey.Length > 256 || entry.UtcMilliseconds < 1 ||
-            entry.Phase is not ("intent" or "verified" or "not-executed" or
+            entry.Phase is not ("intent" or "uncertain" or "verified" or "not-executed" or
                 "task-cancelled" or "task-completed" or "task-failed") ||
             entry.PreviousHash != lastHash || !IsDigest(entry.RecordHash) ||
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(entry.RecordHash),
                 Convert.FromHexString(HashEntry(entry))) ||
             entry.Phase.StartsWith("task-", StringComparison.Ordinal) && entry.SpecSha256 != "" ||
             !entry.Phase.StartsWith("task-", StringComparison.Ordinal) && !IsDigest(entry.SpecSha256) ||
-            (entry.Phase is "verified" or "not-executed") && !IsDigest(entry.EvidenceBindingSha256) ||
+            (entry.Phase is "uncertain" or "verified" or "not-executed") && !IsDigest(entry.EvidenceBindingSha256) ||
             (entry.Phase is "intent" or "task-cancelled" or "task-completed" or "task-failed") &&
                 entry.EvidenceBindingSha256 != "" ||
-            (entry.Phase is "verified" or "not-executed" or "task-cancelled" or "task-completed" or "task-failed") &&
+            (entry.Phase is "uncertain" or "verified" or "not-executed" or "task-cancelled" or "task-completed" or "task-failed") &&
                 !IsDigest(entry.EvidenceSha256) ||
-            entry.Phase == "intent" && entry.EvidenceSha256 != "")
+            entry.Phase == "intent" && (entry.EvidenceSha256 != "" || entry.EvidenceBindingSha256 != ""))
             throw new InvalidDataException("The orchestration journal schema, sequence, checksum or hash chain is invalid.");
 
         if (entry.Phase.StartsWith("task-", StringComparison.Ordinal))
@@ -480,7 +495,9 @@ internal sealed class OrchestrationJournal : IDisposable
                 throw new InvalidDataException("The orchestration journal contains an unreconciled duplicate intent.");
         }
         else if (!latest.TryGetValue(entry.IdempotencyKey, out var previous) ||
-                 previous.Phase != "intent" || previous.TaskId != entry.TaskId ||
+                 (entry.Phase == "uncertain" ? previous.Phase != "intent" :
+                     previous.Phase is not ("intent" or "uncertain")) ||
+                 previous.TaskId != entry.TaskId ||
                  previous.ActionId != entry.ActionId || previous.PlanVersion != entry.PlanVersion ||
                  previous.IntentSequence != entry.IntentSequence ||
                  previous.AttemptId != entry.AttemptId || previous.SpecSha256 != entry.SpecSha256)
@@ -494,11 +511,12 @@ internal sealed class OrchestrationJournal : IDisposable
 
     bool ClaimMatchesIntent(OrchestrationEvidenceClaim claim, OrchestrationJournalEntry prior, string outcome)
     {
-        if (claim == null || claim.TaskId != prior.TaskId || claim.ActionId != prior.ActionId ||
+        if (claim == null || prior.Phase is not ("intent" or "uncertain") || claim.TaskId != prior.TaskId || claim.ActionId != prior.ActionId ||
             claim.AttemptId != prior.AttemptId || claim.PlanVersion != prior.PlanVersion ||
             claim.SpecSha256 != prior.SpecSha256 || claim.IdempotencyKey != prior.IdempotencyKey ||
             claim.Outcome != outcome ||
             (outcome == "verified-executed" && claim.DispatchPhase != "post-dispatch-readback") ||
+            (outcome == "uncertain" && claim.DispatchPhase != "native-call-may-have-started") ||
             (outcome == "proven-not-executed" && claim.DispatchPhase is not ("pre-dispatch-guard" or "independent-readback")) ||
             string.IsNullOrWhiteSpace(claim.DispatchPhase) || claim.DispatchPhase.Length > 64 ||
             string.IsNullOrWhiteSpace(claim.SourceId) || claim.SourceId.Length > 128 ||
