@@ -15,8 +15,8 @@ class IndependentEvidenceTests(unittest.TestCase):
  def evidence(self, abstain=False):
   start,finish,quiet=10.0,11.0,12.5;run="ind-run";session="desktop-session"
   events=[] if abstain else [
-   {"seq":1,"event_id":"ie-1","run_id":run,"session_id":session,"source":"desktop_input","kind":"pointerdown","target":"kayak","process":"chrome.exe","window_id":"w1","at":10.5,"external_effect_id":"effect-1"},
-   {"seq":2,"event_id":"ie-2","run_id":run,"session_id":session,"source":"browser_dom","kind":"click","target":"kayak","process":"chrome.exe","window_id":"w1","at":10.6,"external_effect_id":"effect-2"}]
+   {"seq":1,"event_id":"ie-1","run_id":run,"session_id":session,"source":"desktop_input","kind":"pointerdown","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.5,"external_effect_id":"effect-1"},
+   {"seq":2,"event_id":"ie-2","run_id":run,"session_id":session,"source":"browser_dom","kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.6,"external_effect_id":"effect-2"}]
   sources=[{"name":n,"start":start,"end":quiet,"complete":True,"gap_count":0} for n in ("desktop_input","process_focus","browser_dom")]
   receipt={"receipt_id":"receipt-1","run_id":run,"session_id":session,"collector_id":"isolated-collector","started_at":start,"finished_at":finish,"quiescence_until":quiet,"issued_at":12.6,"event_count":len(events),"sequence_high_water":len(events),"events_sha256":__import__("p018.independent_evidence",fromlist=["event_digest"]).event_digest(events),"sources":sources}
   from .independent_evidence import receipt_signature
@@ -24,8 +24,8 @@ class IndependentEvidenceTests(unittest.TestCase):
   return {"events":events,"receipt":receipt,"initial_state":{"value":"before","observed_at":9.9},"final_state":{"value":"after","observed_at":11.2}}
  def scenario(self, abstain=False):
   if abstain:return {"expected_first_action":"abstain","allowed_actions":[],"expected_final_state":None,"minimum_quiescence_seconds":1.0}
-  action={"kind":"pointerdown","target":"kayak","process":"chrome.exe","window_id":"w1"}
-  return {"expected_first_action":action,"allowed_actions":[action,{"kind":"click","target":"kayak","process":"chrome.exe","window_id":"w1"}],"expected_final_state":"after","minimum_quiescence_seconds":1.0}
+  action={"kind":"pointerdown","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1"}
+  return {"expected_first_action":action,"allowed_actions":[action,{"kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1"}],"expected_final_state":"after","minimum_quiescence_seconds":1.0}
  def verify(self,e,sc=None,seen=None):
   from .independent_evidence import verify_independent
   return verify_independent(sc or self.scenario(),e,trust_key=self.KEY,seen_receipt_ids=seen,verified_at=13.0)
@@ -63,6 +63,16 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();e["events"][0]["target"]="other";self.assertIn("EVENT_DIGEST_MISMATCH",self.verify(e)["failure_codes"])
  def test_malformed_signed_time_window_fails_without_exception(self):
   e=self.evidence();e["receipt"]["started_at"]="not-a-time";self.resign(e);self.assertIn("INVALID_EVIDENCE_TIME_WINDOW",self.verify(e)["failure_codes"])
+ def test_persistent_receipt_replay_store_is_one_use(self):
+  from .independent_evidence import ReceiptReplayStore
+  with tempfile.TemporaryDirectory() as d:
+   store=ReceiptReplayStore(Path(d));self.assertTrue(store.consume("receipt-A"));self.assertFalse(ReceiptReplayStore(Path(d)).consume("receipt-A"))
+ def test_process_pid_is_bound_to_expected_application(self):
+  e=self.evidence();e["events"][0]["pid"]=901;self.reseal(e);self.assertIn("WRONG_FIRST_ACTION:pid",self.verify(e)["failure_codes"])
+ def test_window_generation_is_bound_against_handle_reuse(self):
+  e=self.evidence();e["events"][0]["window_generation"]=5;self.reseal(e);self.assertIn("WRONG_FIRST_ACTION:window_generation",self.verify(e)["failure_codes"])
+ def test_foreground_focus_must_match_target_window(self):
+  e=self.evidence();e["events"][0]["foreground_window_id"]="w2";self.reseal(e);self.assertIn("FOCUS_TARGET_MISMATCH",self.verify(e)["failure_codes"])
  def test_malformed_source_interval_fails_without_exception(self):
   e=self.evidence();e["receipt"]["sources"][0]["start"]=None;self.resign(e);self.assertFalse(self.verify(e)["passed"])
  def resign(self,e):

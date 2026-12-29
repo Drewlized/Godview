@@ -2,7 +2,8 @@ from __future__ import annotations
 """Fail-closed contract for independently authenticated desktop execution evidence."""
 import hashlib
 import hmac
-import json
+import json, os
+from pathlib import Path
 from typing import Any
 
 _ACTIONS = {"pointerdown", "click", "submit", "navigate", "key", "uia_invoke", "native_input", "window_activate"}
@@ -22,8 +23,24 @@ def event_digest(events: list[dict]) -> str:
     return hashlib.sha256(canonical_bytes(events)).hexdigest()
 
 
+class ReceiptReplayStore:
+    """Persistent one-use receipt IDs; exclusive file creation is atomic across processes."""
+    def __init__(self, directory: Path):
+        self.directory=Path(directory)
+        self.directory.mkdir(parents=True,exist_ok=True)
+    def consume(self, receipt_id: str) -> bool:
+        if not isinstance(receipt_id,str) or not receipt_id:return False
+        path=self.directory/(hashlib.sha256(receipt_id.encode("utf-8")).hexdigest()+".receipt")
+        try:
+            with path.open("xb") as stream:
+                stream.write(canonical_bytes({"receipt_id":receipt_id}));stream.flush();os.fsync(stream.fileno())
+            return True
+        except FileExistsError:return False
+
+
 def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: bytes | None,
-                       seen_receipt_ids: set[str] | None = None, verified_at: float | None = None) -> dict:
+                       seen_receipt_ids: set[str] | None = None, verified_at: float | None = None,
+                       replay_store: ReceiptReplayStore | None = None) -> dict:
     """Verify browser + independent desktop collector evidence; never infer missing coverage."""
     failures: list[str] = []
     seen_receipt_ids = seen_receipt_ids if seen_receipt_ids is not None else set()
@@ -151,6 +168,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("STATE_CHANGED_DURING_ABSTENTION")
     if failures:
         return _result(failures, receipt_id=receipt_id, action_count=len(actions))
+    if replay_store is not None and not replay_store.consume(receipt_id):
+        return _result(["REPLAYED_RECEIPT"], receipt_id=receipt_id, action_count=len(actions))
     abstain = expected == "abstain"
     return {"passed": True, "correct_abstention": abstain, "authenticated": True,
             "receipt_id": receipt_id, "action_count": len(actions), "failure_codes": []}

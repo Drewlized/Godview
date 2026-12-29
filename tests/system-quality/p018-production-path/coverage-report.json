@@ -720,8 +720,8 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 58,
-    "independent_evidence_contract_tests": 17
+    "total_selftest_tests": 62,
+    "independent_evidence_contract_tests": 21
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
