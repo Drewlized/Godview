@@ -9,6 +9,18 @@ internal static class CardOcrFixture
 {
     public static async Task Main()
     {
+        foreach(var (goal,expected,clarify) in new[]{
+            ("pick the 3:15 video",195,false),
+            ("play the green 07:12 video",-1,true),
+            ("play the 8:94 video",-1,true),
+            ("play the green video",-1,false)
+        }){
+            int seconds=Desktop.RequestedLength(goal);
+            if(!Desktop.VisualCardRequest(goal) || seconds!=expected ||
+               CardDurationEvidence.NeedsClarification(goal,seconds)!=clarify)
+                throw new Exception("Unexpected card request route: "+goal);
+            Console.WriteLine($"Card request {goal}: seconds={seconds} clarify={clarify}");
+        }
         async Task Case(string left,string right,int[] labels,int expected)
         {
             using var bitmap=new Bitmap(680,190);

@@ -5,6 +5,11 @@ using DrewOrbit;
 using static DrewOrbit.CardDurationEvidence;
 
 static void Assert(bool ok) { if (!ok) throw new Exception("Duration invariant failed"); }
+Assert(NeedsClarification("play the green 07:12 video", Missing));
+Assert(NeedsClarification("pick the 8:94 clip", Missing));
+Assert(NeedsClarification("watch the video with 3 : 15 and 7:42", Missing));
+Assert(!NeedsClarification("pick the 3:15 video", 195));
+Assert(!NeedsClarification("play the green video", Missing));
 Assert(Read("1 : 02 : 03")==3723 && Read("1:03")==63);
 Assert(Read("0:00")==Conflict && Read("1:60")==Conflict && Read("1:00:60")==Conflict);
 Assert(Read("1:01 and 1:02")==Conflict && Read("Title")==Missing);

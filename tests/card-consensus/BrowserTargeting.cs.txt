@@ -108,6 +108,11 @@ internal static class BrowserTargeting
                             "<a href='/videos/other' aria-label='Forest trail'><canvas width='240' height='130' aria-hidden='true'></canvas></a>";
                     if(path=="/duration-accessible-conflicting")
                         links=links.Replace("Alpine lake'","Alpine lake 3:15'").Replace("Forest trail'","Forest trail 3:15 7:42'");
+                    if(path is "/duration-caption" or "/duration-caption-conflicting"){
+                        string caption=path=="/duration-caption"?"7:42":"3:15";
+                        if(path=="/duration-caption-conflicting")links=links.Replace("Forest trail'","Forest trail 7:42'");
+                        links+="<br><a href='/videos/other' style='margin-left:240px;height:24px;line-height:24px'>Forest trail "+caption+"</a>";
+                    }
                     extra = "<style>a{width:240px;height:130px;line-height:normal}</style>"+
                         "<script>function draw(a,b){document.querySelectorAll('canvas').forEach((c,i)=>{let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,240,130);g.fillStyle='black';g.font='bold 26px Arial';(i?b:a).split('|').forEach((text,j)=>g.fillText(text,155,113-j*37));});}draw('3:15','7:42');</script>";
                 }
@@ -165,7 +170,7 @@ internal static class BrowserTargeting
         int repetitions=benchmark>=0?int.Parse(args[benchmark+1],CultureInfo.InvariantCulture):0;
         if(benchmark>=0 && (repetitions<1 || repetitions>50))throw new ArgumentException("Benchmark repetitions must be 1-50");
         Console.WriteLine("Displays: "+screens.Length);
-        var modes=new[]{"duration-stable","duration-second","duration-accessible-conflicting","duration-swap","duration-duplicate","duration-missing","duration-conflicting","duration-late-swap","duration-unreadable","duration-cancel"};
+        var modes=new[]{"duration-stable","duration-second","duration-caption","duration-caption-conflicting","duration-accessible-conflicting","duration-swap","duration-duplicate","duration-missing","duration-conflicting","duration-late-swap","duration-unreadable","duration-cancel"};
         foreach (var screen in screens)
         foreach (string mode in modes)
         {
@@ -237,20 +242,24 @@ internal static class BrowserTargeting
                     changed=true;
                 }
                 long observationMs=-1, activationMs=-1;
+                bool positive=mode is "duration-stable" or "duration-second" or "duration-caption";
+                bool contradictoryLabel=mode is "duration-accessible-conflicting" or "duration-caption-conflicting";
+                int seconds=mode is "duration-second" or "duration-caption"?462:195;
                 Isolated();
                 var actionClock=Stopwatch.StartNew();
                 using var timeout = new CancellationTokenSource(15000);
                 try {
-                    int seconds=mode=="duration-second"?462:195;
                     var view=Desktop.ObserveCards(h,timeout.Token,seconds);
                     var printed=Desktop.PrintedDuration(view,timeout.Token).GetAwaiter().GetResult();
                     int index=CardDurationEvidence.Select(view.Labels,printed,seconds,timeout.Token);
                     Console.WriteLine($"OCR {mode}: labels={string.Join(",",view.Labels)}, printed={string.Join(",",printed)}, index={index}");
-                    if(mode=="duration-accessible-conflicting"){
-                        result=index<0 && view.Labels.Contains(-2)?"Expected accessible decision":"Unexpected accessible decision";
+                    if(contradictoryLabel){
+                        result=index<0 && view.Labels is [_,CardDurationEvidence.Conflict] && printed.Length==0
+                            ?"Expected accessible decision":"Unexpected accessible decision";
                     }else{
                         if(index!=(seconds==462?1:0))throw new Exception("Initial OCR failed");
-                        if(mode is not ("duration-stable" or "duration-second" or "duration-late-swap" or "duration-cancel"))Change();
+                        if(mode=="duration-caption" && view.Labels is not [-1,462])throw new Exception("Caption evidence missing");
+                        if(!positive && mode is not ("duration-late-swap" or "duration-cancel"))Change();
                         observationMs=actionClock.ElapsedMilliseconds;
                         int guardCalls=0;
                         var activationClock=Stopwatch.StartNew();
@@ -268,17 +277,16 @@ internal static class BrowserTargeting
                 long totalMs=actionClock.ElapsedMilliseconds;
                 Thread.Sleep(800);
                 if (serving.IsFaulted) throw serving.Exception!;
-                string dest=mode=="duration-second"?"videos/other":"videos/lake";
-                bool positive=mode is "duration-stable" or "duration-second";
+                string dest=seconds==462?"videos/other":"videos/lake";
                 bool pass = positive
                     ? clicks.Count==1 && clicks.TryPeek(out var hit) && hit=="/hit/"+dest &&
                       Title("Destination /"+dest) && OnDisplay(h,screen) && result.StartsWith("Opened ")
                     : clicks.IsEmpty && Title("Fixture /"+mode) && (mode switch {
-                        "duration-accessible-conflicting" => result=="Expected accessible decision",
+                        "duration-accessible-conflicting" or "duration-caption-conflicting" => result=="Expected accessible decision",
                         "duration-cancel" => result=="Cancelled",
                         _ => result.Contains("visible durations changed") || result.Contains("video choices changed") || result.Contains("video image changed")
                     });
-                if(!positive && mode!="duration-accessible-conflicting")pass &= changed;
+                if(!positive && !contradictoryLabel)pass &= changed;
                 Console.WriteLine($"{mode} clicks=[{string.Join(",",clicks)}] {result} pass={pass} observation={observationMs} activation={activationMs} total={totalMs}");
                 if (pass && positive) correct++;
                 if (pass && !positive) abstentions++;

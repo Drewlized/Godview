@@ -1,8 +1,11 @@
 name: Card consensus
 on:
+  push:
+    branches: [integration/lead-audio-baseline-20261229]
+    paths: ['src/VisualCards.cs', 'src/CardDurationEvidence.cs', 'src/PageLinks.cs', 'tests/card-consensus/**', '.github/workflows/card-consensus.yml']
   pull_request:
     branches: [integration/lead-audio-baseline-20261229]
-    paths: ['src/VisualCards.cs', 'src/CardDurationEvidence.cs', 'tests/card-consensus/**', '.github/workflows/card-consensus.yml']
+    paths: ['src/VisualCards.cs', 'src/CardDurationEvidence.cs', 'src/PageLinks.cs', 'tests/card-consensus/**', '.github/workflows/card-consensus.yml']
 permissions:
   contents: read
 jobs:
