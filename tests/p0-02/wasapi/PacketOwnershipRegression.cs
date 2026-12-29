@@ -31,5 +31,29 @@ internal static class PacketOwnershipRegression
         s=new Source{FailRelease=true};p=new PacketOwnership(s,2,4);
         failed=false;try{p.Read((d,f,z)=>throw new ArgumentException("copy"),default);}catch(AggregateException e){failed=e.InnerExceptions.Count==2 && e.InnerExceptions[0] is ArgumentException;}
         Check(failed && p.Retired && s.Calls==1);
+        More();
+    }
+    static void More(){
+        var s=new Source();var p=new PacketOwnership(s,2,4);var ring=new OwnedPacketRing(2,4,2,7);
+        bool failed=false;
+        try{p.ReadOwned(ring,(f,g)=>new(7,0,0,0,f-1,g,0),default);}
+        catch(InvalidOperationException){failed=true;}
+        Check(failed && p.Retired && s.Released==0);
+        var q=new OwnedPacketRing(2,4,2,7);var data=new byte[8];
+        Check(!q.Stage(data,new(6,0,0,0,4,0,0)));
+        Check(!q.Stage(data,new(7,long.MaxValue,0,0,4,0,0)));
+        Check(!q.Stage(data,new(7,0,long.MaxValue,0,4,0,0)));
+        Check(q.Stage(data,new(7,1,4,100,4,4,0)));Check(q.Commit(default));
+        Check(q.TryRead(data,out var stamp));Check(!stamp.TimestampValid);
+        long loss=q.LossEpoch;
+        Check(!q.Stage(data,new(7,1,4,100,4,0,0)));Check(q.LossEpoch>loss);
+        Exception? wrong=null;
+        var thread=new Thread(()=>{try{q.Stage(data,new(7,2,8,200,4,0,0));}catch(Exception e){wrong=e;}});
+        thread.Start();thread.Join();Check(wrong is InvalidOperationException);
+        for(int i=2;i<1002;i++){
+            data[0]=(byte)i;
+            Check(q.Stage(data,new(7,i,i*4,i*100,4,0,0)));Check(q.Commit(default));
+            data[0]=0;Check(q.TryRead(data,out stamp));Check(data[0]==(byte)i && stamp.Sequence==i);
+        }
     }
 }
