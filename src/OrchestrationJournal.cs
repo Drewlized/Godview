@@ -45,6 +45,7 @@ internal sealed class OrchestrationJournal : IDisposable
     FileStream? stream;
     readonly Dictionary<string, OrchestrationJournalEntry> latest = new(StringComparer.Ordinal);
     long sequence;
+    long lastIntentSequence;
     string lastHash = ZeroHash;
     bool disposed;
 
@@ -133,7 +134,7 @@ internal sealed class OrchestrationJournal : IDisposable
             ThrowIfDisposed();
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
                 prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
-                !evidenceVerifier.Verify(claim))
+                !VerifyEvidence(claim))
                 return false;
             Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
                 claim.SpecSha256, "verified", claim.EvidenceSha256, EvidenceBindingDigest(claim));
@@ -171,7 +172,7 @@ internal sealed class OrchestrationJournal : IDisposable
             string key = "$task:" + taskId;
             if (latest.ContainsKey(key)) return false;
             string phase = "task-" + terminalState.ToLowerInvariant();
-            var entry = CreateEntry(sequence + 1, sequence + 1, Guid.NewGuid().ToString("N"),
+            var entry = CreateEntry(sequence + 1, checked(lastIntentSequence + 1), Guid.NewGuid().ToString("N"),
                 taskId, planVersion, "$task", key, "", phase, Digest(Encoding.UTF8.GetBytes(detail)), "",
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
             WriteEntry(entry);
@@ -198,6 +199,17 @@ internal sealed class OrchestrationJournal : IDisposable
             return latest.TryGetValue(idempotencyKey, out var entry) &&
                 entry.Phase == "intent" && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.AttemptId : null;
+        }
+    }
+
+    internal long? CurrentIntentSequence(string taskId, string actionId, string idempotencyKey)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return latest.TryGetValue(idempotencyKey, out var entry) &&
+                entry.Phase == "intent" && entry.TaskId == taskId && entry.ActionId == actionId
+                ? entry.IntentSequence : null;
         }
     }
 
@@ -390,7 +402,7 @@ internal sealed class OrchestrationJournal : IDisposable
     void Append(string taskId, long planVersion, string actionId, string key,
         string specSha256, string phase, string digest, string bindingDigest)
     {
-        long intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
+        long intentSequence = phase == "intent" ? checked(lastIntentSequence + 1) : latest[key].IntentSequence;
         string attemptId = phase == "intent" ? Guid.NewGuid().ToString("N") : latest[key].AttemptId;
         var entry = CreateEntry(sequence + 1, intentSequence, attemptId, taskId, planVersion,
             actionId, key, specSha256, phase, digest, bindingDigest,
@@ -456,6 +468,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
         latest[entry.IdempotencyKey] = entry;
         sequence = entry.Sequence;
+        lastIntentSequence = Math.Max(lastIntentSequence, entry.IntentSequence);
         lastHash = entry.RecordHash;
     }
 
