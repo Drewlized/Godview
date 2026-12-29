@@ -95,9 +95,10 @@ public static partial class Desktop
     // Read-only candidate, NOT used by ordinary dispatch or final verification.
     // One fresh element-only batch per traversal step; no retained target state.
     // Benchmark against the live route before considering integration.
-    internal static AutomationElement? ScrollOwnerBatched(Point point,nint h,CancellationToken token,bool horizontal){
-        RequireScrollLease(token);
-        if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
+    // Reuse the immutable PROPERTY REQUEST definition on its owning thread,
+    // not any AutomationElement, cached value or provider identity.
+    [ThreadStatic] static CacheRequest? verticalOwnerCache,horizontalOwnerCache;
+    static CacheRequest CreateScrollOwnerCache(bool horizontal){
         var axis=horizontal?ScrollPattern.HorizontallyScrollableProperty:ScrollPattern.VerticallyScrollableProperty;
         var cache=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.Full};
         cache.Add(AutomationElement.IsOffscreenProperty);
@@ -106,6 +107,17 @@ public static partial class Desktop
         cache.Add(AutomationElement.NativeWindowHandleProperty);
         cache.Add(AutomationElement.IsScrollPatternAvailableProperty);
         cache.Add(axis);
+        return cache;
+    }
+    internal static AutomationElement? ScrollOwnerBatched(Point point,nint h,CancellationToken token,bool horizontal)=>
+        ScrollOwnerBatchedCore(point,h,token,horizontal,CreateScrollOwnerCache(horizontal));
+    internal static AutomationElement? ScrollOwnerBatchedReusable(Point point,nint h,CancellationToken token,bool horizontal)=>
+        ScrollOwnerBatchedCore(point,h,token,horizontal,horizontal?
+            horizontalOwnerCache??=CreateScrollOwnerCache(true):verticalOwnerCache??=CreateScrollOwnerCache(false));
+    static AutomationElement? ScrollOwnerBatchedCore(Point point,nint h,CancellationToken token,bool horizontal,CacheRequest cache){
+        RequireScrollLease(token);
+        if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
+        var axis=horizontal?ScrollPattern.HorizontallyScrollableProperty:ScrollPattern.VerticallyScrollableProperty;
         AutomationElement? node;
         using(cache.Activate())node=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
         for(int depth=0;node!=null&&depth<32;depth++,node=TreeWalker.ControlViewWalker.GetParent(node,cache)){

@@ -371,6 +371,9 @@ internal static class ScrollIntegration
         var direct=typeof(Desktop).GetMethod("ScrollOwner",flags)!;
         var live=direct.CreateDelegate<Func<Point,nint,CancellationToken,bool,System.Windows.Automation.AutomationElement?>>();
         var batch=batched.CreateDelegate<Func<Point,nint,CancellationToken,bool,System.Windows.Automation.AutomationElement?>>();
+        var reuseMethod=typeof(Desktop).GetMethod("ScrollOwnerBatchedReusable",flags)!;
+        var reuse=reuseMethod.CreateDelegate<Func<Point,nint,CancellationToken,bool,System.Windows.Automation.AutomationElement?>>();
+        var readers=new[]{live,batch,reuse};
         foreach(string layout in new[]{"single","nested","mixed"}){
             desiredLayout=layout;
             Await(t=>t.Layout==layout&&t.A==0&&t.Y==0&&t.AX==0&&t.C==0,"Read-only owner fixture unavailable");
@@ -386,24 +389,87 @@ internal static class ScrollIntegration
                 using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 var l=live(point,window,timeout.Token,horizontal);
                 var b=batch(point,window,timeout.Token,horizontal);
-                Require(l!=null&&b!=null&&System.Windows.Automation.Automation.Compare(l,b),"Batched warmup differs from live owner");
-                var elapsed=new double[2,20];var allocated=new long[2,20];
-                for(int i=0;i<20;i++){
-                    System.Windows.Automation.AutomationElement?[] results=new System.Windows.Automation.AutomationElement?[2];
-                    for(int j=0;j<2;j++){
-                        int mode=(i+j)%2;
-                        var read=mode==0?live:batch;
+                var r=reuse(point,window,timeout.Token,horizontal);
+                Require(l!=null&&b!=null&&r!=null&&System.Windows.Automation.Automation.Compare(l,b)&&
+                    System.Windows.Automation.Automation.Compare(l,r),"Batched warmup differs from live owner");
+                const int samples=24;
+                var elapsed=new double[3,samples];var allocated=new long[3,samples];
+                int[][] orders={new[]{0,1,2},new[]{2,1,0},new[]{1,2,0},new[]{0,2,1},new[]{2,0,1},new[]{1,0,2}};
+                for(int i=0;i<samples;i++){
+                    System.Windows.Automation.AutomationElement?[] results=new System.Windows.Automation.AutomationElement?[3];
+                    for(int j=0;j<3;j++){
+                        int mode=orders[i%6][j];
+                        var read=readers[mode];
                         long before=GC.GetAllocatedBytesForCurrentThread(),tick=Stopwatch.GetTimestamp();
                         results[mode]=read(point,window,timeout.Token,horizontal);
                         elapsed[mode,i]=Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
                         allocated[mode,i]=GC.GetAllocatedBytesForCurrentThread()-before;
                     }
-                    Require(results[0]!=null&&results[1]!=null&&System.Windows.Automation.Automation.Compare(results[0],results[1]),"Batched owner identity differs");
+                    Require(results.All(e=>e!=null)&&System.Windows.Automation.Automation.Compare(results[0],results[1])&&
+                        System.Windows.Automation.Automation.Compare(results[0],results[2]),"Batched owner identity differs");
+                }
+                for(int mode=0;mode<3;mode++){
+                    var times=Enumerable.Range(0,samples).Select(i=>elapsed[mode,i]).OrderBy(x=>x).ToArray();
+                    var bytes=Enumerable.Range(0,samples).Select(i=>allocated[mode,i]).OrderBy(x=>x).ToArray();
+                    Console.WriteLine($"OWNER_READ_BENCH variant={variant} layout={layout} horizontal={horizontal} mode={(mode==0?"live":mode==1?"batched":"reusable")} n={samples} median_ms={(times[11]+times[12])/2:F3} p95_ms={times[22]:F3} median_managed_bytes={(bytes[11]+bytes[12])/2.0:F1}");
+                }
+                // Separately compare fresh cached property snapshots on this
+                // known pane; None cannot be used as a live traversal handle.
+                var prop=horizontal?System.Windows.Automation.ScrollPattern.HorizontalScrollPercentProperty:System.Windows.Automation.ScrollPattern.VerticalScrollPercentProperty;
+                var size=horizontal?System.Windows.Automation.ScrollPattern.HorizontalViewSizeProperty:System.Windows.Automation.ScrollPattern.VerticalViewSizeProperty;
+                var full=new System.Windows.Automation.CacheRequest{TreeScope=System.Windows.Automation.TreeScope.Element,
+                    AutomationElementMode=System.Windows.Automation.AutomationElementMode.Full};
+                full.Add(prop);full.Add(size);
+                var none=full.Clone();none.AutomationElementMode=System.Windows.Automation.AutomationElementMode.None;
+                var snapshots=new[]{full,none};
+                var snapMs=new double[2,samples];var snapBytes=new long[2,samples];
+                for(int i=0;i<samples;i++){
+                    (double Pos,double Size)[] result=new (double,double)[2];
+                    for(int j=0;j<2;j++){
+                        int mode=(i+j)%2;
+                        long before=GC.GetAllocatedBytesForCurrentThread(),tick=Stopwatch.GetTimestamp();
+                        var fresh=l!.GetUpdatedCache(snapshots[mode]);
+                        var p=fresh.GetCachedPropertyValue(prop,true);var v=fresh.GetCachedPropertyValue(size,true);
+                        snapMs[mode,i]=Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+                        snapBytes[mode,i]=GC.GetAllocatedBytesForCurrentThread()-before;
+                        Require(p is double&&v is double,"Cached pane values unsupported");
+                        result[mode]=((double)p,(double)v);
+                    }
+                    Require(result[0]==result[1],"Full and None snapshot differ");
                 }
                 for(int mode=0;mode<2;mode++){
-                    var times=Enumerable.Range(0,20).Select(i=>elapsed[mode,i]).OrderBy(x=>x).ToArray();
-                    var bytes=Enumerable.Range(0,20).Select(i=>allocated[mode,i]).OrderBy(x=>x).ToArray();
-                    Console.WriteLine($"OWNER_READ_BENCH variant={variant} layout={layout} horizontal={horizontal} mode={(mode==0?"live":"batched")} n=20 median_ms={(times[9]+times[10])/2:F3} p95_ms={times[18]:F3} median_managed_bytes={(bytes[9]+bytes[10])/2.0:F1}");
+                    var times=Enumerable.Range(0,samples).Select(i=>snapMs[mode,i]).OrderBy(x=>x).ToArray();
+                    var bytes=Enumerable.Range(0,samples).Select(i=>snapBytes[mode,i]).OrderBy(x=>x).ToArray();
+                    Console.WriteLine($"SNAPSHOT_READ_BENCH variant={variant} layout={layout} horizontal={horizontal} mode={(mode==0?"full":"none")} n={samples} median_ms={(times[11]+times[12])/2:F3} median_managed_bytes={(bytes[11]+bytes[12])/2.0:F1}");
+                }
+                // A dedicated MTA owns its own objects and cache definitions.
+                // Measure separate startup and read roundtrip; don't marshal UIA
+                // elements between apartments or terminate a blocked thread.
+                if(layout=="single"&&!horizontal){
+                    Exception? mtaError=null;
+                    double[] mtaMs=new double[samples];long[] mtaBytes=new long[samples];
+                    var threadStart=Stopwatch.GetTimestamp();double mtaStartup=0;
+                    var worker=new Thread(()=>{
+                        try{
+                            using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                            var own=reuse(point,window,stop.Token,horizontal);
+                            if(own==null)throw new InvalidOperationException("MTA owner unavailable");
+                            var identity=own.GetRuntimeId();
+                            mtaStartup=Stopwatch.GetElapsedTime(threadStart).TotalMilliseconds;
+                            for(int i=0;i<samples;i++){
+                                long before=GC.GetAllocatedBytesForCurrentThread(),tick=Stopwatch.GetTimestamp();
+                                var fresh=reuse(point,window,stop.Token,horizontal);
+                                mtaMs[i]=Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+                                mtaBytes[i]=GC.GetAllocatedBytesForCurrentThread()-before;
+                                if(fresh==null||!identity.SequenceEqual(fresh.GetRuntimeId()))throw new InvalidOperationException("MTA owner changed");
+                            }
+                        }catch(Exception e){mtaError=e;}
+                    }){IsBackground=true,Name="P011 read-only owner MTA"};
+                    worker.SetApartmentState(ApartmentState.MTA);worker.Start();
+                    Require(worker.Join(30000),"Dedicated read-only MTA timed out; no thread termination");
+                    Require(mtaError==null,"Dedicated read-only MTA failed: "+mtaError?.GetType().Name);
+                    Array.Sort(mtaMs);Array.Sort(mtaBytes);
+                    Console.WriteLine($"MTA_OWNER_BENCH startup_ms={mtaStartup:F3} n={samples} median_ms={(mtaMs[11]+mtaMs[12])/2:F3} median_managed_bytes={(mtaBytes[11]+mtaBytes[12])/2.0:F1}; separately scheduled, not matched IPC");
                 }
             }
             Require(latest is {A:0,Y:0,X:0,AX:0,C:0,CX:0,ItemActivations:0}&&GetCursorPos(out var cursor)&&cursor==pointer,"Read-only probe changed fixture or cursor");
