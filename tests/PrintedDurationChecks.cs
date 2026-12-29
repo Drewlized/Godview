@@ -24,6 +24,37 @@ internal static class PrintedDurationChecks
         now-f.Tick<=frameAge && now-i.Tick<=utteranceAge &&
         Math.Max(f.Tick,i.Tick)-Math.Min(f.Tick,i.Tick)<=skew &&
         f.State==current.State && i.State==current.State;
+    internal sealed record MoveRegion(Rectangle Source,Point Destination);
+    internal sealed record DirtyRegion(Rectangle Area,byte[] Pixels,int Pitch);
+    // Isolated packed output; source and dirty buffers must remain immutable for the call.
+    internal static byte[]? Reconstruct(byte[] previous,int width,int height,int pitch,int pixelStride,
+        long previousGeneration,long generation,long previousSequence,long sequence,
+        MoveRegion[] moves,DirtyRegion[] dirty){
+        if(width<=0 || height<=0 || pixelStride<=0 || pixelStride>16 || previousGeneration<=0 ||
+            generation!=previousGeneration || previousSequence<=0 || previousSequence==long.MaxValue ||
+            sequence!=previousSequence+1)return null;
+        long row=(long)width*pixelStride;
+        if(row>int.MaxValue || pitch<row || (long)pitch*height>previous.Length ||
+            row*height>64*1024*1024)return null;
+        bool Fits(Rectangle b)=>b.X>=0 && b.Y>=0 && b.Width>0 && b.Height>0 &&
+            (long)b.X+b.Width<=width && (long)b.Y+b.Height<=height;
+        foreach(var m in moves)
+            if(!Fits(m.Source) || !Fits(new Rectangle(m.Destination,m.Source.Size)))return null;
+        foreach(var d in dirty)
+            if(!Fits(d.Area) || d.Pitch<(long)d.Area.Width*pixelStride ||
+                (long)d.Pitch*d.Area.Height>d.Pixels.Length)return null;
+        int packed=(int)row;
+        var output=new byte[packed*height];
+        for(int y=0;y<height;y++)Buffer.BlockCopy(previous,y*pitch,output,y*packed,packed);
+        foreach(var m in moves)
+            for(int y=0;y<m.Source.Height;y++)
+                Buffer.BlockCopy(previous,(m.Source.Y+y)*pitch+m.Source.X*pixelStride,
+                    output,(m.Destination.Y+y)*packed+m.Destination.X*pixelStride,m.Source.Width*pixelStride);
+        foreach(var d in dirty)
+            for(int y=0;y<d.Area.Height;y++)
+                Buffer.BlockCopy(d.Pixels,y*d.Pitch,output,(d.Area.Y+y)*packed+d.Area.X*pixelStride,d.Area.Width*pixelStride);
+        return output;
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -216,6 +247,29 @@ internal static class PrintedDurationChecks
         // Dirty update overlapping a move destination must win.
         reconstructed[2]=10;
         check(reconstructed[2]==10 && reconstructed[3]==3 && previous[2]==3,"Incremental dirty region wins and source remains immutable");
+        var rng=new Random(707);
+        var reconstructionClock=System.Diagnostics.Stopwatch.StartNew();
+        long reconstructionAlloc=GC.GetTotalAllocatedBytes(false);
+        for(int trial=0;trial<200;trial++){
+            const int w=17,h=13,bpp=4,pitch=w*bpp+12;
+            var source=new byte[pitch*h];rng.NextBytes(source);
+            var move=new MoveRegion(new Rectangle(rng.Next(0,10),rng.Next(0,7),7,6),new Point(rng.Next(0,10),rng.Next(0,7)));
+            var patch=new DirtyRegion(new Rectangle(rng.Next(0,12),rng.Next(0,9),5,4),new byte[24*4],24);
+            rng.NextBytes(patch.Pixels);
+            var actual=Reconstruct(source,w,h,pitch,bpp,1,1,1,2,[move],[patch]);
+            var reference=new byte[w*h*bpp];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)for(int c=0;c<bpp;c++){
+                int value=source[y*pitch+x*bpp+c];
+                if(new Rectangle(move.Destination,move.Source.Size).Contains(x,y))
+                    value=source[(y-move.Destination.Y+move.Source.Y)*pitch+(x-move.Destination.X+move.Source.X)*bpp+c];
+                if(patch.Area.Contains(x,y))value=patch.Pixels[(y-patch.Area.Y)*patch.Pitch+(x-patch.Area.X)*bpp+c];
+                reference[(y*w+x)*bpp+c]=(byte)value;
+            }
+            check(actual!=null && System.Linq.Enumerable.SequenceEqual(actual,reference),"Randomized 2D incremental reference equality");
+            check(Reconstruct(source,w,h,pitch,bpp,1,2,1,2,[move],[patch])==null,"Incremental generation change requires full frame");
+            check(Reconstruct(source,w,h,pitch,bpp,1,1,1,3,[move],[patch])==null,"Incremental missing update requires full frame");
+        }
+        log($"RECONSTRUCTION_FIXTURE trials=200 elapsed_ms={reconstructionClock.Elapsed.TotalMilliseconds:F3} allocated={GC.GetTotalAllocatedBytes(false)-reconstructionAlloc}");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
