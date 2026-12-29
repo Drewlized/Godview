@@ -358,10 +358,10 @@ internal sealed class ConversationOrchestrator
                 statuses[actionId] is not (OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready) ||
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 return false;
-            string? digest = journal.VerifiedEvidenceDigest(TaskId, PlanVersion, actionId, spec.IdempotencyKey);
-            if (digest == null) return false;
-            receipts.Add(actionId, new OrchestrationReceipt(actionId, PlanVersion, spec.IdempotencyKey,
-                true, summary, "sha256:" + digest, Environment.TickCount64));
+            var checkpoint = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
+            if (checkpoint == null) return false;
+            receipts.Add(actionId, new OrchestrationReceipt(actionId, checkpoint.PlanVersion, spec.IdempotencyKey,
+                true, summary, "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64));
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("checkpoint-restored", actionId);
             RefreshReady();
