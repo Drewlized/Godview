@@ -62,7 +62,8 @@ object Call(object target, string method, params object?[] values)
                 CallRaw(target, "LatestIntentSpecSha256", key))!;
             values = [MakeClaim(task, action, attempt, version, key, spec,
                 method == "ReconcileVerified" ? "verified-executed" : "proven-not-executed",
-                "independent-readback", (string)values[3]!)];
+                method == "ReconcileVerified" ? "post-dispatch-readback" : "independent-readback",
+                (string)values[3]!)];
         }
     }
     else if (target.GetType().Name == "ConversationOrchestrator")
