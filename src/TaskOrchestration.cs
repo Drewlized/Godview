@@ -1,0 +1,315 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+
+namespace DrewOrbit;
+
+internal enum OrchestrationTaskStatus { Active, Paused, Cancelled, Completed, Failed }
+internal enum OrchestrationActionStatus { Pending, Ready, Running, Succeeded, Failed, Cancelled, Superseded, Blocked }
+internal enum ConversationDirectiveKind { None, Pause, Resume, Stop, GoBack, ReplaceInstruction }
+
+internal sealed record ConversationDirective(ConversationDirectiveKind Kind, string Replacement = "")
+{
+    internal static ConversationDirective Parse(string text)
+    {
+        string q = Normalize(text);
+        if (q.Length == 0) return new(ConversationDirectiveKind.None);
+        if (Is(q, "stop", "cancel", "abort", "halt", "para", "detente", "detén", "cancelar"))
+            return new(ConversationDirectiveKind.Stop);
+        if (Is(q, "pause", "hold on", "wait", "pausa", "espera"))
+            return new(ConversationDirectiveKind.Pause);
+        if (Is(q, "keep going", "continue", "resume", "carry on", "sigue", "continua", "continúa", "reanuda"))
+            return new(ConversationDirectiveKind.Resume);
+        if (Is(q, "go back", "back", "go back one", "vuelve", "regresa", "atrás", "atras"))
+            return new(ConversationDirectiveKind.GoBack);
+        foreach (string prefix in new[] { "actually do this instead:", "instead do:", "change that to:", "actually, do this instead:", "en realidad haz esto:", "mejor haz:" })
+            if (q.StartsWith(prefix, StringComparison.Ordinal))
+                return new(ConversationDirectiveKind.ReplaceInstruction, text.Trim()[prefix.Length..].Trim());
+        return new(ConversationDirectiveKind.None);
+    }
+
+    static string Normalize(string text) =>
+        string.Join(" ", (text ?? "").Trim().ToLowerInvariant().Replace('’', '\'')
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    static bool Is(string q, params string[] options) => options.Contains(q, StringComparer.Ordinal);
+}
+
+internal sealed record OrchestrationReference(
+    string Id, string Label, string Application, long ObservedAt,
+    bool IsFocused = false, bool IsSelected = false);
+
+internal sealed record ReferenceResolution(string? ReferenceId, bool Ambiguous, string Reason)
+{
+    internal bool Resolved => ReferenceId != null && !Ambiguous;
+}
+
+internal static class ContextualReferenceResolver
+{
+    internal static ReferenceResolution Resolve(string phrase,
+        IReadOnlyList<OrchestrationReference> candidates, string? previousId = null)
+    {
+        string q = string.Join(" ", (phrase ?? "").Trim().ToLowerInvariant()
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (candidates.Count == 0) return new(null, false, "No grounded candidates.");
+        if (q is "the other one" or "other one" or "the other")
+        {
+            var pool = candidates.Where(x => x.Id != previousId).ToArray();
+            return pool.Length == 1
+                ? new(pool[0].Id, false, "Unique alternative to the previous reference.")
+                : new(null, pool.Length > 1, "The alternative reference is not unique.");
+        }
+        if (q is "that one" or "this one" or "that" or "this" or "it")
+        {
+            var selected = candidates.Where(x => x.IsSelected || x.IsFocused).ToArray();
+            if (selected.Length == 1) return new(selected[0].Id, false, "One currently selected or focused reference.");
+            if (selected.Length > 1) return new(null, true, "Several references are selected or focused.");
+            return candidates.Count == 1
+                ? new(candidates[0].Id, false, "Only one grounded candidate exists.")
+                : new(null, true, "Several candidates exist and no unique selection is grounded.");
+        }
+        return new(null, false, "Phrase is not a supported contextual reference.");
+    }
+}
+
+internal sealed record OrchestrationActionSpec(
+    string Id, string Application, string Description,
+    IReadOnlyList<string> DependsOn, string IdempotencyKey,
+    string Preconditions, string CompletionCriteria);
+
+internal sealed record OrchestrationActionResult(
+    string ActionId, long PlanVersion, bool Success, string Summary,
+    string Evidence, string IdempotencyKey);
+
+internal sealed record OrchestrationReceipt(
+    string ActionId, long PlanVersion, string IdempotencyKey,
+    bool Success, string Summary, string Evidence, long CompletedAt);
+
+internal sealed record OrchestrationEvent(long Sequence, long PlanVersion, string Kind, string Detail);
+
+internal sealed class ConversationOrchestrator
+{
+    readonly object gate = new();
+    readonly Dictionary<string, OrchestrationActionSpec> actions = new(StringComparer.Ordinal);
+    readonly Dictionary<string, OrchestrationActionStatus> statuses = new(StringComparer.Ordinal);
+    readonly Dictionary<string, CancellationTokenSource> running = new(StringComparer.Ordinal);
+    readonly Dictionary<string, OrchestrationReceipt> receipts = new(StringComparer.Ordinal);
+    readonly Queue<OrchestrationEvent> events = new();
+    readonly int eventLimit;
+    long sequence;
+
+    internal string TaskId { get; } = Guid.NewGuid().ToString("N");
+    internal long PlanVersion { get; private set; } = 1;
+    internal OrchestrationTaskStatus Status { get; private set; } = OrchestrationTaskStatus.Active;
+    internal string Instruction { get; private set; }
+    internal IReadOnlyList<OrchestrationEvent> Events { get { lock (gate) return events.ToArray(); } }
+    internal IReadOnlyDictionary<string, OrchestrationActionStatus> ActionStatuses
+    { get { lock (gate) return new Dictionary<string, OrchestrationActionStatus>(statuses); } }
+
+    internal ConversationOrchestrator(string instruction, int eventLimit = 128)
+    {
+        Instruction = string.IsNullOrWhiteSpace(instruction) ? throw new ArgumentException("An instruction is required.") : instruction.Trim();
+        this.eventLimit = Math.Clamp(eventLimit, 8, 4096);
+        AddEvent("created", Instruction);
+    }
+
+    internal void AddPlan(IEnumerable<OrchestrationActionSpec> plan)
+    {
+        lock (gate)
+        {
+            EnsureActive();
+            var incoming = plan.ToArray();
+            if (incoming.Length == 0) throw new ArgumentException("A plan must contain at least one action.");
+            foreach (var action in incoming)
+            {
+                if (string.IsNullOrWhiteSpace(action.Id) || string.IsNullOrWhiteSpace(action.Application) ||
+                    string.IsNullOrWhiteSpace(action.IdempotencyKey))
+                    throw new ArgumentException("Every action needs an ID, application and idempotency key.");
+                if (actions.ContainsKey(action.Id)) throw new InvalidOperationException("Duplicate action ID: " + action.Id);
+                actions.Add(action.Id, action);
+                statuses.Add(action.Id, OrchestrationActionStatus.Pending);
+            }
+            ValidateGraph();
+            RefreshReady();
+            AddEvent("plan-added", incoming.Length.ToString());
+        }
+    }
+
+    internal IReadOnlyList<string> ReadyActions()
+    {
+        lock (gate) return actions.Keys.Where(id => statuses[id] == OrchestrationActionStatus.Ready).ToArray();
+    }
+
+    internal bool TryStart(string actionId, long expectedVersion, out CancellationToken token)
+    {
+        lock (gate)
+        {
+            token = new CancellationToken(true);
+            if (Status != OrchestrationTaskStatus.Active || expectedVersion != PlanVersion ||
+                !statuses.TryGetValue(actionId, out var state) || state != OrchestrationActionStatus.Ready)
+                return false;
+            if (receipts.Values.Any(r => r.IdempotencyKey == actions[actionId].IdempotencyKey))
+                return false;
+            var cts = new CancellationTokenSource();
+            running[actionId] = cts;
+            statuses[actionId] = OrchestrationActionStatus.Running;
+            token = cts.Token;
+            AddEvent("action-started", actionId);
+            return true;
+        }
+    }
+
+    internal bool Complete(OrchestrationActionResult result)
+    {
+        lock (gate)
+        {
+            if (result.PlanVersion != PlanVersion || Status != OrchestrationTaskStatus.Active ||
+                !actions.TryGetValue(result.ActionId, out var spec) ||
+                !running.TryGetValue(result.ActionId, out var cts) || cts.IsCancellationRequested ||
+                statuses[result.ActionId] != OrchestrationActionStatus.Running ||
+                !StringComparer.Ordinal.Equals(result.IdempotencyKey, spec.IdempotencyKey))
+            {
+                AddEvent("late-or-invalid-result-rejected", result.ActionId);
+                return false;
+            }
+            running.Remove(result.ActionId);
+            cts.Dispose();
+            if (!result.Success || string.IsNullOrWhiteSpace(result.Evidence))
+            {
+                statuses[result.ActionId] = OrchestrationActionStatus.Failed;
+                AddEvent("action-failed", result.ActionId + ": " + result.Summary);
+                return false;
+            }
+            var receipt = new OrchestrationReceipt(result.ActionId, PlanVersion, spec.IdempotencyKey,
+                true, result.Summary, result.Evidence, Environment.TickCount64);
+            receipts.Add(result.ActionId, receipt);
+            statuses[result.ActionId] = OrchestrationActionStatus.Succeeded;
+            AddEvent("action-verified", result.ActionId);
+            RefreshReady();
+            if (statuses.Values.All(x => x == OrchestrationActionStatus.Succeeded))
+                Status = OrchestrationTaskStatus.Completed;
+            return true;
+        }
+    }
+
+    internal bool Revise(string instruction)
+    {
+        if (string.IsNullOrWhiteSpace(instruction)) return false;
+        lock (gate)
+        {
+            if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed)
+                return false;
+            PlanVersion++;
+            foreach (var pair in running.ToArray())
+            {
+                pair.Value.Cancel();
+                pair.Value.Dispose();
+                running.Remove(pair.Key);
+            }
+            foreach (string id in statuses.Keys.ToArray())
+                if (statuses[id] is OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready or OrchestrationActionStatus.Running)
+                    statuses[id] = OrchestrationActionStatus.Superseded;
+            Instruction = instruction.Trim();
+            Status = OrchestrationTaskStatus.Active;
+            AddEvent("instruction-revised", Instruction);
+            return true;
+        }
+    }
+
+    internal bool Pause()
+    {
+        lock (gate)
+        {
+            if (Status != OrchestrationTaskStatus.Active) return false;
+            Status = OrchestrationTaskStatus.Paused;
+            AddEvent("paused", TaskId);
+            return true;
+        }
+    }
+
+    internal bool Resume()
+    {
+        lock (gate)
+        {
+            if (Status != OrchestrationTaskStatus.Paused) return false;
+            Status = OrchestrationTaskStatus.Active;
+            AddEvent("resumed", TaskId);
+            RefreshReady();
+            return true;
+        }
+    }
+
+    internal bool Cancel(string reason = "User stopped the task.")
+    {
+        lock (gate)
+        {
+            if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed)
+                return false;
+            foreach (var pair in running.ToArray())
+            {
+                pair.Value.Cancel();
+                pair.Value.Dispose();
+                running.Remove(pair.Key);
+                statuses[pair.Key] = OrchestrationActionStatus.Cancelled;
+            }
+            foreach (string id in statuses.Keys.ToArray())
+                if (statuses[id] is OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready)
+                    statuses[id] = OrchestrationActionStatus.Cancelled;
+            Status = OrchestrationTaskStatus.Cancelled;
+            AddEvent("cancelled", reason);
+            return true;
+        }
+    }
+
+    internal IReadOnlyList<OrchestrationReceipt> Receipts()
+    {
+        lock (gate) return receipts.Values.ToArray();
+    }
+
+    internal IReadOnlyList<string> TopologicalOrder()
+    {
+        lock (gate)
+        {
+            var result = new List<string>();
+            var remaining = new HashSet<string>(actions.Keys, StringComparer.Ordinal);
+            while (remaining.Count > 0)
+            {
+                string[] ready = remaining.Where(id => actions[id].DependsOn.All(d => result.Contains(d, StringComparer.Ordinal)))
+                    .OrderBy(id => id, StringComparer.Ordinal).ToArray();
+                if (ready.Length == 0) throw new InvalidOperationException("The action dependency graph contains a cycle or missing dependency.");
+                result.AddRange(ready);
+                foreach (string id in ready) remaining.Remove(id);
+            }
+            return result;
+        }
+    }
+
+    void ValidateGraph()
+    {
+        foreach (var action in actions.Values)
+            foreach (string dependency in action.DependsOn)
+                if (!actions.ContainsKey(dependency) || dependency == action.Id)
+                    throw new ArgumentException("Unknown or self dependency: " + dependency);
+        _ = TopologicalOrder();
+    }
+
+    void RefreshReady()
+    {
+        if (Status != OrchestrationTaskStatus.Active) return;
+        foreach (string id in actions.Keys)
+            if (statuses[id] == OrchestrationActionStatus.Pending &&
+                actions[id].DependsOn.All(d => statuses[d] == OrchestrationActionStatus.Succeeded))
+                statuses[id] = OrchestrationActionStatus.Ready;
+    }
+
+    void EnsureActive()
+    {
+        if (Status != OrchestrationTaskStatus.Active) throw new InvalidOperationException("The task is not active.");
+    }
+
+    void AddEvent(string kind, string detail)
+    {
+        events.Enqueue(new(++sequence, PlanVersion, kind, detail.Length <= 240 ? detail : detail[..240]));
+        while (events.Count > eventLimit) events.Dequeue();
+    }
+}
