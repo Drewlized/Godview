@@ -360,7 +360,7 @@ internal sealed class OrchestrationJournal : IDisposable
     }
 
     bool HasUnresolvedForTaskUnsafe(string taskId) =>
-        latest.Values.Any(x => x.TaskId == taskId && x.Phase is "intent" or "uncertain");
+        latest.Values.Any(x => x.TaskId == taskId && (x.Phase is "intent" or "uncertain"));
 
     internal OrchestrationJournalSnapshot Inspect()
     {
