@@ -132,3 +132,29 @@ jobs:
             artifacts/p011-native-*/*.txt
           if-no-files-found: warn
           retention-days: 7
+  allocation-trace-analysis:
+    if: contains(github.event.head_commit.message, '[p011-analyze]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Download only the verified synthetic profile artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52513416291 -R Drewlized/Godview -n p011-allocation-profile -D "${RUNNER_TEMP}/p011-profile"
+      - name: Analyze recorded managed allocation ticks (offline)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t baseline < <(find "${RUNNER_TEMP}/p011-profile" -type f -name 'baseline-*.nettrace')
+          mapfile -t candidate < <(find "${RUNNER_TEMP}/p011-profile" -type f -name 'candidate-*.nettrace')
+          test "${#baseline[@]}" = 1 && test "${#candidate[@]}" = 1
+          dotnet run --project tests/scroll/p0-11/trace-analysis/TraceAnalysis.csproj -c Release -- "${baseline[0]}" "${candidate[0]}"

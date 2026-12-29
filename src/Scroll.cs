@@ -326,10 +326,10 @@ public static partial class Desktop
             string attemptId,string specSha256,long contextRevision,Func<bool> current,CancellationToken cancellation){
             static bool Bounded(string x,int max)=>!string.IsNullOrWhiteSpace(x)&&x.Length<=max;
             if(!Bounded(taskId,128)||!Bounded(actionId,128)||!Bounded(idempotencyKey,256)||
-                planVersion<1||contextRevision<1||!Guid.TryParseExact(attemptId,"N",out _)||
+                planVersion<1||contextRevision<1||!Guid.TryParseExact(attemptId,"N",out var attempt)||
                 specSha256==null||specSha256.Length!=64||!specSha256.All(Uri.IsHexDigit))
                 throw new ArgumentException("Invalid durable scroll identity.");
-            Identity=new(taskId,actionId,idempotencyKey,planVersion,attemptId,specSha256,contextRevision);
+            Identity=new(taskId,actionId,idempotencyKey,planVersion,attempt.ToString("N"),specSha256.ToLowerInvariant(),contextRevision);
             this.current=current??throw new ArgumentNullException(nameof(current));
             this.cancellation=cancellation;
         }
@@ -365,11 +365,15 @@ public static partial class Desktop
             Authorized++;
         }
         internal void RequireCurrent()=> (grant??throw Error("No authorized scroll action remains.")).RequireCurrent();
-        internal void BeforeDispatch(){
+        internal void BeforeDispatch(nint h,nint renderer,Point point,CancellationToken token){
             RequireCurrent();
             ValidateDispatch?.Invoke();
             RequireCurrent();
             FinalLocalGuard?.Invoke();
+            if(WindowFromPoint(point)!=renderer||GetAncestor(renderer,2)!=h)
+                throw Error("The native scroll destination changed.");
+            RequireFocus(h);
+            RequireScrollLease(token);
             if(Attempted>=Authorized)throw Error("No authorized scroll action remains.");
             // External calls cannot be atomically fenced against OS/user changes.
             // Commit the possible-effect record BEFORE crossing the boundary.
@@ -538,6 +542,8 @@ public static partial class Desktop
                     ledger.FinalLocalGuard=()=>{
                         RequireFocus(h);
                         GuardLinkInput(idle,bounds,true,ledger.Attempted>0);
+                        GetWindowThreadProcessId(h,out uint finalPid);
+                        if(finalPid!=pid||Bounds(h)!=bounds)throw Error("The native scroll window changed.");
                         permit.RequireGeneration();
                         RequireScrollLease(token);
                     };
@@ -616,18 +622,18 @@ public static partial class Desktop
             // Screen coordinates packed as signed 16-bit halves. No keys or
             // modifier bits; never resend after an uncertain acknowledgement.
             int delta=(horizontal?(up?-1:1):(up?1:-1))*(small?120:smooth?240:360);
-            ledger?.BeforeDispatch();
+            ledger?.BeforeDispatch(h,renderer,point,token);
             if(ButtonMessage(renderer,horizontal?0x020Eu:0x020Au,delta<<16,(point.X&65535)|(point.Y<<16),0x22,300,out _)==0)
                 throw Error("The browser didn't acknowledge scrolling. I didn't retry.");
         }else if(browser && size>0 && size<100){
             double distance=(small?30:85)*size/(100-size);
             double destination=Math.Clamp(start+(up?-distance:distance),0,100);
-            ledger?.BeforeDispatch();
+            ledger?.BeforeDispatch(h,renderer,point,token);
             scroll.SetScrollPercent(horizontal?destination:ScrollPattern.NoScroll,horizontal?ScrollPattern.NoScroll:destination);
         }else{
             var amount=small?(up?ScrollAmount.SmallDecrement:ScrollAmount.SmallIncrement):
                 (up?ScrollAmount.LargeDecrement:ScrollAmount.LargeIncrement);
-            ledger?.BeforeDispatch();
+            ledger?.BeforeDispatch(h,renderer,point,token);
             scroll.Scroll(horizontal?amount:ScrollAmount.NoAmount,horizontal?ScrollAmount.NoAmount:amount);
         }
         check?.Invoke(true);

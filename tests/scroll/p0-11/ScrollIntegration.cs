@@ -1134,11 +1134,15 @@ setInterval(report,40);report();
                 // Deterministic barrier: current at reservation and immediately
                 // before expensive final checks, revoked at the last authority check.
                 int authorityChecks=0;
-                forcedGrant=NewGrant(()=>Interlocked.Increment(ref authorityChecks)<3,CancellationToken.None);
+                bool revokeAuthority=true;
+                forcedGrant=NewGrant(()=>!revokeAuthority||Interlocked.Increment(ref authorityChecks)<3,CancellationToken.None);
                 var deniedAtFence=Search(1,CancellationToken.None);
                 Thread.Sleep(450);
                 Require(authorityChecks==3&&deniedAtFence==("Uncertain",0,1,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0}&&
                     GetForegroundWindow()==originalForeground,"Revoked durable grant crossed dispatch");
+                // Reopen currentness so this refusal actually tests the
+                // one-shot claim, not the still-revoked callback.
+                revokeAuthority=false;
                 var duplicate=Search(1,CancellationToken.None);
                 Require(duplicate==("Uncertain",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0},"Consumed grant reused");
                 forcedGrant=null;
