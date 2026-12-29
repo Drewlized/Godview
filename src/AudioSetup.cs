@@ -482,8 +482,21 @@ public sealed class AudioSetup : Window
     static string PreserveCorruptSettings()
     {
         string backup=SettingsFile+".corrupt-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffffffZ")+"-"+Guid.NewGuid().ToString("N")+".bak";
-        File.Copy(SettingsFile,backup,false);
-        return backup;
+        try
+        {
+            using(var source=new FileStream(SettingsFile,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var destination=new FileStream(backup,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough))
+            {
+                source.CopyTo(destination);
+                destination.Flush(true);
+            }
+            return backup;
+        }
+        catch
+        {
+            try{File.Delete(backup);}catch{}
+            throw;
+        }
     }
     static void AtomicWriteSettings(Config settings)
     {
