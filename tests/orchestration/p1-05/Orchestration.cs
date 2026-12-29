@@ -123,6 +123,8 @@ var other = Static("ContextualReferenceResolver", "Resolve", "the other one", re
 Check((bool)Prop(other, "Resolved")! &&
       (string?)Prop(other, "ReferenceId") == "right",
     "the other one resolves only the unique alternative");
+var otherWithoutPrior = Static("ContextualReferenceResolver", "Resolve", "the other one", refs, null, 1000L);
+Check(!(bool)Prop(otherWithoutPrior, "Resolved")!, "the other one requires a previous grounded reference");
 refs[0] = New("OrchestrationReference", "left", "First card", "Browser", 1L, true, false);
 var selected = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 1000L);
 Check((string?)Prop(selected, "ReferenceId") == "left",
