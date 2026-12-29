@@ -15,15 +15,15 @@ internal sealed record ConversationDirective(ConversationDirectiveKind Kind, str
     {
         string q = Normalize(text);
         if (q.Length == 0) return new(ConversationDirectiveKind.None);
-        if (Is(q, "stop", "cancel", "abort", "halt", "para", "detente", "detén", "cancelar"))
+        if (Is(q, "stop", "cancel", "abort", "halt", "para", "detente", "detén", "cancelar", "arrête", "arrêtez", "parar", "pare"))
             return new(ConversationDirectiveKind.Stop);
-        if (Is(q, "pause", "hold on", "wait", "pausa", "espera"))
+        if (Is(q, "pause", "hold on", "wait", "pausa", "espera", "attends"))
             return new(ConversationDirectiveKind.Pause);
-        if (Is(q, "keep going", "continue", "resume", "carry on", "sigue", "continua", "continúa", "reanuda"))
+        if (Is(q, "keep going", "continue", "resume", "carry on", "sigue", "continua", "continúa", "reanuda", "retomar", "retoma", "volta"))
             return new(ConversationDirectiveKind.Resume);
-        if (Is(q, "go back", "back", "go back one", "vuelve", "regresa", "atrás", "atras"))
+        if (Is(q, "go back", "back", "go back one", "vuelve", "regresa", "atrás", "atras", "retourne", "volver"))
             return new(ConversationDirectiveKind.GoBack);
-        foreach (string prefix in new[] { "actually do this instead:", "instead do:", "change that to:", "actually, do this instead:", "en realidad haz esto:", "mejor haz:" })
+        foreach (string prefix in new[] { "actually do this instead:", "instead do:", "change that to:", "actually, do this instead:", "en realidad haz esto:", "mejor haz:", "en fait fais plutôt:", "na verdade faça:" })
             if (q.StartsWith(prefix, StringComparison.Ordinal))
                 return new(ConversationDirectiveKind.ReplaceInstruction, text.Trim()[prefix.Length..].Trim());
         return new(ConversationDirectiveKind.None);
