@@ -752,6 +752,20 @@ internal static class PrintedDurationChecks
             using var lateObservation=await pendingCapture;
             check(lateObservation==null && retirementBudget.Used==(0L,0L),"Retired provider cannot publish and releases on physical return");
         }
+        var directAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A"),1);
+        var directBudget=new FrameBudget(32,0);
+        using(var directSource=new AuthorizedSource(directAuthority,"A",1,1,directBudget,16)){
+            using var rejectedFrame=directSource.Capture(1,100,(d,dst)=>{dst.Fill(255);return false;});
+            check(rejectedFrame==null,"Failed direct provider never publishes partial frame");
+            bool providerFailed=false;
+            try{directSource.Capture(2,101,(d,dst)=>{dst.Fill(99);throw new InvalidOperationException("fixture");});}
+            catch(InvalidOperationException){providerFailed=true;}
+            using var recovered=directSource.Capture(3,102,(d,dst)=>{dst[0]=7;return true;});
+            check(providerFailed && recovered!=null && recovered.Read(0)==7 && recovered.Read(15)==0,"Provider failure recovery clears prior sensitive pixels");
+            recovered?.Dispose();
+            using var reentrant=directSource.Capture(4,103,(d,dst)=>{directSource.Dispose();dst.Fill(5);return true;});
+            check(reentrant==null && directBudget.Used==(0L,0L),"Reentrant source retirement rejects publication and recovers budget");
+        }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
