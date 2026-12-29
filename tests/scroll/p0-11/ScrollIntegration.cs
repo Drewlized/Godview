@@ -77,7 +77,11 @@ internal static class ScrollIntegration
         samples.Add(Stopwatch.GetElapsedTime(stageAt,now).TotalMilliseconds);
         stageAt=now;
     }
+    static Action<bool>? fenceBarrier;
+    static int fenceNativeEntries;
+    internal static void FenceBarrier(bool recorded)=>Volatile.Read(ref fenceBarrier)?.Invoke(recorded);
     internal static void NativeEntered(){
+        if(Volatile.Read(ref fenceBarrier)!=null)Interlocked.Increment(ref fenceNativeEntries);
         if(Volatile.Read(ref activeTrace) is {} trace)
             Interlocked.Exchange(ref trace.DispatchBegin,Stopwatch.GetTimestamp());
     }
@@ -1409,6 +1413,65 @@ setInterval(report,40);report();
                         Console.WriteLine($"PASS independent grant revocation during final local guard token_only={tokenOnly} authority_checks={checks} attempted={blocked.Attempted}");
                     }finally{onScopeRead=null;forcedGrant=null;}
                 }
+                // The test copy inserts barriers at the actual ledger seam,
+                // before the final lease read and after attempt recording.
+                // Grant cancellation is distinct from the scroll lease.
+                foreach(bool afterRecord in new[]{false,true}){
+                    using var boundaryStop=new CancellationTokenSource();
+                    forcedGrant=NewGrant(()=>true,boundaryStop.Token);
+                    int reached=0;
+                    Interlocked.Exchange(ref fenceNativeEntries,0);
+                    Volatile.Write(ref fenceBarrier,recorded=>{
+                        if(recorded==afterRecord){Interlocked.Increment(ref reached);boundaryStop.Cancel();}
+                    });
+                    try{
+                        var boundaryResult=Search(1,CancellationToken.None);
+                        Thread.Sleep(450);
+                        Require(reached==1&&fenceNativeEntries==0&&boundaryResult.Outcome=="Uncertain"&&
+                            boundaryResult.Authorized==1&&boundaryResult.Attempted==(afterRecord?1:0)&&
+                            boundaryResult.Actions==0&&boundaryResult.PossibleEffect==afterRecord&&
+                            latest is {A:0,Y:0,AX:0,ItemActivations:0}&&GetForegroundWindow()==originalForeground,
+                            "Grant cancellation at attempted-effect boundary crossed dispatch or lost ledger");
+                        Console.WriteLine($"PASS grant cancellation boundary after_record={afterRecord} attempted={boundaryResult.Attempted} native_entries={fenceNativeEntries}");
+                    }finally{Volatile.Write(ref fenceBarrier,null);forcedGrant=null;}
+                }
+                // Direct concurrency test: same grant object, two contenders,
+                // no external action. Reflection keeps old baseline compilable.
+                object sharedGrant=NewGrant(()=>true,CancellationToken.None);
+                var claim=grantType.GetMethod("Claim",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+                int claims=0,refusals=0,unexpectedClaims=0;
+                using(var readyClaims=new Barrier(2)){
+                    void Contend(){
+                        try{
+                            if(!readyClaims.SignalAndWait(5000)){Interlocked.Increment(ref unexpectedClaims);return;}
+                            claim.Invoke(sharedGrant,null);
+                            Interlocked.Increment(ref claims);
+                        }catch(System.Reflection.TargetInvocationException e) when(e.InnerException is InvalidOperationException){
+                            Interlocked.Increment(ref refusals);
+                        }catch{Interlocked.Increment(ref unexpectedClaims);}
+                    }
+                    var claimA=new Thread(Contend){IsBackground=true};
+                    var claimB=new Thread(Contend){IsBackground=true};
+                    claimA.Start();claimB.Start();
+                    Require(claimA.Join(7000)&&claimB.Join(7000)&&claims==1&&refusals==1&&unexpectedClaims==0,
+                        "Concurrent one-shot grant claim did not admit exactly one contender");
+                }
+                // The final lease read must not wait for the ownership lock.
+                var leaseFlags=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic;
+                var leaseLock=typeof(Desktop).GetField("scrollLeaseLock",leaseFlags)!.GetValue(null)!;
+                var leaseRead=typeof(Desktop).GetMethod("RequireScrollLease",leaseFlags)!;
+                Exception? leaseError=null;
+                using(var leaseDone=new ManualResetEventSlim()){
+                    var leaseReader=new Thread(()=>{
+                        try{leaseRead.Invoke(null,new object[]{CancellationToken.None});}
+                        catch(Exception e){leaseError=e;}
+                        finally{leaseDone.Set();}
+                    }){IsBackground=true};
+                    bool completedWhileHeld;
+                    lock(leaseLock){leaseReader.Start();completedWhileHeld=leaseDone.Wait(2000);}
+                    Require(leaseReader.Join(5000)&&completedWhileHeld&&leaseError==null,"Final lease read blocked on ownership lock");
+                }
+                Console.WriteLine("PASS concurrent grant claim and nonblocking lease read");
                 var exhausted=Search(1,CancellationToken.None);
                 var firstSearch=Await(t=>t.A>0,"Bounded search first movement unavailable");
                 Require(exhausted==("BudgetExhausted",1,1,1,1,true)&&firstSearch.ItemVisible==0&&firstSearch.Y==0&&firstSearch.AX==0&&firstSearch.ItemActivations==0,"Bounded search exceeded action budget or wrong target");

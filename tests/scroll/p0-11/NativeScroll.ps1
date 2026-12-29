@@ -47,6 +47,18 @@ function Build-Fixture([string]$variant) {
     }
     # Instrument only ApplyScroll's 30ms wait, not item reveal. The wait
     # itself is identical to production, with timestamps in the test copy.
+    if($variant -eq 'candidate'){
+        $beforeLedger='RequireCurrent();'+[Environment]::NewLine+'            RequireScrollLease(token);'+[Environment]::NewLine+'            grant!.RequireCancellation();'
+        $beforeLedgerPattern='RequireCurrent\(\);\s+RequireScrollLease\(token\);\s+grant!\.RequireCancellation\(\);'
+        if(([regex]::Matches($code,$beforeLedgerPattern)).Count -ne 1){throw 'Final authority cancellation seam changed'}
+        $code=[regex]::Replace($code,$beforeLedgerPattern,{
+            param($m)
+            return $m.Value.Replace('RequireScrollLease(token);','ScrollIntegration.FenceBarrier(false); RequireScrollLease(token);')
+        })
+        $afterLedger='Attempted++;'
+        if(([regex]::Matches($code,[regex]::Escape($afterLedger))).Count -ne 1){throw 'Attempted record seam changed'}
+        $code=$code.Replace($afterLedger,'Attempted++; ScrollIntegration.FenceBarrier(true);')
+    }
     $applyStart=$code.IndexOf('static (double Position,double ViewSize) ApplyScroll(')
     if($applyStart -lt 0){throw 'ApplyScroll seam changed'}
     $prefix=$code.Substring(0,$applyStart)

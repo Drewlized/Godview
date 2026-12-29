@@ -54,7 +54,8 @@ public static partial class Desktop
     // No concurrent dispatches or stale continuation publication. This lock
     // protects only small in-memory state; never hold it across UIA or callbacks.
     static readonly object scrollLeaseLock=new();
-    static bool scrollActive,scrollSuperseded;
+    static bool scrollActive;
+    static volatile bool scrollSuperseded;
     static ScrollStep? BeginScroll(CancellationToken token){
         lock(scrollLeaseLock){
             var previous=lastScroll;
@@ -72,9 +73,10 @@ public static partial class Desktop
     }
     static void RequireScrollLease(CancellationToken token){
         token.ThrowIfCancellationRequested();
-        lock(scrollLeaseLock){
-            if(scrollSuperseded)throw Error("A newer scroll request interrupted this scroll.");
-        }
+        // The owning operation cannot be replaced until EndScroll. All
+        // writes remain under scrollLeaseLock; this read never waits for it.
+        if(scrollSuperseded)throw Error("A newer scroll request interrupted this scroll.");
+        token.ThrowIfCancellationRequested();
     }
     static void EndScroll(){
         lock(scrollLeaseLock){scrollActive=false;scrollSuperseded=false;}
@@ -392,8 +394,9 @@ public static partial class Desktop
             this.current=current??throw new ArgumentNullException(nameof(current));
             this.cancellation=cancellation;
         }
+        internal void RequireCancellation()=>cancellation.ThrowIfCancellationRequested();
         internal void RequireCurrent(){
-            cancellation.ThrowIfCancellationRequested();
+            RequireCancellation();
             if(!current())throw Error("The scroll action authorization is no longer current.");
             cancellation.ThrowIfCancellationRequested();
         }
@@ -439,11 +442,17 @@ public static partial class Desktop
             // check; it cannot query a provider or dispatch another action.
             RequireCurrent();
             RequireScrollLease(token);
+            grant!.RequireCancellation();
             if(Attempted>=Authorized)throw Error("No authorized scroll action remains.");
             // External calls cannot be atomically fenced against OS/user changes.
             // Commit the possible-effect record BEFORE crossing the boundary.
             receipts[^1]=receipts[^1] with {Attempted=true};
             Attempted++;
+            // Cancellation during receipt allocation is still a refusal,
+            // but keep the conservative attempted/possible-effect receipt.
+            // No provider, callback or monitor-lock acquisition here.
+            grant!.RequireCancellation();
+            RequireScrollLease(token);
         }
         internal void ObserveMovement(){
             if(Observed>=Attempted)return;
