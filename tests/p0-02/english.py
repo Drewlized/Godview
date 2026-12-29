@@ -4,6 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import math
 import hashlib
+import json
+from metrics import latency, summarize
 import os
 import random
 import re
@@ -48,11 +50,20 @@ def prepare(root, model):
         raise ValueError("Whisper trace boundary changed")
     decoder = decoder.replace(boundary,
         '        if(tracePause) Console.Error.WriteLine($"rms00 pass frames={data.Length} context={context} controls={controls} text={words}");\n' + boundary)
+    # Diagnostic builds only. Record all pre-filter segments in ablation runs.
+    for anchor, replacement in [
+        ('else if (data.Length <= 2 * Rate)', 'else if (variant != "greedy" && data.Length <= 2 * Rate)'),
+        ('if (s.NoSpeechProbability >', 'if(variant != "") Console.Error.WriteLine("SEG "+System.Text.Json.JsonSerializer.Serialize(new {sample,variant,s.NoSpeechProbability,s.Probability,s.Text})); if (s.NoSpeechProbability >'),
+    ]:
+        if decoder.count(anchor) != 1:
+            raise ValueError("Ablation extraction changed: "+anchor)
+        decoder = decoder.replace(anchor, replacement)
     (root / "Program.cs").write_text("""using System.Text;
 using System.Text.RegularExpressions;
 using Whisper.net;
 class Voice {
     static bool tracePause;
+    static string variant="", sample="";
     const int Rate=16000;
     static readonly string Dir="voice";
     readonly CancellationTokenSource shutdown=new();
@@ -60,6 +71,7 @@ class Voice {
 """ + selection + decoder + """
     static async Task Main(string[] args) {
         var v=new Voice{WhisperModel="tiny.en"};
+        if(args[0].StartsWith("--")){variant=args[0][2..]; args=args[1..];}
         using var process=System.Diagnostics.Process.GetCurrentProcess();
         var cpuStart=process.TotalProcessorTime;
         long allocations=GC.GetTotalAllocatedBytes(true);
@@ -70,7 +82,19 @@ class Voice {
             tracePause=path=="rms00.pcm";
             if(tracePause) Console.Error.WriteLine($"rms00 input sha256={Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))} peak={samples.Max(x=>Math.Abs(x))}");
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            string text=await v.Whisper(samples,default);
+            string text;
+            if(variant=="")text=await v.Whisper(samples,default);
+            else {
+                sample=path;
+                var model=v.ChosenWhisper("tiny.en","en");
+                int context=variant is "full" or "paddedFull" or "prompted" ? 1500 : 320;
+                if(variant is "padded" or "paddedFull" or "prompted"){
+                    var padded=new float[samples.Length+3200];
+                    samples.CopyTo(padded,3200);
+                    samples=padded;
+                }
+                text=await ReadWhisper(model,samples,"en",context,default,variant=="prompted");
+            }
             Console.WriteLine($"{path}\\t{timer.ElapsedMilliseconds}\\t{text}");
         }
         process.Refresh();
@@ -256,6 +280,8 @@ def score(cases, lines):
         wer = f"{errors/count:.1%}" if count else "undefined"
         print("noise" if noisy else "clean", f"WER {errors}/{count} ({wer})",
               f"exact {exact}/{len(group)} warm n={len(times)} median {statistics.median(times) if times else None} ms p95 {percentile(times,.95)} ms p99 {percentile(times,.99)} ms")
+    transcripts = {line.split("\t",2)[0]:line.split("\t",2)[2] for line in lines}
+    print("TEXT_METRICS",json.dumps(summarize(cases,transcripts,tokens,semantic_proxy)))
     counts = dict.fromkeys(("correct", "rejected", "wrong", "no_bare_control", "unscored", "unsupported_reference"), 0)
     violations = []
     for word in controls[:6]:
@@ -281,6 +307,35 @@ def score(cases, lines):
         raise AssertionError("Speech safety violations")
 
 
+def ablations(root, cases):
+    # No verifier output here is routed as a command. Keep identical audio,
+    # counterbalance order and preserve the no-speech gate and raw probabilities.
+    names = [name for name in sorted(cases) if name.startswith(("rms","noiserms")) or name=="silence.pcm"]
+    if len(names)!=33:
+        raise ValueError("Expected 32 control observations plus silence")
+    for name in names:
+        data=(root/name).read_bytes()
+        print("SOURCE",name,len(data)//4,hashlib.sha256(data).hexdigest())
+    for mode in ("initial","greedy","padded","full","paddedFull","prompted","initialReverse"):
+        order = names[::-1] if mode=="initialReverse" else names
+        run=subprocess.run(["dotnet","bin/Release/net10.0/Test.dll","--"+mode,*order],
+                           cwd=root,check=True,capture_output=True,text=True,encoding="utf-8")
+        print(run.stderr,end="")
+        texts={}
+        times=[]
+        for line in run.stdout.splitlines():
+            name,ms,text=line.split("\t",2)
+            if name in texts or not ms.isdecimal():
+                raise ValueError(line)
+            texts[name]=text
+            times.append(int(ms))
+            print("VARIANT",mode,line)
+        if list(texts)!=order:
+            raise ValueError("Unexpected sample order")
+        result=summarize({n:cases[n] for n in names},texts,tokens,semantic_proxy)
+        print("ABLATION",mode,json.dumps(dict(metrics=result,cold_ms=times[0],warm_ms=latency(times[1:]))))
+
+
 if __name__ == "__main__":
     scorer_selftest()
     if "--selftest" in sys.argv:
@@ -294,3 +349,5 @@ if __name__ == "__main__":
                              cwd=root, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
         print(run.stderr, end="")
         score(cases, run.stdout.splitlines())
+        if "--ablate" in sys.argv:
+            ablations(root,cases)

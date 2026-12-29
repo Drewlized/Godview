@@ -447,13 +447,11 @@ public sealed class Voice : IDisposable
         // Whisper consumes 50 encoder frames per second. Keep padding for short commands.
         int context = Math.Clamp(data.Length / 320 + 120, 320, 1500);
         string text=await ReadWhisper(selected,data,lang,context,ct).ConfigureAwait(false);
-        // A shortened encoder window can produce a loop even on one spoken command.
-        // Re-read the audio once. Never infer the intended words by deleting repeats.
-        if(modelId=="tiny.en" && data.Length<=2*Rate && RepeatedPhrase(text))
-        {
-            ct.ThrowIfCancellationRequested();
-            text=await ReadWhisper(selected,data,lang,1500,ct).ConfigureAwait(false);
-        }
+        ct.ThrowIfCancellationRequested();
+        // Never infer a command by collapsing a loop or replacing the entire
+        // hypothesis on a retry. Keep conversational-length audio unaffected.
+        if(modelId=="tiny.en" && data.Length<=2*Rate &&
+            (RepeatedPhrase(text) || DenseLoop(text)))return "";
         if(modelId=="tiny.en" && data.Length<=2*Rate && NeedsControlCheck(text))
         {
             ct.ThrowIfCancellationRequested();
@@ -487,6 +485,24 @@ public sealed class Voice : IDisposable
         if(BareClose(first))return !first.Contains('?') && Regex.IsMatch(check,@"^close[.!]*$",flags) ? check : "";
 
         return first;
+    }
+
+    internal static bool DenseLoop(string text)
+    {
+        // Bounded by the short decoder's 24-token limit. Comparison only,
+        // punctuation and numbers in the returned transcript remain intact.
+        var words=Regex.Matches(text,@"[\p{L}\p{M}\p{N}]+");
+        if(words.Count<8)return false;
+        for(int width=1;width<=4;width++)
+        {
+            int run=0;
+            for(int i=width;i<words.Count;i++)
+            {
+                run=words[i].ValueSpan.Equals(words[i-width].ValueSpan,StringComparison.OrdinalIgnoreCase)?run+1:0;
+                if(run+width>=Math.Max(8,3*width))return true;
+            }
+        }
+        return false;
     }
 
     internal static bool RepeatedPhrase(string text)

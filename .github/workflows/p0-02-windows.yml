@@ -108,7 +108,7 @@ jobs:
           set -o pipefail
           GODVIEW_VOICE_SOURCE="$RUNNER_TEMP/baseline.cs" python -u tests/p0-02/english.py "$RUNNER_TEMP/ggml-tiny.en.bin" --controls | tee baseline.txt
           baseline=${PIPESTATUS[0]}
-          python -u tests/p0-02/english.py "$RUNNER_TEMP/ggml-tiny.en.bin" --controls | tee candidate.txt
+          python -u tests/p0-02/english.py "$RUNNER_TEMP/ggml-tiny.en.bin" --controls --ablate | tee candidate.txt
           candidate=${PIPESTATUS[0]}
           echo "Baseline exit: $baseline; candidate exit: $candidate"
           exit "$candidate"

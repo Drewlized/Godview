@@ -249,19 +249,26 @@ class Voice
         v.primary="close the tab";
         Check(await v.Decode([1],default)==v.primary && v.checks==0,"qualified close unchanged");
         const string loop="Go back. go BACK! Go back";
-        async Task Probe(string phrase,bool retry,string model="tiny.en",int size=Rate)
+        async Task Probe(string phrase,bool reject,string model="tiny.en",int size=Rate)
         {
             v.firstPass=phrase;
             v.contexts.Clear();
             var audio=new float[size];audio[0]=.1f;
             var result=await v.ProcessWhisper(audio,"en",model,default);
-            int[] expected=retry ? [320,1500] : [320];
-            Check(v.contexts.SequenceEqual(expected) && result==(retry ? "go forward" : phrase),
+            int[] expected=[320];
+            Check(v.contexts.SequenceEqual(expected) && result==(reject ? "" : phrase),
                 $"decode contexts {string.Join(",",v.contexts)} for {model} {size} {phrase}");
         }
         foreach(var untouched in new[]{"Nute.","Stup","Console.","can solve","Nude.","cancelled... cancelled... cancelled..."})
             await Probe(untouched,false);
         await Probe(loop,true);
+        await Probe("Step Step Step Step Step Step Step Step",true);
+        await Probe("Plus... plus... plus... plus... plus... plus... plus... plus...",true);
+        await Probe("Music? I I I I I I I I",true);
+        await Probe("A nude, a nude, a nude, a nude, the nude",true);
+        await Probe("sí sí sí, no no no, mejor mañana",false);
+        await Probe("Stop Stop Stop Stop Stop Stop Stop Stop",false,size:2*Rate+1);
+        await Probe("do not close. do not close. do not close.",true);
         await Probe("Open three tabs. Open three tabs. Open three tabs.",true,size:2*Rate);
         await Probe("Go back, go back.",false);
         await Probe("do not mute",false);
@@ -281,11 +288,11 @@ class Voice
         v.contexts.Clear();
         v.firstPass=loop;v.secondPass="Close.";v.thirdPass="Pause.";
         Check(await v.ProcessWhisper(original,"en","tiny.en",default)=="" &&
-            v.contexts.SequenceEqual([320,1500,1500]),"repetition recovery cannot bypass close verification");
+            v.contexts.SequenceEqual([320]),"loop cannot introduce a second-pass close");
         v.contexts.Clear();
         v.thirdPass="do not close";
         Check(await v.ProcessWhisper(original,"en","tiny.en",default)=="" &&
-            v.contexts.Count==3,"unverified recovered close abstains");
+            v.contexts.Count==1,"unverified recovered close abstains");
         v.contexts.Clear();
         Check(await v.ProcessWhisper(new float[Rate],"en","tiny.en",default)=="" && v.contexts.Count==0,"digital silence bypasses native decode");
         using var cancel=new CancellationTokenSource();
