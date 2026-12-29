@@ -19,6 +19,7 @@ object Static(string type, string method, params object?[] values) =>
         .Invoke(null, values)!;
 object EnumValue(string type, string value) => Enum.Parse(T(type), value);
 int failures = 0, checks = 0;
+object? Prop(object target, string name) => target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(target);
 void Check(bool ok, string name) {
     checks++;
     Console.WriteLine($"{(ok ? "PASS" : "FAIL")} {name}");
@@ -37,23 +38,24 @@ object Result(string id, long version, string key, bool success = true, string e
 object NewTask(string instruction, int limit = 128) => New("ConversationOrchestrator", instruction, limit);
 
 var task = NewTask("Prepare the report");
-string taskId = (string)task.GetType().GetProperty("TaskId", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(task)!;
+string taskId = (string)Prop(task, "TaskId")!;
 Check(taskId.Length == 32, "stable task identifier is created");
 Call(task, "AddPlan", Plan(Spec("a", "Word", [], "write-a"), Spec("b", "Excel", ["a"], "write-b"), Spec("c", "PowerPoint", ["b"], "write-c")));
 Check(Strings(Call(task, "TopologicalOrder")).SequenceEqual(["a", "b", "c"]), "dependency graph has deterministic topological order");
 Check(Strings(Call(task, "ReadyActions")).SequenceEqual(["a"]), "only dependency-free action is initially ready");
-long version = (long)task.GetType().GetProperty("PlanVersion", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(task)!;
+long version = (long)Prop(task, "PlanVersion")!;
 object?[] startArgs = ["a", version, null];
 bool started = (bool)Call(task, "TryStart", startArgs);
 var token = (CancellationToken)startArgs[2]!;
 Check(started && !token.IsCancellationRequested, "ready action starts with a cancellation token");
 Check((bool)Call(task, "Complete", Result("a", version, "write-a")), "action completes only with independent evidence");
 Check(Strings(Call(task, "ReadyActions")).SequenceEqual(["b"]), "dependent action unlocks after verified predecessor");
-Check(!((bool)Call(task, "TryStart", "a", version, out _)), "completed action cannot be dispatched twice");
+object?[] duplicateStart = ["a", version, null];
+Check(!(bool)Call(task, "TryStart", duplicateStart), "completed action cannot be dispatched twice");
 
 var stale = NewTask("Open the first document");
 Call(stale, "AddPlan", Plan(Spec("open", "Explorer", [], "open-once")));
-long staleVersion = (long)stale.GetType().GetProperty("PlanVersion", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(stale)!;
+long staleVersion = (long)Prop(stale, "PlanVersion")!;
 object?[] staleStart = ["open", staleVersion, null];
 Check((bool)Call(stale, "TryStart", staleStart), "old-plan action starts");
 Check((bool)Call(stale, "Revise", "Open the other document"), "correction increments the plan version");
@@ -63,7 +65,7 @@ Check(!(bool)Call(stale, "Complete", Result("open", staleVersion, "open-once")),
 
 var stopped = NewTask("Type a draft");
 Call(stopped, "AddPlan", Plan(Spec("type", "Notepad", [], "type-once")));
-long stopVersion = (long)stopped.GetType().GetProperty("PlanVersion", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(stopped)!;
+long stopVersion = (long)Prop(stopped, "PlanVersion")!;
 object?[] stopStart = ["type", stopVersion, null];
 Call(stopped, "TryStart", stopStart);
 var stopToken = (CancellationToken)stopStart[2]!;
@@ -77,15 +79,15 @@ var refs = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(T("Orc
 refs.Add(New("OrchestrationReference", "left", "First card", "Browser", 1L, false, false));
 refs.Add(New("OrchestrationReference", "right", "Second card", "Browser", 2L, false, false));
 var ambiguous = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null);
-Check((bool)ambiguous.GetType().GetProperty("Ambiguous", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(ambiguous)!,
+Check((bool)Prop(ambiguous, "Ambiguous")!,
     "that one is held when multiple unselected candidates exist");
 var other = Static("ContextualReferenceResolver", "Resolve", "the other one", refs, "left");
-Check((bool)other.GetType().GetProperty("Resolved", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(other)! &&
-      (string?)other.GetType().GetProperty("ReferenceId", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(other) == "right",
+Check((bool)Prop(other, "Resolved")! &&
+      (string?)Prop(other, "ReferenceId") == "right",
     "the other one resolves only the unique alternative");
 refs[0] = New("OrchestrationReference", "left", "First card", "Browser", 1L, true, false);
 var selected = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null);
-Check((string?)selected.GetType().GetProperty("ReferenceId", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(selected) == "left",
+Check((string?)Prop(selected, "ReferenceId") == "left",
     "that one follows a uniquely focused grounded reference");
 
 var directive = Static("ConversationDirective", "Parse", "Stop");
@@ -99,7 +101,7 @@ Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "Spanish
 
 var bounded = NewTask("Bounded history", 8);
 for (int i = 0; i < 12; i++) Call(bounded, "Revise", "Revision " + i);
-Check(((IEnumerable)bounded.GetType().GetProperty("Events", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(bounded)!).Cast<object>().Count() == 8,
+Check(((IEnumerable)Prop(bounded, "Events")!).Cast<object>().Count() == 8,
     "event history is bounded");
 
 Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks passed");
