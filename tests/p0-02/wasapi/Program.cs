@@ -124,6 +124,29 @@ if(args.Length==1 && args[0]=="--self-test"){
         try{resampler.Process(input,whole);throw new InvalidOperationException("NaN accepted");}catch(ArgumentException){}
         Console.WriteLine($"Resampler {rate}Hz chunk equivalence passed");
     }
+    foreach(int hz in new[]{44100,48000,88200,96000}){
+        var fir=new BandlimitedResampler(hz);
+        var signal=new float[hz];var scratch=new float[hz];var result=new float[hz];
+        double Tone(int frequency){
+            fir.Reset();
+            for(int i=0;i<hz;i++)signal[i]=(float)Math.Sin(2*Math.PI*frequency*i/hz);
+            int n=fir.Process(signal,scratch,result);
+            Check(n==16000);
+            return Math.Sqrt(result.Skip(1000).Take(n-1000).Average(v=>(double)v*v));
+        }
+        double pass=Tone(1000),stop=Tone(12000);
+        Check(pass>.60 && stop<.08);
+        Console.WriteLine($"FIR {hz}: 1kHz RMS={pass:F6}, 12kHz RMS={stop:F6}, delay frames={fir.DelayInputFrames}");
+        fir.Reset();
+        int total=fir.Process(signal,scratch,result);
+        var expected=result.Take(total).ToArray();
+        fir.Reset();int offset=0;
+        for(int i=0;i<hz;i+=137){
+            int n=Math.Min(137,hz-i);
+            offset+=fir.Process(signal.AsSpan(i,n),scratch.AsSpan(0,n),result.AsSpan(offset));
+        }
+        Check(offset==total && expected.AsSpan().SequenceEqual(result.AsSpan(0,total)));
+    }
     Console.WriteLine("Frame ring self-test passed");
     return;
 }
