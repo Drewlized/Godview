@@ -142,14 +142,31 @@ public partial class Popup
     void MarkPreferenceRecoveryAuthorized()=>preferencesRecoveryAuthorized=true;
     void AuthorizePreferenceRecovery(object? sender,RoutedEventArgs e)
     {
-        if(sender is CheckBox){preferencesRecoveryAuthorized=true;return;}
-        if(sender is System.Windows.Controls.Primitives.ButtonBase button && button.Tag is null)return;
-        if(sender is System.Windows.Controls.Primitives.Selector selector && selector.Name!="Picker")return;
-        if(sender is System.Windows.Controls.Primitives.TextBoxBase textBox && textBox.Name!="ReplyStyle")return;
-        if(sender is System.Windows.Controls.Primitives.RangeBase range &&
-            range.Name is not ("PointerSpeed" or "Radius" or "Speed"))return;
-        if(updatingVoicePicker)return;
-        preferencesRecoveryAuthorized=true;
+        // Options handles these routed events at the parent Grid. 'sender' is therefore
+        // Options, not the control that changed; classify the actual routed-event source.
+        object source=e.Source??e.OriginalSource??sender!;
+        if(source is CheckBox){preferencesRecoveryAuthorized=true;return;}
+        if(source is System.Windows.Controls.Primitives.ButtonBase button)
+        {
+            if(button.Tag is null)return; // navigation, Done, preview and cancel are not settings edits
+            preferencesRecoveryAuthorized=true;return;
+        }
+        if(source is System.Windows.Controls.Primitives.Selector selector)
+        {
+            if(selector.Name!="Picker" || updatingVoicePicker)return;
+            if(e is System.Windows.Controls.SelectionChangedEventArgs changed && changed.AddedItems.Count==0)return;
+            preferencesRecoveryAuthorized=true;return;
+        }
+        if(source is System.Windows.Controls.Primitives.TextBoxBase textBox)
+        {
+            if(textBox.Name!="ReplyStyle")return;
+            preferencesRecoveryAuthorized=true;return;
+        }
+        if(source is System.Windows.Controls.Primitives.RangeBase range)
+        {
+            if(range.Name is not ("PointerSpeed" or "Radius" or "Speed"))return;
+            preferencesRecoveryAuthorized=true;return;
+        }
     }
     internal static bool ShouldWritePreferences(bool loadFailed,bool explicitlyChanged)
         =>!loadFailed||explicitlyChanged;
