@@ -76,7 +76,7 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();del e["events"][1]["external_effect_id"];self.reseal(e)
   self.assertIn("MISSING_REQUIRED_EFFECT_ATTRIBUTION",self.verify(e)["failure_codes"])
  def test_already_satisfied_noop_allows_preexisting_final_state(self):
-  e=self.evidence(True);sc=self.scenario(True);sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"allow_preexisting_final_state":True};sc["expected_final_state"]="before"
+  e=self.evidence(True);sc=self.scenario(True);sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"expected_effects":[],"allow_preexisting_final_state":True};sc["expected_final_state"]="before"
   result=self.verify(e,sc);self.assertTrue(result["passed"],result["failure_codes"])
  def test_repeated_action_after_cancellation_fails(self):
   e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"cancel","event_role":"cancellation","action_id":"action-1","at":10.9})
