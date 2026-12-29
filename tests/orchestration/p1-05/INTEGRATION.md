@@ -66,6 +66,12 @@ A journal record is authoritative only after the append and Flush(true) complete
 
 All contracts above are isolated. No production live pipeline is wired to them. Integration into `Live.cs`, `Streaming.cs`, `Popup.cs`, `Verify.cs`, `Scroll.cs`, `LivePlanner.cs`, `Intent.cs` or `RequestForm.cs` remains separately approval-gated.
 
+## Durable storage and responsiveness
+
+The current journal schema v4 serializes synchronous append and `Flush(true)` under a common lock with a 16 MiB hard limit. This is not safe to run on a microphone/UI critical thread. The implementation candidate is a bounded `Channel<JournalWriteRequest>` configured with `FullMode=Wait`, `SingleReader=true`, `AllowSynchronousContinuations=false`, and no drop policy. A dedicated writer owns the file handle; each request carries a sequence reservation and a `TaskCompletionSource` durable acknowledgment. It writes the complete record and performs the durability flush before acknowledging; native dispatch must wait for that acknowledgment.
+
+Cancellation before queue admission means no intent was accepted. After admission, cancellation must not retract an in-flight write: the caller may abandon its wait and must not dispatch, while the queued intent may still become durable and therefore remains unresolved until independent reconciliation. Do not cancel a partially completed filesystem write and assume it did not happen. Queue admission, queue depth, append, flush, lock wait, cancellation responsiveness and compaction must be measured separately. Slow/full/permission-denied storage must fail closed without blocking speech interruption or read-only reasoning. This async writer is a design candidate only; it is not implemented yet.
+
 ## Durable restart sequence
 
 1. Load the schema-versioned snapshot; reject an unknown schema, checksum mismatch or malformed document.
