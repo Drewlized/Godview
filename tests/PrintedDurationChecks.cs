@@ -146,31 +146,43 @@ internal static class PrintedDurationChecks
             displays.Length>0 && Array.TrueForAll(displays,d=>Allows(d,generation));
     }
     // Fixed capacity, no raw buffer escapes. Publication transfers writer ownership.
-    internal sealed class FrameSlots {
+    internal sealed class FrameSlots:IDisposable {
         readonly object gate=new();
         readonly byte[][] buffers;
         readonly int[] refs;
-        internal FrameSlots(int count,int bytes){
+        IDisposable? reservation;
+        bool retired;
+        internal FrameSlots(int count,int bytes,FrameBudget? budget=null){
             if(count<=0 || bytes<=0 || (long)count*bytes>128*1024*1024)throw new ArgumentException("Frame budget");
-            buffers=new byte[count][];refs=new int[count];
-            for(int i=0;i<count;i++)buffers[i]=new byte[bytes];
+            reservation=budget?.Reserve((long)count*bytes,0);
+            if(budget!=null && reservation==null)throw new InvalidOperationException("Global frame capacity");
+            try{
+                buffers=new byte[count][];refs=new int[count];
+                for(int i=0;i<count;i++)buffers[i]=new byte[bytes];
+            }catch{reservation?.Dispose();throw;}
         }
         internal Writer? Acquire(){
-            lock(gate){for(int i=0;i<refs.Length;i++)if(refs[i]==0){refs[i]=-1;Array.Clear(buffers[i]);return new Writer(this,i);}return null;}
+            lock(gate){if(retired)return null;for(int i=0;i<refs.Length;i++)if(refs[i]==0){refs[i]=-1;Array.Clear(buffers[i]);return new Writer(this,i);}return null;}
         }
+        void RetireIfIdle(){
+            if(!retired || Array.Exists(refs,x=>x!=0))return;
+            for(int i=0;i<buffers.Length;i++){if(buffers[i]!=null)Array.Clear(buffers[i]);buffers[i]=null!;}
+            reservation?.Dispose();reservation=null;
+        }
+        public void Dispose(){lock(gate){retired=true;RetireIfIdle();}}
         internal sealed class Writer:IDisposable {
             readonly FrameSlots owner;readonly int slot;bool live=true;
             internal Writer(FrameSlots owner,int slot){this.owner=owner;this.slot=slot;}
             internal void CopyFrom(byte[] source){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Writer));if(source.Length!=owner.buffers[slot].Length)throw new ArgumentException("Frame size");source.CopyTo(owner.buffers[slot],0);}}
-            internal Reader Publish(){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Writer));live=false;owner.refs[slot]=1;return new Reader(owner,slot);}}
-            public void Dispose(){lock(owner.gate){if(live){live=false;owner.refs[slot]=0;}}}
+            internal Reader Publish(){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Writer));if(owner.retired)throw new ObjectDisposedException(nameof(FrameSlots));live=false;owner.refs[slot]=1;return new Reader(owner,slot);}}
+            public void Dispose(){lock(owner.gate){if(live){live=false;owner.refs[slot]=0;owner.RetireIfIdle();}}}
         }
         internal sealed class Reader:IDisposable {
             readonly FrameSlots owner;readonly int slot;bool live=true;
             internal Reader(FrameSlots owner,int slot){this.owner=owner;this.slot=slot;}
             internal Reader Retain(){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Reader));checked{owner.refs[slot]++;}return new Reader(owner,slot);}}
             internal byte Read(int offset){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Reader));return owner.buffers[slot][offset];}}
-            public void Dispose(){lock(owner.gate){if(live){live=false;owner.refs[slot]--;}}}
+            public void Dispose(){lock(owner.gate){if(live){live=false;owner.refs[slot]--;owner.RetireIfIdle();}}}
         }
     }
     // One pending observation per authorized display; one consumer at a time.
@@ -623,6 +635,22 @@ internal static class PrintedDurationChecks
         check(freshStamp!=null && newerStamp!=null && authority.Authorized(freshStamp) && !authority.Current(freshStamp),"Capture authorization distinct from latest sequence");
         authority.Replace(new MonitorScope(3,MonitorMode.Single,["A"],["A","B"],"A"),3);
         check(newerStamp!=null && !authority.Authorized(newerStamp),"Capture revocation rejects historical authorization");
+        var physicalBudget=new FrameBudget(64,0);
+        using(var budgetedPool=new FrameSlots(2,32,physicalBudget)){
+            using var writer=budgetedPool.Acquire()!;
+            writer.CopyFrom(new byte[32]);
+            using var reader=writer.Publish();
+            using var retained=reader.Retain();
+            budgetedPool.Dispose();
+            check(physicalBudget.Used==(64L,0L) && budgetedPool.Acquire()==null,"Retired frame pool retains physical reservation while readers live");
+            reader.Dispose();
+            check(physicalBudget.Used==(64L,0L),"Retained reader prevents budget release");
+            retained.Dispose();
+            check(physicalBudget.Used==(0L,0L),"Last reader retires frame buffers and reservation");
+        }
+        bool exhaustedPool=false;
+        try{using var impossible=new FrameSlots(3,32,physicalBudget);}catch(InvalidOperationException){exhaustedPool=true;}
+        check(exhaustedPool && physicalBudget.Used==(0L,0L),"Frame pool rejects allocation before exceeding global budget");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
