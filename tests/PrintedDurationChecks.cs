@@ -1843,8 +1843,8 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
                     "Recognition configuration evolution invalidates old result before publication");
             }
             using(var cts=new System.Threading.CancellationTokenSource()){
-                using var late=generationSource.Capture(4,4,(d,dst)=>{cts.Cancel();dst.Fill(9);return true;},cts.Token);
-                check(late==null,"Provider write after cancellation cannot publish");
+                using var cancelledWrite=generationSource.Capture(4,4,(d,dst)=>{cts.Cancel();dst.Fill(9);return true;},cts.Token);
+                check(cancelledWrite==null,"Provider write after cancellation cannot publish");
             }
             using(var changedConfig=generationSource.Capture(5,5,(d,dst)=>{generationSource.AdvanceRecognitionConfiguration(3);dst.Fill(10);return true;})){
                 check(changedConfig==null,"Configuration change during provider fill prevents publication");
@@ -1874,8 +1874,8 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
                 oldProducer.Dispose();
                 check(latest!=null && latest.AcceptResult(3,10,default),"Old retirement cannot revoke replacement source");
             }finally{resumeOld.TrySetResult(true);}
-            using var late=await pendingOld.WaitAsync(TimeSpan.FromSeconds(5));
-            check(late==null && oldProducer.Capture(3,4,(d,dst)=>throw new Exception("Retired source restarted"))==null,
+            using var retiredProviderResult=await pendingOld.WaitAsync(TimeSpan.FromSeconds(5));
+            check(retiredProviderResult==null && oldProducer.Capture(3,4,(d,dst)=>throw new Exception("Retired source restarted"))==null,
                 "Replaced blocked producer cannot publish or reacquire");
         }
         check(replacementBudget.Used==(0L,0L),"Replacement producer reservations retire after reader and writer return");
