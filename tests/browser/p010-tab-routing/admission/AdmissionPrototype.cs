@@ -39,10 +39,10 @@ internal static class AdmissionPrototype {
    var owner=new Owner();var grant=Issue(owner,op,stamp);
    using var read=new ManualResetEventSlim();using var proceed=new ManualResetEventSlim();
    bool won=false;
-   var worker=Task.Run(()=>{Require(ReferenceEquals(owner.Read(),grant.Issued),"initial read");read.Set();proceed.Wait();won=owner.Consume(grant);});
-   read.Wait();
+   var worker=Task.Run(()=>{Require(ReferenceEquals(owner.Read(),grant.Issued),"initial read");read.Set();Require(proceed.Wait(TimeSpan.FromSeconds(10)),"release barrier timeout");won=owner.Consume(grant);});
+   Require(read.Wait(TimeSpan.FromSeconds(10)),"worker did not reach barrier");
    if(revokeFirst)Require(owner.Revoke(grant.Issued),"revocation wins");
-   proceed.Set();worker.GetAwaiter().GetResult();
+   proceed.Set();worker.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
    Require(won!=revokeFirst,"ordered race");
    if(!revokeFirst){Require(!owner.Revoke(grant.Issued),"stale revoke");Require(owner.Revoke(grant.Committed),"postcommit revoke");}
    Require(!owner.Consume(grant),"no replay");
