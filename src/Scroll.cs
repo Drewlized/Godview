@@ -228,6 +228,82 @@ public static partial class Desktop
             RequireScrollLease(token);
         }finally{EndScroll();}
     }
+    // Experimental typed interface: only an already grounded, live element
+    // is accepted. No free-text search, speculative realization, click or
+    // automatic wheel fallback. Keep unwired until integration is approved.
+    internal static string RevealScrollItem(nint h,AutomationElement item,CancellationToken token,Action? before=null){
+        BeginScroll(token);
+        try{
+            RequireScrollLease(token);Check(h);
+            before?.Invoke();RequireScrollLease(token);BrowserFocus(h,token);RequireFocus(h);
+            var bounds=Bounds(h);
+            var idle=Measure();
+            bool browser=Browser(h);
+            AutomationElement Root()=>browser?WebPage(h):AutomationElement.FromHandle(h);
+            var initialRoot=Root();
+            int page=ScrollPage(h,item);
+            var identity=item.GetRuntimeId();
+            void Verify(bool dispatched){
+                RequireScrollLease(token);RequireFocus(h);
+                if(bounds!=Bounds(h))throw Error("The window moved. I stopped scrolling.");
+                GuardLinkInput(idle,bounds,true,dispatched);
+                var root=Root();
+                if(!Automation.Compare(root,initialRoot) || page!=ScrollPage(h,item) ||
+                   !identity.SequenceEqual(item.GetRuntimeId()) || !ScrollAncestor(root,item,token))
+                    throw Error("The item or page changed. I couldn't verify the scroll.");
+                RequireScrollLease(token);
+            }
+            System.Windows.Rect? VisibleBox(){
+                if(item.Current.IsOffscreen)return null;
+                var box=System.Windows.Rect.Intersect(item.Current.BoundingRectangle,
+                    new System.Windows.Rect(bounds.Left,bounds.Top,bounds.Width,bounds.Height));
+                if(box.IsEmpty || box.Width<2 || box.Height<2)return null;
+                var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
+                if(GetAncestor(WindowFromPoint(p),2)!=h)return null;
+                var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+                return ScrollAncestor(item,hit,token)?box:null;
+            }
+            Verify(false);
+            if(VisibleBox()!=null){
+                Verify(false);
+                if(VisibleBox()==null)throw Error("The item visibility changed. I stopped scrolling.");
+                RequireScrollLease(token);
+                return "Item is already visible.";
+            }
+            if(!item.TryGetCurrentPattern(ScrollItemPattern.Pattern,out var raw))
+                throw Error("This item doesn't expose scroll-into-view. I didn't scroll.");
+            before?.Invoke();
+            Verify(false);
+            // Revalidate after the dispatch callback. No automatic retries.
+            if(VisibleBox()!=null){
+                Verify(false);
+                if(VisibleBox()==null)throw Error("The item visibility changed. I stopped scrolling.");
+                RequireScrollLease(token);
+                return "Item is already visible.";
+            }
+            RequireScrollLease(token);
+            ((ScrollItemPattern)raw).ScrollIntoView();
+            System.Windows.Rect? last=null;int stable=0;
+            for(int n=0;n<38;n++){
+                Verify(true);
+                var box=VisibleBox();
+                stable=box.HasValue && last.HasValue && box.Value==last.Value?stable+1:0;
+                if(box.HasValue && stable>=4 && (!browser || n>=22)){
+                    Verify(true);
+                    if(VisibleBox()==box){
+                        GuardLinkInput(idle,bounds,true,true);
+                        RequireScrollLease(token);
+                        return "Item is visible.";
+                    }
+                    stable=0;
+                }
+                last=box;
+                token.WaitHandle.WaitOne(30);
+            }
+            throw Error("I couldn't verify that the item became visible. I didn't retry.");
+        }finally{EndScroll();}
+    }
+
     // A new element-only snapshot per polling iteration batches the two
     // cross-process properties. Never reuse a snapshot across iterations.
     // Final dispatch and settlement confirmation still use live reads.

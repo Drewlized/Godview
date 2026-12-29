@@ -17,7 +17,7 @@ namespace DrewOrbit;
 // pixel offsets independently of UIA. No real profiles, external sites or input hooks.
 internal static class ScrollIntegration
 {
-    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax,int X,int AX);
+    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax,int X,int AX,int ItemVisible,int ItemActivations);
     sealed record StopOnMove(int StartingY,CancellationTokenSource Source);
     static StopOnMove? stopOnMove;
     static long cancellationAt;
@@ -72,7 +72,10 @@ async function report(){
    b:Math.round(document.getElementById('b')?.scrollTop??0),
    c:Math.round(document.getElementById('c')?.scrollTop??0),layout:document.getElementById('layout').value,ends,
    cmax:document.getElementById('c')?document.getElementById('c').scrollHeight-document.getElementById('c').clientHeight:0,
-   x:Math.round(scrollX),ax:Math.round(document.getElementById('a')?.scrollLeft??0)});
+   x:Math.round(scrollX),ax:Math.round(document.getElementById('a')?.scrollLeft??0),
+   itemvisible:(()=>{const el=document.getElementById('reveal-target');if(!el)return 0;const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+   return x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&el.contains(document.elementFromPoint(x,y))?1:0})(),
+   itemactivations:document.getElementById('reveal-target')?.dataset.activations??0});
   let command=await (await fetch('/state?'+q,{cache:'no-store'})).text();
   if(command==='navigate'){
    let next=new URL(location.href);next.searchParams.set('page','B');location.assign(next.href);
@@ -95,7 +98,7 @@ setInterval(report,40);report();
             string reply;
             if(path=="/state"){
                 var q=c.Request.QueryString;
-                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!),int.Parse(q["x"]!),int.Parse(q["ax"]!));
+                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!),int.Parse(q["x"]!),int.Parse(q["ax"]!),int.Parse(q["itemvisible"]!),int.Parse(q["itemactivations"]!));
                 if(latest is {} previous && previous.Page==next.Page && previous.Layout==next.Layout && next.Ends>previous.Ends)
                     Interlocked.Exchange(ref scrollEndReceivedAt,Stopwatch.GetTimestamp());
                 latest=next;
@@ -412,6 +415,51 @@ setInterval(report,40);report();
                 Console.WriteLine("PASS unsupported horizontal axis refused without vertical fallback");
             }
             Require(GetCursorPos(out var finalPointer)&&finalPointer==pointer,"Horizontal route moved physical pointer");
+
+            // Typed prototype is deliberately not exposed to spoken routing.
+            // Ground one known, unique synthetic button by accessible name.
+            // Reflection lets the prior source compile in the same harness.
+            desiredLayout="item";
+            Await(t=>t.Layout=="item"&&t.Y==0&&t.ItemVisible==0&&t.ItemActivations==0,"Item fixture unavailable");
+            Thread.Sleep(450);
+            var reveal=typeof(Desktop).GetMethod("RevealScrollItem",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+            if(reveal!=null){
+                var root=System.Windows.Automation.AutomationElement.FromHandle(h);
+                var condition=new System.Windows.Automation.AndCondition(
+                    new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty,"P0-11 reveal target"),
+                    new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty,System.Windows.Automation.ControlType.Button));
+                var matches=root.FindAll(System.Windows.Automation.TreeScope.Descendants,condition);
+                Require(matches.Count==1,"Synthetic item was not uniquely grounded");
+                var item=matches[0];
+                string Reveal(CancellationToken token){
+                    try{return (string)reveal.Invoke(null,new object?[]{h,item,token,null})!;}
+                    catch(System.Reflection.TargetInvocationException e) when(e.InnerException!=null){
+                        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();throw;
+                    }
+                }
+                using(var stoppedItem=new CancellationTokenSource()){
+                    stoppedItem.Cancel();bool cancelled=false;
+                    try{Reveal(stoppedItem.Token);}catch(OperationCanceledException){cancelled=true;}
+                    Require(cancelled&&latest is {Y:0,ItemVisible:0,ItemActivations:0},"Pre-cancelled item reveal changed the fixture");
+                }
+                bool supported=item.TryGetCurrentPattern(System.Windows.Automation.ScrollItemPattern.Pattern,out _);
+                Console.WriteLine($"ITEM_PROVIDER supports_scroll_item={supported}");
+                if(supported){
+                    Require(Reveal(CancellationToken.None)=="Item is visible.","Item reveal not verified");
+                    var seen=Await(t=>t.ItemVisible==1&&t.Y>0,"Independent item visibility unavailable");
+                    Require(seen.ItemActivations==0&&seen.X==0,"Reveal activated item or moved other axis");
+                    Require(Reveal(CancellationToken.None)=="Item is already visible.","Visible item should not scroll again");
+                    Thread.Sleep(450);
+                    Require(latest?.Y==seen.Y&&latest.ItemActivations==0,"Already-visible reveal moved or activated item");
+                    Console.WriteLine($"PASS grounded item reveal moved page={seen.Y}, no activation, repeat unchanged");
+                }else{
+                    bool unsupported=false;
+                    try{Reveal(CancellationToken.None);}catch(InvalidOperationException e){unsupported=e.Message.Contains("doesn't expose scroll-into-view");}
+                    Require(unsupported&&latest is {Y:0,ItemVisible:0,ItemActivations:0},"Unsupported item reveal dispatched");
+                    Console.WriteLine("PASS unsupported ScrollItemPattern safely refused; actual reveal capability not verified on this provider");
+                }
+                Require(GetCursorPos(out var itemPointer)&&itemPointer==pointer,"Item reveal moved physical cursor");
+            }else Console.WriteLine("BASELINE no typed item-reveal interface");
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
             return 0;
         }finally{
