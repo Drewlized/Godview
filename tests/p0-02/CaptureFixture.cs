@@ -28,21 +28,23 @@ class CaptureFixture
         {
             if(DeviceNumber!=1)throw new Exception("Unexpected endpoint");
             if(disconnect) RecordingStopped?.Invoke(this,new(null));
-            else DataAvailable?.Invoke(this,new(new byte[64],64));
+            else DataAvailable?.Invoke(this,new(new byte[64],packetBytes));
         }
         public void StopRecording()=>RecordingStopped?.Invoke(this,new(null));
         public void Dispose() {}
     }
     static bool disconnect;
+    static int packetBytes=64;
 
     // CAPTURE
 
     public static async Task Run(Action<bool,string> check)
     {
         var fixture=new CaptureFixture();
-        foreach(string scenario in new[]{"disconnect","reindexed","during open","after capture","stable"})
+        foreach(string scenario in new[]{"disconnect","reindexed","during open","after capture","odd packet","oversized packet","negative packet","stable"})
         {
             disconnect=scenario=="disconnect";
+            packetBytes=scenario switch {"odd packet"=>63,"oversized packet"=>66,"negative packet"=>-1,_=>64};
             int lookups=0;
             fixture.ResolveDevice=(_,_)=>{
                 lookups++;
