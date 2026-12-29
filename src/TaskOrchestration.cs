@@ -715,7 +715,7 @@ internal sealed class ConversationOrchestrator
             var verifiedAttempt = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
             if (verifiedAttempt == null) return false;
             receipts[actionId] = new OrchestrationReceipt(actionId, PlanVersion, spec.IdempotencyKey,
-                true, summary, evidenceClaim.EvidenceSha256, Environment.TickCount64)
+                true, summary, "sha256:" + evidenceClaim.EvidenceSha256, Environment.TickCount64)
             { AttemptId = verifiedAttempt.AttemptId };
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("blocked-action-reconciled-verified", actionId);
