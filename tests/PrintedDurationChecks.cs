@@ -8,14 +8,22 @@ namespace DrewOrbit;
 
 internal static class PrintedDurationChecks
 {
-    // Synthetic monotonic ticks in one clock domain; not a production contract.
-    internal sealed record ContextStamp(long Tick,long Stream,long Window,long Focus,long Movement,long Topology,long Revision);
-    internal sealed record ContextIntent(long Tick,long Stream,long Window,long Focus,long Movement,long Topology,long Revision);
-    internal static bool ContextFresh(ContextStamp f,ContextIntent i,long now,long maxAge)=>
-        f.Tick>=0 && i.Tick>=0 && maxAge>=0 && now>=f.Tick && now>=i.Tick &&
-        now-f.Tick<=maxAge && now-i.Tick<=maxAge &&
-        f.Stream==i.Stream && f.Window==i.Window && f.Focus==i.Focus &&
-        f.Movement==i.Movement && f.Topology==i.Topology && f.Revision==i.Revision;
+    // Isolated contract, timestamps in explicitly identified monotonic tick domains.
+    internal sealed record Generation(long Stream,long Window,long ProcessLifetime,long Focus,long Movement,long Topology,long Revision){
+        internal bool Valid=>Stream>0 && Window>0 && ProcessLifetime>0 && Focus>0 && Movement>0 && Topology>0 && Revision>0;
+    }
+    internal sealed record ContextStamp(long Tick,long Completed,long Clock,long Frequency,Generation State,bool Complete);
+    internal sealed record ContextIntent(long Tick,long Clock,long Frequency,Generation State);
+    internal sealed record CurrentContext(long Clock,long Frequency,Generation State);
+    internal static bool ContextFresh(ContextStamp f,ContextIntent i,CurrentContext current,long now,long frameAge,long utteranceAge,long skew,System.Threading.CancellationToken ct=default)=>
+        !ct.IsCancellationRequested && current.State.Valid && f.Complete &&
+        current.Clock>0 && current.Frequency>0 && f.Clock==current.Clock && i.Clock==current.Clock &&
+        f.Frequency==current.Frequency && i.Frequency==current.Frequency &&
+        f.Tick>=0 && i.Tick>=0 && f.Completed>=f.Tick && now>=f.Completed && now>=i.Tick &&
+        frameAge>=0 && utteranceAge>=0 && skew>=0 &&
+        now-f.Tick<=frameAge && now-i.Tick<=utteranceAge &&
+        Math.Max(f.Tick,i.Tick)-Math.Min(f.Tick,i.Tick)<=skew &&
+        f.State==current.State && i.State==current.State;
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -139,18 +147,34 @@ internal static class PrintedDurationChecks
             check(unexpected==0 && shared.Metrics.Hits==concurrency*20,"Concurrent exact hits preserve odd dimensions and alpha");
             log($"OCR_CONCURRENCY workers={concurrency} n={concurrency*20} elapsed_ms={clock.Elapsed.TotalMilliseconds:F3} allocated={GC.GetTotalAllocatedBytes(false)-alloc}");
         }
-        // Isolated synchronized context contract: no native action authority.
-        var observation=new ContextStamp(100,1,2,3,4,5,6);
-        var intent=new ContextIntent(110,1,2,3,4,5,6);
-        check(ContextFresh(observation,intent,120,50),"Context matching generations");
-        check(!ContextFresh(observation,intent,151,50),"Context stale frame rejected");
-        check(!ContextFresh(observation,intent,109,50),"Context future utterance rejected");
-        check(!ContextFresh(observation,intent with { Revision=7 },120,50),"Context correction invalidates");
-        check(!ContextFresh(observation,intent with { Focus=9 },120,50),"Context focus change invalidates");
-        check(!ContextFresh(observation,intent with { Movement=9 },120,50),"Context scroll or movement invalidates");
-        check(!ContextFresh(observation,intent with { Topology=9 },120,50),"Context display change invalidates");
-        check(!ContextFresh(observation,intent with { Stream=9 },120,50),"Context stream restart invalidates");
-        check(!ContextFresh(observation,intent with { Window=9 },120,50),"Context window switch invalidates");
+        // Re-read authoritative state at dispatch; history is never action authority.
+        var generation=new Generation(1,2,3,4,5,6,7);
+        var observation=new ContextStamp(100,115,1,1000,generation,true);
+        var intent=new ContextIntent(110,1,1000,generation);
+        var current=new CurrentContext(1,1000,generation);
+        bool Fresh(ContextStamp f,ContextIntent i,CurrentContext c,long now=120,System.Threading.CancellationToken ct=default)=>
+            ContextFresh(f,i,c,now,50,30,20,ct);
+        check(Fresh(observation,intent,current),"Context matching authoritative generations");
+        check(!Fresh(observation,intent,current,151),"Context stale frame rejected");
+        check(!Fresh(observation,intent,current,109),"Context future observation rejected");
+        check(!Fresh(observation,intent,current with {State=generation with {Revision=8}}),"Context matching obsolete generations rejected");
+        check(!Fresh(observation,intent,current with {State=generation with {ProcessLifetime=8}}),"Context reused window identity rejected");
+        check(!Fresh(observation,intent,current with {State=generation with {Focus=8}}),"Context focus invalidation");
+        check(!Fresh(observation,intent,current with {State=generation with {Movement=8}}),"Context movement invalidation");
+        check(!Fresh(observation,intent,current with {State=generation with {Topology=8}}),"Context topology invalidation");
+        check(!Fresh(observation,intent,current with {State=generation with {Stream=8}}),"Context stream invalidation");
+        check(!Fresh(observation,intent with {Clock=2},current),"Context incompatible clock");
+        check(!Fresh(observation,intent with {Frequency=100},current),"Context incompatible units");
+        check(!Fresh(observation with {Complete=false},intent,current),"Context incomplete capture");
+        check(!Fresh(observation with {Completed=121},intent,current),"Context delayed recognition");
+        check(!Fresh(observation,intent with {Tick=75},current),"Context independent utterance age");
+        check(!Fresh(observation,intent with {Tick=125},current,125),"Context excessive skew");
+        var zero=generation with {Stream=0};
+        check(!Fresh(observation with {State=zero},intent with {State=zero},current with {State=zero}),"Context uninitialized generation");
+        using(var cancelledContext=new System.Threading.CancellationTokenSource()){
+            cancelledContext.Cancel();
+            check(!Fresh(observation,intent,current,120,cancelledContext.Token),"Context cancelled dispatch");
+        }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
