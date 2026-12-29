@@ -381,3 +381,18 @@ The 309/309 dedicated harness passed; only the separate offline Paint step faile
 ## Cancellation and benchmark evidence policy
 
 A workflow concurrency setting of `cancel-in-progress: true` can discard a run that has not yet produced acceptance or benchmark artifacts. That behavior was observed in superseded push runs. The workflow now sets `cancel-in-progress: false`; queued runs retain evidence. Future code changes should be batched into explicit checkpoints. A matched synchronous/asynchronous benchmark with admission wait, queue residence, serialization, append, durable flush, acknowledgment, throughput, allocations, CPU, RAM and queue-depth metrics remains outstanding; the current CI harness does not yet provide that comparison.
+
+
+## W05 / DIAZEL final-admission adapter contract
+
+The durable attempt and ephemeral authorization grant are deliberately separate. The required adapter sequence is:
+
+1. W03 `TryStart` durably appends the logical action intent and `Executing` lifecycle. W03 then issues the immutable attempt tuple `(TaskId, ActionId, IdempotencyKey, PlanVersion, AttemptId, SpecSha256)`; the journal generates `AttemptId`.
+2. Before provider reads, W03 `PublishDispatchAdmission(actionId, stamp, now)` binds that exact attempt to a separate immutable authorization stamp. The stamp carries accepted speech revision, observation generation, cancellation/authorization generation, process/window lifetime, exact target and browser-document identity. It is not a durable attempt ID and is never replayed.
+3. W05/DIAZEL performs the potentially blocking provider reads and validates every identity against the unchanged stamp. Any speech correction, context replacement, observation replacement/staleness, cancellation, grant revocation, process/window lifetime change, target replacement or document change calls `InvalidateDispatchAdmission`; this operation is lock-free and does not wait behind task-state locks or journal I/O.
+4. Before the final provider/target read, W03 `RecordPossibleEffect(grant)` writes and flushes the conservative possible-effect fence. This is not proof that native entry occurred. It deliberately moves durable storage latency ahead of the final provider read.
+5. After the last provider/target read, W05 calls `TryConsumeDispatchAdmission(receipt, now)` exactly once, then immediately enters the native provider call. The managed operation is callback-free, provider-read-free, persistence-free and lock-free. No `await`, retry, fallback, UIA/MSAA read or other blocking operation may intervene.
+6. W05 reports distinct phases: local admission committed, native call entered, native call returned, and native outcome uncertain. W04 independently verifies the actual effect and attributes evidence to the expected process, window, document and target. A managed CAS does not make the following operating-system call atomic with revocation or cancellation.
+7. If native entry or outcome is uncertain, retain the unresolved journal fence and reconcile. Do not call it not-executed based on absent early evidence, and do not automatically repeat the external action. Only independent evidence can establish non-execution or verified completion. Reusing an idempotency identity with a changed specification is rejected.
+
+The current harness now includes a bounded blocked-verifier race through the task-owned API: cancellation must advance the independent authorization generation before waiting for the task lock, and the blocked publication must fail closed. This specifically protects DIAZEL/W05 revocation from being queued behind a potentially slow authority-verifier callback. It still does not prove atomicity with Windows native entry or replace W04's independent effect verification.

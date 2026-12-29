@@ -1182,6 +1182,52 @@ Check(providerReadEntered && revokedDuringProviderRead && !stalePublicationWon &
     (long)Prop(blockedPublicationGate, "NextAuthorizationGeneration")! == 2,
     "revocation during a blocking authority read defeats stale publication before the final CAS");
 
+// Exercise the same race through the task-owned production admission API.
+// Cancel must revoke the independent gate before waiting for the task lock held
+// by the deliberately blocked verifier.
+string blockedTaskPath = Path.Combine(Path.GetTempPath(),
+    "godview-p1-05-blocked-task-admission-" + Guid.NewGuid().ToString("N") + ".jsonl");
+object blockedTaskJournal = New("OrchestrationJournal", blockedTaskPath);
+BlockingAuthorizationVerifierProxy.Reset();
+object blockedTaskVerifier = DispatchProxy.Create(
+    T("IOrchestrationAuthorizationVerifier"), typeof(BlockingAuthorizationVerifierProxy));
+object blockedTask = New("ConversationOrchestrator", "Blocked task publication", 128,
+    blockedTaskJournal, "task-blocked-publication", 1L, null, blockedTaskVerifier);
+Call(blockedTask, "AddPlan", Plan(Spec("blocked-action", "Browser", [], "blocked-key")));
+object?[] blockedTaskStart = ["blocked-action", 1L, null];
+bool blockedTaskStarted = (bool)Call(blockedTask, "TryStart", blockedTaskStart);
+object blockedTaskStamp = AuthorizationStamp("stamp-blocked-task",
+    authorizationGeneration: (long)Prop(blockedTask, "NextAuthorizationGeneration")!);
+long blockedTaskNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+Task<object?> blockedTaskPublication = Task.Run(() => CallRaw(blockedTask,
+    "PublishDispatchAdmission", "blocked-action", blockedTaskStamp, blockedTaskNow));
+bool taskProviderReadEntered = BlockingAuthorizationVerifierProxy.WaitUntilEntered(TimeSpan.FromSeconds(5));
+Task<bool> cancelDuringProviderRead = Task.Run(() => (bool)Call(blockedTask,
+    "Cancel", "revoked during provider verification"));
+bool cancellationRevokedBeforeTaskLock = SpinWait.SpinUntil(
+    () => (long)Prop(blockedTask, "NextAuthorizationGeneration")! >= 2,
+    TimeSpan.FromSeconds(2));
+BlockingAuthorizationVerifierProxy.Release();
+object? blockedTaskGrant = null;
+bool blockedTaskCancelled = false;
+try
+{
+    blockedTaskGrant = await blockedTaskPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    blockedTaskCancelled = await cancelDuringProviderRead.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+}
+finally
+{
+    BlockingAuthorizationVerifierProxy.Release();
+    await blockedTaskPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    await cancelDuringProviderRead.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+}
+Check(blockedTaskStarted && taskProviderReadEntered && cancellationRevokedBeforeTaskLock &&
+    blockedTaskGrant == null && blockedTaskCancelled,
+    "task cancellation revokes authorization before waiting for a blocked publication lock");
+Call(blockedTaskJournal, "Dispose");
+foreach (string file in new[] { blockedTaskPath, blockedTaskPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 object abaGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
 object abaAttempt = New("OrchestrationAttemptIdentity", "task-aba", "action-aba",
     "key-aba", 1L, new string('7', 32), new string('8', 64));

@@ -433,6 +433,7 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             if (journal == null || attempt.TaskId != TaskId ||
+                dispatchAdmission?.IsCurrent(attempt, grant.AuthorizationStamp) != true ||
                 !dispatchAdmissionGrants.TryGetValue(attempt.AttemptId, out var currentGrant) ||
                 !ReferenceEquals(currentGrant, grant) ||
                 Status != OrchestrationTaskStatus.Active || !HasDurablePlanVersion() ||
@@ -482,7 +483,9 @@ internal sealed class ConversationOrchestrator
     /// </summary>
     internal bool InvalidateDispatchAdmission()
     {
-        lock (gate) return dispatchAdmission?.Invalidate() ?? false;
+        // The gate is an independent atomic authority fence. Do not wait behind
+        // task-state locks or journal I/O when a monitor revokes a grant.
+        return dispatchAdmission?.Invalidate() ?? false;
     }
 
     /// <summary>
@@ -752,9 +755,11 @@ internal sealed class ConversationOrchestrator
 
     internal bool Cancel(string reason = "User stopped the task.")
     {
+        // Revoke native admission before waiting for the task lock or durable
+        // terminal checkpoint. The OS call itself cannot be made atomic here.
+        dispatchAdmission?.Invalidate();
         lock (gate)
         {
-            dispatchAdmission?.Invalidate();
             if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed ||
                 journal?.TaskTerminalCheckpoint(TaskId) != null)
                 return false;
