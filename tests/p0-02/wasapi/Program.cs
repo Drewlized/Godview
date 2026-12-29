@@ -14,6 +14,33 @@ if(args.Length==1 && args[0]=="--self-test"){
     Check(ring.Read(rest)==0);
     try{ring.Write(new byte[1]);throw new InvalidOperationException("Partial frame accepted");}
     catch(ArgumentException){}
+    // Exercise wraparound under concurrent producer/consumer scheduling.
+    var concurrent=new FrameRing(127,4);
+    const int total=100000;
+    using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    var producer=Task.Run(()=>{
+        var frame=new byte[4];
+        for(int i=0;i<total;i++){
+            BitConverter.TryWriteBytes(frame,i);
+            while(concurrent.Write(frame)==0){
+                deadline.Token.ThrowIfCancellationRequested();
+                Thread.Yield();
+            }
+        }
+    },deadline.Token);
+    var consumer=Task.Run(()=>{
+        var frame=new byte[4];
+        for(int i=0;i<total;i++){
+            while(concurrent.Read(frame)==0){
+                deadline.Token.ThrowIfCancellationRequested();
+                Thread.Yield();
+            }
+            Check(BitConverter.ToInt32(frame)==i);
+        }
+    },deadline.Token);
+    await Task.WhenAll(producer,consumer).WaitAsync(deadline.Token);
+    Check(concurrent.Read(new byte[4])==0);
+    Console.WriteLine("Concurrent frame ordering passed; retry attempts counted as overflow="+concurrent.DroppedFrames);
     Console.WriteLine("Frame ring self-test passed");
     return;
 }
