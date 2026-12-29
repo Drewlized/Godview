@@ -5,6 +5,7 @@ $test=Join-Path $project ('artifacts/check-'+[guid]::NewGuid().ToString('N').Sub
 New-Item -ItemType Directory -Path $test | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $project 'src') -File | Copy-Item -Destination $test
 Copy-Item "$PSScriptRoot/PrivateDesktop.ps1" $test
+Copy-Item "$PSScriptRoot/PrintedDurationChecks.cs" $test
 Push-Location $test
 try {
     foreach($file in Get-ChildItem -File -Filter '*.cs'){
@@ -26,7 +27,7 @@ try {
             $cut=$s.IndexOf('            var free=new Remote(')
             $end=$s.LastIndexOf('        catch(Exception e){Log("FAIL')
             if($cut -lt 1 -or $end -lt $cut){throw 'Missing offline test boundary.'}
-            $s=$s.Substring(0,$cut)+'            Log("END OF OFFLINE SUBSET");'+[Environment]::NewLine+'        }'+[Environment]::NewLine+$s.Substring($end)
+            $s=$s.Substring(0,$cut)+'            await PrintedDurationChecks.Run(Assert,Log);'+[Environment]::NewLine+'            Log("END OF OFFLINE SUBSET");'+[Environment]::NewLine+'        }'+[Environment]::NewLine+$s.Substring($end)
         }
         Set-Content -LiteralPath $file -Value $s -Encoding utf8
     }

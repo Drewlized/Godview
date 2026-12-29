@@ -74,16 +74,18 @@ public static partial class Desktop
     }
     // Chrome can expose only the link's aria-label and omit the visible caption.
     // Read each bounded card at native resolution, never treating OCR as a click location.
-    internal static async Task<int> PrintedDuration(CardView view,CancellationToken ct){
-        if(view.Length<=0 || view.Boxes.Length>12)return -1;
-        using var data=new MemoryStream(Convert.FromBase64String(view.Frame.Image));
+    internal static Task<int> PrintedDuration(CardView view,CancellationToken ct) =>
+        PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Length,ct);
+
+    internal static async Task<int> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int seconds,CancellationToken ct){
+        if(seconds<=0 || boxes.Length>12)return -1;
+        using var data=new MemoryStream(Convert.FromBase64String(encoded));
         using var image=new Bitmap(data);
-        var area=view.Frame.Area;
         if(image.Size!=area.Size)return -1;
         int found=-1;
-        for(int i=0;i<view.Boxes.Length;i++){
+        for(int i=0;i<boxes.Length;i++){
             ct.ThrowIfCancellationRequested();
-            var b=view.Boxes[i];
+            var b=boxes[i];
             if(b.Width<50 || b.Height<28 || b.Width>1600 || b.Height>900 ||
                 b.Left<area.Left || b.Top<area.Top || b.Right>area.Right || b.Bottom>area.Bottom)return -1;
             var rect=Rectangle.FromLTRB((int)b.Left-area.Left,(int)b.Top-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
@@ -98,7 +100,7 @@ public static partial class Desktop
             try{caption=await PanelReader.Read(enlarged,ct).ConfigureAwait(false);}
             catch(InvalidOperationException){return -1;}
             caption=Regex.Replace(caption,@"(?<=\d)\s*:\s*(?=\d)",":");
-            if(ClipLength(caption)!=view.Length)continue;
+            if(ClipLength(caption)!=seconds)continue;
             if(found>=0)return -2;
             found=i;
         }
