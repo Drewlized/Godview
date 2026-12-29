@@ -81,3 +81,10 @@ Eight synthetic core regressions are included in the component suite. The core i
 ## Benchmark framework shortlist
 
 BrowserGym is the preferred adapter candidate for unifying browser task execution and benchmark reporting; its ecosystem includes WebArena and VisualWebArena. OSWorld remains the complementary real-computer benchmark reference, including current Windows guest task assets. Use their evaluation ideas and task formats, not unpinned code or datasets; review each exact commit, dataset and dependency license before copying. References: https://github.com/ServiceNow/BrowserGym ; https://github.com/web-arena-x/webarena ; https://github.com/web-arena-x/visualwebarena ; https://github.com/xlang-ai/OSWorld
+
+
+## Cross-collector occurrence correlation — explicit fail-closed boundary
+
+The current receipt schema authenticates exactly one `collector_id` with one HMAC trust key. An `observer_id` on every external-effect observation must equal that authenticated collector identity. An event claiming a second observer is rejected as `UNSUPPORTED_MULTI_OBSERVER_CORRELATION`; identical `external_effect_id` or `effect_instance_id` values do not authorize deduplication across collectors. This avoids treating a matching opaque token as proof that two physical observations describe one occurrence.
+
+A future multi-collector design must use separately provisioned per-collector keys and signed, source-local observation envelopes; bind each observation to run/process lifetime, HWND generation, document/navigation identity, monotonic QPC interval and uncertainty, and causal input/dispatch identity; reconcile source-specific native IDs through a bounded correlation record; and reject any one-to-many or overlapping ambiguous match. Simultaneous identical transitions must remain separate occurrences unless a unique causal mapping exists. The current implementation does not provide this protocol, collector restart recovery or per-source authenticated envelopes. No multi-collector acceptance claim is made.
