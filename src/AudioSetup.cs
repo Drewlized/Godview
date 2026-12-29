@@ -18,6 +18,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using NAudio.Wave;
+using PopupControl=System.Windows.Controls.Primitives.Popup;
 
 namespace DrewOrbit;
 
@@ -266,15 +267,15 @@ public sealed class AudioSetup : Window
         toggle.SetValue(Control.TemplateProperty,new ControlTemplate(typeof(ToggleButton)){VisualTree=toggleGrid});
         root.AppendChild(toggle);
 
-        var popup=new FrameworkElementFactory(typeof(Popup),"PART_Popup");
-        popup.SetValue(Popup.AllowsTransparencyProperty,true);
-        popup.SetValue(Popup.FocusableProperty,false);
-        popup.SetValue(Popup.PlacementProperty,PlacementMode.Bottom);
-        popup.SetValue(Popup.PopupAnimationProperty,PopupAnimation.Fade);
-        popup.SetValue(Popup.StaysOpenProperty,false);
-        popup.SetBinding(Popup.PlacementTargetProperty,new Binding{
+        var popup=new FrameworkElementFactory(typeof(PopupControl),"PART_Popup");
+        popup.SetValue(PopupControl.AllowsTransparencyProperty,true);
+        popup.SetValue(PopupControl.FocusableProperty,false);
+        popup.SetValue(PopupControl.PlacementProperty,PlacementMode.Bottom);
+        popup.SetValue(PopupControl.PopupAnimationProperty,PopupAnimation.Fade);
+        popup.SetValue(PopupControl.StaysOpenProperty,false);
+        popup.SetBinding(PopupControl.PlacementTargetProperty,new Binding{
             RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)});
-        popup.SetBinding(Popup.IsOpenProperty,new Binding("IsDropDownOpen"){
+        popup.SetBinding(PopupControl.IsOpenProperty,new Binding("IsDropDownOpen"){
             RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent),Mode=BindingMode.TwoWay});
         var shell=new FrameworkElementFactory(typeof(Border));
         shell.SetValue(Border.BackgroundProperty,gunmetal);

@@ -150,7 +150,7 @@ internal static class ModelInstaller
         try
         {
             var written=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            using(var archive=ArchiveFactory.Open(cache))
+            using(var archive=ArchiveFactory.OpenArchive(cache))
             {
                 foreach(var entry in archive.Entries)
                 {
@@ -197,7 +197,9 @@ internal static class ModelInstaller
     static async Task InstallArchive(string id,string target,IReadOnlyList<Extract> extracts,Action<Progress>? report,CancellationToken ct)
     {
         if(!Files.TryGetValue(id,out var asset))throw new ArgumentException("Unknown pinned model.",nameof(id));
-        if(ArchiveInstalled(target,asset.Sha256,extracts)||ArchiveFilesPresent(target,extracts))return;
+        bool installed=ArchiveInstalled(target,asset.Sha256,extracts);
+        if(id=="kokoro-int8")installed&=FileNonEmpty(Path.Combine(target,"espeak-ng-data","en_dict"));
+        if(installed || id!="kokoro-int8"&&ArchiveFilesPresent(target,extracts))return;
         string cache=Path.Combine(ModelStore.Root,"Downloads",asset.File);
         await Download(asset,cache,report,ct).ConfigureAwait(false);
         string parent=Path.GetDirectoryName(target)!;
@@ -209,7 +211,7 @@ internal static class ModelInstaller
             var wanted=extracts.Where(x=>!x.Subtree).ToDictionary(x=>Path.GetFileName(x.Source),StringComparer.Ordinal);
             var written=new HashSet<string>(StringComparer.Ordinal);
             var subtreeWritten=new HashSet<string>(StringComparer.Ordinal);
-            using(var archive=ArchiveFactory.Open(cache))
+            using(var archive=ArchiveFactory.OpenArchive(cache))
             {
                 foreach(var entry in archive.Entries)
                 {
