@@ -8,7 +8,7 @@
 | P0 | Crash-resistant evidence | IMPLEMENTED; component CI RETEST PENDING | fsync + atomic replace; stale RUNNING manifests marked for review |
 | P0 | Executable production path | BLOCKED-ENVIRONMENT | Four definitions; 0 production-path verified |
 | P1 | Browser action ledger first-action ordering and accessibility click handling | IMPLEMENTED; LATEST CI PENDING | Matching adjacent pointerdown/click coalesced; standalone click retained; mismatched/wrong first action rejected |
-| P1 | Worker 01 independent regression | PINNED WINDOWS TEST ADAPTER PASSED — 1,660 checks | Exact PR #1 head tests run in disposable staging copy; no shared worker file edits |
+| P1 | Worker 01 independent regression | PINNED WINDOWS TEST ADAPTER PASSED — 1,681 checks | Exact PR #1 head tests run in disposable staging copy; no shared worker file edits |
 | P1 | Worker 02 packet/capture regression | REVIEWED; TEST BUILD BLOCKER REPORTED | Frozen synthetic corpus locked and verified 192/192 WAVs; separate 16-case held-out artifact generated (192 WAVs); compile blocker remains |
 | P1 | Worker 03 durable orchestration / Paint differential | REVIEWED; CI CANCELLED | Matched Windows Server 2025 baseline/candidate differential passed; baseline lacks Paint catalog, synthetic candidate passes |
 | P1 | Worker 05 native navigation and scroll | REVIEWED; CI QUEUED | Native WPF/UIA and duplicate-tab/redirect/provider-stall cases pending |
@@ -55,3 +55,6 @@ Latest verifier hardening: commit 27aefbe2bc05feeb8c0152c6c6f6391ffe908de0 makes
 - Malformed event IDs and sequence values now fail closed without set/sort exceptions; malformed event kinds are rejected explicitly.
 - Regression tests cover standalone click acceptance, wrong click before later correct action, mismatched pointer/click targets, malformed identifiers and malformed event kinds.
 - Latest branch head requires fresh CI. Run #67 on prior head e437296b646f7966c6f161712b0d2235c957fadd was cancelled; CI #57/#58 passed before these latest verifier changes and are not evidence for them.
+
+
+Run #62: component, Chromium, Windows Release/offline and Worker 02 held-out jobs passed; Worker 01 latest pinned head passed 1,681 checks; Job Object smoke passed; Worker 05 delayed-UIA-provider step passed while NativeScroll remained in progress. Worker 02 latest microphone, packet-regressions, freeze-holdout and speech-benchmark jobs passed; Parakeet remained in progress. Latest W06 Windows workflow passed. P0-18 tab-navigation smoke and malformed-metadata verifier hardening require fresh CI.

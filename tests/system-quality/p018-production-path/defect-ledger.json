@@ -107,7 +107,7 @@
       "severity": "P1 test-project blocker",
       "responsible_worker": "W02",
       "proposed_correction": "Rename colliding locals.",
-      "retest_status": "Source corrected in b21a6ed98fd8260d45ee7609a0f862d7cb879035; latest run 52523155370 queued.",
+      "retest_status": "FIXED; latest head b21a6ed98fd8260d45ee7609a0f862d7cb879035 passed microphone job #52523155370; packet-regressions, freeze-holdout and speech-benchmark passed; Parakeet remained in progress.",
       "performance_impact": "No runtime impact measured; test acceptance blocked.",
       "remaining_dependencies": [
         "Latest microphone workflow completion",
@@ -122,15 +122,16 @@
         "Run unpatched and synthetic-Paint candidate offline suite on same Windows Server 2025 runner."
       ],
       "expected_behavior": "Matched comparison isolates Paint catalog availability.",
-      "observed_behavior": "Baseline failed only at Paint target and negative request; candidate passed 1660 checks.",
+      "observed_behavior": "Baseline failed only at Paint target and negative request; isolated synthetic-catalog candidate passed 1,681 checks.",
       "independent_evidence": [
         "Run 56 artifact 18145396016",
+        "Run 62 differential artifact 18145767434",
         "Windows Server 2025 .NET 11.0.101"
       ],
       "severity": "P2 environment mismatch, not product defect",
       "responsible_worker": "W03 / CI fixture owner",
       "proposed_correction": "Keep synthetic Paint entry in disposable test copy only.",
-      "retest_status": "Verified runs 56 and 57.",
+      "retest_status": "Verified in runs 56, 57 and 62; metadata in run 62 differential artifact had a stale Worker 01 commit label and is corrected for next run.",
       "performance_impact": "None.",
       "remaining_dependencies": [
         "Environment-specific app discovery remains separate from parser test"
@@ -146,13 +147,13 @@
       "expected_behavior": "If intended as live safety gates, production capture must publish and consume authoritative generation/provenance.",
       "observed_behavior": "CaptureAuthority, FrameSlots, LatestFrames, FrameBudget and RecognitionFlights remain test-side helpers; production uses display layout checks and fresh re-observation.",
       "independent_evidence": [
-        "Latest PR 1 source review",
-        "Pinned Windows regression now targets head 8d021b"
+        "Latest PR #1 head source review",
+        "P0-18 run #62 passed 1,681 offline checks against exact head 8d021b63654e2bf10adeb88ee141583aed792434 in disposable stage"
       ],
       "severity": "P1 integration gap, not reproduced product defect",
       "responsible_worker": "W01",
       "proposed_correction": "Wire equivalent authoritative provenance/revocation into live capture or explicitly keep helpers test-only with a separate production proof.",
-      "retest_status": "Open; latest Worker 01 CI queued.",
+      "retest_status": "Open integration gap; latest Worker 01 source passed P0-18's 1,681-check offline suite; physical monitor provenance remains unverified.",
       "performance_impact": "Memory/OCR scheduling impact unmeasured.",
       "remaining_dependencies": [
         "Monitor authorization source",
@@ -221,12 +222,12 @@
       "observed_behavior": "Dedicated safe harness exists; P0-18 pinned native job is newly added and pending.",
       "independent_evidence": [
         "PR 8 NativeScroll/NativeUiaDelay source review",
-        "P0-18 workflow commit 83d2677eac9cddb2dfc71a180a2188a4ecc4d444"
+        "P0-18 run 62 NativeUiaDelay step passed; NativeScroll step remains in progress"
       ],
       "severity": "P1 coverage pending, not product defect",
       "responsible_worker": "W05",
       "proposed_correction": "Complete pinned native job and add independent redirect/stale-document/cancel-before-dispatch cases.",
-      "retest_status": "Pending; no user desktop used.",
+      "retest_status": "P0-18 run 62: delayed UIA provider test passed; NativeScroll still in progress. No user desktop used.",
       "performance_impact": "Native settlement/UIA provider performance pending.",
       "remaining_dependencies": [
         "Disposable interactive runner",
@@ -249,7 +250,7 @@
       "severity": "P2 remaining coverage, not defect",
       "responsible_worker": "W05 / Codex tab routing",
       "proposed_correction": "Add redirect/stale document and cancel-before-dispatch cases with independent URL/document readback.",
-      "retest_status": "Routing suite passed; remaining cases open.",
+      "retest_status": "PR #12 routing suite passed; P0-18 tab_navigation_smoke added for redirects, stale readback, pre-dispatch cancellation and fast-vs-slow acceptance; CI pending.",
       "performance_impact": "Parser benchmark measures CPU only.",
       "remaining_dependencies": [
         "Redirect fixture",
@@ -267,13 +268,13 @@
       "expected_behavior": "Matched simultaneous capture/OCR/ASR/inference/reasoning/native/playback measurements with model/hardware identity.",
       "observed_behavior": "W06 benchmark is opt-in local inference and ResourceBudgetScheduler is not wired to production; P0-18 uses synthetic adapters only.",
       "independent_evidence": [
-        "Latest PR 9 source review",
-        "P0-18 performance smoke run 58 passed"
+        "Latest PR #9 Windows workflow #52523286866 passed",
+        "P0-18 run #59 concurrent performance harness smoke passed; no real model assets were run"
       ],
       "severity": "P1 measurement gap, not defect",
       "responsible_worker": "W06 / W04",
       "proposed_correction": "Supply real approved adapters and at least 20 paired samples with p50/p95/p99 and resource recovery.",
-      "retest_status": "Open; latest W06 CI queued; P0-18 concurrency/GPU sampler retest queued.",
+      "retest_status": "Open; W06 Windows CI passed; P0-18 synthetic concurrency/GPU sampler smoke passed run #59; real adapters absent.",
       "performance_impact": "No production performance numbers.",
       "remaining_dependencies": [
         "Model hash/runtime",

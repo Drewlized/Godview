@@ -722,8 +722,9 @@
     "harness_tests": 3,
     "total_selftest_tests": 77,
     "independent_evidence_contract_tests": 35,
-    "windows_offline_checks": 1660,
-    "performance_harness_smoke": "PASSED_RUN_58"
+    "windows_offline_checks": 1681,
+    "performance_harness_smoke": "PASSED_RUN_59",
+    "chromium_tab_navigation_smoke": "PENDING_RUN_71"
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
@@ -749,11 +750,13 @@
     ]
   },
   "runner_safety": {
-    "windows_job_object_smoke": "PASSED_RUN_58",
+    "windows_job_object_smoke": "PASSED_RUN_62",
     "model_readiness_probe": "COMPONENT_TESTED",
     "evidence_publication": "ATOMIC_FSYNC_REPLACE",
     "crash_recovery": "INTERRUPTED_RUN_REQUIRES_REVIEW",
-    "production_path_verified": 0
+    "production_path_verified": 0,
+    "worker05_uia_delay": "PASSED_RUN_62",
+    "worker05_native_scroll": "IN_PROGRESS_RUN_62"
   },
   "performance_harness": {
     "required_stages": [
