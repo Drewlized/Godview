@@ -178,7 +178,7 @@ class Voice
         Check(WordEdits(script,"close stop cancel mute")==1,"pause substitution counted");
         Check(WordEdits(script,"stop cancel cancel mute")==2,"omission and duplicate");
         Check(WordEdits(script,"")==4,"empty transcript");
-        Check(ResolveControl("Close.","Pause.")=="Pause.","pause overrides close");
+        Check(ResolveControl("Close.","Pause.")=="","conflicting pause abstains");
         Check(ResolveControl("Close!","")=="" && ResolveControl("Close","do not close")=="","unverified close abstains");
         Check(ResolveControl("close","Close.")=="Close.","confirmed close preserved");
         foreach(var conflicting in new[]{"Stop.","Cancel.","Mute.","Wait.","Quiet."})
@@ -193,7 +193,7 @@ class Voice
         v.WhisperModel="default";
         v.primary="Close.";
         v.verification="Pause.";
-        Check(await v.Decode([1],default)=="Pause.","default route honors corroborating pause");
+        Check(await v.Decode([1],default)=="","default route abstains on conflicting pause");
         v.verification="missing";
         v.checks=0;
         Check(await v.Decode([1],default)=="" && v.checks==1,"missing verifier cannot release close");
@@ -207,6 +207,12 @@ class Voice
         Check(await v.Decode(new float[Rate],default)=="" && v.checks==0,"default decoder rejects digital silence");
         Check(ResolveControl("do not stop","Stop.")=="do not stop","control resolver preserves negation");
         Check(ResolveControl("don't mute","Mute.")=="don't mute","control resolver preserves contraction");
+        v.primary="Mute,";v.verification="Unmute.";
+        Check(await v.Decode([1],default)=="","opposite mute polarity abstains");
+        v.verification="Mute.";
+        Check(await v.Decode([1],default)=="Mute,","matching mute polarity preserved");
+        v.primary="Unmute.";v.verification="missing";
+        Check(await v.Decode([1],default)=="","missing mute verifier abstains");
         v.primary="do not close";
         v.checks=0;
         Check(await v.Decode([1],default)==v.primary && v.checks==0,"negation preserved in default route");
@@ -238,11 +244,11 @@ class Voice
         var original=new float[Rate];
         original[1]=.5f;
         var resolved=await v.ProcessWhisper(original,"en","tiny.en",default);
-        Check(resolved=="Pause." && v.controlSamples==Rate+Rate/5 && original[1]==.5f &&
+        Check(resolved=="" && v.controlSamples==Rate+Rate/5 && original[1]==.5f &&
             v.contexts.SequenceEqual([320,1500]),"pause verification shifts only the temporary audio");
         v.contexts.Clear();
         v.firstPass=loop;v.secondPass="Close.";v.thirdPass="Pause.";
-        Check(await v.ProcessWhisper(original,"en","tiny.en",default)=="Pause." &&
+        Check(await v.ProcessWhisper(original,"en","tiny.en",default)=="" &&
             v.contexts.SequenceEqual([320,1500,1500]),"repetition recovery cannot bypass close verification");
         v.contexts.Clear();
         v.thirdPass="do not close";
