@@ -44,6 +44,7 @@ internal sealed class OrchestrationJournal : IDisposable
     readonly string path;
     readonly FileStream lease;
     readonly IOrchestrationEvidenceVerifier evidenceVerifier;
+    readonly Action<string>? faultInjector;
     FileStream? stream;
     readonly Dictionary<string, OrchestrationJournalEntry> latest = new(StringComparer.Ordinal);
     long sequence;
@@ -51,10 +52,12 @@ internal sealed class OrchestrationJournal : IDisposable
     string lastHash = ZeroHash;
     bool disposed;
 
-    internal OrchestrationJournal(string path, IOrchestrationEvidenceVerifier evidenceVerifier)
+    internal OrchestrationJournal(string path, IOrchestrationEvidenceVerifier evidenceVerifier,
+        Action<string>? faultInjector = null)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A local journal path is required.");
         this.evidenceVerifier = evidenceVerifier ?? throw new ArgumentNullException(nameof(evidenceVerifier));
+        this.faultInjector = faultInjector;
         this.path = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(this.path)!);
         // Own the journal for the entire replay/append lifetime. This closes the
@@ -68,6 +71,7 @@ internal sealed class OrchestrationJournal : IDisposable
                 try { File.Delete(orphan); } catch (IOException) { }
             stream = new FileStream(this.path, FileMode.OpenOrCreate, FileAccess.ReadWrite,
                 FileShare.Read | FileShare.Delete, 4096, FileOptions.WriteThrough);
+            Fault("after-journal-open");
             if (stream.Length > MaxJournalBytes)
                 throw new InvalidDataException("The orchestration journal exceeds its bounded size; compact or reconcile it before continuing.");
             stream.Position = 0;
@@ -487,17 +491,20 @@ internal sealed class OrchestrationJournal : IDisposable
         string temporary = path + ".compact." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
+            Fault("before-compaction-temp-write");
             using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write,
                 FileShare.None, 4096, FileOptions.WriteThrough))
             {
                 output.Write(document);
                 output.Flush(true);
+                Fault("after-compaction-temp-flush");
             }
             stream.Dispose();
             stream = null;
             try
             {
                 File.Replace(temporary, path, null);
+                Fault("after-compaction-replace");
             }
             finally
             {
@@ -514,6 +521,7 @@ internal sealed class OrchestrationJournal : IDisposable
             lastHash = ZeroHash;
             foreach (var entry in compacted) Apply(entry);
             lastIntentSequence = Math.Max(lastIntentSequence, highWaterIntentSequence);
+            Fault("after-compaction-reopen");
             return before - stream.Length;
         }
         catch
@@ -537,6 +545,7 @@ internal sealed class OrchestrationJournal : IDisposable
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
         try
         {
+            Fault("before-append:" + entry.Phase);
             if (stream!.Length + bytes.Length > MaxJournalBytes)
             {
                 _ = CompactCore();
@@ -548,8 +557,17 @@ internal sealed class OrchestrationJournal : IDisposable
                     entry.UtcMilliseconds, lastHash);
                 bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
             }
-            stream!.Write(bytes);
+            if (faultInjector == null)
+                stream!.Write(bytes);
+            else
+            {
+                int split = Math.Max(1, bytes.Length / 2);
+                stream!.Write(bytes, 0, split);
+                Fault("during-append:" + entry.Phase);
+                stream.Write(bytes, split, bytes.Length - split);
+            }
             stream.Flush(true);
+            Fault("after-durable-flush:" + entry.Phase);
         }
         catch
         {
@@ -749,6 +767,8 @@ internal sealed class OrchestrationJournal : IDisposable
         if (string.IsNullOrWhiteSpace(value) || value.Length > max)
             throw new ArgumentException("A bounded non-empty value is required.", name);
     }
+
+    void Fault(string boundary) => faultInjector?.Invoke(boundary);
 
     void ThrowIfDisposed()
     {
