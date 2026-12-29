@@ -872,8 +872,12 @@ bool conflictingIdentityRejected = !(bool)CallRaw(authorizationTask,
     "TryConsumeDispatchAdmission", conflictingAttempt, authorizationStamp, authorizationNow)!;
 bool authorizationConsumed = (bool)CallRaw(authorizationTask,
     "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
+_ = CallRaw(authorizationJournal, "Compact");
 bool possibleEffectCompactionRetainsAttempt =
-    (long)CallRaw(authorizationJournal, "Compact")! >= 0;
+    (string?)CallRaw(authorizationJournal, "CurrentAttemptId",
+        "task-authorization", "authorize", "authorization-key") ==
+        (string)Prop(durableAttempt!, "AttemptId")! &&
+    (bool)CallRaw(authorizationJournal, "HasUnresolvedForTask", "task-authorization")!;
 bool duplicateConsumptionRejected = !(bool)CallRaw(authorizationTask,
     "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
 bool sameAttemptCannotRepublish = CallRaw(authorizationTask, "PublishDispatchAdmission",
@@ -898,13 +902,22 @@ bool possibleEffectSurvivesReplay =
 bool restartCannotRepublishStamp = CallRaw(replayTask, "PublishDispatchAdmission",
     "authorize", authorizationStamp, authorizationNow) == null;
 Call(replayJournal, "Dispose");
-Check(authorizationStarted && publishedOnlyAfterDurableAttempt &&
-    finalAdmissionBlockedWithoutPossibleEffect && possibleEffectReceiptDurable &&
-    duplicatePossibleEffectRejected && possibleEffectCompactionRetainsAttempt &&
-    identitiesRemainSeparate && conflictingIdentityRejected && authorizationConsumed && duplicateConsumptionRejected &&
-    sameAttemptCannotRepublish && explicitRevocationApplied && revokedStampRejected &&
-    restartDoesNotReissueAttempt && possibleEffectSurvivesReplay && restartCannotRepublishStamp,
-    "durable attempt receipt and current authorization stamp remain separate, one-use, revocable and restart-fenced");
+Check(authorizationStarted, "authorization fixture starts only after durable plan preparation");
+Check(publishedOnlyAfterDurableAttempt, "current authorization publication returns the exact durable attempt receipt");
+Check(identitiesRemainSeparate, "durable attempt tuple and current authorization stamp have disjoint fields");
+Check(finalAdmissionBlockedWithoutPossibleEffect, "final native admission is blocked until the possible-effect record is durable");
+Check(possibleEffectReceiptDurable, "possible-effect receipt durably advances the exact journal attempt");
+Check(duplicatePossibleEffectRejected, "possible-effect receipt cannot be duplicated for the same attempt");
+Check(possibleEffectCompactionRetainsAttempt, "compaction retains unresolved possible-effect identity regardless of byte delta");
+Check(conflictingIdentityRejected, "conflicting attempt specification cannot consume the current authorization stamp");
+Check(authorizationConsumed, "matching current attempt and authorization stamp consume exactly once");
+Check(duplicateConsumptionRejected, "consumed authorization stamp cannot be replayed");
+Check(sameAttemptCannotRepublish, "published attempt cannot acquire a second authorization stamp");
+Check(explicitRevocationApplied, "explicit authorization revocation advances the generation and clears current state");
+Check(revokedStampRejected, "revoked authorization stamp cannot be consumed");
+Check(restartDoesNotReissueAttempt, "restart cannot issue a new attempt while possible-effect remains unresolved");
+Check(possibleEffectSurvivesReplay, "possible-effect attempt identity and unresolved fence survive journal replay");
+Check(restartCannotRepublishStamp, "restart cannot reconstruct the prior process authorization stamp");
 foreach (string file in new[] { authorizationPath, authorizationPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
