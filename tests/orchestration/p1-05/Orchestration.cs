@@ -625,6 +625,44 @@ Call(lifecycleJournal, "Dispose");
 foreach (string file in new[] { lifecyclePath, lifecyclePath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
+// A conversational correction preserves verified progress but cannot silently
+// abandon an older external write whose outcome is still uncertain.
+string correctionPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-correction-" + Guid.NewGuid().ToString("N") + ".jsonl");
+var correctionJournal = New("OrchestrationJournal", correctionPath);
+var correctionTask = New("ConversationOrchestrator", "Complete a workbook", 128, correctionJournal, "task-correction");
+Call(correctionTask, "AddPlan", Plan(Spec("done", "Word", [], "correction-done"),
+    Spec("old-write", "Excel", ["done"], "correction-old-write")));
+object?[] doneStart = ["done", 1L, null];
+Check((bool)Call(correctionTask, "TryStart", doneStart) &&
+    (bool)Call(correctionTask, "Complete", Result("done", 1L, "correction-done",
+        true, "verified completed document state", (string)Call(correctionTask, "CurrentAttemptId", "done"))),
+    "correction fixture first establishes verified reusable progress");
+object?[] oldWriteStart = ["old-write", 1L, null];
+Check((bool)Call(correctionTask, "TryStart", oldWriteStart), "old plan's external write is durably started");
+string oldWriteAttempt = (string)Call(correctionTask, "CurrentAttemptId", "old-write");
+Check((bool)Call(correctionTask, "Revise", "Use the verified document and update the workbook") &&
+    (string)Prop(correctionTask, "PlanVersion")! == "2",
+    "user correction advances the plan while preserving completed work and superseding the active action");
+Call(correctionTask, "AddPlan", Plan(Spec("new-write", "Excel", ["done"], "correction-new-write")));
+object?[] blockedNewStart = ["new-write", 2L, null];
+Check(!(bool)Call(correctionTask, "TryStart", blockedNewStart),
+    "new plan cannot dispatch while the superseded external write remains uncertain");
+Check((bool)Call(correctionTask, "ReconcileBlockedAsNotExecuted", "old-write",
+    "fresh workbook readback proves the superseded write did not occur"),
+    "superseded action can be reconciled without reactivating the obsolete plan");
+object?[] newWriteStart = ["new-write", 2L, null];
+Check((bool)Call(correctionTask, "TryStart", newWriteStart),
+    "corrected plan proceeds only after historical external effects are reconciled");
+string newWriteAttempt = (string)Call(correctionTask, "CurrentAttemptId", "new-write");
+Check((bool)Call(correctionTask, "Complete", Result("new-write", 2L, "correction-new-write",
+    true, "fresh workbook readback verifies corrected result", newWriteAttempt)) &&
+    Prop(correctionTask, "Status")!.ToString() == "Completed" &&
+    Strings(Prop(correctionTask, "ActionStatuses")!).Any(x => x.Contains("Succeeded", StringComparison.Ordinal)),
+    "corrected task completes while retaining previously verified progress");
+Call(correctionJournal, "Dispose");
+foreach (string file in new[] { correctionPath, correctionPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 string journalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-" + Guid.NewGuid().ToString("N") + ".jsonl");
 try
 {
