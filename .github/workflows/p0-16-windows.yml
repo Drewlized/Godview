@@ -1,0 +1,30 @@
+name: P0-16 Windows verifier and offline checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/ModelSafety.cs'
+      - 'tests/p0-16/**'
+      - 'tests/Offline.ps1'
+      - '.github/workflows/p0-16-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: P0-16 verifier tests and synthetic benchmark
+        shell: pwsh
+        run: ./tests/p0-16/Run.ps1
+      - name: Release build and offline regression suite
+        shell: pwsh
+        run: ./tests/Offline.ps1

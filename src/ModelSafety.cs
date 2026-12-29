@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -52,23 +53,35 @@ internal static class ModelSafety
         {
             checkToken.ThrowIfCancellationRequested();
             if(!files.TryGetValue(name,out var hash)) return false;
-            using var f=new FileStream(Path.Combine(dir,name),FileMode.Open,FileAccess.Read,FileShare.Read,1024*1024,FileOptions.SequentialScan);
-            Span<byte> header=stackalloc byte[4];
-            if(f.Read(header)!=4 || !header.SequenceEqual("GGUF"u8))return false;
-            f.Position=0;
-            using var digest=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var block=new byte[1024*1024];
-            while(true){
-                checkToken.ThrowIfCancellationRequested();
-                int bytes=f.Read(block);
-                if(bytes==0)break;
-                digest.AppendData(block,0,bytes);
-                var read=Interlocked.Add(ref verified,bytes);
-                progress?.Invoke(read);
-            }
-            return Convert.ToHexString(digest.GetHashAndReset()).Equals(hash,StringComparison.OrdinalIgnoreCase);
+            return VerifyFile(Path.Combine(dir,name),hash,checkToken,bytes=>progress?.Invoke(Interlocked.Add(ref verified,bytes)));
         }
         return await VerifyAll(required.Select(name=>(Func<CancellationToken,Task<bool>>)(checkToken=>Task.Run(()=>Check(name,checkToken),checkToken))),ct);
+    }
+
+    internal static bool VerifyFile(string path,string expectedHash,CancellationToken ct,Action<long>? progress=null,int bufferSize=1024*1024,int streamBufferSize=1)
+    {
+        ct.ThrowIfCancellationRequested();
+        if(bufferSize<=0)throw new ArgumentOutOfRangeException(nameof(bufferSize));
+        if(streamBufferSize<=0)throw new ArgumentOutOfRangeException(nameof(streamBufferSize));
+        // The verifier supplies large explicit reads; a second FileStream buffer is redundant.
+        using var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,streamBufferSize,FileOptions.SequentialScan);
+        Span<byte> header=stackalloc byte[4];
+        if(f.Read(header)!=4 || !header.SequenceEqual("GGUF"u8))return false;
+        f.Position=0;
+        using var digest=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var block=ArrayPool<byte>.Shared.Rent(bufferSize);
+        try{
+            while(true){
+                ct.ThrowIfCancellationRequested();
+                int bytes=f.Read(block,0,bufferSize);
+                if(bytes==0)break;
+                digest.AppendData(block,0,bytes);
+                progress?.Invoke(bytes);
+            }
+        }finally{
+            ArrayPool<byte>.Shared.Return(block);
+        }
+        return Convert.ToHexString(digest.GetHashAndReset()).Equals(expectedHash,StringComparison.OrdinalIgnoreCase);
     }
 
     // Preserve complete verification on success, but stop sibling reads as soon

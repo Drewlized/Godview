@@ -1,5 +1,6 @@
 using DrewOrbit;
 using System.Diagnostics;
+using System.Security.Cryptography;
 
 var passed=0;
 void Check(bool condition,string name)
@@ -10,6 +11,54 @@ void Check(bool condition,string name)
 }
 
 var ct=CancellationToken.None;
+var fixturePath=Path.Combine(Path.GetTempPath(),"godview-p016-"+Guid.NewGuid().ToString("N")+".gguf");
+try{
+    const int mebibyte=1024*1024;
+    using(var output=new FileStream(fixturePath,FileMode.CreateNew,FileAccess.Write,FileShare.None,mebibyte,FileOptions.SequentialScan)){
+        output.Write("GGUF"u8);
+        var data=new byte[mebibyte];
+        new Random(16016).NextBytes(data);
+        for(int i=0;i<96;i++)output.Write(data);
+    }
+    string expectedHash;
+    using(var input=File.OpenRead(fixturePath))expectedHash=Convert.ToHexString(SHA256.HashData(input));
+    var bytes=new FileInfo(fixturePath).Length;
+    Check(ModelSafety.VerifyFile(fixturePath,expectedHash,ct),"production verifier accepts a complete synthetic GGUF with its expected digest");
+    Check(!ModelSafety.VerifyFile(fixturePath,new string('0',64),ct),"production verifier rejects a mismatched digest");
+    long progressed=0;
+    Check(ModelSafety.VerifyFile(fixturePath,expectedHash,ct,n=>Interlocked.Add(ref progressed,n)) && progressed==bytes,"progress reports every verified byte");
+    using(var canceledHash=new CancellationTokenSource()){
+        canceledHash.Cancel();
+        bool propagated=false;
+        try{ModelSafety.VerifyFile(fixturePath,expectedHash,canceledHash.Token);}catch(OperationCanceledException){propagated=true;}
+        Check(propagated,"file verifier honors cancellation before reading");
+    }
+    // Warm the OS file cache, then compare the current 1 MiB verifier buffer
+    // with larger candidates. This is a local synthetic benchmark, not a model run.
+    _=ModelSafety.VerifyFile(fixturePath,expectedHash,ct);
+    var medians=new List<(int UserBuffer,int StreamBuffer,double Milliseconds,long Allocated)>();
+    foreach(int streamBuffer in new[]{mebibyte,1}){
+        foreach(int buffer in new[]{mebibyte,4*mebibyte,8*mebibyte}){
+            var samples=new long[3];
+            long allocated=0;
+            for(int i=0;i<samples.Length;i++){
+                long before=GC.GetTotalAllocatedBytes(false);
+                var timer=Stopwatch.StartNew();
+                bool valid=ModelSafety.VerifyFile(fixturePath,expectedHash,ct,bufferSize:buffer,streamBufferSize:streamBuffer);
+                timer.Stop();
+                if(!valid)throw new Exception("FAIL verifier rejected benchmark fixture");
+                samples[i]=timer.ElapsedMilliseconds;
+                allocated+=GC.GetTotalAllocatedBytes(false)-before;
+            }
+            Array.Sort(samples);
+            medians.Add((buffer,streamBuffer,samples[1],allocated/samples.Length));
+        }
+    }
+    double mib=bytes/(double)mebibyte;
+    foreach(var result in medians)
+        Console.WriteLine($"Warm synthetic hash: read={result.UserBuffer/mebibyte} MiB, FileStream={result.StreamBuffer} B, median={result.Milliseconds} ms, throughput={mib*1000/Math.Max(1,result.Milliseconds):F1} MiB/s, allocated={result.Allocated/1024} KiB/run.");
+}finally{if(File.Exists(fixturePath))File.Delete(fixturePath);}
+
 var successful=await ModelSafety.VerifyAll([
     _=>Task.FromResult(true),
     _=>Task.FromResult(true)
