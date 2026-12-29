@@ -1035,7 +1035,7 @@ object exhaustedStamp = AuthorizationStamp("stamp-generation-max",
 long exhaustedNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 bool generationExhaustionFailsClosed =
     !(bool)Call(exhaustedGate, "PublishCurrent", exhaustedAttempt, exhaustedStamp, exhaustedNow) &&
-    !(bool)Call(exhaustedGate, "Invalidate") &&
+    !(bool)Call(exhaustedGate, "Invalidate", null, null) &&
     (long)Prop(exhaustedGate, "NextAuthorizationGeneration")! == long.MaxValue;
 Check(generationExhaustionFailsClosed,
     "authorization generation exhaustion fails closed without wraparound or resurrection");
