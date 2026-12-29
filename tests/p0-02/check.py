@@ -42,7 +42,11 @@ with TemporaryDirectory() as directory:
     (root / "PreviewFixture.cs").write_text(preview_fixture.replace(
         "// PREVIEW", section(preferences, "    void StopSample()", "    void ThemeClick")), encoding="utf-8")
     fixture = Path(__file__).with_name("Fixture.cs").read_text(encoding="utf-8")
+    agreement = (src / "AudioControlAgreement.cs").read_text(encoding="utf-8")
     methods = [
+        "static class AudioControlAgreement {\n" +
+        section(agreement, "    internal static bool Veto(", "\n}") +
+        "\n    internal static Task<string> Read(WhisperFactory factory, float[] audio, bool contrast, CancellationToken ct) => throw new InvalidOperationException();\n}",
         section(setup, "internal static string MicFailure(", "void Level("),
         section(voice, "internal static bool SupportsWhisperModel", "internal static readonly string[] Languages"),
         section(setup, "sealed record Config", "static readonly string SettingsFile"),
@@ -50,7 +54,7 @@ with TemporaryDirectory() as directory:
         section(setup, "static Config ReadConfig()", "public static void Restore"),
         section(setup, "void Refresh(", "void Notice("),
         section(setup, "internal static int WordEdits(", "// Each sample is"),
-        section(voice, "internal async Task<string> Decode(", "internal async Task<string> Whisper("),
+        section(voice, "internal async Task<string> Decode(", "async Task<string> VerifyWhisper("),
         section(voice, "async Task<string> ProcessWhisper(", "static async Task<string> ReadWhisper("),
         section(voice, "readonly object selectionLock", "public double Speed"),
         section(voice, "public async Task<string> ListenAsync", "// Compute a speech boundary"),

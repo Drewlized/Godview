@@ -44,7 +44,7 @@ class Voice
     string primary="", verification="";
     int checks;
     string FinalSpeech(float[] data,CancellationToken ct)=>primary;
-    Task<string> Whisper(float[] data,CancellationToken ct){
+    Task<string> VerifyWhisper(float[] data,CancellationToken ct,bool volume){
         checks++;
         if(verification=="missing")throw new FileNotFoundException();
         return Task.FromResult(verification);
@@ -277,7 +277,7 @@ class Voice
             v.firstPass=phrase;
             v.contexts.Clear();
             var audio=new float[size];audio[0]=.1f;
-            var result=await v.ProcessWhisper(audio,"en",model,default);
+            var result=await v.ProcessWhisper(audio,"en",model,default,false);
             int[] expected=[320];
             Check(v.contexts.SequenceEqual(expected) && result==(reject ? "" : phrase),
                 $"decode contexts {string.Join(",",v.contexts)} for {model} {size} {phrase}");
@@ -305,25 +305,25 @@ class Voice
         v.firstPass="Close.";v.secondPass="Pause.";
         var original=new float[Rate];
         original[1]=.5f;
-        var resolved=await v.ProcessWhisper(original,"en","tiny.en",default);
+        var resolved=await v.ProcessWhisper(original,"en","tiny.en",default,false);
         Check(resolved=="" && v.controlSamples==Rate+Rate/5 && original[1]==.5f &&
             v.contexts.SequenceEqual([320,1500]),"pause verification shifts only the temporary audio");
         v.contexts.Clear();
         v.firstPass=loop;v.secondPass="Close.";v.thirdPass="Pause.";
-        Check(await v.ProcessWhisper(original,"en","tiny.en",default)=="" &&
+        Check(await v.ProcessWhisper(original,"en","tiny.en",default,false)=="" &&
             v.contexts.SequenceEqual([320]),"loop cannot introduce a second-pass close");
         v.contexts.Clear();
         v.thirdPass="do not close";
-        Check(await v.ProcessWhisper(original,"en","tiny.en",default)=="" &&
+        Check(await v.ProcessWhisper(original,"en","tiny.en",default,false)=="" &&
             v.contexts.Count==1,"unverified recovered close abstains");
         v.contexts.Clear();
-        Check(await v.ProcessWhisper(new float[Rate],"en","tiny.en",default)=="" && v.contexts.Count==0,"digital silence bypasses native decode");
+        Check(await v.ProcessWhisper(new float[Rate],"en","tiny.en",default,false)=="" && v.contexts.Count==0,"digital silence bypasses native decode");
         using var cancel=new CancellationTokenSource();
         v.contexts.Clear();
         v.firstPass=loop;
         v.afterRead=cancel.Cancel;
         bool canceled=false;
-        try { await v.ProcessWhisper(original,"en","tiny.en",cancel.Token); }
+        try { await v.ProcessWhisper(original,"en","tiny.en",cancel.Token,false); }
         catch(OperationCanceledException) { canceled=true; }
         Check(canceled && v.contexts.Count==1,"cancellation prevents retry");
         await CaptureFixture.Run(Check);
