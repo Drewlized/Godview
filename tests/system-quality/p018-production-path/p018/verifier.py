@@ -8,7 +8,7 @@ def classify(scenario,events,final_url,*,audit=None):
     if not isinstance(audit,dict):audit={};failures.append("MISSING_AUDIT")
     run=audit.get("run_id");session=audit.get("expected_session");initial=audit.get("initial_url")
     start=audit.get("started_at");finish=audit.get("finished_at");observed=audit.get("observed_event_count");last=audit.get("client_last_seq")
-    if not run or run!=session or audit.get("browser_run_id")!=run:failures.append("SESSION_MISMATCH")
+    if not run or not session or audit.get("browser_run_id")!=run or audit.get("browser_session_id")!=session:failures.append("SESSION_MISMATCH")
     if not isinstance(initial,str) or not initial:failures.append("MISSING_INITIAL_STATE")
     if not isinstance(start,(int,float)) or not isinstance(finish,(int,float)) or finish<start:failures.append("INVALID_EXECUTION_WINDOW")
     if not isinstance(observed,int) or observed<0 or not isinstance(last,int) or last<0:failures.append("MISSING_OBSERVER_COUNT")

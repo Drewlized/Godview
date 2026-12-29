@@ -1,7 +1,7 @@
 from hypothesis import given,settings,strategies as st
 from .verifier import classify
 def audit_for(events,start):
- return {"run_id":"hypothesis-run","expected_session":"hypothesis-run","browser_run_id":"hypothesis-run","initial_url":start,"started_at":10.0,"finished_at":12.0,"observed_event_count":len(events),"client_last_seq":len(events)}
+ return {"run_id":"hypothesis-run","expected_session":"hypothesis-run","browser_run_id":"hypothesis-run","browser_session_id":"hypothesis-run","initial_url":start,"started_at":10.0,"finished_at":12.0,"observed_event_count":len(events),"client_last_seq":len(events)}
 def stamped(events):
  return [{**e,"seq":i,"event_id":f"hypothesis-run:{i}","run_id":"hypothesis-run","session_id":"hypothesis-run","at":float(i),"server_at":11.0} for i,e in enumerate(events,1)]
 @settings(max_examples=200,derandomize=True,deadline=None)

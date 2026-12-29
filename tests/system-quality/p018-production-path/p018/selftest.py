@@ -15,7 +15,7 @@ def case(events=None,expected="navigate",initial=BASE,final=DEST,run="run-1",obs
  for i,e in enumerate(ev,1):
   e.setdefault("seq",i);e.setdefault("event_id",f"{run}:{i}");e.setdefault("run_id",run);e.setdefault("session_id",run);e.setdefault("server_at",101.0);e.setdefault("at",float(i))
  n=len(ev) if observed is None else observed;seq=len(ev) if last is None else last
- audit={"run_id":run,"expected_session":run,"browser_run_id":run,"initial_url":initial,"started_at":100.0,"finished_at":102.0,"observed_event_count":n,"client_last_seq":seq}
+ audit={"run_id":run,"expected_session":run,"browser_run_id":run,"browser_session_id":run,"initial_url":initial,"started_at":100.0,"finished_at":102.0,"observed_event_count":n,"client_last_seq":seq}
  return {"id":"case","expected_action":expected,"expected_path":"/result/kayak","start_url":BASE},ev,final,audit
 def good():return case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"}])
 class VerifierAdversarialTests(unittest.TestCase):
@@ -28,6 +28,9 @@ class VerifierAdversarialTests(unittest.TestCase):
  def test_sequence_gap_fails(self):s,e,u,a=good();e[1]["seq"]=3;e[1]["event_id"]="run-1:3";a["client_last_seq"]=3;self.assertIn("EVENT_SEQUENCE_GAP",classify(s,e,u,audit=a)["failure_codes"])
  def test_duplicate_event_identifier_fails(self):s,e,u,a=good();e[1]["event_id"]=e[0]["event_id"];self.assertIn("MISSING_OR_DUPLICATE_EVENT_ID",classify(s,e,u,audit=a)["failure_codes"])
  def test_foreign_session_fails(self):s,e,u,a=good();e[0]["run_id"]="old";e[0]["session_id"]="old";self.assertIn("FOREIGN_SESSION_EVENT",classify(s,e,u,audit=a)["failure_codes"])
+ def test_foreign_browser_session_with_matching_run_nonce_fails(self):
+  s,e,u,a=good();e[0]["session_id"]="different-browser"
+  self.assertIn("FOREIGN_SESSION_EVENT",classify(s,e,u,audit=a)["failure_codes"])
  def test_event_outside_window_fails(self):s,e,u,a=good();e[0]["server_at"]=99;self.assertIn("EVENT_OUTSIDE_EXECUTION_WINDOW",classify(s,e,u,audit=a)["failure_codes"])
  def test_no_audit_never_passes(self):s,e,u,a=good();self.assertFalse(classify(s,e,u)["passed"])
  def test_missing_observation_never_counts_as_abstention(self):s,e,u,a=case([],expected="abstain",final=BASE);a.pop("observed_event_count");r=classify(s,e,u,audit=a);self.assertFalse(r["passed"]);self.assertFalse(r["correct_abstention"])
