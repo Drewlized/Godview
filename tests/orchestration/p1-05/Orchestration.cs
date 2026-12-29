@@ -63,7 +63,34 @@ object Call(object target, string method, params object?[] values)
     }
     else if (target.GetType().Name == "ConversationOrchestrator")
     {
-        if (method == "RestoreVerifiedCheckpoint" && values.Length >= 3 && values[2] is string freshEvidence)
+        if (method == "RestoreSnapshot" && values.Length >= 2 && values[1] is IDictionary<string, string> evidenceMap)
+        {
+            object snapshot = values[0]!;
+            string task = (string)Prop(snapshot, "TaskId")!;
+            object? journal = target.GetType().GetField("journal", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target);
+            Type claimType = T("OrchestrationEvidenceClaim");
+            var claimDictionary = (IDictionary)Activator.CreateInstance(
+                typeof(Dictionary<,>).MakeGenericType(typeof(string), claimType))!;
+            if (journal != null)
+            {
+                foreach (var pair in evidenceMap)
+                {
+                    object? saved = ((IEnumerable)Prop(snapshot, "Actions")!).Cast<object>()
+                        .FirstOrDefault(x => (string)Prop(x, "Id")! == pair.Key);
+                    if (saved == null) continue;
+                    string key = (string)Prop(saved, "IdempotencyKey")!;
+                    object? checkpoint = CallRaw(journal, "VerifiedCheckpoint", task, pair.Key, key);
+                    if (checkpoint == null) continue;
+                    values[1] = claimDictionary;
+                    claimDictionary.Add(pair.Key, MakeClaim(task, pair.Key,
+                        (string)Prop(checkpoint, "AttemptId")!, (long)Prop(checkpoint, "PlanVersion")!,
+                        key, (string)Prop(checkpoint, "SpecSha256")!, "verified-executed",
+                        "fresh-restore-readback", pair.Value));
+                }
+            }
+            values[1] = claimDictionary;
+        }
+        else if (method == "RestoreVerifiedCheckpoint" && values.Length >= 3 && values[2] is string freshEvidence)
         {
             string action = (string)values[0]!;
             string task = (string)Prop(target, "TaskId")!;
