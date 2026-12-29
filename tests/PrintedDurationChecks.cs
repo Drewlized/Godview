@@ -9,14 +9,14 @@ namespace DrewOrbit;
 internal static class PrintedDurationChecks
 {
     // Isolated contract, timestamps in explicitly identified monotonic tick domains.
-    internal sealed record Generation(long Stream,long Window,long ProcessLifetime,long Focus,long Movement,long Topology,long Revision){
-        internal bool Valid=>Stream>0 && Window>0 && ProcessLifetime>0 && Focus>0 && Movement>0 && Topology>0 && Revision>0;
+    internal sealed record Generation(long Stream,long Window,long ProcessLifetime,long Focus,long Movement,long Topology,long Revision,long VisualStream=1){
+        internal bool Valid=>Stream>0 && Window>0 && ProcessLifetime>0 && Focus>0 && Movement>0 && Topology>0 && Revision>0 && VisualStream>0;
     }
     internal sealed record ContextStamp(long Tick,long Completed,long Clock,long Frequency,Generation State,bool Complete);
-    internal sealed record ContextIntent(long Tick,long Clock,long Frequency,Generation State);
+    internal sealed record ContextIntent(long Tick,long Clock,long Frequency,Generation State,long Completed=115,bool Final=true,bool Complete=true,bool Discontinuous=false,bool Superseded=false);
     internal sealed record CurrentContext(long Clock,long Frequency,Generation State);
     internal static bool ContextFresh(ContextStamp f,ContextIntent i,CurrentContext current,long now,long frameAge,long utteranceAge,long skew,System.Threading.CancellationToken ct=default)=>
-        !ct.IsCancellationRequested && current.State.Valid && f.Complete &&
+        !ct.IsCancellationRequested && current.State.Valid && f.Complete && i.Final && i.Complete && !i.Discontinuous && !i.Superseded && i.Completed>=i.Tick && now>=i.Completed &&
         current.Clock>0 && current.Frequency>0 && f.Clock==current.Clock && i.Clock==current.Clock &&
         f.Frequency==current.Frequency && i.Frequency==current.Frequency &&
         f.Tick>=0 && i.Tick>=0 && f.Completed>=f.Tick && now>=f.Completed && now>=i.Tick &&
@@ -174,6 +174,31 @@ internal static class PrintedDurationChecks
         using(var cancelledContext=new System.Threading.CancellationTokenSource()){
             cancelledContext.Cancel();
             check(!Fresh(observation,intent,current,120,cancelledContext.Token),"Context cancelled dispatch");
+        }
+        check(!Fresh(observation,intent with {Final=false},current),"Context partial speech rejected");
+        check(!Fresh(observation,intent with {Complete=false},current),"Context incomplete speech rejected");
+        check(!Fresh(observation,intent with {Discontinuous=true},current),"Context discontinuous speech rejected");
+        check(!Fresh(observation,intent with {Superseded=true},current),"Context superseded speech rejected");
+        check(!Fresh(observation,intent with {Completed=121},current),"Context pending speech recognition rejected");
+        check(!Fresh(observation,intent,current with {State=generation with {VisualStream=2}}),"Context independent visual restart rejected");
+        // Deterministic simulated dispatch boundary, no native calls.
+        foreach(var changed in new[]{generation with {Focus=8},generation with {Movement=8},
+            generation with {Topology=8},generation with {Revision=8},generation with {ProcessLifetime=8},
+            generation with {VisualStream=2},generation with {Stream=2}}){
+            var authoritative=current;
+            var accepted=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resume=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int dispatches=0;
+            var dispatch=Task.Run(async ()=>{
+                accepted.SetResult(Fresh(observation,intent,System.Threading.Volatile.Read(ref authoritative)));
+                await resume.Task;
+                if(Fresh(observation,intent,System.Threading.Volatile.Read(ref authoritative)))dispatches++;
+            });
+            bool initiallyAccepted=await accepted.Task;
+            System.Threading.Volatile.Write(ref authoritative,current with {State=changed});
+            resume.SetResult(true);
+            await dispatch;
+            check(initiallyAccepted && dispatches==0,"Context concurrent invalidation before simulated dispatch");
         }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
