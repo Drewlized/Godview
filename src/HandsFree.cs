@@ -50,6 +50,7 @@ public partial class Popup
         else CodeHint.Text="Say “approve this step”";
     }
     void Park(bool value){
+        if(value)playbackPanel?.Stop();
         ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();
         EndTurn();ClearNumbers();standby=value;heard=earlyDone="";phrase++;DropDraft();predictions.Reset();
         InvalidateView(0);spokenPoint=null;ClearVideo();liveControls=null;

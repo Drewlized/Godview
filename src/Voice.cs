@@ -484,6 +484,32 @@ public sealed class Voice : IDisposable
     // Memory only. Do not retain audio, hypothesis, device names or speaker data.
     string? lastWhisper;
     internal string? LastWhisper=>Volatile.Read(ref lastWhisper);
+    internal bool PlayingReply=>audio.CurrentCount==0;
+    readonly object captionLock=new();
+    CancellationTokenSource? captionWork;
+    // Desktop captions never enter speech command verification or speaker enrollment.
+    // A microphone decode has priority over ambient transcription.
+    internal async Task<string?> CaptionOutput(float[] samples,CancellationToken token){
+        using var work=CancellationTokenSource.CreateLinkedTokenSource(token,shutdown.Token);
+        var ct=work.Token;
+        lock(captionLock){
+            if(!whisperGate.Wait(0))return null;
+            captionWork=work;
+        }
+        try{
+            ct.ThrowIfCancellationRequested();
+            var language=Language;
+            var model=WhisperModel=="default"?(language=="en"?"tiny.en":"large-v3-turbo"):WhisperModel;
+            var factory=ChosenWhisper(model,language);
+            ct.ThrowIfCancellationRequested();
+            int context=model=="large-v3-turbo"?1500:Math.Clamp(samples.Length/320+120,320,1500);
+            return await ReadWhisper(factory,samples,language,context,ct).ConfigureAwait(false);
+        }catch(OperationCanceledException)when(!token.IsCancellationRequested){return null;}
+        finally{
+            lock(captionLock){captionWork=null;whisperGate.Release();}
+        }
+    }
+
     async Task<string> VerifyWhisper(float[] data,CancellationToken ct,bool volume)
     {
         string lang=Language;
@@ -491,6 +517,7 @@ public sealed class Voice : IDisposable
         if(modelId=="default")modelId=lang=="en"?"tiny.en":"large-v3-turbo";
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
         ct=lifetime.Token;
+        lock(captionLock)captionWork?.CancelAsync();
         await whisperGate.WaitAsync(ct).ConfigureAwait(false);
         try{
             ct.ThrowIfCancellationRequested();

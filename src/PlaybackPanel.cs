@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace DrewOrbit;
+
+public partial class Popup
+{
+    PlaybackPanel? playbackPanel;
+    void OpenPlayback(object sender,RoutedEventArgs args){
+        if(playbackPanel!=null){playbackPanel.Activate();return;}
+        CloseOptions();
+        if(Options.IsVisible)return;
+        var panel=new PlaybackPanel(voice,brain,()=>!standby && mode!=4 && IsVisible);
+        panel.Owner=this;
+        playbackPanel=panel;
+        panel.Closed+=(_,_)=>playbackPanel=null;
+        panel.Show();
+    }
+}
+
+internal sealed class PlaybackPanel : Window
+{
+    readonly Queue<(long At,string Text)> recent=new();
+    readonly TextBlock state=new(){Text="Off",TextWrapping=TextWrapping.Wrap,Foreground=Brushes.PaleTurquoise};
+    readonly TextBlock captions=new(){TextWrapping=TextWrapping.Wrap,FontSize=16};
+    readonly TextBlock answer=new(){TextWrapping=TextWrapping.Wrap,Foreground=Brushes.PaleTurquoise};
+    readonly Button toggle=new(){Content="Start listening",Padding=new Thickness(14,7,14,7)};
+    readonly Button ask=new(){Content="Ask locally",IsEnabled=false,Padding=new Thickness(12,6,12,6)};
+    readonly TextBox question=new(){MaxLength=500,VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(7),Margin=new Thickness(0,0,8,0)};
+    readonly DispatcherTimer clock=new(){Interval=TimeSpan.FromMilliseconds(500)};
+    readonly ScrollViewer feed=new(){VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+    readonly Voice voice;
+    readonly Brain brain;
+    readonly Func<bool> allowed;
+    CancellationTokenSource? listening;
+    CancellationTokenSource? inquiry;
+
+    public PlaybackPanel(Voice voice,Brain brain,Func<bool> allowed){
+        this.voice=voice;this.brain=brain;this.allowed=allowed;
+        Title="Godview · Computer audio";
+        Width=510;Height=470;MinHeight=370;MinWidth=420;
+        WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Background=new SolidColorBrush(Color.FromRgb(11,20,32));
+        Foreground=Brushes.WhiteSmoke;FontSize=14;
+        var body=new DockPanel{Margin=new Thickness(18)};
+        Content=body;
+        void Add(UIElement element,Dock side){DockPanel.SetDock(element,side);body.Children.Add(element);}
+        var header=new DockPanel();
+        DockPanel.SetDock(toggle,Dock.Right);header.Children.Add(toggle);
+        header.Children.Add(new TextBlock{Text="Computer audio",FontSize=21,VerticalAlignment=VerticalAlignment.Center});
+        Add(header,Dock.Top);
+        Add(new TextBlock{Text="Includes all apps and calls on the default output. Captions use local speech recognition and show the last 45 seconds. Stop to clear this panel.",TextWrapping=TextWrapping.Wrap,Foreground=Brushes.LightSteelBlue,Margin=new Thickness(0,10,0,8)},Dock.Top);
+        Add(state,Dock.Top);
+        var row=new DockPanel{Margin=new Thickness(0,10,0,0)};
+        DockPanel.SetDock(ask,Dock.Right);row.Children.Add(ask);row.Children.Add(question);
+        System.Windows.Automation.AutomationProperties.SetName(question,"Question about recent computer audio. Leave blank to summarize.");
+        Add(row,Dock.Bottom);
+        Add(new TextBlock{Text="Ask about recent speech or leave blank for a summary",FontSize=12,Foreground=Brushes.LightSteelBlue},Dock.Bottom);
+        Add(new ScrollViewer{Content=answer,MaxHeight=100,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,4,0,10)},Dock.Bottom);
+        feed.Content=captions;feed.Margin=new Thickness(0,10,0,6);body.Children.Add(feed);
+        toggle.Click+=(_,_)=>{if(listening==null)Start();else Stop();};
+        ask.Click+=(_,_)=>Ask();
+        question.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){e.Handled=true;Ask();}};
+        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){e.Handled=true;Close();}};
+        StateChanged+=(_,_)=>{if(WindowState==WindowState.Minimized)Stop();};
+        IsVisibleChanged+=(_,_)=>{if(!IsVisible)Stop();};
+        Closed+=(_,_)=>Stop();
+        clock.Tick+=(_,_)=>{if(!allowed())Stop();else Refresh();};
+    }
+
+    void Refresh(){
+        while(recent.Count>0 && Environment.TickCount64-recent.Peek().At>45000)recent.Dequeue();
+        var text=string.Join("\n",recent.Select(x=>x.Text));
+        if(text!=captions.Text){captions.Text=text;feed.ScrollToEnd();}
+        ask.IsEnabled=listening!=null && recent.Count>0 && inquiry==null && brain.Online==null;
+        ask.ToolTip=brain.Online!=null?"Select a local model to ask about playback.":"Only the visible transcript is used.";
+    }
+
+    public void Stop(string message="Off"){
+        var active=listening;
+        listening=null;
+        active?.Cancel();
+        inquiry?.Cancel();inquiry=null;
+        clock.Stop();recent.Clear();
+        captions.Text=answer.Text=question.Text="";
+        ask.IsEnabled=false;
+        toggle.Content="Start listening";
+        state.Text=message;
+        Title="Godview · Computer audio";
+    }
+
+    async void Start(){
+        if(!allowed()){state.Text="Leave standby or finish the current review first.";return;}
+        var model=voice.WhisperModel=="default"?(voice.Language=="en"?"tiny.en":"large-v3-turbo"):voice.WhisperModel;
+        if(!ModelInstaller.WhisperPresent(model)){
+            state.Text="Install "+model+" in speech settings first.";return;
+        }
+        using var session=new CancellationTokenSource();
+        listening=session;
+        toggle.Content="Stop and clear";state.Text="Starting local captions…";
+        Title="● Listening · Computer audio";
+        clock.Start();
+        try{
+            void Publish(long at,string status,string words){
+                if(session.IsCancellationRequested)return;
+                _=Dispatcher.InvokeAsync(()=>{
+                    if(listening!=session)return;
+                    state.Text=status;
+                    if(words.Length>0)recent.Enqueue((at,words[..Math.Min(800,words.Length)]));
+                    Refresh();
+                });
+            }
+            await Task.Run(()=>new PlaybackListener(voice).Listen(Publish,session.Token),session.Token);
+        }catch(OperationCanceledException)when(session.IsCancellationRequested){}
+        catch(Exception){
+            if(listening==session)Stop("Stopped. Check the default audio output and local speech model, then restart.");
+        }finally{if(listening==session)Stop();}
+    }
+
+    async void Ask(){
+        Refresh();
+        if(!ask.IsEnabled || listening==null)return;
+        using var work=CancellationTokenSource.CreateLinkedTokenSource(listening.Token);
+        inquiry=work;ask.IsEnabled=false;
+        answer.Text="Reading recent captions locally…";
+        var prompt=question.Text.Trim();
+        try{
+            var result=await brain.ExplainPlayback(prompt.Length==0?"Summarize the recent speech.":prompt,captions.Text,
+                text=>{if(inquiry==work)answer.Text=text;},work.Token);
+            if(inquiry==work)answer.Text=result;
+        }catch(Exception){if(inquiry==work)answer.Text="Local explanation unavailable. Check your local model.";}
+        finally{if(inquiry==work){inquiry=null;Refresh();}}
+    }
+}

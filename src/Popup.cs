@@ -357,8 +357,9 @@ public partial class Popup : Window
         b.Foreground=Brush(selected?"#83F6FF":"#A4B8CD");
     }
     void Cancel(object? s,RoutedEventArgs e){StopSession();Home();}
-    void StopSession()
+    void StopSession(bool keepPlayback=false)
     {
+        if(!keepPlayback)playbackPanel?.Stop();
         pendingChoice=null;
         lastSpoken=null;
         EndLive();

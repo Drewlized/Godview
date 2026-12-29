@@ -324,7 +324,7 @@ public partial class Popup
         if(Live)return;
         _=Prepare();
         int selection=attach;
-        StopSession();Attach(selection);
+        StopSession(keepPlayback:true);Attach(selection);
         using var mic=new CancellationTokenSource();
         live=mic;
         var token=mic.Token;
