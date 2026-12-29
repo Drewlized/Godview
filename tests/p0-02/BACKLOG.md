@@ -1,0 +1,37 @@
+# P0-02 engineering backlog
+
+Owner: Worker 02. Existing reservation and PR #4. No changes to Streaming.cs or shared dependencies without coordinator approval.
+
+| ID | Priority | Item | Evidence / acceptance |
+|---|---|---|---|
+| A01 | P0 | Pause/unmute accuracy | Tiny.en synthetic exact 1/8 and 0/8; compare Parakeet and final route on identical clips; expand human corpus |
+| A02 | P0 | Noisy word insertion | Tiny.en noisy WER 180.2%; report excess words and repeated phrases; no unsafe truncation |
+| A03 | P0 | Conflicting close verification | Candidate 7b248e2/4822a14; abstain on unrelated controls; verify CI and corpus |
+| A04 | P0 | Negation and silence | CI #25 passed; expand contractions, corrections, noise-only and interrupted turns |
+| A05 | P0 | Endpoint recovery | Late reindex and malformed packets tested; physical unplug/replug and same-ID recovery outstanding |
+| A06 | P1 | Native format negotiation | Current WinMM fixed 16k mono; test 44.1/48/96k, PCM/float, mono/stereo/multichannel, virtual endpoints |
+| A07 | P1 | Model switching memory | Bounded cache CI passed; measure native working set, cold reload, failure recovery |
+| A08 | P1 | CPU and latency | Repeat baseline/candidate, thread sweep, cold/warm p50/p95, real-time factor |
+| A09 | P1 | Streaming partial recognition | P0-04 coordination; revision/turn IDs, cancellation epoch, final-only action dispatch |
+| A10 | P1 | Long-running stability | Repeated capture, cancellation, endpoint changes, model switches; handles and memory trend |
+| A11 | P1 | Multilingual and accents | Human corpus with consent; per-language WER and control safety |
+| A12 | P2 | GPU acceleration | Evaluate ONNX Runtime providers and whisper.cpp backends, license and deployment cost |
+| A13 | P1 | Accessibility | Device selection keyboard/screen-reader checks, meaningful recovery messages |
+| A14 | P1 | Privacy | No retained audio; inspect diagnostics for transcript leakage; synthetic CI only |
+
+## Research and scope proposals
+
+- Windows Core Audio: https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/low-latency-audio
+- WASAPI packet flags: https://learn.microsoft.com/en-us/windows/win32/api/audioclient/ne-audioclient-_audclnt_bufferflags
+- Sherpa-ONNX: https://github.com/k2-fsa/sherpa-onnx
+- NVIDIA NeMo: https://github.com/NVIDIA/NeMo
+- ONNX Runtime threading: https://onnxruntime.ai/docs/performance/tune-performance/threading.html
+- Whisper native inference: https://github.com/ggml-org/whisper.cpp
+- Silero VAD: https://github.com/snakers4/silero-vad
+- OpenAI Skydive: public architecture reference only; do not assume access to proprietary implementation.
+
+Request coordinator approval for shared project dependency changes (src/DrewOrbit.csproj) needed for WASAPI prototype; P0-04 owns Streaming.cs and must implement any partial-transcript transport or action gating changes. P0-02 can prototype isolated recognition tests in tests/p0-02 without changing shared files.
+
+## Verification checkpoint
+
+CI #28 Windows job passed; independent Parakeet and Whisper jobs running at inspection. Latest safety candidate requires fresh CI. No physical validation or production performance improvement claimed.
