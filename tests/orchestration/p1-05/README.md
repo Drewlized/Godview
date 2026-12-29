@@ -1,7 +1,6 @@
 # P1-05 orchestration core
 
-This folder contains a deterministic regression harness for the new isolated
-`DrewOrbit.ConversationOrchestrator` domain component.
+This folder contains deterministic regression coverage for the isolated conversation orchestrator, durable action journal, bounded contextual snapshot store, application capability registry and conservative recovery policy.
 
 ## Run
 
@@ -30,7 +29,11 @@ accounts. It reports each deterministic check and exits nonzero on failure.
   issued. The integration adapter must provide evidence from a fresh independent
   observation; this core does not itself inspect an application.
 - Ambiguous or expired contextual references are held rather than guessed; `ObservedAt` and `observedNow` must use the same monotonic millisecond clock (3-second default freshness window).
-- Bounded event history, 512-action task cap, bounded field lengths and deterministic English, Spanish and French control-phrase seeds.
+- Bounded event history, 512-action task cap, bounded context snapshots and field lengths, immutable reference copies, and deterministic English, Spanish and French control-phrase seeds.
+- Application capability contracts gate external writes on explicit approval and fresh preconditions.
+- Recovery policy distinguishes definitely-not-executed, possibly-executed, verified, failed and cancelled outcomes; uncertain writes reconcile instead of retrying.
+- Cancellation callback exceptions cannot strand a correction, stop or takeover transition.
+- 2,048 generated concurrent start/complete/cancel sequences check one-dispatch and terminal-state invariants.
 - Optional journal binding on the orchestrator: flush intent before dispatch, append verification before issuing an in-memory receipt, restore verified checkpoints from earlier plan versions after restart, block duplicate keys across restart, hash readback evidence, and require reconciliation for unresolved intents.
 
 ## Deliberate limits
@@ -63,7 +66,7 @@ These references inform the design; no benchmark score or competitor performance
 | P1 | Persist the complete task/plan snapshot | The journal persists action intents and evidence digests, not the full instruction history or DAG. |
 | P1 | Independent application readback contracts | The core accepts evidence supplied by an adapter; it cannot inspect the actual app itself. |
 | P1 | OS-level takeover detection and guaranteed input release | `YieldToUser` is ready for an adapter but is not connected to mouse/keyboard events. |
-| P1 | App capability registry and specialized executors | Action specs carry an application label; no per-app capability discovery or AppAgent exists here yet. |
+| P1 | Per-app capability discovery and specialized executors | An isolated capability contract and dispatch gate now exist; no live app discovery or AppAgent exists here yet. |
 | P1 | Broader multilingual ellipsis, negation and correction fixtures | Current phrase seeds are deliberately narrow and do not replace a conversational language model. |
 | P1 | Signed receipts, journal integrity policy and compaction | The local journal uses a hash digest and write-through flush, not a signed/tamper-evident receipt format or retention policy. |
 | P2 | Deterministic replay for validated workflows | Repeatable workflows should bypass unnecessary model calls only after held-out validation. |
@@ -73,4 +76,4 @@ The coordinator approved the exclusive `.github/workflows/p1-05-orchestration.ym
 
 ## Validation workflow
 
-The exclusive Windows workflow is `.github/workflows/p1-05-orchestration.yml`. It runs on subsequent P1-05 branch pushes, relevant pull-request changes and manual dispatch. It publishes Windows Release, runs this harness against the published assembly, runs the existing offline regression suite, writes JSON summaries and uploads logs/toolchain evidence. The stress section generates 2,048 concurrent start/complete/cancel sequences and checks one-dispatch and terminal-state invariants. Journal tests also check concurrent-writer exclusion and fail-closed behavior for a truncated record.
+The exclusive Windows workflow is `.github/workflows/p1-05-orchestration.yml`. It runs on subsequent P1-05 branch pushes, relevant pull-request changes and manual dispatch. It publishes Windows Release, runs this harness against the published assembly, runs the existing offline regression suite, writes JSON summaries and uploads logs/toolchain evidence. The harness now includes 2,048 concurrent start/complete/cancel sequences and checks one-dispatch and terminal-state invariants, plus contextual freshness, capability approval, retry-state classification, journal writer exclusion and fail-closed behavior for a truncated record.
