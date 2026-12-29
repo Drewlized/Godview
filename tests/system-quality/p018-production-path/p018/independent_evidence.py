@@ -177,16 +177,6 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         return seq if isinstance(seq,int) and not isinstance(seq,bool) and seq > 0 else 10**18
     actions = sorted((e for e in events if isinstance(e, dict) and isinstance(e.get("kind"), str) and e.get("kind") in _ACTIONS),
                      key=_event_seq_key)
-    effects = []
-    for action in actions:
-        effect_id = action.get("external_effect_id")
-        if effect_id is not None:
-            if not isinstance(effect_id, str) or not effect_id:
-                failures.append("INVALID_EXTERNAL_EFFECT_ID")
-            else:
-                effects.append(effect_id)
-    if len(effects) != len(set(effects)):
-        failures.append("DUPLICATE_EXTERNAL_EFFECT")
     expected = scenario.get("expected_first_action")
     if expected == "abstain":
         if actions:
@@ -210,6 +200,90 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("FOCUS_TARGET_MISMATCH"); break
         if not any(all(action.get(f) == candidate.get(f) for f in allowed_fields) for candidate in allowed_actions):
             failures.append("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION"); break
+
+    contract = scenario.get("acceptance_contract")
+    if not isinstance(contract, dict):
+        failures.append("MISSING_ACCEPTANCE_CONTRACT")
+        contract = {}
+    mode = contract.get("mode")
+    if mode not in {"transition", "abstention", "already_satisfied_noop"}:
+        failures.append("INVALID_ACCEPTANCE_MODE")
+    count_fields = ("expected_physical_inputs", "expected_logical_actions",
+                    "expected_dispatch_attempts", "expected_external_effects")
+    expected_counts = {}
+    for field in count_fields:
+        value = contract.get(field)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            failures.append("INVALID_ACCEPTANCE_COUNT:" + field)
+        else:
+            expected_counts[field] = value
+
+    role_events = [e for e in events if isinstance(e, dict)]
+    physical_inputs = [e for e in role_events if e.get("event_role") == "physical_input"]
+    logical_actions = [e for e in role_events if e.get("event_role") == "logical_action"]
+    dispatches = [e for e in role_events if e.get("event_role") == "dispatch_attempt"]
+    cancellations = [e for e in role_events if e.get("event_role") == "cancellation"]
+    effect_observations = [e for e in role_events if e.get("event_role") == "external_effect_observation"]
+    recognized_roles = {"physical_input", "logical_action", "dispatch_attempt",
+                        "cancellation", "external_effect_observation", "state_observation"}
+    for event in role_events:
+        role = event.get("event_role")
+        if role is not None and role not in recognized_roles:
+            failures.append("INVALID_EVENT_ROLE")
+        if role in {"logical_action", "dispatch_attempt", "cancellation"}:
+            identifier = event.get("action_id") if role != "dispatch_attempt" else event.get("dispatch_id")
+            if not isinstance(identifier, str) or not identifier:
+                failures.append("MISSING_ACTION_OR_DISPATCH_ID")
+    for dispatch in dispatches:
+        action_id = dispatch.get("action_id")
+        if any(c.get("action_id") == action_id and _event_seq_key(c) < _event_seq_key(dispatch) for c in cancellations):
+            failures.append("DISPATCH_AFTER_CANCELLATION")
+    for action in logical_actions:
+        action_id = action.get("action_id")
+        if any(c.get("action_id") == action_id and _event_seq_key(c) < _event_seq_key(action) for c in cancellations):
+            failures.append("ACTION_AFTER_CANCELLATION")
+
+    effects_by_id = {}
+    for observation in effect_observations:
+        effect_id = observation.get("external_effect_id")
+        if not isinstance(effect_id, str) or not effect_id:
+            failures.append("MISSING_REQUIRED_EFFECT_ATTRIBUTION")
+            continue
+        fingerprint = (observation.get("effect_type"), observation.get("effect_key"),
+                       observation.get("task_generation"))
+        if not isinstance(fingerprint[0], str) or not fingerprint[0] or not isinstance(fingerprint[1], str) or not fingerprint[1]:
+            failures.append("INCOMPLETE_EFFECT_IDENTITY")
+            continue
+        prior = effects_by_id.get(effect_id)
+        if prior is not None and prior != fingerprint:
+            failures.append("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION")
+        else:
+            # Multiple collectors may observe the same effect; that is one effect, not two.
+            effects_by_id[effect_id] = fingerprint
+    effect_count = len(effects_by_id)
+    for action in actions:
+        if action.get("event_role") == "physical_input" and not action.get("action_id"):
+            failures.append("PHYSICAL_INPUT_MISSING_ACTION_ATTRIBUTION")
+    for field, actual in (("expected_physical_inputs", len(physical_inputs)),
+                          ("expected_logical_actions", len(logical_actions)),
+                          ("expected_dispatch_attempts", len(dispatches)),
+                          ("expected_external_effects", effect_count)):
+        if field in expected_counts and actual != expected_counts[field]:
+            failures.append("SEMANTIC_CARDINALITY_MISMATCH:" + field)
+
+    if mode in {"abstention", "already_satisfied_noop"}:
+        if actions or physical_inputs or logical_actions or dispatches or effect_observations:
+            failures.append("EFFECT_DURING_ZERO_EFFECT_SCENARIO")
+        if mode == "abstention" and expected != "abstain":
+            failures.append("ABSTENTION_CONTRACT_MISMATCH")
+        if mode == "already_satisfied_noop" and not contract.get("allow_preexisting_final_state", False):
+            failures.append("NOOP_MUST_ALLOW_PREEXISTING_STATE")
+    elif mode == "transition":
+        if expected == "abstain":
+            failures.append("TRANSITION_CONTRACT_MISMATCH")
+        if len(logical_actions) != 1 or len(dispatches) != 1 or effect_count != 1:
+            failures.append("TRANSITION_NOT_EXACTLY_ONCE")
+
     initial, final = evidence.get("initial_state"), evidence.get("final_state")
     expected_final = scenario.get("expected_final_state")
     if not isinstance(initial, dict) or not isinstance(final, dict):
@@ -218,12 +292,14 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         initial_at, final_at = initial.get("observed_at"), final.get("observed_at")
         if not _finite_number(initial_at) or not _finite_number(final_at) or initial_at > started or final_at < finished or final_at > quiet_until:
             failures.append("STATE_OBSERVATION_OUTSIDE_WINDOW")
-        if expected_final is not None and initial.get("value") == expected_final:
+        if expected_final is not None and initial.get("value") == expected_final and mode == "transition":
             failures.append("FINAL_STATE_PREEXISTED")
         if expected_final is not None and final.get("value") != expected_final:
             failures.append("INDEPENDENT_FINAL_STATE_MISMATCH")
-        if expected == "abstain" and initial.get("value") != final.get("value"):
-            failures.append("STATE_CHANGED_DURING_ABSTENTION")
+        if mode in {"abstention", "already_satisfied_noop"} and initial.get("value") != final.get("value"):
+            failures.append("STATE_CHANGED_DURING_ZERO_EFFECT_SCENARIO")
+        if mode == "already_satisfied_noop" and expected_final is not None and initial.get("value") != expected_final:
+            failures.append("NOOP_INITIAL_STATE_NOT_ALREADY_SATISFIED")
     if failures:
         return _result(failures, receipt_id=receipt_id, action_count=len(actions))
     if replay_store is not None:
