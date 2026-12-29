@@ -27,6 +27,7 @@ public sealed class AudioSetup : Window
     static readonly string SettingsFile=Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DrewOrbit","audio.json");
     static readonly object SettingsWriteGate=new();
+    internal static double LastSettingsWriteMs {get;private set;}
 
     [DllImport("winmm.dll")] static extern int waveOutGetNumDevs();
     [DllImport("winmm.dll")] static extern int waveInGetNumDevs();
@@ -545,6 +546,7 @@ public sealed class AudioSetup : Window
             var timer=System.Diagnostics.Stopwatch.StartNew();
             AtomicWriteSettings(settings);
             timer.Stop();
+            LastSettingsWriteMs=timer.Elapsed.TotalMilliseconds;
             settingsLoadFailed=false;settingsLoadError=null;settingsChanged=false;
             Apply(voice,settings);Close();
             System.Diagnostics.Debug.WriteLine("Godview audio settings durable-temp flush + atomic replace: "+timer.Elapsed.TotalMilliseconds.ToString("F2")+" ms");
