@@ -28,5 +28,16 @@ def main():
         for i,stage_result in enumerate(row["stage_results"]):
             expected_upstream="" if i==0 else row["stage_results"][i-1]["metrics"]["artifact_ref"]
             assert stage_result["metrics"]["seen_upstream"]==expected_upstream
-    print("PASS sequential pipeline latency and concurrent 8-stage contention harness smoke")
+        bounded={**config,"execution_mode":"bounded_concurrent","max_concurrency":3}
+        bounded_out=Path(d)/"bounded.json";b=asyncio.run(run_benchmark(bounded,bounded_out,smoke=True))
+        bounded_row=b["results"]["baseline"][0]
+        assert bounded_row["concurrency_peak"]<=3 and bounded_row["queue_depth_peak"]>=len(REQUIRED_STAGES)-3
+        adaptive={**config,"execution_mode":"adaptive_scheduling","max_concurrency":3,"initial_concurrency":1,
+          "adaptive_interval_seconds":0.005,"adaptive_cpu_low_pct":100,"adaptive_cpu_high_pct":100,
+          "adaptive_memory_low_pct":100,"adaptive_memory_high_pct":100}
+        adaptive_out=Path(d)/"adaptive.json";a=asyncio.run(run_benchmark(adaptive,adaptive_out,smoke=True))
+        adaptive_row=a["results"]["baseline"][0]
+        assert adaptive_row["concurrency_peak"]<=3 and adaptive_row["adaptive_limit_history"]
+        assert len(adaptive_row["stage_results"])==len(REQUIRED_STAGES)
+    print("PASS sequential, bounded-concurrent, adaptive and full-contention 12-stage harness smoke")
 if __name__=="__main__":main()
