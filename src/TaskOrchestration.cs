@@ -423,15 +423,17 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             if (snapshot == null || freshEvidence == null || Status != OrchestrationTaskStatus.Active ||
-                running.Count != 0 || snapshot.SchemaVersion != 1 || snapshot.TaskId != TaskId ||
+                running.Count != 0 || receipts.Count != 0 || snapshot.SchemaVersion != 1 || snapshot.TaskId != TaskId ||
                 snapshot.PlanVersion != PlanVersion || snapshot.InstructionSha256 != Digest(Instruction) ||
                 snapshot.Actions == null || snapshot.Actions.Length != actions.Count ||
-                snapshot.SavedAtUtcMilliseconds < 1)
+                snapshot.SavedAtUtcMilliseconds < 1 ||
+                snapshot.Status is not ("Active" or "Paused" or "Cancelled" or "Completed" or "Failed"))
                 return false;
 
             var snapshotById = new Dictionary<string, OrchestrationSnapshotAction>(StringComparer.Ordinal);
             foreach (var item in snapshot.Actions)
-                if (item == null || !snapshotById.TryAdd(item.Id, item)) return false;
+                if (item == null || string.IsNullOrWhiteSpace(item.Id) ||
+                    item.DependsOn == null || !snapshotById.TryAdd(item.Id, item)) return false;
 
             foreach (var spec in actions.Values)
             {
@@ -463,6 +465,17 @@ internal sealed class ConversationOrchestrator
                 }
             }
 
+            foreach (var saved in snapshot.Actions)
+            {
+                if (!Enum.TryParse<OrchestrationActionStatus>(saved.State, out var state)) return false;
+                if (state == OrchestrationActionStatus.Succeeded &&
+                    saved.DependsOn.Any(dependency => !snapshotById.TryGetValue(dependency, out var prior) || prior.State != "Succeeded"))
+                    return false;
+            }
+            if (snapshot.Status == "Completed" &&
+                snapshot.Actions.Any(saved => saved.IsCurrent && saved.State != "Succeeded"))
+                return false;
+
             bool needsReconciliation = false;
             foreach (var saved in snapshot.Actions)
             {
@@ -490,9 +503,6 @@ internal sealed class ConversationOrchestrator
                     statuses[saved.Id] = OrchestrationActionStatus.Pending;
             }
 
-            if (snapshot.Status == "Completed" &&
-                currentPlan.Any(id => statuses[id] != OrchestrationActionStatus.Succeeded))
-                return false;
             Status = needsReconciliation ? OrchestrationTaskStatus.Paused :
                 Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
             RefreshReady();
