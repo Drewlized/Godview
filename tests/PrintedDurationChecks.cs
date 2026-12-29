@@ -1352,8 +1352,111 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
             catch(Exception e) when(outer!=null){outer.Data["D3D11_CHANGE_LOG"]=e;}
         }
     }
+
+    // Pure replay of DXGI move/dirty metadata. Always use a separately authorized complete current
+    // frame as the oracle; metadata is a hint, not a privacy or recognition authorization boundary.
+    internal sealed record ReplayMove(Rectangle Destination,Point Source);
+    internal static (bool UsedMetadata,long RegionBytes) ReconstructReplay(byte[] previous,byte[] current,byte[] destination,
+        int width,int height,ReplayMove[] moves,Rectangle[] dirty,bool sameSession,bool complete,int accumulatedFrames){
+        if(width<=0 || height<=0 || width>4096 || height>4096)throw new ArgumentException("Replay geometry");
+        int stride=checked(width*4),bytes=checked(stride*height);
+        if(previous.Length!=bytes || current.Length!=bytes || destination.Length!=bytes ||
+            ReferenceEquals(previous,destination) || ReferenceEquals(current,destination))throw new ArgumentException("Replay ownership");
+        bool Valid(Rectangle r)=>r.X>=0 && r.Y>=0 && r.Width>0 && r.Height>0 &&
+            (long)r.X+r.Width<=width && (long)r.Y+r.Height<=height;
+        bool usable=sameSession && complete && accumulatedFrames==1 && moves.Length<=256 && dirty.Length<=256;
+        long regionBytes=0;
+        if(usable){
+            for(int i=0;i<moves.Length && usable;i++){
+                var m=moves[i];var dst=m.Destination;
+                usable=Valid(dst) && Valid(new Rectangle(m.Source.X,m.Source.Y,dst.Width,dst.Height));
+                // Conflicting destinations do not have an established ordering in this replay contract.
+                for(int j=0;j<i && usable;j++)if(dst.IntersectsWith(moves[j].Destination))usable=false;
+            }
+            foreach(var r in dirty)if(!Valid(r))usable=false;
+        }
+        if(usable){
+            Buffer.BlockCopy(previous,0,destination,0,bytes);
+            // All reads come from immutable previous frame, including overlapping source/destination.
+            // Apply moves before dirty rectangles, which override them using complete current data.
+            foreach(var m in moves){
+                var r=m.Destination;
+                for(int y=0;y<r.Height;y++)Buffer.BlockCopy(previous,(m.Source.Y+y)*stride+m.Source.X*4,
+                    destination,(r.Y+y)*stride+r.X*4,r.Width*4);
+                regionBytes=checked(regionBytes+(long)r.Width*r.Height*4);
+            }
+            foreach(var r in dirty){
+                for(int y=0;y<r.Height;y++){int offset=(r.Y+y)*stride+r.X*4;Buffer.BlockCopy(current,offset,destination,offset,r.Width*4);}
+                regionBytes=checked(regionBytes+(long)r.Width*r.Height*4);
+            }
+            if(destination.AsSpan().SequenceEqual(current))return(true,regionBytes);
+        }
+        // Incomplete/invalid/gapped metadata or an unexpected pixel: complete fallback, never skip work.
+        Buffer.BlockCopy(current,0,destination,0,bytes);
+        return(false,regionBytes);
+    }
+    internal static void MetadataReplayBenchmark(Action<bool,string> check,Action<string> log){
+        var budget=new FrameBudget(192L*1024*1024,0);
+        var held=new System.Collections.Generic.List<IDisposable>();
+        try{
+            foreach(var dims in new[]{(1920,1080),(2560,1440),(3840,2160),(321,197)}){
+                int width=dims.Item1,height=dims.Item2,bytes=checked(width*height*4);
+                held.Add(budget.Reserve(checked(3L*bytes+65536),0)??throw new InvalidOperationException("Metadata fixture admission"));
+                var previous=new byte[bytes];var current=new byte[bytes];var reconstructed=new byte[bytes];
+                new Random(709).NextBytes(previous);
+                int shift=7;
+                var scrolling=new ReplayMove(new Rectangle(0,0,width,height-shift),new Point(0,shift));
+                var bottom=new Rectangle(0,height-shift,width,shift);
+                var tiny=new Rectangle(width-1,height-1,1,1);
+                var overlay=new Rectangle(width/4,height/3,Math.Min(11,width/2),Math.Min(7,height/2));
+                foreach(string scene in new[]{"static","tiny","scroll","mixed","video","missing","incomplete","gap","topology","overlap","invalid"}){
+                    Buffer.BlockCopy(previous,0,current,0,bytes);
+                    ReplayMove[] moves=[];Rectangle[] dirty=[];bool same=true,complete=true;int accumulated=1;
+                    // Construct oracle independently pixel by pixel for moved areas; not via replay algorithm.
+                    if(scene=="scroll" || scene=="mixed" || scene=="missing" || scene=="gap" || scene=="topology" || scene=="overlap"){
+                        for(int y=0;y<height-shift;y++)for(int x=0;x<width;x++){
+                            int src=((y+shift)*width+x)*4,dst=(y*width+x)*4;
+                            for(int ch=0;ch<4;ch++)current[dst+ch]=previous[src+ch];
+                        }
+                        for(int y=height-shift;y<height;y++)for(int x=0;x<width;x++)current[(y*width+x)*4+1]^=0x55;
+                        moves=[scrolling];dirty=[bottom];
+                    }
+                    if(scene=="tiny" || scene=="mixed" || scene=="missing"){
+                        // One alpha-only edge pixel plus a small colored overlay.
+                        current[(height*width-1)*4+3]^=1;
+                        for(int y=overlay.Y;y<overlay.Bottom;y++)for(int x=overlay.X;x<overlay.Right;x++)current[(y*width+x)*4+2]^=1;
+                        if(scene=="tiny")dirty=[tiny,overlay];
+                        else if(scene=="mixed")dirty=[bottom,overlay];
+                    }
+                    if(scene=="video"){for(int i=0;i<current.Length;i+=4)current[i]^=1;dirty=[new Rectangle(0,0,width,height)];}
+                    if(scene=="incomplete")complete=false;
+                    if(scene=="gap")accumulated=2;
+                    if(scene=="topology")same=false;
+                    if(scene=="overlap")moves=[scrolling,new ReplayMove(new Rectangle(0,0,1,1),new Point(1,1))];
+                    if(scene=="invalid")dirty=[new Rectangle(int.MaxValue,0,2,1)];
+                    bool expected=scene is "static" or "tiny" or "scroll" or "mixed" or "video";
+                    var cpu=new System.Collections.Generic.List<double>();var meta=new System.Collections.Generic.List<double>();
+                    long region=0;
+                    void Full(){var t=System.Diagnostics.Stopwatch.StartNew();Buffer.BlockCopy(current,0,reconstructed,0,bytes);cpu.Add(t.Elapsed.TotalMilliseconds);}
+                    void Metadata(){
+                        var t=System.Diagnostics.Stopwatch.StartNew();
+                        var result=ReconstructReplay(previous,current,reconstructed,width,height,moves,dirty,same,complete,accumulated);
+                        meta.Add(t.Elapsed.TotalMilliseconds);region=result.RegionBytes;
+                        if(result.UsedMetadata!=expected || !current.AsSpan().SequenceEqual(reconstructed))
+                            throw new InvalidOperationException("Metadata reconstruction mismatch "+scene);
+                    }
+                    for(int trial=0;trial<8;trial++){if((trial&1)==0){Full();Metadata();}else{Metadata();Full();}}
+                    check(true,"Metadata replay exact "+width+" "+scene);
+                    cpu.Sort();meta.Sort();
+                    log($"METADATA_REPLAY width={width} height={height} scene={scene} metadata_accepted={expected} n=8 full_p50_ms={cpu[3]:F4} full_max_ms={cpu[7]:F4} hybrid_p50_ms={meta[3]:F4} hybrid_max_ms={meta[7]:F4} frame_bytes={bytes} region_bytes={region} includes_full_oracle=true");
+                }
+            }
+        }finally{foreach(var lease in held)lease.Dispose();}
+        check(budget.Used==(0L,0L),"Metadata replay logical admission retired");
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
+        MetadataReplayBenchmark(check,log);
         var cache=new Desktop.DurationOcrCache();
         using(var crop=new Bitmap(64,32)){
             int calls=0;
