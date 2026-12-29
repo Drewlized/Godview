@@ -57,6 +57,11 @@ internal sealed class OrchestrationJournal : IDisposable
     string lastHash = ZeroHash;
     bool disposed;
 
+    internal double LastSerializationMilliseconds { get; private set; }
+    internal double LastAppendMilliseconds { get; private set; }
+    internal double LastDurableFlushMilliseconds { get; private set; }
+    internal long LastSerializedRecordBytes { get; private set; }
+
     internal OrchestrationJournal(string path, IOrchestrationEvidenceVerifier evidenceVerifier,
         Action<string>? faultInjector = null)
     {
@@ -566,7 +571,10 @@ internal sealed class OrchestrationJournal : IDisposable
 
     void WriteEntry(OrchestrationJournalEntry entry)
     {
+        double serializationMilliseconds = 0, appendMilliseconds = 0, flushMilliseconds = 0;
+        long serializationTick = Stopwatch.GetTimestamp();
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
+        serializationMilliseconds += Stopwatch.GetElapsedTime(serializationTick).TotalMilliseconds;
         try
         {
             Fault("before-append:" + entry.Phase);
@@ -579,19 +587,37 @@ internal sealed class OrchestrationJournal : IDisposable
                     entry.TaskId, entry.PlanVersion, entry.ActionId, entry.IdempotencyKey,
                     entry.SpecSha256, entry.Phase, entry.EvidenceSha256, entry.EvidenceBindingSha256,
                     entry.UtcMilliseconds, lastHash);
+                serializationTick = Stopwatch.GetTimestamp();
                 bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
+                serializationMilliseconds += Stopwatch.GetElapsedTime(serializationTick).TotalMilliseconds;
             }
             if (faultInjector == null)
+            {
+                long appendTick = Stopwatch.GetTimestamp();
                 stream!.Write(bytes);
+                appendMilliseconds += Stopwatch.GetElapsedTime(appendTick).TotalMilliseconds;
+            }
             else
             {
                 int split = Math.Max(1, bytes.Length / 2);
+                long appendTick = Stopwatch.GetTimestamp();
                 stream!.Write(bytes, 0, split);
+                appendMilliseconds += Stopwatch.GetElapsedTime(appendTick).TotalMilliseconds;
+                long partialFlushTick = Stopwatch.GetTimestamp();
                 stream.Flush(true);
+                flushMilliseconds += Stopwatch.GetElapsedTime(partialFlushTick).TotalMilliseconds;
                 Fault("during-append:" + entry.Phase);
+                appendTick = Stopwatch.GetTimestamp();
                 stream.Write(bytes, split, bytes.Length - split);
+                appendMilliseconds += Stopwatch.GetElapsedTime(appendTick).TotalMilliseconds;
             }
+            long flushTick = Stopwatch.GetTimestamp();
             stream.Flush(true);
+            flushMilliseconds += Stopwatch.GetElapsedTime(flushTick).TotalMilliseconds;
+            LastSerializationMilliseconds = serializationMilliseconds;
+            LastAppendMilliseconds = appendMilliseconds;
+            LastDurableFlushMilliseconds = flushMilliseconds;
+            LastSerializedRecordBytes = bytes.Length;
             Fault("after-durable-flush:" + entry.Phase);
         }
         catch
@@ -829,6 +855,19 @@ internal sealed class OrchestrationJournal : IDisposable
 }
 
 
+internal readonly record struct OrchestrationJournalWriteMetrics(
+    double QueueResidenceMilliseconds,
+    double SerializationMilliseconds,
+    double AppendMilliseconds,
+    double DurableFlushMilliseconds,
+    long RecordBytes);
+
+internal sealed class OrchestrationJournalBackpressureException : InvalidOperationException
+{
+    internal OrchestrationJournalBackpressureException()
+        : base("The bounded journal writer has reached its admission-waiter limit. Retain the request and retry after backpressure clears; do not dispatch.") { }
+}
+
 /// <summary>
 /// A bounded, single-reader prototype for moving synchronous durable journal
 /// operations off latency-sensitive callers. A ticket is returned only after
@@ -838,17 +877,22 @@ internal sealed class OrchestrationJournal : IDisposable
 /// </summary>
 internal sealed class OrchestrationJournalWriteTicket<T>
 {
-    readonly Func<double> queueResidence;
+    readonly Func<OrchestrationJournalWriteMetrics> metrics;
     internal long Sequence { get; }
     internal Task<T> DurableAcknowledgment { get; }
-    internal double QueueResidenceMilliseconds => queueResidence();
+    internal OrchestrationJournalWriteMetrics Metrics => metrics();
+    internal double QueueResidenceMilliseconds => Metrics.QueueResidenceMilliseconds;
+    internal double SerializationMilliseconds => Metrics.SerializationMilliseconds;
+    internal double AppendMilliseconds => Metrics.AppendMilliseconds;
+    internal double DurableFlushMilliseconds => Metrics.DurableFlushMilliseconds;
+    internal long RecordBytes => Metrics.RecordBytes;
 
     internal OrchestrationJournalWriteTicket(long sequence, Task<T> acknowledgment,
-        Func<double> queueResidence)
+        Func<OrchestrationJournalWriteMetrics> metrics)
     {
         Sequence = sequence;
         DurableAcknowledgment = acknowledgment;
-        this.queueResidence = queueResidence;
+        this.metrics = metrics;
     }
 }
 
@@ -867,6 +911,8 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         readonly TaskCompletionSource<T> completion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         long startedAt;
+        double serializationMilliseconds, appendMilliseconds, durableFlushMilliseconds;
+        long recordBytes;
 
         internal QueuedWrite(long sequence, Func<OrchestrationJournal, T> operation)
         {
@@ -880,11 +926,26 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         internal Task<T> Acknowledgment => completion.Task;
         internal double QueueResidenceMilliseconds => startedAt == 0 ? 0 :
             Stopwatch.GetElapsedTime(AdmittedAt, startedAt).TotalMilliseconds;
+        internal OrchestrationJournalWriteMetrics Metrics => new(QueueResidenceMilliseconds,
+            serializationMilliseconds, appendMilliseconds, durableFlushMilliseconds, recordBytes);
 
         public void Execute(OrchestrationJournal journal)
         {
             startedAt = Stopwatch.GetTimestamp();
-            completion.TrySetResult(operation(journal));
+            T result = operation(journal);
+            if (result is bool accepted && !accepted)
+            {
+                serializationMilliseconds = appendMilliseconds = durableFlushMilliseconds = 0;
+                recordBytes = 0;
+            }
+            else
+            {
+                serializationMilliseconds = journal.LastSerializationMilliseconds;
+                appendMilliseconds = journal.LastAppendMilliseconds;
+                durableFlushMilliseconds = journal.LastDurableFlushMilliseconds;
+                recordBytes = journal.LastSerializedRecordBytes;
+            }
+            completion.TrySetResult(result);
         }
 
         public void Fail(Exception exception) => completion.TrySetException(exception);
@@ -898,6 +959,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
     long sequence;
     long accepted;
     long completed;
+    long pendingAdmissions;
     Exception? failure;
     bool stopping;
 
@@ -920,6 +982,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
     internal int Capacity => capacity;
     internal long AcceptedCount => Interlocked.Read(ref accepted);
     internal long CompletedCount => Interlocked.Read(ref completed);
+    internal long PendingAdmissions => Interlocked.Read(ref pendingAdmissions);
     internal bool IsFaulted => Volatile.Read(ref failure) != null;
 
     internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueBeginAsync(
@@ -954,26 +1017,44 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         Func<OrchestrationJournal, T> operation, CancellationToken admissionCancellation)
     {
         if (operation == null) throw new ArgumentNullException(nameof(operation));
-        await admissionGate.WaitAsync(admissionCancellation).ConfigureAwait(false);
+        int pending = (int)Interlocked.Increment(ref pendingAdmissions);
+        if (pending > capacity)
+        {
+            Interlocked.Decrement(ref pendingAdmissions);
+            throw new OrchestrationJournalBackpressureException();
+        }
+
+        bool gateAcquired = false;
         try
         {
+            await admissionGate.WaitAsync(admissionCancellation).ConfigureAwait(false);
+            gateAcquired = true;
             ThrowIfUnavailable();
-            while (await channel.Writer.WaitToWriteAsync(admissionCancellation).ConfigureAwait(false))
+            try
             {
-                long next = checked(sequence + 1);
-                var request = new QueuedWrite<T>(next, operation);
-                if (!channel.Writer.TryWrite(request)) continue;
-                sequence = next;
-                Interlocked.Increment(ref accepted);
-                return new OrchestrationJournalWriteTicket<T>(request.Sequence,
-                    request.Acknowledgment, () => request.QueueResidenceMilliseconds);
+                while (await channel.Writer.WaitToWriteAsync(admissionCancellation).ConfigureAwait(false))
+                {
+                    long next = checked(sequence + 1);
+                    var request = new QueuedWrite<T>(next, operation);
+                    if (!channel.Writer.TryWrite(request)) continue;
+                    sequence = next;
+                    Interlocked.Increment(ref accepted);
+                    return new OrchestrationJournalWriteTicket<T>(request.Sequence,
+                        request.Acknowledgment, () => request.Metrics);
+                }
+            }
+            catch (ChannelClosedException exception)
+            {
+                ThrowIfUnavailable();
+                throw new IOException("The bounded journal writer closed during admission.", exception);
             }
             ThrowIfUnavailable();
             throw new IOException("The bounded journal writer is closed.");
         }
         finally
         {
-            admissionGate.Release();
+            if (gateAcquired) admissionGate.Release();
+            Interlocked.Decrement(ref pendingAdmissions);
         }
     }
 
@@ -990,9 +1071,9 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
                 }
                 catch (Exception exception)
                 {
-                    request.Fail(exception);
                     Interlocked.CompareExchange(ref failure, exception, null);
                     channel.Writer.TryComplete(exception);
+                    request.Fail(exception);
                     while (channel.Reader.TryRead(out IQueuedWrite? pending))
                         pending.Fail(exception);
                     return;
