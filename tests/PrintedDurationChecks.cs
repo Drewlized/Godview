@@ -402,30 +402,81 @@ internal static class PrintedDurationChecks
     }
     [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
     delegate int FactoryIsCurrent(IntPtr self);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential,CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    struct OutputDesc {
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr,SizeConst=32)]
+        public string Name;
+        public int Left,Top,Right,Bottom,Attached;
+        public uint Rotation;
+        public IntPtr Monitor;
+    }
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate int GetOutputDesc(IntPtr self,out OutputDesc desc);
+    internal sealed record OutputIdentity(long Topology,long Adapter,uint Index,string Name,IntPtr Monitor,int Width,int Height,uint Rotation,bool Attached);
+    // Snapshot-scoped identity only; neither ordinal nor HMONITOR is persistent consent.
+    internal static bool OutputMatches(OutputIdentity selected,OutputIdentity candidate,long topology,bool authorized)=>
+        authorized && topology>0 && candidate.Topology==topology && selected.Topology==topology &&
+        candidate.Attached && candidate.Adapter!=0 && candidate.Monitor!=IntPtr.Zero &&
+        !string.IsNullOrWhiteSpace(candidate.Name) && candidate.Width>0 && candidate.Height>0 &&
+        candidate.Rotation>=1 && candidate.Rotation<=4 && selected==candidate;
+    internal static bool OutputAbiValid()=>System.Runtime.InteropServices.Marshal.SizeOf<OutputDesc>()==88+IntPtr.Size &&
+        System.Runtime.InteropServices.Marshal.OffsetOf<OutputDesc>(nameof(OutputDesc.Attached)).ToInt32()==80 &&
+        System.Runtime.InteropServices.Marshal.OffsetOf<OutputDesc>(nameof(OutputDesc.Monitor)).ToInt32()==88;
     internal static int DiscoverAdapters(Action<string> log){
-        if(!AdapterAbiValid())throw new InvalidOperationException("DXGI adapter ABI mismatch");
+        if(!AdapterAbiValid() || !OutputAbiValid())throw new InvalidOperationException("DXGI ABI mismatch");
         var iid=new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
         int hr=CreateDXGIFactory1(in iid,out var factory);
         System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+        int acquired=1,released=0,count=0,outputs=0;
+        void Release(IntPtr pointer){System.Runtime.InteropServices.Marshal.Release(pointer);released++;}
         try{
-            int count=0;
             for(uint i=0;i<64;i++){
                 hr=ComMethod<EnumAdapter>(factory,12)(factory,i,out var adapter);
                 if(hr==unchecked((int)0x887A0002)){
                     if(ComMethod<FactoryIsCurrent>(factory,13)(factory)==0)
                         throw new InvalidOperationException("DXGI factory obsolete; retry with new factory");
+                    log($"DXGI_FACTORY_CURRENT count={count} outputs={outputs} pointer_bits={IntPtr.Size*8}");
                     return count;
                 }
                 System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                acquired++;
                 try{
                     hr=ComMethod<GetAdapterDesc>(adapter,10)(adapter,out var desc);
                     System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
-                    log($"DXGI_ADAPTER index={i} luid={desc.LuidHigh:X8}:{desc.LuidLow:X8} vendor={desc.Vendor:X4} device={desc.Device:X4} flags={desc.Flags} dedicated_bytes={desc.DedicatedVideo.ToUInt64()}");
+                    long luid=((long)desc.LuidHigh<<32)|desc.LuidLow;
+                    if(luid==0)throw new InvalidOperationException("Zero adapter LUID");
+                    string kind=(desc.Flags&2)!=0?"software":desc.Vendor==0x1414?"microsoft_nonsoftware_unverified":"nonsoftware_unverified";
+                    log($"DXGI_ADAPTER index={i} luid={desc.LuidHigh:X8}:{desc.LuidLow:X8} vendor={desc.Vendor:X4} device={desc.Device:X4} flags={desc.Flags} class={kind} dedicated_bytes={desc.DedicatedVideo.ToUInt64()}");
+                    bool exhausted=false;
+                    for(uint j=0;j<64;j++){
+                        hr=ComMethod<EnumAdapter>(adapter,7)(adapter,j,out var output);
+                        if(hr==unchecked((int)0x887A0002)){exhausted=true;break;}
+                        // Session 0/unsupported topology: never manufacture a mapping.
+                        if(hr==unchecked((int)0x887A0022)){log("DXGI_OUTPUT_UNAVAILABLE");exhausted=true;break;}
+                        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                        acquired++;
+                        try{
+                            hr=ComMethod<GetOutputDesc>(output,7)(output,out var o);
+                            System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                            int width=checked(o.Right-o.Left),height=checked(o.Bottom-o.Top);
+                            bool attached=o.Attached!=0;
+                            bool usable=attached && o.Monitor!=IntPtr.Zero && !string.IsNullOrWhiteSpace(o.Name) &&
+                                width>0 && height>0 && o.Rotation>=1 && o.Rotation<=4;
+                            // Do not persist raw HMONITOR, monitor serials, device names, or desktop coordinates.
+                            log($"DXGI_OUTPUT adapter={i} output={j} width={width} height={height} rotation={o.Rotation} attached={attached} snapshot_usable={usable} authorized=false");
+                            outputs++;
+                        }finally{Release(output);}
+                    }
+                    if(!exhausted)throw new InvalidOperationException("Output enumeration limit");
                     count++;
-                }finally{System.Runtime.InteropServices.Marshal.Release(adapter);}
+                }finally{Release(adapter);}
             }
             throw new InvalidOperationException("Adapter enumeration limit");
-        }finally{System.Runtime.InteropServices.Marshal.Release(factory);}
+        }finally{
+            Release(factory);
+            log($"DXGI_COM_OWNERSHIP acquired={acquired} released={released}");
+            if(acquired!=released)throw new InvalidOperationException("COM ownership imbalance");
+        }
     }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
@@ -864,7 +915,16 @@ internal static class PrintedDurationChecks
             log($"GPU_TRANSFER_MODEL width={size.Width} height={size.Height} full_bytes={full} crop_bytes={crop} theoretical_only=true");
         }
         check(AdapterAbiValid(),"DXGI adapter description ABI");
-        // Opt-in diagnostic only; never enumerate outputs or acquire pixels here.
+        check(OutputAbiValid(),"DXGI output description ABI");
+        var mappedOutput=new OutputIdentity(1,101,0,"DISPLAY-A",new IntPtr(1),1920,1080,1,true);
+        check(OutputMatches(mappedOutput,mappedOutput,1,true),"DXGI snapshot output identity matches");
+        check(!OutputMatches(mappedOutput,mappedOutput,1,false),"DXGI discovery confers no authorization");
+        check(!OutputMatches(mappedOutput,mappedOutput with {Adapter=102},1,true),"DXGI hybrid adapter mismatch");
+        check(!OutputMatches(mappedOutput,mappedOutput with {Monitor=new IntPtr(2)},1,true),"DXGI monitor replacement mismatch");
+        check(!OutputMatches(mappedOutput,mappedOutput with {Rotation=2},1,true),"DXGI output rotation mismatch");
+        check(!OutputMatches(mappedOutput,mappedOutput with {Attached=false},1,true),"DXGI disconnected output mismatch");
+        check(!OutputMatches(mappedOutput,mappedOutput,2,true),"DXGI obsolete topology mismatch");
+        // Opt-in diagnostic only; topology metadata, never acquire desktop pixels.
         if(Environment.GetEnvironmentVariable("GODVIEW_P007_DXGI_DISCOVERY")=="1")
             check(DiscoverAdapters(log)>0,"Native DXGI adapter discovery");
         var gpuCaps=new TransferCapabilities(1,1,1,true,true,true,true,true,false,false,true,false,4096);
