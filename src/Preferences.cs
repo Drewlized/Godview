@@ -25,14 +25,17 @@ public partial class Popup
         Pref p=new();
         preferencesLoadFailed=false;
         preferencesRecoveryAuthorized=false;
-        if(!check && File.Exists(PrefFile))
+        if(!check)
         {
             try
             {
-                p=JsonSerializer.Deserialize<Pref>(File.ReadAllText(PrefFile))
+                using var stream=new FileStream(PrefFile,FileMode.Open,FileAccess.Read,FileShare.Read);
+                p=JsonSerializer.Deserialize<Pref>(stream)
                     ??throw new JsonException("The preferences document contains JSON null.");
             }
-            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+            catch(FileNotFoundException){/* First launch: no saved preferences yet. */}
+            catch(DirectoryNotFoundException){/* First launch: the preferences directory has not been created. */}
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or System.Security.SecurityException)
             {
                 // Never silently replace an unreadable settings document with defaults.
                 preferencesLoadFailed=true;
