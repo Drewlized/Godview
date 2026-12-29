@@ -2496,7 +2496,7 @@ async Task RunMatchedJournalBenchmark()
                     new string('A', 64), CancellationToken.None)!;
                 object ticket = await AwaitWriterTicket(pending).ConfigureAwait(false);
                 UpdateMaximum(ref maxOutstanding, (long)Prop(asyncWriter!, "OutstandingCount")!);
-                UpdateMaximum(ref maxQueueDepth, (long)Prop(asyncWriter!, "QueueDepth")!);
+                UpdateMaximum(ref maxQueueDepth, Convert.ToInt64(Prop(asyncWriter!, "QueueDepth")));
                 bool accepted = await ((Task<bool>)Prop(ticket, "DurableAcknowledgment")!).ConfigureAwait(false);
                 long operationEnd = Stopwatch.GetTimestamp();
                 if (!accepted) throw new InvalidOperationException("Asynchronous benchmark intent was not accepted.");
