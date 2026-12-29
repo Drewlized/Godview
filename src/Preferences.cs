@@ -256,6 +256,7 @@ public partial class Popup
     async void ChooseProfile(object s,RoutedEventArgs e){
         string next=(string)((Button)s).Tag;
         if(brain.Online!=null || (brain.Profile==next && !brain.Failed))return;
+        AuthorizePreferenceRecovery(s,e);
         StopSession();brain.Release();ApplyProfile(next,brain.Model);
         Save();ModelInfo();
         if(!check)await Prepare();
@@ -266,6 +267,7 @@ public partial class Popup
         var next=(string)((Button)s).Tag;
         if(brain.Online!=null){LeaveProvider();brain.Use(null);if(!check)Remote.Save(null);recent="";}
         if(brain.Profile=="Manual" && next==brain.Model && !brain.Failed){ModelInfo();return;}
+        AuthorizePreferenceRecovery(s,e);
         StopSession();brain.Release();ApplyProfile("Manual",next);
         Save();ModelInfo();
         await Prepare();ModelInfo();
@@ -289,7 +291,7 @@ public partial class Popup
     }
     void Audio(object? s,RoutedEventArgs e)
     {
-        Speak.IsChecked=Speak.IsChecked!=true;SoundIcon();Save();
+        Speak.IsChecked=Speak.IsChecked!=true;SoundIcon();AuthorizePreferenceRecovery(s,e);Save();
         if(mode==3)EndTurn();
     }
     void FilterVoices(object? s,RoutedEventArgs e)
@@ -322,6 +324,7 @@ public partial class Popup
         voice.Selected=name;
         savedVoiceIdentity=name;
         savedVoiceUnavailable=false;
+        AuthorizePreferenceRecovery(s,e);
         if(Save())VoiceStatus.Text="Selected voice saved. Preview it to verify playback.";
         Sample.Content="Preview "+name.Split(" · ")[0];
         Sample.IsEnabled=true;
@@ -381,9 +384,9 @@ public partial class Popup
     }
     void ToggleGlow(object sender,RoutedEventArgs e){
         ListenEdges.IsChecked=ListenEdges.IsChecked!=true;
-        GlowButtons();SyncEdges();Save();
+        GlowButtons();SyncEdges();AuthorizePreferenceRecovery(sender,e);Save();
     }
-    void StyleChanged(object s,RoutedEventArgs e){SetLook();GlowButtons();SyncEdges();Save();}
+    void StyleChanged(object s,RoutedEventArgs e){AuthorizePreferenceRecovery(s,e);SetLook();GlowButtons();SyncEdges();Save();}
     void RadiusChange(object s,RoutedEventArgs e){if(loaded)SetLook();}
     int design,miniStyle,skin;
     void ChooseSkin(object sender,RoutedEventArgs e){
