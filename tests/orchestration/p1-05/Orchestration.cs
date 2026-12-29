@@ -362,6 +362,12 @@ try
     object?[] unresolvedStart = ["save-b", 2L, null];
     Check(!(bool)Call(recoveredTask, "TryStart", unresolvedStart),
           "unresolved write stays fenced pending independent reconciliation");
+    Check((bool)Call(reopened, "ReconcileNotExecuted", "task-a", "save-b", "save-b-once",
+        "fresh independent application inspection confirms the write did not occur"),
+        "uncertain write can be cleared only by explicit independent not-executed evidence");
+    Check((bool)Call(reopened, "TryBegin", "task-a", 2L, "save-b", "save-b-once"),
+        "same idempotency key may be retried only after explicit not-executed reconciliation");
+    Call(reopened, "RecordVerified", "task-a", 2L, "save-b", "save-b-once", "fresh readback confirms retry outcome");
     Call(reopened, "Dispose");
 
     string secondWriterRejected = journalPath + ".lock";
