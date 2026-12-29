@@ -1025,11 +1025,13 @@ try
         "verified reconciliation rejects an intent belonging to a different task");
     var planningTaskV2 = New("ConversationOrchestrator", "Send the approved message", 128,
         verifiedRecoveryJournal, "task-verified-reconcile", 2L);
-    Call(planningTaskV2, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
+    Call(planningTaskV2, "AddPlan", Plan(Spec("send", "Mail", [], "send-once"),
+        Spec("save", "Word", ["send"], "verified-save-once")));
     object versionTwoSnapshot = Call(planningTaskV2, "CreateSnapshot");
     var resumedVerifiedTask = New("ConversationOrchestrator", "Send the approved message", 128,
         verifiedRecoveryJournal, "task-verified-reconcile", 2L);
-    Call(resumedVerifiedTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
+    Call(resumedVerifiedTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once"),
+        Spec("save", "Word", ["send"], "verified-save-once")));
     Check((bool)Call(resumedVerifiedTask, "RestoreSnapshot", versionTwoSnapshot,
         new Dictionary<string, string>()) &&
         Prop(resumedVerifiedTask, "Status")!.ToString() == "Paused",
@@ -1046,7 +1048,8 @@ try
         "reconciled verification retains the original write-ahead plan version");
     var verifiedRestoredTask = New("ConversationOrchestrator", "Send the approved message", 128,
         verifiedAfterRestart, "task-verified-reconcile", 2L);
-    Call(verifiedRestoredTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
+    Call(verifiedRestoredTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once"),
+        Spec("save", "Word", ["send"], "verified-save-once")));
     Check((bool)Call(verifiedRestoredTask, "RestoreVerifiedCheckpoint", "send", 2L,
         "fresh independent application readback confirms the message was sent",
         "Restored verified message"),
