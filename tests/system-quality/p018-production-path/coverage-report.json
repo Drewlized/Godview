@@ -969,7 +969,11 @@
       "microphone",
       "voice_synthesis"
     ],
-    "ownership": "UNASSIGNED_REQUIRES_PATH_OWNERSHIP_REVIEW",
+    "ownership": {
+      "update_delivery": "NO_APPLICATION_UPDATER_IDENTIFIED; src/UpdateCheck.cs is Windows Settings update automation only; coordinator assignment required",
+      "microphone": "src/AudioSetup.cs and src/Voice.cs are in W02 PR #4; src/Preferences.cs and src/Popup.xaml UI entry paths are not reserved by currently open PRs; owner unassigned",
+      "voice_synthesis": "src/Voice.cs is in W02 PR #4; src/Preferences.cs and src/Popup.xaml UI/persistence paths are not reserved by currently open PRs; owner unassigned"
+    },
     "file": "application-defect-scenarios.json",
     "count": 12
   }
