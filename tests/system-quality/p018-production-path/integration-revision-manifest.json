@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "1728a220764809dbf64dc0103885fe4cb98ffaa1",
+  "p018_snapshot_sha": "e2fad7cd108bf2f1469ce0f085ab359150ab17a2",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -158,15 +158,15 @@
   },
   "latest_executable_validation_candidate_sha": "4b5ada7b811ad92af128ee1de909cd86fa802c85",
   "current_validation": {
-    "latest_run_number": 263,
-    "latest_run_id": 52542942697,
+    "latest_run_number": 267,
+    "latest_run_id": 52543833374,
     "latest_run_status": "IN_PROGRESS",
-    "latest_exact_sha": "1728a220764809dbf64dc0103885fe4cb98ffaa1",
+    "latest_exact_sha": "e2fad7cd108bf2f1469ce0f085ab359150ab17a2",
     "authored_selftest_count": 130,
     "last_executed_selftest_count": 130,
     "last_executed_sha": "1728a220764809dbf64dc0103885fe4cb98ffaa1",
     "last_executed_run": 263,
-    "last_execution_result": "Component job passed 130/130; 12-stage sequential/bounded/adaptive/full-contention synthetic harness passed; 20-case application acceptance, tiered scenario contracts and coverage checks passed. Windows Release and Chromium jobs remain in progress.",
+    "last_execution_result": "130/130 component tests and 12-stage harness passed in run #263 on exact SHA 1728a220764809dbf64dc0103885fe4cb98ffaa1. Windows job failed only in W01 compile-only script type loading; no desktop action. Fix committed at ce0703. Run #267 validates the fix and repeats Windows ETW/WPF/Chromium.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -194,7 +194,7 @@
     "project": "tests/system-quality/p018-production-path/native/EtwProcessCollector.csproj",
     "smoke_project": "tests/system-quality/p018-production-path/native/smoke/EtwProcessCollector.Smoke.csproj",
     "exact_sha": "4b5ada7b811ad92af128ee1de909cd86fa802c85",
-    "status": "ISOLATED ETW RUNTIME SMOKE PASSED",
+    "status": "ISOLATED ETW RUNTIME SMOKE PASSED RUN #256",
     "evidence": {
       "run": 256,
       "artifact_id": 18154670084,
@@ -303,7 +303,7 @@
         "runner": "tests/system-quality/p018-production-path/visual_targeting_acceptance.ps1",
         "workflow_job": "worker01-visual-targeting",
         "runtime_execution": "PENDING explicit run_cross_worker=true dispatch and W01 correction",
-        "compile_only": "Added to ordinary Windows Release job; run #263 in progress."
+        "compile_only": "Run #263 failed during PowerShell parse because System.Windows.Forms.Screen type was loaded conditionally; fixed by Add-Type before function parsing in ce0703. Run #267 pending."
       }
     },
     "W02": {
@@ -405,5 +405,72 @@
     "candidate_package": null,
     "updater_owner": "JUAMORROA",
     "reservation_status": "Branch and exact updater path reservation await coordinator approval; no competing updater implemented."
-  }
+  },
+  "ci_history": [
+    {
+      "run": 213,
+      "sha": "c1d4d85952bb07831e9d72980519f3868db518c1",
+      "result": "121-test component pending; QPC Windows self-test passed."
+    },
+    {
+      "run": 214,
+      "sha": "289d2c457019873dea742ce0bee7f5b20c4445db",
+      "result": "ETW compile candidate; Windows build failed before API corrections."
+    },
+    {
+      "run": 215,
+      "sha": "478fd3689856588a8eb6acf9f9711630509a0726",
+      "result": "ETW compile candidate; Windows build failed before API corrections."
+    },
+    {
+      "run": 216,
+      "sha": "df18d85fdb5ef1dbeeb8fc9b40cd7a6557892ea0",
+      "result": "ETW compile failed: nullable elevation API and missing Parsers namespace."
+    },
+    {
+      "run": 239,
+      "sha": "4a1232de2b87391caa9f85d8e8c362aaaf728519",
+      "result": "126/126 component tests; QPC and ETW compilation passed; runtime failed because Source was accessed before EnableKernelProvider."
+    },
+    {
+      "run": 254,
+      "sha": "0b46da054d3db8ded2f8a09b3005fc4de2bbe37d",
+      "result": "129/129 component tests; 12-stage synthetic harness passed; Windows job canceled before ETW runtime."
+    },
+    {
+      "run": 256,
+      "sha": "4b5ada7b811ad92af128ee1de909cd86fa802c85",
+      "result": "SUCCESS: 129/129 tests; QPC; ETW runtime lifecycle/overflow/restart; WPF Release publish; Chromium; matched offline/Paint candidate."
+    },
+    {
+      "run": 263,
+      "sha": "1728a220764809dbf64dc0103885fe4cb98ffaa1",
+      "result": "130/130 component tests; 12-stage harness; evidence equivalence passed; Windows compile-only targeting harness failed due PowerShell WinForms type load; fixed in ce0703."
+    },
+    {
+      "run": 266,
+      "sha": "cdc4d5fc6125d8116daa2a74b428314cc473e8f1",
+      "result": "Invalid workflow YAML; no jobs created. Workflow restored and W03 job inserted using safe replacement in e2fad7."
+    },
+    {
+      "run": 267,
+      "sha": "e2fad7cd108bf2f1469ce0f085ab359150ab17a2",
+      "result": "IN_PROGRESS; component, Chromium and Windows Release running; cross-worker and production jobs skipped."
+    }
+  ],
+  "controlled_integration_candidate": {
+    "W03": {
+      "revision": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
+      "source_validation": "W03 run #601: 276/276 dedicated orchestration checks",
+      "independent_job": "worker03-reconciliation-independent",
+      "acceptance_contracts": [
+        "possibly executed write can be reconciled as verified without rewriting its original intent version",
+        "reconciled verification retains the original write-ahead plan version",
+        "verified reconciliation checkpoint survives restart and is reusable only with matching fresh readback"
+      ],
+      "status": "PREPARED; RUNS ONLY ON EXPLICIT run_cross_worker=true; NOT YET EXECUTED",
+      "note": "Separate from frozen W03 integration pin 2a412015... and current latest available head beaa3ed...; no pin was replaced."
+    }
+  },
+  "production_path_verified": 0
 }
