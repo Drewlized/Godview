@@ -605,6 +605,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                     failures.append("AUTHORIZED_NOOP_TERMINAL_RECONCILIATION_MISMATCH")
         journal_coverage = source_by_name.get("orchestration_journal")
         if (not isinstance(journal_coverage, dict) or journal_coverage.get("complete") is not True
+                or not isinstance(journal_coverage.get("gap_count"), int)
+                or isinstance(journal_coverage.get("gap_count"), bool)
                 or journal_coverage.get("gap_count") != 0
                 or not _finite_number(journal_coverage.get("start"))
                 or not _finite_number(journal_coverage.get("end"))
