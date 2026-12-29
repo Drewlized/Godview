@@ -20,6 +20,11 @@ def _finite_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+def _valid_effect_identity(value: Any) -> bool:
+    return (isinstance(value, str) and bool(value)
+            and value == value.strip() and len(value) <= 256)
+
+
 def canonical_bytes(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
@@ -59,6 +64,11 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     receipt, events = evidence.get("receipt"), evidence.get("events")
     if not isinstance(receipt, dict) or not isinstance(events, list):
         return _result(["MISSING_RECEIPT_OR_EVENT_STREAM"])
+    # Validate effect IDs before canonical serialization/digesting or any map lookup.
+    for event in events:
+        if isinstance(event, dict) and "external_effect_id" in event:
+            if not _valid_effect_identity(event.get("external_effect_id")):
+                failures.append("INVALID_EXTERNAL_EFFECT_ID")
     if not isinstance(trust_key, bytes) or len(trust_key) < 32:
         failures.append("TRUST_ROOT_UNAVAILABLE")
     else:
@@ -237,11 +247,6 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     recognized_roles = {"physical_input", "logical_action", "dispatch_attempt",
                         "cancellation", "external_effect_observation", "state_observation"}
     for event in role_events:
-        if "external_effect_id" in event:
-            external_id = event.get("external_effect_id")
-            if (not isinstance(external_id, str) or not external_id
-                    or external_id != external_id.strip() or len(external_id) > 256):
-                failures.append("INVALID_EXTERNAL_EFFECT_ID")
         role = event.get("event_role")
         if role is not None and (not isinstance(role, str) or role not in recognized_roles):
             failures.append("INVALID_EVENT_ROLE")
@@ -262,29 +267,42 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("ACTION_AFTER_CANCELLATION")
 
     effects_by_id = {}
+    effects_by_instance = {}
     for observation in effect_observations:
         if "external_effect_id" not in observation:
             failures.append("MISSING_REQUIRED_EFFECT_ATTRIBUTION")
             continue
         effect_id = observation.get("external_effect_id")
-        if (not isinstance(effect_id, str) or not effect_id
-                or effect_id != effect_id.strip() or len(effect_id) > 256):
+        if not _valid_effect_identity(effect_id):
             failures.append("INVALID_EXTERNAL_EFFECT_ID")
             continue
-        fingerprint = (observation.get("effect_type"), observation.get("effect_key"),
+        instance_id = observation.get("effect_instance_id")
+        if not _valid_effect_identity(instance_id):
+            failures.append("MISSING_OR_INVALID_EFFECT_INSTANCE_ID")
+            continue
+        fingerprint = (instance_id, observation.get("effect_type"), observation.get("effect_key"),
                        observation.get("task_generation"), observation.get("action_id"))
-        if not isinstance(fingerprint[0], str) or not fingerprint[0] or not isinstance(fingerprint[1], str) or not fingerprint[1]:
+        if (not isinstance(fingerprint[1], str) or not fingerprint[1]
+                or not isinstance(fingerprint[2], str) or not fingerprint[2]
+                or not isinstance(fingerprint[3], str) or not fingerprint[3]):
             failures.append("INCOMPLETE_EFFECT_IDENTITY")
             continue
-        if not isinstance(fingerprint[3], str) or not fingerprint[3]:
+        if not isinstance(fingerprint[4], str) or not fingerprint[4]:
             failures.append("MISSING_EFFECT_ACTION_ATTRIBUTION")
             continue
         prior = effects_by_id.get(effect_id)
         if prior is not None and prior != fingerprint:
             failures.append("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION")
         else:
-            # Multiple collectors may observe the same effect; that is one effect, not two.
-            effects_by_id[effect_id] = fingerprint
+            # The instance ID must also agree across collectors; this distinguishes
+            # two real effects that accidentally reuse one external_effect_id.
+            prior_instance = effects_by_instance.get(instance_id)
+            identity = (effect_id, fingerprint)
+            if prior_instance is not None and prior_instance != identity:
+                failures.append("CONFLICTING_EFFECT_INSTANCE_ID")
+            else:
+                effects_by_id[effect_id] = fingerprint
+                effects_by_instance[instance_id] = identity
     effect_count = len(effects_by_id)
     expected_effects = contract.get("expected_effects")
     if not isinstance(expected_effects, list):
@@ -300,7 +318,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("INVALID_EXPECTED_EFFECT")
         else:
             expected_effect_keys.append((expected_effect["effect_type"], expected_effect["effect_key"]))
-    observed_effect_keys = [(fingerprint[0], fingerprint[1]) for fingerprint in effects_by_id.values()]
+    observed_effect_keys = [(fingerprint[1], fingerprint[2]) for fingerprint in effects_by_id.values()]
     if sorted(expected_effect_keys) != sorted(observed_effect_keys):
         failures.append("EXTERNAL_EFFECT_IDENTITY_MISMATCH")
     for action in actions:
