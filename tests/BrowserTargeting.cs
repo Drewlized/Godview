@@ -25,13 +25,21 @@ internal static class BrowserTargeting
     static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int height, uint flags);
     [DllImport("user32.dll")]
     static extern uint GetDpiForWindow(nint h);
+    [StructLayout(LayoutKind.Sequential)]
+    struct WindowRect { public int Left,Top,Right,Bottom; }
+    [DllImport("user32.dll")]
+    static extern bool GetWindowRect(nint h,out WindowRect r);
+    static bool OnDisplay(nint h,Screen screen) =>
+        Screen.FromHandle(h).DeviceName==screen.DeviceName &&
+        GetWindowRect(h,out var r) &&
+        screen.WorkingArea.Contains(System.Drawing.Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom));
     static void Place(nint h, Screen screen, int inset=10) {
         var a=screen.WorkingArea;
         if(a.Width<600 || a.Height<400)throw new Exception("Display work area too small for fixture");
         // Physical coordinates, including negative origins (manifest is PerMonitorV2).
         if(!SetWindowPos(h,0,a.X+inset,a.Y+inset,a.Width-inset*2,a.Height-inset*2,0x0014))
             throw new System.ComponentModel.Win32Exception();
-        if(!SpinWait.SpinUntil(()=>Screen.FromHandle(h).DeviceName==screen.DeviceName,3000))
+        if(!SpinWait.SpinUntil(()=>OnDisplay(h,screen),3000))
             throw new Exception("Fixture did not enter requested display");
         Thread.Sleep(300);
     }
@@ -120,19 +128,46 @@ internal static class BrowserTargeting
         foreach (string mode in modes)
         {
             var area = screen.WorkingArea;
-            var profile = Path.Combine(@"C:\Users", user, "AppData", "Local",Guid.NewGuid().ToString("N"));
-            var start = new ProcessStartInfo(args[0]) { UseShellExecute=false, UserName=user, Domain=Environment.MachineName, PasswordInClearText=password, LoadUserProfile=true, WorkingDirectory=Path.GetDirectoryName(args[0])! };
-            foreach (var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
-                "--disable-background-networking","--site-per-process","--force-renderer-accessibility","--disable-features=Translate",
-                $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode})
-                start.ArgumentList.Add(arg);
-            mutate = applied = false;
-            using var chrome = Process.Start(start)!;
+            void Cleanup(Process chrome, string profile){
+                if (!chrome.HasExited) chrome.Kill(true);
+                if(!chrome.WaitForExit(10000))throw new Exception("Fixture Chrome did not exit");
+                try { if(Directory.Exists(profile))Directory.Delete(profile,true); }
+                catch(IOException){Console.WriteLine("Fixture profile cleanup deferred to disposable session cleanup");}
+                catch(UnauthorizedAccessException){Console.WriteLine("Fixture profile cleanup deferred to disposable session cleanup");}
+            }
+            (Process Chrome,string Profile) LaunchFixture(){
+                for(int attempt=1;attempt<=2;attempt++){
+                    var profile = Path.Combine(@"C:\Users", user, "AppData", "Local",Guid.NewGuid().ToString("N"));
+                    var start = new ProcessStartInfo(args[0]) { UseShellExecute=false, UserName=user, Domain=Environment.MachineName, PasswordInClearText=password, LoadUserProfile=true, WorkingDirectory=Path.GetDirectoryName(args[0])! };
+                    foreach (var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
+                        "--disable-background-networking","--site-per-process","--force-renderer-accessibility","--disable-features=Translate",
+                        $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode})
+                        start.ArgumentList.Add(arg);
+                    mutate = applied = false;
+                    Process? browser=null;
+                    bool ready=false;
+                    try{
+                        browser=Process.Start(start)??throw new Exception("Could not create fixture process");
+                        ready=SpinWait.SpinUntil(()=>{
+                            browser.Refresh();
+                            return browser.HasExited || browser.MainWindowTitle.Contains("Fixture /"+mode);
+                        },30000) && !browser.HasExited;
+                        if(ready)return (browser,profile);
+                        Console.WriteLine($"Fixture startup failed: {mode} attempt={attempt} exited={browser.HasExited}; no action dispatched");
+                    }catch(System.ComponentModel.Win32Exception ex){
+                        Console.WriteLine($"Fixture startup failed: {mode} attempt={attempt} win32={ex.NativeErrorCode}; no action dispatched");
+                    }finally{
+                        if(!ready && browser!=null){using(browser)Cleanup(browser,profile);}
+                    }
+                    Thread.Sleep(500);
+                }
+                throw new Exception("Chrome fixture unavailable after two startup attempts: "+mode);
+            }
+            var launched=LaunchFixture();
+            using var chrome=launched.Chrome;
             try
             {
-                bool Title(string title) { chrome.Refresh(); return chrome.MainWindowTitle.Contains(title); }
-                if (!SpinWait.SpinUntil(()=>Title("Fixture /"+mode),15000))
-                    throw new Exception("Chrome fixture unavailable: "+mode);
+                bool Title(string title) { chrome.Refresh(); return !chrome.HasExited && chrome.MainWindowTitle.Contains(title); }
                 var h = chrome.MainWindowHandle;
                 Desktop.VerifyFixtureWindow(h);
                 Place(h,screen);
@@ -185,7 +220,7 @@ internal static class BrowserTargeting
                 bool positive = mode is "visible" or "adjacent" or "small" or "logo" or "frame" or "duration-stable";
                 bool pass = positive
                     ? clicks.Count==1 && clicks.TryPeek(out var hit) && hit=="/hit/"+dest &&
-                      Title("Destination /"+dest) && Screen.FromHandle(h).DeviceName==screen.DeviceName && result.StartsWith("Opened ")
+                      Title("Destination /"+dest) && OnDisplay(h,screen) && result.StartsWith("Opened ")
                     : clicks.IsEmpty && Title("Fixture /"+mode) && (mode switch {
                         "covered" or "popup" or "late-move" or "late-disable" or "late-overlap" => result.Contains("covered") || result.Contains("choices changed"),
                         "late-duplicate" or "late-dispatch" => result.Contains("choices changed"),
@@ -206,9 +241,7 @@ internal static class BrowserTargeting
             }
             finally
             {
-                if (!chrome.HasExited) chrome.Kill(true);
-                chrome.WaitForExit(5000);
-                try { Directory.Delete(profile,true); } catch (IOException) { }
+                Cleanup(chrome,launched.Profile);
             }
         }
         Console.WriteLine($"SUMMARY: correct={correct}, wrong-or-unverified={wrong}, abstentions={abstentions}, failures={failures}");

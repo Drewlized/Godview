@@ -103,4 +103,12 @@ try {
 } finally {
     # Test fixture disposes each Chrome process/profile; never kill personal browsers.
     Remove-LocalUser -SID $account.SID
+    # Remove only the temporary account's profile if Windows has unloaded it.
+    $profile = Get-CimInstance Win32_UserProfile -Filter "SID='$($account.SID.Value)'"
+    if ($profile -and !$profile.Loaded) {
+        try { $profile | Remove-CimInstance -ErrorAction Stop }
+        catch { Write-Warning "Temporary fixture profile cleanup was deferred. Use disposable VM/session cleanup." }
+    } elseif ($profile) {
+        Write-Warning "Temporary fixture profile still loaded; deferred cleanup."
+    }
 }
