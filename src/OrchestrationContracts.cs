@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace DrewOrbit;
+
+internal sealed class OrchestrationContextSnapshot
+{
+    internal long Revision { get; }
+    internal long ObservedAt { get; }
+    internal string ObjectiveId { get; }
+    internal long PlanVersion { get; }
+    internal string ActiveApplication { get; }
+    internal string ActiveWindowId { get; }
+    internal string? FocusedControlId { get; }
+    internal string? SelectedObjectId { get; }
+    internal IReadOnlyList<OrchestrationReference> References { get; }
+    internal IReadOnlyList<string> RecentInstructionIds { get; }
+    internal IReadOnlyList<string> CompletedActionIds { get; }
+    internal IReadOnlyList<string> PendingActionIds { get; }
+    internal string VisibleStateEvidenceId { get; }
+
+    internal OrchestrationContextSnapshot(long revision, long observedAt, string objectiveId,
+        long planVersion, string activeApplication, string activeWindowId,
+        string? focusedControlId, string? selectedObjectId,
+        IReadOnlyList<OrchestrationReference> references,
+        IReadOnlyList<string> recentInstructionIds,
+        IReadOnlyList<string> completedActionIds,
+        IReadOnlyList<string> pendingActionIds, string visibleStateEvidenceId)
+    {
+        if (revision < 1 || observedAt < 0 || planVersion < 1)
+            throw new ArgumentOutOfRangeException(nameof(revision));
+        Require(objectiveId, nameof(objectiveId), 128);
+        Require(activeApplication, nameof(activeApplication), 128);
+        Require(activeWindowId, nameof(activeWindowId), 256);
+        Require(visibleStateEvidenceId, nameof(visibleStateEvidenceId), 256);
+        if (focusedControlId?.Length > 256 || selectedObjectId?.Length > 256)
+            throw new ArgumentException("Context identity fields exceed their bounds.");
+        if (references == null || references.Count > 128 ||
+            recentInstructionIds == null || recentInstructionIds.Count > 32 ||
+            completedActionIds == null || completedActionIds.Count > 512 ||
+            pendingActionIds == null || pendingActionIds.Count > 512)
+            throw new ArgumentException("Context collections exceed their bounds.");
+        if (references.Any(x => x == null) ||
+            recentInstructionIds.Any(string.IsNullOrWhiteSpace) ||
+            completedActionIds.Any(string.IsNullOrWhiteSpace) ||
+            pendingActionIds.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("Context collections cannot contain null or empty entries.");
+        Revision = revision;
+        ObservedAt = observedAt;
+        ObjectiveId = objectiveId;
+        PlanVersion = planVersion;
+        ActiveApplication = activeApplication;
+        ActiveWindowId = activeWindowId;
+        FocusedControlId = focusedControlId;
+        SelectedObjectId = selectedObjectId;
+        References = references.ToArray();
+        RecentInstructionIds = recentInstructionIds.ToArray();
+        CompletedActionIds = completedActionIds.ToArray();
+        PendingActionIds = pendingActionIds.ToArray();
+        VisibleStateEvidenceId = visibleStateEvidenceId;
+    }
+
+    static void Require(string value, string name, int max)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > max)
+            throw new ArgumentException("A bounded non-empty value is required.", name);
+    }
+}
+
+internal sealed class OrchestrationContextStore
+{
+    readonly object gate = new();
+    OrchestrationContextSnapshot? current;
+
+    internal bool TryUpdate(OrchestrationContextSnapshot next)
+    {
+        if (next == null) return false;
+        lock (gate)
+        {
+            if (current != null &&
+                (next.Revision <= current.Revision || next.ObservedAt < current.ObservedAt))
+                return false;
+            current = next;
+            return true;
+        }
+    }
+
+    internal OrchestrationContextSnapshot? Snapshot()
+    {
+        lock (gate) return current;
+    }
+
+    internal ReferenceResolution ResolveReference(string phrase, long observedNow)
+    {
+        lock (gate)
+        {
+            if (current == null)
+                return new(null, false, "No contextual snapshot is available.");
+            return ContextualReferenceResolver.Resolve(phrase, current.References,
+                current.SelectedObjectId, observedNow);
+        }
+    }
+}
+
+internal enum OrchestrationOperationRisk { ReadOnly, Reversible, ExternalWrite, Destructive }
+
+internal sealed record ApplicationCapabilityContract(
+    string Application, string Operation, OrchestrationOperationRisk Risk,
+    bool RequiresUserApproval, bool RequiresIndependentVerification,
+    int MaxAttempts);
+
+internal sealed class ApplicationCapabilityRegistry
+{
+    readonly object gate = new();
+    readonly Dictionary<string, ApplicationCapabilityContract> capabilities = new(StringComparer.OrdinalIgnoreCase);
+
+    internal bool TryRegister(ApplicationCapabilityContract capability)
+    {
+        if (capability == null || string.IsNullOrWhiteSpace(capability.Application) ||
+            capability.Application.Length > 128 || string.IsNullOrWhiteSpace(capability.Operation) ||
+            capability.Operation.Length > 128 || capability.MaxAttempts is < 1 or > 5)
+            return false;
+        lock (gate)
+        {
+            if (capabilities.Count >= 256) return false;
+            string key = Key(capability.Application, capability.Operation);
+            return capabilities.TryAdd(key, capability);
+        }
+    }
+
+    internal ApplicationCapabilityContract? Find(string application, string operation)
+    {
+        lock (gate)
+            return capabilities.TryGetValue(Key(application, operation), out var value) ? value : null;
+    }
+
+    internal bool CanDispatch(string application, string operation,
+        bool approvalGranted, bool preconditionsFresh, out string reason)
+    {
+        lock (gate)
+        {
+            if (!capabilities.TryGetValue(Key(application, operation), out var capability))
+            {
+                reason = "The application operation is not registered.";
+                return false;
+            }
+            if (capability.RequiresUserApproval && !approvalGranted)
+            {
+                reason = "Explicit user approval is required.";
+                return false;
+            }
+            if (capability.RequiresIndependentVerification && !preconditionsFresh)
+            {
+                reason = "Fresh precondition evidence is required.";
+                return false;
+            }
+            reason = "Capability and dispatch preconditions are satisfied.";
+            return true;
+        }
+    }
+
+    static string Key(string application, string operation) =>
+        (application ?? "").Trim() + "\u001f" + (operation ?? "").Trim();
+}
+
+internal enum ExternalEffectState
+{
+    DefinitelyNotExecuted, PossiblyExecuted, IndependentlyVerified,
+    Failed, Cancelled, RequiresReconciliation
+}
+
+internal enum OrchestrationRecoveryAction { Retry, Continue, Reconcile, Stop, AskUser }
+
+internal static class OrchestrationRecoveryPolicy
+{
+    internal static OrchestrationRecoveryAction Decide(ExternalEffectState state,
+        int attempts, int maxAttempts, bool freshEvidence)
+    {
+        if (attempts < 0 || maxAttempts is < 1 or > 5)
+            throw new ArgumentOutOfRangeException(nameof(attempts));
+        return state switch
+        {
+            ExternalEffectState.IndependentlyVerified => OrchestrationRecoveryAction.Continue,
+            ExternalEffectState.Cancelled or ExternalEffectState.Failed => OrchestrationRecoveryAction.Stop,
+            ExternalEffectState.PossiblyExecuted or ExternalEffectState.RequiresReconciliation =>
+                OrchestrationRecoveryAction.Reconcile,
+            ExternalEffectState.DefinitelyNotExecuted when !freshEvidence =>
+                OrchestrationRecoveryAction.Reconcile,
+            ExternalEffectState.DefinitelyNotExecuted when attempts < maxAttempts =>
+                OrchestrationRecoveryAction.Retry,
+            ExternalEffectState.DefinitelyNotExecuted => OrchestrationRecoveryAction.AskUser,
+            _ => OrchestrationRecoveryAction.AskUser
+        };
+    }
+}
