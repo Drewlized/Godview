@@ -1,0 +1,38 @@
+name: P0-05 Windows conversational intent
+on:
+  push:
+    branches: ['work/P0-05/gv-b7fd71c1f1']
+permissions:
+  contents: read
+jobs:
+  conversational-intent:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish Windows Release
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Run conversational intent regression on the published assembly
+        run: dotnet run --file tests/PointingRequests.cs -- artifacts/program/DrewOrbit.dll
+      - name: Offline suite on a private desktop with a disposable Paint catalog fixture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fixture = Join-Path $env:RUNNER_TEMP ('p005-offline-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path "$fixture/src","$fixture/tests" | Out-Null
+          Get-ChildItem src -File | Copy-Item -Destination "$fixture/src"
+          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$fixture/tests"
+          # Windows Server lacks packaged Paint. Match the verified P0-08 fixture.
+          # Only the disposable catalog copy changes; no production or shared tests are edited.
+          $apps = Join-Path $fixture 'src/Apps.cs'
+          $source = Get-Content -LiteralPath $apps -Raw
+          $marker = 'new(() => Task.Run(Discover));'
+          if (!$source.Contains($marker)) { throw 'Update the disposable Paint catalog fixture.' }
+          $source.Replace($marker, 'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));') | Set-Content -LiteralPath $apps -Encoding utf8
+          pwsh -NoProfile -File "$fixture/tests/Offline.ps1"
+          if ($LASTEXITCODE) { throw "Offline suite failed: $LASTEXITCODE" }
