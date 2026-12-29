@@ -18,7 +18,9 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Publish Windows Release
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-      - name: Run private desktop suite
+      - name: Run private desktop suite and read-only DXGI discovery
+        env:
+          GODVIEW_P007_DXGI_DISCOVERY: '1'
         run: pwsh -NoProfile -File tests/Offline.ps1
       - name: Verify read-only preflight and blocked launcher
         shell: pwsh
