@@ -253,8 +253,20 @@ internal static class PrintedDurationChecks
         internal bool AllowsSource(string display,long authorization,long topology){
             lock(gate)return topology==this.topology && scope.Allows(display,authorization);
         }
+        bool AuthorizedLocked(Stamp stamp)=>stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization);
         internal bool Authorized(Stamp stamp){
-            lock(gate)return stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization);
+            lock(gate)return AuthorizedLocked(stamp);
+        }
+        // Linearize only bounded managed publication/read operations with scope replacement.
+        // No provider callback or native acquisition executes under this gate.
+        internal FrameSlots.Reader? PublishAuthorized(Stamp stamp,FrameSlots.Writer writer){
+            lock(gate)return AuthorizedLocked(stamp)?writer.Publish():null;
+        }
+        internal byte ReadAuthorized(Stamp stamp,FrameSlots.Reader reader,int offset){
+            lock(gate){
+                if(!AuthorizedLocked(stamp))throw new InvalidOperationException("Revoked observation");
+                return reader.Read(offset);
+            }
         }
         internal bool Current(Stamp stamp){
             lock(gate)return stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization) &&
@@ -312,10 +324,7 @@ internal static class PrintedDurationChecks
             }
             internal string Display=>stamp.Display;
             internal bool Authorized=>authority.Authorized(stamp);
-            internal byte Read(int offset){
-                if(!Authorized)throw new InvalidOperationException("Revoked observation");
-                return reader.Read(offset);
-            }
+            internal byte Read(int offset)=>authority.ReadAuthorized(stamp,reader,offset);
             public void Dispose()=>reader.Dispose();
         }
         internal Observation? Capture(long sequence,long tick,FillFrame acquire){
@@ -335,8 +344,9 @@ internal static class PrintedDurationChecks
                     if(!authority.Authorized(stamp))return null;
                     if(!writer.Fill(display,acquire))return null;
                     lock(gate){
-                        if(closed || !authority.Authorized(stamp))return null;
-                        return new Observation(authority,stamp,writer.Publish());
+                        if(closed)return null;
+                        var published=authority.PublishAuthorized(stamp,writer);
+                        return published==null?null:new Observation(authority,stamp,published);
                     }
                 }
             }finally{lock(gate){busy=false;}}
@@ -1051,6 +1061,9 @@ internal static class PrintedDurationChecks
                 destination.Fill(17);return true;
             });
             check(revokedDuringCopy==null && ownedObservation!=null && !ownedObservation.Authorized,"Revocation during acquisition prevents publication");
+            bool revokedRead=false;
+            try{ownedObservation!.Read(0);}catch(InvalidOperationException){revokedRead=true;}
+            check(revokedRead,"Revoked observation read is fenced by authority");
             check(allowedSource.Capture(3,102,AcquireFixture)==null && acquisitions==1,"Revoked source cannot acquire again");
         }
         check(sourceBudget.Used==(0L,0L),"Source frame ownership fully retired");
