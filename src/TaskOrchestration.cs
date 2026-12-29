@@ -155,8 +155,8 @@ internal sealed class ConversationOrchestrator
                     if (string.IsNullOrWhiteSpace(action.Id) || action.Id.Length > 128 ||
                         string.IsNullOrWhiteSpace(action.Application) || action.Application.Length > 128 ||
                         string.IsNullOrWhiteSpace(action.IdempotencyKey) || action.IdempotencyKey.Length > 256 ||
-                        action.Description?.Length > 512 || action.Preconditions?.Length > 1024 ||
-                        action.CompletionCriteria?.Length > 1024 || action.DependsOn is null ||
+                        action.Description is { Length: > 512 } || action.Preconditions is { Length: > 1024 } ||
+                        action.CompletionCriteria is { Length: > 1024 } || action.DependsOn is null ||
                         action.DependsOn.Count > MaxDependenciesPerAction)
                         throw new ArgumentException("Every action needs an ID, application and idempotency key.");
                     if (actions.ContainsKey(action.Id)) throw new InvalidOperationException("Duplicate action ID: " + action.Id);
