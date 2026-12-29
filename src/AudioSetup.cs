@@ -26,6 +26,7 @@ public sealed class AudioSetup : Window
     sealed record Endpoint(int Index,string Id,string Name);
     static readonly string SettingsFile=Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DrewOrbit","audio.json");
+    static readonly object SettingsWriteGate=new();
 
     [DllImport("winmm.dll")] static extern int waveOutGetNumDevs();
     [DllImport("winmm.dll")] static extern int waveInGetNumDevs();
@@ -94,19 +95,26 @@ public sealed class AudioSetup : Window
         return list;
     }
 
-    static Config ReadConfig()
+    static Config ReadConfig()=>ReadConfig(out _);
+    static Config ReadConfig(out string? error)
     {
-        // Only absence means first launch. A damaged settings file must not
+        error=null;
+        // Only absence means first launch. A damaged or locked file must not
         // turn an explicit endpoint into permission to use the Windows mapper.
         try
         {
-            var saved=JsonSerializer.Deserialize<Config>(File.ReadAllText(SettingsFile));
+            using var stream=new FileStream(SettingsFile,FileMode.Open,FileAccess.Read,FileShare.Read);
+            var saved=JsonSerializer.Deserialize<Config>(stream);
             if(saved?.Mic!=null && saved.Speakers!=null)return saved;
+            throw new JsonException("The audio settings document is incomplete.");
         }
         catch(FileNotFoundException){return new();}
         catch(DirectoryNotFoundException){return new();}
-        catch(Exception error) when(error is IOException or UnauthorizedAccessException or JsonException){}
-        return new("Unavailable saved microphone","Unavailable saved output");
+        catch(Exception failure) when(failure is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or System.Security.SecurityException)
+        {
+            error=failure.Message;
+            return new("Unavailable saved microphone","Unavailable saved output");
+        }
     }
     static void Apply(Voice voice,Config settings)
     {
@@ -118,7 +126,7 @@ public sealed class AudioSetup : Window
         voice.BindDevices(Resolve(true,settings.Mic),Resolve(false,settings.Speakers),
             (input,_)=>RequireDevice(input,input?settings.Mic:settings.Speakers));
     }
-    public static void Restore(Voice voice) => Apply(voice,ReadConfig());
+    public static void Restore(Voice voice) => Apply(voice,ReadConfig(out _));
 
     static SolidColorBrush Paint(string hex)
     {
@@ -225,7 +233,8 @@ public sealed class AudioSetup : Window
     Action? restoreSpeaker;
     readonly List<float> samples=new();
     double displayed;
-    bool closed;
+    bool closed,settingsLoadFailed,settingsChanged,initializing=true;
+    string? settingsLoadError;
     System.Windows.Controls.Primitives.Popup? choices;
 
     public AudioSetup(Voice voice)
@@ -253,7 +262,8 @@ public sealed class AudioSetup : Window
             selector.Click+=(_,_)=>ShowPicker(selector,isInput);
         }
         panel.Children.Add(input);
-        var settings=ReadConfig();
+        var settings=ReadConfig(out settingsLoadError);
+        settingsLoadFailed=settingsLoadError!=null;
         var bars=new UniformGrid{Rows=1,Height=9,Margin=new Thickness(0,15,0,6)};
         for(int i=0;i<meter.Length;i++) bars.Children.Add(meter[i]=new Border{Background=line,CornerRadius=new CornerRadius(2),Margin=new Thickness(1,0,1,0)});
         panel.Children.Add(bars);
@@ -270,7 +280,7 @@ public sealed class AudioSetup : Window
             fill.Width=d;thumb.Margin=new Thickness(d,0,0,0);
             gainText.Text=gain.Value.ToString("0.00")+"×";
         }
-        gain.ValueChanged+=(_,_)=>UpdateGain();
+        gain.ValueChanged+=(_,_)=>{UpdateGain();if(!initializing)settingsChanged=true;};
         track.SizeChanged+=(_,_)=>UpdateGain();
         gain.IsKeyboardFocusedChanged+=(_,_)=>thumb.Background=gain.IsKeyboardFocused?amber:white;
         AutomationProperties.SetName(gain,"Input gain");
@@ -308,18 +318,31 @@ public sealed class AudioSetup : Window
         panel.Children.Add(recognizer);
         modelHint.TextWrapping=TextWrapping.Wrap;
         panel.Children.Add(modelHint);
-        cue.IsChecked=ListeningCue.Enabled;panel.Children.Add(cue);
-        recognizer.SelectionChanged+=(_,_)=>modelHint.Text=ChosenModel=="default"?
-            "Local · Godview chooses the recognition path for this language.":"Local · "+ChosenModel+" · Live English may keep the streaming transcript.";
+        cue.IsChecked=ListeningCue.Enabled;
+        cue.Checked+=(_,_)=>{if(!initializing)settingsChanged=true;};
+        cue.Unchecked+=(_,_)=>{if(!initializing)settingsChanged=true;};
+        panel.Children.Add(cue);
+        recognizer.SelectionChanged+=(_,_)=>{
+            if(!initializing)settingsChanged=true;
+            modelHint.Text=ChosenModel=="default"?
+                "Local · Godview chooses the recognition path for this language.":"Local · "+ChosenModel+" · Live English may keep the streaming transcript.";
+        };
         PopulateModels(settings.WhisperModel);
-        language.SelectionChanged+=(_,_)=>PopulateModels(ChosenModel);
+        language.SelectionChanged+=(_,_)=>{if(!initializing)settingsChanged=true;PopulateModels(ChosenModel);};
         refresh.Click+=(_,_)=>PopulateModels(ChosenModel);
         status.TextWrapping=TextWrapping.Wrap; status.Height=42;status.Margin=new Thickness(0,8,0,5);
+        AutomationProperties.SetName(status,"AudioSettingsStatus");
         panel.Children.Add(status);
         var cancel=Button("Cancel");cancel.Click+=(_,_)=>Close();cancel.HorizontalAlignment=HorizontalAlignment.Left;
         save.Click+=(_,_)=>Save();
         panel.Children.Add(Row(cancel,save));
         Refresh(settings.Mic,settings.Speakers);
+        initializing=false;
+        if(settingsLoadFailed)
+        {
+            Notice("Audio settings could not be read. The original file is preserved. Select both endpoints (or Windows default) to recover.",true);
+            status.ToolTip=settingsLoadError;
+        }
         clock.Tick+=(_,_)=>StopMic(true);
         // WinMM indexes can move during a hot-plug. Re-enumerate after the
         // device-change burst without polling or changing either selection.
@@ -396,6 +419,7 @@ public sealed class AudioSetup : Window
             if(active) selected=entry;
             entry.Click+=(_,_)=>{
                 dropdown.IsOpen=false;source.Focus();
+                settingsChanged=true;
                 Refresh(isInput?item.Id:mic.Id,isInput?speakers.Id:item.Id);
             };
             entry.PreviewKeyDown+=(_,e)=>{
@@ -435,6 +459,7 @@ public sealed class AudioSetup : Window
     void Notice(string text,bool warn=false)
     {
         status.Text=text;status.Foreground=warn?amber:dim;
+        AutomationProperties.SetHelpText(status,text);
     }
     void State()
     {
@@ -451,19 +476,68 @@ public sealed class AudioSetup : Window
         check.Content=capture==null?"Check mic":"Stop check";
         play.Content=speaking==null?"Test voice":"Stop voice";
     }
+    static string PreserveCorruptSettings()
+    {
+        string backup=SettingsFile+".corrupt-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffffffZ")+"-"+Guid.NewGuid().ToString("N")+".bak";
+        File.Copy(SettingsFile,backup,false);
+        return backup;
+    }
+    static void AtomicWriteSettings(Config settings)
+    {
+        lock(SettingsWriteGate)
+        {
+            string full=Path.GetFullPath(SettingsFile);
+            string directory=Path.GetDirectoryName(full)!;
+            Directory.CreateDirectory(directory);
+            string temporary=Path.Combine(directory,"."+Path.GetFileName(full)+"."+Guid.NewGuid().ToString("N")+".tmp");
+            try
+            {
+                using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough))
+                {
+                    JsonSerializer.Serialize(stream,settings);
+                    stream.Flush(true);
+                }
+                // Same-directory replacement: readers see the old complete file or the new complete file.
+                // Flush(true) covers temp-file contents; .NET does not expose a portable directory fsync here.
+                File.Move(temporary,full,true);
+            }
+            finally{try{File.Delete(temporary);}catch{}}
+        }
+    }
     void Save()
     {
         var settings=new Config(mic.Id,speakers.Id,(float)gain.Value,Voice.Languages[language.SelectedIndex],ChosenModel,cue.IsChecked==true);
         if(ModelStatus(settings.WhisperModel,settings.Language)!=""){PopulateModels(settings.WhisperModel);Notice("Model unavailable. Review the selection.",true);return;}
+        if(changedVoice)
+        {
+            try{SpeakerFilter.Save(pendingVoice);changedVoice=false;}
+            catch(Exception error){Notice("Could not save the voice profile. The audio settings were not changed.",true);status.ToolTip=error.Message;return;}
+        }
+        if(settingsLoadFailed && !settingsChanged)
+        {
+            Notice("Audio settings remain unreadable. The original file is preserved. Select both endpoints or Windows default before saving.",true);
+            status.ToolTip=settingsLoadError;return;
+        }
+        if(settingsLoadFailed && (settings.Mic=="Unavailable saved microphone" || settings.Speakers=="Unavailable saved output"))
+        {
+            Notice("Choose a microphone and speakers (or Windows default) before recovering the unreadable audio settings.",true);
+            status.ToolTip=settingsLoadError;return;
+        }
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
-            File.WriteAllText(SettingsFile+".tmp",JsonSerializer.Serialize(settings));
-            File.Move(SettingsFile+".tmp",SettingsFile,true);
-            if(changedVoice)SpeakerFilter.Save(pendingVoice);
+            if(settingsLoadFailed)PreserveCorruptSettings();
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            AtomicWriteSettings(settings);
+            timer.Stop();
+            settingsLoadFailed=false;settingsLoadError=null;settingsChanged=false;
             Apply(voice,settings);Close();
+            System.Diagnostics.Debug.WriteLine("Godview audio settings durable-temp flush + atomic replace: "+timer.Elapsed.TotalMilliseconds.ToString("F2")+" ms");
         }
-        catch{Notice("Couldn’t save audio settings. Please try again.",true);}
+        catch(Exception error)
+        {
+            Notice("Could not save audio settings. The original remains intact; retry after resolving the problem.",true);
+            status.ToolTip=error.Message;
+        }
     }
 
     async void TestSpeaker()
