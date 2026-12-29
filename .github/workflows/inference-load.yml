@@ -1,0 +1,47 @@
+name: P0-16 Windows verifier and offline checks
+
+on:
+  pull_request:
+    branches: [integration/lead-audio-baseline-20261229]
+    paths:
+      - 'src/Brain.cs'
+      - 'src/ModelSafety.cs'
+      - 'tests/inference-load/**'
+      - 'tests/Offline.ps1'
+      - '.github/workflows/inference-load-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: P0-16 verifier tests and synthetic benchmark
+        shell: pwsh
+        run: ./tests/inference-load/Run.ps1
+      - name: Release build
+        if: always()
+        shell: pwsh
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/inference-load-ci-program
+      - name: Full offline suite with an isolated synthetic Paint catalog entry
+        shell: pwsh
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP 'p016-offline'
+          New-Item -ItemType Directory -Path "$fixture/src","$fixture/tests" | Out-Null
+          Get-ChildItem src -File | Copy-Item -Destination "$fixture/src"
+          Copy-Item tests/*.ps1 "$fixture/tests"
+          $apps = "$fixture/src/Apps.cs"
+          $source = Get-Content $apps -Raw
+          $marker = 'var result = new List<App>();'
+          if (-not $source.Contains($marker)) { throw 'Check isolated catalog fixture location' }
+          $source.Replace($marker, $marker + ' result.Add(Known.First(a => a.Name == "Paint"));') | Set-Content $apps
+          pwsh -NoProfile -File "$fixture/tests/Offline.ps1"

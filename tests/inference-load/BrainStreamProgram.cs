@@ -1,0 +1,271 @@
+using DrewOrbit;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Collections.Concurrent;
+using System.Text.Json;
+
+var passed=0;
+void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);Console.WriteLine("PASS "+name);passed++;}
+void SameUserMessage(string prompt,string preferences,string? picture,string name){
+    object actual=Brain.BuildUserMessage(prompt,preferences,picture);
+    object content=preferences.Length==0?prompt:$"Default style for this turn: {preferences}. An explicit preference in the current request takes priority. Earlier one-turn overrides have expired.\nCurrent request: {prompt}";
+    if(picture!=null)content=new object[]{new{type="image_url",image_url=new{url="data:image/jpeg;base64,"+picture}},new{type="text",text=prompt}};
+    object expected=new{role="user",content};
+    Check(JsonSerializer.SerializeToUtf8Bytes(actual).SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(expected)),name);
+}
+var startup=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+using(var abandonedWait=new CancellationTokenSource()){
+    var canceledStartupWait=Brain.AwaitStartup(startup.Task,abandonedWait.Token);
+    var sharedStartupWait=Brain.AwaitStartup(startup.Task,default);
+    abandonedWait.Cancel();bool canceled=false;try{await canceledStartupWait;}catch(OperationCanceledException){canceled=true;}
+    startup.SetResult();await sharedStartupWait;
+    Check(canceled&&sharedStartupWait.IsCompletedSuccessfully,"canceling one startup waiter preserves shared initialization for another request");
+}
+var failedStartup=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var failedStartupWait=Brain.AwaitStartup(failedStartup.Task,default);failedStartup.SetException(new IOException("synthetic startup failure"));
+bool startupFailurePropagated=false;try{await failedStartupWait;}catch(IOException){startupFailurePropagated=true;}
+Check(startupFailurePropagated,"shared startup failures propagate to waiting requests");
+SameUserMessage("check this","",null,"plain text user-message serialization stays byte-identical");
+SameUserMessage("check this","briefly","", "style preference and empty-image serialization stays byte-identical");
+SameUserMessage("describe","briefly",new string('A',1_398_104),"large image data-URI serialization stays byte-identical");
+static HttpClient Client(Func<CancellationToken,Task<HttpResponseMessage>> make)=>new(new StubHandler(make)){BaseAddress=new Uri("http://127.0.0.1/")};
+const string complete="data: {\"choices\":[{\"delta\":{\"content\":\"hello world.\"},\"finish_reason\":\"stop\"}]}\n";
+Brain.CompletionTiming? result=null;
+using(var client=Client(async token=>{await Task.Delay(40,token);return new(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")};})){
+    string answer=await Brain.Complete(client,[],null,default,observe:timing=>result=timing);
+    Check(answer=="hello world." && result is {Outcome:"complete",ContentChunks:1,OutputCharacters:12},"successful stream returns timing counters without response content in the sample");
+    Check(result!.Value.TimeToFirstContentMs>=25 && result.Value.TotalMs>=result.Value.TimeToFirstContentMs && result.Value.StreamMs>=0,"delayed response separates first-content and total wall time");
+Check(Brain.CancellationOutcome(new OperationCanceledException(),false,false,null)=="unexpected cancellation","unexpected cancellation is not mislabeled as a timeout");
+Check(Brain.CancellationOutcome(new OperationCanceledException("transport",new TimeoutException()),false,false,null)=="HTTP transport timeout","transport timeout is identified from its exception");
+Check(Brain.CancellationOutcome(new OperationCanceledException(),true,true,"application shutdown")=="application shutdown + request deadline","simultaneous cancellation sources are both recorded");
+Check(Brain.CancellationOutcome(new OperationCanceledException(),true,false,"model replacement")=="model replacement","model replacement reason is preserved");
+}
+
+var pendingContent="data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n";
+var streamRead=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+using(var canceled=new CancellationTokenSource())
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new WaitingStream(Encoding.UTF8.GetBytes(pendingContent),streamRead))}))){
+    var work=Brain.Complete(client,[],null,canceled.Token,observe:timing=>result=timing);
+    await streamRead.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    canceled.Cancel();
+    bool threw=false;
+    try{await work;}catch(OperationCanceledException){threw=true;}
+    Check(threw && result is {Outcome:"caller cancellation",ContentChunks:1,OutputCharacters:7},"cancellation during streaming is measured and remains an exception");
+}
+
+var finalRead=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var finalContent="data: {\"choices\":[{\"delta\":{\"content\":\"done now.\"},\"finish_reason\":\"stop\"}]}\n";
+using(var finalCancel=new CancellationTokenSource())
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new WaitingStream(Encoding.UTF8.GetBytes(finalContent),finalRead))}))){
+    var work=Brain.Complete(client,[],null,finalCancel.Token,observe:timing=>result=timing);
+    await finalRead.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    finalCancel.Cancel();
+    bool threw=false;try{await work;}catch(OperationCanceledException){threw=true;}
+    Check(threw && result is {Outcome:"caller cancellation",OutputCharacters:9},"cancellation after final content but before stream termination is honored");
+}
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("data: {\"choices\":[{\"delta\":{\"content\":\"bad\"}}]}\n",Encoding.UTF8,"text/event-stream")}))){
+    bool failed=false;
+    try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(IOException){failed=true;}
+    Check(failed && result is {Outcome:"failed",ContentChunks:1,OutputCharacters:3},"incomplete stream failure is recorded without weakening completion checks");
+}
+
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)))){
+    bool failed=false;
+    try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(IOException e){failed=e.Message.Contains("503",StringComparison.Ordinal);}
+    Check(failed && result is {Outcome:"failed",ContentChunks:0},"server error remains visible and records a failed request sample");
+}
+
+var clock=new ManualTimeProvider();
+var deadlineRead=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new WaitingStream(Encoding.UTF8.GetBytes(pendingContent),deadlineRead))}))){
+    bool timedOut=false;
+    var timeoutWork=Brain.Complete(client,[],null,default,observe:timing=>result=timing,timeout:TimeSpan.FromSeconds(60),timeProvider:clock);
+    await deadlineRead.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    clock.FireTimers();
+    try{await timeoutWork;}catch(OperationCanceledException){timedOut=true;}
+    Check(timedOut && result is {Outcome:"request deadline",ContentChunks:1},"explicit deadline cancellation is deterministic");
+}
+
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("data: {not-json}\n",Encoding.UTF8,"text/event-stream")}))){
+    bool malformed=false;
+    try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(JsonException){malformed=true;}
+    Check(malformed && result is {Outcome:"failed",ContentChunks:0},"malformed structured stream data fails and records a failed sample");
+}
+
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")}))){
+    string answer=await Brain.Complete(client,[],null,default,observe:_=>throw new InvalidOperationException("metrics observer failure"));
+    Check(answer=="hello world.","metrics observer exceptions cannot alter a valid response");
+}
+
+var concurrentResults=new ConcurrentBag<(string Answer,Brain.CompletionTiming Timing)>();
+var responseNumber=0;
+using(var client=Client(async token=>{
+    int number=Interlocked.Increment(ref responseNumber);
+    await Task.Delay(number*10,token);
+    return new(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")};
+})){
+    await Task.WhenAll(Enumerable.Range(0,3).Select(async _=>{
+        Brain.CompletionTiming? sample=null;
+        string answer=await Brain.Complete(client,[],null,default,observe:timing=>sample=timing);
+        concurrentResults.Add((answer,sample!.Value));
+    }));
+}
+Check(concurrentResults.Count==3 && concurrentResults.All(x=>x.Answer=="hello world." && x.Timing.Outcome=="complete" && x.Timing.ContentChunks==1),"concurrent requests retain independent completion timing");
+
+var beforeHeaders=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+using(var beforeCancel=new CancellationTokenSource())
+using(var client=Client(async token=>{beforeHeaders.TrySetResult();await Task.Delay(Timeout.Infinite,token);return new HttpResponseMessage(HttpStatusCode.OK);} )){
+    var work=Brain.Complete(client,[],null,beforeCancel.Token,observe:timing=>result=timing);
+    await beforeHeaders.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    beforeCancel.Cancel();
+    bool threw=false;try{await work;}catch(OperationCanceledException){threw=true;}
+    Check(threw && result is {Outcome:"caller cancellation",ContentChunks:0},"caller cancellation before response headers is classified");
+}
+
+using(var client=Client(_=>Task.FromException<HttpResponseMessage>(new OperationCanceledException("unexpected")))){
+    bool threw=false;try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(OperationCanceledException){threw=true;}
+    Check(threw && result is {Outcome:"unexpected cancellation"},"unowned cancellation is not mislabeled as a timeout");
+}
+
+using(var client=Client(_=>Task.FromException<HttpResponseMessage>(new TaskCanceledException("transport",new TimeoutException())))){
+    bool threw=false;try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing);}catch(OperationCanceledException){threw=true;}
+    Check(threw && result is {Outcome:"HTTP transport timeout"},"HTTP transport timeout remains distinct from app deadline");
+}
+
+using(var client=Client(_=>Task.FromException<HttpResponseMessage>(new IOException("server ended")))){
+    bool failed=false;try{await Brain.Complete(client,[],null,default,observe:timing=>result=timing,requestContext:()=>"server terminated");}catch(IOException){failed=true;}
+    Check(failed && result is {Outcome:"server terminated"},"server termination is distinct from request cancellation");
+}
+
+using(var shutdown=new CancellationTokenSource())
+using(var client=Client(async token=>{await Task.Delay(Timeout.Infinite,token);return new HttpResponseMessage(HttpStatusCode.OK);} )){
+    var work=Brain.Complete(client,[],null,shutdown.Token,observe:timing=>result=timing,requestContext:()=>"application shutdown");
+    shutdown.Cancel();
+    bool canceled=false;try{await work;}catch(OperationCanceledException){canceled=true;}
+    Check(canceled && result is {Outcome:"application shutdown"},"application shutdown is preserved in timing outcome");
+}
+
+using(var replaced=new CancellationTokenSource())
+using(var client=Client(async token=>{await Task.Delay(Timeout.Infinite,token);return new HttpResponseMessage(HttpStatusCode.OK);} )){
+    var work=Brain.Complete(client,[],null,replaced.Token,observe:timing=>result=timing,requestContext:()=>"model replacement");
+    replaced.Cancel();
+    bool canceled=false;try{await work;}catch(OperationCanceledException){canceled=true;}
+    Check(canceled && result is {Outcome:"model replacement"},"model replacement is preserved in timing outcome");
+}
+var firstChunk=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var requestId=0;
+using(var cancellation=new CancellationTokenSource())
+using(var client=Client(_=>{
+    if(Interlocked.Increment(ref requestId)==1)
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new WaitingStream(Encoding.UTF8.GetBytes(pendingContent),firstChunk))});
+    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")});
+})){
+    Brain.CompletionTiming? canceledSample=null;
+    var canceledWork=Brain.Complete(client,[],null,cancellation.Token,observe:timing=>canceledSample=timing);
+    await firstChunk.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    Brain.CompletionTiming? completeSample=null;
+    string independent=await Brain.Complete(client,[],null,default,observe:timing=>completeSample=timing);
+    cancellation.Cancel();
+    bool threw=false;
+    try{await canceledWork;}catch(OperationCanceledException){threw=true;}
+    Check(independent=="hello world." && completeSample is {Outcome:"complete"} && threw && canceledSample is {Outcome:"caller cancellation"},"canceling one concurrent request does not cancel its sibling");
+}
+
+SameUserMessage("multilingual café 🔍","style","AA+/=\"\\\n🖼","segmented escaping is byte identical");
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")}))){
+    var bufferedClock=new ManualTimeProvider();
+    bool rejected=false;
+    try{await Brain.Complete(client,[],_=>bufferedClock.FireTimers(),default,timeProvider:bufferedClock);}
+    catch(OperationCanceledException){rejected=true;}
+    Check(rejected,"deadline during final buffered callback cannot report success");
+}
+await MeasureScreenPipeline();
+async Task MeasureScreenPipeline(){
+    var bytes=new byte[1024*1024];
+    new Random(185).NextBytes(bytes);
+    var picture=Convert.ToBase64String(bytes);
+    const string prompt="Describe the selected area.";
+    byte[] Payload(bool candidate){
+        object msg=candidate ? Brain.BuildUserMessage(prompt,"",picture) :
+            new {role="user",content=new object[]{new{type="image_url",image_url=new{url="data:image/jpeg;base64,"+picture}},new{type="text",text=prompt}}};
+        return JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages=new[]{msg},id_slot=1,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true});
+    }
+    Check(Payload(false).SequenceEqual(Payload(true)),"exact 1 MiB request-body parity");
+    using var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")}));
+    async Task Once(bool candidate){
+        if(await Brain.Complete(client,Payload(candidate),null,default)!="hello world.")throw new Exception("response mismatch");
+    }
+    for(int i=0;i<8;i++)await Once(i%2==0);
+    var samples=new[]{new List<double>(),new List<double>()};
+    long[] alloc=new long[2];int[] gen2=new int[2];
+    using var proc=System.Diagnostics.Process.GetCurrentProcess();
+    double[] cpu=new double[2];
+    for(int round=0;round<10;round++){
+        foreach(int arm in new[]{0,1,1,0}){
+            var cpuStart=proc.TotalProcessorTime;
+            int gc=GC.CollectionCount(2);
+            long a=GC.GetTotalAllocatedBytes(true);
+            for(int n=0;n<5;n++){
+                long start=System.Diagnostics.Stopwatch.GetTimestamp();
+                await Once(arm==1);
+                samples[arm].Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            }
+            alloc[arm]+=GC.GetTotalAllocatedBytes(true)-a;
+            gen2[arm]+=GC.CollectionCount(2)-gc;
+            cpu[arm]+=(proc.TotalProcessorTime-cpuStart).TotalMilliseconds;
+        }
+    }
+    for(int i=0;i<2;i++){
+        var x=samples[i];x.Sort();
+        Console.WriteLine($"SCREEN arm={i} n={x.Count} alloc_per_request={alloc[i]/x.Count} gen2={gen2[i]} CPU_ms={cpu[i]:F1} p50={x[49]:F3} p95={x[94]:F3} p99={x[98]:F3} synthetic_http=true");
+    }
+    Check(alloc[1]<alloc[0],"segmented request reduces managed allocations");
+}
+Console.WriteLine($"Verified {passed} Brain message-serialization and streaming-timing checks.");
+
+var window=new BrainTimingWindow();
+for(int i=1;i<=20;i++)window.Add(i);
+var p20=window.Snapshot();
+Check(p20.Count==20 && Math.Abs(p20.MedianMs-10.5)<.001 && p20.P95Ms is double p95 && Math.Abs(p95-19.05)<.001 && p20.P99Ms==null,"bounded timing window reports p50 and p95 at 20 samples but withholds p99");
+Parallel.For(21,101,i=>window.Add(i));
+var p100=window.Snapshot();
+Check(p100.Count==100 && p100.P95Ms!=null && p100.P99Ms is double p99 && p99>99,"timing window enables p99 after 100 concurrent completed samples");
+Parallel.For(101,301,i=>window.Add(i));
+Check(window.Snapshot().Count==128,"timing window bounds retained samples during long runs");
+Console.WriteLine("Verified 3 timing-window percentile checks.");
+
+sealed class ManualTimeProvider:TimeProvider
+{
+    readonly List<ManualTimer> timers=new();
+    public override ITimer CreateTimer(TimerCallback callback,object? state,TimeSpan dueTime,TimeSpan period){var timer=new ManualTimer(callback,state,dueTime);timers.Add(timer);return timer;}
+    internal void FireTimers(){foreach(var timer in timers.ToArray())timer.Fire();}
+    sealed class ManualTimer(TimerCallback callback,object? state,TimeSpan dueTime):ITimer
+    {
+        TimeSpan due=dueTime;bool disposed;
+        public bool Change(TimeSpan dueTime,TimeSpan period){if(disposed)return false;due=dueTime;return true;}
+        public void Fire(){if(disposed||due==Timeout.InfiniteTimeSpan)return;due=Timeout.InfiniteTimeSpan;callback(state);}
+        public void Dispose(){disposed=true;due=Timeout.InfiniteTimeSpan;}
+        public ValueTask DisposeAsync(){Dispose();return ValueTask.CompletedTask;}
+    }
+}
+sealed class StubHandler(Func<CancellationToken,Task<HttpResponseMessage>> make):HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)=>make(token);
+}
+
+sealed class WaitingStream(byte[] prefix,TaskCompletionSource? firstRead=null):Stream
+{
+    bool sent;
+    public override bool CanRead=>true; public override bool CanSeek=>false; public override bool CanWrite=>false;
+    public override long Length=>throw new NotSupportedException(); public override long Position{get=>throw new NotSupportedException();set=>throw new NotSupportedException();}
+    public override int Read(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default){
+        if(!sent){sent=true;firstRead?.TrySetResult();int count=Math.Min(buffer.Length,prefix.Length);prefix.AsMemory(0,count).CopyTo(buffer);return count;}
+        await Task.Delay(Timeout.Infinite,token);return 0;
+    }
+    public override Task<int> ReadAsync(byte[] buffer,int offset,int count,CancellationToken token)=>ReadAsync(buffer.AsMemory(offset,count),token).AsTask();
+    public override void Flush()=>throw new NotSupportedException(); public override long Seek(long offset,SeekOrigin origin)=>throw new NotSupportedException();
+    public override void SetLength(long value)=>throw new NotSupportedException(); public override void Write(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
+}
