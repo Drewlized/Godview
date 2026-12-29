@@ -7,9 +7,9 @@ from .evidence_io import atomic_json
 REQUIRED_STAGES=("application_startup","desktop_capture","perception","audio_processing","speech_recognition","context_preparation","model_inference","orchestration","native_execution","independent_verification","speech_playback","interruption_and_quiescence")
 METRIC_KEYS=("cold_start_ms","warm_start_ms","application_ready_ms","capture_to_context_ms","speech_to_understanding_ms",
  "time_to_first_model_output_ms","end_to_end_verified_action_ms","synthesis_to_first_packet_ms","interruption_latency_ms",
- "cancellation_to_quiescence_ms","process_cpu_pct_peak","system_cpu_pct_peak","gpu_util_peak_pct","ram_peak_bytes","vram_peak_mib",
+ "cancellation_to_quiescence_ms","process_cpu_pct_peak","system_cpu_pct_peak","gpu_util_peak_pct","ram_peak_bytes","system_ram_available_min_bytes","vram_peak_mib",
  "alloc_bytes","gc_gen0","gc_gen1","gc_gen2","frame_age_p95_ms","frames_dropped","audio_packets_dropped","wer","cer",
- "targeting_correct_rate","targeting_wrong_count","verification_latency_ms","queue_depth_max","queue_wait_ms",
+ "targeting_correct_rate","targeting_wrong_count","verification_latency_ms","queue_depth_peak","queue_wait_ms","measurement_overhead_ms_avg",
  "collector_overhead_ms","resource_recovery_ms","instrumentation_overhead_pct")
 
 def percentiles(values):
@@ -132,6 +132,7 @@ async def run_trial(config,condition,trial,seed):
                 context["upstream_artifact_ref"]=artifact_ref
         elif mode in ("concurrent_contention","bounded_concurrent"):
             limit=len(config["stages"]) if mode=="concurrent_contention" else int(config.get("max_concurrency",4))
+            if mode=="bounded_concurrent":queue_depth_peak=max(0,len(config["stages"])-limit)
             if limit<1 or limit>len(config["stages"]):raise ValueError("max_concurrency must be between one and the stage count.")
             semaphore=asyncio.Semaphore(limit)
             async def bounded(stage,scheduled):
@@ -189,7 +190,7 @@ async def run_trial(config,condition,trial,seed):
                                 raise RuntimeError(f"{name} dependency did not publish an artifact_ref.")
                             local_context["upstream_artifact_ref"]=json.dumps(refs,sort_keys=True)
                         task=asyncio.create_task(_run_stage(stage,local_context,scheduled))
-                        running[task]=name;pending.pop(name);queue_depth_peak=max(queue_depth_peak,len(pending)+len(running))
+                        running[task]=name;pending.pop(name);queue_depth_peak=max(queue_depth_peak,len(pending))
                     if not running and pending:
                         raise RuntimeError("Adaptive stage graph contains a dependency cycle or missing dependency.")
                     if running:
@@ -213,13 +214,14 @@ async def run_trial(config,condition,trial,seed):
     for _,delta in sorted(timeline,key=lambda x:(x[0],-x[1])):
         active+=delta;concurrency_peak=max(concurrency_peak,active)
     gpu_rows=[g for row in samples for g in (row.get("gpu") or [])]
-    resource={"cpu_pct_peak":max((r["cpu_pct"] for r in samples),default=0),
+    resource={"process_cpu_pct_peak":max((r["cpu_pct"] for r in samples),default=0),
       "system_cpu_pct_peak":max((r["system_cpu_pct"] for r in samples),default=0),
-      "rss_peak_bytes":peak("rss_bytes"),"system_ram_available_min_bytes":min((r["ram_available_bytes"] for r in samples),default=None),
+      "ram_peak_bytes":peak("rss_bytes"),"system_ram_available_min_bytes":min((r["ram_available_bytes"] for r in samples),default=None),
       "threads_peak":peak("threads"),"handles_peak":peak("handles"),
       "gpu_util_peak_pct":max((g["utilization_pct"] for g in gpu_rows),default=None),
       "vram_peak_mib":max((g["vram_used_mib"] for g in gpu_rows),default=None),
       "concurrency_peak":concurrency_peak,"queue_depth_peak":queue_depth_peak,"sample_count":len(samples),
+      "measurement_overhead_ms_avg":round(statistics.mean((r["sample_overhead_ms"] for r in samples)),3) if samples else None,
       "adaptive_limit_history":adaptive_history}
     metrics={}
     for result in results:metrics[result["stage"]]=result["metrics"]
@@ -236,8 +238,12 @@ def _summarize(rows):
     metrics={}
     for row in rows:
         metrics.setdefault("end_to_end_wall_ms",[]).append(row["elapsed_ms"])
-        metrics.setdefault("cpu_pct_peak",[]).append(row["resource"]["cpu_pct_peak"])
-        metrics.setdefault("rss_peak_bytes",[]).append(row["resource"]["rss_peak_bytes"])
+        metrics.setdefault("process_cpu_pct_peak",[]).append(row["resource"]["process_cpu_pct_peak"])
+        metrics.setdefault("system_cpu_pct_peak",[]).append(row["resource"]["system_cpu_pct_peak"])
+        metrics.setdefault("ram_peak_bytes",[]).append(row["resource"]["ram_peak_bytes"])
+        if row["resource"]["system_ram_available_min_bytes"] is not None:metrics.setdefault("system_ram_available_min_bytes",[]).append(row["resource"]["system_ram_available_min_bytes"])
+        if row["resource"]["measurement_overhead_ms_avg"] is not None:metrics.setdefault("measurement_overhead_ms_avg",[]).append(row["resource"]["measurement_overhead_ms_avg"])
+        metrics.setdefault("queue_depth_peak",[]).append(row["resource"]["queue_depth_peak"])
         metrics.setdefault("threads_peak",[]).append(row["resource"]["threads_peak"])
         metrics.setdefault("handles_peak",[]).append(row["resource"]["handles_peak"])
         metrics.setdefault("concurrency_peak",[]).append(row["concurrency_peak"])
@@ -278,7 +284,10 @@ async def run_benchmark(config,out,smoke=False):
                 comparison[metric]={"baseline":base,"candidate":cand,"improvement_pct":{
                   q:round((base[q]-cand[q])/base[q]*100,2) if base[q] not in (None,0) and cand[q] is not None else None
                   for q in ("p50","p95","p99","max")}}
-    observed_metrics=sorted({k for rows in results.values() for row in rows for stage in row["stage_results"] for k,v in stage["metrics"].items() if isinstance(v,(int,float)) and not isinstance(v,bool)})
+    observed_metrics=sorted(
+      {k for rows in results.values() for row in rows for stage in row["stage_results"] for k,v in stage["metrics"].items() if isinstance(v,(int,float)) and not isinstance(v,bool)}
+      | {k for rows in results.values() for row in rows for k,v in row["resource"].items() if isinstance(v,(int,float)) and not isinstance(v,bool)}
+    )
     output={"schema_version":1,"classification":"COMPONENT_HARNESS_ONLY" if smoke else "ADAPTER_MEASUREMENT",
       "production_measurement":False,"execution_mode":config.get("execution_mode","concurrent_contention"),
       "measurement_metric_keys":list(METRIC_KEYS),"observed_metric_keys":observed_metrics,
