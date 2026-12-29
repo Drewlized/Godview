@@ -203,6 +203,37 @@ jobs:
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.tab_navigation_smoke
 
+  worker01-visual-targeting:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: windows-2025
+    timeout-minutes: 35
+    concurrency:
+      group: p018-windows-${{ github.ref }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact latest available W01 candidate (independent review pin)
+        uses: actions/checkout@v4
+        with:
+          ref: c3055aeca00bad0cc11ad9dfd9d3690e72b2530c
+          path: worker01
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run actual Windows Chrome targeting acceptance with unreadable competitor
+        shell: pwsh
+        run: ./tests/system-quality/p018-production-path/visual_targeting_acceptance.ps1 -DisposableSession -AllowSingleDisplay
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-w01-visual-targeting-${{ github.sha }}
+          path: artifacts/p018-visual-targeting-*
+          if-no-files-found: warn
+          retention-days: 30
+
   worker02-heldout:
     if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
     runs-on: ubuntu-24.04
