@@ -38,6 +38,7 @@ accounts. It reports each deterministic check and exits nonzero on failure.
 - Reconciliation is a durable one-way state transition: same-version and older-version retries are rejected after a not-executed record; only a strictly newer plan may retry. Journal replay enforces the same invariant.
 - Restart tests cover crash after unresolved intent and crash immediately after not-executed reconciliation. Cancellation after intent persistence preserves the unresolved fence; independent readback is required before retry.
 - Concurrent reconciliation races are serialized by the journal lock; exactly one reconciliation transition can win for a given intent. Journal replay independently rejects a same-version retry record even if a malformed or externally edited ledger attempts to introduce one.
+- A possibly-executed write can be reconciled as verified against its original intent version after the plan advances; the resulting checkpoint remains restartable only with matching fresh independent readback.
 
 ## Deliberate limits
 
