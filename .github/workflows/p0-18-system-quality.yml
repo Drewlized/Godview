@@ -102,6 +102,21 @@ jobs:
         run: python -m p018.windows_clock --self-test
       - name: Compile isolated ETW process observer (do not start an ETW session)
         run: dotnet build tests/system-quality/p018-production-path/native/EtwProcessCollector.csproj --configuration Release
+      - name: Publish isolated ETW process-lifecycle runtime smoke
+        run: dotnet publish tests/system-quality/p018-production-path/native/smoke/EtwProcessCollector.Smoke.csproj --configuration Release --runtime win-x64 --self-contained false --output artifacts/etw-smoke
+      - name: Verify ETW start/stop, QPC ordering, queue overflow and session restart
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          & ./artifacts/etw-smoke/EtwProcessCollector.Smoke.exe 2>&1 | Tee-Object -FilePath artifacts/etw-smoke-result.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-etw-runtime-smoke-${{ github.sha }}
+          path: artifacts/etw-smoke-result.txt
+          if-no-files-found: warn
+          retention-days: 30
       - name: Install process containment smoke dependency
         run: python -m pip install psutil==6.1.1
       - name: Verify Windows Job Object descendant cleanup
