@@ -816,8 +816,8 @@
     "evidence_publication": "ATOMIC_FSYNC_REPLACE",
     "crash_recovery": "INTERRUPTED_RUN_REQUIRES_REVIEW",
     "production_path_verified": 0,
-    "worker05_uia_delay": "PASSED_RUN_62_OLD_PIN; ELAPSED_MS_TELEMETRY_INVALID; LATEST_PIN_RETEST_PENDING",
-    "worker05_native_scroll": "PASSED_RUN_62_OLD_PIN; COUNTERBALANCED LATEST-PIN RETEST PENDING"
+    "worker05_uia_delay": "PASSED_RUN_126_ON_PIN_2a610263015a14a9b9fb808790146ace1e4eb0e8",
+    "worker05_native_scroll": "PASSED_RUN_126_COUNTERBALANCED_20_SAMPLES_PER_CONDITION; RAW_ARTIFACT_18149480632; ISOLATED_NATIVE_ONLY"
   },
   "performance_harness": {
     "required_stages": [
@@ -853,7 +853,84 @@
     ],
     "adapter_mode": "EXTERNAL_COMMANDS_REQUIRED",
     "synthetic_smoke_only": true,
-    "whole_system_measurements": 0
+    "whole_system_measurements": 0,
+    "isolated_native_scroll_measurement": {
+      "classification": "ISOLATED_NATIVE_WINDOWS_MEASUREMENT_NOT_GODVIEW_PRODUCTION_PATH",
+      "status": "PASSED_RUN_126",
+      "tested_p018_sha": "0b92b0cea0087e4168324c41e92aa6c7fa26d123",
+      "worker05_revision": "2a610263015a14a9b9fb808790146ace1e4eb0e8",
+      "artifact_id": 18149480632,
+      "artifact_sha256": "09401771e9a06ccecc07f59cbd20a0a2764298df34593a5f6a9948ca916545de",
+      "paired_samples_per_condition": 20,
+      "baseline_first": {
+        "baseline": {
+          "p50_ms": 865.6,
+          "p95_ms": 932.3,
+          "cpu_ms": 1859.4,
+          "allocated_bytes": 24466888,
+          "private_delta_bytes": 9842688,
+          "peak_working_bytes": 82235392
+        },
+        "candidate": {
+          "p50_ms": 872,
+          "p95_ms": 939.2,
+          "cpu_ms": 2109.4,
+          "allocated_bytes": 20517032,
+          "private_delta_bytes": 13287424,
+          "peak_working_bytes": 82337792
+        }
+      },
+      "candidate_first": {
+        "baseline": {
+          "p50_ms": 862,
+          "p95_ms": 996.3,
+          "cpu_ms": 1953.1,
+          "allocated_bytes": 24476336,
+          "private_delta_bytes": 8830976,
+          "peak_working_bytes": 81899520
+        },
+        "candidate": {
+          "p50_ms": 861,
+          "p95_ms": 904.9,
+          "cpu_ms": 1781.2,
+          "allocated_bytes": 20440816,
+          "private_delta_bytes": 11300864,
+          "peak_working_bytes": 81358848
+        }
+      },
+      "stage_medians_ms": {
+        "baseline_first": {
+          "baseline": {
+            "target": 43.328,
+            "pre_dispatch": 72.335,
+            "settle": 722.493,
+            "final": 23.006
+          },
+          "candidate": {
+            "target": 44.344,
+            "pre_dispatch": 70.827,
+            "settle": 721.845,
+            "final": 22.628
+          }
+        },
+        "candidate_first": {
+          "baseline": {
+            "target": 44.369,
+            "pre_dispatch": 71.48,
+            "settle": 721.03,
+            "final": 22.985
+          },
+          "candidate": {
+            "target": 42.969,
+            "pre_dispatch": 70.556,
+            "settle": 721.983,
+            "final": 22.674
+          }
+        }
+      },
+      "correctness": "Event/poll coverage 12/12 for both variants; post-return movement observed in dedicated late-movement probe; stale continuation refused; WPF vertical/horizontal native scroll checks passed.",
+      "interpretation": "Small order-dependent latency differences; no consistent end-to-end speedup claim. Candidate allocated process bytes were lower in both runs; private-memory delta was higher. Treat as isolated native harness evidence only."
+    }
   },
   "application_defects": {
     "classification": "APPLICATION_LEVEL_ACCEPTANCE_SPECIFICATION_ONLY",
