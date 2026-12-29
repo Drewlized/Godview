@@ -1,0 +1,22 @@
+name: Page dispatch
+on:
+  pull_request:
+    branches: [integration/lead-audio-baseline-20261229]
+    paths: ['src/PageLinks.cs', 'tests/page-dispatch/**', '.github/workflows/page-dispatch.yml']
+permissions:
+  contents: read
+jobs:
+  chrome:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - shell: pwsh
+        run: ./tests/page-dispatch/Chrome.ps1 -DisposableSession -AllowSingleDisplay
