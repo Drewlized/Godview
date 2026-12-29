@@ -56,6 +56,16 @@ if(args.Length==1 && args[0]=="--self-test"){
     continuity.Begin(2,2);
     continuity.Invalidate();
     Check(!continuity.Accept(2,2,1));
+    continuity.Begin(3,0);
+    Check(continuity.Accept(3,0,2));
+    Check(!continuity.Accept(3,0,2) && !continuity.Valid);
+    continuity.Begin(4,0);
+    Check(continuity.Accept(4,0,2));
+    Check(!continuity.Accept(4,1,1) && !continuity.Valid);
+    continuity.Begin(5,0);
+    Check(!continuity.Accept(5,0,0) && !continuity.Valid);
+    continuity.Begin(6,long.MaxValue);
+    Check(!continuity.Accept(6,long.MaxValue,1) && !continuity.Valid);
     Console.WriteLine("Discontinuity and stale generation checks passed");
     Console.WriteLine("Frame ring self-test passed");
     return;
