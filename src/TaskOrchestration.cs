@@ -215,6 +215,53 @@ internal sealed class ConversationOrchestrator
         lock (gate) return currentPlan.Where(id => statuses[id] == OrchestrationActionStatus.Ready).OrderBy(id => id, StringComparer.Ordinal).ToArray();
     }
 
+    internal bool RequireUserApproval(string actionId, string operation, string targetIdentity,
+        string parameterSha256, long contextRevision, string reason = "Explicit user approval required.")
+    {
+        lock (gate)
+        {
+            if (Status != OrchestrationTaskStatus.Active || running.Count != 0 ||
+                !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
+                statuses[actionId] is not (OrchestrationActionStatus.Ready or OrchestrationActionStatus.Pending) ||
+                string.IsNullOrWhiteSpace(operation) || operation.Length > 128 ||
+                string.IsNullOrWhiteSpace(targetIdentity) || targetIdentity.Length > 256 ||
+                string.IsNullOrWhiteSpace(parameterSha256) || parameterSha256.Length != 64 ||
+                !parameterSha256.All(Uri.IsHexDigit) || contextRevision < 1)
+                return false;
+            if (journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion,
+                "AwaitingApproval", "approval-required:" + actionId))
+                return false;
+            approvalRequirements[actionId] = (operation, targetIdentity, parameterSha256, contextRevision);
+            approvalGrants.Remove(actionId);
+            Status = OrchestrationTaskStatus.Paused;
+            AddEvent("awaiting-user-approval", reason);
+            return true;
+        }
+    }
+
+    internal bool ApprovePendingAction(OrchestrationApprovalGrant grant)
+    {
+        lock (gate)
+        {
+            if (grant == null || Status != OrchestrationTaskStatus.Paused ||
+                !approvalRequirements.TryGetValue(grant.ActionId, out var requirement) ||
+                !actions.TryGetValue(grant.ActionId, out var spec) ||
+                !currentPlan.Contains(grant.ActionId) ||
+                journal?.LatestTaskLifecycleState(TaskId) is string lifecycle && lifecycle != "AwaitingApproval" ||
+                !grant.Authorizes(TaskId, grant.ActionId, PlanVersion, spec.Application,
+                    requirement.Operation, requirement.TargetIdentity, requirement.ParameterSha256,
+                    requirement.ContextRevision, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
+                return false;
+            if (journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion,
+                "Executing", "explicit-user-approval:" + Digest(Encoding.UTF8.GetBytes(grant.ApprovalId))))
+                return false;
+            approvalGrants[grant.ActionId] = grant;
+            Status = OrchestrationTaskStatus.Active;
+            AddEvent("user-approval-accepted", grant.ActionId);
+            return true;
+        }
+    }
+
     internal bool TryStart(string actionId, long expectedVersion, out CancellationToken token)
     {
         lock (gate)
@@ -390,6 +437,8 @@ internal sealed class ConversationOrchestrator
                 "instruction-correction:" + Digest(instruction)))
                 return false;
             PlanVersion = revisedVersion;
+            approvalGrants.Clear();
+            approvalRequirements.Clear();
             foreach (var pair in running.ToArray())
             {
                 CancelAndDispose(pair.Value);
@@ -420,6 +469,7 @@ internal sealed class ConversationOrchestrator
                 "RecoveryRequired", "action-cancel-requested:" + actionId))
                 return false;
             running.Remove(actionId);
+            approvalGrants.Remove(actionId);
             CancelAndDispose(cts);
             statuses[actionId] = OrchestrationActionStatus.Blocked;
             Status = OrchestrationTaskStatus.Paused;
@@ -435,6 +485,7 @@ internal sealed class ConversationOrchestrator
             if (Status != OrchestrationTaskStatus.Active ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Paused", "user-paused"))
                 return false;
+            approvalGrants.Clear();
             foreach (var pair in running.ToArray())
             {
                 CancelAndDispose(pair.Value);
