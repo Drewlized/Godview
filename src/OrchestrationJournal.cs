@@ -5,6 +5,9 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Channels;
 
 namespace DrewOrbit;
 
@@ -823,3 +826,211 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 }
+
+
+/// <summary>
+/// A bounded, single-reader prototype for moving synchronous durable journal
+/// operations off latency-sensitive callers. A ticket is returned only after
+/// bounded-channel admission; its acknowledgment completes only after the
+/// underlying journal operation has returned from its write-through Flush(true).
+/// This is not wired into ConversationOrchestrator or native dispatch.
+/// </summary>
+internal sealed class OrchestrationJournalWriteTicket<T>
+{
+    readonly Func<double> queueResidence;
+    internal long Sequence { get; }
+    internal Task<T> DurableAcknowledgment { get; }
+    internal double QueueResidenceMilliseconds => queueResidence();
+
+    internal OrchestrationJournalWriteTicket(long sequence, Task<T> acknowledgment,
+        Func<double> queueResidence)
+    {
+        Sequence = sequence;
+        DurableAcknowledgment = acknowledgment;
+        this.queueResidence = queueResidence;
+    }
+}
+
+internal sealed class OrchestrationJournalWriter : IAsyncDisposable
+{
+    interface IQueuedWrite
+    {
+        long Sequence { get; }
+        void Execute(OrchestrationJournal journal);
+        void Fail(Exception exception);
+    }
+
+    sealed class QueuedWrite<T> : IQueuedWrite
+    {
+        readonly Func<OrchestrationJournal, T> operation;
+        readonly TaskCompletionSource<T> completion =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        long startedAt;
+
+        internal QueuedWrite(long sequence, Func<OrchestrationJournal, T> operation)
+        {
+            Sequence = sequence;
+            this.operation = operation;
+            AdmittedAt = Stopwatch.GetTimestamp();
+        }
+
+        public long Sequence { get; }
+        internal long AdmittedAt { get; }
+        internal Task<T> Acknowledgment => completion.Task;
+        internal double QueueResidenceMilliseconds => startedAt == 0 ? 0 :
+            Stopwatch.GetElapsedTime(AdmittedAt, startedAt).TotalMilliseconds;
+
+        public void Execute(OrchestrationJournal journal)
+        {
+            startedAt = Stopwatch.GetTimestamp();
+            completion.TrySetResult(operation(journal));
+        }
+
+        public void Fail(Exception exception) => completion.TrySetException(exception);
+    }
+
+    readonly OrchestrationJournal journal;
+    readonly Channel<IQueuedWrite> channel;
+    readonly SemaphoreSlim admissionGate = new(1, 1);
+    readonly Task worker;
+    readonly int capacity;
+    long sequence;
+    long accepted;
+    long completed;
+    Exception? failure;
+    bool stopping;
+
+    internal OrchestrationJournalWriter(OrchestrationJournal journal, int capacity)
+    {
+        this.journal = journal ?? throw new ArgumentNullException(nameof(journal));
+        if (capacity < 1 || capacity > 4096)
+            throw new ArgumentOutOfRangeException(nameof(capacity), "Writer capacity must be between 1 and 4096.");
+        this.capacity = capacity;
+        channel = Channel.CreateBounded<IQueuedWrite>(new BoundedChannelOptions(capacity)
+        {
+            FullMode = BoundedChannelFullMode.Wait,
+            SingleReader = true,
+            SingleWriter = false,
+            AllowSynchronousContinuations = false
+        });
+        worker = Task.Run(DrainAsync);
+    }
+
+    internal int Capacity => capacity;
+    internal long AcceptedCount => Interlocked.Read(ref accepted);
+    internal long CompletedCount => Interlocked.Read(ref completed);
+    internal bool IsFaulted => Volatile.Read(ref failure) != null;
+
+    internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueBeginAsync(
+        string taskId, long planVersion, string actionId, string idempotencyKey,
+        string specSha256, CancellationToken admissionCancellation = default) =>
+        EnqueueAsync(j => j.TryBegin(taskId, planVersion, actionId, idempotencyKey, specSha256),
+            admissionCancellation);
+
+    internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueTaskLifecycleAsync(
+        string taskId, long planVersion, string state, string detail,
+        CancellationToken admissionCancellation = default) =>
+        EnqueueAsync(j => j.RecordTaskLifecycle(taskId, planVersion, state, detail),
+            admissionCancellation);
+
+    internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueMarkUncertainAsync(
+        OrchestrationEvidenceClaim claim, CancellationToken admissionCancellation = default) =>
+        EnqueueAsync(j => j.MarkUncertain(claim), admissionCancellation);
+
+    internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueReconcileVerifiedAsync(
+        OrchestrationEvidenceClaim claim, CancellationToken admissionCancellation = default) =>
+        EnqueueAsync(j => j.ReconcileVerified(claim), admissionCancellation);
+
+    internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueReconcileNotExecutedAsync(
+        OrchestrationEvidenceClaim claim, CancellationToken admissionCancellation = default) =>
+        EnqueueAsync(j => j.ReconcileNotExecuted(claim), admissionCancellation);
+
+    internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueRecordVerifiedAsync(
+        OrchestrationEvidenceClaim claim, CancellationToken admissionCancellation = default) =>
+        EnqueueAsync(j => { j.RecordVerified(claim); return true; }, admissionCancellation);
+
+    async Task<OrchestrationJournalWriteTicket<T>> EnqueueAsync<T>(
+        Func<OrchestrationJournal, T> operation, CancellationToken admissionCancellation)
+    {
+        if (operation == null) throw new ArgumentNullException(nameof(operation));
+        await admissionGate.WaitAsync(admissionCancellation).ConfigureAwait(false);
+        try
+        {
+            ThrowIfUnavailable();
+            while (await channel.Writer.WaitToWriteAsync(admissionCancellation).ConfigureAwait(false))
+            {
+                long next = checked(sequence + 1);
+                var request = new QueuedWrite<T>(next, operation);
+                if (!channel.Writer.TryWrite(request)) continue;
+                sequence = next;
+                Interlocked.Increment(ref accepted);
+                return new OrchestrationJournalWriteTicket<T>(request.Sequence,
+                    request.Acknowledgment, () => request.QueueResidenceMilliseconds);
+            }
+            ThrowIfUnavailable();
+            throw new IOException("The bounded journal writer is closed.");
+        }
+        finally
+        {
+            admissionGate.Release();
+        }
+    }
+
+    async Task DrainAsync()
+    {
+        try
+        {
+            await foreach (IQueuedWrite request in channel.Reader.ReadAllAsync().ConfigureAwait(false))
+            {
+                try
+                {
+                    request.Execute(journal);
+                    Interlocked.Increment(ref completed);
+                }
+                catch (Exception exception)
+                {
+                    request.Fail(exception);
+                    Interlocked.CompareExchange(ref failure, exception, null);
+                    channel.Writer.TryComplete(exception);
+                    while (channel.Reader.TryRead(out IQueuedWrite? pending))
+                        pending.Fail(exception);
+                    return;
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            Interlocked.CompareExchange(ref failure, exception, null);
+            while (channel.Reader.TryRead(out IQueuedWrite? pending))
+                pending.Fail(exception);
+        }
+    }
+
+    void ThrowIfUnavailable()
+    {
+        if (stopping) throw new ObjectDisposedException(nameof(OrchestrationJournalWriter));
+        if (Volatile.Read(ref failure) is Exception exception)
+            throw new IOException("The durable journal writer has faulted; reopen and replay the journal before continuing.", exception);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await admissionGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (!stopping)
+            {
+                stopping = true;
+                channel.Writer.TryComplete();
+            }
+        }
+        finally
+        {
+            admissionGate.Release();
+        }
+        // Accepted writes drain in FIFO order. Shutdown never drops an admitted
+        // intent and never converts an unresolved intent into a retryable result.
+        await worker.ConfigureAwait(false);
+    }
+}
+
