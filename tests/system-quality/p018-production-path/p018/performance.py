@@ -1,5 +1,6 @@
 from __future__ import annotations
 import argparse, asyncio, json, os, platform, statistics, subprocess, sys, time
+from datetime import datetime, timezone
 from pathlib import Path
 import psutil
 from .evidence_io import atomic_json
@@ -261,12 +262,18 @@ def _summarize(rows):
 async def run_benchmark(config,out,smoke=False):
     required=("source_commit","workload_id","model_id","model_hash","runtime")
     missing=[k for k in required if not config.get(k)]
+    if not smoke:
+        required_measurement=("baseline_revision","candidate_revision","application_revision","hardware")
+        missing.extend(k for k in required_measurement if not config.get(k))
     if missing:raise ValueError("Reproducibility metadata missing: "+",".join(missing))
     names={s.get("name") for s in config.get("stages",[])}
     missing_stages=set(REQUIRED_STAGES)-names
     if missing_stages:raise ValueError("Whole-system stages missing: "+",".join(sorted(missing_stages)))
     count=int(config.get("sample_count",20))
-    if count<20 and not smoke:raise ValueError("At least 20 paired samples per condition are required.")
+    minimum_samples=int(config.get("minimum_samples",20))
+    if minimum_samples<1:raise ValueError("minimum_samples must be positive.")
+    if count<minimum_samples and not smoke:raise ValueError(f"At least {minimum_samples} paired samples per condition are required.")
+    started_utc=datetime.now(timezone.utc).isoformat()
     conditions=config.get("conditions",["baseline","candidate"])
     orders=counterbalanced_orders(conditions,count)
     results={c:[] for c in conditions};schedule=[]
@@ -288,18 +295,27 @@ async def run_benchmark(config,out,smoke=False):
       {k for rows in results.values() for row in rows for stage in row["stage_results"] for k,v in stage["metrics"].items() if isinstance(v,(int,float)) and not isinstance(v,bool)}
       | {k for rows in results.values() for row in rows for k,v in row["resource"].items() if isinstance(v,(int,float)) and not isinstance(v,bool)}
     )
+    ended_utc=datetime.now(timezone.utc).isoformat()
+    metadata={**{k:config[k] for k in required},"baseline_revision":config.get("baseline_revision"),
+      "candidate_revision":config.get("candidate_revision"),"application_revision":config.get("application_revision"),
+      "runtime_settings":config.get("runtime_settings",{}),"hardware_declared":config.get("hardware",{}),
+      "hardware_observed":hardware_snapshot(),"os_build":platform.platform(),
+      "model_versions":config.get("model_versions",{}),"voice_catalog_revision":config.get("voice_catalog_revision"),
+      "audio_fixture_sha256":config.get("audio_fixture_sha256"),"visual_fixture_sha256":config.get("visual_fixture_sha256"),
+      "display_topology":config.get("display_topology"),"resolution_scale":config.get("resolution_scale"),
+      "power_plan":config.get("power_plan")}
     output={"schema_version":1,"classification":"COMPONENT_HARNESS_ONLY" if smoke else "ADAPTER_MEASUREMENT",
       "production_measurement":False,"execution_mode":config.get("execution_mode","concurrent_contention"),
       "measurement_metric_keys":list(METRIC_KEYS),"observed_metric_keys":observed_metrics,
       "missing_metric_keys":[k for k in METRIC_KEYS if k not in observed_metrics],
-      "metadata":{**{k:config[k] for k in required},"runtime_settings":config.get("runtime_settings",{}),
-      "hardware_declared":config.get("hardware",{}),"hardware_observed":hardware_snapshot()},
-      "sample_count_per_condition":count,"counterbalanced_schedule":schedule,"results":results,
+      "metadata":metadata,"started_utc":started_utc,"ended_utc":ended_utc,
+      "minimum_samples_per_condition":minimum_samples,"sample_count_per_condition":count,
+      "counterbalanced_schedule":schedule,"results":results,
       "summary":summary,"comparison_candidate_vs_baseline":comparison,
       "required_stage_names":list(REQUIRED_STAGES),"limitations":["Results are only as representative as the supplied stage adapters.",
       "Synthetic smoke adapters validate the harness, not Godview performance.",
       "Whole-system improvement requires the same frozen workload, model hash, runtime and hardware across conditions.",
-      "Use sequential_pipeline for end-to-end pipeline latency and concurrent_contention for contention/resource tests; these answer different questions.",
+      "Use sequential_pipeline for end-to-end pipeline latency, bounded_concurrent for controlled contention, concurrent_contention for maximum fan-out stress, and adaptive_scheduling for resource-responsive DAG execution; these answer different questions.",
       "Missing metric keys are reported, not synthesized; adapter coverage must be reviewed before interpreting results."]}
     atomic_json(Path(out),output)
     return output
