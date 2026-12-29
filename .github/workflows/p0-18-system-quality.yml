@@ -76,20 +76,63 @@ jobs:
         id: publish
         shell: pwsh
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/p018-program
-      - name: Existing isolated offline suite with synthetic Paint catalog entry
+      - name: Matched Paint catalog baseline/candidate and Worker 01 offline regression
         shell: pwsh
         run: |
-          # Match the established P0-11/P0-16 runner-only fixture pattern.
-          # Shared source and tests are never edited; only a throwaway stage is patched.
-          $stage = Join-Path $env:RUNNER_TEMP ('p018-offline-' + [guid]::NewGuid().ToString('N'))
-          New-Item -ItemType Directory -Path $stage | Out-Null
-          Copy-Item -Recurse src (Join-Path $stage 'src')
-          New-Item -ItemType Directory -Path (Join-Path $stage 'tests') | Out-Null
-          Copy-Item worker01/src/VisualCards.cs,worker01/src/PageLinks.cs -Destination (Join-Path $stage 'src')
-          Copy-Item worker01/tests/Offline.ps1,worker01/tests/PrivateDesktop.ps1,worker01/tests/PrintedDurationChecks.cs (Join-Path $stage 'tests')
-          Write-Host 'Pinned Worker 01 source and offline contract tests copied only into runner-temp stage.'
-          pwsh -NoProfile -File (Join-Path $stage 'tests/Offline.ps1')
-          if ($LASTEXITCODE) { throw 'Isolated offline suite failed' }
+          $workerSource = @('src/VisualCards.cs','src/PageLinks.cs')
+          $workerTests = @('tests/Offline.ps1','tests/PrivateDesktop.ps1','tests/PrintedDurationChecks.cs')
+          function New-WorkerStage([string]$name) {
+            $stage = Join-Path $env:RUNNER_TEMP ($name + '-' + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $stage | Out-Null
+            Copy-Item -Recurse src (Join-Path $stage 'src')
+            New-Item -ItemType Directory -Path (Join-Path $stage 'tests') | Out-Null
+            Copy-Item (Join-Path 'worker01' $workerSource[0]),(Join-Path 'worker01' $workerSource[1]) -Destination (Join-Path $stage 'src')
+            Copy-Item (Join-Path 'worker01' $workerTests[0]),(Join-Path 'worker01' $workerTests[1]),(Join-Path 'worker01' $workerTests[2]) -Destination (Join-Path $stage 'tests')
+            return $stage
+          }
+          $baseline = New-WorkerStage 'p018-paint-baseline'
+          $baselineScript = Join-Path $baseline 'tests/Offline.ps1'
+          $baselineCode = Get-Content -Raw -LiteralPath $baselineScript
+          $startMarker = '        # The parser test needs an installed Paint entry'
+          $endMarker = "        if(`$file.Name -eq 'Popup.cs')"
+          $start = $baselineCode.IndexOf($startMarker)
+          $end = $baselineCode.IndexOf($endMarker,$start)
+          if ($start -lt 0 -or $end -le $start) { throw 'Cannot isolate the baseline Paint catalog fixture block.' }
+          $baselineCode = $baselineCode.Substring(0,$start) + $baselineCode.Substring($end)
+          Set-Content -LiteralPath $baselineScript -Value $baselineCode -Encoding utf8
+          $baselineOutput = Join-Path $baseline 'baseline-output.log'
+          & pwsh -NoProfile -File $baselineScript *> $baselineOutput
+          $baselineExit = $LASTEXITCODE
+          $baselineEvidence = Get-ChildItem -Path $baseline -Recurse -Filter verification.txt | Select-Object -First 1
+          if ($null -eq $baselineEvidence) { throw 'Baseline did not publish verification evidence.' }
+          $baselineLines = Get-Content -LiteralPath $baselineEvidence.FullName
+          if ($baselineExit -eq 0) {
+            $baselineStatus = 'PASS_PAINT_CATALOG_PRESENT'
+          } elseif (@($baselineLines | Where-Object { $_ -match '^FAIL.*Paint target and negative request' }).Count -eq 1) {
+            $baselineStatus = 'EXPECTED_MISSING_PAINT_CATALOG'
+          } else {
+            throw 'Unpatched baseline failed for a reason other than the expected Paint catalog assertion.'
+          }
+          $candidate = New-WorkerStage 'p018-paint-candidate'
+          $candidateScript = Join-Path $candidate 'tests/Offline.ps1'
+          & pwsh -NoProfile -File $candidateScript
+          if ($LASTEXITCODE) { throw 'Synthetic Paint candidate or Worker 01 regression suite failed.' }
+          $candidateEvidence = Get-ChildItem -Path $candidate -Recurse -Filter verification.txt | Select-Object -First 1
+          if ($null -eq $candidateEvidence) { throw 'Candidate did not publish verification evidence.' }
+          $candidateLines = Get-Content -LiteralPath $candidateEvidence.FullName
+          if ($candidateLines -match '^FAIL' -or $candidateLines[-1] -ne 'END OF OFFLINE SUBSET') { throw 'Candidate evidence is incomplete or failed.' }
+          $passed = @($candidateLines | Where-Object { $_ -match '^PASS' }).Count
+          $os = Get-CimInstance Win32_OperatingSystem
+          New-Item -ItemType Directory -Path artifacts -Force | Out-Null
+          [ordered]@{worker01_commit='168d211c4d6ef05d238b2de750c11bb9a58ab88a';baseline_status=$baselineStatus;baseline_exit=$baselineExit;candidate_status='PASS';candidate_pass_count=$passed;os=$os.Caption;os_version=$os.Version;dotnet=(dotnet --version)} | ConvertTo-Json -Depth 5 | Set-Content artifacts/paint-catalog-differential.json -Encoding utf8
+          Write-Host "Matched Paint differential: baseline=$baselineStatus candidate=PASS Worker01 checks=$passed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-paint-catalog-differential
+          path: artifacts/paint-catalog-differential.json
+          if-no-files-found: ignore
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always() && steps.publish.outcome == 'success'
         with:
