@@ -3049,7 +3049,8 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
         check(Desktop.ReconcileDuration(0,-2)==-2, "Printed ambiguity");
         check(Desktop.ReconcileDuration(-2,0)==-2, "Accessible ambiguity");
         check(Desktop.ReconcileDuration(-1,1)==1, "Printed-only evidence");
-        check(Desktop.ReconcileDuration(1,-1)==1, "Accessible-only evidence with completed OCR");
+        check(Desktop.ReconcileDuration(1,-1)==-2, "Accessible match contradicted by completed OCR");
+        check(Desktop.ReconcileDuration(-3,1)==1, "Complete OCR resolves missing accessibility evidence");
         check(await Desktop.PrintedDuration("",new Rectangle(),new System.Windows.Rect[13],seconds,default)==-3, "Unsupported crop count is unavailable");
         if (Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages() == null)
         {
@@ -3124,6 +3125,8 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
                 [new(-680, 30, 340, 190), new(-340, 30, 340, 190)], seconds, default);
         }
         check(Desktop.ReconcileDuration(0,await Match("7:42", "3:15")) == -2, "Actual OCR conflicts with accessible first card");
+        check(await Match("3:15", "") == -3, "Unreadable competing card blocks selection");
+        check(await Match("", "3:15") == -3, "Unreadable preceding card blocks selection");
         check(await Match("3:15", "7:42") == 0, "Printed duration on first card");
         check(await Match("7:42", "3:15") == 1, "Printed duration moved to second card");
         check(await Match("3:15", "3:15") == -2, "Duplicate printed durations ambiguous");
