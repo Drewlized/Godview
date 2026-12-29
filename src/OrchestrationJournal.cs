@@ -116,8 +116,9 @@ internal sealed class OrchestrationJournal : IDisposable
             ThrowIfDisposed();
             if (asyncWriterLease != null)
                 throw new InvalidOperationException("This journal already has an active asynchronous writer.");
-            asyncWriterLease = new object();
-            return asyncWriterLease;
+            object token = new();
+            Volatile.Write(ref asyncWriterLease, token);
+            return token;
         }
     }
 
@@ -125,9 +126,9 @@ internal sealed class OrchestrationJournal : IDisposable
     {
         lock (gate)
         {
-            if (!ReferenceEquals(asyncWriterLease, token))
+            if (!ReferenceEquals(Volatile.Read(ref asyncWriterLease), token))
                 throw new InvalidOperationException("The asynchronous journal writer does not own this journal.");
-            asyncWriterLease = null;
+            Volatile.Write(ref asyncWriterLease, null);
         }
     }
 
@@ -137,7 +138,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            if (!ReferenceEquals(asyncWriterLease, token))
+            if (!ReferenceEquals(Volatile.Read(ref asyncWriterLease), token))
                 throw new InvalidOperationException("The asynchronous journal writer lease is no longer valid.");
         }
         object? prior = ActiveAsyncWriterLease.Value;
@@ -148,7 +149,8 @@ internal sealed class OrchestrationJournal : IDisposable
 
     void EnsureWriterOwnership()
     {
-        if (asyncWriterLease != null && !ReferenceEquals(ActiveAsyncWriterLease.Value, asyncWriterLease))
+        object? owner = Volatile.Read(ref asyncWriterLease);
+        if (owner != null && !ReferenceEquals(ActiveAsyncWriterLease.Value, owner))
             throw new InvalidOperationException("Synchronous journal mutation is fenced while the asynchronous writer owns this journal.");
     }
 
