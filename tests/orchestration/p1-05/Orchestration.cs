@@ -421,6 +421,7 @@ finally
     if (File.Exists(journalPath + ".truncated")) File.Delete(journalPath + ".truncated");
 }
 
+int benchmarkFailures = 0;
 var lifecycleSamples = new List<double>(1024);
 for (int i = 0; i < 1024; i++)
 {
@@ -434,11 +435,12 @@ for (int i = 0; i < 1024; i++)
     bool sampleStarted = (bool)Call(sampleTask, "TryStart", sampleStart);
     bool sampleCompleted = sampleStarted && (bool)Call(sampleTask, "Complete", Result("action", sampleVersion, "bench-" + i));
     lifecycleSamples.Add(Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
-    if (!sampleCompleted) failures++;
+    if (!sampleCompleted) benchmarkFailures++;
 }
 lifecycleSamples.Sort();
 double Percentile(double p) => lifecycleSamples[Math.Clamp((int)Math.Ceiling(p * lifecycleSamples.Count) - 1, 0, lifecycleSamples.Count - 1)];
 Console.WriteLine($"BENCHMARK lifecycle_reflection_ms n={lifecycleSamples.Count} p50={Percentile(.50):F4} p95={Percentile(.95):F4} p99={Percentile(.99):F4}");
+Check(benchmarkFailures == 0, "1,024 benchmark lifecycle operations complete successfully");
 
 Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks passed");
 return failures == 0 ? 0 : 1;
