@@ -97,15 +97,56 @@ public sealed class Voice : IDisposable
         .Concat(Studio.Select(v=>v.Name)).Append(Classic.Name).Append("Windows · System").ToArray();
     readonly object selectionLock = new();
     string selectedVoice = Voices[0];
-    long selectionGeneration;
+    // Object identity fences A -> B -> A. CancelAsync never invokes native stop
+    // on the settings thread. No token wait handles are allocated here.
+    CancellationTokenSource selection = new(), route = new();
+    int inputDevice=-1, outputDevice=-1;
+    Func<bool,int,int>? resolver;
+    void Change<T>(ref T field,T value,bool routing)
+    {
+        CancellationTokenSource old;
+        lock(selectionLock)
+        {
+            if(EqualityComparer<T>.Default.Equals(field,value))return;
+            field=value;
+            if(routing){old=route; route=new();}
+            else {old=selection; selection=new();}
+        }
+        _=old.CancelAsync();
+    }
     public string Selected
     {
         get { lock(selectionLock) return selectedVoice; }
-        set { lock(selectionLock) { if(selectedVoice != value) { selectedVoice=value; selectionGeneration++; } } }
+        set => Change(ref selectedVoice,value,false);
     }
-    public int InputDevice { get; set; } = -1;
-    public int OutputDevice { get; set; } = -1;
-    public Func<bool,int,int>? ResolveDevice { get; set; }
+    public int InputDevice
+    {
+        get { lock(selectionLock) return inputDevice; }
+        set => Change(ref inputDevice,value,true);
+    }
+    public int OutputDevice
+    {
+        get { lock(selectionLock) return outputDevice; }
+        set => Change(ref outputDevice,value,true);
+    }
+    public Func<bool,int,int>? ResolveDevice
+    {
+        get { lock(selectionLock) return resolver; }
+        set => Change(ref resolver,value,true);
+    }
+    internal void BindDevices(int input,int output,Func<bool,int,int> lookup)
+    {
+        CancellationTokenSource old;
+        lock(selectionLock)
+        {
+            inputDevice=input;
+            outputDevice=output;
+            resolver=lookup;
+            old=route;
+            route=new();
+        }
+        _=old.CancelAsync();
+    }
     public float Gain { get; set; } = 1f;
     public double Speed { get; set; } = 1.0;
     public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : Voices[0]; }
@@ -115,7 +156,11 @@ public sealed class Voice : IDisposable
     internal Func<float[],bool>? AcceptSpeaker;
     public async Task<string> ListenAsync(Action<float> level, CancellationToken token)
     {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token);
+        CancellationTokenSource binding;
+        Func<bool,int,int>? lookup;
+        int input;
+        lock(selectionLock) { binding=route;lookup=resolver;input=inputDevice; }
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token, binding.Token);
         var ct = linked.Token;
         await audio.WaitAsync(ct).ConfigureAwait(false);
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -125,14 +170,29 @@ public sealed class Voice : IDisposable
             return await Task.Run(async () =>
             {
                 // A device error must never redirect recording to the default microphone.
-                int device = ResolveDevice?.Invoke(true, InputDevice) ?? InputDevice;
+                int device;
+                for(int attempt=0;;attempt++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if(finish.Task.IsCompleted)return "";
+                    try { device=lookup?.Invoke(true,input)??input; break; }
+                    catch(IOException) when(attempt<2) { await Task.Delay(200*(attempt+1),ct); }
+                }
                 float[] data = await Capture(level, finish, ct, device);
                 ct.ThrowIfCancellationRequested();
                 level(0);
                 if (data.Length == 0) return "";
                 if(AcceptSpeaker!=null && !AcceptSpeaker(data))throw new InvalidOperationException("That voice didn’t match your profile.");
                 Transcribing?.Invoke();
-                return await Decode(data, ct);
+                var result=await Decode(data, ct);
+                ct.ThrowIfCancellationRequested();
+                if((lookup?.Invoke(true,input)??input)!=device)
+                    throw new IOException("Microphone changed during recognition.");
+                lock(selectionLock)
+                {
+                    if(binding!=route)throw new OperationCanceledException("Audio device changed.");
+                    return result;
+                }
             }, ct).ConfigureAwait(false);
         }
         finally { manual = null; audio.Release(); }
@@ -193,37 +253,70 @@ public sealed class Voice : IDisposable
 
     async Task<float[]> Capture(Action<float> level, TaskCompletionSource done, CancellationToken ct, int device)
     {
+        try { return await CaptureFormat(level,done,ct,device,false); }
+        catch(FormatRejected)
+        {
+            // Retry only a failed open, never a discontinuity in accepted audio.
+            ct.ThrowIfCancellationRequested();
+            return await CaptureFormat(level,done,ct,device,true);
+        }
+    }
+    sealed class FormatRejected : Exception {}
+    async Task<float[]> CaptureFormat(Action<float> level,TaskCompletionSource done,CancellationToken ct,int device,bool stereo)
+    {
         using var detector = new Endpoint();
+        var converter=stereo?new DrewOrbit.Input48():null;
         using var mic = new WaveInEvent {
-            DeviceNumber = device, WaveFormat = new WaveFormat(Rate, 16, 1),
+            DeviceNumber = device, WaveFormat = stereo?new WaveFormat(48000,16,2):new WaveFormat(Rate,16,1),
             BufferMilliseconds = 32, NumberOfBuffers = 5
         };
         var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // One lease per open. Drain an in-flight callback before disposing VAD,
+        // including when StartRecording or StopRecording throws.
+        object callbacks=new();
+        bool retired=false;
+        long lastPacket=0;
         mic.DataAvailable += (_, e) =>
         {
-            if (ct.IsCancellationRequested || done.Task.IsCompleted) return;
-            try
+            lock(callbacks)
             {
-                if(e.BytesRecorded<0 || e.BytesRecorded>e.Buffer.Length || (e.BytesRecorded & 1)!=0)
-                    throw new IOException("Invalid microphone packet. Try again.");
-                if(e.BytesRecorded==0)return;
-                var pcm = MemoryMarshal.Cast<byte, short>(e.Buffer.AsSpan(0, e.BytesRecorded));
-                float gain = Math.Clamp(Gain, .25f, 4f);
-                if (gain != 1f)
-                    for (int i = 0; i < pcm.Length; ++i)
-                        pcm[i] = (short)Math.Clamp(pcm[i] * gain, short.MinValue, short.MaxValue);
-                level(Meter(pcm));
-                if (detector.Add(pcm)) done.TrySetResult();
+                if (retired || ct.IsCancellationRequested || done.Task.IsCompleted) return;
+                try
+                {
+                    if(e.BytesRecorded<0 || e.BytesRecorded>e.Buffer.Length || (e.BytesRecorded & 1)!=0)
+                        throw new IOException("Invalid microphone packet. Try again.");
+                    if(e.BytesRecorded==0)return;
+                    Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
+                    var pcm = MemoryMarshal.Cast<byte, short>(e.Buffer.AsSpan(0, e.BytesRecorded));
+                    float gain = Math.Clamp(Gain, .25f, 4f);
+                    if(converter!=null)
+                    {
+                        if(e.BytesRecorded%4!=0)throw new IOException("Incomplete stereo frame.");
+                        var samples=converter.Convert(e.Buffer.AsSpan(0,e.BytesRecorded),gain);
+                        if(samples.Length==0)return;
+                        pcm=pcm[..samples.Length];
+                        for(int i=0;i<samples.Length;i++)
+                            pcm[i]=(short)Math.Clamp(samples[i]*32768f,short.MinValue,short.MaxValue);
+                    }
+                    else if (gain != 1f)
+                        for (int i = 0; i < pcm.Length; ++i)
+                            pcm[i] = (short)Math.Clamp(pcm[i] * gain, short.MinValue, short.MaxValue);
+                    level(Meter(pcm));
+                    if (detector.Add(pcm)) done.TrySetResult();
+                }
+                catch (Exception error) { done.TrySetException(error); }
             }
-            catch (Exception error) { done.TrySetException(error); }
         };
         mic.RecordingStopped += (_, e) =>
         {
-            var error=e.Exception;
-            if(error==null && !done.Task.IsCompleted && !ct.IsCancellationRequested)
-                error=new IOException("Microphone disconnected. Check Audio devices.");
-            stopped.TrySetResult(error);
-            done.TrySetResult();
+            lock(callbacks)
+            {
+                var error=e.Exception;
+                if(!retired && error==null && !done.Task.IsCompleted && !ct.IsCancellationRequested)
+                    error=new IOException("Microphone disconnected. Check Audio devices.");
+                stopped.TrySetResult(error);
+                if(!retired)done.TrySetResult();
+            }
         };
         ct.ThrowIfCancellationRequested();
         if (done.Task.IsCompleted) return [];
@@ -233,19 +326,40 @@ public sealed class Voice : IDisposable
             if((ResolveDevice?.Invoke(true,InputDevice) ?? InputDevice)!=device)
                 throw new IOException("Microphone changed. Try again.");
         }
-        CheckDevice();
-        mic.StartRecording();
+        bool started=false;
         try
         {
             CheckDevice();
-            await done.Task.WaitAsync(TimeSpan.FromSeconds(33), ct);
+            ct.ThrowIfCancellationRequested();
+            try { mic.StartRecording(); }
+            catch(NAudio.MmException ex) when(!stereo && (int)ex.Result==32 && !done.Task.IsCompleted && Interlocked.Read(ref lastPacket)==0)
+            { throw new FormatRejected(); }
+            started=true;
+            CheckDevice();
+            long start=Environment.TickCount64;
+            while(!done.Task.IsCompleted)
+            {
+                await Task.WhenAny(done.Task,Task.Delay(250,ct));
+                ct.ThrowIfCancellationRequested();
+                if(done.Task.IsCompleted)break;
+                long now=Environment.TickCount64, last=Interlocked.Read(ref lastPacket);
+                if(now-(last==0?start:last)>=3000)
+                    throw new IOException(last==0?"No microphone packets received.":"Microphone delivery stalled.");
+                if(now-start>=33000)throw new TimeoutException("Microphone capture timed out.");
+                CheckDevice();
+            }
+            await done.Task;
         }
         finally
         {
-            mic.StopRecording();
-            var error = await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
-            ct.ThrowIfCancellationRequested();
-            if (error != null) throw error;
+            lock(callbacks) retired=true;
+            if(started)
+            {
+                mic.StopRecording();
+                var error = await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                ct.ThrowIfCancellationRequested();
+                if (error != null) throw error;
+            }
         }
         // Do not release a transcript if the selected endpoint disappeared or moved during capture.
         CheckDevice();
@@ -287,33 +401,24 @@ public sealed class Voice : IDisposable
         if(Language!="en" || WhisperModel!="default")return await Whisper(data,ct);
         try{
             var full=await Task.Run(()=>FinalSpeech(data,ct),ct);
-            if(Regex.IsMatch(full,@"(?i)^stop[.!?]*$"))return "Stop.";
-            // Opposite audio controls must agree; a lost prefix can reverse intent.
-            if(Regex.IsMatch(full,@"(?i)^(?:mute|unmute)[.,!?]*$")){
-                try{
-                    var second=await Whisper(data,ct);
-                    ct.ThrowIfCancellationRequested();
-                    return SameAudioControl(full,second) ? full : "";
-                }catch(Exception)when(!ct.IsCancellationRequested){return "";}
+            ct.ThrowIfCancellationRequested();
+            if(string.IsNullOrWhiteSpace(full))return "";
+            // A verifier can veto a primary hypothesis but cannot supply a new
+            // command. Include the observed clothes -> Close this substitution.
+            if(BareClose(full) || Regex.IsMatch(full,@"(?i)^(?:mute|unmute|close (?:this|it))[.,!]*$"))
+            {
+                string second;
+                try { second=await Whisper(data,ct); }
+                catch(FileNotFoundException) when(!ct.IsCancellationRequested){return "";}
+                ct.ThrowIfCancellationRequested();
+                return !full.Contains('?') && !second.Contains('?') && SameAudioControl(full,second)?full:"";
             }
-            if(Regex.IsMatch(full,@"(?i)^[a-z]{2,7}[.!?]*$") && !Regex.IsMatch(full,@"(?i)^(hi|hello|hey|cancel|quiet|wait|mute|unmute|pause|play|yes|no)[.!?]*$")){
-                // Never retry a failed close verification as an unchecked fallback.
-                try{
-                    var second=await Whisper(data,ct);
-                    ct.ThrowIfCancellationRequested();
-                    // A near-match is not a stop command unless independently corroborated.
-                    if(Regex.IsMatch(full,@"(?i)^(?:stob|stopper|stopp)[.!?]*$"))
-                        return Regex.IsMatch(second,@"(?i)^stop[.!?]*$") ? "Stop." : full;
-                    return ResolveControl(full,second);
-                }catch(Exception)when(BareClose(full) && !ct.IsCancellationRequested){return "";}
-            }
-            if(Regex.IsMatch(full,@"(?i)^(?:open notepads|shy desktop)[.!?]*$")){
-                string other=await Whisper(data,ct);
-                if(!string.IsNullOrWhiteSpace(other))return other;
-            }
-            if(!string.IsNullOrWhiteSpace(full))return full;
-        }catch(Exception)when(!ct.IsCancellationRequested){}
-        return await Whisper(data,ct);
+            return full;
+        }
+        catch(Exception error) when(!ct.IsCancellationRequested && error is not OperationCanceledException)
+        {
+            throw new IOException("Speech recognition failed. Check the selected model.",error);
+        }
     }
     internal async Task<string> Whisper(float[] data, CancellationToken ct)
     {
@@ -380,8 +485,8 @@ public sealed class Voice : IDisposable
         const RegexOptions flags=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
         // A verifier must not turn a negated or qualified instruction into a bare control.
         if(Regex.IsMatch(first,@"\b(?:no|not|never|don[’\x27]t|cannot|can[’\x27]t)\b",flags))return first;
-        if(BareClose(first))return Regex.IsMatch(check,@"^close[.!?]*$",flags) ? check : "";
-        if(Regex.IsMatch(check,@"^(?:stop|cancel|mute|wait|quiet)[.!?]*$",flags))return check;
+        if(BareClose(first))return !first.Contains('?') && Regex.IsMatch(check,@"^close[.!]*$",flags) ? check : "";
+
         return first;
     }
 
@@ -434,7 +539,7 @@ public sealed class Voice : IDisposable
         return Math.Clamp(MathF.Sqrt(Math.Max(0, rms - .001f) * 4.5f), 0, 1);
     }
 
-    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference) : IWaveProvider
+    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference, Func<bool> current) : IWaveProvider
     {
         public WaveFormat WaveFormat => buffer.WaveFormat;
         // Keep a fractional source index across WaveOut callbacks. Align all
@@ -442,7 +547,9 @@ public sealed class Voice : IDisposable
         readonly PlaybackReference.Writer output = new(reference,buffer.WaveFormat.SampleRate);
         public int Read(byte[] bytes, int offset, int count)
         {
+            if(!current())return 0;
             var n = buffer.Read(bytes, offset, count);
+            if(!current())return 0;
             var pcm=MemoryMarshal.Cast<byte, short>(bytes.AsSpan(offset,n));
             output.Add(pcm);
             level(Meter(pcm));
@@ -472,7 +579,7 @@ public sealed class Voice : IDisposable
         try{_=accurate.Value;}catch{}
         if (shutdown.IsCancellationRequested || SystemVoice || PiperChoices.ContainsKey(Selected)) return;
         try { _ = kokoro.Value; }
-        catch (Exception) { /* Playback can still fall back to Windows. */ }
+        catch (Exception) { /* SpeakAsync reports selected model initialization failure. */ }
     });
 
     internal void GenerateKokoro(string text, int index, double speed, Action<byte[],int> append, CancellationToken ct)
@@ -569,12 +676,12 @@ public sealed class Voice : IDisposable
         if (spoken.Length == 0) return;
         double speed = Math.Clamp(Speed, .85, 1.25);
         string selected;
-        long generation;
-        lock(selectionLock) { selected=selectedVoice; generation=selectionGeneration; }
+        CancellationTokenSource generation,binding;
+        lock(selectionLock) { selected=selectedVoice; generation=selection; binding=route; }
         void CheckSelection()
         {
             lock(selectionLock)
-                if(generation!=selectionGeneration)
+                if(generation!=selection || binding!=route)
                     throw new OperationCanceledException("Voice selection changed.");
         }
         bool system = selected==Voices[^1];
@@ -582,7 +689,7 @@ public sealed class Voice : IDisposable
         if (index < 0) throw new InvalidOperationException("Selected voice is unavailable. Choose an installed voice.");
         bool piper = PiperChoices.ContainsKey(selected);
         int rate = piper || system ? 22050 : 24000;
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token, generation.Token, binding.Token);
         var ct = linked.Token;
         await audio.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -594,23 +701,52 @@ public sealed class Voice : IDisposable
                     BufferDuration = TimeSpan.FromMinutes(6), ReadFully = true
                 };
                 int device = ResolveDevice?.Invoke(false, OutputDevice) ?? OutputDevice;
+                // Commit PCM and retire the provider under the same short lock
+                // as selection changes. Never call a driver while holding it.
+                bool retired=false;
+                bool Current()
+                {
+                    lock(selectionLock)
+                        return !retired && !ct.IsCancellationRequested && generation==selection && binding==route;
+                }
+                var provider=new Metered(buffer,level,OutputReference,Current);
                 WaveOutEvent OpenPlayer(int number)
                 {
                     var output = new WaveOutEvent { DeviceNumber = number, DesiredLatency = 90, NumberOfBuffers = 3 };
-                    try { output.Init(new Metered(buffer, level, OutputReference)); return output; }
+                    try { output.Init(provider); return output; }
                     catch { output.Dispose(); throw; }
                 }
-                using IWavePlayer player = TestPlayer?.Invoke(new Metered(buffer,level,OutputReference)) ?? OpenPlayer(device);
+                using IWavePlayer player = TestPlayer?.Invoke(provider) ?? OpenPlayer(device);
                 var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 player.PlaybackStopped += (_, e) => stopped.TrySetResult(e.Exception);
-                using var cancel = ct.Register(() => { try { player.Stop(); } catch (NAudio.MmException) { } });
-                bool started = false;
+                object transport=new();
+                bool started=false,stopIssued=false;
+                void Stop()
+                {
+                    lock(transport)
+                    {
+                        if(!started || stopIssued || stopped.Task.IsCompleted)return;
+                        stopIssued=true;
+                        try { player.Stop(); }
+                        catch(Exception error) { stopped.TrySetResult(error); }
+                    }
+                }
+                using var cancel=ct.Register(Stop);
                 void Append(byte[] bytes, int n)
                 {
-                    ct.ThrowIfCancellationRequested();
-                    CheckSelection();
-                    buffer.AddSamples(bytes, 0, n);
-                    if (!started) { started = true; player.Play(); }
+                    if(n==0)return;
+                    lock(selectionLock)
+                    {
+                        if(!Current() || stopped.Task.IsCompleted)throw new OperationCanceledException(ct);
+                        if(n<0 || n>bytes.Length || n>buffer.BufferLength-buffer.BufferedBytes)
+                            throw new IOException("Invalid or overflowing voice buffer.");
+                        buffer.AddSamples(bytes,0,n);
+                    }
+                    lock(transport)
+                    {
+                        if(!Current())throw new OperationCanceledException(ct);
+                        if(!started){ player.Play(); started=true; }
+                    }
                 }
                 try
                 {
@@ -638,9 +774,22 @@ public sealed class Voice : IDisposable
                     buffer.ReadFully = false;
                     if (!started) throw new IOException("The local voice produced no sound.");
                     var error = await stopped.Task.WaitAsync(TimeSpan.FromMinutes(7), ct);
+                    ct.ThrowIfCancellationRequested();
+                    CheckSelection();
                     if (error != null) throw error;
                 }
-                finally { player.Stop(); level(0); }
+                finally
+                {
+                    lock(selectionLock) retired=true;
+                    buffer.ClearBuffer();
+                    Stop();
+                    try
+                    {
+                        if(started && await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3)) is Exception failure)
+                            throw failure;
+                    }
+                    finally { level(0); }
+                }
             }, ct).ConfigureAwait(false);
         }
         finally { audio.Release(); }
@@ -787,4 +936,3 @@ internal sealed class PlaybackReference
         }
     }
 }
-

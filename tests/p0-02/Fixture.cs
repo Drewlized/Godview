@@ -1,10 +1,11 @@
 using System.Text.RegularExpressions;
 using System.Text.Json;
 // check.py inserts the production methods. Only the platform and unrelated services are faked.
-namespace NAudio { class MmException : Exception { public int Result {get; init;} } }
+
 static class ListeningCue { public static bool Enabled; }
 class Voice
 {
+    static string[] Voices=["A","B"];
     // METHODS
     static string[] ids = ["A", "B"];
     static int waveInGetNumDevs() => ids.Length;
@@ -44,7 +45,7 @@ class Voice
     Task<float[]> Capture(Action<float> meter,TaskCompletionSource done,CancellationToken ct,int index)
     {
         opens.Add(index);
-        if(fail && index>=0) throw new NAudio.MmException();
+        if(fail && index>=0) throw new NAudio.MmException((NAudio.MmResult)4,"open");
         return Task.FromResult(Array.Empty<float>());
     }
 
@@ -80,8 +81,8 @@ class Voice
             if(!ok) failures++;
         }
         Check(MicFailure(new UnauthorizedAccessException("private")).Contains("access denied"),"diagnostic access denied");
-        Check(MicFailure(new NAudio.MmException{Result=32}).Contains("format unsupported"),"diagnostic native format");
-        Check(MicFailure(new NAudio.MmException{Result=4}).Contains("WinMM 4"),"diagnostic native result");
+        Check(MicFailure(new NAudio.MmException((NAudio.MmResult)32,"open")).Contains("format unsupported"),"diagnostic native format");
+        Check(MicFailure(new NAudio.MmException((NAudio.MmResult)4,"open")).Contains("WinMM 4"),"diagnostic native result");
         Check(MicFailure(new IOException("private")).Contains("unavailable"),"diagnostic device failure");
         Check(!MicFailure(new InvalidOperationException("private")).Contains("private"),"diagnostic redaction");
         var first=v.ChosenWhisper("tiny.en","en");
@@ -190,8 +191,8 @@ class Voice
             Check(ResolveControl("Close.",conflicting)=="","conflicting close verification abstains: "+conflicting);
         Check(ResolveControl("plus","Close.")=="plus","second pass cannot introduce close");
         Check(ResolveControl("Pods.","Pause.")=="Pods.","unrelated word cannot introduce pause");
-        foreach(string command in new[]{"stop","cancel","mute"})
-            Check(ResolveControl("uncertain",command)==command,"confirmed "+command);
+        foreach(string command in new[]{"stop","cancel","mute","wait","quiet"})
+            Check(ResolveControl("uncertain",command)=="uncertain","verifier cannot invent "+command);
         foreach(string phrase in new[]{"do not close","never mute","unmute","pause","stop","close the tab","cancel","play","open settings"})
             Check(!NeedsControlCheck(phrase),"no reinterpretation of "+phrase);
         v.Language="en";
@@ -205,9 +206,13 @@ class Voice
         v.primary="stopper";v.verification="stopper";
         Check(await v.Decode([1],default)=="stopper","ordinary stopper is not promoted to stop");
         v.primary="stob";v.verification="Stop.";
-        Check(await v.Decode([1],default)=="Stop.","corroborated stop near-match");
+        Check(await v.Decode([1],default)=="stob","no promotion of near-match");
         v.primary="stopp";v.verification="do not stop";
         Check(await v.Decode([1],default)=="stopp","negated verification cannot promote stop");
+        v.primary="Close this";v.verification="clothes";
+        Check(await v.Decode([1],default)=="","awb09 conflicting close this blocked");
+        v.primary="";v.verification="Stop.";
+        Check(await v.Decode([1],default)=="","missing primary cannot authorize fallback");
         v.primary="Stop.";v.checks=0;
         Check(await v.Decode(new float[Rate],default)=="" && v.checks==0,"default decoder rejects digital silence");
         Check(ResolveControl("do not stop","Stop.")=="do not stop","control resolver preserves negation");
@@ -270,6 +275,7 @@ class Voice
         catch(OperationCanceledException) { canceled=true; }
         Check(canceled && v.contexts.Count==1,"cancellation prevents retry");
         await CaptureFixture.Run(Check);
+        await PlaybackFixture.Run(Check);
         foreach(var model in v.chosenModels.Values)model.Dispose();
         Directory.Delete(Dir,true);
         return failures;

@@ -96,8 +96,17 @@ public sealed class AudioSetup : Window
 
     static Config ReadConfig()
     {
-        try {return JsonSerializer.Deserialize<Config>(File.ReadAllText(SettingsFile))??new();}
-        catch {return new();}
+        // Only absence means first launch. A damaged settings file must not
+        // turn an explicit endpoint into permission to use the Windows mapper.
+        try
+        {
+            var saved=JsonSerializer.Deserialize<Config>(File.ReadAllText(SettingsFile));
+            if(saved?.Mic!=null && saved.Speakers!=null)return saved;
+        }
+        catch(FileNotFoundException){return new();}
+        catch(DirectoryNotFoundException){return new();}
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException or JsonException){}
+        return new("Unavailable saved microphone","Unavailable saved output");
     }
     static void Apply(Voice voice,Config settings)
     {
@@ -105,10 +114,9 @@ public sealed class AudioSetup : Window
         var selected=ModelStatus(settings.WhisperModel,voice.Language)==""?settings.WhisperModel:"default";
         voice.WhisperModel=selected;
         ListeningCue.Enabled=settings.Cue;
-        voice.InputDevice=Resolve(true,settings.Mic);
-        voice.OutputDevice=Resolve(false,settings.Speakers);
         voice.Gain=Math.Clamp(settings.Gain,.25f,4);
-        voice.ResolveDevice=(input,_)=>RequireDevice(input,input?settings.Mic:settings.Speakers);
+        voice.BindDevices(Resolve(true,settings.Mic),Resolve(false,settings.Speakers),
+            (input,_)=>RequireDevice(input,input?settings.Mic:settings.Speakers));
     }
     public static void Restore(Voice voice) => Apply(voice,ReadConfig());
 
@@ -641,4 +649,3 @@ public sealed class AudioSetup : Window
         return Math.Clamp(Math.Round(Math.Min(.42/robust,.91/peaks[^1])*20)/20,.25,4);
     }
 }
-
