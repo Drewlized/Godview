@@ -118,3 +118,19 @@ References:
 - PerfView TraceEvent real-time kernel process example: https://github.com/microsoft/perfview/blob/main/documentation/TraceEvent/TraceEventProgrammersGuide.md
 - TraceEventSession EventsLost and StopOnDispose implementation: https://github.com/microsoft/perfview/blob/main/src/TraceEvent/TraceEventSession.cs
 - NuGet package version: https://www.nuget.org/packages/Microsoft.Diagnostics.Tracing.TraceEvent/4.0.2
+
+
+## ETW runtime adapter and isolated process-lifecycle smoke
+
+Run #239 successfully compiled the ETW collector and smoke project, but the first runtime activation failed because the adapter accessed `TraceEventSession.Source` before `EnableKernelProvider`. TraceEvent starts a normal session when Source is accessed; kernel-provider activation must happen first and only once. The constructor now enables the kernel Process provider before creating/subscribing to the source. This correction is pending exact-head Windows execution.
+
+The observer now supports explicit `StartPaused` / `StartProcessing` so the ETW session can buffer events while a test registers the exact PID allowlist before event consumption. `AllowProcessId` is synchronized and bounded to 64 identities. Constructor/provider failure disposes the partially created session. A new isolated smoke project creates suspended child instances of its own test executable, registers their PIDs, then resumes them. It checks:
+- one matching process-start and process-stop event for the same PID;
+- monotonic QPC and local sequence ordering;
+- zero kernel/collector loss in a clean cycle;
+- deliberately induced bounded-channel overflow produces a nonzero queue-drop ledger and incomplete coverage;
+- a fresh ETW session after disposal can deliver another lifecycle pair.
+
+The smoke is configured to run only in the dedicated hosted Windows Release job. It does not activate GODVIEW, read command lines, record the desktop, open a microphone or inspect unrelated processes; the callback stores only allowlisted process lifecycle metadata. ETW kernel provider startup remains system-wide at the OS provider boundary, while the collector filters and persists only explicitly enrolled PIDs.
+
+Run #239 is not runtime acceptance: the provider-order defect caused the smoke to fail before any lifecycle assertion. The reordered activation and new smoke await the next exact-head Windows run. PID reuse, provider interruption, missing start/stop correlation across restart, system suspend/resume and long-duration ETW buffer-loss behavior remain open. Process lifecycle evidence does not prove clicks, scrolling, navigation or other application effects.
