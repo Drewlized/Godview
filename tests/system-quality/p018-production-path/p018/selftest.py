@@ -64,9 +64,12 @@ class IndependentEvidenceTests(unittest.TestCase):
  def test_malformed_signed_time_window_fails_without_exception(self):
   e=self.evidence();e["receipt"]["started_at"]="not-a-time";self.resign(e);self.assertIn("INVALID_EVIDENCE_TIME_WINDOW",self.verify(e)["failure_codes"])
  def test_persistent_receipt_replay_store_is_one_use(self):
-  from .independent_evidence import ReceiptReplayStore
+  from .independent_evidence import ReceiptReplayStore,verify_independent
   with tempfile.TemporaryDirectory() as d:
-   store=ReceiptReplayStore(Path(d));self.assertTrue(store.consume("receipt-A"));self.assertFalse(ReceiptReplayStore(Path(d)).consume("receipt-A"))
+   store=ReceiptReplayStore(Path(d));e=self.evidence()
+   self.assertTrue(verify_independent(self.scenario(),e,trust_key=self.KEY,replay_store=store)["passed"])
+   second=verify_independent(self.scenario(),e,trust_key=self.KEY,replay_store=ReceiptReplayStore(Path(d)))
+   self.assertIn("REPLAYED_RECEIPT",second["failure_codes"])
  def test_process_pid_is_bound_to_expected_application(self):
   e=self.evidence();e["events"][0]["pid"]=901;self.reseal(e);self.assertIn("WRONG_FIRST_ACTION:pid",self.verify(e)["failure_codes"])
  def test_window_generation_is_bound_against_handle_reuse(self):
@@ -179,6 +182,19 @@ class EvidenceDurabilityTests(unittest.TestCase):
    self.assertEqual(json.loads((run/"recovery.json").read_text())["run_id"],"abcd")
    atomic_json(manifest,{"run_id":"abcd","status":"FINISHED"})
    self.assertEqual(recover_incomplete_runs(root),[])
+class RunnerReadinessTests(unittest.TestCase):
+ def test_model_probe_requires_fresh_grounded_answer_and_zero_actions(self):
+  from unittest.mock import patch
+  from .runner import probe_model
+  class Page:
+   url="http://127.0.0.1:8765/"
+   def wait_for_timeout(self,ms):pass
+  class Fixture:
+   def events(self):return []
+  with tempfile.TemporaryDirectory() as d:
+   with patch("p018.runner.read_answer",side_effect=["old answer","Disposable media gallery"]),patch("p018.runner.submit_request") as submit:
+    result=probe_model((None,None),Page(),Fixture(),Path(d),timeout=1)
+   self.assertEqual(result["status"],"PASS");self.assertEqual(result["unexpected_actions"],0);submit.assert_called_once()
 class HarnessTests(unittest.TestCase):
  def test_percentiles(self):p=percentiles([10,20,30,40,50,60,70,80,90,100]);self.assertEqual((p["n"],p["median"],p["p95"],p["p99"]),(10,55,100,100))
  def test_empty_percentiles(self):self.assertEqual(percentiles([])["n"],0)
@@ -186,6 +202,6 @@ class HarnessTests(unittest.TestCase):
   s=ResourceSampler(process_names=(psutil.Process().name(),));s.sample();self.assertTrue(s.rows);self.assertIn("rss_bytes",s.rows[0]);self.assertIn("handle_count",s.rows[0])
 if __name__=="__main__":
  suite=unittest.TestSuite()
- for cls in (VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
+ for cls in (VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,RunnerReadinessTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
  result=unittest.TextTestRunner(verbosity=2).run(suite)
  if not result.wasSuccessful():raise SystemExit(1)
