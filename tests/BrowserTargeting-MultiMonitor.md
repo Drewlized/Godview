@@ -40,3 +40,25 @@ Use at least two active extended displays, ideally a negative origin left/above 
 Record exact test head, actual vs virtual environment, Windows build, display count, bounds/work area, DPI, synthetic case outcomes and SUMMARY. Every display must have six correct activations, zero wrong/unverified and all negative cases abstain (17 on one screen; 18 per screen when cross-display case is enabled). Cross-display relocation moves only the fixture window during the checkpoint and requires zero clicks. Browser startup may retry once before any action; no actual action is retried. If window cannot fit a screen, report geometry and failure. Report guest results as virtual only. Do not share screenshots, passwords, personal process or account info; synthetic case names and summary lines are sufficient.
 
 No claim of native multi-monitor verification without a run on two or more actual extended screens. Independent pointer while a real user actively works, live microphone, model output and integrated build are separate acceptance tests.
+
+
+## Maintained P0-07 engineering backlog
+
+Status: published candidates are not verified until Windows CI passes.
+
+| Priority | Item | Status / acceptance |
+| --- | --- | --- |
+| P0 | Explicit duration cannot fall back to model title/index | Published; verify selection and dispatch rejection |
+| P0 | Cross-method ambiguity and unavailable OCR | Published unit assertions; add end-to-end fixtures |
+| P0 | Fractional negative-origin crop truncation | Published floor/ceil correction; add fractional geometry regression |
+| P0 | Late duration changes, overlays, duplicate controls | Existing fixtures; rerun after every guard change |
+| P0 | Native mixed-DPI multi-monitor acceptance | Blocked pending isolated hardware |
+| P1 | OCR repeated on identical frames | Evaluate request-local exact pixel cache; no stale reuse; benchmark |
+| P1 | UIA cross-process property overhead | Evaluate CacheRequest for observation only; retain live dispatch checks |
+| P1 | Cancellation and OCR failure handling | Inject unavailable engine, cancellation and malformed crop tests |
+| P1 | Long-running resource stability | Measure private bytes, CPU, handles and latency over repeated fixture runs |
+| P2 | High-resolution region grounding and icon semantics | Evaluate OmniParser, UI-TARS and ScreenSpot-Pro; no new dependency without measured benefit |
+
+Research references: https://github.com/microsoft/UFO ; https://arxiv.org/abs/2504.14603 ; https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/caching-in-ui-automation-clients ; https://github.com/microsoft/OmniParser ; https://github.com/bytedance/UI-TARS .
+
+Coordinator proposal (not an ownership claim): identify the existing owners of shared capture and UIA infrastructure before changing those files. Request permission for a narrowly scoped interface providing immutable frame identity, dirty-region metadata and observation invalidation; exact file list must be agreed after owner review. Keep final live verification mandatory. No additional worker requested.
