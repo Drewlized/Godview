@@ -86,3 +86,12 @@ These are design proposals, not shared production contracts or ownership changes
 - P2: Physical mixed-DPI and native application tests remain blocked until a disposable isolated session is available.
 
 Benchmark reproduction: run the existing Windows offline suite on the candidate branch; collect OCR_BENCH, OCR_BENCH_RESOURCE and OCR_CACHE records. Historical browser benchmark remains separate. Current 100 samples per mode/workload are preliminary for p99. No architecture winner until measurements are available.
+
+
+## Worker 02 synchronization proposal (coordinator review)
+
+Audio utterance ID, stream generation, monotonic start/end timestamps and cancellation/supersession generation should accompany intent. Worker 01 provides observation ID, monotonic capture timestamp, window identity, coordinate space and invalidation generation. Worker 03 resolves contextual references against these identities; a correction or stop invalidates pending intent, and a stale observation requires reacquisition. No audio or screenshot history alone authorizes dispatch. Use a shared monotonic clock domain or explicit clock mapping; test delayed audio, out-of-order observations, interruption, focus changes and cancellation at the final action boundary. No shared contract changes authorized.
+
+## Allocation investigation
+
+CI 33 passed 600 OCR observations and concurrent/cancellation assertions. Static median ms none/PNG/pixels: 15.082/23.641/12.835; alternating frames: 14.801/23.345/15.132. CI 30 showed roughly 2.33 MB managed allocations per pixel-cache observation. Candidate 1822d9e compares locked rows using exact spans, allocates owned storage on miss only; 325b9fa retains legacy comparator for four-way benchmark. Acceptance: zero recognition regressions, lower hit allocations, no unacceptable miss/lock contention regression. Pending Windows verification. Coalescing remains separate: bound in-flight bytes/count, own immutable image lifetime, independent waiter cancellation, never hold metadata lock across OCR, reject failed/cancelled evidence, test all-waiter cancellation and exceptions before adoption.
