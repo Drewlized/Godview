@@ -33,6 +33,17 @@ using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCod
 
 Console.WriteLine($"Verified {passed} Brain streaming timing checks.");
 
+var window=new BrainTimingWindow();
+for(int i=1;i<=20;i++)window.Add(i);
+var p20=window.Snapshot();
+Check(p20.Count==20 && Math.Abs(p20.MedianMs-10.5)<.001 && p20.P95Ms is double p95 && Math.Abs(p95-19.05)<.001 && p20.P99Ms==null,"bounded timing window reports p50 and p95 at 20 samples but withholds p99");
+Parallel.For(21,101,i=>window.Add(i));
+var p100=window.Snapshot();
+Check(p100.Count==100 && p100.P95Ms!=null && p100.P99Ms is double p99 && p99>99,"timing window enables p99 after 100 concurrent completed samples");
+Parallel.For(101,301,i=>window.Add(i));
+Check(window.Snapshot().Count==128,"timing window bounds retained samples during long runs");
+Console.WriteLine("Verified 3 timing-window percentile checks.");
+
 sealed class StubHandler(Func<CancellationToken,Task<HttpResponseMessage>> make):HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)=>make(token);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -19,6 +20,27 @@ internal sealed record BrainInferenceTiming(string Model,double PayloadBuildMs,d
 
 // One local server, two independent slots: planning and conversation keep
 // separate prompt caches while sharing the same weights and total context.
+internal sealed class BrainTimingWindow
+{
+    internal readonly record struct Summary(int Count,double MedianMs,double? P95Ms,double? P99Ms);
+    readonly object gate=new();
+    readonly Queue<double> samples=new();
+    internal void Add(double milliseconds){lock(gate){if(samples.Count==128)samples.Dequeue();samples.Enqueue(milliseconds);}}
+    internal Summary Snapshot(){
+        lock(gate){
+            var sorted=samples.ToArray();
+            if(sorted.Length==0)return new(0,0,null,null);
+            Array.Sort(sorted);
+            return new(sorted.Length,Quantile(sorted,.50),sorted.Length>=20?Quantile(sorted,.95):null,sorted.Length>=100?Quantile(sorted,.99):null);
+        }
+    }
+    static double Quantile(double[] sorted,double percentile){
+        double position=(sorted.Length-1)*percentile;
+        int lower=(int)position,upper=Math.Min(lower+1,sorted.Length-1);
+        return sorted[lower]+(sorted[upper]-sorted[lower])*(position-lower);
+    }
+}
+
 internal sealed class Brain : IDisposable
 {
     sealed class StartupTrace(string model)
@@ -36,6 +58,7 @@ internal sealed class Brain : IDisposable
     CancellationTokenSource? starting;
     BrainStartupTiming? latestStartup;
     BrainInferenceTiming? latestInference;
+    readonly ConcurrentDictionary<string,BrainTimingWindow> completedRequests=new(StringComparer.Ordinal);
     int integrity;
     internal string LoadingStage=>Volatile.Read(ref integrity) switch{
         <0=>"Starting local engine",
@@ -63,6 +86,12 @@ internal sealed class Brain : IDisposable
         if(inference!=null)measurements+=$"\nLast local response ({inference.Model}, {inference.Outcome}): payload {inference.PayloadBuildMs:F0} ms · first content {inference.TimeToFirstContentMs?.ToString("F0")??"—"} ms · stream {inference.StreamMs:F0} ms · total {inference.TotalMs:F0} ms · {inference.OutputCharacters} chars/{inference.ContentChunks} chunks"+
             (inference.CpuMs is long cpu?$" · server CPU {cpu} ms":"")+
             (inference.WorkingSetBeforeBytes is long before && inference.WorkingSetAfterBytes is long after?$" · working set {before/1073741824d:F2}→{after/1073741824d:F2} GiB":"");
+        if(inference!=null && completedRequests.TryGetValue(inference.Model,out var window)){
+            var summary=window.Snapshot();
+            measurements+=$"\nCompleted local HTTP requests (last {summary.Count}): p50 {summary.MedianMs:F0} ms"+
+                (summary.P95Ms is double p95?$" · p95 {p95:F0} ms":" · p95 after 20 samples")+
+                (summary.P99Ms is double p99?$" · p99 {p99:F0} ms":" · p99 after 100 samples");
+        }
         try{
             if(process is { HasExited:false } p){
                 p.Refresh();
@@ -349,7 +378,9 @@ internal sealed class Brain : IDisposable
             TimeSpan? cpuAfter=ReadCpu(measured);
             long? workingSetAfter=ReadWorkingSet(measured);
             long? cpuMs=cpuBefore is TimeSpan beforeCpu && cpuAfter is TimeSpan afterCpu?Math.Max(0,(long)(afterCpu-beforeCpu).TotalMilliseconds):null;
-            Volatile.Write(ref latestInference,new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter));
+            var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter);
+            Volatile.Write(ref latestInference,sample);
+            if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
         });
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
