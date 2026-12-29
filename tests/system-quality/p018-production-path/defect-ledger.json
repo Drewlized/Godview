@@ -676,7 +676,7 @@
         "Run actual selected/default endpoint capture initialization, readiness, disconnect and replacement scenarios."
       ],
       "expected_behavior": "Capture initializes against selected device, recognition readiness follows valid stream setup, and disconnect/replacement reports actionable status and recovers.",
-      "observed_behavior": "User reports microphone operation failed; no independent application-path reproduction yet. PR #4 reserves src/AudioSetup.cs and src/Voice.cs; actual application capture path still requires end-to-end verification.",
+      "observed_behavior": "User reports microphone operation failed; no independent application-path reproduction yet. PR #4 reserves src/AudioSetup.cs and src/Voice.cs; actual application capture path still requires end-to-end verification. W02 run #107 microphone job passed only a no-recording WASAPI probe and frame-ring checks; actual capture path remains unverified.",
       "independent_evidence": [
         "W04 application-defect-scenarios.json microphone capture scenarios",
         "PR #4 contains AudioSetup.cs and WASAPI capture tests; exact integration status pending owner response"
@@ -701,7 +701,7 @@
         "Select two distinct supported voices in actual settings; verify backend request identity, preview, normal playback, cache invalidation and restart persistence."
       ],
       "expected_behavior": "Selected voice reaches synthesis backend; distinct supported voices produce corresponding output; selection persists; preview and normal playback honor it.",
-      "observed_behavior": "User reports changing voices continued producing the same voice; no independent application-path reproduction yet. src/Preferences.cs restores/saves voice.Selected; src/Voice.cs provides synthesis selection. PR #4 reserves Voice.cs but not Preferences.cs/Popup.xaml.",
+      "observed_behavior": "User reports changing voices continued producing the same voice; no independent application-path reproduction yet. src/Preferences.cs restores/saves voice.Selected; src/Voice.cs provides synthesis selection. PR #4 reserves Voice.cs but not Preferences.cs/Popup.xaml. W02 run #107 speech/scorer checks do not demonstrate selected voice reaching the installed-app synthesis backend; voice selection path remains unverified.",
       "independent_evidence": [
         "W04 application-defect-scenarios.json voice_synthesis scenarios",
         "PR #4 reserves src/Voice.cs; exact backend/UI integration and owner confirmation pending"
