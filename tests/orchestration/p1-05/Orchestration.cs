@@ -1125,9 +1125,17 @@ try
     Check((bool)Call(verifiedRecoveryJournal, "RecordTaskLifecycle", "task-verified-reconcile", 2L,
         "Executing", "fixture: corrected plan revision after interrupted write"),
         "verified recovery fixture durably advances the corrected plan version");
-    Check(!(bool)Call(verifiedRecoveryJournal, "ReconcileVerified", "different-task",
-        "send", "send-once", "unrelated readback"),
-        "verified reconciliation rejects an intent belonging to a different task");
+    string verifiedAttempt = (string)CallRaw(verifiedRecoveryJournal, "CurrentAttemptId",
+        "task-verified-reconcile", "send", "send-once")!;
+    long verifiedIntentVersion = (long)CallRaw(verifiedRecoveryJournal, "CurrentIntentPlanVersion",
+        "task-verified-reconcile", "send", "send-once")!;
+    string verifiedSpecDigest = (string)CallRaw(verifiedRecoveryJournal, "CurrentIntentSpecSha256",
+        "task-verified-reconcile", "send", "send-once")!;
+    object wrongTaskClaim = MakeClaim("different-task", "send", verifiedAttempt,
+        verifiedIntentVersion, "send-once", verifiedSpecDigest, "verified-executed",
+        "post-dispatch-readback", "unrelated readback");
+    Check(!(bool)CallRaw(verifiedRecoveryJournal, "ReconcileVerified", wrongTaskClaim),
+        "verified reconciliation rejects a validly shaped claim bound to a different task");
     var planningTaskV2 = New("ConversationOrchestrator", "Send the approved message", 128,
         verifiedRecoveryJournal, "task-verified-reconcile", 2L);
     Call(planningTaskV2, "AddPlan", Plan(Spec("send", "Mail", [], "send-once"),
