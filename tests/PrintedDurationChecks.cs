@@ -352,6 +352,19 @@ internal static class PrintedDurationChecks
         if(captureAdapter==inferenceAdapter)return cudaInterop?PerceptionTransfer.CudaLocal:PerceptionTransfer.D3DLocal;
         return sharedAdapterTransfer?PerceptionTransfer.CrossAdapter:PerceptionTransfer.CpuRegion;
     }
+    internal sealed record TransferCapabilities(long Topology,long CaptureAdapter,long InferenceAdapter,
+        bool Authorized,bool DeviceHealthy,bool GpuConsumer,bool FormatSupported,bool LocalDeviceCompatible,
+        bool CudaRegistered,bool Shareable,bool SynchronizationVerified,bool CrossAdapterVerified,long BudgetBytes);
+    internal static PerceptionTransfer? ChooseTransfer(TransferCapabilities c,long currentTopology,long bytes){
+        if(!c.Authorized || !c.DeviceHealthy || c.Topology<=0 || c.Topology!=currentTopology ||
+            c.CaptureAdapter==0 || bytes<=0 || bytes>c.BudgetBytes || !c.FormatSupported)return null;
+        if(!c.GpuConsumer || c.InferenceAdapter==0)return PerceptionTransfer.CpuRegion;
+        if(c.CaptureAdapter==c.InferenceAdapter && c.LocalDeviceCompatible && c.SynchronizationVerified)
+            return c.CudaRegistered?PerceptionTransfer.CudaLocal:PerceptionTransfer.D3DLocal;
+        if(c.CaptureAdapter!=c.InferenceAdapter && c.Shareable && c.SynchronizationVerified && c.CrossAdapterVerified)
+            return PerceptionTransfer.CrossAdapter;
+        return PerceptionTransfer.CpuRegion;
+    }
     internal static long RegionBytes(int width,int height,int stride,Rectangle region){
         if(width<=0 || height<=0 || stride<=0 || stride>16 || region.X<0 || region.Y<0 ||
             region.Width<=0 || region.Height<=0 || (long)region.X+region.Width>width ||
@@ -837,6 +850,17 @@ internal static class PrintedDurationChecks
         // Opt-in diagnostic only; never enumerate outputs or acquire pixels here.
         if(Environment.GetEnvironmentVariable("GODVIEW_P007_DXGI_DISCOVERY")=="1")
             check(DiscoverAdapters(log)>0,"Native DXGI adapter discovery");
+        var gpuCaps=new TransferCapabilities(1,1,1,true,true,true,true,true,false,false,true,false,4096);
+        check(ChooseTransfer(gpuCaps,1,4096)==PerceptionTransfer.D3DLocal,"GPU capability local D3D");
+        check(ChooseTransfer(gpuCaps with {CudaRegistered=true},1,4096)==PerceptionTransfer.CudaLocal,"GPU verified CUDA registration");
+        check(ChooseTransfer(gpuCaps with {LocalDeviceCompatible=false,CudaRegistered=true},1,4096)==PerceptionTransfer.CpuRegion,"GPU equal adapter insufficient");
+        check(ChooseTransfer(gpuCaps with {InferenceAdapter=2,Shareable=true,CrossAdapterVerified=true},1,4096)==PerceptionTransfer.CrossAdapter,"GPU verified cross adapter");
+        check(ChooseTransfer(gpuCaps with {SynchronizationVerified=false},1,4096)==PerceptionTransfer.CpuRegion,"GPU synchronization fallback");
+        check(ChooseTransfer(gpuCaps,2,4096)==null,"GPU obsolete topology denied");
+        check(ChooseTransfer(gpuCaps with {DeviceHealthy=false},1,4096)==null,"GPU device loss denied");
+        check(ChooseTransfer(gpuCaps with {Authorized=false},1,4096)==null,"GPU unauthorized denied");
+        check(ChooseTransfer(gpuCaps,1,4097)==null,"GPU budget denied");
+        check(ChooseTransfer(gpuCaps with {FormatSupported=false},1,4096)==null,"GPU unsupported format denied");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
