@@ -7,7 +7,7 @@ from .evidence_io import atomic_json
 REQUIRED_STAGES=("desktop_capture","ocr","speech_recognition","model_inference","reasoning","native_execution","speech_playback","interruption")
 METRIC_KEYS=("cold_start_ms","warm_start_ms","capture_to_context_ms","speech_to_understanding_ms",
  "time_to_first_model_output_ms","end_to_end_verified_action_ms","interruption_latency_ms",
- "alloc_bytes","gc_gen0","gc_gen1","gc_gen2","queue_depth_max","dropped_observations","resource_recovery_ms")
+ "alloc_bytes","gc_gen0","gc_gen1","gc_gen2","queue_depth_max","dropped_observations","resource_recovery_ms","cancellation_to_quiescence_ms","instrumentation_overhead_pct")
 
 def percentiles(values):
     xs=sorted(float(x) for x in values if isinstance(x,(int,float)) and not isinstance(x,bool))
@@ -15,7 +15,7 @@ def percentiles(values):
     def q(p):
         pos=(len(xs)-1)*p;lo=int(pos);hi=min(lo+1,len(xs)-1);f=pos-lo
         return round(xs[lo]*(1-f)+xs[hi]*f,3)
-    return {"n":len(xs),"p50":q(.50),"p95":q(.95),"p99":q(.99)}
+    return {"n":len(xs),"p50":q(.50),"p95":q(.95),"p99":q(.99),"max":round(xs[-1],3)}
 
 def counterbalanced_orders(conditions,repetitions):
     if not conditions or len(set(conditions))!=len(conditions):raise ValueError("Conditions must be unique and nonempty.")
@@ -34,27 +34,34 @@ def hardware_snapshot():
     return {"platform":platform.platform(),"python":sys.version,"processor":platform.processor(),
       "cpu_count":psutil.cpu_count(),"ram_total_bytes":vm.total,"gpu":gpu}
 
-async def _run_stage(stage,context):
+async def _run_stage(stage,context,scheduled_perf=None):
     command=stage.get("command")
     if not isinstance(command,list) or not command:raise ValueError("Missing argv command for stage "+str(stage.get("name")))
     env=os.environ.copy()
     env.update({"GODVIEW_P018_CONDITION":context["condition"],"GODVIEW_P018_TRIAL":str(context["trial"]),
       "GODVIEW_P018_SEED":str(context["seed"]),"GODVIEW_P018_WORKLOAD_ID":context["workload_id"],
       "GODVIEW_P018_STAGE":stage["name"]})
-    start_perf=time.perf_counter()
+    scheduled_perf=scheduled_perf if scheduled_perf is not None else time.perf_counter()
+    spawn_start=time.perf_counter()
     start=time.perf_counter_ns()
     proc=await asyncio.create_subprocess_exec(*map(str,command),stdout=asyncio.subprocess.PIPE,
       stderr=asyncio.subprocess.PIPE,env=env)
+    start_perf=time.perf_counter()
+    spawn_ms=(start_perf-spawn_start)*1000
+    queue_delay_ms=max(0,(spawn_start-scheduled_perf)*1000)
     try:
         stdout,stderr=await asyncio.wait_for(proc.communicate(),timeout=float(stage.get("timeout_seconds",120)))
+        finished_perf=time.perf_counter()
         wall=(time.perf_counter_ns()-start)/1e6
+        execution_wall_ms=(finished_perf-start_perf)*1000
         if proc.returncode!=0:raise RuntimeError(f'{stage["name"]} exited {proc.returncode}: {stderr.decode(errors="replace")[-1200:]}')
         lines=[x for x in stdout.decode(errors="replace").splitlines() if x.strip()]
         if not lines:raise RuntimeError(f'{stage["name"]} emitted no JSON metrics.')
         metrics=json.loads(lines[-1])
         if not isinstance(metrics,dict):raise RuntimeError(f'{stage["name"]} metrics must be a JSON object.')
-        return {"stage":stage["name"],"wall_ms":round(wall,3),"started_perf":start_perf,
-          "finished_perf":time.perf_counter(),"metrics":metrics,"return_code":proc.returncode}
+        return {"stage":stage["name"],"wall_ms":round(wall,3),"queue_delay_ms":round(queue_delay_ms,3),
+          "spawn_ms":round(spawn_ms,3),"execution_wall_ms":round(execution_wall_ms,3),
+          "started_perf":start_perf,"finished_perf":finished_perf,"metrics":metrics,"return_code":proc.returncode}
     except BaseException:
         if proc.returncode is None:
             proc.kill()
@@ -95,15 +102,26 @@ async def _resource_sampler(stop,rows):
 
 async def run_trial(config,condition,trial,seed):
     context={"condition":condition,"trial":trial,"seed":seed,"workload_id":config["workload_id"]}
+    mode=config.get("execution_mode","concurrent_contention")
+    if mode not in ("concurrent_contention","sequential_pipeline"):
+        raise ValueError("execution_mode must be concurrent_contention or sequential_pipeline")
     samples=[];stop=asyncio.Event();sampler=asyncio.create_task(_resource_sampler(stop,samples))
     started=time.perf_counter()
-    tasks=[asyncio.create_task(_run_stage(s,context)) for s in config["stages"]]
+    results=[]
     try:
-        results=await asyncio.gather(*tasks)
-    except BaseException:
-        for task in tasks:task.cancel()
-        await asyncio.gather(*tasks,return_exceptions=True)
-        raise
+        if mode=="sequential_pipeline":
+            for stage in config["stages"]:
+                scheduled=time.perf_counter()
+                results.append(await _run_stage(stage,context,scheduled))
+        else:
+            scheduled=time.perf_counter()
+            tasks=[asyncio.create_task(_run_stage(stage,context,scheduled)) for stage in config["stages"]]
+            try:
+                results=await asyncio.gather(*tasks)
+            except BaseException:
+                for task in tasks:task.cancel()
+                await asyncio.gather(*tasks,return_exceptions=True)
+                raise
     finally:
         stop.set();await sampler
     elapsed=(time.perf_counter()-started)*1000
@@ -143,6 +161,9 @@ def _summarize(rows):
         if row["resource"]["vram_peak_mib"] is not None:metrics.setdefault("vram_peak_mib",[]).append(row["resource"]["vram_peak_mib"])
         for stage in row["stage_results"]:
             metrics.setdefault(stage["stage"]+".wall_ms",[]).append(stage["wall_ms"])
+            metrics.setdefault(stage["stage"]+".queue_delay_ms",[]).append(stage["queue_delay_ms"])
+            metrics.setdefault(stage["stage"]+".spawn_ms",[]).append(stage["spawn_ms"])
+            metrics.setdefault(stage["stage"]+".execution_wall_ms",[]).append(stage["execution_wall_ms"])
             for k,v in stage["metrics"].items():
                 if isinstance(v,(int,float)) and not isinstance(v,bool):metrics.setdefault(k,[]).append(v)
     return {k:percentiles(v) for k,v in metrics.items()}
@@ -173,14 +194,20 @@ async def run_benchmark(config,out,smoke=False):
                 comparison[metric]={"baseline":base,"candidate":cand,"improvement_pct":{
                   q:round((base[q]-cand[q])/base[q]*100,2) if base[q] not in (None,0) and cand[q] is not None else None
                   for q in ("p50","p95","p99")}}
+    observed_metrics=sorted({k for rows in results.values() for row in rows for stage in row["stage_results"] for k,v in stage["metrics"].items() if isinstance(v,(int,float)) and not isinstance(v,bool)})
     output={"schema_version":1,"classification":"COMPONENT_HARNESS_ONLY" if smoke else "ADAPTER_MEASUREMENT",
-      "production_measurement":False,"metadata":{**{k:config[k] for k in required},"runtime_settings":config.get("runtime_settings",{}),
+      "production_measurement":False,"execution_mode":config.get("execution_mode","concurrent_contention"),
+      "measurement_metric_keys":list(METRIC_KEYS),"observed_metric_keys":observed_metrics,
+      "missing_metric_keys":[k for k in METRIC_KEYS if k not in observed_metrics],
+      "metadata":{**{k:config[k] for k in required},"runtime_settings":config.get("runtime_settings",{}),
       "hardware_declared":config.get("hardware",{}),"hardware_observed":hardware_snapshot()},
       "sample_count_per_condition":count,"counterbalanced_schedule":schedule,"results":results,
       "summary":summary,"comparison_candidate_vs_baseline":comparison,
       "required_stage_names":list(REQUIRED_STAGES),"limitations":["Results are only as representative as the supplied stage adapters.",
       "Synthetic smoke adapters validate the harness, not Godview performance.",
-      "Whole-system improvement requires the same frozen workload, model hash, runtime and hardware across conditions."]}
+      "Whole-system improvement requires the same frozen workload, model hash, runtime and hardware across conditions.",
+      "Use sequential_pipeline for end-to-end pipeline latency and concurrent_contention for contention/resource tests; these answer different questions.",
+      "Missing metric keys are reported, not synthesized; adapter coverage must be reviewed before interpreting results."]}
     atomic_json(Path(out),output)
     return output
 
