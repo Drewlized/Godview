@@ -38,7 +38,7 @@ internal sealed class ResourceBudgetScheduler(int capacity,TimeSpan maxQueueAge,
     }}
 
     internal ScheduledWork? TakeNext(DateTimeOffset now,long currentGeneration){lock(gate){
-        pending.RemoveAll(x=>x.Cancellation.IsCancellationRequested||x.Generation!=currentGeneration||now-x.EnqueuedUtc>maxQueueAge);
+        pending.RemoveAll(x=>x.Cancellation.IsCancellationRequested||x.Generation!=currentGeneration||now<x.EnqueuedUtc||now-x.EnqueuedUtc>maxQueueAge);
         if(pending.Count==0)return null;
         int best=0;long bestScore=Score(pending[0],now);
         for(int i=1;i<pending.Count;i++){long score=Score(pending[i],now);if(score>bestScore||(score==bestScore&&pending[i].EnqueuedUtc<pending[best].EnqueuedUtc)){best=i;bestScore=score;}}
@@ -95,6 +95,7 @@ internal bool TryReserve(ScheduledWork work,long modelMemoryBytes,IReadOnlyList<
         Check(q.TakeNext(now,2)==null,"generation mismatch retires obsolete work");
         q=new ResourceBudgetScheduler(2,TimeSpan.FromMinutes(2),TimeSpan.FromSeconds(30));q.TryEnqueue(new("stale","tiny",WorkPriority.Interactive,1,now,default),out _);
         Check(q.TakeNext(now.AddMinutes(3),1)==null,"queue-age bound retires stale work");
+        q=new ResourceBudgetScheduler(2,TimeSpan.FromMinutes(2),TimeSpan.FromSeconds(30));q.TryEnqueue(new("future","tiny",WorkPriority.Interactive,1,now.AddMinutes(1),default),out _);Check(q.TakeNext(now,1)==null,"future-dated work is retired");
         var work=new ScheduledWork("ocr","ocr-int8",WorkPriority.Interactive,1,now,default);
         var npu=new DeviceOffer("NPU",true,true,0,1,8_000_000_000,5);var cpu=new DeviceOffer("CPU",true,true,0,4,16_000_000_000,10);
         Check(ResourceBudgetScheduler.ChooseDevice(work,1_000_000_000,[npu,cpu],["NPU","CPU"]).Device=="NPU","choose validated NPU when it has capacity and headroom");
