@@ -2,7 +2,7 @@ from __future__ import annotations
 """Fail-closed contract for independently authenticated desktop execution evidence."""
 import hashlib
 import hmac
-import json, os, math
+import json, os, math, re
 from pathlib import Path
 from typing import Any
 
@@ -20,9 +20,14 @@ def _finite_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+_EFFECT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$", re.ASCII)
+
+
 def _valid_effect_identity(value: Any) -> bool:
-    return (isinstance(value, str) and bool(value)
-            and value == value.strip() and len(value) <= 256)
+    # Opaque identifiers are protocol tokens, not display text. Restrict them
+    # to a canonical ASCII alphabet to reject NFC/NFKC, bidi, homoglyph and
+    # invisible-character ambiguity before serialization or attribution.
+    return isinstance(value, str) and _EFFECT_ID.fullmatch(value) is not None
 
 
 def canonical_bytes(value: Any) -> bytes:
