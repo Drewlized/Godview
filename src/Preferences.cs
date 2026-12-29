@@ -370,7 +370,54 @@ public partial class Popup
     void ShowPrefs(object? s,RoutedEventArgs e)=>Switch(0);
     void ShowLibrary(object? s,RoutedEventArgs e)=>Switch(1);
     void ShowStyle(object? s,RoutedEventArgs e)=>Switch(2);
-    void Devices(object s,RoutedEventArgs e)=>Modal(()=>new AudioSetup(voice));
+    bool speechSetupNeeded;
+    bool MissingSpeech()
+    {
+        string selected=voice.WhisperModel;
+        if(!ModelInstaller.ComponentPresent("vad"))return true;
+        if(Follow.IsChecked==true&&!ModelInstaller.ComponentPresent("zipformer-en"))return true;
+        if(selected!="default")return !ModelInstaller.WhisperPresent(selected);
+        return voice.Language=="en"
+            ? !ModelInstaller.ComponentPresent("parakeet")||!ModelInstaller.WhisperPresent("tiny.en")
+            : !ModelInstaller.WhisperPresent("large-v3-turbo");
+    }
+    void RefreshSpeechStatus()
+    {
+        speechSetupNeeded=MissingSpeech();
+        SpeechSetupLink.Content=speechSetupNeeded?"Microphone · Set up missing speech models":"Speech models ready · Manage downloads";
+        PillMic.ToolTip=speechSetupNeeded?"Set up microphone speech models":"Start voice";
+        PillMic.Content=speechSetupNeeded?"!":"\uE720";
+        System.Windows.Automation.AutomationProperties.SetName(PillMic,(string)PillMic.ToolTip);
+        Typing(null,null);
+    }
+    void OnInstalled(string id)
+    {
+        if(Dispatcher.HasShutdownStarted)return;
+        Dispatcher.BeginInvoke(new Action(()=>{
+            RefreshSpeechStatus();
+            if(id!="kokoro-int8")return;
+            if(savedVoiceUnavailable&&Voice.IsVoiceAvailable(savedVoiceIdentity))
+            {
+                voice.Selected=savedVoiceIdentity;
+                savedVoiceUnavailable=false;
+            }
+            FilterVoices(this,new());
+            VoiceStatus.Text="Kokoro ready. Choose a voice and select Preview.";
+        }));
+    }
+    void OpenSpeechSetup(object s,RoutedEventArgs e)=>ShowAudio(true);
+    void Devices(object s,RoutedEventArgs e)=>ShowAudio(false);
+    void ShowAudio(bool downloads)
+    {
+        if(modal)return;
+        Modal(()=>{
+            var dialog=new AudioSetup(voice);
+            if(downloads)dialog.ShowDownloads();
+            return dialog;
+        });
+        RefreshSpeechStatus();
+        FilterVoices(this,new());
+    }
     void Camera(object s,RoutedEventArgs e)=>Modal(()=>new Gestures());
     void Modal(Func<Window> create)
     {
@@ -394,9 +441,10 @@ public partial class Popup
         if(Picker==null || Search==null)return;
         string selected=voice.Selected;
         var q=Search.Text.Trim();
-        int availableVoices=Voice.Voices.Count(Voice.IsVoiceAvailable);
+        var available=Voice.Voices.Where(Voice.IsVoiceAvailable).ToArray();
+        int availableVoices=available.Length;
         VoiceHint.Text=$"Search {availableVoices} installed voice{(availableVoices==1?"":"s")} by name, region or gender. Install Kokoro in Audio settings for more.";
-        var matches=Voice.Voices.Where(Voice.IsVoiceAvailable).Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
+        var matches=available.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
            term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male",StringComparison.OrdinalIgnoreCase):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
         VoiceHint.Visibility=VisibleIf(q=="");
         // ItemsSource replacement can deliver SelectionChanged after this method returns.

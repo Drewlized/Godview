@@ -2,6 +2,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Formats.Tar;
+using SharpCompress.Compressors.BZip2;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -16,7 +18,7 @@ namespace DrewOrbit;
 
 internal static class ModelInstaller
 {
-    internal sealed record Progress(string Item,long Completed,long Total);
+    internal sealed record Progress(string Item,long Completed,long Total,string Stage="Downloading");
     sealed record Asset(string Id,string File,long Bytes,string Sha256,string Url);
     sealed record Extract(string Source,string Target,bool Subtree=false);
     static readonly ConcurrentDictionary<string,SemaphoreSlim> Gates=new(StringComparer.OrdinalIgnoreCase);
@@ -55,11 +57,32 @@ internal static class ModelInstaller
         Files["large-v3-turbo"].File=="ggml-large-v3-turbo.bin" &&
         Files.ContainsKey("llama-runtime-vulkan") && Files["llama-runtime-vulkan"].File=="llama-b13805-bin-win-vulkan-x64.zip";
 
-    internal static bool SpeechCorePresent()=>WhisperPresent("tiny.en")&&FileSized(ModelStore.VoiceAsset(Files["vad"].File),Files["vad"].Bytes)&&
-        new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"}
-            .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("parakeet",name))))&&
-        new[]{"encoder.int8.onnx","decoder.int8.onnx","joiner.onnx","tokens.txt"}
-            .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("stream",name))));
+    static readonly string[] Core = ["vad","tiny.en","parakeet","zipformer-en"];
+    internal static long ComponentBytes(string id)=>Files[id].Bytes;
+    internal static bool ComponentPresent(string id)=>id switch
+    {
+        "vad"=>FileSized(ModelStore.VoiceAsset(Files[id].File),Files[id].Bytes),
+        "parakeet"=>new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"}
+            .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("parakeet",name)))),
+        "zipformer-en"=>new[]{"encoder.int8.onnx","decoder.int8.onnx","joiner.onnx","tokens.txt"}
+            .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("stream",name)))),
+        "kokoro-int8"=>KokoroPresent(),
+        _=>WhisperPresent(id)
+    };
+    internal static bool SpeechCorePresent()=>Core.All(ComponentPresent);
+
+    static string DownloadPath(Asset asset)=>Path.Combine(
+        asset.Id=="vad" || WhisperKnown(asset.Id) ? ModelStore.ManagedVoiceRoot : Path.Combine(ModelStore.Root,"Downloads"),
+        asset.File);
+
+    internal static long PartialBytes(string id)
+    {
+        var asset=Files[id];
+        string path=DownloadPath(asset);
+        if(asset.File.EndsWith(".tar.bz2",StringComparison.Ordinal)&&FileSized(path,asset.Bytes))return asset.Bytes;
+        try{return Math.Min(new FileInfo(path+".partial").Length,asset.Bytes);}
+        catch(IOException){return 0;}catch(UnauthorizedAccessException){return 0;}
+    }
 
     internal static bool KokoroPresent()=>new[]{"model.onnx","voices.bin","tokens.txt","espeak-ng-data/en_dict"}
         .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("kokoro-multi-lang-v1_0",name))));
@@ -93,23 +116,44 @@ internal static class ModelInstaller
 
     internal static async Task InstallSpeechCoreAsync(Action<Progress>? report,CancellationToken ct)
     {
-        // The English path needs Parakeet for final decoding, Silero for speech
-        // boundaries and a compact Whisper model for the guarded control check.
-        // Live streaming uses the pinned Zipformer pack. Install each component
-        // only after the user explicitly starts this setup action.
-        await InstallFile("vad",report,ct).ConfigureAwait(false);
-        await InstallArchive("parakeet",Path.Combine(ModelStore.ManagedVoiceRoot,"parakeet"),[
-            new("encoder.int8.onnx","encoder.int8.onnx"),
-            new("encoder.int8.weights","encoder.int8.weights"),
-            new("decoder.int8.onnx","decoder.int8.onnx"),
-            new("joiner.int8.onnx","joiner.int8.onnx"),
-            new("tokens.txt","tokens.txt")],report,ct).ConfigureAwait(false);
-        await InstallArchive("zipformer-en",Path.Combine(ModelStore.ManagedVoiceRoot,"stream"),[
-            new("encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx","encoder.int8.onnx"),
-            new("decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx","decoder.int8.onnx"),
-            new("joiner-epoch-99-avg-1-chunk-16-left-128.onnx","joiner.onnx"),
-            new("tokens.txt","tokens.txt")],report,ct).ConfigureAwait(false);
-        await InstallFile("tiny.en",report,ct).ConfigureAwait(false);
+        foreach(string id in Core)await InstallComponentAsync(id,report,ct).ConfigureAwait(false);
+    }
+
+    internal static async Task InstallComponentAsync(string id,Action<Progress>? report,CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        switch(id)
+        {
+            case "vad":
+            case "tiny.en":
+            case "small.en":
+            case "large-v3-turbo":
+                await InstallFile(id,report,ct).ConfigureAwait(false);
+                break;
+            case "parakeet":
+                await InstallArchive(id,Path.Combine(ModelStore.ManagedVoiceRoot,"parakeet"),[
+                    new("encoder.int8.onnx","encoder.int8.onnx"),
+                    new("encoder.int8.weights","encoder.int8.weights"),
+                    new("decoder.int8.onnx","decoder.int8.onnx"),
+                    new("joiner.int8.onnx","joiner.int8.onnx"),
+                    new("tokens.txt","tokens.txt")],report,ct).ConfigureAwait(false);
+                break;
+            case "zipformer-en":
+                await InstallArchive(id,Path.Combine(ModelStore.ManagedVoiceRoot,"stream"),[
+                    new("encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx","encoder.int8.onnx"),
+                    new("decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx","decoder.int8.onnx"),
+                    new("joiner-epoch-99-avg-1-chunk-16-left-128.onnx","joiner.onnx"),
+                    new("tokens.txt","tokens.txt")],report,ct).ConfigureAwait(false);
+                break;
+            case "kokoro-int8":
+                await InstallArchive(id,Path.Combine(ModelStore.ManagedVoiceRoot,"kokoro-multi-lang-v1_0"),[
+                    new("model.int8.onnx","model.onnx"),new("voices.bin","voices.bin"),
+                    new("tokens.txt","tokens.txt"),new("espeak-ng-data/","espeak-ng-data/",true)],report,ct).ConfigureAwait(false);
+                break;
+            default: throw new ArgumentException("Unknown speech model.",nameof(id));
+        }
+        long size=Files[id].Bytes;
+        report?.Invoke(new(id,size,size,"Installed"));
     }
 
     internal static Task InstallWhisperAsync(string id,Action<Progress>? report,CancellationToken ct)
@@ -127,14 +171,8 @@ internal static class ModelInstaller
         return Download(new Asset(id,file,bytes,sha256.ToLowerInvariant(),url),destination,report,ct);
     }
 
-    internal static async Task InstallKokoroAsync(Action<Progress>? report,CancellationToken ct)
-    {
-        await InstallArchive("kokoro-int8",Path.Combine(ModelStore.ManagedVoiceRoot,"kokoro-multi-lang-v1_0"),[
-            new("model.int8.onnx","model.onnx"),
-            new("voices.bin","voices.bin"),
-            new("tokens.txt","tokens.txt"),
-            new("kokoro-int8-multi-lang-v1_0/espeak-ng-data/","espeak-ng-data/",true)],report,ct).ConfigureAwait(false);
-    }
+    internal static Task InstallKokoroAsync(Action<Progress>? report,CancellationToken ct)=>
+        InstallComponentAsync("kokoro-int8",report,ct);
 
     internal static async Task InstallEngineRuntimeAsync(Action<Progress>? report,CancellationToken ct)
     {
@@ -196,61 +234,30 @@ internal static class ModelInstaller
 
     static async Task InstallArchive(string id,string target,IReadOnlyList<Extract> extracts,Action<Progress>? report,CancellationToken ct)
     {
-        if(!Files.TryGetValue(id,out var asset))throw new ArgumentException("Unknown pinned model.",nameof(id));
-        bool installed=ArchiveInstalled(target,asset.Sha256,extracts);
-        if(id=="kokoro-int8")installed&=FileNonEmpty(Path.Combine(target,"espeak-ng-data","en_dict"));
-        if(installed || id!="kokoro-int8"&&ArchiveFilesPresent(target,extracts))return;
-        string cache=Path.Combine(ModelStore.Root,"Downloads",asset.File);
-        await Download(asset,cache,report,ct).ConfigureAwait(false);
-        string parent=Path.GetDirectoryName(target)!;
-        Directory.CreateDirectory(parent);
+        var asset=Files[id];
+        string cache=DownloadPath(asset);
         string stage=target+".install-"+Guid.NewGuid().ToString("N");
-        Directory.CreateDirectory(stage);
+        var gate=Gates.GetOrAdd(target,_=>new SemaphoreSlim(1,1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var wanted=extracts.Where(x=>!x.Subtree).ToDictionary(x=>Path.GetFileName(x.Source),StringComparer.Ordinal);
-            var written=new HashSet<string>(StringComparer.Ordinal);
-            var subtreeWritten=new HashSet<string>(StringComparer.Ordinal);
-            using(var archive=ArchiveFactory.OpenArchive(cache))
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            using var lease=new FileStream(target+".install.lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);
+            // Never infer verified contents from nonempty files or a marker alone.
+            // A legacy installation stays available until a verified replacement is staged.
+            if(await InstalledMatches(target,asset,extracts,report,ct).ConfigureAwait(false))return;
+            await Download(asset,cache,report,ct).ConfigureAwait(false);
+            Directory.CreateDirectory(stage);
+            // One streaming pass over the tar, including skipped members. Opening a
+            // tar.bz2 as a random-access archive can resolve only the bzip2 wrapper.
+            using(var source=new FileStream(cache,FileMode.Open,FileAccess.Read,FileShare.Read,128*1024,FileOptions.SequentialScan))
             {
-                foreach(var entry in archive.Entries)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if(entry.IsDirectory)continue;
-                    string keyName=(entry.Key??throw new InvalidDataException("The verified speech archive contains an unnamed file.")).Replace('\\','/');
-                    string file=Path.GetFileName(keyName);
-                    Extract? item=wanted.TryGetValue(file,out var exact)?exact:null;
-                    string? targetRelative=item?.Target;
-                    bool isTree=false;
-                    if(targetRelative==null)
-                    {
-                        var tree=extracts.FirstOrDefault(x=>x.Subtree&&keyName.StartsWith(x.Source,StringComparison.Ordinal));
-                        if(tree==null)continue;
-                        string suffix=keyName[tree.Source.Length..];
-                        if(suffix.Length==0||Path.IsPathRooted(suffix)||suffix.Split('/').Any(part=>part is "" or "." or ".."))
-                            throw new InvalidDataException("The verified model archive contains an unsafe relative path.");
-                        targetRelative=tree.Target+suffix;
-                        isTree=true;
-                    }
-                    if(!isTree&&!written.Add(targetRelative))throw new InvalidDataException("The verified model archive contains duplicate required files.");
-                    if(isTree&&!subtreeWritten.Add(targetRelative))continue;
-                    string destination=Path.Combine(stage,targetRelative.Replace('/',Path.DirectorySeparatorChar));
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                    using var input=entry.OpenEntryStream();
-                    using var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None,1024*1024,FileOptions.SequentialScan);
-                    await input.CopyToAsync(output,1024*1024,ct).ConfigureAwait(false);
-                    await output.FlushAsync(ct).ConfigureAwait(false);
-                    if(output.Length==0)throw new InvalidDataException("A required model component is empty.");
-                }
+                await ExtractSpeech(asset,source,stage,extracts,report,ct).ConfigureAwait(false);
             }
-            if(written.Count!=extracts.Count(x=>!x.Subtree)||extracts.Any(x=>x.Subtree)&&subtreeWritten.Count==0)
-                throw new InvalidDataException("The verified model archive is missing a required component.");
-            foreach(var item in extracts.Where(x=>!x.Subtree))
-            {
-                string path=Path.Combine(stage,item.Target.Replace('/',Path.DirectorySeparatorChar));
-                if(!File.Exists(path)||new FileInfo(path).Length==0)throw new InvalidDataException("A required model component did not install.");
-            }
+            ct.ThrowIfCancellationRequested();
+            report?.Invoke(new(id,0,1,"Installing"));
             File.WriteAllText(Path.Combine(stage,".godview-model"),asset.Sha256+Environment.NewLine,new UTF8Encoding(false));
+            ct.ThrowIfCancellationRequested();
             string? backup=null;
             if(Directory.Exists(target))
             {
@@ -260,39 +267,162 @@ internal static class ModelInstaller
             try{Directory.Move(stage,target);}
             catch{if(backup!=null&&!Directory.Exists(target))Directory.Move(backup,target);throw;}
             if(backup!=null)try{Directory.Delete(backup,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+            try{File.Delete(cache);}catch(IOException){}catch(UnauthorizedAccessException){}
         }
         finally
         {
             if(Directory.Exists(stage))try{Directory.Delete(stage,true);}catch{}
-            try{File.Delete(cache);}catch{}
+            // A verified archive survives cancellation or extraction failure.
+            gate.Release();
         }
     }
 
-    static bool ArchiveInstalled(string target,string expected,IReadOnlyList<Extract> extracts)
+    static async Task ExtractSpeech(Asset asset,FileStream source,string stage,IReadOnlyList<Extract> extracts,
+        Action<Progress>? report,CancellationToken ct)
     {
-        try
+        var written=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var records=new List<string>();
+        string prefix=asset.File[..^".tar.bz2".Length]+"/";
+        byte[] buffer=new byte[256*1024];
+        long reported=0;
+        report?.Invoke(new(asset.Id,0,asset.Bytes,"Extracting"));
+        using var plain=BZip2Stream.Create(source,SharpCompress.Compressors.CompressionMode.Decompress,false,true);
+        using var archive=new TarReader(plain,leaveOpen:true);
+        while(archive.GetNextEntry() is {} entry)
         {
-            if(!File.Exists(Path.Combine(target,".godview-model"))||
-                File.ReadAllText(Path.Combine(target,".godview-model")).Trim()!=expected)return false;
-            return extracts.Where(x=>!x.Subtree).All(item=>{
-                var file=new FileInfo(Path.Combine(target,item.Target.Replace('/',Path.DirectorySeparatorChar)));
-                return file.Exists&&file.Length>0;
-            })&&extracts.Where(x=>x.Subtree).All(item=>Directory.Exists(Path.Combine(target,item.Target.Replace('/',Path.DirectorySeparatorChar))) &&
-                Directory.EnumerateFiles(Path.Combine(target,item.Target.Replace('/',Path.DirectorySeparatorChar)),"*",SearchOption.AllDirectories).Any());
+            ct.ThrowIfCancellationRequested();
+            if(entry.EntryType==TarEntryType.Directory)continue;
+            string name=entry.Name;
+            if(name.StartsWith("./",StringComparison.Ordinal))name=name[2..];
+            if(name.StartsWith(prefix,StringComparison.Ordinal))name=name[prefix.Length..];
+            Extract? item=extracts.FirstOrDefault(x=>x.Subtree?name.StartsWith(x.Source,StringComparison.Ordinal):name==x.Source);
+            string? relative=item==null?null:item.Target+name[item.Source.Length..];
+            if(relative!=null)
+            {
+                if(entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile) ||
+                   Path.IsPathRooted(relative) || relative.Split('/').Any(s=>s is "" or "." or ".." ||
+                       s.EndsWith(' ') || s.EndsWith('.') || s.IndexOfAny(Path.GetInvalidFileNameChars())>=0))
+                    throw new InvalidDataException("Unsafe speech archive entry: "+name);
+                if(!written.Add(relative))throw new InvalidDataException("Duplicate speech archive entry: "+name);
+                if(entry.DataStream==null||entry.Length<=0)throw new InvalidDataException("Empty speech archive entry: "+name);
+                RequireSpace(stage,entry.Length);
+            }
+            if(entry.DataStream is not {} input)continue;
+            string? path=relative==null?null:Path.Combine(stage,relative.Replace('/',Path.DirectorySeparatorChar));
+            if(path!=null)Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var output=path==null?null:new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.SequentialScan);
+            using var digest=output==null?null:IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            // Consume skipped entries as well, so cancellation never waits for an
+            // entire unselected FP32 encoder to be decompressed by GetNextEntry.
+            while(true)
+            {
+                ct.ThrowIfCancellationRequested();
+                int count=input.Read(buffer,0,buffer.Length);
+                if(count==0)break;
+                if(output!=null)
+                {
+                    digest!.AppendData(buffer,0,count);
+                    await output.WriteAsync(buffer.AsMemory(0,count),ct).ConfigureAwait(false);
+                }
+                if(source.Position-reported>=1048576)
+                {
+                    reported=source.Position;
+                    report?.Invoke(new(asset.Id,reported,asset.Bytes,"Extracting"));
+                }
+            }
+            if(output!=null)
+            {
+                if(output.Length!=entry.Length)throw new InvalidDataException("Incomplete extraction: "+name);
+                records.Add(Convert.ToHexString(digest!.GetHashAndReset())+" "+relative);
+            }
         }
-        catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+        foreach(var item in extracts)
+        {
+            string required=item.Subtree?item.Target+"en_dict":item.Target;
+            if(!written.Contains(required))throw new InvalidDataException(asset.File+" is missing "+required+".");
+        }
+        await File.WriteAllTextAsync(Path.Combine(stage,ContentsReceipt),ContentsDigest(records),new UTF8Encoding(false),ct).ConfigureAwait(false);
+        report?.Invoke(new(asset.Id,asset.Bytes,asset.Bytes,"Extracting"));
     }
 
-    static bool ArchiveFilesPresent(string target,IReadOnlyList<Extract> extracts)
+    // This receipt detects local damage on explicit Verify/Repair. Only bytes
+    // from a SHA-256 checked archive may be used to create or replace it.
+    const string ContentsReceipt=".godview-contents";
+    static string ContentsDigest(List<string> records)
+    {
+        records.Sort(StringComparer.Ordinal);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",records))));
+    }
+
+    static async Task<bool> InstalledMatches(string target,Asset asset,IReadOnlyList<Extract> extracts,
+        Action<Progress>? report,CancellationToken ct)
     {
         try
         {
-            string relativeRoot=Path.GetRelativePath(ModelStore.ManagedVoiceRoot,target);
-            if(relativeRoot==".."||relativeRoot.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.Ordinal))return false;
-            bool present=extracts.Where(x=>!x.Subtree).All(item=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine(relativeRoot,item.Target))));
-            return present&&extracts.Where(x=>x.Subtree).All(item=>Directory.Exists(Path.GetDirectoryName(ModelStore.VoiceAsset(Path.Combine(relativeRoot,item.Target,"marker")))));
+            string pin=Path.Combine(target,".godview-model"),receipt=Path.Combine(target,ContentsReceipt);
+            if(!Directory.Exists(target)||(File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0||
+                !FileSized(receipt,64)||!File.Exists(pin)||new FileInfo(pin).Length>128||
+                (await File.ReadAllTextAsync(pin,ct).ConfigureAwait(false)).Trim()!=asset.Sha256)return false;
+            string expected=await File.ReadAllTextAsync(receipt,ct).ConfigureAwait(false);
+            foreach(var item in extracts)
+                if(!FileNonEmpty(Path.Combine(target,item.Subtree?item.Target+"en_dict":item.Target)))return false;
+
+            var files=new List<FileInfo>();
+            var directories=new Stack<DirectoryInfo>();
+            directories.Push(new DirectoryInfo(target));
+            long total=0;
+            while(directories.TryPop(out var folder))
+            {
+                foreach(var entry in folder.EnumerateFileSystemInfos())
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if((entry.Attributes&FileAttributes.ReparsePoint)!=0)return false;
+                    if(entry is DirectoryInfo dir){directories.Push(dir);continue;}
+                    if(entry is not FileInfo file||file.FullName==pin||file.FullName==receipt)continue;
+                    if(file.Length==0||files.Count>=8192)return false;
+                    total=checked(total+file.Length);
+                    files.Add(file);
+                }
+            }
+
+            long verified=0,reported=0;
+            byte[] buffer=new byte[256*1024];
+            var records=new List<string>(files.Count);
+            report?.Invoke(new(asset.Id,0,total,"Verifying"));
+            foreach(var file in files)
+            {
+                string relative=Path.GetRelativePath(target,file.FullName).Replace('\\','/');
+                using var input=new FileStream(file.FullName,FileMode.Open,FileAccess.Read,FileShare.Read,65536,
+                    FileOptions.Asynchronous|FileOptions.SequentialScan);
+                using var digest=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                while(true)
+                {
+                    int n=await input.ReadAsync(buffer,ct).ConfigureAwait(false);
+                    if(n==0)break;
+                    digest.AppendData(buffer,0,n);
+                    verified+=n;
+                    if(verified-reported>=8388608||verified==total)
+                    {
+                        reported=verified;
+                        report?.Invoke(new(asset.Id,verified,total,"Verifying"));
+                    }
+                }
+                records.Add(Convert.ToHexString(digest.GetHashAndReset())+" "+relative);
+            }
+            return verified==total&&ContentsDigest(records)==expected;
         }
-        catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+        catch(IOException){return false;}
+        catch(UnauthorizedAccessException){return false;}
+    }
+
+    static void RequireSpace(string path,long bytes)
+    {
+        if(bytes<=0)return;
+        string? root=Path.GetPathRoot(Path.GetFullPath(path));
+        if(string.IsNullOrEmpty(root))throw new IOException("Could not determine the model storage drive.");
+        long free=new DriveInfo(root).AvailableFreeSpace;
+        long needed=checked(bytes+32L*1024*1024);
+        if(free<needed)throw new IOException($"Free at least {(needed-free)/1048576d:0.0} MiB more on {root} to continue model installation.");
     }
 
     static async Task Download(Asset asset,string destination,Action<Progress>? report,CancellationToken ct)
@@ -302,76 +432,118 @@ internal static class ModelInstaller
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if(VerifyFile(destination,asset.Bytes,asset.Sha256))return;
             Directory.CreateDirectory(Path.GetDirectoryName(key)!);
+            using var lease=new FileStream(key+".download.lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);
+            if(await Verified(key,asset,report,ct).ConfigureAwait(false))return;
             string part=key+".partial";
-            if(VerifyFile(part,asset.Bytes,asset.Sha256)){File.Move(part,key,true);return;}
-            long offset=0;
-            try{offset=new FileInfo(part).Length;}catch(IOException){}
-            if(offset<0||(asset.Bytes>0&&offset>=asset.Bytes)){try{File.Delete(part);}catch{}offset=0;}
-            using var request=new HttpRequestMessage(HttpMethod.Get,new Uri(asset.Url));
-            if(offset>0)request.Headers.Range=new RangeHeaderValue(offset,null);
-            HttpResponseMessage response=await Http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false);
-            if(response.StatusCode==HttpStatusCode.RequestedRangeNotSatisfiable&&offset>0)
+            if(File.Exists(part)&&(File.GetAttributes(part)&FileAttributes.ReparsePoint)!=0)
+                throw new IOException("A model download cannot write through a linked partial file.");
+            long offset=File.Exists(part)?new FileInfo(part).Length:0;
+            if(offset>0&&(asset.Bytes==0||offset==asset.Bytes)&&await Verified(part,asset,report,ct).ConfigureAwait(false))
             {
-                response.Dispose();
-                try{File.Delete(part);}catch{}
-                offset=0;
-                using var restart=new HttpRequestMessage(HttpMethod.Get,new Uri(asset.Url));
-                response=await Http.SendAsync(restart,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                File.Move(part,key,true);
+                return;
             }
-            using(response)
+            if(asset.Bytes>0&&offset>=asset.Bytes){File.Delete(part);offset=0;}
+            RequireSpace(key,asset.Bytes-offset);
+            await Transfer(asset,part,offset,report,ct).ConfigureAwait(false);
+            if(!await Verified(part,asset,report,ct).ConfigureAwait(false))
             {
-            response.EnsureSuccessStatusCode();
-            if(response.RequestMessage?.RequestUri?.Scheme!=Uri.UriSchemeHttps)
-                throw new InvalidDataException("Model download redirected away from HTTPS.");
-            bool append=offset>0 && response.StatusCode==HttpStatusCode.PartialContent;
-            if(!append)offset=0;
-            using var source=await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            long completed=offset,total=asset.Bytes>0?asset.Bytes:(response.Content.Headers.ContentLength is long length?offset+length:0);
-            report?.Invoke(new(asset.Id,completed,total));
-            using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            if(append)
-            {
-                using var existing=new FileStream(part,FileMode.Open,FileAccess.Read,FileShare.Read,1024*1024,FileOptions.SequentialScan);
-                existing.Position=0;
-                byte[] existingBuffer=new byte[1024*1024];
-                while(existing.Position<offset)
-                {
-                    int n=await existing.ReadAsync(existingBuffer.AsMemory(0,(int)Math.Min(existingBuffer.Length,offset-existing.Position)),ct).ConfigureAwait(false);
-                    if(n==0)throw new IOException("Partial model download ended unexpectedly.");
-                    hash.AppendData(existingBuffer,0,n);
-                }
+                File.Delete(part);
+                throw new InvalidDataException(asset.File+" failed SHA-256 verification. Retry to download a clean copy.");
             }
-            byte[] buffer=new byte[1024*1024];
-            using(var target=new FileStream(part,append?FileMode.Append:FileMode.Create,FileAccess.Write,FileShare.None,1024*1024,FileOptions.Asynchronous|FileOptions.SequentialScan))
-            {
-                while(true)
-                {
-                    int n=await source.ReadAsync(buffer.AsMemory(),ct).ConfigureAwait(false);
-                    if(n==0)break;
-                    completed+=n;
-                    if(asset.Bytes>0&&completed>asset.Bytes)throw new InvalidDataException("Model download exceeded its pinned size.");
-                    await target.WriteAsync(buffer.AsMemory(0,n),ct).ConfigureAwait(false);
-                    hash.AppendData(buffer,0,n);
-                    report?.Invoke(new(asset.Id,completed,total));
-                }
-                await target.FlushAsync(ct).ConfigureAwait(false);
-            }
-            if((asset.Bytes>0&&completed!=asset.Bytes)||!Convert.ToHexString(hash.GetHashAndReset()).Equals(asset.Sha256,StringComparison.OrdinalIgnoreCase))
-            {
-                try{File.Delete(part);}catch{}
-                throw new InvalidDataException("Downloaded model did not match the pinned size and SHA-256.");
-            }
+            ct.ThrowIfCancellationRequested();
+            report?.Invoke(new(asset.Id,0,1,"Installing"));
             File.Move(part,key,true);
-            }
-        }
-        catch
-        {
-            try{if(File.Exists(key+".partial")&&new FileInfo(key+".partial").Length>asset.Bytes)File.Delete(key+".partial");}catch{}
-            throw;
         }
         finally{gate.Release();}
+    }
+
+    static async Task Transfer(Asset asset,string part,long offset,Action<Progress>? report,CancellationToken ct)
+    {
+        report?.Invoke(new(asset.Id,offset,asset.Bytes,"Connecting"));
+        using var request=new HttpRequestMessage(HttpMethod.Get,asset.Url);
+        request.Headers.UserAgent.ParseAdd("Godview/1.0");
+        if(offset>0)request.Headers.Range=new RangeHeaderValue(offset,null);
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        try
+        {
+            using var response=await Http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token).ConfigureAwait(false);
+            if(response.RequestMessage?.RequestUri?.Scheme!=Uri.UriSchemeHttps)
+                throw new InvalidDataException("Model download redirected away from HTTPS.");
+            if(offset>0&&response.StatusCode==HttpStatusCode.RequestedRangeNotSatisfiable)
+            {
+                response.Dispose();
+                await Transfer(asset,part,0,report,ct).ConfigureAwait(false);
+                return;
+            }
+            response.EnsureSuccessStatusCode();
+            if(response.StatusCode==HttpStatusCode.PartialContent)
+            {
+                var range=response.Content.Headers.ContentRange;
+                if(range==null||range.Unit!="bytes"||range.From!=offset||range.To==null||
+                   (asset.Bytes>0&&range.Length!=asset.Bytes))
+                    throw new InvalidDataException("Server returned an invalid download range for "+asset.File+".");
+            }
+            else if(response.StatusCode==HttpStatusCode.OK)offset=0;
+            else throw new IOException("Unexpected model response: "+response.StatusCode);
+            long total=asset.Bytes>0?asset.Bytes:(response.Content.Headers.ContentLength is long length?checked(offset+length):0);
+            if(asset.Bytes>0&&response.Content.Headers.ContentLength is long size&&size!=total-offset)
+                throw new IOException($"Server returned {size} bytes for {asset.File}; expected {total-offset}. Check your network and retry.");
+            RequireSpace(part,total-offset);
+            using var source=await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            long completed=offset;
+            report?.Invoke(new(asset.Id,completed,total));
+            byte[] buffer=new byte[256*1024];
+            using var target=new FileStream(part,offset>0?FileMode.Append:FileMode.Create,FileAccess.Write,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.SequentialScan);
+            if(target.Length!=offset)throw new IOException("The partial model changed before the download resumed.");
+            long last=Environment.TickCount64;
+            while(true)
+            {
+                timeout.CancelAfter(TimeSpan.FromSeconds(90));
+                int n=await source.ReadAsync(buffer,timeout.Token).ConfigureAwait(false);
+                if(n==0)break;
+                completed+=n;
+                if(total>0&&completed>total)throw new InvalidDataException("Model download exceeded its expected size.");
+                await target.WriteAsync(buffer.AsMemory(0,n),ct).ConfigureAwait(false);
+                if(Environment.TickCount64-last>=150||completed==total)
+                {
+                    report?.Invoke(new(asset.Id,completed,total));
+                    last=Environment.TickCount64;
+                }
+            }
+            await target.FlushAsync(ct).ConfigureAwait(false);
+            if(total>0&&completed!=total)throw new IOException($"Incomplete {asset.File} download ({completed}/{total} bytes). Retry to resume.");
+        }
+        catch(OperationCanceledException ex) when(!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException("Download stalled for "+asset.File+". Check the connection and retry to resume.",ex);
+        }
+    }
+
+    static async Task<bool> Verified(string path,Asset asset,Action<Progress>? report,CancellationToken ct)
+    {
+        var file=new FileInfo(path);
+        if(!file.Exists||file.Length==0||(asset.Bytes>0&&file.Length!=asset.Bytes))return false;
+        using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536,FileOptions.Asynchronous|FileOptions.SequentialScan);
+        using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer=new byte[1024*1024];
+        long total=stream.Length,reported=0;
+        report?.Invoke(new(asset.Id,0,total,"Verifying"));
+        while(true)
+        {
+            int n=await stream.ReadAsync(buffer,ct).ConfigureAwait(false);
+            if(n==0)break;
+            hash.AppendData(buffer,0,n);
+            if(stream.Position-reported>=16*1024*1024||stream.Position==total)
+            {
+                reported=stream.Position;
+                report?.Invoke(new(asset.Id,reported,total,"Verifying"));
+            }
+        }
+        return Convert.ToHexString(hash.GetHashAndReset()).Equals(asset.Sha256,StringComparison.OrdinalIgnoreCase);
     }
 
     static bool VerifyFile(string path,long bytes,string expected)

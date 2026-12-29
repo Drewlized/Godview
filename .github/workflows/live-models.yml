@@ -12,9 +12,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Combine verified Paint and orchestration sources without overwriting newer files
+        shell: bash
+        run: |
+          set -euo pipefail
+          apply_slice() {
+            local revision="$1"
+            shift
+            git diff --exit-code "$(git merge-base HEAD "$revision")" HEAD -- "$@"
+            git restore --source="$revision" --staged --worktree -- "$@"
+          }
+          apply_slice 5f5261431b1f8db3d87f2122b42045ecc95f3d5c src/Apps.cs
+          apply_slice 54e9a5df6eaec48d158de61d0ef04ec5b002e56e src/OrchestrationContracts.cs src/OrchestrationJournal.cs src/OrchestrationSnapshotStore.cs src/TaskOrchestration.cs tests/orchestration/p1-05/Orchestration.cs
+          git write-tree | tee source-tree.txt
       - name: Compile acceptance entry point against production source
         run: |
           Copy-Item tests/live-models/Native.cs.txt src/NativeAcceptance.cs
@@ -36,3 +50,57 @@ jobs:
           name: Kokoro-PCM-${{ github.sha }}
           path: kokoro-preview.wav
           if-no-files-found: warn
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Combine verified Paint and orchestration sources without overwriting newer files
+        shell: bash
+        run: |
+          set -euo pipefail
+          apply_slice() {
+            local revision="$1"
+            shift
+            git diff --exit-code "$(git merge-base HEAD "$revision")" HEAD -- "$@"
+            git restore --source="$revision" --staged --worktree -- "$@"
+          }
+          apply_slice 5f5261431b1f8db3d87f2122b42045ecc95f3d5c src/Apps.cs
+          apply_slice 54e9a5df6eaec48d158de61d0ef04ec5b002e56e src/OrchestrationContracts.cs src/OrchestrationJournal.cs src/OrchestrationSnapshotStore.cs src/TaskOrchestration.cs tests/orchestration/p1-05/Orchestration.cs
+          git write-tree | tee source-tree.txt
+      - name: Build self-contained Windows x64 preview
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained true -o artifacts/preview
+          if ($LASTEXITCODE) { throw 'Publish failed' }
+          Copy-Item source-tree.txt artifacts/preview/
+          $env:GITHUB_SHA | Set-Content artifacts/preview/source-revision.txt
+          Copy-Item packaging/preview/README.txt artifacts/preview/README-DEV-PREVIEW.txt
+      - run: pwsh -NoProfile -File tests/lead/StartupPreview.ps1 -AppDirectory artifacts/preview -Evidence artifacts/startup-evidence.json
+      - run: dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/preview/DrewOrbit.dll
+      - run: pwsh -NoProfile -File tests/Offline.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-binaries-${{ github.sha }}
+          path: artifacts/preview/
+          if-no-files-found: error
+          retention-days: 1
+  package:
+    needs: [install, preview]
+    runs-on: windows-2025
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-binaries-${{ github.sha }}
+          path: preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Godview-voice-preview-win-x64-${{ github.sha }}
+          path: preview/
+          if-no-files-found: error
+          retention-days: 30

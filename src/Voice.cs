@@ -54,7 +54,16 @@ public sealed class Voice : IDisposable
     }
     internal static readonly string[] Languages="en auto zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha ba jw su yue".Split(' ');
     volatile TaskCompletionSource? manual;
-    readonly Lazy<OfflineTts> kokoro = new(LoadKokoro);
+    // Lazy<T> caches an initial missing-file exception for the whole session.
+    // Serialize native construction and publish only a successful instance.
+    sealed class RetryableModel<T>(Func<T> create) where T:class
+    {
+        readonly object gate=new();
+        T? instance;
+        internal bool IsValueCreated { get { lock(gate)return instance!=null; } }
+        internal T Value { get { lock(gate)return instance??=create(); } }
+    }
+    readonly RetryableModel<OfflineTts> kokoro = new(LoadKokoro);
     static readonly string[] SpeakerNames = [
         "Alloy", "Aoede", "Bella", "Heart", "Jessica", "Kore", "Nicole", "Nova", "River", "Sarah", "Sky",
         "Adam", "Echo", "Eric", "Fenrir", "Liam", "Michael", "Onyx", "Puck", "Santa",
@@ -402,7 +411,7 @@ public sealed class Voice : IDisposable
         return detector.Finish();
     }
 
-    static readonly Lazy<OfflineRecognizer> accurate=new(()=>{
+    static readonly RetryableModel<OfflineRecognizer> accurate=new(()=>{
         var cfg=new OfflineRecognizerConfig();
         string F(string file)=>AssetPath(Path.Combine("parakeet",file));
         foreach(string file in new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"})

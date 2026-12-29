@@ -362,7 +362,12 @@ public sealed class AudioSetup : Window
     readonly TextBlock modelHint=Text("",12,dim);
     readonly TextBlock installHint=Text("",12,dim);
     readonly Button installSpeech=Button("Install speech models",true),installVoice=Button("Install Kokoro voice pack"),openModels=Button("Open model folder");
-    CancellationTokenSource? modelInstall;
+    readonly DispatcherTimer downloadClock=new(){Interval=TimeSpan.FromMilliseconds(250)};
+    readonly Dictionary<string,(TextBlock Detail,ProgressBar Bar,Button Action)> downloadRows=new();
+    readonly TextBlock readiness=Text("",13,cyan,true);
+    readonly TextBlock downloadSummary=Text("",12,dim);
+    readonly StackPanel downloads=new();
+    string lastAvailability="";
     string ChosenModel=>(recognizer.SelectedItem as ComboBoxItem)?.Tag as string??"default";
     void PopulateModels(string desired){
         string lang=Voice.Languages[Math.Max(0,language.SelectedIndex)];
@@ -440,6 +445,11 @@ public sealed class AudioSetup : Window
             selector.Click+=(_,_)=>ShowPicker(selector,isInput);
         }
         panel.Children.Add(input);
+        readiness.TextWrapping=TextWrapping.Wrap;
+        var setup=Button("Speech setup");
+        AutomationProperties.SetLiveSetting(readiness,System.Windows.Automation.AutomationLiveSetting.Polite);
+        setup.Click+=(_,_)=>ShowDownloads();
+        panel.Children.Add(Row(readiness,setup,8));
         var settings=ReadConfig(out settingsLoadError);
         settingsLoadFailed=settingsLoadError!=null;
         var bars=new UniformGrid{Rows=1,Height=9,Margin=new Thickness(0,15,0,6)};
@@ -501,19 +511,19 @@ public sealed class AudioSetup : Window
         panel.Children.Add(recognizer);
         modelHint.TextWrapping=TextWrapping.Wrap;
         panel.Children.Add(modelHint);
-        installHint.TextWrapping=TextWrapping.Wrap;
-        installHint.Margin=new Thickness(0,5,0,2);
-        panel.Children.Add(installHint);
-        panel.Children.Add(Row(installSpeech,openModels,4));
-        installVoice.Margin=new Thickness(0,5,0,0);
-        panel.Children.Add(installVoice);
-        installSpeech.Click+=async (_,_)=>await InstallSpeechModels();
-        installVoice.Click+=async (_,_)=>await InstallVoicePack();
+        BuildDownloads();
+        panel.Children.Add(downloads);
+        installSpeech.Click+=(_,_)=>{
+            ModelDownloads.InstallSpeech();
+            RefreshDownloads();
+        };
+        installVoice.Click+=(_,_)=>QueueModel("kokoro-int8");
         openModels.Click+=(_,_)=>{
             try{Directory.CreateDirectory(ModelStore.Root);System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe",ModelStore.Root){UseShellExecute=true});}
-            catch(Exception error){installHint.Text="Could not open the model folder.";installHint.ToolTip=error.Message;}
+            catch(Exception error){Notice("Could not open the model folder. "+error.Message,true);}
         };
-        UpdateInstallHint();
+        downloadClock.Tick+=(_,_)=>RefreshDownloads();
+        Loaded+=(_,_)=>{ModelDownloads.Refresh();RefreshDownloads();};
         cue.IsChecked=ListeningCue.Enabled;
         cue.Checked+=(_,_)=>{if(!initializing)settingsChanged=true;};
         cue.Unchecked+=(_,_)=>{if(!initializing)settingsChanged=true;};
@@ -526,7 +536,7 @@ public sealed class AudioSetup : Window
         };
         PopulateModels(settings.WhisperModel);
         language.SelectionChanged+=(_,_)=>{if(!initializing)settingsChanged=true;PopulateModels(ChosenModel);};
-        refresh.Click+=(_,_)=>PopulateModels(ChosenModel);
+        refresh.Click+=(_,_)=>{ModelDownloads.Refresh();PopulateModels(ChosenModel);RefreshDownloads();};
         status.TextWrapping=TextWrapping.Wrap; status.Height=42;status.Margin=new Thickness(0,8,0,5);
         AutomationProperties.SetName(status,"AudioSettingsStatus");
         panel.Children.Add(status);
@@ -567,7 +577,7 @@ public sealed class AudioSetup : Window
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){e.Handled=true;if(choices?.IsOpen==true) choices.IsOpen=false; else Close();}};
         Deactivated+=(_,_)=>StopMic(false);
         Closed+=(_,_)=>{
-            closed=true;devices.Stop();window?.RemoveHook(OnDeviceChange);scoring?.Cancel();modelInstall?.Cancel();
+            closed=true;devices.Stop();window?.RemoveHook(OnDeviceChange);scoring?.Cancel();downloadClock.Stop();
             if(choices!=null) choices.IsOpen=false;
             StopMic(false);speaking?.Cancel();restoreSpeaker?.Invoke();
         };
@@ -683,71 +693,141 @@ public sealed class AudioSetup : Window
         enroll.IsEnabled=idle;
         enroll.Content=scoring!=null?"Testing speech…":processing?"Checking voice…":learning?"Speak naturally…":changedVoice && pendingVoice!=null?"Voice learned · not saved":!changedVoice && SpeakerFilter.Enabled?"Voice filter on · retrain":"Learn my voice";
         
-        input.IsEnabled=output.IsEnabled=save.IsEnabled=refresh.IsEnabled=idle&&modelInstall==null;
-        installSpeech.IsEnabled=installVoice.IsEnabled=modelInstall!=null||idle;
-        openModels.IsEnabled=idle&&modelInstall==null;
-        if(modelInstall!=null){installSpeech.Content="Cancel downloads";installVoice.Content="Cancel downloads";}
-        else{installSpeech.Content="Install speech models";installVoice.Content="Install Kokoro voice pack";}
+        input.IsEnabled=output.IsEnabled=save.IsEnabled=refresh.IsEnabled=idle;
         check.IsEnabled=speaking==null && !processing; play.IsEnabled=capture==null && !processing;
         check.Content=capture==null?"Check mic":"Stop check";
         play.Content=speaking==null?"Test voice":"Stop voice";
     }
 
-    void UpdateInstallHint(string? message=null)
+    static string Size(long bytes)=>$"{bytes/1048576d:0.0} MiB";
+
+    internal void ShowDownloads()
     {
-        if(message!=null){installHint.Text=message;return;}
-        string speech=ModelInstaller.SpeechCorePresent()?"English speech models are installed.":"Install the English speech pack (about 830 MiB) to enable microphone recognition.";
-        string voiceText=ModelInstaller.KokoroPresent()?"Kokoro voices are installed.":"Windows System voice is available; Kokoro is an optional 126 MiB download.";
-        string selected=ChosenModel=="default"?"":ModelStatus(ChosenModel,Voice.Languages[Math.Max(0,language.SelectedIndex)]);
-        if(selected.StartsWith("Not installed",StringComparison.Ordinal))
-            speech+=" Selected Whisper model: "+selected+".";
-        installHint.Text=speech+" "+voiceText+" Downloads use HTTPS and SHA-256 checks and stay in your local Godview model folder.";
+        if(!IsLoaded){Loaded+=(_,_)=>ShowDownloads();return;}
+        RefreshDownloads();
+        installSpeech.Focus();
+        downloads.BringIntoView(new Rect(0,0,downloads.ActualWidth,Math.Min(250,downloads.ActualHeight)));
     }
 
-    void ReportInstall(ModelInstaller.Progress progress)
+    void QueueModel(string id)
     {
-        string percent=progress.Total>0?$" · {Math.Clamp(100d*progress.Completed/progress.Total,0,100):0}%":"";
-        Dispatcher.BeginInvoke(()=>{
-            if(!closed)UpdateInstallHint($"Downloading {progress.Item}{percent}. Downloaded data is verified before installation.");
-        });
+        ModelDownloads.Queue(id);
+        RefreshDownloads();
     }
-
-    async Task InstallSpeechModels()
+    void BuildDownloads()
     {
-        if(modelInstall!=null){modelInstall.Cancel();return;}
-        using var cancellation=modelInstall=new CancellationTokenSource();
-        string selected=ChosenModel;
-        string languageCode=Voice.Languages[Math.Max(0,language.SelectedIndex)];
-        State();
-        try
+        void Note(string value)
         {
-            await ModelInstaller.InstallSpeechCoreAsync(ReportInstall,cancellation.Token);
-            string extra=selected=="default"&&languageCode!="en"?"large-v3-turbo":selected;
-            if(extra!="default"&&extra!="tiny.en")await ModelInstaller.InstallWhisperAsync(extra,ReportInstall,cancellation.Token);
-            PopulateModels(selected);
-            UpdateInstallHint("Speech models are installed. Whisper and model archives passed SHA-256 verification.");
-            Notice("Speech models installed and verified.");
+            var text=Text(value,12,dim);
+            text.TextWrapping=TextWrapping.Wrap;
+            text.Margin=new Thickness(0,4,0,5);
+            downloads.Children.Add(text);
         }
-        catch(OperationCanceledException){UpdateInstallHint("Download cancelled. Verified components are kept, and partial downloads can resume when you retry.");Notice("Speech model download cancelled.");}
-        catch(Exception error){UpdateInstallHint("Speech model setup did not finish. Retry after checking the connection or available disk space.");installHint.ToolTip=error.Message;Notice("Speech model setup failed. No unverified model was activated.",true);}
-        finally{modelInstall=null;State();}
+        downloads.Children.Add(Text("Speech setup",17,white,true));
+        installHint.TextWrapping=downloadSummary.TextWrapping=TextWrapping.Wrap;
+        installHint.Margin=new Thickness(0,6,0,4);
+        downloads.Children.Add(installHint);
+        long total=ModelDownloads.Models.Where(m=>m.Required).Sum(m=>ModelInstaller.ComponentBytes(m.Id));
+        Note($"1. Install four English components ({Size(total)} total). Downloads continue when you close Audio. After an app restart, select Resume to continue a partial transfer.");
+        downloads.Children.Add(installSpeech);
+        downloads.Children.Add(downloadSummary);
+        foreach(var model in ModelDownloads.Models)
+        {
+            string id=model.Id;
+            if(id=="kokoro-int8")
+            {
+                Note("2. Optional voices. Windows System works without this pack. After installation, select a Kokoro voice in Settings and play a preview.");
+                downloads.Children.Add(installVoice);
+            }
+            if(id=="small.en")
+                Note("3. Optional Whisper upgrades. Small is English only. Turbo is required for automatic language detection and non-English speech. Select an installed model above and save audio.");
+            var title=Text(model.Name,13,white,true);
+            title.TextWrapping=TextWrapping.Wrap;
+            var detail=Text("",12,dim);
+            detail.TextTrimming=TextTrimming.None;
+            detail.TextWrapping=TextWrapping.Wrap;
+            detail.Margin=new Thickness(0,3,0,0);
+            var action=Button("Install");
+            action.MinWidth=80;
+            action.Click+=(_,_)=>{
+                // A transfer may complete between the last paint and this click.
+                // Honor the displayed action instead of starting a replacement.
+                if(action.Content is "Cancel")ModelDownloads.Cancel(id);
+                else ModelDownloads.Queue(id);
+                RefreshDownloads();
+            };
+            var bar=new ProgressBar{Minimum=0,Maximum=1,Height=6,Foreground=cyan,Background=line,
+                BorderThickness=new Thickness(0),Margin=new Thickness(0,5,0,5)};
+            AutomationProperties.SetName(bar,model.Name+" progress");
+            downloads.Children.Add(Row(title,action,8));
+            downloads.Children.Add(detail);
+            downloads.Children.Add(bar);
+            downloadRows.Add(id,(detail,bar,action));
+        }
+        Note("4. Select your microphone, check its level and run Test speech. Use Save audio to keep your choices. Model files are checked against pinned SHA-256 digests.");
+        downloads.Children.Add(openModels);
     }
 
-    async Task InstallVoicePack()
+    void RefreshDownloads()
     {
-        if(modelInstall!=null){modelInstall.Cancel();return;}
-        using var cancellation=modelInstall=new CancellationTokenSource();
-        State();
-        try
+        if(closed)return;
+        string availability="";
+        int active=0,ready=0,failed=0;
+        foreach(var model in ModelDownloads.Models)
         {
-            await ModelInstaller.InstallKokoroAsync(ReportInstall,cancellation.Token);
-            UpdateInstallHint("Kokoro voice pack installed and verified. Choose an Alloy, Nova or other Kokoro voice in Settings.");
-            Notice("Kokoro voice pack installed and verified.");
+            string id=model.Id;
+            var state=ModelDownloads.Read(id);
+            long total=ModelInstaller.ComponentBytes(id);
+            var row=downloadRows[id];
+            bool installed=state.Stage=="Installed";
+            if(state.Active)active++;
+            if(model.Required&&installed)ready++;
+            if(state.Stage=="Failed")failed++;
+            if(installed)availability+=id+";";
+            string label=state.Active?"Cancel":installed?"Verify":state.Stage=="Failed"?"Retry":
+                state.Stage is "Interrupted" or "Cancelled"?"Resume":"Install";
+            row.Action.Content=label;
+            row.Action.IsEnabled=state.Stage!="Cancelling";
+            AutomationProperties.SetName(row.Action,label+" "+model.Name);
+            row.Bar.IsIndeterminate=state.Active&&state.Fraction<0;
+            row.Bar.Value=Math.Clamp(state.Fraction,0,1);
+            row.Detail.Foreground=state.Error!=null||state.Stage=="Failed"?amber:installed?cyan:dim;
+            string stage=state.Stage+(state.Active&&state.Fraction>=0?$" {state.Fraction:P0}":"");
+            string data=installed||state.Stage is "Not installed" or "Verifying" or "Extracting" or "Installing"?Size(total):
+                $"{Size(state.Bytes)} of {Size(total)} · {Size(Math.Max(0,total-state.Bytes))} left";
+            string rate=state.Speed>0?$" · {state.Speed/1048576d:0.00} MiB/s":"";
+            row.Detail.Text=stage+" · "+data+rate+(state.Error==null?"":"\n"+state.Error);
         }
-        catch(OperationCanceledException){UpdateInstallHint("Voice pack download cancelled. Partial download can resume when you retry.");Notice("Voice model download cancelled.");}
-        catch(Exception error){UpdateInstallHint("Voice pack setup did not finish. Retry after checking the connection or available disk space.");installHint.ToolTip=error.Message;Notice("Voice model setup failed. No unverified model was activated.",true);}
-        finally{modelInstall=null;State();}
+        if(lastAvailability!=availability)
+        {
+            lastAvailability=availability;
+            bool prior=initializing;
+            initializing=true;
+            try{PopulateModels(ChosenModel);}finally{initializing=prior;}
+        }
+        downloadSummary.Text=$"{ready}/4 English components installed · {active} queued or active · {failed} failed";
+        downloadSummary.Foreground=failed>0?amber:dim;
+        installSpeech.IsEnabled=!ModelDownloads.Models.Any(m=>m.Required&&ModelDownloads.Read(m.Id).Active);
+        installSpeech.Content=ready==4?"Verify speech models":"Install speech models";
+        var kokoro=ModelDownloads.Read("kokoro-int8");
+        installVoice.IsEnabled=!kokoro.Active;
+        installVoice.Content=kokoro.Stage=="Installed"?"Verify Kokoro voice pack":"Install Kokoro voice pack";
+        UpdateInstallHint();
+        if(active>0||ModelDownloads.Busy)downloadClock.Start();else downloadClock.Stop();
     }
+    void UpdateInstallHint()
+    {
+        bool core=ModelInstaller.SpeechCorePresent();
+        string lang=Voice.Languages[Math.Max(0,language.SelectedIndex)];
+        string selected=ChosenModel=="default"&&lang!="en"?"large-v3-turbo":ChosenModel;
+        bool extra=selected!="default"&&!ModelInstaller.WhisperPresent(selected);
+        readiness.Text=!core?"Speech models missing":extra?"Whisper download needed":"Speech models ready";
+        readiness.Foreground=core&&!extra?cyan:amber;
+        installHint.Text=(!core?"Install the English speech pack to enable live recognition.":"English speech files are available.")+
+            (extra?" Download "+selected+" below for this language or selection.":"")+
+            (ModelInstaller.KokoroPresent()?" Kokoro voices are available in Settings.":"");
+    }
+
     static string PreserveCorruptSettings()
     {
         string backup=SettingsFile+".corrupt-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffffffZ")+"-"+Guid.NewGuid().ToString("N")+".bak";

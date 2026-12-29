@@ -162,8 +162,12 @@ public partial class Popup : Window
         State(0);
         Apps.WarmUp();
         if(check){ShowInTaskbar=false;await Verify();return;}
+        ModelDownloads.Installed+=OnInstalled;
+        Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
+        RefreshSpeechStatus();
         SetMini(true);
         SetupDock();
+        if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
         if(trayStartup){
             hidden=DateTime.UtcNow;
             Hide();
@@ -303,7 +307,7 @@ public partial class Popup : Window
         bool has=Input.Text.Trim().Length>0;
         Placeholder.Visibility=VisibleIf(Input.Text.Length==0);
         MicIcon.Text=has?"\uE74A":Live?"\uE71A":mode==1?"\uE73E":"\uE720";
-        Talk.ToolTip=has?"Send · Enter":Live?"End live session":mode==1?"Finish listening":"Start talking";
+        Talk.ToolTip=has?"Send · Enter":Live?"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
         Art.ToolTip=Live?"Stop live voice":mode==1?"Finish listening":"Talk to Godview";
     }
     void CoreClick(object s,MouseButtonEventArgs e){if(ReviewTarget.IsVisible)return;if(Live)Cancel(s,e);else if(mode==1) voice.Finish();else Run(null);}
@@ -483,6 +487,11 @@ public partial class Popup : Window
         }
         if(!fromMic)ResetTurns();
         if(!loaded || modal || Options.IsVisible)return;
+        if(text==null && !check && !fieldMode && MissingSpeech())
+        {
+            ShowAudio(true);
+            return;
+        }
         if(text==null && Follow.IsChecked==true){BeginLive();return;}
         var target=previous=Desktop.Target(previous);
         int request=attach;

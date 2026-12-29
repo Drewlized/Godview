@@ -195,6 +195,7 @@
       <CheckBox x:Name="Pin" Content="Keep Godview on top"/>
       <CheckBox x:Name="Navigate" Content="Automatic desktop navigation" ToolTip="Execute verified actions without prompts. Stop if the target is uncertain or the action is sensitive."/>
       <CheckBox x:Name="OnlineReference" IsEnabled="False" Content="Saved references only" ToolTip="Local build. No automatic online lookup."/>
+      <Button x:Name="SpeechSetupLink" Click="OpenSpeechSetup" Height="36" Margin="0,8,0,0" Foreground="#9DEFFF" AutomationProperties.LiveSetting="Polite" Content="Set up speech models"/>
       <Button Content="Microphone, speakers and calibration" BorderBrush="#2B435A" HorizontalContentAlignment="Left" Click="Devices" Foreground="#94EFFF" Margin="0,9,0,8" Height="38" AutomationProperties.Name="Open microphone and speaker device settings" ToolTip="Select persistent audio endpoints, check microphone signal, test speakers and configure recognition."/>
       <Button Content="Check Godview updates" BorderBrush="#2B435A" Click="CheckGodviewUpdates" Foreground="#94EFFF" Height="34" Margin="0,0,0,8" AutomationProperties.Name="Check Godview application updates" ToolTip="Check the official Godview application releases; does not install Windows updates."/>
       <UniformGrid Columns="2">
@@ -234,7 +235,8 @@
       </ListBox>
       <TextBlock Grid.Row="2" x:Name="VoiceStatus" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#F0C98A" FontSize="11" AutomationProperties.LiveSetting="Polite"/>
        <DockPanel Grid.Row="3"><TextBlock x:Name="SpeedText" Width="100" VerticalAlignment="Center"/><Slider x:Name="Speed" Minimum="0.85" Maximum="1.25" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="SpeedChange" VerticalAlignment="Center"/></DockPanel>
-       <Button Grid.Row="4" x:Name="Sample" Click="PreviewVoice" Content="Preview" Background="#202D49" Foreground="#AEEFFF" AutomationProperties.Name="Preview or stop the selected voice"/>
+       <DockPanel Grid.Row="4"><Button DockPanel.Dock="Right" Margin="6,0,0,0" Click="OpenSpeechSetup" Content="Voice packs" Foreground="#9DEFFF" Padding="9,4"/>
+       <Button x:Name="Sample" Click="PreviewVoice" Content="Preview" Background="#202D49" Foreground="#AEEFFF" AutomationProperties.Name="Preview or stop the selected voice"/></DockPanel>
      </Grid>
      <ScrollViewer Grid.Row="1" x:Name="ModelsPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <UniformGrid Columns="3" Margin="0,6,0,2" Name="ProfileGrid">

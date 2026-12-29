@@ -91,20 +91,48 @@ internal static class NativeAcceptance
             Require(!Directory.Exists(Path.Combine(AppContext.BaseDirectory,"voice")), "Legacy model fallback forbidden in clean acceptance");
             if(id=="install")
             {
-                Require(!Directory.Exists(ModelStore.Root), "Clean model directory required");
-                bool passed=true;
-                foreach(string component in new[]{"core","kokoro-int8","small.en","large-v3-turbo"})
+                Require(!Directory.Exists(ModelStore.Root), "Clean profile required");
+                using var lifetime=new CancellationTokenSource(TimeSpan.FromMinutes(40));
+                using var stop=new CancellationTokenSource();
+                try
                 {
-                    try
-                    {
-                        if(component=="core") await ModelInstaller.InstallSpeechCoreAsync(null,CancellationToken.None);
-                        else if(component=="kokoro-int8") await ModelInstaller.InstallKokoroAsync(null,CancellationToken.None);
-                        else await ModelInstaller.InstallWhisperAsync(component,null,CancellationToken.None);
-                        Console.WriteLine("PASS installation "+component);
-                    }
-                    catch(Exception e){ Console.WriteLine($"FAIL installation {component} {e}"); passed=false; }
+                    await ModelInstaller.InstallComponentAsync("tiny.en",p=>{
+                        if(p.Stage=="Downloading"&&p.Completed>1024*1024)stop.Cancel();
+                    },stop.Token);
+                    throw new Exception("Transfer ignored cancellation");
                 }
-                return passed?0:1;
+                catch(OperationCanceledException) when(stop.IsCancellationRequested){}
+                Require(ModelInstaller.PartialBytes("tiny.en")>0 && !ModelInstaller.WhisperPresent("tiny.en"),"Cancelled transfer activated or lost");
+                Console.WriteLine($"PASS cancellation saved {ModelInstaller.PartialBytes("tiny.en")} bytes");
+                var counts=new System.Collections.Concurrent.ConcurrentDictionary<string,int>();
+                ModelDownloads.Installed+=name=>counts.AddOrUpdate(name,1,(_,n)=>n+1);
+                ModelDownloads.InstallSpeech();
+                ModelDownloads.Queue("kokoro-int8");
+                ModelDownloads.Queue("kokoro-int8");
+                ModelDownloads.Queue("small.en");
+                ModelDownloads.Queue("large-v3-turbo");
+                var states=new System.Collections.Generic.Dictionary<string,string>();
+                do
+                {
+                    foreach(var model in ModelDownloads.Models)
+                    {
+                        var state=ModelDownloads.Read(model.Id);
+                        if(!states.TryGetValue(model.Id,out var prior)||prior!=state.Stage){
+                            Console.WriteLine($"{model.Id} {state.Stage} {state.Bytes} {state.Error}");
+                            states[model.Id]=state.Stage;
+                        }
+                    }
+                    await Task.Delay(250,lifetime.Token);
+                }while(ModelDownloads.Busy);
+                foreach(var model in ModelDownloads.Models)
+                {
+                    var result=ModelDownloads.Read(model.Id);
+                    Console.WriteLine($"RESULT {model.Id} {result.Stage} {result.Error}");
+                }
+                Require(ModelDownloads.Models.All(m=>ModelDownloads.Read(m.Id).Stage=="Installed" &&
+                    ModelInstaller.ComponentPresent(m.Id) && counts.TryGetValue(m.Id,out var n)&&n==1),"Installation or event count failed");
+                Require(ModelInstaller.SpeechCorePresent()&&ModelInstaller.KokoroPresent(),"Model readiness failed");
+                return 0;
             }
             if(id=="kokoro-int8") Synthesize(ct);
             else
