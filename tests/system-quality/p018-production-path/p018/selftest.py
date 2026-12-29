@@ -305,12 +305,15 @@ class IndependentEvidenceTests(unittest.TestCase):
   e["events"][1]["window_title"]="検索結果 – Resultados"
   self.reseal(e)
   self.assertTrue(self.verify(e)["passed"])
- def test_external_effect_id_conflicting_reuse_fails(self):
+ def test_distinct_occurrences_may_reuse_external_id_with_distinct_fingerprints(self):
   e=self.evidence()
   duplicate=copy.deepcopy(e["events"][1])
   duplicate.update({"seq":5,"event_id":"ie-5","external_effect_id":"effect-1","effect_instance_id":"navigation-instance-2","effect_key":"/different"})
   e["events"].append(duplicate);self.reseal(e)
-  self.assertIn("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION",self.verify(e)["failure_codes"])
+  codes=self.verify(e)["failure_codes"]
+  self.assertNotIn("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION",codes)
+  self.assertNotIn("CONFLICTING_EFFECT_INSTANCE_ID",codes)
+  self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_external_effects",codes)
  def test_occurrence_identity_is_validated_even_with_malformed_role(self):
   e=self.evidence();e["events"][1]["event_role"]={"not":"a role"};e["events"][1]["effect_instance_id"]="effect-\u200b1";self.reseal(e)
   codes=self.verify(e)["failure_codes"]
@@ -325,11 +328,13 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();e["events"][1]["external_effect_id"]=b"not-json-serializable";e["events"][1]["effect_instance_id"]=b"also-not-json"
   codes=self.verify(e)["failure_codes"]
   self.assertIn("INVALID_EXTERNAL_EFFECT_ID",codes);self.assertIn("MISSING_OR_INVALID_EFFECT_INSTANCE_ID",codes);self.assertIn("NON_CANONICAL_EVIDENCE",codes)
- def test_shared_external_effect_id_cannot_alias_two_real_occurrences(self):
+ def test_shared_external_effect_id_counts_distinct_instances_as_two_occurrences(self):
   e=self.evidence();duplicate=copy.deepcopy(e["events"][1])
   duplicate.update({"seq":5,"event_id":"ie-5","effect_instance_id":"navigation-instance-2","source":"process_focus","kind":"window_snapshot","at":10.9})
   e["events"].append(duplicate);self.reseal(e)
-  self.assertIn("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION",self.verify(e)["failure_codes"])
+  codes=self.verify(e)["failure_codes"]
+  self.assertNotIn("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION",codes)
+  self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_external_effects",codes)
  def test_one_effect_instance_cannot_have_two_external_ids(self):
   e=self.evidence();duplicate=copy.deepcopy(e["events"][1])
   duplicate.update({"seq":5,"event_id":"ie-5","external_effect_id":"effect-2","source":"process_focus","kind":"window_snapshot","at":10.9})
