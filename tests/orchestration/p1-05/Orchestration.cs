@@ -1786,6 +1786,115 @@ finally
         if (File.Exists(file)) File.Delete(file);
 }
 
+
+async Task<object> AwaitWriterTicket(Task pending)
+{
+    await pending.ConfigureAwait(false);
+    return pending.GetType().GetProperty("Result")!.GetValue(pending)!;
+}
+async Task DisposeJournalWriter(object target)
+{
+    var pending = (ValueTask)CallRaw(target, "DisposeAsync")!;
+    await pending.AsTask().ConfigureAwait(false);
+}
+
+// Bounded async-writer prototype: block the first filesystem append, fill the
+// one-slot queue, cancel a producer before admission, then cancel only a caller's
+// wait after admission. Shutdown must drain both accepted records in FIFO order.
+string asyncWriterPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-async-" + Guid.NewGuid().ToString("N") + ".jsonl");
+using (var writerEntered = new ManualResetEventSlim(false))
+using (var releaseWriter = new ManualResetEventSlim(false))
+{
+    Action<string> blockFirstAppend = phase =>
+    {
+        if (phase == "before-append:intent")
+        {
+            writerEntered.Set();
+            if (!releaseWriter.Wait(TimeSpan.FromSeconds(20)))
+                throw new TimeoutException("Async writer test did not release its blocked append.");
+        }
+    };
+    object asyncJournal = New("OrchestrationJournal", asyncWriterPath, verifierProxy, blockFirstAppend);
+    object asyncWriter = Activator.CreateInstance(T("OrchestrationJournalWriter"),
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+        binder: null, args: [asyncJournal, 1], culture: null)!;
+    object firstTicket = await AwaitWriterTicket((Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
+        "queue-task-1", 1L, "draw", "queue-key-1", new string('A', 64), CancellationToken.None)!);
+    bool entered = writerEntered.Wait(TimeSpan.FromSeconds(10));
+    object secondTicket = await AwaitWriterTicket((Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
+        "queue-task-2", 1L, "draw", "queue-key-2", new string('B', 64), CancellationToken.None)!);
+
+    using var admissionCancellation = new CancellationTokenSource();
+    Task thirdAdmission = (Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
+        "queue-task-3", 1L, "draw", "queue-key-3", new string('C', 64), admissionCancellation.Token)!;
+    bool producerWasBackpressured = !thirdAdmission.IsCompleted;
+    admissionCancellation.Cancel();
+    bool thirdCancelledBeforeAdmission = false;
+    try { _ = await thirdAdmission.ConfigureAwait(false); }
+    catch (OperationCanceledException) { thirdCancelledBeforeAdmission = true; }
+
+    Task<bool> secondDurableAck = (Task<bool>)Prop(secondTicket, "DurableAcknowledgment")!;
+    using var abandonedWaitCancellation = new CancellationTokenSource();
+    Task abandonedWait = secondDurableAck.WaitAsync(abandonedWaitCancellation.Token);
+    abandonedWaitCancellation.Cancel();
+    bool callerWaitCancelled = false;
+    try { await abandonedWait.ConfigureAwait(false); }
+    catch (OperationCanceledException) { callerWaitCancelled = true; }
+
+    // CompleteAsync closes admission but must drain already accepted records.
+    Task shutdown = DisposeJournalWriter(asyncWriter);
+    releaseWriter.Set();
+    await shutdown.ConfigureAwait(false);
+    bool firstDurable = await ((Task<bool>)Prop(firstTicket, "DurableAcknowledgment")!).ConfigureAwait(false);
+    bool secondDurable = await secondDurableAck.ConfigureAwait(false);
+    long firstSequence = (long)Prop(firstTicket, "Sequence")!;
+    long secondSequence = (long)Prop(secondTicket, "Sequence")!;
+    bool onlyAcceptedAttemptsPersisted =
+        CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-1", "draw", "queue-key-1") is string &&
+        CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-2", "draw", "queue-key-2") is string &&
+        CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-3", "draw", "queue-key-3") == null;
+    bool metricsSane = (int)Prop(asyncWriter, "Capacity")! == 1 &&
+        (long)Prop(asyncWriter, "AcceptedCount")! == 2 &&
+        (long)Prop(asyncWriter, "CompletedCount")! == 2 &&
+        (double)Prop(firstTicket, "QueueResidenceMilliseconds")! >= 0 &&
+        (double)Prop(secondTicket, "QueueResidenceMilliseconds")! >= 0;
+    Call(asyncJournal, "Dispose");
+    Check(entered && producerWasBackpressured && thirdCancelledBeforeAdmission &&
+        callerWaitCancelled && firstDurable && secondDurable && firstSequence == 1 &&
+        secondSequence == 2 && onlyAcceptedAttemptsPersisted && metricsSane,
+        "bounded async journal writer applies backpressure, preserves FIFO durable acknowledgments, and never retracts an admitted record on caller cancellation");
+}
+
+string failedWriterPath = asyncWriterPath + ".failed";
+Action<string> failBeforeIntent = phase =>
+{
+    if (phase == "before-append:intent") throw new IOException("deterministic writer fault");
+};
+object failedWriterJournal = New("OrchestrationJournal", failedWriterPath, verifierProxy, failBeforeIntent);
+object failedWriter = Activator.CreateInstance(T("OrchestrationJournalWriter"),
+    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+    binder: null, args: [failedWriterJournal, 2], culture: null)!;
+object failedTicket = await AwaitWriterTicket((Task)CallRaw(failedWriter, "EnqueueBeginAsync",
+    "failed-queue-task", 1L, "draw", "failed-queue-key", new string('D', 64), CancellationToken.None)!);
+bool durableFailurePropagated = false;
+try { _ = await ((Task<bool>)Prop(failedTicket, "DurableAcknowledgment")!).ConfigureAwait(false); }
+catch (IOException) { durableFailurePropagated = true; }
+bool laterAdmissionRejected = false;
+try
+{
+    _ = await AwaitWriterTicket((Task)CallRaw(failedWriter, "EnqueueBeginAsync",
+        "later-queue-task", 1L, "draw", "later-queue-key", new string('E', 64), CancellationToken.None)!);
+}
+catch (IOException) { laterAdmissionRejected = true; }
+await DisposeJournalWriter(failedWriter);
+Call(failedWriterJournal, "Dispose");
+Check(durableFailurePropagated && laterAdmissionRejected &&
+    (bool)Prop(failedWriter, "IsFaulted")!,
+    "async journal writer propagates persistence failure and rejects later admissions fail-closed");
+foreach (string file in new[] { asyncWriterPath, asyncWriterPath + ".lease",
+    failedWriterPath, failedWriterPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 // Warm the in-memory path before collecting samples. Five balanced repetitions
 // reduce dependence on one short scheduling window; reflection lookup is kept
 // explicit in the metric name and is not presented as end-to-end desktop latency.
