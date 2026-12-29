@@ -30,3 +30,41 @@ jobs:
           if (-not $source.Contains($marker)) { throw 'Check catalog fixture location' }
           $source.Replace($marker, $marker + ' result.Add(Known.First(a => a.Name == "Paint"));') | Set-Content $apps
           pwsh -NoProfile -File "$fixture/tests/Offline.ps1"
+
+  speech-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare pinned model and synthetic speech
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -hide_banner -filters | grep flite
+          curl --fail --location --retry 3 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin -o "$RUNNER_TEMP/ggml-tiny.en.bin"
+          echo "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f  $RUNNER_TEMP/ggml-tiny.en.bin" | sha256sum -c -
+          git show 06dc8a08aeb47895d3292016845524d3cfd52ae4:src/Voice.cs > "$RUNNER_TEMP/baseline.cs"
+      - name: Compare baseline and candidate on identical synthetic controls
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          GODVIEW_VOICE_SOURCE="$RUNNER_TEMP/baseline.cs" python -u tests/p0-02/english.py "$RUNNER_TEMP/ggml-tiny.en.bin" --controls | tee baseline.txt
+          baseline=${PIPESTATUS[0]}
+          python -u tests/p0-02/english.py "$RUNNER_TEMP/ggml-tiny.en.bin" --controls | tee candidate.txt
+          candidate=${PIPESTATUS[0]}
+          echo "Baseline exit: $baseline; candidate exit: $candidate"
+          exit "$candidate"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speech-comparison
+          path: |
+            baseline.txt
+            candidate.txt
