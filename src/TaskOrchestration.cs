@@ -395,17 +395,7 @@ internal sealed class ConversationOrchestrator
             var snapshotActions = actions.Values.OrderBy(x => x.Id, StringComparer.Ordinal)
                 .Select(spec =>
                 {
-                    string canonicalSpec = JsonSerializer.Serialize(new
-                    {
-                        id = spec.Id,
-                        application = spec.Application,
-                        dependsOn = spec.DependsOn.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
-                        idempotencyKey = spec.IdempotencyKey,
-                        description = spec.Description,
-                        preconditions = spec.Preconditions,
-                        completionCriteria = spec.CompletionCriteria
-                    });
-                    string specDigest = Digest(canonicalSpec);
+                    string specDigest = SpecDigest(spec);
                     string evidenceDigest = "";
                     if (receipts.TryGetValue(spec.Id, out var receipt))
                     {
@@ -426,6 +416,106 @@ internal sealed class ConversationOrchestrator
 
     static string Digest(string value) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    internal bool RestoreSnapshot(OrchestrationTaskSnapshot snapshot,
+        IReadOnlyDictionary<string, string> freshEvidence)
+    {
+        lock (gate)
+        {
+            if (snapshot == null || freshEvidence == null || Status != OrchestrationTaskStatus.Active ||
+                running.Count != 0 || snapshot.SchemaVersion != 1 || snapshot.TaskId != TaskId ||
+                snapshot.PlanVersion != PlanVersion || snapshot.InstructionSha256 != Digest(Instruction) ||
+                snapshot.Actions == null || snapshot.Actions.Length != actions.Count ||
+                snapshot.SavedAtUtcMilliseconds < 1)
+                return false;
+
+            var snapshotById = new Dictionary<string, OrchestrationSnapshotAction>(StringComparer.Ordinal);
+            foreach (var item in snapshot.Actions)
+                if (item == null || !snapshotById.TryAdd(item.Id, item)) return false;
+
+            foreach (var spec in actions.Values)
+            {
+                if (!snapshotById.TryGetValue(spec.Id, out var saved) ||
+                    saved.Application != spec.Application || saved.IdempotencyKey != spec.IdempotencyKey ||
+                    !saved.DependsOn.SequenceEqual(spec.DependsOn.OrderBy(x => x, StringComparer.Ordinal)) ||
+                    saved.SpecSha256 != SpecDigest(spec))
+                    return false;
+            }
+
+            var unresolved = journal?.Inspect().NeedsReconciliation.ToHashSet(StringComparer.Ordinal)
+                ?? new HashSet<string>(StringComparer.Ordinal);
+            var checkpoints = new Dictionary<string, OrchestrationJournalEntry>(StringComparer.Ordinal);
+            foreach (var saved in snapshot.Actions)
+            {
+                if (!Enum.TryParse<OrchestrationActionStatus>(saved.State, out var parsed)) return false;
+                if (parsed == OrchestrationActionStatus.Succeeded)
+                {
+                    if (journal == null || !freshEvidence.TryGetValue(saved.Id, out string? evidence) ||
+                        string.IsNullOrWhiteSpace(evidence) || evidence.Length > 4096)
+                        return false;
+                    var checkpoint = journal.VerifiedCheckpoint(TaskId, saved.Id, saved.IdempotencyKey);
+                    if (checkpoint == null || checkpoint.EvidenceSha256 != saved.EvidenceSha256 ||
+                        !CryptographicOperations.FixedTimeEquals(
+                            SHA256.HashData(Encoding.UTF8.GetBytes(evidence)),
+                            Convert.FromHexString(checkpoint.EvidenceSha256)))
+                        return false;
+                    checkpoints.Add(saved.Id, checkpoint);
+                }
+            }
+
+            bool needsReconciliation = false;
+            foreach (var saved in snapshot.Actions)
+            {
+                currentPlan.Remove(saved.Id);
+                if (saved.IsCurrent) currentPlan.Add(saved.Id);
+                var state = Enum.Parse<OrchestrationActionStatus>(saved.State);
+                if (state == OrchestrationActionStatus.Running ||
+                    state == OrchestrationActionStatus.Blocked ||
+                    unresolved.Contains(saved.IdempotencyKey))
+                {
+                    statuses[saved.Id] = OrchestrationActionStatus.Blocked;
+                    needsReconciliation = true;
+                }
+                else if (state == OrchestrationActionStatus.Succeeded)
+                {
+                    var checkpoint = checkpoints[saved.Id];
+                    receipts[saved.Id] = new OrchestrationReceipt(saved.Id, checkpoint.PlanVersion,
+                        saved.IdempotencyKey, true, "Restored after fresh independent readback",
+                        "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64);
+                    statuses[saved.Id] = OrchestrationActionStatus.Succeeded;
+                }
+                else if (state is OrchestrationActionStatus.Failed or OrchestrationActionStatus.Cancelled or OrchestrationActionStatus.Superseded)
+                    statuses[saved.Id] = state;
+                else
+                    statuses[saved.Id] = OrchestrationActionStatus.Pending;
+            }
+
+            if (snapshot.Status == "Completed" &&
+                currentPlan.Any(id => statuses[id] != OrchestrationActionStatus.Succeeded))
+                return false;
+            Status = needsReconciliation ? OrchestrationTaskStatus.Paused :
+                Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
+            RefreshReady();
+            AddEvent(needsReconciliation ? "snapshot-restored-needs-reconciliation" : "snapshot-restored",
+                "actions:" + snapshot.Actions.Length);
+            return true;
+        }
+    }
+
+    static string SpecDigest(OrchestrationActionSpec spec)
+    {
+        string canonical = JsonSerializer.Serialize(new
+        {
+            id = spec.Id,
+            application = spec.Application,
+            dependsOn = spec.DependsOn.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+            idempotencyKey = spec.IdempotencyKey,
+            description = spec.Description,
+            preconditions = spec.Preconditions,
+            completionCriteria = spec.CompletionCriteria
+        });
+        return Digest(canonical);
+    }
 
     internal IReadOnlyList<OrchestrationReceipt> Receipts()
     {
