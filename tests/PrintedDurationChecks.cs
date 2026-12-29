@@ -508,22 +508,71 @@ internal static class PrintedDurationChecks
         System.Runtime.InteropServices.Marshal.SizeOf<TextureBox>()==24 &&
         System.Runtime.InteropServices.Marshal.SizeOf<MappedData>()==IntPtr.Size+8 &&
         System.Runtime.InteropServices.Marshal.SizeOf<SubresourceData>()==IntPtr.Size+8;
+    // Explicit adapter LUID is required for hardware trials; no automatic fallback or desktop access.
+    static void CreateSyntheticDevice(ulong? selected,Action<string> log,out IntPtr device,out uint feature,out IntPtr context){
+        device=context=IntPtr.Zero;feature=0;
+        if(selected==null){
+            System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(
+                D3D11CreateDevice(IntPtr.Zero,5,IntPtr.Zero,0,IntPtr.Zero,0,7,out device,out feature,out context));
+            return;
+        }
+        var iid=new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
+        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(CreateDXGIFactory1(in iid,out var factory));
+        try{
+            for(uint i=0;i<64;i++){
+                int hr=ComMethod<EnumAdapter>(factory,12)(factory,i,out var adapter);
+                if(hr==unchecked((int)0x887A0002))break;
+                System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                try{
+                    System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(ComMethod<GetAdapterDesc>(adapter,10)(adapter,out var desc));
+                    ulong luid=((ulong)(uint)desc.LuidHigh<<32)|desc.LuidLow;
+                    if(luid!=selected.Value)continue;
+                    // Software and Microsoft virtual/basic adapters are not hardware evidence.
+                    if((desc.Flags&2)!=0 || desc.Vendor==0x1414)
+                        throw new InvalidOperationException("Requested adapter is software or Microsoft basic/virtual");
+                    if(ComMethod<FactoryIsCurrent>(factory,13)(factory)==0)
+                        throw new InvalidOperationException("Requested adapter snapshot expired");
+                    System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(
+                        D3D11CreateDevice(adapter,0,IntPtr.Zero,0,IntPtr.Zero,0,7,out device,out feature,out context));
+                    if(ComMethod<FactoryIsCurrent>(factory,13)(factory)==0)
+                        throw new InvalidOperationException("Adapter topology changed during device creation");
+                    log($"D3D11_DEVICE requested_luid={luid:X16} vendor={desc.Vendor:X4} device={desc.Device:X4} flags={desc.Flags} physical_execution_verified=false");
+                    return;
+                }finally{System.Runtime.InteropServices.Marshal.Release(adapter);}
+            }
+            throw new InvalidOperationException("Requested adapter unavailable");
+        }finally{System.Runtime.InteropServices.Marshal.Release(factory);}
+    }
     internal static void SyntheticTextureBenchmark(Action<string> log,System.Threading.CancellationToken cancel){
         if(!TextureAbiValid())throw new InvalidOperationException("D3D11 texture ABI mismatch");
         // WARP exercises real D3D11 API semantics but is software execution, not a physical GPU measurement.
         const int cw=320,ch=180,bpp=4,regionBytes=cw*ch*bpp;
-        var budget=new FrameBudget(192L*1024*1024,0);
+        var configured=Environment.GetEnvironmentVariable("GODVIEW_P007_D3D11_ADAPTER_LUID");
+        ulong? selected=null;
+        if(!string.IsNullOrWhiteSpace(configured)){
+            if(configured.Length!=16 || !ulong.TryParse(configured,System.Globalization.NumberStyles.HexNumber,
+                System.Globalization.CultureInfo.InvariantCulture,out ulong parsed) || parsed==0)
+                throw new InvalidOperationException("D3D11 adapter LUID must be 16 hexadecimal digits");
+            selected=parsed;
+        }
+        string backend=selected.HasValue?"EXPLICIT_ADAPTER":"WARP";
+        var budget=new FrameBudget(192L*1024*1024,192L*1024*1024);
+        // Keep estimates charged across all three device/texture replacements: release of COM ownership
+        // does not prove that GC or the driver reclaimed memory before the next allocation.
+        var retired=new System.Collections.Generic.List<IDisposable>();
+        try{
         foreach(var dimensions in new[]{(1920,1080),(2560,1440),(3840,2160)}){
             cancel.ThrowIfCancellationRequested();
             int width=dimensions.Item1,height=dimensions.Item2,sourceBytes=checked(width*height*bpp);
             // Conservative admission estimate, not driver allocation telemetry. WARP uses system memory.
             long estimate=checked(3L*sourceBytes+4L*regionBytes+8L*1024*1024);
-            var lease=budget.Reserve(estimate,0)??throw new InvalidOperationException("Synthetic texture budget denied");
+            long gpuEstimate=selected.HasValue?checked(2L*sourceBytes+2L*regionBytes+8L*1024*1024):0;
+            var lease=budget.Reserve(estimate,gpuEstimate)??throw new InvalidOperationException("Synthetic texture budget denied");
             IntPtr device=IntPtr.Zero,context=IntPtr.Zero,source=IntPtr.Zero,staging=IntPtr.Zero;
             bool pending=false;
             try{
-                int hr=D3D11CreateDevice(IntPtr.Zero,5,IntPtr.Zero,0,IntPtr.Zero,0,7,out device,out uint feature,out context);
-                System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                CreateSyntheticDevice(selected,log,out device,out uint feature,out context);
+                int hr;
                 var input=new byte[sourceBytes];var expected=new byte[regionBytes];var actual=new byte[regionBytes];
                 var random=new Random(707);random.NextBytes(input);
                 var td=new TextureDesc{Width=(uint)width,Height=(uint)height,Mips=1,ArraySize=1,Format=28,SampleCount=1};
@@ -542,7 +591,7 @@ internal static class PrintedDurationChecks
                 var stagingDesc=td;stagingDesc.Width=cw;stagingDesc.Height=ch;stagingDesc.Usage=3;stagingDesc.CpuAccess=0x20000;
                 hr=create(device,in stagingDesc,IntPtr.Zero,out staging);
                 System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
-                log($"D3D11_SYNTHETIC_INIT backend=WARP feature=0x{feature:X} width={width} height={height} format=RGBA8 bytes_estimated={estimate} init_ms={watch.Elapsed.TotalMilliseconds:F3}");
+                log($"D3D11_SYNTHETIC_INIT backend={backend} feature=0x{feature:X} width={width} height={height} format=RGBA8 cpu_bytes_estimated={estimate} gpu_bytes_estimated={gpuEstimate} init_ms={watch.Elapsed.TotalMilliseconds:F3}");
                 var copy=ComMethod<CopyTextureRegion>(context,46);
                 var map=ComMethod<MapTexture>(context,14);
                 var unmap=ComMethod<UnmapTexture>(context,15);
@@ -595,20 +644,24 @@ internal static class PrintedDurationChecks
                 }
                 void Report(string stage,System.Collections.Generic.List<double> list){
                     list.Sort();double Q(double p)=>list[(int)Math.Ceiling(p*list.Count)-1];
-                    log($"D3D11_SYNTHETIC backend=WARP width={width} height={height} stage={stage} n={list.Count} p50_ms={Q(.5):F4} p95_ms={Q(.95):F4} p99_ms={Q(.99):F4} region_bytes={regionBytes} row_pitch={pitch}");
+                    log($"D3D11_SYNTHETIC backend={backend} width={width} height={height} stage={stage} n={list.Count} p50_ms={Q(.5):F4} p95_ms={Q(.95):F4} p99_ms={Q(.99):F4} region_bytes={regionBytes} row_pitch={pitch}");
                 }
                 Report("cpu_crop",cpu);Report("native_crop_readback",gpuApi);Report("submit",submit);Report("map_wait",wait);Report("row_read_unmap",read);
             }finally{
                 if(pending){
                     nativeQuarantine.Add((lease,device,context,source,staging));
-                    log($"D3D11_SYNTHETIC_QUARANTINE reserved_cpu={budget.Used.Cpu}");
+                    log($"D3D11_SYNTHETIC_QUARANTINE reserved_cpu={budget.Used.Cpu} reserved_gpu={budget.Used.Gpu}");
                 }else{
                     foreach(var pointer in new[]{staging,source,context,device})
                         if(pointer!=IntPtr.Zero)System.Runtime.InteropServices.Marshal.Release(pointer);
-                    lease.Dispose();
-                    log($"D3D11_SYNTHETIC_RETIRE logical_reserved_cpu={budget.Used.Cpu} physical_reclamation_verified=false");
+                    retired.Add(lease);
+                    log($"D3D11_SYNTHETIC_RETIRE held_cpu_estimate={budget.Used.Cpu} held_gpu_estimate={budget.Used.Gpu} physical_reclamation_verified=false");
                 }
             }
+        }
+        }finally{
+            foreach(var reservation in retired)reservation.Dispose();
+            log($"D3D11_SYNTHETIC_END logical_reserved_cpu={budget.Used.Cpu} logical_reserved_gpu={budget.Used.Gpu} physical_reclamation_verified=false");
         }
     }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
