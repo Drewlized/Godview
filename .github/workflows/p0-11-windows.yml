@@ -1,0 +1,43 @@
+name: P0-11 Windows and Chromium
+on:
+  push:
+    branches: [work/P0-11/web-gv-8f42]
+  pull_request:
+    branches: [main]
+    paths:
+      - src/Scroll.cs
+      - tests/scroll/p0-11/**
+      - .github/workflows/p0-11-windows.yml
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Windows Release publish
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Offline private desktop suite
+        run: pwsh -NoProfile -File tests/Offline.ps1
+  chromium-fixture:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install fixture test dependencies
+        run: |
+          python -m pip install playwright==1.58.2
+          python -m playwright install chromium
+      - name: Run isolated Chromium DOM fixture
+        run: python tests/scroll/p0-11/fixture_smoke.py
