@@ -1,6 +1,6 @@
 # P0-18 production-path quality harness
 
-P0-18 separates component tests, executable simulated integration tests, executable production-path definitions, and production-path-verified scenarios. Current coverage: **55 specification-only manifest scenarios with explicit adapter blockers**, **40 component self-tests**, **4 simulated multi-app workflows**, and **4 fully specified executable production-path definitions**. The four production-path definitions remain **environment blocked / not executed** until the coordinator authorizes a dedicated isolated Windows runner with an unlocked desktop, packaged runtime, and verified model usability. A skipped production job is never a production pass.
+P0-18 separates component tests, executable simulated integration tests, executable production-path definitions, and production-path-verified scenarios. Current coverage: **55 specification-only manifest scenarios with explicit adapter blockers**, **142 component self-tests** (including 73 independent-evidence contract tests and 12 native-collector core tests), **4 simulated multi-app workflows**, **20 application defect scenarios**, and **4 fully specified executable production-path definitions**. The four production-path definitions remain **environment blocked / not executed** until the coordinator authorizes a dedicated isolated Windows runner with an unlocked desktop, packaged runtime, and verified model usability. A skipped production job is never a production pass.
 
 ## Component and simulated integration tests
 
@@ -13,7 +13,7 @@ python -m p018.fixture_smoke
 python -m p018.chromium_smoke
 ```
 
-The 40 deterministic self-tests include 23 verifier adversarial cases, 6 seeded fault-injection cases, 4 synthetic multi-app checkpoint workflows, 1 replay-integrity test, and 3 harness checks. The multi-app workflows use localhost and temporary files only; they do **not** automate real Notepad, Explorer, or a native editor.
+The 142 deterministic self-tests cover evidence authentication and replay, native attempt/dispatch/effect binding, duplicate-occurrence cardinality, explicit abstention, preexisting no-action and authorized no-op semantics, seeded fault injection, synthetic multi-app checkpoint workflows, native collector core behavior, performance harness contracts, and harness source checks. The multi-app workflows use localhost and temporary files only; they do **not** automate real Notepad, Explorer, or a native editor.
 
 ## Production reproduction (authorized dedicated disposable VM only)
 
@@ -44,9 +44,16 @@ The browser observer detects missing/duplicated/reordered beacons represented in
  
 ## Independent desktop evidence boundary
 
-P0-18 now includes a separately executable, fail-closed evidence contract in `p018/independent_evidence.py`. It requires an authenticated collector receipt and continuous coverage attestations for desktop input, process/focus and browser DOM streams. It rejects cross-run events, replayed or unauthenticated receipts, sequence gaps, missing native-input coverage, late actions after apparent completion, wrong process/window targeting, duplicate external effects, preexisting final state and incomplete abstention evidence.
+P0-18 now includes a separately executable, fail-closed evidence contract in `p018/independent_evidence.py`. It requires an authenticated collector receipt and continuous coverage attestations for desktop input, process/focus and browser DOM streams. It rejects cross-run events, replayed or unauthenticated receipts, sequence gaps, missing native-input coverage, late actions after apparent completion, wrong process/window targeting, duplicate or conflicting effect instances, preexisting final state and incomplete abstention evidence.
 
-**Important boundary:** this is a component-executable verification contract, not a native desktop collector. HMAC-SHA256 distinguishes authenticated collector attestations from an unkeyed digest; the collector key must remain outside the application under test. The current production runner does not yet collect the required independent native streams, so this does not upgrade any scenario to native Windows or production-verified status. Browser-only evidence remains insufficient for whole-desktop acceptance.
+Effect occurrence cardinality is keyed by `effect_instance_id`, not `external_effect_id`: exact repeated reads of one instance deduplicate, while distinct instances remain distinct even if an external identifier is reused. Reuse of one instance ID with a conflicting identity fails closed.
+
+The verifier distinguishes three zero-effect outcomes:
+- `abstention`: no authorized logical action or physical action.
+- `already_satisfied_noop`: the requested state was already present and no logical action/attempt was created.
+- `authorized_noop`: exactly one durable logical action/attempt and authorization stamp are recorded, but signed pre/post observations from the same process/window/document generation prove the requested state was already satisfied; no physical input, native dispatch, native entry/return or external effect is permitted. The no-op claim binds the collector receipt, both observation IDs, observer generation, state identity digest, expected/pre/post state hashes, ordered UTC observation times, `already-satisfied` outcome and `not-dispatched` phase. It does not reuse or fabricate a possible-effect receipt.
+
+**Important boundary:** this is a component-executable verification contract, not a native desktop collector or a W03 journal implementation. HMAC-SHA256 distinguishes authenticated collector attestations from an unkeyed digest; the collector key must remain outside the application under test. W03 must expose the corresponding durable typed no-op journal receipt before this mode can be integrated end-to-end. The current production runner does not yet collect the required independent native streams, so this does not upgrade any scenario to native Windows or production-verified status. Browser-only evidence remains insufficient for whole-desktop acceptance.
 
 
 ## Reproducible whole-system performance harness
