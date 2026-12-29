@@ -482,7 +482,7 @@ try
           "restart distinguishes verified writes from unresolved in-flight intents");
     Check(!(bool)Call(reopened, "TryBegin", "task-bound", 1L, "save-b", "save-b-once"),
           "unresolved intent is not blindly replayed after restart");
-    Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "bound", "bound-once"),
+    Check(!(bool)Call(reopened, "TryBegin", "task-bound", 1L, "bound", "bound-once"),
           "verified action remains idempotent after restart");
     var recoveredTask = New("ConversationOrchestrator", "Recovered task", 128, reopened, journalTaskId, 2L);
     Check((long)Prop(recoveredTask, "PlanVersion")! == 2L, "plan version can be restored explicitly");
@@ -502,7 +502,7 @@ try
     // Simulate a process crash immediately after durable reconciliation.
     Call(reopened, "Dispose");
     reopened = New("OrchestrationJournal", journalPath);
-    Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "save-b", "save-b-once"),
+    Check(!(bool)Call(reopened, "TryBegin", "task-bound", 1L, "save-b", "save-b-once"),
         "reconciled write cannot be retried by its original or any older plan version after restart");
     Check((bool)Call(reopened, "TryBegin", "task-bound", 2L, "save-b", "save-b-once"),
         "same idempotency key may be retried only in a strictly newer plan after explicit reconciliation");
