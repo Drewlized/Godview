@@ -211,7 +211,8 @@ class Voice
         {
             v.firstPass=phrase;
             v.contexts.Clear();
-            var result=await v.ProcessWhisper(new float[size],"en",model,default);
+            var audio=new float[size];audio[0]=.1f;
+            var result=await v.ProcessWhisper(audio,"en",model,default);
             int[] expected=retry ? [320,1500] : [320];
             Check(v.contexts.SequenceEqual(expected) && result==(retry ? "go forward" : phrase),
                 $"decode contexts {string.Join(",",v.contexts)} for {model} {size} {phrase}");
@@ -241,12 +242,14 @@ class Voice
         v.thirdPass="do not close";
         Check(await v.ProcessWhisper(original,"en","tiny.en",default)=="" &&
             v.contexts.Count==3,"unverified recovered close abstains");
+        v.contexts.Clear();
+        Check(await v.ProcessWhisper(new float[Rate],"en","tiny.en",default)=="" && v.contexts.Count==0,"digital silence bypasses native decode");
         using var cancel=new CancellationTokenSource();
         v.contexts.Clear();
         v.firstPass=loop;
         v.afterRead=cancel.Cancel;
         bool canceled=false;
-        try { await v.ProcessWhisper(new float[Rate],"en","tiny.en",cancel.Token); }
+        try { await v.ProcessWhisper(original,"en","tiny.en",cancel.Token); }
         catch(OperationCanceledException) { canceled=true; }
         Check(canceled && v.contexts.Count==1,"cancellation prevents retry");
         await CaptureFixture.Run(Check);
