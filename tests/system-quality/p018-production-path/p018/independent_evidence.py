@@ -507,7 +507,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                 or journal_coverage["start"] > started or journal_coverage["end"] < quiet_until):
             failures.append("INCOMPLETE_OR_MISSING_ORCHESTRATION_JOURNAL_COVERAGE")
         state_observations = [e for e in role_events if e.get("event_role") == "state_observation"]
-        if len(state_observations) != 2 or {e.get("observation_phase") for e in state_observations} != {"pre", "post"}:
+        phases = [e.get("observation_phase") for e in state_observations]
+        if len(state_observations) != 2 or phases.count("pre") != 1 or phases.count("post") != 1:
             failures.append("AUTHORIZED_NOOP_REQUIRES_PRE_AND_POST_STATE_OBSERVATIONS")
         else:
             pre = next(e for e in state_observations if e.get("observation_phase") == "pre")
@@ -516,7 +517,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             for observation in (pre, post):
                 generation = observation.get("source_generation")
                 revision = observation.get("revision")
-                if (observation.get("source") not in {"process_focus", "browser_dom"}
+                if (not isinstance(observation.get("source"), str)
+                        or observation.get("source") not in {"process_focus", "browser_dom"}
                         or observation.get("kind") != "state_observation"
                         or observation.get("observer_id") != collector_id
                         or not isinstance(generation, int) or isinstance(generation, bool) or generation < 1
@@ -541,10 +543,12 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                     or pre.get("at") != initial_state.get("observed_at")
                     or post.get("at") != final_state.get("observed_at")):
                 failures.append("AUTHORIZED_NOOP_STATE_RECEIPT_MISMATCH")
-            if (len(logical_actions) == 1
-                    and not (_event_seq_key(pre) < _event_seq_key(logical) < _event_seq_key(post)
-                             and pre.get("at") < logical.get("at", float("-inf")) < post.get("at"))):
-                failures.append("AUTHORIZED_NOOP_JOURNAL_NOT_BETWEEN_STATE_OBSERVATIONS")
+            if len(logical_actions) == 1:
+                pre_at, logical_at, post_at = pre.get("at"), logical.get("at"), post.get("at")
+                if (not (_event_seq_key(pre) < _event_seq_key(logical) < _event_seq_key(post))
+                        or not all(_finite_number(value) for value in (pre_at, logical_at, post_at))
+                        or not pre_at < logical_at < post_at):
+                    failures.append("AUTHORIZED_NOOP_JOURNAL_NOT_BETWEEN_STATE_OBSERVATIONS")
     elif mode == "transition":
         if expected == "abstain":
             failures.append("TRANSITION_CONTRACT_MISMATCH")
