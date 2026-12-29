@@ -315,11 +315,22 @@ internal sealed class ConversationOrchestrator
                     return false;
                 }
             }
-            if (journal != null &&
-                (!journal.RecordTaskLifecycle(TaskId, PlanVersion, "Executing", "action-dispatch:" + actionId) ||
-                 !journal.TryBegin(TaskId, PlanVersion, actionId,
-                    actions[actionId].IdempotencyKey, SpecDigest(actions[actionId]))))
-                return false;
+            if (journal != null)
+            {
+                // Persist the action-specific write-ahead intent first. If the
+                // following lifecycle checkpoint fails, the unresolved intent
+                // fences dispatch and no adapter receives a cancellation token.
+                if (!journal.TryBegin(TaskId, PlanVersion, actionId,
+                    actions[actionId].IdempotencyKey, SpecDigest(actions[actionId])))
+                    return false;
+                if (!journal.RecordTaskLifecycle(TaskId, PlanVersion, "Executing", "action-dispatch:" + actionId))
+                {
+                    statuses[actionId] = OrchestrationActionStatus.Blocked;
+                    Status = OrchestrationTaskStatus.Paused;
+                    AddEvent("intent-persisted-lifecycle-failed", actionId);
+                    return false;
+                }
+            }
             string? attemptId = journal == null
                 ? Guid.NewGuid().ToString("N")
                 : journal.CurrentAttemptId(TaskId, actionId, actions[actionId].IdempotencyKey);
