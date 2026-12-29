@@ -25,6 +25,11 @@ try{
     var bytes=new FileInfo(fixturePath).Length;
     Check(ModelSafety.VerifyFile(fixturePath,expectedHash,ct),"production verifier accepts a complete synthetic GGUF with its expected digest");
     Check(!ModelSafety.VerifyFile(fixturePath,new string('0',64),ct),"production verifier rejects a mismatched digest");
+    var badHeaderPath=Path.Combine(Path.GetTempPath(),"godview-p016-bad-"+Guid.NewGuid().ToString("N")+".gguf");
+    try{
+        File.WriteAllBytes(badHeaderPath,"NOPE"u8.ToArray());
+        Check(!ModelSafety.VerifyFile(badHeaderPath,expectedHash,ct),"production verifier rejects a non-GGUF header");
+    }finally{if(File.Exists(badHeaderPath))File.Delete(badHeaderPath);}
     long progressed=0;
     Check(ModelSafety.VerifyFile(fixturePath,expectedHash,ct,n=>Interlocked.Add(ref progressed,n)) && progressed==bytes,"progress reports every verified byte");
     using(var canceledHash=new CancellationTokenSource()){
@@ -32,6 +37,12 @@ try{
         bool propagated=false;
         try{ModelSafety.VerifyFile(fixturePath,expectedHash,canceledHash.Token);}catch(OperationCanceledException){propagated=true;}
         Check(propagated,"file verifier honors cancellation before reading");
+    }
+    using(var canceledDuringHash=new CancellationTokenSource()){
+        bool propagated=false;
+        try{ModelSafety.VerifyFile(fixturePath,expectedHash,canceledDuringHash.Token,n=>{if(n>=mebibyte)canceledDuringHash.Cancel();});}
+        catch(OperationCanceledException){propagated=true;}
+        Check(propagated,"file verifier honors cancellation between read chunks");
     }
     // Warm the OS file cache, then compare the current 1 MiB verifier buffer
     // with larger candidates. This is a local synthetic benchmark, not a model run.
