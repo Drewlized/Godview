@@ -34,21 +34,49 @@ public static partial class Desktop{
     private static partial Regex InvisibleTabCharacters();
     [GeneratedRegex(@"[\p{Pd}−+＋﹢⁺⁻₊₋]|\uD803\uDD6E")]
     private static partial Regex TabSigns();
-    [GeneratedRegex(TabLead+@"(?:(?:tab (?:number )?)?(?:(?:minus|plus|negative|positive|sign) )+(?:\d+\w*|one|two|three|four|five|six|seven|eight|nine|ten|"+TabCue+@")\b|tab (?:number )?[0-9]*[\p{Nd}-[0-9]]\d*)")]
+    [GeneratedRegex(TabLead+@"(?:(?:tab (?:number )?)?(?:(?:minus|plus|negative|positive|sign|menos|más|mas) )+(?:\d+\w*|uno|dos|tres|one|two|three|four|five|six|seven|eight|nine|ten|"+TabCue+@")\b|tab (?:number )?[0-9]*[\p{Nd}-[0-9]]\d*)")]
     private static partial Regex SignedTabRequest();
     [GeneratedRegex(TabLead+@"(?:tab(?:s)?\b|"+TabCue+@" (?:browser |chrome )?tabs?\b)")]
     private static partial Regex TabCommandLead();
 
-    static bool QuotedTabText(string command)=>
-        command.AsSpan().TrimStart("¿¡ ") is ['«' or '“' or '‘' or '"' or '\'' or '`', ..];
+    // Normalize canonically for matching. Compatibility folding would turn
+    // superscripts or full-width digits into ordinary authorized positions.
+    [GeneratedRegex(@"[\p{M}\p{Pi}\p{Pf}\p{Ps}\p{Pe}\p{Cf}\p{No}\p{Nl}""'`]")]
+    private static partial Regex DecoratedTabSlot();
+    [GeneratedRegex(@"\s+(?:and then|then|and)\s+(?:please )?(?:search|find|look up|type|enter)\b",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)]
+    private static partial Regex TabPayloadStart();
+    [GeneratedRegex(TabLead+@"(?:tab (?:number )?(?:menos|más|mas|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|anterior|siguiente)\b|(?:anterior|siguiente) tab\b)")]
+    private static partial Regex MixedTabSlot();
+    [GeneratedRegex(SpanishLead+@"(?:pestaña|(?:siguiente|anterior|otra) pestaña)\b")]
+    private static partial Regex SpanishTabLead();
+    [GeneratedRegex(@"\b(?:then|and|after that) (?:please )?(?:do not|don t|dont|no|not|never|cancel|stop|wait|actually|refresh or|reload or)\b")]
+    private static partial Regex WithdrawnTabFollowup();
+    [GeneratedRegex(TabLead+@"tab (?:named|called|titled) ")]
+    private static partial Regex ExplicitTabTitle();
+    [GeneratedRegex(TabLead+@"(?:\w+ ){1,6}tabs? (?:and|then|after that) ")]
+    private static partial Regex NamedTabFollowup();
 
     internal static TabInput InspectTabInput(string text){
         string command=Actions.CommandText(text);
+        if(!System.Text.Ascii.IsValid(command)){
+            try{command=command.Normalize(System.Text.NormalizationForm.FormC);}
+            catch(ArgumentException){return new(text,"",TabDisposition.Clarify);}
+        }
         string visible=InvisibleTabCharacters().Replace(command,"");
         string words=Words(visible);
-        bool unsafeLead=UnsafeTabRequest().IsMatch(words) ||
-            SignedTabRequest().IsMatch(words) ||
-            ((visible!=command || QuotedTabText(visible)) && TabCommandLead().IsMatch(words));
+        bool unsafeLead=UnsafeTabRequest().IsMatch(words) || SignedTabRequest().IsMatch(words) ||
+            MixedTabSlot().IsMatch(words);
+        bool spanish=SpanishTabLead().IsMatch(words);
+        if(!unsafeLead && (spanish || TabCommandLead().IsMatch(words) || NamedTabFollowup().IsMatch(words))){
+            // Restrict punctuation and withdrawal checks to the instruction.
+            // Quoted or signed search text is never an additional command.
+            var payload=TabPayloadStart().Match(command);
+            string lead=payload.Success?command[..payload.Index]:command;
+            unsafeLead=(!ExplicitTabTitle().IsMatch(words) &&
+                    (DecoratedTabSlot().IsMatch(lead) || TabSigns().IsMatch(lead))) ||
+                WithdrawnTabFollowup().IsMatch(payload.Success?Words(lead):words);
+        }
         if(!unsafeLead && TabSigns().IsMatch(visible))
             unsafeLead=SignedTabRequest().IsMatch(Words(TabSigns().Replace(visible," sign ")));
         return new(text,words,unsafeLead?TabDisposition.Clarify:TabDisposition.Candidate);
@@ -96,21 +124,13 @@ public static partial class Desktop{
     [GeneratedRegex(SpanishLead+@"(?:(anterior|siguiente|otra) pestaña|pestaña (anterior|siguiente|(?:a |de )?la izquierda|(?:a |de )?la derecha))(?: por favor)?$")]
     private static partial Regex SpanishRelativeTab();
 
-    [GeneratedRegex(SpanishLead+@"(?:(?:anterior|siguiente|otra) pestaña|pestaña (?:anterior|siguiente|de la|a la|la|menos|más|mas|\d+)|(?:anterior|siguiente) o |(?:no|nunca) (?:cambies|vayas|selecciones|pases|cambiar|ir|pasar))\b")]
+    [GeneratedRegex(SpanishLead+@"(?:(?:anterior|siguiente|otra) pestaña|pestaña (?:anterior|siguiente|de la|a la|la|menos|más|mas|next|previous|left|right|one|two|three|\d+)|(?:anterior|siguiente) o |(?:no|nunca) (?:cambies|vayas|selecciones|pases|cambiar|ir|pasar))\b")]
     private static partial Regex UnclearSpanishTab();
 
     internal static int RelativeTab(string raw){
-        if(raw.Contains("pestan",StringComparison.OrdinalIgnoreCase) && raw.Contains('\u0303')){
-            try{raw=raw.Normalize(System.Text.NormalizationForm.FormC);}
-            catch(ArgumentException){throw Error("Which tab do you mean?");}
-        }
-        if(raw.Contains("pestaña",StringComparison.OrdinalIgnoreCase)){
-            var command=Actions.CommandText(raw);
-
-            var words=Words(command);
+        if(raw.Contains("pesta",StringComparison.OrdinalIgnoreCase)){
+            var words=TabWords(raw);
             var match=SpanishRelativeTab().Match(words);
-            if(match.Success && QuotedTabText(command))
-                throw Error("Which tab do you mean? ¿Qué pestaña quieres seleccionar?");
             if(match.Success)return (match.Groups[1].Value+match.Groups[2].Value) switch{
                 "anterior" or "la izquierda" or "a la izquierda" or "de la izquierda"=>PreviousTab,
                 "siguiente" or "la derecha" or "a la derecha" or "de la derecha"=>NextTab,

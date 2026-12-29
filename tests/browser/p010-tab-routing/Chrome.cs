@@ -216,6 +216,34 @@ internal static partial class Chrome
             Verify("Bravo");
             Console.WriteLine("PASS named tab -> Bravo");
 
+            // Exercise the same verified callback used by FollowInTab. Use a
+            // counter as the second-stage sink, never send keys on failure.
+            foreach(string phase in new[]{"missing","correction","replacement"}){
+                Guard();
+                using var turn=CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+                int initial=Volatile.Read(ref transitions),callbacks=0,continued=0;
+                var plan=Method("ContinueOnTab").Invoke(null,[
+                    phase=="missing"?"select tab 9 then refresh":"select tab 2 then refresh"]);
+                var first=plan!.GetType().GetProperty("First")!.GetValue(plan);
+                Action<Action> boundary=recheck=>{
+                    callbacks++;
+                    if(phase=="correction")turn.Cancel();
+                    if(phase=="replacement"){changed=false;Compete();}
+                    recheck();
+                    continued++;
+                };
+                try{
+                    Method("RunTabWork").Invoke(null,[window,first,turn.Token,(Action)Guard,boundary]);
+                }catch(TargetInvocationException ex) when(
+                    (phase=="correction" && ex.InnerException is OperationCanceledException) ||
+                    (phase=="replacement" && ex.InnerException is InvalidOperationException)){ }
+                Verify(phase=="replacement"?"Charlie":"Bravo");
+                Require(callbacks==(phase=="missing"?0:1) && continued==0,"Unexpected continuation "+phase);
+                Require(Volatile.Read(ref transitions)==initial+(phase=="replacement"?1:0),"Unexpected transition "+phase);
+                Console.WriteLine($"PASS first-stage {phase}, no continuation");
+                if(phase=="replacement")Route("previous tab","Bravo");
+            }
+
             AutomationElement Unique(AutomationElement parent, ControlType type, string title) =>
                 parent.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, type))
                     .Cast<AutomationElement>().Single(e => !e.Current.IsOffscreen && e.Current.IsEnabled &&

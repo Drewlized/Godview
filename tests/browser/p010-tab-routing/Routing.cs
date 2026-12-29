@@ -215,6 +215,30 @@ Check(!Stable(Row(a,b,Slot("3",130,title:"changed"))), "invalidated title");
 Check(!Stable(Row(a,b,Slot("3",130,hidden:true))), "hidden during guard");
 Check(!Stable(Row(a,Slot("2",32,active:true),c)), "selection changed");
 Check(!Stable(Row(a,b,Slot("profile2.3",130))), "replacement with same name and geometry");
+// Reject a decorated slot before Words can erase its meaning. Leave quoted
+// search payloads alone. These checks never call a browser.
+foreach(string q in new[]{"select tab 2−","open tab (2)","open tab [2]","open tab 2+",
+    "select tab +²","select tab menos dos","open tab más 3","go to tab dos",
+    "select tab 2\u0301","select tab 2\u034f","select tab 2\u20e3","go to ‘next’ tab",
+    "go to tab ‘two’","switch to the “next” tab","go to tab plus dos","select tab ２",
+    "ve a la pestaña -two","pestaña next","no cambies a la pestaña next",
+    "ve a la pestaña ‘anterior’","pestaña anterior +","pestaña \u200Banterior",
+    "go to tab 2 then don't refresh","select tab two and do not search for Mars",
+    "go to tab two then cancel","switch to the next tab then stop"})
+    Clarifies(()=>relative(q),q);
+foreach(string q in new[]{"search for tab (2)","dictate select tab 2+","type go to ‘next’ tab",
+    "how do I open tab (2)?","busca la pestaña next","escribe pestaña anterior +"})
+    Check(relative(q)==0 && ordinal(q)==0,q);
+Check(relative("¿Podri\u0301as ir a la pestan\u0303a anterior?")==previous,"Spanish NFC accents");
+Check(relative("¿Podri\u0301as ir a la pestaña anterior?")==previous,"partly decomposed Spanish");
+Check(relative("next tab and search for ‘-2’")==0,"no payload interpretation");
+Check(ordinal("select tab #2")==2,"ordinary number prefix");
+Check(ordinal("open tab 2!")==2,"ordinary terminal punctuation");
+Check(SlotIndex(next,3,2)==0 && SlotIndex(previous,3,0)==2,"Chrome sequential navigation wraps");
+Check(!Valid(Row(c,b,a)),"right-to-left source ordering cannot be treated as increasing x");
+Check(!Valid(Row(a,Slot("2",32,width:0,hidden:true),c)),"collapsed group");
+Check(!Stable(Row(a,Slot("2",32,width:44),c)),"group changed footprint");
+
 // Share synthetic, revision-aware fixtures with speech, orchestration and QE.
 // Emit expected policy and actual parsed proposals separately. No live inputs.
 var fluent=Method("FluentAction").CreateDelegate<Func<string,string>>();
@@ -227,6 +251,22 @@ string Proposal(Func<object?> parse){
         return Property(first,"Index") is int n && n!=0?"index="+n:"title";
     } catch(TargetInvocationException e) when(e.InnerException is InvalidOperationException){return "clarify";}
       catch(InvalidOperationException){return "clarify";}
+}
+// Exercise the parse/continuation boundary. A null on a denied follow-up is
+// recorded separately from an explicit clarification, never as proof of refusal.
+foreach (var lead in new[]{"select tab two", "switch to the next tab", "switch to the maps tab"}){
+    var plan=follow.Invoke(null,[lead+" then refresh"]);
+    Check(plan!=null && Equals(Property(plan,"Toolbar"),"reload"),"compound "+lead);
+    foreach(var tail in new[]{"then do not refresh","then cancel","then stop","then refresh or go forward"}){
+        var decision=Proposal(()=>follow.Invoke(null,[lead+" "+tail]));
+        Console.WriteLine($"Followup {lead} {tail} -> {decision}");
+        Check(decision is "miss" or "clarify","withdrawn continuation "+lead+" "+tail);
+        Clarifies(()=>relative(lead+" "+tail),"stop before fallback "+lead+" "+tail);
+    }
+}
+foreach(var q in new[]{"open tab named london-paris","switch to tab named o'connor","select tab titled q1-q2"}){
+    var item=work.Invoke(null,[q]);
+    Check(item!=null && Equals(Property(item,"Index"),0),"explicit title "+q);
 }
 var corpus=new List<object>();
 int speechWrong=0,compoundWrong=0;
