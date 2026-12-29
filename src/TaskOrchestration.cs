@@ -543,7 +543,8 @@ internal sealed class ConversationOrchestrator
                 statuses[actionId] != OrchestrationActionStatus.Blocked ||
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 return false;
-            journal.RecordVerified(TaskId, PlanVersion, actionId, spec.IdempotencyKey, freshEvidence);
+            if (!journal.ReconcileVerified(TaskId, actionId, spec.IdempotencyKey, freshEvidence))
+                return false;
             receipts[actionId] = new OrchestrationReceipt(actionId, PlanVersion, spec.IdempotencyKey,
                 true, summary ?? "Reconciled by fresh independent readback", Digest(freshEvidence), Environment.TickCount64);
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
