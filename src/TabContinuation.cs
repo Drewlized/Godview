@@ -11,7 +11,11 @@ public static partial class Desktop
         if(speech.Length>350 || Intent.IsDiscussion(speech))return null;
         var m=Regex.Match(Actions.CommandText(speech),@"(?i)^(.{2,98}?\btabs?\b.{0,65}?)\s*[,;.]*\s+(?:and then|then|and|after that)\s+(.+)$");
         if(!m.Success)return null;
-        string lead=Words(m.Groups[1].Value), rest=m.Groups[2].Value;
+        string rawLead=m.Groups[1].Value;
+        // Reject signed tab selectors before Words removes punctuation. The
+        // follow-up text remains untouched, including signed search literals.
+        if(Regex.IsMatch(rawLead,@"[+\-\u2013\u2014\u2212\uFF0B\uFF0D\uFE62\uFE63]\s*\p{Nd}"))return null;
+        string lead=Words(rawLead), rest=m.Groups[2].Value;
         if(Regex.IsMatch(lead,@"\b(?:new|another|not|never|close|remove|delete|cancel|explorer|folder|notepad|if|unless|or|and|then|instead|without|avoid|stop|why)\b"))return null;
         int n=TabPosition(lead);if(n==0)n=RelativeTab(lead);
         string title=n==0?TabGoal(lead)??"":"";
@@ -27,7 +31,7 @@ public partial class Popup
 {
     async Task<string> FollowInTab(Desktop.BrowserPair plan,nint h,CancellationToken token,int traceId){
         predictions.Reset();
-        var owner=session;
+        var owner=Volatile.Read(ref session);
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(16000);
@@ -39,9 +43,16 @@ public partial class Popup
             Desktop.LinkOutcome? click=null;
             string? navigation=null;
             var first=Desktop.RunTabWork(h,plan.First,ct,RequireReadyToDispatch,recheck=>{
+                ct.ThrowIfCancellationRequested();
+                if(Volatile.Read(ref session)!=owner)throw new OperationCanceledException(ct);
                 Flow(traceId,"tab verified");
                 Dispatcher.InvokeAsync(()=>TaskCheckpoint(ct)).Task.Unwrap().WaitAsync(ct).GetAwaiter().GetResult();
-                void Commit(){recheck();RequireReadyToDispatch();ct.ThrowIfCancellationRequested();}
+                void Commit(){
+                    ct.ThrowIfCancellationRequested();
+                    if(Volatile.Read(ref session)!=owner)throw new OperationCanceledException(ct);
+                    recheck();RequireReadyToDispatch();ct.ThrowIfCancellationRequested();
+                    if(Volatile.Read(ref session)!=owner)throw new OperationCanceledException(ct);
+                }
                 Commit();
                 if(plan.Link!=null)click=Desktop.UsePage(h,plan.Link,null,ct,null,Commit);
                 else navigation=Desktop.ToolbarAction(h,plan.Toolbar!,ct,Commit,s=>Flow(traceId,s));
@@ -49,7 +60,7 @@ public partial class Popup
             return (first,click,navigation);
         });
         token.ThrowIfCancellationRequested();
-        if(session!=owner)throw new OperationCanceledException(token);
+        if(Volatile.Read(ref session)!=owner)throw new OperationCanceledException(token);
         if(result.click is {} outcome){
             recentPage=outcome.Step;
             pendingChoice=outcome.Choices;
