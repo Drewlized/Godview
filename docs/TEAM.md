@@ -1,9 +1,9 @@
 # Parallel development
 
-Use individual GitHub accounts with access to the private project. People working on different computers each use their own clone. A shared chat snapshot supplies context only. Git carries the code and history.
+Use individual GitHub accounts for contributions. People working on different computers each use their own clone. A shared chat snapshot supplies context only. Git carries the code and history.
 
 ~~~powershell
-git clone <private-repository-url> Godview
+git clone https://github.com/Drewlized/Godview.git Godview
 cd Godview
 git switch -c speech/improve-recognition
 ~~~
@@ -14,7 +14,7 @@ For a second independent agent on the same computer, create another folder from 
 git worktree add ../Godview-browser -b browser/card-targeting main
 ~~~
 
-Before starting, fetch the latest main branch. Give each agent one work area. When done, run the offline checks, review the staged diff, push the branch with `git push -u origin HEAD` and open a pull request. Recheck after integrating changes. Keep the production desktop and credentials out of test runs.
+Without write access, fork the repository on GitHub and push your branch to that fork. Use Drewlized/Godview as the pull request target. Before starting, fetch the latest main branch. Give each agent one work area. When done, run the offline checks, review the staged diff, push the branch with `git push -u origin HEAD` and open a pull request. Recheck after integrating changes. Keep the production desktop and credentials out of test runs.
 
 | Area | Suggested ownership | Check |
 | --- | --- | --- |

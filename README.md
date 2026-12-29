@@ -23,4 +23,4 @@ To try a complete build on a development PC with the separate runtime assets, pu
 
 ## Working together
 
-Each teammate clones the same private repository and opens their own clone in the desktop app. Give each independent agent a branch and a separate working directory. Use a pull request for every change. See [Team workflow](docs/TEAM.md) and [Current work](docs/STATUS.md).
+Each teammate clones the same public repository and opens their own clone in the desktop app. Give each independent agent a branch and a separate working directory. Use a pull request for every change. See [Team workflow](docs/TEAM.md) and [Current work](docs/STATUS.md).
