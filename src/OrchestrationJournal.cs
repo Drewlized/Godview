@@ -23,7 +23,7 @@ internal sealed record OrchestrationJournalSnapshot(
 /// </summary>
 internal sealed class OrchestrationJournal : IDisposable
 {
-    const int CurrentSchemaVersion = 1;
+    const int CurrentSchemaVersion = 2;
     const long MaxJournalBytes = 16L * 1024 * 1024;
     const string ZeroHash = "0000000000000000000000000000000000000000000000000000000000000000";
     readonly object gate = new();
