@@ -117,8 +117,15 @@ internal static class ScrollIntegration
     static Func<int,TReceipt?,TGrant?> AdaptGrant<TReceipt,TGrant>(Func<int,object?,object?> source)
         where TReceipt:class where TGrant:class => (i,r)=>(TGrant?)source(i,r);
     static Sample Await(Func<Sample,bool> predicate,string reason,int ms=6000){
-        Require(SpinWait.SpinUntil(()=>latest is {} s && predicate(s),ms),reason);
-        return latest!;
+        Sample? matched=null;
+        Require(SpinWait.SpinUntil(()=>{
+            var sample=latest;
+            if(sample==null||!predicate(sample))return false;
+            matched=sample;return true;
+        },ms),reason);
+        // Return the actual sample that satisfied the predicate. Reading
+        // latest a second time could silently substitute a different sample.
+        return matched!;
     }
 
     // Test-only calibration: compare notification delivery and read-only
@@ -369,26 +376,33 @@ internal static class ScrollIntegration
     // Real production dispatch followed by a deliberately delayed page-side
     // second movement. A finite success window cannot prove indefinite quiet.
     // This diagnostic does not change production success or settlement policy.
-    static void ProbeLateMovement(string variant,Func<string,string> execute,Point pointer){
-        desiredLayout="late-resume";
-        Await(t=>t.Layout=="late-resume"&&t.A==0&&t.Y==0&&t.LateFired==0,"Late movement fixture unavailable");
+    static void ProbeLateMovement(string variant,Func<string,string> execute,Point pointer,string layout="late-resume"){
+        bool horizontal=layout=="late-horizontal";
+        int resumes=layout=="late-repeat"?2:1;
+        int Offset(Sample t)=>horizontal?t.AX:t.A;
+        desiredLayout=layout;
+        Await(t=>t.Layout==layout&&t.A==0&&t.AX==0&&t.Y==0&&t.LateFired==0,"Late movement fixture unavailable");
         Thread.Sleep(450);
         long started=Stopwatch.GetTimestamp();
         string outcome;
-        try{outcome=execute("scroll down a little");}
+        try{outcome=execute(horizontal?"scroll right a little":"scroll down a little");}
         catch(InvalidOperationException e){outcome="Refused:"+e.GetType().Name;}
         long returned=Stopwatch.GetTimestamp();
         double returnedMs=Stopwatch.GetElapsedTime(started,returned).TotalMilliseconds;
         var atReturn=latest!;
-        var late=Await(t=>t.Layout=="late-resume"&&t.LateFired==1&&t.A>=180,"Late scripted movement not observed",7000);
+        var firstLate=Await(t=>t.Layout==layout&&t.LateFired>=1&&Offset(t)>=180,"Late scripted movement not observed",7000);
+        var late=resumes==1?firstLate:Await(t=>t.Layout==layout&&t.LateFired==resumes&&Offset(t)>=340,
+            "Second delayed movement not observed",7000);
+        if(resumes>1)Require(late.ReceivedAt>firstLate.ReceivedAt&&Offset(late)>Offset(firstLate)+100,
+            "Repeated delayed movement not independently separated");
         // Browser telemetry can arrive before or after the native return;
         // report the independently observed bracket, not a causal guarantee.
         double lateReceiptMs=Stopwatch.GetElapsedTime(started,late.ReceivedAt).TotalMilliseconds;
-        Require(late.Y==0&&late.X==0&&late.AX==0&&late.B==0&&late.C==0&&late.CX==0&&late.ItemActivations==0,
+        Require(late.Y==0&&late.X==0&&(horizontal?late.A==0:late.AX==0)&&late.B==0&&late.C==0&&late.CX==0&&late.ItemActivations==0,
             "Late movement fixture wrong target or axis");
         Thread.Sleep(450);
         var beforeRepeat=latest!;
-        bool observedAfterReturn=atReturn.LateFired==0&&late.ReceivedAt>returned&&late.A>atReturn.A+100;
+        bool observedAfterReturn=atReturn.LateFired==0&&late.ReceivedAt>returned&&Offset(late)>Offset(atReturn)+100;
         string staleResult="inconclusive-not-dispatched";
         // Do not send a second action when the provider may already have
         // verified the late offset before returning. Test stale continuation
@@ -397,11 +411,13 @@ internal static class ScrollIntegration
             bool stale=false;
             try{execute("keep scrolling");}catch(InvalidOperationException){stale=true;}
             Thread.Sleep(450);
-            Require(stale&&latest?.A==beforeRepeat.A&&latest.Y==0&&latest.AX==0,"Late movement left usable stale continuation");
+            var afterRepeat=latest!;
+            Require(stale&&Offset(afterRepeat)==Offset(beforeRepeat)&&afterRepeat.Y==0&&afterRepeat.X==0&&
+                (horizontal?afterRepeat.A==0:afterRepeat.AX==0),"Late movement left usable stale continuation");
             staleResult="refused";
         }
         Require(GetCursorPos(out var cursor)&&cursor==pointer,"Late movement fixture moved physical cursor");
-        Console.WriteLine($"LATE_MOVEMENT variant={variant} outcome={outcome} wrapper_returned_ms={returnedMs:F3} at_return_offset={atReturn.A} late_flag_at_return={atReturn.LateFired} late_offset={late.A} late_receipt_ms={lateReceiptMs:F3} observed_after_return={observedAfterReturn} stale_repeat={staleResult}");
+        Console.WriteLine($"LATE_MOVEMENT variant={variant} layout={layout} axis={(horizontal?"horizontal":"vertical")} outcome={outcome} wrapper_returned_ms={returnedMs:F3} at_return_offset={Offset(atReturn)} late_flag_at_return={atReturn.LateFired} first_late_offset={Offset(firstLate)} first_late_receipt_ms={Stopwatch.GetElapsedTime(started,firstLate.ReceivedAt).TotalMilliseconds:F3} late_offset={Offset(late)} late_receipt_ms={lateReceiptMs:F3} observed_after_return={observedAfterReturn} stale_repeat={staleResult}");
         Console.WriteLine("PASS independent late-movement observation; stale continuation tested only after distinct post-return offset change");
     }
 
@@ -1639,6 +1655,10 @@ setInterval(report,40);report();
             ProbeOwnerReads(h,args[3],pointer);
             ProbeScrollEvents(h,args[3],phrase=>Run(phrase));
             ProbeLateMovement(args[3],phrase=>Run(phrase),pointer);
+            ProbeLateMovement(args[3],phrase=>Run(phrase),pointer,"late-repeat");
+            // Preserved baseline lacks horizontal routing; do not treat an
+            // unsupported reference command as a comparative runtime failure.
+            if(!baseline)ProbeLateMovement(args[3],phrase=>Run(phrase),pointer,"late-horizontal");
             Require(GetCursorPos(out var eventPointer)&&eventPointer==pointer,"Event calibration moved physical cursor");
             ProbeNativeWpf(root,args[1],password,args[3],pointer);
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
