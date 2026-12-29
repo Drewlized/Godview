@@ -349,6 +349,31 @@ jobs:
             worker05/artifacts/p011-native-*/candidate.txt
           if-no-files-found: ignore
           retention-days: 30
+  diazel-tab-routing-source:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact DIAZEL P0-10 revision
+        uses: actions/checkout@v4
+        with:
+          ref: 36ffe7b4a3eeb043107bf55d68fff6d10ad0aed9
+          path: diazel
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish pinned DIAZEL source
+        run: dotnet publish diazel/src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/diazel-program
+      - name: Run pinned multilingual ordinal and ambiguity regressions
+        env:
+          P010_CORPUS: ${{ runner.temp }}/p010-corpus.json
+        run: dotnet run --file diazel/tests/browser/p010-tab-routing/Routing.cs -- artifacts/diazel-program/DrewOrbit.dll
+      - name: Compile disposable Chrome boundary harness
+        run: dotnet build diazel/tests/browser/p010-tab-routing/Chrome.csproj -c Release
+
   worker06-resource:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
