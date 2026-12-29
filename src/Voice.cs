@@ -311,8 +311,10 @@ public sealed class Voice : IDisposable
     }
     async Task<string> ProcessWhisper(float[] data,string lang,string modelId,CancellationToken ct)
     {
-        var selected=ChosenWhisper(modelId,lang);
         ct.ThrowIfCancellationRequested();
+        // Digital silence cannot contain a command. Do not invoke native inference.
+        if(data.All(sample=>sample==0f))return "";
+        var selected=ChosenWhisper(modelId,lang);
         // Whisper consumes 50 encoder frames per second. Keep padding for short commands.
         int context = Math.Clamp(data.Length / 320 + 120, 320, 1500);
         string text=await ReadWhisper(selected,data,lang,context,ct).ConfigureAwait(false);
