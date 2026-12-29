@@ -271,6 +271,8 @@ static class PacketClockRegression
                     ready++;
                 }
             }
+            Require(clock.TryGetBoundedDrift(1, q, 1001, 35, out double measured, out double bound) &&
+                    Math.Abs(measured - target) <= bound, "conditional error bound");
             Require(ready > 0 && worst < 35, "steady-state drift");
             Require(!clock.TryGetDrift(1, q + 2_500_001, out _) &&
                     !clock.TryGetDrift(1, q - 1, out _) && !clock.TryGetDrift(0, q, out _), "expiry");
@@ -315,6 +317,22 @@ static class PacketClockRegression
             if (i == 1500) Require(sliding.TryGetDrift(1, tick, out double firstSlope) && firstSlope < -99, "first slope");
         }
         Require(sliding.TryGetDrift(1, tick, out double lastSlope) && Math.Abs(lastSlope - 100.01) < .01, "window eviction");
+        // An adversary ramps the error from -500 to +500 us over ten
+        // seconds. No slope estimator can separate this from steady drift
+        // using the packet timestamps alone.
+        var ramp = new PacketClock();
+        ramp.Begin(1);
+        for (int i = 0; i <= 1000; i++)
+            Require(ramp.Accept(new(1, i * 480, 10000L + i * 100010L, 480, PacketFlags.None), Rate), "bias ramp");
+        const long end = 100020000;
+        Require(ramp.TryGetDrift(1, end, out double apparent) && apparent < -99, "apparent drift");
+        Require(!ramp.TryGetBoundedDrift(1, end, 5000, 35, out _, out double uncertainty) &&
+                uncertainty >= Math.Abs(apparent) && double.IsFinite(uncertainty), "false precision");
+        Require(!ramp.TryGetBoundedDrift(1, end, long.MaxValue, 35, out _, out _) &&
+                !ramp.TryGetBoundedDrift(1, end, -1, 35, out _, out _) &&
+                !ramp.TryGetBoundedDrift(1, end, 5000, double.NaN, out _, out _) &&
+                !ramp.TryGetBoundedDrift(1, end + 2500001, 5000, 200, out _, out _), "invalid uncertainty inputs");
+        Console.WriteLine($"Clock bias ramp apparent={apparent:F4} ppm bound={uncertainty:F4} ppm, 35 ppm rejected");
         ReplayHour();
     }
 

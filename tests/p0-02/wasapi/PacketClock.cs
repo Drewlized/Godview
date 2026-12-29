@@ -53,6 +53,30 @@ internal sealed class PacketClock
         return true;
     }
 
+    // Conditional frequency bound, not a measurement of absolute clock offset.
+    // Requires constant frequency and an independently established upper bound
+    // on the error of each first-frame timestamp. Both endpoints can be wrong
+    // in opposite directions. A smooth bias can pass every residual check.
+    internal bool TryGetBoundedDrift(long g, long now100ns, long timestampError100ns,
+        double tolerancePpm, out double ppm, out double errorPpm)
+    {
+        ppm = 0;
+        errorPpm = double.PositiveInfinity;
+        if (timestampError100ns < 0 || !double.IsFinite(tolerancePpm) || tolerancePpm < 0 ||
+            !TryGetDrift(g, now100ns, out double estimate)) return false;
+        var first = samples[start];
+        double nominal = Ticks(lastPosition - first.Position);
+        double elapsed = lastQpc - first.Qpc;
+        double radius = 2.0 * timestampError100ns;
+        if (elapsed <= radius) return false;
+        double low = (nominal / (elapsed + radius) - 1) * 1e6;
+        double high = (nominal / (elapsed - radius) - 1) * 1e6;
+        errorPpm = Math.Max(Math.Abs(estimate - low), Math.Abs(estimate - high)) + 1e-6;
+        if (errorPpm > tolerancePpm) return false;
+        ppm = estimate;
+        return true;
+    }
+
     double Ticks(long frames) => frames * (double)Second / streamRate;
 
     internal bool Accept(PacketStamp p, int rate)
