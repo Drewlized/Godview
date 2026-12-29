@@ -1,0 +1,32 @@
+"""Run with Python 3 and .NET 10. Compile actual methods with fake devices, no audio I/O."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import subprocess
+
+src = Path(__file__).resolve().parents[2] / "src"
+setup = (src / "AudioSetup.cs").read_text(encoding="utf-8")
+voice = (src / "Voice.cs").read_text(encoding="utf-8")
+
+
+def section(source, start, end):
+    pos = source.index(start)
+    return source[pos:source.index(end, pos)]
+
+
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    (root / "Check.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType>
+<ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+</Project>""", encoding="utf-8")
+    fixture = Path(__file__).with_name("Fixture.cs").read_text(encoding="utf-8")
+    methods = [
+        section(setup, "sealed record Config", "static readonly string SettingsFile"),
+        section(setup, "static int Resolve(", "static List<Endpoint> ListEndpoints"),
+        section(setup, "static void Apply(", "public static void Restore"),
+        section(setup, "void Refresh(", "void Notice("),
+        section(voice, "public int InputDevice", "public double Speed"),
+        section(voice, "public async Task<string> ListenAsync", "// Compute a speech boundary"),
+    ]
+    (root / "Program.cs").write_text(fixture.replace("// METHODS", "\n".join(methods)), encoding="utf-8")
+    subprocess.run(["dotnet", "run", "-c", "Release"], cwd=root, check=True)
