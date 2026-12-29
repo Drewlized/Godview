@@ -720,7 +720,7 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 93,
+    "total_selftest_tests": 100,
     "independent_evidence_contract_tests": 51,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
@@ -728,7 +728,8 @@
     "windows_offline_checks_commit": "8d021b63654e2bf10adeb88ee141583aed792434",
     "worker02_native": "ADDED; PENDING",
     "worker02_ownership": "ADDED; PENDING",
-    "worker03_orchestration": "ADDED; PENDING"
+    "worker03_orchestration": "ADDED; PENDING",
+    "native_collector_core_tests": 7
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
@@ -769,7 +770,26 @@
       ],
       "production_path_verified": 0
     },
-    "limitation": "The verifier counts all independently recorded physical inputs, including mouse movement, button release, wheel and key-down/up, as actions subject to first-action and allowed-action checks."
+    "limitation": "The verifier counts all independently recorded physical inputs, including mouse movement, button release, wheel and key-down/up, as actions subject to first-action and allowed-action checks.",
+    "native_collector_core": {
+      "classification": "SYNTHETIC_TESTABLE_CORE",
+      "execution_status": "COMPONENT_TESTED_PENDING_CI",
+      "implemented": [
+        "run-scoped process identity",
+        "HWND reuse generations",
+        "QPC/UTC correlation with uncertainty",
+        "source interval and loss accounting",
+        "cancellation and final-sequence fencing",
+        "bounded metadata privacy guard",
+        "canonical event digest"
+      ],
+      "native_api_adapters": "NOT_IMPLEMENTED",
+      "limitations": [
+        "No ETW, WinEvent, UIA/MSAA, Chromium CDP, or low-level input hooks are connected yet.",
+        "Synthetic core tests do not prove Windows event collection or completeness.",
+        "No signing service or independently held key custody is implemented."
+      ]
+    }
   },
   "runner_safety": {
     "windows_job_object_smoke": "PASSED_RUN_62",
