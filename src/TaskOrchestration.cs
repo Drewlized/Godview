@@ -346,6 +346,8 @@ internal sealed class ConversationOrchestrator
                 cts.Cancel();
                 cts.Dispose();
                 statuses[result.ActionId] = OrchestrationActionStatus.Blocked;
+                _ = journal?.RecordTaskLifecycle(TaskId, PlanVersion, "RecoveryRequired",
+                    "verified-receipt-persistence-failed:" + result.ActionId);
                 Status = OrchestrationTaskStatus.Paused;
                 AddEvent("receipt-persistence-failed", ex.GetType().Name);
                 return false;
