@@ -42,6 +42,10 @@ class NativeCollectorCoreTests(unittest.TestCase):
   self.assertTrue(complete.covers(100,200))
   lost=SourceCoverage("etw_process");lost.start(100);lost.record(110);lost.mark_loss("ETW_EVENTS_LOST",2);lost.stop(200)
   self.assertFalse(lost.covers(100,200));self.assertEqual(lost.lost_events,2)
+ def test_source_coverage_rejects_timestamp_regression(self):
+  from .collector_core import SourceCoverage
+  source=SourceCoverage("process_focus");source.start(100);source.record(120)
+  with self.assertRaises(ValueError):source.record(119)
  def test_cancellation_and_final_receipt_fence_late_actions(self):
   from .collector_core import CancellationFence
   fence=CancellationFence();fence.cancel(5)
