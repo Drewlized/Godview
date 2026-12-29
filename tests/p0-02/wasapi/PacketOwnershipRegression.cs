@@ -32,24 +32,28 @@ internal static class PacketOwnershipRegression
         failed=false;try{p.Read((d,f,z)=>throw new ArgumentException("copy"),default);}catch(AggregateException e){failed=e.InnerExceptions.Count==2 && e.InnerExceptions[0] is ArgumentException;}
         Check(failed && p.Retired && s.Calls==1);
         More();
-        Concurrent();
+        foreach(int seed in new[]{17,31,97,127})Concurrent(seed);
     }
-    static void Concurrent(){
+    static void Concurrent(int seed){
         const int count=100000;
         var ring=new OwnedPacketRing(8,1,4,9);
         using var start=new Barrier(2);
         using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Exception? error=null;
         int published=0,consumed=0,done=0;
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();
+        var cpu=System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
+        long allocated=GC.GetTotalAllocatedBytes(true);
         var reader=new Thread(()=>{
             try{
-                var data=new byte[4];long previous=-1;
+                var data=new byte[4];long previous=-1;var random=new Random(seed);
                 start.SignalAndWait(stop.Token);
                 while(!stop.IsCancellationRequested){
                     if(ring.TryRead(data,out var stamp)){
                         Check(stamp.Generation==9 && stamp.Sequence>previous);
                         Check(BitConverter.ToInt32(data)==stamp.Sequence);
                         previous=stamp.Sequence;consumed++;
+                        if(random.Next(16)==0)Thread.Yield();
                     }else if(Volatile.Read(ref done)!=0)break;
                     else Thread.Yield();
                 }
@@ -58,17 +62,19 @@ internal static class PacketOwnershipRegression
         reader.IsBackground=true;reader.Start();
         try{
             start.SignalAndWait(stop.Token);
-            var data=new byte[4];
+            var data=new byte[4];var random=new Random(seed+1);
             for(int i=0;i<count;i++){
                 stop.Token.ThrowIfCancellationRequested();
                 BitConverter.TryWriteBytes(data,i);
                 if(ring.Stage(data,new(9,i,i,i*100L,1,0,0))){
                     Check(ring.Commit(default));published++;
+                    if(random.Next(16)==0)Thread.Yield();
                 }
             }
         }finally{Volatile.Write(ref done,1);Check(reader.Join(22000));}
         Check(error==null && !stop.IsCancellationRequested && published==consumed && published>0);
         Check(ring.LossEpoch>=count-published);
+        Console.WriteLine($"SPSC seed={seed} attempts={count} published={published} consumed={consumed} dropped={count-published} loss={ring.LossEpoch} elapsedMs={elapsed.Elapsed.TotalMilliseconds:F2} processCpuMs={(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime-cpu).TotalMilliseconds:F2} processAllocatedBytes={GC.GetTotalAllocatedBytes(true)-allocated} timeout={stop.IsCancellationRequested}");
     }
     static void More(){
         var s=new Source();var p=new PacketOwnership(s,2,4);var ring=new OwnedPacketRing(2,4,2,7);
