@@ -276,7 +276,7 @@ jobs:
       - name: Checkout exact Worker 03 orchestration commit
         uses: actions/checkout@v4
         with:
-          ref: 2568ca4767ac4794afcf6ff13440fb34cdd3681e
+          ref: f48af0acf1a262f7c68d78b8224ba53c126e441e
           path: worker03
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -346,6 +346,32 @@ jobs:
             worker05/artifacts/p011-native-*/candidate.txt
           if-no-files-found: ignore
           retention-days: 30
+  worker06-resource:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact Worker 06 resource scheduler commit
+        uses: actions/checkout@v4
+        with:
+          ref: 8a5a7bd4555d77027660b5a133f1ce3539278aff
+          path: worker06
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile and run resource scheduler policy self-tests without model inference
+        shell: bash
+        run: |
+          set -euxo pipefail
+          project="$RUNNER_TEMP/p018-worker06-scheduler"
+          dotnet new console -f net10.0 -o "$project" --no-restore
+          cp worker06/tests/p0-16/benchmark/ResourceScheduler.cs "$project/"
+          printf '%s\n' 'using DrewOrbit;' 'var passed = ResourceBudgetScheduler.SelfTest();' 'Console.WriteLine($"PASS Worker 06 scheduler: {passed} checks");' > "$project/Program.cs"
+          dotnet build "$project" -c Release
+          dotnet run --project "$project" -c Release --no-build
   production-path:
     if: github.event_name == 'workflow_dispatch' && inputs.run_production_path == true
     needs: [windows-release, component, chromium-fixture]
