@@ -6,6 +6,8 @@ This module deliberately contains no desktop hooks, keyboard capture, clipboard
 access, or production dispatch. Native adapters must feed it bounded metadata.
 """
 from dataclasses import dataclass
+from collections import deque
+from threading import Lock
 import hashlib
 import json
 import re
@@ -224,6 +226,47 @@ class SourceCoverage:
         return (self.started_qpc is not None and self.ended_qpc is not None
                 and self.started_qpc <= start_qpc and self.ended_qpc >= end_qpc
                 and self.lost_events == 0 and not self.gaps)
+
+
+class BoundedEventQueue:
+    """Thread-safe bounded metadata queue; overflow is explicit source loss."""
+    def __init__(self, capacity: int, coverage: SourceCoverage):
+        if (not isinstance(capacity, int) or isinstance(capacity, bool)
+                or capacity < 1 or capacity > 65_536):
+            raise ValueError("event queue capacity outside supported bound")
+        if not isinstance(coverage, SourceCoverage):
+            raise ValueError("event queue requires source coverage ledger")
+        self.capacity = capacity
+        self.coverage = coverage
+        self._items: deque[dict[str, Any]] = deque()
+        self._lock = Lock()
+        self.dropped_events = 0
+
+    def offer(self, event: dict[str, Any], qpc: int) -> bool:
+        if not isinstance(event, dict):
+            raise ValueError("event queue accepts metadata objects only")
+        validate_bounded_metadata(event)
+        with self._lock:
+            if len(self._items) >= self.capacity:
+                self.coverage.mark_loss("EVENT_QUEUE_OVERFLOW", 1)
+                self.dropped_events += 1
+                return False
+            self.coverage.record(qpc)
+            self._items.append(dict(event))
+            return True
+
+    def drain(self, max_items: int | None = None) -> list[dict[str, Any]]:
+        if (max_items is not None and
+                (not isinstance(max_items, int) or isinstance(max_items, bool) or max_items < 0)):
+            raise ValueError("invalid event queue drain limit")
+        with self._lock:
+            count = len(self._items) if max_items is None else min(max_items, len(self._items))
+            return [self._items.popleft() for _ in range(count)]
+
+    @property
+    def queued_count(self) -> int:
+        with self._lock:
+            return len(self._items)
 
 
 class CancellationFence:

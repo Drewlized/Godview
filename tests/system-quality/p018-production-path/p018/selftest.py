@@ -52,6 +52,17 @@ class NativeCollectorCoreTests(unittest.TestCase):
   self.assertTrue(complete.covers(100,200))
   lost=SourceCoverage("etw_process");lost.start(100);lost.record(110);lost.mark_loss("ETW_EVENTS_LOST",2);lost.stop(200)
   self.assertFalse(lost.covers(100,200));self.assertEqual(lost.lost_events,2)
+ def test_bounded_event_queue_overflow_is_explicit_loss(self):
+  from .collector_core import BoundedEventQueue,SourceCoverage
+  source=SourceCoverage("etw_process");source.start(100)
+  queue=BoundedEventQueue(2,source)
+  self.assertTrue(queue.offer({"seq":1,"kind":"process_start"},110))
+  self.assertTrue(queue.offer({"seq":2,"kind":"process_exit"},120))
+  self.assertFalse(queue.offer({"seq":3,"kind":"process_start"},130))
+  source.stop(140)
+  self.assertEqual((queue.queued_count,queue.dropped_events,source.lost_events),(2,1,1))
+  self.assertFalse(source.covers(100,140))
+  self.assertEqual(queue.drain(),[{"seq":1,"kind":"process_start"},{"seq":2,"kind":"process_exit"}])
  def test_source_coverage_rejects_timestamp_regression(self):
   from .collector_core import SourceCoverage
   source=SourceCoverage("process_focus");source.start(100);source.record(120)
@@ -259,6 +270,12 @@ class IndependentEvidenceTests(unittest.TestCase):
     codes=self.verify(e)["failure_codes"]
     expected="INVALID_EXTERNAL_EFFECT_ID" if field=="external_effect_id" else "MISSING_OR_INVALID_EFFECT_INSTANCE_ID"
     self.assertIn(expected,codes)
+ def test_multilingual_window_labels_are_not_protocol_identity_tokens(self):
+  e=self.evidence()
+  e["events"][0]["window_title"]="文書 – Résumé"
+  e["events"][1]["window_title"]="検索結果 – Resultados"
+  self.reseal(e)
+  self.assertTrue(self.verify(e)["passed"])
  def test_external_effect_id_conflicting_reuse_fails(self):
   e=self.evidence()
   duplicate=copy.deepcopy(e["events"][1])
