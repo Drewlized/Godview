@@ -207,3 +207,12 @@ These remain exploratory hosted-runner synchronous measurements. The async proto
 #617 raw synchronous measurements: lifecycle p50/p95/p99 0.0058/0.0081/0.0094 ms (5,120 samples); journal append pair 12.7327/23.0731/26.1894 ms (64 samples); 43,792,432 allocated bytes; GC 3/1/0; compaction 26.1112 ms; replay 3.1051 ms; snapshot save/load totals 561.4839/6.7518 ms; compaction remained 76,122 → 76,672 bytes (-550 reclaimed).
 
 #618 raw synchronous measurements: lifecycle p50/p95/p99 0.0114/0.0258/0.0356 ms (5,120 samples); journal append pair 7.8937/12.3863/29.6650 ms (64 samples); 43,792,432 allocated bytes; GC 3/1/0; compaction 17.8094 ms; replay 3.0266 ms; snapshot save/load totals 423.6060/11.7299 ms; compaction remained 76,122 → 76,672 bytes (-550 reclaimed). These are noisy hosted-runner samples, not a controlled optimization result. The async writer still needs its dedicated comparison benchmark.
+
+
+### #619 post-flush failure validation
+
+| Run | Exact pushed SHA | Windows Release | Harness | Candidate offline | Untouched base | Synthetic fixture | Validation artifact |
+|---|---|---|---:|---|---|---|---|
+| [#619](https://github.com/Drewlized/Godview/actions/runs/52538368097) | `c1786d1c03c3aec53585a9a534c4cbadafc465b0` | passed | 279/279 | Paint assertion failed | Paint assertion failed | 121 passed | 18151398026 / `668048948d9c8d8ab467dab487f49844d3b6f382b9677f9b97ec65658ffe3645` |
+
+The new deterministic post-flush acknowledgment-loss test blocks after `Flush(true)`, confirms no durable acknowledgment is delivered while the operation is unresolved, injects acknowledgment loss, reopens the journal, and verifies the intent is recovered unresolved with its idempotency fence intact. The expanded bounded-writer test also checks cancellation while a write is in progress, cancellation before admission, cancellation after durable acknowledgment, bounded admission waiters, and shutdown drain. One injected blocked-write sample measured caller-cancellation-to-writer-quiescence at **33.2916 ms**; this is a single test measurement, not a percentile or production responsiveness result.
