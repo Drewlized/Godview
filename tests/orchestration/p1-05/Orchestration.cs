@@ -852,39 +852,48 @@ bool authorizationStarted = (bool)Call(authorizationTask, "TryStart", authorizat
 object authorizationStamp = AuthorizationStamp("stamp-authorization-1",
     authorizationGeneration: (long)Prop(authorizationTask, "NextAuthorizationGeneration")!);
 long authorizationNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-object? durableAttempt = CallRaw(authorizationTask, "PublishDispatchAdmission",
+object? dispatchGrant = CallRaw(authorizationTask, "PublishDispatchAdmission",
     "authorize", authorizationStamp, authorizationNow);
-bool publishedOnlyAfterDurableAttempt = durableAttempt != null;
+bool publishedOnlyAfterDurableAttempt = dispatchGrant != null;
 bool finalAdmissionBlockedWithoutPossibleEffect = !(bool)CallRaw(authorizationTask,
-    "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
-bool possibleEffectReceiptDurable = durableAttempt != null &&
-    (bool)CallRaw(authorizationTask, "RecordPossibleEffect", durableAttempt!)!;
-bool duplicatePossibleEffectRejected = !(bool)CallRaw(authorizationTask,
-    "RecordPossibleEffect", durableAttempt!)!;
+    "TryConsumeDispatchAdmission", null, authorizationNow)!;
+object? possibleEffectReceipt = dispatchGrant == null ? null :
+    CallRaw(authorizationTask, "RecordPossibleEffect", dispatchGrant!);
+bool possibleEffectReceiptDurable = possibleEffectReceipt != null &&
+    (bool)Prop(possibleEffectReceipt, "IsValid")!;
+bool duplicatePossibleEffectRejected = CallRaw(authorizationTask,
+    "RecordPossibleEffect", dispatchGrant!) == null;
 bool identitiesRemainSeparate =
     T("OrchestrationAuthorizationStamp").GetProperty("AttemptId") == null &&
     T("OrchestrationAuthorizationStamp").GetProperty("TaskId") == null &&
     T("OrchestrationAttemptIdentity").GetProperty("SpeechRevision") == null;
+object grantAttempt = Prop(dispatchGrant!, "Attempt")!;
 object conflictingAttempt = New("OrchestrationAttemptIdentity", "task-authorization",
-    "authorize", "authorization-key", 1L, (string)Prop(durableAttempt!, "AttemptId")!,
+    "authorize", "authorization-key", 1L, (string)Prop(grantAttempt, "AttemptId")!,
     new string('F', 64));
+object conflictingGrant = New("OrchestrationDispatchGrant", conflictingAttempt,
+    authorizationStamp, authorizationNow);
+object conflictingReceipt = New("OrchestrationPossibleEffectReceipt", conflictingGrant,
+    (long)Prop(possibleEffectReceipt!, "JournalSequence")!,
+    (string)Prop(possibleEffectReceipt!, "JournalRecordHash")!,
+    (long)Prop(possibleEffectReceipt!, "RecordedAtUtcMilliseconds")!);
 bool conflictingIdentityRejected = !(bool)CallRaw(authorizationTask,
-    "TryConsumeDispatchAdmission", conflictingAttempt, authorizationStamp, authorizationNow)!;
+    "TryConsumeDispatchAdmission", conflictingReceipt, authorizationNow)!;
 bool authorizationConsumed = (bool)CallRaw(authorizationTask,
-    "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
+    "TryConsumeDispatchAdmission", possibleEffectReceipt!, authorizationNow)!;
 _ = CallRaw(authorizationJournal, "Compact");
 bool possibleEffectCompactionRetainsAttempt =
     (string?)CallRaw(authorizationJournal, "CurrentAttemptId",
         "task-authorization", "authorize", "authorization-key") ==
-        (string)Prop(durableAttempt!, "AttemptId")! &&
+        (string)Prop(grantAttempt, "AttemptId")! &&
     (bool)CallRaw(authorizationJournal, "HasUnresolvedForTask", "task-authorization")!;
 bool duplicateConsumptionRejected = !(bool)CallRaw(authorizationTask,
-    "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
+    "TryConsumeDispatchAdmission", possibleEffectReceipt!, authorizationNow)!;
 bool sameAttemptCannotRepublish = CallRaw(authorizationTask, "PublishDispatchAdmission",
     "authorize", AuthorizationStamp("stamp-authorization-2"), authorizationNow) == null;
 bool explicitRevocationApplied = (bool)CallRaw(authorizationTask, "InvalidateDispatchAdmission")!;
 bool revokedStampRejected = !(bool)CallRaw(authorizationTask,
-    "TryConsumeDispatchAdmission", durableAttempt!, authorizationStamp, authorizationNow)!;
+    "TryConsumeDispatchAdmission", possibleEffectReceipt!, authorizationNow)!;
 Call(authorizationJournal, "Dispose");
 
 // A restart has no in-memory current stamp and cannot reconstruct a live
@@ -897,7 +906,7 @@ object?[] replayStart = ["authorize", 1L, null];
 bool restartDoesNotReissueAttempt = !(bool)Call(replayTask, "TryStart", replayStart);
 bool possibleEffectSurvivesReplay =
     (string?)CallRaw(replayJournal, "CurrentAttemptId", "task-authorization", "authorize", "authorization-key") ==
-        (string)Prop(durableAttempt!, "AttemptId")! &&
+        (string)Prop(grantAttempt, "AttemptId")! &&
     (bool)CallRaw(replayJournal, "HasUnresolvedForTask", "task-authorization")!;
 bool restartCannotRepublishStamp = CallRaw(replayTask, "PublishDispatchAdmission",
     "authorize", authorizationStamp, authorizationNow) == null;
