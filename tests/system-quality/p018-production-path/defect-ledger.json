@@ -350,15 +350,44 @@
       "independent_evidence": [
         "Hardening commit 27aefbe2bc05feeb8c0152c6c6f6391ffe908de0",
         "Tests commit 3c968cdd3b411905f9a78e5a7eecb589b070e4da",
-        "35 independent evidence tests in current selftest source"
+        "35 independent evidence tests in current selftest source",
+        "Unhashable event ID/sequence regression guards in commit 8b668312746b7afa539b1429755c19be82b9b9bc"
       ],
       "severity": "P1 verifier robustness",
       "responsible_worker": "W04",
       "proposed_correction": "Retain fail-closed typed validation and add malformed-metadata regression tests for every event/receipt field used in sorting or lookup.",
-      "retest_status": "Implemented; CI retest for 77 total / 35 independent-evidence tests pending.",
+      "retest_status": "Typed metadata hardening and malformed event ID/sequence/kind regressions implemented; latest CI retest pending.",
       "performance_impact": "Negligible validation overhead expected; no measurement yet.",
       "remaining_dependencies": [
         "Native collector adapter",
+        "Independent production state readback"
+      ]
+    },
+    {
+      "id": "P018-VERIFIER-002",
+      "category": "confirmed_verifier_scoring_gap",
+      "affected_commit": "641098205f87e24956f707ad40a2fddbcee9e917",
+      "reproduction_steps": [
+        "Provide a wrong standalone click at sequence 1 followed by a correct pointerdown/click pair.",
+        "Provide a pointerdown and immediately following click with different target IDs.",
+        "Provide a standalone accessibility click without a pointerdown event."
+      ],
+      "expected_behavior": "First observed input must remain authoritative; only an adjacent pointerdown/click pair with matching target and contiguous sequence is one action; standalone accessibility clicks remain observable.",
+      "observed_behavior": "Earlier verifier preferred pointerdown events and discarded click-only observations when pointerdown existed, allowing a wrong click to be hidden or accessibility activation to be missed.",
+      "independent_evidence": [
+        "Independent PR review comment 8184003254",
+        "Corrective verifier commit c3eab7ff1060511047c5220b50f6ab3736383c50",
+        "Malformed-event guard commit 8b668312746b7afa539b1429755c19be82b9b9bc",
+        "Regression additions in selftest.py"
+      ],
+      "severity": "P1 verifier scoring correctness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Sort all observer events by contiguous client sequence; coalesce only matching adjacent pointerdown/click pairs; retain standalone click/submit events; reject extra or mismatched actions.",
+      "retest_status": "Implemented on current branch; CI retest pending. Existing CI runs 57/58 predate this correction.",
+      "performance_impact": "No measurable performance impact expected; not benchmarked.",
+      "remaining_dependencies": [
+        "Run updated component/property/Chromium CI on latest SHA",
+        "Native desktop collector adapter",
         "Independent production state readback"
       ]
     }
