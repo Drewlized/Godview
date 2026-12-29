@@ -362,9 +362,7 @@ internal sealed class ConversationOrchestrator
             statuses[result.ActionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("action-verified", result.ActionId);
             RefreshReady();
-            if (isCurrent && currentPlan.Count > 0 &&
-                currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded) &&
-                !journal.HasUnresolvedForTask(TaskId))
+            if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
             {
                 if (!PersistTerminal("Completed", "all current-plan actions independently verified"))
                 {
@@ -805,7 +803,9 @@ internal sealed class ConversationOrchestrator
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("blocked-action-reconciled-verified", actionId);
             RefreshReady();
-            if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
+            if (isCurrent && currentPlan.Count > 0 &&
+                currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded) &&
+                !journal.HasUnresolvedForTask(TaskId))
             {
                 if (!PersistTerminal("Completed", "reconciled plan independently verified"))
                 {
