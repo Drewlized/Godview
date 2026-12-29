@@ -875,6 +875,9 @@ staleSnapshotJournal = New("OrchestrationJournal", staleSnapshotPath);
 var staleSnapshotRestored = New("ConversationOrchestrator", "Retry after checkpoint", 128,
     staleSnapshotJournal, "task-stale-snapshot", 1L);
 Call(staleSnapshotRestored, "AddPlan", Plan(Spec("write", "Excel", [], "stale-snapshot-write")));
+object?[] staleSnapshotBeforeRestore = ["write", 1L, null];
+Check(!(bool)Call(staleSnapshotRestored, "TryStart", staleSnapshotBeforeRestore),
+    "reconstructed plan cannot dispatch while its snapshot version trails the journal");
 Check((bool)Call(staleSnapshotRestored, "RestoreSnapshot", stalePreReconcileSnapshot,
     new Dictionary<string, string>()) &&
     (long)Prop(staleSnapshotRestored, "PlanVersion")! == 2L,
