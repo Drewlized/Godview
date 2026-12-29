@@ -308,11 +308,6 @@ internal static class Program
     static void Invoke(AutomationElement root, string name)
         =>Invoke(Find(root,name,ControlType.Button));
 
-
-        var button = Find(root, name, ControlType.Button);
-        ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-    }
-
     static AutomationElement[] ListItems(AutomationElement picker) =>
         picker.FindAll(TreeScope.Descendants,
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))
