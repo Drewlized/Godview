@@ -236,7 +236,7 @@ public static partial class Desktop
         try{
             RequireScrollLease(token);Check(h);RequireFocus(h);
             // Never activate a window for an already-grounded item.
-            before?.Invoke();RequireScrollLease(token);RequireFocus(h);
+            // Do not invoke a caller callback before read-only grounding checks.
             var bounds=Bounds(h);
             var idle=Measure();
             bool browser=Browser(h);
@@ -264,6 +264,8 @@ public static partial class Desktop
                 var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
                 return ScrollAncestor(item,hit,token)?box:null;
             }
+            Verify(false);
+            before?.Invoke();
             Verify(false);
             if(VisibleBox()!=null){
                 Verify(false);
@@ -310,7 +312,7 @@ public static partial class Desktop
 
     internal enum ScrollSearchOutcome { Visible, Boundary, BudgetExhausted, Cancelled, Uncertain }
     internal sealed record ScrollSearchResult(ScrollSearchOutcome Outcome,int AuthorizedActions,
-        int AttemptedActions,int ObservedMovementActions,int CompletedActions,bool ExternalEffectPossible);
+        int AttemptedActions,int ObservedMovementActions,int CompletedActions,bool ExternalEffectPossible,string? FailureKind);
     sealed class ScrollSearchLedger {
         internal int Authorized,Attempted,Observed,Completed;
         internal Action? ValidateDispatch;
@@ -321,8 +323,8 @@ public static partial class Desktop
             Attempted++;
         }
         internal void ObserveMovement(){if(Observed<Attempted)Observed=Attempted;}
-        internal ScrollSearchResult Result(ScrollSearchOutcome outcome)=>
-            new(outcome,Authorized,Attempted,Observed,Completed,Attempted>0);
+        internal ScrollSearchResult Result(ScrollSearchOutcome outcome,string? failureKind=null)=>
+            new(outcome,Authorized,Attempted,Observed,Completed,Attempted>0,failureKind);
     }
     // Pure conservative rectangular coverage, including negative and rotated
     // monitor geometry. Excluded overlap is refused even on cloned displays.
@@ -467,7 +469,11 @@ public static partial class Desktop
                 return ledger.Result(cancellation.IsCancellationRequested?ScrollSearchOutcome.Cancelled:ScrollSearchOutcome.Uncertain);
             }catch(ElementNotAvailableException){return ledger.Result(cancellation.IsCancellationRequested?ScrollSearchOutcome.Cancelled:ScrollSearchOutcome.Uncertain);}
             catch(InvalidOperationException){return ledger.Result(cancellation.IsCancellationRequested?ScrollSearchOutcome.Cancelled:ScrollSearchOutcome.Uncertain);}
-            catch(System.Runtime.InteropServices.COMException){return ledger.Result(cancellation.IsCancellationRequested?ScrollSearchOutcome.Cancelled:ScrollSearchOutcome.Uncertain);}
+            catch(Exception e) when(e is not (OutOfMemoryException or StackOverflowException or AccessViolationException)){
+                // Preserve the dispatch ledger for unexpected nonfatal provider
+                // or process failures. Do not leak provider/document text.
+                return ledger.Result(cancellation.IsCancellationRequested?ScrollSearchOutcome.Cancelled:ScrollSearchOutcome.Uncertain,e.GetType().Name);
+            }
         }finally{EndScroll();}
     }
 

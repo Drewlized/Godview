@@ -78,6 +78,7 @@ internal static class ScrollIntegration
         }
     }
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);
+    [DllImport("user32.dll")] static extern nint GetForegroundWindow();
     [DllImport("user32.dll",SetLastError=true)]
     static extern bool SetWindowPos(nint h,nint after,int x,int y,int w,int height,uint flags);
 
@@ -1030,7 +1031,9 @@ setInterval(report,40);report();
                 var searchPoint=new Point((int)(searchBox.X+searchBox.Width*.5),(int)(searchBox.Y+searchBox.Height*.5));
                 var permitType=typeof(Desktop).GetNestedType("ScrollMonitorPermit",System.Reflection.BindingFlags.NonPublic)!;
                 long scopeGeneration=1;
-                Func<long> currentGeneration=()=>Interlocked.Read(ref scopeGeneration);
+                bool revokeAfterMovement=false;
+                Func<long> currentGeneration=()=>Interlocked.Read(ref scopeGeneration)+
+                    (revokeAfterMovement&&latest is {Layout:"search",A:>0}?1:0);
                 object permit=Activator.CreateInstance(permitType,
                     System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,
                     new object[]{scopeGeneration,currentGeneration,Screen.AllScreens.Select(x=>x.DeviceName).ToArray()},null)!;
@@ -1056,10 +1059,12 @@ setInterval(report,40);report();
                 permit=Activator.CreateInstance(permitType,
                     System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,
                     new object[]{scopeGeneration,currentGeneration,Screen.AllScreens.Select(x=>x.DeviceName).ToArray()},null)!;
+                nint originalForeground=GetForegroundWindow();
                 var originalItem=searchItem;
                 searchItem=searchRoot; // wrong ancestry; no focus or input allowed
                 var wrongGround=Search(1,CancellationToken.None);
-                Require(wrongGround==("Uncertain",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0},"Wrong ground allowed movement");
+                Require(wrongGround==("Uncertain",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0}&&
+                    GetForegroundWindow()==originalForeground,"Wrong ground allowed movement or focus change");
                 searchItem=originalItem;
                 var exhausted=Search(1,CancellationToken.None);
                 var firstSearch=Await(t=>t.A>0,"Bounded search first movement unavailable");
@@ -1106,6 +1111,31 @@ setInterval(report,40);report();
                 Require(searchStale&&latest?.A==searchStopped.A&&latest.ItemActivations==0,"Cancelled search retained stale continuation");
                 Require(GetCursorPos(out var searchStopPointer)&&searchStopPointer==pointer,"Cancelled search moved physical cursor");
                 Console.WriteLine($"PASS bounded search post-dispatch cancel offset={searchStopped.A} observation_to_return_ms={searchCancelMs:F1}; no next action or repeat");
+
+                // Simulate an authoritative monitor-policy generation changing
+                // on the independent first movement observation. No display
+                // configuration is modified. The in-flight effect is retained.
+                desiredLayout="page";
+                Await(t=>t.Layout=="page"&&t.Y==0,"Scope revocation reset unavailable");
+                desiredLayout="search";
+                Await(t=>t.Layout=="search"&&t.A==0&&t.ItemVisible==0,"Scope revocation pane unavailable");
+                Thread.Sleep(450);
+                searchRoot=System.Windows.Automation.AutomationElement.FromHandle(h);
+                searchPane=UniqueSearch("Primary pane");
+                searchItem=UniqueSearch("P0-11 bounded target");
+                searchBox=searchPane.Current.BoundingRectangle;
+                searchPoint=new Point((int)(searchBox.X+searchBox.Width*.5),(int)(searchBox.Y+searchBox.Height*.5));
+                revokeAfterMovement=true;
+                var revokedInFlight=Search(6,CancellationToken.None);
+                revokeAfterMovement=false;
+                Thread.Sleep(1000);
+                var scopeStopped=latest!;
+                Require(revokedInFlight.Outcome=="Uncertain"&&revokedInFlight.Authorized==1&&revokedInFlight.Attempted==1&&
+                    revokedInFlight.Actions==0&&revokedInFlight.PossibleEffect&&scopeStopped.A>0&&scopeStopped.A<=firstSearch.A&&
+                    scopeStopped.Y==0&&scopeStopped.AX==0&&scopeStopped.ItemActivations==0&&GetForegroundWindow()==originalForeground,
+                    "In-flight scope revocation allowed another dispatch, wrong axis or focus change");
+                Require(GetCursorPos(out var scopeCursor)&&scopeCursor==pointer,"Scope revocation moved cursor");
+                Console.WriteLine($"PASS simulated scope generation revoked after movement offset={scopeStopped.A} attempted={revokedInFlight.Attempted} completed={revokedInFlight.Actions} possible_effect={revokedInFlight.PossibleEffect}");
             }else Console.WriteLine("BASELINE no bounded grounded search interface");
             if(sustained>0){
                 desiredLayout="page";
