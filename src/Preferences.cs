@@ -17,10 +17,29 @@ public partial class Popup
     bool savedVoiceUnavailable;
     string savedVoiceIdentity="";
     bool persistenceCloseGuardAttached;
+    bool preferencesLoadFailed;
+    bool preferencesRecoveryAuthorized;
+    bool preferencesRecoveryTrackingAttached;
     void Restore()
     {
         Pref p=new();
-        if(!check)try{p=JsonSerializer.Deserialize<Pref>(File.ReadAllText(PrefFile))??p;}catch{}
+        preferencesLoadFailed=false;
+        preferencesRecoveryAuthorized=false;
+        if(!check && File.Exists(PrefFile))
+        {
+            try
+            {
+                p=JsonSerializer.Deserialize<Pref>(File.ReadAllText(PrefFile))
+                    ??throw new JsonException("The preferences document contains JSON null.");
+            }
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+            {
+                // Never silently replace an unreadable settings document with defaults.
+                preferencesLoadFailed=true;
+                SettingsStatus.Text="Settings could not be read. The original file is preserved. Change a setting to recover.";
+                SettingsStatus.ToolTip=ex.Message;
+            }
+        }
         Speak.IsChecked=p.Read; Follow.IsChecked=p.Version<2 || p.FollowUp; Pin.IsChecked=Topmost=p.Top;
         Navigate.IsChecked=p.Version<2 || p.Auto;savedReferencePreference=p.Web;OnlineReference.IsChecked=false;
         brain.Model=SavedModel(p);
@@ -43,6 +62,24 @@ public partial class Popup
             : "";
         Examples.Text="Live voice sees all displays. Esc stops capture.";
         AudioSetup.Restore(voice);
+        if(preferencesLoadFailed && !preferencesRecoveryTrackingAttached)
+        {
+            // Track actual user changes after Restore has populated controls. Navigation and Done
+            // clicks do not authorize replacement of a damaged preferences file.
+            Options.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(Selector.SelectionChangedEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(TextBoxBase.TextChangedEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.RangeBase.ValueChangedEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            preferencesRecoveryTrackingAttached=true;
+        }
         if(!persistenceCloseGuardAttached)
         {
             Closing+=(_,args)=>{
@@ -98,15 +135,41 @@ public partial class Popup
         }
     }
 
+    void AuthorizePreferenceRecovery(object? sender,RoutedEventArgs e)
+    {
+        if(sender is System.Windows.Controls.Primitives.ButtonBase button && button.Tag is null)return;
+        preferencesRecoveryAuthorized=true;
+    }
+    internal static bool ShouldWritePreferences(bool loadFailed,bool explicitlyChanged)
+        =>!loadFailed||explicitlyChanged;
+    internal static string PreserveCorruptPreferences(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if(!File.Exists(path))throw new FileNotFoundException("Unreadable preferences file is no longer present.",path);
+        string backup=path+".corrupt-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffffffZ")+"-"+Guid.NewGuid().ToString("N")+".bak";
+        File.Copy(path,backup,false);
+        return backup;
+    }
     bool Save()
     {
         if(!loaded || check || fieldMode)return false;
+        if(!ShouldWritePreferences(preferencesLoadFailed,preferencesRecoveryAuthorized))return true;
         try
         {
+            string? recoveryBackup=null;
+            if(preferencesLoadFailed && File.Exists(PrefFile))
+                recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
             var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
-            if(SettingsStatus!=null && SettingsStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))SettingsStatus.Text="";
+            if(recoveryBackup!=null)
+            {
+                preferencesLoadFailed=false;
+                preferencesRecoveryAuthorized=false;
+                SettingsStatus.Text="Settings recovered. The unreadable original was preserved as "+Path.GetFileName(recoveryBackup)+".";
+                SettingsStatus.ToolTip=recoveryBackup;
+            }
+            else if(SettingsStatus!=null && SettingsStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))SettingsStatus.Text="";
             if(VoiceStatus!=null && VoiceStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))VoiceStatus.Text="";
             return true;
         }
