@@ -760,6 +760,50 @@ Call(approvalJournal, "Dispose");
 foreach (string file in new[] { approvalPath, approvalPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
+// Crash boundary: the journal has durably recorded "not executed", but the
+// process dies before the orchestrator advances PlanVersion and snapshots it.
+string crashWindowPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-not-executed-crash-window-" + Guid.NewGuid().ToString("N") + ".jsonl");
+var crashWindowJournal = New("OrchestrationJournal", crashWindowPath);
+var crashWindowTask = New("ConversationOrchestrator", "Retry only after proof", 128,
+    crashWindowJournal, "task-crash-window");
+Call(crashWindowTask, "AddPlan", Plan(Spec("write", "Excel", [], "crash-window-write")));
+object?[] crashWindowStart = ["write", 1L, null];
+Check((bool)Call(crashWindowTask, "TryStart", crashWindowStart),
+    "crash-window fixture starts the original write attempt");
+string crashWindowOldAttempt = (string)Call(crashWindowTask, "CurrentAttemptId", "write");
+Check((bool)Call(crashWindowTask, "YieldToUser", "simulate interruption before reconciliation"),
+    "crash-window fixture durably interrupts and fences the running action");
+Check((bool)Call(crashWindowJournal, "ReconcileNotExecuted", "task-crash-window", "write",
+    "crash-window-write", "independent readback proves no write occurred"),
+    "journal durably records proven non-execution before plan-version advancement");
+object crashWindowSnapshot = Call(crashWindowTask, "CreateSnapshot");
+Call(crashWindowJournal, "Dispose");
+crashWindowJournal = New("OrchestrationJournal", crashWindowPath);
+var crashWindowRestored = New("ConversationOrchestrator", "Retry only after proof", 128,
+    crashWindowJournal, "task-crash-window", 1L);
+Call(crashWindowRestored, "AddPlan", Plan(Spec("write", "Excel", [], "crash-window-write")));
+Check((bool)Call(crashWindowRestored, "RestoreSnapshot", crashWindowSnapshot,
+    new Dictionary<string, string>()) &&
+    (long)Prop(crashWindowRestored, "PlanVersion")! == 2L &&
+    Prop(crashWindowRestored, "Status")!.ToString() == "Paused",
+    "restart recovers the missing plan-version advance from the durable not-executed checkpoint");
+Check((bool)Call(crashWindowRestored, "Resume"),
+    "recovered task resumes only after the new plan version is durably checkpointed");
+object?[] crashWindowRetry = ["write", 2L, null];
+Check((bool)Call(crashWindowRestored, "TryStart", crashWindowRetry),
+    "new attempt can begin only at the recovered higher plan version");
+Check(!(bool)Call(crashWindowRestored, "Complete",
+    Result("write", 1L, "crash-window-write", true, "late old attempt callback", crashWindowOldAttempt)),
+    "late callback from before the crash/reconciliation cannot complete the retried action");
+string crashWindowNewAttempt = (string)Call(crashWindowRestored, "CurrentAttemptId", "write");
+Check((bool)Call(crashWindowRestored, "Complete",
+    Result("write", 2L, "crash-window-write", true, "fresh workbook readback", crashWindowNewAttempt)) &&
+    Prop(crashWindowRestored, "Status")!.ToString() == "Completed",
+    "recovered retry still requires fresh independent verification before task completion");
+Call(crashWindowJournal, "Dispose");
+foreach (string file in new[] { crashWindowPath, crashWindowPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 // A conversational correction preserves verified progress but cannot silently
 // abandon an older external write whose outcome is still uncertain.
 string correctionPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-correction-" + Guid.NewGuid().ToString("N") + ".jsonl");
