@@ -394,6 +394,7 @@ internal static class PrintedDurationChecks
         readonly int bytes;
         readonly bool exactSmallFrames;
         readonly int poolSlots;
+        readonly Guid sessionIdentity=Guid.NewGuid();
         CaptureAuthority.SemanticState? semantic;
         IDisposable? semanticLease;
         bool busy;
@@ -411,6 +412,8 @@ internal static class PrintedDurationChecks
         internal void AdvanceRecognitionConfiguration(long revision){
             lock(gate){if(closed || revision<=recognitionConfiguration)throw new InvalidOperationException("Obsolete recognition configuration");recognitionConfiguration=revision;}
         }
+        // Descriptive immutable identity only. It never grants authority to dispatch or read.
+        internal sealed record ObservationIdentity(Guid Session,string Display,long Authorization,long Topology,long Frame,long Tick,long Semantic,long Configuration);
         internal sealed class Observation:IDisposable {
             readonly AuthorizedSource source;
             readonly CaptureAuthority.Stamp stamp;
@@ -424,6 +427,7 @@ internal static class PrintedDurationChecks
             internal long Sequence=>stamp.Sequence;
             internal long CaptureTick=>stamp.Tick;
             internal long Authorization=>stamp.Authorization;
+            internal ObservationIdentity Identity=>new(source.sessionIdentity,stamp.Display,stamp.Authorization,stamp.Topology,stamp.Sequence,stamp.Tick,semanticGeneration,configuration);
             internal Observation? RetainUseful(long now,long maxAge){
                 lock(source.gate){
                     if(disposed || source.closed || configuration!=source.recognitionConfiguration || !source.authority.Useful(stamp,now,maxAge,default))return null;
@@ -568,6 +572,34 @@ internal static class PrintedDurationChecks
         }
         void Clear(){foreach(var item in pending.Values){item.Dispose();dropped++;}pending.Clear();}
         public void Dispose(){lock(gate){if(!closed){closed=true;Clear();}}}
+    }
+
+    internal static void ObservationReaderReplay(Action<bool,string> check){
+        var scope=new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A");
+        var authority=new CaptureAuthority(scope,1);var budget=new FrameBudget(1024,0);
+        using(var source=new AuthorizedSource(authority,"A",1,1,budget,16,true,3)){
+            using var original=source.Capture(1,1,(d,dst)=>{dst.Fill(42);return true;})??throw new InvalidOperationException("Reader fixture");
+            using var one=original.RetainUseful(1,10)??throw new InvalidOperationException("First reader");
+            using var two=original.RetainUseful(1,10)??throw new InvalidOperationException("Second reader");
+            check(one.Identity==two.Identity && original.Identity==one.Identity,"Retained readers preserve immutable observation identity");
+            using var newer=source.Capture(2,2,(d,dst)=>{dst.Fill(42);return true;})??throw new InvalidOperationException("New observation fixture");
+            check(newer.Identity.Semantic==one.Identity.Semantic && newer.Identity.Frame!=one.Identity.Frame &&
+                one.AcceptSemanticResult(2,10,default) && !one.AcceptResult(2,10,default) &&
+                !two.AcceptResult(2,10,default),"Identical pixels preserve recognition only, not strict publication");
+            byte[] denied=new byte[8];Array.Fill(denied,(byte)255);
+            check(!two.CopyUseful(0,denied,2,10,default) && Array.TrueForAll(denied,x=>x==0),"Stale reader region rejected and zeroed");
+            var replacementScope=new MonitorScope(2,MonitorMode.Single,["A"],["A"],"A");
+            authority.Replace(replacementScope,2);
+            using var replacement=new AuthorizedSource(authority,"A",2,2,budget,16,true,3);
+            using var fresh=replacement.Capture(1,3,(d,dst)=>{dst.Fill(42);return true;})??throw new InvalidOperationException("Replacement fixture");
+            check(fresh.Identity.Session!=one.Identity.Session && fresh.Identity.Topology!=one.Identity.Topology &&
+                !one.Authorized && !two.AcceptSemanticResult(3,10,default) && fresh.AcceptResult(3,10,default),"Topology replacement cannot reuse old identical observation");
+            long held=budget.Used.Cpu;source.Dispose();
+            check(budget.Used.Cpu<held && budget.Used.Cpu>0,"Retired source snapshot released while referenced frame storage remains charged");
+            original.Dispose();one.Dispose();two.Dispose();newer.Dispose();
+            check(budget.Used.Cpu==192,"Old source frame storage retires only after final retained reader");
+        }
+        check(budget.Used==(0L,0L),"Concurrent observation fixture logical ownership retired");
     }
     internal static void FairRecognitionReplay(Action<bool,string> check,Action<string> log){
         var scope=new MonitorScope(1,MonitorMode.Multiple,["A","B"],["A","B","C"],"A");
@@ -1643,6 +1675,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
     {
         MetadataReplayBenchmark(check,log);
         FairRecognitionReplay(check,log);
+        ObservationReaderReplay(check);
         var cache=new Desktop.DurationOcrCache();
         using(var crop=new Bitmap(64,32)){
             int calls=0;
