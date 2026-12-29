@@ -169,6 +169,12 @@ static bool Sample(bool connection,bool shortTimeout,bool slow,int replicate,int
     if(FAILED(client->put_AutoSetFocus(FALSE)))return false;
     DWORD connectionTimeout=0,transactionTimeout=0;
     if(FAILED(client->get_ConnectionTimeout(&connectionTimeout))||FAILED(client->get_TransactionTimeout(&transactionTimeout)))return false;
+    // The old run proved these values can leak between client instances.
+    if(connectionTimeout!=(shortTimeout?750u:2000u)||transactionTimeout!=(shortTimeout?750u:20000u)){
+        std::printf("UIA_DELAY_CONFIG_MISMATCH requested=%s actual_connection=%lu actual_transaction=%lu\n",
+            shortTimeout?"short":"default",(unsigned long)connectionTimeout,(unsigned long)transactionTimeout);
+        return false;
+    }
     ComPtr<IUIAutomationElement> element;
     if(!connection){
         // First establish an actual custom provider, not a fallback element.
@@ -178,11 +184,13 @@ static bool Sample(bool connection,bool shortTimeout,bool slow,int replicate,int
     auto enter=connection?&s->connectEnter:&s->nameEnter;
     auto exit=connection?&s->connectExit:&s->nameExit;
     LONG beforeEnter=Load(enter),beforeExit=Load(exit);
-    ULONGLONG start=GetTickCount64();
+    LARGE_INTEGER frequency{},start{},finish{};
+    QueryPerformanceFrequency(&frequency);QueryPerformanceCounter(&start);
     bool match=false;
     if(connection)hr=client->ElementFromHandle(hwnd,element.GetAddressOf());
     else match=Name(element.Get(),hr);
-    ULONGLONG duration=GetTickCount64()-start;
+    QueryPerformanceCounter(&finish);
+    double duration=1000.0*static_cast<double>(finish.QuadPart-start.QuadPart)/frequency.QuadPart;
     LONG entered=Load(enter)-beforeEnter,exited=Load(exit)-beforeExit;
     // Observe a possible late provider return. Never use this as action proof.
     if(slow)Sleep(1800);
@@ -191,10 +199,13 @@ static bool Sample(bool connection,bool shortTimeout,bool slow,int replicate,int
     HRESULT checkHr=E_FAIL;
     if(connection&&element)match=Name(element.Get(),checkHr);
     if(!connection)checkHr=hr;
-    std::printf("UIA_DELAY mode=%s timeout=%s replicate=%d delay_ms=%ld connection_ms=%lu transaction_ms=%lu elapsed_ms=%llu hr=0x%08lx matched_custom=%d provider_enter_at_return=%ld provider_exit_at_return=%ld provider_enter_after=%ld provider_exit_after=%ld check_hr=0x%08lx\n",
+    const char* classification=entered<=0?"provider-not-observed":
+        hr==static_cast<HRESULT>(0x80131505L)?"timeout":
+        FAILED(hr)?"other-error":match?"custom-success":"fallback-or-mismatch";
+    std::printf("UIA_DELAY mode=%s timeout=%s replicate=%d delay_ms=%ld connection_ms=%lu transaction_ms=%lu elapsed_ms=%.3f hr=0x%08lx matched_custom=%d provider_enter_at_return=%ld provider_exit_at_return=%ld provider_enter_after=%ld provider_exit_after=%ld check_hr=0x%08lx classification=%s\n",
         connection?"connection":"transaction",shortTimeout?"short":"default",replicate,(long)delay,
         (unsigned long)connectionTimeout,(unsigned long)transactionTimeout,(unsigned long long)duration,
-        (unsigned long)hr,(int)match,(long)entered,(long)exited,(long)lateEnter,(long)lateExit,(unsigned long)checkHr);
+        (unsigned long)hr,(int)match,(long)entered,(long)exited,(long)lateEnter,(long)lateExit,(unsigned long)checkHr,classification);
     // Responsive controls must reach our provider. For delayed cases, log
     // actual outcome, including fallback or missing entry; no guessed cutoff.
     bool valid=slow||(SUCCEEDED(hr)&&match&&entered>0&&exited>0);
