@@ -39,16 +39,6 @@ class Probe {
         id=="tiny.en" && lang=="en" ? factory : throw new Exception("Unexpected model");
 """ + extract("static readonly Lazy<OfflineRecognizer> accurate=", "static float Meter(")
     + r"""
-    static async Task<string> Contrast(float[] samples,string prompt,int context) {
-        var builder=factory.CreateBuilder().WithLanguage("en").WithThreads(8)
-            .WithNoContext().WithAudioContextSize(context).WithTemperature(0).WithTemperatureInc(0)
-            .WithProbabilities().WithSingleSegment().WithMaxTokensPerSegment(24);
-        if(prompt.Length>0)builder.WithPrompt(prompt);
-        await using var processor=builder.Build();
-        var words=new List<string>();
-        await foreach(var s in processor.ProcessAsync(samples,default(CancellationToken)))words.Add(s.Text.Trim());
-        return string.Join(" ",words);
-    }
     static async Task Main() {
         foreach(var word in new[]{"mute","unmute"}) {
             var other=word=="mute"?"unmute":"mute";
@@ -84,12 +74,16 @@ class Probe {
                Regex.IsMatch(output,@"^close (this|it)[.,!]*$",RegexOptions.IgnoreCase))
                 throw new Exception("Clothes substitution accepted");
             if(!AudioControlAgreement.IsCandidate(output))continue;
-            foreach(var prompt in new[]{"","mute, unmute, newt, a newt, nude, the mute, do not mute, do not unmute.",
-                "The microphone is on. Voice commands include mute and unmute.",
-                "newt, a newt, mute, unmute, stop, cancel, play, pause.",
-                "Mute. Unmute. Newt. A newt. Do not mute. Do not unmute."}) {
-                string result=await Contrast(data,prompt,1500);
-                Console.WriteLine($"TRIAL {id} {prompt.Length} {result}");
+            foreach(var speed in new[]{0.90,0.95,1.05,1.10}) {
+                var audio=new float[(int)((data.Length-1)/speed)];
+                for(int n=0;n<audio.Length;n++) {
+                    double pos=n*speed;
+                    int j=(int)pos;
+                    audio[n]=data[j]+(data[j+1]-data[j])*(float)(pos-j);
+                }
+                var check=FinalSpeech(audio,default);
+                var words=await ReadWhisper(factory,audio,"en",1500,default,true);
+                Console.WriteLine($"VOTE {id} {speed} | {check} | {words}");
             }
             var key=output.Trim().TrimEnd('.',',','!').ToLowerInvariant();
             Console.WriteLine($"CONTROL {id} {key}");
