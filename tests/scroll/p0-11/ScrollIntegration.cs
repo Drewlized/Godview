@@ -1177,10 +1177,10 @@ setInterval(report,40);report();
                 bool searchMovementCancelled=false;
                 double searchCancelMs=-1;
                 try{
-                    var interrupted=Search(6,searchMovementStop.Token);
-                    searchMovementCancelled=interrupted.Outcome=="Cancelled"&&interrupted.Authorized==1&&interrupted.Attempted==1&&interrupted.Actions==0&&interrupted.PossibleEffect;
+                    var interruptedSearchReceipt=Search(6,searchMovementStop.Token);
+                    searchMovementCancelled=interruptedSearchReceipt.Outcome=="Cancelled"&&interruptedSearchReceipt.Authorized==1&&interruptedSearchReceipt.Attempted==1&&interruptedSearchReceipt.Actions==0&&interruptedSearchReceipt.PossibleEffect;
                     searchCancelMs=Stopwatch.GetElapsedTime(Interlocked.Read(ref cancellationAt)).TotalMilliseconds;
-                    Console.WriteLine($"SEARCH_LEDGER cancelled authorized={interrupted.Authorized} attempted={interrupted.Attempted} observed={interrupted.Observed} completed={interrupted.Actions} possible_effect={interrupted.PossibleEffect}");
+                    Console.WriteLine($"SEARCH_LEDGER cancelled authorized={interruptedSearchReceipt.Authorized} attempted={interruptedSearchReceipt.Attempted} observed={interruptedSearchReceipt.Observed} completed={interruptedSearchReceipt.Actions} possible_effect={interruptedSearchReceipt.PossibleEffect}");
                 }finally{Interlocked.Exchange(ref stopOnMove,null);}
                 Thread.Sleep(1000);
                 var searchStopped=latest!;
