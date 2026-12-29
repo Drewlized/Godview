@@ -1,6 +1,6 @@
 # P0-18 production-path quality harness
 
-P0-18 separates component tests, executable simulated integration tests, executable production-path definitions, and production-path-verified scenarios. Current coverage: **55 specification-only manifest scenarios**, **38 component self-tests**, **4 simulated multi-app workflows**, and **4 executable production-path definitions**. The four production-path definitions remain **environment blocked / not executed** until the coordinator authorizes a dedicated isolated Windows runner with an unlocked desktop, packaged runtime, and verified model usability. A skipped production job is never a production pass.
+P0-18 separates component tests, executable simulated integration tests, executable production-path definitions, and production-path-verified scenarios. Current coverage: **55 specification-only manifest scenarios with explicit adapter blockers**, **38 component self-tests**, **4 simulated multi-app workflows**, and **4 fully specified executable production-path definitions**. The four production-path definitions remain **environment blocked / not executed** until the coordinator authorizes a dedicated isolated Windows runner with an unlocked desktop, packaged runtime, and verified model usability. A skipped production job is never a production pass.
 
 ## Component and simulated integration tests
 

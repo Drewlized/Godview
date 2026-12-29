@@ -107,7 +107,7 @@ def main():
             try:
                 baseline=read_answer();submit_at=time.time();submit_request(s["request"],app_controls)
                 if s is selected[0]:run["app_startup_to_ui_ready_ms"]=max(0,(app_ready_at-proc_started_at)*1000)
-                deadline=submit_at+(35 if s["expected_action"]=="abstain" else 100)
+                deadline=submit_at+float(s.get("timeout_seconds",35 if s["expected_action"]=="abstain" else 100))
                 while time.time()<deadline:
                     page.wait_for_timeout(200);events=fixture.events()
                     if any(e.get("kind")=="pointerdown" for e in events):page.wait_for_timeout(500);break

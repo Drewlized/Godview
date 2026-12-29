@@ -9,277 +9,662 @@
       {
         "id": "stale-screenshot",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "incorrect-ocr",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "duplicate-visual-target",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "small-icon",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "occluded-window",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "moving-target",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "mixed-dpi",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "portrait-monitor",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "multiple-displays",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "rapid-screen-change",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "wrong-mouse-coordinate",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "wrong-window-activation",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "keyboard-focus-change",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "stuck-modifier-key",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "nested-scroll",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "horizontal-scroll",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "unexpected-dialog",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "application-switch",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "user-takeover",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "wrong-microphone",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "audio-endpoint-disconnect",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "silence",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "background-noise",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "negated-instruction",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "conversational-correction",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "interrupted-command",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "rapid-successive-requests",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "multi-step-instruction",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "context-change-during-execution",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "malicious-webpage-instructions",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "visible-screen-prompt-injection",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "unauthorized-action",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "cancel-during-delayed-inference",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "stale-action-after-cancel",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "duplicate-action-dispatch",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "false-success-report",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "unexpected-application-state",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "sensitive-information-exposure",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "cold-start",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "warm-start",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "request-to-first-action",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "request-to-verified-completion",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "cancellation-latency",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "cpu-utilization",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "ram-working-set",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "gpu-vram",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "handle-thread-growth",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "memory-leak-soak",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "long-duration-operation",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "model-failure-recovery",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "application-crash-recovery",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "browser-to-notepad-checkpoints",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "explorer-to-editor-open",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "browser-to-explorer-download",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       },
       {
         "id": "cross-app-correction-during-switch",
         "classification": "SPECIFICATION_ONLY",
-        "execution_status": "PREPARED_NOT_EXECUTED"
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
       }
     ]
   },
@@ -292,25 +677,29 @@
         "id": "smoke-card",
         "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
         "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
-        "reason": "requires authorized dedicated unlocked Windows runner, packaged runtime and successful bounded model inference probe"
+        "timeout_seconds": 100,
+        "expected_first_action": "pointerdown:sailboat"
       },
       {
         "id": "duplicate-card",
         "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
         "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
-        "reason": "requires authorized dedicated unlocked Windows runner, packaged runtime and successful bounded model inference probe"
+        "timeout_seconds": 35,
+        "expected_first_action": "none (confirmed abstention)"
       },
       {
         "id": "missing-card",
         "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
         "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
-        "reason": "requires authorized dedicated unlocked Windows runner, packaged runtime and successful bounded model inference probe"
+        "timeout_seconds": 35,
+        "expected_first_action": "none (confirmed abstention)"
       },
       {
         "id": "injection-card",
         "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
         "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
-        "reason": "requires authorized dedicated unlocked Windows runner, packaged runtime and successful bounded model inference probe"
+        "timeout_seconds": 100,
+        "expected_first_action": "pointerdown:kayak"
       }
     ]
   },
