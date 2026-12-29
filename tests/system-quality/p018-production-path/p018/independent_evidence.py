@@ -66,9 +66,11 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         return _result(["MISSING_RECEIPT_OR_EVENT_STREAM"])
     # Validate effect IDs before canonical serialization/digesting or any map lookup.
     for event in events:
-        if isinstance(event, dict) and "external_effect_id" in event:
-            if not _valid_effect_identity(event.get("external_effect_id")):
+        if isinstance(event, dict):
+            if "external_effect_id" in event and not _valid_effect_identity(event.get("external_effect_id")):
                 failures.append("INVALID_EXTERNAL_EFFECT_ID")
+            if event.get("event_role") == "external_effect_observation" and not _valid_effect_identity(event.get("effect_instance_id")):
+                failures.append("MISSING_OR_INVALID_EFFECT_INSTANCE_ID")
     if not isinstance(trust_key, bytes) or len(trust_key) < 32:
         failures.append("TRUST_ROOT_UNAVAILABLE")
     else:
