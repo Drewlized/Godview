@@ -37,6 +37,19 @@ internal static class PreferencesPersistenceAcceptance
             Check(missing.Selected == "Windows System" && missing.SavedIdentity == "Removed-Voice" && missing.Unavailable,
                 "unavailable voice shows fallback without destroying saved identity");
 
+            Check(Popup.ShouldWritePreferences(false, false), "valid settings remain writable without recovery interaction");
+            Check(!Popup.ShouldWritePreferences(true, false), "malformed settings are not overwritten before explicit user change");
+            Check(Popup.ShouldWritePreferences(true, true), "explicit user change authorizes malformed settings recovery");
+
+            var corruptPath = Path.Combine(root, "malformed-preferences.json");
+            const string corruptBytes = "{ interrupted malformed settings";
+            File.WriteAllText(corruptPath, corruptBytes, new UTF8Encoding(false));
+            var backupPath = Popup.PreserveCorruptPreferences(corruptPath);
+            Check(File.ReadAllText(corruptPath) == corruptBytes, "corrupt settings remain untouched during recovery backup");
+            Check(File.ReadAllText(backupPath) == corruptBytes, "recovery backup preserves exact corrupt settings bytes");
+            Check(backupPath.StartsWith(corruptPath + ".corrupt-", StringComparison.Ordinal) && backupPath.EndsWith(".bak", StringComparison.Ordinal),
+                "corrupt settings backup uses a unique adjacent recovery name");
+
             var path = Path.Combine(root, "preferences.json");
             const string oldJson = "{\"Speaker\":\"Old-Voice\",\"Version\":3}";
             const string newJson = "{\"Speaker\":\"Voice-A\",\"Version\":4}";
@@ -100,7 +113,7 @@ internal static class PreferencesPersistenceAcceptance
             }
             samples.Sort();
             Console.WriteLine($"PERSISTENCE_LATENCY n={samples.Count} median_ms={samples[samples.Count / 2]:F3} p95_ms={samples[(int)Math.Ceiling(samples.Count * .95) - 1]:F3} max_ms={samples[^1]:F3} concurrent_32_total_ms={watch.Elapsed.TotalMilliseconds:F3}");
-            Console.WriteLine($"SUMMARY {_passed}/15 preference persistence checks passed");
+            Console.WriteLine($"SUMMARY {_passed}/21 preference persistence checks passed");
             return 0;
         }
         finally
