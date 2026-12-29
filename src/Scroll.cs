@@ -37,42 +37,79 @@ public static partial class Desktop
     sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,int Page,bool Up,double Position,double ViewSize,long When);
     static ScrollStep? lastScroll;
 
-    static AutomationElement? ScrollOwner(Point point,nint h){
+    static AutomationElement? ScrollOwner(Point point,nint h,CancellationToken token){
+        token.ThrowIfCancellationRequested();
         if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
         var node=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
         for(int depth=0;node!=null && depth<32;depth++,node=TreeWalker.ControlViewWalker.GetParent(node)){
+            token.ThrowIfCancellationRequested();
             if(!node.Current.IsOffscreen && node.Current.IsEnabled && node.Current.BoundingRectangle.Contains(point.X,point.Y)
                 && node.TryGetCurrentPattern(ScrollPattern.Pattern,out var pattern) && ((ScrollPattern)pattern).Current.VerticallyScrollable)return node;
             if(node.Current.NativeWindowHandle==h.ToInt64())break;
         }
         return null;
     }
-    static bool OwnsScroll(AutomationElement node,Point point,nint h)=>
-        ScrollOwner(point,h) is {} current && Automation.Compare(node,current);
+    static bool OwnsScroll(AutomationElement node,Point point,nint h,CancellationToken token)=>
+        ScrollOwner(point,h,token) is {} current && Automation.Compare(node,current);
 
-    // A fixed detail column or gutter can cover the window centre. In that
-    // case choose only one visible, hit-tested viewport; never a random pane.
+    // An ancestor and its nested child are one branch; two independent branches
+    // are ambiguous without a pointing request. Use actual UIA ancestry, not
+    // rectangle containment (overlapping sibling panels need not be nested).
+    static bool ScrollAncestor(AutomationElement ancestor,AutomationElement element,CancellationToken token){
+        AutomationElement? node=element;
+        for(int depth=0;node!=null && depth<32;depth++){
+            token.ThrowIfCancellationRequested();
+            if(Automation.Compare(ancestor,node))return true;
+            node=TreeWalker.RawViewWalker.GetParent(node);
+        }
+        return false;
+    }
+
     static (AutomationElement Owner,Point Point) VisibleScroll(nint h,Rectangle bounds,CancellationToken token){
         var center=new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);
         if(GetAncestor(WindowFromPoint(center),2)!=h)throw Error("The window is covered.");
-        if(ScrollOwner(center,h) is {} owner)return(owner,center);
-        var root=Browser(h)?WebPage(h):AutomationElement.FromHandle(h);
+        var centerOwner=ScrollOwner(center,h,token);
+        bool browser=Browser(h);
+        // Keep the existing native center route. In a browser a center hit is
+        // insufficient: UIA can return one of two independent panes at a gutter.
+        if(!browser && centerOwner!=null)return(centerOwner,center);
+        var root=browser?WebPage(h):AutomationElement.FromHandle(h);
         var filter=new AndCondition(new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
             new PropertyCondition(AutomationElement.IsEnabledProperty,true));
-        var options=root.FindAll(TreeScope.Subtree,filter);
+        // Fresh, element-only cache for candidate discovery, never retained
+        // across scans or used as proof of final dispatch/settlement.
+        var cache=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.Full};
+        cache.Add(AutomationElement.BoundingRectangleProperty);
+        cache.Add(ScrollPattern.VerticallyScrollableProperty);
+        AutomationElementCollection options;
+        using(cache.Activate())options=root.FindAll(TreeScope.Subtree,filter);
+        token.ThrowIfCancellationRequested();
         if(options.Count>40)throw Error("Several areas can scroll. Choose the panel first.");
+        AutomationElement? deepest=centerOwner;
         (AutomationElement Owner,Point Point)? choice=null;
         foreach(AutomationElement node in options){
             token.ThrowIfCancellationRequested();
-            if(!node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw) || !((ScrollPattern)raw).Current.VerticallyScrollable)continue;
-            var box=System.Windows.Rect.Intersect(node.Current.BoundingRectangle,new(bounds.Left,bounds.Top,bounds.Width,bounds.Height));
+            var vertical=node.GetCachedPropertyValue(ScrollPattern.VerticallyScrollableProperty,true);
+            if(vertical is bool canScroll){
+                if(!canScroll)continue;
+            }else if(!node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw) || !((ScrollPattern)raw).Current.VerticallyScrollable)continue;
+            var box=System.Windows.Rect.Intersect(node.Cached.BoundingRectangle,new(bounds.Left,bounds.Top,bounds.Width,bounds.Height));
             if(box.IsEmpty || box.Width<48 || box.Height<48)continue;
+            if(browser){
+                if(deepest==null || ScrollAncestor(deepest,node,token))deepest=node;
+                else if(!ScrollAncestor(node,deepest,token))throw Error("I see two scrollable areas. Which panel do you mean?");
+                if(centerOwner!=null)continue;
+            }
             var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
-            if(!OwnsScroll(node,p,h))continue;
-            if(choice!=null)throw Error("I see two scrollable areas. Which panel do you mean?");
+            if(!OwnsScroll(node,p,h,token))continue;
+            if(choice!=null){
+                if(!browser)throw Error("I see two scrollable areas. Which panel do you mean?");
+                if(!ScrollAncestor(choice.Value.Owner,node,token))continue;
+            }
             choice=(node,p);
         }
+        if(centerOwner!=null)return(centerOwner,center);
         return choice??throw Error("No visible scrollable area in this window.");
     }
     static int ScrollPage(nint h,AutomationElement owner){
@@ -85,7 +122,7 @@ public static partial class Desktop
 
     static void RequireScrollTarget(nint h,Point point,AutomationElement owner,int page,Rectangle bounds,CancellationToken token){
         token.ThrowIfCancellationRequested();RequireFocus(h);
-        if(bounds!=Bounds(h) || !OwnsScroll(owner,point,h) || page!=ScrollPage(h,owner))
+        if(bounds!=Bounds(h) || !OwnsScroll(owner,point,h,token) || page!=ScrollPage(h,owner))
             throw Error("The scroll target or page changed. I couldn't verify the scroll.");
         token.ThrowIfCancellationRequested();
     }
@@ -122,7 +159,7 @@ public static partial class Desktop
             GuardLinkInput(idle,bounds,true,dispatched);
         }
         Guard(false);
-        var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,value.Contains(" small"),value.Contains(" smooth"),page,bounds);
+        var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,value.Contains(" small"),value.Contains(" smooth"),page,bounds,true);
         Guard(true);
         RequireScrollTarget(h,p,owner,page,bounds,token);
         if(scroll.Current.VerticalScrollPercent!=settled.Position || scroll.Current.VerticalViewSize!=settled.ViewSize)
@@ -135,11 +172,11 @@ public static partial class Desktop
     static void IndependentScroll(nint h,Point point,bool up,CancellationToken token,Action<bool>? checkInput=null){
         Interlocked.Exchange(ref lastScroll,null);
         token.ThrowIfCancellationRequested();RequireFocus(h);
-        var owner=ScrollOwner(point,h)??throw Error("This area doesn't expose independent scrolling. I left your mouse in place.");
+        var owner=ScrollOwner(point,h,token)??throw Error("This area doesn't expose independent scrolling. I left your mouse in place.");
         var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
         ApplyScroll(h,point,owner,scroll,up,token,checkInput,false,false,ScrollPage(h,owner),Bounds(h));
     }
-    static (double Position,double ViewSize) ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth,int page,Rectangle bounds){
+    static (double Position,double ViewSize) ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth,int page,Rectangle bounds,bool unpointed=false){
         double start=scroll.Current.VerticalScrollPercent;
         if(up?start==0:start==100)throw Error(up?"Already at the top.":"Already at the bottom.");
         if(!double.IsFinite(start) || start<0 || start>100)throw Error("The scroll position is unavailable.");
@@ -161,6 +198,11 @@ public static partial class Desktop
             name.ToString()=="Chrome_RenderWidgetHostHWND" &&
             (role==ControlType.Document || role==ControlType.Group || role==ControlType.Pane || role==ControlType.Custom);
         check?.Invoke(false);
+        if(unpointed && browser){
+            var selected=VisibleScroll(h,bounds,token);
+            if(selected.Point!=point || !Automation.Compare(selected.Owner,owner))
+                throw Error("The scroll target changed. I stopped scrolling.");
+        }
         RequireScrollTarget(h,point,owner,page,bounds,token);
         if(scroll.Current.VerticalScrollPercent!=start || scroll.Current.VerticalViewSize!=size ||
             WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");

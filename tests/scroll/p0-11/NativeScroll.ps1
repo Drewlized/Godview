@@ -16,10 +16,28 @@ function Build-Fixture([string]$variant) {
     Get-ChildItem -LiteralPath (Join-Path $root 'src') -File | Copy-Item -Destination $src
     Copy-Item "$PSScriptRoot/ScrollIntegration.cs" $src
     if ($variant -eq 'baseline') {
-        $original=git -C $root show '6498f4f1d071afa1c3a45024f630e83f8c9965ed:src/Scroll.cs'
+        $original=git -C $root show '94fcdf2a900d9e12afd338ed826885c670f22bd2:src/Scroll.cs'
         if ($LASTEXITCODE) {throw 'Cannot fetch verified comparison source'}
         $original | Set-Content -LiteralPath (Join-Path $src 'Scroll.cs') -Encoding utf8NoBOM
     }
+    # Inject equal, assertion-preserving timing marks into both source copies.
+    # Each mark measures the interval since the previous mark, not wall time
+    # since the test began. No timing probes are included in production builds.
+    $scrollPath=Join-Path $src 'Scroll.cs'
+    $code=Get-Content -Raw -LiteralPath $scrollPath
+    $marks=@(
+        @('var idle=Measure();','var idle=Measure(); ScrollIntegration.Mark("focus");'),
+        @('Guard(false);','ScrollIntegration.Mark("target"); Guard(false);'),
+        @('if(wheel){','ScrollIntegration.Mark("pre_dispatch"); if(wheel){'),
+        @('double last=start;int stable=0;','ScrollIntegration.Mark("dispatch"); double last=start;int stable=0;'),
+        @('if(confirmed==after)return (confirmed,size);','if(confirmed==after){ScrollIntegration.Mark("settle");return (confirmed,size);}'),
+        @('return up?"Scrolled up.":"Scrolled down.";','ScrollIntegration.Mark("final"); return up?"Scrolled up.":"Scrolled down.";')
+    )
+    foreach($pair in $marks){
+        if(([regex]::Matches($code,[regex]::Escape($pair[0]))).Count -ne 1){throw "Stage timing seam changed: $($pair[0])"}
+        $code=$code.Replace($pair[0],$pair[1])
+    }
+    Set-Content -LiteralPath $scrollPath -Value $code -Encoding utf8NoBOM
     $app=Join-Path $work "$variant-app"
     dotnet publish (Join-Path $src 'DrewOrbit.csproj') -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.ScrollIntegration -p:OutputType=Exe -o $app | Out-Host
     if ($LASTEXITCODE) { throw "$variant native scroll harness build failed" }

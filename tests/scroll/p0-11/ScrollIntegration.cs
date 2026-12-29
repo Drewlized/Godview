@@ -22,6 +22,26 @@ internal static class ScrollIntegration
     static volatile bool navigate;
     static volatile string desiredLayout="page";
     static int received;
+    // Instrumentation is injected into BOTH throwaway source copies by the
+    // PowerShell harness. No telemetry or timing code is compiled into Release.
+    static long stageAt;
+    static bool timing;
+    static readonly System.Collections.Generic.Dictionary<string,System.Collections.Generic.List<double>> stageSamples=new();
+    internal static void Mark(string name){
+        if(!timing)return;
+        long now=Stopwatch.GetTimestamp();
+        if(!stageSamples.TryGetValue(name,out var samples))stageSamples[name]=samples=new();
+        samples.Add(Stopwatch.GetElapsedTime(stageAt,now).TotalMilliseconds);
+        stageAt=now;
+    }
+    static void PrintStages(string variant){
+        foreach(var pair in stageSamples){
+            var a=pair.Value.OrderBy(x=>x).ToArray();
+            Require(a.Length==21,"Missing stage samples: "+pair.Key);
+            var warm=pair.Value.Skip(1).OrderBy(x=>x).ToArray();
+            Console.WriteLine($"STAGE variant={variant} name={pair.Key} cold_ms={pair.Value[0]:F3} warm_median_ms={(warm[9]+warm[10])/2:F3} warm_p95_ms={warm[18]:F3} n={warm.Length}");
+        }
+    }
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);
     [DllImport("user32.dll",SetLastError=true)]
     static extern bool SetWindowPos(nint h,nint after,int x,int y,int w,int height,uint flags);
@@ -111,6 +131,7 @@ setInterval(report,40);report();
                 string parsed=Desktop.ScrollRequest(phrase)??throw new Exception("Parser rejected: "+phrase);
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(15000);
                 var clock=Stopwatch.StartNew();
+                stageAt=Stopwatch.GetTimestamp();
                 string result=Desktop.NavigateScroll(h,parsed,timeout.Token,before);
                 Console.WriteLine($"SCROLL phrase={phrase} parsed={parsed} reply={result} ms={clock.ElapsedMilliseconds}");
                 return result;
@@ -118,6 +139,7 @@ setInterval(report,40);report();
             Require(GetCursorPos(out var pointer),"Cannot sample physical pointer");
             // Warm the same production path before the timed block. Twenty alternating
             // moves keep the page away from its boundaries and exercise immediate turns.
+            timing=true;
             Require(Run("scroll down")=="Scrolled down.","Benchmark warmup failed");
             Await(s=>s.Y>0,"Benchmark warmup offset unavailable");
             var times=new double[20];
@@ -134,6 +156,8 @@ setInterval(report,40);report();
                 times[i]=clock.Elapsed.TotalMilliseconds;
                 self.Refresh();peakWorking=Math.Max(peakWorking,self.WorkingSet64);
             }
+            timing=false;
+            PrintStages(args[3]);
             self.Refresh();Array.Sort(times);
             Console.WriteLine($"BENCH variant={args[3]} n={times.Length} median_ms={(times[9]+times[10])/2:F1} p95_ms={times[18]:F1} min_ms={times[0]:F1} max_ms={times[19]:F1} cpu_ms={TimeSpan.FromTicks(self.TotalProcessorTime.Ticks-cpuStart).TotalMilliseconds:F1} private_delta_bytes={self.PrivateMemorySize64-memoryStart} sampled_peak_working_bytes={peakWorking}");
             Require(GetCursorPos(out var benchEnd)&&benchEnd==pointer,"Benchmark physical cursor moved");
@@ -160,13 +184,7 @@ setInterval(report,40);report();
                 bool staleAccepted=false;
                 try{staleAccepted=Run("keep scrolling")=="Scrolled up.";}
                 catch(InvalidOperationException e){Require(e.Message.Contains("context changed"),"Unexpected repeat refusal: "+e.Message);}
-                if(baseline){
-                    Require(staleAccepted,"Expected baseline stale continuation was not reproduced");
-                    Await(t=>t.Y<up.Y,"Baseline stale repeat did not move");
-                    Console.WriteLine("REPRODUCED baseline pre-cancelled request retained stale continuation");
-                    return 0;
-                }
-                Require(!staleAccepted,"Pre-cancelled request retained stale continuation");
+                 Require(!staleAccepted,"Pre-cancelled request retained stale continuation");
                 Thread.Sleep(350);
                 Require(latest?.Y==up.Y,"Pre-cancelled request moved document");
                 Console.WriteLine("PASS pre-cancelled request invalidates continuation and leaves pixels unchanged");
@@ -210,6 +228,15 @@ setInterval(report,40);report();
                 rejected=e.Message.Contains("scrollable areas")||e.Message.Contains("scrollable area")||e.Message.Contains("panel");
             }
             Thread.Sleep(450);
+            Console.WriteLine($"SPLIT variant={args[3]} rejected={rejected} offsets={latest}");
+            if(baseline){
+                // Run 8 already demonstrated this defect; collect independent
+                // offsets without treating a safe refusal as a regression.
+                Console.WriteLine(rejected && latest is {Y:0,A:0,B:0}
+                    ?"BASELINE split safely refused on this repeat"
+                    :"REPRODUCED baseline ambiguous split accepted or moved");
+                return 0;
+            }
             Require(rejected&&latest is {Y:0,A:0,B:0},"Ambiguous split moved or reported success");
             Console.WriteLine("PASS ambiguous split leaves both panes unchanged");
             desiredLayout="nested";
