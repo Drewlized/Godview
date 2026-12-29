@@ -31,7 +31,7 @@ accounts. It reports each deterministic check and exits nonzero on failure.
   observation; this core does not itself inspect an application.
 - Ambiguous or expired contextual references are held rather than guessed; references are bounded by observation age.
 - Bounded event history and deterministic English/Spanish control-phrase seeds.
-- Local write-ahead journal: flush intent before dispatch, block duplicate keys across restart, hash readback evidence, and require reconciliation for unresolved intents.
+- Optional journal binding on the orchestrator: flush intent before dispatch, append verification before issuing an in-memory receipt, block duplicate keys across restart, hash readback evidence, and require reconciliation for unresolved intents.
 
 ## Deliberate limits
 
@@ -39,7 +39,7 @@ This is an isolated state and planning core, not an NLP model, UI executor,
 application capability registry, durable database, or live cancellation adapter.
 Phrase parsing is intentionally narrow and deterministic. Multilingual coverage
 must be expanded using tested language-specific fixtures. "Go back" is exposed as
-a directive only; no undo or reverse action is dispatched. Task state and receipts are in-memory; the separate journal persists action intent and evidence digests for recovery. No existing live pipeline is wired to this code.
+a directive only; no undo or reverse action is dispatched. Task state and orchestration receipts are in-memory; when supplied, the separate journal durably persists action intent and evidence digests for recovery. No existing live pipeline is wired to this code.
 
 ## Architecture research translated into design
 
