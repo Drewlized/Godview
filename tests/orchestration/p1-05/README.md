@@ -53,3 +53,20 @@ a directive only; no undo or reverse action is dispatched. Task state and orches
 - [OSWorld](https://arxiv.org/abs/2404.07972) is an execution-based benchmark. Godview acceptance must measure actual task outcomes and wrong-action rates, not merely orchestration state transitions.
 
 These references inform the design; no benchmark score or competitor performance is claimed for Godview.
+
+## Living follow-up backlog
+
+| Priority | Item | Why it remains open |
+|---|---|---|
+| P0 | Windows Release compile and execute all dedicated checks | This environment has no .NET SDK and the PR currently has no CI run. |
+| P0 | Coordinator-approved live-pipeline adapter | The isolated core is not wired into `Live.cs`, `Streaming.cs` or other reserved paths. |
+| P1 | Persist the complete task/plan snapshot | The journal persists action intents and evidence digests, not the full instruction history or DAG. |
+| P1 | Independent application readback contracts | The core accepts evidence supplied by an adapter; it cannot inspect the actual app itself. |
+| P1 | OS-level takeover detection and guaranteed input release | `YieldToUser` is ready for an adapter but is not connected to mouse/keyboard events. |
+| P1 | App capability registry and specialized executors | Action specs carry an application label; no per-app capability discovery or AppAgent exists here yet. |
+| P1 | Broader multilingual ellipsis, negation and correction fixtures | Current phrase seeds are deliberately narrow and do not replace a conversational language model. |
+| P1 | Signed receipts, journal integrity policy and compaction | The local journal uses a hash digest and write-through flush, not a signed/tamper-evident receipt format or retention policy. |
+| P2 | Deterministic replay for validated workflows | Repeatable workflows should bypass unnecessary model calls only after held-out validation. |
+| P2 | WindowsWorld/OSWorld-style end-to-end evaluation | Unit state-machine checks do not measure cross-app task success, latency or wrong-side-effect rates. |
+
+The coordinator must approve shared integration and any workflow-file changes. Do not merge or deploy this branch.
