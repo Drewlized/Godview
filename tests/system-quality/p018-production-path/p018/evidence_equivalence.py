@@ -108,7 +108,7 @@ def evaluate(base_revision: str, head_revision: str) -> dict[str, object]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--manifest", default=MANIFEST)
+    parser.add_argument("--manifest", default=str(Path(__file__).resolve().parents[1] / "integration-revision-manifest.json"))
     parser.add_argument("--base")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--report")
