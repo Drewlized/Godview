@@ -71,3 +71,6 @@ CI72 52509250792 Windows all steps and Whisper passed, raw recognizer step faile
 
 ## FIR and independent context checkpoint
 ca6d496/b4db02a isolated 129-tap Blackman FIR plus rational conversion, 1kHz/12kHz RMS and packet equivalence tests. Not polyphase; extra scratch, output capacity conservatively input-sized; frequency sweep, CPU, allocations, impulse and drift pending. All seven padding configurations scheduled, timeout 90min cost tradeoff, safety exits retained. CI72 recognition running raw failed; CI76 queued, holdout not yet frozen. PR mergeable true at 7bf6874 base 50d31b2; no history changes.
+
+## Native packet clock checkpoint
+9c742ff/ee7ac94 synthetic native device position/QPC100ns/flags validator, generation invalidation, nominal drift and -100ppm regression; premature capture stop now fails. Native GetBuffer integration, silent payload zeroing, rate-change invalidation and hardware tests pending. CI72 recognition still running, CI76 queued, no frozen corpus artifact. PR mergeable false at 0d907bc base 50d31b2; no history changes. FIR and context tests pending. Worker01/03 use monotonic frame/QPC mapping only after continuity validation.
