@@ -59,7 +59,7 @@ internal sealed class OrchestrationJournal : IDisposable
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
             if (latest.TryGetValue(idempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId ||
-                 prior.PlanVersion > planVersion))
+                 prior.PlanVersion >= planVersion))
                 return false;
             Append(taskId, planVersion, actionId, idempotencyKey, "intent", "");
             return true;
@@ -159,7 +159,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             if (latest.TryGetValue(entry.IdempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != entry.TaskId ||
-                 prior.ActionId != entry.ActionId || prior.PlanVersion > entry.PlanVersion))
+                 prior.ActionId != entry.ActionId || prior.PlanVersion >= entry.PlanVersion))
                 throw new InvalidDataException("The orchestration journal contains an unreconciled duplicate intent.");
         }
         else if (!latest.TryGetValue(entry.IdempotencyKey, out var prior) ||
