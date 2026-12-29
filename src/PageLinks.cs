@@ -264,7 +264,7 @@ public static partial class Desktop
         else element.accSelect(1,child);
         return true;
     }
-    internal static LinkOutcome UsePage(nint h,PageRequest request,Pointing? anchor,CancellationToken ct,Action? checkpoint=null,Action? dispatchGuard=null,PageChoice? replyTo=null)
+    internal static LinkOutcome UsePage(nint h,PageRequest request,Pointing? anchor,CancellationToken ct,Action? checkpoint=null,Action? dispatchGuard=null,PageChoice? replyTo=null,Action? activationGuard=null)
     {
         ct.ThrowIfCancellationRequested();
         BrowserFocus(h,ct);
@@ -405,6 +405,7 @@ public static partial class Desktop
                 if(live==null || !Automation.Compare(a,live.Node) || live.Url!=chosen.Url)
                     throw Error("The visible choices changed. I stopped.");
             }
+            activationGuard?.Invoke();
             Validate();
             if(!a.Current.HasKeyboardFocus)throw Error("The link lost focus.");
         }

@@ -152,15 +152,23 @@ public static partial class Desktop
             if(!Current(original.Frame) || Environment.TickCount64-original.Frame.At>(slowModel?40000:18000))
                 throw Error("The view changed before I could act.");
         }
+        void VerifyVisual(){
+            var fresh=ObserveCards(h,ct,original.Length);
+            if(printed>=0 && PrintedDuration(fresh,ct).GetAwaiter().GetResult()!=printed)
+                throw Error("The visible duration changed. I stopped.");
+            if(fresh.DurationMatch!=original.DurationMatch || fresh.DurationMatch==-2 ||
+               fresh.DurationMatch>=0 && fresh.DurationMatch!=index)throw Error("The visible lengths changed. I stopped.");
+            if(fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
+               !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes) ||
+               !SameCardImage(original,fresh,index))throw Error("The video choices changed. I stopped before clicking.");
+            // Recognition may take time. Recheck the original observation's
+            // lifetime and user activity without running another external guard.
+            ct.ThrowIfCancellationRequested();original.Idle.RequireUnchanged();
+            if(!Current(original.Frame) || Environment.TickCount64-original.Frame.At>(slowModel?40000:18000))
+                throw Error("The view changed before I could act.");
+        }
         Check();
-        var fresh=ObserveCards(h,ct,original.Length);
-        if(printed>=0 && PrintedDuration(fresh,ct).GetAwaiter().GetResult()!=printed)
-            throw Error("The visible duration changed. I stopped.");
-        if(fresh.DurationMatch!=original.DurationMatch || fresh.DurationMatch==-2 ||
-            fresh.DurationMatch>=0 && fresh.DurationMatch!=index)throw Error("The visible lengths changed. I stopped.");
-        if(fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
-           !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes) ||
-           !SameCardImage(original,fresh,index))throw Error("The video choices changed. I stopped before clicking.");
+        VerifyVisual();
         void Recheck(){
             Check();
             var doc=WebPage(h);
@@ -170,7 +178,7 @@ public static partial class Desktop
                original.Length>0 && DurationIndex(ordered,original.Length,ct)!=original.DurationMatch)
                 throw Error("The selected video changed.");
         }
-        return UsePage(h,new("open","video","",index+1,false),null,ct,Recheck,Recheck);
+        return UsePage(h,new("open","video","",index+1,false),null,ct,Recheck,Recheck,activationGuard:VerifyVisual);
     }
 }
 
