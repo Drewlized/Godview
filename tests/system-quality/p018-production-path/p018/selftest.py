@@ -573,6 +573,11 @@ class PreferencesPersistenceSourceContractTests(unittest.TestCase):
   self.assertIn("FileOptions.WriteThrough",self.source)
   self.assertIn("stream.Flush(true)",self.source)
   self.assertIn("File.Move(temporary,fullPath,true)",self.source)
+ def test_concurrent_preference_writes_are_serialized_and_failed_close_stays_visible(self):
+  self.assertIn("lock(PreferenceWriteGate)",self.source)
+  self.assertIn("if(loaded && !check && !fieldMode && !Save())return;",self.source)
+  self.assertLess(self.source.index("if(loaded && !check && !fieldMode && !Save())return;"),self.source.index("Options.Visibility=Visibility.Collapsed"))
+  self.assertIn("Could not save settings. Check local storage permissions and try again.",self.source)
 
 class VisualTargetingHarnessSourceContractTests(unittest.TestCase):
  @classmethod
