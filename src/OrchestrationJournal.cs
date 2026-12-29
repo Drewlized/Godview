@@ -9,7 +9,7 @@ using System.Text.Json;
 namespace DrewOrbit;
 
 internal sealed record OrchestrationJournalEntry(
-    int SchemaVersion, long Sequence, long IntentSequence, string TaskId, long PlanVersion,
+    int SchemaVersion, long Sequence, long IntentSequence, string AttemptId, string TaskId, long PlanVersion,
     string ActionId, string IdempotencyKey, string Phase, string EvidenceSha256,
     long UtcMilliseconds, string PreviousHash, string RecordHash);
 
@@ -191,15 +191,14 @@ internal sealed class OrchestrationJournal : IDisposable
         foreach (var prior in latest.Values.OrderBy(x => x.IntentSequence)
             .ThenBy(x => x.IdempotencyKey, StringComparer.Ordinal))
         {
-            long compactIntentSequence = nextSequence + 1;
-            var intent = CreateEntry(++nextSequence, compactIntentSequence, prior.TaskId,
+            var intent = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId, prior.TaskId,
                 prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, "intent", "",
                 prior.UtcMilliseconds, previousHash);
             compacted.Add(intent);
             previousHash = intent.RecordHash;
             if (prior.Phase != "intent")
             {
-                var terminal = CreateEntry(++nextSequence, compactIntentSequence, prior.TaskId,
+                var terminal = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId, prior.TaskId,
                     prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, prior.Phase,
                     prior.EvidenceSha256, prior.UtcMilliseconds, previousHash);
                 compacted.Add(terminal);
@@ -259,7 +258,8 @@ internal sealed class OrchestrationJournal : IDisposable
     void Append(string taskId, long planVersion, string actionId, string key, string phase, string digest)
     {
         long intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
-        var entry = CreateEntry(sequence + 1, intentSequence, taskId, planVersion,
+        string attemptId = phase == "intent" ? Guid.NewGuid().ToString("N") : latest[key].AttemptId;
+        var entry = CreateEntry(sequence + 1, intentSequence, attemptId, taskId, planVersion,
             actionId, key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
         try
@@ -271,7 +271,8 @@ internal sealed class OrchestrationJournal : IDisposable
                     throw new IOException("The orchestration journal reached its 16 MiB safety limit after compaction.");
                 // Compaction rewrites sequence/hash state; construct the append record again.
                 intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
-                entry = CreateEntry(sequence + 1, intentSequence, taskId, planVersion,
+                attemptId = phase == "intent" ? Guid.NewGuid().ToString("N") : latest[key].AttemptId;
+                entry = CreateEntry(sequence + 1, intentSequence, attemptId, taskId, planVersion,
                     actionId, key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
                 bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
             }
@@ -290,11 +291,11 @@ internal sealed class OrchestrationJournal : IDisposable
     }
 
     OrchestrationJournalEntry CreateEntry(long recordSequence, long intentSequence,
-        string taskId, long planVersion, string actionId, string key, string phase,
+        string attemptId, string taskId, long planVersion, string actionId, string key, string phase,
         string digest, long utcMilliseconds, string previousHash)
     {
         var entry = new OrchestrationJournalEntry(CurrentSchemaVersion, recordSequence,
-            intentSequence, taskId, planVersion, actionId, key, phase, digest,
+            intentSequence, attemptId, taskId, planVersion, actionId, key, phase, digest,
             utcMilliseconds, previousHash, "");
         return entry with { RecordHash = HashEntry(entry) };
     }
@@ -303,7 +304,8 @@ internal sealed class OrchestrationJournal : IDisposable
     {
         if (entry.SchemaVersion != CurrentSchemaVersion ||
             entry.Sequence != sequence + 1 || entry.IntentSequence < 1 ||
-            string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
+            string.IsNullOrWhiteSpace(entry.AttemptId) || entry.AttemptId.Length != 32 ||
+            !entry.AttemptId.All(Uri.IsHexDigit) || string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) || entry.ActionId.Length > 128 ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.IdempotencyKey.Length > 256 || entry.UtcMilliseconds < 1 ||
             entry.Phase is not ("intent" or "verified" or "not-executed") ||
@@ -319,13 +321,15 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             if (latest.TryGetValue(entry.IdempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != entry.TaskId ||
-                 prior.ActionId != entry.ActionId || prior.PlanVersion >= entry.PlanVersion))
+                 prior.ActionId != entry.ActionId || prior.PlanVersion >= entry.PlanVersion ||
+                 prior.AttemptId == entry.AttemptId))
                 throw new InvalidDataException("The orchestration journal contains an unreconciled duplicate intent.");
         }
         else if (!latest.TryGetValue(entry.IdempotencyKey, out var previous) ||
                  previous.Phase != "intent" || previous.TaskId != entry.TaskId ||
                  previous.ActionId != entry.ActionId || previous.PlanVersion != entry.PlanVersion ||
-                 previous.IntentSequence != entry.IntentSequence)
+                 previous.IntentSequence != entry.IntentSequence ||
+                 previous.AttemptId != entry.AttemptId)
             throw new InvalidDataException("The orchestration journal contains an unmatched verification or reconciliation.");
 
         latest[entry.IdempotencyKey] = entry;
