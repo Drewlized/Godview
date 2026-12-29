@@ -419,11 +419,12 @@ try
     Check((bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "write-ahead intent is recorded before side effect");
     Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "duplicate side effect is blocked before dispatch");
     Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
-    Call(journal, "TryBegin", "task-a", 1L, "save-b", "save-b-once");
+    Call(journal, "TryBegin", "task-bound", 1L, "save-b", "save-b-once");
 
     var journalTask = New("ConversationOrchestrator", "Journal-bound task", 128, journal, "task-bound");
     string journalTaskId = (string)Prop(journalTask, "TaskId")!;
-    Call(journalTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once")));
+    Call(journalTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once"),
+        Spec("save-b", "Excel", [], "save-b-once")));
     long journalVersion = (long)Prop(journalTask, "PlanVersion")!;
     object?[] journalStart = ["bound", journalVersion, null];
     Check((bool)Call(journalTask, "TryStart", journalStart), "orchestrator persists intent before allowing dispatch");
@@ -445,7 +446,7 @@ try
     Check((int)Prop(snapshot, "VerifiedCount")! == 2 &&
           Strings(Prop(snapshot, "NeedsReconciliation")!).SequenceEqual(["save-b-once"]),
           "restart distinguishes verified writes from unresolved in-flight intents");
-    Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "save-b", "save-b-once"),
+    Check(!(bool)Call(reopened, "TryBegin", "task-bound", 1L, "save-b", "save-b-once"),
           "unresolved intent is not blindly replayed after restart");
     Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "bound", "bound-once"),
           "verified action remains idempotent after restart");
@@ -461,7 +462,7 @@ try
     object?[] unresolvedStart = ["save-b", 2L, null];
     Check(!(bool)Call(recoveredTask, "TryStart", unresolvedStart),
           "unresolved write stays fenced pending independent reconciliation");
-    Check((bool)Call(reopened, "ReconcileNotExecuted", "task-a", "save-b", "save-b-once",
+    Check((bool)Call(reopened, "ReconcileNotExecuted", "task-bound", "save-b", "save-b-once",
         "fresh independent application inspection confirms the write did not occur"),
         "uncertain write can be cleared only by explicit independent not-executed evidence");
     // Simulate a process crash immediately after durable reconciliation.
@@ -469,18 +470,18 @@ try
     reopened = New("OrchestrationJournal", journalPath);
     Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "save-b", "save-b-once"),
         "reconciled write cannot be retried by its original or any older plan version after restart");
-    Check((bool)Call(reopened, "TryBegin", "task-a", 2L, "save-b", "save-b-once"),
+    Check((bool)Call(reopened, "TryBegin", "task-bound", 2L, "save-b", "save-b-once"),
         "same idempotency key may be retried only in a strictly newer plan after explicit reconciliation");
-    Call(reopened, "RecordVerified", "task-a", 2L, "save-b", "save-b-once", "fresh readback confirms retry outcome");
-    Check(!(bool)Call(reopened, "TryBegin", "task-a", 3L, "save-b", "save-b-once"),
+    Call(reopened, "RecordVerified", "task-bound", 2L, "save-b", "save-b-once", "fresh readback confirms retry outcome");
+    Check(!(bool)Call(reopened, "TryBegin", "task-bound", 3L, "save-b", "save-b-once"),
         "verified idempotency key remains permanently fenced across later plan versions");
     bool duplicateVerificationRejected = false;
-    try { Call(reopened, "RecordVerified", "task-a", 2L, "save-b", "save-b-once", "duplicate receipt"); }
+    try { Call(reopened, "RecordVerified", "task-bound", 2L, "save-b", "save-b-once", "duplicate receipt"); }
     catch (TargetInvocationException ex) { duplicateVerificationRejected = ex.InnerException is InvalidOperationException; }
     Check(duplicateVerificationRejected, "verification without a new matching write-ahead intent is rejected");
     Call(reopened, "Dispose");
     reopened = New("OrchestrationJournal", journalPath);
-    Check(!(bool)Call(reopened, "TryBegin", "task-a", 3L, "save-b", "save-b-once"),
+    Check(!(bool)Call(reopened, "TryBegin", "task-bound", 3L, "save-b", "save-b-once"),
         "verified idempotency key remains fenced after journal replay");
     Call(reopened, "Dispose");
 
@@ -549,12 +550,10 @@ try
         "cancelled or interrupted external write is never automatically retried after restart");
     Check((bool)Call(cancelledRecovery, "ReconcileNotExecuted", "task-cancelled", "cancelled-write",
         "cancelled-write-key", "independent application inspection confirms no message was sent"),
-        "cancelled write requires independent not-executed evidence before recovery");
+        "cancelled write can be reconciled without reviving its terminal task");
     Check(!(bool)Call(cancelledRecovery, "TryBegin", "task-cancelled", 2L, "cancelled-write", "cancelled-write-key") &&
           !(bool)Call(cancelledRecovery, "TryBegin", "task-cancelled", 2L, "new-action", "new-action-key"),
         "terminal cancellation remains a task-wide dispatch fence even after not-executed reconciliation");
-    Call(cancelledRecovery, "RecordVerified", "task-cancelled", 2L, "cancelled-write",
-        "cancelled-write-key", "independent readback confirms the message state");
     Call(cancelledRecovery, "Dispose");
 
     string concurrentReconcilePath = journalPath + ".concurrent-reconcile";
