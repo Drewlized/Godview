@@ -1,6 +1,6 @@
 # Godview development
 
-**Parallel sessions:** Read [the multi-agent coordination protocol](docs/AGENT-COORDINATION.md) and reserve a unique backlog ID before editing. This applies to every desktop and browser session, even when accounts are shared.
+**Parallel sessions:** Read [the multi-agent coordination protocol](docs/AGENT-COORDINATION.md) and reserve a unique backlog ID before editing. This applies to every desktop and browser session, even when accounts are shared. **No push access?** Follow the coordinator-managed read-only workflow in that document; request an assignment and deliver a patch or review report instead of pushing.
 
 **Standing goal for every agent** — Drew can speak naturally while working, watch Godview operate the intended app on the intended display, correct it mid-task, and trust its report of the result. Follow [the release rules](docs/GOAL.md) and [the work queue](docs/BACKLOG.md) on every assignment. These take precedence over examples in older project notes.
 
