@@ -83,7 +83,10 @@ internal sealed class OrchestrationJournal : IDisposable
             ThrowIfDisposed();
             Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128); Require(idempotencyKey, nameof(idempotencyKey), 256);
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
-            if (idempotencyKey.StartsWith("$task:", StringComparison.Ordinal)) return false;
+            if (idempotencyKey.StartsWith("$task:", StringComparison.Ordinal) ||
+                latest.TryGetValue("$task:" + taskId, out var terminalTask) &&
+                terminalTask.Phase.StartsWith("task-", StringComparison.Ordinal))
+                return false;
             if (latest.TryGetValue(idempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId ||
                  prior.PlanVersion >= planVersion))
@@ -296,12 +299,12 @@ internal sealed class OrchestrationJournal : IDisposable
         }
         catch
         {
-            if (stream == null && File.Exists(path))
-            {
-                stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite,
-                    FileShare.Read | FileShare.Delete, 4096, FileOptions.WriteThrough);
-                stream.Position = stream.Length;
-            }
+            // A failed replacement/reopen may leave the in-memory index uncertain.
+            // Require a fresh constructor/replay rather than continuing on stale state.
+            disposed = true;
+            stream?.Dispose();
+            stream = null;
+            lease.Dispose();
             throw;
         }
         finally
