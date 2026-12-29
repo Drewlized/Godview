@@ -761,8 +761,20 @@ internal sealed class ConversationOrchestrator
 
             var restoredStatus = Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
             long? lifecyclePlanVersion = journal?.LatestTaskLifecyclePlanVersion(TaskId);
-            if (journal != null && lifecyclePlanVersion != snapshot.PlanVersion) return false;
             string? lifecycleState = journal?.LatestTaskLifecycleState(TaskId);
+            bool hasCurrentNotExecutedAtSnapshotVersion = snapshot.Actions.Any(saved =>
+                saved.IsCurrent && notExecutedCheckpoints.TryGetValue(saved.Id, out var entry) &&
+                entry.PlanVersion == snapshot.PlanVersion);
+            bool lifecycleVersionAlreadyAdvanced = journal != null &&
+                snapshot.PlanVersion < long.MaxValue &&
+                lifecyclePlanVersion == snapshot.PlanVersion + 1 &&
+                hasCurrentNotExecutedAtSnapshotVersion;
+            if (journal != null && (lifecyclePlanVersion == null ||
+                lifecyclePlanVersion != snapshot.PlanVersion && !lifecycleVersionAlreadyAdvanced))
+                return false;
+
+            long restoredPlanVersion = lifecycleVersionAlreadyAdvanced
+                ? snapshot.PlanVersion + 1 : snapshot.PlanVersion;
             if (lifecycleState == "Completed" &&
                 (journal?.HasUnresolvedForTask(TaskId) == true ||
                  snapshot.Actions.Any(saved => saved.IsCurrent && !checkpoints.ContainsKey(saved.Id))))
@@ -774,7 +786,7 @@ internal sealed class ConversationOrchestrator
             var durableTerminal = journal?.TaskTerminalCheckpoint(TaskId);
             if (durableTerminal != null)
             {
-                if (durableTerminal.PlanVersion != snapshot.PlanVersion) return false;
+                if (durableTerminal.PlanVersion != restoredPlanVersion) return false;
                 var journalTerminalStatus = durableTerminal.Phase switch
                 {
                     "task-cancelled" => OrchestrationTaskStatus.Cancelled,
@@ -792,10 +804,10 @@ internal sealed class ConversationOrchestrator
                 restoredStatus = journalTerminalStatus;
             }
 
-            long restoredPlanVersion = snapshot.PlanVersion;
-            bool recoverPlanVersionAdvance = durableTerminal == null &&
+            bool recoverPlanVersionAdvance = !lifecycleVersionAlreadyAdvanced &&
+                durableTerminal == null &&
                 restoredStatus is not (OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed) &&
-                notExecutedCheckpoints.Values.Any(x => x.PlanVersion == snapshot.PlanVersion);
+                hasCurrentNotExecutedAtSnapshotVersion;
             if (recoverPlanVersionAdvance)
             {
                 if (snapshot.PlanVersion == long.MaxValue || journal == null || lifecycleState == null)
