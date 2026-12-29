@@ -10,14 +10,19 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $DisposableSession) { throw 'Use a disposable VM or dedicated interactive Windows test session only.' }
 if (-not (Test-Path -LiteralPath $Chrome -PathType Leaf)) { throw 'Chrome executable not found.' }
-if (-not [Environment]::UserInteractive) { throw 'An unlocked interactive Windows session is required.' }
-$session = (Get-Process -Id $PID).SessionId
-if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
-    throw 'Close Chrome and Godview in the disposable test session before starting. No processes were terminated.'
+function Assert-DisposableDesktop {
+    if (-not [Environment]::UserInteractive) { throw 'An unlocked interactive Windows session is required.' }
+    $session = (Get-Process -Id $PID).SessionId
+    if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
+        throw 'Chrome or Godview is present in this session. Use a separate disposable VM/session. No processes were terminated.'
+    }
+    if (!$AllowSingleDisplay -and [System.Windows.Forms.Screen]::AllScreens.Count -lt 2) {
+        throw 'Extend at least two active displays in the disposable session before running the physical matrix.'
+    }
 }
 Add-Type -AssemblyName System.Windows.Forms
+Assert-DisposableDesktop
 $count = [System.Windows.Forms.Screen]::AllScreens.Count
-if (!$AllowSingleDisplay -and $count -lt 2) { throw 'Extend at least two active displays before running the physical matrix.' }
 
 $root = Split-Path -Parent $PSScriptRoot
 $work = Join-Path $root ("artifacts/browser-target-" + [guid]::NewGuid().ToString('N').Substring(0,12))
@@ -32,7 +37,7 @@ function Build-Fixture([string]$variant) {
     if ($variant -eq 'baseline') {
         # Compare to the last verified revision with the same final visual guard.
         # Use original tracked contents for both production files.
-        $base = '34a79e55ef7f22675af3623b92bb7d593eff4c88'
+        $base = 'f8d8d3b48a51d190ef3bf6cc2273e2bce9577904'
         foreach ($file in 'PageLinks.cs','VisualCards.cs') {
             $original = git -C $root show "${base}:src/$file"
             if ($LASTEXITCODE -ne 0) { throw "Cannot read baseline $base; fetch branch history." }
@@ -55,6 +60,8 @@ function Build-Fixture([string]$variant) {
 }
 $candidate = Build-Fixture 'candidate'
 if ($Benchmark) { $baseline = Build-Fixture 'baseline' }
+# Compilation may take minutes. Fail before creating the temporary account if the session changed.
+Assert-DisposableDesktop
 
 $name = 'gv' + [guid]::NewGuid().ToString('N').Substring(0,12)
 $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) + 'Aa9!'
@@ -63,9 +70,14 @@ try {
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
     $displayArgs = @()
     if (!$AllowSingleDisplay) { $displayArgs = @('--require-multiple') }
-    $password | & $candidate $Chrome $name @displayArgs | Tee-Object -FilePath (Join-Path $work 'matrix.txt')
+    Assert-DisposableDesktop
+    $password | & $candidate $Chrome $name $account.SID.Value @displayArgs | Tee-Object -FilePath (Join-Path $work 'matrix.txt')
     if ($LASTEXITCODE) { throw 'Browser targeting matrix failed' }
     if ($Benchmark) {
+        Assert-DisposableDesktop
+        # Red/green evidence: reproduce the original accessible ambiguity with an observation-only probe.
+        $password | & $baseline $Chrome $name $account.SID.Value --probe-accessible-conflict @displayArgs | Tee-Object -FilePath (Join-Path $work 'accessible-baseline.txt')
+        if ($LASTEXITCODE) { throw 'Previous-revision accessible conflict reproduction failed' }
         # Stable synthetic page only, never use the older revision for a mutation
         # or outside this disposable account. Reverse order to limit drift.
         $block=0
@@ -73,7 +85,8 @@ try {
             $block++
             $exe = if ($variant -eq 'baseline') { $baseline } else { $candidate }
             Write-Host "BENCH BLOCK $block variant=$variant"
-            $password | & $exe $Chrome $name --benchmark 6 @displayArgs | Tee-Object -FilePath (Join-Path $work "$variant-$block.txt")
+            Assert-DisposableDesktop
+            $password | & $exe $Chrome $name $account.SID.Value --benchmark 10 @displayArgs | Tee-Object -FilePath (Join-Path $work "$variant-$block.txt")
             if ($LASTEXITCODE) { throw "$variant benchmark correctness failed" }
         }
         foreach ($variant in 'baseline','candidate') {
@@ -83,7 +96,7 @@ try {
                     [pscustomobject]@{ Observation=[double]$Matches[1]; Activation=[double]$Matches[2]; Total=[double]$Matches[3] }
                 }
             })
-            if ($samples.Count -ne ($count*12)) { throw "Missing $variant benchmark samples: $($samples.Count)" }
+            if ($samples.Count -ne ($count*20)) { throw "Missing $variant benchmark samples: $($samples.Count)" }
             foreach ($metric in 'Observation','Activation','Total') {
                 $ordered = @($samples | ForEach-Object { $_.$metric } | Sort-Object)
                 $mid = [int][math]::Floor($ordered.Count/2)
@@ -94,7 +107,7 @@ try {
             $guard = @(Get-Content $files.FullName | ForEach-Object {
                 if ($_ -match 'FINAL_VERIFY_MS=([\d.,]+)') { [double]::Parse($Matches[1].Replace(',','.'),[cultureinfo]::InvariantCulture) }
             } | Sort-Object)
-            if ($guard.Count -ne ($count*12)) { throw "Missing $variant final verification timings: $($guard.Count)" }
+            if ($guard.Count -ne ($count*20)) { throw "Missing $variant final verification timings: $($guard.Count)" }
             $mid = [int][math]::Floor($guard.Count/2)
             $median = if ($guard.Count % 2) { $guard[$mid] } else { ($guard[$mid-1]+$guard[$mid])/2 }
             $p95 = $guard[[int][math]::Ceiling($guard.Count*0.95)-1]

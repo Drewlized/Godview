@@ -1,16 +1,42 @@
-# P0-07 physical-display verification
-Run only in a dedicated, disposable **interactive Windows test session/VM**, not your everyday desktop. Use two or more active extended displays (not mirrored), ideally one to the left/above primary and a different scale factor on each. Windows 11 x64, .NET 10 SDK, PowerShell 7, Chrome and English Windows OCR language are required. Disconnect or close real accounts/windows; do not move the cursor or operate the test session while automation runs. No Godview installation or model assets are needed.
+# P0-07 isolated hardware verification
 
-From a fresh, separate checkout of the P0-07 branch, open an elevated PowerShell 7 **in that disposable session**. This elevation is for the test launcher only; Chrome is launched under a newly created password-randomized standard local user. The script refuses if a Chrome or Godview process is already present in that same session. It removes the temporary account in a finally block, launches unique Chrome profiles, and removes the exact temporary Windows user profile when unloaded (otherwise logs deferred cleanup). It never terminates a pre-existing Chrome process. Logs/build copies stay locally under artifacts/browser-target-*.
+**Do not use the everyday Windows session or close any active workers' Chrome windows.** The launcher intentionally refuses that session. Its temporary standard-user Chrome profile is not a separate desktop. Neither a new Chrome profile, Incognito, Windows virtual desktops, Run as different user nor a flag bypass is sufficient isolation.
 
-```powershell
+## Read-only preflight on the current PC
+
+From the existing P0-07 checkout (ordinary PowerShell 7, not elevated), update it without overwriting local changes and run:
+
+~~~powershell
+git status --short
+git pull --ff-only
+pwsh -NoProfile -File tests/BrowserTargeting-Preflight.ps1
+~~~
+
+If there are local changes, stop before pulling and use a separate checkout instead. The preflight only queries prerequisites, display geometry and current-session process counts. It does not start browsers, change display settings, create accounts, build, capture screenshots or send input. Exit 2 means blocked (a non-admin shell is intentionally also reported as unable to launch). It can run while workers are active. Share only PREFLIGHT lines, not personal process listings. Logical bounds may be DPI-virtualized; a passed preflight is not proof of isolation or an unlocked desktop.
+
+## Choose isolation
+
+- **Recommended during active work:** a dedicated Windows 11 x64 VM, with no host folder/drive, clipboard, camera or microphone passthrough, no personal accounts, and separate guest-only dependencies. A VM on this host can be used in its own window; allow sufficient resources and do not change host monitor arrangement or close host Chrome. Provision Git, PowerShell 7, .NET 10 SDK, Chrome, English Windows OCR language and the public source inside the guest. Restrict network access after provisioning if practical; the fixture itself uses loopback. Windows Sandbox is an alternative for disposable one-display smoke testing if already installed; it needs its own dependencies and may not expose multiple displays. Do not enable virtualization features or reboot the host during active work solely for this test.
+- **Physical hardware acceptance:** a separate Windows test machine with actual extended displays, or a scheduled exclusive disposable interactive test session on this PC once active workers no longer depend on its normal desktop. A different local login can interrupt the visible console session; do not switch/lock/log out a still-active worker desktop. A VM/RDP multi-display result is guest/virtual display evidence, not native host physical monitor coverage. If none is available, keep the hardware requirement blocked.
+
+Use an unlocked disposable interactive session. No Godview installation, real accounts, voice or model assets are needed. Run PowerShell 7 elevated **inside the isolated guest/test session only**. The launcher does not terminate existing Chrome or Godview. It rechecks the session after builds and between benchmark blocks. The compiled fixture also checks window PID and Chrome token SID, rejects other Chrome/Godview processes in its session before launching, at action boundaries and during dispatch guards, and cleans only its own fixture process/profile. These checks are additional defenses, not a substitute for isolation; they cannot guarantee other applications will never appear.
+
+~~~powershell
+Set-Location $HOME
 git clone --branch browser/p0-07-codex-targeting https://github.com/Drewlized/Godview.git Godview-p007-test
 cd Godview-p007-test
+pwsh -NoProfile -File tests/BrowserTargeting-Preflight.ps1
 pwsh -NoProfile -File tests/BrowserTargeting.ps1 -DisposableSession
-```
+~~~
 
-Optional: add `-Benchmark` for the stable-only paired Windows latency comparison (12 samples per variant per display, reverse block order); baseline is a detached test copy of the pre-final-visual-guard files, not a production installation. The normal matrix always runs the current candidate. The default command refuses fewer than two displays; only hosted CI uses -AllowSingleDisplay.
+The default command requires at least two extended displays. In a dedicated single-display VM or hosted CI only, add `-AllowSingleDisplay` to both commands for smoke coverage. Never use that flag to claim physical multi-monitor verification or to bypass a Chrome/Godview refusal.
 
-Record `Test head`, display count, display bounds/work areas, DPI, each case and SUMMARY from matrix.txt. Required results per display: six correct activations, zero wrong/unverified, all negative cases correctly abstain (16 on one screen; 17 with the additional cross-monitor case). The harness checks the entire fixture window is contained in the selected display work area at startup and after successful activation and moves only its own fixture window at the checkpoint, expecting zero clicks. The test uses local synthetic HTML and OCR, not a live site, and does not verify physical mouse independence during active use, real microphone, or model output. If Chrome fails to start, the fixture retries once before any action, with a new unique profile. No action is retried. If a display cannot fit the layout, report a failure and its geometry; do not count it as passed. No claim of multi-monitor coverage without a run reporting at least two actual displays.
+Optional `-Benchmark` runs a stable paired latency comparison (20 samples per variant per display, baseline/candidate/candidate/baseline, ten per block). Baseline is the prior verified guarded commit f8d8d3b in a disposable build copy, not a production installation. The previous revision's accessible ambiguity is reproduced by observation only; no click is sent from that probe. The normal matrix always runs the candidate. Artifacts stay locally in artifacts/browser-target-*.
 
-For broader human testing in the same disposable session: arrange one display left/above primary, repeat with mixed DPI; run the matrix after switching primary and after disconnect/reconnect (between runs only). Observe the cursor stays available; do not perform destructive actions or operate real accounts. Share only summary lines and synthetic case names with coordinator, not screenshots, passwords or logs containing personal information.
+## Physical matrix and evidence
+
+Use at least two active extended displays, ideally a negative origin left/above primary and different scale factors. Repeat in a clean test session after switching primary and after disconnect/reconnect between runs, not while automation is active. Do not move the cursor or interact with the test desktop during a run. Do not alter live-worker displays to test.
+
+Record exact test head, actual vs virtual environment, Windows build, display count, bounds/work area, DPI, synthetic case outcomes and SUMMARY. Every display must have six correct activations, zero wrong/unverified and all negative cases abstain (17 on one screen; 18 per screen when cross-display case is enabled). Cross-display relocation moves only the fixture window during the checkpoint and requires zero clicks. Browser startup may retry once before any action; no actual action is retried. If window cannot fit a screen, report geometry and failure. Report guest results as virtual only. Do not share screenshots, passwords, personal process or account info; synthetic case names and summary lines are sufficient.
+
+No claim of native multi-monitor verification without a run on two or more actual extended screens. Independent pointer while a real user actively works, live microphone, model output and integrated build are separate acceptance tests.

@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -29,6 +31,40 @@ internal static class BrowserTargeting
     struct WindowRect { public int Left,Top,Right,Bottom; }
     [DllImport("user32.dll")]
     static extern bool GetWindowRect(nint h,out WindowRect r);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern nint OpenProcess(uint access,bool inherit,int pid);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(nint h);
+    [DllImport("advapi32.dll", SetLastError=true)]
+    static extern bool OpenProcessToken(nint process,uint access,out SafeAccessTokenHandle token);
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(nint h,out uint pid);
+    // Never accept a Chrome process from another account in this interactive
+    // session. Unknown ownership (except a process that exited) is a refusal.
+    static bool FixtureOwner(Process process,string sid){
+        var handle=OpenProcess(0x1000,false,process.Id); // QUERY_LIMITED_INFORMATION
+        if(handle==0)return false;
+        try{
+            if(!OpenProcessToken(handle,8,out var token))return false; // TOKEN_QUERY
+            using(token)
+            using(var identity=new WindowsIdentity(token.DangerousGetHandle()))
+                return identity.User?.Value==sid;
+        }finally{CloseHandle(handle);}
+    }
+    static void RequireIsolation(int session,string sid){
+        foreach(var name in new[]{"chrome","DrewOrbit"})
+        foreach(var process in Process.GetProcessesByName(name)){
+            using(process){
+                if(process.Id==Environment.ProcessId)continue;
+                try{
+                    if(process.SessionId!=session || process.HasExited)continue;
+                    if(name=="chrome" && FixtureOwner(process,sid))continue;
+                    if(process.HasExited)continue;
+                }catch(InvalidOperationException)when(process.HasExited){continue;}
+                throw new Exception("Isolation lost: another Chrome or Godview process is present in this session. No unrelated process was terminated.");
+            }
+        }
+    }
     static bool OnDisplay(nint h,Screen screen) =>
         Screen.FromHandle(h).DeviceName==screen.DeviceName &&
         GetWindowRect(h,out var r) &&
@@ -70,6 +106,8 @@ internal static class BrowserTargeting
                 if (path.StartsWith("/duration")) {
                     links = "<a href='/videos/lake' aria-label='Alpine lake'><canvas width='240' height='130' aria-hidden='true'></canvas></a>"+
                             "<a href='/videos/other' aria-label='Forest trail'><canvas width='240' height='130' aria-hidden='true'></canvas></a>";
+                    if(path=="/duration-accessible-conflicting")
+                        links=links.Replace("Alpine lake'","Alpine lake 3:15'").Replace("Forest trail'","Forest trail 3:15 7:42'");
                     extra = "<style>a{width:240px;height:130px;line-height:normal}</style>"+
                         "<script>function draw(a,b){document.querySelectorAll('canvas').forEach((c,i)=>{let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,240,130);g.fillStyle='black';g.font='bold 26px Arial';(i?b:a).split('|').forEach((text,j)=>g.fillText(text,155,113-j*37));});}draw('3:15','7:42');</script>";
                 }
@@ -113,6 +151,12 @@ internal static class BrowserTargeting
         var serving = Serve(server);
         int failures = 0, correct = 0, wrong = 0, abstentions = 0;
         var user = args[1];
+        var sid = new SecurityIdentifier(args[2]).Value;
+        using var self=Process.GetCurrentProcess();
+        int session=self.SessionId;
+        if(session==0 || !Environment.UserInteractive)throw new Exception("An interactive test session is required");
+        void Isolated()=>RequireIsolation(session,sid);
+        Isolated();
         var password = Console.ReadLine() ?? throw new Exception("Missing temporary test account input");
         var screens=Screen.AllScreens;
         bool requireMultiple=args.Contains("--require-multiple");
@@ -121,9 +165,11 @@ internal static class BrowserTargeting
         int repetitions=benchmark>=0?int.Parse(args[benchmark+1],CultureInfo.InvariantCulture):0;
         if(benchmark>=0 && (repetitions<1 || repetitions>50))throw new ArgumentException("Benchmark repetitions must be 1-50");
         Console.WriteLine("Displays: "+screens.Length);
-        var modes=new[]{"visible","adjacent","covered","duplicate","disabled","small","logo","popup","frame","late-duplicate","late-dispatch","late-ordinal","late-move","late-disable","late-overlap","duration-stable","duration-swap","duration-duplicate","duration-missing","duration-conflicting","duration-late-swap","late-window-move"};
+        bool probe=args.Contains("--probe-accessible-conflict");
+        var modes=new[]{"visible","adjacent","covered","duplicate","disabled","small","logo","popup","frame","late-duplicate","late-dispatch","late-ordinal","late-move","late-disable","late-overlap","duration-stable","duration-swap","duration-duplicate","duration-missing","duration-conflicting","duration-accessible-conflicting","duration-late-swap","late-window-move"};
         if(screens.Length>1)modes=modes.Append("late-cross-display").ToArray();
         if(benchmark>=0)modes=Enumerable.Repeat("duration-stable",repetitions).ToArray();
+        if(probe)modes=["duration-accessible-conflicting"];
         foreach (var screen in screens)
         foreach (string mode in modes)
         {
@@ -137,6 +183,7 @@ internal static class BrowserTargeting
             }
             (Process Chrome,string Profile) LaunchFixture(){
                 for(int attempt=1;attempt<=2;attempt++){
+                    Isolated();
                     var profile = Path.Combine(@"C:\Users", user, "AppData", "Local",Guid.NewGuid().ToString("N"));
                     var start = new ProcessStartInfo(args[0]) { UseShellExecute=false, UserName=user, Domain=Environment.MachineName, PasswordInClearText=password, LoadUserProfile=true, WorkingDirectory=Path.GetDirectoryName(args[0])! };
                     foreach (var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
@@ -169,6 +216,9 @@ internal static class BrowserTargeting
             {
                 bool Title(string title) { chrome.Refresh(); return !chrome.HasExited && chrome.MainWindowTitle.Contains(title); }
                 var h = chrome.MainWindowHandle;
+                Isolated();
+                if(GetWindowThreadProcessId(h,out uint ownerPid)==0 || ownerPid!=(uint)chrome.Id || !FixtureOwner(chrome,sid))
+                    throw new Exception("Fixture window ownership could not be verified");
                 Desktop.VerifyFixtureWindow(h);
                 Place(h,screen);
                 Console.WriteLine($"Display {screen.DeviceName} bounds={screen.Bounds} work={area} dpi={GetDpiForWindow(h)} primary={screen.Primary}");
@@ -177,6 +227,7 @@ internal static class BrowserTargeting
                 string result;
                 bool changed = false;
                 void Change(){
+                    Isolated();
                     if(changed)return;
                     if(mode is "late-window-move" or "late-cross-display"){
                         var destination=mode=="late-cross-display"?screens.First(x=>x.DeviceName!=screen.DeviceName):screen;
@@ -190,12 +241,19 @@ internal static class BrowserTargeting
                     changed=true;
                 }
                 long observationMs=-1, activationMs=-1;
+                Isolated();
                 var actionClock=Stopwatch.StartNew();
                 using var timeout = new CancellationTokenSource(15000);
                 try {
                     var request = mode=="late-ordinal"?new Desktop.PageRequest("open","link","",1,false):
                         new Desktop.PageRequest("open","exact", mode=="adjacent"?"forest trail":"alpine lake",0,false);
-                    if(mode.StartsWith("duration-")){
+                    if(mode=="duration-accessible-conflicting"){
+                        var view=Desktop.ObserveCards(h,timeout.Token,195);
+                        // Probe the old code without dispatching anything. Candidate must
+                        // abstain at the same decision that PickVisualCard uses.
+                        Console.WriteLine($"ACCESSIBLE CONFLICT probe={probe} match={view.DurationMatch}");
+                        result=view.DurationMatch==(probe?0:-2)?"Expected accessible decision":"Unexpected accessible decision";
+                    }else if(mode.StartsWith("duration-")){
                         var view=Desktop.ObserveCards(h,timeout.Token,195);
                         int printed=Desktop.PrintedDuration(view,timeout.Token).GetAwaiter().GetResult();
                         Console.WriteLine($"OCR {mode}: accessible={view.DurationMatch}, printed={printed}, boxes={view.Boxes.Length}");
@@ -205,13 +263,14 @@ internal static class BrowserTargeting
                         int guardCalls=0;
                         var activationClock=Stopwatch.StartNew();
                         result=Desktop.ActivateCard(view,printed,timeout.Token,()=>{
+                            Isolated();
                             if(++guardCalls==2 && mode=="duration-late-swap")Change();
                         },printed:printed).Message;
                         activationMs=activationClock.ElapsedMilliseconds;
                     }else if(mode=="late-dispatch"){
                         bool ready=false;
-                        result=Desktop.UsePage(h,request,null,timeout.Token,()=>ready=true,()=>{if(ready)Change();}).Message;
-                    }else result = Desktop.UsePage(h,request,null,timeout.Token,mode.StartsWith("late-")?Change:null).Message;
+                        result=Desktop.UsePage(h,request,null,timeout.Token,()=>ready=true,()=>{Isolated();if(ready)Change();}).Message;
+                    }else result = Desktop.UsePage(h,request,null,timeout.Token,mode.StartsWith("late-")?Change:null,Isolated).Message;
                 } catch (InvalidOperationException ex) { result = ex.Message; }
                 long totalMs=actionClock.ElapsedMilliseconds;
                 Thread.Sleep(800);
@@ -226,12 +285,13 @@ internal static class BrowserTargeting
                         "late-duplicate" or "late-dispatch" => result.Contains("choices changed"),
                         "late-ordinal" => result.Contains("choices changed") || result.Contains("covered"),
                         "late-window-move" or "late-cross-display" => result.Contains("page changed"),
+                        "duration-accessible-conflicting" => result=="Expected accessible decision",
                         "duration-swap" or "duration-duplicate" or "duration-missing" or "duration-conflicting" or "duration-late-swap" => result.Contains("visible duration changed"),
                         "duplicate" => result.Contains("several"),
                         "disabled" => result.Contains("match a visible") || result.Contains("covered"),
                         _ => false
                     });
-                if(mode.StartsWith("late-") || mode.StartsWith("duration-") && mode!="duration-stable")pass &= changed;
+                if(mode.StartsWith("late-") || mode.StartsWith("duration-") && mode is not ("duration-stable" or "duration-accessible-conflicting"))pass &= changed;
                 Console.WriteLine($"{area} {mode} clicks=[{string.Join(",",clicks)}] {result} pass={pass}");
                 if(benchmark>=0)Console.WriteLine($"BENCH observation_ms={observationMs} activation_ms={activationMs} total_ms={totalMs} pass={pass}");
                 if (pass && positive) correct++;

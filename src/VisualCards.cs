@@ -27,7 +27,9 @@ public static partial class Desktop
     internal static int ClipLength(string s){
         var times=clipTime.Matches(s);
         if(times.Count!=1)return -1;
-        var m=times[0];
+        return ParseClipTime(times[0]);
+    }
+    static int ParseClipTime(Match m){
         int minutes=int.Parse(m.Groups[2].Value);
         if(m.Groups[1].Success && minutes>=60)return -1;
         return (m.Groups[1].Success?int.Parse(m.Groups[1].Value)*3600:0)+minutes*60+int.Parse(m.Groups[3].Value);
@@ -38,6 +40,13 @@ public static partial class Desktop
         var phrase=Words(Actions.CommandText(clipTime.Replace(speech," length ")));
         return Regex.IsMatch(phrase,@"^(?:(?:just|please|can we|i d like to|i want to|let s) )*(?:show me|play|watch|choose|open|put on|click(?: on)?|i d like|i want) (?:the )?(?:length (?:long )?(?:video|one|clip|preview)|(?:video|one|clip|preview) (?:that s |with |lasting )?length)(?: please| for me)?$")?seconds:-1;
     }
+    // A label with several timestamps is not a trustworthy single duration.
+    // Keep a possible competing match instead of discarding the entire label.
+    static int DurationEvidence(string text,int requested){
+        var markers=clipTime.Matches(text);
+        if(markers.Count>1 && markers.Cast<Match>().Any(m=>ParseClipTime(m)==requested))return -2;
+        return markers.Count==1?ParseClipTime(markers[0]):-1;
+    }
     static int DurationIndex(WebLink[] cards,int seconds,CancellationToken ct){
         int found=-1;
         for(int i=0;i<cards.Length;i++){
@@ -45,8 +54,9 @@ public static partial class Desktop
             var c=cards[i];
             var times=Controls(c.Node,ControlType.Text)
                 .Where(t=>!t.Current.IsOffscreen && !t.Current.BoundingRectangle.IsEmpty && c.Box.Contains(t.Current.BoundingRectangle))
-                .Select(t=>ClipLength(t.Current.Name??"")).Append(ClipLength(c.Title))
-                .Where(n=>n>=0).Distinct().ToArray();
+                .Select(t=>DurationEvidence(t.Current.Name??"",seconds)).Append(DurationEvidence(c.Title,seconds))
+                .Where(n=>n!=-1).Distinct().ToArray();
+            if(times.Contains(-2))return -2;
             if(!times.Contains(seconds))continue;
             if(found>=0 || times.Length!=1)return -2;
             found=i;
@@ -105,9 +115,9 @@ public static partial class Desktop
             caption=Regex.Replace(caption,@"(?<=\d)\s*:\s*(?=\d)",":");
             // A crop with multiple time markers is not reliable duration
             // evidence. Do not silently discard a possible competing match.
-            var markers=clipTime.Matches(caption);
-            if(markers.Count>1 && markers.Cast<Match>().Any(m=>ClipLength(m.Value)==seconds))return -2;
-            if(ClipLength(caption)!=seconds)continue;
+            int evidence=DurationEvidence(caption,seconds);
+            if(evidence==-2)return -2;
+            if(evidence!=seconds)continue;
             if(found>=0)return -2;
             found=i;
         }

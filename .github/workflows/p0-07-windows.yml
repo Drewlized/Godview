@@ -20,6 +20,35 @@ jobs:
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
       - name: Run private desktop suite
         run: pwsh -NoProfile -File tests/Offline.ps1
+      - name: Verify read-only preflight and blocked launcher
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests/BrowserTargeting-Preflight.ps1 -AllowSingleDisplay
+          if ($LASTEXITCODE) { throw 'Expected clean runner preflight' }
+          # Synthetic process only, named Chrome to reproduce an occupied session.
+          # Do not start or terminate a real browser; clean up only this exact fixture.
+          $dir = Join-Path $env:RUNNER_TEMP ("p007-blocker-" + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory $dir | Out-Null
+          $fake = Join-Path $dir 'chrome.exe'
+          Copy-Item "$env:SystemRoot\System32\ping.exe" $fake
+          $proc = Start-Process -FilePath $fake -ArgumentList '-n','60','127.0.0.1' -WindowStyle Hidden -PassThru
+          try {
+              $pre = & pwsh -NoProfile -File tests/BrowserTargeting-Preflight.ps1 -AllowSingleDisplay 2>&1
+              $code = $LASTEXITCODE
+              $pre | Out-Host
+              if ($code -ne 2 -or !($pre -match 'Chrome or Godview is active')) { throw 'Preflight failed to refuse occupied session' }
+              $refused = & pwsh -NoProfile -File tests/BrowserTargeting.ps1 -DisposableSession -AllowSingleDisplay 2>&1
+              $code = $LASTEXITCODE
+              $refused | Out-Host
+              if (!$code -or !($refused -match 'Chrome or Godview is present in this session')) { throw 'Launcher failed to refuse occupied session' }
+              if ($proc.HasExited) { throw 'The synthetic blocker was unexpectedly terminated' }
+              Write-Host 'PASS occupied-session preflight and launcher refused; synthetic blocker remained alive'
+          } finally {
+              if (!$proc.HasExited) { Stop-Process -Id $proc.Id }
+              $proc.WaitForExit()
+              Remove-Item -LiteralPath $dir -Recurse -Force
+          }
+          exit 0
       - name: Test and benchmark Godview against isolated Chrome
         shell: pwsh
         run: pwsh -NoProfile -File tests/BrowserTargeting.ps1 -DisposableSession -AllowSingleDisplay -Benchmark
