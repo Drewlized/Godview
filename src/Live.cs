@@ -86,6 +86,12 @@ public partial class Popup
     {
         bool auto=Navigate.IsChecked==true;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
+        if(request==0 && resolved==null && !visual && AnswerDirectly(q)){
+            predictions.Reset();
+            token.ThrowIfCancellationRequested();
+            Flow(traceId,"direct conversation");
+            return await brain.Ask(q,null,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
+        }
         var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
@@ -189,9 +195,11 @@ public partial class Popup
         internal static int Boundary(string text)
         {
             var m=Regex.Match(text,@"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<=[.!?])\s+");
+            int end=text.IndexOfAny(['。','！','？','।','؟']);
+            if(end>=0 && (!m.Success || end<m.Index))return end+1;
             if(m.Success)return m.Index+m.Length;
             if(text.Length>=68){
-                var pause=Regex.Match(text,@"^.{28,78}?[,;:]\s+");
+                var pause=Regex.Match(text,@"^.{28,78}?(?:[,;:]\s+|[，；、،])");
                 if(pause.Success)return pause.Length;
             }
             return 0;
@@ -245,7 +253,7 @@ public partial class Popup
                 PillTitle.Text=state+(brain.Online!=null?" · "+(brain.CloudNotice??brain.Online.Provider):"");
                 PillDot.Fill=Brush("#FFBD7A");
             }
-            Status.ToolTip=detail+"\n"+CaptureLabel.Text+" · "+Desktop.FrameStatus;
+            Status.ToolTip=detail+"\n"+CaptureLabel.Text+" · "+Desktop.FrameStatus+"\n"+ObservationStatus();
             PillMic.ToolTip="End live voice · Esc\n"+detail;
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
@@ -354,7 +362,7 @@ public partial class Popup
     }
     int viewRevision;
     void InvalidateView(IntPtr target){
-        viewRevision++;moments.Clear();frameTarget=target;frameAt=0;
+        viewRevision++;ClearObservation();moments.Clear();frameTarget=target;frameAt=0;
     }
     async Task RefreshFrame(Func<IntPtr,IntPtr> target,Func<IntPtr,CancellationToken,Task<Desktop.Snapshot>> capture,TimeSpan timeout)
     {
@@ -365,7 +373,7 @@ public partial class Popup
         }
         var source=live;
         moments.Prune(Now);
-        if(liveControls!=null && Now-liveControls.At>4000)liveControls=null;
+        if(latestView is {} oldFrame && Now-oldFrame.At>=2000)ClearObservation();
         var h=target(previous);
         if(h!=frameTarget){
             InvalidateView(h);
@@ -384,13 +392,13 @@ public partial class Popup
             var frame=await worker.WaitAsync(timeout,source.Token);
             if(!CurrentView())return;
             if(frame.Window!=h || Now-frame.At is <0 or >=2000){
-                moments.Clear();CaptureLabel.Text="No image";return;
+                ClearObservation();moments.Clear();CaptureLabel.Text="No image";return;
             }
-            moments.Push(frame);frameAt=frame.At;
+            var observed=moments.Push(frame);frameAt=observed.At;ObserveView(observed);
             CaptureLabel.Text="All · "+Desktop.DisplayLabel(h);
             See.ToolTip="Read the next window without acting · "+CaptureLabel.Text;
         }catch{
-            if(CurrentView()){moments.Clear();frameAt=Now;CaptureLabel.Text="No image";}
+            if(CurrentView()){ClearObservation();moments.Clear();frameAt=Now;CaptureLabel.Text="No image";}
         }finally{
             // A timed-out wait does not terminate native capture. Keep the slot until it exits.
             if(worker!=null)await ((Task)worker).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);

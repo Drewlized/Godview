@@ -157,19 +157,37 @@ internal sealed class VisualMemory
         return Regex.IsMatch(q,@"(?i)\b(?:what|why|how|which|explain|describe|read|identify|recognize|decipher|tell me|make sense of|any idea|walk me through)\b") &&
             Regex.IsMatch(q,@"(?i)\b(?:pointing|hovering|cursor|pointer|under my mouse|icon|logo|symbol|control|button|label|badge|warning|text|image|picture|menu|field|slider|error|does this do|does that do|what is this|what s this|what['’]s this|this mean|that mean)\b");
     }
-    internal void Clear()=>frames.Clear();
+    Desktop.Snapshot? beforeChange;
+    internal void Clear(){frames.Clear();beforeChange=null;}
     internal void Prune(long now){
         while(frames.Count>0 && now-frames.Peek().At>6000)frames.Dequeue();
+        if(beforeChange!=null && now-beforeChange.At>6000)beforeChange=null;
     }
-    internal void Push(Desktop.Snapshot frame){
+    internal Desktop.Snapshot Push(Desktop.Snapshot frame){
         if(frames.Count>0){
             var last=System.Linq.Enumerable.Last(frames);
-            if(frame.At<=last.At)return;
+            if(frame.At<=last.At)return last;
             if(last.Window!=frame.Window || last.Process!=frame.Process || last.Dpi!=frame.Dpi || last.Area!=frame.Area || last.Title!=frame.Title)Clear();
+            else if(last.Image==frame.Image)frame=frame with {Image=last.Image};
+            else if(frame.At-last.At<600)beforeChange=last;
         }
         Prune(frame.At);
         while(frames.Count>=12)frames.Dequeue();
         frames.Enqueue(frame);
+        return frame;
+    }
+    internal (Desktop.Snapshot? Before,Desktop.Snapshot? After) RecentChange(IntPtr window,long now){
+        var after=Near(window,now,now);
+        if(after==null)return default;
+        Desktop.Snapshot? before=beforeChange;
+        // On an animated view, prefer separated observations over two adjacent frames.
+        foreach(var item in frames){
+            if(item.At>=after.At || item.Image==after.Image)continue;
+            if(before==null || Math.Abs(after.At-item.At-1500)<Math.Abs(after.At-before.At-1500))before=item;
+        }
+        if(before==null || before.Window!=window || before.At>=after.At || before.Image==after.Image)
+            return (null,after);
+        return (before,after);
     }
     internal Desktop.Snapshot? Near(IntPtr h,long at,long now){
         Prune(now);
