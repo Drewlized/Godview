@@ -30,7 +30,7 @@ internal sealed record ConversationDirective(ConversationDirectiveKind Kind, str
     }
 
     static string Normalize(string text) =>
-        string.Join(" ", (text ?? "").Trim().ToLowerInvariant().Replace('’', '\'')
+        string.Join(" ", (text ?? "").Trim().TrimEnd('.', ',', '?', '!', '¿', '¡').ToLowerInvariant().Replace('’', '\'')
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     static bool Is(string q, params string[] options) => options.Contains(q, StringComparer.Ordinal);
 }
