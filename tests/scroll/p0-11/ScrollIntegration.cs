@@ -44,8 +44,10 @@ internal static class ScrollIntegration
     }
     static readonly System.Collections.Generic.Dictionary<string,System.Collections.Generic.List<double>> stageSamples=new();
     internal static void Mark(string name){
-        if(name=="dispatch" && Volatile.Read(ref activeTrace) is {} trace)
-            Interlocked.Exchange(ref trace.Dispatch,Stopwatch.GetTimestamp());
+        if(Volatile.Read(ref activeTrace) is {} trace){
+            if(name=="pre_dispatch")Interlocked.Exchange(ref trace.DispatchBegin,Stopwatch.GetTimestamp());
+            if(name=="dispatch")Interlocked.Exchange(ref trace.Dispatch,Stopwatch.GetTimestamp());
+        }
         if(!timing)return;
         if(name=="dispatch"){waitMs=0;waitCount=0;}
         if(name=="settle"){waitSamples.Add(waitMs);waitCounts.Add(waitCount);}
@@ -55,6 +57,11 @@ internal static class ScrollIntegration
         stageAt=now;
     }
     static EventObservation? activeTrace;
+    static volatile int requestedTraceId;
+    static int traceSequence;
+    sealed record DomObservation(int Id,double Origin,double Armed,double Sent,double FirstMove,double LastMove,double End,int EndCount,int Y,long Receipt);
+    static volatile DomObservation? latestTrace;
+    static long armSentAt;
     static void PrintStages(string variant){
         Require(waitSamples.Count==21&&waitCounts.Count==21,"Missing wait measurements");
         var waits=waitSamples.Skip(1).OrderBy(x=>x).ToArray();
@@ -85,8 +92,9 @@ internal static class ScrollIntegration
     sealed class EventObservation(double initial){
         internal readonly double Initial=initial;
         internal readonly long Started=Stopwatch.GetTimestamp();
-        internal long FirstEvent,FirstPoll,Dispatch;
-        internal int Events,PollCount;
+        internal long FirstEvent,FirstPoll,Dispatch,DispatchBegin,RequestEntry,MethodEntry,MethodReturn;
+        internal int Events,PollCount,DomCount,Id;
+        internal readonly System.Collections.Concurrent.ConcurrentQueue<DomObservation> Dom=new();
         internal readonly System.Collections.Concurrent.ConcurrentQueue<TracePoll> Polls=new();
         internal readonly System.Collections.Concurrent.ConcurrentQueue<TraceEvent> Notifications=new();
     }
@@ -131,18 +139,26 @@ internal static class ScrollIntegration
                 }catch(InvalidOperationException e){registrationFailure=e.Message;}
                 catch(COMException e){registrationFailure=e.Message;}
                 ready.Set();
+                var paired=new System.Windows.Automation.CacheRequest{
+                    TreeScope=System.Windows.Automation.TreeScope.Element,
+                    AutomationElementMode=System.Windows.Automation.AutomationElementMode.None};
+                paired.Add(System.Windows.Automation.ScrollPattern.VerticalScrollPercentProperty);
+                paired.Add(System.Windows.Automation.ScrollPattern.VerticalViewSizeProperty);
                 while(!stop.WaitOne(30)){
-                    double value=pattern.Current.VerticalScrollPercent;
+                    var snapshot=target.GetUpdatedCache(paired);
+                    var cachedPosition=snapshot.GetCachedPropertyValue(System.Windows.Automation.ScrollPattern.VerticalScrollPercentProperty,true);
+                    var cachedRange=snapshot.GetCachedPropertyValue(System.Windows.Automation.ScrollPattern.VerticalViewSizeProperty,true);
+                    double value=cachedPosition is double p?p:double.NaN;
+                    double range=cachedRange is double r?r:double.NaN;
                     Volatile.Write(ref livePercent,value);
                     var observation=Volatile.Read(ref active);
                     if(observation!=null&&double.IsFinite(value)){
                         long tick=Stopwatch.GetTimestamp();
                         if(value!=observation.Initial)Interlocked.CompareExchange(ref observation.FirstPoll,tick,0);
-                        double range=pattern.Current.VerticalViewSize;
                         var dom=latest;
                         bool valid=dom is {Layout:"single",X:0,Y:0,AX:0,B:0,C:0,CX:0};
-                        if(double.IsFinite(range)&&Interlocked.Increment(ref observation.PollCount)<=256)
-                            observation.Polls.Enqueue(new TracePoll(tick,value,range,valid));
+                        if(Interlocked.Increment(ref observation.PollCount)<=256)
+                            observation.Polls.Enqueue(new TracePoll(tick,value,double.IsFinite(range)?range:-1,valid&&double.IsFinite(range)));
                     }
                 }
             }catch(Exception e){observerFailure=e;}
@@ -163,35 +179,70 @@ internal static class ScrollIntegration
             Require(observerFailure==null,"UIA observer setup failed: "+observerFailure);
             Console.WriteLine($"EVENT_PROBE variant={variant} registration={(registrationFailure==null?"registered":registrationFailure)} poll_interval_ms=30");
             for(int i=0;i<samples;i++){
+                int traceId=Interlocked.Increment(ref traceSequence);
+                Interlocked.Exchange(ref armSentAt,0);
+                Volatile.Write(ref requestedTraceId,traceId);
+                Require(SpinWait.SpinUntil(()=>latestTrace?.Id==traceId,6000),"Browser trace arm acknowledgement missing");
+                var ack=latestTrace!;
+                long armSent=Interlocked.Read(ref armSentAt);
+                Require(armSent>0&&ack.Receipt>=armSent,"Invalid trace clock bracket");
                 var old=latest!;
                 double initial=Volatile.Read(ref livePercent);
                 Require(double.IsFinite(initial),"UIA initial percentage unavailable");
                 bool down=i%2==0;
-                var observation=new EventObservation(initial);
+                var observation=new EventObservation(initial){Id=traceId};
                 Volatile.Write(ref active,observation);
                 Volatile.Write(ref activeTrace,observation);
                 Require(execute(down?"scroll down a little":"scroll up a little")==(down?"Scrolled down.":"Scrolled up."),"Event calibration production reply");
                 var seen=Await(t=>t.Layout=="single"&&(down?t.A>old.A:t.A<old.A)&&t.Ends>old.Ends,"Event calibration DOM movement absent");
                 Require(seen.Y==0&&seen.X==0&&seen.AX==0&&seen.B==0&&seen.C==0&&seen.CX==0,"Event calibration wrong target/axis");
-                long returned=Stopwatch.GetTimestamp();
+                long verified=Stopwatch.GetTimestamp();
+                long returned=Interlocked.Read(ref observation.MethodReturn);
+                Require(returned>0&&returned<=verified,"Invalid production method return");
+                // No new input: retain all observations for a bounded window
+                // so resumed motion and late/duplicate events remain visible.
+                Thread.Sleep(900);
+                long observationEnd=Stopwatch.GetTimestamp();
                 Volatile.Write(ref active,null);
                 Volatile.Write(ref activeTrace,null);
+                Volatile.Write(ref requestedTraceId,0);
                 long firstEvent=Interlocked.Read(ref observation.FirstEvent),firstPoll=Interlocked.Read(ref observation.FirstPoll);
                 bool eventSeen=firstEvent>0&&firstEvent<=returned,pollSeen=firstPoll>0&&firstPoll<=returned;
                 if(eventSeen)eventCoverage++;if(pollSeen)pollCoverage++;
                 string Delay(long tick)=>tick>0&&tick<=returned?Stopwatch.GetElapsedTime(observation.Started,tick).TotalMilliseconds.ToString("F1"):"missing";
                 Console.WriteLine($"EVENT_SAMPLE variant={variant} i={i+1} dom_delta={seen.A-old.A} first_event_ms={Delay(firstEvent)} first_poll_ms={Delay(firstPoll)} events={Volatile.Read(ref observation.Events)} return_ms={Stopwatch.GetElapsedTime(observation.Started,returned).TotalMilliseconds:F1}");
                 long dispatch=Interlocked.Read(ref observation.Dispatch);
-                long oracle=Interlocked.Read(ref scrollEndReceivedAt);
-                Require(dispatch>0,"Missing calibration dispatch mark");
-                double Relative(long tick)=>Stopwatch.GetElapsedTime(dispatch,tick).TotalMilliseconds;
+                Require(dispatch>0&&observation.DispatchBegin>0&&observation.MethodEntry>0&&observation.RequestEntry>0,"Missing calibration timing mark");
+                double Relative(long tick)=>(tick-dispatch)*1000.0/Stopwatch.Frequency;
+                double? Optional(long tick)=>tick>0?Relative(tick):null;
+                var dom=observation.Dom.ToArray().Where(d=>d.Receipt<=observationEnd&&d.Id==traceId&&d.Origin==ack.Origin).OrderBy(d=>d.Receipt).ToArray();
+                var movement=dom.FirstOrDefault(d=>d.Y!=old.A);
+                var complete=dom.LastOrDefault(d=>d.EndCount>0&&d.End>=d.LastMove&&d.Y!=old.A);
+                var completionReceipt=complete==null?null:dom.FirstOrDefault(d=>d.EndCount==complete.EndCount&&d.End==complete.End);
+                // Browser monotonic time is bracketed, not subtracted directly
+                // from Stopwatch. Arm response sent <= browser arm <= ack receipt.
+                double? browserEndLower=complete==null?null:Relative(armSent)+complete.End-ack.Armed;
+                double? browserEndUpper=complete==null?null:Relative(ack.Receipt)+complete.End-ack.Armed;
                 var traceData=new {
-                    variant,index=i+1,initial=observation.Initial,direction=down?1:-1,
-                    returned=Relative(returned),oracle=oracle>=dispatch&&oracle<=returned?Relative(oracle):(double?)null,
-                    polls=observation.Polls.ToArray().Where(p=>p.Tick>=dispatch&&p.Tick<=returned).Select(p=>new {t=Relative(p.Tick),pos=p.Position,size=p.Size,valid=p.Valid}).ToArray(),
-                    events=observation.Notifications.ToArray().Where(e=>e.Tick>=dispatch&&e.Tick<=returned).Select(e=>new {t=Relative(e.Tick),value=e.Value}).ToArray()
+                    schema=2,variant,index=i+1,traceId,initial=observation.Initial,direction=down?1:-1,
+                    requestEntry=Relative(observation.RequestEntry),methodEntry=Relative(observation.MethodEntry),
+                    dispatchBegin=Relative(observation.DispatchBegin),dispatchEnd=0,
+                    firstIndependentMovement=movement==null?null:(double?)Relative(movement.Receipt),
+                    firstUiaNotification=Optional(firstEvent),firstUiaPoll=Optional(firstPoll),
+                    returned=Relative(returned),verificationComplete=Relative(verified),observationEnd=Relative(observationEnd),
+                    browserCompletion=complete?.End,browserEndLower,browserEndUpper,
+                    oracle=completionReceipt==null?null:(double?)Relative(completionReceipt.Receipt),
+                    armSent=Relative(armSent),armAck=Relative(ack.Receipt),browserOrigin=ack.Origin,browserArmed=ack.Armed,
+                    stopwatchFrequency=Stopwatch.Frequency,dispatchTick=dispatch,
+                    postReturnPixelChange=dom.Where(d=>d.Receipt>=returned).Select(d=>d.Y).Distinct().Count()>1,
+                    postVerificationPixelChange=dom.Any(d=>d.Receipt>=verified&&d.Y!=seen.A),
+                    dom=dom.Select(d=>new {t=Relative(d.Receipt),d.Id,d.Origin,d.Armed,d.Sent,d.FirstMove,d.LastMove,d.End,d.EndCount,d.Y}).ToArray(),
+                    polls=observation.Polls.ToArray().Where(p=>p.Tick<=observationEnd).Select(p=>new {t=Relative(p.Tick),pos=p.Position,size=p.Size,valid=p.Valid}).ToArray(),
+                    events=observation.Notifications.ToArray().Where(e=>e.Tick<=observationEnd).Select(e=>new {t=Relative(e.Tick),value=e.Value}).ToArray()
                 };
                 Console.WriteLine("SETTLE_TRACE "+System.Text.Json.JsonSerializer.Serialize(traceData));
+                Require(dom.Length>0&&movement!=null&&complete!=null&&completionReceipt!=null,"Command-specific DOM trace incomplete");
+                Require(!traceData.postVerificationPixelChange,"Movement resumed after independent verification");
                 // Drain notifications between samples. A provider callback
                 // can still be delayed; do not treat this as causal proof.
                 Thread.Sleep(200);
@@ -199,6 +250,7 @@ internal static class ScrollIntegration
         }finally{
             Volatile.Write(ref active,null);
             Volatile.Write(ref activeTrace,null);
+            Volatile.Write(ref requestedTraceId,0);
             stop.Set();
             Require(observerThread.Join(10000),"UIA event calibration cleanup timed out");
         }
@@ -209,7 +261,17 @@ internal static class ScrollIntegration
     static async Task Serve(HttpListener server,string fixture){
         const string telemetry = """
 <script>
-let sending=false,ends=0;
+let sending=false,ends=0,traceId=0,armedAt=0,firstMove=-1,lastMove=-1,endAt=-1,endCount=0;
+document.addEventListener('scroll',e=>{
+ if(traceId&&e.target===document.getElementById('a')){
+  const t=performance.now();if(firstMove<0)firstMove=t;lastMove=t;
+ }
+},true);
+document.addEventListener('scrollend',e=>{
+ if(traceId&&firstMove>=0&&e.target===document.getElementById('a')){
+  endAt=performance.now();endCount++;
+ }
+},true);
 // scrollend is a test-only independent completion signal, not a production
 // shortcut or an instruction to trust an arbitrary website.
 document.addEventListener('scrollend',()=>ends++,true);
@@ -227,8 +289,11 @@ async function report(){
    itemactivations:document.getElementById('reveal-target')?.dataset.activations??0,
    cx:Math.round(document.getElementById('c')?.scrollLeft??0),
    axmax:document.getElementById('a')?document.getElementById('a').scrollWidth-document.getElementById('a').clientWidth:0});
+  if(traceId){for(const [k,v] of Object.entries({tid:traceId,origin:performance.timeOrigin,armed:armedAt,sent:performance.now(),first:firstMove,last:lastMove,end:endAt,endcount:endCount}))q.set(k,v);}
   let command=await (await fetch('/state?'+q,{cache:'no-store'})).text();
-  if(command==='navigate'){
+  if(command.startsWith('trace:')){
+   const id=Number(command.slice(6));if(id!==traceId){traceId=id;armedAt=performance.now();firstMove=lastMove=endAt=-1;endCount=0;}
+  }else if(command==='navigate'){
    let next=new URL(location.href);next.searchParams.set('page','B');location.assign(next.href);
   }else if(command.startsWith('layout:')){
    let next=new URL(location.href);next.searchParams.set('layout',command.slice(7));
@@ -256,6 +321,14 @@ setInterval(report,40);report();
                 if(latest is {} previous && previous.Page==next.Page && previous.Layout==next.Layout && next.Ends>previous.Ends)
                     Interlocked.Exchange(ref scrollEndReceivedAt,Stopwatch.GetTimestamp());
                 latest=next;
+                int browserId=0;
+                if(int.TryParse(q["tid"],out browserId)&&browserId>0){
+                    double Number(string key)=>double.Parse(q[key]!,System.Globalization.CultureInfo.InvariantCulture);
+                    var d=new DomObservation(browserId,Number("origin"),Number("armed"),Number("sent"),Number("first"),Number("last"),Number("end"),int.Parse(q["endcount"]!),next.A,Stopwatch.GetTimestamp());
+                    latestTrace=d;
+                    if(Volatile.Read(ref activeTrace) is {} trace&&trace.Id==browserId&&Interlocked.Increment(ref trace.DomCount)<=256)
+                        trace.Dom.Enqueue(d);
+                }
                 Interlocked.Increment(ref received);
                 var stop=Volatile.Read(ref stopOnMove);
                 if(stop!=null && (stop.Horizontal?next.Layout=="mixed"&&next.AX!=stop.StartingY:next.Layout=="page"&&next.Y!=stop.StartingY) &&
@@ -266,6 +339,11 @@ setInterval(report,40);report();
                 reply=navigate && next.Page=="A"?"navigate":next.Layout!=desiredLayout?"layout:"+desiredLayout:
                     requestChildEdge && next.Layout=="nested" && next.C<next.CMax?"child-edge":
                     requestRightEdge && next.Layout=="mixed" && next.AX<next.AXMax?"right-edge":"ok";
+                int wanted=Volatile.Read(ref requestedTraceId);
+                if(next.Layout=="single"&&wanted!=browserId&&reply=="ok"){
+                    if(wanted>0)Interlocked.CompareExchange(ref armSentAt,Stopwatch.GetTimestamp(),0);
+                    reply="trace:"+wanted;
+                }
                 c.Response.ContentType="text/plain";
             }else{
                 reply=fixture+telemetry;
@@ -312,12 +390,17 @@ setInterval(report,40);report();
             Console.WriteLine($"Chrome={chrome.MainModule?.FileVersionInfo.FileVersion} display={area}");
             string Run(string phrase,Action? before=null,CancellationToken token=default){
                 stageAt=Stopwatch.GetTimestamp();
+                if(Volatile.Read(ref activeTrace) is {} entryTrace)Interlocked.Exchange(ref entryTrace.RequestEntry,stageAt);
                 string parsed=Desktop.ScrollRequest(phrase)??throw new Exception("Parser rejected: "+phrase);
                 Mark("parse");
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(15000);
                 Mark("setup");
                 var clock=Stopwatch.StartNew();
+                var currentTrace=Volatile.Read(ref activeTrace);
+                if(currentTrace!=null)Interlocked.Exchange(ref currentTrace.MethodEntry,Stopwatch.GetTimestamp());
                 string result=Desktop.NavigateScroll(h,parsed,timeout.Token,before);
+                long methodReturned=Stopwatch.GetTimestamp();
+                if(currentTrace!=null)Interlocked.Exchange(ref currentTrace.MethodReturn,methodReturned);
                 Console.WriteLine($"SCROLL phrase={phrase} parsed={parsed} reply={result} ms={clock.ElapsedMilliseconds}");
                 return result;
             }
