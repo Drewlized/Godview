@@ -77,6 +77,12 @@ internal static class AudioHardwareAcceptance
         if (string.IsNullOrWhiteSpace(preferences.Speaker))
             throw new InvalidDataException("Choose and save a named GODVIEW voice before acceptance.");
 
+        // Refuse an unnamed route before resolving models or constructing a voice.
+        // This keeps the preflight fail-closed and independent of installed assets.
+        AudioSetup.HardwareRoute route = AudioSetup.ReadHardwareRoute();
+        if (route.Language != "en")
+            throw new InvalidDataException("Set GODVIEW recognition language to English for this acceptance phrase.");
+
         var resolved = Popup.ResolveSavedVoice(preferences.Speaker, Voice.Voices, Voice.Voices[^1]);
         if(!Voice.IsVoiceAvailable(resolved.Selected))resolved=(Voice.Voices[^1],resolved.SavedIdentity,true);
         if (resolved.Unavailable || !Voice.Voices.Contains(resolved.Selected, StringComparer.Ordinal))
@@ -84,8 +90,7 @@ internal static class AudioHardwareAcceptance
 
         using var voice = new Voice { Selected = resolved.Selected, Speed = Math.Clamp(preferences.Rate, .85, 1.25) };
         AudioSetup.Restore(voice);
-        AudioSetup.HardwareRoute route = AudioSetup.ReadHardwareRoute();
-        if (route.Language != "en" || voice.Language != "en")
+        if (voice.Language != "en")
             throw new InvalidDataException("Set GODVIEW recognition language to English for this acceptance phrase.");
         if (voice.ResolveDevice?.Invoke(true, voice.InputDevice) != route.MicrophoneIndex ||
             voice.ResolveDevice?.Invoke(false, voice.OutputDevice) != route.SpeakerIndex)

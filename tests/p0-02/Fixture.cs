@@ -9,10 +9,10 @@ class Voice
     static string DefaultVoice=>Voices[0];
     static class ModelInstaller
     {
-        static string WhisperPath(string id)=>Path.Combine(Dir,"ggml-"+id+".bin");
-        static bool WhisperKnown(string id)=>id is "tiny.en" or "small.en";
-        static bool WhisperPresent(string id)=>WhisperKnown(id)&&File.Exists(WhisperPath(id));
-        static bool VerifyWhisper(string id)=>WhisperPresent(id);
+        internal static string WhisperPath(string id)=>Path.Combine(Dir,"ggml-"+id+".bin");
+        internal static bool WhisperKnown(string id)=>id is "tiny.en" or "small.en";
+        internal static bool WhisperPresent(string id)=>WhisperKnown(id)&&File.Exists(WhisperPath(id));
+        internal static bool VerifyWhisper(string id)=>WhisperPresent(id);
     }
     // METHODS
     static readonly string SettingsFile=Path.Combine(Directory.GetCurrentDirectory(),"audio.json");

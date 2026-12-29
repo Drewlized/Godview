@@ -9,7 +9,7 @@ class PlaybackFixture
 {
     static readonly string Dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
     static string AssetPath(string relative)=>Path.Combine(Dir,relative);
-    static class ModelInstaller { static bool KokoroPresent()=>false; }
+    static class ModelInstaller { internal static bool KokoroPresent()=>false; }
     readonly SemaphoreSlim audio=new(1,1);
     readonly CancellationTokenSource shutdown=new();
     readonly PlaybackReference OutputReference=new();

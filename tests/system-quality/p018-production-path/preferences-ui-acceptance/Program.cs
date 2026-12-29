@@ -30,6 +30,7 @@ internal static class Program
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(appDir, "DrewOrbit.dll"));
         popupType = assembly.GetType("DrewOrbit.Popup", throwOnError: true)!;
         ConfigureIsolatedLocalDataRoot(assembly,local);
+        InstallVoiceFixture(local);
         string audioFile=AudioSettingsFile(assembly);
         string initialPreferenceFile = PreferenceFile();
         EnsureInside(local,audioFile,"audio settings");
@@ -63,6 +64,15 @@ internal static class Program
         }
         Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, general checkbox recovery, voice filter, voice selection persistence, locked-read preservation, locked-save recovery, close guard and audio endpoint selectors, malformed audio recovery, locked-save retry and exact endpoint persistence; capture and synthesis deliberately not started.");
         return 0;
+    }
+
+    static void InstallVoiceFixture(string local)
+    {
+        string root=Path.Combine(local,"Drew Orbit","Models","voice","kokoro-multi-lang-v1_0");
+        Directory.CreateDirectory(Path.Combine(root,"espeak-ng-data"));
+        foreach(string name in new[]{"model.onnx","voices.bin","tokens.txt"})
+            File.WriteAllText(Path.Combine(root,name),"UI acceptance fixture");
+        File.WriteAllText(Path.Combine(root,"espeak-ng-data","en_dict"),"UI acceptance fixture");
     }
 
     static Window OpenAudioForAcceptance(Window popup)

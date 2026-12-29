@@ -28,8 +28,8 @@ internal static class PreferencesPersistenceAcceptance
             Check(legacy is not null, "legacy preference JSON deserializes");
             var catalog = new[] { "Voice-A", "Windows System" };
             var legacyVoice = Popup.ResolveSavedVoice(legacy!.Speaker, catalog, "Windows System");
-            Check(legacyVoice.Selected == "Voice-A" && !legacyVoice.Unavailable,
-                "legacy config with no saved voice resolves to first available voice");
+            Check(legacyVoice.Selected == "Windows System" && !legacyVoice.Unavailable,
+                "legacy config with no saved voice resolves to the available Windows System fallback");
 
             var valid = Popup.ResolveSavedVoice("Voice-A", catalog, "Windows System");
             Check(valid.Selected == "Voice-A" && valid.SavedIdentity == "Voice-A" && !valid.Unavailable,

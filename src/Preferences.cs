@@ -54,7 +54,8 @@ public partial class Popup
         PointerChanged(this,new());ReplyStyle.Text=p.Reply??"";
         brain.Use(null);
         ModelInfo();
-        VoiceHint.Text=$"Search {Voice.Voices.Length} voices by name, region or gender";
+        int availableVoices=Voice.Voices.Count(Voice.IsVoiceAvailable);
+        VoiceHint.Text=$"Search {availableVoices} installed voices by name, region or gender. Install Kokoro in Audio settings for more.";
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
         var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
@@ -395,7 +396,7 @@ public partial class Popup
         if(Picker==null || Search==null)return;
         string selected=voice.Selected;
         var q=Search.Text.Trim();
-        var matches=Voice.Voices.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
+        var matches=Voice.Voices.Where(Voice.IsVoiceAvailable).Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
            term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male",StringComparison.OrdinalIgnoreCase):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
         VoiceHint.Visibility=VisibleIf(q=="");
         // ItemsSource replacement can deliver SelectionChanged after this method returns.
@@ -409,16 +410,16 @@ public partial class Popup
         {
             if(updateVersion==voicePickerUpdateVersion)updatingVoicePicker=false;
         }));
-        Sample.Content=Voice.Voices.Contains(selected,StringComparer.Ordinal)
+        Sample.Content=Voice.IsVoiceAvailable(selected)
             ?"Preview "+selected.Split(" · ")[0]:"Voice unavailable";
-        Sample.IsEnabled=Voice.Voices.Contains(selected,StringComparer.Ordinal);
+        Sample.IsEnabled=Voice.IsVoiceAvailable(selected);
         if(VoiceStatus!=null && !savedVoiceUnavailable && VoiceStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))
             VoiceStatus.Text="";
     }
     void Pick(object s,RoutedEventArgs e)
     {
         if(updatingVoicePicker || Picker.SelectedItem is not string name ||
-           !Voice.Voices.Contains(name,StringComparer.Ordinal))return;
+           !Voice.IsVoiceAvailable(name))return;
         StopSample();
         string previous=voice.Selected;
         voice.Selected=name;
@@ -451,9 +452,9 @@ public partial class Popup
         var prior=preview;
         preview=null;
         prior?.Cancel();
-        Sample.Content=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal)
+        Sample.Content=Voice.IsVoiceAvailable(voice.Selected)
             ?"Preview "+voice.Selected.Split(" · ")[0]:"Voice unavailable";
-        Sample.IsEnabled=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal);
+        Sample.IsEnabled=Voice.IsVoiceAvailable(voice.Selected);
         Sample.ToolTip=null;
     }
     async void PreviewVoice(object s,RoutedEventArgs e)=>await PreviewVoiceAsync();
