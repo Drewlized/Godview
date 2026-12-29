@@ -282,7 +282,7 @@ try
     Call(firstWriter, "Dispose");
 
     string corruptPath = journalPath + ".truncated";
-    File.WriteAllText(corruptPath, "{\\"Sequence\\":1,\\"TaskId\\":");
+    File.WriteAllText(corruptPath, "{\"Sequence\":1,\"TaskId\":");
     bool truncatedRejected = false;
     try { var corrupt = New("OrchestrationJournal", corruptPath); Call(corrupt, "Dispose"); }
     catch (TargetInvocationException) { truncatedRejected = true; }
