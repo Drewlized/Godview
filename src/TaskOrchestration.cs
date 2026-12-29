@@ -464,7 +464,7 @@ internal sealed class ConversationOrchestrator
             running.Remove(result.ActionId);
             cts.Dispose();
             var receipt = new OrchestrationReceipt(result.ActionId, PlanVersion, spec.IdempotencyKey,
-                true, result.Summary, result.Evidence, Environment.TickCount64)
+                true, result.Summary, "sha256:" + result.EvidenceClaim!.EvidenceSha256, Environment.TickCount64)
             { AttemptId = attemptIds.GetValueOrDefault(result.ActionId) ?? "" };
             receipts.Add(result.ActionId, receipt);
             statuses[result.ActionId] = OrchestrationActionStatus.Succeeded;
