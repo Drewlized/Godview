@@ -6,9 +6,10 @@ on:
 permissions:
   contents: read
 jobs:
+  change-scope:
     runs-on: ubuntu-latest
     outputs:
-      run_native: \${{ steps.scope.outputs.run_native }}
+      run_native: ${{ steps.scope.outputs.run_native }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,9 +18,9 @@ jobs:
       - id: scope
         shell: bash
         env:
-          BEFORE: \${{ github.event.before }}
-          HEAD: \${{ github.sha }}
-          MESSAGE: \${{ github.event.head_commit.message }}
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           if [[ "$MESSAGE" == *"[p011-full]"* ]]; then
             echo "run_native=true" >> "$GITHUB_OUTPUT"
@@ -51,8 +52,8 @@ jobs:
       - name: Validate documentation-only diff
         shell: bash
         env:
-          BEFORE: \${{ github.event.before }}
-          HEAD: \${{ github.sha }}
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
         run: |
           git diff --check "$BEFORE" "$HEAD"
           changed="$(git diff --name-only "$BEFORE" "$HEAD")"
