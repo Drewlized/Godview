@@ -229,3 +229,25 @@ The 64-action compaction fixture has 64 intents and 64 terminal verification rec
 - W06 was asked to supply inference backend/process readiness, queue residence, resource budget and cancellation-to-quiescence metrics. Confirmation remains pending.
 - W05/DIAZEL were asked to confirm the exact opaque-stamp issuance/validation owner and final dispatch callback envelope. The 64 unauthorized browser selections in 272 observations remain a P0 release blocker.
 - W05's source review on W04's current evidence verifier identified a potential correlation gap: effect observations appeared linked by action_id without required exact AttemptId/dispatch_id, native-entry event identity or ordering. W04/JUAMORROA must confirm whether a separate trusted layer supplies these bindings; otherwise exact attempt/effect causality remains a P0 gap.
+
+
+## CI revision provenance and async-writer milestone update
+
+The raw `orchestration-results.json` artifacts establish the checked-out commit, not merely the run's PR association:
+
+| Run | Trigger | PR head / pushed head | Artifact's checked-out commit | Harness result |
+|---|---|---|---|---:|
+| #600 | push | `b0d6a4751332fbe9a89e1ffb51b044b8500d9005` | `b0d6a4751332fbe9a89e1ffb51b044b8500d9005` | 276/276 |
+| #601 | pull_request | `b0d6a4751332fbe9a89e1ffb51b044b8500d9005` | `f60ec160e1e51c0d303c2b4944af8537ea8a3494` (synthetic merge ref) | 276/276 |
+| #612 | push | `43b2c1f61239da3976ac9cbdc56ca6627f08ea2e` | `43b2c1f61239da3976ac9cbdc56ca6627f08ea2e` | 278/278 |
+| #613 | pull_request | `43b2c1f61239da3976ac9cbdc56ca6627f08ea2e` | `f877f8a6ad0d420b04cb7ff5198c304d3c5461d4` (synthetic merge ref) | 278/278 |
+
+For all four runs, Windows Release publication passed. In #600/#601 and #612/#613, the unmodified candidate offline suite and exact untouched-base suite each fail the same Paint target assertion; the disposable synthetic Paint catalog comparison independently passes all 121 offline checks. These outcomes remain separate. The overall workflows are therefore failed by the offline Paint gate, not by the orchestration harness or Release publication.
+
+The exact validation artifacts are retained by GitHub:
+- #600 validation artifact 18148923524, SHA-256 `d205b79a10a832dc6b209f4966dd39a8088400f9024eb8de9a1c488aff63cb20`.
+- #601 validation artifact 18148798782, SHA-256 `12448c2de7d299cc3713f47530a1aef6eb3c8af38350e1b696aa1d2a246c4`.
+- #612 validation artifact 18150214159, SHA-256 `98e2bfea3d5f333e22b3ef076cbc4aab67b9d72656512cb08cd19a4692dbb414`.
+- #613 validation artifact 18151201678, SHA-256 `a8179c71fffe3352e0dd9c67d610a8b03afe23f07f3d215a4f8764be27720bf1`.
+
+The async writer has passed two new deterministic regressions in both #612 and #613: bounded queue saturation/backpressure, FIFO ticket sequence, per-record durable acknowledgment, cancellation before admission, cancellation of a caller's wait after admission without retracting the queued write, drain-on-shutdown, and writer-wide failure propagation/rejection of later admissions. This proves the prototype's tested queue/ack behavior only. It does not prove crash safety under physical storage failures, improve measured throughput, support group commit, or authorize production dispatch. The synchronous journal remains the only accepted production durability boundary.
