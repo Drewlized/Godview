@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Threading;
 
 namespace DrewOrbit;
@@ -379,6 +382,45 @@ internal sealed class ConversationOrchestrator
             return true;
         }
     }
+
+    internal OrchestrationTaskSnapshot CreateSnapshot()
+    {
+        lock (gate)
+        {
+            var snapshotActions = actions.Values.OrderBy(x => x.Id, StringComparer.Ordinal)
+                .Select(spec =>
+                {
+                    string canonicalSpec = JsonSerializer.Serialize(new
+                    {
+                        id = spec.Id,
+                        application = spec.Application,
+                        dependsOn = spec.DependsOn.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+                        idempotencyKey = spec.IdempotencyKey,
+                        description = spec.Description,
+                        preconditions = spec.Preconditions,
+                        completionCriteria = spec.CompletionCriteria
+                    });
+                    string specDigest = Digest(canonicalSpec);
+                    string evidenceDigest = "";
+                    if (receipts.TryGetValue(spec.Id, out var receipt))
+                    {
+                        evidenceDigest = receipt.Evidence.StartsWith("sha256:", StringComparison.Ordinal) &&
+                            receipt.Evidence.Length == 71
+                            ? receipt.Evidence[7..]
+                            : Digest(receipt.Evidence);
+                    }
+                    return new OrchestrationSnapshotAction(spec.Id, spec.Application,
+                        spec.DependsOn.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+                        spec.IdempotencyKey, specDigest, statuses[spec.Id].ToString(),
+                        currentPlan.Contains(spec.Id), evidenceDigest);
+                }).ToArray();
+            return new OrchestrationTaskSnapshot(1, TaskId, PlanVersion, Status.ToString(),
+                Digest(Instruction), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), snapshotActions);
+        }
+    }
+
+    static string Digest(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
     internal IReadOnlyList<OrchestrationReceipt> Receipts()
     {
