@@ -694,6 +694,7 @@ internal sealed class ConversationOrchestrator
             var unresolved = journal?.Inspect().NeedsReconciliation.ToHashSet(StringComparer.Ordinal)
                 ?? new HashSet<string>(StringComparer.Ordinal);
             var checkpoints = new Dictionary<string, OrchestrationJournalEntry>(StringComparer.Ordinal);
+            var notExecutedCheckpoints = new Dictionary<string, OrchestrationJournalEntry>(StringComparer.Ordinal);
             var verifiedNeedsReadback = new HashSet<string>(StringComparer.Ordinal);
             var savedStates = new Dictionary<string, OrchestrationActionStatus>(StringComparer.Ordinal);
             foreach (var saved in snapshot.Actions)
@@ -701,6 +702,17 @@ internal sealed class ConversationOrchestrator
                 if (!Enum.TryParse<OrchestrationActionStatus>(saved.State, out var parsed) ||
                     !Enum.IsDefined(typeof(OrchestrationActionStatus), parsed)) return false;
                 savedStates.Add(saved.Id, parsed);
+                var notExecuted = journal?.NotExecutedCheckpoint(TaskId, saved.Id, saved.IdempotencyKey);
+                if (notExecuted != null)
+                {
+                    if (parsed == OrchestrationActionStatus.Succeeded ||
+                        notExecuted.SpecSha256 != saved.SpecSha256 ||
+                        notExecuted.PlanVersion > snapshot.PlanVersion ||
+                        !saved.IsCurrent && notExecuted.PlanVersion >= snapshot.PlanVersion)
+                        return false;
+                    notExecutedCheckpoints.Add(saved.Id, notExecuted);
+                    continue;
+                }
                 var checkpoint = journal?.VerifiedCheckpoint(TaskId, saved.Id, saved.IdempotencyKey);
                 bool mayRecover = parsed is OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready or
                     OrchestrationActionStatus.Running or OrchestrationActionStatus.Blocked or OrchestrationActionStatus.Succeeded;
@@ -780,13 +792,32 @@ internal sealed class ConversationOrchestrator
                 restoredStatus = journalTerminalStatus;
             }
 
+            long restoredPlanVersion = snapshot.PlanVersion;
+            bool recoverPlanVersionAdvance = durableTerminal == null &&
+                restoredStatus is not (OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed) &&
+                notExecutedCheckpoints.Values.Any(x => x.PlanVersion == snapshot.PlanVersion);
+            if (recoverPlanVersionAdvance)
+            {
+                if (snapshot.PlanVersion == long.MaxValue || journal == null || lifecycleState == null)
+                    return false;
+                restoredPlanVersion++;
+                if (!journal.RecordTaskLifecycle(TaskId, restoredPlanVersion, lifecycleState,
+                    "recovered-not-executed-checkpoint-before-plan-version-advance"))
+                    return false;
+            }
+
             bool needsReconciliation = false;
             foreach (var saved in snapshot.Actions)
             {
                 currentPlan.Remove(saved.Id);
                 if (saved.IsCurrent) currentPlan.Add(saved.Id);
                 var state = savedStates[saved.Id];
-                if (checkpoints.TryGetValue(saved.Id, out var checkpoint))
+                if (notExecutedCheckpoints.ContainsKey(saved.Id))
+                {
+                    statuses[saved.Id] = saved.IsCurrent
+                        ? OrchestrationActionStatus.Pending : OrchestrationActionStatus.Superseded;
+                }
+                else if (checkpoints.TryGetValue(saved.Id, out var checkpoint))
                 {
                     receipts[saved.Id] = new OrchestrationReceipt(saved.Id, checkpoint.PlanVersion,
                         saved.IdempotencyKey, true, "Restored after fresh independent readback",
