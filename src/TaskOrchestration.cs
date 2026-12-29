@@ -11,7 +11,7 @@ namespace DrewOrbit;
 
 internal enum OrchestrationTaskStatus { Active, Paused, Cancelled, Completed, Failed }
 internal enum OrchestrationActionStatus { Pending, Ready, Running, Succeeded, Failed, Cancelled, Superseded, Blocked }
-internal enum ConversationDirectiveKind { None, Pause, Resume, Stop, StopSpeechPlayback, CancelAction, GoBack, ReplaceInstruction }
+internal enum ConversationDirectiveKind { None, Pause, Resume, Stop, ClarifyStop, StopSpeechPlayback, CancelAction, GoBack, ReplaceInstruction }
 
 internal sealed record ConversationDirective(ConversationDirectiveKind Kind, string Replacement = "")
 {
@@ -24,8 +24,12 @@ internal sealed record ConversationDirective(ConversationDirectiveKind Kind, str
             return new(ConversationDirectiveKind.StopSpeechPlayback);
         if (Is(q, "cancel current action", "cancel this action", "stop current action", "stop this action"))
             return new(ConversationDirectiveKind.CancelAction);
-        if (Is(q, "stop", "cancel", "abort", "halt", "stop task", "cancel task", "para", "detente", "detén", "cancelar", "arrête", "arrêtez", "parar", "pare"))
+        if (Is(q, "stop task", "cancel task", "abort task", "halt task",
+            "cancelar tarea", "parar tarea", "annuler la tâche", "arrêter la tâche"))
             return new(ConversationDirectiveKind.Stop);
+        if (Is(q, "stop", "cancel", "abort", "halt", "para", "detente", "detén",
+            "cancelar", "arrête", "arrêtez", "parar", "pare"))
+            return new(ConversationDirectiveKind.ClarifyStop);
         if (Is(q, "pause", "hold on", "wait", "pausa", "espera", "attends"))
             return new(ConversationDirectiveKind.Pause);
         if (Is(q, "keep going", "continue", "resume", "carry on", "sigue", "continua", "continúa", "reanuda", "retomar", "retoma", "volta"))
