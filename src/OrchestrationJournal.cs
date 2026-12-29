@@ -54,7 +54,9 @@ internal sealed class OrchestrationJournal : IDisposable
             ThrowIfDisposed();
             Require(taskId, nameof(taskId)); Require(actionId, nameof(actionId)); Require(idempotencyKey, nameof(idempotencyKey));
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
-            if (latest.ContainsKey(idempotencyKey)) return false;
+            if (latest.TryGetValue(idempotencyKey, out var prior) &&
+                (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId))
+                return false;
             Append(taskId, planVersion, actionId, idempotencyKey, "intent", "");
             return true;
         }
@@ -73,6 +75,22 @@ internal sealed class OrchestrationJournal : IDisposable
                 throw new InvalidOperationException("A matching write-ahead intent is required before recording verification.");
             string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(evidence)));
             Append(taskId, planVersion, actionId, idempotencyKey, "verified", digest);
+        }
+    }
+
+    internal bool ReconcileNotExecuted(string taskId, string planVersionActionId, string idempotencyKey, string independentEvidence)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            Require(taskId, nameof(taskId)); Require(planVersionActionId, nameof(planVersionActionId));
+            Require(idempotencyKey, nameof(idempotencyKey)); Require(independentEvidence, nameof(independentEvidence));
+            if (!latest.TryGetValue(idempotencyKey, out var prior) || prior.Phase != "intent" ||
+                prior.TaskId != taskId || prior.ActionId != planVersionActionId)
+                return false;
+            string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(independentEvidence)));
+            Append(taskId, prior.PlanVersion, prior.ActionId, idempotencyKey, "not-executed", digest);
+            return true;
         }
     }
 
@@ -125,19 +143,22 @@ internal sealed class OrchestrationJournal : IDisposable
         if (entry.Sequence != sequence + 1 || string.IsNullOrWhiteSpace(entry.TaskId) ||
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.UtcMilliseconds < 1 ||
-            entry.Phase is not ("intent" or "verified") ||
-            (entry.Phase == "verified" && (string.IsNullOrEmpty(entry.EvidenceSha256) || entry.EvidenceSha256.Length != 64 ||
-                !entry.EvidenceSha256.All(Uri.IsHexDigit))))
+            entry.Phase is not ("intent" or "verified" or "not-executed") ||
+            (entry.Phase is "verified" or "not-executed") &&
+                (string.IsNullOrEmpty(entry.EvidenceSha256) || entry.EvidenceSha256.Length != 64 ||
+                 !entry.EvidenceSha256.All(Uri.IsHexDigit)))
             throw new InvalidDataException("The orchestration journal sequence or record is invalid.");
         if (entry.Phase == "intent")
         {
-            if (latest.ContainsKey(entry.IdempotencyKey))
-                throw new InvalidDataException("The orchestration journal contains a duplicate intent.");
+            if (latest.TryGetValue(entry.IdempotencyKey, out var prior) &&
+                (prior.Phase != "not-executed" || prior.TaskId != entry.TaskId ||
+                 prior.ActionId != entry.ActionId))
+                throw new InvalidDataException("The orchestration journal contains an unreconciled duplicate intent.");
         }
         else if (!latest.TryGetValue(entry.IdempotencyKey, out var prior) ||
                  prior.Phase != "intent" || prior.TaskId != entry.TaskId ||
                  prior.ActionId != entry.ActionId || prior.PlanVersion != entry.PlanVersion)
-            throw new InvalidDataException("The orchestration journal contains an unmatched verification.");
+            throw new InvalidDataException("The orchestration journal contains an unmatched verification or reconciliation.");
         latest[entry.IdempotencyKey] = entry;
         sequence = entry.Sequence;
     }
