@@ -416,12 +416,62 @@ try
     Check((bool)Call(reopened, "ReconcileNotExecuted", "task-a", "save-b", "save-b-once",
         "fresh independent application inspection confirms the write did not occur"),
         "uncertain write can be cleared only by explicit independent not-executed evidence");
-    Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "save-b", "save-b-once"),
-        "reconciled write cannot be retried by an older plan version");
-    Check((bool)Call(reopened, "TryBegin", "task-a", 2L, "save-b", "save-b-once"),
-        "same idempotency key may be retried only after explicit not-executed reconciliation");
-    Call(reopened, "RecordVerified", "task-a", 2L, "save-b", "save-b-once", "fresh readback confirms retry outcome");
+    // Simulate a process crash immediately after durable reconciliation.
     Call(reopened, "Dispose");
+    reopened = New("OrchestrationJournal", journalPath);
+    Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "save-b", "save-b-once"),
+        "reconciled write cannot be retried by its original or any older plan version after restart");
+    Check((bool)Call(reopened, "TryBegin", "task-a", 2L, "save-b", "save-b-once"),
+        "same idempotency key may be retried only in a strictly newer plan after explicit reconciliation");
+    Call(reopened, "RecordVerified", "task-a", 2L, "save-b", "save-b-once", "fresh readback confirms retry outcome");
+    Check(!(bool)Call(reopened, "TryBegin", "task-a", 3L, "save-b", "save-b-once"),
+        "verified idempotency key remains permanently fenced across later plan versions");
+    bool duplicateVerificationRejected = false;
+    try { Call(reopened, "RecordVerified", "task-a", 2L, "save-b", "save-b-once", "duplicate receipt"); }
+    catch (TargetInvocationException ex) { duplicateVerificationRejected = ex.InnerException is InvalidOperationException; }
+    Check(duplicateVerificationRejected, "verification without a new matching write-ahead intent is rejected");
+    Call(reopened, "Dispose");
+
+    string cancelJournalPath = journalPath + ".cancelled";
+    var cancelJournal = New("OrchestrationJournal", cancelJournalPath);
+    var interruptedTask = New("ConversationOrchestrator", "Interrupted external write", 128, cancelJournal, "task-cancelled");
+    Call(interruptedTask, "AddPlan", Plan(Spec("cancelled-write", "Mail", [], "cancelled-write-key")));
+    object?[] interruptedStart = ["cancelled-write", 1L, null];
+    Check((bool)Call(interruptedTask, "TryStart", interruptedStart),
+        "interrupted external write persists its intent before execution");
+    Check((bool)Call(interruptedTask, "Cancel", "User stopped during dispatch"),
+        "cancellation stops the task without erasing the uncertain write intent");
+    Call(cancelJournal, "Dispose");
+    var cancelledRecovery = New("OrchestrationJournal", cancelJournalPath);
+    Check(!(bool)Call(cancelledRecovery, "TryBegin", "task-cancelled", 1L, "cancelled-write", "cancelled-write-key"),
+        "cancelled or interrupted external write is never automatically retried after restart");
+    Check((bool)Call(cancelledRecovery, "ReconcileNotExecuted", "task-cancelled", "cancelled-write",
+        "cancelled-write-key", "independent application inspection confirms no message was sent"),
+        "cancelled write requires independent not-executed evidence before recovery");
+    Check((bool)Call(cancelledRecovery, "TryBegin", "task-cancelled", 2L, "cancelled-write", "cancelled-write-key"),
+        "reconciled cancelled write can retry only under a newer plan version");
+    Call(cancelledRecovery, "RecordVerified", "task-cancelled", 2L, "cancelled-write",
+        "cancelled-write-key", "independent readback confirms the message state");
+    Call(cancelledRecovery, "Dispose");
+
+    string concurrentReconcilePath = journalPath + ".concurrent-reconcile";
+    var concurrentJournal = New("OrchestrationJournal", concurrentReconcilePath);
+    Check((bool)Call(concurrentJournal, "TryBegin", "task-race", 7L, "action-race", "key-race"),
+        "concurrent reconciliation fixture begins with one durable intent");
+    Task<bool> reconcileA = Task.Run(() => (bool)Call(concurrentJournal, "ReconcileNotExecuted",
+        "task-race", "action-race", "key-race", "independent readback A"));
+    Task<bool> reconcileB = Task.Run(() => (bool)Call(concurrentJournal, "ReconcileNotExecuted",
+        "task-race", "action-race", "key-race", "independent readback B"));
+    Task.WaitAll(reconcileA, reconcileB);
+    Check(reconcileA.Result ^ reconcileB.Result,
+        "concurrent reconciliation is serialized and exactly one not-executed transition wins");
+    Check(!(bool)Call(concurrentJournal, "TryBegin", "task-race", 7L, "action-race", "key-race"),
+        "concurrent reconciliation cannot authorize a same-version replay");
+    Check((bool)Call(concurrentJournal, "TryBegin", "task-race", 8L, "action-race", "key-race"),
+        "concurrent reconciliation permits only a newer version after its durable winner");
+    Call(concurrentJournal, "RecordVerified", "task-race", 8L, "action-race", "key-race",
+        "fresh independent readback after retry");
+    Call(concurrentJournal, "Dispose");
 
     string secondWriterRejected = journalPath + ".lock";
     var firstWriter = New("OrchestrationJournal", secondWriterRejected);
