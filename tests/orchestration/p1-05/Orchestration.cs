@@ -474,6 +474,11 @@ try
     catch (TargetInvocationException) { invalidJournalVersion = true; }
     Check(invalidJournalVersion, "invalid plan version is rejected before journal mutation");
     Check((bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "write-ahead intent is recorded before side effect");
+    string saveAAttempt = (string)Call(journal, "CurrentAttemptId", "task-a", "save-a", "save-a-once");
+    bool forgedJournalReceiptRejected = false;
+    try { CallRaw(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", new string('F', 32), "forged evidence"); }
+    catch (TargetInvocationException ex) { forgedJournalReceiptRejected = ex.InnerException is InvalidOperationException; }
+    Check(forgedJournalReceiptRejected, "journal rejects completion carrying a different attempt ID");
     Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "duplicate side effect is blocked before dispatch");
     Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
     Call(journal, "TryBegin", "task-bound", 1L, "save-b", "save-b-once");
@@ -534,6 +539,13 @@ try
         "reconciled write cannot be retried by its original or any older plan version after restart");
     Check((bool)Call(reopened, "TryBegin", "task-bound", 2L, "save-b", "save-b-once"),
         "same idempotency key may be retried only in a strictly newer plan after explicit reconciliation");
+    string retryJournalAttempt = (string)Call(reopened, "CurrentAttemptId", "task-bound", "save-b", "save-b-once");
+    bool delayedOldAttemptRejected = false;
+    try { CallRaw(reopened, "RecordVerified", "task-bound", 2L, "save-b", "save-b-once",
+        saveBAttempt, "late result from prior attempt"); }
+    catch (TargetInvocationException ex) { delayedOldAttemptRejected = ex.InnerException is InvalidOperationException; }
+    Check(delayedOldAttemptRejected && retryJournalAttempt != saveBAttempt,
+        "delayed completion from a reconciled attempt cannot verify its newer retry");
     Call(reopened, "RecordVerified", "task-bound", 2L, "save-b", "save-b-once", "fresh readback confirms retry outcome");
     Check(!(bool)Call(reopened, "TryBegin", "task-bound", 3L, "save-b", "save-b-once"),
         "verified idempotency key remains permanently fenced across later plan versions");
