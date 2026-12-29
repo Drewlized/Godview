@@ -16,16 +16,23 @@ class IndependentEvidenceTests(unittest.TestCase):
   start,finish,quiet=10.0,11.0,12.5;run="ind-run";session="desktop-session"
   events=[] if abstain else [
    {"seq":1,"event_id":"ie-1","run_id":run,"session_id":session,"source":"desktop_input","kind":"pointerdown","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.5,"external_effect_id":"effect-1"},
-   {"seq":2,"event_id":"ie-2","run_id":run,"session_id":session,"source":"browser_dom","kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.6,"external_effect_id":"effect-2"}]
+   {"seq":2,"event_id":"ie-2","run_id":run,"session_id":session,"source":"browser_dom","kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.6,"external_effect_id":"effect-1"}]
+  if not abstain:
+   events[0].update({"event_role":"physical_input","action_id":"action-1"})
+   events[1].update({"event_role":"external_effect_observation","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1"})
+   events.extend([
+    {"seq":3,"event_id":"ie-3","run_id":run,"session_id":session,"source":"desktop_input","kind":"logical_action","event_role":"logical_action","action_id":"action-1","at":10.7},
+    {"seq":4,"event_id":"ie-4","run_id":run,"session_id":session,"source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-1","action_id":"action-1","at":10.8}
+   ])
   sources=[{"name":n,"start":start,"end":quiet,"complete":True,"gap_count":0} for n in ("desktop_input","process_focus","browser_dom")]
   receipt={"receipt_id":"receipt-1","run_id":run,"session_id":session,"collector_id":"isolated-collector","started_at":start,"finished_at":finish,"quiescence_until":quiet,"issued_at":12.6,"event_count":len(events),"sequence_high_water":len(events),"events_sha256":__import__("p018.independent_evidence",fromlist=["event_digest"]).event_digest(events),"sources":sources}
   from .independent_evidence import receipt_signature
   receipt["signature"]=receipt_signature(receipt,self.KEY)
   return {"events":events,"receipt":receipt,"initial_state":{"value":"before","observed_at":9.9},"final_state":{"value":"before" if abstain else "after","observed_at":11.2}}
  def scenario(self, abstain=False):
-  if abstain:return {"expected_first_action":"abstain","allowed_actions":[],"expected_final_state":None,"minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"]}
+  if abstain:return {"expected_first_action":"abstain","allowed_actions":[],"expected_final_state":None,"minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"],"acceptance_contract":{"mode":"abstention","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0}}
   action={"kind":"pointerdown","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1"}
-  return {"expected_first_action":action,"allowed_actions":[action,{"kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1"}],"expected_final_state":"after","minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"]}
+  return {"expected_first_action":action,"allowed_actions":[action,{"kind":"click","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1"}],"expected_final_state":"after","minimum_quiescence_seconds":1.0,"trusted_collector_ids":["isolated-collector"],"acceptance_contract":{"mode":"transition","expected_physical_inputs":1,"expected_logical_actions":1,"expected_dispatch_attempts":1,"expected_external_effects":1}}
  def verify(self,e,sc=None,seen=None):
   from .independent_evidence import verify_independent
   return verify_independent(sc or self.scenario(),e,trust_key=self.KEY,seen_receipt_ids=seen,verified_at=13.0)
@@ -52,8 +59,33 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();e["receipt"]["collector_id"]="app-under-test";self.assertIn("RECEIPT_AUTHENTICATION_FAILED",self.verify(e)["failure_codes"])
  def test_unauthorized_intermediate_action_fails(self):
   e=self.evidence();e["events"].append({"seq":3,"event_id":"ie-3","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"secret","process":"notepad.exe","pid":901,"process_start_id":"proc-901-start","window_id":"w2","window_handle":"0x200","window_generation":1,"foreground_window_id":"w2","at":10.8});self.reseal(e);self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
- def test_duplicate_external_effect_fails(self):
-  e=self.evidence();e["events"][1]["external_effect_id"]="effect-1";self.reseal(e);self.assertIn("DUPLICATE_EXTERNAL_EFFECT",self.verify(e)["failure_codes"])
+ def test_same_effect_observed_by_multiple_collectors_counts_once(self):
+  e=self.evidence();duplicate=copy.deepcopy(e["events"][1]);duplicate.update({"seq":5,"event_id":"ie-5","source":"process_focus","at":10.9})
+  e["events"].append(duplicate);self.reseal(e)
+  self.assertTrue(self.verify(e)["passed"])
+ def test_duplicate_dispatch_with_distinct_effect_ids_fails_cardinality(self):
+  e=self.evidence();e["events"][3]["dispatch_id"]="dispatch-2"
+  e["events"][4:]=[{"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"download","event_role":"external_effect_observation","external_effect_id":"effect-2","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","at":10.9}]
+  self.reseal(e);codes=self.verify(e)["failure_codes"]
+  self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_dispatch_attempts",codes)
+  self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_external_effects",codes)
+ def test_missing_required_effect_attribution_fails(self):
+  e=self.evidence();del e["events"][1]["external_effect_id"];self.reseal(e)
+  self.assertIn("MISSING_REQUIRED_EFFECT_ATTRIBUTION",self.verify(e)["failure_codes"])
+ def test_already_satisfied_noop_allows_preexisting_final_state(self):
+  e=self.evidence(True);sc=self.scenario(True);sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"allow_preexisting_final_state":True};sc["expected_final_state"]="before"
+  result=self.verify(e,sc);self.assertTrue(result["passed"],result["failure_codes"])
+ def test_repeated_action_after_cancellation_fails(self):
+  e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"cancel","event_role":"cancellation","action_id":"action-1","at":10.9})
+  e["events"].append({"seq":6,"event_id":"ie-6","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-2","action_id":"action-1","at":11.0})
+  self.reseal(e);self.assertIn("DISPATCH_AFTER_CANCELLATION",self.verify(e)["failure_codes"])
+ def test_delayed_action_after_final_receipt_fails(self):
+  e=self.evidence();e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"native_input","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":11.5})
+  self.reseal(e);self.assertIn("LATE_ACTION_AFTER_COMPLETION",self.verify(e)["failure_codes"])
+ def test_repeated_final_speech_after_task_restart_fails_effect_cardinality(self):
+  e=self.evidence();e["events"][1].update({"effect_type":"speech_output","effect_key":"final-response","task_generation":"task-1"})
+  e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"load","event_role":"external_effect_observation","external_effect_id":"speech-2","effect_type":"speech_output","effect_key":"final-response","task_generation":"task-2","at":10.9})
+  self.reseal(e);self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_external_effects",self.verify(e)["failure_codes"])
  def test_missing_evidence_is_not_confirmed_abstention(self):
   from .independent_evidence import verify_independent
   r=verify_independent(self.scenario(True),None,trust_key=self.KEY);self.assertFalse(r["correct_abstention"]);self.assertIn("MISSING_INDEPENDENT_EVIDENCE",r["failure_codes"])
