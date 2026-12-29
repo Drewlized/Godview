@@ -447,6 +447,42 @@ try
     catch (TargetInvocationException ex) { staleRetryReplayRejected = ex.InnerException is InvalidDataException; }
     Check(staleRetryReplayRejected, "journal replay rejects a forged same-version retry after reconciliation");
 
+    string verifiedRecoveryPath = journalPath + ".verified-recovery";
+    var firstVerifiedJournal = New("OrchestrationJournal", verifiedRecoveryPath);
+    Check((bool)Call(firstVerifiedJournal, "TryBegin", "task-verified-reconcile", 1L,
+        "send", "send-once"), "interrupted write is journaled at its original plan version");
+    Call(firstVerifiedJournal, "Dispose");
+    var verifiedRecoveryJournal = New("OrchestrationJournal", verifiedRecoveryPath);
+    var planningTaskV2 = New("ConversationOrchestrator", "Send the approved message", 128,
+        verifiedRecoveryJournal, "task-verified-reconcile", 2L);
+    Call(planningTaskV2, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
+    object versionTwoSnapshot = Call(planningTaskV2, "CreateSnapshot");
+    var resumedVerifiedTask = New("ConversationOrchestrator", "Send the approved message", 128,
+        verifiedRecoveryJournal, "task-verified-reconcile", 2L);
+    Call(resumedVerifiedTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
+    Check((bool)Call(resumedVerifiedTask, "RestoreSnapshot", versionTwoSnapshot,
+        new Dictionary<string, string>()) &&
+        Prop(resumedVerifiedTask, "Status")!.ToString() == "Paused",
+        "prior-version unresolved intent blocks a newer restored plan");
+    Check((bool)Call(resumedVerifiedTask, "ReconcileBlockedAsVerified", "send",
+        "fresh independent application readback confirms the message was sent",
+        "Verified after restart"),
+        "possibly executed write can be reconciled as verified without rewriting its original intent version");
+    Call(verifiedRecoveryJournal, "Dispose");
+    var verifiedAfterRestart = New("OrchestrationJournal", verifiedRecoveryPath);
+    object verifiedCheckpoint = Call(verifiedAfterRestart, "VerifiedCheckpoint",
+        "task-verified-reconcile", "send", "send-once")!;
+    Check((long)Prop(verifiedCheckpoint, "PlanVersion")! == 1L,
+        "reconciled verification retains the original write-ahead plan version");
+    var verifiedRestoredTask = New("ConversationOrchestrator", "Send the approved message", 128,
+        verifiedAfterRestart, "task-verified-reconcile", 2L);
+    Call(verifiedRestoredTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
+    Check((bool)Call(verifiedRestoredTask, "RestoreVerifiedCheckpoint", "send", 2L,
+        "fresh independent application readback confirms the message was sent",
+        "Restored verified message"),
+        "verified reconciliation checkpoint survives restart and is reusable only with matching fresh readback");
+    Call(verifiedAfterRestart, "Dispose");
+
     string cancelJournalPath = journalPath + ".cancelled";
     var cancelJournal = New("OrchestrationJournal", cancelJournalPath);
     var interruptedTask = New("ConversationOrchestrator", "Interrupted external write", 128, cancelJournal, "task-cancelled");
@@ -513,6 +549,8 @@ finally
     if (File.Exists(journalPath + ".cancelled")) File.Delete(journalPath + ".cancelled");
     if (File.Exists(journalPath + ".concurrent-reconcile")) File.Delete(journalPath + ".concurrent-reconcile");
     if (File.Exists(journalPath + ".stale-replay")) File.Delete(journalPath + ".stale-replay");
+    if (File.Exists(journalPath + ".verified-recovery")) File.Delete(journalPath + ".verified-recovery");
+    if (File.Exists(journalPath + ".verified-recovery.lock")) File.Delete(journalPath + ".verified-recovery.lock");
 }
 
 string snapshotPath = journalPath + ".snapshot.json";
