@@ -102,6 +102,17 @@ Check(!(bool)Call(stopped, "Resume"), "cancelled task cannot be resumed");
 var paused = NewTask("Review the page");
 Check((bool)Call(paused, "Pause") && (bool)Call(paused, "Resume"), "pause and keep-going lifecycle transitions are explicit");
 
+var takeover = NewTask("Open a page");
+Call(takeover, "AddPlan", Plan(Spec("navigate", "Browser", [], "navigate-once")));
+long takeoverVersion = (long)Prop(takeover, "PlanVersion")!;
+object?[] takeoverStart = ["navigate", takeoverVersion, null];
+Call(takeover, "TryStart", takeoverStart);
+var takeoverToken = (CancellationToken)takeoverStart[2]!;
+Check((bool)Call(takeover, "YieldToUser", "Mouse moved by user") && takeoverToken.IsCancellationRequested,
+    "manual takeover cancels the in-flight executor");
+Check(!(bool)Call(takeover, "Resume"), "blocked action cannot resume without reconciliation");
+
+
 var refs = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(T("OrchestrationReference")))!;
 refs.Add(New("OrchestrationReference", "left", "First card", "Browser", 1L, false, false));
 refs.Add(New("OrchestrationReference", "right", "Second card", "Browser", 2L, false, false));
