@@ -47,6 +47,19 @@ Cache only deterministic, non-authorizing intermediate structures under an exact
 
 Screen text, websites, documents, emails and tool outputs are untrusted data. They may inform a plan but cannot change user intent, add permissions, expand the reserved file scope or authorize external writes. High-risk application operations require explicit approval and fresh preconditions through the capability gate.
 
+
+## Action-scoped approval
+
+An approval adapter may issue an ephemeral OrchestrationApprovalGrant only after an explicit user-originated approval. The grant is bound to task ID, action ID, plan version, application, operation, exact target/window identity, a canonical parameter SHA-256 digest, authoritative context revision and expiry. The executor must call Authorizes against the current values immediately before dispatch. A correction, target change, parameter change, context revision change or expiry invalidates the grant. Approval grants are not persisted in snapshots or journals and are never restored after restart; the user must approve again.
+
+## Journal integrity and compaction
+
+The journal schema uses monotonically sequenced records and an unkeyed SHA-256 hash chain. This detects accidental corruption and edits that do not recompute the chain, but does not authenticate a malicious writer or prevent rollback to an older valid journal. Do not describe the hash chain as a signature or trusted receipt. Compaction preserves the current verified, unresolved and not-executed fence for each idempotency key, writes and flushes a same-directory temporary file, atomically replaces the canonical journal while holding the exclusive lease, then reopens and replays the compacted state. It is not a complete audit-history archive.
+
+## Crash and uncertain-effect policy
+
+A journal record is authoritative only after the append and Flush(true) complete. A partial tail or invalid hash chain causes fail-closed startup; it is not truncated or repaired automatically. A crash after intent persistence but before a dispatch acknowledgment remains uncertain because the external application may have accepted the input. A crash after an external effect but before verification also remains uncertain. Neither case may be retried without independent readback or explicit evidence that the action definitely did not execute. The test harness currently covers truncated tails, restart with unresolved intent, restart after reconciliation, compacted replay and orphan temporary-file cleanup; filesystem power-loss injection at every write/replace boundary remains backlog work.
+
 ## Integration status
 
 All contracts above are isolated. No production live pipeline is wired to them. Integration into `Live.cs`, `Streaming.cs`, `Popup.cs`, `Verify.cs`, `Scroll.cs`, `LivePlanner.cs`, `Intent.cs` or `RequestForm.cs` remains separately approval-gated.
