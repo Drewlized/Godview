@@ -1,6 +1,6 @@
 # Start a Godview team task
 
-**Parallel sessions:** Read [the multi-agent coordination protocol](docs/AGENT-COORDINATION.md) and reserve a unique backlog ID before editing. This applies to every desktop and browser session, even when accounts are shared.
+**Parallel sessions:** Read [the multi-agent coordination protocol](docs/AGENT-COORDINATION.md) and reserve a unique backlog ID before editing. This applies to every desktop and browser session, even when accounts are shared. **No push access?** Follow the coordinator-managed read-only workflow in that document; request an assignment and deliver a patch or review report instead of pushing.
 
 **Start with the [shared goal and release rules](docs/GOAL.md).** The six areas below are ownership suggestions. Pick an open ID from the [full work queue](docs/BACKLOG.md) for each worker. Assign different IDs and coordinate overlapping files. The next release starts with P0.
 
@@ -10,7 +10,7 @@
 
 ## Copy this first
 
-> Work on the public Godview Windows project at https://github.com/Drewlized/Godview. Check my push permissions. If I lack write access, use my GitHub fork for the branch and target Drewlized/Godview for the pull request. Never ask for credentials. Clone the repository into this workspace if needed. Fetch the current origin/main. Keep any existing local changes safe. Create a new branch from origin/main for my assignment. Read AGENTS.md, README.md, docs/STATUS.md and docs/TEAM.md. Reproduce the issue, implement the smallest reliable improvement, add regression coverage and run the Release build and tests/Offline.ps1. Use only disposable test data and windows. Do not deploy, operate real accounts, alter my live installation, or commit local models, settings, recordings or credentials. Coordinate shared files with Drew. Report what you changed, before and after measurements, failed cases and limits. Push only your branch and open a pull request to main for Drew to review. Do not merge it.
+> Work on the public Godview Windows project at https://github.com/Drewlized/Godview. Check my push permissions. If I lack write access, follow docs/AGENT-COORDINATION.md for coordinator-managed assignments and patch handoffs; use a fork only if authorized. Never ask for credentials. Clone the repository into this workspace if needed. Fetch the current origin/main. Keep any existing local changes safe. Create a new branch from origin/main for my assignment. Read AGENTS.md, README.md, docs/STATUS.md and docs/TEAM.md. Reproduce the issue, implement the smallest reliable improvement, add regression coverage and run the Release build and tests/Offline.ps1. Use only disposable test data and windows. Do not deploy, operate real accounts, alter my live installation, or commit local models, settings, recordings or credentials. Coordinate shared files with Drew. Report what you changed, before and after measurements, failed cases and limits. If authorized, push only your branch and open a pull request to main for Drew to review; otherwise deliver your patch and evidence to Drew. Do not merge it.
 
 ## Append one assignment
 
