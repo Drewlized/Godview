@@ -129,6 +129,15 @@ jobs:
           ref: 84dee65931f63ec432e0db77d1f53c1aa53d23dd
           path: worker01
           persist-credentials: false
+      - name: Checkout latest available W01 visual-targeting candidate for independent harness compilation
+        uses: actions/checkout@v4
+        with:
+          ref: c3055aeca00bad0cc11ad9dfd9d3690e72b2530c
+          path: worker01-current
+          persist-credentials: false
+      - name: Compile W04 visual-targeting acceptance harness without desktop interaction
+        shell: pwsh
+        run: ./tests/system-quality/p018-production-path/visual_targeting_acceptance.ps1 -CompileOnly -WorkerPath worker01-current
       - name: Publish Windows x64 Release
         id: publish
         shell: pwsh
