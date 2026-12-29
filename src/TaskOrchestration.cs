@@ -526,14 +526,19 @@ internal sealed class ConversationOrchestrator
         if (string.IsNullOrWhiteSpace(independentEvidence) || independentEvidence.Length > 4096) return false;
         lock (gate)
         {
-            if (journal == null || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+            if (journal == null || PlanVersion == long.MaxValue ||
+                Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] != OrchestrationActionStatus.Blocked)
                 return false;
             if (!journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey, independentEvidence))
                 return false;
+            // A reconciled retry is a new execution decision. Advance the plan
+            // version so late results from the interrupted version stay fenced.
+            PlanVersion++;
             statuses[actionId] = OrchestrationActionStatus.Pending;
-            AddEvent("blocked-action-reconciled-not-executed", actionId);
+            RefreshReady();
+            AddEvent("blocked-action-reconciled-not-executed", actionId + ":version:" + PlanVersion);
             return true;
         }
     }
