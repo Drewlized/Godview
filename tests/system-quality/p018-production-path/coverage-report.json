@@ -720,8 +720,8 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 112,
-    "independent_evidence_contract_tests": 61,
+    "total_selftest_tests": 114,
+    "independent_evidence_contract_tests": 63,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
     "chromium_tab_navigation_smoke": "WORKFLOW_STEP_ADDED; NEXT_CI_PENDING",
@@ -806,7 +806,8 @@
       "duplicate dispatch without a second independently observed effect",
       "Unicode homoglyph, format-control, bidi and full-width effect IDs",
       "matching external/instance IDs asserted by a second observer without independent authentication",
-      "simultaneous identical effects with distinct occurrence IDs must count separately"
+      "simultaneous identical effects with distinct occurrence IDs must count separately",
+      "null, object, string and malformed entry values for expected_effects fail closed"
     ]
   },
   "runner_safety": {
