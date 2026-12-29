@@ -307,6 +307,101 @@ public static partial class Desktop
         }finally{EndScroll();}
     }
 
+    internal enum ScrollSearchOutcome { Visible, Boundary, BudgetExhausted, Uncertain }
+    internal sealed record ScrollSearchResult(ScrollSearchOutcome Outcome,int CompletedActions);
+    // Unwired bounded prototype: caller grounds a single existing item AND its
+    // intended viewport. Never searches by guessed text or realizes placeholders.
+    // Deadline is cooperative: a synchronous provider call may overrun it.
+    internal static ScrollSearchResult FindGroundedScrollItem(nint h,AutomationElement pane,AutomationElement item,
+        Point point,bool horizontal,bool up,int maxActions,TimeSpan maxElapsed,CancellationToken cancellation){
+        if(maxActions is <1 or >8 || maxElapsed<=TimeSpan.Zero || maxElapsed>TimeSpan.FromSeconds(15))
+            throw new ArgumentOutOfRangeException(nameof(maxActions),"Require a bounded scroll budget.");
+        BeginScroll(cancellation);
+        int completed=0;
+        try{
+            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            deadline.CancelAfter(maxElapsed);
+            var token=deadline.Token;
+            try{
+                RequireScrollLease(token);
+                uint pid=Check(h);
+                using var process=System.Diagnostics.Process.GetProcessById(checked((int)pid));
+                long processStart=process.StartTime.ToUniversalTime().Ticks;
+                BrowserFocus(h,token);RequireFocus(h);
+                var bounds=Bounds(h);var idle=Measure();
+                bool browser=Browser(h);
+                AutomationElement Root()=>browser?WebPage(h):AutomationElement.FromHandle(h);
+                var root=Root();int page=ScrollPage(h,pane);
+                var paneId=pane.GetRuntimeId();var itemId=item.GetRuntimeId();
+                if(!pane.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw))
+                    return new(ScrollSearchOutcome.Uncertain,completed);
+                var scroll=(ScrollPattern)raw;
+                if(!AxisScrollable(scroll,horizontal))return new(ScrollSearchOutcome.Uncertain,completed);
+                double range=AxisSize(scroll,horizontal),other=AxisPosition(scroll,!horizontal);
+                double previous=AxisPosition(scroll,horizontal);
+                if(!double.IsFinite(range)||range<=0||range>100||!double.IsFinite(previous)||previous<0||previous>100||
+                    !double.IsFinite(other)||other<ScrollPattern.NoScroll||other>100)
+                    return new(ScrollSearchOutcome.Uncertain,completed);
+                var seen=new System.Collections.Generic.HashSet<double>{previous};
+                void Guard(bool dispatched){
+                    RequireScrollLease(token);RequireFocus(h);
+                    if(bounds!=Bounds(h)||AxisPosition(scroll,!horizontal)!=other||AxisSize(scroll,horizontal)!=range)
+                        throw Error("The viewport changed. I stopped scrolling.");
+                    GuardLinkInput(idle,bounds,true,dispatched);
+                    RequireScrollLease(token);
+                }
+                void Verify(){
+                    Guard(completed>0);
+                    if(Check(h)!=pid||process.HasExited||process.StartTime.ToUniversalTime().Ticks!=processStart||
+                        !Automation.Compare(root,Root())||!paneId.SequenceEqual(pane.GetRuntimeId())||
+                        !itemId.SequenceEqual(item.GetRuntimeId())||!ScrollAncestor(root,pane,token)||
+                        !ScrollAncestor(pane,item,token))
+                        throw Error("The grounded target changed. I stopped scrolling.");
+                    RequireScrollTarget(h,point,pane,page,bounds,token,horizontal);
+                }
+                bool Visible(){
+                    if(item.Current.IsOffscreen)return false;
+                    var box=System.Windows.Rect.Intersect(item.Current.BoundingRectangle,pane.Current.BoundingRectangle);
+                    box.Intersect(new System.Windows.Rect(bounds.Left,bounds.Top,bounds.Width,bounds.Height));
+                    if(box.IsEmpty||box.Width<2||box.Height<2)return false;
+                    var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
+                    return GetAncestor(WindowFromPoint(p),2)==h&&
+                        ScrollAncestor(item,AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y)),token);
+                }
+                while(true){
+                    Verify();
+                    if(Visible()){
+                        Verify();
+                        if(!Visible())return new(ScrollSearchOutcome.Uncertain,completed);
+                        RequireScrollLease(token);
+                        return new(ScrollSearchOutcome.Visible,completed);
+                    }
+                    if(completed>=maxActions)return new(ScrollSearchOutcome.BudgetExhausted,completed);
+                    double position=AxisPosition(scroll,horizontal);
+                    if(position!=previous)return new(ScrollSearchOutcome.Uncertain,completed);
+                    if(up?position==0:position==100)return new(ScrollSearchOutcome.Boundary,completed);
+                    void StepGuard(bool dispatched){
+                        Guard(dispatched||completed>0);
+                        if(!dispatched){
+                            Verify();
+                            if(Visible())throw Error("The item visibility changed before dispatch.");
+                        }
+                    }
+                    var result=ApplyScroll(h,point,pane,scroll,up,token,StepGuard,false,false,page,bounds,false,horizontal,horizontal?other:0);
+                    completed++;
+                    Verify();
+                    if(AxisPosition(scroll,horizontal)!=result.Position||result.ViewSize!=range||
+                        (up?result.Position>=previous:result.Position<=previous)||!seen.Add(result.Position))
+                        return new(ScrollSearchOutcome.Uncertain,completed);
+                    previous=result.Position;
+                }
+            }catch(OperationCanceledException) when(!cancellation.IsCancellationRequested&&deadline.IsCancellationRequested){
+                return new(ScrollSearchOutcome.Uncertain,completed);
+            }catch(ElementNotAvailableException){cancellation.ThrowIfCancellationRequested();return new(ScrollSearchOutcome.Uncertain,completed);}
+            catch(InvalidOperationException){cancellation.ThrowIfCancellationRequested();return new(ScrollSearchOutcome.Uncertain,completed);}
+        }finally{EndScroll();}
+    }
+
     // A new element-only snapshot per polling iteration batches the two
     // cross-process properties. Never reuse a snapshot across iterations.
     // Final dispatch and settlement confirmation still use live reads.

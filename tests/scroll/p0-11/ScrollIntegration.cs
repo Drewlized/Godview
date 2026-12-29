@@ -990,6 +990,50 @@ setInterval(report,40);report();
                 }
                 Require(GetCursorPos(out var itemPointer)&&itemPointer==pointer,"Item reveal moved physical cursor");
             }else Console.WriteLine("BASELINE no typed item-reveal interface");
+
+            var searchMethod=typeof(Desktop).GetMethod("FindGroundedScrollItem",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+            if(searchMethod!=null){
+                desiredLayout="search";
+                Await(t=>t.Layout=="search"&&t.A==0&&t.ItemVisible==0&&t.ItemActivations==0,"Bounded search fixture unavailable");
+                Thread.Sleep(450);
+                var searchRoot=System.Windows.Automation.AutomationElement.FromHandle(h);
+                System.Windows.Automation.AutomationElement UniqueSearch(string name){
+                    var matches=searchRoot.FindAll(System.Windows.Automation.TreeScope.Descendants,
+                        new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty,name));
+                    Require(matches.Count==1,"Bounded fixture not uniquely grounded: "+name);
+                    return matches[0];
+                }
+                var searchPane=UniqueSearch("Primary pane");
+                var searchItem=UniqueSearch("P0-11 bounded target");
+                var searchBox=searchPane.Current.BoundingRectangle;
+                var searchPoint=new Point((int)(searchBox.X+searchBox.Width*.5),(int)(searchBox.Y+searchBox.Height*.5));
+                (string Outcome,int Actions) Search(int budget,CancellationToken searchToken){
+                    object result;
+                    try{result=searchMethod.Invoke(null,new object[]{h,searchPane,searchItem,searchPoint,false,false,budget,TimeSpan.FromSeconds(12),searchToken})!;}
+                    catch(System.Reflection.TargetInvocationException e) when(e.InnerException!=null){
+                        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();throw;
+                    }
+                    var resultType=result.GetType();
+                    return(resultType.GetProperty("Outcome")!.GetValue(result)!.ToString()!,
+                        (int)resultType.GetProperty("CompletedActions")!.GetValue(result)!);
+                }
+                using(var searchStop=new CancellationTokenSource()){
+                    searchStop.Cancel();bool searchCancelled=false;
+                    try{Search(4,searchStop.Token);}catch(OperationCanceledException){searchCancelled=true;}
+                    Require(searchCancelled&&latest is {A:0,Y:0,ItemActivations:0},"Pre-cancelled bounded search moved");
+                }
+                var exhausted=Search(1,CancellationToken.None);
+                var firstSearch=Await(t=>t.A>0,"Bounded search first movement unavailable");
+                Require(exhausted==("BudgetExhausted",1)&&firstSearch.ItemVisible==0&&firstSearch.Y==0&&firstSearch.AX==0&&firstSearch.ItemActivations==0,"Bounded search exceeded action budget or wrong target");
+                var foundSearch=Search(6,CancellationToken.None);
+                var searchVisible=Await(t=>t.ItemVisible==1,"Bounded target not independently visible");
+                Require(foundSearch.Outcome=="Visible"&&foundSearch.Actions is >0 and <=6&&searchVisible.A>firstSearch.A&&searchVisible.Y==0&&searchVisible.X==0&&searchVisible.AX==0&&searchVisible.B==0&&searchVisible.C==0&&searchVisible.ItemActivations==0,"Bounded search false success or wrong pane");
+                var searchAgain=Search(1,CancellationToken.None);
+                Thread.Sleep(450);
+                Require(searchAgain==("Visible",0)&&latest?.A==searchVisible.A&&latest.ItemActivations==0,"Already visible bounded target moved");
+                Require(GetCursorPos(out var searchCursor)&&searchCursor==pointer,"Bounded search moved physical cursor");
+                Console.WriteLine($"PASS bounded grounded search exhausted=1 found_actions={foundSearch.Actions} offsets={firstSearch.A}->{searchVisible.A}; no click, no wrong axis");
+            }else Console.WriteLine("BASELINE no bounded grounded search interface");
             if(sustained>0){
                 desiredLayout="page";
                 Await(t=>t.Layout=="page"&&t.Y==0&&t.X==0,"Sustained fixture unavailable");
