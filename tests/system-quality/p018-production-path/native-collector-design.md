@@ -105,3 +105,16 @@ A synthetic `CollectorSessionRegistry` now assigns monotonically increasing per-
 6. **Containment.** Assign every disposable process at creation to a per-run Job Object configured with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`; record process creation identity, not PID alone. Close the last job handle only after evidence publication and cancellation fencing. Reference: https://learn.microsoft.com/en-us/windows/desktop/ProcThread/job-objects
 
 These constraints are design/implementation requirements, not claims that any native adapter has been delivered.
+
+
+## First native adapter boundary: ETW process lifecycle (compile-only)
+
+A separate Windows-only adapter project now uses Microsoft.Diagnostics.Tracing.TraceEvent 4.0.2 to subscribe to kernel ProcessStart/ProcessStop. The adapter requires explicit construction through Start, an elevated isolated test process, and a caller-supplied allowlist of 1–64 PIDs. It copies only PID, parent PID, process name, QPC and local sequence; command lines and arguments are deliberately excluded. Events flow through a bounded Channel; failed TryWrite increments an explicit collector-drop counter. SnapshotLoss reports TraceEventSession.EventsLost and queue drops; an unavailable loss query returns unknown and cannot yield complete coverage. Dispose stops the ETW session and waits a bounded interval for quiescence.
+
+The Windows workflow compiles this project only. It does not activate a machine-wide ETW session. Runtime authorization, ETW privileges, process-lifecycle delivery, buffer-loss behavior, session cleanup and end-to-end collector integration remain unverified. This adapter is not a complete desktop observer and does not replace WinEvent/UIA/MSAA/CDP sources.
+
+References:
+- Microsoft ETW overview: https://learn.microsoft.com/en-us/windows/desktop/ETW/about-event-tracing
+- PerfView TraceEvent real-time kernel process example: https://github.com/microsoft/perfview/blob/main/documentation/TraceEvent/TraceEventProgrammersGuide.md
+- TraceEventSession EventsLost and StopOnDispose implementation: https://github.com/microsoft/perfview/blob/main/src/TraceEvent/TraceEventSession.cs
+- NuGet package version: https://www.nuget.org/packages/Microsoft.Diagnostics.Tracing.TraceEvent/4.0.2

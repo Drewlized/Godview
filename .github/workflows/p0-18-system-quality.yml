@@ -74,6 +74,8 @@ jobs:
       - name: Verify native QPC and precise UTC clock adapter without desktop capture
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.windows_clock --self-test
+      - name: Compile isolated ETW process observer (do not start an ETW session)
+        run: dotnet build tests/system-quality/p018-production-path/native/EtwProcessCollector.csproj --configuration Release
       - name: Install process containment smoke dependency
         run: python -m pip install psutil==6.1.1
       - name: Verify Windows Job Object descendant cleanup

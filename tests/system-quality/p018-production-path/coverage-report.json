@@ -793,7 +793,7 @@
         "read-only Windows QPC/precise-UTC anchor adapter with bracket uncertainty",
         "QPC-to-UTC conversion with elapsed-time-scaled drift uncertainty"
       ],
-      "native_api_adapters": "NOT_IMPLEMENTED",
+      "native_api_adapters": "ETW_PROCESS_OBSERVER_IMPLEMENTED_COMPILE_ONLY; NOT_ACTIVATED; WIN_EVENT_UIA_MSAA_CDP_INPUT_NOT_IMPLEMENTED",
       "limitations": [
         "No ETW, WinEvent, UIA/MSAA, Chromium CDP, or low-level input hooks are connected yet.",
         "Synthetic core tests do not prove Windows event collection or completeness.",
@@ -802,7 +802,8 @@
         "Collector restart/session recovery and authenticated multi-collector correlation are not implemented.",
         "Restart registry is a pure synthetic contract; it does not detect or recover a real Windows collector process crash.",
         "The bounded queue is a synthetic core primitive; no ETW/WinEvent/UIA/CDP adapter currently feeds it.",
-        "The QPC adapter samples Windows clock APIs only; it does not collect ETW, WinEvent, UIA/MSAA, CDP or input events."
+        "The QPC adapter samples Windows clock APIs only; it does not collect ETW, WinEvent, UIA/MSAA, CDP or input events.",
+        "The ETW adapter is compile-only and deliberately not activated by CI; native event coverage remains unverified."
       ]
     },
     "adversarial_cases": [
@@ -819,7 +820,27 @@
       "bounded event queue overflow increments explicit loss and prevents complete source coverage",
       "multilingual window/display labels remain valid metadata while opaque protocol identities remain canonical ASCII",
       "QPC clock drift uncertainty scales in nanoseconds over elapsed time, not raw counter ticks"
-    ]
+    ],
+    "native_adapters": {
+      "etw_process": {
+        "classification": "NATIVE_WINDOWS_ADAPTER_COMPILE_ONLY",
+        "status": "IMPLEMENTED_NOT_ACTIVATED",
+        "package": "Microsoft.Diagnostics.Tracing.TraceEvent 4.0.2",
+        "events": [
+          "kernel process start",
+          "kernel process stop"
+        ],
+        "scope": "caller-supplied allowlist of 1-64 process IDs; command lines and arguments are not collected",
+        "loss_accounting": [
+          "TraceEventSession.EventsLost",
+          "bounded channel TryWrite drop count",
+          "unknown ETW loss query fails completeness"
+        ],
+        "containment": "explicit Start call, elevated isolated test process, unique session name, StopOnDispose, bounded shutdown wait",
+        "ci": "Windows Release compiles adapter only; no ETW session is started",
+        "limitation": "Compile evidence does not establish ETW privileges, runtime event delivery, loss-free coverage or production integration."
+      }
+    }
   },
   "runner_safety": {
     "windows_job_object_smoke": "PASSED_RUN_62",
