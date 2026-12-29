@@ -1,0 +1,39 @@
+name: Window placement topology regression
+on:
+  push:
+    branches: [work/luna-03/display-topology-20261229]
+  pull_request:
+    branches: [integration/lead-audio-baseline-20261229]
+    paths:
+      - 'src/WorkDisplay.cs'
+      - 'src/Desktop.cs'
+      - 'tests/window-placement/**'
+      - '.github/workflows/window-placement.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish the exact production source
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
+      - name: Exercise production placement verification with isolated layouts
+        shell: pwsh
+        run: |
+          dotnet run --project tests/window-placement/WindowPlacement.csproj -c Release -- artifacts/program/DrewOrbit.dll
+          if ($LASTEXITCODE -ne 0) { throw 'Window placement topology regression failed' }
+      - name: Run original offline regression
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests/Offline.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Original offline regression failed' }

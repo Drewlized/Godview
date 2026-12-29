@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Drawing;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,7 +32,9 @@ public static partial class Desktop{
         var screens=Monitors();var b=Bounds(h);
         var selected=SelectMonitor(q,screens,Dominant(screens,b));
         if(selected==null)return "Which display should I use?";
-        if(Dominant(screens,b)==selected)return "Already on display "+selected.Number+".";
+        if(Dominant(screens,b)==selected){
+            return PlacementStillMatches(screens,Monitors(),b,selected)?"Already on display "+selected.Number+".":"The display layout changed. I couldn’t verify placement.";
+        }
         var work=System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea;
         bool zoom=IsZoomed(h);
         ct.ThrowIfCancellationRequested();
@@ -48,7 +51,9 @@ public static partial class Desktop{
         }finally{if(zoom)ShowWindowAsync(h,3);}
         if(zoom && !SpinWait.SpinUntil(()=>IsZoomed(h),700))return "Windows did not restore maximized view.";
         ct.ThrowIfCancellationRequested();Thread.Sleep(120);
-        return SpinWait.SpinUntil(()=>Dominant(screens,Bounds(h))==selected,650)?"Moved to display "+selected.Number+".":"I couldn’t verify the new position.";
+        bool moved=SpinWait.SpinUntil(()=>PlacementStillMatches(screens,Monitors(),Bounds(h),selected),650);
+        if(!screens.SequenceEqual(Monitors()))return "The display layout changed. I couldn’t verify the new position.";
+        return moved?"Moved to display "+selected.Number+".":"I couldn’t verify the new position.";
     }
     internal static bool LaunchHost(string expected,string observed){
         if(!Uri.TryCreate(expected,UriKind.Absolute,out var a)||!Uri.TryCreate(observed,UriKind.Absolute,out var b)
@@ -58,6 +63,8 @@ public static partial class Desktop{
             (a.AbsolutePath=="/" || b.AbsolutePath==a.AbsolutePath || b.AbsolutePath.StartsWith(a.AbsolutePath.TrimEnd('/')+"/",StringComparison.Ordinal));
     }
     internal static string LaunchDisplay(string q)=>RequestedMonitor(q)==null?"primary display":q;
+    internal static bool PlacementStillMatches(Monitor[] original,Monitor[] current,Rectangle bounds,Monitor? expected)=>
+        expected!=null && original.SequenceEqual(current) && Dominant(current,bounds)==expected;
     internal static bool BrowserShows(nint h,string expected){
         if(h==0 || !Browser(h) || IsIconic(h))return false;
         try{return LaunchHost(expected,Val(WebPage(h)));}
@@ -103,7 +110,10 @@ public static partial class Desktop{
                 var activeDisplay=Dominant(layout,Bounds(h));
                 if(activeDisplay==SelectMonitor(q,layout,activeDisplay)){
                     await Task.Delay(180,token).ConfigureAwait(false);
-                    if(!Viewable(h) || Dominant(layout,Bounds(h))!=activeDisplay || (website && !BrowserShows(h,expected!)))continue;
+                    if(!Viewable(h) || (website && !BrowserShows(h,expected!)))continue;
+                    var currentLayout=Monitors();
+                    if(!layout.SequenceEqual(currentLayout))return " The display layout changed. I couldn’t verify placement.";
+                    if(!PlacementStillMatches(layout,currentLayout,Bounds(h),activeDisplay))continue;
                     return " Verified on "+DisplayLabel(h)+".";
                 }
                 origin.RequireInput(Measure(),false);
