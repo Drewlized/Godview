@@ -175,7 +175,7 @@ jobs:
       - name: Checkout frozen Worker 02 corpus source commit
         uses: actions/checkout@v4
         with:
-          ref: b21a6ed98fd8260d45ee7609a0f862d7cb879035
+          ref: 90fff4b191759cb2688ba60d039b23a47633606a
           path: worker02
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -321,16 +321,29 @@ jobs:
       - name: Verify delayed UIA provider in isolated disposable account
         shell: pwsh
         run: pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
-      - name: Verify production native scroll, axes, settlement and cancellation in disposable session
+      - name: Verify native scroll with counterbalanced baseline/candidate order
         shell: pwsh
-        run: pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands 100 -ComparisonOrder baseline-first
+        run: |
+          pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands 100 -ComparisonOrder baseline-first
           if ($LASTEXITCODE) { throw 'Baseline-first NativeScroll comparison failed.' }
           pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands 100 -ComparisonOrder candidate-first
+          if ($LASTEXITCODE) { throw 'Candidate-first NativeScroll comparison failed.' }
+      - name: Remove build trees while retaining regression logs
+        shell: pwsh
+        run: |
+          Get-ChildItem worker05/artifacts -Directory -Filter 'p011-native-*' -ErrorAction SilentlyContinue | ForEach-Object {
+            foreach ($name in @('baseline-src','candidate-src','baseline-app','candidate-app')) {
+              $target = Join-Path $_.FullName $name
+              if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+            }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: p018-worker05-native-regression
-          path: worker05/artifacts/p011-native-*
+          path: |
+            worker05/artifacts/p011-native-*/baseline.txt
+            worker05/artifacts/p011-native-*/candidate.txt
           if-no-files-found: ignore
           retention-days: 30
   production-path:
