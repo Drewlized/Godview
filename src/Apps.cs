@@ -59,6 +59,7 @@ public static class Apps
     ];
 
     private const string HelperHash = "4014190C083650F6EF29FAABE92ED3F5740DA64C3E9E6FA7F41E0E59D35C8DD8";
+    private static readonly App Paint = Known.Single(app => app.Name == "Paint");
     private static readonly App Helper = new("G-Helper",
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"Downloads\GHelper.exe"),
         "G helper|Gee helper|Ye helper|Yee helper|Ji helper|G help her|G helper app|ASUS G helper");
@@ -129,7 +130,7 @@ public static class Apps
 
     internal static string? AppRequest(string input){
         // Keep the entire request anchored. Normalize speech repairs only in the verb
-        // position, then resolve the complete object against actual installed names.
+        // position, then resolve the complete object. A recognized request is not launch authority.
         if(string.IsNullOrWhiteSpace(input) || input.Length>240 || input.Any(char.IsControl))return null;
         var text=Regex.Replace(AssistantAddress.Body(input).Trim(),@"[,\s]+"," ").TrimEnd(' ','.','!','?');
         text=Regex.Replace(text,@"(?i)^(?:(?:hey|so|ok|okay|please|actually|just|now|well|uh|um|go ahead and|can you|could you|would you|will you|can i get you to|could i get you to|i need you to|i want you to|i want to|let me|i['’]d like(?: you)? to|i would like(?: you)? to) )+","");
@@ -140,6 +141,9 @@ public static class Apps
         string name=m.Groups.Cast<Group>().Skip(1).First(g=>g.Success).Value;
         if(name.Length>90 || Regex.IsMatch(name,@"(?i)\b(?:not|never|instead|cancel|and then|except|don't)\b"))return null;
         if(Regex.IsMatch(name,@"(?i)^(?:adobe )?photo ?shop$"))return "Adobe Photoshop";
+        // Popup checks Has before dispatch and Open resolves only installed entries.
+        // Recognize exact Paint aliases even on hosts without the packaged app.
+        if (Paint.Names.Contains(name, StringComparer.OrdinalIgnoreCase)) return Paint.Name;
         return Find(name)?.Name;
     }
     internal static string? InstalledIcon(string label){
