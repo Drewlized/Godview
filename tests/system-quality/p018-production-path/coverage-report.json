@@ -720,7 +720,7 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 100,
+    "total_selftest_tests": 101,
     "independent_evidence_contract_tests": 51,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
@@ -729,7 +729,7 @@
     "worker02_native": "ADDED; PENDING",
     "worker02_ownership": "ADDED; PENDING",
     "worker03_orchestration": "ADDED; PENDING",
-    "native_collector_core_tests": 7
+    "native_collector_core_tests": 8
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
@@ -773,7 +773,7 @@
     "limitation": "The verifier counts all independently recorded physical inputs, including mouse movement, button release, wheel and key-down/up, as actions subject to first-action and allowed-action checks.",
     "native_collector_core": {
       "classification": "SYNTHETIC_TESTABLE_CORE",
-      "execution_status": "COMPONENT_TESTED_PENDING_CI",
+      "execution_status": "SYNTHETIC_CORE_IMPLEMENTED_PENDING_LATEST_CI",
       "implemented": [
         "run-scoped process identity",
         "HWND reuse generations",
@@ -781,7 +781,9 @@
         "source interval and loss accounting",
         "cancellation and final-sequence fencing",
         "bounded metadata privacy guard",
-        "canonical event digest"
+        "canonical event digest",
+        "monotonic source-local timestamp ordering",
+        "caller-supplied QPC holdover drift bound"
       ],
       "native_api_adapters": "NOT_IMPLEMENTED",
       "limitations": [
