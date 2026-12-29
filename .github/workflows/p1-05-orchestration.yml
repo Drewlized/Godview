@@ -52,6 +52,7 @@ jobs:
           dotnet --info | Tee-Object artifacts-dotnet-info.txt
 
       - name: Publish Windows Release
+        id: publish
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -98,6 +99,7 @@ jobs:
           if ($fail -ne 0 -or $pass -ne $result.total) { throw "Orchestration assertions failed: $fail" }
 
       - name: Run existing offline regression suite
+        if: always() && steps.publish.outcome == 'success'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
