@@ -560,10 +560,24 @@ internal static class PrintedDurationChecks
     delegate void EndQuery(IntPtr context,IntPtr query);
     [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
     delegate int GetQueryData(IntPtr context,IntPtr query,out int data,uint size,uint flags);
-    // Track partial outputs directly. An ambiguous Release is never retried.
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate void UploadTexture(IntPtr context,IntPtr resource,uint sub,IntPtr box,IntPtr data,uint pitch,uint depth);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate void FlushContext(IntPtr context);
+    internal enum NativePhase {Initializing,Ready,UploadInFlight,UploadPending,CopyInFlight,CopySubmitted,QueryInFlight,QueryPending,QueryComplete,MapInFlight,Mapped,Unmapped}
+    // No application GPU command is submitted until all allocation succeeds.
+    // Mark uncertain operations before entering native calls; successful return advances proof.
     internal sealed class NativeOwnership {
         internal IntPtr Factory,Adapter,Output,Device,Context,Source,Staging,Query;
-        internal bool Pending,ReleaseUncertain;
+        internal NativePhase Phase {get;private set;}
+        internal bool Pending=>Phase!=NativePhase.Initializing && Phase!=NativePhase.Ready && Phase!=NativePhase.QueryComplete && Phase!=NativePhase.Unmapped;
+        internal bool ReleaseUncertain;
+        internal System.Runtime.InteropServices.GCHandle UploadPin;
+        internal void Advance(NativePhase expected,NativePhase next){if(Phase!=expected)throw new InvalidOperationException($"Unexpected native phase {Phase}");Phase=next;}
+        internal void BeginCopy(){if(Phase!=NativePhase.UploadPending && Phase!=NativePhase.Unmapped)throw new InvalidOperationException("Previous work not retired");Phase=NativePhase.CopyInFlight;}
+        internal void BeginMap(){if(Phase!=NativePhase.QueryComplete && Phase!=NativePhase.CopySubmitted)throw new InvalidOperationException("Copy has no completion path");Phase=NativePhase.MapInFlight;}
+        internal void BeginQuery(IntPtr query){if(query==IntPtr.Zero || query!=Query)throw new InvalidOperationException("Wrong query identity");Advance(NativePhase.CopySubmitted,NativePhase.QueryInFlight);}
+        internal void CompleteQuery(IntPtr query){if(query!=Query || query==IntPtr.Zero)throw new InvalidOperationException("Wrong completion query");Advance(NativePhase.QueryPending,NativePhase.QueryComplete);}
         internal int Released;
         internal void ReleaseOne(ref IntPtr pointer,Func<IntPtr,int> release){
             if(pointer==IntPtr.Zero)return;
@@ -573,7 +587,7 @@ internal static class PrintedDurationChecks
         }
         internal bool TryRetire(Func<IntPtr,int> release,out Exception? failure){
             failure=null;
-            if(Pending || ReleaseUncertain)return false;
+            if(Pending || ReleaseUncertain || UploadPin.IsAllocated)return false;
             try{
                 ReleaseOne(ref Query,release);ReleaseOne(ref Staging,release);ReleaseOne(ref Source,release);
                 ReleaseOne(ref Context,release);ReleaseOne(ref Device,release);
@@ -591,9 +605,10 @@ internal static class PrintedDurationChecks
             cancel.ThrowIfCancellationRequested();
             if(expired())throw new TimeoutException("D3D11 event completion deadline");
             var result=poll();attempts++;
+            // A returned completion proof remains true even if cancellation raced with the poll.
+            if(result.Hr==0 && result.Done!=0)return attempts;
             cancel.ThrowIfCancellationRequested();
             if(expired())throw new TimeoutException("D3D11 event completion deadline");
-            if(result.Hr==0 && result.Done!=0)return attempts;
             if(result.Hr!=1) {
                 System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(result.Hr);
                 throw new InvalidOperationException("Unexpected D3D11 event status");
@@ -692,17 +707,10 @@ internal static class PrintedDurationChecks
                 var td=new TextureDesc{Width=(uint)width,Height=(uint)height,Mips=1,ArraySize=1,Format=28,SampleCount=1};
                 var create=ComMethod<CreateTexture>(device,5);
                 var watch=System.Diagnostics.Stopwatch.StartNew();
-                var pinned=System.Runtime.InteropServices.GCHandle.Alloc(input,System.Runtime.InteropServices.GCHandleType.Pinned);
-                try{
-                    var init=new SubresourceData{Data=pinned.AddrOfPinnedObject(),RowPitch=(uint)(width*bpp)};
-                    IntPtr mem=System.Runtime.InteropServices.Marshal.AllocHGlobal(System.Runtime.InteropServices.Marshal.SizeOf<SubresourceData>());
-                    try{
-                        System.Runtime.InteropServices.Marshal.StructureToPtr(init,mem,false);
-                        owner.Pending=true; // initial upload may be queued
-                        hr=create(device,in td,mem,out owner.Source);
-                        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
-                    }finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(mem);}
-                }finally{pinned.Free();}
+                // Allocate without initial data: failure during pure allocation has no application-submitted GPU work.
+                hr=create(device,in td,IntPtr.Zero,out owner.Source);
+                System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                if(owner.Source==IntPtr.Zero)throw new InvalidOperationException("Missing source allocation");
                 var stagingDesc=td;stagingDesc.Width=cw;stagingDesc.Height=ch;stagingDesc.Usage=3;stagingDesc.CpuAccess=0x20000;
                 hr=create(device,in stagingDesc,IntPtr.Zero,out owner.Staging);
                 System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
@@ -717,6 +725,19 @@ internal static class PrintedDurationChecks
                 var map=ComMethod<MapTexture>(context,14);
                 var unmap=ComMethod<UnmapTexture>(context,15);
                 var removed=ComMethod<DeviceRemovedReason>(device,39);
+                var upload=ComMethod<UploadTexture>(context,48);
+                owner.Advance(NativePhase.Initializing,NativePhase.Ready);
+                cancel.ThrowIfCancellationRequested();
+                owner.UploadPin=System.Runtime.InteropServices.GCHandle.Alloc(input,System.Runtime.InteropServices.GCHandleType.Pinned);
+                var uploadData=owner.UploadPin.AddrOfPinnedObject();
+                var uploadClock=System.Diagnostics.Stopwatch.StartNew();
+                owner.Advance(NativePhase.Ready,NativePhase.UploadInFlight);
+                upload(context,owner.Source,0,IntPtr.Zero,uploadData,(uint)(width*bpp),0);
+                owner.Advance(NativePhase.UploadInFlight,NativePhase.UploadPending);
+                // UpdateSubresource has snapped CPU source on successful return, not necessarily GPU completion.
+                owner.UploadPin.Free();
+                log($"D3D11_EXPLICIT_UPLOAD width={width} height={height} submit_ms={uploadClock.Elapsed.TotalMilliseconds:F4} phase={owner.Phase}");
+                cancel.ThrowIfCancellationRequested();
                 var cpu=new System.Collections.Generic.List<double>();
                 var gpuApi=new System.Collections.Generic.List<double>();
                 var submit=new System.Collections.Generic.List<double>();
@@ -734,23 +755,32 @@ internal static class PrintedDurationChecks
                 void Native(int x,int y,bool measured,bool eventMode=false){
                     var box=new TextureBox{Left=(uint)x,Top=(uint)y,Right=(uint)(x+cw),Bottom=(uint)(y+ch),Back=1};
                     var timer=System.Diagnostics.Stopwatch.StartNew();
-                    owner.Pending=true;
+                    owner.BeginCopy();
                     copy(context,owner.Staging,0,0,0,0,owner.Source,0,in box);
+                    owner.Advance(NativePhase.CopyInFlight,NativePhase.CopySubmitted);
                     double submitted=timer.Elapsed.TotalMilliseconds;
                     // Blocking Map on immediate context establishes completion for this staging copy.
                     // It is NOT interruptible; process-level CI timeout is the outer bound.
                     double completedAt=submitted;
                     if(eventMode){
+                        owner.BeginQuery(owner.Query);
                         endQuery(context,owner.Query);
+                        owner.Advance(NativePhase.QueryInFlight,NativePhase.QueryPending);
                         var eventTimer=System.Diagnostics.Stopwatch.StartNew();
                         polls+=AwaitEvent(()=>{
                             int hr=getData(context,owner.Query,out int done,4,0);
                             return(hr,done);
                         },()=>eventTimer.ElapsedMilliseconds>=2000,()=>System.Threading.Thread.Sleep(1),cancel);
+                        owner.CompleteQuery(owner.Query);
+                        cancel.ThrowIfCancellationRequested();
+                        if(eventTimer.ElapsedMilliseconds>=2000)throw new TimeoutException("D3D11 event completed after deadline");
                         completedAt=timer.Elapsed.TotalMilliseconds;
                     }
+                    owner.BeginMap();
                     int result=map(context,owner.Staging,0,1,eventMode?0x100000u:0u,out var mapped);
                     System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(result);
+                    if(result!=0)throw new InvalidOperationException("Unexpected Map status");
+                    owner.Advance(NativePhase.MapInFlight,NativePhase.Mapped);
                     double mappedAt=timer.Elapsed.TotalMilliseconds;
                     Exception? readFailure=null;
                     try{
@@ -761,7 +791,7 @@ internal static class PrintedDurationChecks
                             System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(mapped.Data,checked(row*(int)pitch)),actual,row*cw*bpp,cw*bpp);
                     }catch(Exception e){readFailure=e;throw;}
                     finally{
-                        try{unmap(context,owner.Staging,0);owner.Pending=false;}
+                        try{unmap(context,owner.Staging,0);owner.Advance(NativePhase.Mapped,NativePhase.Unmapped);}
                         catch(Exception e){if(readFailure==null)throw;readFailure.Data["D3D11_UNMAP_SECONDARY"]=e;}
                     }
                     System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(removed(device));
@@ -801,11 +831,11 @@ internal static class PrintedDurationChecks
             finally{
                 if(owner.TryRetire(System.Runtime.InteropServices.Marshal.Release,out var cleanup)){
                     retired.Add(lease);
-                    try{log($"D3D11_SYNTHETIC_RETIRE released_refs={owner.Released} held_cpu_estimate={budget.Used.Cpu} held_gpu_estimate={budget.Used.Gpu} physical_reclamation_verified=false");}
+                    try{log($"D3D11_SYNTHETIC_RETIRE phase={owner.Phase} released_refs={owner.Released} held_cpu_estimate={budget.Used.Cpu} held_gpu_estimate={budget.Used.Gpu} physical_reclamation_verified=false");}
                     catch(Exception e) when(primary!=null){primary.Data["D3D11_RETIRE_LOG"]=e;}
                 }else{
                     nativeQuarantine.Add((lease,owner));
-                    try{log($"D3D11_SYNTHETIC_QUARANTINE pending={owner.Pending} release_uncertain={owner.ReleaseUncertain} released_refs={owner.Released} reserved_cpu={budget.Used.Cpu} reserved_gpu={budget.Used.Gpu} cleanup_error={cleanup?.GetType().Name}");}
+                    try{log($"D3D11_SYNTHETIC_QUARANTINE phase={owner.Phase} pending={owner.Pending} release_uncertain={owner.ReleaseUncertain} released_refs={owner.Released} reserved_cpu={budget.Used.Cpu} reserved_gpu={budget.Used.Gpu} cleanup_error={cleanup?.GetType().Name}");}
                     catch(Exception e) when(primary!=null){primary.Data["D3D11_CLEANUP_LOG"]=e;}
                     if(primary!=null && cleanup!=null)primary.Data["D3D11_CLEANUP"]=cleanup;
                     if(primary==null)throw new InvalidOperationException("COM retirement unresolved",cleanup);
@@ -1305,12 +1335,54 @@ internal static class PrintedDurationChecks
         int ReleaseFixture(IntPtr ptr){releaseOrder.Add(ptr.ToInt64());return 0;}
         check(partial.TryRetire(ReleaseFixture,out _) && releaseOrder.Count==4 &&
             releaseOrder[0]==4 && releaseOrder[3]==1 && partial.Device==IntPtr.Zero,"D3D11 partial device and stale factory ownership retires");
-        var unresolved=new NativeOwnership{Device=new IntPtr(1),Source=new IntPtr(2),Pending=true};
+        var unresolved=new NativeOwnership{Device=new IntPtr(1),Source=new IntPtr(2),Query=new IntPtr(3)};
+        unresolved.Advance(NativePhase.Initializing,NativePhase.Ready);
         releaseOrder.Clear();
-        check(!unresolved.TryRetire(ReleaseFixture,out _) && releaseOrder.Count==0 && unresolved.Source!=IntPtr.Zero,
-            "D3D11 pending upload/copy/map/cancellation quarantines all refs");
-        unresolved.Pending=false;
-        check(unresolved.TryRetire(ReleaseFixture,out _) && releaseOrder.Count==2,"D3D11 completed ownership retires");
+        check(!unresolved.Pending,"D3D11 allocation-ready has no submitted GPU work");
+        unresolved.Advance(NativePhase.Ready,NativePhase.UploadInFlight);
+        check(!unresolved.TryRetire(ReleaseFixture,out _) && releaseOrder.Count==0,"D3D11 uncertain upload call quarantined");
+        unresolved.Advance(NativePhase.UploadInFlight,NativePhase.UploadPending);
+        check(!unresolved.TryRetire(ReleaseFixture,out _),"D3D11 returned upload still pending");
+        unresolved.BeginCopy();
+        check(!unresolved.TryRetire(ReleaseFixture,out _),"D3D11 uncertain copy quarantined");
+        unresolved.Advance(NativePhase.CopyInFlight,NativePhase.CopySubmitted);
+        check(!unresolved.TryRetire(ReleaseFixture,out _),"D3D11 submitted copy quarantined");
+        unresolved.BeginQuery(unresolved.Query);
+        check(!unresolved.TryRetire(ReleaseFixture,out _),"D3D11 uncertain query quarantined");
+        unresolved.Advance(NativePhase.QueryInFlight,NativePhase.QueryPending);
+        bool wrongQuery=false;
+        try{unresolved.CompleteQuery(new IntPtr(4));}catch(InvalidOperationException){wrongQuery=true;}
+        check(wrongQuery && !unresolved.TryRetire(ReleaseFixture,out _),"D3D11 wrong query cannot establish completion");
+        unresolved.CompleteQuery(unresolved.Query);
+        check(!unresolved.Pending,"D3D11 event completed before map");
+        unresolved.BeginMap();
+        check(!unresolved.TryRetire(ReleaseFixture,out _),"D3D11 uncertain map quarantined");
+        unresolved.Advance(NativePhase.MapInFlight,NativePhase.Mapped);
+        check(!unresolved.TryRetire(ReleaseFixture,out _),"D3D11 mapped resource quarantined until unmap returns");
+        unresolved.Advance(NativePhase.Mapped,NativePhase.Unmapped);
+        check(unresolved.TryRetire(ReleaseFixture,out _) && releaseOrder.Count==3,"D3D11 completed ownership retires");
+        var failureBudget=new FrameBudget(64,0);
+        bool repeatSafe=true;
+        for(int failedInit=0;failedInit<32;failedInit++){
+            var failureLease=failureBudget.Reserve(64,0);
+            var failedOwner=new NativeOwnership{Device=new IntPtr(1),Source=new IntPtr(2)};
+            repeatSafe &= failureLease!=null && failedOwner.TryRetire(ReleaseFixture,out _);
+            failureLease?.Dispose();
+            repeatSafe &= failureBudget.Used==(0L,0L);
+        }
+        check(repeatSafe,"D3D11 repeated safe allocation failure does not exhaust logical reservation");
+        var pressureLease=failureBudget.Reserve(64,0);
+        var pressureOwner=new NativeOwnership{Device=new IntPtr(1),Source=new IntPtr(2)};
+        pressureOwner.Advance(NativePhase.Initializing,NativePhase.Ready);
+        pressureOwner.Advance(NativePhase.Ready,NativePhase.UploadInFlight);
+        check(pressureLease!=null && !pressureOwner.TryRetire(ReleaseFixture,out _) && failureBudget.Reserve(1,0)==null,
+            "D3D11 uncertain upload keeps admission charged under pressure");
+        // Fake fixture can explicitly simulate proof; no native work occurred.
+        pressureOwner.Advance(NativePhase.UploadInFlight,NativePhase.UploadPending);
+        pressureOwner.BeginCopy();pressureOwner.Advance(NativePhase.CopyInFlight,NativePhase.CopySubmitted);
+        pressureOwner.BeginMap();pressureOwner.Advance(NativePhase.MapInFlight,NativePhase.Mapped);
+        pressureOwner.Advance(NativePhase.Mapped,NativePhase.Unmapped);
+        check(pressureOwner.TryRetire(ReleaseFixture,out _),"D3D11 pressure fixture resolved");pressureLease?.Dispose();
         var ambiguous=new NativeOwnership{Device=new IntPtr(1),Context=new IntPtr(2),Query=new IntPtr(3)};
         int releaseCalls=0;
         int FailingRelease(IntPtr ptr){releaseCalls++;if(ptr==new IntPtr(2))throw new InvalidOperationException("fixture");return 0;}
