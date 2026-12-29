@@ -136,7 +136,7 @@ internal static class Program
         ExpectArgumentFailure(() => EtwProcessObserver.Start(new[] { 0 }));
 
         var first = await RunCleanCycle("first");
-        Console.WriteLine($"ETW_CLEAN cycle=first pid={first.Pid} start_qpc={first.StartQpc} stop_qpc={first.StopQpc} start_to_stop_ticks={first.StopQpc - first.StartQpc} delivery_ms={first.DeliveryMs:F2} kernel_lost={first.KernelLost} queue_dropped={first.QueueDropped}");
+        Console.WriteLine($"ETW_CLEAN cycle=first pid={first.Pid} start_qpc={first.StartQpc} stop_qpc={first.StopQpc} process_lifetime_ms={first.ProcessLifetimeMs:F3} resume_to_last_dequeue_ms={first.DeliveryMs:F3} start_event_to_callback_ms={first.StartEventToCallbackMs:F3} stop_event_to_callback_ms={first.StopEventToCallbackMs:F3} start_callback_to_queue_attempt_ms={first.StartCallbackToQueueAttemptMs:F3} stop_callback_to_queue_attempt_ms={first.StopCallbackToQueueAttemptMs:F3} start_queue_residence_ms={first.StartQueueResidenceMs:F3} stop_queue_residence_ms={first.StopQueueResidenceMs:F3} start_event_to_dequeue_ms={first.StartEventToDequeueMs:F3} stop_event_to_dequeue_ms={first.StopEventToDequeueMs:F3} kernel_lost={first.KernelLost} queue_dropped={first.QueueDropped}");
 
         var overflow = await RunOverflowCycle();
         Console.WriteLine($"ETW_OVERFLOW children={overflow.Children} kernel_lost={overflow.KernelLost} queue_dropped={overflow.QueueDropped} coverage_complete={overflow.CoverageComplete}");
@@ -155,7 +155,11 @@ internal static class Program
         throw new InvalidOperationException("Invalid ETW PID allowlist was not rejected before session creation.");
     }
 
-    private sealed record CleanResult(int Pid, long StartQpc, long StopQpc, double DeliveryMs, int KernelLost, long QueueDropped);
+    private sealed record CleanResult(int Pid, long StartQpc, long StopQpc, double DeliveryMs, int KernelLost, long QueueDropped,
+        double ProcessLifetimeMs, double StartEventToCallbackMs, double StopEventToCallbackMs,
+        double StartCallbackToQueueAttemptMs, double StopCallbackToQueueAttemptMs,
+        double StartQueueResidenceMs, double StopQueueResidenceMs,
+        double StartEventToDequeueMs, double StopEventToDequeueMs);
     private sealed record OverflowResult(int Children, int KernelLost, long QueueDropped, bool CoverageComplete);
 
     private static async Task<CleanResult> RunCleanCycle(string label)
@@ -167,15 +171,15 @@ internal static class Program
 
         var clock = Stopwatch.StartNew();
         child.Resume();
-        var observed = new List<ProcessLifecycleObservation>();
+        var observed = new List<ProcessLifecycleDelivery>();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try
         {
-            await foreach (var item in observer.ReadAllAsync(deadline.Token))
+            await foreach (var delivery in observer.ReadAllTimedAsync(deadline.Token))
             {
-                if (item.ProcessId != child.ProcessId) continue;
-                observed.Add(item);
-                if (observed.Any(x => x.Kind == "start") && observed.Any(x => x.Kind == "stop"))
+                if (delivery.Observation.ProcessId != child.ProcessId) continue;
+                observed.Add(delivery);
+                if (observed.Any(x => x.Observation.Kind == "start") && observed.Any(x => x.Observation.Kind == "stop"))
                     break;
             }
         }
@@ -186,18 +190,34 @@ internal static class Program
 
         clock.Stop();
         child.WaitForExit(TimeSpan.FromSeconds(5));
-        var start = observed.SingleOrDefault(x => x.Kind == "start")
+        var startDelivery = observed.SingleOrDefault(x => x.Observation.Kind == "start")
             ?? throw new InvalidOperationException($"ETW {label} cycle missed process-start.");
-        var stop = observed.SingleOrDefault(x => x.Kind == "stop")
+        var stopDelivery = observed.SingleOrDefault(x => x.Observation.Kind == "stop")
             ?? throw new InvalidOperationException($"ETW {label} cycle missed process-stop.");
+        var start = startDelivery.Observation;
+        var stop = stopDelivery.Observation;
         if (start.Sequence >= stop.Sequence || start.Qpc >= stop.Qpc)
             throw new InvalidOperationException("ETW process sequence/QPC ordering regressed.");
+        foreach (var delivery in observed)
+        {
+            var item = delivery.Observation;
+            if (item.CallbackQpc < item.Qpc || item.QueueWriteAttemptQpc < item.CallbackQpc
+                || delivery.DequeuedQpc < item.QueueWriteAttemptQpc)
+                throw new InvalidOperationException("ETW callback/queue/dequeue QPC ordering regressed.");
+        }
 
         var loss = observer.SnapshotLoss();
         if (loss.KernelEventsLost != 0 || loss.CollectorQueueEventsDropped != 0 || !loss.CoverageComplete)
             throw new InvalidOperationException($"Clean ETW cycle has incomplete coverage: {loss}.");
+        static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
         return new CleanResult(child.ProcessId, start.Qpc, stop.Qpc, clock.Elapsed.TotalMilliseconds,
-            loss.KernelEventsLost, loss.CollectorQueueEventsDropped);
+            loss.KernelEventsLost, loss.CollectorQueueEventsDropped,
+            Ms(stop.Qpc - start.Qpc),
+            Ms(start.CallbackQpc - start.Qpc), Ms(stop.CallbackQpc - stop.Qpc),
+            Ms(start.QueueWriteAttemptQpc - start.CallbackQpc), Ms(stop.QueueWriteAttemptQpc - stop.CallbackQpc),
+            Ms(startDelivery.DequeuedQpc - start.QueueWriteAttemptQpc),
+            Ms(stopDelivery.DequeuedQpc - stop.QueueWriteAttemptQpc),
+            Ms(startDelivery.DequeuedQpc - start.Qpc), Ms(stopDelivery.DequeuedQpc - stop.Qpc));
     }
 
     private static async Task<OverflowResult> RunOverflowCycle()
