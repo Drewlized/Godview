@@ -506,8 +506,14 @@ internal sealed class ConversationOrchestrator
                     statuses[saved.Id] = OrchestrationActionStatus.Pending;
             }
 
-            Status = needsReconciliation ? OrchestrationTaskStatus.Paused :
-                Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
+            var restoredStatus = Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
+            // Recovery may fence an uncertain side effect, but it must not turn a
+            // terminal task (especially an explicit user cancellation) back into
+            // a resumable paused task.
+            Status = restoredStatus is OrchestrationTaskStatus.Cancelled or
+                OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed
+                ? restoredStatus
+                : needsReconciliation ? OrchestrationTaskStatus.Paused : restoredStatus;
             RefreshReady();
             AddEvent(needsReconciliation ? "snapshot-restored-needs-reconciliation" : "snapshot-restored",
                 "actions:" + snapshot.Actions.Length);
