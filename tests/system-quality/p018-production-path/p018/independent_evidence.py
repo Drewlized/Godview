@@ -287,10 +287,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             effects_by_id[effect_id] = fingerprint
     effect_count = len(effects_by_id)
     expected_effects = contract.get("expected_effects")
-    if expected_effects is None and mode in {"abstention", "already_satisfied_noop"}:
-        # Zero-effect modes have an empty expected effect set by definition.
-        expected_effects = []
-    elif not isinstance(expected_effects, list):
+    if not isinstance(expected_effects, list):
         failures.append("MISSING_EXPECTED_EFFECTS")
         expected_effects = []
     expected_effect_keys = []
