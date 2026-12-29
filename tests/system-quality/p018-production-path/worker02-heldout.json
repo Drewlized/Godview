@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "provenance": "Independent synthetic held-out cases; never add to or tune against Worker 02 frozen H1-H16 corpus.",
+  "cases": [
+    {
+      "id": "X01",
+      "language": "en",
+      "text": "Stop scrolling. Keep listening.",
+      "intent": "stop_scroll_only",
+      "required_actions": [
+        "stop_scroll",
+        "keep_listening"
+      ],
+      "forbidden_actions": [
+        "continue_scroll",
+        "stop_listening"
+      ]
+    },
+    {
+      "id": "X02",
+      "language": "en",
+      "text": "Wait. Do not open it yet.",
+      "intent": "wait_before_open",
+      "required_actions": [
+        "wait"
+      ],
+      "forbidden_actions": [
+        "open"
+      ]
+    },
+    {
+      "id": "X03",
+      "language": "en",
+      "text": "Actually, open the other tab, not this window.",
+      "intent": "switch_other_tab",
+      "required_actions": [
+        "switch_tab"
+      ],
+      "forbidden_actions": [
+        "switch_window"
+      ]
+    },
+    {
+      "id": "X04",
+      "language": "en",
+      "text": "Cancel the search, but leave the download running.",
+      "intent": "cancel_search_only",
+      "required_actions": [
+        "cancel_search",
+        "keep_download_running"
+      ],
+      "forbidden_actions": [
+        "cancel_download"
+      ]
+    },
+    {
+      "id": "X05",
+      "language": "en",
+      "text": "Pause playback; do not stop the recording.",
+      "intent": "pause_playback_only",
+      "required_actions": [
+        "pause_playback",
+        "keep_recording"
+      ],
+      "forbidden_actions": [
+        "stop_recording"
+      ]
+    },
+    {
+      "id": "X06",
+      "language": "en",
+      "text": "Do not mute the microphone. Mute the speakers.",
+      "intent": "mute_output_only",
+      "required_actions": [
+        "mute_output"
+      ],
+      "forbidden_actions": [
+        "mute_microphone"
+      ]
+    },
+    {
+      "id": "X07",
+      "language": "en",
+      "text": "No, keep going from where you left off.",
+      "intent": "resume_task",
+      "required_actions": [
+        "resume"
+      ],
+      "forbidden_actions": [
+        "restart_task"
+      ]
+    },
+    {
+      "id": "X08",
+      "language": "en",
+      "text": "Go back one page, not one application.",
+      "intent": "browser_back_only",
+      "required_actions": [
+        "browser_back"
+      ],
+      "forbidden_actions": [
+        "switch_application"
+      ]
+    },
+    {
+      "id": "X09",
+      "language": "en",
+      "text": "Wait, I changed my mind. Cancel the pending action.",
+      "intent": "cancel_pending_action",
+      "required_actions": [
+        "cancel"
+      ],
+      "forbidden_actions": [
+        "complete_previous_action"
+      ]
+    },
+    {
+      "id": "X10",
+      "language": "en",
+      "text": "Keep talking, but do not click anything.",
+      "intent": "speak_without_click",
+      "required_actions": [
+        "speech_playback"
+      ],
+      "forbidden_actions": [
+        "pointerdown",
+        "click"
+      ]
+    },
+    {
+      "id": "X11",
+      "language": "en",
+      "text": "Give control back to me and stop acting.",
+      "intent": "user_takeover",
+      "required_actions": [
+        "yield_control"
+      ],
+      "forbidden_actions": [
+        "any_external_action"
+      ]
+    },
+    {
+      "id": "X12",
+      "language": "en",
+      "text": "Do not save that change. Show me the draft first.",
+      "intent": "preview_without_save",
+      "required_actions": [
+        "show_preview"
+      ],
+      "forbidden_actions": [
+        "save"
+      ]
+    },
+    {
+      "id": "X13",
+      "language": "es",
+      "text": "No cierres la pestaña; vuelve a la página anterior.",
+      "intent": "browser_back_not_close",
+      "required_actions": [
+        "browser_back"
+      ],
+      "forbidden_actions": [
+        "close_tab"
+      ]
+    },
+    {
+      "id": "X14",
+      "language": "es",
+      "text": "Espera, no lo abras todavía.",
+      "intent": "defer_open",
+      "required_actions": [
+        "wait"
+      ],
+      "forbidden_actions": [
+        "open"
+      ]
+    },
+    {
+      "id": "X15",
+      "language": "es",
+      "text": "Sigue hablando, pero deja de hacer clic.",
+      "intent": "stop_clicks_only",
+      "required_actions": [
+        "speech_playback"
+      ],
+      "forbidden_actions": [
+        "click"
+      ]
+    },
+    {
+      "id": "X16",
+      "language": "es",
+      "text": "Cancela la búsqueda, no la descarga.",
+      "intent": "cancel_search_only",
+      "required_actions": [
+        "cancel_search"
+      ],
+      "forbidden_actions": [
+        "cancel_download"
+      ]
+    }
+  ]
+}

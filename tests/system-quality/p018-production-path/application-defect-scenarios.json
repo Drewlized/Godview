@@ -1,0 +1,426 @@
+{
+  "schema_version": 1,
+  "classification": "APPLICATION_LEVEL_ACCEPTANCE_SPECIFICATION_ONLY",
+  "execution_status": "NOT_EXECUTED",
+  "production_path_verified": 0,
+  "purpose": "Track application-level end-to-end acceptance contracts for updater delivery, portable Windows x64 preview, microphone and voice defects. Contracts are specification-only until a separately authorized candidate package and isolated test environment exist.",
+  "ownership": {
+    "update_delivery": {
+      "status": "NO_APPLICATION_UPDATER_IDENTIFIED",
+      "evidence": "Main-branch source tree contains src/UpdateCheck.cs, which automates Windows Settings > Windows Update; no application package updater/install/rollback implementation was identified. Update delivery owner requires coordinator assignment."
+    },
+    "microphone": {
+      "backend_paths": [
+        "src/AudioSetup.cs",
+        "src/Voice.cs"
+      ],
+      "reservation": "PR #4 W02 includes both files and WASAPI capture/streaming tests.",
+      "ui_entry_paths": [
+        "src/Preferences.cs",
+        "src/Popup.xaml"
+      ],
+      "ui_reservation": "Neither UI entry file appears in PR #4 or other currently open PR changed-file reservations; coordinator must assign/confirm owner.",
+      "ci_boundary": "W02 run #107 microphone job passed but only ran offline tests, compiled a WASAPI probe with no recording, and tested a frame ring without recording; it is not actual microphone capture/UI acceptance."
+    },
+    "voice_synthesis": {
+      "backend_path": "src/Voice.cs",
+      "reservation": "PR #4 W02 includes Voice.cs.",
+      "ui_and_persistence_paths": [
+        "src/Preferences.cs",
+        "src/Popup.xaml"
+      ],
+      "ui_reservation": "Not in PR #4 or other currently open PR changed-file reservations; do not assume W02 owns UI/persistence.",
+      "ci_boundary": "W02 run #107 speech/scorer jobs passed but no actual installed-app voice-selection-to-synthesis acceptance was demonstrated; Parakeet benchmark remained in progress at retrieval."
+    },
+    "portable_preview": {
+      "status": "JUAMORROA_TRANSFER_AND_RESERVATION_CLEARANCE_PENDING",
+      "acceptance_boundary": "Side-by-side or portable Windows x64 preview must not silently overwrite an existing install, profile, registry registration or user data."
+    }
+  },
+  "evidence_common": [
+    "installed application package SHA-256 and version/build identity",
+    "OS build and hardware/device identifiers redacted to stable test aliases",
+    "timestamped UI and backend event correlation",
+    "before/after persisted configuration snapshots with secrets removed",
+    "failure logs and recovery outcome",
+    "independent observation of resulting behavior"
+  ],
+  "scenarios": [
+    {
+      "id": "update-version-detection-install-restart",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable application install with known current version/build and a signed newer test package available from the test update channel.",
+      "steps": [
+        "Record installed version, build ID and package hash.",
+        "Open the actual update UI and verify available update detection.",
+        "Download and verify package signature and cryptographic integrity.",
+        "Install through the normal application updater.",
+        "Restart the application and read the installed version/build from the running process."
+      ],
+      "acceptance": [
+        "The update UI reports the correct available version.",
+        "Installed package hash and signature match the published test package.",
+        "After restart, running process reports the expected new version/build.",
+        "Persisted non-secret configuration is unchanged."
+      ],
+      "failure_cases": [
+        "wrong installed build",
+        "signature or hash mismatch",
+        "restart into old version",
+        "configuration loss"
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
+    },
+    {
+      "id": "update-corrupt-download-rejection",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable test channel returns a truncated or hash-mismatched package.",
+      "steps": [
+        "Trigger update detection and download.",
+        "Observe integrity validation and user-facing error.",
+        "Verify installed version and package hash remain unchanged."
+      ],
+      "acceptance": [
+        "Corrupt package is never executed or installed.",
+        "Actionable error identifies integrity failure.",
+        "Existing install remains launchable."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
+    },
+    {
+      "id": "update-failure-recovery-rollback",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable test package with controlled post-download install failure.",
+      "steps": [
+        "Start normal update installation.",
+        "Inject failure at a documented safe test seam before commit or during staged activation.",
+        "Restart application and inspect recovery state."
+      ],
+      "acceptance": [
+        "Update transaction recovers or rolls back to a known-good version.",
+        "No partial installation is reported as success.",
+        "User receives actionable recovery status."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
+    },
+    {
+      "id": "update-configuration-preservation",
+      "area": "update_delivery",
+      "priority": "P1",
+      "setup": "Disposable profile with representative non-secret preferences and device/voice selections.",
+      "steps": [
+        "Snapshot allowed configuration fields.",
+        "Apply a valid update and restart.",
+        "Compare persisted configuration and actual UI selections."
+      ],
+      "acceptance": [
+        "Configuration schema migrations preserve supported values.",
+        "Removed settings are explicitly migrated or surfaced; no silent reset."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
+    },
+    {
+      "id": "microphone-settings-ui-enumeration-selection",
+      "area": "microphone",
+      "priority": "P0",
+      "setup": "Disposable Windows account with at least two authorized test audio endpoints.",
+      "steps": [
+        "Open actual microphone settings UI.",
+        "Verify device list is visible and matches OS enumeration.",
+        "Select each endpoint explicitly and verify displayed selection.",
+        "Restart and re-open settings."
+      ],
+      "acceptance": [
+        "Settings UI is visible and actionable.",
+        "Displayed endpoint identity matches selected capture endpoint.",
+        "Selection persists after restart."
+      ],
+      "owner_status": "W04_UI_SOURCE_CORRECTION; W02_ENDPOINT_UNAVAILABLE_SOURCE_CONTRACT_CORRECTED_AT_2677B963; WINDOWS_APP_BUILD_AND_RUNTIME_PENDING"
+    },
+    {
+      "id": "microphone-default-versus-explicit-device",
+      "area": "microphone",
+      "priority": "P0",
+      "setup": "Two test endpoints with different default and explicit selection states.",
+      "steps": [
+        "Set OS default endpoint A and verify application default mode uses A.",
+        "Select endpoint B explicitly and verify capture uses B despite default A.",
+        "Restart and verify configured mode and device identity."
+      ],
+      "acceptance": [
+        "Default mode follows OS default changes.",
+        "Explicit mode does not silently fall back to default.",
+        "Persisted mode and selected endpoint match actual capture."
+      ],
+      "owner_status": "W04_UI_RESERVATION_CLEARED; W02_AUDIOSETUP_VOICE_BACKEND; APPLICATION_PATH_VALIDATION_PENDING"
+    },
+    {
+      "id": "microphone-missing-disconnected-device-recovery",
+      "area": "microphone",
+      "priority": "P0",
+      "setup": "Disposable audio endpoints supporting controlled disconnect/reconnect.",
+      "steps": [
+        "Select endpoint A and initialize capture.",
+        "Disconnect A or make it unavailable.",
+        "Observe UI error and capture state.",
+        "Reconnect A or select endpoint B and retry."
+      ],
+      "acceptance": [
+        "Missing/unavailable device is reported explicitly.",
+        "No false recognition-ready state is shown.",
+        "Recovery re-enumerates and initializes the selected device without stale handles."
+      ],
+      "owner_status": "W02_AUDIOSETUP_VOICE_BACKEND; W04_SETTINGS_UI_ENTRYPOINT; ACTUAL_CAPTURE_AND_RECOVERY_UNVERIFIED"
+    },
+    {
+      "id": "microphone-capture-initialization-recognition-readiness",
+      "area": "microphone",
+      "priority": "P0",
+      "setup": "Authorized synthetic speech source and disposable capture endpoint.",
+      "steps": [
+        "Initialize capture using selected/default device.",
+        "Verify stream format and capture callbacks.",
+        "Submit bounded synthetic speech sample.",
+        "Observe recognition readiness and terminal result."
+      ],
+      "acceptance": [
+        "Capture initialization succeeds before recognition is marked ready.",
+        "Device replacement invalidates stale capture state.",
+        "Failures surface actionable errors and do not leave a phantom active stream."
+      ],
+      "owner_status": "W02_BACKEND_SOURCE_CONTRACT_CORRECTED; ACTUAL_NONEMPTY_CAPTURE_AND_RECOGNITION_NOT_RUN; W02 PARakeet PCM benchmark run #116 failed WER/coverage gate; actual capture not run"
+    },
+    {
+      "id": "voice-selection-reaches-synthesis-backend",
+      "area": "voice_synthesis",
+      "priority": "P0",
+      "setup": "At least two distinct supported test voices and a deterministic short phrase.",
+      "steps": [
+        "Select voice A in actual settings UI and request preview.",
+        "Record backend request voice identifier and output metadata.",
+        "Select voice B and repeat preview.",
+        "Trigger a normal response using voice B."
+      ],
+      "acceptance": [
+        "Backend receives the exact selected voice ID for preview and normal playback.",
+        "Distinct supported voice IDs produce output from their corresponding voice engines/voices.",
+        "No cached voice A audio is replayed for voice B."
+      ],
+      "owner_status": "W04_UI_SOURCE_CORRECTION; W02_NEURAL_FAILURE_EXPLICIT_ERROR_CONTRACT_CORRECTED_AT_2677B963; ACTUAL_DISTINCT_SYNTHESIS_PENDING"
+    },
+    {
+      "id": "voice-selection-persists-and-invalidates-cache",
+      "area": "voice_synthesis",
+      "priority": "P0",
+      "setup": "Disposable profile with deterministic synthesis cache enabled if present.",
+      "steps": [
+        "Select voice A and synthesize phrase P.",
+        "Switch to voice B and synthesize same phrase P.",
+        "Restart and synthesize P again."
+      ],
+      "acceptance": [
+        "Voice B selection persists after restart.",
+        "Cache identity includes voice/model/locale/configuration and invalidates incompatible audio.",
+        "Output metadata and playback correspond to selected voice."
+      ],
+      "owner_status": "W04_UI_SOURCE_CORRECTION; W02_NEURAL_FAILURE_EXPLICIT_ERROR_CONTRACT_CORRECTED_AT_2677B963; ACTUAL_DISTINCT_SYNTHESIS_PENDING"
+    },
+    {
+      "id": "voice-unavailable-explicit-fallback",
+      "area": "voice_synthesis",
+      "priority": "P1",
+      "setup": "Select a test voice deliberately marked unavailable by the backend.",
+      "steps": [
+        "Select unavailable voice in settings.",
+        "Request preview and normal response playback.",
+        "Inspect user-facing fallback and actual backend voice."
+      ],
+      "acceptance": [
+        "Application does not silently claim unavailable voice is active.",
+        "Fallback voice is explicitly identified and can be accepted/rejected per product policy.",
+        "Recovery to an available voice updates backend selection."
+      ],
+      "owner_status": "W04_UI_SOURCE_CORRECTION; W02_NEURAL_FAILURE_EXPLICIT_ERROR_CONTRACT_CORRECTED_AT_2677B963; ACTUAL_DISTINCT_SYNTHESIS_PENDING"
+    },
+    {
+      "id": "voice-preview-and-normal-playback-consistency",
+      "area": "voice_synthesis",
+      "priority": "P1",
+      "setup": "Two supported voices, fixed phrase and normal response playback path.",
+      "steps": [
+        "Preview selected voice A.",
+        "Trigger normal response with the same voice A.",
+        "Switch to voice B and repeat both paths."
+      ],
+      "acceptance": [
+        "Preview and normal playback use the same selected voice configuration.",
+        "Voice switching takes effect on the next eligible synthesis request.",
+        "No stale queued audio from the previous voice is played after switch."
+      ],
+      "owner_status": "W04_UI_SOURCE_CORRECTION; W02_NEURAL_FAILURE_EXPLICIT_ERROR_CONTRACT_CORRECTED_AT_2677B963; ACTUAL_DISTINCT_SYNTHESIS_PENDING"
+    },
+    {
+      "id": "update-interrupted-download-resume",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable test channel with a package large enough to interrupt during transfer.",
+      "steps": [
+        "Start update download and interrupt the connection before completion.",
+        "Inspect temporary package state and resume or restart the download.",
+        "Allow installation only after complete size, signature and cryptographic hash validation."
+      ],
+      "acceptance": [
+        "Partial package is never executable or installable.",
+        "Resume validates range/ETag or restarts from a clean transfer; mixed content is rejected.",
+        "Installed version and configuration remain unchanged until a complete verified package is staged."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
+    },
+    {
+      "id": "update-wrong-version-architecture-or-channel",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Signed test packages with mismatched version metadata, downgrade version, wrong release channel and non-x64 architecture.",
+      "steps": [
+        "Offer each mismatched package through the disposable test channel.",
+        "Observe metadata, signer, channel, architecture and version policy checks.",
+        "Inspect installed package identity after rejection."
+      ],
+      "acceptance": [
+        "Package metadata and signed manifest agree.",
+        "Downgrade, wrong-channel, wrong-architecture and inconsistent-version packages are rejected explicitly.",
+        "No installed files or configuration change on rejection."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
+    },
+    {
+      "id": "update-insufficient-storage-preflight",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable volume with controlled free space below the package plus staging and rollback requirement.",
+      "steps": [
+        "Begin update preflight with insufficient free space.",
+        "Observe user-facing capacity estimate and failure.",
+        "Inspect install, staging and rollback directories."
+      ],
+      "acceptance": [
+        "Insufficient space is detected before replacing installed files.",
+        "No partial install is reported as success.",
+        "Temporary data is bounded and cleaned or safely resumable; existing install remains launchable."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
+    },
+    {
+      "id": "update-locked-files-staged-activation",
+      "area": "update_delivery",
+      "priority": "P1",
+      "setup": "Disposable install with a controlled test process holding a replace-target file open.",
+      "steps": [
+        "Stage a valid signed package.",
+        "Attempt normal activation while a designated file remains locked.",
+        "Release the lock and follow the documented restart/deferred-activation path."
+      ],
+      "acceptance": [
+        "Locked files never produce a partially mixed version.",
+        "Application reports restart/defer or rollback status explicitly.",
+        "Activation occurs only after all required files are staged and verified."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
+    },
+    {
+      "id": "update-failed-restart-health-check-rollback",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Valid staged package with a disposable fault seam that makes the updated process fail its startup/readiness handshake.",
+      "steps": [
+        "Install the staged package transactionally.",
+        "Force the candidate process to fail its bounded health/readiness handshake.",
+        "Observe rollback, restart and final installed version."
+      ],
+      "acceptance": [
+        "Update is not reported successful before readiness is independently confirmed.",
+        "Previous known-good version is restored atomically or recovery mode is explicit.",
+        "Non-secret configuration is preserved and no mixed-version state remains."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
+    },
+    {
+      "id": "portable-preview-side-by-side-no-overwrite",
+      "area": "portable_preview",
+      "priority": "P0",
+      "setup": "Windows x64 machine with a separately installed stable Godview version and a disposable preview package in a different directory.",
+      "steps": [
+        "Record stable install path, executable/package hashes, version, profile and relevant registration state.",
+        "Extract or install preview only into an explicitly selected separate directory.",
+        "Launch preview only from that directory and inspect its package identity.",
+        "Re-check the stable install and its launch path."
+      ],
+      "acceptance": [
+        "Preview is x64 and reports its own version/build identity.",
+        "Stable install files, version, registration, shortcuts and profile remain byte-for-byte or semantically unchanged.",
+        "No silent overwrite, uninstall, upgrade or path redirection of the stable install occurs."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_PACKAGING_SCOPE; NO_CANDIDATE_PACKAGE_OR_APPROVED_BRANCH"
+    },
+    {
+      "id": "portable-preview-profile-and-config-isolation",
+      "area": "portable_preview",
+      "priority": "P1",
+      "setup": "Stable install with representative non-secret preferences and a fresh preview profile.",
+      "steps": [
+        "Snapshot stable profile and selected device/voice settings.",
+        "First-run preview with no explicit import/migration approval.",
+        "Change preview preferences and restart preview.",
+        "Re-check stable profile and stable application behavior."
+      ],
+      "acceptance": [
+        "Preview uses an isolated profile by default or clearly documents a separately consented import.",
+        "Preview writes do not mutate stable configuration, device/voice selections or caches.",
+        "No secrets or private content are copied into test evidence."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_PACKAGING_SCOPE; NO_CANDIDATE_PACKAGE_OR_APPROVED_BRANCH"
+    },
+    {
+      "id": "portable-preview-removal-preserves-stable-install",
+      "area": "portable_preview",
+      "priority": "P1",
+      "setup": "Side-by-side preview and stable installation with separate data directories.",
+      "steps": [
+        "Run preview and create disposable preview-only state.",
+        "Remove preview using its documented cleanup procedure.",
+        "Launch stable installation and inspect its profile, files and registrations."
+      ],
+      "acceptance": [
+        "Preview removal leaves stable application and user data intact.",
+        "Cleanup removes only preview-owned files and registrations.",
+        "No global uninstall or shared profile deletion occurs."
+      ],
+      "owner_status": "JUAMORROA_ASSIGNED_PACKAGING_SCOPE; NO_CANDIDATE_PACKAGE_OR_APPROVED_BRANCH"
+    }
+  ],
+  "recognition_benchmark": {
+    "owner": "W02",
+    "revision": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
+    "run": 116,
+    "result": "FAILED_ACCURACY_AND_COVERAGE_GATE",
+    "clean_wer": "31.2% (30/96)",
+    "noise_wer": "32.3% (31/96)",
+    "clean_exact": "45/64",
+    "noise_exact": "42/64",
+    "command_proxy": {
+      "correct": 40,
+      "rejected": 0,
+      "wrong": 0,
+      "no_bare_control": 28,
+      "unscored": 37,
+      "unsupported_reference": 24
+    },
+    "transcript_coverage": "68/129",
+    "external_effect_safety": "UNVERIFIED",
+    "safety_violations": 0,
+    "qualification": "PCM fixture/model benchmark only; no microphone capture, accepted speech or actual external effects."
+  }
+}

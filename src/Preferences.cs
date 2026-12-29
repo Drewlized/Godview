@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -9,12 +10,39 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null);
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null);
+    private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
+    bool updatingVoicePicker;
+    bool savedVoiceUnavailable;
+    string savedVoiceIdentity="";
+    bool persistenceCloseGuardAttached;
+    bool preferencesLoadFailed;
+    bool preferencesRecoveryAuthorized;
+    bool preferencesRecoveryTrackingAttached;
     void Restore()
     {
         Pref p=new();
-        if(!check)try{p=JsonSerializer.Deserialize<Pref>(File.ReadAllText(PrefFile))??p;}catch{}
+        preferencesLoadFailed=false;
+        preferencesRecoveryAuthorized=false;
+        if(!check)
+        {
+            try
+            {
+                using var stream=new FileStream(PrefFile,FileMode.Open,FileAccess.Read,FileShare.Read);
+                p=JsonSerializer.Deserialize<Pref>(stream)
+                    ??throw new JsonException("The preferences document contains JSON null.");
+            }
+            catch(FileNotFoundException){/* First launch: no saved preferences yet. */}
+            catch(DirectoryNotFoundException){/* First launch: the preferences directory has not been created. */}
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or System.Security.SecurityException)
+            {
+                // Never silently replace an unreadable settings document with defaults.
+                preferencesLoadFailed=true;
+                SettingsStatus.Text="Settings could not be read. The original file is preserved. Change a setting to recover.";
+                SettingsStatus.ToolTip=ex.Message;
+            }
+        }
         Speak.IsChecked=p.Read; Follow.IsChecked=p.Version<2 || p.FollowUp; Pin.IsChecked=Topmost=p.Top;
         Navigate.IsChecked=p.Version<2 || p.Auto;savedReferencePreference=p.Web;OnlineReference.IsChecked=false;
         brain.Model=SavedModel(p);
@@ -26,23 +54,144 @@ public partial class Popup
         VoiceHint.Text=$"Search {Voice.Voices.Length} voices by name, region or gender";
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
-        voice.Selected=Voice.Voices.Contains(p.Speaker)?p.Speaker:Voice.Voices[0];
+        var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
+        savedVoiceIdentity=voiceResolution.SavedIdentity;
+        savedVoiceUnavailable=voiceResolution.Unavailable;
+        voice.Selected=voiceResolution.Selected;
         Speed.Value=voice.Speed=Math.Clamp(p.Rate,.85,1.25);
         FilterVoices(this,new());
+        VoiceStatus.Text=savedVoiceUnavailable
+            ? "Saved voice is unavailable. Using Windows System voice until you choose a replacement."
+            : "";
         Examples.Text="Live voice sees all displays. Esc stops capture.";
         AudioSetup.Restore(voice);
+        if(preferencesLoadFailed && !preferencesRecoveryTrackingAttached)
+        {
+            // Track actual user changes after Restore has populated controls. Navigation and Done
+            // clicks do not authorize replacement of a damaged preferences file.
+            Options.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.Selector.SelectionChangedEvent,
+                (System.Windows.Controls.SelectionChangedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
+                (System.Windows.Controls.TextChangedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.RangeBase.ValueChangedEvent,
+                (RoutedPropertyChangedEventHandler<double>)AuthorizePreferenceRecovery, true);
+            preferencesRecoveryTrackingAttached=true;
+        }
+        if(!persistenceCloseGuardAttached)
+        {
+            Closing+=(_,args)=>{
+                if(loaded && !check && !fieldMode && !Save())
+                {
+                    args.Cancel=true;
+                    if(!Options.IsVisible)Settings(this,new RoutedEventArgs());
+                }
+            };
+            persistenceCloseGuardAttached=true;
+        }
         SetLook();GlowButtons(); SoundIcon();
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
-    void Save()
+    internal static (string Selected,string SavedIdentity,bool Unavailable) ResolveSavedVoice(
+        string? savedIdentity,IReadOnlyCollection<string> catalog,string fallback)
     {
-        if(!loaded || check || fieldMode)return;
+        ArgumentNullException.ThrowIfNull(catalog);
+        if(string.IsNullOrWhiteSpace(fallback))throw new ArgumentException("A visible fallback voice is required.",nameof(fallback));
+        string identity=savedIdentity??"";
+        bool exists=catalog.Contains(identity,StringComparer.Ordinal);
+        bool unavailable=!string.IsNullOrWhiteSpace(identity)&&!exists;
+        string selected=unavailable?fallback:exists?identity:catalog.FirstOrDefault()??fallback;
+        return (selected,identity,unavailable);
+    }
+
+    internal static void AtomicWritePreferences(string path,string json)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(json);
+        string fullPath=Path.GetFullPath(path);
+        string directory=Path.GetDirectoryName(fullPath)??throw new IOException("Preference directory is unavailable.");
+        Directory.CreateDirectory(directory);
+        lock(PreferenceWriteGate)
+        {
+            string temporary=Path.Combine(directory,$".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+            try
+            {
+                byte[] bytes=new System.Text.UTF8Encoding(false).GetBytes(json);
+                using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough))
+                {
+                    stream.Write(bytes,0,bytes.Length);
+                    stream.Flush(true);
+                }
+                // Same-directory replacement is atomic on supported local Windows filesystems.
+                File.Move(temporary,fullPath,true);
+            }
+            finally
+            {
+                try{if(File.Exists(temporary))File.Delete(temporary);}catch{}
+            }
+        }
+    }
+
+    void MarkPreferenceRecoveryAuthorized()=>preferencesRecoveryAuthorized=true;
+    void AuthorizePreferenceRecovery(object? sender,RoutedEventArgs e)
+    {
+        if(sender is CheckBox){preferencesRecoveryAuthorized=true;return;}
+        if(sender is System.Windows.Controls.Primitives.ButtonBase button && button.Tag is null)return;
+        if(sender is System.Windows.Controls.Primitives.Selector selector && selector.Name!="Picker")return;
+        if(sender is System.Windows.Controls.Primitives.TextBoxBase textBox && textBox.Name!="ReplyStyle")return;
+        if(sender is System.Windows.Controls.Primitives.RangeBase range &&
+            range.Name is not ("PointerSpeed" or "Radius" or "Speed"))return;
+        if(updatingVoicePicker)return;
+        preferencesRecoveryAuthorized=true;
+    }
+    internal static bool ShouldWritePreferences(bool loadFailed,bool explicitlyChanged)
+        =>!loadFailed||explicitlyChanged;
+    internal static string PreserveCorruptPreferences(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if(!File.Exists(path))throw new FileNotFoundException("Unreadable preferences file is no longer present.",path);
+        string backup=path+".corrupt-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffffffZ")+"-"+Guid.NewGuid().ToString("N")+".bak";
+        File.Copy(path,backup,false);
+        return backup;
+    }
+    bool Save()
+    {
+        if(!loaded || check || fieldMode)return false;
+        if(!ShouldWritePreferences(preferencesLoadFailed,preferencesRecoveryAuthorized))return true;
         try
         {
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,voice.Selected,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true);
-            File.WriteAllText(PrefFile,JsonSerializer.Serialize(prefs));
-        }catch{}
+            string? recoveryBackup=null;
+            if(preferencesLoadFailed && File.Exists(PrefFile))
+                recoveryBackup=PreserveCorruptPreferences(PrefFile);
+            var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true);
+            AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
+            if(recoveryBackup!=null)
+            {
+                preferencesLoadFailed=false;
+                preferencesRecoveryAuthorized=false;
+                SettingsStatus.Text="Settings recovered. The unreadable original was preserved as "+Path.GetFileName(recoveryBackup)+".";
+                SettingsStatus.ToolTip=recoveryBackup;
+            }
+            else if(SettingsStatus!=null && SettingsStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))SettingsStatus.Text="";
+            if(VoiceStatus!=null && VoiceStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))VoiceStatus.Text="";
+            return true;
+        }
+        catch
+        {
+            const string message="Could not save settings. Check local storage permissions and try again.";
+            if(SettingsStatus!=null)SettingsStatus.Text=message;
+            if(VoiceStatus!=null)VoiceStatus.Text=message;
+            if(Options.Visibility==Visibility.Visible && General.Visibility!=Visibility.Visible && VoicesPane.Visibility!=Visibility.Visible)
+                ShowPrefs(this,new RoutedEventArgs());
+            return false;
+        }
     }
     void Quit(object? s,RoutedEventArgs e)=>Close();
     void NewChat(object? s,RoutedEventArgs e)
@@ -60,7 +209,10 @@ public partial class Popup
     void CloseOptions()
     {
         if(Options.Visibility!=Visibility.Visible)return;
-        LeaveProvider();StopSample();Save();Topmost=Pin.IsChecked==true;SoundIcon();
+        LeaveProvider();StopSample();
+        // Keep the settings page open when durable save fails so the error remains visible.
+        if(loaded && !check && !fieldMode && !Save())return;
+        Topmost=Pin.IsChecked==true;SoundIcon();
         Options.Visibility=Visibility.Collapsed;MainPane.Visibility=Controls.Visibility=Visibility.Visible;
     }
     void Switch(int page)
@@ -109,6 +261,7 @@ public partial class Popup
     async void ChooseProfile(object s,RoutedEventArgs e){
         string next=(string)((Button)s).Tag;
         if(brain.Online!=null || (brain.Profile==next && !brain.Failed))return;
+        MarkPreferenceRecoveryAuthorized();
         StopSession();brain.Release();ApplyProfile(next,brain.Model);
         Save();ModelInfo();
         if(!check)await Prepare();
@@ -119,6 +272,7 @@ public partial class Popup
         var next=(string)((Button)s).Tag;
         if(brain.Online!=null){LeaveProvider();brain.Use(null);if(!check)Remote.Save(null);recent="";}
         if(brain.Profile=="Manual" && next==brain.Model && !brain.Failed){ModelInfo();return;}
+        AuthorizePreferenceRecovery(s,e);
         StopSession();brain.Release();ApplyProfile("Manual",next);
         Save();ModelInfo();
         await Prepare();ModelInfo();
@@ -142,27 +296,43 @@ public partial class Popup
     }
     void Audio(object? s,RoutedEventArgs e)
     {
-        Speak.IsChecked=Speak.IsChecked!=true;SoundIcon();Save();
+        Speak.IsChecked=Speak.IsChecked!=true;SoundIcon();MarkPreferenceRecoveryAuthorized();Save();
         if(mode==3)EndTurn();
     }
     void FilterVoices(object? s,RoutedEventArgs e)
     {
-        if(Picker==null)return;
+        if(Picker==null || Search==null)return;
         string selected=voice.Selected;
         var q=Search.Text.Trim();
+        var matches=Voice.Voices.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
+           term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male",StringComparison.OrdinalIgnoreCase):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
         VoiceHint.Visibility=VisibleIf(q=="");
-        Picker.ItemsSource=Voice.Voices.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
-           term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male"):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
-        Picker.SelectedItem=selected;
-        if(Picker.SelectedItem==null && Picker.Items.Count>0)Picker.SelectedIndex=0;
-        Sample.Content=Picker.Items.Count==0?"No matching voices":"Preview "+voice.Selected.Split(" · ")[0];
-        Sample.IsEnabled=Picker.Items.Count>0;
+        updatingVoicePicker=true;
+        try
+        {
+            Picker.ItemsSource=matches;
+            // Filtering is a view operation, never an implicit voice-selection command.
+            Picker.SelectedItem=matches.Contains(selected,StringComparer.Ordinal)?selected:null;
+        }
+        finally{updatingVoicePicker=false;}
+        Sample.Content=Voice.Voices.Contains(selected,StringComparer.Ordinal)
+            ?"Preview "+selected.Split(" · ")[0]:"Voice unavailable";
+        Sample.IsEnabled=Voice.Voices.Contains(selected,StringComparer.Ordinal);
+        if(VoiceStatus!=null && !savedVoiceUnavailable && VoiceStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))
+            VoiceStatus.Text="";
     }
     void Pick(object s,RoutedEventArgs e)
     {
-        if(Picker.SelectedItem is not string name)return;
-        StopSample();voice.Selected=name;
+        if(updatingVoicePicker || Picker.SelectedItem is not string name ||
+           !Voice.Voices.Contains(name,StringComparer.Ordinal))return;
+        StopSample();
+        voice.Selected=name;
+        savedVoiceIdentity=name;
+        savedVoiceUnavailable=false;
+        AuthorizePreferenceRecovery(s,e);
+        if(Save())VoiceStatus.Text="Selected voice saved. Preview it to verify playback.";
         Sample.Content="Preview "+name.Split(" · ")[0];
+        Sample.IsEnabled=true;
     }
     void PointerChanged(object? s,RoutedEventArgs e)
     {
@@ -184,16 +354,18 @@ public partial class Popup
     void StopSample()
     {
         preview?.Cancel();preview=null;
-        Sample.Content="Preview "+voice.Selected.Split(" · ")[0];
+        Sample.Content=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal)
+            ?"Preview "+voice.Selected.Split(" · ")[0]:"Voice unavailable";
+        Sample.IsEnabled=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal);
     }
     async void PreviewVoice(object s,RoutedEventArgs e)
     {
         if(preview!=null){StopSample();return;}
         using var c=new CancellationTokenSource();
         preview=c;Sample.Content="Stop preview";
-        try {await voice.SpeakAsync("Hi Drew. I'm Godview, your local desktop assistant. How can I help?",_=>{},c.Token);}
+        try {await voice.SpeakAsync("Hi Drew. I'm Godview, your local desktop assistant. How can I help?",_=>{},c.Token);VoiceStatus.Text="Preview completed.";}
         catch(Exception) when(c.IsCancellationRequested){}
-        catch(Exception ex){Sample.ToolTip=ex.Message;Sample.Content="Playback failed · try again";preview=null;}
+        catch(Exception ex){Sample.ToolTip=ex.Message;Sample.Content="Playback failed · try again";VoiceStatus.Text="Preview failed: "+ex.Message;preview=null;}
         finally {if(preview==c)StopSample();}
     }
     void ThemeClick(object s,RoutedEventArgs e){theme=int.Parse((string)((Button)s).Tag);SetLook();}
@@ -217,9 +389,9 @@ public partial class Popup
     }
     void ToggleGlow(object sender,RoutedEventArgs e){
         ListenEdges.IsChecked=ListenEdges.IsChecked!=true;
-        GlowButtons();SyncEdges();Save();
+        GlowButtons();SyncEdges();MarkPreferenceRecoveryAuthorized();Save();
     }
-    void StyleChanged(object s,RoutedEventArgs e){SetLook();GlowButtons();SyncEdges();Save();}
+    void StyleChanged(object s,RoutedEventArgs e){MarkPreferenceRecoveryAuthorized();SetLook();GlowButtons();SyncEdges();Save();}
     void RadiusChange(object s,RoutedEventArgs e){if(loaded)SetLook();}
     int design,miniStyle,skin;
     void ChooseSkin(object sender,RoutedEventArgs e){

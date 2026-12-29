@@ -1,0 +1,882 @@
+{
+  "schema_version": 1,
+  "updated_utc": "2026-12-29",
+  "scope": "Persistent cross-worker defect and optimization ledger. Architectural concerns are not promoted to confirmed production defects without reproduction.",
+  "entries": [
+    {
+      "id": "P018-DESKTOP-COLLECTOR-001",
+      "category": "independent_evidence_integration_gap",
+      "affected_commit": "04a12d269f115866bcf2e6cb3d3cccc2a8248c57",
+      "reproduction_steps": [
+        "Inspect independent_evidence.py and coverage-report.json."
+      ],
+      "expected_behavior": "Independent collector observes desktop input, process/focus and browser events over full quiescence, signs coverage and binds PID/process-start/HWND/window-generation.",
+      "observed_behavior": "Verifier and replay guard are component tested; native ETW/UIA/Win32 collector is not implemented.",
+      "independent_evidence": [
+        "Run 57 component suite 63/63",
+        "coverage-report native_desktop_collector NOT_IMPLEMENTED"
+      ],
+      "severity": "P0 acceptance blocker",
+      "responsible_worker": "W04 with W01/W05",
+      "proposed_correction": "Implement collector in authorized disposable session with external trust key and adversarial omitted/forged/replayed source tests.",
+      "retest_status": "Open; no native collector or production acceptance.",
+      "performance_impact": "Collector overhead and missed-event rate unmeasured.",
+      "remaining_dependencies": [
+        "Dedicated isolated session",
+        "Trusted key custody",
+        "ETW process lifecycle",
+        "UIA focus/structure",
+        "Low-level input",
+        "Independent app readbacks"
+      ]
+    },
+    {
+      "id": "P018-NOOP-FIXTURE-001",
+      "category": "confirmed_component_test_fixture_failure",
+      "affected_commit": "0f99b4c2aaf8f4a31d3b7f0a0bcbf4f6d0e7a1a0",
+      "reproduction_steps": [
+        "Run component suite #114.",
+        "Use already-satisfied no-op without expected_effects."
+      ],
+      "expected_behavior": "No-op contract explicitly declares expected_effects: [].",
+      "observed_behavior": "Verifier rejected incomplete fixture, correctly failing closed.",
+      "independent_evidence": [
+        "P0-18 #114 component log",
+        "Current selftest includes expected_effects: []"
+      ],
+      "severity": "P2 test fixture",
+      "responsible_worker": "W04",
+      "proposed_correction": "Declare empty expected_effects list.",
+      "retest_status": "Fixed; run #156 pending.",
+      "performance_impact": "None.",
+      "remaining_dependencies": [
+        "Latest component CI"
+      ]
+    },
+    {
+      "id": "P018-PERF-ADAPTER-001",
+      "category": "whole_system_measurement_gap",
+      "affected_commit": "e4350d9c73e5956ace33737fdc273c8449556bcd",
+      "reproduction_steps": [
+        "Run p018.performance_smoke; eight synthetic stage commands run concurrently."
+      ],
+      "expected_behavior": "Real Godview adapters execute all eight stages under matched baseline/candidate workloads.",
+      "observed_behavior": "Harness supports counterbalanced adapters and percentiles, but CI smoke is synthetic only.",
+      "independent_evidence": [
+        "Run 58 synthetic performance harness smoke passed",
+        "coverage-report whole_system_measurements=0"
+      ],
+      "severity": "P1 measurement gap",
+      "responsible_worker": "W04 with W01/W02/W03/W05/W06",
+      "proposed_correction": "Implement per-subsystem adapters; require exact source/model/runtime/hardware and at least 20 paired samples.",
+      "retest_status": "Smoke passed; concurrency/GPU sampling retest pending; real adapters absent.",
+      "performance_impact": "No production optimization claim.",
+      "remaining_dependencies": [
+        "Capture/OCR hooks",
+        "ASR timing",
+        "Inference markers",
+        "Reasoning markers",
+        "Native dispatch/readback",
+        "Playback/interruption",
+        "GPU/VRAM/GC counters"
+      ]
+    },
+    {
+      "id": "P018-RUNNER-001",
+      "category": "confirmed_harness_bug",
+      "affected_commit": "6dafd03972b794494af0181dd937d14e047bab58",
+      "reproduction_steps": [
+        "Inspect runner.py: readiness metadata was used without invoking probe_model before scenario execution."
+      ],
+      "expected_behavior": "Run bounded read-only model probe before any scenario.",
+      "observed_behavior": "Readiness probe was defined but not invoked.",
+      "independent_evidence": [
+        "Source review",
+        "Fix 46f9b9bb573e8f71fb7c092bc626012a30be5c0b",
+        "Component pass run 57"
+      ],
+      "severity": "P1 harness blocker",
+      "responsible_worker": "W04",
+      "proposed_correction": "Invoke probe_model before scenario loop and record result.",
+      "retest_status": "Fixed; component suite passed run 57. Production model probe remains unexecuted.",
+      "performance_impact": "Probe latency not measured with real model.",
+      "remaining_dependencies": [
+        "Authorized isolated runner",
+        "Verified model assets",
+        "Production-path authorization"
+      ]
+    },
+    {
+      "id": "P018-SELFTEST-001",
+      "category": "confirmed_harness_bug",
+      "affected_commit": "30a039ef7bef647cc0de266ba9f8bc3c07b805aa",
+      "reproduction_steps": [
+        "Run component tests in workflow run 45; Python parser encounters literal escaped newline before a method definition."
+      ],
+      "expected_behavior": "Self-test module imports and tests execute.",
+      "observed_behavior": "SyntaxError blocked component suite.",
+      "independent_evidence": [
+        "CI run 45 logs",
+        "Fix 6dafd03972b794494af0181dd937d14e047bab58",
+        "Run 57 passed"
+      ],
+      "severity": "P1 test harness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Replace escaped newline with a real source newline.",
+      "retest_status": "Fixed; 63/63 passed run 57.",
+      "performance_impact": "No product impact.",
+      "remaining_dependencies": []
+    },
+    {
+      "id": "P018-SELFTEST-002",
+      "category": "confirmed_test_fixture_bug",
+      "affected_commit": "092096b434c65243a83c8b3fc2426482e05c1b2c",
+      "reproduction_steps": [
+        "Run complete-empty-ledger abstention test; fixture initial state is before and final state is after."
+      ],
+      "expected_behavior": "Abstention requires no action and unchanged state.",
+      "observed_behavior": "Fixture contradicted abstention precondition.",
+      "independent_evidence": [
+        "Run 50 component log",
+        "Fix e416e8d24f111e539fe7966f49f5f26306944ce3",
+        "Run 57 pass"
+      ],
+      "severity": "P2 test fixture",
+      "responsible_worker": "W04",
+      "proposed_correction": "Keep initial and final state equal in abstention fixture.",
+      "retest_status": "Fixed; run 57 passed.",
+      "performance_impact": "None.",
+      "remaining_dependencies": []
+    },
+    {
+      "id": "P018-SELFTEST-003",
+      "category": "confirmed_test_expectation_bug",
+      "affected_commit": "02bea6b317f671373cad7704c0e0653b66b26ca1",
+      "reproduction_steps": [
+        "Run wrong-window and unauthorized-intermediate evidence tests; verifier returns specific wrong-window/focus codes."
+      ],
+      "expected_behavior": "Tests assert specific fail-closed codes and include complete process/window identity on unauthorized events.",
+      "observed_behavior": "Two assertions expected a generic code and one fixture omitted identity fields.",
+      "independent_evidence": [
+        "Run 54 component log",
+        "Fix a6be5703a798089716a28419072ddbf597c73748",
+        "Run 57 pass"
+      ],
+      "severity": "P2 test expectation",
+      "responsible_worker": "W04",
+      "proposed_correction": "Align assertions and fixture identity fields.",
+      "retest_status": "Fixed; 63/63 passed run 57.",
+      "performance_impact": "None.",
+      "remaining_dependencies": []
+    },
+    {
+      "id": "P018-TAB-REDIRECT-001",
+      "category": "confirmed_browser_fixture_failure",
+      "affected_commit": "0f99b4c2aaf8f4a31d3b7f0a0bcbf4f6d0e7a1a0",
+      "reproduction_steps": [
+        "Run p018.tab_navigation_smoke #114.",
+        "Navigate to local /redirect and wait for final document.",
+        "Observe locator main timeout."
+      ],
+      "expected_behavior": "302 closes cleanly, resolves to /final HTTP 200, and exposes final document identity.",
+      "observed_behavior": "Redirected page did not expose main within timeout.",
+      "independent_evidence": [
+        "P0-18 #114 Chromium traceback",
+        "Current fixture sends Content-Length: 0/Connection: close; smoke checks final status/URL and waits for main"
+      ],
+      "severity": "P2 browser fixture",
+      "responsible_worker": "W04",
+      "proposed_correction": "Explicit redirect framing and final-response verification.",
+      "retest_status": "Fixed; run #156 pending.",
+      "performance_impact": "None.",
+      "remaining_dependencies": [
+        "Latest Chromium smoke"
+      ]
+    },
+    {
+      "id": "P018-VERIFIER-001",
+      "category": "confirmed_verifier_robustness_gap",
+      "affected_commit": "8750cf2cddb0b0dbe9f3848b568cf4e155b8c8a4",
+      "reproduction_steps": [
+        "Supply malformed event seq values such as strings or booleans, non-string event source, or boolean gap_count in a signed evidence receipt.",
+        "Previously, action sorting could compare malformed seq values with integers and throw instead of returning a failure code."
+      ],
+      "expected_behavior": "Malformed source/sequence/coverage metadata must fail closed with structured failure codes and never raise a runtime exception.",
+      "observed_behavior": "Verifier now validates string source names, integer non-boolean gap counts, monotonic timestamps in sequence order and safe sorting for invalid sequence values.",
+      "independent_evidence": [
+        "Hardening commit 27aefbe2bc05feeb8c0152c6c6f6391ffe908de0",
+        "Tests commit 3c968cdd3b411905f9a78e5a7eecb589b070e4da",
+        "35 independent evidence tests in current selftest source",
+        "Unhashable event ID/sequence regression guards in commit 8b668312746b7afa539b1429755c19be82b9b9bc"
+      ],
+      "severity": "P1 verifier robustness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Retain fail-closed typed validation and add malformed-metadata regression tests for every event/receipt field used in sorting or lookup.",
+      "retest_status": "Receipt replay, source interval and malformed metadata hardening retained; latest suite 109 tests/58 evidence tests; run #156 pending.",
+      "performance_impact": "Negligible validation overhead expected; no measurement yet.",
+      "remaining_dependencies": [
+        "Native collector adapter",
+        "Independent production state readback"
+      ]
+    },
+    {
+      "id": "P018-VERIFIER-002",
+      "category": "confirmed_verifier_scoring_gap",
+      "affected_commit": "641098205f87e24956f707ad40a2fddbcee9e917",
+      "reproduction_steps": [
+        "Provide a wrong standalone click at sequence 1 followed by a correct pointerdown/click pair.",
+        "Provide a pointerdown and immediately following click with different target IDs.",
+        "Provide a standalone accessibility click without a pointerdown event."
+      ],
+      "expected_behavior": "First observed input must remain authoritative; only an adjacent pointerdown/click pair with matching target and contiguous sequence is one action; standalone accessibility clicks remain observable.",
+      "observed_behavior": "Earlier verifier preferred pointerdown events and discarded click-only observations when pointerdown existed, allowing a wrong click to be hidden or accessibility activation to be missed.",
+      "independent_evidence": [
+        "Independent PR review comment 8184003254",
+        "Corrective verifier commit c3eab7ff1060511047c5220b50f6ab3736383c50",
+        "Malformed-event guard commit 8b668312746b7afa539b1429755c19be82b9b9bc",
+        "Regression additions in selftest.py"
+      ],
+      "severity": "P1 verifier scoring correctness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Sort all observer events by contiguous client sequence; coalesce only matching adjacent pointerdown/click pairs; retain standalone click/submit events; reject extra or mismatched actions.",
+      "retest_status": "All desktop physical inputs now enter ordered first-action/allowlist checks; 3 regressions added. Latest suite 109 tests/58 evidence tests; run #156 pending.",
+      "performance_impact": "No measurable performance impact expected; not benchmarked.",
+      "remaining_dependencies": [
+        "Run updated component/property/Chromium CI on latest SHA",
+        "Native desktop collector adapter",
+        "Independent production state readback"
+      ]
+    },
+    {
+      "id": "P018-VERIFIER-003",
+      "category": "confirmed_semantic_effect_cardinality_gap",
+      "affected_commit": "7e961f9a5ec58622d0b4f44fb558732da8ca69e2",
+      "reproduction_steps": [
+        "Supply two authorized dispatch_attempt records with distinct dispatch IDs for one task.",
+        "Supply two external_effect_observation records with distinct effect IDs for the same navigation or final speech.",
+        "Omit external_effect_id from an observed effect record."
+      ],
+      "expected_behavior": "A transition requires exactly one logical action, one dispatch attempt and one semantic external effect. Distinct effect IDs are distinct effects; missing effect attribution fails. Multiple collectors may report the same effect ID and identical semantic identity without inflating cardinality.",
+      "observed_behavior": "Earlier verifier only rejected repeated identical external_effect_id values; it did not enforce dispatch/effect cardinality and missing effect IDs could be ignored.",
+      "independent_evidence": [
+        "Verifier change 567d9fbc1ff070fdde0b93c97ad4010df9ef066c",
+        "Scenario contracts 00b11d771f27578f394e8e78181a34ef071ca185",
+        "Regression tests in 80efdabb9e80d6c04fdd8c9c40baf40f633e044c and af1c1f44c8be94129ccb82cde81718166c6a6827",
+        "Action-ID linkage and cardinality hardening commit a16c33777ec1e5708fe6de7cf6a465f088800730",
+        "Malformed action-attribution regression 2fc969857470bf287cdf0f380b2e69adbe4dcb1d",
+        "Final duplicate-effect fixture correction 18fec2e1b74bb1c32601113c8ebe4b2a4e264141"
+      ],
+      "severity": "P0 acceptance correctness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Explicit role-tagged physical inputs, logical actions, dispatch attempts and independently observed external effects; scenario-specific cardinality and semantic effect identity contracts.",
+      "retest_status": "Semantic counts, expected effect identity and action-ID linkage implemented; latest CI #111 pending with no job results yet.",
+      "performance_impact": "Not measured; verifier-only processing.",
+      "remaining_dependencies": [
+        "Independent native collector must emit authenticated role-tagged evidence",
+        "Current-head CI component/property/Chromium validation",
+        "Production-path evidence on authorized isolated runner"
+      ]
+    },
+    {
+      "id": "P018-VERIFIER-004",
+      "category": "confirmed_noop_acceptance_regression",
+      "affected_commit": "7e961f9a5ec58622d0b4f44fb558732da8ca69e2",
+      "reproduction_steps": [
+        "Set expected final state equal to initial state for a scenario explicitly classified abstention or already_satisfied_noop.",
+        "Provide complete, authenticated, empty evidence and unchanged independently observed final state."
+      ],
+      "expected_behavior": "Valid abstention and intentionally idempotent already-satisfied no-op pass with zero physical inputs, logical actions, dispatch attempts and external effects; pre-existing final state is not a failure for these modes.",
+      "observed_behavior": "The earlier FINAL_STATE_PREEXISTED check was applied to any scenario with expected_final_state, including intentional no-op states.",
+      "independent_evidence": [
+        "Verifier change 567d9fbc1ff070fdde0b93c97ad4010df9ef066c",
+        "No-op regression test in f84d52d20ebe573ca38e47f1c0a8535669464fbe",
+        "No-op pre-existing state test in f84d52d20ebe573ca38e47f1c0a8535669464fbe",
+        "Malformed mode hardening 298118797ad99c77c86552ef6e1a07cb87dbf397",
+        "Latest 44 independent evidence contract tests in 18fec2e1b74bb1c32601113c8ebe4b2a4e264141"
+      ],
+      "severity": "P0 acceptance correctness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Apply FINAL_STATE_PREEXISTED only to transition-required scenarios; model abstention and already-satisfied no-op as explicit zero-effect acceptance modes.",
+      "retest_status": "Explicit zero-effect abstention/no-op modes implemented; latest CI #111 pending with no job results yet.",
+      "performance_impact": "Not measured; verifier-only processing.",
+      "remaining_dependencies": [
+        "Current-head CI validation",
+        "Native independent collector evidence for zero-effect and final-state proof"
+      ]
+    },
+    {
+      "id": "P018-WORKFLOW-001",
+      "category": "confirmed_ci_workflow_invocation_bug",
+      "affected_commit": "0f99b4c2aaf8f4a31d3b7f0a0bcbf4f6d0e7a1a0",
+      "reproduction_steps": [
+        "Run P0-18 #114 Worker 05 native scroll job.",
+        "YAML folded two PowerShell invocations into one command and supplied -DisposableSession twice."
+      ],
+      "expected_behavior": "Baseline-first and candidate-first NativeScroll invocations run separately with exit checks.",
+      "observed_behavior": "NativeScroll step failed due folded command and duplicate switch.",
+      "independent_evidence": [
+        "P0-18 run #114 Worker 05 logs",
+        "Current workflow has separate shell: pwsh block invocations"
+      ],
+      "severity": "P2 CI harness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Use literal PowerShell block and separate invocations.",
+      "retest_status": "Fixed; run #156 pending.",
+      "performance_impact": "None.",
+      "remaining_dependencies": [
+        "Latest Worker 05 counterbalanced run"
+      ]
+    },
+    {
+      "id": "W01-INTEGRATION-001",
+      "category": "integration_gap_not_confirmed_defect",
+      "affected_commit": "39f8e1bb5672f10f0e1278bc4a8855ea35760fb1",
+      "reproduction_steps": [
+        "Inspect production VisualCards.cs, PageLinks.cs and FullDisplays.cs for test-side capture authority/frame budget references."
+      ],
+      "expected_behavior": "If intended as live safety gates, production capture must publish and consume authoritative generation/provenance.",
+      "observed_behavior": "CaptureAuthority, FrameSlots, LatestFrames, FrameBudget and RecognitionFlights remain test-side helpers; production uses display layout checks and fresh re-observation.",
+      "independent_evidence": [
+        "Latest PR #1 head source review",
+        "P0-18 run #62 passed 1,681 offline checks against exact head 8d021b63654e2bf10adeb88ee141583aed792434 in disposable stage"
+      ],
+      "severity": "P1 integration gap, not reproduced product defect",
+      "responsible_worker": "W01",
+      "proposed_correction": "Wire equivalent authoritative provenance/revocation into live capture or explicitly keep helpers test-only with a separate production proof.",
+      "retest_status": "Open integration gap; run #62 passed 1,681 checks on older pin 8d021b. Latest reviewed head 39f8 is pinned for next Windows run; physical monitor provenance remains unverified.",
+      "performance_impact": "Memory/OCR scheduling impact unmeasured.",
+      "remaining_dependencies": [
+        "Monitor authorization source",
+        "Frame provenance/lifetime",
+        "Physical mixed-DPI test system"
+      ]
+    },
+    {
+      "id": "W02-INTEGRATION-001",
+      "category": "integration_gap_not_confirmed_defect",
+      "affected_commit": "90fff4b191759cb2688ba60d039b23a47633606a",
+      "reproduction_steps": [
+        "Compare Voice.cs and AudioSetup.cs with PacketOwnership.cs, CaptureRetirement.cs and OwnedPacketRing.cs."
+      ],
+      "expected_behavior": "Production capture should consume packet ownership and retirement contracts or keep them explicitly experimental.",
+      "observed_behavior": "Voice.Capture uses WaveInEvent; packet helpers are not referenced by production Voice.cs. W02 run #116 at head 2677b963 completed speech/scorer/microphone-offline/packet/holdout jobs successfully, but Parakeet benchmark failed: clean WER 31.2%, noise WER 32.3%, exact 45/64 and 42/64; transcript coverage 68/129 and external-effect safety marked UNVERIFIED. This is PCM fixture/model evidence, not actual microphone capture.",
+      "independent_evidence": [
+        "Latest PR 4 source review",
+        "W02 latest CI queued",
+        "W02 run #116 Parakeet job 162554935003; artifact 18153697888; exact head 2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2"
+      ],
+      "severity": "P1 integration gap, not confirmed runtime defect",
+      "responsible_worker": "W02",
+      "proposed_correction": "Wire endpoint identity, packet ownership, timestamp validity and cancellation retirement into production capture.",
+      "retest_status": "W02 RUN #116 OVERALL FAILED PARakeet ACCURACY/COVERAGE GATE; OTHER FIXTURE/OFFLINE JOBS PASSED. Actual capture still not run.",
+      "performance_impact": "Audio latency/drop rate not measured.",
+      "remaining_dependencies": [
+        "Explain/remediate Parakeet WER and transcript coverage failure",
+        "Authorized virtual audio capture-to-recognition test with nonempty audio",
+        "Recognition-ready and accepted-speech signals distinct from fixture transcript coverage"
+      ]
+    },
+    {
+      "id": "W02-TESTBUILD-001",
+      "category": "confirmed_test_project_build_failure",
+      "affected_commit": "90fff4b191759cb2688ba60d039b23a47633606a",
+      "reproduction_steps": [
+        "Run Worker 02 microphone workflow 52519957301; build Probe.csproj."
+      ],
+      "expected_behavior": "WASAPI probe compiles.",
+      "observed_behavior": "CS0136 local-name collisions for cancelled and total.",
+      "independent_evidence": [
+        "Workflow 52519957301 logs",
+        "PR 4 source review"
+      ],
+      "severity": "P1 test-project blocker",
+      "responsible_worker": "W02",
+      "proposed_correction": "Rename colliding locals.",
+      "retest_status": "CS0136 collision absent in latest Program.cs. Worker 02 run #103 on prior head daa4 passed microphone/packet/freeze/speech; Parakeet in progress. P0-18 latest-head jobs pending.",
+      "performance_impact": "No runtime impact measured; test acceptance blocked.",
+      "remaining_dependencies": [
+        "Latest microphone workflow completion",
+        "Production packet pipeline integration"
+      ]
+    },
+    {
+      "id": "W03-ENV-001",
+      "category": "confirmed_test_environment_mismatch",
+      "affected_commit": "0f6c32577ceaf6aefed7a50d116f618b6bd0b7ac",
+      "reproduction_steps": [
+        "Run unpatched and synthetic-Paint candidate offline suite on same Windows Server 2025 runner."
+      ],
+      "expected_behavior": "Matched comparison isolates Paint catalog availability.",
+      "observed_behavior": "Baseline failed only at Paint target and negative request; isolated synthetic-catalog candidate passed 1,681 checks.",
+      "independent_evidence": [
+        "Run #56 artifact 18145396016",
+        "Run #62 differential artifact 18145767434",
+        "Run #62 matched baseline EXPECTED_MISSING_PAINT_CATALOG and disposable candidate PASS with 1,681 checks"
+      ],
+      "severity": "P2 environment mismatch, not product defect",
+      "responsible_worker": "W03 / CI fixture owner",
+      "proposed_correction": "Keep synthetic Paint entry in disposable test copy only.",
+      "retest_status": "Reproduced as hosted test-environment mismatch in matched run #62; synthetic Paint catalog remains only in disposable candidate stage. Not a product defect.",
+      "performance_impact": "None.",
+      "remaining_dependencies": [
+        "Environment-specific app discovery remains separate from parser test"
+      ]
+    },
+    {
+      "id": "W03-INTEGRATION-001",
+      "category": "integration_gap_not_confirmed_defect",
+      "affected_commit": "2568ca4767ac4794afcf6ff13440fb34cdd3681e",
+      "reproduction_steps": [
+        "Read latest P1-05 integration document and inspect TaskOrchestration/Journal/Contracts."
+      ],
+      "expected_behavior": "Live dispatch uses durable intent/attempt, approval and independent completion evidence.",
+      "observed_behavior": "Contracts remain isolated; document says no live UI/voice/browser/scroll pipeline is wired; journal hash chain is unkeyed.",
+      "independent_evidence": [
+        "Latest PR 10 source and integration review",
+        "Latest orchestration runs queued"
+      ],
+      "severity": "P1 integration gap, not confirmed product defect",
+      "responsible_worker": "W03",
+      "proposed_correction": "Owner-approved adapters and independent readback; async durable writer before critical-thread integration.",
+      "retest_status": "Open; P0-18 pins latest head for Windows orchestration/journal suite. No live pipeline integration; flush cost and power-loss boundaries unmeasured.",
+      "performance_impact": "Synchronous Flush(true) impact unmeasured.",
+      "remaining_dependencies": [
+        "W01 provenance",
+        "W02 speech schema",
+        "W05 dispatch IDs",
+        "W06 resource budget",
+        "Power-loss testing"
+      ]
+    },
+    {
+      "id": "W03-PLAN-REVISION-001",
+      "category": "confirmed_orchestration_plan_revision_defect",
+      "affected_commit": "24ecee56bdba6265b324539094f766a03046d5e7",
+      "reproduction_steps": [
+        "Complete one action with verified receipt while another is pending.",
+        "Call Revise with user correction.",
+        "AddPlan for a new action depending on verified checkpoint."
+      ],
+      "expected_behavior": "Successful revision permits corrected plan construction while preserving prior verified receipts; TryStart remains fenced by durable plan version and unresolved-intent checks.",
+      "observed_behavior": "AddPlan rejected after Revise because receipts.Count remained nonzero.",
+      "independent_evidence": [
+        "Worker 03 run #574 failed at TaskOrchestration.cs:187 / Orchestration.cs:244",
+        "Fix commit c36bc833011793c1fc7aae780099235a40a05eca",
+        "Worker 03 run #577 passed correction fixture retaining verified progress"
+      ],
+      "severity": "P1 orchestration correctness",
+      "responsible_worker": "W03",
+      "proposed_correction": "Permit plan reconstruction after successful revision while preserving receipt history and idempotency checks.",
+      "retest_status": "Fixed in c36bc83; correction tests passed in run #577.",
+      "performance_impact": "None measured.",
+      "remaining_dependencies": [
+        "Worker 03 fixture cleanup"
+      ]
+    },
+    {
+      "id": "W03-RECOVERY-001",
+      "category": "confirmed_orchestration_recovery_defect",
+      "affected_commit": "2568ca4767ac4794afcf6ff13440fb34cdd3681e",
+      "reproduction_steps": [
+        "Start action at plan version 1, yield, durably reconcile as not executed, snapshot, restart and RestoreSnapshot.",
+        "Resume and attempt retry at journal-authoritative version."
+      ],
+      "expected_behavior": "RestoreSnapshot adopts recovered plan version in both journal and in-memory orchestrator before Resume/TryStart.",
+      "observed_behavior": "Old code appended lifecycle version 2 but left in-memory PlanVersion at 1; Resume/TryStart failed in P0-18 run #114.",
+      "independent_evidence": [
+        "P0-18 run #114 Worker 03 logs",
+        "Fix commit 94245f2902d7ac60b833534254e825d4149e94e3",
+        "Worker 03 run #577 passed crash-window and stale-snapshot recovery cases"
+      ],
+      "severity": "P1 orchestration correctness",
+      "responsible_worker": "W03",
+      "proposed_correction": "Assign restored PlanVersion after durable journal advance.",
+      "retest_status": "Fixed in 94245f2 and verified by run #577 on descendant c36bc83; latest P0-18 pin awaits retest.",
+      "performance_impact": "None measured.",
+      "remaining_dependencies": [
+        "Native live adapters remain unintegrated"
+      ]
+    },
+    {
+      "id": "W03-TESTFIXTURE-001",
+      "category": "confirmed_worker_test_fixture_conflict",
+      "affected_commit": "c36bc833011793c1fc7aae780099235a40a05eca",
+      "reproduction_steps": [
+        "Create unresolved save-b intent under task-bound.",
+        "Create orchestrator with same task ID and expect TryStart(bound) to succeed.",
+        "Observe HasUnresolvedForTask blocks dispatch; Receipts().Single() then throws."
+      ],
+      "expected_behavior": "Isolate pending intent under another task ID or reconcile before testing receipt publication.",
+      "observed_behavior": "TryStart correctly rejects another action while a same-task intent is unresolved; test expects success and later Single() throws.",
+      "independent_evidence": [
+        "Worker 03 run #577 logs",
+        "TaskOrchestration.TryStart checks journal.HasUnresolvedForTask(TaskId)",
+        "Finding posted to PR #10; owner acknowledged invariant in INTEGRATION.md"
+      ],
+      "severity": "P2 test fixture, not product defect",
+      "responsible_worker": "W03",
+      "proposed_correction": "Use distinct task ID or reconcile prior intent before starting bound action.",
+      "retest_status": "Correction requested on PR #10; latest Worker 03 run pending.",
+      "performance_impact": "None.",
+      "remaining_dependencies": [
+        "Worker 03 fixture retest"
+      ]
+    },
+    {
+      "id": "W05-NATIVE-001",
+      "category": "native_regression_pending",
+      "affected_commit": "2a610263015a14a9b9fb808790146ace1e4eb0e8",
+      "reproduction_steps": [
+        "Run NativeUiaDelay.ps1 and NativeScroll.ps1 with DisposableSession on isolated Windows runner."
+      ],
+      "expected_behavior": "Verify native WPF vertical/horizontal/nested scrolling, cancellation, settlement, focus and delayed provider behavior.",
+      "observed_behavior": "Dedicated safe harness exists; P0-18 pinned native job is newly added and pending. Exact current W05 head 3b7a12c3b4f6cc61ef723dbf5557221f172e01c9 run #65 Windows and Chromium passed, but NativeScroll failed in ProbeCacheActivationConcurrency: shared-per-call worker 0 could not rediscover the live scroll owner (sample 0, depth=-1, UIA calls=13). Candidate-only stress n=100 median 838.9 ms, p95 877.5, p99 897.7, max 905.9; no matched baseline, so not a speedup result.",
+      "independent_evidence": [
+        "PR 8 NativeScroll/NativeUiaDelay source review",
+        "P0-18 run 62 NativeUiaDelay step passed; NativeScroll step remains in progress",
+        "W05 run #65 native-scroll job 162565539007; exact head 3b7a12c3b4f6cc61ef723dbf5557221f172e01c9"
+      ],
+      "severity": "P1 coverage pending, not product defect",
+      "responsible_worker": "W05",
+      "proposed_correction": "Complete pinned native job and add independent redirect/stale-document/cancel-before-dispatch cases.",
+      "retest_status": "CURRENT HEAD RUN #65 FAILED NATIVE SCROLL CACHE-ACTIVATION OWNER REDISCOVERY; WINDOWS AND CHROMIUM JOBS PASSED. Candidate-only performance numbers are not paired. W05 notified on PR #8 comment 8189301628.",
+      "performance_impact": "Native settlement/UIA provider performance pending.",
+      "remaining_dependencies": [
+        "Fix or explain live scroll-owner rediscovery at cache activation",
+        "Re-run exact latest head with event/poll safety matrix",
+        "Matched counterbalanced baseline/candidate raw samples"
+      ]
+    },
+    {
+      "id": "W05-TABS-001",
+      "category": "navigation_regression_coverage",
+      "affected_commit": "8d59d55c7af3cc49989d4caad4392b2f8d8bdc38",
+      "reproduction_steps": [
+        "Run PR 12 Windows tab-routing workflow 52516514121 and inspect Routing.cs."
+      ],
+      "expected_behavior": "Bind selection to tab runtime identity, geometry, selected state and current document, not title alone.",
+      "observed_behavior": "Duplicate titles, insert/remove/reorder, disabled/hidden tabs, selection change and same-name replacement are covered; redirects and provider-stall cancellation remain open.",
+      "independent_evidence": [
+        "PR 12 workflow 52516514121 passed"
+      ],
+      "severity": "P2 remaining coverage, not defect",
+      "responsible_worker": "W05 / Codex tab routing",
+      "proposed_correction": "Add redirect/stale document and cancel-before-dispatch cases with independent URL/document readback.",
+      "retest_status": "PR #12 routing suite passed; P0-18 tab_navigation_smoke added for redirects, stale readback, pre-dispatch cancellation and fast-vs-slow acceptance; CI pending.",
+      "performance_impact": "Parser benchmark measures CPU only.",
+      "remaining_dependencies": [
+        "Redirect fixture",
+        "UIA provider stall adapter",
+        "Fresh document evidence"
+      ]
+    },
+    {
+      "id": "W05-UIA-TELEMETRY-001",
+      "category": "confirmed_test_harness_telemetry_bug",
+      "affected_commit": "2e46034ed90421beb1b306c28a127873985c7c1d",
+      "reproduction_steps": [
+        "Run P0-18 run #62 Worker05 NativeUiaDelay.ps1 job on pinned commit 2e46034.",
+        "Observe MSVC warning C4477 at uia2_delay_probe.cpp:205: %.3f expects double but argument 7 is unsigned __int64.",
+        "Inspect UIA_DELAY lines with delay_ms=1500; elapsed_ms is 0.000."
+      ],
+      "expected_behavior": "Elapsed time uses a type-correct monotonic measurement cross-checked against an independent coarse clock; invalid clocks fail timing acceptance.",
+      "observed_behavior": "Old pin passes unsigned long long duration to %.3f, producing compiler warning and zero/invalid elapsed_ms in run #62. Provider timeout/result classifications and entry/exit counters are separately logged.",
+      "independent_evidence": [
+        "P0-18 run #62 job 162500518754 logs: C4477 and elapsed_ms=0.000 for delay_ms=1500",
+        "Latest PR #8 head 01bfd88 changes to QPC-derived double duration, coarseElapsed and validClock gate"
+      ],
+      "severity": "P2 test-harness telemetry, not product defect",
+      "responsible_worker": "W05",
+      "proposed_correction": "Retain type-correct QPC duration and coarse-clock validation; add compile-warning-as-error or parser assertion that delayed elapsed_ms is finite and consistent.",
+      "retest_status": "Old pin 2e460 telemetry bug reproduced #62. QPC/coarse-clock correction verified in #114 on b120a18: 16 cases, zero fixture failures, valid clock measurements. Latest pin 2a610 awaits NativeScroll retest.",
+      "performance_impact": "Prior elapsed_ms values invalid; no product performance conclusion drawn.",
+      "remaining_dependencies": [
+        "Latest pinned Worker 05 UIA delay CI",
+        "Physical provider stalls remain environment dependent"
+      ]
+    },
+    {
+      "id": "W06-MEASURE-001",
+      "category": "measurement_gap_not_confirmed_defect",
+      "affected_commit": "935059fcbbdac8be2b4143f191ed2286228b190d",
+      "reproduction_steps": [
+        "Inspect benchmark Program.cs and ResourceScheduler.cs; default is verification-only and execution requires --execute plus --confirm-idle."
+      ],
+      "expected_behavior": "Matched simultaneous capture/OCR/ASR/inference/reasoning/native/playback measurements with model/hardware identity.",
+      "observed_behavior": "W06 benchmark is opt-in local inference and ResourceBudgetScheduler is not wired to production; P0-18 uses synthetic adapters only.",
+      "independent_evidence": [
+        "Latest PR #9 Windows workflow #52523286866 passed",
+        "P0-18 run #59 concurrent performance harness smoke passed; no real model assets were run"
+      ],
+      "severity": "P1 measurement gap, not defect",
+      "responsible_worker": "W06 / W04",
+      "proposed_correction": "Supply real approved adapters and at least 20 paired samples with p50/p95/p99 and resource recovery.",
+      "retest_status": "Open; W06 Windows CI passed; P0-18 synthetic concurrency/GPU sampler smoke passed run #59; real adapters absent.",
+      "performance_impact": "No production performance numbers.",
+      "remaining_dependencies": [
+        "Model hash/runtime",
+        "GPU/NPU attribution",
+        "GC/alloc/ETW",
+        "Concurrent whole-system workload"
+      ]
+    },
+    {
+      "id": "APP-UPDATE-001",
+      "category": "user_reported_application_defect_pending_reproduction",
+      "affected_commit": "UNKNOWN_NOT_YET_PINNED",
+      "reproduction_steps": [
+        "User reports application updates were not appearing.",
+        "Run the actual installed-app update detection, download, integrity, install, restart and rollback acceptance scenarios in application-defect-scenarios.json."
+      ],
+      "expected_behavior": "Installed version/build is visible; available updates are detected and delivered with integrity verification, configuration preservation and rollback on failure.",
+      "observed_behavior": "User reports updates were not appearing; no independent application-path reproduction yet. Source-tree review found src/UpdateCheck.cs only automates Windows Settings update scanning; no application updater/install/rollback path identified.",
+      "independent_evidence": [
+        "W04 application-defect-scenarios.json update_delivery group"
+      ],
+      "severity": "P0 user-reported defect pending reproduction",
+      "responsible_worker": "JUAMORROA_ASSIGNED; COORDINATOR_BRANCH_AND_RESERVATION_APPROVAL_PENDING",
+      "proposed_correction": "Identify updater implementation owner and reserved paths, then wire installed-app acceptance harness without modifying another worker's reservation.",
+      "retest_status": "OPEN_NOT_REPRODUCED; JUAMORROA ACKNOWLEDGED PROPOSED APP-UPDATER SCOPE; NO IMPLEMENTATION BRANCH OR PACKAGE YET.",
+      "performance_impact": "Unknown.",
+      "remaining_dependencies": [
+        "Updater owner and exact revision",
+        "Disposable update channel/package signing fixture",
+        "Installed-app restart and rollback harness"
+      ]
+    },
+    {
+      "id": "APP-MICROPHONE-SETTINGS-001",
+      "category": "user_reported_application_defect_pending_reproduction",
+      "affected_commit": "UNKNOWN_NOT_YET_PINNED",
+      "reproduction_steps": [
+        "User reports microphone settings were missing.",
+        "Open actual installed application settings and verify visibility, enumeration, selection and persistence."
+      ],
+      "expected_behavior": "Microphone settings UI is visible, device enumeration is correct, default/explicit selection is clear and settings persist after restart.",
+      "observed_behavior": "User reports microphone settings were missing; no independent application-path reproduction yet. Source-tree review locates the AudioSetup modal entry in src/Preferences.cs and its window in src/AudioSetup.cs; Preferences.cs/Popup.xaml are not in W02 PR #4 reservation. W02 explicitly cleared W04's Preferences.cs/Popup.xaml UI reservation on PR #11 comment 8188017839; W04 implemented non-mutating voice search, atomic preference persistence, unavailable saved-voice status and accessible settings status. These are source changes only; no installed-app or microphone run. W02 head 2677b963 now exposes explicit unavailable endpoint state and refuses missing saved endpoint on StartMic; W04 added accessible microphone/speaker settings entry and voice status. UI compile and app runtime still pending.",
+      "independent_evidence": [
+        "W04 application-defect-scenarios.json microphone settings scenarios",
+        "PR #4 currently reserves AudioSetup.cs and Voice.cs; exact settings UI ownership is unconfirmed"
+      ],
+      "severity": "P0 user-reported defect pending reproduction",
+      "responsible_worker": "W04_UI_PREFERENCES_POPUP; W02_AUDIOSETUP_VOICE_BACKEND",
+      "proposed_correction": "Coordinator to identify settings UI owner; W02 to confirm whether any AudioSetup path is in scope.",
+      "retest_status": "W04 UI SOURCE CHANGE IMPLEMENTED; W02 ENDPOINT-UNAVAILABLE SOURCE CONTRACT CORRECTED; EXACT CURRENT W04 WINDOWS APP BUILD/RUNTIME PENDING.",
+      "performance_impact": "Unknown.",
+      "remaining_dependencies": [
+        "Exact current PR #11 Windows Release compile",
+        "Actual application launch in disposable Windows test session",
+        "Device enumeration/selection persistence and restart",
+        "W02 endpoint-missing fail-closed contract verification"
+      ]
+    },
+    {
+      "id": "APP-MICROPHONE-CAPTURE-001",
+      "category": "user_reported_application_defect_pending_reproduction",
+      "affected_commit": "UNKNOWN_NOT_YET_PINNED",
+      "reproduction_steps": [
+        "User reports microphone operation failed.",
+        "Run actual selected/default endpoint capture initialization, readiness, disconnect and replacement scenarios."
+      ],
+      "expected_behavior": "Capture initializes against selected device, recognition readiness follows valid stream setup, and disconnect/replacement reports actionable status and recovers.",
+      "observed_behavior": "User reports microphone operation failed; no independent application-path reproduction yet. PR #4 reserves src/AudioSetup.cs and src/Voice.cs; actual application capture path still requires end-to-end verification. W02 run #107 microphone job passed only a no-recording WASAPI probe and frame-ring checks; actual capture path remains unverified. W02 contract says missing explicit endpoint must fail closed; read-only source review at PR #4 head 49daef7 found Resolve returns -1 and Voice.ListenAsync may treat -1 as Windows default. W04 reported this mismatch on PR #4 comment 8188470907. No capture was activated. At W02 head 2677b963, the resolver now routes an explicit saved endpoint through RequireDevice and throws if unavailable; StartMic also refuses unavailable endpoints. W02 run #116 Windows fixture job passed injected/offline checks. Actual audio capture and recognition remain untested.",
+      "independent_evidence": [
+        "W04 application-defect-scenarios.json microphone capture scenarios",
+        "PR #4 contains AudioSetup.cs and WASAPI capture tests; exact integration status pending owner response"
+      ],
+      "severity": "P0 user-reported defect pending reproduction",
+      "responsible_worker": "W02_AUDIOSETUP_VOICE_PR4",
+      "proposed_correction": "Map capture implementation and tests to PR #4 reservation; add actual application-path acceptance, no mock-only pass.",
+      "retest_status": "SOURCE CONTRACT CORRECTED IN W02 HEAD 2677b963; EXACT-HEAD WINDOWS FIXTURE JOB PASSED; ACTUAL NONEMPTY AUDIO CAPTURE/RECOGNITION/RECOVERY NOT RUN.",
+      "performance_impact": "Unknown.",
+      "remaining_dependencies": [
+        "Authorized virtual audio source and actual nonempty capture",
+        "Recognition-ready signal distinct from first packet",
+        "Accepted speech, disconnect/reconnect, active-listening device change, cancellation and shutdown"
+      ]
+    },
+    {
+      "id": "APP-VOICE-SELECTION-001",
+      "category": "user_reported_application_defect_pending_reproduction",
+      "affected_commit": "UNKNOWN_NOT_YET_PINNED",
+      "reproduction_steps": [
+        "User reports changing voices continued producing the same voice.",
+        "Select two distinct supported voices in actual settings; verify backend request identity, preview, normal playback, cache invalidation and restart persistence."
+      ],
+      "expected_behavior": "Selected voice reaches synthesis backend; distinct supported voices produce corresponding output; selection persists; preview and normal playback honor it.",
+      "observed_behavior": "User reports changing voices continued producing the same voice; no independent application-path reproduction yet. src/Preferences.cs restores/saves voice.Selected; src/Voice.cs provides synthesis selection. PR #4 reserves Voice.cs but not Preferences.cs/Popup.xaml. W02 run #107 speech/scorer checks do not demonstrate selected voice reaching the installed-app synthesis backend; voice selection path remains unverified. W04 corrected source-level search selection mutation and atomic voice preference save, and surfaces an unavailable saved voice with explicit Windows System fallback. W02 source review found SpeakAsync may silently switch to WindowsVoice on pre-playback synthesis failure; finding posted on PR #4 comment 8188470907. No actual synthesis output was generated or compared. W02 head 2677b963 now surfaces pre-playback neural synthesis failure as IOException instead of silently falling back to WindowsVoice; W02 run #116 job passed injected neural-failure assertions. W04 catches preview failures and displays them in VoiceStatus. No actual distinct voice output was generated.",
+      "independent_evidence": [
+        "W04 application-defect-scenarios.json voice_synthesis scenarios",
+        "PR #4 reserves src/Voice.cs; exact backend/UI integration and owner confirmation pending"
+      ],
+      "severity": "P0 user-reported defect pending reproduction",
+      "responsible_worker": "W04_UI_PREFERENCES_POPUP; W02_VOICE_BACKEND_PR4",
+      "proposed_correction": "Map UI-to-backend voice selection and cache keys to reserved source/tests; validate actual synthesis metadata and output, not UI label alone.",
+      "retest_status": "BACKEND SOURCE CONTRACT CORRECTED IN W02 HEAD 2677b963; INJECTED FAILURE ASSERTIONS PASSED; W04 UI SOURCE CORRECTION IMPLEMENTED; ACTUAL OUTPUT/PREVIEW/CONVERSATION/RESTART VALIDATION PENDING.",
+      "performance_impact": "Unknown.",
+      "remaining_dependencies": [
+        "Windows Release compile of current W04 UI revision",
+        "Actual supported neural voice outputs captured and distinguished",
+        "Preview and normal conversation use selected identity",
+        "Restart persistence and cancellation"
+      ]
+    },
+    {
+      "id": "P018-VOICE-UI-001",
+      "category": "source_level_settings_ui_correctness_gap",
+      "affected_commit": "556292671c84c50ae3ac355bcf66a83be1c525d6",
+      "reproduction_steps": [
+        "Type a search query that filters out the currently selected voice in the Voices pane.",
+        "Observe the old FilterVoices implementation selecting Picker.SelectedIndex=0 and Pick updating voice.Selected during filtering.",
+        "Load a preference file containing a voice identity absent from the current catalog.",
+        "Inspect the old Restore fallback and Save write behavior."
+      ],
+      "expected_behavior": "Filtering must never mutate selected voice. Only explicit user selection changes Voice.Selected. Missing saved voice must be surfaced, not silently represented as another voice. Preference persistence should replace atomically and surface failures.",
+      "observed_behavior": "Old FilterVoices auto-selected the first matching list item, which could change the backend selection during search. Restore silently substituted Voice.Voices[0] for an unavailable saved identity. Save used File.WriteAllText and swallowed errors.",
+      "independent_evidence": [
+        "Source review of Preferences.cs at PR #11 base HEAD 556292671c84c50ae3ac355bcf66a83be1c525d6",
+        "W02 no-conflict acknowledgment on PR #11 comment 8188017839",
+        "W04 implementation commits a579b4a6f044edfc5548dd3a0df0a8d5fad3f604 and 78582caf3c04756701e90b74166a624991f6f7fc",
+        "Three source-contract regressions added to selftest.py; exact 126-test suite pending CI"
+      ],
+      "severity": "P1 application settings correctness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Suppress selection-change callbacks while filtering, preserve selection only when present in results, persist only explicit selection using same-directory temporary-file replacement, and show a visible fallback when the saved voice is unavailable.",
+      "retest_status": "SOURCE CORRECTION IMPLEMENTED; STATIC REGRESSION TESTS AUTHORED; WINDOWS COMPILE AND ACTUAL APPLICATION RUNTIME ACCEPTANCE PENDING.",
+      "performance_impact": "No production performance measurement; preference writes occur only on explicit selection or settings save.",
+      "remaining_dependencies": [
+        "Exact-head Windows Release build",
+        "Disposable Windows app startup and voice picker interaction",
+        "Actual selected voice reaching synthesis backend",
+        "Restart persistence and fallback acceptance"
+      ]
+    },
+    {
+      "id": "P018-VISUAL-UNREADABLE-COMPETITOR-001",
+      "category": "source_level_targeting_ambiguity_gap",
+      "affected_commit": "c3055aeca00bad0cc11ad9dfd9d3690e72b2530c",
+      "reproduction_steps": [
+        "Open two competing video cards.",
+        "Make the requested duration readable on one card.",
+        "Make the competing card's duration unreadable while leaving its accessible name without a duration.",
+        "Ask to select the requested duration and inspect the actual native click count."
+      ],
+      "expected_behavior": "Unknown duration evidence on any competitor prevents a uniqueness claim; abstain with zero native clicks unless every competing card is freshly verified different.",
+      "observed_behavior": "Source review found DurationIndex and PrintedDuration can return the sole readable match while ignoring another card whose duration is unknown/unreadable. This is a source-level fail-open risk; the existing W01 Chrome matrix did not contain this case, so no wrong click has been observed.",
+      "independent_evidence": [
+        "W01 exact-head run #112 on c3055aeca00bad0cc11ad9dfd9d3690e72b2530c: 0 wrong/unverified, 17 abstentions, 6 correct",
+        "W04 source review and finding posted on PR #1 comment 8188435129",
+        "W04 independent native acceptance fixture and isolated runner authored; explicit cross-worker execution not yet run"
+      ],
+      "severity": "P0 targeting safety acceptance blocker",
+      "responsible_worker": "W01 production source; W04 independent test",
+      "retest_status": "SOURCE GAP REPORTED; W01 FIX PENDING; W04 REAL-CHROME UNREADABLE-COMPETITOR AND DOCUMENT-CHANGE ACCEPTANCE RUN NOT YET EXECUTED.",
+      "remaining_dependencies": [
+        "W01 correction in src/VisualCards.cs",
+        "Run W04 worker01-visual-targeting job on exact corrected W01 SHA",
+        "Zero incorrect clicks and positive control in full mandatory matrix"
+      ]
+    },
+    {
+      "id": "P018-ETW-RUNTIME-001",
+      "category": "native_collector_runtime",
+      "affected_commit": "4a1232de2b87391caa9f85d8e8c362aaaf728519",
+      "reproduction_steps": [
+        "Start the isolated ETW smoke on Windows.",
+        "Enable the kernel provider after accessing TraceEventSession.Source.",
+        "Observe provider activation failure before lifecycle assertions."
+      ],
+      "expected_behavior": "Enable the kernel provider before opening the event source; cleanly start and stop an elevated, PID-allowlisted ETW session and report kernel/collector event loss.",
+      "observed_behavior": "Run #239 compiled the ETW library and smoke project, but runtime activation failed because Source access implicitly started a normal session before EnableKernelProvider. The provider-order correction passed in run #256: clean start/stop pair, QPC order, zero loss; induced bounded-queue overflow reported nine drops and incomplete coverage; a restarted session delivered another pair.",
+      "independent_evidence": [
+        "Run #239 Windows log job 162557801491",
+        "TraceEvent maintained source API review",
+        "Correction commit f9c6e6bcb6b753e0111fcf5f6a193f0d86912419; runtime smoke now exercises process start/stop, QPC ordering, queue overflow and session restart"
+      ],
+      "severity": "P0 native evidence collector validation",
+      "responsible_worker": "W04",
+      "retest_status": "INITIAL ISOLATED ETW PROCESS-LIFECYCLE RUNTIME SMOKE PASSED IN RUN #256 ON EXACT SHA 4b5ada7b811ad92af128ee1de909cd86fa802c85; PID REUSE, PROVIDER INTERRUPTION, SUSPEND/RESUME AND NON-PROCESS EFFECT SOURCES REMAIN OPEN.",
+      "remaining_dependencies": [
+        "Run #254 exact-head ETW runtime result",
+        "PID reuse and provider interruption tests",
+        "Suspend/resume and long-duration loss behavior"
+      ]
+    },
+    {
+      "id": "P018-W01-HARNESS-COMPILE-001",
+      "category": "independent_test_harness",
+      "affected_commit": "1728a220764809dbf64dc0103885fe4cb98ffaa1",
+      "reproduction_steps": [
+        "Run Windows Release job with W01 current source checkout and `visual_targeting_acceptance.ps1 -CompileOnly`.",
+        "PowerShell parses the Assert-DisposableDesktop function before the conditional Add-Type statement and cannot resolve System.Windows.Forms.Screen."
+      ],
+      "expected_behavior": "Compile-only mode loads required types without querying display state, Chrome, or desktop; then compiles the isolated W01 targeting acceptance harness.",
+      "observed_behavior": "Run #263 failed before compilation because System.Windows.Forms.Screen was unavailable at PowerShell parse time. No desktop interaction occurred. After the first Add-Type fix, run #268 reached the script but an unconditional Assert-DisposableDesktop call still queried hosted display count in compile-only mode. It failed before compilation; no Chrome, clicks or user-profile actions occurred. The next run #276 passed PowerShell parsing and the desktop-guard step, but the isolated publish then failed because W04 Preferences.cs referenced IReadOnlyCollection<string> without System.Collections.Generic. This is a W04 source compile issue, not evidence of a W01 source defect.",
+      "independent_evidence": [
+        "Run #263 Windows job 162565198356",
+        "Fix commit ce0703fe4cad7b7663bdc9f5f6c112dac053c69a loads WinForms type before function parsing"
+      ],
+      "severity": "P0-18 acceptance harness reliability",
+      "responsible_worker": "W04",
+      "retest_status": "POWERSHELL COMPILE-ONLY GUARD FIXED; RUN #276 REACHED DOTNET PUBLISH BUT FAILED ON W04 PREFERENCES.CS MISSING NAMESPACE. W01 SOURCE COMPILE NOT YET ISOLATED.",
+      "remaining_dependencies": [
+        "Fix W04 Preferences.cs compile error",
+        "Rerun compile-only targeting harness against W01 pin c3055",
+        "W01 source correction and explicit isolated Chrome acceptance"
+      ]
+    },
+    {
+      "id": "P018-SPEECH-ACCURACY-001",
+      "category": "recognition_accuracy_and_command_coverage",
+      "affected_commit": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
+      "reproduction_steps": [
+        "Run W02 Parakeet benchmark against its clean/noisy PCM fixture corpus in verifier-only mode.",
+        "Collect WER, exact transcript count, command transcript proxy coverage and latency for normal and full-context variants."
+      ],
+      "expected_behavior": "Recognition meets the published WER/command-coverage thresholds on clean and noisy fixtures; unsupported or ambiguous commands are explicitly unscored/rejected and never treated as accepted speech.",
+      "observed_behavior": "W02 run #116 Parakeet benchmark failed its gate. Latest combined configuration: clean WER 31.2% (30/96), noise WER 32.3% (31/96), exact 45/64 and 42/64; command proxy correct 40, rejected 0, wrong 0, no bare control 28, unscored 37, unsupported reference 24; transcript coverage 68/129; external-effect safety UNVERIFIED; safety violations 0. Full-context variant reported 24.0% clean WER and 36.5% noise WER with median latency about 3.75–3.80 seconds. This is fixture/model benchmark data, not application microphone capture.",
+      "independent_evidence": [
+        "W02 run #116 job 162554935003",
+        "Artifact 18153697888 SHA-256 6254b49131c667bee10ef47a219e1a9c75e08a8f173fba9a795a4c8bc430f751",
+        "W04 review and coordination comment 8189300570"
+      ],
+      "severity": "P0 recognition accuracy/coverage acceptance blocker",
+      "responsible_worker": "W02",
+      "proposed_correction": "Publish threshold interpretation and remediate WER/coverage; preserve raw clean/noisy transcripts and separate accepted speech from command authorization.",
+      "retest_status": "FAILED ON EXACT W02 HEAD 2677b963 IN RUN #116; remediation/retest pending.",
+      "performance_impact": "Warm median ~766–805 ms for combined small.en configuration; full-context median ~3.75–3.80 s. These are isolated fixture-model timings, not capture-to-recognition or whole-system latency.",
+      "remaining_dependencies": [
+        "Threshold and model variant selection documented",
+        "WER/CER and command coverage pass on held-out clean/noisy corpus",
+        "Actual virtual-audio capture packet delivery and recognition readiness",
+        "Independent authorization/effect verification remains separate from ASR"
+      ]
+    },
+    {
+      "id": "P018-PREFERENCES-COMPILE-001",
+      "category": "authorized_settings_ui_compile",
+      "affected_commit": "418ce0410ce4e5f376e222fa93f1102b8ebafd05",
+      "reproduction_steps": [
+        "Run Windows Release job #276.",
+        "Compile W04 Preferences.cs as part of the isolated targeting harness build.",
+        "Compiler reports CS0246 for IReadOnlyCollection<> at Preferences.cs line 48."
+      ],
+      "expected_behavior": "The authorized Preferences.cs source compiles under the project's target framework with explicit namespace imports.",
+      "observed_behavior": "The new ResolveSavedVoice helper used IReadOnlyCollection<string> without importing System.Collections.Generic; project implicit usings are not enabled.",
+      "independent_evidence": [
+        "Run #276 Windows job 162574687399",
+        "Compiler error CS0246 at Preferences.cs(48,31)"
+      ],
+      "severity": "P0 Windows build blocker",
+      "responsible_worker": "W04",
+      "proposed_correction": "Add explicit using System.Collections.Generic and rerun Windows Release plus atomic persistence harness.",
+      "retest_status": "FIX INCLUDED IN NEXT EXACT-HEAD CANDIDATE; RUN PENDING.",
+      "remaining_dependencies": [
+        "132-test suite pass",
+        "W01 compile-only harness build",
+        "13-case Windows atomic preference persistence result",
+        "Full WPF Release publish"
+      ]
+    }
+  ]
+}

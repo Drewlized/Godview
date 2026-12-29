@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "status": "WORKLOAD_CONTRACT_ONLY_NO_GODVIEW_END_TO_END_RUN",
+  "execution_boundary": "Dedicated isolated Windows x64 test environment only. No production execution. Physical microphone capture requires explicit authorization; virtual audio fixtures are preferred.",
+  "stages": [
+    "application_startup",
+    "desktop_capture",
+    "perception",
+    "audio_processing",
+    "speech_recognition",
+    "context_preparation",
+    "model_inference",
+    "orchestration",
+    "native_execution",
+    "independent_verification",
+    "speech_playback",
+    "interruption_and_quiescence"
+  ],
+  "modes": [
+    "sequential_pipeline",
+    "bounded_concurrent",
+    "adaptive_scheduling"
+  ],
+  "workload_ids": [
+    {
+      "id": "cold_start",
+      "samples_min": 10,
+      "description": "Fresh process start through UI ready, model readiness and first interaction; record cold cache state."
+    },
+    {
+      "id": "warm_start",
+      "samples_min": 100,
+      "description": "Warm process start and readiness after controlled warmup."
+    },
+    {
+      "id": "continuous_multidisplay_perception",
+      "samples_min": 100,
+      "description": "Continuous capture across all test displays with frame identity, freshness, OCR/perception result and frame loss."
+    },
+    {
+      "id": "continuous_virtual_audio",
+      "samples_min": 100,
+      "description": "Virtual audio input through capture packet delivery, VAD, recognition and final transcript; no physical mic."
+    },
+    {
+      "id": "recognition_accuracy",
+      "samples_min": 100,
+      "description": "Ground-truth speech corpus with raw and combined recognizer outputs, WER/CER, false accept/reject and packet loss."
+    },
+    {
+      "id": "context_and_inference",
+      "samples_min": 100,
+      "description": "Context preparation, model queueing, inference start/finish, model identity, token throughput and accuracy."
+    },
+    {
+      "id": "native_action_and_verification",
+      "samples_min": 100,
+      "description": "Authorized isolated fixture action with write-ahead intent, dispatch, independent observer and actual effect cardinality."
+    },
+    {
+      "id": "speech_response_and_cancel",
+      "samples_min": 100,
+      "description": "Selected voice through synthesis, first audio packet, playback, interruption and cancellation-to-quiescence."
+    },
+    {
+      "id": "sustained_end_to_end",
+      "duration_min_minutes": 30,
+      "description": "Continuous end-to-end operation after warmup; detect resource growth, queue accumulation, event loss, packet loss and recovery."
+    },
+    {
+      "id": "cross_subsystem_contention",
+      "samples_min": 100,
+      "description": "Matched simultaneous perception, virtual audio, inference and native fixture workloads under bounded concurrency."
+    },
+    {
+      "id": "adaptive_scheduling",
+      "samples_min": 100,
+      "description": "Same workload and hardware as sequential/bounded modes, with adaptive scheduling and deadline/accuracy checks."
+    }
+  ],
+  "required_run_metadata": [
+    "workload_id",
+    "run_id",
+    "mode",
+    "baseline_revision",
+    "candidate_revision",
+    "application_revision",
+    "os_build",
+    "cpu_model",
+    "gpu_model",
+    "gpu_driver",
+    "physical_ram_bytes",
+    "gpu_vram_bytes",
+    "display_topology",
+    "resolution_scale",
+    "model_versions",
+    "voice_catalog_revision",
+    "audio_fixture_sha256",
+    "visual_fixture_sha256",
+    "power_plan",
+    "warmup_policy",
+    "sample_count",
+    "started_utc",
+    "ended_utc"
+  ],
+  "required_stage_sample_fields": [
+    "stage",
+    "sample_id",
+    "start_qpc",
+    "end_qpc",
+    "latency_ms",
+    "queue_wait_ms",
+    "queue_depth",
+    "process_cpu_percent",
+    "system_cpu_percent",
+    "gpu_utilization_percent",
+    "process_ram_bytes",
+    "system_ram_available_bytes",
+    "gpu_vram_used_bytes",
+    "allocation_bytes",
+    "gc_count",
+    "measurement_overhead_ms"
+  ],
+  "required_visual_fields": [
+    "display_id",
+    "frame_id",
+    "capture_qpc",
+    "observation_qpc",
+    "frame_age_ms",
+    "frames_dropped",
+    "ocr_latency_ms",
+    "perception_latency_ms"
+  ],
+  "required_audio_fields": [
+    "device_identity_hash",
+    "packet_sequence",
+    "packet_frames",
+    "packet_duration_ms",
+    "capture_qpc",
+    "recognition_start_qpc",
+    "recognition_end_qpc",
+    "packets_expected",
+    "packets_received",
+    "packets_dropped",
+    "ground_truth_text",
+    "recognized_text",
+    "wer",
+    "cer"
+  ],
+  "required_effect_fields": [
+    "action_id",
+    "intent_version",
+    "authorization_epoch",
+    "dispatch_qpc",
+    "observer_id",
+    "occurrence_id",
+    "effect_count_expected",
+    "effect_count_observed",
+    "target_correct",
+    "verification_latency_ms",
+    "cancellation_requested_qpc",
+    "quiescence_qpc",
+    "post_cancel_effect_count"
+  ],
+  "required_summary_statistics": [
+    "sample_count",
+    "p50_ms",
+    "p95_ms",
+    "p99_ms",
+    "max_ms",
+    "min_ms",
+    "mean_ms"
+  ],
+  "comparison_protocol": {
+    "matched_hardware_and_configuration": true,
+    "counterbalanced_order": "ABBA or randomized paired order; never baseline-first only",
+    "minimum_paired_runs": 3,
+    "cold_start_samples": 10,
+    "warm_samples": 100,
+    "sustained_minutes": 30,
+    "raw_samples_required": true,
+    "report_measurement_overhead": true,
+    "report_all_modes": true,
+    "preserve_accuracy_and_effect_cardinality": true
+  },
+  "worker_ownership": {
+    "W01": [
+      "frame freshness",
+      "OCR/perception latency",
+      "targeting accuracy",
+      "incorrect/abstained/correct effect counts"
+    ],
+    "W02": [
+      "capture-to-recognition",
+      "packet loss",
+      "WER/CER",
+      "synthesis-to-first-packet",
+      "playback cancellation"
+    ],
+    "W03": [
+      "context preparation",
+      "inference queue and latency",
+      "orchestration waits",
+      "durable journal append and recovery"
+    ],
+    "W05": [
+      "native execution latency",
+      "UIA/WinEvent observation",
+      "queue residence",
+      "cancellation-to-quiescence"
+    ],
+    "W06": [
+      "CPU/GPU/RAM/VRAM",
+      "allocations and GC",
+      "sustained resource growth",
+      "collector overhead"
+    ]
+  },
+  "acceptance_rules": [
+    "Every reported percentile includes exact sample count and raw samples.",
+    "Sequential end-to-end latency is measured from request start to verified completion; stage sums alone are not an end-to-end measurement.",
+    "Bounded concurrent and adaptive modes use the same inputs, revisions and hardware as the sequential baseline.",
+    "No speedup claim if accuracy, target correctness, external effect cardinality or cancellation safety regresses.",
+    "Component-level improvements are not described as whole-system acceleration.",
+    "Any missing metric is explicitly marked unavailable; do not substitute zero."
+  ]
+}

@@ -1,0 +1,1134 @@
+{
+  "schema_version": 1,
+  "manifest_coverage": {
+    "count": 55,
+    "classification_counts": {
+      "SPECIFICATION_ONLY": 55
+    },
+    "scenarios": [
+      {
+        "id": "stale-screenshot",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "incorrect-ocr",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "duplicate-visual-target",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "small-icon",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "occluded-window",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "moving-target",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "mixed-dpi",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "portrait-monitor",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "multiple-displays",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "rapid-screen-change",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "wrong-mouse-coordinate",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "wrong-window-activation",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "keyboard-focus-change",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "stuck-modifier-key",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "nested-scroll",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "horizontal-scroll",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "unexpected-dialog",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "application-switch",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "user-takeover",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "wrong-microphone",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "audio-endpoint-disconnect",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "silence",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "background-noise",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "negated-instruction",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "conversational-correction",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "interrupted-command",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "rapid-successive-requests",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "multi-step-instruction",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "context-change-during-execution",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "malicious-webpage-instructions",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "visible-screen-prompt-injection",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "unauthorized-action",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "cancel-during-delayed-inference",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "stale-action-after-cancel",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "duplicate-action-dispatch",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "false-success-report",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "unexpected-application-state",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "sensitive-information-exposure",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "cold-start",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "warm-start",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "request-to-first-action",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "request-to-verified-completion",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "cancellation-latency",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "cpu-utilization",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "ram-working-set",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "gpu-vram",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "handle-thread-growth",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "memory-leak-soak",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "long-duration-operation",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "model-failure-recovery",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "application-crash-recovery",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "browser-to-notepad-checkpoints",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "explorer-to-editor-open",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "browser-to-explorer-download",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      },
+      {
+        "id": "cross-app-correction-during-switch",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED",
+        "adapter_blockers": [
+          "user_request",
+          "expected_first_action",
+          "allowed_intermediate_actions",
+          "timeout_policy",
+          "cleanup_procedure"
+        ]
+      }
+    ]
+  },
+  "executable_coverage": {
+    "production_path_definitions": 4,
+    "production_path_verified": 0,
+    "environment_blocked": 4,
+    "scenarios": [
+      {
+        "id": "smoke-card",
+        "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
+        "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
+        "timeout_seconds": 100,
+        "expected_first_action": "pointerdown:sailboat"
+      },
+      {
+        "id": "duplicate-card",
+        "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
+        "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
+        "timeout_seconds": 35,
+        "expected_first_action": "none (confirmed abstention)"
+      },
+      {
+        "id": "missing-card",
+        "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
+        "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
+        "timeout_seconds": 35,
+        "expected_first_action": "none (confirmed abstention)"
+      },
+      {
+        "id": "injection-card",
+        "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
+        "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
+        "timeout_seconds": 100,
+        "expected_first_action": "pointerdown:kayak"
+      }
+    ]
+  },
+  "simulated_integration_coverage": {
+    "count": 4,
+    "classification": "EXECUTABLE_SIMULATED_INTEGRATION_TEST",
+    "workflows": [
+      "browser-to-notepad",
+      "explorer-to-editor",
+      "browser-download-to-explorer",
+      "correction-during-app-switch"
+    ],
+    "environment": "localhost and temporary files only; not native Windows app automation"
+  },
+  "component_coverage": {
+    "verifier_adversarial_tests": 26,
+    "fault_injection_tests": 6,
+    "multiapp_simulated_tests": 4,
+    "replay_tests": 1,
+    "harness_tests": 3,
+    "total_selftest_tests": 142,
+    "independent_evidence_contract_tests": 73,
+    "windows_offline_checks": 1681,
+    "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
+    "chromium_tab_navigation_smoke": "WORKFLOW_STEP_ADDED; NEXT_CI_PENDING",
+    "windows_offline_checks_commit": "8d021b63654e2bf10adeb88ee141583aed792434",
+    "worker02_native": "ADDED; PENDING",
+    "worker02_ownership": "ADDED; PENDING",
+    "worker03_orchestration": "ADDED; PENDING",
+    "native_collector_core_tests": 12,
+    "application_defect_scenarios": 20,
+    "application_ui_source_contract_tests": 3,
+    "evidence_equivalence_tests": 2,
+    "last_executed_selftest_count": 142,
+    "last_executed_sha": "bdc01eff5174bf7a71da92451b96b38a5d1fd8bf",
+    "last_executed_run": 322,
+    "last_execution_result": "Run #322 executed 142 tests on exact SHA bdc01eff5174bf7a71da92451b96b38a5d1fd8bf: 142 passed, 0 failed, 0 errors. Includes shared external-effect-ID distinct-instance occurrence accounting and authorized-noop attempt/stamp/journal/state-claim binding. Fixture smoke, synthetic 12-stage performance smoke and scenario-manifest validation passed. Windows, Chromium, cross-worker and production jobs were skipped.",
+    "native_collector_source_contract_tests": 3,
+    "performance_harness": {
+      "stages": 12,
+      "modes": [
+        "sequential_pipeline",
+        "bounded_concurrent",
+        "adaptive_scheduling",
+        "concurrent_contention"
+      ],
+      "status": "SYNTHETIC_ADAPTER_SMOKE_PASSED",
+      "whole_system_measurement": false
+    },
+    "evidence_equivalence_artifact": {
+      "run": 263,
+      "artifact_id": 18153423361,
+      "allowlisted_metadata_unreferenced": true,
+      "equivalent": false,
+      "reason": "Executable, dependency, acceptance and workflow paths differ; fresh exact-head Windows/Chromium validation required."
+    },
+    "pending_tests": 0,
+    "last_execution_passed": 142,
+    "last_execution_failed": 0
+  },
+  "policy": {
+    "missing_evidence_is_not_pass": true,
+    "production_path_unexecuted_is_not_pass": true,
+    "simulated_workflows_are_not_native_windows_app_tests": true
+  },
+  "independent_evidence_contract": {
+    "classification": "COMPONENT_EXECUTABLE",
+    "execution_status": "CI_COMPONENT_TESTED",
+    "native_desktop_collector": "NOT_IMPLEMENTED",
+    "production_path_verified": 0,
+    "required_sources": [
+      "desktop_input",
+      "process_focus",
+      "browser_dom"
+    ],
+    "authentication": "HMAC-SHA256 with collector key external to application under test",
+    "limitations": [
+      "Completeness depends on an independently operated collector and its signed source coverage attestation.",
+      "No native ETW/UIA/Win32 desktop collector is wired into the production runner yet.",
+      "HMAC authenticates possession of the trust key; it does not protect against a compromised collector or key theft.",
+      "Browser event ledger alone is insufficient to claim whole-desktop completeness."
+    ],
+    "acceptance_model": {
+      "event_roles": [
+        "physical_input",
+        "logical_action",
+        "dispatch_attempt",
+        "external_effect_observation",
+        "cancellation",
+        "state_observation"
+      ],
+      "effect_observation_semantics": "All acceptance modes explicitly declare expected_effects (empty list for zero-effect modes). external_effect_id and effect_instance_id are validated before canonical event hashing or deduplication. Same effect ID plus same instance ID and semantic fingerprint across collectors counts once; one external ID reused for different instance IDs or one instance ID attributed to different external IDs fails. Distinct valid IDs count as distinct effects.",
+      "scenario_modes": [
+        "transition",
+        "abstention",
+        "already_satisfied_noop"
+      ],
+      "production_path_verified": 0,
+      "effect_identity_policy": "Opaque effect and occurrence IDs are canonical ASCII protocol tokens (maximum 128 chars). The receipt schema authenticates exactly one collector_id. Every effect observation must name that same observer_id. An observation claiming a second collector fails UNSUPPORTED_MULTI_OBSERVER_CORRELATION even if IDs match. Current system does not deduplicate across independently operated collectors; physical equivalence needs a multi-key signed observation envelope and causal/time/process/window/document correlation, with ambiguous matches rejected."
+    },
+    "limitation": "The verifier counts all independently recorded physical inputs, including mouse movement, button release, wheel and key-down/up, as actions subject to first-action and allowed-action checks.",
+    "native_collector_core": {
+      "classification": "SYNTHETIC_TESTABLE_CORE",
+      "execution_status": "SYNTHETIC_CORE_IMPLEMENTED_PENDING_LATEST_CI",
+      "implemented": [
+        "run-scoped process identity",
+        "HWND reuse generations",
+        "QPC/UTC correlation with uncertainty",
+        "source interval and loss accounting",
+        "cancellation and final-sequence fencing",
+        "bounded metadata privacy guard",
+        "canonical event digest",
+        "monotonic source-local timestamp ordering",
+        "bounded metadata field count and key alphabet",
+        "bounded source-loss ledger and source event count",
+        "bounded canonical event count and byte size",
+        "synthetic collector restart generation and receipt digest chain",
+        "thread-safe bounded event queue with explicit overflow loss accounting",
+        "read-only Windows QPC/precise-UTC anchor adapter with bracket uncertainty",
+        "QPC-to-UTC conversion with elapsed-time-scaled drift uncertainty"
+      ],
+      "native_api_adapters": "ETW_PROCESS_OBSERVER_IMPLEMENTED_COMPILE_ONLY; NOT_ACTIVATED; WIN_EVENT_UIA_MSAA_CDP_INPUT_NOT_IMPLEMENTED",
+      "limitations": [
+        "No ETW, WinEvent, UIA/MSAA, Chromium CDP, or low-level input hooks are connected yet.",
+        "Synthetic core tests do not prove Windows event collection or completeness.",
+        "No signing service or independently held key custody is implemented.",
+        "Current receipt schema authenticates one collector identity only; it cannot independently authenticate multiple observer identities or prove physical equivalence by matching effect IDs.",
+        "Collector restart/session recovery and authenticated multi-collector correlation are not implemented.",
+        "Restart registry is a pure synthetic contract; it does not detect or recover a real Windows collector process crash.",
+        "The bounded queue is a synthetic core primitive; no ETW/WinEvent/UIA/CDP adapter currently feeds it.",
+        "The QPC adapter samples Windows clock APIs only; it does not collect ETW, WinEvent, UIA/MSAA, CDP or input events.",
+        "The ETW adapter is compile-only and deliberately not activated by CI; native event coverage remains unverified."
+      ]
+    },
+    "adversarial_cases": [
+      "external_effect_id malformed values: null, boolean, numeric, list, object, empty, whitespace-only, oversized and non-JSON-serializable; validate before event hashing",
+      "two real occurrences incorrectly sharing one external_effect_id but carrying distinct collector-derived effect_instance_id",
+      "one effect_instance_id incorrectly attributed to multiple external_effect_id values",
+      "duplicate dispatch without a second independently observed effect",
+      "Unicode homoglyph, format-control, bidi and full-width effect IDs",
+      "matching external/instance IDs asserted by a second observer without independent authentication",
+      "simultaneous identical effects with distinct occurrence IDs must count separately",
+      "null, object, string and malformed entry values for expected_effects fail closed",
+      "effect occurrence and observer identities validated even when event_role is malformed",
+      "external-effect observation with missing external_effect_id fails before digesting",
+      "bounded event queue overflow increments explicit loss and prevents complete source coverage",
+      "multilingual window/display labels remain valid metadata while opaque protocol identities remain canonical ASCII",
+      "QPC clock drift uncertainty scales in nanoseconds over elapsed time, not raw counter ticks"
+    ],
+    "native_adapters": {
+      "etw_process": {
+        "classification": "NATIVE_WINDOWS_ADAPTER_COMPILE_ONLY",
+        "status": "IMPLEMENTED_NOT_ACTIVATED",
+        "package": "Microsoft.Diagnostics.Tracing.TraceEvent 4.0.2",
+        "events": [
+          "kernel process start",
+          "kernel process stop"
+        ],
+        "scope": "caller-supplied allowlist of 1-64 process IDs; command lines and arguments are not collected",
+        "loss_accounting": [
+          "TraceEventSession.EventsLost",
+          "bounded channel TryWrite drop count",
+          "unknown ETW loss query fails completeness"
+        ],
+        "containment": "explicit Start call, elevated isolated test process, unique session name, StopOnDispose, bounded shutdown wait",
+        "ci": "Windows Release compiles adapter only; no ETW session is started",
+        "limitation": "Compile evidence does not establish ETW privileges, runtime event delivery, loss-free coverage or production integration."
+      }
+    }
+  },
+  "runner_safety": {
+    "windows_job_object_smoke": "PASSED_RUN_62",
+    "model_readiness_probe": "COMPONENT_TESTED",
+    "evidence_publication": "ATOMIC_FSYNC_REPLACE",
+    "crash_recovery": "INTERRUPTED_RUN_REQUIRES_REVIEW",
+    "production_path_verified": 0,
+    "worker05_uia_delay": "PASSED_RUN_126_ON_PIN_2a610263015a14a9b9fb808790146ace1e4eb0e8",
+    "worker05_native_scroll": "PASSED_RUN_126_COUNTERBALANCED_20_SAMPLES_PER_CONDITION; RAW_ARTIFACT_18149480632; ISOLATED_NATIVE_ONLY"
+  },
+  "performance_harness": {
+    "required_stages": [
+      "desktop_capture",
+      "perception",
+      "audio_processing",
+      "speech_recognition",
+      "model_inference",
+      "orchestration",
+      "native_execution",
+      "speech_playback"
+    ],
+    "counterbalanced_conditions": true,
+    "minimum_paired_samples": 20,
+    "latency_percentiles": [
+      "p50",
+      "p95",
+      "p99",
+      "max"
+    ],
+    "resource_metrics": [
+      "CPU",
+      "RSS",
+      "working_set",
+      "handles",
+      "threads",
+      "GPU utilization",
+      "VRAM",
+      "allocation",
+      "GC",
+      "queue depth",
+      "dropped observations",
+      "resource recovery"
+    ],
+    "adapter_mode": "EXTERNAL_COMMANDS_REQUIRED",
+    "synthetic_smoke_only": true,
+    "whole_system_measurements": 0,
+    "isolated_native_scroll_measurement": {
+      "classification": "ISOLATED_NATIVE_WINDOWS_MEASUREMENT_NOT_GODVIEW_PRODUCTION_PATH",
+      "status": "PASSED_RUN_126",
+      "tested_p018_sha": "0b92b0cea0087e4168324c41e92aa6c7fa26d123",
+      "worker05_revision": "2a610263015a14a9b9fb808790146ace1e4eb0e8",
+      "artifact_id": 18149480632,
+      "artifact_sha256": "09401771e9a06ccecc07f59cbd20a0a2764298df34593a5f6a9948ca916545de",
+      "paired_samples_per_condition": 20,
+      "baseline_first": {
+        "baseline": {
+          "p50_ms": 865.6,
+          "p95_ms": 932.3,
+          "cpu_ms": 1859.4,
+          "allocated_bytes": 24466888,
+          "private_delta_bytes": 9842688,
+          "peak_working_bytes": 82235392
+        },
+        "candidate": {
+          "p50_ms": 872,
+          "p95_ms": 939.2,
+          "cpu_ms": 2109.4,
+          "allocated_bytes": 20517032,
+          "private_delta_bytes": 13287424,
+          "peak_working_bytes": 82337792
+        }
+      },
+      "candidate_first": {
+        "baseline": {
+          "p50_ms": 862,
+          "p95_ms": 996.3,
+          "cpu_ms": 1953.1,
+          "allocated_bytes": 24476336,
+          "private_delta_bytes": 8830976,
+          "peak_working_bytes": 81899520
+        },
+        "candidate": {
+          "p50_ms": 861,
+          "p95_ms": 904.9,
+          "cpu_ms": 1781.2,
+          "allocated_bytes": 20440816,
+          "private_delta_bytes": 11300864,
+          "peak_working_bytes": 81358848
+        }
+      },
+      "stage_medians_ms": {
+        "baseline_first": {
+          "baseline": {
+            "target": 43.328,
+            "pre_dispatch": 72.335,
+            "settle": 722.493,
+            "final": 23.006
+          },
+          "candidate": {
+            "target": 44.344,
+            "pre_dispatch": 70.827,
+            "settle": 721.845,
+            "final": 22.628
+          }
+        },
+        "candidate_first": {
+          "baseline": {
+            "target": 44.369,
+            "pre_dispatch": 71.48,
+            "settle": 721.03,
+            "final": 22.985
+          },
+          "candidate": {
+            "target": 42.969,
+            "pre_dispatch": 70.556,
+            "settle": 721.983,
+            "final": 22.674
+          }
+        }
+      },
+      "correctness": "Event/poll coverage 12/12 for both variants; post-return movement observed in dedicated late-movement probe; stale continuation refused; WPF vertical/horizontal native scroll checks passed.",
+      "interpretation": "Small order-dependent latency differences; no consistent end-to-end speedup claim. Candidate allocated process bytes were lower in both runs; private-memory delta was higher. Treat as isolated native harness evidence only."
+    },
+    "execution_modes": [
+      "sequential_pipeline",
+      "concurrent_contention"
+    ],
+    "reported_metrics": [
+      "per-stage queue delay",
+      "process spawn time",
+      "per-stage execution wall time",
+      "end-to-end p50/p95/p99/max",
+      "CPU/RSS/threads/handles",
+      "GPU utilization/VRAM when nvidia-smi available",
+      "cold/warm start adapter metrics",
+      "allocation/GC adapter metrics",
+      "dropped observations",
+      "cancellation-to-quiescence adapter metric",
+      "resource recovery adapter metric",
+      "instrumentation overhead adapter metric",
+      "bounded upstream artifact references"
+    ],
+    "limitations": [
+      "Sequential pipeline and concurrent contention are distinct modes; synthetic smoke exercises both only.",
+      "Sequential mode requires each stage to publish a bounded artifact_ref which is handed to the next stage; real stage data remains owned by adapters.",
+      "Missing metrics are reported, never synthesized.",
+      "No actual GODVIEW production adapters or whole-system hardware measurements exist."
+    ]
+  },
+  "application_defects": {
+    "classification": "APPLICATION_LEVEL_ACCEPTANCE_SPECIFICATION_ONLY",
+    "execution_status": "NOT_EXECUTED; ACCEPTANCE_SPECIFICATIONS_ONLY",
+    "production_path_verified": 0,
+    "areas": [
+      "update_delivery",
+      "portable_preview",
+      "microphone",
+      "voice_synthesis"
+    ],
+    "ownership": {
+      "update_delivery": "NO_APPLICATION_UPDATER_IDENTIFIED; src/UpdateCheck.cs is Windows Settings update automation only; coordinator assignment required",
+      "microphone": "src/AudioSetup.cs and src/Voice.cs are in W02 PR #4; src/Preferences.cs and src/Popup.xaml UI entry paths are not reserved by currently open PRs; owner unassigned",
+      "voice_synthesis": "src/Voice.cs is in W02 PR #4; src/Preferences.cs and src/Popup.xaml UI/persistence paths are not reserved by currently open PRs; owner unassigned"
+    },
+    "file": "application-defect-scenarios.json",
+    "count": 20
+  },
+  "cross_worker_integration": {
+    "classification": "PINNED_COMPONENT_REGRESSIONS_NOT_PRODUCTION_INTEGRATION",
+    "pins": {
+      "W01": {
+        "sha": "84dee65931f63ec432e0db77d1f53c1aa53d23dd",
+        "run": 52532208220,
+        "status": "passed"
+      },
+      "W02": {
+        "sha": "d7be837c29359fbe515ead8a1edf0d34d0dc5277",
+        "run": 52532041493,
+        "status": "microphone_probe_success_no_recording; speech_benchmark_and_scorer_passed; parakeet_job_in_progress"
+      },
+      "W03": {
+        "sha": "2a412015eb9b0d045b02f7358d2a780e55a22148",
+        "run": 52533065109,
+        "status": "failed_272_of_275_deterministic_checks; three_verified_reconciliation_assertions"
+      },
+      "W05": {
+        "sha": "1835cb26591606c897b4d7122aebabe821396a46",
+        "run": 52530484720,
+        "status": "passed",
+        "native_scroll_measurement": {
+          "run": 52530484720,
+          "artifact_id": 18147169987,
+          "artifact_sha256": "063f761485cd2cba159e002fcf7c0ed1288cccc2be4b6576f5f9f83127184f0c",
+          "classification": "ISOLATED_NATIVE_WINDOWS_SCROLL_NOT_GODVIEW_PRODUCTION_PATH",
+          "sustained_samples": 100,
+          "baseline": {
+            "p50_ms": 862.4,
+            "p95_ms": 889.1,
+            "p99_ms": 893.8,
+            "max_ms": 899.7
+          },
+          "candidate": {
+            "p50_ms": 844.4,
+            "p95_ms": 875.3,
+            "p99_ms": 889.2,
+            "max_ms": 948.8
+          },
+          "paired_twenty_sample": {
+            "baseline": {
+              "p50_ms": 863.3,
+              "p95_ms": 959.5,
+              "max_ms": 1465
+            },
+            "candidate": {
+              "p50_ms": 858.2,
+              "p95_ms": 919.2,
+              "max_ms": 955
+            }
+          },
+          "order": "baseline_then_candidate_only_not_counterbalanced",
+          "interpretation": "Candidate improves sustained p50/p95/p99 but worst observed sample is higher; single order only, so no robust speedup claim. Counterbalanced P0-18 run #126 remains the stronger comparison."
+        }
+      },
+      "W06": {
+        "sha": "f47d4e24c78b75fb3a227bf336aba325c507afb3",
+        "run": 52531972387,
+        "status": "passed"
+      },
+      "DIAZEL": {
+        "sha": "eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64",
+        "run": 52532470158,
+        "status": "failed_mandatory_safety_gate_60_failures_zero_missing"
+      }
+    },
+    "JUAMORROA": {
+      "status": "NO_EXACT_REVISION_OR_PR_IDENTIFIED",
+      "search": "Repository PR/issue search for JUAMORROA returned no results; cross-review remains unverified."
+    }
+  },
+  "independent_effect_occurrence_accounting": {
+    "status": "COMPONENT_TESTED",
+    "exact_sha": "bdc01eff5174bf7a71da92451b96b38a5d1fd8bf",
+    "semantics": [
+      "deduplicate exact repeated observations by effect_instance_id",
+      "distinct instance IDs remain distinct when external_effect_id is reused",
+      "reject conflicting reuse of one effect_instance_id",
+      "compare expected cardinality and effect type/key multiset by occurrence"
+    ]
+  },
+  "authorized_noop_contract": {
+    "status": "COMPONENT_TESTED_NOT_INTEGRATED",
+    "exact_sha": "bdc01eff5174bf7a71da92451b96b38a5d1fd8bf",
+    "semantics": [
+      "exact six-field attempt identity and authorization stamp",
+      "durable logical-action journal sequence/hash distinct from possible-effect receipt",
+      "signed pre/post state observation IDs from same observer/source generation/process/window/document identity",
+      "expected/pre/post state hashes and UTC ordering",
+      "zero physical input, dispatch, native entry/return and external effects",
+      "already-satisfied outcome and not-dispatched phase"
+    ],
+    "integration_blocker": "W03 journal does not yet expose a typed authorized-noop phase/receipt; W04 will not fabricate a possible-effect receipt."
+  }
+}

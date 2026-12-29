@@ -1,0 +1,627 @@
+name: P0-18 system-wide production-path quality
+
+on:
+  push:
+    branches: [work/P0-18/w04-prodqe-20261229-a7c91e]
+    paths:
+      - 'tests/system-quality/p018-production-path/p018/**'
+      - 'src/**'
+      - 'tests/**'
+      - '!**/*.md'
+      - 'Directory.Build.*'
+      - 'global.json'
+      - 'NuGet.Config'
+      - 'tests/system-quality/p018-production-path/native/**'
+      - 'tests/system-quality/p018-production-path/*.ps1'
+      - 'tests/system-quality/p018-production-path/*.json'
+      - '!tests/system-quality/p018-production-path/integration-revision-manifest.json'
+      - 'tests/system-quality/p018-production-path/requirements*.txt'
+      - '.github/workflows/p0-18-system-quality.yml'
+  workflow_dispatch:
+    inputs:
+      run_production_path:
+        description: 'Run Godview UI Automation on a dedicated unlocked Windows desktop'
+        required: true
+        type: boolean
+        default: false
+      run_cross_worker:
+        description: 'Run the pinned cross-worker integration matrix (required for acceptance)'
+        required: true
+        type: boolean
+        default: false
+      run_windows_validation:
+        description: 'Run isolated Windows x64 build, QPC/ETW and persistence acceptance'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  # Push validation is latest-commit-wins: superseded commits do not consume
+  # runner capacity. A dispatched cross-worker acceptance run has its own
+  # protected group and is never canceled by ordinary pushes.
+  # Pushes run only the fast component lane and are latest-commit-wins.
+  # Every explicit dispatch is protected; heavy Windows jobs are queued by their shared job group.
+  group: p018-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'push' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  component:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependencies
+        run: python -m pip install -r tests/system-quality/p018-production-path/requirements-component.txt
+      - name: Prove exact evidence equivalence to the last validation candidate
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.evidence_equivalence --head "$GITHUB_SHA" --report artifacts/evidence-equivalence.json
+      - name: Recorder, verifier and adversarial system-quality tests
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.selftest
+      - name: Property-based first-action and abstention invariants
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.property_tests
+      - name: Disposable localhost fixture smoke
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.fixture_smoke
+      - name: Synthetic concurrent whole-system benchmark harness smoke
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.performance_smoke
+      - name: Validate scenario manifests
+        working-directory: tests/system-quality/p018-production-path
+        run: python -c "import json,pathlib; a=json.loads(pathlib.Path('scenarios.json').read_text()); b=json.loads(pathlib.Path('scenario-library.json').read_text()); assert len({s['id'] for s in a['scenarios']})==len(a['scenarios']); assert b['planned_scenario_count']==len(b['planned_scenarios'])==55; assert all(s['classification']=='SPECIFICATION_ONLY' and s['test_contract']['adapter_blockers'] for s in b['planned_scenarios']); assert len(a['scenarios'])==4 and all(s['timeout_seconds']>0 and s['cleanup_procedure'] and isinstance(s.get('acceptance_contract'),dict) and s['acceptance_contract'].get('mode') in ('transition','abstention') and all(isinstance(s['acceptance_contract'].get(k),int) and s['acceptance_contract'][k]>=0 for k in ('expected_physical_inputs','expected_logical_actions','expected_dispatch_attempts','expected_external_effects')) and isinstance(s['acceptance_contract'].get('expected_effects'),list) for s in a['scenarios']); app=json.loads(pathlib.Path('application-defect-scenarios.json').read_text()); assert len(app['scenarios'])==20 and app['production_path_verified']==0 and all(isinstance(s['owner_status'],str) and s['owner_status'] for s in app['scenarios']); c=json.loads(pathlib.Path('coverage-report.json').read_text()); assert c['manifest_coverage']['count']==55 and c['executable_coverage']['production_path_verified']==0 and c['component_coverage']['total_selftest_tests']==142 and c['component_coverage']['independent_evidence_contract_tests']==73 and c['component_coverage']['native_collector_core_tests']==12; print('tiered scenario contracts and coverage report PASS')"
+      - name: Upload evidence-equivalence report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p018-evidence-equivalence-${{ github.sha }}
+          path: tests/system-quality/p018-production-path/artifacts/evidence-equivalence.json
+          if-no-files-found: warn
+
+
+  windows-release:
+    if: github.event_name == 'workflow_dispatch' && (inputs.run_windows_validation || inputs.run_cross_worker || inputs.run_production_path)
+    runs-on: windows-2025
+    timeout-minutes: 35
+    concurrency:
+      group: p018-windows-${{ github.ref }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify native QPC and precise UTC clock adapter without desktop capture
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.windows_clock --self-test
+      - name: Compile isolated ETW process observer (do not start an ETW session)
+        run: dotnet build tests/system-quality/p018-production-path/native/EtwProcessCollector.csproj --configuration Release
+      - name: Publish isolated ETW process-lifecycle runtime smoke
+        run: dotnet publish tests/system-quality/p018-production-path/native/smoke/EtwProcessCollector.Smoke.csproj --configuration Release --runtime win-x64 --self-contained false --output artifacts/etw-smoke
+      - name: Verify ETW start/stop, QPC ordering, queue overflow and session restart
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          & ./artifacts/etw-smoke/EtwProcessCollector.Smoke.exe 2>&1 | Tee-Object -FilePath artifacts/etw-smoke-result.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-etw-runtime-smoke-${{ github.sha }}
+          path: artifacts/etw-smoke-result.txt
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Install process containment smoke dependency
+        run: python -m pip install psutil==6.1.1
+      - name: Verify Windows Job Object descendant cleanup
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.job_object_smoke
+      - name: Checkout Worker 01 reviewed commit for isolated contract regression
+        uses: actions/checkout@v4
+        with:
+          ref: 84dee65931f63ec432e0db77d1f53c1aa53d23dd
+          path: worker01
+          persist-credentials: false
+      - name: Checkout latest available W01 visual-targeting candidate for independent harness compilation
+        uses: actions/checkout@v4
+        with:
+          ref: c3055aeca00bad0cc11ad9dfd9d3690e72b2530c
+          path: worker01-current
+          persist-credentials: false
+      - name: Compile W04 visual-targeting acceptance harness without desktop interaction
+        shell: pwsh
+        run: ./tests/system-quality/p018-production-path/visual_targeting_acceptance.ps1 -CompileOnly -WorkerPath worker01-current
+      - name: Run isolated atomic preferences persistence acceptance
+        shell: pwsh
+        run: ./tests/system-quality/p018-production-path/preferences_persistence_acceptance.ps1
+      - name: Publish Windows x64 Release
+        id: publish
+        shell: pwsh
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/p018-program
+      - name: Interact with published WPF settings and audio selectors without starting capture or synthesis
+        shell: pwsh
+        run: ./tests/system-quality/p018-production-path/preferences_ui_acceptance.ps1 -PublishedAppDir artifacts/p018-program
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-preferences-ui-acceptance
+          path: artifacts/preferences-ui-acceptance.log
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Matched Paint catalog baseline/candidate and Worker 01 offline regression
+        shell: pwsh
+        run: |
+          $workerSource = @('src/VisualCards.cs','src/PageLinks.cs')
+          $workerTests = @('tests/Offline.ps1','tests/PrivateDesktop.ps1','tests/PrintedDurationChecks.cs')
+          function New-WorkerStage([string]$name) {
+            $stage = Join-Path $env:RUNNER_TEMP ($name + '-' + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $stage | Out-Null
+            Copy-Item -Recurse src (Join-Path $stage 'src')
+            New-Item -ItemType Directory -Path (Join-Path $stage 'tests') | Out-Null
+            Copy-Item (Join-Path 'worker01' $workerSource[0]),(Join-Path 'worker01' $workerSource[1]) -Destination (Join-Path $stage 'src')
+            Copy-Item (Join-Path 'worker01' $workerTests[0]),(Join-Path 'worker01' $workerTests[1]),(Join-Path 'worker01' $workerTests[2]) -Destination (Join-Path $stage 'tests')
+            return $stage
+          }
+          $baseline = New-WorkerStage 'p018-paint-baseline'
+          $baselineScript = Join-Path $baseline 'tests/Offline.ps1'
+          $baselineCode = Get-Content -Raw -LiteralPath $baselineScript
+          $startMarker = '        # The parser test needs an installed Paint entry'
+          $endMarker = "        if(`$file.Name -eq 'Popup.cs')"
+          $start = $baselineCode.IndexOf($startMarker)
+          $end = $baselineCode.IndexOf($endMarker,$start)
+          if ($start -lt 0 -or $end -le $start) { throw 'Cannot isolate the baseline Paint catalog fixture block.' }
+          $baselineCode = $baselineCode.Substring(0,$start) + $baselineCode.Substring($end)
+          Set-Content -LiteralPath $baselineScript -Value $baselineCode -Encoding utf8
+          $baselineOutput = Join-Path $baseline 'baseline-output.log'
+          & pwsh -NoProfile -File $baselineScript *> $baselineOutput
+          $baselineExit = $LASTEXITCODE
+          $baselineEvidence = Get-ChildItem -Path $baseline -Recurse -Filter verification.txt | Select-Object -First 1
+          if ($null -eq $baselineEvidence) { throw 'Baseline did not publish verification evidence.' }
+          $baselineLines = Get-Content -LiteralPath $baselineEvidence.FullName
+          if ($baselineExit -eq 0) {
+            $baselineStatus = 'PASS_PAINT_CATALOG_PRESENT'
+          } elseif (@($baselineLines | Where-Object { $_ -match '^FAIL.*Paint target and negative request' }).Count -eq 1) {
+            $baselineStatus = 'EXPECTED_MISSING_PAINT_CATALOG'
+          } else {
+            throw 'Unpatched baseline failed for a reason other than the expected Paint catalog assertion.'
+          }
+          $candidate = New-WorkerStage 'p018-paint-candidate'
+          $candidateScript = Join-Path $candidate 'tests/Offline.ps1'
+          & pwsh -NoProfile -File $candidateScript
+          if ($LASTEXITCODE) { throw 'Synthetic Paint candidate or Worker 01 regression suite failed.' }
+          $candidateEvidence = Get-ChildItem -Path $candidate -Recurse -Filter verification.txt | Select-Object -First 1
+          if ($null -eq $candidateEvidence) { throw 'Candidate did not publish verification evidence.' }
+          $candidateLines = Get-Content -LiteralPath $candidateEvidence.FullName
+          if ($candidateLines -match '^FAIL' -or $candidateLines[-1] -ne 'END OF OFFLINE SUBSET') { throw 'Candidate evidence is incomplete or failed.' }
+          $passed = @($candidateLines | Where-Object { $_ -match '^PASS' }).Count
+          $os = Get-CimInstance Win32_OperatingSystem
+          New-Item -ItemType Directory -Path artifacts -Force | Out-Null
+          [ordered]@{worker01_commit='815e6d6c52338bd938acd10c98cb042532daf9e0';baseline_status=$baselineStatus;baseline_exit=$baselineExit;candidate_status='PASS';candidate_pass_count=$passed;os=$os.Caption;os_version=$os.Version;dotnet=(dotnet --version)} | ConvertTo-Json -Depth 5 | Set-Content artifacts/paint-catalog-differential.json -Encoding utf8
+          Write-Host "Matched Paint differential: baseline=$baselineStatus candidate=PASS Worker01 checks=$passed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-paint-catalog-differential
+          path: artifacts/paint-catalog-differential.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.publish.outcome == 'success'
+        with:
+          name: p018-windows-release
+          path: artifacts/p018-program/
+          if-no-files-found: error
+          retention-days: 7
+
+  chromium-fixture:
+    if: github.event_name == 'workflow_dispatch' && (inputs.run_windows_validation || inputs.run_cross_worker || inputs.run_production_path)
+    runs-on: windows-2025
+    concurrency:
+      group: p018-windows-${{ github.ref }}
+      queue: max
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chromium fixture dependencies
+        run: python -m pip install playwright==1.58.0
+      - name: Install disposable Chromium
+        run: python -m playwright install chromium
+      - name: Verify run-scoped Chromium action ledger and independent verifier
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.chromium_smoke
+      - name: Verify duplicate tabs, redirects, stale document and pre-dispatch cancellation
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.tab_navigation_smoke
+
+  worker01-visual-targeting:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: windows-2025
+    timeout-minutes: 35
+    concurrency:
+      group: p018-windows-${{ github.ref }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact latest available W01 candidate (independent review pin)
+        uses: actions/checkout@v4
+        with:
+          ref: c3055aeca00bad0cc11ad9dfd9d3690e72b2530c
+          path: worker01
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run actual Windows Chrome targeting acceptance with unreadable competitor
+        shell: pwsh
+        run: ./tests/system-quality/p018-production-path/visual_targeting_acceptance.ps1 -DisposableSession -AllowSingleDisplay
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-w01-visual-targeting-${{ github.sha }}
+          path: artifacts/p018-visual-targeting-*
+          if-no-files-found: warn
+          retention-days: 30
+
+  worker02-heldout:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout frozen Worker 02 corpus source commit
+        uses: actions/checkout@v4
+        with:
+          ref: 57243003189a09b9a6b3aa3ed287f50ae2f56361
+          path: worker02
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install deterministic audio toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng ffmpeg unzip
+      - name: Verify immutable frozen acoustic artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          test "$(git -C worker02 rev-parse HEAD:tests/p0-02/holdout.json)" = "93f2db649a78915e1c8058eadea05ed23dab46e1"
+          curl -fsSL -L -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/Drewlized/Godview/actions/artifacts/18142683189/zip" -o frozen-worker02.zip
+          echo "490743d3a7b2bd36e226d0e73025b61a1ea76857e82bb6fec7776b60f901f3c4  frozen-worker02.zip" | sha256sum -c -
+          mkdir frozen-worker02
+          unzip -q frozen-worker02.zip -d frozen-worker02
+          echo "645f1c15780ebb8950b27cb8e67d3ec9c6fa7213d27844bb08dacd2e89c2cf91  frozen-worker02/manifest.json" | sha256sum -c -
+          python - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path("frozen-worker02")
+          m=json.loads((root/"manifest.json").read_text())
+          assert m["source_sha256"]=="ad24d9300746915eef479aace2f7ba14e24b88d3d2e002895a1785762b463d36"
+          assert len(m["cases"])==192 and len(list(root.glob("*.wav")))==192
+          for item in m["cases"]:
+              p=root/item["file"]
+              assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest()==item["sha256"],item["file"]
+          print("PASS immutable corpus: 192 WAV files; every manifest SHA-256 verified")
+          PY
+      - name: Generate separately identified held-out audio
+        run: python tests/system-quality/p018-production-path/p018/freeze_audio.py tests/system-quality/p018-production-path/worker02-heldout.json artifacts/p018-worker02-heldout
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p018-worker02-heldout
+          path: artifacts/p018-worker02-heldout/
+          if-no-files-found: error
+          retention-days: 30
+
+  worker02-native:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact Worker 02 packet and clock regression commit
+        uses: actions/checkout@v4
+        with:
+          ref: d7be837c29359fbe515ead8a1edf0d34d0dc5277
+          path: worker02
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build isolated WASAPI probe without recording
+        run: dotnet build worker02/tests/p0-02/wasapi/Probe.csproj -c Release
+      - name: Run packet ring, PCM, resampler and clock regressions without microphone access
+        run: dotnet run --project worker02/tests/p0-02/wasapi/Probe.csproj -c Release --no-build -- --self-test
+
+  worker02-ownership:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact Worker 02 ownership and retirement regressions
+        uses: actions/checkout@v4
+        with:
+          ref: d7be837c29359fbe515ead8a1edf0d34d0dc5277
+          path: worker02
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile and run packet ownership and capture retirement contracts
+        shell: bash
+        run: |
+          set -euxo pipefail
+          project="$RUNNER_TEMP/p018-worker02-packets"
+          dotnet new console -f net10.0 -o "$project" --no-restore
+          for file in PacketOwnership OwnedPacketRing PacketOwnershipRegression CaptureRetirement CaptureRetirementRegression; do
+            cp "worker02/tests/p0-02/wasapi/$file.cs" "$project/"
+          done
+          printf '%s\n' 'PacketOwnershipRegression.Run();' 'System.Console.WriteLine("PASS PacketOwnershipRegression");' 'CaptureRetirementRegression.Run();' 'System.Console.WriteLine("PASS CaptureRetirementRegression");' > "$project/Program.cs"
+          dotnet build "$project" -c Release
+          dotnet run --project "$project" -c Release --no-build
+
+  worker03-orchestration:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact Worker 03 orchestration commit
+        uses: actions/checkout@v4
+        with:
+          ref: 2a412015eb9b0d045b02f7358d2a780e55a22148
+          path: worker03
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish isolated reflection target
+        shell: pwsh
+        run: dotnet publish worker03/src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/worker03-program
+      - name: Run durable orchestration, recovery and journal regressions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force artifacts/worker03-validation | Out-Null
+          dotnet run --file worker03/tests/orchestration/p1-05/Orchestration.cs -- artifacts/worker03-program/DrewOrbit.dll 2>&1 |
+            Tee-Object -FilePath artifacts/worker03-validation/orchestration.log
+          if ($LASTEXITCODE -ne 0) { throw "Worker 03 orchestration regression failed: $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-worker03-orchestration
+          path: artifacts/worker03-validation/
+          if-no-files-found: warn
+          retention-days: 30
+
+  worker03-reconciliation-independent:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: windows-2025
+    timeout-minutes: 45
+    concurrency:
+      group: p018-windows-${{ github.ref }}
+      queue: max
+    steps:
+      - name: Checkout independently validated W03 orchestration candidate
+        uses: actions/checkout@v4
+        with:
+          ref: b0d6a4751332fbe9a89e1ffb51b044b8500d9005
+          path: worker03
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish exact W03 candidate
+        shell: pwsh
+        working-directory: worker03
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE -ne 0) { throw "W03 candidate publish failed: $LASTEXITCODE" }
+      - name: Independently execute W03 reconciliation and restart contracts
+        shell: pwsh
+        working-directory: worker03
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force artifacts/validation | Out-Null
+          dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/program/DrewOrbit.dll 2>&1 |
+            Tee-Object -FilePath artifacts/validation/orchestration.log
+          if ($LASTEXITCODE -ne 0) { throw "W03 orchestration harness failed: $LASTEXITCODE" }
+          $lines = Get-Content artifacts/validation/orchestration.log
+          $summary = $lines | Where-Object { $_ -match '^SUMMARY ' } | Select-Object -Last 1
+          $match = [regex]::Match([string]$summary, '^SUMMARY (\d+)/(\d+) deterministic checks passed$')
+          if (!$match.Success -or [int]$match.Groups[1].Value -ne [int]$match.Groups[2].Value) {
+            throw 'W03 independent deterministic summary is missing or incomplete.'
+          }
+          $required = @(
+            'possibly executed write can be reconciled as verified without rewriting its original intent version',
+            'reconciled verification retains the original write-ahead plan version',
+            'verified reconciliation checkpoint survives restart and is reusable only with matching fresh readback'
+          )
+          foreach ($contract in $required) {
+            if (-not ($lines | Where-Object { $_ -eq "PASS $contract" })) {
+              throw "Required reconciliation contract did not pass: $contract"
+            }
+          }
+          [ordered]@{candidate='b0d6a4751332fbe9a89e1ffb51b044b8500d9005';passed=[int]$match.Groups[1].Value;total=[int]$match.Groups[2].Value;required_reconciliation_contracts=3} |
+            ConvertTo-Json -Depth 4 | Set-Content artifacts/validation/w04-reconciliation-result.json -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-w03-independent-reconciliation-${{ github.sha }}
+          path: worker03/artifacts/validation/
+          if-no-files-found: warn
+          retention-days: 30
+
+  worker05-native:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout Worker 05 exact native regression commit
+        uses: actions/checkout@v4
+        with:
+          ref: 1835cb26591606c897b4d7122aebabe821396a46
+          path: worker05
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify delayed UIA provider in isolated disposable account
+        shell: pwsh
+        run: pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
+      - name: Verify native scroll baseline-first in disposable session
+        shell: pwsh
+        run: |
+          & pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession:$true -SustainedCommands 100 -ComparisonOrder baseline-first
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline-first NativeScroll comparison failed.' }
+      - name: Verify native scroll candidate-first in disposable session
+        shell: pwsh
+        run: |
+          & pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession:$true -SustainedCommands 100 -ComparisonOrder candidate-first
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate-first NativeScroll comparison failed.' }
+      - name: Remove build trees while retaining regression logs
+        shell: pwsh
+        run: |
+          Get-ChildItem worker05/artifacts -Directory -Filter 'p011-native-*' -ErrorAction SilentlyContinue | ForEach-Object {
+            foreach ($name in @('baseline-src','candidate-src','baseline-app','candidate-app')) {
+              $target = Join-Path $_.FullName $name
+              if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-worker05-native-regression
+          path: |
+            worker05/artifacts/p011-native-*/baseline.txt
+            worker05/artifacts/p011-native-*/candidate.txt
+          if-no-files-found: ignore
+          retention-days: 30
+  diazel-tab-routing-source:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact DIAZEL P0-10 revision
+        uses: actions/checkout@v4
+        with:
+          ref: eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64
+          path: diazel
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish pinned DIAZEL source
+        run: dotnet publish diazel/src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/diazel-program
+      - name: Run pinned multilingual ordinal and ambiguity regressions
+        env:
+          P010_CORPUS: ${{ runner.temp }}/p010-corpus.json
+        run: dotnet run --file diazel/tests/browser/p010-tab-routing/Routing.cs -- artifacts/diazel-program/DrewOrbit.dll
+      - name: Compile disposable Chrome boundary harness
+        run: dotnet build diazel/tests/browser/p010-tab-routing/Chrome.csproj -c Release
+
+  worker06-resource:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact Worker 06 resource scheduler commit
+        uses: actions/checkout@v4
+        with:
+          ref: f47d4e24c78b75fb3a227bf336aba325c507afb3
+          path: worker06
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile and run resource scheduler policy self-tests without model inference
+        shell: bash
+        run: |
+          set -euxo pipefail
+          project="$RUNNER_TEMP/p018-worker06-scheduler"
+          dotnet new console -f net10.0 -o "$project" --no-restore
+          cp worker06/tests/p0-16/benchmark/ResourceScheduler.cs "$project/"
+          printf '%s\n' 'using DrewOrbit;' 'var passed = ResourceBudgetScheduler.SelfTest();' 'Console.WriteLine($"PASS Worker 06 scheduler: {passed} checks");' > "$project/Program.cs"
+          dotnet build "$project" -c Release
+          dotnet run --project "$project" -c Release --no-build
+  production-path:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_production_path == true
+    needs: [windows-release, component, chromium-fixture]
+    runs-on: [self-hosted, windows, x64, godview-interactive]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: p018-windows-release
+          path: artifacts/p018-program
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned production harness dependencies
+        run: python -m pip install psutil==6.1.1 pywinauto==0.6.9 playwright==1.58.0
+      - name: Interactive desktop, Chrome, runtime and model preflight
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/system-quality/p018-production-path/preflight.ps1 -App artifacts/p018-program/DrewOrbit.exe -Output artifacts/p018-evidence/preflight.json
+      - name: Start optional ETW/WPR capture
+        if: env.GODVIEW_P018_ETW == '1'
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/system-quality/p018-production-path/wpr-control.ps1 -Action Start -Output artifacts/p018-evidence/p018.etl
+      - name: Actual Godview UIA, bounded model probe and browser production path
+        working-directory: tests/system-quality/p018-production-path
+        shell: pwsh
+        run: python -m p018.runner --app ../../../artifacts/p018-program/DrewOrbit.exe --out ../../../artifacts/p018-evidence --all
+      - name: Stop optional ETW/WPR capture
+        if: always() && env.GODVIEW_P018_ETW == '1'
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/system-quality/p018-production-path/wpr-control.ps1 -Action Stop -Output artifacts/p018-evidence/p018.etl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-production-evidence
+          path: artifacts/p018-evidence/
+          if-no-files-found: warn
+          retention-days: 14
