@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace DrewOrbit;
+
+public static partial class Desktop
+{
+    internal static void VerifyFixtureWindow(nint h) => Check(h);
+}
+
+internal static class BrowserTargeting
+{
+    [DllImport("user32.dll", SetLastError=true)]
+    static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int height, uint flags);
+    [DllImport("user32.dll")]
+    static extern uint GetDpiForWindow(nint h);
+    [StructLayout(LayoutKind.Sequential)]
+    struct WindowRect { public int Left,Top,Right,Bottom; }
+    [DllImport("user32.dll")]
+    static extern bool GetWindowRect(nint h,out WindowRect r);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern nint OpenProcess(uint access,bool inherit,int pid);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(nint h);
+    [DllImport("advapi32.dll", SetLastError=true)]
+    static extern bool OpenProcessToken(nint process,uint access,out SafeAccessTokenHandle token);
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(nint h,out uint pid);
+    // Never accept a Chrome process from another account in this interactive
+    // session. Unknown ownership (except a process that exited) is a refusal.
+    static bool FixtureOwner(Process process,string sid){
+        var handle=OpenProcess(0x1000,false,process.Id); // QUERY_LIMITED_INFORMATION
+        if(handle==0)return false;
+        try{
+            if(!OpenProcessToken(handle,8,out var token))return false; // TOKEN_QUERY
+            using(token)
+            using(var identity=new WindowsIdentity(token.DangerousGetHandle()))
+                return identity.User?.Value==sid;
+        }finally{CloseHandle(handle);}
+    }
+    static void RequireIsolation(int session,string sid){
+        foreach(var name in new[]{"chrome","DrewOrbit"})
+        foreach(var process in Process.GetProcessesByName(name)){
+            using(process){
+                if(process.Id==Environment.ProcessId)continue;
+                try{
+                    if(process.SessionId!=session || process.HasExited)continue;
+                    if(name=="chrome" && FixtureOwner(process,sid))continue;
+                    if(process.HasExited)continue;
+                }catch(InvalidOperationException)when(process.HasExited){continue;}
+                throw new Exception("Isolation lost: another Chrome or Godview process is present in this session. No unrelated process was terminated.");
+            }
+        }
+    }
+    static bool OnDisplay(nint h,Screen screen) =>
+        Screen.FromHandle(h).DeviceName==screen.DeviceName &&
+        GetWindowRect(h,out var r) &&
+        screen.WorkingArea.Contains(System.Drawing.Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom));
+    static void Place(nint h, Screen screen, int inset=10) {
+        var a=screen.WorkingArea;
+        if(a.Width<600 || a.Height<400)throw new Exception("Display work area too small for fixture");
+        // Physical coordinates, including negative origins (manifest is PerMonitorV2).
+        if(!SetWindowPos(h,0,a.X+inset,a.Y+inset,a.Width-inset*2,a.Height-inset*2,0x0014))
+            throw new System.ComponentModel.Win32Exception();
+        if(!SpinWait.SpinUntil(()=>OnDisplay(h,screen),3000))
+            throw new Exception("Fixture did not enter requested display");
+        Thread.Sleep(300);
+    }
+    static readonly ConcurrentQueue<string> clicks = new();
+    static readonly ConcurrentQueue<string> writes=new();
+    static async Task Serve(HttpListener server)
+    {
+        while (server.IsListening)
+        {
+            var context = await server.GetContextAsync();
+            var path = context.Request.Url!.AbsolutePath;
+            string html;
+            if(path=="/input"){writes.Enqueue(context.Request.QueryString["value"]??"");html="ok";}
+            else if(path is "/w/index.php" or "/wrong"){
+                clicks.Enqueue(context.Request.QueryString["search"]??context.Request.QueryString["unrelated"]??"missing");
+                html="<title>Results</title>Loaded";
+            }else{
+                string field="<input aria-label='Search' name='"+(path=="/redirect"?"unrelated":"search")+"'>";
+                string button="<button>Search</button>";
+                string script=path switch{
+                    "/replace"=>"f.oninput=()=>{let b=document.querySelector('button');b.replaceWith(b.cloneNode(true))}",
+                    "/duplicate-late"=>"f.oninput=()=>f.after(f.cloneNode())",
+                    "/alter"=>"f.oninput=()=>f.value='other'",
+                    _=>""
+                };
+                html="<meta charset=utf-8><title>Fixture "+path+"</title><form action='"+(path=="/redirect"?"/wrong":"/w/index.php")+"'>"+
+                    field+(path=="/fields"?field:"")+button+(path=="/buttons"?button:"")+
+                    "</form><script>const f=document.querySelector('input');f.addEventListener('input',()=>navigator.sendBeacon('/input?value='+encodeURIComponent(f.value)));"+script+"</script>";
+            }
+            var bytes = Encoding.UTF8.GetBytes(html);
+            context.Response.ContentType = path is "/change" or "/applied" ? "text/plain" : "text/html";
+            context.Response.Headers["Cache-Control"] = "no-store";
+            context.Response.ContentLength64 = bytes.Length;
+            try { await context.Response.OutputStream.WriteAsync(bytes); }
+            catch (HttpListenerException) { }
+            finally { context.Response.Close(); }
+        }
+    }
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        using var port = new TcpListener(IPAddress.Loopback,0);
+        port.Start();
+        string root = "http://127.0.0.1:"+((IPEndPoint)port.LocalEndpoint).Port+"/";
+
+        port.Stop();
+        using var server = new HttpListener();
+        server.Prefixes.Add(root);
+        server.Prefixes.Add(root.Replace("127.0.0.1","localhost"));
+        server.Start();
+        var serving = Serve(server);
+        int failures = 0, correct = 0, wrong = 0, abstentions = 0;
+        var user = args[1];
+        var sid = new SecurityIdentifier(args[2]).Value;
+        using var self=Process.GetCurrentProcess();
+        int session=self.SessionId;
+        if(session==0 || !Environment.UserInteractive)throw new Exception("An interactive test session is required");
+        void Isolated()=>RequireIsolation(session,sid);
+        Isolated();
+        var password = Console.ReadLine() ?? throw new Exception("Missing temporary test account input");
+        var screens=Screen.AllScreens;
+        bool requireMultiple=args.Contains("--require-multiple");
+        if(requireMultiple && screens.Length<2)throw new Exception("At least two active extended displays are required");
+        foreach(var (command,expected) in new (string,string?)[]{
+            ("search this site for alpine lakes","alpine lakes"),("search here for C++","C++"),
+            ("search for alpine lakes in the address bar",null),("search this site for lakes then open the first link",null),
+            ("search for polar bears instead of lakes",null),("search for lakes in a new tab",null),
+            ("search Wikipedia for oceans",null),("search Google for birds",null)
+        })if(Desktop.PageQuery(command)!=expected)throw new Exception("Wrong search route "+command);
+        const string origin="https://example.org/home";
+        foreach(var (url,expected) in new (string,bool)[]{
+            ("https://example.org/find?q=C%2B%2B",true),("https://example.org/find?q=C++",false),
+            ("https://example.org/find?q=C%2B%2Bmore",false),("https://example.org/find?q=C%2B%2B&s=other",false),
+            ("https://other.org/find?q=C%2B%2B",false),("https://example.org/home#C%2B%2B",false)
+        })if(Desktop.SiteSearchResult(origin,url,"C++")!=expected)throw new Exception("Wrong query "+url);
+        Console.WriteLine("PASS 14 scoped routing and result checks");
+        string[] modes=["stable","fields","buttons","duplicate-late","alter","cancel","redirect","type-only"];
+        foreach (var screen in screens)
+        foreach (string mode in modes)
+        {
+            var area = screen.WorkingArea;
+            void Cleanup(Process chrome, string profile){
+                if (!chrome.HasExited) chrome.Kill(true);
+                if(!chrome.WaitForExit(10000))throw new Exception("Fixture Chrome did not exit");
+                try { if(Directory.Exists(profile))Directory.Delete(profile,true); }
+                catch(IOException){Console.WriteLine("Fixture profile cleanup deferred to disposable session cleanup");}
+                catch(UnauthorizedAccessException){Console.WriteLine("Fixture profile cleanup deferred to disposable session cleanup");}
+            }
+            (Process Chrome,string Profile) LaunchFixture(){
+                for(int attempt=1;attempt<=2;attempt++){
+                    Isolated();
+                    var profile = Path.Combine(@"C:\Users", user, "AppData", "Local",Guid.NewGuid().ToString("N"));
+                    var start = new ProcessStartInfo(args[0]) { UseShellExecute=false, UserName=user, Domain=Environment.MachineName, PasswordInClearText=password, LoadUserProfile=true, WorkingDirectory=Path.GetDirectoryName(args[0])! };
+                    foreach (var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
+                        "--disable-background-networking","--site-per-process","--force-renderer-accessibility","--disable-features=Translate",
+                        $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode})
+                        start.ArgumentList.Add(arg);
+
+                    Process? browser=null;
+                    bool ready=false;
+                    try{
+                        browser=Process.Start(start)??throw new Exception("Could not create fixture process");
+                        ready=SpinWait.SpinUntil(()=>{
+                            browser.Refresh();
+                            return browser.HasExited || browser.MainWindowTitle.Contains("Fixture /"+mode);
+                        },30000) && !browser.HasExited;
+                        if(ready)return (browser,profile);
+                        Console.WriteLine($"Fixture startup failed: {mode} attempt={attempt} exited={browser.HasExited}; no action dispatched");
+                    }catch(System.ComponentModel.Win32Exception ex){
+                        Console.WriteLine($"Fixture startup failed: {mode} attempt={attempt} win32={ex.NativeErrorCode}; no action dispatched");
+                    }finally{
+                        if(!ready && browser!=null){using(browser)Cleanup(browser,profile);}
+                    }
+                    Thread.Sleep(500);
+                }
+                throw new Exception("Chrome fixture unavailable after two startup attempts: "+mode);
+            }
+            var launched=LaunchFixture();
+            using var chrome=launched.Chrome;
+            try
+            {
+                bool Title(string title) { chrome.Refresh(); return !chrome.HasExited && chrome.MainWindowTitle.Contains(title); }
+                var h = chrome.MainWindowHandle;
+                Isolated();
+                if(GetWindowThreadProcessId(h,out uint ownerPid)==0 || ownerPid!=(uint)chrome.Id || !FixtureOwner(chrome,sid))
+                    throw new Exception("Fixture window ownership could not be verified");
+                Desktop.VerifyFixtureWindow(h);
+                Place(h,screen);
+                Console.WriteLine($"Display {screen.DeviceName} bounds={screen.Bounds} work={area} dpi={GetDpiForWindow(h)} primary={screen.Primary}");
+                Thread.Sleep(800);
+                clicks.Clear();writes.Clear();
+                string result;
+                const string term="C++ café?";
+                using var timeout=new CancellationTokenSource(15000);
+                int calls=0;
+                Isolated();
+                var watch=Stopwatch.StartNew();
+                try {result=Desktop.InPage(h,term,timeout.Token,mode!="type-only",()=>{Isolated();if(++calls==3 && mode=="cancel")timeout.Cancel();});}
+                catch(OperationCanceledException) when(mode=="cancel"){result="Cancelled";}
+                catch(InvalidOperationException ex){result=ex.Message;}
+                watch.Stop();
+                Thread.Sleep(500);
+                if(serving.IsFaulted)throw serving.Exception!;
+                bool positive=mode=="stable";
+                bool exact=clicks.Count==1 && clicks.TryPeek(out var value) && value==term && Title("Results");
+                bool pass=mode switch{
+                    "stable"=>exact && result.StartsWith("Opened search results") && writes.Count==1,
+                    "redirect"=>exact && result.Contains("could not verify"),
+                    "cancel"=>calls==3 && writes.IsEmpty && clicks.IsEmpty && result=="Cancelled",
+                    "type-only"=>writes.Count==1 && writes.TryPeek(out var typed) && typed==term && clicks.IsEmpty && result.StartsWith("Typed and verified"),
+                    _=>clicks.IsEmpty && Title("Fixture /"+mode) && (result.Contains("multiple search") || result.Contains("unique search") || result.Contains("field changed") || result.Contains("after typing"))
+                };
+                Console.WriteLine($"{(pass?"PASS":"FAIL")} {mode} writes={writes.Count} hits=[{string.Join(",",clicks)}] {result} ms={watch.ElapsedMilliseconds}");
+                if (pass && positive) correct++;
+                if (pass && !positive) abstentions++;
+                if (!pass && !clicks.IsEmpty) wrong++;
+                if (!pass) failures++;
+            }
+            finally
+            {
+                Cleanup(chrome,launched.Profile);
+            }
+        }
+        Console.WriteLine($"SUMMARY: correct={correct}, wrong-or-unverified={wrong}, abstentions={abstentions}, failures={failures}");
+        return failures==0 ? 0 : 1;
+    }
+}

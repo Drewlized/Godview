@@ -31,7 +31,8 @@ public static partial class Desktop{
     }
     internal static string? PageQuery(string cmd){
         var m=Regex.Match(cmd,@"(?i)^(?:(?:on|in|using|inside) (?:this|the current) (?:page|site|website|tab)[, ]+)?(?:search(?: here| this site| this page| this website)?(?: for)?|look for|look up|find) (.{1,160}?)(?: (?:on|in) (?:this|the current) (?:page|site|website|tab))?$");
-        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"(?i)\b(?:another tab|new tab|and then|then click|on youtube|on google|on wikipedia|on github|password|pin code|token|private|secret|my screen|my desktop|clipboard|in my files|the web)\b|[\p{Cc}\p{Cf}@]"))return null;
+        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"(?i)\b(?:another tab|new tab|and then|then (?:click|open|press|submit)|instead of|address bar|search on google|on youtube|on google|on wikipedia|on github|password|pin code|token|private|secret|my screen|my desktop|clipboard|in my files|the web)\b|[\p{Cc}\p{Cf}@]"))return null;
+        if(Regex.IsMatch(m.Groups[1].Value,@"(?i)^(?:google|bing|github|youtube|wikipedia)(?: for |$)"))return null;
         return m.Groups[1].Value;
     }
     internal static bool SearchFocus(string q)=>Regex.IsMatch(Words(Actions.CommandText(q)),@"^(?:go to|select|click|hit|focus|press|tap|activate)(?: on)? (?:the |this )?(?:website |page |wikipedia )?search (?:box|bar|field|input)$");
@@ -40,55 +41,109 @@ public static partial class Desktop{
         var d=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen && Uri.TryCreate(Val(x),UriKind.Absolute,out var uri)&&uri.Scheme is "http" or "https");
         return d??throw Error("The browser didn’t expose a web page.");
     }
+    internal static bool SiteSearchResult(string origin,string url,string text){
+        if(string.IsNullOrWhiteSpace(text) || url==origin || !Uri.TryCreate(origin,UriKind.Absolute,out var before) ||
+           !Uri.TryCreate(url,UriKind.Absolute,out var after) || after.Scheme is not ("http" or "https") ||
+           after.UserInfo!="" || before.GetLeftPart(UriPartial.Authority)!=after.GetLeftPart(UriPartial.Authority) ||
+           before.PathAndQuery==after.PathAndQuery)return false;
+        var queries=after.Query.TrimStart('?').Split('&').Select(x=>x.Split('=',2))
+            .Where(x=>System.Net.WebUtility.UrlDecode(x[0]) is "q" or "query" or "search" or "search_query" or "s" or "term").ToArray();
+        return queries.Length==1 && queries[0].Length==2 && System.Net.WebUtility.UrlDecode(queries[0][1])==text;
+    }
     internal static string InPage(IntPtr h,string? text,CancellationToken ct,bool submit=true,Action? guard=null){
         var doc=WebPage(h);string original=Val(doc);
+        string tab=CurrentTabKey(h,doc);
+        if(tab.Length==0)throw Error("I couldn't verify the search tab.");
+        var document=doc.GetRuntimeId();
+        AutomationElement[] Fields(){
+            return Controls(doc,ControlType.Edit,ControlType.ComboBox).Where(e=>
+                UsableText(e) && (SearchName(e.Current.Name) || Regex.IsMatch(e.Current.Name+" "+e.Current.AutomationId+" "+e.Current.HelpText,
+                    @"(?i)\b(search|find|query|buscar|rechercher|suchen)\b|searchbox|searchinput|search[-_]?(?:field|query|text|input)"))).Take(2).ToArray();
+        }
         AutomationElement? box=null;
         for(int attempt=0;attempt<6;attempt++){
             ct.ThrowIfCancellationRequested();
             if(Val(doc)!=original || doc.Current.IsOffscreen)throw Error("The page changed before I found the search box.");
-            var fields=Controls(doc,ControlType.Edit,ControlType.ComboBox).Where(e=>
-                UsableText(e) && (SearchName(e.Current.Name) || Regex.IsMatch(e.Current.Name+" "+e.Current.AutomationId+" "+e.Current.HelpText,
-                    @"(?i)\b(search|find|query|buscar|rechercher|suchen)\b|searchbox|searchinput|search[-_]?(?:field|query|text|input)"))).ToArray();
-            var edits=fields.Where(e=>e.Current.ControlType==ControlType.Edit).ToArray();
-            if(edits.Length>0)fields=edits;
-            if(fields.Length>1){
-                var focused=fields.Where(e=>e.Current.HasKeyboardFocus).ToArray();
-                if(focused.Length!=1)return "I found multiple search fields. Which one should I use?";
-                fields=focused;
-            }
+            var fields=Fields();
+            if(fields.Length>1)return "I found multiple search fields. Which one should I use?";
             if(fields.Length==1){box=fields[0];break;}
             if(attempt<5)ct.WaitHandle.WaitOne(160);
         }
         if(box==null)return "I found no accessible search field on this page. I left the tab unchanged.";
-        guard?.Invoke();ct.ThrowIfCancellationRequested();Focus(h);var rect=box.Current.BoundingRectangle;
+        var field=box.GetRuntimeId();
+        var rect=box.Current.BoundingRectangle;
+        var initial=Val(box);
+        guard?.Invoke();ct.ThrowIfCancellationRequested();Focus(h);
         var point=new System.Drawing.Point((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2));
-        if(GetAncestor(WindowFromPoint(point),2)!=h)throw Error("The search field is covered.");
-        RequireFocus(h);if(!Receives(box,point))throw Error("The search box is covered.");
-        AnnounceIndependent(point,ct);guard?.Invoke();ct.ThrowIfCancellationRequested();
-        if(GetAncestor(WindowFromPoint(point),2)!=h || !Receives(box,point))throw Error("The field is covered.");
-        if(Val(doc)!=original||rect!=box.Current.BoundingRectangle)throw Error("The page moved.");
-        ct.ThrowIfCancellationRequested();RequireFocus(h);box.SetFocus();
+        void ValidateField(string expected,bool focused){
+            ct.ThrowIfCancellationRequested();
+            RequireFocus(h);
+            var live=WebPage(h);
+            if(!document.SequenceEqual(live.GetRuntimeId()) || Val(live)!=original || CurrentTabKey(h,live)!=tab)
+                throw Error("The search tab or document changed.");
+            var current=Fields();
+            if(current.Length!=1 || !current[0].GetRuntimeId().SequenceEqual(field) ||
+               box.Current.BoundingRectangle!=rect || Val(box)!=expected || (focused && !box.Current.HasKeyboardFocus))
+                throw Error("The search field changed.");
+            if(GetAncestor(WindowFromPoint(point),2)!=h || !Receives(box,point))throw Error("The search field is covered.");
+            RequireFocus(h);ct.ThrowIfCancellationRequested();
+        }
+        ValidateField(initial,false);
+        AnnounceIndependent(point,ct);guard?.Invoke();
+        ValidateField(initial,false);
+        box.SetFocus();
         for(int retry=0;retry<16 && !box.Current.HasKeyboardFocus;retry++){
             if(ct.WaitHandle.WaitOne(40))ct.ThrowIfCancellationRequested();
             RequireFocus(h);
             if(Val(doc)!=original||box.Current.BoundingRectangle!=rect)throw Error("The search field moved.");
         }
+        if(text==null && box.Current.HasKeyboardFocus)ValidateField(initial,true);
         if(text==null)return box.Current.HasKeyboardFocus?"Search field focused.":"The page didn’t focus the search field.";
         ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(!box.Current.HasKeyboardFocus || Val(doc)!=original)throw Error("Search focus changed.");
         guard?.Invoke();
-        ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(text);
+        ValidateField(initial,true);
+        var writer=(ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern);
+        ct.ThrowIfCancellationRequested();
+        writer.SetValue(text);
         ct.WaitHandle.WaitOne(140);ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(Val(doc)!=original || Val(box)!=text || !box.Current.HasKeyboardFocus)throw Error("I couldn’t verify the search field after typing.");
         guard?.Invoke();
+        ValidateField(text,true);
         if(!submit)return "Typed and verified the search text.";
-        var button=SubmitNear(doc,box);
-        guard?.Invoke();ct.ThrowIfCancellationRequested();RequireFocus(h);
+        AutomationElement? SearchButton(){
+            var buttons=Controls(doc,ControlType.Button).Where(b=>!b.Current.IsOffscreen && b.Current.IsEnabled && SearchName(b.Current.Name)).Take(2).ToArray();
+            var near=SubmitNear(doc,box);
+            if(buttons.Length>1 || buttons.Length==1 && (near==null || !Automation.Compare(near,buttons[0])))
+                throw Error("I couldn't verify a unique search button.");
+            return near;
+        }
+        var button=SearchButton();
+        guard?.Invoke();
+        ValidateField(text,true);
+        var fresh=SearchButton();
+        if((button==null)!=(fresh==null) || button!=null && !Automation.Compare(button,fresh))
+            throw Error("The search button changed.");
+        RequireFocus(h);ct.ThrowIfCancellationRequested();
         if(!box.Current.HasKeyboardFocus || Val(box)!=text || Val(doc)!=original)throw Error("Search focus changed.");
-        if(button!=null)Press(button);else Send(Key(13,0),Key(13,2));
+        ct.ThrowIfCancellationRequested();
+        if(fresh!=null)Press(fresh);else Send(Key(13,0),Key(13,2));
         for(int i=0;i<20;i++){
             if(ct.WaitHandle.WaitOne(125))ct.ThrowIfCancellationRequested();
-            try{var url=Val(WebPage(h));if(url!=original && Uri.UnescapeDataString(url.Replace("+"," ")).Contains(text,StringComparison.OrdinalIgnoreCase))return "Opened search results in this tab.";}
+            try{
+                RequireFocus(h);
+                var result=WebPage(h);
+                if(CurrentTabKey(h,result)!=tab)break;
+                var url=Val(result);
+                if(url==original)continue;
+                if(!SiteSearchResult(original,url,text))break;
+                if(ct.WaitHandle.WaitOne(125))ct.ThrowIfCancellationRequested();
+                var settled=WebPage(h);
+                RequireFocus(h);
+                if(!Automation.Compare(result,settled) || CurrentTabKey(h,settled)!=tab || Val(settled)!=url)break;
+                ct.ThrowIfCancellationRequested();
+                return "Opened search results in this tab.";
+            }
             catch(Exception ex)when(ex is InvalidOperationException or ElementNotAvailableException){}
         }
         return "I submitted once but could not verify the results.";
