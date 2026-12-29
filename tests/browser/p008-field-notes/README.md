@@ -58,3 +58,16 @@ observed URL or menu, reply, elapsed time and outcome. Track correct hits,
 wrong hits, abstentions and timeouts separately. A retry cannot erase a wrong
 first hit. Silence alone does not prove a deliberate abstention. Local pages
 simulate destinations and do not test actual playback.
+
+## Hosted Windows verification
+
+The branch-specific P0-08 workflow runs two independent jobs. Windows publishes
+the unmodified Release application and executes the baseline private-desktop
+suite in a temporary copy. The hosted server lacks packaged Paint, so the
+copy supplies the known Paint catalog entry before launching the unmodified
+offline script. No production file or shared test is changed. This check does
+not establish real Paint discovery on a user's machine.
+
+The Chromium job installs Playwright's managed Chromium and runs the real
+browser matrix. It checks fixture navigation and menus, while the integrated
+Godview voice-to-action trials listed above still require an isolated desktop.
