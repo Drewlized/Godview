@@ -28,7 +28,9 @@ internal static class TypedAdapterSmoke
             string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid()+".jsonl");
             try
             {
-                using var journal = new OrchestrationJournal(path);
+                string attempt;
+                using (var journal = new OrchestrationJournal(path))
+                {
                 var verifier = new Verifier();
                 var owner = new ConversationOrchestrator("select fixture tab",128,journal,
                     "task-"+mode,1,null,verifier);
@@ -45,6 +47,7 @@ internal static class TypedAdapterSmoke
                 var adapter = new P010TypedAdapter(owner);
                 var grant = adapter.Publish("select",stamp,now) ?? throw new Exception("grant refused");
                 var receipt = adapter.Record(grant) ?? throw new Exception("receipt refused");
+                attempt = grant.Attempt.AttemptId;
                 Check(ReferenceEquals(receipt.Grant,grant),mode+" original grant");
                 Check(adapter.Record(grant)==null,mode+" duplicate receipt refused");
                 if(mode=="revoked") Check(adapter.Invalidate(),"revocation");
@@ -62,7 +65,14 @@ internal static class TypedAdapterSmoke
                 }
                 else Check(adapter.Consume(receipt,mode=="expired"?now+10001:now)==(mode=="positive"),
                     mode+" final admission");
-                Check(!adapter.Consume(receipt,now),mode+" duplicate or retired admission refused");
+                Check(!adapter.Consume(receipt,now+10001),mode+" duplicate or expired admission refused");
+                }
+                using var reopened = new OrchestrationJournal(path);
+                Check(reopened.CurrentAttemptId("task-"+mode,"select","key-"+mode)==attempt,mode+" durable attempt replay");
+                Check(reopened.HasUnresolvedForTask("task-"+mode),mode+" unresolved possible effect replay");
+                var restarted = new ConversationOrchestrator("select fixture tab",128,reopened,"task-"+mode,1);
+                restarted.AddPlan(new[]{new OrchestrationActionSpec("select","Browser","select fixture tab",Array.Empty<string>(),"key-"+mode,"ready","verified")});
+                Check(!restarted.TryStart("select",1,out _),mode+" restart refuses duplicate attempt");
             }
             finally { foreach(var f in new[]{path,path+".lease"}) if(File.Exists(f)) File.Delete(f); }
         }
