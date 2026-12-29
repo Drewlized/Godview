@@ -32,6 +32,11 @@ with TemporaryDirectory() as directory:
         section(voice, "sealed class Metered", "static OfflineTts LoadKokoro"),
         section(voice, "internal Func<IWaveProvider", "// Send only plain text")
     ])), encoding="utf-8")
+    streaming = (src / "Streaming.cs").read_text(encoding="utf-8")
+    stream_fixture = Path(__file__).with_name("StreamingFixture.cs").read_text(encoding="utf-8")
+    (root / "StreamingFixture.cs").write_text(stream_fixture.replace(
+        "// STREAMING", section(streaming, "    public async Task Listen(", "    public void Dispose()=>decoder.Dispose();")
+        .replace("public async Task Listen(", "async Task Listen(")), encoding="utf-8")
     fixture = Path(__file__).with_name("Fixture.cs").read_text(encoding="utf-8")
     methods = [
         section(setup, "internal static string MicFailure(", "void Level("),

@@ -221,9 +221,9 @@ internal sealed class Streaming : IDisposable
                 RequireCurrent();
                 if(final)CheckDevice();
                 callback(words,final,samples);
-            },samples=>{
+            },pause==null?null:samples=>{
                 RequireCurrent();
-                pause?.Invoke(samples);
+                pause(samples);
             });
             long startTime=Environment.TickCount64, nextCheck=startTime;
             using var watchdog=new Timer(_=>{

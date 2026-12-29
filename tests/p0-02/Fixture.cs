@@ -320,6 +320,7 @@ class Voice
         Check(canceled && v.contexts.Count==1,"cancellation prevents retry");
         await CaptureFixture.Run(Check);
         await PlaybackFixture.Run(Check);
+        await StreamingFixture.Run(Check);
         foreach(var model in v.chosenModels.Values)model.Dispose();
         Directory.Delete(Dir,true);
         return failures;
