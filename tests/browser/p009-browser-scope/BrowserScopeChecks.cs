@@ -135,7 +135,8 @@ internal static class BrowserScopeChecks
                 "/wrong" => "<h1>Unrelated destination</h1>",
                 "/wiki" => "<h1>Wikipedia-style fixture</h1>"+form,
                 "/replace" => "<h1>Search results</h1>"+form+link,
-                "/journal" => "<aside>Unfamiliar journal</aside>"+form,
+                "/events" => EventProbe.Page,
+                "/journal" or "/reverse" => "<aside>Unfamiliar journal</aside>"+form,
                 "/missing" => "<h1>No search here</h1>"+link,
                 "/below" => "<div style='height:150vh'>Long page</div>"+link,
                 "/duplicate" => link+"<a href='/wrong'>Alpine lake article</a>",
@@ -169,6 +170,11 @@ internal static class BrowserScopeChecks
         var h=chrome.MainWindowHandle;
         Desktop.Focus(h);
         Thread.Sleep(650);
+        if(mode=="reverse"){Discovery.Compare(h,true);return;}
+        if(mode=="events"){
+            EventProbe.Compare(h,id=>hits.Count(e=>e.Path=="/marker" && e.Value==id.ToString()));
+            return;
+        }
         if(mode=="journal") Discovery.Compare(h);
         using var timeout=new CancellationTokenSource(15000);
         var ct=timeout.Token;
@@ -326,13 +332,19 @@ internal static class BrowserScopeChecks
         using var server=new HttpListener();server.Prefixes.Add(root+"/");server.Start();
         var serving=Serve(server);
         var user=args[1];var password=Console.ReadLine()??throw new Exception("Missing disposable account");
-        foreach(var mode in new[]{"wiki","replace","journal","missing","cancel","below","duplicate","newtab","redirect","other-tab","no-effect","dynamic","ambiguous","suggestion","focus-change","latecancel","cancelled-followup","delayed","repeat","legitimate","stationary","wp-ok","wp-two","wp-redirect","wp-tab","wp-cancel","wp-retry","wp-stale","wp-reload"}){
+        bool experimentFailure=false;
+        foreach(var mode in new[]{"wiki","replace","journal","missing","cancel","below","duplicate","newtab","redirect","other-tab","no-effect","dynamic","ambiguous","suggestion","focus-change","latecancel","cancelled-followup","delayed","repeat","legitimate","stationary","wp-ok","wp-two","wp-redirect","wp-tab","wp-cancel","wp-retry","wp-stale","wp-reload","reverse","events"}){
             var profile=Path.Combine(@"C:\Users",user,"AppData","Local",Guid.NewGuid().ToString("N"));
             var start=new ProcessStartInfo(args[0]){UseShellExecute=false,UserName=user,Domain=Environment.MachineName,PasswordInClearText=password,LoadUserProfile=true,WorkingDirectory=Path.GetDirectoryName(args[0])!};
             foreach(var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check","--disable-background-networking","--force-renderer-accessibility","--disable-features=Translate","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1","--window-size=850,620",root+"/"+mode})start.ArgumentList.Add(arg);
             using var chrome=Process.Start(start)!;
             try {Run(chrome,root,mode);if(serving.IsFaulted)throw serving.Exception!;}
-            catch(Exception e){Check(mode,false,e.ToString());}
+            catch(Exception e){
+                if(mode is "events" or "reverse"){
+                    experimentFailure=true;
+                    Console.WriteLine($"EXPERIMENT ERROR {mode} {e}");
+                }else Check(mode,false,e.ToString());
+            }
             finally {
                 if(!chrome.HasExited)chrome.Kill(true);
                 chrome.WaitForExit(5000);
@@ -342,6 +354,6 @@ internal static class BrowserScopeChecks
         Console.WriteLine($"ORIGINAL passed={passed} failed={failed}");
         ExtendedQueries();
         Console.WriteLine($"SUMMARY passed={passed} failed={failed}");
-        return failed==0?0:1;
+        return failed==0 && !experimentFailure?0:1;
     }
 }

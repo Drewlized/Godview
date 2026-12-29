@@ -31,13 +31,13 @@ internal static class Discovery
                 .Select(e => $"{e.Cached.Name}|{e.Cached.IsOffscreen}|{e.Cached.IsEnabled}").ToArray();
     }
 
-    internal static void Compare(nint h)
+    internal static void Compare(nint h,bool reverse=false)
     {
         // Independent roots and cache configurations in each COM apartment.
-        Measure(h,"caller");
+        if(!reverse)Measure(h,"STA-first");
         Exception? failure=null;
         var worker=new Thread(()=>{
-            try { Measure(h,"dedicated"); }
+            try { Measure(h,reverse?"MTA-first":"MTA-second"); }
             catch(Exception e){failure=e;}
         }) {IsBackground=true};
         worker.SetApartmentState(ApartmentState.MTA);
@@ -45,6 +45,7 @@ internal static class Discovery
         if(!worker.Join(TimeSpan.FromMinutes(2)))
             throw new TimeoutException("MTA discovery has not retired. Do not reuse this profile.");
         if(failure!=null)throw new InvalidOperationException("MTA discovery failed",failure);
+        if(reverse)Measure(h,"STA-second");
     }
 
     static void Measure(nint h,string worker)
@@ -60,6 +61,7 @@ internal static class Discovery
         var cpu = new double[3];
         using var process = Process.GetCurrentProcess();
         process.Refresh();
+        long privateStart=process.PrivateMemorySize64;
         long initialRam=process.WorkingSet64;
         int initialHandles=process.HandleCount, initialThreads=process.Threads.Count;
         for (int i=0; i<n; i++)
@@ -75,7 +77,7 @@ internal static class Discovery
                 if (!fields.SequenceEqual(baseline)) throw new Exception("Field snapshot changed during comparison");
             }
         process.Refresh();
-        Console.WriteLine($"RESOURCES worker={worker} startRam={initialRam} endRam={process.WorkingSet64} startHandles={initialHandles} endHandles={process.HandleCount} startThreads={initialThreads} endThreads={process.Threads.Count}");
+        Console.WriteLine($"RESOURCES worker={worker} privateStart={privateStart} privateEnd={process.PrivateMemorySize64} startRam={initialRam} endRam={process.WorkingSet64} startHandles={initialHandles} endHandles={process.HandleCount} startThreads={initialThreads} endThreads={process.Threads.Count}");
         for (int k=0;k<3;k++) {
             var sorted = times[k].Order().ToArray();
             Console.WriteLine($"DISCOVERY worker={worker} apartment={Thread.CurrentThread.GetApartmentState()} cached={k!=0} reused={k==2} n={n} fields={baseline.Length} p50Ms={(sorted[n/2-1]+sorted[n/2])/2:F2} p95Ms={sorted[(int)Math.Ceiling(.95*n)-1]:F2} p99Ms={sorted[(int)Math.Ceiling(.99*n)-1]:F2} maxMs={sorted[^1]:F2} threadBytesPerRead={allocated[k]/n} processCpuMs={cpu[k]:F2} workingSetBytes={process.WorkingSet64}");
