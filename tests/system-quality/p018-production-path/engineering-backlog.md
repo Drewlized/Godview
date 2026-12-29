@@ -105,3 +105,5 @@ Each stage reports scheduler queue delay, process spawn time and execution wall 
 
 - Added a read-only Windows QPC/UTC adapter using QueryPerformanceCounter bracketed around GetSystemTimePreciseAsFileTime; the Windows CI job runs its clock self-test without desktop capture. This is a native clock adapter only, not an ETW/WinEvent/UIA collector.
 - Expanded application acceptance specifications to 20 cases, including interrupted/resumed downloads, wrong version/channel/architecture, insufficient storage, locked-file activation, failed restart health-check rollback, and side-by-side portable preview/profile/removal isolation. Updater and preview implementation remain unassigned pending coordinator transfer and reservation clearance; no competing updater was implemented.
+
+- Corrected QPC holdover uncertainty dimensionality: convert elapsed counter ticks to nanoseconds before applying the ppm drift bound, with conservative rounding. Added a deterministic regression proving a roughly one-second interval at 50 ppm adds at least 49 microseconds of uncertainty. Updated suite: 121 tests (66 independent-evidence, 12 collector-core).

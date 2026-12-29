@@ -169,8 +169,11 @@ class QpcUtcAnchor:
             raise ValueError("QPC value must be an integer")
         delta = qpc - self.qpc_midpoint
         utc = self.utc_midpoint_ns + (delta * 1_000_000_000) // self.frequency
-        drift_margin = (abs(delta) * self.drift_ppm_bound) // 1_000_000  # caller-supplied, validated holdover bound
-        return ClockEstimate(utc, self.uncertainty_ns + drift_margin)
+        # Convert QPC ticks to elapsed nanoseconds before applying ppm.
+        # Applying ppm directly to raw ticks is dimensionally incorrect.
+        elapsed_ns = (abs(delta) * 1_000_000_000 + self.frequency - 1) // self.frequency
+        drift_margin = (elapsed_ns * self.drift_ppm_bound + 999_999) // 1_000_000
+        return ClockEstimate(utc, self.uncertainty_ns + drift_margin + 1)
 
     @staticmethod
     def definitely_before(left: ClockEstimate, right: ClockEstimate) -> bool:

@@ -720,7 +720,7 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 120,
+    "total_selftest_tests": 121,
     "independent_evidence_contract_tests": 66,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
@@ -729,7 +729,7 @@
     "worker02_native": "ADDED; PENDING",
     "worker02_ownership": "ADDED; PENDING",
     "worker03_orchestration": "ADDED; PENDING",
-    "native_collector_core_tests": 11,
+    "native_collector_core_tests": 12,
     "application_defect_scenarios": 12
   },
   "policy": {
@@ -785,13 +785,13 @@
         "bounded metadata privacy guard",
         "canonical event digest",
         "monotonic source-local timestamp ordering",
-        "caller-supplied QPC holdover drift bound",
         "bounded metadata field count and key alphabet",
         "bounded source-loss ledger and source event count",
         "bounded canonical event count and byte size",
         "synthetic collector restart generation and receipt digest chain",
         "thread-safe bounded event queue with explicit overflow loss accounting",
-        "read-only Windows QPC/precise-UTC anchor adapter with bracket uncertainty"
+        "read-only Windows QPC/precise-UTC anchor adapter with bracket uncertainty",
+        "QPC-to-UTC conversion with elapsed-time-scaled drift uncertainty"
       ],
       "native_api_adapters": "NOT_IMPLEMENTED",
       "limitations": [
@@ -817,7 +817,8 @@
       "effect occurrence and observer identities validated even when event_role is malformed",
       "external-effect observation with missing external_effect_id fails before digesting",
       "bounded event queue overflow increments explicit loss and prevents complete source coverage",
-      "multilingual window/display labels remain valid metadata while opaque protocol identities remain canonical ASCII"
+      "multilingual window/display labels remain valid metadata while opaque protocol identities remain canonical ASCII",
+      "QPC clock drift uncertainty scales in nanoseconds over elapsed time, not raw counter ticks"
     ]
   },
   "runner_safety": {

@@ -46,6 +46,11 @@ class NativeCollectorCoreTests(unittest.TestCase):
   self.assertFalse(QpcUtcAnchor.definitely_before(estimate,anchor.convert(1110)))
   overlapping=anchor.convert(105)
   self.assertFalse(QpcUtcAnchor.definitely_before(anchor.convert(100),overlapping))
+ def test_qpc_drift_bound_scales_with_elapsed_time_not_raw_ticks(self):
+  from .collector_core import QpcUtcAnchor
+  anchor=QpcUtcAnchor.bracketed(100,1_000_000_000,110,1000,drift_ppm_bound=50)
+  estimate=anchor.convert(1100)
+  self.assertGreaterEqual(estimate.uncertainty_ns,anchor.uncertainty_ns+49_000)
  def test_source_loss_prevents_complete_coverage(self):
   from .collector_core import SourceCoverage
   complete=SourceCoverage("process_focus");complete.start(100);complete.record(110);complete.stop(200)
