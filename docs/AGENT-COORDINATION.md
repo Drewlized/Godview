@@ -45,3 +45,13 @@ Run the Release build and tests/Offline.ps1 plus the acceptance tests in BACKLOG
 Read START-HERE.md and docs/AGENT-COORDINATION.md in Drewlized/Godview. Register a unique session ID, inspect current claims and PRs, reserve a distinct backlog ID using the documented protocol, and work only on your own branch. Report evidence and blockers in your draft PR. If you cannot push or claim safely, follow Workers without push access; request a confirmed assignment before editing. Follow existing release, privacy and testing rules. Do not merge or deploy.
 
 This protocol requires authorized repository access and participating agents to follow it. It does not launch disconnected sessions or enforce file locks automatically.
+
+## Mandatory recovery and continuous progress
+
+- At startup and before publication, verify actual authenticated GitHub identity, repository push capability, claim ownership and branch head. Repository collaborator permission alone does not prove the current connector can write.
+- For transient failures, retry at most twice with backoff; for 401/403, inspect identity and available authorized connections, then recheck once after reconnection. Never bypass access controls, share credentials or repeatedly request invitations already granted.
+- Preserve local commits and export a checkpoint at each meaningful milestone: patch, SHA-256 checksum, baseline, session ID, claimed paths, test evidence and remaining work. Keep sensitive material out of public logs.
+- A publication or CI blocker blocks only that operation. Continue useful independent reproduction, regression tests, performance analysis, documentation or fixes within the confirmed assignment. Do not repeat completed work or invent activity when no useful work remains.
+- If publishing remains blocked, deliver the actual checkpoint package to the designated coordinator using the existing approved transfer workflow. The coordinator verifies claim, baseline, scope, checksum and current remote head before publishing on behalf of the worker. Preserve attribution; never force-push or overwrite another worker. Record the PR and return it to the worker for review.
+- Escalate once with exact sanitized error, attempted recovery, checkpoint location and one concrete required action. Keep status as implementation preserved / publication blocked until verified. Do not claim a second assignment without coordinator approval.
+- Stop safely at genuine dependency, authorization or usage limits; resume from checkpoint when available. These instructions do not provide background execution or automatic cross-chat file transfer.
