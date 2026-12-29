@@ -4,10 +4,13 @@ from pathlib import Path
 import psutil
 from .evidence_io import atomic_json
 
-REQUIRED_STAGES=("desktop_capture","perception","audio_processing","speech_recognition","model_inference","orchestration","native_execution","speech_playback")
-METRIC_KEYS=("cold_start_ms","warm_start_ms","capture_to_context_ms","speech_to_understanding_ms",
- "time_to_first_model_output_ms","end_to_end_verified_action_ms","interruption_latency_ms",
- "alloc_bytes","gc_gen0","gc_gen1","gc_gen2","queue_depth_max","dropped_observations","resource_recovery_ms","cancellation_to_quiescence_ms","instrumentation_overhead_pct")
+REQUIRED_STAGES=("application_startup","desktop_capture","perception","audio_processing","speech_recognition","context_preparation","model_inference","orchestration","native_execution","independent_verification","speech_playback","interruption_and_quiescence")
+METRIC_KEYS=("cold_start_ms","warm_start_ms","application_ready_ms","capture_to_context_ms","speech_to_understanding_ms",
+ "time_to_first_model_output_ms","end_to_end_verified_action_ms","synthesis_to_first_packet_ms","interruption_latency_ms",
+ "cancellation_to_quiescence_ms","process_cpu_pct_peak","system_cpu_pct_peak","gpu_util_peak_pct","ram_peak_bytes","vram_peak_mib",
+ "alloc_bytes","gc_gen0","gc_gen1","gc_gen2","frame_age_p95_ms","frames_dropped","audio_packets_dropped","wer","cer",
+ "targeting_correct_rate","targeting_wrong_count","verification_latency_ms","queue_depth_max","queue_wait_ms",
+ "collector_overhead_ms","resource_recovery_ms","instrumentation_overhead_pct")
 
 def percentiles(values):
     xs=sorted(float(x) for x in values if isinstance(x,(int,float)) and not isinstance(x,bool))
@@ -84,6 +87,7 @@ def _gpu_sample():
 async def _resource_sampler(stop,rows):
     root=psutil.Process();last_gpu=0.0
     while not stop.is_set():
+        sample_start=time.perf_counter_ns()
         members=[root]
         try:members += root.children(recursive=True)
         except (psutil.Error, OSError):pass
@@ -97,19 +101,25 @@ async def _resource_sampler(stop,rows):
         now=time.perf_counter();gpu=None
         if now-last_gpu>=1.0:gpu=_gpu_sample();last_gpu=now
         rows.append({"at":now,"processes":live,
-          "cpu_pct":sum(x["cpu_pct"] for x in live),"rss_bytes":sum(x["rss_bytes"] for x in live),
-          "threads":sum(x["threads"] for x in live),"handles":sum(x["handles"] or 0 for x in live),"gpu":gpu})
+          "cpu_pct":sum(x["cpu_pct"] for x in live),"system_cpu_pct":psutil.cpu_percent(None),
+          "ram_available_bytes":psutil.virtual_memory().available,
+          "rss_bytes":sum(x["rss_bytes"] for x in live),
+          "threads":sum(x["threads"] for x in live),"handles":sum(x["handles"] or 0 for x in live),"gpu":gpu,
+          "sample_overhead_ms":(time.perf_counter_ns()-sample_start)/1e6})
         try:await asyncio.wait_for(stop.wait(),timeout=.1)
         except asyncio.TimeoutError:pass
 
 async def run_trial(config,condition,trial,seed):
     context={"condition":condition,"trial":trial,"seed":seed,"workload_id":config["workload_id"],"execution_mode":config.get("execution_mode","concurrent_contention")}
     mode=config.get("execution_mode","concurrent_contention")
-    if mode not in ("concurrent_contention","sequential_pipeline"):
-        raise ValueError("execution_mode must be concurrent_contention or sequential_pipeline")
+    allowed=("concurrent_contention","sequential_pipeline","bounded_concurrent","adaptive_scheduling")
+    if mode not in allowed:
+        raise ValueError("execution_mode must be concurrent_contention, sequential_pipeline, bounded_concurrent or adaptive_scheduling")
     samples=[];stop=asyncio.Event();sampler=asyncio.create_task(_resource_sampler(stop,samples))
     started=time.perf_counter()
     results=[]
+    adaptive_history=[]
+    queue_depth_peak=0
     try:
         if mode=="sequential_pipeline":
             for stage in config["stages"]:
@@ -120,15 +130,79 @@ async def run_trial(config,condition,trial,seed):
                     raise RuntimeError(f"{stage['name']} did not publish a bounded upstream artifact_ref.")
                 results.append(stage_result)
                 context["upstream_artifact_ref"]=artifact_ref
-        else:
+        elif mode in ("concurrent_contention","bounded_concurrent"):
+            limit=len(config["stages"]) if mode=="concurrent_contention" else int(config.get("max_concurrency",4))
+            if limit<1 or limit>len(config["stages"]):raise ValueError("max_concurrency must be between one and the stage count.")
+            semaphore=asyncio.Semaphore(limit)
+            async def bounded(stage,scheduled):
+                async with semaphore:
+                    return await _run_stage(stage,context,scheduled)
             scheduled=time.perf_counter()
-            tasks=[asyncio.create_task(_run_stage(stage,context,scheduled)) for stage in config["stages"]]
+            tasks=[asyncio.create_task(bounded(stage,scheduled)) for stage in config["stages"]]
             try:
                 results=await asyncio.gather(*tasks)
             except BaseException:
                 for task in tasks:task.cancel()
                 await asyncio.gather(*tasks,return_exceptions=True)
                 raise
+        else:
+            stages=config["stages"]
+            by_name={stage["name"]:stage for stage in stages}
+            if len(by_name)!=len(stages):raise ValueError("Adaptive stage names must be unique.")
+            for stage in stages:
+                deps=stage.get("depends_on",[])
+                if not isinstance(deps,list) or any(dep not in by_name or dep==stage["name"] for dep in deps):
+                    raise ValueError(f"Invalid dependencies for {stage['name']}.")
+            max_limit=int(config.get("max_concurrency",4))
+            if max_limit<1 or max_limit>len(stages):raise ValueError("Adaptive max_concurrency must be between one and stage count.")
+            limit=max(1,min(max_limit,int(config.get("initial_concurrency",1))))
+            high_cpu=float(config.get("adaptive_cpu_high_pct",85))
+            low_cpu=float(config.get("adaptive_cpu_low_pct",65))
+            high_mem=float(config.get("adaptive_memory_high_pct",90))
+            low_mem=float(config.get("adaptive_memory_low_pct",80))
+            interval=float(config.get("adaptive_interval_seconds",0.25))
+            if interval<=0 or not (0<=low_cpu<=high_cpu<=100) or not (0<=low_mem<=high_mem<=100):
+                raise ValueError("Invalid adaptive controller thresholds.")
+            controller_stop=asyncio.Event()
+            async def controller():
+                nonlocal limit
+                while not controller_stop.is_set():
+                    cpu=psutil.cpu_percent(interval=None)
+                    memory=psutil.virtual_memory().percent
+                    if cpu>=high_cpu or memory>=high_mem:limit=max(1,limit-1)
+                    elif cpu<=low_cpu and memory<=low_mem:limit=min(max_limit,limit+1)
+                    adaptive_history.append({"at":time.perf_counter(),"limit":limit,"cpu_pct":cpu,"memory_pct":memory})
+                    try:await asyncio.wait_for(controller_stop.wait(),timeout=interval)
+                    except asyncio.TimeoutError:pass
+            controller_task=asyncio.create_task(controller())
+            pending=dict(by_name);completed={};running={}
+            try:
+                while pending or running:
+                    ready=[stage for name,stage in pending.items() if all(dep in completed for dep in stage.get("depends_on",[]))]
+                    while ready and len(running)<limit:
+                        stage=ready.pop(0);name=stage["name"];scheduled=time.perf_counter()
+                        local_context=dict(context)
+                        dependencies=stage.get("depends_on",[])
+                        if dependencies:
+                            refs={dep:completed[dep]["metrics"].get("artifact_ref") for dep in dependencies}
+                            if any(not isinstance(value,str) or not value for value in refs.values()):
+                                raise RuntimeError(f"{name} dependency did not publish an artifact_ref.")
+                            local_context["upstream_artifact_ref"]=json.dumps(refs,sort_keys=True)
+                        task=asyncio.create_task(_run_stage(stage,local_context,scheduled))
+                        running[task]=name;pending.pop(name);queue_depth_peak=max(queue_depth_peak,len(pending)+len(running))
+                    if not running and pending:
+                        raise RuntimeError("Adaptive stage graph contains a dependency cycle or missing dependency.")
+                    if running:
+                        done,_=await asyncio.wait(running,return_when=asyncio.FIRST_COMPLETED)
+                        for task in done:
+                            name=running.pop(task);completed[name]=task.result()
+                results=[completed[stage["name"]] for stage in stages]
+            except BaseException:
+                for task in running:task.cancel()
+                await asyncio.gather(*running,return_exceptions=True)
+                raise
+            finally:
+                controller_stop.set();await controller_task
     finally:
         stop.set();await sampler
     elapsed=(time.perf_counter()-started)*1000
@@ -140,20 +214,23 @@ async def run_trial(config,condition,trial,seed):
         active+=delta;concurrency_peak=max(concurrency_peak,active)
     gpu_rows=[g for row in samples for g in (row.get("gpu") or [])]
     resource={"cpu_pct_peak":max((r["cpu_pct"] for r in samples),default=0),
-      "rss_peak_bytes":peak("rss_bytes"),"threads_peak":peak("threads"),"handles_peak":peak("handles"),
+      "system_cpu_pct_peak":max((r["system_cpu_pct"] for r in samples),default=0),
+      "rss_peak_bytes":peak("rss_bytes"),"system_ram_available_min_bytes":min((r["ram_available_bytes"] for r in samples),default=None),
+      "threads_peak":peak("threads"),"handles_peak":peak("handles"),
       "gpu_util_peak_pct":max((g["utilization_pct"] for g in gpu_rows),default=None),
       "vram_peak_mib":max((g["vram_used_mib"] for g in gpu_rows),default=None),
-      "concurrency_peak":concurrency_peak,"sample_count":len(samples)}
+      "concurrency_peak":concurrency_peak,"queue_depth_peak":queue_depth_peak,"sample_count":len(samples),
+      "adaptive_limit_history":adaptive_history}
     metrics={}
-    for result in results:
-        metrics[result["stage"]]=result["metrics"]
+    for result in results:metrics[result["stage"]]=result["metrics"]
     flattened={}
     for result in results:
         for k,v in result["metrics"].items():
             if isinstance(v,(int,float)) and not isinstance(v,bool):flattened.setdefault(k,[]).append(v)
     for k,vals in flattened.items():metrics.setdefault("aggregates",{})[k]=sum(vals)
     return {"condition":condition,"trial":trial,"seed":seed,"elapsed_ms":round(elapsed,3),
-      "stage_results":results,"stage_metrics":metrics,"resource":resource,"concurrency_peak":concurrency_peak}
+      "stage_results":results,"stage_metrics":metrics,"resource":resource,"concurrency_peak":concurrency_peak,
+      "queue_depth_peak":queue_depth_peak,"adaptive_limit_history":adaptive_history}
 
 def _summarize(rows):
     metrics={}
@@ -200,7 +277,7 @@ async def run_benchmark(config,out,smoke=False):
             if cand and base["p50"] not in (None,0) and cand["p50"] is not None:
                 comparison[metric]={"baseline":base,"candidate":cand,"improvement_pct":{
                   q:round((base[q]-cand[q])/base[q]*100,2) if base[q] not in (None,0) and cand[q] is not None else None
-                  for q in ("p50","p95","p99")}}
+                  for q in ("p50","p95","p99","max")}}
     observed_metrics=sorted({k for rows in results.values() for row in rows for stage in row["stage_results"] for k,v in stage["metrics"].items() if isinstance(v,(int,float)) and not isinstance(v,bool)})
     output={"schema_version":1,"classification":"COMPONENT_HARNESS_ONLY" if smoke else "ADAPTER_MEASUREMENT",
       "production_measurement":False,"execution_mode":config.get("execution_mode","concurrent_contention"),
