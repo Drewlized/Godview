@@ -123,10 +123,18 @@ jobs:
       - name: Interactive desktop, Chrome, runtime and model preflight
         shell: pwsh
         run: pwsh -NoProfile -File tests/system-quality/p018-production-path/preflight.ps1 -App artifacts/p018-program/DrewOrbit.exe -Output artifacts/p018-evidence/preflight.json
+      - name: Start optional ETW/WPR capture
+        if: env.GODVIEW_P018_ETW == '1'
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/system-quality/p018-production-path/wpr-control.ps1 -Action Start -Output artifacts/p018-evidence/p018.etl
       - name: Actual Godview UIA-to-browser production path
         working-directory: tests/system-quality/p018-production-path
         shell: pwsh
         run: python -m p018.runner --app ../../../artifacts/p018-program/DrewOrbit.exe --out ../../../artifacts/p018-evidence --all
+      - name: Stop optional ETW/WPR capture
+        if: always() && env.GODVIEW_P018_ETW == '1'
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/system-quality/p018-production-path/wpr-control.ps1 -Action Stop -Output artifacts/p018-evidence/p018.etl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

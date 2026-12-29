@@ -1,9 +1,10 @@
 from __future__ import annotations
-import tempfile,unittest,itertools
+import tempfile,unittest,itertools,psutil
 from pathlib import Path
 from .recorder import FirstActionRecorder
 from .verifier import classify
 from .runner import percentiles
+from .resources import ResourceSampler
 class P018Tests(unittest.TestCase):
     def test_wrong_first_action_not_erased_by_later_success(self):
         s={"id":"x","expected_action":"navigate","expected_path":"/result/kayak"}
@@ -40,5 +41,10 @@ class P018Tests(unittest.TestCase):
                 r=classify(s,e,s["start_url"])
                 self.assertEqual(r["correct_abstention"],not bool(ids))
                 self.assertEqual(r["passed"],not bool(ids))
+    def test_resource_sampler_emits_process_identity_and_memory(self):
+        sampler=ResourceSampler(process_names=(psutil.Process().name(),))
+        sampler.sample()
+        self.assertTrue(sampler.rows)
+        self.assertIn("rss_bytes",sampler.rows[0]);self.assertIn("handle_count",sampler.rows[0])
     def test_empty_percentiles(self):self.assertEqual(percentiles([])["n"],0)
 if __name__=="__main__":unittest.main(verbosity=2)
