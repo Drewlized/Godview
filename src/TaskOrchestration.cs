@@ -251,10 +251,30 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (Status != OrchestrationTaskStatus.Paused) return false;
+            if (Status != OrchestrationTaskStatus.Paused ||
+                currentPlan.Any(id => statuses[id] == OrchestrationActionStatus.Blocked)) return false;
             Status = OrchestrationTaskStatus.Active;
             AddEvent("resumed", TaskId);
             RefreshReady();
+            return true;
+        }
+    }
+
+
+    internal bool YieldToUser(string reason = "User took control.")
+    {
+        lock (gate)
+        {
+            if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused)) return false;
+            foreach (var pair in running.ToArray())
+            {
+                pair.Value.Cancel();
+                pair.Value.Dispose();
+                running.Remove(pair.Key);
+                statuses[pair.Key] = OrchestrationActionStatus.Blocked;
+            }
+            Status = OrchestrationTaskStatus.Paused;
+            AddEvent("user-takeover", reason);
             return true;
         }
     }
