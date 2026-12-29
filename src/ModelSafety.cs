@@ -212,6 +212,19 @@ internal static class ModelSafety
 internal sealed class VerifiedModelFiles(FileStream[] handles):IDisposable
 {
     FileStream[]? owned=handles;
+    FileStream[] Files=>Volatile.Read(ref owned)??throw new ObjectDisposedException(nameof(VerifiedModelFiles));
+    internal string ModelPath=>Files[0].Name;
+    internal string ProjectorPath=>Files[^1].Name;
+    internal long TotalBytes=>Files.Sum(file=>file.Length);
+    // llama.cpp discovers split siblings next to the first shard.
+    internal bool ShardsTogether{
+        get{
+            var files=Files;
+            var directory=Path.GetDirectoryName(files[0].Name);
+            return files.Skip(1).Take(files.Length-2).All(file=>
+                string.Equals(directory,Path.GetDirectoryName(file.Name),StringComparison.Ordinal));
+        }
+    }
     internal VerifiedModelFiles Transfer()=>new(Interlocked.Exchange(ref owned,null)??throw new ObjectDisposedException(nameof(VerifiedModelFiles)));
     public void Dispose(){var release=Interlocked.Exchange(ref owned,null);if(release is null)return;foreach(var handle in release)handle.Dispose();}
 }

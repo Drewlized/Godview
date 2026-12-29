@@ -258,6 +258,8 @@ internal sealed class Brain : IDisposable
             if(request!=generation)throw new OperationCanceledException(ct);
             Volatile.Write(ref integrity,-1);
         }
+        if(q4 && !modelPin.ShardsTogether)
+            throw new InvalidDataException("Split model shards must be installed in the same directory.");
         using var probe = new TcpListener(IPAddress.Loopback, 0);
         probe.Start();
         int port = ((IPEndPoint)probe.LocalEndpoint).Port;
@@ -267,6 +269,8 @@ internal sealed class Brain : IDisposable
         // Disable long reasoning traces for short spoken turns and JSON routing.
         string device="none";
         int availableMiB=0;
+        int? reported=null,budget=null;
+        string adapter="";
         var hardwareDiscovery=Stopwatch.StartNew();
         if(!gaming && model!=ModelSafety.Qwen4Cpu)try{
             ct.ThrowIfCancellationRequested();
@@ -277,17 +281,27 @@ internal sealed class Brain : IDisposable
                 if(options.Count>0){
                     device=options[0].Groups[1].Value;
                     var mb=System.Text.RegularExpressions.Regex.Match(options[0].Value,@"(\d+) MiB free");
-                    if(mb.Success && options[0].Value.Contains("NVIDIA"))int.TryParse(mb.Groups[1].Value,out availableMiB);
+                    if(mb.Success && int.TryParse(mb.Groups[1].Value,out var free))reported=free;
+                    adapter=System.Text.RegularExpressions.Regex.Replace(options[0].Groups[2].Value,@"\s*\(\d+ MiB.*$","").Trim();
+                    budget=AdapterBudget.HeadroomMiB(adapter);
+                    if(adapter.Contains("NVIDIA",StringComparison.OrdinalIgnoreCase))
+                        availableMiB=AdapterBudget.Limit(reported,budget)??0;
                 }
             }
         }catch(Exception) when(!ct.IsCancellationRequested){}
         ct.ThrowIfCancellationRequested();
         trace.HardwareDiscoveryMs=hardwareDiscovery.Elapsed.TotalMilliseconds;
-        lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=device=="none"?"CPU":device;}
+        lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=device=="none"?"CPU":$"{device} {adapter}"+
+            (reported.HasValue?$" · Vulkan free {reported} MiB":"")+
+            (budget.HasValue?$" · DXGI headroom {budget} MiB":"")+" at startup";}
+        // Weight size excludes KV cache, projector scratch and desktop allocations.
+        var headroom=AdapterBudget.Limit(reported,budget);
+        var weightMiB=(modelPin.TotalBytes+1048575)>>20;
+        bool tight=headroom.HasValue && headroom.Value<weightMiB+3072;
         string placement=q4?Qwen4Placement(device,availableMiB):
-            device=="none"?"-ngl 0 --no-mmproj-offload":model=="27B" ? "-ngl auto --fit on --fit-target 1600 --reasoning off -ub 256 -ctk q8_0 -ctv q8_0 -fa on" : "-ngl 99 -ub 128";
-        string modelFile=ModelStore.EngineFile(assets[0]);
-        string visionFile=ModelStore.EngineFile(assets[^1]);
+            device=="none"?"-ngl 0 --no-mmproj-offload":model=="27B" ? "-ngl auto --fit on --fit-target 4096 --no-mmproj-offload --reasoning off -ub 128 -ctk q8_0 -ctv q8_0 -fa on" : tight?"-ngl auto --fit on --fit-target 2048 -ub 128":"-ngl 99 -ub 128";
+        string modelFile=modelPin.ModelPath;
+        string visionFile=modelPin.ProjectorPath;
         var info = new ProcessStartInfo(Path.Combine(runtime,"llama-server.exe"),
             $"--host 127.0.0.1 --port {port} -m \"{modelFile}\" --mmproj \"{visionFile}\" -c 12288 -np 2 -kvu --kv-unified-per-slot 11264 --no-cache-idle-slots --offline --no-slots -t {(gaming?4:6)} {placement} -dev {device} --no-webui --log-disable --sleep-idle-seconds 180 --cache-ram 0")
         {
@@ -306,7 +320,7 @@ internal sealed class Brain : IDisposable
             try{worker.PriorityClass=ProcessPriorityClass.BelowNormal;}catch(System.ComponentModel.Win32Exception){}
             http = client = new HttpClient(new HttpClientHandler { UseProxy=false,AllowAutoRedirect=false })
             {
-                BaseAddress=new Uri($"http://127.0.0.1:{port}/"), Timeout=TimeSpan.FromSeconds(90)
+                BaseAddress=new Uri($"http://127.0.0.1:{port}/"), Timeout=TimeSpan.FromSeconds(model=="27B"?180:90)
             };
         }}catch{trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;throw;}
         http.DefaultRequestHeaders.Authorization = new("Bearer",key);
@@ -498,7 +512,7 @@ internal sealed class Brain : IDisposable
             var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter);
             Volatile.Write(ref latestInference,sample);
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
-        },requestContext:()=>RequestContext(requestGeneration,measured));
+        },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):null,requestContext:()=>RequestContext(requestGeneration,measured));
         progress.Dispose();
         if(!CurrentRequest())throw new OperationCanceledException("The local model changed while this response was running.");
         token.ThrowIfCancellationRequested();

@@ -49,6 +49,20 @@ try{
         File.WriteAllBytes(siblingPath,"GGUF-sibling"u8.ToArray());
         var names=new[]{Path.GetFileName(fixturePath),Path.GetFileName(siblingPath)};
         var hashes=new Dictionary<string,string>{{names[0],expectedHash},{names[1],new string('0',64)}};
+        var validHashes=new Dictionary<string,string>(hashes){
+            [names[1]]=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(siblingPath)))
+        };
+        bool switched=false;
+        string Resolve(string name)=>(name==names[0])^switched?fixturePath:siblingPath;
+        using(var files=await ModelSafety.VerifyFilesAndPin(names,Resolve,validHashes,ct)){
+            switched=true;
+            Check(files!=null && files.ModelPath==fixturePath && files.ProjectorPath==siblingPath &&
+                files.TotalBytes==new FileInfo(fixturePath).Length+new FileInfo(siblingPath).Length,
+                "launch paths and sizes remain pinned when storage priority changes");
+            using var lease=files!.Transfer();
+            Check(lease.ModelPath==fixturePath && lease.ProjectorPath==siblingPath,
+                "ownership transfer preserves the verified file order");
+        }
         using var partial=await ModelSafety.VerifyFilesAndPin(names,Path.GetDirectoryName(fixturePath)!,hashes,ct);
         bool verifiedSiblingReleased=false;try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);verifiedSiblingReleased=true;}catch(IOException){}
         Check(partial is null&&verifiedSiblingReleased,"multi-asset pin failure releases already verified sibling handles");
