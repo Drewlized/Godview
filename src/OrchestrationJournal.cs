@@ -191,14 +191,15 @@ internal sealed class OrchestrationJournal : IDisposable
         foreach (var prior in latest.Values.OrderBy(x => x.IntentSequence)
             .ThenBy(x => x.IdempotencyKey, StringComparer.Ordinal))
         {
-            var intent = CreateEntry(++nextSequence, prior.IntentSequence, prior.TaskId,
+            long compactIntentSequence = nextSequence + 1;
+            var intent = CreateEntry(++nextSequence, compactIntentSequence, prior.TaskId,
                 prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, "intent", "",
                 prior.UtcMilliseconds, previousHash);
             compacted.Add(intent);
             previousHash = intent.RecordHash;
             if (prior.Phase != "intent")
             {
-                var terminal = CreateEntry(++nextSequence, prior.IntentSequence, prior.TaskId,
+                var terminal = CreateEntry(++nextSequence, compactIntentSequence, prior.TaskId,
                     prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, prior.Phase,
                     prior.EvidenceSha256, prior.UtcMilliseconds, previousHash);
                 compacted.Add(terminal);
@@ -302,7 +303,7 @@ internal sealed class OrchestrationJournal : IDisposable
     {
         if (entry.SchemaVersion != CurrentSchemaVersion ||
             entry.Sequence != sequence + 1 || entry.IntentSequence < 1 ||
-            entry.IntentSequence > entry.Sequence || string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
+            string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) || entry.ActionId.Length > 128 ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.IdempotencyKey.Length > 256 || entry.UtcMilliseconds < 1 ||
             entry.Phase is not ("intent" or "verified" or "not-executed") ||
