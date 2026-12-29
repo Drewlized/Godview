@@ -647,7 +647,7 @@ internal sealed class ConversationOrchestrator
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
     internal bool RestoreSnapshot(OrchestrationTaskSnapshot snapshot,
-        IReadOnlyDictionary<string, string> freshEvidence)
+        IReadOnlyDictionary<string, OrchestrationEvidenceClaim> freshEvidence)
     {
         lock (gate)
         {
@@ -688,19 +688,20 @@ internal sealed class ConversationOrchestrator
                     OrchestrationActionStatus.Running or OrchestrationActionStatus.Blocked or OrchestrationActionStatus.Succeeded;
                 if (checkpoint != null && mayRecover)
                 {
-                    if (!freshEvidence.TryGetValue(saved.Id, out string? evidence) ||
-                        string.IsNullOrWhiteSpace(evidence) || evidence.Length > 4096)
+                    bool freshVerified = freshEvidence.TryGetValue(saved.Id, out var evidenceClaim) &&
+                        evidenceClaim != null && checkpoint.SpecSha256 == saved.SpecSha256 &&
+                        evidenceClaim.TaskId == TaskId && evidenceClaim.ActionId == saved.Id &&
+                        evidenceClaim.IdempotencyKey == saved.IdempotencyKey &&
+                        evidenceClaim.SpecSha256 == saved.SpecSha256 &&
+                        journal != null && journal.VerifyFreshReadback(evidenceClaim);
+                    if (!freshVerified)
                     {
                         if (parsed == OrchestrationActionStatus.Succeeded) return false;
                         verifiedNeedsReadback.Add(saved.Id);
                     }
                     else
                     {
-                        if (checkpoint.SpecSha256 != saved.SpecSha256 ||
-                            !CryptographicOperations.FixedTimeEquals(
-                            SHA256.HashData(Encoding.UTF8.GetBytes(evidence)),
-                            Convert.FromHexString(checkpoint.EvidenceSha256)) ||
-                            parsed == OrchestrationActionStatus.Succeeded &&
+                        if (parsed == OrchestrationActionStatus.Succeeded &&
                             checkpoint.EvidenceSha256 != saved.EvidenceSha256)
                             return false;
                         checkpoints.Add(saved.Id, checkpoint);
