@@ -154,6 +154,11 @@ class Voice
         Apply(v,restored);
         ids=["A"];
         await Listen();
+        Check(LevelCheckResult([], -1).Warning,"level check detects missing packets");
+        Check(LevelCheckResult([0f,.001f], 10).Warning,"level check detects quiet input");
+        Check(LevelCheckResult([.999f], 10).Warning,"level check detects clipping");
+        Check(!LevelCheckResult([.1f,.3f], 10).Warning,"normal level check succeeds");
+        Check(LevelCheckResult([.1f], 10).Message.Contains("Gain unchanged"),"level check promises unchanged gain");
         const string script="pause stop cancel mute";
         Check(WordEdits(script,"Pause. STOP, cancel! mute.")==0,"case and punctuation");
         Check(WordEdits(script,"close stop cancel mute")==1,"pause substitution counted");
