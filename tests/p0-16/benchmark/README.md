@@ -4,6 +4,8 @@ This isolated tool verifies existing local model assets with the production `Mod
 
 For read-only device, driver, and telemetry discovery, run `tests/p0-16/benchmark/HardwareInventory.ps1`. It does not install drivers, compile models, or start inference. It reports Windows-visible NPU/GPU devices, present Intel AI Boost driver, whether a Python OpenVINO runtime is importable (and its device list if so), available GPU/NPU performance-counter sets, and an optional system-wide `nvidia-smi` snapshot. Device presence does not establish that a framework can execute a model on that device.
 
+`--self-test` also exercises the isolated `ResourceBudgetScheduler` policy: bounded concurrent enqueue, replacement by latest key, interactive admission and overload rejection, age-based fairness, stale-generation/expired/canceled retirement, and device choices based on validated model support, queue/memory headroom and thermal/contended flags. Its `DeviceOffer.ModelValidated` must represent prior real model compilation and execution on that exact backend; queue policy alone cannot claim acceleration. The prototype only returns a plan, never starts or cancels hardware work, and is not wired into production.
+
 ## Offline check
 
 ```powershell

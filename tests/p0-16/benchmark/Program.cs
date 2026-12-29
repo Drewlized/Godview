@@ -8,7 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-if(args.Contains("--self-test")){SelfTest();return;}
+if(args.Contains("--self-test")){SelfTest();int schedulerChecks=ResourceBudgetScheduler.SelfTest();Console.WriteLine($"PASS {schedulerChecks} deterministic resource-scheduler checks; no devices or models were used.");return;}
 string Required(string key){int i=Array.IndexOf(args,key);if(i<0||i+1>=args.Length)throw new ArgumentException($"Missing {key}.");return args[i+1];}
 bool Flag(string key)=>args.Contains(key,StringComparer.OrdinalIgnoreCase);
 string model=Required("--model");
