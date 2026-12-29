@@ -232,9 +232,12 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         if role is not None and (not isinstance(role, str) or role not in recognized_roles):
             failures.append("INVALID_EVENT_ROLE")
         if isinstance(role, str) and role in {"logical_action", "dispatch_attempt", "cancellation"}:
-            identifier = event.get("action_id") if role != "dispatch_attempt" else event.get("dispatch_id")
-            if not isinstance(identifier, str) or not identifier:
+            if not isinstance(event.get("action_id"), str) or not event.get("action_id"):
                 failures.append("MISSING_ACTION_OR_DISPATCH_ID")
+            if role == "dispatch_attempt" and (not isinstance(event.get("dispatch_id"), str) or not event.get("dispatch_id")):
+                failures.append("MISSING_ACTION_OR_DISPATCH_ID")
+        if role == "physical_input" and (not isinstance(event.get("action_id"), str) or not event.get("action_id")):
+            failures.append("PHYSICAL_INPUT_MISSING_ACTION_ATTRIBUTION")
     for dispatch in dispatches:
         action_id = dispatch.get("action_id")
         if any(c.get("action_id") == action_id and _event_seq_key(c) < _event_seq_key(dispatch) for c in cancellations):
@@ -251,9 +254,12 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("MISSING_REQUIRED_EFFECT_ATTRIBUTION")
             continue
         fingerprint = (observation.get("effect_type"), observation.get("effect_key"),
-                       observation.get("task_generation"))
+                       observation.get("task_generation"), observation.get("action_id"))
         if not isinstance(fingerprint[0], str) or not fingerprint[0] or not isinstance(fingerprint[1], str) or not fingerprint[1]:
             failures.append("INCOMPLETE_EFFECT_IDENTITY")
+            continue
+        if not isinstance(fingerprint[3], str) or not fingerprint[3]:
+            failures.append("MISSING_EFFECT_ACTION_ATTRIBUTION")
             continue
         prior = effects_by_id.get(effect_id)
         if prior is not None and prior != fingerprint:
@@ -301,6 +307,13 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("TRANSITION_CONTRACT_MISMATCH")
         if len(logical_actions) != 1 or len(dispatches) != 1 or effect_count != 1:
             failures.append("TRANSITION_NOT_EXACTLY_ONCE")
+        logical_ids = {e.get("action_id") for e in logical_actions if isinstance(e.get("action_id"), str)}
+        if any(e.get("action_id") not in logical_ids for e in dispatches):
+            failures.append("DISPATCH_ACTION_LINK_MISMATCH")
+        if any(e.get("action_id") not in logical_ids for e in physical_inputs):
+            failures.append("PHYSICAL_INPUT_ACTION_LINK_MISMATCH")
+        if any(e.get("action_id") not in logical_ids for e in effect_observations):
+            failures.append("EXTERNAL_EFFECT_ACTION_LINK_MISMATCH")
 
     initial, final = evidence.get("initial_state"), evidence.get("final_state")
     expected_final = scenario.get("expected_final_state")
