@@ -1020,7 +1020,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
     {
         lock (admissionStateGate)
         {
-            stopping = true;
+            Volatile.Write(ref stopping, true);
             channel.Writer.TryComplete();
         }
     }
