@@ -1,3 +1,7 @@
+# Current engineering authority
+
+Owner-directed transition: Astra is the sole lead engineer for GODVIEW, with application-wide engineering ownership. Previous AI-specific file reservations, claims, worker partitions and Luna-only integration requirements are superseded. Brain.cs and AdapterBudget.cs (if present, otherwise create only if justified), related production files and focused tests are approved for Astra's candidate work. Before editing, stop concurrent writers and reconcile existing candidate diffs, preserving all useful work and history. Astra may integrate reviewed candidates itself; retain normal build, regression, security, privacy, rollback and release safeguards. No force-push, blind overwrite, deployment or external audio configuration changes. Use current source and actual evidence; implement functionality, not merely tests. Historical comments remain evidence, not active ownership rules.
+
 # Start a Godview team task
 
 **Parallel sessions:** Read [the multi-agent coordination protocol](docs/AGENT-COORDINATION.md) and reserve a unique backlog ID before editing. This applies to every desktop and browser session, even when accounts are shared. **No push access?** Follow the coordinator-managed read-only workflow in that document; request an assignment and deliver a patch or review report instead of pushing.

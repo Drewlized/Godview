@@ -25,6 +25,6 @@ Open **Settings → Models** and choose **Install Windows AI runtime**, then **I
 
 Use a separate Windows test account or disposable VM for interactive checks. The standard app uses the same single-instance ID and per-user settings as other Godview builds. See `src/strong-models.txt` and `src/speech-models.txt` for pinned model sources; check external licenses before redistribution.
 
-## Working together
+## Engineering workflow
 
-Each teammate clones the same public repository and opens their own clone in the desktop app. Give each independent agent a branch and a separate working directory. Use a pull request for every change. See [Team workflow](docs/TEAM.md) and [Current work](docs/STATUS.md).
+Astra is the single lead engineer. See [AGENTS.md](AGENTS.md) and [engineering workflow](docs/AGENT-COORDINATION.md).
