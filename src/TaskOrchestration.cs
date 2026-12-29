@@ -480,7 +480,8 @@ internal sealed class ConversationOrchestrator
         if (string.IsNullOrWhiteSpace(instruction) || instruction.Length > MaxInstructionLength) return false;
         lock (gate)
         {
-            if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed ||
+            if (!HasDurablePlanVersion() ||
+                Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed ||
                 journal?.TaskTerminalCheckpoint(TaskId) != null)
                 return false;
             if (PlanVersion == long.MaxValue) return false;
@@ -620,7 +621,8 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             var durableTerminal = journal?.TaskTerminalCheckpoint(TaskId);
-            if (journal == null || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+            if (journal == null || !HasDurablePlanVersion() ||
+                Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 durableTerminal != null && (durableTerminal.Phase != "task-completed" ||
                     durableTerminal.PlanVersion != expectedVersion ||
                     currentPlan.Any(id => id != actionId && statuses[id] != OrchestrationActionStatus.Succeeded)) ||
