@@ -156,7 +156,7 @@ if(args.Length==1 && args[0]=="--self-test"){
     Check(!packetClock.Valid);
     packetClock.Begin(2);
     Check(!packetClock.Accept(new(1,0,0,1,PacketFlags.None),48000) && packetClock.Valid);
-    Check(!packetClock.Accept(new(2,0,0,1,PacketFlags.TimestampError),48000));
+    Check(packetClock.Accept(new(2,0,0,1,PacketFlags.TimestampError),48000) && packetClock.Valid && !packetClock.TimestampValid);
     packetClock.Begin(3);
     Check(!packetClock.Accept(new(3,0,0,1,PacketFlags.Discontinuity),48000));
     packetClock.Begin(4);
@@ -168,9 +168,18 @@ if(args.Length==1 && args[0]=="--self-test"){
     Check(!packetClock.Accept(new(5,480,100100,441,PacketFlags.None),44100) && !packetClock.Valid);
     packetClock.Begin(6);
     Check(packetClock.Accept(new(6,0,100,441,PacketFlags.None),44100));
-    Check(!packetClock.Accept(new(6,441,100,441,PacketFlags.None),44100));
+    Check(packetClock.Accept(new(6,441,100,441,PacketFlags.None),44100) && packetClock.Valid && !packetClock.TimestampValid);
     packetClock.Begin(7);
     Check(!packetClock.Accept(new(7,0,100,1,(PacketFlags)8),48000));
+    packetClock.Begin(8);
+    for(int i=0;i<30;i++)Check(packetClock.Accept(new(8,i*48000L,100+i*10001000L,48000,PacketFlags.None),48000));
+    Check(packetClock.DriftPpm is double bounded && bounded < -99 && bounded > -101);
+    Check(packetClock.Accept(new(8,30*48000L,900000000,48000,PacketFlags.None),48000));
+    Check(packetClock.DriftPpm==null && packetClock.Valid);
+    Check(packetClock.Accept(new(8,31*48000L,910000000,48000,PacketFlags.TimestampError),48000) && !packetClock.TimestampValid);
+    Check(packetClock.Accept(new(8,32*48000L,920000000,48000,PacketFlags.None),48000));
+    Check(packetClock.Accept(new(8,33*48000L,930000000,48000,PacketFlags.None),48000));
+    Check(packetClock.DriftPpm is double recovered && Math.Abs(recovered)<.001);
     Console.WriteLine("Packet clock synthetic checks passed");
     Console.WriteLine("Frame ring self-test passed");
     return;
