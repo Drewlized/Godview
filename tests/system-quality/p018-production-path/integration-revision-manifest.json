@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "0f4f5492d74d9baedda1430563cfbce090361274",
+  "p018_snapshot_sha": "72fc302305ee698689ef9287e2e8d047e58289d8",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -162,11 +162,11 @@
     "latest_run_id": 52543958352,
     "latest_run_status": "IN_PROGRESS",
     "latest_exact_sha": "0f4f5492d74d9baedda1430563cfbce090361274",
-    "authored_selftest_count": 130,
+    "authored_selftest_count": 131,
     "last_executed_selftest_count": 130,
     "last_executed_sha": "0f4f5492d74d9baedda1430563cfbce090361274",
     "last_executed_run": 268,
-    "last_execution_result": "130/130 component tests passed; 12-stage harness smoke and 20-case acceptance checks passed. Chromium fixture passed. Windows QPC, ETW compilation and ETW runtime smoke steps passed; W01 compile-only harness, WPF Release publish and Paint comparison are still running. Cross-worker and production jobs skipped.",
+    "last_execution_result": "130/130 component tests passed; 12-stage harness and Chromium passed; QPC and ETW runtime smoke passed. Windows failed only in compile-only W01 harness because an unguarded display-topology check remained. Fix and one regression test committed in f48b5cea; next 131-test run pending.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -317,7 +317,7 @@
         "runtime_execution": "PENDING explicit run_cross_worker=true dispatch and W01 correction",
         "compile_only": "Run #263 failed during PowerShell parse because System.Windows.Forms.Screen type was loaded conditionally; fixed by Add-Type before function parsing in ce0703. Run #267 pending."
       },
-      "compile_only": "Run #263 parse failure fixed by loading System.Windows.Forms before function parsing; run #268 compile-only harness pending."
+      "compile_only": "Run #268 failed because an unguarded Assert-DisposableDesktop call queried display count. Fixed in f48b5cea1d6d4d417dafe612174d4f803eb0baf4; source-contract test added; next run pending."
     },
     "W02": {
       "latest_available": "2677b9636b5e939bcfa0cd8a6d01ab88ba3f54e2",
@@ -493,6 +493,11 @@
       "run": 268,
       "sha": "0f4f5492d74d9baedda1430563cfbce090361274",
       "result": "130/130 component pass; 12-stage smoke; Chromium pass; Windows QPC/ETW runtime smoke passed; W01 compile-only harness and WPF app publish pending."
+    },
+    {
+      "run": 268,
+      "sha": "0f4f5492d74d9baedda1430563cfbce090361274",
+      "result": "130/130 tests; 12-stage harness; Chromium; QPC; ETW runtime smoke passed. Windows compile-only targeting harness failed on unguarded display topology query; WPF build skipped."
     }
   ],
   "controlled_integration_candidate": {

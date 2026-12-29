@@ -809,18 +809,18 @@
         "PowerShell parses the Assert-DisposableDesktop function before the conditional Add-Type statement and cannot resolve System.Windows.Forms.Screen."
       ],
       "expected_behavior": "Compile-only mode loads required types without querying display state, Chrome, or desktop; then compiles the isolated W01 targeting acceptance harness.",
-      "observed_behavior": "Run #263 failed before compilation because System.Windows.Forms.Screen was unavailable at PowerShell parse time. No desktop interaction occurred.",
+      "observed_behavior": "Run #263 failed before compilation because System.Windows.Forms.Screen was unavailable at PowerShell parse time. No desktop interaction occurred. After the first Add-Type fix, run #268 reached the script but an unconditional Assert-DisposableDesktop call still queried hosted display count in compile-only mode. It failed before compilation; no Chrome, clicks or user-profile actions occurred.",
       "independent_evidence": [
         "Run #263 Windows job 162565198356",
         "Fix commit ce0703fe4cad7b7663bdc9f5f6c112dac053c69a loads WinForms type before function parsing"
       ],
       "severity": "P0-18 acceptance harness reliability",
       "responsible_worker": "W04",
-      "retest_status": "FIX COMMITTED; RUN #267 EXACT HEAD e2fad7cd108bf2f1469ce0f085ab359150ab17a2 IN PROGRESS.",
+      "retest_status": "SECOND COMPILE-ONLY FAILURE IN RUN #268: UNGUARDED DISPLAY TOPOLOGY QUERY. FIXED BY GUARDING THE CALL IN f48b5cea1d6d4d417dafe612174d4f803eb0baf4; ADDED A SOURCE-CONTRACT REGRESSION TEST. NEXT EXACT-HEAD RUN PENDING.",
       "remaining_dependencies": [
-        "Run #267 compile-only harness result",
-        "W01 correction of unreadable competitor ambiguity",
-        "Explicit cross-worker Chrome acceptance run"
+        "Run new 131-test suite",
+        "Compile W01 targeting harness without display query",
+        "W01 production-source correction and explicit isolated Chrome acceptance"
       ]
     }
   ]
