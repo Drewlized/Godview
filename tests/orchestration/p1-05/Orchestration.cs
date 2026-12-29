@@ -43,6 +43,14 @@ object Result(string id, long version, string key, bool success = true, string e
     New("OrchestrationActionResult", id, version, success, "done", evidence, key);
 object NewTask(string instruction, int limit = 128) => New("ConversationOrchestrator", instruction, limit);
 
+var evidenceTask = NewTask("Evidence is mandatory");
+Call(evidenceTask, "AddPlan", Plan(Spec("evidence", "Word", [], "evidence-once")));
+object?[] evidenceStart = ["evidence", 1L, null];
+Call(evidenceTask, "TryStart", evidenceStart);
+Check(!(bool)Call(evidenceTask, "Complete", Result("evidence", 1L, "evidence-once", true, "")),
+    "successful action completion without independent evidence is rejected");
+Call(evidenceTask, "Cancel", "test cleanup");
+
 var task = NewTask("Prepare the report");
 string taskId = (string)Prop(task, "TaskId")!;
 Check(taskId.Length == 32, "stable task identifier is created");
