@@ -106,6 +106,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Update discovery regression failed' }
       - name: W04 published WPF settings UI Automation acceptance
         if: ${{ !cancelled() }}
+        timeout-minutes: 5
         shell: pwsh
         run: |
           dotnet run --project tests/system-quality/p018-production-path/preferences-ui-acceptance/PreferencesUiAcceptance.csproj -c Release -- artifacts/program
