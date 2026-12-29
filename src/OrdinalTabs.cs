@@ -26,7 +26,7 @@ public static partial class Desktop{
         @"(?:do not|don t|dont|never|not|no|cancel|stop) (?:\w+ ){0,6}tabs?)\b")]
     private static partial Regex UnsafeTabRequest();
 
-    [GeneratedRegex(TabLead+@"(?:tab (?:number )?)?[-−+]\s*\d+(?:st|nd|rd|th)?(?: tab)?\b",
+    [GeneratedRegex(TabLead+@"(?:tab(?: number)?)?[^\p{L}\p{N}]*?[\p{Pd}−+＋]\s*\d+(?:st|nd|rd|th)?(?: tab)?\b",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)]
     private static partial Regex SignedTabRequest();
 
@@ -64,7 +64,27 @@ public static partial class Desktop{
         @"(?: to the (left|right))?(?: please| for me)?$")]
     private static partial Regex RelativeTabPattern();
 
+    // Only whole Spanish requests. A correction must not leave an actionable prefix.
+    const string SpanishLead=@"^(?:por favor )?(?:(?:puedes|podrías|podrias) (?:cambiar|ir|pasar) a |(?:cambia|ve|pasa) a |selecciona )?(?:la )?";
+    [GeneratedRegex(SpanishLead+@"(?:(anterior|siguiente|otra) pestaña|pestaña (anterior|siguiente|(?:a |de )?la izquierda|(?:a |de )?la derecha))(?: por favor)?$")]
+    private static partial Regex SpanishRelativeTab();
+
+    [GeneratedRegex(SpanishLead+@"(?:(?:anterior|siguiente|otra) pestaña|pestaña (?:anterior|siguiente|de la|a la)|(?:anterior|siguiente) o |no (?:cambies|vayas|selecciones))\b")]
+    private static partial Regex UnclearSpanishTab();
+
     internal static int RelativeTab(string raw){
+        if(raw.Contains("pestaña",StringComparison.OrdinalIgnoreCase)){
+            var words=Words(Actions.CommandText(raw));
+            var match=SpanishRelativeTab().Match(words);
+            if(match.Success)return (match.Groups[1].Value+match.Groups[2].Value) switch{
+                "anterior" or "la izquierda" or "a la izquierda" or "de la izquierda"=>PreviousTab,
+                "siguiente" or "la derecha" or "a la derecha" or "de la derecha"=>NextTab,
+                "otra"=>OtherTab,
+                _=>0
+            };
+            if(UnclearSpanishTab().IsMatch(words))
+                throw Error("Which tab do you mean? ¿Qué pestaña quieres seleccionar?");
+        }
         if(!raw.Contains("tab",StringComparison.OrdinalIgnoreCase))return 0;
         string q=TabWords(raw);
         if(Intent.IsDiscussion(raw))return 0;
@@ -107,8 +127,11 @@ public static partial class Desktop{
             if(t.Offscreen || t.Id.Length==0 || !ids.Add(t.Id) ||
                 !(t.Width>0 && t.Height>0 && t.Left>=left && t.Left+t.Width<=right &&
                   t.Top<=mid && mid<t.Top+t.Height && t.Top+t.Height<=limit))return false;
-            // Adjacent Chrome tabs may overlap at the edges, never at both centers.
-            if(i>0 && row[i-1].Left+row[i-1].Width/2>=t.Left+t.Width/2)return false;
+            // Adjacent Chrome tabs may overlap at the edges, never across either center.
+            if(i>0){
+                var prior=row[i-1];
+                if(prior.Left+prior.Width/2>=t.Left || t.Left+t.Width/2<prior.Left+prior.Width)return false;
+            }
         }
         return true;
     }

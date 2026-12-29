@@ -15,10 +15,20 @@ internal static partial class Chrome
         long Now() => Stopwatch.GetTimestamp();
         double Elapsed(long start, long end) => Stopwatch.GetElapsedTime(start,end).TotalMilliseconds;
         double Stage(string first, string last) => Elapsed(marks[first],marks[last]);
-        void Mark(string stage) => marks.Add(stage, Now());
+        int finds=0, reads=0;
+        long readStart=0, readTicks=0;
+        void Mark(string stage) {
+            switch(stage) {
+                case "findAll": finds++; break;
+                case "document": reads++; readStart=Now(); break;
+                case "documentEnd": readTicks+=Now()-readStart; break;
+                default: marks.Add(stage, Now()); break;
+            }
+        }
         AppDomain.CurrentDomain.SetData("P010.probe", (Action<string>)Mark);
         Console.WriteLine("fields parse_ms discovery_ms resolve_ms guard_ms bridge_pre_ms native_ms " +
-            "bridge_post_ms readiness_ms receipt_ms total_ms cpu_ms alloc_B rss_MiB private_MiB handles threads browser_main_cpu_ms browser_main_rss_MiB");
+            "bridge_post_ms readiness_ms receipt_ms total_ms cpu_ms alloc_B rss_MiB private_MiB handles threads browser_main_cpu_ms browser_main_rss_MiB " +
+            "dispatch_start_ms document_lookup_ms document_reads controls_findall_calls");
         const double MiB = 1024 * 1024;
         for (int i = 0; i <= 40; i++) {
             guard();
@@ -32,6 +42,8 @@ internal static partial class Chrome
             var cpu = process.TotalProcessorTime;
             var chromeCpu = browser.TotalProcessorTime;
             long bytes = GC.GetTotalAllocatedBytes(true);
+            finds=reads=0;
+            readTicks=0;
             Mark("start");
             int index = relative(command);
             if (index == 0) index = ordinal(command);
@@ -52,7 +64,8 @@ internal static partial class Chrome
                 Stage("returned","settle"), Stage("settle","ready"), Stage("ready","verified"),
                 Stage("start","verified"), (process.TotalProcessorTime-cpu).TotalMilliseconds, allocated,
                 process.WorkingSet64/MiB, process.PrivateMemorySize64/MiB, process.HandleCount,
-                process.Threads.Count, (browser.TotalProcessorTime-chromeCpu).TotalMilliseconds, browser.WorkingSet64/MiB
+                process.Threads.Count, (browser.TotalProcessorTime-chromeCpu).TotalMilliseconds, browser.WorkingSet64/MiB,
+                Stage("start",edge), Elapsed(0,readTicks), reads, finds
             ];
             Console.WriteLine($"sample {label} {(i==0?"cold":"warm")} " +
                 string.Join(" ",costs.Select(v => v.ToString("F5"))));

@@ -147,6 +147,9 @@ internal static partial class Chrome
             Route("next tab", "Alpha");
             Route("select the second tab", "Bravo");
 
+            Route("¿Puedes cambiar a la pestaña anterior, por favor?", "Alpha");
+            Route("Por favor, ve a la siguiente pestaña", "Bravo");
+
             // The decoy in-page tab must never be counted as a browser tab.
             Require(choose(window, ordinal("select tab four"), timeout.Token, false, Guard).Contains("3 visible tabs"),
                 "Browser and page tabs were not separated");

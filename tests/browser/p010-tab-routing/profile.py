@@ -6,7 +6,7 @@ import statistics
 import subprocess
 import sys
 
-BASE = "fa51ee8b8ecc5165f78a83034e5dec7230673909"
+BASE = "8d59d55c7af3cc49989d4caad4392b2f8d8bdc38"
 
 
 def stage(target, variant):
@@ -35,6 +35,13 @@ def stage(target, variant):
     insert(tabs, "if(!tab.Current.IsEnabled)", 'Probe("resolved");if(!tab.Current.IsEnabled)')
     insert(tabs, "SelectBrowserTab(h,tab,selected,Guard,ct);",
            'Probe("bridge");SelectBrowserTab(h,tab,selected,Guard,ct);Probe("settle");')
+    # Count client calls, not RPCs. Only the disposable timing copies carry probes.
+    insert("YouTube.cs", "return e.FindAll(TreeScope.Descendants,conditions.Length==1?",
+           'Probe("findAll");return e.FindAll(TreeScope.Descendants,conditions.Length==1?')
+    insert(tabs, "var doc=Controls(AutomationElement.FromHandle(h),ControlType.Document)",
+           'Probe("document");var doc=Controls(AutomationElement.FromHandle(h),ControlType.Document)')
+    insert(tabs, "if(doc==null || (oldDocument!=null",
+           'Probe("documentEnd");if(doc==null || (oldDocument!=null')
     # Only in the temporary timing build. Include the native boundary, not
     # merely the bridge (which also validates and waits for a response).
     insert("AccessibleButton.cs", "commit();\n        token.ThrowIfCancellationRequested();\n        element.accDoDefaultAction(child);",

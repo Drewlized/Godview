@@ -41,6 +41,15 @@ foreach (var (command, expected) in new[] {
     ("the other tab", other),
     ("switch to the other tab to the left", other),
     ("switch to the other tab to the right", other),
+    ("¿Puedes cambiar a la pestaña anterior, por favor?", previous),
+    ("Por favor, ve a la siguiente pestaña", next),
+    ("Cambia a la pestaña de la izquierda", previous),
+    ("Ve a la pestaña a la derecha", next),
+    ("selecciona la pestaña siguiente", next),
+    ("la otra pestaña", other),
+    ("¿Cómo cambio a la pestaña anterior?", 0),
+    ("busca la siguiente pestaña", 0),
+    ("escribe cambia a la pestaña anterior", 0),
     ("switch to the lefttab", 0),
     ("righttab", 0),
     ("should I switch to the previous tab?", 0),
@@ -105,6 +114,7 @@ Check(ordinal("switch to the 21st tab") == 21, "21st tab");
 foreach (string command in new[] {
     "open the 2st tab", "select the 11st tab", "open the 0th tab",
     "go to tab number 0", "go to tab 01", "switch to tab -2", "open the −3rd tab",
+    "switch to tab: -2", "select tab #−3", "open tab –2", "go to tab number: +4",
     "select tab +3", "select tab 2.5", "switch to tab 100", "open tab 3rd",
     "switch to the left or right tab", "switch to the previous or next tab",
     "next tab no previous tab", "next tab, wait", "previous tab actually next tab",
@@ -124,6 +134,9 @@ foreach (string text in new[] { "type next tab no previous tab", "how do I switc
     "explain how to select the first and last tabs" }) {
     Check(relative(text) == 0 && ordinal(text) == 0, text);
 }
+foreach (var phrase in new[] { "no cambies a la siguiente pestaña", "pestaña anterior o siguiente",
+    "cambia a la pestaña siguiente, no, anterior", "pestaña anterior a la derecha" })
+    Clarifies(() => relative(phrase), phrase);
 var literal = work.Invoke(null, ["switch to the next tab and search for left or right tab"]);
 Check(literal != null && Equals(Property(literal, "Query"), "left or right tab"), "preserve search payload");
 Check(ordinal("go to tab number 99") == 99, "numbered control");
@@ -145,6 +158,9 @@ var c=Slot("3",130);
 var initial=Row(a,b,c);
 bool Stable(Array row) => Method("SameTabs").Invoke(null,[initial,row]) is true;
 Check(Valid(initial) && Stable(Row(a,b,c)), "pinned and grouped spacing, duplicate titles with distinct IDs");
+Check(!Valid(Row(a,Slot("2",1,width:32))), "nearly stacked tabs");
+Check(!Valid(Row(a,Slot("2",12))), "next tab covers pinned center");
+Check(Valid(Row(a,Slot("2",28))), "slight overlap at tab edges");
 Check(!Valid(Row(a,Slot("1",40))), "repeated runtime ID");
 Check(!Valid(Row(a,Slot("",40))), "absent identity");
 Check(!Valid(Row(a,Slot("2",0,35))), "vertical strip");
