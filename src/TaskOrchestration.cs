@@ -409,10 +409,12 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             if (expectedVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
-                journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "RecoveryRequired", "action-cancel-requested:" + actionId) ||
                 !currentPlan.Contains(actionId) || !running.TryGetValue(actionId, out var cts) ||
                 !attemptIds.TryGetValue(actionId, out string? currentAttempt) ||
                 !StringComparer.Ordinal.Equals(attemptId, currentAttempt))
+                return false;
+            if (journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion,
+                "RecoveryRequired", "action-cancel-requested:" + actionId))
                 return false;
             running.Remove(actionId);
             CancelAndDispose(cts);
@@ -655,6 +657,11 @@ internal sealed class ConversationOrchestrator
                 return false;
 
             var restoredStatus = Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
+            string? lifecycleState = journal?.LatestTaskLifecycleState(TaskId);
+            if (lifecycleState is "Cancelled" or "Completed" or "Failed")
+                restoredStatus = Enum.Parse<OrchestrationTaskStatus>(lifecycleState);
+            else if (lifecycleState is "Paused" or "Interrupted" or "RecoveryRequired" or "AwaitingApproval")
+                restoredStatus = OrchestrationTaskStatus.Paused;
             var durableTerminal = journal?.TaskTerminalCheckpoint(TaskId);
             if (durableTerminal != null)
             {
