@@ -34,7 +34,7 @@ public static partial class Desktop
     }
 
     // Retain only geometry and ephemeral identifiers, never document text.
-    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,int Page,bool Up,double Position,double ViewSize,long When);
+    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,int Page,bool Up,bool Small,bool Smooth,double Position,double ViewSize,long When);
     static ScrollStep? lastScroll;
     // No concurrent dispatches or stale continuation publication. This lock
     // protects only small in-memory state; never hold it across UIA or callbacks.
@@ -66,11 +66,11 @@ public static partial class Desktop
     }
 
     static AutomationElement? ScrollOwner(Point point,nint h,CancellationToken token){
-        token.ThrowIfCancellationRequested();
+        RequireScrollLease(token);
         if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
         var node=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
         for(int depth=0;node!=null && depth<32;depth++,node=TreeWalker.ControlViewWalker.GetParent(node)){
-            token.ThrowIfCancellationRequested();
+            RequireScrollLease(token);
             if(!node.Current.IsOffscreen && node.Current.IsEnabled && node.Current.BoundingRectangle.Contains(point.X,point.Y)
                 && node.TryGetCurrentPattern(ScrollPattern.Pattern,out var pattern) && ((ScrollPattern)pattern).Current.VerticallyScrollable)return node;
             if(node.Current.NativeWindowHandle==h.ToInt64())break;
@@ -86,7 +86,7 @@ public static partial class Desktop
     static bool ScrollAncestor(AutomationElement ancestor,AutomationElement element,CancellationToken token){
         AutomationElement? node=element;
         for(int depth=0;node!=null && depth<32;depth++){
-            token.ThrowIfCancellationRequested();
+            RequireScrollLease(token);
             if(Automation.Compare(ancestor,node))return true;
             node=TreeWalker.RawViewWalker.GetParent(node);
         }
@@ -112,12 +112,12 @@ public static partial class Desktop
         cache.Add(ScrollPattern.VerticallyScrollableProperty);
         AutomationElementCollection options;
         using(cache.Activate())options=root.FindAll(TreeScope.Subtree,filter);
-        token.ThrowIfCancellationRequested();
+        RequireScrollLease(token);
         if(options.Count>40)throw Error("Several areas can scroll. Choose the panel first.");
         AutomationElement? deepest=centerOwner;
         (AutomationElement Owner,Point Point)? choice=null;
         foreach(AutomationElement node in options){
-            token.ThrowIfCancellationRequested();
+            RequireScrollLease(token);
             var vertical=node.GetCachedPropertyValue(ScrollPattern.VerticallyScrollableProperty,true);
             if(vertical is bool canScroll){
                 if(!canScroll)continue;
@@ -173,6 +173,10 @@ public static partial class Desktop
             int page=ScrollPage(h,owner);
             var key=string.Join(".",owner.GetRuntimeId());
             bool up=repeat?previous!.Up:value.StartsWith("scroll up",StringComparison.Ordinal);
+            bool small=value.Contains(" small"),smooth=value.Contains(" smooth");
+            // A bare continuation keeps the last verified step size/cadence.
+            // Explicit modifiers or a fresh direction select a new cadence.
+            if(repeat && !small && !smooth){small=previous!.Small;smooth=previous.Smooth;}
             var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
             // The compositor can round the last few pixels after UIA reports a
             // settled frame. Allow up to 4% of one viewport in the same pane.
@@ -188,7 +192,7 @@ public static partial class Desktop
                 GuardLinkInput(idle,bounds,true,dispatched);
             }
             Guard(false);
-            var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,value.Contains(" small"),value.Contains(" smooth"),page,bounds,true);
+            var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,small,smooth,page,bounds,true);
             Guard(true);
             RequireScrollTarget(h,p,owner,page,bounds,token);
             if(scroll.Current.VerticalScrollPercent!=settled.Position || scroll.Current.VerticalViewSize!=settled.ViewSize)
@@ -197,7 +201,7 @@ public static partial class Desktop
             token.ThrowIfCancellationRequested();
             lock(scrollLeaseLock){
                 RequireScrollLease(token);
-                lastScroll=new(h,pid,bounds,key,page,up,settled.Position,settled.ViewSize,Environment.TickCount64);
+                lastScroll=new(h,pid,bounds,key,page,up,small,smooth,settled.Position,settled.ViewSize,Environment.TickCount64);
             }
             return up?"Scrolled up.":"Scrolled down.";
         }finally{EndScroll();}

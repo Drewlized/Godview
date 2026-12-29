@@ -1,0 +1,49 @@
+# P0-11 engineering backlog — Worker 05 / web-gv-8f42
+
+Scope: src/Scroll.cs and tests/scroll/p0-11/ plus dedicated CI. PR #8. Coordinator owns shared routing, reservation changes, merge and deployment. This backlog is a living engineering record, not a claim of production readiness.
+
+## Verified defects and milestones
+
+| Item | Evidence | Status |
+|---|---|---|
+| Wrong pane at center / independent split | Run 9 baseline B=300px; candidate both zero; nested child +100px, ancestor zero | Fixed in 2a41392 |
+| Pre-cancelled request retains stale continuation | Run 8 baseline reproduced; candidate clears context; subsequent runs pass | Fixed in 94fcdf2 |
+| Navigation just before dispatch | Run 7 onward rejected, destination offset zero | Verified |
+| Reentrant overlapping dispatch | Run 11 baseline inner +300px, candidate both refused and zero movement; next request recovers | Fixed in a550392 |
+| Child exact lower boundary | Run 12 child 3291->3191 on reversal, parent zero | Verified |
+| Cancellation after observed movement | Run 12 offset 300->600, stale repeat refused; observation-to-return 0.2ms in this fixture | Verified; already dispatched input not undone |
+| Bare repeat loses prior short/smooth cadence | Source review; native comparison added in current candidate | Candidate, CI pending |
+| Superseded traversal continues until next outer guard | Source review; lease checks added inside bounded tree walks | Candidate, CI pending |
+
+## Measured performance and investigations
+
+Run 10: paired sampling median 872.1->868.7ms, p95 954.8->970.3ms, no material improvement established. Candidate DOM-end receipt to return median 227.3ms (20/20, 40ms reports). Run 11 median 859.0->858.3ms, p95 940.5->892.1ms (n=20 each); run 12 median 913.8->918.2ms, p95 990.6->1003.9ms. Variability between runs and fixed baseline-first ordering preclude strong speed claims. Run 10 settlement median 721.647ms, dispatch 0.512ms, target+pre-dispatch ~119ms. Run 11 cold baseline target 1400.424ms, candidate 96.256ms; likely cold/runner ordering effects, not causal evidence.
+
+| Priority | Opportunity | Acceptance / required test | Ownership |
+|---|---|---|---|
+| P1 | Event-assisted settle; minimize post-completion delay | Measure UIA property event coverage, lag and missed events across ordinary, snap, delayed, dynamic and busy pages. Dedicated MTA subscription thread; bounded cleanup. Retain polling fallback, target/range/guard proof and existing minimum until evidence supports change. | P0-11 |
+| P1 | Near-edge scroll chaining | Set child within 1/20/100px of boundary in both directions. Assert ancestor offset unchanged, no automatic retry; investigate bounded pattern operation or refuse unsafe motion. Exact edge is not enough. | P0-11 |
+| P1 | Infinite feeds and anchoring | Add/prepend content before and during movement; verify false success never reported from percentage drift. Distinguish genuine motion from changing range. | P0-11 |
+| P1 | Explicit pointed pane targeting | Real two-pane and nested point route, overlay and focus takeover; verify both axes and all offsets. Coordinate if routing changes needed. | P0-11 fixture/Scroll.cs |
+| P1 | Statistical benchmark quality | Alternate baseline/candidate order in repeated disposable runs, report cold and warm separately, p50/p95, allocation/CPU/peak memory; no performance assertion without reproducibility. | P0-11 |
+| P2 | Virtualized rows, scroll-to-item | Verify ScrollItemPattern/VirtualizedItemPattern behavior and item identity; don't realize items speculatively. | Scope proposal below |
+| P2 | Horizontal axis, mixed axes, RTL | Explicit left/right commands, verify horizontal percent and no vertical movement, negative/positive phrasing and continuation; native wheel coordinates. | Scope proposal below |
+| P2 | Browser zoom, PDF, canvas, Firefox/Edge, native lists | Confirm correct pane and no false success on unsupported surfaces; no fallback to global pointer. | P0-11 isolated fixtures |
+| P2 | Mixed-DPI multi-display and physical takeover | Windows disposable multi-monitor desktop, negative coordinates, zoom, user input and focus handover; no access to physical rig here. | Coordinator test environment |
+| P2 | Long-running resource/handle stability | 100+ repeated turns, working set and handle counts; bounded test logs, no personal content. | P0-11 |
+| P3 | Cold parser / UIA initialization | Repeated fresh process tests before considering generated regex/prewarming; avoid background desktop access or startup regressions. | P0-11 |
+
+## Research sources and engineering implications
+
+- OpenAI Skydive: https://openai.com/index/meet-skydive/ and https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows — continuous feedback and user interruption; design for bounded operations and explicit takeovers, not claims of equal speed.
+- OSWorld: https://arxiv.org/abs/2404.07972 and https://github.com/xlang-ai/osworld — reproducible initial states and execution-based scoring; reuse methodology with synthetic fixtures, no dependency or copying. https://arxiv.org/abs/2606.29537 — longer dynamic workflows require final-state and intermediate constraint evidence.
+- Playwright https://playwright.dev/docs/actionability and https://playwright.dev/docs/api/class-mouse — separate actionability and outcome proof; wheel return is not completion.
+- Microsoft UIA https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-threading and https://learn.microsoft.com/en-us/windows/desktop/api/UIAutomationClient/nf-uiautomationclient-iuiautomation-addpropertychangedeventhandler — single MTA owner for event lifecycle, avoid concurrent handler addition/removal; measure before enabling.
+- Microsoft ScrollPattern https://learn.microsoft.com/dotnet/api/system.windows.automation.scrollpattern — horizontal/vertical independent support; no silent axis fallback.
+- MDN https://developer.mozilla.org/en-US/docs/Glossary/Scroll_chaining and https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Scroll_anchoring — ancestor movement and content-induced offset drift require independent checks.
+
+No new library adopted; built-in APIs and existing test dependencies suffice. No production browser instrumentation, remote debugging, private data or global input hook proposed.
+
+## Coordinator scope expansion request (not authorized; no changes made)
+
+Proposed related assignment: **axis-aware and item-grounded scrolling**. Keep P0-11 reservation until verification; request a new or expanded claim after coordinator checks active owners. Proposed files: src/Scroll.cs (axis-aware request and execution), src/Popup.cs (integrator-owned dispatch/clarification only if necessary), src/Desktop.cs (legacy navigation / pointed route only if necessary), src/Verify.cs (integrator-owned offline parser assertions), tests/scroll/p0-11/ and dedicated P0-11 CI. First audit routing and determine minimal exact diff; do not touch Popup.cs, Desktop.cs or Verify.cs without written coordinator reservation. Acceptance: no cross-axis movement; repeat preserves axis and explicit cadence; unsupported axis/item refuses; nested ambiguity, cancellation, target identity, cursor preservation and offline/real Windows regressions all pass. For a cross-domain persistent observation pipeline inspired by Skydive, submit a separate design to the owners of LivePlanner/Brain and capture/routing; no work on their files here.

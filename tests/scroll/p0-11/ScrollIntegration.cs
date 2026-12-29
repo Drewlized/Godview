@@ -312,10 +312,7 @@ setInterval(report,40);report();
             Thread.Sleep(900);
             Console.WriteLine($"OVERLAP variant={args[3]} innerAccepted={innerAccepted} innerRefused={innerRefused} outerRefused={outerRefused} offsets={latest}");
             Require(overlapCalls>=3,"Did not reach overlap dispatch boundary");
-            if(baseline){
-                Require(innerAccepted&&outerRefused&&latest is {Y:>0},"Expected baseline reentrant dispatch was not reproduced");
-                Console.WriteLine("REPRODUCED baseline overlap dispatched inner request");
-            }else{
+            {
                 Require(innerRefused&&!innerAccepted&&outerRefused&&latest is {Y:0,A:0,B:0,C:0},"Overlap caused unexpected dispatch or movement");
                 rejected=false;
                 try{Run("keep scrolling");}catch(InvalidOperationException e){rejected=e.Message.Contains("context changed");}
@@ -352,6 +349,33 @@ setInterval(report,40);report();
             Require(rejected&&latest?.Y==stopped.Y,"Cancelled operation allowed a stale repeat");
             Require(GetCursorPos(out var stopPointer)&&stopPointer==pointer,"Post-dispatch cancel moved physical cursor");
             Console.WriteLine($"PASS post-dispatch cancellation offset={prior.Y}->{stopped.Y} no_stale_repeat=True cancel_observation_to_return_ms={cancelLatency:F1}");
+            // Compare actual settled pixel distances for bare continuation and
+            // explicit cadence overrides, away from boundaries.
+            int previousY=stopped.Y;
+            int Step(string phrase){
+                var old=latest!;
+                Require(old.Y==previousY,"Unexpected offset before cadence step");
+                Require(Run(phrase)=="Scrolled down.","Cadence command failed: "+phrase);
+                var next=Await(t=>t.Layout=="page"&&t.Y>old.Y&&t.Ends>old.Ends,"Cadence completion not observed");
+                Require(next.A==0&&next.B==0&&next.C==0,"Cadence moved another pane");
+                previousY=next.Y;
+                return next.Y-old.Y;
+            }
+            int smallStep=Step("scroll down a little");
+            int bareRepeat=Step("keep scrolling");
+            int ordinary=Step("scroll down");
+            int explicitSmall=Step("scroll a little more");
+            int repeatAfterOverride=Step("keep scrolling");
+            Console.WriteLine($"CADENCE variant={args[3]} small={smallStep} bare_repeat={bareRepeat} ordinary={ordinary} explicit_small={explicitSmall} repeat_after_override={repeatAfterOverride}");
+            Require(smallStep>0&&ordinary>smallStep&&explicitSmall==smallStep,"Fixture did not distinguish short and ordinary steps");
+            if(baseline){
+                Require(bareRepeat==ordinary&&repeatAfterOverride==ordinary,"Expected baseline lost cadence not reproduced");
+                Console.WriteLine("REPRODUCED baseline bare repeat loses short cadence");
+            }else{
+                Require(bareRepeat==smallStep&&repeatAfterOverride==explicitSmall,"Repeat did not retain verified short cadence");
+                Console.WriteLine("PASS bare repeat retains short cadence; explicit direction and modifier override");
+            }
+            Require(GetCursorPos(out var cadencePointer)&&cadencePointer==pointer,"Cadence moved physical cursor");
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
             return 0;
         }finally{
