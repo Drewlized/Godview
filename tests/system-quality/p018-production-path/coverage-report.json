@@ -720,8 +720,8 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 66,
-    "independent_evidence_contract_tests": 24,
+    "total_selftest_tests": 77,
+    "independent_evidence_contract_tests": 35,
     "windows_offline_checks": 1660,
     "performance_harness_smoke": "PASSED_RUN_58"
   },

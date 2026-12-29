@@ -34,7 +34,7 @@
 
 ## Latest completed non-production CI
 
-- Run #57 on head a6be5703a798089716a28419072ddbf597c73748: all jobs passed — 63 component tests, Chromium fixture, Windows Release/offline with 1,660 pinned Worker 01 checks and Job Object descendant cleanup, exact frozen Worker 02 corpus verification plus separately generated 16-case/192-WAV held-out set. Production path skipped.
+- Run #57 on head a6be5703a798089716a28419072ddbf597c73748: all jobs passed — 77 component tests, Chromium fixture, Windows Release/offline with 1,660 pinned Worker 01 checks and Job Object descendant cleanup, exact frozen Worker 02 corpus verification plus separately generated 16-case/192-WAV held-out set. Production path skipped.
 - Run #58 on head 7876228675f221eb7a590bb10e1ad2e1f9693bf0: all non-production jobs passed, including the first eight-stage performance harness smoke. Production path skipped.
 - Matched Paint differential artifact: run #56 artifact 18145396016; baseline EXPECTED_MISSING_PAINT_CATALOG, candidate PASS with 1,660 checks on Windows Server 2025 / .NET 11.0.101.
 - Corrected Worker 02 held-out artifact: run #57 artifact 18144314611; 16 cases, 192 WAVs; archive SHA-256 31ab217cac5a8d398ec27b74f03fb49d0304424ae94645e1976e1d333176f51d; manifest SHA-256 0bb31819b0e2514090c6c52b74a2b260fd94ddac67e7b44b84ecc176692a869c.
@@ -42,3 +42,6 @@
 
 
 Structured cross-worker findings and retest evidence are maintained in defect-ledger.json. Entries distinguish confirmed harness/test-project failures from environment mismatches, integration gaps and measurement gaps; no architectural concern is promoted to a confirmed product defect without reproduction.
+
+
+Latest verifier hardening: commit 27aefbe2bc05feeb8c0152c6c6f6391ffe908de0 makes source/gap metadata type checks explicit and orders timestamp validation by event sequence. Commit 3c968cdd3b411905f9a78e5a7eecb589b070e4da adds malformed sequence/source/gap tests and a safe action sort key. The component suite now contains 77 tests (35 independent-evidence contracts); CI retest pending.

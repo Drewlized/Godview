@@ -336,6 +336,31 @@
         "Playback/interruption",
         "GPU/VRAM/GC counters"
       ]
+    },
+    {
+      "id": "P018-VERIFIER-001",
+      "category": "confirmed_verifier_robustness_gap",
+      "affected_commit": "8750cf2cddb0b0dbe9f3848b568cf4e155b8c8a4",
+      "reproduction_steps": [
+        "Supply malformed event seq values such as strings or booleans, non-string event source, or boolean gap_count in a signed evidence receipt.",
+        "Previously, action sorting could compare malformed seq values with integers and throw instead of returning a failure code."
+      ],
+      "expected_behavior": "Malformed source/sequence/coverage metadata must fail closed with structured failure codes and never raise a runtime exception.",
+      "observed_behavior": "Verifier now validates string source names, integer non-boolean gap counts, monotonic timestamps in sequence order and safe sorting for invalid sequence values.",
+      "independent_evidence": [
+        "Hardening commit 27aefbe2bc05feeb8c0152c6c6f6391ffe908de0",
+        "Tests commit 3c968cdd3b411905f9a78e5a7eecb589b070e4da",
+        "35 independent evidence tests in current selftest source"
+      ],
+      "severity": "P1 verifier robustness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Retain fail-closed typed validation and add malformed-metadata regression tests for every event/receipt field used in sorting or lookup.",
+      "retest_status": "Implemented; CI retest for 77 total / 35 independent-evidence tests pending.",
+      "performance_impact": "Negligible validation overhead expected; no measurement yet.",
+      "remaining_dependencies": [
+        "Native collector adapter",
+        "Independent production state readback"
+      ]
     }
   ]
 }

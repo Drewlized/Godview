@@ -23,7 +23,7 @@ P0-18 consumes published worker behavior and adds isolated regression execution 
 | Tier | Count | Meaning |
 |---|---:|---|
 | Specification only | 55 | Prepared scenarios, not executed |
-| Component executable | 63 | Deterministic tests, including 21 independent evidence tests |
+| Component executable | 77 | Deterministic tests, including 35 independent evidence tests |
 | Simulated workflow | 4 | Localhost/temporary-file multi-app tests |
 | Native Windows executable | 0 scenario workflows | Separate Worker 01 helper suite (1,660 checks) and Worker 05 native job are test suites, not end-to-end Godview scenarios |
 | Production-path executable | 0 | Four definitions exist but production adapter remains environment blocked |
@@ -31,3 +31,6 @@ P0-18 consumes published worker behavior and adds isolated regression execution 
 | Environment blocked | 4 | Four defined production scenarios await authorized isolated runner/model evidence |
 
 No confirmed production defect is currently attributed to Workers 01, 03, 05 or 06. Worker 02's prior test-project compile failure appears corrected in latest source but awaits latest CI. Integration gaps and unmeasured performance remain distinct from defects.
+
+
+The independent evidence verifier was further hardened to sort malformed sequence values safely, require string event-source identities, reject boolean gap counts, and validate event-time monotonicity in sequence order. Three additional malformed-metadata tests were added; latest suite count is 77 total / 35 independent-evidence tests.
