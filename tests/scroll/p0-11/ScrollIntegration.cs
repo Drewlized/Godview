@@ -245,15 +245,7 @@ setInterval(report,40);report();
             }
             Thread.Sleep(450);
             Console.WriteLine($"SPLIT variant={args[3]} rejected={rejected} offsets={latest}");
-            if(baseline){
-                // Run 8 already demonstrated this defect; collect independent
-                // offsets without treating a safe refusal as a regression.
-                Console.WriteLine(rejected && latest is {Y:0,A:0,B:0}
-                    ?"BASELINE split safely refused on this repeat"
-                    :"REPRODUCED baseline ambiguous split accepted or moved");
-                return 0;
-            }
-            Require(rejected&&latest is {Y:0,A:0,B:0},"Ambiguous split moved or reported success");
+             Require(rejected&&latest is {Y:0,A:0,B:0},"Ambiguous split moved or reported success");
             Console.WriteLine("PASS ambiguous split leaves both panes unchanged");
             desiredLayout="nested";
             Await(t=>t.Layout=="nested"&&t.Y==0&&t.A==0&&t.C==0,"Nested fixture unavailable");
@@ -262,6 +254,44 @@ setInterval(report,40);report();
             var nested=Await(t=>t.C>0,"Nested child did not move");
             Require(nested.Y==0&&nested.A==0&&nested.B==0,"Wrong ancestor/sibling moved");
             Console.WriteLine($"PASS nested child moved={nested.C} ancestor={nested.A} page={nested.Y}");
+
+            desiredLayout="page";
+            Await(t=>t.Layout=="page"&&t.Y==0&&t.A==0&&t.B==0&&t.C==0,"Overlap fixture unavailable");
+            Thread.Sleep(450);
+            // Re-enter through the actual final-guard callback. This deterministic
+            // adversarial interleaving does not assume that upstream routing
+            // permits simultaneous voice turns in the normal application.
+            int overlapCalls=0;
+            bool innerAccepted=false,innerRefused=false,outerRefused=false;
+            try{
+                Run("scroll down",()=>{
+                    if(++overlapCalls!=3)return;
+                    try{innerAccepted=Run("scroll down")=="Scrolled down.";}
+                    catch(InvalidOperationException e){
+                        Console.WriteLine("Overlap inner refusal: "+e.Message);
+                        innerRefused=e.Message.Contains("overlapping request");
+                    }
+                });
+            }catch(InvalidOperationException e){
+                Console.WriteLine("Overlap outer refusal: "+e.Message);
+                outerRefused=e.Message.Contains("interrupted")||e.Message.Contains("changed");
+            }
+            Thread.Sleep(900);
+            Console.WriteLine($"OVERLAP variant={args[3]} innerAccepted={innerAccepted} innerRefused={innerRefused} outerRefused={outerRefused} offsets={latest}");
+            Require(overlapCalls>=3,"Did not reach overlap dispatch boundary");
+            if(baseline){
+                Require(innerAccepted&&outerRefused&&latest is {Y:>0},"Expected baseline reentrant dispatch was not reproduced");
+                Console.WriteLine("REPRODUCED baseline overlap dispatched inner request");
+            }else{
+                Require(innerRefused&&!innerAccepted&&outerRefused&&latest is {Y:0,A:0,B:0,C:0},"Overlap caused unexpected dispatch or movement");
+                rejected=false;
+                try{Run("keep scrolling");}catch(InvalidOperationException e){rejected=e.Message.Contains("context changed");}
+                Require(rejected,"Overlapping request left stale continuation");
+                Require(Run("scroll down")=="Scrolled down.","Scroll lease did not recover");
+                Await(t=>t.Y>0,"Recovered scroll did not move");
+                Require(GetCursorPos(out var afterOverlap)&&afterOverlap==pointer,"Overlap changed physical cursor");
+                Console.WriteLine("PASS overlapping dispatch refused; stale context cleared; next command recovered");
+            }
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
             return 0;
         }finally{
