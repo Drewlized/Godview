@@ -130,6 +130,16 @@ Check((string?)Prop(selected, "ReferenceId") == "left",
 var staleReference = Static("ContextualReferenceResolver", "Resolve", "that one", refs, null, 10000L, 3000L);
 Check(!(bool)Prop(staleReference, "Resolved")! && !(bool)Prop(staleReference, "Ambiguous")!,
     "expired references are not reused");
+var futureRefs = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(T("OrchestrationReference")))!;
+futureRefs.Add(New("OrchestrationReference", "future", "Future card", "Browser", 2000L, true, false));
+var futureReference = Static("ContextualReferenceResolver", "Resolve", "that one", futureRefs, null, 1000L);
+Check(!(bool)Prop(futureReference, "Resolved")!, "future-dated references are not used");
+var duplicateRefs = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(T("OrchestrationReference")))!;
+duplicateRefs.Add(New("OrchestrationReference", "same", "Card A", "Browser", 900L, true, false));
+duplicateRefs.Add(New("OrchestrationReference", "same", "Card B", "Browser", 950L, false, true));
+var duplicateReference = Static("ContextualReferenceResolver", "Resolve", "that one", duplicateRefs, null, 1000L);
+Check((bool)Prop(duplicateReference, "Ambiguous")!, "duplicate grounded identities are rejected");
+
 
 
 var directive = Static("ConversationDirective", "Parse", "Stop.");
