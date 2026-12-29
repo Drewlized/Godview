@@ -1,0 +1,43 @@
+name: P0-09 browser scope
+on:
+  push:
+    branches: [work/P0-09/web-2ebabb2b16f5]
+    paths: ['tests/browser/p009-browser-scope/**', '.github/workflows/p0-09-windows.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish unmodified Release
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Private desktop baseline
+        run: pwsh -NoProfile -File tests/browser/p009-browser-scope/verify-offline.ps1
+  scope:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile harness with production sources
+        run: |
+          Select-String -Path src/*.cs -Pattern 'static .* (PageQuery|InPage|PickLink|CurrentTabKey)\('
+          New-Item -ItemType Directory artifacts | Out-Null
+          Copy-Item src artifacts/browser -Recurse
+          Copy-Item tests/browser/p009-browser-scope/*.cs artifacts/browser/
+          dotnet publish artifacts/browser/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.BrowserScopeChecks -p:OutputType=Exe -o artifacts/browser-app
+      - name: Exercise actual Chrome and routing predicates
+        env:
+          GV_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: pwsh -NoProfile -File tests/browser/p009-browser-scope/run.ps1
