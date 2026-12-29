@@ -2,6 +2,9 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -18,6 +21,20 @@ public static partial class Desktop
 
 internal static class BrowserTargeting
 {
+    [DllImport("user32.dll", SetLastError=true)]
+    static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int height, uint flags);
+    [DllImport("user32.dll")]
+    static extern uint GetDpiForWindow(nint h);
+    static void Place(nint h, Screen screen, int inset=10) {
+        var a=screen.WorkingArea;
+        if(a.Width<600 || a.Height<400)throw new Exception("Display work area too small for fixture");
+        // Physical coordinates, including negative origins (manifest is PerMonitorV2).
+        if(!SetWindowPos(h,0,a.X+inset,a.Y+inset,a.Width-inset*2,a.Height-inset*2,0x0014))
+            throw new System.ComponentModel.Win32Exception();
+        if(!SpinWait.SpinUntil(()=>Screen.FromHandle(h).DeviceName==screen.DeviceName,3000))
+            throw new Exception("Fixture did not enter requested display");
+        Thread.Sleep(300);
+    }
     static readonly ConcurrentQueue<string> clicks = new();
     static volatile bool mutate, applied;
     static async Task Serve(HttpListener server)
@@ -89,9 +106,18 @@ internal static class BrowserTargeting
         int failures = 0, correct = 0, wrong = 0, abstentions = 0;
         var user = args[1];
         var password = Console.ReadLine() ?? throw new Exception("Missing temporary test account input");
-        Console.WriteLine("Displays: "+Screen.AllScreens.Length);
-        foreach (var screen in Screen.AllScreens)
-        foreach (string mode in new[]{"visible","adjacent","covered","duplicate","disabled","small","logo","popup","frame","late-duplicate","late-dispatch","late-ordinal","late-move","late-disable","late-overlap","duration-stable","duration-swap","duration-duplicate","duration-missing","duration-late-swap"})
+        var screens=Screen.AllScreens;
+        bool requireMultiple=args.Contains("--require-multiple");
+        if(requireMultiple && screens.Length<2)throw new Exception("At least two active extended displays are required");
+        int benchmark=Array.IndexOf(args,"--benchmark");
+        int repetitions=benchmark>=0?int.Parse(args[benchmark+1],CultureInfo.InvariantCulture):0;
+        if(benchmark>=0 && (repetitions<1 || repetitions>50))throw new ArgumentException("Benchmark repetitions must be 1-50");
+        Console.WriteLine("Displays: "+screens.Length);
+        var modes=new[]{"visible","adjacent","covered","duplicate","disabled","small","logo","popup","frame","late-duplicate","late-dispatch","late-ordinal","late-move","late-disable","late-overlap","duration-stable","duration-swap","duration-duplicate","duration-missing","duration-late-swap","late-window-move"};
+        if(screens.Length>1)modes=modes.Append("late-cross-display").ToArray();
+        if(benchmark>=0)modes=Enumerable.Repeat("duration-stable",repetitions).ToArray();
+        foreach (var screen in screens)
+        foreach (string mode in modes)
         {
             var area = screen.WorkingArea;
             var profile = Path.Combine(@"C:\Users", user, "AppData", "Local",Guid.NewGuid().ToString("N"));
@@ -109,18 +135,27 @@ internal static class BrowserTargeting
                     throw new Exception("Chrome fixture unavailable: "+mode);
                 var h = chrome.MainWindowHandle;
                 Desktop.VerifyFixtureWindow(h);
-                if (Screen.FromHandle(h).DeviceName != screen.DeviceName) throw new Exception("Wrong display");
+                Place(h,screen);
+                Console.WriteLine($"Display {screen.DeviceName} bounds={screen.Bounds} work={area} dpi={GetDpiForWindow(h)} primary={screen.Primary}");
                 Thread.Sleep(800);
                 clicks.Clear();
                 string result;
                 bool changed = false;
                 void Change(){
                     if(changed)return;
+                    if(mode is "late-window-move" or "late-cross-display"){
+                        var destination=mode=="late-cross-display"?screens.First(x=>x.DeviceName!=screen.DeviceName):screen;
+                        Place(h,destination,mode=="late-window-move"?25:10);
+                        changed=true;
+                        return;
+                    }
                     mutate=true;
                     if(!SpinWait.SpinUntil(()=>applied,3000))throw new Exception("Fixture did not acknowledge mutation");
                     Thread.Sleep(450); // allow Chromium accessibility to publish the observed change
                     changed=true;
                 }
+                long observationMs=-1, activationMs=-1;
+                var actionClock=Stopwatch.StartNew();
                 using var timeout = new CancellationTokenSource(15000);
                 try {
                     var request = mode=="late-ordinal"?new Desktop.PageRequest("open","link","",1,false):
@@ -131,15 +166,19 @@ internal static class BrowserTargeting
                         Console.WriteLine($"OCR {mode}: accessible={view.DurationMatch}, printed={printed}, boxes={view.Boxes.Length}");
                         if(printed!=0 || view.DurationMatch!=-1)throw new Exception("Fixture did not reach printed-only OCR path");
                         if(mode!="duration-stable" && mode!="duration-late-swap")Change();
+                        observationMs=actionClock.ElapsedMilliseconds;
                         int guardCalls=0;
+                        var activationClock=Stopwatch.StartNew();
                         result=Desktop.ActivateCard(view,printed,timeout.Token,()=>{
                             if(++guardCalls==2 && mode=="duration-late-swap")Change();
                         },printed:printed).Message;
+                        activationMs=activationClock.ElapsedMilliseconds;
                     }else if(mode=="late-dispatch"){
                         bool ready=false;
                         result=Desktop.UsePage(h,request,null,timeout.Token,()=>ready=true,()=>{if(ready)Change();}).Message;
                     }else result = Desktop.UsePage(h,request,null,timeout.Token,mode.StartsWith("late-")?Change:null).Message;
                 } catch (InvalidOperationException ex) { result = ex.Message; }
+                long totalMs=actionClock.ElapsedMilliseconds;
                 Thread.Sleep(800);
                 if (serving.IsFaulted) throw serving.Exception!;
                 string dest = mode=="adjacent"?"other":mode.StartsWith("duration-")?"videos/lake":"lake";
@@ -151,6 +190,7 @@ internal static class BrowserTargeting
                         "covered" or "popup" or "late-move" or "late-disable" or "late-overlap" => result.Contains("covered") || result.Contains("choices changed"),
                         "late-duplicate" or "late-dispatch" => result.Contains("choices changed"),
                         "late-ordinal" => result.Contains("choices changed") || result.Contains("covered"),
+                        "late-window-move" or "late-cross-display" => result.Contains("page changed"),
                         "duration-swap" or "duration-duplicate" or "duration-missing" or "duration-late-swap" => result.Contains("visible duration changed"),
                         "duplicate" => result.Contains("several"),
                         "disabled" => result.Contains("match a visible") || result.Contains("covered"),
@@ -158,6 +198,7 @@ internal static class BrowserTargeting
                     });
                 if(mode.StartsWith("late-") || mode.StartsWith("duration-") && mode!="duration-stable")pass &= changed;
                 Console.WriteLine($"{area} {mode} clicks=[{string.Join(",",clicks)}] {result} pass={pass}");
+                if(benchmark>=0)Console.WriteLine($"BENCH observation_ms={observationMs} activation_ms={activationMs} total_ms={totalMs} pass={pass}");
                 if (pass && positive) correct++;
                 if (pass && !positive) abstentions++;
                 if (!pass && !clicks.IsEmpty) wrong++;
