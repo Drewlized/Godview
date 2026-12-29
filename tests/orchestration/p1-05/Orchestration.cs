@@ -902,6 +902,8 @@ object oldAttempt = New("OrchestrationAttemptIdentity", "task-gate", "action-gat
 object newAttempt = New("OrchestrationAttemptIdentity", "task-gate", "action-gate",
     "gate-key-2", 2L, new string('2', 32), new string('C', 64));
 object oldStamp = AuthorizationStamp("stamp-old", speechRevision: 1);
+long oldStampNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+bool oldStatePublished = (bool)Call(admissionGate, "PublishCurrent", oldAttempt, oldStamp, oldStampNow);
 bool oldGrantRevokedForReplacement = (bool)Call(admissionGate, "Invalidate", oldAttempt, oldStamp);
 object newStamp = AuthorizationStamp("stamp-new", speechRevision: 2,
     observationId: "observation-new", observationRevision: 2, cancellationEpoch: 1,
@@ -910,28 +912,31 @@ object newStamp = AuthorizationStamp("stamp-new", speechRevision: 2,
     browserDocumentIdentity: "document-2", browserDocumentRevision: 2,
     exactTargetIdentity: "target-2", monitorGrantRevision: 2, contextRevision: 2);
 long gateNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-bool oldStatePublished = (bool)Call(admissionGate, "PublishCurrent", oldAttempt, oldStamp, gateNow);
 bool replacementPublished = (bool)Call(admissionGate, "PublishCurrent", newAttempt, newStamp, gateNow);
 bool obsoleteSpeechObservationTargetRejected = !(bool)CallRaw(admissionGate,
     "TryConsume", oldAttempt, oldStamp, gateNow)!;
 bool replacementStateConsumed = (bool)CallRaw(admissionGate,
     "TryConsume", newAttempt, newStamp, gateNow)!;
-object expiredObservationStamp = AuthorizationStamp("stamp-expired-observation",
-    observationExpiresAt: gateNow - 1, expiresAt: gateNow - 2);
-object provisionalSpeechStamp = AuthorizationStamp("stamp-provisional", speechIsFinal: false);
-object negatedSpeechStamp = AuthorizationStamp("stamp-negated", speechIsNegated: true);
-object staleAttempt = New("OrchestrationAttemptIdentity", "task-stale", "action-stale",
-    "stale-key", 1L, new string('3', 32), new string('D', 64));
-bool expiredObservationRejected = !(bool)Call(admissionGate, "PublishCurrent",
-    staleAttempt, expiredObservationStamp, gateNow);
-bool provisionalSpeechRejected = !(bool)Call(admissionGate, "PublishCurrent",
-    staleAttempt, provisionalSpeechStamp, gateNow);
-bool negatedSpeechRejected = !(bool)Call(admissionGate, "PublishCurrent",
-    staleAttempt, negatedSpeechStamp, gateNow);
-bool invalidationClearsCurrent = (bool)Call(admissionGate, "Invalidate",
-    newAttempt, newStamp);
+bool invalidationClearsCurrent = (bool)Call(admissionGate, "Invalidate", newAttempt, newStamp);
 bool invalidatedStateCannotConsume = !(bool)CallRaw(admissionGate,
     "TryConsume", newAttempt, newStamp, gateNow)!;
+long invalidStampGeneration = (long)Prop(admissionGate, "NextAuthorizationGeneration")!;
+object expiredObservationStamp = AuthorizationStamp("stamp-expired-observation",
+    authorizationGeneration: invalidStampGeneration,
+    observationExpiresAt: gateNow - 1, expiresAt: gateNow - 2);
+object provisionalSpeechStamp = AuthorizationStamp("stamp-provisional",
+    authorizationGeneration: invalidStampGeneration, speechIsFinal: false);
+object negatedSpeechStamp = AuthorizationStamp("stamp-negated",
+    authorizationGeneration: invalidStampGeneration, speechIsNegated: true);
+object staleAttempt = New("OrchestrationAttemptIdentity", "task-stale", "action-stale",
+    "stale-key", 1L, new string('3', 32), new string('D', 64));
+long invalidStampNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+bool expiredObservationRejected = !(bool)Call(admissionGate, "PublishCurrent",
+    staleAttempt, expiredObservationStamp, invalidStampNow);
+bool provisionalSpeechRejected = !(bool)Call(admissionGate, "PublishCurrent",
+    staleAttempt, provisionalSpeechStamp, invalidStampNow);
+bool negatedSpeechRejected = !(bool)Call(admissionGate, "PublishCurrent",
+    staleAttempt, negatedSpeechStamp, invalidStampNow);
 Check(oldStatePublished && oldGrantRevokedForReplacement && replacementPublished && obsoleteSpeechObservationTargetRejected &&
     replacementStateConsumed && expiredObservationRejected && provisionalSpeechRejected &&
     negatedSpeechRejected && invalidationClearsCurrent && invalidatedStateCannotConsume,
@@ -949,7 +954,7 @@ int concurrentWinners = 0;
 Parallel.For(0, 128, _ =>
 {
     if ((bool)CallRaw(concurrentGate, "TryConsume",
-        concurrentAttempt, concurrentStamp, concurrentNow)!)
+        authConcurrentAttempt, authConcurrentStamp, concurrentNow)!)
         Interlocked.Increment(ref concurrentWinners);
 });
 Check(concurrentPublished && concurrentWinners == 1,
@@ -963,7 +968,8 @@ Parallel.For(0, 128, i =>
     object issuedAttempt = New("OrchestrationAttemptIdentity", "task-issuance-" + i,
         "action-issuance", "key-issuance-" + i, 1L, id, new string('F', 64));
     object issuedStamp = AuthorizationStamp("stamp-issuance-" + i, authorizationGeneration: 1);
-    if ((bool)CallRaw(issuanceGate, "PublishCurrent", issuedAttempt, issuedStamp, gateNow)!)
+    if ((bool)CallRaw(issuanceGate, "PublishCurrent", issuedAttempt, issuedStamp,
+        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())!)
         Interlocked.Increment(ref issuanceWinners);
 });
 Check(issuanceWinners == 1 && (bool)Prop(issuanceGate, "HasCurrent")!,
@@ -973,15 +979,16 @@ object revokeRaceGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
 object revokeRaceAttempt = New("OrchestrationAttemptIdentity", "task-revoke-race",
     "action-revoke-race", "key-revoke-race", 1L, new string('5', 32), new string('6', 64));
 object revokeRaceStamp = AuthorizationStamp("stamp-revoke-race", authorizationGeneration: 1);
+long revokeRaceNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 bool revokeRacePublished = (bool)Call(revokeRaceGate, "PublishCurrent",
-    revokeRaceAttempt, revokeRaceStamp, gateNow);
+    revokeRaceAttempt, revokeRaceStamp, revokeRaceNow);
 using (var raceStart = new Barrier(3))
 {
     Task<bool> consumeRace = Task.Run(() =>
     {
         raceStart.SignalAndWait();
         return (bool)CallRaw(revokeRaceGate, "TryConsume",
-            revokeRaceAttempt, revokeRaceStamp, gateNow)!;
+            revokeRaceAttempt, revokeRaceStamp, revokeRaceNow)!;
     });
     Task<bool> revokeRace = Task.Run(() =>
     {
@@ -992,7 +999,7 @@ using (var raceStart = new Barrier(3))
     raceStart.SignalAndWait();
     await Task.WhenAll(consumeRace, revokeRace).ConfigureAwait(false);
     bool noAdmissionAfterRevocation = !(bool)CallRaw(revokeRaceGate, "TryConsume",
-        revokeRaceAttempt, revokeRaceStamp, gateNow)!;
+        revokeRaceAttempt, revokeRaceStamp, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())!;
     Check(revokeRacePublished && revokeRace.Result && noAdmissionAfterRevocation &&
         !(bool)Prop(revokeRaceGate, "HasCurrent")!,
         "concurrent revocation and consumption leave no reusable admission after the race");
@@ -1002,16 +1009,20 @@ object abaGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
 object abaAttempt = New("OrchestrationAttemptIdentity", "task-aba", "action-aba",
     "key-aba", 1L, new string('7', 32), new string('8', 64));
 object stampA1 = AuthorizationStamp("stamp-aba-a1", authorizationGeneration: 1);
-bool a1Published = (bool)Call(abaGate, "PublishCurrent", abaAttempt, stampA1, gateNow);
+long a1Now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+bool a1Published = (bool)Call(abaGate, "PublishCurrent", abaAttempt, stampA1, a1Now);
 bool a1Revoked = (bool)Call(abaGate, "Invalidate", abaAttempt, stampA1);
 object stampB = AuthorizationStamp("stamp-aba-b", speechRevision: 2,
-    contextRevision: 2, authorizationGeneration: 3);
-bool bPublished = (bool)Call(abaGate, "PublishCurrent", abaAttempt, stampB, gateNow);
+    contextRevision: 2, authorizationGeneration: (long)Prop(abaGate, "NextAuthorizationGeneration")!);
+long bNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+bool bPublished = (bool)Call(abaGate, "PublishCurrent", abaAttempt, stampB, bNow);
 bool bRevoked = (bool)Call(abaGate, "Invalidate", abaAttempt, stampB);
-object stampA2 = AuthorizationStamp("stamp-aba-a2", authorizationGeneration: 5);
-bool a2Published = (bool)Call(abaGate, "PublishCurrent", abaAttempt, stampA2, gateNow);
-bool oldARejectedAfterABA = !(bool)CallRaw(abaGate, "TryConsume", abaAttempt, stampA1, gateNow)!;
-bool newAConsumed = (bool)CallRaw(abaGate, "TryConsume", abaAttempt, stampA2, gateNow)!;
+object stampA2 = AuthorizationStamp("stamp-aba-a2",
+    authorizationGeneration: (long)Prop(abaGate, "NextAuthorizationGeneration")!);
+long a2Now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+bool a2Published = (bool)Call(abaGate, "PublishCurrent", abaAttempt, stampA2, a2Now);
+bool oldARejectedAfterABA = !(bool)CallRaw(abaGate, "TryConsume", abaAttempt, stampA1, a2Now)!;
+bool newAConsumed = (bool)CallRaw(abaGate, "TryConsume", abaAttempt, stampA2, a2Now)!;
 Check(a1Published && a1Revoked && bPublished && bRevoked && a2Published &&
     oldARejectedAfterABA && newAConsumed,
     "A-B-A value restoration cannot resurrect an older immutable authorization generation");
@@ -1021,8 +1032,9 @@ object exhaustedAttempt = New("OrchestrationAttemptIdentity", "task-generation-m
     "action-generation-max", "key-generation-max", 1L, new string('9', 32), new string('A', 64));
 object exhaustedStamp = AuthorizationStamp("stamp-generation-max",
     authorizationGeneration: long.MaxValue);
+long exhaustedNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 bool generationExhaustionFailsClosed =
-    !(bool)Call(exhaustedGate, "PublishCurrent", exhaustedAttempt, exhaustedStamp, gateNow) &&
+    !(bool)Call(exhaustedGate, "PublishCurrent", exhaustedAttempt, exhaustedStamp, exhaustedNow) &&
     !(bool)Call(exhaustedGate, "Invalidate") &&
     (long)Prop(exhaustedGate, "NextAuthorizationGeneration")! == long.MaxValue;
 Check(generationExhaustionFailsClosed,
@@ -1037,12 +1049,13 @@ object?[] cancelAuthStart = ["cancel", 1L, null];
 bool cancelAuthStarted = (bool)Call(cancelAuthTask, "TryStart", cancelAuthStart);
 object cancelAuthStamp = AuthorizationStamp("stamp-cancel-auth",
     authorizationGeneration: (long)Prop(cancelAuthTask, "NextAuthorizationGeneration")!);
+long cancelAuthNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 object? cancelAuthAttempt = CallRaw(cancelAuthTask, "PublishDispatchAdmission",
-    "cancel", cancelAuthStamp, authorizationNow);
+    "cancel", cancelAuthStamp, cancelAuthNow);
 bool cancelInvalidatedGrant = cancelAuthStarted && cancelAuthAttempt != null &&
     (bool)Call(cancelAuthTask, "Cancel", "task-wide cancellation before native entry") &&
     !(bool)CallRaw(cancelAuthTask, "TryConsumeDispatchAdmission",
-        cancelAuthAttempt!, cancelAuthStamp, authorizationNow)!;
+        cancelAuthAttempt!, cancelAuthStamp, cancelAuthNow)!;
 Call(cancelAuthJournal, "Dispose");
 Check(cancelInvalidatedGrant,
     "task-wide cancellation invalidates a published grant before native admission");
