@@ -158,14 +158,25 @@ try
     Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "duplicate side effect is blocked before dispatch");
     Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
     Call(journal, "TryBegin", "task-a", 1L, "save-b", "save-b-once");
+
+    var journalTask = New("ConversationOrchestrator", "Journal-bound task", 128, journal);
+    Call(journalTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once")));
+    long journalVersion = (long)Prop(journalTask, "PlanVersion")!;
+    object?[] journalStart = ["bound", journalVersion, null];
+    Check((bool)Call(journalTask, "TryStart", journalStart), "orchestrator persists intent before allowing dispatch");
+    Check((bool)Call(journalTask, "Complete", Result("bound", journalVersion, "bound-once")),
+        "orchestrator persists verification before issuing its receipt");
     Call(journal, "Dispose");
+
     var reopened = New("OrchestrationJournal", journalPath);
     var snapshot = Call(reopened, "Inspect");
-    Check((int)Prop(snapshot, "VerifiedCount")! == 1 &&
-          Strings(Prop(snapshot, "NeedsReconciliation")!).Length == 1,
+    Check((int)Prop(snapshot, "VerifiedCount")! == 2 &&
+          Strings(Prop(snapshot, "NeedsReconciliation")!).SequenceEqual(["save-b-once"]),
           "restart distinguishes verified writes from unresolved in-flight intents");
     Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "save-b", "save-b-once"),
           "unresolved intent is not blindly replayed after restart");
+    Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "bound", "bound-once"),
+          "verified action remains idempotent after restart");
     Call(reopened, "Dispose");
 }
 finally
