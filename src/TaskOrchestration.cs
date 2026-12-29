@@ -287,6 +287,7 @@ internal sealed class ConversationOrchestrator
             string? lifecycle = journal?.LatestTaskLifecycleState(TaskId);
             if (Status != OrchestrationTaskStatus.Active || expectedVersion != PlanVersion ||
                 journal?.HasUnresolvedForTask(TaskId) == true ||
+                journal != null && journal.LatestTaskLifecyclePlanVersion(TaskId) != PlanVersion ||
                 lifecycle is "AwaitingApproval" or "Paused" or "Interrupted" or "RecoveryRequired" or "Cancelled" or "Completed" or "Failed" ||
                 !currentPlan.Contains(actionId) || !statuses.TryGetValue(actionId, out var state) || state != OrchestrationActionStatus.Ready)
                 return false;
@@ -536,6 +537,7 @@ internal sealed class ConversationOrchestrator
         {
             if (Status != OrchestrationTaskStatus.Paused || journal?.TaskTerminalCheckpoint(TaskId) != null ||
                 journal?.HasUnresolvedForTask(TaskId) == true ||
+                journal != null && journal.LatestTaskLifecyclePlanVersion(TaskId) != PlanVersion ||
                 journal?.LatestTaskLifecycleState(TaskId) == "AwaitingApproval" ||
                 currentPlan.Any(id => statuses[id] == OrchestrationActionStatus.Blocked) ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Executing", "task-resumed"))
@@ -746,6 +748,8 @@ internal sealed class ConversationOrchestrator
                 return false;
 
             var restoredStatus = Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
+            long? lifecyclePlanVersion = journal?.LatestTaskLifecyclePlanVersion(TaskId);
+            if (journal != null && lifecyclePlanVersion != snapshot.PlanVersion) return false;
             string? lifecycleState = journal?.LatestTaskLifecycleState(TaskId);
             if (lifecycleState == "Completed" &&
                 (journal?.HasUnresolvedForTask(TaskId) == true ||
@@ -855,6 +859,13 @@ internal sealed class ConversationOrchestrator
                 PlanVersion++;
                 statuses[actionId] = OrchestrationActionStatus.Pending;
                 RefreshReady();
+                string? lifecycle = journal.LatestTaskLifecycleState(TaskId);
+                if (lifecycle == null || !journal.RecordTaskLifecycle(TaskId, PlanVersion, lifecycle,
+                    "plan-version-advanced-after-not-executed-reconciliation:" + actionId))
+                {
+                    Status = OrchestrationTaskStatus.Paused;
+                    return false;
+                }
             }
             else statuses[actionId] = OrchestrationActionStatus.Superseded;
             AddEvent(isCurrent ? "blocked-action-reconciled-not-executed" :
