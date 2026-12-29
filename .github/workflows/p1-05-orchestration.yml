@@ -167,3 +167,40 @@ jobs:
             artifacts-dotnet-info.txt
           if-no-files-found: warn
           retention-days: 30
+
+  offline-baseline:
+    name: Untouched-base offline comparison
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact PR base commit without P1-05 changes
+        uses: actions/checkout@v4
+        with:
+          ref: be44d150c1b5945b178f6fccf1c240ef05e9a05e
+          clean: true
+
+      - name: Install matching .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run untouched-base offline regression
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force baseline | Out-Null
+          dotnet --info | Tee-Object baseline/toolchain.txt
+          pwsh -NoProfile -File tests/Offline.ps1 2>&1 |
+            Tee-Object -FilePath baseline/offline.log
+          $baselineExit = $LASTEXITCODE
+          "exit_code=$baselineExit" | Set-Content baseline/offline-exit.txt
+          if ($baselineExit -ne 0) { throw "Untouched-base offline regression failed: $baselineExit" }
+
+      - name: Upload untouched-base comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-05-offline-baseline-${{ github.run_id }}
+          path: baseline/
+          if-no-files-found: warn
+          retention-days: 30
