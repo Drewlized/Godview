@@ -42,7 +42,7 @@ jobs:
           GV_RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: pwsh -NoProfile -File tests/browser/p009-browser-scope/run.ps1
   effects:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

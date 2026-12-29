@@ -128,7 +128,7 @@ internal static class BrowserScopeChecks
     {
         string path = "/"+mode;
         bool Title(string s) {chrome.Refresh(); return chrome.MainWindowTitle.Contains("Scope "+s);}
-        if(!SpinWait.SpinUntil(()=>Title(path),15000)) throw new Exception("Chrome fixture unavailable");
+        if(!SpinWait.SpinUntil(()=>Title(path),45000)) throw new Exception("Chrome fixture unavailable");
         var h=chrome.MainWindowHandle;
         Desktop.Focus(h);
         Thread.Sleep(650);
@@ -177,9 +177,18 @@ internal static class BrowserScopeChecks
             if(mode=="cancel")timeout.Cancel();
             timer.Restart();
             int guards=0;
+            long[] stages=new long[5];
+            int cancellationGuard=0;
+            long cancellationAt=-1;
+            long caughtAt=-1;
             void Guard(){
                 guards++;
-                if((mode=="latecancel" && guards==3) || (mode=="cancelled-followup" && guards==4))timeout.Cancel();
+                if(guards<=stages.Length)stages[guards-1]=timer.ElapsedMilliseconds;
+                if((mode=="latecancel" && guards==3) || (mode=="cancelled-followup" && guards==4)){
+                    cancellationGuard=guards;
+                    cancellationAt=timer.ElapsedMilliseconds;
+                    timeout.Cancel();
+                }
             }
             try {
                 result=Desktop.InPage(h,query,ct,guard:Guard);
@@ -190,19 +199,20 @@ internal static class BrowserScopeChecks
                     result+=" | "+Desktop.InPage(h,query,ct);
                 }
             }
-            catch(OperationCanceledException) when(mode is "cancel" or "latecancel" or "cancelled-followup"){cancelled=true;}
+            catch(OperationCanceledException) when(mode is "cancel" or "latecancel" or "cancelled-followup"){cancelled=true;caughtAt=timer.ElapsedMilliseconds;}
             catch(InvalidOperationException e) when(mode is "missing" or "focus-change" or "suggestion"){result=e.Message;}
+            Console.WriteLine($"STAGES {mode} firstCallGuardOffsetsMs=[{string.Join(",", stages.Take(Math.Min(guards,5)))}] methodMs={timer.ElapsedMilliseconds} cancellationToCatchMs={(cancellationAt>=0 && caughtAt>=0 ? caughtAt-cancellationAt : -1)}");
             if(mode is "latecancel" or "cancelled-followup" or "focus-change" or "suggestion" or "ambiguous"){
                 Thread.Sleep(300);
                 ok=Desktop.ScopeState(h)==before && Tabs(h)==1 &&
                     !hits.Any(e=>e.Path is "/submit" or "/answer") &&
                     (mode switch {
-                        "latecancel" => cancelled && guards==3 && !hits.Any(e=>e.Path=="/typed"),
-                        "cancelled-followup" => cancelled && guards==4 && hits.Count(e=>e.Path=="/typed")==1,
+                        "latecancel" => cancelled && cancellationGuard==3 && !hits.Any(e=>e.Path=="/typed"),
+                        "cancelled-followup" => cancelled && cancellationGuard==4 && hits.Count(e=>e.Path=="/typed")==1,
                         "ambiguous" => !hits.Any(e=>e.Path=="/typed") && result.Contains("multiple"),
                         _ => hits.Any(e=>e.Path=="/typed") && result.Contains("couldn’t verify")
                     });
-                result+=" guards="+guards;
+                result+=$" guards={guards} cancellationGuard={cancellationGuard}";
             } else if(mode is "redirect" or "other-tab" or "no-effect" or "dynamic"){
                 Thread.Sleep(350);
                 var observed=Desktop.ScopeState(h);

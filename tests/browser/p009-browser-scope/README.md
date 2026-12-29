@@ -29,3 +29,9 @@ For Python 3.12, run `python -B effects.py` and `python -B card_evidence.py`. Th
 - [UI Automation caching](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/caching-in-ui-automation-clients) informs the matched read-only discovery benchmark. Never dispatch based solely on a cached element.
 - [Playwright actionability](https://playwright.dev/python/docs/actionability) describes the preconditions for simulated user actions. These do not prove a destination. The observer separately checks submission, request count and result identity.
 - [OSWorld](https://arxiv.org/abs/2404.07972) motivates separate fixture setup and execution-based outcome checks. The observer additionally checks intermediate events to catch duplicate dispatch.
+
+### Cancellation and timing detail
+
+Guard 3 runs immediately before ValuePattern.SetValue. A token cancelled there must prevent any input event. Guard 4 runs after verified text entry. Cancellation there permits the earlier write and must suppress submission. Record the guard where cancellation was requested separately from the last guard visited. A later read-only guard is not an additional dispatch.
+
+The journal benchmark compares 24 interleaved pairs of live and CacheRequest reads of the same enabled, offscreen and name properties. Reject different field sequences. CPU is process time accumulated by the harness, allocations are managed bytes on its calling thread, and the working set is a point sample. Neither includes Chrome resource usage. Guard timestamps include provider waits. They are not individual native API durations. A negative cancellation interval means no cancellation was measured.
