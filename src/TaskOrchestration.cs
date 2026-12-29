@@ -663,7 +663,8 @@ internal sealed class ConversationOrchestrator
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] != OrchestrationActionStatus.Blocked)
                 return false;
-            if (!journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey, independentEvidence))
+            if (!journal.ReconcileNotExecuted(TaskId, actionId, spec.IdempotencyKey,
+                journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey) ?? "", independentEvidence))
                 return false;
             // A reconciled retry is a new execution decision. Advance the plan
             // version so late results from the interrupted version stay fenced.
