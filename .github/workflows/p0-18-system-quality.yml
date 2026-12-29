@@ -5,6 +5,11 @@ on:
     branches: [work/P0-18/w04-prodqe-20261229-a7c91e]
     paths:
       - 'tests/system-quality/p018-production-path/p018/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'Directory.Build.*'
+      - 'global.json'
+      - 'NuGet.Config'
       - 'tests/system-quality/p018-production-path/native/**'
       - 'tests/system-quality/p018-production-path/*.ps1'
       - 'tests/system-quality/p018-production-path/*.json'
@@ -29,11 +34,11 @@ permissions:
   actions: read
 
 concurrency:
-  # GitHub keeps only one pending run per concurrency group; a ref-only key
-  # silently replaces earlier pending commits even with cancel-in-progress=false.
-  # Include the commit SHA so every executable validation candidate keeps its slot.
-  group: p018-v2-${{ github.ref }}-${{ github.sha }}
-  cancel-in-progress: false
+  # Push validation is latest-commit-wins: superseded commits do not consume
+  # runner capacity. A dispatched cross-worker acceptance run has its own
+  # protected group and is never canceled by ordinary pushes.
+  group: p018-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.run_cross_worker && github.run_id || 'push' }}
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.run_cross_worker) }}
 
 jobs:
   component:
@@ -42,12 +47,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install pinned dependencies
         run: python -m pip install -r tests/system-quality/p018-production-path/requirements-component.txt
+      - name: Prove exact evidence equivalence to the last validation candidate
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.evidence_equivalence --head "$GITHUB_SHA" --report artifacts/evidence-equivalence.json
       - name: Recorder, verifier and adversarial system-quality tests
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.selftest
@@ -62,11 +71,22 @@ jobs:
         run: python -m p018.performance_smoke
       - name: Validate scenario manifests
         working-directory: tests/system-quality/p018-production-path
-        run: python -c "import json,pathlib; a=json.loads(pathlib.Path('scenarios.json').read_text()); b=json.loads(pathlib.Path('scenario-library.json').read_text()); assert len({s['id'] for s in a['scenarios']})==len(a['scenarios']); assert b['planned_scenario_count']==len(b['planned_scenarios'])==55; assert all(s['classification']=='SPECIFICATION_ONLY' and s['test_contract']['adapter_blockers'] for s in b['planned_scenarios']); assert len(a['scenarios'])==4 and all(s['timeout_seconds']>0 and s['cleanup_procedure'] and isinstance(s.get('acceptance_contract'),dict) and s['acceptance_contract'].get('mode') in ('transition','abstention') and all(isinstance(s['acceptance_contract'].get(k),int) and s['acceptance_contract'][k]>=0 for k in ('expected_physical_inputs','expected_logical_actions','expected_dispatch_attempts','expected_external_effects')) and isinstance(s['acceptance_contract'].get('expected_effects'),list) for s in a['scenarios']); app=json.loads(pathlib.Path('application-defect-scenarios.json').read_text()); assert len(app['scenarios'])==20 and app['production_path_verified']==0 and all(isinstance(s['owner_status'],str) and s['owner_status'] for s in app['scenarios']); c=json.loads(pathlib.Path('coverage-report.json').read_text()); assert c['manifest_coverage']['count']==55 and c['executable_coverage']['production_path_verified']==0 and c['component_coverage']['total_selftest_tests']==121 and c['component_coverage']['independent_evidence_contract_tests']==66 and c['component_coverage']['native_collector_core_tests']==12; print('tiered scenario contracts and coverage report PASS')"
+        run: python -c "import json,pathlib; a=json.loads(pathlib.Path('scenarios.json').read_text()); b=json.loads(pathlib.Path('scenario-library.json').read_text()); assert len({s['id'] for s in a['scenarios']})==len(a['scenarios']); assert b['planned_scenario_count']==len(b['planned_scenarios'])==55; assert all(s['classification']=='SPECIFICATION_ONLY' and s['test_contract']['adapter_blockers'] for s in b['planned_scenarios']); assert len(a['scenarios'])==4 and all(s['timeout_seconds']>0 and s['cleanup_procedure'] and isinstance(s.get('acceptance_contract'),dict) and s['acceptance_contract'].get('mode') in ('transition','abstention') and all(isinstance(s['acceptance_contract'].get(k),int) and s['acceptance_contract'][k]>=0 for k in ('expected_physical_inputs','expected_logical_actions','expected_dispatch_attempts','expected_external_effects')) and isinstance(s['acceptance_contract'].get('expected_effects'),list) for s in a['scenarios']); app=json.loads(pathlib.Path('application-defect-scenarios.json').read_text()); assert len(app['scenarios'])==20 and app['production_path_verified']==0 and all(isinstance(s['owner_status'],str) and s['owner_status'] for s in app['scenarios']); c=json.loads(pathlib.Path('coverage-report.json').read_text()); assert c['manifest_coverage']['count']==55 and c['executable_coverage']['production_path_verified']==0 and c['component_coverage']['total_selftest_tests']==126 and c['component_coverage']['independent_evidence_contract_tests']==66 and c['component_coverage']['native_collector_core_tests']==12; print('tiered scenario contracts and coverage report PASS')"
+      - name: Upload evidence-equivalence report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p018-evidence-equivalence-${{ github.sha }}
+          path: tests/system-quality/p018-production-path/artifacts/evidence-equivalence.json
+          if-no-files-found: warn
+
 
   windows-release:
     runs-on: windows-2025
     timeout-minutes: 35
+    concurrency:
+      group: p018-windows-${{ github.ref }}
+      queue: max
     steps:
       - uses: actions/checkout@v4
         with:
