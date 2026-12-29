@@ -45,8 +45,8 @@ internal sealed class ResourceBudgetScheduler(int capacity,TimeSpan maxQueueAge,
         ScheduledWork chosen=pending[best];pending.RemoveAt(best);return chosen;
     }}
 
-internal bool TryReserve(ScheduledWork work,long modelMemoryBytes,IReadOnlyList<DeviceOffer> offers,IReadOnlyList<string> preference,DateTimeOffset now,TimeSpan maxTelemetryAge,out ResourceReservation? reservation,string? previousDevice=null,double switchMargin=0.05){lock(gate){
-        reservation=null;if(maxTelemetryAge<=TimeSpan.Zero||!double.IsFinite(switchMargin)||switchMargin<0||switchMargin>1||work.Cancellation.IsCancellationRequested||now<work.EnqueuedUtc||now-work.EnqueuedUtc>maxQueueAge)return false;
+internal bool TryReserve(ScheduledWork work,long currentGeneration,long modelMemoryBytes,IReadOnlyList<DeviceOffer> offers,IReadOnlyList<string> preference,DateTimeOffset now,TimeSpan maxTelemetryAge,out ResourceReservation? reservation,string? previousDevice=null,double switchMargin=0.05){lock(gate){
+        reservation=null;if(maxTelemetryAge<=TimeSpan.Zero||!double.IsFinite(switchMargin)||switchMargin<0||switchMargin>1||work.Generation!=currentGeneration||work.Cancellation.IsCancellationRequested||now<work.EnqueuedUtc||now-work.EnqueuedUtc>maxQueueAge)return false;
         var adjusted=new List<DeviceOffer>();
         foreach(var offer in offers){
             if(offer.ObservedUtc is not DateTimeOffset observed||observed>now||now-observed>maxTelemetryAge)continue;
@@ -110,26 +110,27 @@ Check(ResourceBudgetScheduler.ChooseDevice(work,1_000_000_000,[npu with{Thermall
         Check(ResourceBudgetScheduler.ChooseDevice(work,1_000_000_000,[gpuSlightlyBetter,npuSlightlyWorse with{UtilizationPercent=90}],["GPU","NPU"],"NPU",0.05).Device=="GPU","hysteresis yields when the current device is materially worse");
         Check(ResourceBudgetScheduler.ChooseDevice(work,1_000_000_000,[gpuSlightlyBetter,npuSlightlyWorse],["GPU","NPU"],"NPU",1.01).Device is null,"out-of-range hysteresis margin fails closed");
 var freshGpu=new DeviceOffer("GPU",true,true,0,4,1_000_000_000,5,false,false,now,2_000_000_000);
-        Check(!q.TryReserve(work,100_000_000,[freshGpu with{ObservedUtc=null}],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"reservation requires timestamped telemetry");
-        Check(!q.TryReserve(work,100_000_000,[freshGpu with{ObservedUtc=now.AddMinutes(-2)}],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"stale telemetry cannot reserve a device");
-        Check(!q.TryReserve(work,100_000_000,[freshGpu with{ObservedUtc=now.AddSeconds(1)}],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"future-dated telemetry cannot reserve a device");
-        Check(!q.TryReserve(work with{EnqueuedUtc=now.AddMinutes(-3)},100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"expired queued work cannot reserve a device");
-        Check(!q.TryReserve(work,100_000_000,[freshGpu with{FreeMemoryBytes=2_000_000_001}],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"contradictory free versus total memory is rejected");
-        int memoryWins=0;ResourceReservation? memoryReservation=null;Parallel.For(0,16,i=>{if(q.TryReserve(work with{Id=$"mem-{i}"},700_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var r)){Interlocked.Increment(ref memoryWins);Interlocked.CompareExchange(ref memoryReservation,r,null);}});
+        Check(!q.TryReserve(work,1,100_000_000,[freshGpu with{ObservedUtc=null}],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"reservation requires timestamped telemetry");
+        Check(!q.TryReserve(work,1,100_000_000,[freshGpu with{ObservedUtc=now.AddMinutes(-2)}],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"stale telemetry cannot reserve a device");
+        Check(!q.TryReserve(work,1,100_000_000,[freshGpu with{ObservedUtc=now.AddSeconds(1)}],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"future-dated telemetry cannot reserve a device");
+        Check(!q.TryReserve(work with{EnqueuedUtc=now.AddMinutes(-3)},1,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"expired queued work cannot reserve a device");
+        Check(!q.TryReserve(work with{Generation=2},1,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"stale generation cannot reserve a device");
+        Check(!q.TryReserve(work,1,100_000_000,[freshGpu with{FreeMemoryBytes=2_000_000_001}],["GPU"],now,TimeSpan.FromMinutes(1),out _)&&q.ReservationCount==0,"contradictory free versus total memory is rejected");
+        int memoryWins=0;ResourceReservation? memoryReservation=null;Parallel.For(0,16,i=>{if(q.TryReserve(work with{Id=$"mem-{i}"},1,700_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var r)){Interlocked.Increment(ref memoryWins);Interlocked.CompareExchange(ref memoryReservation,r,null);}});
         Check(memoryWins==1&&q.ReservedBytes("GPU")==700_000_000,"atomic concurrent reservations prevent memory oversubscription");
         Check(q.ConfirmBackendResourcesReleased(memoryReservation!.Id)&&q.ReservedBytes("GPU")==0,"confirmed retirement releases reserved memory exactly once");
-        int queueWins=0;q=new ResourceBudgetScheduler(4,TimeSpan.FromMinutes(2),TimeSpan.FromSeconds(30));var oneSlot=freshGpu with{QueueCapacity=1};Parallel.For(0,16,i=>{if(q.TryReserve(work with{Id=$"slot-{i}"},100_000_000,[oneSlot],["GPU"],now,TimeSpan.FromMinutes(1),out _))Interlocked.Increment(ref queueWins);});
+        int queueWins=0;q=new ResourceBudgetScheduler(4,TimeSpan.FromMinutes(2),TimeSpan.FromSeconds(30));var oneSlot=freshGpu with{QueueCapacity=1};Parallel.For(0,16,i=>{if(q.TryReserve(work with{Id=$"slot-{i}"},1,100_000_000,[oneSlot],["GPU"],now,TimeSpan.FromMinutes(1),out _))Interlocked.Increment(ref queueWins);});
         Check(queueWins==1&&q.ReservationCount==1,"atomic reservations respect saturated backend slots");
-        q=new ResourceBudgetScheduler(2,TimeSpan.FromMinutes(2),TimeSpan.FromSeconds(30));q.TryReserve(work,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var beforeDispatch);
+        q=new ResourceBudgetScheduler(2,TimeSpan.FromMinutes(2),TimeSpan.FromSeconds(30));q.TryReserve(work,1,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var beforeDispatch);
         Check(q.RequestCancellation(beforeDispatch!.Id)&&q.ReservationCount==0&&!q.TryBeginDispatch(beforeDispatch.Id),"cancellation before dispatch releases the reservation");
-        using(var canceledDispatch=new CancellationTokenSource()){q.TryReserve(work with{Cancellation=canceledDispatch.Token},100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var tokenCanceled);canceledDispatch.Cancel();Check(!q.TryBeginDispatch(tokenCanceled!.Id)&&q.ReservationCount==0,"canceled token prevents dispatch and retires its reservation");}
-        q.TryReserve(work,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var duringDispatch);q.TryBeginDispatch(duringDispatch!.Id);q.RequestCancellation(duringDispatch.Id);
+        using(var canceledDispatch=new CancellationTokenSource()){q.TryReserve(work with{Cancellation=canceledDispatch.Token},1,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var tokenCanceled);canceledDispatch.Cancel();Check(!q.TryBeginDispatch(tokenCanceled!.Id)&&q.ReservationCount==0,"canceled token prevents dispatch and retires its reservation");}
+        q.TryReserve(work,1,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var duringDispatch);q.TryBeginDispatch(duringDispatch!.Id);q.RequestCancellation(duringDispatch.Id);
         Check(q.ReservationCount==1&&q.ReservedBytes("GPU")==100_000_000,"cancellation during dispatch does not claim backend termination");
         Check(q.ConfirmBackendResourcesReleased(duringDispatch.Id)&&q.ReservationCount==0,"dispatch cancellation retires only after backend release confirmation");
-        q.TryReserve(work,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var accepted);q.TryBeginDispatch(accepted!.Id);q.MarkBackendAccepted(accepted.Id);q.RequestCancellation(accepted.Id);
+        q.TryReserve(work,1,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var accepted);q.TryBeginDispatch(accepted!.Id);q.MarkBackendAccepted(accepted.Id);q.RequestCancellation(accepted.Id);
         Check(q.ReservationCount==1&&q.ReservedBytes("GPU")==100_000_000,"cancellation after backend acceptance keeps the resource reserved");
         Check(q.ConfirmBackendResourcesReleased(accepted.Id)&&q.ReservedBytes("GPU")==0&&!q.ConfirmBackendResourcesReleased(accepted.Id),"backend retirement is idempotent");
-        q.TryReserve(work,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var oldGeneration);q.TryBeginDispatch(oldGeneration!.Id);
+        q.TryReserve(work,1,100_000_000,[freshGpu],["GPU"],now,TimeSpan.FromMinutes(1),out var oldGeneration);q.TryBeginDispatch(oldGeneration!.Id);
         Check(q.InvalidateGeneration(2)==1&&q.ReservationCount==1,"generation invalidation requests cancellation without releasing active backend resources");
         Check(q.ConfirmBackendResourcesReleased(oldGeneration.Id)&&q.ReservationCount==0,"invalidated generation retires after confirmed release");
         return passed;
