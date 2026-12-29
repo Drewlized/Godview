@@ -70,7 +70,7 @@ internal static class BrowserTargeting
             foreach (var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
                 "--disable-background-networking","--force-renderer-accessibility","--disable-features=Translate",
                 $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode})
-                command.Append(" \\"").Append(arg).Append("\\"");
+                command.Append(' ').Append('"').Append(arg).Append('"');
             start.ArgumentList.Add(command.ToString());
             using var launcher = Process.Start(start)!;
             if (!launcher.WaitForExit(10000) || launcher.ExitCode!=0) throw new Exception("Standard user Chrome launch failed");
