@@ -76,9 +76,6 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
-    internal bool TryBegin(string taskId, long planVersion, string actionId, string idempotencyKey) =>
-        TryBegin(taskId, planVersion, actionId, idempotencyKey, "");
-
     internal bool TryBegin(string taskId, long planVersion, string actionId, string idempotencyKey, string specSha256)
     {
         lock (gate)
@@ -86,7 +83,7 @@ internal sealed class OrchestrationJournal : IDisposable
             ThrowIfDisposed();
             Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128); Require(idempotencyKey, nameof(idempotencyKey), 256);
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
-            if (specSha256 != "" && !IsDigest(specSha256))
+            if (!IsDigest(specSha256))
                 throw new ArgumentException("A valid action specification digest is required.", nameof(specSha256));
             if (idempotencyKey.StartsWith("$task:", StringComparison.Ordinal) ||
                 latest.TryGetValue("$task:" + taskId, out var terminalTask) &&
@@ -101,32 +98,33 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
-    internal void RecordVerified(string taskId, long planVersion, string actionId, string idempotencyKey, string evidence)
+    internal void RecordVerified(string taskId, long planVersion, string actionId, string idempotencyKey, string attemptId, string evidence)
     {
         lock (gate)
         {
             ThrowIfDisposed();
             Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128);
-            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(evidence, nameof(evidence), 4096);
+            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(attemptId, nameof(attemptId), 32); Require(evidence, nameof(evidence), 4096);
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
             if (!latest.TryGetValue(idempotencyKey, out var prior) ||
                 prior.Phase != "intent" || prior.TaskId != taskId ||
-                prior.ActionId != actionId || prior.PlanVersion != planVersion)
-                throw new InvalidOperationException("A matching write-ahead intent is required before recording verification.");
+                prior.ActionId != actionId || prior.PlanVersion != planVersion ||
+                prior.AttemptId != attemptId)
+                throw new InvalidOperationException("The exact matching write-ahead attempt is required before recording verification.");
             string digest = Digest(Encoding.UTF8.GetBytes(evidence));
             Append(taskId, planVersion, actionId, idempotencyKey, prior.SpecSha256, "verified", digest);
         }
     }
 
-    internal bool ReconcileVerified(string taskId, string actionId, string idempotencyKey, string independentEvidence)
+    internal bool ReconcileVerified(string taskId, string actionId, string idempotencyKey, string attemptId, string independentEvidence)
     {
         lock (gate)
         {
             ThrowIfDisposed();
             Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128);
-            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(independentEvidence, nameof(independentEvidence), 4096);
+            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(attemptId, nameof(attemptId), 32); Require(independentEvidence, nameof(independentEvidence), 4096);
             if (!latest.TryGetValue(idempotencyKey, out var prior) || prior.Phase != "intent" ||
-                prior.TaskId != taskId || prior.ActionId != actionId)
+                prior.TaskId != taskId || prior.ActionId != actionId || prior.AttemptId != attemptId)
                 return false;
             string digest = Digest(Encoding.UTF8.GetBytes(independentEvidence));
             Append(taskId, prior.PlanVersion, actionId, idempotencyKey, prior.SpecSha256, "verified", digest);
@@ -134,15 +132,15 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
-    internal bool ReconcileNotExecuted(string taskId, string actionId, string idempotencyKey, string independentEvidence)
+    internal bool ReconcileNotExecuted(string taskId, string actionId, string idempotencyKey, string attemptId, string independentEvidence)
     {
         lock (gate)
         {
             ThrowIfDisposed();
             Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128);
-            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(independentEvidence, nameof(independentEvidence), 4096);
+            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(attemptId, nameof(attemptId), 32); Require(independentEvidence, nameof(independentEvidence), 4096);
             if (!latest.TryGetValue(idempotencyKey, out var prior) || prior.Phase != "intent" ||
-                prior.TaskId != taskId || prior.ActionId != actionId)
+                prior.TaskId != taskId || prior.ActionId != actionId || prior.AttemptId != attemptId)
                 return false;
             string digest = Digest(Encoding.UTF8.GetBytes(independentEvidence));
             Append(taskId, prior.PlanVersion, actionId, idempotencyKey, prior.SpecSha256, "not-executed", digest);
@@ -393,7 +391,7 @@ internal sealed class OrchestrationJournal : IDisposable
                 Convert.FromHexString(HashEntry(entry))) ||
             entry.Phase.StartsWith("task-", StringComparison.Ordinal) && entry.SpecSha256 != "" ||
             !entry.Phase.StartsWith("task-", StringComparison.Ordinal) &&
-                entry.SpecSha256 != "" && !IsDigest(entry.SpecSha256) ||
+                !IsDigest(entry.SpecSha256) ||
             (entry.Phase is "verified" or "not-executed" or "task-cancelled" or "task-completed" or "task-failed") &&
                 !IsDigest(entry.EvidenceSha256) ||
             entry.Phase == "intent" && entry.EvidenceSha256 != "")
