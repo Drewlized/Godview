@@ -19,7 +19,9 @@ Type T(string name) => assembly.GetType("DrewOrbit." + name, true)!;
 object New(string name, params object?[] values)
 {
     if (name == "OrchestrationJournal" && values.Length == 1)
-        values = [values[0], DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy))];
+        values = [values[0], DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy)), null];
+    else if (name == "OrchestrationJournal" && values.Length == 2)
+        values = [.. values, null];
     return Activator.CreateInstance(T(name), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
         binder: null, args: values, culture: null)!;
 }
