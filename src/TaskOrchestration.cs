@@ -395,7 +395,11 @@ internal sealed class ConversationOrchestrator
             string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
+            var durableTerminal = journal?.TaskTerminalCheckpoint(TaskId);
             if (journal == null || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+                durableTerminal != null && (durableTerminal.Phase != "task-completed" ||
+                    durableTerminal.PlanVersion != expectedVersion ||
+                    currentPlan.Any(id => id != actionId && statuses[id] != OrchestrationActionStatus.Succeeded)) ||
                 expectedVersion != PlanVersion || !currentPlan.Contains(actionId) ||
                 !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] is not (OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready or OrchestrationActionStatus.Blocked) ||
@@ -485,6 +489,7 @@ internal sealed class ConversationOrchestrator
             var unresolved = journal?.Inspect().NeedsReconciliation.ToHashSet(StringComparer.Ordinal)
                 ?? new HashSet<string>(StringComparer.Ordinal);
             var checkpoints = new Dictionary<string, OrchestrationJournalEntry>(StringComparer.Ordinal);
+            var verifiedNeedsReadback = new HashSet<string>(StringComparer.Ordinal);
             var savedStates = new Dictionary<string, OrchestrationActionStatus>(StringComparer.Ordinal);
             foreach (var saved in snapshot.Actions)
             {
@@ -500,6 +505,7 @@ internal sealed class ConversationOrchestrator
                         string.IsNullOrWhiteSpace(evidence) || evidence.Length > 4096)
                     {
                         if (parsed == OrchestrationActionStatus.Succeeded) return false;
+                        verifiedNeedsReadback.Add(saved.Id);
                     }
                     else
                     {
@@ -572,7 +578,8 @@ internal sealed class ConversationOrchestrator
                 }
                 else if (state == OrchestrationActionStatus.Running ||
                     state == OrchestrationActionStatus.Blocked ||
-                    unresolved.Contains(saved.IdempotencyKey))
+                    unresolved.Contains(saved.IdempotencyKey) ||
+                    verifiedNeedsReadback.Contains(saved.Id))
                 {
                     statuses[saved.Id] = OrchestrationActionStatus.Blocked;
                     needsReconciliation = true;
@@ -612,7 +619,7 @@ internal sealed class ConversationOrchestrator
         if (string.IsNullOrWhiteSpace(independentEvidence) || independentEvidence.Length > 4096) return false;
         lock (gate)
         {
-            if (journal == null || PlanVersion == long.MaxValue ||
+            if (journal == null || journal.TaskTerminalCheckpoint(TaskId) != null || PlanVersion == long.MaxValue ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] != OrchestrationActionStatus.Blocked)
@@ -635,7 +642,8 @@ internal sealed class ConversationOrchestrator
             string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
-            if (journal == null || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+            if (journal == null || journal.TaskTerminalCheckpoint(TaskId) != null ||
+                Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
                 statuses[actionId] != OrchestrationActionStatus.Blocked ||
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
