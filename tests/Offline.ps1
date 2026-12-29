@@ -10,6 +10,14 @@ try {
     foreach($file in Get-ChildItem -File -Filter '*.cs'){
         $s=Get-Content -Raw -LiteralPath $file
         $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
+        # The parser test needs an installed Paint entry even on Windows Server.
+        # Supply only that catalog entry in the disposable copy. Keep the real
+        # resolver, aliases, negation handling and all assertions intact.
+        if($file.Name -eq 'Apps.cs'){
+            $cache='new(() => Task.Run(Discover));'
+            if(!$s.Contains($cache)){throw 'Update the offline app catalog fixture.'}
+            $s=$s.Replace($cache,'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));')
+        }
         if($file.Name -eq 'Popup.cs'){
             if(!$s.Contains('fieldMode=true;var trial') -or !$s.Contains('await TypedPaint();')){throw 'Update the isolated test entry point first.'}
             $s=$s.Replace('fieldMode=true;var trial','fieldMode=true;check=true;var trial').Replace('await TypedPaint();','await Verify();')
