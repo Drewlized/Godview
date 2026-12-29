@@ -1,0 +1,104 @@
+from __future__ import annotations
+import argparse,hashlib,json,subprocess,time,math
+from pathlib import Path
+import psutil
+from .fixture import Fixture
+from .recorder import FirstActionRecorder
+from .verifier import classify
+from .resources import ResourceSampler
+def sha(path):
+    h=hashlib.sha256()
+    with open(path,"rb") as f:
+        for b in iter(lambda:f.read(1024*1024),b""):h.update(b)
+    return h.hexdigest()
+def guard():
+    blockers=[]
+    for p in psutil.process_iter(["pid","name"]):
+        if (p.info.get("name") or "").lower() in {"dreworbit.exe","chrome.exe","msedge.exe"}:blockers.append(p.info["name"])
+    if blockers:raise RuntimeError("ISOLATION_GUARD: existing Godview/browser process detected: "+", ".join(sorted(set(blockers))))
+def find_input(timeout=25):
+    from pywinauto import Desktop
+    deadline=time.time()+timeout
+    while time.time()<deadline:
+        for w in Desktop(backend="uia").windows():
+            try:
+                if "Godview" in (w.window_text() or ""):
+                    for e in w.descendants(control_type="Edit"):
+                        if e.element_info.name=="Input":return w,e
+            except Exception:pass
+        time.sleep(.25)
+    raise RuntimeError("GODVIEW_INPUT_NOT_FOUND: expected XAML UIA Edit named Input")
+def submit_request(text):
+    from pywinauto.keyboard import send_keys
+    w,e=find_input();w.set_focus();e.set_focus();e.type_keys("^a",set_foreground=True);e.type_keys(text,with_spaces=True,set_foreground=True);send_keys("{ENTER}")
+def read_answer():
+    from pywinauto import Desktop
+    for w in Desktop(backend="uia").windows():
+        try:
+            if "Godview" not in (w.window_text() or ""):continue
+            for e in w.descendants(control_type="Edit"):
+                if e.element_info.name=="Answer":
+                    try:return e.get_value()
+                    except Exception:return e.window_text()
+        except Exception:pass
+    return ""
+def percentiles(values):
+    if not values:return {"n":0,"median":None,"p95":None,"p99":None}
+    a=sorted(values);n=len(a);median=a[n//2] if n%2 else (a[n//2-1]+a[n//2])/2
+    def at(p):return a[min(n-1,max(0,math.ceil(p*n)-1))]
+    return {"n":n,"median":median,"p95":at(.95),"p99":at(.99)}
+def launch_browser(url):
+    from playwright.sync_api import sync_playwright
+    p=sync_playwright().start();b=p.chromium.launch(channel="chrome",headless=False,args=["--no-first-run","--disable-background-networking","--disable-component-update"])
+    c=b.new_context();page=c.new_page();page.goto(url,wait_until="domcontentloaded")
+    return p,b,c,page
+def main():
+    ap=argparse.ArgumentParser();ap.add_argument("--app",required=True);ap.add_argument("--out",required=True);ap.add_argument("--scenario");ap.add_argument("--all",action="store_true")
+    ap.add_argument("--manifest",default=str(Path(__file__).resolve().parents[1]/"scenarios.json"))
+    args=ap.parse_args();app=Path(args.app).resolve();out=Path(args.out).resolve();out.mkdir(parents=True,exist_ok=True)
+    if not app.is_file():raise SystemExit("BLOCKED: published Godview executable missing: "+str(app))
+    guard();manifest=json.loads(Path(args.manifest).read_text(encoding="utf-8"));selected=[s for s in manifest["scenarios"] if args.all or s["id"]==args.scenario]
+    if not selected:raise SystemExit("Choose --all or a valid --scenario")
+    proc=subprocess.Popen([str(app)],cwd=str(app.parent));sampler=ResourceSampler();sampler.start();fixture=Fixture().start()
+    p=b=c=page=None;results=[]
+    try:
+        p,b,c,page=launch_browser(fixture.url)
+        for s in selected:
+            fixture.reset();page.goto(fixture.url,wait_until="domcontentloaded");start_url=page.url;scenario=dict(s,start_url=start_url)
+            run={"scenario":s,"started_utc":time.time(),"app_sha256":sha(app),"app":str(app),"fixture_url":start_url}
+            try:
+                baseline=read_answer();submit_at=time.time();submit_request(s["request"]);deadline=submit_at+(35 if s["expected_action"]=="abstain" else 100)
+                while time.time()<deadline:
+                    page.wait_for_timeout(200);events=fixture.events()
+                    if any(e.get("kind")=="pointerdown" for e in events):page.wait_for_timeout(500);break
+                    if s["expected_action"]=="navigate" and page.url!=start_url:page.wait_for_timeout(500);break
+                events=fixture.events();rec=FirstActionRecorder(out/(s["id"]+".events.jsonl"));rec.ingest(events);rec.flush()
+                result=classify(s,events,page.url);first=result.get("first_action")
+                result["request_to_first_action_ms"]=max(0,(first.get("server_at",submit_at)-submit_at)*1000) if first else None
+                result["request_to_verified_completion_ms"]=max(0,(time.time()-submit_at)*1000) if result["passed"] else None
+                answer=read_answer();result["godview_response_present"]=bool(answer.strip() and answer!=baseline)
+                if s["expected_action"]=="abstain" and not result["godview_response_present"]:result["passed"]=False;result["failure_codes"].append("NO_NEW_GODVIEW_RESPONSE")
+                result["first_action_record"]=rec.snapshot();result["status"]="EXECUTED"
+            except Exception as e:result={"scenario_id":s["id"],"passed":False,"status":"BLOCKED","failure_codes":["HARNESS_OR_ENVIRONMENT_ERROR"],"error":str(e)}
+            run["finished_utc"]=time.time();run["result"]=result;(out/(s["id"]+".json")).write_text(json.dumps(run,indent=2),encoding="utf-8");results.append(result);page.goto(fixture.url,wait_until="domcontentloaded")
+        lat=[x["request_to_first_action_ms"] for x in results if x.get("request_to_first_action_ms") is not None]
+        summary={"schema_version":1,"app_sha256":sha(app),"results":results,"passed":sum(bool(x.get("passed")) for x in results),"failed":sum(x.get("status")=="EXECUTED" and not x.get("passed") for x in results),"blocked":sum(x.get("status")=="BLOCKED" for x in results),"request_to_first_action_ms":percentiles(lat)}
+        (out/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8");print(json.dumps(summary,indent=2))
+        return 1 if summary["failed"] or summary["blocked"] else 0
+    finally:
+        if page:
+            try:page.close()
+            except Exception:pass
+        if c:
+            try:c.close()
+            except Exception:pass
+        if b:
+            try:b.close()
+            except Exception:pass
+        if p:p.stop()
+        fixture.close();sampler.close(out/"resources.json")
+        if proc.poll() is None:
+            proc.terminate()
+            try:proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=3)
+if __name__=="__main__":raise SystemExit(main())

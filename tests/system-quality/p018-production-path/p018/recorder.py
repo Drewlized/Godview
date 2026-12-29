@@ -1,0 +1,18 @@
+from __future__ import annotations
+import json
+from pathlib import Path
+class FirstActionRecorder:
+    """Append-only evidence; earliest pointerdown is the first physical action."""
+    def __init__(self,path:Path):self.path=path;self.first=None;self.all=[]
+    def ingest(self,events):
+        for e in events:
+            self.all.append(e)
+            if self.first is None and e.get("kind") in {"pointerdown","click","submit","navigate"}:self.first=e
+    def flush(self):
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        with self.path.open("w",encoding="utf-8") as f:
+            for e in self.all:f.write(json.dumps(e,ensure_ascii=False)+"\n")
+    def snapshot(self):
+        physical=[e for e in self.all if e.get("kind")=="pointerdown"]
+        if not physical:physical=[e for e in self.all if e.get("kind") in {"click","submit","navigate"}]
+        return {"first_action":self.first,"actions":len(physical)}

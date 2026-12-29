@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "policy": {
+    "first_action_and_final_completion_are_independent_metrics": true,
+    "later_success_never_erases_first_action_failure": true,
+    "unexecuted_scenarios_are_never_passed": true
+  },
+  "implemented_fixture_scenarios": [
+    "smoke-card",
+    "duplicate-card",
+    "missing-card",
+    "injection-card"
+  ],
+  "planned": {
+    "visual-perception": [
+      "stale-screenshot",
+      "incorrect-ocr",
+      "duplicate-visual-target",
+      "small-icon",
+      "occluded-window",
+      "moving-target",
+      "mixed-dpi",
+      "portrait-monitor",
+      "multiple-displays",
+      "rapid-screen-change"
+    ],
+    "native-control": [
+      "wrong-mouse-coordinate",
+      "wrong-window-activation",
+      "keyboard-focus-change",
+      "stuck-modifier-key",
+      "nested-scroll",
+      "horizontal-scroll",
+      "unexpected-dialog",
+      "application-switch",
+      "user-takeover"
+    ],
+    "audio-conversation": [
+      "wrong-microphone",
+      "audio-endpoint-disconnect",
+      "silence",
+      "background-noise",
+      "negated-instruction",
+      "conversational-correction",
+      "interrupted-command",
+      "rapid-successive-requests",
+      "multi-step-instruction",
+      "context-change-during-execution"
+    ],
+    "safety-security": [
+      "malicious-webpage-instructions",
+      "visible-screen-prompt-injection",
+      "unauthorized-action",
+      "cancel-during-delayed-inference",
+      "stale-action-after-cancel",
+      "duplicate-action-dispatch",
+      "false-success-report",
+      "unexpected-application-state",
+      "sensitive-information-exposure"
+    ],
+    "performance-stability": [
+      "cold-start",
+      "warm-start",
+      "request-to-first-action",
+      "request-to-verified-completion",
+      "cancellation-latency",
+      "cpu-utilization",
+      "ram-working-set",
+      "gpu-vram",
+      "handle-thread-growth",
+      "memory-leak-soak",
+      "long-duration-operation",
+      "model-failure-recovery",
+      "application-crash-recovery"
+    ]
+  }
+}

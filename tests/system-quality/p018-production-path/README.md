@@ -1,24 +1,22 @@
-# P0-18 production-path test package
+# P0-18 production-path quality harness
 
-Worker 04 · session `w04-prodqe-20261229-a7c91e`
-Baseline: `5d2f75aa18db041e1229ec9a78c4a2d372a29542`
+Three evidence tiers are separate: component checks; Windows Release/offline checks; and production-path execution on a dedicated unlocked self-hosted Windows desktop. The latter is manual-dispatch only and requires Chrome, no existing Chrome/Godview process, packaged runtime assets, GODVIEW_TEST_MODEL_READY=1 and non-empty GODVIEW_MODEL_ASSET_DIR. Preflight fails closed with JSON evidence.
 
-This directory is reserved for a system-wide production-path harness. The transferable implementation package is currently delivered as an external patch/ZIP pending coordinator application and review.
-
-The harness drives the published Godview UI through its named UI Automation input control and observes Godview's real browser action against a disposable local gallery. It does not replace intent parsing, visual recognition, target selection, or action dispatch. It separately records the earliest physical pointer action and the eventual browser URL. Wrong first actions remain failures even if later navigation succeeds.
-
-Package contents:
-- `scenarios.json`: four synthetic positive, ambiguous, missing and injection scenarios.
-- `p018/runner.py`: Windows UIA runner and disposable browser orchestration.
-- `p018/fixture.py`: localhost-only synthetic gallery and append-only action event ledger.
-- `p018/recorder.py`: first-action recorder.
-- `p018/verifier.py`: independent first-action/final-state scoring.
-- `p018/resources.py`: process RSS/CPU/thread sampler (prepared module; not yet integrated into runner).
-- `FAILURE-TAXONOMY.md`, `MATRIX.md`, `requirements.txt`.
-
-Run from the repository root after installing Python dependencies and publishing the app:
+Component checks:
 ```powershell
-python -m p018.runner --app artifacts/program/DrewOrbit.exe --out artifacts/p018 --scenario smoke-card
+python -m pip install -r tests/system-quality/p018-production-path/requirements.txt
+cd tests/system-quality/p018-production-path
+python -m p018.selftest
+python -m p018.fixture_smoke
 ```
 
-Status: package prepared; Python syntax and manifest smoke checks passed in the authoring environment. Windows UI Automation, Chromium/Chrome and Godview model-backed execution have not been run here. Those cases must be reported BLOCKED until executed in an isolated Windows VM. No production source, shared test, Popup.cs, Verify.cs, P0-08 or P0-09 file was changed.
+Production reproduction:
+```powershell
+dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/p018-program
+$env:GODVIEW_TEST_MODEL_READY='1'
+$env:GODVIEW_MODEL_ASSET_DIR='C:\GodviewTestModels'
+pwsh -NoProfile -File tests/system-quality/p018-production-path/preflight.ps1 -App artifacts/p018-program/DrewOrbit.exe -Output artifacts/p018-evidence/preflight.json
+python -m p018.runner --app artifacts/p018-program/DrewOrbit.exe --out artifacts/p018-evidence --all
+```
+
+Run only in a dedicated disposable VM/test account. Runner refuses if Chrome or Godview is already present and cleans up only the PID it launched. First-action and final-state correctness are independent; retries never erase a wrong first action. Ambiguous/missing targets require zero action and unchanged URL. Latency includes n, median, p95 and p99. scenario-library.json entries are prepared-not-executed until adapters exist. No screenshot, audio, profile, credential or arbitrary page content is persisted.
