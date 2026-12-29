@@ -163,6 +163,7 @@ internal static class Program
         // Exercise the actual AudioSetup window without synchronously invoking a ShowDialog
         // event handler through UIA (Invoke waits for modal return on some Windows providers).
         var audioWindow=ui.Invoke(()=>OpenAudioForAcceptance(second));
+        Console.WriteLine("P018_UI audio window visible="+ui.Invoke(()=>audioWindow.IsVisible)+" title="+audioWindow.Title);
         var audio = FindDesktopWindow("Audio · Godview");
         var buttons = audio.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
         string mic = buttons.Cast<AutomationElement>().Select(x => x.Current.Name).FirstOrDefault(x => x.StartsWith("Microphone, ", StringComparison.Ordinal)) ?? "";
