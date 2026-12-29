@@ -411,7 +411,7 @@ public sealed class Voice : IDisposable
         return detector.Finish();
     }
 
-    static readonly RetryableModel<OfflineRecognizer> accurate=new(()=>{
+    static readonly Lazy<OfflineRecognizer> accurate=new(()=>{
         var cfg=new OfflineRecognizerConfig();
         string F(string file)=>AssetPath(Path.Combine("parakeet",file));
         foreach(string file in new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"})
@@ -424,10 +424,16 @@ public sealed class Voice : IDisposable
         cfg.ModelConfig.NumThreads=5;
         cfg.ModelConfig.Provider="cpu";
         return new OfflineRecognizer(cfg);
-    });
+    },LazyThreadSafetyMode.PublicationOnly);
+    // PublicationOnly lets a later install recover from a missing-model exception.
+    // Serialize construction so racing callers never allocate redundant native sessions.
+    static OfflineRecognizer Recognizer()
+    {
+        lock(accurate)return accurate.Value;
+    }
     internal static string FinalSpeech(float[] data,CancellationToken token)
     {
-        var decoder=accurate.Value;
+        var decoder=Recognizer();
         lock(decoder){
             token.ThrowIfCancellationRequested();
             using var stream=decoder.CreateStream();
@@ -632,7 +638,7 @@ public sealed class Voice : IDisposable
 
     public Task WarmupAsync() => Task.Run(() =>
     {
-        try{_=accurate.Value;}catch{}
+        try{_=Recognizer();}catch{}
         if (shutdown.IsCancellationRequested || SystemVoice || PiperChoices.ContainsKey(Selected)) return;
         try { _ = kokoro.Value; }
         catch (Exception) { /* SpeakAsync reports selected model initialization failure. */ }

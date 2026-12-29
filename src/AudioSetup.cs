@@ -434,7 +434,7 @@ public sealed class AudioSetup : Window
             BorderBrush=Paint("344859"),Child=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
         var title=Text("Audio",24,white,true);
         title.MouseLeftButtonDown+=(_,_)=>DragMove();
-        refresh.Click+=(_,_)=>Refresh(mic.Id,speakers.Id);
+        refresh.Click+=(_,_)=>RefreshEndpoints(mic.Id,speakers.Id);
         panel.Children.Add(Row(title,refresh));
         panel.Children.Add(Row(Text("Microphone",15,white,true),levelText,18));
         foreach(var selector in new[]{input,output})
@@ -543,7 +543,7 @@ public sealed class AudioSetup : Window
         var cancel=Button("Cancel");cancel.Click+=(_,_)=>Close();cancel.HorizontalAlignment=HorizontalAlignment.Left;
         save.Click+=(_,_)=>Save();
         panel.Children.Add(Row(cancel,save));
-        Refresh(settings.Mic,settings.Speakers);
+        RefreshEndpoints(settings.Mic,settings.Speakers);
         initializing=false;
         if(settingsLoadFailed)
         {
@@ -562,7 +562,7 @@ public sealed class AudioSetup : Window
                 StopMic(false);
             }
             if(choices!=null)choices.IsOpen=false;
-            Refresh(mic.Id,speakers.Id);
+            RefreshEndpoints(mic.Id,speakers.Id);
         };
         System.Windows.Interop.HwndSource? window=null;
         nint OnDeviceChange(nint hwnd,int message,nint wParam,nint lParam,ref bool handled){
@@ -642,7 +642,7 @@ public sealed class AudioSetup : Window
             entry.Click+=(_,_)=>{
                 dropdown.IsOpen=false;source.Focus();
                 settingsChanged=true;
-                Refresh(isInput?item.Id:mic.Id,isInput?speakers.Id:item.Id);
+                RefreshEndpoints(isInput?item.Id:mic.Id,isInput?speakers.Id:item.Id);
             };
             entry.PreviewKeyDown+=(_,e)=>{
                 if(e.Key==Key.Escape){dropdown.IsOpen=false;source.Focus();e.Handled=true;}
@@ -659,6 +659,12 @@ public sealed class AudioSetup : Window
     }
 
     bool micConnected;
+    void RefreshEndpoints(string micId,string speakerId)
+    {
+        Refresh(micId,speakerId);
+        micConnected=mic.Id.Length==0?waveInGetNumDevs()>0:mic.Index>=0;
+        UpdateInstallHint();
+    }
     void Refresh(string micId,string speakerId)
     {
         Endpoint Choose(Button b,bool isInput,string id)
@@ -672,8 +678,6 @@ public sealed class AudioSetup : Window
             return item;
         }
         mic=Choose(input,true,micId);speakers=Choose(output,false,speakerId);
-        micConnected=mic.Id.Length==0?waveInGetNumDevs()>0:mic.Index>=0;
-        UpdateInstallHint();
         if(mic.Index<0 && mic.Id.Length!=0)
             Notice("Reconnect the selected microphone or choose another input.",true);
         else if(speakers.Index<0 && speakers.Id.Length!=0)
@@ -917,7 +921,7 @@ public sealed class AudioSetup : Window
             Notice("The selected voice pack is missing. Install Kokoro here or choose Windows · System.",true);
             return;
         }
-        Refresh(mic.Id,speakers.Id);
+        RefreshEndpoints(mic.Id,speakers.Id);
         if(speakers.Index<0 && speakers.Id.Length!=0)return;
         var prior=voice.ResolveDevice; int old=voice.OutputDevice;
         restoreSpeaker=()=>{voice.OutputDevice=old;voice.ResolveDevice=prior;restoreSpeaker=null;};
@@ -942,7 +946,7 @@ public sealed class AudioSetup : Window
 
     void StartMic(bool enrollVoice=false,bool compareSpeech=false)
     {
-        Refresh(mic.Id,speakers.Id);
+        RefreshEndpoints(mic.Id,speakers.Id);
         if(compareSpeech && (mic.Id.Length==0 || Voice.Languages[language.SelectedIndex]!="en"))
         {
             comparison.Text="Choose a specific microphone and English for a comparison.";
@@ -954,9 +958,7 @@ public sealed class AudioSetup : Window
         clock.Interval=TimeSpan.FromSeconds(compareSpeech?5:10);
         try
         {
-            micConnected=mic.Id.Length==0?waveInGetNumDevs()>0:mic.Index>=0;
-        UpdateInstallHint();
-        if(mic.Index<0 && mic.Id.Length!=0) { Notice("Saved microphone unavailable. Reconnect it or explicitly select another input.",true); return; }
+            if(mic.Index<0 && mic.Id.Length!=0) { Notice("Saved microphone unavailable. Reconnect it or explicitly select another input.",true); return; }
             int index=RequireDevice(true,mic.Id);
             var source=capture=new WaveInEvent{DeviceNumber=index,WaveFormat=new WaveFormat(16000,16,1),
                 NumberOfBuffers=4,BufferMilliseconds=32};
