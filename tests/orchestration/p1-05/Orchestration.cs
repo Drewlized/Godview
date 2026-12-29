@@ -699,7 +699,7 @@ try
 }
 finally
 {
-    foreach (string file in new[] { snapshotPath, snapshotPath + ".lock", snapshotPath + ".orphan.tmp", snapshotPath + ".recovery-journal", snapshotPath + ".recovery-journal.lock", snapshotPath + ".running", snapshotPath + ".running.lock", snapshotPath + ".running-journal", snapshotPath + ".running-journal.lock" })
+    foreach (string file in new[] { snapshotPath, snapshotPath + ".lock", snapshotPath + ".orphan.tmp", snapshotPath + ".recovery-journal", snapshotPath + ".recovery-journal.lock", snapshotPath + ".running", snapshotPath + ".running.lock", snapshotPath + ".running-journal", snapshotPath + ".running-journal.lock", snapshotPath + ".cancelled-journal" })
         if (File.Exists(file)) File.Delete(file);
 }
 
