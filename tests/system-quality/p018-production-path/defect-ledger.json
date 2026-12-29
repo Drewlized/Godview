@@ -627,7 +627,7 @@
         "Run the actual installed-app update detection, download, integrity, install, restart and rollback acceptance scenarios in application-defect-scenarios.json."
       ],
       "expected_behavior": "Installed version/build is visible; available updates are detected and delivered with integrity verification, configuration preservation and rollback on failure.",
-      "observed_behavior": "User reports updates were not appearing; no independent application-path reproduction yet.",
+      "observed_behavior": "User reports updates were not appearing; no independent application-path reproduction yet. Source-tree review found src/UpdateCheck.cs only automates Windows Settings update scanning; no application updater/install/rollback path identified.",
       "independent_evidence": [
         "W04 application-defect-scenarios.json update_delivery group"
       ],
@@ -651,13 +651,13 @@
         "Open actual installed application settings and verify visibility, enumeration, selection and persistence."
       ],
       "expected_behavior": "Microphone settings UI is visible, device enumeration is correct, default/explicit selection is clear and settings persist after restart.",
-      "observed_behavior": "User reports microphone settings were missing; no independent application-path reproduction yet.",
+      "observed_behavior": "User reports microphone settings were missing; no independent application-path reproduction yet. Source-tree review locates the AudioSetup modal entry in src/Preferences.cs and its window in src/AudioSetup.cs; Preferences.cs/Popup.xaml are not in W02 PR #4 reservation.",
       "independent_evidence": [
         "W04 application-defect-scenarios.json microphone settings scenarios",
         "PR #4 currently reserves AudioSetup.cs and Voice.cs; exact settings UI ownership is unconfirmed"
       ],
       "severity": "P0 user-reported defect pending reproduction",
-      "responsible_worker": "UNASSIGNED_COORDINATOR_PATH_OWNERSHIP_REQUIRED",
+      "responsible_worker": "W02_BACKEND_AUDIOSETUP_PR4; UI_OWNER_UNASSIGNED",
       "proposed_correction": "Coordinator to identify settings UI owner; W02 to confirm whether any AudioSetup path is in scope.",
       "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
       "performance_impact": "Unknown.",
@@ -676,13 +676,13 @@
         "Run actual selected/default endpoint capture initialization, readiness, disconnect and replacement scenarios."
       ],
       "expected_behavior": "Capture initializes against selected device, recognition readiness follows valid stream setup, and disconnect/replacement reports actionable status and recovers.",
-      "observed_behavior": "User reports microphone operation failed; no independent application-path reproduction yet.",
+      "observed_behavior": "User reports microphone operation failed; no independent application-path reproduction yet. PR #4 reserves src/AudioSetup.cs and src/Voice.cs; actual application capture path still requires end-to-end verification.",
       "independent_evidence": [
         "W04 application-defect-scenarios.json microphone capture scenarios",
         "PR #4 contains AudioSetup.cs and WASAPI capture tests; exact integration status pending owner response"
       ],
       "severity": "P0 user-reported defect pending reproduction",
-      "responsible_worker": "W02_CAPTURE_PATH_REVIEW_REQUIRED",
+      "responsible_worker": "W02_AUDIOSETUP_VOICE_PR4",
       "proposed_correction": "Map capture implementation and tests to PR #4 reservation; add actual application-path acceptance, no mock-only pass.",
       "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
       "performance_impact": "Unknown.",
@@ -701,13 +701,13 @@
         "Select two distinct supported voices in actual settings; verify backend request identity, preview, normal playback, cache invalidation and restart persistence."
       ],
       "expected_behavior": "Selected voice reaches synthesis backend; distinct supported voices produce corresponding output; selection persists; preview and normal playback honor it.",
-      "observed_behavior": "User reports changing voices continued producing the same voice; no independent application-path reproduction yet.",
+      "observed_behavior": "User reports changing voices continued producing the same voice; no independent application-path reproduction yet. src/Preferences.cs restores/saves voice.Selected; src/Voice.cs provides synthesis selection. PR #4 reserves Voice.cs but not Preferences.cs/Popup.xaml.",
       "independent_evidence": [
         "W04 application-defect-scenarios.json voice_synthesis scenarios",
         "PR #4 reserves src/Voice.cs; exact backend/UI integration and owner confirmation pending"
       ],
       "severity": "P0 user-reported defect pending reproduction",
-      "responsible_worker": "W02_SYNTHESIS_PATH_REVIEW_REQUIRED",
+      "responsible_worker": "W02_VOICE_BACKEND_PR4; UI_PERSISTENCE_OWNER_UNASSIGNED",
       "proposed_correction": "Map UI-to-backend voice selection and cache keys to reserved source/tests; validate actual synthesis metadata and output, not UI label alone.",
       "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
       "performance_impact": "Unknown.",
