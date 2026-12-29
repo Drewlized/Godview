@@ -333,6 +333,7 @@ internal sealed class ConversationOrchestrator
                 cts.Cancel();
                 cts.Dispose();
                 statuses[result.ActionId] = OrchestrationActionStatus.Blocked;
+                Status = OrchestrationTaskStatus.Paused;
                 AddEvent("receipt-persistence-failed", ex.GetType().Name);
                 return false;
             }
