@@ -1,5 +1,8 @@
 name: Tab identity
 on:
+  push:
+    branches: [integration/lead-audio-baseline-20261229, main]
+    paths: ['src/OrdinalTabs.cs','src/TabContinuation.cs','src/TabWork.cs','src/Recovery.cs','tests/tab-identity/**','.github/workflows/tab-identity.yml']
   pull_request:
     branches: [integration/lead-audio-baseline-20261229]
     paths: ['src/OrdinalTabs.cs','src/TabContinuation.cs','src/TabWork.cs','src/Recovery.cs', 'tests/tab-identity/**', '.github/workflows/tab-identity.yml']
