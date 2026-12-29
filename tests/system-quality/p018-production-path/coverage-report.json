@@ -720,11 +720,11 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 86,
-    "independent_evidence_contract_tests": 44,
+    "total_selftest_tests": 85,
+    "independent_evidence_contract_tests": 43,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
-    "chromium_tab_navigation_smoke": "PENDING_RUN_71",
+    "chromium_tab_navigation_smoke": "WORKFLOW_STEP_ADDED; NEXT_CI_PENDING",
     "windows_offline_checks_commit": "8d021b63654e2bf10adeb88ee141583aed792434",
     "worker02_native": "ADDED; PENDING",
     "worker02_ownership": "ADDED; PENDING",
@@ -777,7 +777,7 @@
     "crash_recovery": "INTERRUPTED_RUN_REQUIRES_REVIEW",
     "production_path_verified": 0,
     "worker05_uia_delay": "PASSED_RUN_62_OLD_PIN; ELAPSED_MS_TELEMETRY_INVALID; LATEST_PIN_RETEST_PENDING",
-    "worker05_native_scroll": "PASSED_RUN_62_OLD_PIN; BASELINE/CANDIDATE 100 SAMPLES EACH; LATEST-PIN RETEST PENDING"
+    "worker05_native_scroll": "PASSED_RUN_62_OLD_PIN; COUNTERBALANCED LATEST-PIN RETEST PENDING"
   },
   "performance_harness": {
     "required_stages": [

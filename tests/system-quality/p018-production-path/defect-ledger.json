@@ -94,7 +94,7 @@
     {
       "id": "W02-TESTBUILD-001",
       "category": "confirmed_test_project_build_failure",
-      "affected_commit": "daa4a56928c7dbaf63af552f655fe41a9ed4e450",
+      "affected_commit": "90fff4b191759cb2688ba60d039b23a47633606a",
       "reproduction_steps": [
         "Run Worker 02 microphone workflow 52519957301; build Probe.csproj."
       ],
@@ -107,7 +107,7 @@
       "severity": "P1 test-project blocker",
       "responsible_worker": "W02",
       "proposed_correction": "Rename colliding locals.",
-      "retest_status": "CS0136 collision absent from latest Program.cs; latest Worker 02 workflow is in progress. P0-18 no-microphone and packet ownership jobs pending.",
+      "retest_status": "CS0136 collision absent in latest Program.cs. Worker 02 run #103 on prior head daa4 passed microphone/packet/freeze/speech; Parakeet in progress. P0-18 latest-head jobs pending.",
       "performance_impact": "No runtime impact measured; test acceptance blocked.",
       "remaining_dependencies": [
         "Latest microphone workflow completion",
@@ -140,7 +140,7 @@
     {
       "id": "W01-INTEGRATION-001",
       "category": "integration_gap_not_confirmed_defect",
-      "affected_commit": "85d1fa5724a4ad32fa44f4b0a9823cfd66cff642",
+      "affected_commit": "39f8e1bb5672f10f0e1278bc4a8855ea35760fb1",
       "reproduction_steps": [
         "Inspect production VisualCards.cs, PageLinks.cs and FullDisplays.cs for test-side capture authority/frame budget references."
       ],
@@ -153,7 +153,7 @@
       "severity": "P1 integration gap, not reproduced product defect",
       "responsible_worker": "W01",
       "proposed_correction": "Wire equivalent authoritative provenance/revocation into live capture or explicitly keep helpers test-only with a separate production proof.",
-      "retest_status": "Open integration gap; run #62 passed 1,681 offline checks on prior pin 8d021b. Latest PR head 85d1fa is pinned in the next Windows run. Physical monitor provenance remains unverified.",
+      "retest_status": "Open integration gap; run #62 passed 1,681 checks on older pin 8d021b. Latest reviewed head 39f8 is pinned for next Windows run; physical monitor provenance remains unverified.",
       "performance_impact": "Memory/OCR scheduling impact unmeasured.",
       "remaining_dependencies": [
         "Monitor authorization source",
@@ -164,7 +164,7 @@
     {
       "id": "W02-INTEGRATION-001",
       "category": "integration_gap_not_confirmed_defect",
-      "affected_commit": "daa4a56928c7dbaf63af552f655fe41a9ed4e450",
+      "affected_commit": "90fff4b191759cb2688ba60d039b23a47633606a",
       "reproduction_steps": [
         "Compare Voice.cs and AudioSetup.cs with PacketOwnership.cs, CaptureRetirement.cs and OwnedPacketRing.cs."
       ],
@@ -177,7 +177,7 @@
       "severity": "P1 integration gap, not confirmed runtime defect",
       "responsible_worker": "W02",
       "proposed_correction": "Wire endpoint identity, packet ownership, timestamp validity and cancellation retirement into production capture.",
-      "retest_status": "Open; selected endpoint identity is in production, packet ownership/retirement/clock helpers remain test-side. New P0-18 no-microphone probe and packet ownership/retirement jobs are pending.",
+      "retest_status": "Open; production selected endpoint identity is present, packet ownership/retirement/clock helpers remain test-side. P0-18 pins latest head for no-microphone and ownership/retirement jobs.",
       "performance_impact": "Audio latency/drop rate not measured.",
       "remaining_dependencies": [
         "Final/provisional transcript identity",
@@ -188,7 +188,7 @@
     {
       "id": "W03-INTEGRATION-001",
       "category": "integration_gap_not_confirmed_defect",
-      "affected_commit": "bfe83d46fea7d4ad78ef7abd14e522d6e9f03593",
+      "affected_commit": "2568ca4767ac4794afcf6ff13440fb34cdd3681e",
       "reproduction_steps": [
         "Read latest P1-05 integration document and inspect TaskOrchestration/Journal/Contracts."
       ],
@@ -201,7 +201,7 @@
       "severity": "P1 integration gap, not confirmed product defect",
       "responsible_worker": "W03",
       "proposed_correction": "Owner-approved adapters and independent readback; async durable writer before critical-thread integration.",
-      "retest_status": "Open; P0-18 pins this head for Windows orchestration/journal suite. No live pipeline integration; flush cost and power-loss boundaries remain unmeasured.",
+      "retest_status": "Open; P0-18 pins latest head for Windows orchestration/journal suite. No live pipeline integration; flush cost and power-loss boundaries unmeasured.",
       "performance_impact": "Synchronous Flush(true) impact unmeasured.",
       "remaining_dependencies": [
         "W01 provenance",
@@ -214,7 +214,7 @@
     {
       "id": "W05-NATIVE-001",
       "category": "native_regression_pending",
-      "affected_commit": "01bfd88c67cc857e3e80004d55411b7921a4a885",
+      "affected_commit": "2a610263015a14a9b9fb808790146ace1e4eb0e8",
       "reproduction_steps": [
         "Run NativeUiaDelay.ps1 and NativeScroll.ps1 with DisposableSession on isolated Windows runner."
       ],
@@ -227,7 +227,7 @@
       "severity": "P1 coverage pending, not product defect",
       "responsible_worker": "W05",
       "proposed_correction": "Complete pinned native job and add independent redirect/stale-document/cancel-before-dispatch cases.",
-      "retest_status": "Run #62 delayed UIA provider passed; NativeScroll still in progress on older pin. Latest PR head is pinned for next P0-18 run.",
+      "retest_status": "Run #62 NativeUiaDelay and NativeScroll passed on older pin 2e46034. Latest PR head 2a610 pinned for retest; NativeScroll order is counterbalanced in next run.",
       "performance_impact": "Native settlement/UIA provider performance pending.",
       "remaining_dependencies": [
         "Disposable interactive runner",
@@ -410,7 +410,7 @@
       "severity": "P2 test-harness telemetry, not product defect",
       "responsible_worker": "W05",
       "proposed_correction": "Retain type-correct QPC duration and coarse-clock validation; add compile-warning-as-error or parser assertion that delayed elapsed_ms is finite and consistent.",
-      "retest_status": "Correction present in latest PR #8 source; P0-18 next run pins latest head and will verify warning-free build and valid elapsed values.",
+      "retest_status": "Confirmed old-pin test telemetry bug in run #62 (C4477; elapsed_ms=0 for 1500-ms delay). Latest source 2a610 uses QPC double and coarse clock validation; next P0-18 run retests.",
       "performance_impact": "Prior elapsed_ms values invalid; no product performance conclusion drawn.",
       "remaining_dependencies": [
         "Latest pinned Worker 05 UIA delay CI",

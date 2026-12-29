@@ -75,3 +75,6 @@ Worker 05 timing note: run #62's older UIA delay probe emitted MSVC C4477 (unsig
 - Cancellation followed by repeated dispatch, delayed input after final receipt, and repeated final speech across task generations have dedicated regression tests. An earlier unauthorized action remains a failure even when final state later matches.
 - Four executable browser scenarios now carry explicit scenario-specific acceptance contracts and expected navigation effect identities. The independent native collector remains NOT IMPLEMENTED; production-path verified count remains zero.
 - Component suite now contains 86 tests, including 44 independent-evidence contract tests. CI workflow and coverage report assert these counts and require acceptance contracts on all four executable scenarios. Latest retest pending.
+
+
+Latest worker snapshot: W01 PR #1 head 39f8; W02 PR #4 head 90fff; W03 PR #10 head 2568; W05 scroll PR #8 head 2a610; W05 tab-routing PR #12 head d6035; W06 PR #9 head 8a5a. P0-18 workflow pins these exact heads. Worker 02 held-out job is corpus/audio generation, not ASR action-polarity evaluation. Run #62's Worker 05 native tests passed on old pin; the old UIA elapsed_ms telemetry was invalid due C4477, and the latest source corrects the type/clock check. Counterbalanced NativeScroll runs and latest-pin retest are pending.
