@@ -2378,19 +2378,30 @@ internal static class AuthorityStampPrototype
         var measuredOwner=new AuthorityOwner();
         var measuredUse=PrepareAndPublish(measuredOwner,NewIdentity("fence-benchmark"));
         for(int i=0;i<1000;i++)Check(measuredOwner.FinalFence(measuredUse,CancellationToken.None),"warmup fence failed");
-        var samples=new long[10000];
+        // Timer-pair calibration plus batched trials: individual operations
+        // can be shorter than one timestamp tick. This is a synthetic local
+        // predicate, not the W03 journal/receipt/one-use admission path.
+        const int trials=64,batch=512;
+        var timerPairs=new long[trials];
+        var samples=new long[trials];
+        for(int i=0;i<trials;i++){
+            long tick=Stopwatch.GetTimestamp();
+            timerPairs[i]=Stopwatch.GetTimestamp()-tick;
+        }
         long allocatedBefore=GC.GetAllocatedBytesForCurrentThread();
-        for(int i=0;i<samples.Length;i++)
-        {
+        for(int i=0;i<trials;i++){
             long start=Stopwatch.GetTimestamp();
-            if(!measuredOwner.FinalFence(measuredUse,CancellationToken.None))throw new InvalidOperationException("benchmark fence refused");
+            for(int j=0;j<batch;j++)
+                if(!measuredOwner.FinalFence(measuredUse,CancellationToken.None))
+                    throw new InvalidOperationException("benchmark fence refused");
             samples[i]=Stopwatch.GetTimestamp()-start;
         }
         long allocated=GC.GetAllocatedBytesForCurrentThread()-allocatedBefore;
-        Array.Sort(samples);
+        Array.Sort(timerPairs);Array.Sort(samples);
         double Ns(long ticks)=>ticks*1_000_000_000.0/Stopwatch.Frequency;
+        double PerOp(double p)=>Ns(samples[(int)Math.Ceiling(p*trials)-1])/batch;
         Check(allocated==0,"final fence allocated managed memory: "+allocated);
-        Console.WriteLine($"AUTHORITY_FENCE_BENCH n={samples.Length} p50_ns={Ns(samples[4999]):F1} p95_ns={Ns(samples[9499]):F1} p99_ns={Ns(samples[9899]):F1} max_ns={Ns(samples[^1]):F1} managed_allocated_bytes={allocated}");
+        Console.WriteLine($"AUTHORITY_FENCE_BATCH trials={trials} batch={batch} n={trials*batch} frequency_hz={Stopwatch.Frequency} tick_ns={Ns(1):F2} timer_pair_p50_ns={Ns(timerPairs[trials/2]):F2} timer_pair_p95_ns={Ns(timerPairs[(int)Math.Ceiling(.95*trials)-1]):F2} raw_batch_mean_p50_ns={PerOp(.5):F2} raw_batch_mean_p95_ns={PerOp(.95):F2} raw_batch_mean_p99_ns={PerOp(.99):F2} raw_batch_mean_max_ns={PerOp(1):F2} managed_allocated_bytes={allocated}");
         Console.WriteLine("PASS bounded side-effect-free authority fence allocation check");
     }
 }

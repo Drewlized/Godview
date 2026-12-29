@@ -44,14 +44,15 @@ struct OwnedChild{
     bool Start(const wchar_t* mode,const std::wstring& map){
         return StartCommand(std::wstring(mode)+L" \""+map+L"\"",nullptr,0);
     }
-    bool StartCommand(const std::wstring& args,HANDLE* inherited,SIZE_T count){
+    bool StartCommand(const std::wstring& args,HANDLE* inherited,SIZE_T count,int fixtureFault=0){
+        if(job.h||process.h||closing)return false;
         job.h=CreateJobObjectW(nullptr,nullptr);
         if(!job.h)return false;
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
         limit.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         if(!SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limit,sizeof(limit)))return false;
         // Notifications are optional observations, never a retirement condition.
-        completionPort.h=CreateIoCompletionPort(INVALID_HANDLE_VALUE,nullptr,0,1);
+        if(fixtureFault!=3)completionPort.h=CreateIoCompletionPort(INVALID_HANDLE_VALUE,nullptr,0,1);
         if(completionPort.h){
             JOBOBJECT_ASSOCIATE_COMPLETION_PORT association{};
             association.CompletionKey=this;association.CompletionPort=completionPort.h;
@@ -86,17 +87,18 @@ struct OwnedChild{
             nullptr,nullptr,&si.StartupInfo,&pi))return false;
         process.h=pi.hProcess;pid=pi.dwProcessId;
         Handle thread(pi.hThread);
-        if(!AssignProcessToJobObject(job.h,process.h)){
+        if(!AssignProcessToJobObject(fixtureFault==1?nullptr:job.h,process.h)){
             Retire();return false;
         }
         assigned=true;
-        if(ResumeThread(thread.h)==static_cast<DWORD>(-1)){
+        if(ResumeThread(fixtureFault==2?nullptr:thread.h)==static_cast<DWORD>(-1)){
             Retire();return false;
         }
         return true;
     }
-    bool Retire(DWORD budgetMs=5000,bool closeLastHandle=false){
+    bool Retire(DWORD budgetMs=5000,bool closeLastHandle=false,bool failTermination=false){
         if(confirmed)return true;
+        if(!job.h&&!process.h){closing=true;confirmed=true;return true;}
         if(attemptedRetirement)return false; // no hidden second timeout budget
         closing=true;attemptedRetirement=true;
         auto started=Clock::now();
@@ -121,7 +123,7 @@ struct OwnedChild{
             if(!CloseHandle(job.h))return false;
             job.h=nullptr;requested=true;
         }else if(job.h&&(!accounting||info.ActiveProcesses!=0)){
-            requested=TerminateJobObject(job.h,1)!=FALSE;
+            requested=TerminateJobObject(failTermination?nullptr:job.h,1)!=FALSE;
             if(!requested)error=GetLastError();
         }
         // TerminateJobObject is not a documented job-handle signaling barrier.
@@ -142,7 +144,7 @@ struct OwnedChild{
             bool empty=job.h?(accounting&&info.ActiveProcesses==0):closeLastHandle;
             // A missing descendant response or an extra process generation
             // cannot be promoted to verified cleanup just by an empty job.
-            if(knownExited&&covered&&empty&&error==0){
+            if(Clock::now()<deadline&&knownExited&&covered&&empty&&error==0){
                 confirmed=true;break;
             }
             if(Clock::now()>=deadline)break;
@@ -291,9 +293,25 @@ struct HelperSession{
     const DWORD ownerThread=GetCurrentThreadId();
     Clock::time_point deadline{};
     bool pending=false,retired=false;
+    bool IpcClosed() const{return !wire&&!mapping.h&&!request.h&&!response.h;}
+    void CloseIpc(){
+        if(wire){UnmapViewOfFile(wire);wire=nullptr;}
+        for(Handle* h:{&mapping,&request,&response}){
+            if(h->h){CloseHandle(h->h);h->h=nullptr;}
+        }
+    }
+    bool Retire(DWORD budgetMs=5000,bool closeLastHandle=false){
+        if(GetCurrentThreadId()!=ownerThread)return false;
+        retired=true;
+        // Last-handle close cannot be used if a creator request is pending.
+        if(closeLastHandle&&pending)return false;
+        if(!child.Retire(budgetMs,closeLastHandle))return false;
+        pending=false;CloseIpc();
+        return IpcClosed();
+    }
     ~HelperSession(){
-        child.Retire();
-        if(wire)UnmapViewOfFile(wire);
+        if(!Retire())std::puts("HELPER_IPC disposal with unresolved retirement; not a completion receipt");
+        CloseIpc();
     }
     bool Start(HWND hwnd,DWORD pid,LONG gen){
         if(GetCurrentThreadId()!=ownerThread||mapping.h||gen<=0)return false;
@@ -446,7 +464,7 @@ static bool HelperExperiment(){
         std::puts("PASS helper bounded single-flight and non-owner refusal");
         // Reject a reply from a now-obsolete generation. No provider data
         // leaves this process, and no stale result can authorize an action.
-        if(!session.Begin(Read)||session.Finish(2,Read,5000,true)!=HelperSession::Result::Stale||!session.child.Retire())return false;
+        if(!session.Begin(Read)||session.Finish(2,Read,5000,true)!=HelperSession::Result::Stale||!session.Retire())return false;
         std::puts("PASS helper obsolete-generation reply refused");
     }
     {
@@ -469,7 +487,7 @@ static bool HelperExperiment(){
         auto deadline=Clock::now();
         if(session.Finish(3,Read,200,false)!=HelperSession::Result::Timeout)return false;
         LONG exitAtTimeout=Load(&s->nameExit)-beforeExit;
-        if(!session.child.Retire())return false;
+        if(!session.Retire())return false;
         double retireMs=Ms(deadline);
         auto observe=Clock::now();
         while(Load(&s->nameExit)==beforeExit&&Ms(observe)<5000)Sleep(10);
@@ -541,7 +559,7 @@ static bool HelperExperiment(){
         HelperSession session;
         if(!session.Start(hwnd,pid,10+op)||!session.Begin(op))return false;
         auto expected=op==WrongAttempt?HelperSession::Result::Stale:HelperSession::Result::Invalid;
-        if(session.Finish(10+op,op,5000,false)!=expected||session.Begin(Ping)||!session.child.Retire())return false;
+        if(session.Finish(10+op,op,5000,false)!=expected||session.Begin(Ping)||!session.Retire())return false;
         std::printf("PASS malformed helper response op=%ld refused\n",(long)op);
     }
     // Repeated actual delayed provider entry with an absolute read deadline.
@@ -555,7 +573,7 @@ static bool HelperExperiment(){
         InterlockedExchange(&s->nameDelay,900);
         auto started=Clock::now();
         if(!session.Begin(Read,200)||session.Finish(generation,Read,5000,true)!=HelperSession::Result::Timeout||
-            session.Begin(Ping)||!session.child.Retire())return false;
+            session.Begin(Ping)||!session.Retire())return false;
         double retiredMs=Ms(started);
         LONG entered=Load(&s->nameEnter)-beforeEnter,exitAtRetirement=Load(&s->nameExit)-beforeExit;
         auto observe=Clock::now();
@@ -584,7 +602,7 @@ static bool HelperExperiment(){
         bool rootExited=op==SpawnDescendantExit;
         if(rootExited&&WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0)return false;
         auto retiredAt=Clock::now();
-        if(!session.child.Retire()||!session.child.AllKnownExited()||session.Begin(Ping))return false;
+        if(!session.Retire()||!session.child.AllKnownExited()||!session.IpcClosed()||session.Begin(Ping))return false;
         if(WaitForSingleObject(provider.process.h,0)!=WAIT_TIMEOUT)return false;
         std::printf("PASS helper descendant retirement mode=%s generations=2 elapsed_ms=%.3f unrelated_provider_alive=1\n",
             rootExited?"root-exited":"root-live",Ms(retiredAt));
@@ -592,13 +610,13 @@ static bool HelperExperiment(){
     {
         HelperSession session;
         if(!session.Start(hwnd,pid,70)||!session.Run(SpawnDescendant,true))return false;
-        if(!session.child.Retire(5000,true)||!session.child.AllKnownExited())return false;
+        if(!session.Retire(5000,true)||!session.child.AllKnownExited()||!session.IpcClosed())return false;
         std::puts("PASS last-job-handle close independently confirmed by retained root and descendant process handles");
     }
     {
         HelperSession session;
         if(!session.Start(hwnd,pid,71)||!session.Run(Exit)||
-            WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0||!session.child.Retire())return false;
+            WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0||!session.Retire())return false;
         std::puts("PASS natural root completion and accounting");
     }
     {
@@ -607,17 +625,69 @@ static bool HelperExperiment(){
         HelperSession session;
         if(!session.Start(hwnd,pid,72)||!session.Begin(SpawnDescendant)||
             WaitForSingleObject(session.response.h,5000)!=WAIT_OBJECT_0)return false;
-        if(session.child.Retire(100)||session.Begin(Ping)||!session.child.job.h)return false;
+        if(session.Retire(100)||session.Begin(Ping)||!session.child.job.h||session.IpcClosed())return false;
         std::puts("PASS unknown descendant identity remains unresolved; job query handle retained");
     }
     {
         HelperSession session;
-        if(!session.Start(hwnd,pid,73)||session.child.Retire(0)||session.Begin(Ping)||!session.child.job.h)return false;
+        if(!session.Start(hwnd,pid,73)||session.Retire(0)||session.Begin(Ping)||!session.child.job.h)return false;
         std::puts("PASS expired retirement deadline closes admission without claiming cleanup");
+    }
+    // Exercise documented nested jobs using only a known controlled leaf.
+    {
+        HelperSession session;
+        if(!session.Start(hwnd,pid,74)||!session.Run(SpawnDescendant,true))return false;
+        Handle nested(CreateJobObjectW(nullptr,nullptr));
+        DWORD leafId=GetProcessId(session.child.descendants[0].h);
+        Handle leaf(OpenProcess(PROCESS_SET_QUOTA|PROCESS_TERMINATE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,leafId));
+        BOOL member=FALSE;
+        if(!nested.h||!leaf.h||!IsProcessInJob(leaf.h,session.child.job.h,&member)||!member||
+            !AssignProcessToJobObject(nested.h,leaf.h))return false;
+        if(!session.Retire()||!session.child.AllKnownExited())return false;
+        std::puts("PASS nested job descendant process retirement");
+    }
+    for(int fault:{1,2}){
+        OwnedChild startup;
+        if(startup.StartCommand(L"--retirement-leaf",nullptr,0,fault)||!startup.confirmed||
+            !startup.AllKnownExited())return false;
+        std::printf("PASS startup fault=%d process exit verified; no live suspended process\\n",fault);
+    }
+    {
+        OwnedChild noNotifications;
+        if(!noNotifications.StartCommand(L"--retirement-leaf",nullptr,0,3)||
+            noNotifications.completionPort.h||!noNotifications.Retire())return false;
+        std::puts("PASS retirement does not require completion-port notifications");
+    }
+    {
+        OwnedChild failedTermination;
+        if(!failedTermination.StartCommand(L"--retirement-leaf",nullptr,0)||
+            failedTermination.Retire(100,false,true)||!failedTermination.job.h||
+            WaitForSingleObject(failedTermination.process.h,0)!=WAIT_TIMEOUT)return false;
+        std::puts("PASS injected termination failure retains unresolved query handle");
+        // Deliberate fixture cleanup, not a successful retirement receipt.
+        HANDLE job=failedTermination.job.h;failedTermination.job.h=nullptr;
+        if(!CloseHandle(job)||WaitForSingleObject(failedTermination.process.h,5000)!=WAIT_OBJECT_0)return false;
+    }
+    {
+        // A retained writer outside the job proves that process retirement
+        // alone is not pipe retirement. Both handles are fixture-owned.
+        SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES),nullptr,TRUE};
+        Handle read,write;
+        if(!CreatePipe(&read.h,&write.h,&attributes,0)||
+            !SetHandleInformation(read.h,HANDLE_FLAG_INHERIT,0))return false;
+        OwnedChild pipeChild;
+        HANDLE allowed[]={write.h};
+        std::wstring args=L"--retirement-pipe "+std::to_wstring(reinterpret_cast<uintptr_t>(write.h));
+        if(!pipeChild.StartCommand(args,allowed,1)||!pipeChild.Retire())return false;
+        DWORD available=0;
+        if(!PeekNamedPipe(read.h,nullptr,0,nullptr,&available,nullptr))return false;
+        CloseHandle(write.h);write.h=nullptr;
+        if(PeekNamedPipe(read.h,nullptr,0,nullptr,&available,nullptr)||GetLastError()!=ERROR_BROKEN_PIPE)return false;
+        std::puts("PASS retained outside-job writer prevents pipe EOF until separately closed");
     }
     direct.Reset();
     PostMessageW(hwnd,WM_CLOSE,0,0);
-    if(WaitForSingleObject(provider.process.h,5000)!=WAIT_OBJECT_0)return false;
+    if(WaitForSingleObject(provider.process.h,5000)!=WAIT_OBJECT_0||!provider.Retire())return false;
     std::puts("PASS read-only helper comparison; no control patterns, native dispatch or production dependency");
     return true;
 }

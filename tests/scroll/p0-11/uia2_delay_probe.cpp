@@ -226,6 +226,11 @@ static bool Sample(bool connection,bool shortTimeout,bool slow,int replicate,int
 #include "uia2_helper_probe.h"
 int wmain(int argc,wchar_t** argv){
     if(argc==2&&wcscmp(argv[1],L"--retirement-leaf")==0){Sleep(60000);return 0;}
+    if(argc==3&&wcscmp(argv[1],L"--retirement-pipe")==0){
+        Handle writer(ParseInherited(argv[2]));
+        if(!writer.h)return 41;
+        Sleep(60000);return 0;
+    }
     if(argc==3&&wcscmp(argv[1],L"--provider")==0)return ProviderMain(argv[2]);
     if(argc==5&&wcscmp(argv[1],L"--helper-handles")==0)return HelperMain(argv[2],argv[3],argv[4]);
     if(argc!=1)return 1;
