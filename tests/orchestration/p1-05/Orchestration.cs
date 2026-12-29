@@ -56,6 +56,29 @@ Check((bool)Call(task, "Complete", Result("a", version, "write-a")), "action com
 Check(Strings(Call(task, "ReadyActions")).SequenceEqual(["b"]), "dependent action unlocks after verified predecessor");
 object?[] duplicateStart = ["a", version, null];
 Check(!(bool)Call(task, "TryStart", duplicateStart), "completed action cannot be dispatched twice");
+object?[] startB = ["b", version, null];
+Call(task, "TryStart", startB);
+Check((bool)Call(task, "Complete", Result("b", version, "write-b")), "second dependent action completes");
+object?[] startC = ["c", version, null];
+Call(task, "TryStart", startC);
+Check((bool)Call(task, "Complete", Result("c", version, "write-c")), "third dependent action completes");
+Check(Prop(task, "Status")!.ToString() == "Completed", "task completes only when all current-plan actions are verified");
+
+var checkpoint = NewTask("Create a draft, then inspect it");
+Call(checkpoint, "AddPlan", Plan(Spec("draft", "Word", [], "draft-once"), Spec("inspect", "Word", ["draft"], "inspect-once")));
+long checkpointVersion = (long)Prop(checkpoint, "PlanVersion")!;
+object?[] draftStart = ["draft", checkpointVersion, null];
+Call(checkpoint, "TryStart", draftStart);
+Call(checkpoint, "Complete", Result("draft", checkpointVersion, "draft-once"));
+Check((bool)Call(checkpoint, "Revise", "Use the verified draft and export PDF"), "revision retains completed checkpoint");
+Call(checkpoint, "AddPlan", Plan(Spec("export", "Word", ["draft"], "export-once")));
+Check(Strings(Call(checkpoint, "ReadyActions")).SequenceEqual(["export"]), "new plan can depend on a verified prior checkpoint");
+
+var cyclic = NewTask("Reject invalid graph");
+bool cycleRejected = false;
+try { Call(cyclic, "AddPlan", Plan(Spec("x", "App", ["y"], "x-once"), Spec("y", "App", ["x"], "y-once"))); }
+catch (TargetInvocationException) { cycleRejected = true; }
+Check(cycleRejected && Strings(Call(cyclic, "ReadyActions")).Length == 0, "cyclic plan is rejected without partial mutation");
 
 var stale = NewTask("Open the first document");
 Call(stale, "AddPlan", Plan(Spec("open", "Explorer", [], "open-once")));
