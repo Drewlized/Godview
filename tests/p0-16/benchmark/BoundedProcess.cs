@@ -1,54 +1,50 @@
 using System.Diagnostics;
-using System.Text;
 
-internal sealed record ProcessCapture(int ProcessId,int ExitCode,string Stdout,string Stderr,bool StdoutTruncated,bool StderrTruncated);
+internal sealed record ProcessCapture(int ProcessId,int ExitCode,string Stdout,string Stderr,bool StdoutTruncated,bool StderrTruncated,bool ProcessTreeTerminationConfirmed);
 
 internal static class BoundedProcess
 {
-    internal static async Task<ProcessCapture> RunAsync(ProcessStartInfo startInfo,TimeSpan timeout,CancellationToken cancellationToken=default,int maxCaptureChars=262_144)
+    internal static async Task<ProcessCapture> RunAsync(ProcessStartInfo startInfo,TimeSpan timeout,CancellationToken cancellationToken=default,int maxCaptureChars=262_144,Func<IntPtr,bool>? terminateOverride=null,TimeSpan? cleanupTimeout=null)
     {
-        if(timeout<=TimeSpan.Zero)throw new ArgumentOutOfRangeException(nameof(timeout));
-        if(maxCaptureChars<0)throw new ArgumentOutOfRangeException(nameof(maxCaptureChars));
-        cancellationToken.ThrowIfCancellationRequested();
-        startInfo.UseShellExecute=false;startInfo.CreateNoWindow=true;startInfo.RedirectStandardOutput=true;startInfo.RedirectStandardError=true;
-        using var process=Process.Start(startInfo)??throw new IOException("Could not start subprocess.");
-        int processId=process.Id;
-        Task<CapturedText> stdout=Drain(process.StandardOutput,maxCaptureChars);
-        Task<CapturedText> stderr=Drain(process.StandardError,maxCaptureChars);
-        try
+        if(timeout<=TimeSpan.Zero)throw new ArgumentOutOfRangeException(nameof(timeout));if(maxCaptureChars<0)throw new ArgumentOutOfRangeException(nameof(maxCaptureChars));if(cleanupTimeout is TimeSpan bound&&bound<=TimeSpan.Zero)throw new ArgumentOutOfRangeException(nameof(cleanupTimeout));cancellationToken.ThrowIfCancellationRequested();TimeSpan cleanup=cleanupTimeout??TimeSpan.FromSeconds(5);
+        startInfo.UseShellExecute=false;startInfo.CreateNoWindow=true;
+        using var contained=ContainedProcess.Start(startInfo,maxCaptureChars);int pid=contained.Process.Id;
+        try{await contained.Process.WaitForExitAsync(cancellationToken).WaitAsync(timeout,cancellationToken);}
+        catch(OperationCanceledException error)when(cancellationToken.IsCancellationRequested)
         {
-            await process.WaitForExitAsync(cancellationToken).WaitAsync(timeout,cancellationToken);
-        }
-        catch(OperationCanceledException error) when(cancellationToken.IsCancellationRequested)
-        {
-            await StopAndDrain(process,stdout,stderr);
-            var canceled=new OperationCanceledException("Subprocess was canceled and its process tree was stopped.",error,cancellationToken);canceled.Data["ProcessId"]=processId;throw canceled;
+            bool confirmed=await contained.TerminateTreeAsync(cleanup,terminateOverride);var captures=await CollectAfterStop(contained,cleanup);
+            if(!confirmed)throw new ProcessTreeCleanupException(pid,false,$"Cancellation was requested for subprocess {pid}, but termination of its owned process tree could not be confirmed.",error,captures.Stdout,captures.Stderr);
+            var canceled=new OperationCanceledException($"Subprocess {pid} was canceled and its owned process tree termination was confirmed.",error,cancellationToken);canceled.Data["ProcessId"]=pid;canceled.Data["ProcessTreeTerminationConfirmed"]=true;canceled.Data["CapturedStdout"]=captures.Stdout;canceled.Data["CapturedStderr"]=captures.Stderr;throw canceled;
         }
         catch(TimeoutException error)
         {
-            await StopAndDrain(process,stdout,stderr);
-            var timedOut=new TimeoutException($"Subprocess {processId} exceeded its {timeout} deadline; its process tree was stopped.",error);timedOut.Data["ProcessId"]=processId;throw timedOut;
+            bool confirmed=await contained.TerminateTreeAsync(cleanup,terminateOverride);var captures=await CollectAfterStop(contained,cleanup);
+            if(!confirmed)throw new ProcessTreeCleanupException(pid,false,$"Subprocess {pid} exceeded its {timeout} deadline; owned process-tree termination could not be confirmed.",error,captures.Stdout,captures.Stderr);
+            var timedOut=new TimeoutException($"Subprocess {pid} exceeded its {timeout} deadline; owned process-tree termination was confirmed.",error);timedOut.Data["ProcessId"]=pid;timedOut.Data["ProcessTreeTerminationConfirmed"]=true;throw timedOut;
         }
-        CapturedText outText,errText;
-        try{outText=await stdout.WaitAsync(TimeSpan.FromSeconds(3));errText=await stderr.WaitAsync(TimeSpan.FromSeconds(3));}
-        catch(TimeoutException error){await StopAndDrain(process,stdout,stderr);throw new TimeoutException($"Subprocess {processId} exited but its output pipes did not close.",error);}
-        return new(processId,process.ExitCode,outText.Text,errText.Text,outText.Truncated,errText.Truncated);
+
+        uint? active=contained.ActiveProcessCount;
+        if(active is null)throw new ProcessTreeCleanupException(pid,false,"The owned process job closed before its active process count could be verified.");
+        if(active>0)
+        {
+            bool confirmed=await contained.TerminateTreeAsync(cleanup,terminateOverride);var captures=await CollectAfterStop(contained,cleanup);
+            throw new ProcessTreeCleanupException(pid,confirmed,$"Root subprocess {pid} exited while {active} owned descendant process(es) remained; the capture was rejected and descendants were {(confirmed?"terminated with job accounting confirmation":"not confirmed terminated")}.",null,captures.Stdout,captures.Stderr);
+        }
+        try
+        {
+            var captures=await contained.CapturesAsync(TimeSpan.FromSeconds(3));
+            return new(pid,contained.Process.ExitCode,captures.Stdout.Text,captures.Stderr.Text,captures.Stdout.Truncated,captures.Stderr.Truncated,true);
+        }
+        catch(TimeoutException error)
+        {
+            bool confirmed=await contained.TerminateTreeAsync(cleanup,terminateOverride);var captures=await CollectAfterStop(contained,cleanup);
+            throw new ProcessTreeCleanupException(pid,confirmed,"Subprocess output draining exceeded its deadline; process-tree cleanup status is recorded separately.",error,captures.Stdout,captures.Stderr);
+        }
     }
 
-    static async Task StopAndDrain(Process process,Task<CapturedText> stdout,Task<CapturedText> stderr)
+    static async Task<(CapturedText Stdout,CapturedText Stderr)> CollectAfterStop(ContainedProcess process,TimeSpan cleanup)
     {
-        try{if(!process.HasExited)process.Kill(entireProcessTree:true);}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
-        try{await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));}
-        catch(Exception error){throw new IOException($"Could not confirm termination of subprocess {process.Id}.",error);}
-        try{await Task.WhenAll(stdout,stderr).WaitAsync(TimeSpan.FromSeconds(5));}catch{}
+        try{return await process.CapturesAsync(cleanup);}
+        catch(ProcessTreeCleanupException error){return(error.CapturedStdout??new("",false),error.CapturedStderr??new("",false));}
     }
-
-    static async Task<CapturedText> Drain(StreamReader reader,int limit)
-    {
-        char[] buffer=new char[4096];var text=new StringBuilder(Math.Min(limit,4096));bool truncated=false;
-        while(true){int read=await reader.ReadAsync(buffer.AsMemory());if(read==0)break;int keep=Math.Min(read,Math.Max(0,limit-text.Length));if(keep>0)text.Append(buffer,0,keep);if(keep<read)truncated=true;}
-        return new(text.ToString(),truncated);
-    }
-
-    sealed record CapturedText(string Text,bool Truncated);
 }
