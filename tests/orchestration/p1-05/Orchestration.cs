@@ -539,6 +539,41 @@ Call(refusalJournal, "Dispose");
 foreach (string file in new[] { refusalPath, refusalPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
+// A failed callback after native dispatch is explicitly uncertain, never proof
+// that the action did not execute. Recovery requires a fresh independent readback.
+string uncertainPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-uncertain-" + Guid.NewGuid().ToString("N") + ".jsonl");
+var uncertainJournal = New("OrchestrationJournal", uncertainPath);
+var uncertainTask = New("ConversationOrchestrator", "Recover uncertain native write", 128, uncertainJournal, "task-uncertain");
+Call(uncertainTask, "AddPlan", Plan(Spec("write", "Paint", [], "uncertain-write-key")));
+object?[] uncertainStart = ["write", 1L, null];
+Check((bool)Call(uncertainTask, "TryStart", uncertainStart), "uncertain-outcome fixture persists its initial intent");
+string uncertainAttempt = (string)Call(uncertainTask, "CurrentAttemptId", "write");
+Check(!(bool)Call(uncertainTask, "Complete", Result("write", 1L, "uncertain-write-key",
+    false, "native call timed out after entry", uncertainAttempt)) &&
+    Prop(uncertainTask, "Status")!.ToString() == "Paused" &&
+    Prop(uncertainTask, "ActionStatuses") is IReadOnlyDictionary<string, object> == false,
+    "ambiguous native failure pauses the task and cannot be marked not-executed");
+var uncertainInspection = Call(uncertainJournal, "Inspect");
+Check(Strings(Prop(uncertainInspection, "NeedsReconciliation")!).Contains("uncertain-write-key"),
+    "uncertain journal outcome retains its unresolved external-effect fence");
+Check((bool)Call(uncertainTask, "ReconcileBlockedAsNotExecuted", "write",
+    "fresh application readback confirms target state unchanged"),
+    "uncertain outcome is cleared only by independently verified not-executed evidence");
+Check((bool)Call(uncertainTask, "Resume"), "task resumes only after uncertainty has been reconciled");
+object?[] retryUncertainStart = ["write", 2L, null];
+Check((bool)Call(uncertainTask, "TryStart", retryUncertainStart), "reconciled uncertain action retries under a newer plan version");
+string retryUncertainAttempt = (string)Call(uncertainTask, "CurrentAttemptId", "write");
+Check(retryUncertainAttempt != uncertainAttempt &&
+    !(bool)Call(uncertainTask, "Complete", Result("write", 1L, "uncertain-write-key",
+        true, "late result from uncertain attempt", uncertainAttempt)),
+    "late callback from uncertain pre-retry attempt cannot complete the retry");
+Check((bool)Call(uncertainTask, "Complete", Result("write", 2L, "uncertain-write-key",
+    true, "fresh verified readback", retryUncertainAttempt)),
+    "new attempt completes only with its own independently verified evidence claim");
+Call(uncertainJournal, "Dispose");
+foreach (string file in new[] { uncertainPath, uncertainPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 string journalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-" + Guid.NewGuid().ToString("N") + ".jsonl");
 try
 {
