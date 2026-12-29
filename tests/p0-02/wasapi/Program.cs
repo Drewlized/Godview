@@ -1,0 +1,39 @@
+using NAudio.CoreAudioApi;
+using NAudio.Wave;
+using System.Diagnostics;
+
+using var devices = new MMDeviceEnumerator();
+if (args.Length == 0) {
+    foreach (var flow in new[]{DataFlow.Capture,DataFlow.Render})
+        foreach (var endpoint in devices.EnumerateAudioEndPoints(flow,DeviceState.Active)) {
+            using (endpoint) Console.WriteLine($"{flow}\t{endpoint.ID}\t{endpoint.FriendlyName}");
+        }
+    return;
+}
+if (args.Length != 2 || !int.TryParse(args[1],out int seconds) || seconds<1 || seconds>300)
+    throw new ArgumentException("Specify an explicit capture endpoint ID and duration (1-300 seconds).");
+using var device=devices.GetDevice(args[0]);
+if(device.DataFlow!=DataFlow.Capture || device.State!=DeviceState.Active)
+    throw new InvalidOperationException("Selected recording endpoint unavailable.");
+using var capture=new WasapiCapture(device,true,20);
+var format=capture.WaveFormat;
+Console.WriteLine($"Format: {format}; block alignment {format.BlockAlign}");
+long bytes=0, packets=0, invalid=0, maxGap=0, last=0;
+var clock=Stopwatch.StartNew();
+var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+capture.DataAvailable+=(_,e)=>{
+    long now=clock.ElapsedTicks;
+    long previous=Interlocked.Exchange(ref last,now);
+    if(previous!=0) maxGap=Math.Max(maxGap,now-previous);
+    if(e.BytesRecorded<0 || e.BytesRecorded>e.Buffer.Length || e.BytesRecorded%format.BlockAlign!=0)
+        Interlocked.Increment(ref invalid);
+    else {Interlocked.Add(ref bytes,e.BytesRecorded);Interlocked.Increment(ref packets);}
+};
+capture.RecordingStopped+=(_,e)=>stopped.TrySetResult(e.Exception);
+capture.StartRecording();
+await Task.WhenAny(Task.Delay(TimeSpan.FromSeconds(seconds)),stopped.Task);
+if(!stopped.Task.IsCompleted)capture.StopRecording();
+var failure=await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
+Console.WriteLine($"Packets={packets} bytes={bytes} invalid={invalid} max callback gap ms={maxGap*1000.0/Stopwatch.Frequency:F2}");
+if(failure!=null)throw new IOException("Capture stopped; no fallback endpoint used.",failure);
+if(invalid!=0 || packets==0)Environment.ExitCode=1;
