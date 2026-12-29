@@ -30,7 +30,7 @@ accounts. It reports each deterministic check and exits nonzero on failure.
   issued. The integration adapter must provide evidence from a fresh independent
   observation; this core does not itself inspect an application.
 - Ambiguous or expired contextual references are held rather than guessed; references are bounded by observation age.
-- Bounded event history and deterministic English/Spanish control-phrase seeds.
+- Bounded event history and deterministic English, Spanish and French control-phrase seeds.
 - Optional journal binding on the orchestrator: flush intent before dispatch, append verification before issuing an in-memory receipt, block duplicate keys across restart, hash readback evidence, and require reconciliation for unresolved intents.
 
 ## Deliberate limits
