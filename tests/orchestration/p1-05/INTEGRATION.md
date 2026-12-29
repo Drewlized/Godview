@@ -362,3 +362,22 @@ The fixtures verify that microphone failure still permits typed conversation, vi
 The historical CI #594 failed-harness exploratory Windows measurements remain the only prior raw journal baseline: 64 append samples p50 8.1570 ms / p95 11.4241 ms / p99 22.6680 ms; compaction 14.9743 ms; replay 2.3269 ms; journal bytes 76,122 → 76,672 (reclaimed -550); 32 snapshot saves 362.6382 ms total and 32 loads 5.5053 ms total. These are not accepted baseline numbers because the harness failed and the fixture was small. CI #619's 33.2916 ms cancellation-to-quiescence value is one injected blocked-write sample only.
 
 The current instrumentation exposes queue residence, serialization, append, durable flush and record bytes. Admission wait, acknowledgment delivery, matched synchronous/asynchronous throughput, CPU/RAM, queue-depth distributions, rejection rates and sustained-operation percentiles remain to be measured. No group commit is implemented; each consequential journal record still receives its own `Flush(true)`. Compaction growth on small fixtures may reflect retained unresolved records and checkpoint metadata; retention-distribution benchmarks are still required. No end-to-end user responsiveness improvement is claimed.
+
+
+## CI #656 accepted isolated milestone and raw performance data
+
+Exact pushed source SHA `b4167388c8d997fddc7280cda78590bfa8b0b54c`; Windows Release publication passed; `SUMMARY 309/309 deterministic checks passed`. The overall workflow failure is isolated to offline Paint: candidate and untouched-base Paint target assertions each fail independently; the fixture-assisted synthetic catalog comparison passes 121. Artifact 18156515118 (validation), SHA-256 `ed4d487930c39fa8555e1b81797beaa86625e2559ed6162e9437dc7b7e3128b4`; artifact 18155855659 (untouched base), SHA-256 `cbf81e53d88780e604165c7bc1d05c85619a5c2d0e5df85b0ddc1686839c631c`; artifact 18154544714 (synthetic fixture), SHA-256 `2e8214cb5a45afbd482c348d1d5af417f7fe839a8a2f7ed6cc9b8a60f7d11ad7`.
+
+Raw hosted Windows runner measurements (exploratory; not matched sync/async):
+- Lifecycle reflection: n=5,120; p50 0.0094 ms; p95 0.0102 ms; p99 0.0219 ms.
+- Runtime allocations: 50,341,992 bytes; GC 3/0/0; 5 rounds, 64 warmups.
+- Journal append: n=64; p50 15.9175 ms; p95 22.4136 ms; p99 41.1050 ms.
+- Journal storage: 76,122 bytes before and 76,672 after; reclaimed -550 bytes; compaction 29.3609 ms; replay 3.8339 ms.
+- Snapshot I/O: 32 saves 735.2105 ms total; 32 loads 11.5160 ms total.
+- Async writer release-to-retirement: 46.4968 ms, one injected blocked-write sample, excluding the deliberate 75 ms timeout.
+
+The 309/309 dedicated harness passed; only the separate offline Paint step failed the overall workflow. Do not represent the exploratory metrics as an accepted matched baseline or end-to-end improvement. The negative compaction delta is a small-fixture result; retained unresolved entries/checkpoint metadata and larger retention distributions still require dedicated benchmarks.
+
+## Cancellation and benchmark evidence policy
+
+A workflow concurrency setting of `cancel-in-progress: true` can discard a run that has not yet produced acceptance or benchmark artifacts. That behavior was observed in superseded push runs. The workflow now sets `cancel-in-progress: false`; queued runs retain evidence. Future code changes should be batched into explicit checkpoints. A matched synchronous/asynchronous benchmark with admission wait, queue residence, serialization, append, durable flush, acknowledgment, throughput, allocations, CPU, RAM and queue-depth metrics remains outstanding; the current CI harness does not yet provide that comparison.

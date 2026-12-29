@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
   group: p1-05-${{ github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   windows-release-and-regression:
