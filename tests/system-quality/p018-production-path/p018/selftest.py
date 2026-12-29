@@ -96,11 +96,20 @@ class IndependentEvidenceTests(unittest.TestCase):
   self.assertTrue(verify_independent(self.scenario(),e,trust_key=self.KEY,seen_receipt_ids=seen,verified_at=13.0)["passed"])
   self.assertIn("REPLAYED_RECEIPT",verify_independent(self.scenario(),e,trust_key=self.KEY,seen_receipt_ids=seen,verified_at=13.0)["failure_codes"])
  def test_nonfinite_source_coverage_fails_closed(self):
-  e=self.evidence();e["receipt"]["sources"][0]["end"]=float("nan");self.resign(e)
+  e=self.evidence();e["receipt"]["sources"][0]["end"]=float("nan")
   self.assertFalse(self.verify(e)["passed"])
  def test_invalid_quiescence_requirement_fails_without_exception(self):
   e=self.evidence();sc=self.scenario();sc["minimum_quiescence_seconds"]=float("nan")
   self.assertIn("INVALID_QUIESCENCE_REQUIREMENT",self.verify(e,sc)["failure_codes"])
+ def test_unhashable_event_kind_and_source_fail_closed(self):
+  e=self.evidence();e["events"][0]["kind"]={"pointerdown":True};e["events"][0]["source"]=[]
+  self.reseal(e);self.assertFalse(self.verify(e)["passed"])
+ def test_unhashable_external_effect_id_fails_closed(self):
+  e=self.evidence();e["events"][0]["external_effect_id"]={"id":"x"};self.reseal(e)
+  self.assertIn("INVALID_EXTERNAL_EFFECT_ID",self.verify(e)["failure_codes"])
+ def test_boolean_sequence_high_water_is_not_zero_event_proof(self):
+  e=self.evidence(True);e["receipt"]["sequence_high_water"]=False;self.resign(e)
+  self.assertIn("INDEPENDENT_EVENT_COUNT_MISMATCH",self.verify(e,self.scenario(True))["failure_codes"])
  def resign(self,e):
   from .independent_evidence import receipt_signature
   e["receipt"]["signature"]=receipt_signature(e["receipt"],self.KEY)

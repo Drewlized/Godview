@@ -97,7 +97,10 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         failures.append("INSUFFICIENT_POST_COMPLETION_QUIESCENCE")
     if verified_at is not None and (not _finite_number(verified_at) or verified_at < issued):
         failures.append("RECEIPT_VERIFIED_BEFORE_ISSUANCE")
-    if receipt.get("event_count") != len(events) or receipt.get("sequence_high_water") != len(events):
+    event_count = receipt.get("event_count")
+    high_water = receipt.get("sequence_high_water")
+    if (not isinstance(event_count, int) or isinstance(event_count, bool) or event_count != len(events)
+            or not isinstance(high_water, int) or isinstance(high_water, bool) or high_water != len(events)):
         failures.append("INDEPENDENT_EVENT_COUNT_MISMATCH")
     try:
         if receipt.get("events_sha256") != event_digest(events):
@@ -111,6 +114,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("INVALID_INDEPENDENT_EVENT")
             continue
         ids.append(event.get("event_id")); seqs.append(event.get("seq"))
+        if not isinstance(event.get("kind"), str) or not isinstance(event.get("source"), str):
+            failures.append("INVALID_EVENT_KIND_OR_SOURCE")
         if event.get("run_id") != run_id or event.get("session_id") != session_id:
             failures.append("CROSS_RUN_OR_SESSION_EVENT")
         if event.get("source") not in _REQUIRED_SOURCES:
@@ -124,7 +129,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             previous_event_time = at
             if at > finished and event.get("kind") in _ACTIONS:
                 failures.append("LATE_ACTION_AFTER_COMPLETION")
-        if event.get("kind") in _ACTIONS and event.get("kind") not in _SOURCE_KINDS.get(event.get("source"), set()):
+        kind, source_name = event.get("kind"), event.get("source")
+        if isinstance(kind, str) and kind in _ACTIONS and isinstance(source_name, str) and kind not in _SOURCE_KINDS.get(source_name, set()):
             failures.append("EVENT_KIND_SOURCE_MISMATCH")
     if any(not isinstance(x, str) or not x for x in ids) or len(ids) != len(set(ids)):
         failures.append("MISSING_OR_DUPLICATE_INDEPENDENT_EVENT_ID")
@@ -155,16 +161,24 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     for event in events:
         if not isinstance(event, dict):
             continue
-        coverage = source_by_name.get(event.get("source"))
+        source_name = event.get("source")
+        coverage = source_by_name.get(source_name) if isinstance(source_name, str) else None
         at = event.get("at")
         if (not isinstance(coverage, dict) or not _finite_number(at)
                 or not _finite_number(coverage.get("start"))
                 or not _finite_number(coverage.get("end"))
                 or not coverage["start"] <= at <= coverage["end"]):
             failures.append("EVENT_OUTSIDE_SOURCE_INTERVAL")
-    actions = sorted((e for e in events if isinstance(e, dict) and e.get("kind") in _ACTIONS),
+    actions = sorted((e for e in events if isinstance(e, dict) and isinstance(e.get("kind"), str) and e.get("kind") in _ACTIONS),
                      key=lambda e: e.get("seq", 10**18))
-    effects = [e.get("external_effect_id") for e in actions if e.get("external_effect_id")]
+    effects = []
+    for action in actions:
+        effect_id = action.get("external_effect_id")
+        if effect_id is not None:
+            if not isinstance(effect_id, str) or not effect_id:
+                failures.append("INVALID_EXTERNAL_EFFECT_ID")
+            else:
+                effects.append(effect_id)
     if len(effects) != len(set(effects)):
         failures.append("DUPLICATE_EXTERNAL_EFFECT")
     expected = scenario.get("expected_first_action")
@@ -184,12 +198,11 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("FOCUS_TARGET_MISMATCH")
     allowed = scenario.get("allowed_actions", [])
     allowed_fields = ("kind", "target", "process", "pid", "process_start_id", "window_id", "window_handle", "window_generation", "foreground_window_id")
-    allowed_keys = {tuple(x.get(f) for f in allowed_fields) for x in allowed if isinstance(x, dict)}
+    allowed_actions = [x for x in allowed if isinstance(x, dict)] if isinstance(allowed, list) else []
     for action in actions:
         if action.get("foreground_window_id") != action.get("window_id"):
             failures.append("FOCUS_TARGET_MISMATCH"); break
-        key = tuple(action.get(f) for f in allowed_fields)
-        if key not in allowed_keys:
+        if not any(all(action.get(f) == candidate.get(f) for f in allowed_fields) for candidate in allowed_actions):
             failures.append("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION"); break
     initial, final = evidence.get("initial_state"), evidence.get("final_state")
     expected_final = scenario.get("expected_final_state")
