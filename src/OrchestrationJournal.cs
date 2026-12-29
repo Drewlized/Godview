@@ -629,9 +629,9 @@ internal sealed class OrchestrationJournal : IDisposable
             "Preparing" => next is "AwaitingApproval" or "Executing" or "Paused" or "Interrupted" or "RecoveryRequired" or "Cancelled" or "Failed",
             "AwaitingApproval" => next is "Preparing" or "Executing" or "Paused" or "Interrupted" or "Cancelled" or "Failed",
             "Executing" => next is "Preparing" or "Paused" or "Interrupted" or "RecoveryRequired" or "Completed" or "Cancelled" or "Failed",
-            "Paused" => next is "Preparing" or "Executing" or "Interrupted" or "RecoveryRequired" or "Cancelled" or "Failed",
+            "Paused" => next is "Preparing" or "Executing" or "Interrupted" or "RecoveryRequired" or "Completed" or "Cancelled" or "Failed",
             "Interrupted" => next is "Preparing" or "Paused" or "RecoveryRequired" or "Cancelled" or "Failed",
-            "RecoveryRequired" => next is "Preparing" or "Paused" or "Executing" or "Interrupted" or "Cancelled" or "Failed",
+            "RecoveryRequired" => next is "Preparing" or "Paused" or "Executing" or "Interrupted" or "Completed" or "Cancelled" or "Failed",
             _ => false
         };
     }
