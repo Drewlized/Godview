@@ -209,3 +209,20 @@ Run49/50 all required jobs PASS. Chrome159.0.8154.59 1024x720. Run49 baseline/ca
 ### Ledger invariant and post-native-return expiry candidate
 
 Prevent authorizing a further grant until prior local completion; Complete requires exactly one attempted and observed movement awaiting verification. W03 still independently reconciles; local movement not causal proof. Direct no-input reflection test refuses unattempted completion and second authorization without consuming the second grant. Real Chrome tests fresh exact panes for two distinct objects reusing action ID or idempotency key: one verified action, second grant refused, independent A300 only. Test-only native-return hook cancels independent grant after actual native call returns, checks one entry/attempt, zero local observation/completion, possible effect true and independent A300 without another dispatch or focus/cursor change. All candidate tests pending CI. Exact proposed shared immutable authority stamp and observation DTO in INTERACTION-CONTRACT; ordinary/pointed integration remains coordinator/owner-gated. No changes to settlement or external dispatch count.
+
+### Verified run46–51 native evidence and run53 hardened helper
+
+All required jobs in run46 (fdf0c4f), run47 (761d16e), run48 (6ca2b4c), run49 (f2c6c8d), run50 (2a61026), run51 (485e106) passed. Native artifacts ZIP CRC checked; SHA256:
+
+| Run | Artifact ID | SHA256 |
+|---|---|---|
+|46|18145684218|a4ed6013e5a5862c87913e53379427776b6c9a54335bf91c5e76aae369297cfb|
+|47|18145599588|f6ec9b651fd7e24fcc8fa032ccc39039c96b6c91c6888bdea53f3341d984b889|
+|48|18148161689|947b036fd05efe745879666b45b43257dfaf62f60188fe5af915d995c9152e5f|
+|49|18148370754|5b811b6689e2d4f2eae68d2d6cce2a6f900d6b0bc6bd09912b17152752bc07b5|
+|50|18148041176|54d07b37a2f79600afd8a93098caad80c2aeeb96c8963c2f5c39feca7bfdba84|
+|51|18146039776|b6ae6f17b9c7052e15bb0baae038e9468f53f40ea6baa86ee921b66eedb341ca|
+
+Chrome159.0.8154.59, 1024×720, baseline source962daa39d1ac85cd18763d6d0f076a784b9ac8e0, each default baseline-first100 sustained commands per version. Medians baseline/candidate run46 861.9/859.8, 47 969.2/942.0, 48 907.2/906.8, 49 814.2/812.2, 50 966.4/938.2, 51 813.0/812.3ms. Not randomized across runs, differing candidate revisions and VM conditions, no whole-path acceleration claim. 144 ordinary online traces, no proposal preceding recorded browser lower completion bound; late adversarial traces separate. Run51 actual candidate predicate-only/token-only revoked final local guard, authority_checks4/3, attempted0, unchanged independent offsets/focus/cursor. Late resume A100 at wrapper return814.683ms, A280 receipt1625.953ms, stale repeat refused.
+
+Run53 native-uia-delay job162518072894 PASS at 7dd579c05d75fbe909031a61c1177d8431355fe0. Anonymous three-handle allowlist, bounded single-owner and duplicate request refusal, stale generation/attempt, controlled error exit, partial response, wrong attempt and bad flag rejection; exact helper deadline retirement and fresh restart. 10000 cached read-only requests median1.424/p95 1.535/p99 1.668/max3.220ms; private2383872→2453504 (+69632 bytes), working14123008→14188544 (+65536), handles176/threads8 across all checkpoints, total CPU8609.375ms, one-second idle additional CPU0. Four 200ms absolute deadline cycles actual retirement203.460/200.663/202.565/202.997ms, provider entry1/exit_at_retirement0/late_exit1 each; backoff100/200/400/800ms then successful fresh read/recovery. No action retry or claim of provider cancellation; same-user test only. Native unmanaged allocation stacks not collected; no managed GC in helper's native C++ process. Controlled fixture only; no leak conclusion. Main native #52–55 still running at last inspection, #52/53 Windows and Chromium passed, #54/55 Chromium passed. No production helper dependency or settlement changes.
