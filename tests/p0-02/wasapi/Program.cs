@@ -67,6 +67,25 @@ if(args.Length==1 && args[0]=="--self-test"){
     continuity.Begin(6,long.MaxValue);
     Check(!continuity.Accept(6,long.MaxValue,1) && !continuity.Valid);
     Console.WriteLine("Discontinuity and stale generation checks passed");
+    var gate=new UtteranceGate();
+    gate.Begin(1,0);
+    var old=gate.Issue(10);
+    var latest=gate.Issue(20);
+    Check(!gate.AcceptFinal(old));
+    Check(gate.AcceptFinal(latest));
+    Check(!gate.AcceptFinal(latest));
+    gate.Begin(1,20);
+    var cancelled=gate.Issue(30);
+    gate.Invalidate();
+    Check(!gate.AcceptFinal(cancelled));
+    gate.Begin(2,0);
+    var restarted=gate.Issue(10);
+    Check(!gate.AcceptFinal(cancelled));
+    gate.Begin(2,10);
+    var current=gate.Issue(20);
+    Check(!gate.AcceptFinal(restarted));
+    Check(!gate.AcceptFinal(current with {Session=Guid.NewGuid()}));
+    Check(gate.AcceptFinal(current));
     Console.WriteLine("Frame ring self-test passed");
     return;
 }
