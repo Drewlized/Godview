@@ -198,3 +198,62 @@ internal static class OrchestrationRecoveryPolicy
         };
     }
 }
+
+internal enum ConversationSegmentKind { Provisional, Final, Correction, Invalidated, Discontinuity }
+
+internal sealed record ConversationInstructionEnvelope(
+    string StreamId, long Generation, long SegmentRevision, string InstructionId,
+    ConversationSegmentKind Kind, string Text, bool IsUserOrigin,
+    bool IsNegated = false, bool IsSuperseded = false);
+
+internal sealed class ConversationGenerationGate
+{
+    readonly object gate = new();
+    long generation;
+    string? activeStream;
+
+    internal long Begin(string streamId)
+    {
+        if (string.IsNullOrWhiteSpace(streamId) || streamId.Length > 128)
+            throw new ArgumentException("A bounded stream identifier is required.");
+        lock (gate)
+        {
+            activeStream = streamId;
+            return ++generation;
+        }
+    }
+
+    internal bool Invalidate(string streamId, long expectedGeneration)
+    {
+        lock (gate)
+        {
+            if (activeStream != streamId || generation != expectedGeneration) return false;
+            activeStream = null;
+            generation++;
+            return true;
+        }
+    }
+
+    internal bool CanPreparePlan(ConversationInstructionEnvelope envelope)
+    {
+        lock (gate)
+            return IsCurrent(envelope) && envelope.IsUserOrigin &&
+                envelope.Kind is ConversationSegmentKind.Provisional or ConversationSegmentKind.Final or ConversationSegmentKind.Correction &&
+                !string.IsNullOrWhiteSpace(envelope.Text) && envelope.Text.Length <= 4000;
+    }
+
+    internal bool CanAuthorizeAction(ConversationInstructionEnvelope envelope)
+    {
+        lock (gate)
+            return IsCurrent(envelope) && envelope.IsUserOrigin &&
+                envelope.Kind is ConversationSegmentKind.Final or ConversationSegmentKind.Correction &&
+                !envelope.IsNegated && !envelope.IsSuperseded &&
+                !string.IsNullOrWhiteSpace(envelope.Text) && envelope.Text.Length <= 4000;
+    }
+
+    bool IsCurrent(ConversationInstructionEnvelope envelope) =>
+        envelope != null && envelope.Generation == generation &&
+        StringComparer.Ordinal.Equals(envelope.StreamId, activeStream) &&
+        envelope.SegmentRevision > 0 && !string.IsNullOrWhiteSpace(envelope.InstructionId) &&
+        envelope.InstructionId.Length <= 128;
+}
