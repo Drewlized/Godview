@@ -56,3 +56,6 @@ f3c9596/60968f0 isolated generation and sequence validator, nonretryable loss fi
 
 ## Utterance identity and acoustic padding
 Isolated UtteranceGate d88818c/5cacd29 rejects stale session/generation/utterance/revision and duplicate final tickets; serialized owner only. Wire invalidation to continuity and cancellation before integration. Synthetic padding experiment GODVIEW_PADDING_MS=0/200/500 preserves original PCM samples, compare raw hypotheses and latency; not executed yet. CI #50 Parakeet running, #59 queued at inspection. No production decoder changes.
+
+## Native PCM conversion checkpoint
+52943d6/538e71d isolated PCM16/24/32 and float conversion with caller-owned buffers, equal-weight mono downmix, finite sample and alignment checks. CI pending. Output may be partially written on nonfinite input; caller must discard failed packet and invalidate utterance. No resampling or channel-mask support yet. CI #50 independent default recognizer step failed; job log endpoint returned 404 BlobNotFound while running. #59 Windows passed, recognition running; #64 queued. Benchmark cost: propose consolidated commits and separately scheduled acoustic jobs only after coordinator confirms required checks; no coverage removed. Padding experiment and holdout execution remain pending.
