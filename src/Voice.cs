@@ -456,12 +456,15 @@ public sealed class Voice : IDisposable
             if(string.IsNullOrWhiteSpace(full))return "";
             // A verifier can veto a primary hypothesis but cannot supply a new
             // command. Include the observed clothes -> Close this substitution.
-            if(BareClose(full) || Regex.IsMatch(full,@"(?i)^(?:mute|unmute|close (?:this|it))[.,!]*$"))
+            bool volume=AudioControlAgreement.IsCandidate(full);
+            if(volume || BareClose(full) || Regex.IsMatch(full,@"(?i)^close (?:this|it)[.,!]*$"))
             {
                 string second;
-                try { second=await Whisper(data,ct); }
+                if(volume && full.Contains('?'))return "";
+                try { second=await VerifyWhisper(data,ct,volume); }
                 catch(FileNotFoundException) when(!ct.IsCancellationRequested){return "";}
                 ct.ThrowIfCancellationRequested();
+                if(volume)return AudioControlAgreement.Resolve(full,second);
                 return !full.Contains('?') && !second.Contains('?') && SameAudioControl(full,second)?full:"";
             }
             return full;
@@ -471,7 +474,8 @@ public sealed class Voice : IDisposable
             throw new IOException("Speech recognition failed. Check the selected model.",error);
         }
     }
-    internal async Task<string> Whisper(float[] data, CancellationToken ct)
+    internal Task<string> Whisper(float[] data, CancellationToken ct)=>VerifyWhisper(data,ct,false);
+    async Task<string> VerifyWhisper(float[] data,CancellationToken ct,bool volume)
     {
         string lang=Language;
         string modelId=WhisperModel;
@@ -481,10 +485,10 @@ public sealed class Voice : IDisposable
         await whisperGate.WaitAsync(ct).ConfigureAwait(false);
         try{
             ct.ThrowIfCancellationRequested();
-            return await Task.Run(()=>ProcessWhisper(data,lang,modelId,ct),ct).ConfigureAwait(false);
+            return await Task.Run(()=>ProcessWhisper(data,lang,modelId,ct,volume),ct).ConfigureAwait(false);
         }finally{whisperGate.Release();}
     }
-    async Task<string> ProcessWhisper(float[] data,string lang,string modelId,CancellationToken ct)
+    async Task<string> ProcessWhisper(float[] data,string lang,string modelId,CancellationToken ct,bool volume)
     {
         ct.ThrowIfCancellationRequested();
         // Digital silence cannot contain a command. Do not invoke native inference.
@@ -492,13 +496,44 @@ public sealed class Voice : IDisposable
         var selected=ChosenWhisper(modelId,lang);
         // Whisper consumes 50 encoder frames per second. Keep padding for short commands.
         int context = Math.Clamp(data.Length / 320 + 120, 320, 1500);
-        string text=await ReadWhisper(selected,data,lang,context,ct).ConfigureAwait(false);
+        // Pick one verifier before decoding. Never retry a disagreement or
+        // pass the primary hypothesis as a prompt. Both polarities share
+        // the same fixed vocabulary and still require exact agreement.
+        bool controls=volume && modelId=="tiny.en" && lang=="en" && data.Length<=2*Rate;
+        string text=await ReadWhisper(selected,data,lang,controls?1500:context,ct,controls).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
+        if(controls)
+        {
+            if(AudioControlAgreement.Resolve(text,text).Length==0)return "";
+            // Require a second exact read with competing noncommands.
+            // Neither pass sees the primary text or the other result.
+            var contrast=await AudioControlAgreement.Read(selected,data,true,ct).ConfigureAwait(false);
+            if(AudioControlAgreement.Resolve(text,contrast).Length==0)return "";
+            var free=await AudioControlAgreement.Read(selected,data,false,ct).ConfigureAwait(false);
+            if(AudioControlAgreement.Veto(text,free))return "";
+            // Unmute enables audio. Reject unstable readings of "and mute".
+            if(text.StartsWith("unmute",StringComparison.OrdinalIgnoreCase))
+            {
+                foreach(double speed in new[]{0.9,1.1})
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var alternate=AudioControlAgreement.Resample(data,speed);
+                    try{
+                        var check=await ReadWhisper(selected,alternate,lang,1500,ct,true).ConfigureAwait(false);
+                        if(AudioControlAgreement.Resolve(text,check).Length==0)return "";
+                        // A vocabulary prompt can hide a conjunction. Apply
+                        // the same unprompted veto at each rate as well.
+                        var neutral=await AudioControlAgreement.Read(selected,alternate,false,ct).ConfigureAwait(false);
+                        if(AudioControlAgreement.Veto(text,neutral))return "";
+                    }finally{Array.Clear(alternate);}
+                }
+            }
+        }
         // Never infer a command by collapsing a loop or replacing the entire
         // hypothesis on a retry. Keep conversational-length audio unaffected.
         if(modelId=="tiny.en" && data.Length<=2*Rate &&
             (RepeatedPhrase(text) || DenseLoop(text)))return "";
-        if(modelId=="tiny.en" && data.Length<=2*Rate && NeedsControlCheck(text))
+        if(!volume && modelId=="tiny.en" && data.Length<=2*Rate && NeedsControlCheck(text))
         {
             ct.ThrowIfCancellationRequested();
             // Give the control check 200 ms of leading silence. It must never
