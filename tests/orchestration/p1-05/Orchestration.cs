@@ -785,26 +785,121 @@ finally
         if (File.Exists(file)) File.Delete(file);
 }
 
-int benchmarkFailures = 0;
-var lifecycleSamples = new List<double>(1024);
-for (int i = 0; i < 1024; i++)
+// Warm the in-memory path before collecting samples. Five balanced repetitions
+// reduce dependence on one short scheduling window; reflection lookup is kept
+// explicit in the metric name and is not presented as end-to-end desktop latency.
+for (int warm = 0; warm < 64; warm++)
 {
-    var sampleTask = NewTask("Benchmark task " + i);
-    Call(sampleTask, "AddPlan", Plan(Spec("action", "App", [], "bench-" + i)));
-    long sampleVersion = (long)Prop(sampleTask, "PlanVersion")!;
-    object?[] sampleStart = ["action", sampleVersion, null];
-    long startedAt = Stopwatch.GetTimestamp();
-    _ = Call(sampleTask, "TopologicalOrder");
-    _ = Call(sampleTask, "ReadyActions");
-    bool sampleStarted = (bool)Call(sampleTask, "TryStart", sampleStart);
-    bool sampleCompleted = sampleStarted && (bool)Call(sampleTask, "Complete", Result("action", sampleVersion, "bench-" + i));
-    lifecycleSamples.Add(Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
-    if (!sampleCompleted) benchmarkFailures++;
+    var warmTask = NewTask("Warmup " + warm);
+    Call(warmTask, "AddPlan", Plan(Spec("action", "App", [], "warm-" + warm)));
+    object?[] warmStart = ["action", 1L, null];
+    _ = Call(warmTask, "TryStart", warmStart);
+    _ = Call(warmTask, "Complete", Result("action", 1L, "warm-" + warm));
 }
+int benchmarkFailures = 0;
+const int samplesPerRound = 1024;
+const int rounds = 5;
+var lifecycleSamples = new List<double>(samplesPerRound * rounds);
+long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+int gc0Before = GC.CollectionCount(0), gc1Before = GC.CollectionCount(1), gc2Before = GC.CollectionCount(2);
+for (int round = 0; round < rounds; round++)
+{
+    for (int i = 0; i < samplesPerRound; i++)
+    {
+        int sample = round * samplesPerRound + i;
+        var sampleTask = NewTask("Benchmark task " + sample);
+        Call(sampleTask, "AddPlan", Plan(Spec("action", "App", [], "bench-" + sample)));
+        long sampleVersion = (long)Prop(sampleTask, "PlanVersion")!;
+        object?[] sampleStart = ["action", sampleVersion, null];
+        long startedAt = Stopwatch.GetTimestamp();
+        _ = Call(sampleTask, "TopologicalOrder");
+        _ = Call(sampleTask, "ReadyActions");
+        bool sampleStarted = (bool)Call(sampleTask, "TryStart", sampleStart);
+        bool sampleCompleted = sampleStarted && (bool)Call(sampleTask, "Complete", Result("action", sampleVersion, "bench-" + sample));
+        lifecycleSamples.Add(Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
+        if (!sampleCompleted) benchmarkFailures++;
+    }
+}
+long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+int gc0 = GC.CollectionCount(0) - gc0Before, gc1 = GC.CollectionCount(1) - gc1Before,
+    gc2 = GC.CollectionCount(2) - gc2Before;
 lifecycleSamples.Sort();
-double Percentile(double p) => lifecycleSamples[Math.Clamp((int)Math.Ceiling(p * lifecycleSamples.Count) - 1, 0, lifecycleSamples.Count - 1)];
-Console.WriteLine($"BENCHMARK lifecycle_reflection_ms n={lifecycleSamples.Count} p50={Percentile(.50):F4} p95={Percentile(.95):F4} p99={Percentile(.99):F4}");
-Check(benchmarkFailures == 0, "1,024 benchmark lifecycle operations complete successfully");
+double Percentile(List<double> values, double p) =>
+    values[Math.Clamp((int)Math.Ceiling(p * values.Count) - 1, 0, values.Count - 1)];
+Console.WriteLine($"BENCHMARK lifecycle_reflection_ms n={lifecycleSamples.Count} p50={Percentile(lifecycleSamples, .50):F4} p95={Percentile(lifecycleSamples, .95):F4} p99={Percentile(lifecycleSamples, .99):F4}");
+Console.WriteLine($"BENCHMARK runtime_allocations bytes={allocatedBytes} gc0={gc0} gc1={gc1} gc2={gc2} rounds={rounds} warmup=64");
+
+// Durable I/O is measured separately from the in-memory state transition loop.
+string perfJournalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-perf-" + Guid.NewGuid().ToString("N") + ".jsonl");
+var journalWriteSamples = new List<double>(64);
+double compactMilliseconds = 0, replayMilliseconds = 0;
+long journalBytesBefore = 0, journalBytesAfter = 0, reclaimedBytes = 0;
+try
+{
+    var perfJournal = New("OrchestrationJournal", perfJournalPath);
+    for (int i = 0; i < 64; i++)
+    {
+        long tick = Stopwatch.GetTimestamp();
+        string key = "perf-key-" + i;
+        bool began = (bool)Call(perfJournal, "TryBegin", "perf-task", 1L, "action-" + i, key);
+        if (began) Call(perfJournal, "RecordVerified", "perf-task", 1L, "action-" + i, key, "independent readback " + i);
+        journalWriteSamples.Add(Stopwatch.GetElapsedTime(tick).TotalMilliseconds);
+        if (!began) benchmarkFailures++;
+    }
+    journalBytesBefore = new FileInfo(perfJournalPath).Length;
+    long compactTick = Stopwatch.GetTimestamp();
+    reclaimedBytes = (long)Call(perfJournal, "Compact");
+    compactMilliseconds = Stopwatch.GetElapsedTime(compactTick).TotalMilliseconds;
+    journalBytesAfter = new FileInfo(perfJournalPath).Length;
+    Call(perfJournal, "Dispose");
+    long replayTick = Stopwatch.GetTimestamp();
+    var replayedJournal = New("OrchestrationJournal", perfJournalPath);
+    _ = Call(replayedJournal, "Inspect");
+    replayMilliseconds = Stopwatch.GetElapsedTime(replayTick).TotalMilliseconds;
+    Call(replayedJournal, "Dispose");
+    journalWriteSamples.Sort();
+    Console.WriteLine($"BENCHMARK journal_append_ms n={journalWriteSamples.Count} p50={Percentile(journalWriteSamples, .50):F4} p95={Percentile(journalWriteSamples, .95):F4} p99={Percentile(journalWriteSamples, .99):F4}");
+    Console.WriteLine($"BENCHMARK journal_storage bytes_before={journalBytesBefore} bytes_after={journalBytesAfter} reclaimed={reclaimedBytes} compact_ms={compactMilliseconds:F4} replay_ms={replayMilliseconds:F4}");
+}
+catch (Exception ex)
+{
+    benchmarkFailures++;
+    Console.WriteLine("BENCHMARK journal_storage_error " + ex.GetType().Name);
+}
+finally
+{
+    foreach (string file in new[] { perfJournalPath, perfJournalPath + ".lease" })
+        if (File.Exists(file)) File.Delete(file);
+}
+
+// Snapshot persistence and readback have their own measurement, separate from
+// journal durability and the in-memory lifecycle benchmark.
+string perfSnapshotPath = perfJournalPath + ".snapshot";
+try
+{
+    var perfTask = NewTask("Snapshot performance fixture");
+    Call(perfTask, "AddPlan", Plan(Spec("snapshot-action", "App", [], "snapshot-perf")));
+    object perfSnapshot = Call(perfTask, "CreateSnapshot");
+    var perfStore = New("OrchestrationSnapshotStore", perfSnapshotPath);
+    long saveTick = Stopwatch.GetTimestamp();
+    for (int i = 0; i < 32; i++) Call(perfStore, "Save", perfSnapshot);
+    double saveMilliseconds = Stopwatch.GetElapsedTime(saveTick).TotalMilliseconds;
+    long loadTick = Stopwatch.GetTimestamp();
+    for (int i = 0; i < 32; i++) _ = Call(perfStore, "Load");
+    double loadMilliseconds = Stopwatch.GetElapsedTime(loadTick).TotalMilliseconds;
+    Console.WriteLine($"BENCHMARK snapshot_io_ms saves=32 loads=32 save_total={saveMilliseconds:F4} load_total={loadMilliseconds:F4}");
+}
+catch (Exception ex)
+{
+    benchmarkFailures++;
+    Console.WriteLine("BENCHMARK snapshot_io_error " + ex.GetType().Name);
+}
+finally
+{
+    foreach (string file in new[] { perfSnapshotPath, perfSnapshotPath + ".lock" })
+        if (File.Exists(file)) File.Delete(file);
+}
+Check(benchmarkFailures == 0, "1,024-sample x 5-round benchmark and durable storage operations complete successfully");
 
 Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks passed");
 return failures == 0 ? 0 : 1;
