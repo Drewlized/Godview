@@ -18,7 +18,7 @@ namespace DrewOrbit;
 internal static class ScrollIntegration
 {
     sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax,int X,int AX,int ItemVisible,int ItemActivations);
-    sealed record StopOnMove(int StartingY,CancellationTokenSource Source);
+    sealed record StopOnMove(int StartingY,CancellationTokenSource Source,bool Horizontal=false);
     static StopOnMove? stopOnMove;
     static long cancellationAt;
     static volatile bool requestChildEdge;
@@ -104,7 +104,7 @@ setInterval(report,40);report();
                 latest=next;
                 Interlocked.Increment(ref received);
                 var stop=Volatile.Read(ref stopOnMove);
-                if(stop!=null && next.Layout=="page" && next.Y!=stop.StartingY &&
+                if(stop!=null && (stop.Horizontal?next.Layout=="mixed"&&next.AX!=stop.StartingY:next.Layout=="page"&&next.Y!=stop.StartingY) &&
                    ReferenceEquals(Interlocked.CompareExchange(ref stopOnMove,null,stop),stop)){
                     Interlocked.Exchange(ref cancellationAt,Stopwatch.GetTimestamp());
                     stop.Source.Cancel();
@@ -175,6 +175,9 @@ setInterval(report,40);report();
             using var self=Process.GetCurrentProcess();
             self.Refresh();long cpuStart=self.TotalProcessorTime.Ticks, memoryStart=self.PrivateMemorySize64;
             long peakWorking=self.WorkingSet64;
+            long allocationStart=GC.GetTotalAllocatedBytes(true);
+            int handlesStart=self.HandleCount,threadsStart=self.Threads.Count;
+            int peakHandles=handlesStart,peakThreads=threadsStart;
             for(int i=0;i<times.Length;i++){
                 var old=latest!;
                 bool upDirection=i%2==0;
@@ -187,14 +190,20 @@ setInterval(report,40);report();
                 if(observed.Ends>old.Ends && done>0)
                     completionLag.Add(Stopwatch.GetElapsedTime(done).TotalMilliseconds);
                 self.Refresh();peakWorking=Math.Max(peakWorking,self.WorkingSet64);
+                peakHandles=Math.Max(peakHandles,self.HandleCount);
+                peakThreads=Math.Max(peakThreads,self.Threads.Count);
             }
             timing=false;
+            self.Refresh();
+            long allocationDelta=GC.GetTotalAllocatedBytes(true)-allocationStart;
+            int handleDelta=self.HandleCount-handlesStart,threadDelta=self.Threads.Count-threadsStart;
             PrintStages(args[3]);
             var lags=completionLag.OrderBy(x=>x).ToArray();
             if(lags.Length>0)Console.WriteLine($"DOM_END variant={args[3]} observed={lags.Length}/{times.Length} lag_median_ms={lags[lags.Length/2]:F1} lag_min_ms={lags[0]:F1} lag_max_ms={lags[^1]:F1} telemetry_interval_ms=40");
             else Console.WriteLine($"DOM_END variant={args[3]} observed=0/{times.Length}; no event evidence");
             self.Refresh();Array.Sort(times);
             Console.WriteLine($"BENCH variant={args[3]} n={times.Length} median_ms={(times[9]+times[10])/2:F1} p95_ms={times[18]:F1} min_ms={times[0]:F1} max_ms={times[19]:F1} cpu_ms={TimeSpan.FromTicks(self.TotalProcessorTime.Ticks-cpuStart).TotalMilliseconds:F1} private_delta_bytes={self.PrivateMemorySize64-memoryStart} sampled_peak_working_bytes={peakWorking}");
+            Console.WriteLine($"RESOURCES variant={args[3]} n={times.Length} p99_nearest_rank_ms={times[(int)Math.Ceiling(times.Length*.99)-1]:F1} allocated_process_bytes={allocationDelta} handle_delta={handleDelta} sampled_peak_handles={peakHandles} thread_delta={threadDelta} sampled_peak_threads={peakThreads}");
             Require(GetCursorPos(out var benchEnd)&&benchEnd==pointer,"Benchmark physical cursor moved");
             Require(Run("scroll up")=="Scrolled up.","Reset to top failed");
             Await(t=>t.Y==0,"Benchmark reset did not reach top");
@@ -402,6 +411,43 @@ setInterval(report,40);report();
                 int left=HorizontalStep("scroll left a little",true);
                 Require(right==same&&left==right,"Horizontal repeat/reversal distance mismatch");
                 Console.WriteLine($"PASS horizontal axis right={right} repeat={same} left={left}; vertical unchanged");
+
+                // Use ordinary and short steps on the same mixed-axis surface.
+                int ordinaryRight=HorizontalStep("scroll right",false);
+                Require(ordinaryRight>right,"Standard horizontal step did not exceed short step");
+                int xBeforeVertical=latest!.AX;
+                Require(Run("scroll down a little")=="Scrolled down.","Switch to vertical failed");
+                var v1=Await(t=>t.Layout=="mixed"&&t.A>0,"No vertical displacement");
+                Require(v1.AX==xBeforeVertical&&v1.X==0&&v1.Y==0,"Vertical command moved horizontal or page axis");
+                Require(Run("keep scrolling")=="Scrolled down.","Vertical continuation retained wrong axis");
+                var v2=Await(t=>t.A>v1.A,"No vertical continuation movement");
+                Require(v2.AX==xBeforeVertical&&v2.X==0&&v2.Y==0,"Vertical continuation moved wrong axis");
+                Require(Run("scroll left a little")=="Scrolled left.","Switch back to horizontal failed");
+                var h1=Await(t=>t.AX<xBeforeVertical,"No horizontal reversal after vertical");
+                Require(h1.A==v2.A&&h1.X==0&&h1.Y==0,"Horizontal reversal moved vertical axis");
+                Console.WriteLine($"PASS axis transitions standard={ordinaryRight} short={right} vertical={v1.A},{v2.A} horizontal={h1.AX}");
+
+                // Trigger cancellation only when independent horizontal pixels
+                // change. The delivered input is not undone; stale repeat must fail.
+                var horizontalStop=new CancellationTokenSource();
+                Interlocked.Exchange(ref cancellationAt,0);
+                Volatile.Write(ref stopOnMove,new StopOnMove(h1.AX,horizontalStop,true));
+                bool horizontalCancelled=false;double horizontalCancelMs=-1;
+                try{Run("scroll right",token:horizontalStop.Token);}
+                catch(OperationCanceledException) when(horizontalStop.IsCancellationRequested){
+                    horizontalCancelled=true;
+                    horizontalCancelMs=Stopwatch.GetElapsedTime(Interlocked.Read(ref cancellationAt)).TotalMilliseconds;
+                }finally{Interlocked.Exchange(ref stopOnMove,null);}
+                Require(horizontalCancelled&&Interlocked.Read(ref cancellationAt)>0,"Horizontal cancellation not observed");
+                Thread.Sleep(1000);
+                var hStopped=latest!;
+                Require(hStopped.AX>h1.AX&&hStopped.A==h1.A&&hStopped.X==0&&hStopped.Y==0,"Horizontal cancellation moved wrong axis");
+                rejected=false;
+                try{Run("keep scrolling");}catch(InvalidOperationException e){rejected=e.Message.Contains("context changed");}
+                Thread.Sleep(450);
+                Require(rejected&&latest?.AX==hStopped.AX&&latest.A==hStopped.A,"Cancelled horizontal request retained repeat");
+                Console.WriteLine($"PASS horizontal post-dispatch cancellation x={h1.AX}->{hStopped.AX} y={hStopped.A} observation_to_return_ms={horizontalCancelMs:F1}");
+
                 desiredLayout="page";
                 Await(t=>t.Layout=="page"&&t.X==0&&t.Y==0,"Vertical-only fixture unavailable");
                 Thread.Sleep(450);
