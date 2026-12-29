@@ -415,6 +415,10 @@ public static partial class Desktop
         readonly System.Collections.Generic.List<ScrollDispatchReceipt> receipts=new(8);
         internal ScrollDispatchReceipt? Previous=>receipts.Count==0?null:receipts[^1];
         internal void Authorize(ScrollDispatchGrant next){
+            // Local verification is only a prerequisite, not W03's
+            // independent durable reconciliation. Never advance this
+            // ledger past an unfinished or uncertain prior step.
+            if(Authorized!=Completed)throw Error("A prior scroll action is not verified.");
             var identity=next.Identity;
             if(receipts.Count>0&&(identity.TaskId!=receipts[0].Identity.TaskId||
                 identity.PlanVersion!=receipts[0].Identity.PlanVersion||
@@ -461,6 +465,8 @@ public static partial class Desktop
         }
         internal void Complete(){
             RequireCurrent();
+            if(Attempted!=Authorized||Observed!=Attempted||Completed!=Attempted-1)
+                throw Error("No verified scroll movement is ready to complete.");
             receipts[^1]=receipts[^1] with {LocalVerificationCompleted=true};
             Completed++;
         }

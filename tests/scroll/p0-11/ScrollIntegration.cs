@@ -78,16 +78,18 @@ internal static class ScrollIntegration
         stageAt=now;
     }
     static Action<bool>? fenceBarrier;
+    static Action? returnBarrier;
     static int fenceNativeEntries;
     internal static void FenceBarrier(bool recorded)=>Volatile.Read(ref fenceBarrier)?.Invoke(recorded);
     internal static void NativeEntered(){
-        if(Volatile.Read(ref fenceBarrier)!=null)Interlocked.Increment(ref fenceNativeEntries);
+        if(Volatile.Read(ref fenceBarrier)!=null||Volatile.Read(ref returnBarrier)!=null)Interlocked.Increment(ref fenceNativeEntries);
         if(Volatile.Read(ref activeTrace) is {} trace)
             Interlocked.Exchange(ref trace.DispatchBegin,Stopwatch.GetTimestamp());
     }
     internal static void NativeReturned(){
         if(Volatile.Read(ref activeTrace) is {} trace)
             Interlocked.Exchange(ref trace.Dispatch,Stopwatch.GetTimestamp());
+        Volatile.Read(ref returnBarrier)?.Invoke();
     }
     static EventObservation? activeTrace;
     static int requestedTraceId; // accessed only through Volatile.Read/Write
@@ -1340,11 +1342,12 @@ setInterval(report,40);report();
                 var adapt=typeof(ScrollIntegration).GetMethod("AdaptGrant",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!
                     .MakeGenericMethod(receiptType,grantType);
                 object? forcedGrant=null;
+                Func<int,object>? grantFactoryOverride=null;
                 int grantSequence=0;
-                object NewGrant(Func<bool> live,CancellationToken token){
+                object NewGrant(Func<bool> live,CancellationToken token,string? actionOverride=null,string? keyOverride=null){
                     int id=++grantSequence;
                     return Activator.CreateInstance(grantType,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,
-                        new object[]{"fixture-task","fixture-action-"+id,"fixture-key-"+id,1L,Guid.NewGuid().ToString("N"),new string('a',64),1L,live,token},null)!;
+                        new object[]{"fixture-task",actionOverride??"fixture-action-"+id,keyOverride??"fixture-key-"+id,1L,Guid.NewGuid().ToString("N"),new string('a',64),1L,live,token},null)!;
                 }
                 (string Outcome,int Actions,int Authorized,int Attempted,int Observed,bool PossibleEffect) Search(int budget,CancellationToken searchToken){
                     object result;
@@ -1353,7 +1356,7 @@ setInterval(report,40);report();
                             var local=(bool)prior.GetType().GetProperty("LocalVerificationCompleted")!.GetValue(prior)!;
                             Require(local&&latest is {Layout:"search",A:>0,ItemActivations:0},"Fixture grant issued without prior local/DOM progress");
                         }
-                        return forcedGrant??NewGrant(()=>!searchToken.IsCancellationRequested,searchToken);
+                        return grantFactoryOverride?.Invoke(i)??forcedGrant??NewGrant(()=>!searchToken.IsCancellationRequested,searchToken);
                     };
                     object authority=adapt.Invoke(null,new object[]{source})!;
                     try{result=searchMethod.Invoke(null,new object[]{h,searchPane,searchItem,searchPoint,false,false,budget,TimeSpan.FromSeconds(12),searchToken,permit,authority})!;}
@@ -1488,6 +1491,23 @@ setInterval(report,40);report();
                     Require(leaseReader.Join(5000)&&completedWhileHeld&&leaseError==null,"Final lease read blocked on ownership lock");
                 }
                 Console.WriteLine("PASS concurrent grant claim and nonblocking lease read");
+                // Exercise ledger state guards directly, without any UIA
+                // query or dispatch. Refusals must not consume another grant.
+                var ledgerType=typeof(Desktop).GetNestedType("ScrollSearchLedger",System.Reflection.BindingFlags.NonPublic)!;
+                object localLedger=Activator.CreateInstance(ledgerType,true)!;
+                var authorizeMethod=ledgerType.GetMethod("Authorize",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+                var completeMethod=ledgerType.GetMethod("Complete",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+                object firstLocalGrant=NewGrant(()=>true,CancellationToken.None);
+                object secondLocalGrant=NewGrant(()=>true,CancellationToken.None);
+                authorizeMethod.Invoke(localLedger,new[]{firstLocalGrant});
+                bool prematureComplete=false,prematureNext=false;
+                try{completeMethod.Invoke(localLedger,null);}
+                catch(System.Reflection.TargetInvocationException e) when(e.InnerException is InvalidOperationException){prematureComplete=true;}
+                try{authorizeMethod.Invoke(localLedger,new[]{secondLocalGrant});}
+                catch(System.Reflection.TargetInvocationException e) when(e.InnerException is InvalidOperationException){prematureNext=true;}
+                Require(prematureComplete&&prematureNext,"Unattempted ledger accepted completion or further authorization");
+                claim.Invoke(secondLocalGrant,null); // refusal did not consume it
+                Console.WriteLine("PASS unfinished ledger refuses completion and next grant");
                 var exhausted=Search(1,CancellationToken.None);
                 var firstSearch=Await(t=>t.A>0,"Bounded search first movement unavailable");
                 Require(exhausted==("BudgetExhausted",1,1,1,1,true)&&firstSearch.ItemVisible==0&&firstSearch.Y==0&&firstSearch.AX==0&&firstSearch.ItemActivations==0,"Bounded search exceeded action budget or wrong target");
@@ -1561,6 +1581,55 @@ setInterval(report,40);report();
                     "In-flight scope revocation allowed another dispatch, wrong axis or focus change");
                 Require(GetCursorPos(out var scopeCursor)&&scopeCursor==pointer,"Scope revocation moved cursor");
                 Console.WriteLine($"PASS simulated scope generation revoked after movement offset={scopeStopped.A} attempted={revokedInFlight.Attempted} completed={revokedInFlight.Actions} possible_effect={revokedInFlight.PossibleEffect}");
+                // Re-ground the exact owned pane for each independent case.
+                void ResetDurablePane(){
+                    desiredLayout="page";
+                    Await(t=>t.Layout=="page"&&t.Y==0,"Durable fixture reset unavailable");
+                    desiredLayout="search";
+                    Await(t=>t.Layout=="search"&&t.A==0&&t.ItemVisible==0,"Durable fixture pane unavailable");
+                    Thread.Sleep(450);
+                    searchRoot=System.Windows.Automation.AutomationElement.FromHandle(h);
+                    searchPane=UniqueSearch("Primary pane");
+                    searchItem=UniqueSearch("P0-11 bounded target");
+                    searchBox=searchPane.Current.BoundingRectangle;
+                    searchPoint=new Point((int)(searchBox.X+searchBox.Width*.5),(int)(searchBox.Y+searchBox.Height*.5));
+                    permit=Activator.CreateInstance(permitType,
+                        System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,
+                        new object[]{scopeGeneration,currentGeneration,Screen.AllScreens.Select(x=>x.DeviceName).ToArray()},null)!;
+                }
+                foreach(bool sameAction in new[]{true,false}){
+                    ResetDurablePane();
+                    int requestedGrants=0;
+                    grantFactoryOverride=i=>{
+                        Interlocked.Increment(ref requestedGrants);
+                        return NewGrant(()=>true,CancellationToken.None,sameAction?"duplicate-action":null,sameAction?null:"duplicate-key");
+                    };
+                    try{
+                        var conflict=Search(6,CancellationToken.None);
+                        Thread.Sleep(450);
+                        Require(requestedGrants==2&&conflict==("Uncertain",1,1,1,1,true)&&
+                            latest is {A:>0,Y:0,AX:0,ItemVisible:0,ItemActivations:0}&&latest.A==firstSearch.A,
+                            "Distinct grant with conflicting durable identity allowed a second dispatch");
+                        Console.WriteLine($"PASS conflicting durable identity same_action={sameAction} attempted={conflict.Attempted} offset={latest!.A}");
+                    }finally{grantFactoryOverride=null;}
+                }
+                ResetDurablePane();
+                using(var returnedStop=new CancellationTokenSource()){
+                    forcedGrant=NewGrant(()=>true,returnedStop.Token);
+                    int returnedCalls=0;
+                    Interlocked.Exchange(ref fenceNativeEntries,0);
+                    Volatile.Write(ref returnBarrier,()=>{Interlocked.Increment(ref returnedCalls);returnedStop.Cancel();});
+                    try{
+                        var expiredAfterNative=Search(6,CancellationToken.None);
+                        var expiredPixels=Await(t=>t.Layout=="search"&&t.A>0,"Native return expiry independent movement missing");
+                        Thread.Sleep(1000);
+                        Require(returnedCalls==1&&fenceNativeEntries==1&&expiredAfterNative==("Uncertain",0,1,1,0,true)&&
+                            expiredPixels.A<=firstSearch.A&&latest is {A:>0,Y:0,AX:0,ItemVisible:0,ItemActivations:0}&&latest.A==firstSearch.A&&
+                            GetForegroundWindow()==originalForeground,"Native return expiry lost attempted effect or dispatched again");
+                        Require(GetCursorPos(out var returnExpiryCursor)&&returnExpiryCursor==pointer,"Native return expiry moved physical cursor");
+                        Console.WriteLine($"PASS grant expired at native return attempted={expiredAfterNative.Attempted} completed={expiredAfterNative.Actions} possible_effect={expiredAfterNative.PossibleEffect} offset={latest!.A}");
+                    }finally{Volatile.Write(ref returnBarrier,null);forcedGrant=null;}
+                }
             }else Console.WriteLine("BASELINE no bounded grounded search interface");
             if(sustained>0){
                 desiredLayout="page";
