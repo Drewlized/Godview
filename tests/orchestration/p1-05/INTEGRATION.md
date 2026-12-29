@@ -78,6 +78,25 @@ No shared production integration is authorized by P1-05. The following paths wer
 
 P1-05 currently changes only its eight reserved files. No candidate adapter file in this table has been created or wired. The exact production integration proposal is to keep orchestration contracts/journal isolated and add one adapter per owner; only after owner acknowledgment should the coordinator reserve a minimal call-site change in the corresponding live path.
 
+## Cross-worker acknowledgment and adapter contracts
+
+These are integration dependencies, not permission to edit another worker's reservation.
+
+| Owner | Current acknowledged boundary | Still required |
+| --- | --- | --- |
+| W01 visual/browser | W03 acknowledges that semantic replay/reuse is distinct from strict action publication and target freshness. Current P0-07 `CardView` exposes window, tab key, URL, document UIA runtime ID, immutable frame snapshot identity/time/bounds, candidate keys/titles/boxes and idle evidence. Page targeting rechecks the current browser document and visible link identity. | Confirm monitor permissions, capture provenance, session-replacement epoch and authoritative observation freshness/semantic revision fields. Reacquire window/tab/document/frame/selection identity after navigation, reload, monitor/session replacement or window recreation. |
+| W02 speech | W03 acknowledges stream/task revision identity and first-effect authorization separation. P1-05 consumes `StreamId`, `Generation`, `SegmentRevision`, `InstructionId`, `Kind`, `Text`, `IsUserOrigin`, `IsNegated` and `IsSuperseded`. Non-user content cannot advance the user revision watermark. | Confirm authoritative finalized-utterance schema, loss/discontinuity epoch mapping, negation provenance, recognition completion time and explicit interruption signal. Discontinuity must invalidate the active generation; provisional speech never authorizes an action. |
+| W04 verification | Evidence claim and independent-readback contract requested; no W04 acknowledgment of the P1-05 verifier boundary yet. | Independently review evidence outcome states, source/observation provenance, exact attempt binding, fresh readback and crash-boundary tests. Production verifier and native readback adapter are absent. |
+| W05 executor | P1-05 supplies the stable operation tuple and journal-generated `AttemptId`; the adapter receives no dispatch token until intent and `Executing` lifecycle are durable. | W05 has not yet confirmed the exact dispatch-context/callback mapping. It must echo the attempt ID and distinguish pre-call refusal from uncertain post-call outcomes; progress is not completion. |
+| W06 scheduler/telemetry | W06 supplied resource telemetry targets and independent benchmark checks. | Shared inference-budget/model-cancellation API and metric units remain unconfirmed. Do not claim audio/perception/inference/native concurrency performance from the P1-05 microbenchmark. |
+| Codex/browser adapter | W01's PageLinks/CardView identity checks provide a browser-targeting reference. | Codex/browser navigation owner and exact document/frame identity, redirect/reload generation and safe retry contract remain unconfirmed. |
+
+### Plan reconstruction and first-effect ordering
+
+`AddPlan` is read-only in-memory plan reconstruction/extension; it may be used to rebuild a candidate from a stale snapshot or extend an active corrected plan while preserving verified receipts. This does not authorize dispatch. `TryStart` remains blocked unless the task is active and its `PlanVersion` equals the journal-authoritative lifecycle version. `RestoreSnapshot` adopts a newer journal version only after verifying the snapshot, exact action specs and reconciliation checkpoint.
+
+For a journal-backed first effect, `TryStart` first persists the exact action intent, then persists the `Executing` lifecycle transition. It returns no cancellation/dispatch token until both durable acknowledgments succeed. The journal independently rejects a second action key for a task while any prior `intent` or `uncertain` effect remains unresolved. A later action requires verified completion or explicit independent reconciliation of the previous effect.
+
 ## Integration status
 
 All contracts above are isolated. No production live pipeline is wired to them. Integration into `Live.cs`, `Streaming.cs`, `Popup.cs`, `Verify.cs`, `Scroll.cs`, `LivePlanner.cs`, `Intent.cs` or `RequestForm.cs` remains separately approval-gated.
