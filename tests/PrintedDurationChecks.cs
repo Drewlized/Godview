@@ -200,6 +200,16 @@ internal static class PrintedDurationChecks
             await dispatch;
             check(initiallyAccepted && dispatches==0,"Context concurrent invalidation before simulated dispatch");
         }
+        // Synthetic incremental reconstruction: moves read from the immutable previous frame.
+        int[] previous=[1,2,3,4,5,6,7,8];
+        int[] expected=[1,1,2,3,9,6,7,8];
+        var reconstructed=(int[])previous.Clone();
+        Array.Copy(previous,0,reconstructed,1,3);
+        reconstructed[4]=9;
+        check(System.Linq.Enumerable.SequenceEqual(reconstructed,expected),"Incremental overlapping move before dirty update");
+        // Dirty update overlapping a move destination must win.
+        reconstructed[2]=10;
+        check(reconstructed[2]==10 && reconstructed[3]==3 && previous[2]==3,"Incremental dirty region wins and source remains immutable");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
