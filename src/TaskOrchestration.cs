@@ -411,10 +411,12 @@ internal sealed class ConversationOrchestrator
     }
 
     /// <summary>
-    /// Durably records the conservative possible-effect boundary after the adapter's
-    /// blocking provider reads and before final managed admission/native entry.
-    /// A successful record does not mean native entry occurred; if admission is
-    /// subsequently revoked, independent not-executed reconciliation is still required.
+    /// Durably records the conservative possible-effect boundary after current-stamp
+    /// publication but before W05 performs its final provider/target revalidation.
+    /// This flush must not be placed after the last target read: storage latency would
+    /// reopen a stale-target window. A successful record means the effect may have
+    /// occurred, not that native entry is proven. If final admission is refused,
+    /// independent proof of non-entry is still required before not-executed reconciliation.
     /// </summary>
     internal bool RecordPossibleEffect(OrchestrationAttemptIdentity attempt)
     {
