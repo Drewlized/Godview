@@ -1836,6 +1836,92 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
         }
         check(budget.Used==(0L,0L),"Recognition workload logical reservations retired");
     }
+    // Isolated PanelReader optimization: hash directly from a locked immutable input,
+    // copy only on a cache miss. No production change, bitmap content or OCR text logged.
+    internal static unsafe (string Key,long Copied,bool Hit,double Ms,long Allocated) MeasurePanelHash(
+        Bitmap image,string prior,bool direct,bool materializeMiss){
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        long startAlloc=GC.GetAllocatedBytesForCurrentThread(),copied=0;
+        int w=image.Width,h=image.Height,row=checked(w*4),size=checked(row*h);
+        string key;
+        var bits=image.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
+        try{
+            if(bits.Scan0==IntPtr.Zero || Math.Abs((long)bits.Stride)<row)
+                throw new InvalidOperationException("Invalid locked bitmap layout");
+            void CopyRows(byte[] destination){
+                if(bits.Stride==row)System.Runtime.InteropServices.Marshal.Copy(bits.Scan0,destination,0,size);
+                else for(int y=0;y<h;y++)System.Runtime.InteropServices.Marshal.Copy(
+                    IntPtr.Add(bits.Scan0,checked(y*bits.Stride)),destination,y*row,row);
+                copied+=size;
+            }
+            string Key(byte[] digest)=>$"{w}:{h}:BGRX:en-test:pad16:v1:"+Convert.ToHexString(digest);
+            if(direct){
+                if(bits.Stride==row){
+                    key=Key(System.Security.Cryptography.SHA256.HashData(new ReadOnlySpan<byte>((void*)bits.Scan0,size)));
+                }else{
+                    using var hash=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+                    for(int y=0;y<h;y++)hash.AppendData(new ReadOnlySpan<byte>((void*)IntPtr.Add(bits.Scan0,checked(y*bits.Stride)),row));
+                    key=Key(hash.GetHashAndReset());
+                }
+                if(key!=prior && materializeMiss){
+                    byte[] pixels=System.Buffers.ArrayPool<byte>.Shared.Rent(size);
+                    try{CopyRows(pixels);}
+                    finally{System.Buffers.ArrayPool<byte>.Shared.Return(pixels,true);}
+                }
+            }else{
+                byte[] pixels=System.Buffers.ArrayPool<byte>.Shared.Rent(size);
+                try{CopyRows(pixels);key=Key(System.Security.Cryptography.SHA256.HashData(pixels.AsSpan(0,size)));}
+                finally{System.Buffers.ArrayPool<byte>.Shared.Return(pixels,true);}
+            }
+        }finally{image.UnlockBits(bits);}
+        return(key,copied,key==prior,clock.Elapsed.TotalMilliseconds,GC.GetAllocatedBytesForCurrentThread()-startAlloc);
+    }
+    internal static void PanelHashReplay(Action<bool,string> check,Action<string> log){
+        foreach(var dims in new[]{(1920,1080),(2560,1440),(3840,2160),(321,197)}){
+            int w=dims.Item1,h=dims.Item2;
+            using var image=new Bitmap(w,h,PixelFormat.Format32bppRgb);
+            using(var g=Graphics.FromImage(image))g.Clear(Color.FromArgb(255,43,67,91));
+            string prior=MeasurePanelHash(image,"",false,true).Key;
+            check(prior==MeasurePanelHash(image,"",true,true).Key,"Direct SHA matches copied SHA on generated bitmap");
+            foreach(int percent in new[]{0,1,25,100}){
+                var copyTime=new System.Collections.Generic.List<double>();var directTime=new System.Collections.Generic.List<double>();
+                long copyBytes=0,directBytes=0,copyAlloc=0,directAlloc=0;int hits=0;
+                for(int n=0;n<8;n++){
+                    if(percent>0){
+                        // Deterministic changed region with same geometry and non-identical pixels each iteration.
+                        int rows=Math.Max(1,h*percent/100);
+                        using var g=Graphics.FromImage(image);
+                        using var fill=new SolidBrush(Color.FromArgb(255,80+n,10+percent,120));
+                        g.FillRectangle(fill,0,0,w,rows);
+                    }
+                    var a=(Key:"",Copied:0L,Hit:false,Ms:0d,Allocated:0L);
+                    var b=a;
+                    if((n&1)==0){a=MeasurePanelHash(image,prior,false,true);b=MeasurePanelHash(image,prior,true,true);}
+                    else{b=MeasurePanelHash(image,prior,true,true);a=MeasurePanelHash(image,prior,false,true);}
+                    if(a.Key!=b.Key || a.Hit!=b.Hit || b.Hit!=(percent==0))
+                        throw new InvalidOperationException("Panel hash mismatch or unexpected cache decision");
+                    prior=a.Key;copyTime.Add(a.Ms);directTime.Add(b.Ms);
+                    copyBytes+=a.Copied;directBytes+=b.Copied;copyAlloc+=a.Allocated;directAlloc+=b.Allocated;
+                    if(b.Hit)hits++;
+                }
+                copyTime.Sort();directTime.Sort();
+                log($"PANEL_HASH_REPLAY width={w} height={h} region_percent={percent} n=8 hits={hits} copy_p50_ms={copyTime[3]:F4} copy_max_ms={copyTime[^1]:F4} direct_p50_ms={directTime[3]:F4} direct_max_ms={directTime[^1]:F4} copy_materialized_bytes={copyBytes} direct_materialized_bytes={directBytes} copy_managed_alloc_bytes={copyAlloc} direct_managed_alloc_bytes={directAlloc} includes_ocr=false physical_reclamation_verified=false");
+            }
+        }
+        // Negative and padded row pitch support tested with externally owned pixels.
+        const int width=13,height=7,pitch=64;
+        IntPtr memory=System.Runtime.InteropServices.Marshal.AllocHGlobal(pitch*height);
+        try{
+            byte[] raw=new byte[pitch*height];new Random(99).NextBytes(raw);
+            System.Runtime.InteropServices.Marshal.Copy(raw,0,memory,raw.Length);
+            using var padded=new Bitmap(width,height,pitch,PixelFormat.Format32bppRgb,memory);
+            using var reversed=new Bitmap(width,height,-pitch,PixelFormat.Format32bppRgb,IntPtr.Add(memory,pitch*(height-1)));
+            foreach(var b in new[]{padded,reversed}){
+                var old=MeasurePanelHash(b,"",false,true);var next=MeasurePanelHash(b,old.Key,true,true);
+                check(old.Key==next.Key && next.Hit && next.Copied==0,"Padded or reversed pitch direct hash equals copied reference");
+            }
+        }finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(memory);}
+    }
     internal static async Task OcrPreprocessingReplay(Action<string> log){
         var engine=Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
         if(engine==null){log("OCR_PREPROCESS_SKIP no installed Windows OCR language");return;}
@@ -1897,6 +1983,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         MetadataReplayBenchmark(check,log);
+        PanelHashReplay(check,log);
         FairRecognitionReplay(check,log);
         ObservationReaderReplay(check);
         var cache=new Desktop.DurationOcrCache();
