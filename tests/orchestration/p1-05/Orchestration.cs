@@ -160,7 +160,7 @@ object Call(object target, string method, params object?[] values)
             long version = (long)CallRaw(target, "CurrentEvidenceIntentPlanVersion", action)!;
             values[1] = MakeClaim(task, action, attempt, version, key, spec,
                 method == "ReconcileBlockedAsVerified" ? "verified-executed" : "proven-not-executed",
-                "independent-readback", reconcileEvidence);
+                method == "ReconcileBlockedAsVerified" ? "post-dispatch-readback" : "independent-readback", reconcileEvidence);
         }
     }
     return CallRaw(target, method, values);
@@ -1042,6 +1042,9 @@ try
     Check(!(bool)Call(changedSpecTask, "RestoreVerifiedCheckpoint", "bound", 2L,
         "fresh state readback", "changed target"),
         "verified checkpoints cannot be rebound to a changed application or action specification");
+    Check((bool)Call(reopened, "RecordTaskLifecycle", journalTaskId, 2L, "Executing",
+        "fixture: corrected plan version is durably journaled"),
+        "verified checkpoint restore fixture establishes its journal-authoritative plan version");
     var recoveredTask = New("ConversationOrchestrator", "Recovered task", 128, reopened, journalTaskId, 2L);
     Check((long)Prop(recoveredTask, "PlanVersion")! == 2L, "plan version can be restored explicitly");
     Call(recoveredTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once"), Spec("save-b", "Excel", [], "save-b-once")));
@@ -1135,16 +1138,23 @@ try
     var verifiedAfterRestart = New("OrchestrationJournal", verifiedRecoveryPath);
     object verifiedCheckpoint = Call(verifiedAfterRestart, "VerifiedCheckpoint",
         "task-verified-reconcile", "send", "send-once")!;
-    Check((long)Prop(verifiedCheckpoint, "PlanVersion")! == 1L,
+    Check(verifiedCheckpoint != null && (long)Prop(verifiedCheckpoint, "PlanVersion")! == 1L,
         "reconciled verification retains the original write-ahead plan version");
-    var verifiedRestoredTask = New("ConversationOrchestrator", "Send the approved message", 128,
-        verifiedAfterRestart, "task-verified-reconcile", 2L);
-    Call(verifiedRestoredTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once"),
-        Spec("save", "Word", ["send"], "verified-save-once")));
-    Check((bool)Call(verifiedRestoredTask, "RestoreVerifiedCheckpoint", "send", 2L,
-        "fresh independent application readback confirms the message was sent",
-        "Restored verified message"),
-        "verified reconciliation checkpoint survives restart and is reusable only with matching fresh readback");
+    if (verifiedCheckpoint != null)
+    {
+        var verifiedRestoredTask = New("ConversationOrchestrator", "Send the approved message", 128,
+            verifiedAfterRestart, "task-verified-reconcile", 2L);
+        Call(verifiedRestoredTask, "AddPlan", Plan(Spec("send", "Mail", [], "send-once"),
+            Spec("save", "Word", ["send"], "verified-save-once")));
+        Check((bool)Call(verifiedRestoredTask, "RestoreVerifiedCheckpoint", "send", 2L,
+            "fresh independent application readback confirms the message was sent",
+            "Restored verified message"),
+            "verified reconciliation checkpoint survives restart and is reusable only with matching fresh readback");
+    }
+    else
+    {
+        Check(false, "verified reconciliation checkpoint survives restart and is reusable only with matching fresh readback");
+    }
     Call(verifiedAfterRestart, "Dispose");
 
     string receiptCrashPath = journalPath + ".receipt-crash";
