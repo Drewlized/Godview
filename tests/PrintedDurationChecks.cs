@@ -550,6 +550,8 @@ internal static class PrintedDurationChecks
     delegate void UnmapTexture(IntPtr context,IntPtr resource,uint sub);
     [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
     delegate int DeviceRemovedReason(IntPtr device);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate int CheckTextureFormat(IntPtr device,uint format,out uint support);
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     struct QueryDesc {public uint Query,Misc;}
     [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
@@ -560,7 +562,7 @@ internal static class PrintedDurationChecks
     delegate int GetQueryData(IntPtr context,IntPtr query,out int data,uint size,uint flags);
     // Track partial outputs directly. An ambiguous Release is never retried.
     internal sealed class NativeOwnership {
-        internal IntPtr Factory,Adapter,Device,Context,Source,Staging,Query;
+        internal IntPtr Factory,Adapter,Output,Device,Context,Source,Staging,Query;
         internal bool Pending,ReleaseUncertain;
         internal int Released;
         internal void ReleaseOne(ref IntPtr pointer,Func<IntPtr,int> release){
@@ -575,7 +577,7 @@ internal static class PrintedDurationChecks
             try{
                 ReleaseOne(ref Query,release);ReleaseOne(ref Staging,release);ReleaseOne(ref Source,release);
                 ReleaseOne(ref Context,release);ReleaseOne(ref Device,release);
-                ReleaseOne(ref Adapter,release);ReleaseOne(ref Factory,release);
+                ReleaseOne(ref Output,release);ReleaseOne(ref Adapter,release);ReleaseOne(ref Factory,release);
                 return true;
             }catch(Exception e){failure=e;return false;}
         }
@@ -605,7 +607,7 @@ internal static class PrintedDurationChecks
         System.Runtime.InteropServices.Marshal.SizeOf<MappedData>()==IntPtr.Size+8 &&
         System.Runtime.InteropServices.Marshal.SizeOf<SubresourceData>()==IntPtr.Size+8;
     // Explicit adapter LUID is required for hardware trials; no automatic fallback or desktop access.
-    static uint CreateSyntheticDevice(ulong? selected,Action<string> log,NativeOwnership owner){
+    static uint CreateSyntheticDevice(ulong? selected,uint outputIndex,Action<string> log,NativeOwnership owner){
         if(selected==null){
             System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(
                 D3D11CreateDevice(IntPtr.Zero,5,IntPtr.Zero,0,IntPtr.Zero,0,7,out owner.Device,out uint feature,out owner.Context));
@@ -614,10 +616,12 @@ internal static class PrintedDurationChecks
         }
         var iid=new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
         System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(CreateDXGIFactory1(in iid,out owner.Factory));
+        if(owner.Factory==IntPtr.Zero)throw new InvalidOperationException("Missing DXGI factory");
         for(uint i=0;i<64;i++){
             int hr=ComMethod<EnumAdapter>(owner.Factory,12)(owner.Factory,i,out owner.Adapter);
             if(hr==unchecked((int)0x887A0002))break;
             System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            if(owner.Adapter==IntPtr.Zero)throw new InvalidOperationException("Missing DXGI adapter");
             System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(ComMethod<GetAdapterDesc>(owner.Adapter,10)(owner.Adapter,out var desc));
             ulong luid=((ulong)(uint)desc.LuidHigh<<32)|desc.LuidLow;
             if(luid!=selected.Value){
@@ -626,10 +630,21 @@ internal static class PrintedDurationChecks
             }
             if((desc.Flags&2)!=0 || desc.Vendor==0x1414)throw new InvalidOperationException("Requested adapter is software or Microsoft basic/virtual");
             if(ComMethod<FactoryIsCurrent>(owner.Factory,13)(owner.Factory)==0)throw new InvalidOperationException("Requested adapter snapshot expired");
+            System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(ComMethod<EnumAdapter>(owner.Adapter,7)(owner.Adapter,outputIndex,out owner.Output));
+            if(owner.Output==IntPtr.Zero)throw new InvalidOperationException("Missing DXGI output");
+            System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(ComMethod<GetOutputDesc>(owner.Output,7)(owner.Output,out var before));
+            if(before.Attached==0 || before.Monitor==IntPtr.Zero || string.IsNullOrWhiteSpace(before.Name) ||
+                before.Right<=before.Left || before.Bottom<=before.Top || before.Rotation<1 || before.Rotation>4)
+                throw new InvalidOperationException("Requested output not attached or identity invalid");
             System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(
                 D3D11CreateDevice(owner.Adapter,0,IntPtr.Zero,0,IntPtr.Zero,0,7,out owner.Device,out uint feature,out owner.Context));
             if(owner.Device==IntPtr.Zero || owner.Context==IntPtr.Zero)throw new InvalidOperationException("Missing D3D11 outputs");
             if(ComMethod<FactoryIsCurrent>(owner.Factory,13)(owner.Factory)==0)throw new InvalidOperationException("Adapter topology changed during device creation");
+            System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(ComMethod<GetOutputDesc>(owner.Output,7)(owner.Output,out var after));
+            if(before.Name!=after.Name || before.Monitor!=after.Monitor || before.Left!=after.Left || before.Top!=after.Top ||
+                before.Right!=after.Right || before.Bottom!=after.Bottom || before.Attached!=after.Attached || before.Rotation!=after.Rotation)
+                throw new InvalidOperationException("Requested output changed during device creation");
+            log($"D3D11_OUTPUT_SNAPSHOT adapter_luid={luid:X16} output_index={outputIndex} width={after.Right-after.Left} height={after.Bottom-after.Top} rotation={after.Rotation} capture_authorized=false");
             log($"D3D11_DEVICE requested_luid={luid:X16} vendor={desc.Vendor:X4} device={desc.Device:X4} flags={desc.Flags} physical_execution_verified=false");
             return feature;
         }
@@ -640,8 +655,11 @@ internal static class PrintedDurationChecks
         // WARP exercises real D3D11 API semantics but is software execution, not a physical GPU measurement.
         const int cw=320,ch=180,bpp=4,regionBytes=cw*ch*bpp;
         var configured=Environment.GetEnvironmentVariable("GODVIEW_P007_D3D11_ADAPTER_LUID");
-        ulong? selected=null;
+        ulong? selected=null;uint outputIndex=0;
         if(!string.IsNullOrWhiteSpace(configured)){
+            if(Environment.GetEnvironmentVariable("GODVIEW_P007_D3D11_HARDWARE_ISOLATED")!="1" ||
+                !uint.TryParse(Environment.GetEnvironmentVariable("GODVIEW_P007_D3D11_OUTPUT_INDEX"),out outputIndex) || outputIndex>=64)
+                throw new InvalidOperationException("Hardware trial requires isolated-session opt-in and explicit output index");
             if(configured.Length!=16 || !ulong.TryParse(configured,System.Globalization.NumberStyles.HexNumber,
                 System.Globalization.CultureInfo.InvariantCulture,out ulong parsed) || parsed==0)
                 throw new InvalidOperationException("D3D11 adapter LUID must be 16 hexadecimal digits");
@@ -664,8 +682,10 @@ internal static class PrintedDurationChecks
             var owner=new NativeOwnership();
             Exception? primary=null;
             try{
-                uint feature=CreateSyntheticDevice(selected,log,owner);
+                uint feature=CreateSyntheticDevice(selected,outputIndex,log,owner);
                 IntPtr device=owner.Device,context=owner.Context;
+                System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(ComMethod<CheckTextureFormat>(device,29)(device,28,out uint support));
+                if((support&0x20)==0)throw new InvalidOperationException("RGBA8 texture format unsupported");
                 int hr;
                 var input=new byte[sourceBytes];var expected=new byte[regionBytes];var actual=new byte[regionBytes];
                 var random=new Random(707);random.NextBytes(input);
