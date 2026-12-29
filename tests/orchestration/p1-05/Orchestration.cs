@@ -587,6 +587,9 @@ try
         "compact-task", "write", "compact-key")!, "AttemptId")!;
     Check((bool)Call(compactJournal, "TryBegin", "compact-task", 1L, "pending", "pending-key"),
         "compaction fixture retains a second unresolved external intent");
+    Check((bool)Call(compactJournal, "RecordTaskTerminal", "compact-task", 3L, "Cancelled",
+        "user explicitly cancelled while another write remained unresolved"),
+        "terminal cancellation is durably journaled independently of the task snapshot");
     long bytesReclaimed = (long)Call(compactJournal, "Compact");
     Check(bytesReclaimed > 0, "atomic journal compaction reclaims superseded lifecycle records");
     object compactState = Call(compactJournal, "Inspect");
@@ -601,9 +604,11 @@ try
     File.WriteAllText(orphanCompact, "partial compaction output");
     var compactReopened = New("OrchestrationJournal", compactPath);
     Check(!File.Exists(orphanCompact), "restart removes orphaned pre-replacement compaction output");
+    object compactedTerminal = Call(compactReopened, "TaskTerminalCheckpoint", "compact-task")!;
     Check(!(bool)Call(compactReopened, "TryBegin", "compact-task", 4L, "write", "compact-key") &&
-          !(bool)Call(compactReopened, "TryBegin", "compact-task", 1L, "pending", "pending-key"),
-        "compacted verified and unresolved idempotency fences survive restart");
+          !(bool)Call(compactReopened, "TryBegin", "compact-task", 1L, "pending", "pending-key") &&
+          (string?)Prop(compactedTerminal, "Phase") == "task-cancelled",
+        "compacted verified, unresolved and terminal cancellation fences survive restart");
     Call(compactReopened, "Dispose");
 
     string tamperedJournalPath = compactPath + ".tampered";
@@ -763,9 +768,9 @@ try
     object?[] cancelledSnapshotStart = ["send", 1L, null];
     Check((bool)Call(cancelledSnapshotTask, "TryStart", cancelledSnapshotStart),
         "cancelled snapshot fixture persists a write intent before stop");
-    Check((bool)Call(cancelledSnapshotTask, "Cancel", "User explicitly stopped the task"),
-        "explicit stop makes the in-flight task terminal before snapshot");
     object cancelledSnapshot = Call(cancelledSnapshotTask, "CreateSnapshot");
+    Check((bool)Call(cancelledSnapshotTask, "Cancel", "User explicitly stopped the task"),
+        "explicit stop journals terminal cancellation after an older running snapshot exists");
     Call(cancelledSnapshotJournal, "Dispose");
     var reopenedCancelledSnapshotJournal = New("OrchestrationJournal", cancelledSnapshotJournalPath);
     var restoredCancelledTask = New("ConversationOrchestrator", "Do not send after stop", 128,
@@ -774,7 +779,7 @@ try
     Check((bool)Call(restoredCancelledTask, "RestoreSnapshot", cancelledSnapshot,
         new Dictionary<string, string>()) &&
         Prop(restoredCancelledTask, "Status")!.ToString() == "Cancelled",
-        "restart preserves explicit cancellation even when the external effect remains uncertain");
+        "durable cancellation overrides a stale pre-cancellation snapshot after restart");
     Check(!(bool)Call(restoredCancelledTask, "Resume") &&
           !(bool)Call(restoredCancelledTask, "ReconcileBlockedAsNotExecuted", "send",
               "post-stop evidence"),
