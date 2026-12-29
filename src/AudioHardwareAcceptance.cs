@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
@@ -21,16 +22,21 @@ internal static class AudioHardwareAcceptance
     const int ContentionSeconds = 90;
     static readonly string[] ReferenceWords = Words(Reference);
 
-    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError=true)]
+    [DllImport("kernel32.dll", SetLastError=true)]
     static extern bool AttachConsole(uint processId);
-    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError=true)]
+    [DllImport("kernel32.dll", SetLastError=true)]
     static extern bool AllocConsole();
+    [DllImport("kernel32.dll")]
+    static extern IntPtr GetConsoleWindow();
 
     internal static async Task<int> RunAsync(string preferencesPath, bool instanceOwned)
     {
         try
         {
-            if (!AttachConsole(uint.MaxValue) && !AllocConsole())
+            bool attached = AttachConsole(uint.MaxValue);
+            int attachError = attached ? 0 : Marshal.GetLastWin32Error();
+            // AttachConsole returns ERROR_ACCESS_DENIED when already attached.
+            if (!attached && attachError != 5 && GetConsoleWindow() == IntPtr.Zero && !AllocConsole())
                 throw new IOException("Could not attach a console for the acceptance run.");
             Console.OutputEncoding = new System.Text.UTF8Encoding(false);
             Console.WriteLine("GODVIEW physical audio acceptance; evidence contains no transcript or audio.");
