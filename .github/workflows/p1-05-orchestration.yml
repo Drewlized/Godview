@@ -68,8 +68,104 @@ jobs:
           $lines = Get-Content artifacts/validation/orchestration.log
           $pass = @($lines | Where-Object { $_ -match '^PASS ' }).Count
           $fail = @($lines | Where-Object { $_ -match '^FAIL ' }).Count
+          $benchmark = $lines | Where-Object { $_ -match '^BENCHMARK ' } | Select-Object -Last 1
+          if (!$benchmark -or $benchmark -notmatch '^BENCHMARK lifecycle_reflection_ms n=(\d+) p50=([\d.]+) p95=([\d.]+) p99=([\d.]+)
+            suite = 'p1-05-orchestration'
+            passed = [int]$Matches[1]
+            total = [int]$Matches[2]
+            failures = $fail
+            benchmark = $benchmarkResult
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
+            captured_utc = [DateTime]::UtcNow.ToString('o')
+          }
+          $result | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/orchestration-results.json -Encoding utf8
+          if ($fail -ne 0 -or $pass -ne $result.total) { throw "Orchestration assertions failed: $fail" }
+
+      - name: Run existing offline regression suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pwsh -NoProfile -File tests/Offline.ps1 2>&1 |
+            Tee-Object -FilePath artifacts/validation/offline.log
+          if ($LASTEXITCODE -ne 0) { throw "Existing offline regression failed: $LASTEXITCODE" }
+          $lines = Get-Content artifacts/validation/offline.log
+          $summary = $lines | Where-Object { $_ -match '^Verified \d+ offline checks\.$' } | Select-Object -Last 1
+          if (!$summary -or $summary -notmatch '^Verified (\d+) offline checks\.$') {
+            throw 'Offline regression summary is missing or malformed.'
+          }
+          [ordered]@{
+            suite = 'existing-offline'
+            passed = [int]$Matches[1]
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
+            captured_utc = [DateTime]::UtcNow.ToString('o')
+          } | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/offline-results.json -Encoding utf8
+
+      - name: Upload validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-05-validation-${{ github.run_id }}
+          path: |
+            artifacts/validation/
+            artifacts-dotnet-info.txt
+          if-no-files-found: warn
+          retention-days: 30
+) {
+            throw 'Orchestration latency baseline is missing or malformed.'
+          }
+          $benchmarkResult = [ordered]@{
+            samples = [int]$Matches[1]
+            p50_ms = [double]$Matches[2]
+            p95_ms = [double]$Matches[3]
+            p99_ms = [double]$Matches[4]
+            measurement = 'reflection-harness task lifecycle; not end-to-end UI/model latency'
+          }
           $summary = $lines | Where-Object { $_ -match '^SUMMARY ' } | Select-Object -Last 1
-          if (!$summary -or $summary -notmatch '^SUMMARY (\d+)/(\d+) deterministic checks passed$') {
+          if (!$summary -or $summary -notmatch '^SUMMARY (\d+)/(\d+) deterministic checks passed
+            suite = 'p1-05-orchestration'
+            passed = [int]$Matches[1]
+            total = [int]$Matches[2]
+            failures = $fail
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
+            captured_utc = [DateTime]::UtcNow.ToString('o')
+          }
+          $result | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/orchestration-results.json -Encoding utf8
+          if ($fail -ne 0 -or $pass -ne $result.total) { throw "Orchestration assertions failed: $fail" }
+
+      - name: Run existing offline regression suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pwsh -NoProfile -File tests/Offline.ps1 2>&1 |
+            Tee-Object -FilePath artifacts/validation/offline.log
+          if ($LASTEXITCODE -ne 0) { throw "Existing offline regression failed: $LASTEXITCODE" }
+          $lines = Get-Content artifacts/validation/offline.log
+          $summary = $lines | Where-Object { $_ -match '^Verified \d+ offline checks\.$' } | Select-Object -Last 1
+          if (!$summary -or $summary -notmatch '^Verified (\d+) offline checks\.$') {
+            throw 'Offline regression summary is missing or malformed.'
+          }
+          [ordered]@{
+            suite = 'existing-offline'
+            passed = [int]$Matches[1]
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
+            captured_utc = [DateTime]::UtcNow.ToString('o')
+          } | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/offline-results.json -Encoding utf8
+
+      - name: Upload validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-05-validation-${{ github.run_id }}
+          path: |
+            artifacts/validation/
+            artifacts-dotnet-info.txt
+          if-no-files-found: warn
+          retention-days: 30
+) {
             throw 'Machine-readable orchestration summary is missing or malformed.'
           }
           $result = [ordered]@{
