@@ -123,8 +123,10 @@ public sealed class AudioSetup : Window
         voice.WhisperModel=selected;
         ListeningCue.Enabled=settings.Cue;
         voice.Gain=Math.Clamp(settings.Gain,.25f,4);
-        voice.BindDevices(Resolve(true,settings.Mic),Resolve(false,settings.Speakers),
-            (input,_)=>RequireDevice(input,input?settings.Mic:settings.Speakers));
+        // Persist the stable endpoint IDs, but defer WinMM index discovery until the
+        // first capture/playback worker. Startup and settings restoration must not enumerate
+        // native audio drivers on the WPF dispatcher.
+        voice.BindDevices(-1,-1,(input,_)=>RequireDevice(input,input?settings.Mic:settings.Speakers));
     }
     public static void Restore(Voice voice) => Apply(voice,ReadConfig(out _));
 
