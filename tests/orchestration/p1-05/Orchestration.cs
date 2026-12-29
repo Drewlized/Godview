@@ -408,6 +408,40 @@ for (int i = 0; i < 12; i++) Call(bounded, "Revise", "Revision " + i);
 Check(((IEnumerable)Prop(bounded, "Events")!).Cast<object>().Count() == 8,
     "event history is bounded");
 
+string refusalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-refusal-" + Guid.NewGuid().ToString("N") + ".jsonl");
+var refusalJournal = New("OrchestrationJournal", refusalPath);
+var refusalTask = New("ConversationOrchestrator", "Refuse before native dispatch", 128,
+    refusalJournal, "task-refusal");
+Call(refusalTask, "AddPlan", Plan(Spec("open", "Browser", [], "refusal-open-key")));
+object?[] refusalStart = ["open", 1L, null];
+Check((bool)Call(refusalTask, "TryStart", refusalStart),
+    "pre-dispatch guard fixture persists an intent before entering the native adapter");
+string refusedAttempt = (string)Call(refusalTask, "CurrentAttemptId", "open");
+Check(!(bool)Call(refusalTask, "RefuseBeforeDispatch", "open", 1L,
+    new string('0', 32), "guard refused before native call"),
+    "pre-dispatch refusal cannot reconcile a different action attempt");
+Check((bool)Call(refusalTask, "RefuseBeforeDispatch", "open", 1L, refusedAttempt,
+    "pre-action guard proved native dispatch was never entered"),
+    "proven pre-call guard refusal durably reconciles the intent as not executed");
+Check((long)Prop(refusalTask, "PlanVersion")! == 2L &&
+    Strings(Call(refusalTask, "ReadyActions")).SequenceEqual(["open"]) &&
+    !(bool)Call(refusalTask, "Complete", Result("open", 1L, "refusal-open-key",
+        true, "late result", refusedAttempt)),
+    "refusal advances plan version and rejects a late callback from the refused attempt");
+object?[] retryRefusalStart = ["open", 2L, null];
+Check((bool)Call(refusalTask, "TryStart", retryRefusalStart),
+    "a proven pre-dispatch refusal may retry only under its newer plan version");
+string retryAttempt = (string)Call(refusalTask, "CurrentAttemptId", "open");
+Check(retryAttempt != refusedAttempt &&
+    !(bool)Call(refusalTask, "Complete", Result("open", 2L, "refusal-open-key",
+        true, "stale attempt result", refusedAttempt)) &&
+    (bool)Call(refusalTask, "Complete", Result("open", 2L, "refusal-open-key",
+        true, "fresh independent readback", retryAttempt)),
+    "retry receives a new attempt identity and only its matching verified callback completes");
+Call(refusalJournal, "Dispose");
+foreach (string file in new[] { refusalPath, refusalPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 string journalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-" + Guid.NewGuid().ToString("N") + ".jsonl");
 try
 {
