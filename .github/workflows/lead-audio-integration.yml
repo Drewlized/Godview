@@ -86,6 +86,13 @@ jobs:
         run: |
           python tests/p0-02/check.py
           if ($LASTEXITCODE -ne 0) { throw 'Audio regression failed' }
+      - name: Published audio hardware command rejects unnamed endpoints without capture
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          dotnet run --project tests/p0-02/audio-hardware-cli/AudioHardwareCli.csproj -c Release -- artifacts/program
+          if ($LASTEXITCODE -ne 0) { throw 'Audio hardware command preflight failed' }
       - name: W04 preferences persistence acceptance
         if: ${{ !cancelled() }}
         shell: pwsh
