@@ -18,7 +18,7 @@ accounts. It reports each deterministic check and exits nonzero on failure.
 
 ## Current guarantees
 
-- Stable task IDs and monotonically increasing plan versions.
+- Stable task IDs (including explicit identity restoration) and monotonically increasing plan versions.
 - Explicit active, paused, cancelled and completed lifecycle transitions.
 - New-plan replacement supersedes pending work and cancels in-flight tokens.
 - Manual takeover cancels running work and blocks resume until the plan is reconciled.
