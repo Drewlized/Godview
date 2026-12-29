@@ -563,6 +563,7 @@ internal sealed class OrchestrationJournal : IDisposable
             {
                 int split = Math.Max(1, bytes.Length / 2);
                 stream!.Write(bytes, 0, split);
+                stream.Flush(true);
                 Fault("during-append:" + entry.Phase);
                 stream.Write(bytes, split, bytes.Length - split);
             }
