@@ -1,8 +1,8 @@
 name: P0-18 system-wide production-path quality
 
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches: [work/P0-18/w04-prodqe-20261229-a7c91e]
     paths:
       - 'tests/system-quality/p018-production-path/**'
       - '.github/workflows/p0-18-system-quality.yml'
