@@ -29,34 +29,34 @@
     "status": "Frozen for this validation attempt; do not silently repin while jobs are running."
   },
   "latest_available": {
-    "W01": "b1251a9f9b7cbec168292a879302d81b45aea9cc",
-    "W02": "628907fb8194e6ea40152d9ef6a2bf75134a94bf",
-    "W03": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
-    "W05": "32b105a3eb8df0d28b55d0c3dbf4d56a3e99e164",
+    "W01": "c3055aeca00bad0cc11ad9dfd9d3690e72b2530c",
+    "W02": "49daef79e2245840d498421fbe33a8d4342577ee",
+    "W03": "cfbde3a988057c3e3559031ca93567b340659aaa",
+    "W05": "6ede37f1874f8d999802f575dbe2faaa8915dce1",
     "W06": "138b4512e9db0fc2427041dfb1eb397ce52b6726",
-    "DIAZEL": "eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64",
+    "DIAZEL": "f060250671e65a9549f458d718e6a29f35de93f7",
     "JUAMORROA": null
   },
   "latest_independently_validated": {
     "W01": {
-      "revision": "b1251a9f9b7cbec168292a879302d81b45aea9cc",
-      "evidence": "W01 run #105 tested exact supplied revision and completed success.",
-      "qualification": "This is the latest available and independently validated W01 revision."
+      "revision": "c3055aeca00bad0cc11ad9dfd9d3690e72b2530c",
+      "evidence": "Run #112 exact-head Windows/Chrome workflow completed success.",
+      "qualification": "Browser matrix recorded 0 wrong/unverified clicks, 17 abstentions and 6 correct selections. Stable-duration controls passed. Source review found an untested readable-match plus unreadable-competitor case; not full targeting acceptance."
     },
     "W02": {
       "revision": "628907fb8194e6ea40152d9ef6a2bf75134a94bf",
       "evidence": "W02 run #110: microphone synthetic/offline probe, speech benchmark, scorer, packet regressions and frozen holdout completed success.",
-      "qualification": "Parakeet benchmark remains in progress with failures in the raw and combined recognizer stages; microphone job used no recording and does not prove actual capture."
+      "qualification": "Older exact validated revision only. Newer PR #4 head 49daef79e2245840d498421fbe33a8d4342577ee run #115 is queued. Run #114 on preceding 64242e5 had packet/freeze/scorer/microphone no-recording probe pass; Parakeet raw and combined recognition stages failed; speech benchmark was still running at inspection."
     },
     "W03": {
       "revision": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
       "evidence": "W03 run #601 dedicated orchestration step reports 276/276 deterministic checks passed.",
-      "qualification": "Overall workflow failed separate Windows offline and untouched-base Paint comparisons; fixture-assisted offline passed. PR #11 frozen pin is older and its integration job fails three reconciliation assertions."
+      "qualification": "Dedicated orchestration result 276/276 was reported on b0d6a4751332fbe9a89e1ffb51b044b8500d9005 (run #601). Current PR #10 head cf bde3a988057c3e3559031ca93567b340659aaa has no exact-head workflow run returned; do not transfer 276/276 to it. Older frozen integration pin remains a separate result."
     },
     "W05": {
       "revision": "32b105a3eb8df0d28b55d0c3dbf4d56a3e99e164",
       "evidence": "W05 run #57 tested exact supplied revision and completed success; native scroll, Windows and Chromium jobs passed.",
-      "qualification": "Isolated Windows/Chrome regression only; not GODVIEW production-path acceptance."
+      "qualification": "Older exact validated revision 32b105a... run #57 passed. Current PR #8 head 6ede37f1874f8d999802f575dbe2faaa8915dce1 has run #61 in progress; do not transfer old result."
     },
     "W06": {
       "revision": "138b4512e9db0fc2427041dfb1eb397ce52b6726",
@@ -66,7 +66,7 @@
     "DIAZEL": {
       "revision": "eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64",
       "evidence": "P0-10 run #12 passed build/parser/offline/Chrome source stages.",
-      "qualification": "Both mandatory native safety gates failed with 60 unauthorized native-effect findings; hard blocker."
+      "qualification": "Older exact validated revision eb6f74a28f4ec4c8cd2638f74b0d4bf4a2700b64 run #12 had mandatory native safety failures. Current PR #12 head f060250671e65a9549f458d718e6a29f35de93f7 run #15 is in progress; exact current gate counts remain pending."
     },
     "JUAMORROA": {
       "revision": null,
@@ -114,9 +114,9 @@
       "P0-01 and P0-05 mention Popup.cs, not Popup.xaml; no claim branch lists Popup.xaml as a reserved path.",
       "PR #4 changed-file list does not include Preferences.cs or Popup.xaml."
     ],
-    "unpublished_reservation_status": "PARTIALLY_RESOLVED_BACKEND_BOUNDARY_ACKNOWLEDGED; EXPLICIT_NO_UNPUBLISHED_RESERVATION_FOR_PREFERENCES_AND_POPUP_XAML_STILL_PENDING",
-    "w02_acknowledgment_comment": "https://github.com/Drewlized/Godview/pull/4#issuecomment-8187800292",
-    "write_permission": "Do not modify Preferences.cs or Popup.xaml until W02 explicitly confirms no unpublished reservation and coordinator resolves any conflict.",
+    "unpublished_reservation_status": "CLEARED_FOR_W04_UI_SCOPE_BY_EXPLICIT_W02_AND_JUAMORROA_ACKNOWLEDGMENTS",
+    "w02_acknowledgment_comment": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188017839",
+    "write_permission": "W04 UI reservation is cleared for src/Preferences.cs and src/Popup.xaml only. src/AudioSetup.cs and src/Voice.cs remain W02-owned and untouched.",
     "w02_backend_boundary_acknowledgment": {
       "comment": "https://github.com/Drewlized/Godview/pull/4#issuecomment-8187800292",
       "acknowledged_scope": [
@@ -133,18 +133,20 @@
         "synthesis failure reported explicitly",
         "no silent voice fallback"
       ]
-    }
+    },
+    "juamorroa_ui_acknowledgment_comment": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188121520"
   },
-  "latest_executable_validation_candidate_sha": "478fd3689856588a8eb6acf9f9711630509a0726",
+  "latest_executable_validation_candidate_sha": "df18d85fdb5ef1dbeeb8fc9b40cd7a6557892ea0",
   "current_validation": {
     "latest_run_number": 216,
-    "latest_run_id": 52537148986,
-    "latest_run_status": "PENDING_WORKFLOW_CREATION",
+    "latest_run_id": 52537362756,
+    "latest_run_status": "QUEUED",
     "latest_exact_sha": "df18d85fdb5ef1dbeeb8fc9b40cd7a6557892ea0",
-    "authored_selftest_count": 121,
-    "previously_executed_selftest_count": 120,
-    "previous_executed_sha": "a22902dc1cde484d5a6b9cd475bda05b8379866c",
-    "previous_result": "120/120 component tests passed; scenario manifest 20/20 passed in run #212 at a573a1c81adc9fea3606f73645146f20f629ccfe. This does not validate the 121-test suite.",
+    "authored_selftest_count": 126,
+    "last_executed_selftest_count": 121,
+    "last_executed_sha": "c1d4d85952bb07831e9d72980519f3868db518c1",
+    "last_executed_run": 213,
+    "last_execution_result": "121/121 passed in component job; QPC/precise-UTC Windows self-test passed; exact run #213 overall still in progress and its frozen W03 integration job failed 272/275. This is not evidence for the 126-test current candidate.",
     "production_path_verified": 0
   },
   "native_clock_adapter": {
@@ -156,14 +158,20 @@
     ],
     "classification": "READ_ONLY_NATIVE_WINDOWS_CLOCK_ADAPTER",
     "desktop_capture": false,
-    "status": "WINDOWS QPC/UTC SELF-TEST PASSED IN RUN #213; ELAPSED-TIME DRIFT-UNIT REGRESSION PENDING COMPONENT JOB",
+    "status": "WINDOWS QPC/UTC SELF-TEST PASSED IN RUN #213 ON c1d4d85952bb07831e9d72980519f3868db518c1; NEW 126-TEST CANDIDATE NOT YET EXECUTED",
     "limitation": "Clock adapter only; ETW, WinEvent, UIA/MSAA, CDP and native input adapters remain unimplemented."
   },
   "application_acceptance": {
     "scenario_count": 20,
     "execution_status": "SPECIFICATION_ONLY_NOT_EXECUTED",
     "portable_preview": "side-by-side Windows x64 preview must not overwrite stable install, registration, profile or user data",
-    "updater_owner": "COORDINATOR_TRANSFER_AND_JUAMORROA_RESERVATION_CLEARANCE_PENDING"
+    "updater_owner": "COORDINATOR_TRANSFER_AND_JUAMORROA_RESERVATION_CLEARANCE_PENDING",
+    "owner_assignments": {
+      "microphone_settings": "W04 UI; W02 AudioSetup/Voice backend",
+      "microphone_capture": "W02 AudioSetup/Voice backend; actual physical/virtual capture acceptance pending authorized environment",
+      "voice_ui": "W04 UI; W02 synthesis backend",
+      "updater": "JUAMORROA assigned; exact branch/claim pending coordinator approval"
+    }
   },
   "native_etw_adapter": {
     "project": "tests/system-quality/p018-production-path/native/EtwProcessCollector.csproj",
@@ -176,7 +184,7 @@
       "unknown ETW loss query fails completeness"
     ],
     "runtime_activation": "NOT AUTHORIZED OR EXECUTED",
-    "compile_validation": "Pending Windows Release build in run #214/#215 and latest run after path-filter correction.",
+    "compile_validation": "PENDING: run #216 Windows Release job is queued; #213 did not contain an ETW compile step.",
     "caveat": "No ETW session is started by CI; compilation does not establish runtime event delivery or complete observation."
   },
   "coordinator_handoff": {
@@ -186,18 +194,118 @@
     "no_competing_updater_implementation": true
   },
   "ci_strategy": {
-    "push_validation": [
-      "component selftests",
-      "property tests",
-      "fixture smoke",
-      "synthetic performance smoke",
-      "scenario and coverage manifests",
-      "Windows Release and QPC/ETW compile checks",
-      "Chromium fixture"
+    "push_concurrency": "Latest-commit-wins per branch; a newer push cancels superseded push validation so only current head consumes full runner capacity.",
+    "cross_worker_concurrency": "Explicit run_cross_worker=true dispatch uses unique protected run group; ordinary pushes do not cancel an acceptance run.",
+    "windows_capacity": "One Windows job at a time per branch using job-level concurrency queue:max; avoids multiple Windows jobs competing across candidate runs.",
+    "path_filters": "src/**, tests/**, P018 executable tests/native adapters and workflow/dependency configuration trigger. Documentation and revision-manifest-only edits are excluded.",
+    "evidence_equivalence": "Full tracked-tree blob comparison; only integration-revision-manifest.json is allowlisted metadata. Any source, dependency, fixture, acceptance, test or workflow difference requires fresh validation. Proof report uploaded as artifact; no previous green result is reused by appearance alone.",
+    "evidence_equivalence_script": "tests/system-quality/p018-production-path/p018/evidence_equivalence.py",
+    "evidence_reuse": "Not enabled; all executable changes run full targeted validation. Equivalence report is evidence only, not a skip."
+  },
+  "ui_settings_reservation": {
+    "owner": "W04",
+    "branch": "work/P0-18/w04-prodqe-20261229-a7c91e",
+    "reservation_base_revision": "556292671c84c50ae3ac355bcf66a83be1c525d6",
+    "pr_base_sha": "be44d150c1b5945b178f6fccf1c240ef05e9a05e",
+    "files": [
+      "src/Preferences.cs",
+      "src/Popup.xaml"
     ],
-    "cross_worker_matrix": "Explicit workflow_dispatch input run_cross_worker=true; not rerun on every P018 code/doc commit.",
-    "acceptance_rule": "Cross-worker matrix remains mandatory before acceptance; skipping it on targeted push runs does not waive the gate.",
-    "production_input_default": false,
-    "concurrency": "Per-commit SHA group retains every run; docs and revision-manifest-only edits are excluded."
+    "source_base_blobs": {
+      "src/Preferences.cs": "bfc031d57157aaec69c1425d760b418c16f977ad",
+      "src/Popup.xaml": "0e11445cd4275c22490b96bd1963d50a63cdc9dd"
+    },
+    "implementation_commits": [
+      "a579b4a6f044edfc5548dd3a0df0a8d5fad3f604",
+      "78582caf3c04756701e90b74166a624991f6f7fc"
+    ],
+    "scope": [
+      "prevent voice-search filtering from implicitly changing selected voice",
+      "persist explicit voice selection immediately using temp-file atomic replacement",
+      "preserve unavailable saved voice identity and surface explicit Windows System fallback status",
+      "expose accessible microphone/speaker settings entry and live voice status"
+    ],
+    "backend_contract": "W02 owns AudioSetup.cs and Voice.cs. UI uses exact Voice.Voices catalog identity and Voice.Selected; audio configuration continues through AudioSetup.Restore and the existing AudioSetup modal. No backend files changed.",
+    "acknowledgments": {
+      "W02": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188017839",
+      "JUAMORROA": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188121520",
+      "coordinator": "Conditional W04 approval in current coordinator directive."
+    },
+    "validation": "Three static UI source-contract checks plus Windows Release compile are authored/pending. No actual microphone capture or voice synthesis was run."
+  },
+  "updater_handoff": {
+    "owner": "JUAMORROA",
+    "status": "ASSIGNED_SCOPE_ACKNOWLEDGED_IMPLEMENTATION_NOT_STARTED",
+    "proposed_paths": [
+      "src/AppUpdates.cs",
+      "src/AppVersion.cs",
+      "packaging/windows/",
+      "tests/app-updater/",
+      ".github/workflows/app-package.yml"
+    ],
+    "base_sha": "be44d150c1b5945b178f6fccf1c240ef05e9a05e",
+    "acknowledgment": "https://github.com/Drewlized/Godview/pull/11#issuecomment-8188121520",
+    "implementation_branch": null,
+    "production_execution": false
+  },
+  "cross_worker_review": {
+    "W01": {
+      "latest_available": "c3055aeca00bad0cc11ad9dfd9d3690e72b2530c",
+      "run": 112,
+      "run_id": 52537309919,
+      "result": "SUCCESS",
+      "observed_matrix": {
+        "wrong_or_unverified": 0,
+        "abstentions": 17,
+        "correct": 6
+      },
+      "gap": "No readable requested-duration match plus unreadable competitor case. DurationIndex and PrintedDuration currently ignore unknown competitor evidence. W04 source-level finding posted to PR #1.",
+      "comment": "https://github.com/Drewlized/Godview/pull/1#issuecomment-8188435129"
+    },
+    "W02": {
+      "latest_available": "49daef79e2245840d498421fbe33a8d4342577ee",
+      "run": 115,
+      "run_id": 52539041916,
+      "status": "QUEUED"
+    },
+    "W03": {
+      "latest_available": "cfbde3a988057c3e3559031ca93567b340659aaa",
+      "dedicated_validated_revision": "b0d6a4751332fbe9a89e1ffb51b044b8500d9005",
+      "dedicated_result": "276/276 on run #601; not current PR head"
+    },
+    "W05": {
+      "latest_available": "6ede37f1874f8d999802f575dbe2faaa8915dce1",
+      "run": 61,
+      "run_id": 52536813300,
+      "status": "IN_PROGRESS"
+    },
+    "W06": {
+      "latest_available": "138b4512e9db0fc2427041dfb1eb397ce52b6726",
+      "run": 28,
+      "run_id": 52532718965,
+      "result": "SUCCESS"
+    },
+    "DIAZEL": {
+      "latest_available": "f060250671e65a9549f458d718e6a29f35de93f7",
+      "run": 15,
+      "run_id": 52538232194,
+      "status": "IN_PROGRESS"
+    }
+  },
+  "reported_safety_inventory": {
+    "DIAZEL": {
+      "mandatory_candidate": {
+        "failures": 64,
+        "missing_observations": 0,
+        "source": "Coordinator directive 2026-12-29",
+        "verification": "PENDING exact current-head run #15; do not mark passed."
+      },
+      "extended": {
+        "failures": 60,
+        "missing_observations": 0,
+        "source": "Coordinator directive 2026-12-29",
+        "verification": "Separate extended matrix; not added to mandatory count and not treated as 124 unique defects."
+      }
+    }
   }
 }
