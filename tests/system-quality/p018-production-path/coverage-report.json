@@ -720,8 +720,8 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 102,
-    "independent_evidence_contract_tests": 52,
+    "total_selftest_tests": 107,
+    "independent_evidence_contract_tests": 57,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
     "chromium_tab_navigation_smoke": "WORKFLOW_STEP_ADDED; NEXT_CI_PENDING",
@@ -762,7 +762,7 @@
         "cancellation",
         "state_observation"
       ],
-      "effect_observation_semantics": "Same validated external_effect_id and identical effect identity observed by multiple collectors counts once; conflicting attribution fails; distinct validated effect IDs count as distinct effects. All scenario modes, including zero-effect modes, must explicitly declare expected_effects (empty list for no-op/abstention). An occurrence-identity collision remains dependent on collector-grade occurrence IDs.",
+      "effect_observation_semantics": "All acceptance modes explicitly declare expected_effects (empty list for zero-effect modes). external_effect_id and effect_instance_id are validated before canonical event hashing or deduplication. Same effect ID plus same instance ID and semantic fingerprint across collectors counts once; one external ID reused for different instance IDs or one instance ID attributed to different external IDs fails. Distinct valid IDs count as distinct effects.",
       "scenario_modes": [
         "transition",
         "abstention",
@@ -791,7 +791,13 @@
         "Synthetic core tests do not prove Windows event collection or completeness.",
         "No signing service or independently held key custody is implemented."
       ]
-    }
+    },
+    "adversarial_cases": [
+      "external_effect_id malformed values: null, boolean, numeric, list, object, empty, whitespace-only, oversized and non-JSON-serializable; validate before event hashing",
+      "two real occurrences incorrectly sharing one external_effect_id but carrying distinct collector-derived effect_instance_id",
+      "one effect_instance_id incorrectly attributed to multiple external_effect_id values",
+      "duplicate dispatch without a second independently observed effect"
+    ]
   },
   "runner_safety": {
     "windows_job_object_smoke": "PASSED_RUN_62",
