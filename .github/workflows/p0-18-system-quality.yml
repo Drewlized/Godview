@@ -210,6 +210,36 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  worker05-native:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout Worker 05 exact native regression commit
+        uses: actions/checkout@v4
+        with:
+          ref: 2e46034ed90421beb1b306c28a127873985c7c1d
+          path: worker05
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify delayed UIA provider in isolated disposable account
+        shell: pwsh
+        run: pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
+      - name: Verify production native scroll, axes, settlement and cancellation in disposable session
+        shell: pwsh
+        run: pwsh -NoProfile -File worker05/tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p018-worker05-native-regression
+          path: worker05/artifacts/p011-native-*
+          if-no-files-found: ignore
+          retention-days: 30
   production-path:
     if: github.event_name == 'workflow_dispatch' && inputs.run_production_path == true
     needs: [windows-release, component, chromium-fixture]
