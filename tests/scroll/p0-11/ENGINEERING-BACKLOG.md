@@ -226,3 +226,61 @@ All required jobs in run46 (fdf0c4f), run47 (761d16e), run48 (6ca2b4c), run49 (f
 Chrome159.0.8154.59, 1024×720, baseline source962daa39d1ac85cd18763d6d0f076a784b9ac8e0, each default baseline-first100 sustained commands per version. Medians baseline/candidate run46 861.9/859.8, 47 969.2/942.0, 48 907.2/906.8, 49 814.2/812.2, 50 966.4/938.2, 51 813.0/812.3ms. Not randomized across runs, differing candidate revisions and VM conditions, no whole-path acceleration claim. 144 ordinary online traces, no proposal preceding recorded browser lower completion bound; late adversarial traces separate. Run51 actual candidate predicate-only/token-only revoked final local guard, authority_checks4/3, attempted0, unchanged independent offsets/focus/cursor. Late resume A100 at wrapper return814.683ms, A280 receipt1625.953ms, stale repeat refused.
 
 Run53 native-uia-delay job162518072894 PASS at 7dd579c05d75fbe909031a61c1177d8431355fe0. Anonymous three-handle allowlist, bounded single-owner and duplicate request refusal, stale generation/attempt, controlled error exit, partial response, wrong attempt and bad flag rejection; exact helper deadline retirement and fresh restart. 10000 cached read-only requests median1.424/p95 1.535/p99 1.668/max3.220ms; private2383872→2453504 (+69632 bytes), working14123008→14188544 (+65536), handles176/threads8 across all checkpoints, total CPU8609.375ms, one-second idle additional CPU0. Four 200ms absolute deadline cycles actual retirement203.460/200.663/202.565/202.997ms, provider entry1/exit_at_retirement0/late_exit1 each; backoff100/200/400/800ms then successful fresh read/recovery. No action retry or claim of provider cancellation; same-user test only. Native unmanaged allocation stacks not collected; no managed GC in helper's native C++ process. Controlled fixture only; no leak conclusion. Main native #52–55 still running at last inspection, #52/53 Windows and Chromium passed, #54/55 Chromium passed. No production helper dependency or settlement changes.
+
+
+## W05 continuation — 2026-12-29
+
+### Executable authority-stamp prototype
+
+- Test-only prototype published in \`32b105a3eb8df0d28b55d0c3dbf4d56a3e99e164\`, in \`tests/scroll/p0-11/ScrollIntegration.cs\`.
+- CI #57 (\`52533676044\`) passed Windows, Chromium and native-scroll.
+- Executable checks passed for immutable per-issuance reference publication, monotonic high-water ABA protection, independent cancellation epochs, task/plan/speech/context/monitor/window/target/specification replacement, concurrent publication, conflicting action/idempotency/attempt identities, and 64 independent ledgers sharing one one-shot receipt.
+- Predicate-only revocation after attempted-effect recording was deterministically refused before native entry; the conservative attempted/possible-effect receipt remained set.
+- Native-return without independent causal evidence and visible movement without native entry remained incomplete.
+- 10,000 final-fence reads: 0 managed bytes allocated; Stopwatch p50 was below clock resolution, p95/p99 were 100 ns, maximum 27.5 μs. This is an isolated managed-model measurement, not native dispatch latency.
+- No production source integration, durable journal implementation, or OS-boundary atomicity claim.
+
+### Whole-path performance evidence
+
+CI #57, 20 commands per variant:
+
+| Metric | Baseline | Candidate |
+|---|---:|---:|
+| Median | 941.0 ms | 950.3 ms |
+| p95 | 1,125.8 ms | 1,160.2 ms |
+| Maximum | 1,133.0 ms | 1,186.2 ms |
+| Process CPU | 3,000.0 ms | 2,671.9 ms |
+| Private-memory delta | 9,756,672 B | 10,129,408 B |
+
+Candidate whole-path latency was slightly worse in this run; process CPU direction differs from earlier runs #53 and #56. No end-to-end speedup or stable CPU-cost conclusion is justified.
+
+Stage medians: target discovery 66.5/66.2 ms, pre-dispatch 108.6/108.4 ms, native dispatch 0.696/0.644 ms, settlement 729.6/730.7 ms, final verification 34.1/34.5 ms (baseline/candidate). Settlement remains dominant and its minimum-observation safeguard is unchanged.
+
+Reusable owner discovery in the candidate was approximately 29–30% faster than live traversal across single, nested and mixed fixtures, with +168 B median managed allocation. This remains an isolated discovery result.
+
+### Cross-backend source audit
+
+- Ordinary \`Desktop.Navigate\` reaches \`NavigateScroll\` without a durable authority stamp.
+- Pointed \`Desktop.Execute\` reaches \`IndependentScroll\`; its \`checkInput\` callback precedes final target verification rather than serving as a bounded immutable final fence.
+- The typed \`FindGroundedScrollItem\` grant remains explicitly unwired and predicate-callback based.
+- These are source-level integration findings, not yet deterministic native exploit reproductions. No ordinary/pointed production route was changed.
+
+### CI efficiency
+
+- Workflow commit \`d71396f60f1c3d93e4a498e613777692845e8097\` adds a conservative change-scope job: only all-Markdown diffs may skip Windows/Chromium/native workloads; any non-Markdown change or \`[p011-full]\` runs the full matrix. \`workflow_dispatch\` always runs the full matrix.
+- CI #59 validated the workflow and began the full native matrix; docs-only behavior still requires a dedicated Markdown-only push.
+- CI #58 was an invalid first draft of the workflow change and failed before jobs; the malformed insertion was corrected in \`d71396f\`.
+
+### Technical references reviewed
+
+- [.NET Interlocked.CompareExchange](https://learn.microsoft.com/dotnet/api/system.threading.interlocked.compareexchange): atomic compare-and-replace; the generic reference overload uses reference identity.
+- [.NET Volatile.Read](https://learn.microsoft.com/dotnet/api/system.threading.volatile.read): memory-barrier semantics for subsequent reads/writes.
+- [Microsoft UI Automation threading](https://learn.microsoft.com/windows/win32/winauto/uiauto-threading): event-handler work belongs on a non-UI MTA thread; event subscription and removal should be serialized on that MTA thread.
+
+### Remaining ownership boundaries
+
+- W03 owns durable action tuple/idempotency and restart reconciliation.
+- W01 owns monitor/target lifetime generation semantics.
+- W02 owns speech-generation authority.
+- W04 owns the independent collector schema; W05 has requested exact AttemptId/dispatch-entry correlation and multi-observer semantics without editing W04 files.
+- W05 has not modified \`src/Recovery.cs\`, \`src/TabContinuation.cs\` or \`src/TabWork.cs\`; those remain exclusively reserved by DIAZEL.
