@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
+import shutil
 import subprocess
 import sys
 from english import generate, score
@@ -12,11 +13,25 @@ with TemporaryDirectory() as directory:
     (root / "voice/parakeet").symlink_to(Path(sys.argv[1]).resolve(), target_is_directory=True)
     source = Path(os.environ.get("GODVIEW_VOICE_SOURCE", str(Path(__file__).resolve().parents[2] / "src/Voice.cs"))).read_text()
     decoder = source[source.index("    static readonly Lazy<OfflineRecognizer> accurate="):source.index("    internal async Task<string> Decode(")]
+    combined = len(sys.argv)>2
+    if combined:
+        shutil.copyfile(sys.argv[2],root / "voice/ggml-small.en.bin")
+        start=source.index("internal string Language=")
+        selection=source[start:source.index("internal static readonly string[] Languages",start)]
+        start=source.index("internal async Task<string> Decode(")
+        decoder += selection + source[start:source.index("static float Meter(",start)]
     (root / "Program.cs").write_text("""using SherpaOnnx;
+using Whisper.net;
+using System.Text;
+using System.Text.RegularExpressions;
 class Voice {
     const string Dir="voice";
+    const int Rate=16000;
+    readonly CancellationTokenSource shutdown=new();
+    readonly SemaphoreSlim whisperGate=new(1,1);
 """ + decoder + """
-    static void Main(string[] args) {
+    static async Task Main(string[] args) {
+        var v=new Voice();
         using var process=System.Diagnostics.Process.GetCurrentProcess();
         var cpu=process.TotalProcessorTime;
         long allocated=GC.GetTotalAllocatedBytes(true);
@@ -25,7 +40,7 @@ class Voice {
             float[] samples=new float[bytes.Length/4];
             Buffer.BlockCopy(bytes,0,samples,0,bytes.Length);
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            var text=FinalSpeech(samples,default);
+            var text=""" + ("await v.Decode(samples,default)" if combined else "FinalSpeech(samples,default)") + """;
             Console.WriteLine($"{path}\\t{timer.ElapsedMilliseconds}\\t{text}");
         }
         process.Refresh();
@@ -33,7 +48,7 @@ class Voice {
     }
 }
 """)
-    (root / "Test.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup><PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/></ItemGroup></Project>""")
+    (root / "Test.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup><PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/><PackageReference Include="Whisper.net" Version="1.9.6"/><PackageReference Include="Whisper.net.Runtime" Version="1.9.6"/></ItemGroup></Project>""")
     subprocess.run(["dotnet","build","-c","Release"],cwd=root,check=True)
     cases=generate(root,True)
     names=sorted(cases,key=lambda n:(n.startswith("noise"),n=="silence.pcm",n))
