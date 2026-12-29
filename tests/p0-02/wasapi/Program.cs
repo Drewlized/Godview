@@ -86,6 +86,20 @@ if(args.Length==1 && args[0]=="--self-test"){
     Check(!gate.AcceptFinal(restarted));
     Check(!gate.AcceptFinal(current with {Session=Guid.NewGuid()}));
     Check(gate.AcceptFinal(current));
+    var mono=new float[2];
+    Check(PcmConvert.Mono(new byte[]{0,128,0,64},mono,SampleKind.Pcm16,1)==2 && mono[0]==-1 && mono[1]==.5f);
+    Check(PcmConvert.Mono(new byte[]{0,0,128,0,0,64},mono,SampleKind.Pcm24,1)==2 && mono[0]==-1 && mono[1]==.5f);
+    Check(PcmConvert.Mono(new byte[]{0,0,0,128,0,0,0,64},mono,SampleKind.Pcm32,1)==2 && mono[0]==-1 && mono[1]==.5f);
+    Check(PcmConvert.Mono(new byte[]{0,128,0,64},mono,SampleKind.Pcm16,2)==1 && mono[0]==-.25f);
+    Check(PcmConvert.Mono(new byte[12],mono,SampleKind.Pcm24,4)==1 && mono[0]==0);
+    var floats=new byte[8];
+    System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(floats,2f);
+    System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(floats.AsSpan(4),-2f);
+    Check(PcmConvert.Mono(floats,mono,SampleKind.Float32,1)==2 && mono[0]==1 && mono[1]==-1);
+    try{PcmConvert.Mono(new byte[3],mono,SampleKind.Pcm16,1);throw new InvalidOperationException("Partial frame accepted");}catch(ArgumentException){}
+    System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(floats,float.NaN);
+    try{PcmConvert.Mono(floats,mono,SampleKind.Float32,1);throw new InvalidOperationException("NaN accepted");}catch(ArgumentException){}
+    Console.WriteLine("PCM conversion checks passed");
     Console.WriteLine("Frame ring self-test passed");
     return;
 }
