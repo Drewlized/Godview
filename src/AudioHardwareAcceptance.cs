@@ -38,7 +38,12 @@ internal static class AudioHardwareAcceptance
             // AttachConsole returns ERROR_ACCESS_DENIED when already attached.
             if (!attached && attachError != 5 && GetConsoleWindow() == IntPtr.Zero && !AllocConsole())
                 throw new IOException("Could not attach a console for the acceptance run.");
+            TextWriter output = Console.Out, errorOutput = Console.Error;
             Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+            // Setting OutputEncoding can recreate the standard writers. Preserve
+            // a caller's redirected writers, which the no-device CI test captures.
+            Console.SetOut(output);
+            Console.SetError(errorOutput);
             Console.WriteLine("GODVIEW physical audio acceptance; evidence contains no transcript or audio.");
             Console.WriteLine("Use an isolated Windows account with approved local voice and engine assets.");
             if (!instanceOwned)
