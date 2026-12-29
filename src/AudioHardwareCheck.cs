@@ -16,6 +16,15 @@ internal static class AudioHardwareCheck
     internal const string Playback="Godview audio check. The sky is blue.";
     internal sealed record Evidence(int InputLevels,int OutputLevels,long FirstPacketMs,long TotalMs);
 
+    // Output callbacks prove delivery to the player, not audibility.
+    internal static async Task<bool> Confirm(Task<bool> answer,Action verifyEndpoints,CancellationToken token)
+    {
+        if(!await answer.WaitAsync(token).ConfigureAwait(false))return false;
+        await Task.Run(verifyEndpoints,token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return true;
+    }
+
     internal static async Task<Evidence> Run(
         Func<Action<float>,CancellationToken,Task<string>> listen,
         Func<Action<float>,CancellationToken,Task> speak,
@@ -63,7 +72,7 @@ public sealed partial class AudioSetup
     {
         hardwareHint.TextWrapping=TextWrapping.Wrap;
         hardwareHint.Margin=new Thickness(0,6,0,4);
-        hardwareHint.Text="Select named devices. Say “The sky is blue” when prompted. Local only. No recording saved or commands run.";
+        hardwareHint.Text=$"Select named devices. Say “The sky is blue” when prompted. Voice: {voice.Selected}. Local only. No recording saved or commands run.";
         AutomationProperties.SetLiveSetting(hardwareHint,System.Windows.Automation.AutomationLiveSetting.Polite);
         runHardware.Margin=new Thickness(0,10,0,0);
         runHardware.Click+=async (_,_)=>await CheckHardware();
@@ -81,6 +90,7 @@ public sealed partial class AudioSetup
     void StopHardwareCheck(string reason)
     {
         if(hardwareRun is not {} current)return;
+        if(!closed){runHardware.IsEnabled=false;hardwareHint.Text="Stopping audio check…";}
         stopReason=reason;
         _=current.CancelAsync();
     }
@@ -148,10 +158,9 @@ public sealed partial class AudioSetup
             answerRow.Visibility=Visibility.Visible;
             Message($"Mic and phrase passed. Did you hear {selected} through {destination.Name}?");
             answerRow.BringIntoView();
-            bool audible=await heard.Task.WaitAsync(token);
-            if(!audible){Message("Playback unconfirmed. Check speaker volume and routing, then retry.",true);return;}
-            await Task.Run(Verify,token);
+            bool audible=await AudioHardwareCheck.Confirm(heard.Task,Verify,token);
             token.ThrowIfCancellationRequested();
+            if(!audible){Message("Playback unconfirmed. Check speaker volume and routing, then retry.",true);return;}
             Message($"Passed · {source.Name} · English ({model}) · {selected} heard on {destination.Name}. First packet {evidence.FirstPacketMs} ms · test {evidence.TotalMs/1000d:0.0} s.");
             complete=true;
         }

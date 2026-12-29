@@ -13,7 +13,7 @@ public sealed partial class AudioSetup
     {
         mic=new(-1,"","Windows default");
         speakers=new(-1,"","Windows default");
-        runHardware.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        runHardware.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         if(hardwareRun!=null || processing || !hardwareHint.Text.Contains("named microphone"))
             throw new Exception("Unnamed device check did not fail closed");
         Console.WriteLine("PASS WPF button refuses unnamed endpoints without opening devices");
@@ -31,9 +31,34 @@ internal static class HardwareChecks
         var window=new AudioSetup(voice);
         try{window.Show();window.CheckUnnamedRefusal();}
         finally{window.Close();app.Shutdown();}
+        Confirmation().GetAwaiter().GetResult();
         foreach(string scenario in new[]{"ok","silence","reset-only","nan","mismatch","empty","no-output",
             "cancel-capture","cancel-before-play","cancel-output","moved-input","moved-output","no-device","failed-output"})
             Exercise(scenario).GetAwaiter().GetResult();
+    }
+
+    static async Task Confirmation()
+    {
+        var yes=Task.FromResult(true);
+        int checks=0;
+        void Verify()=>Interlocked.Increment(ref checks);
+        if(await AudioHardwareCheck.Confirm(Task.FromResult(false),Verify,default)||checks!=0)
+            throw new Exception("No sound accepted");
+        if(!await AudioHardwareCheck.Confirm(yes,Verify,default)||checks!=1)
+            throw new Exception("Positive response missing revalidation");
+        try{
+            await AudioHardwareCheck.Confirm(yes,()=>throw new IOException("removed"),default);
+            throw new Exception("Stale confirmation accepted");
+        }catch(IOException){}
+        using var stop=new CancellationTokenSource();
+        var pending=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result=AudioHardwareCheck.Confirm(pending.Task,Verify,stop.Token);
+        stop.Cancel();
+        try{await result.WaitAsync(TimeSpan.FromSeconds(2));throw new Exception("Cancelled answer accepted");}
+        catch(OperationCanceledException){}
+        pending.SetResult(true);
+        if(checks!=1)throw new Exception("Late response resurrected test");
+        Console.WriteLine("PASS audibility refusal, confirmation, stale endpoint and cancelled prompt");
     }
 
     static async Task Exercise(string scenario)
