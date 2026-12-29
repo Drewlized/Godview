@@ -52,7 +52,7 @@ public partial class Popup
     void Park(bool value){
         ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();
         EndTurn();ClearNumbers();standby=value;heard=earlyDone="";phrase++;DropDraft();predictions.Reset();
-        moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
+        InvalidateView(0);spokenPoint=null;ClearVideo();liveControls=null;
         CaptureLabel.Text=value?"Mic only":"";
         State(1,value?"Standby":"Listening");
         var note=value?"Mic on · screen paused · say “Godview, wake up”":"Listening again";

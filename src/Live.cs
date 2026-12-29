@@ -271,7 +271,7 @@ public partial class Popup
         predictions.Reset();DropDraft();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
-        moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;
+        InvalidateView(0);spokenPoint=null;echo="";echoEnd=0;quietUntil=0;
     }
     async void BeginLive()
     {
@@ -339,24 +339,52 @@ public partial class Popup
     {
         RefreshPill();
         CheckNumbers();
-        if(snapping || live==null || mode==4 || standby || numberBoard!=null)return;
+        await RefreshFrame(Desktop.Target,(h,ct)=>Task.Run(()=>Desktop.CaptureMoment(h),ct),TimeSpan.FromSeconds(3));
+    }
+    int viewRevision;
+    void InvalidateView(IntPtr target){
+        viewRevision++;moments.Clear();frameTarget=target;frameAt=0;
+    }
+    async Task RefreshFrame(Func<IntPtr,IntPtr> target,Func<IntPtr,CancellationToken,Task<Desktop.Snapshot>> capture,TimeSpan timeout)
+    {
+        if(live==null || standby)return;
+        if(mode==4 || numberBoard!=null){
+            if(frameTarget!=0)InvalidateView(0);
+            return;
+        }
         var source=live;
-
         moments.Prune(Now);
         if(liveControls!=null && Now-liveControls.At>4000)liveControls=null;
-        var h=Desktop.Target(previous);
-        if(h!=frameTarget)moments.Clear();
-        if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
+        var h=target(previous);
+        if(h!=frameTarget){
+            InvalidateView(h);
+            CaptureLabel.Text=h==0?"No window":"Reading…";
+        }
+        if(h==0){CaptureLabel.Text="No window";return;}
         previous=h;
-        if(frameTarget==h && Now-frameAt<170)return;
+        if(snapping || Now-frameAt<170)return;
+        int revision=viewRevision;
+        bool CurrentView()=>live==source && !source.IsCancellationRequested && !standby && mode!=4 &&
+            numberBoard==null && revision==viewRevision && target(previous)==h;
         snapping=true;
-        try
-        {
-            var frame=await Task.Run(()=>Desktop.CaptureMoment(h)).WaitAsync(TimeSpan.FromSeconds(3),source.Token);
-            if(!standby && live==source && Desktop.Target(previous)==h && Now-frame.At<2000){
-                moments.Push(frame);frameTarget=h;frameAt=frame.At;CaptureLabel.Text="All · "+Desktop.DisplayLabel(h);See.ToolTip="Read the next window without acting · "+CaptureLabel.Text;
+        Task<Desktop.Snapshot>? worker=null;
+        try{
+            worker=capture(h,source.Token);
+            var frame=await worker.WaitAsync(timeout,source.Token);
+            if(!CurrentView())return;
+            if(frame.Window!=h || Now-frame.At is <0 or >=2000){
+                moments.Clear();CaptureLabel.Text="No image";return;
             }
-        }catch{if(live==source){moments.Clear();frameTarget=h;frameAt=Now;CaptureLabel.Text="No image";}}finally{snapping=false;}
+            moments.Push(frame);frameAt=frame.At;
+            CaptureLabel.Text="All · "+Desktop.DisplayLabel(h);
+            See.ToolTip="Read the next window without acting · "+CaptureLabel.Text;
+        }catch{
+            if(CurrentView()){moments.Clear();frameAt=Now;CaptureLabel.Text="No image";}
+        }finally{
+            // A timed-out wait does not terminate native capture. Keep the slot until it exits.
+            if(worker!=null)await ((Task)worker).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            snapping=false;
+        }
     }
     CancellationTokenSource? draftCancel;
     Task<string>? draft;

@@ -370,6 +370,65 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             memory.Push(new(1,5,"Window",bounds,9900,"new"));
             memory.Clear();
             Assert(memory.Near(1,9900,9990)==null,"Stopping clears visual history");
+            using(var viewTest=new CancellationTokenSource()){
+                var savedPrevious=previous;
+                live=viewTest;
+                try{
+                    nint focus=11;
+                    int started=0;
+                    var heldFrame=new TaskCompletionSource<Desktop.Snapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    Task<Desktop.Snapshot> Block(nint h,CancellationToken ct){started++;return heldFrame.Task;}
+                    Desktop.Snapshot Frame(nint h,string image)=>new(h,5,"Fixture",bounds,Now,image);
+                    var timeout=RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    Assert(snapping && CaptureLabel.Text=="No image","Timeout reports loss while the capture worker is outstanding");
+                    focus=22;
+                    for(int tick=0;tick<100;tick++)await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    Assert(started==1 && frameTarget==22 && CaptureLabel.Text=="Reading…","100 busy ticks track focus without starting overlapping captures");
+                    heldFrame.SetException(new InvalidOperationException("Late capture failure"));
+                    await timeout;
+                    Assert(!snapping && CaptureLabel.Text=="Reading…","Late failure cannot overwrite the new window status");
+                    await RefreshFrame(_=>focus,(h,_)=>Task.FromResult(Frame(h,"recovered")),TimeSpan.FromSeconds(1));
+                    Assert(moments.Near(22,Now,Now)?.Image=="recovered" && CaptureLabel.Text.StartsWith("All · "),"Next capture restores current frame and display label");
+                    focus=11;
+                    heldFrame=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var pendingFrame=RefreshFrame(_=>focus,Block,TimeSpan.FromSeconds(3));
+                    focus=22;await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    focus=11;await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    heldFrame.SetResult(Frame(11,"obsolete"));await pendingFrame;
+                    Assert(moments.Near(11,Now,Now)==null && moments.Near(22,Now,Now)==null,"Focus away and back invalidates an in-flight image");
+                    heldFrame=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    pendingFrame=RefreshFrame(_=>focus,Block,TimeSpan.FromSeconds(3));
+                    Park(true);Park(false);
+                    heldFrame.SetResult(Frame(11,"pre-standby"));await pendingFrame;
+                    Assert(moments.Near(11,Now,Now)==null && frameTarget==0,"Wake does not restore a pre-standby image");
+                    if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_CAPTURE")=="1"){
+                        using var fixture=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--virtual-pointer-target"){UseShellExecute=false})!;
+                        try{
+                            for(int i=0;i<100 && fixture.MainWindowHandle==0;i++){await Task.Delay(50);fixture.Refresh();}
+                            var window=fixture.MainWindowHandle;
+                            Assert(window!=0 && Desktop.Name(window)=="Orbit pointer test target","Private capture target is ready");
+                            var times=new double[32];
+                            for(int i=0;i<times.Length;i++){
+                                frameAt=0;moments.Clear();
+                                var began=Stopwatch.GetTimestamp();
+                                await RefreshFrame(_=>window,(h,ct)=>Task.Run(()=>Desktop.CaptureMoment(h),ct),TimeSpan.FromSeconds(3));
+                                times[i]=Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+                                var shot=moments.Near(window,Now,Now)??throw new Exception("No current fixture frame: "+CaptureLabel.Text);
+                                using var data=new MemoryStream(Convert.FromBase64String(shot.Image));
+                                using var pixels=new System.Drawing.Bitmap(data);
+                                if(shot.Process!=fixture.Id || !Desktop.Current(shot) || pixels.Width!=shot.Area.Width || pixels.Height!=shot.Area.Height ||
+                                    !Enumerable.Range(1,9).Any(y=>pixels.GetPixel(pixels.Width/4,pixels.Height*y/10)!=pixels.GetPixel(pixels.Width*3/4,pixels.Height*y/10)))
+                                    throw new Exception("Unexpected fixture image");
+                            }
+                            Array.Sort(times);
+                            Log($"Capture to label ms n=32 p50={times[15]:F3} p95={times[30]:F3} p99={times[31]:F3}");
+                            Assert(CaptureLabel.Text.StartsWith("All · "),"Private window fixture pixels and capture label verified");
+                        }finally{
+                            if(!fixture.HasExited && (!fixture.CloseMainWindow() || !fixture.WaitForExit(2000)))fixture.Kill();
+                        }
+                    }
+                }finally{EndLive();EndTurn();previous=savedPrevious;}
+            }
             var activity=new Desktop.Activity(300,new(21,42),7);
             Assert(activity.Same(activity with{Cursor=new(23,41)}) && !activity.Same(activity with{At=303,Cursor=new(23,41)}) && !activity.Same(activity with{At=304,Cursor=new(25,41)}),"Small pointer jitter tolerated without accepting continued drift");
             Assert(activity.Same(activity) && !activity.Same(activity with{At=301}) && !activity.Same(activity with{Window=9}) && !activity.Same(activity with{Cursor=new(120,45)}),"Typing, focus and pointer takeover invalidate pending actions");
