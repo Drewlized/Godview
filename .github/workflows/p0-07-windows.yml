@@ -1,0 +1,21 @@
+name: P0-07 Windows
+on:
+  push:
+    branches: [browser/p0-07-codex-targeting]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish Windows Release
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Run private desktop suite
+        run: pwsh -NoProfile -File tests/Offline.ps1
