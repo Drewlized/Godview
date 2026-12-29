@@ -2,7 +2,7 @@
   "schema_version": 1,
   "recorded_at_utc": "2026-12-29",
   "purpose": "Keep latest available worker revisions, latest independently validated revisions, and the frozen integration candidate separate. Updating this manifest does not change workflow pins.",
-  "p018_snapshot_sha": "f358ed62fc7d3a04224397a03680d544f9fd0ac9",
+  "p018_snapshot_sha": "81fe8657510fe2b5c07f16ee5934e970729b7926",
   "integration_candidate": {
     "source": "p0-18-system-quality.yml at p018_snapshot_sha",
     "pins": {
@@ -415,10 +415,10 @@
       "latest_available": "1af6df9b61f8da6df54a5719da1810b91671b9e3",
       "run": 72,
       "run_id": 52549891312,
-      "status": "IN_PROGRESS",
+      "status": "FAIL",
       "windows": "PASS",
-      "native_uia_delay": "FAIL",
-      "native_scroll": "IN_PROGRESS",
+      "native_uia_delay": "FAIL: helper-retirement evidence unresolved; 16/16 timing fixtures had zero fixture failures, but helper retirement confirmed=false after 5 seconds, so provider retirement was not verified.",
+      "native_scroll": "PASS",
       "previous_matched_revision": "6ede37f1874f8d999802f575dbe2faaa8915dce1",
       "prior_run": {
         "revision": "9760e042f66bfa73fabb0799273b0abde0c74fad",
@@ -430,7 +430,8 @@
         "native_uia_delay": "FAIL: delayed provider fixture exited 4 despite 16 zero-fixture-failure timing samples; helper-retirement confirmation remained false.",
         "native_scroll": "CANCELLED"
       },
-      "current_run": "Run #72 is still in progress on exact PR HEAD 1af6df9b61f8da6df54a5719da1810b91671b9e3."
+      "current_run": "Run #72 is still in progress on exact PR HEAD 1af6df9b61f8da6df54a5719da1810b91671b9e3.",
+      "chromium": "PASS"
     },
     "W06": {
       "latest_available": "3af71790fcb853cab1d063dc86bc451e5eec2db7",
@@ -443,9 +444,9 @@
       "latest_available": "0ac80e0ccbaac7574d455e7997ae4962f0dd85d0",
       "run": 33,
       "run_id": 52551178869,
-      "status": "PARTIAL_FAILURE",
+      "status": "IN_PROGRESS",
       "typed_integration": "PASS",
-      "windows": "PASS",
+      "windows": "IN_PROGRESS",
       "last_completed_safety": {
         "revision": "38faa80088f9e95b4dd4c051824bbf4bce9476c5",
         "run": 20,
@@ -455,7 +456,7 @@
         "extended_missing": 0
       },
       "effects": "PASS",
-      "scope": "FAIL: browser scope, redirect, cancellation and multilingual query cases; current acceptance remains incomplete."
+      "scope": "Not present as a job in run #33; do not attribute Drewlized23 browser-scope failures to DIAZEL."
     },
     "Drewlized23": {
       "latest_available": "243cb516bef15d99b6e732e1cb1c22a00561e17d",
@@ -463,8 +464,8 @@
       "run_id": 52549199289,
       "status": "FAIL",
       "effects": "PASS: 3 positive and 8 negative Playwright fixture scenarios.",
-      "windows": "PASS",
-      "scope": "FAIL: original scope 33 passed/18 failed; extended scope 38 passed/29 failed, including redirects, other-tab behavior, late cancellation, stale/reload and multilingual query intent."
+      "windows": "IN_PROGRESS_AT_LAST_READ; scope job failed.",
+      "scope": "FAIL: browser scope matrix original 33 passed/18 failed; extended 38 passed/29 failed, including redirect, other-tab, late cancellation, stale/reload and multilingual intent cases."
     },
     "JUAMORROA": {
       "published_revision": null,
