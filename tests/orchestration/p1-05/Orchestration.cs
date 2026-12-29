@@ -48,7 +48,7 @@ object Call(object target, string method, params object?[] values)
             values = [MakeClaim(task, action, attempt, (long)values[1]!, key, spec,
                 "verified-executed", "post-dispatch-readback", (string)values[4]!)];
         }
-        else if (method is "ReconcileVerified" or "ReconcileNotExecuted" && values.Length == 4)
+        else if ((method is "ReconcileVerified" or "ReconcileNotExecuted") && values.Length == 4)
         {
             string task = (string)values[0]!, action = (string)values[1]!, key = (string)values[2]!;
             string attempt = LatestAttempt(target, task, action, key);
@@ -88,7 +88,7 @@ object Call(object target, string method, params object?[] values)
             values[3] = MakeClaim(task, action, attempt, (long)values[1]!, key, spec,
                 "proven-not-executed", "pre-dispatch-guard", refusalEvidence);
         }
-        else if (method is "ReconcileBlockedAsNotExecuted" or "ReconcileBlockedAsVerified" &&
+        else if ((method is "ReconcileBlockedAsNotExecuted" or "ReconcileBlockedAsVerified") &&
             values.Length >= 2 && values[1] is string reconcileEvidence)
         {
             string action = (string)values[0]!;
