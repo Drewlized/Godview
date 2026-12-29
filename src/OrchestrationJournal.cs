@@ -1072,6 +1072,9 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
     long pendingAdmissions;
     long admissionRejected;
     long admissionCancelled;
+    long peakPendingAdmissions;
+    long peakOutstandingCount;
+    long peakQueueDepth;
     readonly object admissionStateGate = new();
     TaskCompletionSource<bool> admissionsDrained = CompletedSignal();
     Exception? failure;
@@ -1102,6 +1105,9 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
     internal int QueueDepth => channel.Reader.CanCount ? channel.Reader.Count : -1;
     internal long AdmissionRejectedCount => Interlocked.Read(ref admissionRejected);
     internal long AdmissionCancelledCount => Interlocked.Read(ref admissionCancelled);
+    internal long PeakPendingAdmissions => Interlocked.Read(ref peakPendingAdmissions);
+    internal long PeakOutstandingCount => Interlocked.Read(ref peakOutstandingCount);
+    internal long PeakQueueDepth => Interlocked.Read(ref peakQueueDepth);
     internal bool IsFaulted => Volatile.Read(ref failure) != null;
     internal bool IsRetired => worker.IsCompleted && PendingAdmissions == 0;
 
@@ -1110,6 +1116,13 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         var signal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         signal.TrySetResult(true);
         return signal;
+    }
+
+    static void UpdatePeak(ref long peak, long value)
+    {
+        long observed;
+        while (value > (observed = Interlocked.Read(ref peak)) &&
+            Interlocked.CompareExchange(ref peak, value, observed) != observed) { }
     }
 
     void EnterAdmission()
@@ -1122,7 +1135,9 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
                 Interlocked.Increment(ref admissionRejected);
                 throw new OrchestrationJournalBackpressureException();
             }
-            if (pendingAdmissions++ == 0)
+            pendingAdmissions++;
+            UpdatePeak(ref peakPendingAdmissions, pendingAdmissions);
+            if (pendingAdmissions == 1)
                 admissionsDrained = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         }
     }
@@ -1220,10 +1235,17 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
                     ThrowIfUnavailable();
                     long next = checked(sequence + 1);
                     var request = new QueuedWrite<T>(next, operation);
-                    if (!channel.Writer.TryWrite(request)) continue;
+                    Interlocked.Increment(ref accepted);
+                    if (!channel.Writer.TryWrite(request))
+                    {
+                        Interlocked.Decrement(ref accepted);
+                        continue;
+                    }
                     request.SetAdmissionWait(Stopwatch.GetElapsedTime(admissionStartedAt).TotalMilliseconds);
                     sequence = next;
-                    Interlocked.Increment(ref accepted);
+                    UpdatePeak(ref peakOutstandingCount, OutstandingCount);
+                    if (channel.Reader.CanCount)
+                        UpdatePeak(ref peakQueueDepth, channel.Reader.Count);
                     return new OrchestrationJournalWriteTicket<T>(request.Sequence,
                         request.Acknowledgment, () => request.Metrics);
                 }

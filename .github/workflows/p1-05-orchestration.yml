@@ -18,6 +18,12 @@ on:
       - "tests/PrivateDesktop.ps1"
       - "src/DrewOrbit.csproj"
   workflow_dispatch:
+    inputs:
+      benchmark_checkpoint:
+        description: "Run the matched synchronous/asynchronous durable journal benchmark"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -59,7 +65,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force artifacts/validation | Out-Null
-          dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/program/DrewOrbit.dll 2>&1 |
+          $harnessArgs = @('artifacts/program/DrewOrbit.dll')
+          if ('${{ inputs.benchmark_checkpoint }}' -eq 'true') { $harnessArgs += '--benchmark-checkpoint' }
+          dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- @harnessArgs 2>&1 |
             Tee-Object -FilePath artifacts/validation/orchestration.log
           if ($LASTEXITCODE -ne 0) { throw "Orchestration regression harness failed: $LASTEXITCODE" }
           $lines = Get-Content artifacts/validation/orchestration.log
@@ -70,6 +78,12 @@ jobs:
           $journalAppend = $lines | Where-Object { $_ -match '^BENCHMARK journal_append_ms ' } | Select-Object -Last 1
           $journalStorage = $lines | Where-Object { $_ -match '^BENCHMARK journal_storage ' } | Select-Object -Last 1
           $snapshotIo = $lines | Where-Object { $_ -match '^BENCHMARK snapshot_io_ms ' } | Select-Object -Last 1
+          $syncMatched = $lines | Where-Object { $_ -match '^BENCHMARK persistence_sync_matched ' } | Select-Object -Last 1
+          $asyncMatched = $lines | Where-Object { $_ -match '^BENCHMARK persistence_async_matched ' } | Select-Object -Last 1
+          $benchmarkRequested = '${{ inputs.benchmark_checkpoint }}' -eq 'true'
+          if ($benchmarkRequested -and (!$syncMatched -or !$asyncMatched)) {
+            throw 'Matched persistence benchmark checkpoint was requested but its sync/async results are missing.'
+          }
           $life = [regex]::Match([string]$benchmark, '^BENCHMARK lifecycle_reflection_ms n=(\d+) p50=([\d.]+) p95=([\d.]+) p99=([\d.]+)$')
           $alloc = [regex]::Match([string]$allocation, '^BENCHMARK runtime_allocations bytes=(\d+) gc0=(\d+) gc1=(\d+) gc2=(\d+) rounds=(\d+) warmup=(\d+)$')
           $append = [regex]::Match([string]$journalAppend, '^BENCHMARK journal_append_ms n=(\d+) p50=([\d.]+) p95=([\d.]+) p99=([\d.]+)$')
@@ -111,6 +125,11 @@ jobs:
               save_total_ms = [double]$snapshot.Groups[3].Value
               load_total_ms = [double]$snapshot.Groups[4].Value
             }
+            matched_persistence = [ordered]@{
+              requested = $benchmarkRequested
+              sync = [string]$syncMatched
+              async = [string]$asyncMatched
+            }
           }
           $summary = $lines | Where-Object { $_ -match '^SUMMARY ' } | Select-Object -Last 1
           $summaryMatch = [regex]::Match([string]$summary, '^SUMMARY (\d+)/(\d+) deterministic checks passed$')
@@ -131,7 +150,7 @@ jobs:
           if ($fail -ne 0 -or $pass -ne $result.total) { throw "Orchestration assertions failed: $fail" }
 
       - name: Run existing offline regression suite
-        if: always() && steps.publish.outcome == 'success'
+        if: github.event_name == 'push' && steps.publish.outcome == 'success'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -162,6 +181,7 @@ jobs:
           retention-days: 30
 
   offline-baseline:
+    if: github.event_name == 'push'
     name: Untouched-base offline comparison
     runs-on: windows-latest
     timeout-minutes: 30
@@ -199,6 +219,7 @@ jobs:
           retention-days: 30
 
   fixture-assisted-offline:
+    if: github.event_name == 'push'
     name: Fixture-assisted offline comparison (synthetic Paint catalog)
     runs-on: windows-latest
     timeout-minutes: 30

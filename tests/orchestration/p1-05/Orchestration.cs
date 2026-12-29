@@ -14,7 +14,9 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-var assembly = Assembly.LoadFrom(Path.GetFullPath(args.Single()));
+bool runBenchmarkCheckpoint = args.Contains("--benchmark-checkpoint", StringComparer.Ordinal);
+var assemblyPath = args.First(x => !x.StartsWith("--", StringComparison.Ordinal));
+var assembly = Assembly.LoadFrom(Path.GetFullPath(assemblyPath));
 Type T(string name) => assembly.GetType("DrewOrbit." + name, true)!;
 object New(string name, params object?[] values)
 {
@@ -2187,6 +2189,161 @@ async Task DisposeJournalWriter(object target)
     var pending = (ValueTask)CallRaw(target, "DisposeAsync")!;
     await pending.AsTask().ConfigureAwait(false);
 }
+async Task RunMatchedJournalBenchmark()
+{
+    const int sampleCount = 128;
+    const int writerCapacity = 32;
+    const int concurrentProducers = 16;
+    string prefix = Path.Combine(Path.GetTempPath(), "p1-05-matched-" + Guid.NewGuid().ToString("N"));
+    string syncPath = prefix + "-sync.jsonl";
+    string asyncPath = prefix + "-async.jsonl";
+    double[] syncLatency = new double[sampleCount];
+    double[] syncSerialization = new double[sampleCount];
+    double[] syncAppend = new double[sampleCount];
+    double[] syncFlush = new double[sampleCount];
+    double[] asyncLatency = new double[sampleCount];
+    double[] asyncAdmission = new double[sampleCount];
+    double[] asyncQueue = new double[sampleCount];
+    double[] asyncSerialization = new double[sampleCount];
+    double[] asyncAppend = new double[sampleCount];
+    double[] asyncFlush = new double[sampleCount];
+    double[] asyncAckDelivery = new double[sampleCount];
+    object? syncJournal = null, asyncJournal = null, asyncWriter = null;
+    try
+    {
+        double Quantile(double[] values, double q)
+        {
+            double[] sorted = values.OrderBy(x => x).ToArray();
+            int index = Math.Clamp((int)Math.Ceiling(q * sorted.Length) - 1, 0, sorted.Length - 1);
+            return sorted[index];
+        }
+        void UpdateMaximum(ref long target, long value)
+        {
+            long observed;
+            while (value > (observed = Interlocked.Read(ref target)) &&
+                Interlocked.CompareExchange(ref target, value, observed) != observed) { }
+        }
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        using Process process = Process.GetCurrentProcess();
+        long syncAllocatedBefore = GC.GetTotalAllocatedBytes(true);
+        long syncHeapBefore = GC.GetTotalMemory(true);
+        long syncWorkingSetBefore = process.WorkingSet64;
+        long syncCpuBefore = process.TotalProcessorTime.Ticks;
+        int syncGc0Before = GC.CollectionCount(0), syncGc1Before = GC.CollectionCount(1),
+            syncGc2Before = GC.CollectionCount(2);
+        long syncFlushCount = 0;
+        syncJournal = New("OrchestrationJournal", syncPath);
+        long syncStart = Stopwatch.GetTimestamp();
+        for (int i = 0; i < sampleCount; i++)
+        {
+            long operationStart = Stopwatch.GetTimestamp();
+            string suffix = i.ToString("D4");
+            bool accepted = (bool)CallRaw(syncJournal, "TryBegin",
+                "bench-task-" + suffix, 1L, "write", "bench-key-" + suffix,
+                new string('A', 64))!;
+            long operationEnd = Stopwatch.GetTimestamp();
+            if (!accepted) throw new InvalidOperationException("Synchronous benchmark intent was not accepted.");
+            syncLatency[i] = Stopwatch.GetElapsedTime(operationStart, operationEnd).TotalMilliseconds;
+            syncSerialization[i] = (double)Prop(syncJournal, "LastSerializationMilliseconds")!;
+            syncAppend[i] = (double)Prop(syncJournal, "LastAppendMilliseconds")!;
+            syncFlush[i] = (double)Prop(syncJournal, "LastDurableFlushMilliseconds")!;
+            syncFlushCount += (long)Prop(syncJournal, "LastDurableFlushCount")!;
+        }
+        double syncElapsedMs = Stopwatch.GetElapsedTime(syncStart).TotalMilliseconds;
+        process.Refresh();
+        long syncAllocated = GC.GetTotalAllocatedBytes(true) - syncAllocatedBefore;
+        long syncHeapDelta = GC.GetTotalMemory(true) - syncHeapBefore;
+        long syncWorkingSetDelta = process.WorkingSet64 - syncWorkingSetBefore;
+        double syncCpuMs = TimeSpan.FromTicks(process.TotalProcessorTime.Ticks - syncCpuBefore).TotalMilliseconds;
+        int syncGc0 = GC.CollectionCount(0) - syncGc0Before;
+        int syncGc1 = GC.CollectionCount(1) - syncGc1Before;
+        int syncGc2 = GC.CollectionCount(2) - syncGc2Before;
+        long syncBytes = new FileInfo(syncPath).Length;
+        Call(syncJournal, "Dispose");
+        syncJournal = null;
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        long asyncAllocatedBefore = GC.GetTotalAllocatedBytes(true);
+        long asyncHeapBefore = GC.GetTotalMemory(true);
+        process.Refresh();
+        long asyncWorkingSetBefore = process.WorkingSet64;
+        long asyncCpuBefore = process.TotalProcessorTime.Ticks;
+        int asyncGc0Before = GC.CollectionCount(0), asyncGc1Before = GC.CollectionCount(1),
+            asyncGc2Before = GC.CollectionCount(2);
+        asyncJournal = New("OrchestrationJournal", asyncPath);
+        asyncWriter = New("OrchestrationJournalWriter", asyncJournal, writerCapacity);
+        long asyncFlushCount = 0, maxOutstanding = 0, maxQueueDepth = 0;
+        using var producerSlots = new SemaphoreSlim(concurrentProducers, concurrentProducers);
+        long asyncStart = Stopwatch.GetTimestamp();
+        Task[] producers = Enumerable.Range(0, sampleCount).Select(i => Task.Run(async () =>
+        {
+            await producerSlots.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                long operationStart = Stopwatch.GetTimestamp();
+                string suffix = i.ToString("D4");
+                Task pending = (Task)CallRaw(asyncWriter!, "EnqueueBeginAsync",
+                    "bench-task-" + suffix, 1L, "write", "bench-key-" + suffix,
+                    new string('A', 64), CancellationToken.None)!;
+                object ticket = await AwaitWriterTicket(pending).ConfigureAwait(false);
+                UpdateMaximum(ref maxOutstanding, (long)Prop(asyncWriter!, "OutstandingCount")!);
+                UpdateMaximum(ref maxQueueDepth, (long)Prop(asyncWriter!, "QueueDepth")!);
+                bool accepted = await ((Task<bool>)Prop(ticket, "DurableAcknowledgment")!).ConfigureAwait(false);
+                long operationEnd = Stopwatch.GetTimestamp();
+                if (!accepted) throw new InvalidOperationException("Asynchronous benchmark intent was not accepted.");
+                asyncLatency[i] = Stopwatch.GetElapsedTime(operationStart, operationEnd).TotalMilliseconds;
+                object metrics = Prop(ticket, "Metrics")!;
+                asyncAdmission[i] = (double)Prop(metrics, "AdmissionWaitMilliseconds")!;
+                asyncQueue[i] = (double)Prop(metrics, "QueueResidenceMilliseconds")!;
+                asyncSerialization[i] = (double)Prop(metrics, "SerializationMilliseconds")!;
+                asyncAppend[i] = (double)Prop(metrics, "AppendMilliseconds")!;
+                asyncFlush[i] = (double)Prop(metrics, "DurableFlushMilliseconds")!;
+                asyncAckDelivery[i] = (double)Prop(metrics, "AcknowledgmentDeliveryMilliseconds")!;
+                Interlocked.Add(ref asyncFlushCount, (long)Prop(metrics, "DurableFlushCount")!);
+            }
+            finally { producerSlots.Release(); }
+        })).ToArray();
+        await Task.WhenAll(producers).ConfigureAwait(false);
+        double asyncElapsedMs = Stopwatch.GetElapsedTime(asyncStart).TotalMilliseconds;
+        long asyncRejected = (long)Prop(asyncWriter, "AdmissionRejectedCount")!;
+        long asyncCancelled = (long)Prop(asyncWriter, "AdmissionCancelledCount")!;
+        long peakPending = (long)Prop(asyncWriter, "PeakPendingAdmissions")!;
+        await DisposeJournalWriter(asyncWriter).ConfigureAwait(false);
+        bool retired = (bool)Prop(asyncWriter, "IsRetired")!;
+        if (!retired) throw new InvalidOperationException("Matched benchmark writer did not retire.");
+        Call(asyncJournal, "Dispose");
+        asyncJournal = null;
+        process.Refresh();
+        long asyncAllocated = GC.GetTotalAllocatedBytes(true) - asyncAllocatedBefore;
+        long asyncHeapDelta = GC.GetTotalMemory(true) - asyncHeapBefore;
+        long asyncWorkingSetDelta = process.WorkingSet64 - asyncWorkingSetBefore;
+        double asyncCpuMs = TimeSpan.FromTicks(process.TotalProcessorTime.Ticks - asyncCpuBefore).TotalMilliseconds;
+        int asyncGc0 = GC.CollectionCount(0) - asyncGc0Before;
+        int asyncGc1 = GC.CollectionCount(1) - asyncGc1Before;
+        int asyncGc2 = GC.CollectionCount(2) - asyncGc2Before;
+        long asyncBytes = new FileInfo(asyncPath).Length;
+
+        Console.WriteLine($"BENCHMARK persistence_sync_matched n={sampleCount} p50={Quantile(syncLatency, .50):F4} p95={Quantile(syncLatency, .95):F4} p99={Quantile(syncLatency, .99):F4} max={syncLatency.Max():F4} throughput_ops_s={sampleCount / (syncElapsedMs / 1000.0):F2} alloc_bytes={syncAllocated} cpu_ms={syncCpuMs:F2} heap_delta_bytes={syncHeapDelta} working_set_delta_bytes={syncWorkingSetDelta} gc0={syncGc0} gc1={syncGc1} gc2={syncGc2} flushes={syncFlushCount} bytes={syncBytes}");
+        Console.WriteLine($"BENCHMARK persistence_sync_stages serialization_p50={Quantile(syncSerialization, .50):F4} append_p50={Quantile(syncAppend, .50):F4} flush_p50={Quantile(syncFlush, .50):F4} admission_p50=0 queue_p50=0 ack_delivery_p50=0");
+        Console.WriteLine($"BENCHMARK persistence_async_matched n={sampleCount} p50={Quantile(asyncLatency, .50):F4} p95={Quantile(asyncLatency, .95):F4} p99={Quantile(asyncLatency, .99):F4} max={asyncLatency.Max():F4} throughput_ops_s={sampleCount / (asyncElapsedMs / 1000.0):F2} alloc_bytes={asyncAllocated} cpu_ms={asyncCpuMs:F2} heap_delta_bytes={asyncHeapDelta} working_set_delta_bytes={asyncWorkingSetDelta} gc0={asyncGc0} gc1={asyncGc1} gc2={asyncGc2} max_outstanding={maxOutstanding} max_queue_depth={maxQueueDepth} peak_pending_admissions={peakPending} rejected={asyncRejected} cancelled={asyncCancelled} flushes={asyncFlushCount} bytes={asyncBytes}");
+        Console.WriteLine($"BENCHMARK persistence_async_stages admission_p50={Quantile(asyncAdmission, .50):F4} admission_p95={Quantile(asyncAdmission, .95):F4} admission_p99={Quantile(asyncAdmission, .99):F4} queue_p50={Quantile(asyncQueue, .50):F4} queue_p95={Quantile(asyncQueue, .95):F4} queue_p99={Quantile(asyncQueue, .99):F4} serialization_p50={Quantile(asyncSerialization, .50):F4} append_p50={Quantile(asyncAppend, .50):F4} flush_p50={Quantile(asyncFlush, .50):F4} ack_delivery_p50={Quantile(asyncAckDelivery, .50):F4}");
+        Console.WriteLine($"BENCHMARK persistence_comparison records={sampleCount} sync_flushes_per_record={(double)syncFlushCount / sampleCount:F2} async_flushes_per_record={(double)asyncFlushCount / sampleCount:F2} sync_bytes={syncBytes} async_bytes={asyncBytes} group_commit=false durability=Flush(true)-per-record");
+    }
+    finally
+    {
+        if (asyncWriter != null)
+            await DisposeJournalWriter(asyncWriter).ConfigureAwait(false);
+        if (asyncJournal != null) Call(asyncJournal, "Dispose");
+        if (syncJournal != null) Call(syncJournal, "Dispose");
+        foreach (string path in new[] { syncPath, asyncPath, syncPath + ".lease", asyncPath + ".lease" })
+            if (File.Exists(path)) File.Delete(path);
+    }
+}
 
 // Bounded async-writer prototype: block the first filesystem append, fill the
 // one-slot queue, cancel a producer before admission, then cancel only a caller's
@@ -2539,6 +2696,7 @@ finally
 }
 Check(benchmarkFailures == 0, "1,024-sample x 5-round benchmark and durable storage operations complete successfully");
 
+if (runBenchmarkCheckpoint) await RunMatchedJournalBenchmark().ConfigureAwait(false);
 Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks passed");
 return failures == 0 ? 0 : 1;
 
