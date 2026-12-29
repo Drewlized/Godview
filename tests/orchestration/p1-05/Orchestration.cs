@@ -1309,6 +1309,24 @@ try
     string faultRoot = journalPath + ".faults";
     object verifierProxy = DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy));
 
+    string intentDispatchPath = faultRoot + ".intent-before-lifecycle";
+    var intentDispatchJournal = New("OrchestrationJournal", intentDispatchPath, verifierProxy,
+        (Action<string>)(point => { if (point == "after-durable-flush:intent") throw new IOException("crash after intent durability"); }));
+    var intentDispatchTask = New("ConversationOrchestrator", "Intent must precede dispatch lifecycle", 128,
+        intentDispatchJournal, "task-intent-before-lifecycle");
+    Call(intentDispatchTask, "AddPlan", Plan(Spec("write", "Excel", [], "intent-before-lifecycle-key")));
+    object?[] intentDispatchStart = ["write", 1L, null];
+    bool intentDispatchInterrupted = false;
+    try { Call(intentDispatchTask, "TryStart", intentDispatchStart); }
+    catch (TargetInvocationException) { intentDispatchInterrupted = true; }
+    Call(intentDispatchJournal, "Dispose");
+    var intentDispatchRecovered = New("OrchestrationJournal", intentDispatchPath);
+    Check(intentDispatchInterrupted &&
+        (string?)Call(intentDispatchRecovered, "LatestTaskLifecycleState", "task-intent-before-lifecycle") == "Preparing" &&
+        Strings(Prop(Call(intentDispatchRecovered, "Inspect"), "NeedsReconciliation")!).Contains("intent-before-lifecycle-key"),
+        "durable intent crash occurs before Executing lifecycle and never returns a dispatch token");
+    Call(intentDispatchRecovered, "Dispose");
+
     string beforeAppendPath = faultRoot + ".before-append";
     var beforeAppendJournal = New("OrchestrationJournal", beforeAppendPath, verifierProxy,
         (Action<string>)(point => { if (point == "before-append:intent") throw new IOException("injected before append"); }));
@@ -1455,6 +1473,7 @@ finally
         journalPath + ".compact-test.tampered", journalPath + ".compact-test.tampered.lease",
         journalPath + ".compact-test.compact.interrupted.tmp",
         journalPath + ".delayed-after-compact", journalPath + ".delayed-after-compact.lease",
+        faultRoot + ".intent-before-lifecycle", faultRoot + ".intent-before-lifecycle.lease",
         faultRoot + ".before-append", faultRoot + ".before-append.lease",
         faultRoot + ".partial-append", faultRoot + ".partial-append.lease",
         faultRoot + ".durable-intent", faultRoot + ".durable-intent.lease",
