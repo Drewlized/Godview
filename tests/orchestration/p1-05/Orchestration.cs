@@ -995,6 +995,8 @@ try
     catch (TargetInvocationException ex) { untrustedEvidenceRejected = ex.InnerException is InvalidOperationException; }
     Check(untrustedEvidenceRejected, "journal requires its injected evidence authority, not an arbitrary caller string");
     Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "duplicate side effect is blocked before dispatch");
+    Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "parallel", "parallel-once"),
+        "journal boundary blocks a different action while the same task has an unresolved external effect");
     Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
     var journalTask = New("ConversationOrchestrator", "Journal-bound task", 128, journal, "task-bound");
     string journalTaskId = (string)Prop(journalTask, "TaskId")!;
