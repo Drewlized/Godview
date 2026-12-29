@@ -18,7 +18,7 @@ namespace DrewOrbit;
 internal static class ScrollIntegration
 {
     sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax,int X,int AX,int ItemVisible,int ItemActivations,int CX,int AXMax);
-    sealed record StopOnMove(int StartingY,CancellationTokenSource Source,bool Horizontal=false);
+    sealed record StopOnMove(int StartingY,CancellationTokenSource Source,bool Horizontal=false,bool SearchPane=false);
     static StopOnMove? stopOnMove;
     static long cancellationAt;
     static volatile bool requestChildEdge,requestRightEdge;
@@ -60,7 +60,7 @@ internal static class ScrollIntegration
         stageAt=now;
     }
     static EventObservation? activeTrace;
-    static volatile int requestedTraceId;
+    static int requestedTraceId; // accessed only through Volatile.Read/Write
     static int traceSequence;
     sealed record DomObservation(int Id,double Origin,double Armed,double Sent,double FirstMove,double LastMove,double End,int EndCount,int Y,long Receipt);
     static volatile DomObservation? latestTrace;
@@ -474,7 +474,8 @@ setInterval(report,40);report();
                 }
                 Interlocked.Increment(ref received);
                 var stop=Volatile.Read(ref stopOnMove);
-                if(stop!=null && (stop.Horizontal?next.Layout=="mixed"&&next.AX!=stop.StartingY:next.Layout=="page"&&next.Y!=stop.StartingY) &&
+                if(stop!=null && (stop.SearchPane?next.Layout=="search"&&next.A!=stop.StartingY:
+                    stop.Horizontal?next.Layout=="mixed"&&next.AX!=stop.StartingY:next.Layout=="page"&&next.Y!=stop.StartingY) &&
                    ReferenceEquals(Interlocked.CompareExchange(ref stopOnMove,null,stop),stop)){
                     Interlocked.Exchange(ref cancellationAt,Stopwatch.GetTimestamp());
                     stop.Source.Cancel();
@@ -1033,6 +1034,39 @@ setInterval(report,40);report();
                 Require(searchAgain==("Visible",0)&&latest?.A==searchVisible.A&&latest.ItemActivations==0,"Already visible bounded target moved");
                 Require(GetCursorPos(out var searchCursor)&&searchCursor==pointer,"Bounded search moved physical cursor");
                 Console.WriteLine($"PASS bounded grounded search exhausted=1 found_actions={foundSearch.Actions} offsets={firstSearch.A}->{searchVisible.A}; no click, no wrong axis");
+
+                // Fresh document and a new exact ground. Cancel at the first
+                // independently observed movement, not at dispatch return.
+                desiredLayout="page";
+                Await(t=>t.Layout=="page"&&t.Y==0,"Bounded cancellation reset unavailable");
+                desiredLayout="search";
+                Await(t=>t.Layout=="search"&&t.A==0&&t.ItemVisible==0,"Bounded cancellation pane unavailable");
+                Thread.Sleep(450);
+                searchRoot=System.Windows.Automation.AutomationElement.FromHandle(h);
+                searchPane=UniqueSearch("Primary pane");
+                searchItem=UniqueSearch("P0-11 bounded target");
+                searchBox=searchPane.Current.BoundingRectangle;
+                searchPoint=new Point((int)(searchBox.X+searchBox.Width*.5),(int)(searchBox.Y+searchBox.Height*.5));
+                var searchMovementStop=new CancellationTokenSource();
+                Interlocked.Exchange(ref cancellationAt,0);
+                Volatile.Write(ref stopOnMove,new StopOnMove(0,searchMovementStop,SearchPane:true));
+                bool searchMovementCancelled=false;
+                double searchCancelMs=-1;
+                try{Search(6,searchMovementStop.Token);}
+                catch(OperationCanceledException) when(searchMovementStop.IsCancellationRequested){
+                    searchMovementCancelled=true;
+                    searchCancelMs=Stopwatch.GetElapsedTime(Interlocked.Read(ref cancellationAt)).TotalMilliseconds;
+                }finally{Interlocked.Exchange(ref stopOnMove,null);}
+                Thread.Sleep(1000);
+                var searchStopped=latest!;
+                Require(searchMovementCancelled&&searchStopped.A>0&&searchStopped.A<=firstSearch.A&&searchStopped.ItemVisible==0&&
+                    searchStopped.Y==0&&searchStopped.AX==0&&searchStopped.ItemActivations==0,"Bounded cancellation dispatched additional movement or wrong target");
+                bool searchStale=false;
+                try{Run("keep scrolling");}catch(InvalidOperationException e){searchStale=e.Message.Contains("context changed");}
+                Thread.Sleep(450);
+                Require(searchStale&&latest?.A==searchStopped.A&&latest.ItemActivations==0,"Cancelled search retained stale continuation");
+                Require(GetCursorPos(out var searchStopPointer)&&searchStopPointer==pointer,"Cancelled search moved physical cursor");
+                Console.WriteLine($"PASS bounded search post-dispatch cancel offset={searchStopped.A} observation_to_return_ms={searchCancelMs:F1}; no next action or repeat");
             }else Console.WriteLine("BASELINE no bounded grounded search interface");
             if(sustained>0){
                 desiredLayout="page";
@@ -1066,7 +1100,9 @@ setInterval(report,40);report();
                     if((i+1)%25==0 || i+1==sustained){
                         self.Refresh();chrome.Refresh();
                         var gc=GC.GetGCMemoryInfo();
-                        Console.WriteLine($"STRESS_CHECKPOINT variant={args[3]} commands={i+1} private_bytes={self.PrivateMemorySize64} private_delta={self.PrivateMemorySize64-stressPrivate} working_bytes={self.WorkingSet64} managed_live_estimate={GC.GetTotalMemory(false)} last_gc_heap={gc.HeapSizeBytes} last_gc_committed={gc.TotalCommittedBytes} last_gc_fragmented={gc.FragmentedBytes} allocated_bytes={GC.GetTotalAllocatedBytes(true)-stressAlloc} handles={self.HandleCount} handle_delta={self.HandleCount-stressHandles} threads={self.Threads.Count} thread_delta={self.Threads.Count-stressThreads} gen0={GC.CollectionCount(0)-gen0} gen1={GC.CollectionCount(1)-gen1} gen2={GC.CollectionCount(2)-gen2} telemetry_reports={Volatile.Read(ref received)-reportsStart} cpu_ms={TimeSpan.FromTicks(self.TotalProcessorTime.Ticks-stressCpu).TotalMilliseconds:F1} browser_main_private_delta={chrome.PrivateMemorySize64-browserPrivate} browser_main_working_bytes={chrome.WorkingSet64} browser_main_cpu_ms={TimeSpan.FromTicks(chrome.TotalProcessorTime.Ticks-browserCpu).TotalMilliseconds:F1}");
+                        long liveEstimate=GC.GetTotalMemory(false);
+                        if(liveEstimate<0)Console.WriteLine($"GC_ESTIMATE_ANOMALY variant={args[3]} commands={i+1} raw={liveEstimate} gc_index={gc.Index} heap={gc.HeapSizeBytes} fragmentation={gc.FragmentedBytes}; exclude raw estimate from conclusions");
+                        Console.WriteLine($"STRESS_CHECKPOINT variant={args[3]} commands={i+1} private_bytes={self.PrivateMemorySize64} private_delta={self.PrivateMemorySize64-stressPrivate} working_bytes={self.WorkingSet64} managed_live_estimate={liveEstimate} last_gc_heap={gc.HeapSizeBytes} last_gc_committed={gc.TotalCommittedBytes} last_gc_fragmented={gc.FragmentedBytes} allocated_bytes={GC.GetTotalAllocatedBytes(true)-stressAlloc} handles={self.HandleCount} handle_delta={self.HandleCount-stressHandles} threads={self.Threads.Count} thread_delta={self.Threads.Count-stressThreads} gen0={GC.CollectionCount(0)-gen0} gen1={GC.CollectionCount(1)-gen1} gen2={GC.CollectionCount(2)-gen2} telemetry_reports={Volatile.Read(ref received)-reportsStart} cpu_ms={TimeSpan.FromTicks(self.TotalProcessorTime.Ticks-stressCpu).TotalMilliseconds:F1} browser_main_private_delta={chrome.PrivateMemorySize64-browserPrivate} browser_main_working_bytes={chrome.WorkingSet64} browser_main_cpu_ms={TimeSpan.FromTicks(chrome.TotalProcessorTime.Ticks-browserCpu).TotalMilliseconds:F1}");
                         Require(GetCursorPos(out var stressCursor)&&stressCursor==pointer,"Sustained cursor moved");
                     }
                 }

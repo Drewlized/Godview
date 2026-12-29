@@ -373,6 +373,7 @@ public static partial class Desktop
                     if(Visible()){
                         Verify();
                         if(!Visible())return new(ScrollSearchOutcome.Uncertain,completed);
+                        Guard(completed>0);
                         RequireScrollLease(token);
                         return new(ScrollSearchOutcome.Visible,completed);
                     }

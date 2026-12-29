@@ -4,7 +4,8 @@ function evaluate(trace,mode){
   const polls=trace.polls.slice().sort((a,b)=>a.t-b.t),events=trace.events.slice().sort((a,b)=>a.t-b.t);
   let last=trace.initial,changedAt=null,stable=0,size=trace.initialSize??null,next=0,count=0,eventIndex=0,at=null,acceptedPosition=null,invalid=false,skipped=0;
   const horizon=trace.observationEnd??polls.at(-1)?.t??0;
-  const deadline=Math.min(horizon,trace.policyDeadline??1200);
+  const policyDeadline=trace.policyDeadline??1200;
+  const deadline=Math.min(horizon,policyDeadline);
   const maxGap=trace.maxObservationGap??100;
   const valid=p=>p.valid&&Number.isFinite(p.pos)&&Number.isFinite(p.size)&&p.pos>=0&&p.pos<=100&&p.size>=0&&p.size<=100&&(size===null||p.size===size)&&(p.pos-trace.initial)*trace.direction>=0;
   // First pass: policy sees only its scheduled samples. It cannot magically
@@ -47,9 +48,9 @@ function evaluate(trace,mode){
   const early=at===null?null:trace.synthetic&&trace.oracle!=null?at<trace.oracle:lower!==null&&at<lower?true:upper!==null&&at>=upper?false:null;
   const auditNoContradiction=at!==null&&!invalidBefore&&!invalidAfter&&!resumed&&early!==true;
   const auditedSafe=auditNoContradiction&&early===false&&!reversalBefore&&!reversalAfter&&!missingCoverage&&trace.beyondHorizon!==true;
-  const outcome=at===null?(invalid?'invalid-observed':horizon>=deadline?'no-proposal-by-deadline':'insufficient-observation'):
+  const outcome=at===null?(invalid?'invalid-observed':horizon>=policyDeadline?'no-proposal-by-deadline':'insufficient-observation'):
     !auditNoContradiction||reversalBefore||reversalAfter?'contradicted':auditedSafe?'consistent-with-observed-completion':'uncertain';
-  return {at,polls:count,skipped,early,invalid,invalidBefore,invalidAfter,resumed,completion,auditNoContradiction,auditedSafe,outcome,deadline,horizon,missingCoverage,reversalBefore,reversalAfter,receiptWarning:at!==null&&trace.oracle!=null?at<trace.oracle:null};
+  return {at,polls:count,skipped,early,invalid,invalidBefore,invalidAfter,resumed,completion,auditNoContradiction,auditedSafe,outcome,policyDeadline,deadline,horizon,missingCoverage,reversalBefore,reversalAfter,receiptWarning:at!==null&&trace.oracle!=null?at<trace.oracle:null};
 }
 function synthetic(name,moves,oracle,options={}){
   const polls=[];let pos=options.initial??0;
@@ -89,7 +90,8 @@ function selfTest(log){
     synthetic("missing-observations",[[120,5],[300,10]],330,{missing:[210,240,270,300,330]}),
     synthetic("known-beyond-horizon",[[120,5]],2430,{horizon:1800,beyondHorizon:true}),
     synthetic("unrelated-event",[[120,5],[300,10]],330,{events:[{t:240,value:90,related:false}]}),
-    synthetic("unknown-completion",[[120,5]],null)
+    synthetic("unknown-completion",[[120,5]],null),
+    synthetic("truncated-before-deadline",[],null,{horizon:300,deadline:1200})
   ];
   let rejected=0,unsafeProposals=0;
   for(const c of cases)for(const m of ["fixed","adaptive","event","progress","provider","monotonic"]){
@@ -108,6 +110,7 @@ function selfTest(log){
     if(c.name==="intermediate-reversal"&&m==="monotonic"&&r.at!==null)throw Error("Reversal guard failed");
     if(c.name==="intermediate-reversal"&&m==="fixed"&&!(r.at!==null&&r.reversalBefore))throw Error("Existing start-relative reversal weakness not reproduced");
     if(c.name==="missing-observations"&&!r.missingCoverage)throw Error("Missing gap not detected");
+    if(c.name==="truncated-before-deadline"&&r.outcome!=="insufficient-observation")throw Error("Truncated trace mislabeled timeout");
     if(r.at===null)rejected++;else if(!r.auditedSafe)unsafeProposals++;
     log("REPLAY_SYNTHETIC "+JSON.stringify({scenario:c.name,mode:m,...r}));
   }
