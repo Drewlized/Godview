@@ -53,7 +53,7 @@ internal static class Program
             Console.Error.WriteLine("P018_UI FAIL " + failure);
             return 1;
         }
-        Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, general checkbox recovery, voice filter, voice selection persistence, locked-save recovery, close guard and audio endpoint selectors; capture and synthesis deliberately not started.");
+        Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, general checkbox recovery, voice filter, voice selection persistence, locked-read preservation, locked-save recovery, close guard and audio endpoint selectors; capture and synthesis deliberately not started.");
         return 0;
     }
 
@@ -173,7 +173,24 @@ internal static class Program
         if (allRecoveryBackups.Length != 2 || allRecoveryBackups.Any(path => File.ReadAllText(path) != "{ deliberately malformed preferences"))
             throw new InvalidOperationException("General settings recovery did not preserve the exact corrupt original.");
         ui.Invoke(() => third.Close());
-        Console.WriteLine($"P018_UI detail voice='{pendingChoice}' microphone_selector='{mic}' speaker_selector='{speakers}' corrupt_recovery_backups={allRecoveryBackups.Length} capture_started=false synthesis_started=false");
+
+        byte[] committedBeforeLockedRead = File.ReadAllBytes(prefFile);
+        using (var heldReadLock = new FileStream(prefFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Window fourth = ui.Invoke(CreatePopup);
+            var fourthRoot = Root(fourth);
+            Invoke(fourthRoot, "Open settings, models and voices");
+            Wait(() => OptionsVisible(fourth));
+            if (!ReadText(fourth, "SettingsStatus").StartsWith("Settings could not be read", StringComparison.Ordinal))
+                throw new InvalidOperationException("A sharing-locked preferences file was treated as absent.");
+            Invoke(fourthRoot, "Done");
+            Wait(() => !OptionsVisible(fourth));
+            ui.Invoke(() => fourth.Close());
+        }
+        if (!File.ReadAllBytes(prefFile).SequenceEqual(committedBeforeLockedRead))
+            throw new InvalidOperationException("Closing after a sharing violation overwrote the original preferences.");
+
+        Console.WriteLine($"P018_UI detail voice='{pendingChoice}' microphone_selector='{mic}' speaker_selector='{speakers}' corrupt_recovery_backups={allRecoveryBackups.Length} locked_read_preserved=true capture_started=false synthesis_started=false");
     }
 
     static AutomationElement Root(Window window)
