@@ -24,7 +24,7 @@ def find_input(timeout=25):
             try:
                 if "Godview" in (w.window_text() or ""):
                     for e in w.descendants(control_type="Edit"):
-                        if e.element_info.name=="Input":return w,e
+                        if (e.element_info.automation_id=="Input" or e.element_info.name=="Input"):return w,e
             except Exception:pass
         time.sleep(.25)
     raise RuntimeError("GODVIEW_INPUT_NOT_FOUND: expected XAML UIA Edit named Input")
@@ -37,7 +37,7 @@ def read_answer():
         try:
             if "Godview" not in (w.window_text() or ""):continue
             for e in w.descendants(control_type="Edit"):
-                if e.element_info.name=="Answer":
+                if (e.element_info.automation_id=="Answer" or e.element_info.name=="Answer"):
                     try:return e.get_value()
                     except Exception:return e.window_text()
         except Exception:pass
