@@ -794,6 +794,16 @@ setInterval(report,40);report();
                 Console.WriteLine("BASELINE horizontal scrolling not supported");
             }else{
                 Require(Desktop.ScrollRequest("scroll right a little")=="scroll right small","Horizontal parser");
+                // Codex comment 8184352362: explicit scroll verb retained.
+                foreach(var (phrase,expected) in new (string,string?)[]{
+                    ("scroll to the left","scroll left"),("scroll left um left","scroll left"),
+                    ("scroll right right","scroll right"),("scroll a bit to the right","scroll right small"),
+                    ("scroll the spreadsheet slightly right","scroll right small"),
+                    ("gently scroll the panel to the left","scroll left small smooth"),
+                    ("move right",null),("switch to the left tab",null),("scroll to the right tab",null),
+                    ("don't scroll right",null),("scroll left and right",null),("scroll right then click",null)})
+                    Require(Desktop.ScrollRequest(phrase)==expected,"Horizontal phrase mismatch: "+phrase);
+                Console.WriteLine("PASS Codex horizontal phrase expansion and negative routing");
                 int lastX=0;
                 int HorizontalStep(string phrase,bool left){
                     var old=latest!;
@@ -804,9 +814,9 @@ setInterval(report,40);report();
                     lastX=next.AX;
                     return Math.Abs(next.AX-old.AX);
                 }
-                int right=HorizontalStep("scroll right a little",false);
+                int right=HorizontalStep("scroll a bit to the right",false);
                 int same=HorizontalStep("keep scrolling",false);
-                int left=HorizontalStep("scroll left a little",true);
+                int left=HorizontalStep("scroll a bit to the left",true);
                 Require(right==same&&left==right,"Horizontal repeat/reversal distance mismatch");
                 Console.WriteLine($"PASS horizontal axis right={right} repeat={same} left={left}; vertical unchanged");
 
@@ -997,6 +1007,16 @@ setInterval(report,40);report();
                 desiredLayout="search";
                 Await(t=>t.Layout=="search"&&t.A==0&&t.ItemVisible==0&&t.ItemActivations==0,"Bounded search fixture unavailable");
                 Thread.Sleep(450);
+                var coverage=typeof(Desktop).GetMethod("ScrollDisplayCovered",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
+                bool Covered(Rectangle window,Rectangle[] allowed,Rectangle[] denied)=>(bool)coverage.Invoke(null,new object[]{window,allowed,denied})!;
+                Rectangle leftDisplay=new(-1600,0,1600,900),rightDisplay=new(0,0,1920,1080),portraitDisplay=new(1920,-400,900,1600);
+                Require(Covered(new(-1300,10,500,400),new[]{leftDisplay},new[]{rightDisplay,portraitDisplay}),"Negative coordinates rejected");
+                Require(!Covered(new(-100,10,200,400),new[]{leftDisplay},new[]{rightDisplay}),"Excluded spanning display accepted");
+                Require(Covered(new(-100,10,200,400),new[]{leftDisplay,rightDisplay},new[]{portraitDisplay}),"Authorized spanning window rejected");
+                Require(Covered(new(2000,-300,400,700),new[]{portraitDisplay},new[]{leftDisplay,rightDisplay}),"Rotated geometry rejected");
+                Require(!Covered(new(-100,850,200,150),new[]{leftDisplay,rightDisplay},Array.Empty<Rectangle>()),"Uncovered desktop gap accepted");
+                Require(!Covered(new(10,10,200,200),new[]{rightDisplay},new[]{rightDisplay}),"Cloned excluded overlap accepted");
+                Console.WriteLine("PASS monitor authorization geometry (synthetic, not physical DPI)");
                 var searchRoot=System.Windows.Automation.AutomationElement.FromHandle(h);
                 System.Windows.Automation.AutomationElement UniqueSearch(string name){
                     var matches=searchRoot.FindAll(System.Windows.Automation.TreeScope.Descendants,
@@ -1008,30 +1028,50 @@ setInterval(report,40);report();
                 var searchItem=UniqueSearch("P0-11 bounded target");
                 var searchBox=searchPane.Current.BoundingRectangle;
                 var searchPoint=new Point((int)(searchBox.X+searchBox.Width*.5),(int)(searchBox.Y+searchBox.Height*.5));
-                (string Outcome,int Actions) Search(int budget,CancellationToken searchToken){
+                var permitType=typeof(Desktop).GetNestedType("ScrollMonitorPermit",System.Reflection.BindingFlags.NonPublic)!;
+                long scopeGeneration=1;
+                Func<long> currentGeneration=()=>Interlocked.Read(ref scopeGeneration);
+                object permit=Activator.CreateInstance(permitType,
+                    System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,
+                    new object[]{scopeGeneration,currentGeneration,Screen.AllScreens.Select(x=>x.DeviceName).ToArray()},null)!;
+                (string Outcome,int Actions,int Authorized,int Attempted,int Observed,bool PossibleEffect) Search(int budget,CancellationToken searchToken){
                     object result;
-                    try{result=searchMethod.Invoke(null,new object[]{h,searchPane,searchItem,searchPoint,false,false,budget,TimeSpan.FromSeconds(12),searchToken})!;}
+                    try{result=searchMethod.Invoke(null,new object[]{h,searchPane,searchItem,searchPoint,false,false,budget,TimeSpan.FromSeconds(12),searchToken,permit})!;}
                     catch(System.Reflection.TargetInvocationException e) when(e.InnerException!=null){
                         System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();throw;
                     }
                     var resultType=result.GetType();
+                    int Count(string name)=>(int)resultType.GetProperty(name)!.GetValue(result)!;
                     return(resultType.GetProperty("Outcome")!.GetValue(result)!.ToString()!,
-                        (int)resultType.GetProperty("CompletedActions")!.GetValue(result)!);
+                        Count("CompletedActions"),Count("AuthorizedActions"),Count("AttemptedActions"),Count("ObservedMovementActions"),
+                        (bool)resultType.GetProperty("ExternalEffectPossible")!.GetValue(result)!);
                 }
                 using(var searchStop=new CancellationTokenSource()){
-                    searchStop.Cancel();bool searchCancelled=false;
-                    try{Search(4,searchStop.Token);}catch(OperationCanceledException){searchCancelled=true;}
-                    Require(searchCancelled&&latest is {A:0,Y:0,ItemActivations:0},"Pre-cancelled bounded search moved");
+                    searchStop.Cancel();var preCancelled=Search(4,searchStop.Token);
+                    Require(preCancelled==("Cancelled",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0},"Pre-cancelled bounded search moved");
+                }
+                Interlocked.Increment(ref scopeGeneration);
+                var scopeDenied=Search(1,CancellationToken.None);
+                Require(scopeDenied==("Uncertain",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0},"Revoked scope allowed movement");
+                permit=Activator.CreateInstance(permitType,
+                    System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,
+                    new object[]{scopeGeneration,currentGeneration,Screen.AllScreens.Select(x=>x.DeviceName).ToArray()},null)!;
+                var originalItem=searchItem;
+                searchItem=searchRoot; // wrong ancestry; no focus or input allowed
+                var wrongGround=Search(1,CancellationToken.None);
+                Require(wrongGround==("Uncertain",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0},"Wrong ground allowed movement");
+                searchItem=originalItem;
+                {
                 }
                 var exhausted=Search(1,CancellationToken.None);
                 var firstSearch=Await(t=>t.A>0,"Bounded search first movement unavailable");
-                Require(exhausted==("BudgetExhausted",1)&&firstSearch.ItemVisible==0&&firstSearch.Y==0&&firstSearch.AX==0&&firstSearch.ItemActivations==0,"Bounded search exceeded action budget or wrong target");
+                Require(exhausted==("BudgetExhausted",1,1,1,1,true)&&firstSearch.ItemVisible==0&&firstSearch.Y==0&&firstSearch.AX==0&&firstSearch.ItemActivations==0,"Bounded search exceeded action budget or wrong target");
                 var foundSearch=Search(6,CancellationToken.None);
                 var searchVisible=Await(t=>t.ItemVisible==1,"Bounded target not independently visible");
-                Require(foundSearch.Outcome=="Visible"&&foundSearch.Actions is >0 and <=6&&searchVisible.A>firstSearch.A&&searchVisible.Y==0&&searchVisible.X==0&&searchVisible.AX==0&&searchVisible.B==0&&searchVisible.C==0&&searchVisible.ItemActivations==0,"Bounded search false success or wrong pane");
+                Require(foundSearch.Outcome=="Visible"&&foundSearch.Actions is >0 and <=6&&foundSearch.Authorized==foundSearch.Attempted&&foundSearch.Attempted==foundSearch.Observed&&foundSearch.Observed==foundSearch.Actions&&foundSearch.PossibleEffect&&searchVisible.A>firstSearch.A&&searchVisible.Y==0&&searchVisible.X==0&&searchVisible.AX==0&&searchVisible.B==0&&searchVisible.C==0&&searchVisible.ItemActivations==0,"Bounded search false success or wrong pane");
                 var searchAgain=Search(1,CancellationToken.None);
                 Thread.Sleep(450);
-                Require(searchAgain==("Visible",0)&&latest?.A==searchVisible.A&&latest.ItemActivations==0,"Already visible bounded target moved");
+                Require(searchAgain==("Visible",0,0,0,0,false)&&latest?.A==searchVisible.A&&latest.ItemActivations==0,"Already visible bounded target moved");
                 Require(GetCursorPos(out var searchCursor)&&searchCursor==pointer,"Bounded search moved physical cursor");
                 Console.WriteLine($"PASS bounded grounded search exhausted=1 found_actions={foundSearch.Actions} offsets={firstSearch.A}->{searchVisible.A}; no click, no wrong axis");
 
@@ -1052,10 +1092,11 @@ setInterval(report,40);report();
                 Volatile.Write(ref stopOnMove,new StopOnMove(0,searchMovementStop,SearchPane:true));
                 bool searchMovementCancelled=false;
                 double searchCancelMs=-1;
-                try{Search(6,searchMovementStop.Token);}
-                catch(OperationCanceledException) when(searchMovementStop.IsCancellationRequested){
-                    searchMovementCancelled=true;
+                try{
+                    var interrupted=Search(6,searchMovementStop.Token);
+                    searchMovementCancelled=interrupted.Outcome=="Cancelled"&&interrupted.Authorized==1&&interrupted.Attempted==1&&interrupted.Actions==0&&interrupted.PossibleEffect;
                     searchCancelMs=Stopwatch.GetElapsedTime(Interlocked.Read(ref cancellationAt)).TotalMilliseconds;
+                    Console.WriteLine($"SEARCH_LEDGER cancelled authorized={interrupted.Authorized} attempted={interrupted.Attempted} observed={interrupted.Observed} completed={interrupted.Actions} possible_effect={interrupted.PossibleEffect}");
                 }finally{Interlocked.Exchange(ref stopOnMove,null);}
                 Thread.Sleep(1000);
                 var searchStopped=latest!;

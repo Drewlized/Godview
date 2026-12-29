@@ -16,7 +16,7 @@ public static partial class Desktop
         if(text.Length>250 || Intent.IsDiscussion(text) || text.IndexOfAny(['"','“','”'])>=0)return null;
         string q=Words(Actions.CommandText(text));
         q=Regex.Replace(q,@"^(?:(?:um+|uh+|hey|just|please|can we|could we|mind|do you mind|would you mind|let s) )+","");
-        q=Regex.Replace(q,@"\b(scroll|down|up)(?: (?:uh |um )?\1\b)+","$1");
+        q=Regex.Replace(q,@"\b(scroll|down|up|left|right)(?: (?:uh |um )?\1\b)+","$1");
         bool smooth=Regex.IsMatch(q,@"\b(?:smooth(?:ly)?|gently|slow(?:ly)?)\b");
         bool shortStep=Regex.IsMatch(q,@"\b(?:little|bit|slightly|tiny|gently|slow(?:ly)?|touch|tad)\b");
         q=Regex.Replace(q,@"\b(?:smooth(?:ly)?|gently|slow(?:ly)?)\b","").Trim();
@@ -30,7 +30,7 @@ public static partial class Desktop
         if(m.Success)direction=m.Groups["dir"].Value;
         // Explicit horizontal scroll only; do not consume general "move left"
         // or pointing commands owned by other interaction routes.
-        else if(Regex.Match(q,@"^scroll (?:the (?:page|window|spreadsheet|panel) )?(?<dir>left|right)(?: "+amount+@")?(?: again| for me| please)?$") is {Success:true} horizontalMatch)
+        else if(Regex.Match(q,@"^scroll (?:the (?:page|window|spreadsheet|panel) )?(?:"+amount+@" )?(?:to the )?(?<dir>left|right)(?: "+amount+@")?(?: again| for me| please)?$") is {Success:true} horizontalMatch)
             direction=horizontalMatch.Groups["dir"].Value;
         else if(Regex.IsMatch(q,@"^(?:keep(?: on)? scrolling|carry on scrolling|continue scrolling|scroll again|scroll (?:some|a little|a bit) more|scroll (?:further|farther))$"))direction="repeat";
         else return null;
@@ -234,8 +234,9 @@ public static partial class Desktop
     internal static string RevealScrollItem(nint h,AutomationElement item,CancellationToken token,Action? before=null){
         BeginScroll(token);
         try{
-            RequireScrollLease(token);Check(h);
-            before?.Invoke();RequireScrollLease(token);BrowserFocus(h,token);RequireFocus(h);
+            RequireScrollLease(token);Check(h);RequireFocus(h);
+            // Never activate a window for an already-grounded item.
+            before?.Invoke();RequireScrollLease(token);RequireFocus(h);
             var bounds=Bounds(h);
             var idle=Measure();
             bool browser=Browser(h);
@@ -307,17 +308,76 @@ public static partial class Desktop
         }finally{EndScroll();}
     }
 
-    internal enum ScrollSearchOutcome { Visible, Boundary, BudgetExhausted, Uncertain }
-    internal sealed record ScrollSearchResult(ScrollSearchOutcome Outcome,int CompletedActions);
+    internal enum ScrollSearchOutcome { Visible, Boundary, BudgetExhausted, Cancelled, Uncertain }
+    internal sealed record ScrollSearchResult(ScrollSearchOutcome Outcome,int AuthorizedActions,
+        int AttemptedActions,int ObservedMovementActions,int CompletedActions,bool ExternalEffectPossible);
+    sealed class ScrollSearchLedger {
+        internal int Authorized,Attempted,Observed,Completed;
+        internal Action? ValidateDispatch;
+        internal void BeforeDispatch(){
+            ValidateDispatch?.Invoke();
+            if(Attempted>=Authorized)throw Error("No authorized scroll action remains.");
+            // Set before the external call, including calls which throw or time out.
+            Attempted++;
+        }
+        internal void ObserveMovement(){if(Observed<Attempted)Observed=Attempted;}
+        internal ScrollSearchResult Result(ScrollSearchOutcome outcome)=>
+            new(outcome,Authorized,Attempted,Observed,Completed,Attempted>0);
+    }
+    // Pure conservative rectangular coverage, including negative and rotated
+    // monitor geometry. Excluded overlap is refused even on cloned displays.
+    internal static bool ScrollDisplayCovered(Rectangle target,Rectangle[] selected,Rectangle[] excluded){
+        if(target.Width<=0||target.Height<=0||selected.Length==0||selected.Length>32||excluded.Length>32||
+            excluded.Any(r=>Rectangle.Intersect(r,target) is {Width:>0,Height:>0}))return false;
+        var pending=new System.Collections.Generic.List<Rectangle>{target};
+        foreach(var screen in selected){
+            var next=new System.Collections.Generic.List<Rectangle>();
+            foreach(var piece in pending){
+                var i=Rectangle.Intersect(piece,screen);
+                if(i.Width<=0||i.Height<=0){next.Add(piece);continue;}
+                void Add(int l,int t,int r,int b){if(r>l&&b>t)next.Add(Rectangle.FromLTRB(l,t,r,b));}
+                Add(piece.Left,piece.Top,piece.Right,i.Top);
+                Add(piece.Left,i.Bottom,piece.Right,piece.Bottom);
+                Add(piece.Left,i.Top,i.Left,i.Bottom);
+                Add(i.Right,i.Top,piece.Right,i.Bottom);
+            }
+            if(next.Count>1024)return false;
+            pending=next;if(pending.Count==0)return true;
+        }
+        return false;
+    }
+    // Unwired integration contract. The trusted scope owner must invalidate
+    // generation on selection, DPI, topology or active-display changes.
+    internal sealed class ScrollMonitorPermit {
+        readonly Monitor[] layout;
+        readonly Rectangle[] selected,excluded;
+        readonly long generation;
+        readonly Func<long> currentGeneration;
+        internal ScrollMonitorPermit(long generation,Func<long> currentGeneration,string[] devices){
+            this.generation=generation;this.currentGeneration=currentGeneration??throw new ArgumentNullException(nameof(currentGeneration));
+            layout=Monitors();
+            if(devices.Length==0||devices.Distinct(StringComparer.Ordinal).Count()!=devices.Length||
+               devices.Any(d=>!layout.Any(m=>m.Device==d)))throw Error("No authorized scroll display.");
+            selected=layout.Where(m=>devices.Contains(m.Device,StringComparer.Ordinal)).Select(m=>m.Bounds).ToArray();
+            excluded=layout.Where(m=>!devices.Contains(m.Device,StringComparer.Ordinal)).Select(m=>m.Bounds).ToArray();
+        }
+        internal void Require(Rectangle window,Point point){
+            if(currentGeneration()!=generation||!layout.SequenceEqual(Monitors())||
+               !window.Contains(point)||!ScrollDisplayCovered(window,selected,excluded))
+                throw Error("The scroll display authorization changed or excludes this window.");
+        }
+    }
     // Unwired bounded prototype: caller grounds a single existing item AND its
     // intended viewport. Never searches by guessed text or realizes placeholders.
     // Deadline is cooperative: a synchronous provider call may overrun it.
     internal static ScrollSearchResult FindGroundedScrollItem(nint h,AutomationElement pane,AutomationElement item,
-        Point point,bool horizontal,bool up,int maxActions,TimeSpan maxElapsed,CancellationToken cancellation){
+        Point point,bool horizontal,bool up,int maxActions,TimeSpan maxElapsed,CancellationToken cancellation,ScrollMonitorPermit permit){
         if(maxActions is <1 or >8 || maxElapsed<=TimeSpan.Zero || maxElapsed>TimeSpan.FromSeconds(15))
             throw new ArgumentOutOfRangeException(nameof(maxActions),"Require a bounded scroll budget.");
-        BeginScroll(cancellation);
-        int completed=0;
+        var ledger=new ScrollSearchLedger();
+        try{BeginScroll(cancellation);}
+        catch(OperationCanceledException){return ledger.Result(ScrollSearchOutcome.Cancelled);}
+        catch(InvalidOperationException){return ledger.Result(ScrollSearchOutcome.Uncertain);}
         try{
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             deadline.CancelAfter(maxElapsed);
@@ -327,31 +387,36 @@ public static partial class Desktop
                 uint pid=Check(h);
                 using var process=System.Diagnostics.Process.GetProcessById(checked((int)pid));
                 long processStart=process.StartTime.ToUniversalTime().Ticks;
-                BrowserFocus(h,token);RequireFocus(h);
-                var bounds=Bounds(h);var idle=Measure();
+                // Typed search never activates a window. Require the current
+                // authorized foreground before accessing the grounded provider.
+                var bounds=Bounds(h);
+                if(permit==null)return ledger.Result(ScrollSearchOutcome.Uncertain);
+                permit.Require(bounds,point);RequireFocus(h);
+                var idle=Measure();
                 bool browser=Browser(h);
                 AutomationElement Root()=>browser?WebPage(h):AutomationElement.FromHandle(h);
                 var root=Root();int page=ScrollPage(h,pane);
                 var paneId=pane.GetRuntimeId();var itemId=item.GetRuntimeId();
                 if(!pane.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw))
-                    return new(ScrollSearchOutcome.Uncertain,completed);
+                    return ledger.Result(ScrollSearchOutcome.Uncertain);
                 var scroll=(ScrollPattern)raw;
-                if(!AxisScrollable(scroll,horizontal))return new(ScrollSearchOutcome.Uncertain,completed);
+                if(!AxisScrollable(scroll,horizontal))return ledger.Result(ScrollSearchOutcome.Uncertain);
                 double range=AxisSize(scroll,horizontal),other=AxisPosition(scroll,!horizontal);
                 double previous=AxisPosition(scroll,horizontal);
                 if(!double.IsFinite(range)||range<=0||range>100||!double.IsFinite(previous)||previous<0||previous>100||
                     !double.IsFinite(other)||other<ScrollPattern.NoScroll||other>100)
-                    return new(ScrollSearchOutcome.Uncertain,completed);
+                    return ledger.Result(ScrollSearchOutcome.Uncertain);
                 var seen=new System.Collections.Generic.HashSet<double>{previous};
                 void Guard(bool dispatched){
                     RequireScrollLease(token);RequireFocus(h);
+                    permit.Require(Bounds(h),point);
                     if(bounds!=Bounds(h)||AxisPosition(scroll,!horizontal)!=other||AxisSize(scroll,horizontal)!=range)
                         throw Error("The viewport changed. I stopped scrolling.");
                     GuardLinkInput(idle,bounds,true,dispatched);
                     RequireScrollLease(token);
                 }
                 void Verify(){
-                    Guard(completed>0);
+                    Guard(ledger.Attempted>0);
                     if(Check(h)!=pid||process.HasExited||process.StartTime.ToUniversalTime().Ticks!=processStart||
                         !Automation.Compare(root,Root())||!paneId.SequenceEqual(pane.GetRuntimeId())||
                         !itemId.SequenceEqual(item.GetRuntimeId())||!ScrollAncestor(root,pane,token)||
@@ -372,34 +437,37 @@ public static partial class Desktop
                     Verify();
                     if(Visible()){
                         Verify();
-                        if(!Visible())return new(ScrollSearchOutcome.Uncertain,completed);
-                        Guard(completed>0);
+                        if(!Visible())return ledger.Result(ScrollSearchOutcome.Uncertain);
+                        Guard(ledger.Attempted>0);
                         RequireScrollLease(token);
-                        return new(ScrollSearchOutcome.Visible,completed);
+                        return ledger.Result(ScrollSearchOutcome.Visible);
                     }
-                    if(completed>=maxActions)return new(ScrollSearchOutcome.BudgetExhausted,completed);
+                    if(ledger.Authorized>=maxActions)return ledger.Result(ScrollSearchOutcome.BudgetExhausted);
                     double position=AxisPosition(scroll,horizontal);
-                    if(position!=previous)return new(ScrollSearchOutcome.Uncertain,completed);
-                    if(up?position==0:position==100)return new(ScrollSearchOutcome.Boundary,completed);
+                    if(position!=previous)return ledger.Result(ScrollSearchOutcome.Uncertain);
+                    if(up?position==0:position==100)return ledger.Result(ScrollSearchOutcome.Boundary);
                     void StepGuard(bool dispatched){
-                        Guard(dispatched||completed>0);
+                        Guard(dispatched||ledger.Attempted>0);
                         if(!dispatched){
                             Verify();
                             if(Visible())throw Error("The item visibility changed before dispatch.");
                         }
                     }
-                    var result=ApplyScroll(h,point,pane,scroll,up,token,StepGuard,false,false,page,bounds,false,horizontal,horizontal?other:0);
-                    completed++;
+                    ledger.Authorized++;
+                    ledger.ValidateDispatch=()=>{permit.Require(Bounds(h),point);RequireFocus(h);RequireScrollLease(token);};
+                    var result=ApplyScroll(h,point,pane,scroll,up,token,StepGuard,false,false,page,bounds,false,horizontal,horizontal?other:0,ledger);
                     Verify();
                     if(AxisPosition(scroll,horizontal)!=result.Position||result.ViewSize!=range||
                         (up?result.Position>=previous:result.Position<=previous)||!seen.Add(result.Position))
-                        return new(ScrollSearchOutcome.Uncertain,completed);
+                        return ledger.Result(ScrollSearchOutcome.Uncertain);
+                    ledger.Completed++;
                     previous=result.Position;
                 }
-            }catch(OperationCanceledException) when(!cancellation.IsCancellationRequested&&deadline.IsCancellationRequested){
-                return new(ScrollSearchOutcome.Uncertain,completed);
-            }catch(ElementNotAvailableException){cancellation.ThrowIfCancellationRequested();return new(ScrollSearchOutcome.Uncertain,completed);}
-            catch(InvalidOperationException){cancellation.ThrowIfCancellationRequested();return new(ScrollSearchOutcome.Uncertain,completed);}
+            }catch(OperationCanceledException){
+                return ledger.Result(cancellation.IsCancellationRequested?ScrollSearchOutcome.Cancelled:ScrollSearchOutcome.Uncertain);
+            }catch(ElementNotAvailableException){return ledger.Result(cancellation.IsCancellationRequested?ScrollSearchOutcome.Cancelled:ScrollSearchOutcome.Uncertain);}
+            catch(InvalidOperationException){return ledger.Result(cancellation.IsCancellationRequested?ScrollSearchOutcome.Cancelled:ScrollSearchOutcome.Uncertain);}
+            catch(System.Runtime.InteropServices.COMException){return ledger.Result(cancellation.IsCancellationRequested?ScrollSearchOutcome.Cancelled:ScrollSearchOutcome.Uncertain);}
         }finally{EndScroll();}
     }
 
@@ -416,7 +484,7 @@ public static partial class Desktop
         return(AxisPosition(scroll,horizontal),AxisSize(scroll,horizontal));
     }
 
-    static (double Position,double ViewSize) ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth,int page,Rectangle bounds,bool unpointed=false,bool horizontal=false,double otherStart=0){
+    static (double Position,double ViewSize) ApplyScroll(nint h,Point point,AutomationElement owner,ScrollPattern scroll,bool up,CancellationToken token,Action<bool>? check,bool small,bool smooth,int page,Rectangle bounds,bool unpointed=false,bool horizontal=false,double otherStart=0,ScrollSearchLedger? ledger=null){
         double start=AxisPosition(scroll,horizontal);
         void CheckOtherAxis(){
             if(horizontal && AxisPosition(scroll,false)!=otherStart)
@@ -454,6 +522,7 @@ public static partial class Desktop
         if(AxisPosition(scroll,horizontal)!=start || AxisSize(scroll,horizontal)!=size ||
             WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
         RequireScrollLease(token);
+        ledger?.BeforeDispatch();
         if(wheel){
             // Screen coordinates packed as signed 16-bit halves. No keys or
             // modifier bits; never resend after an uncertain acknowledgement.
@@ -489,6 +558,7 @@ public static partial class Desktop
             double after=sample.Position;
             if(!double.IsFinite(after) || after<0 || after>100 || (up?after>start:after<start))
                 throw Error("The scroll position changed unexpectedly.");
+            if(after!=start)ledger?.ObserveMovement();
             stable=last==after?stable+1:0;
             bool moved=after!=start && (!wheel || after==0 || after==100 || Math.Abs(after-start)>=minimum);
             if(moved && stable>=4 && (!wheel || n>=22)){
