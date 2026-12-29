@@ -201,6 +201,12 @@ internal sealed record OrchestrationApprovalGrant(
     }
 }
 
+internal interface IOrchestrationApprovalVerifier
+{
+    // Must verify a trusted, explicit user-confirmation event; finalized ASR text alone is not approval.
+    bool Verify(OrchestrationApprovalGrant grant);
+}
+
 internal enum ExternalEffectState
 {
     DefinitelyNotExecuted, PossiblyExecuted, IndependentlyVerified,
