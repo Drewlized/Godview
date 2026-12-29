@@ -5,6 +5,30 @@ on:
 permissions:
   contents: read
 jobs:
+  packet-regressions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile actual owned sources and execute isolated regressions
+        shell: bash
+        run: |
+          set -euxo pipefail
+          dotnet --info
+          project="$RUNNER_TEMP/packet-regressions"
+          dotnet new console -f net10.0 -o "$project" --no-restore
+          for file in PacketOwnership OwnedPacketRing PacketOwnershipRegression CaptureRetirement CaptureRetirementRegression; do
+            cp "tests/p0-02/wasapi/$file.cs" "$project/"
+          done
+          printf '%s\n' 'PacketOwnershipRegression.Run();' 'System.Console.WriteLine("PASS PacketOwnershipRegression");' 'CaptureRetirementRegression.Run();' 'System.Console.WriteLine("PASS CaptureRetirementRegression");' > "$project/Program.cs"
+          dotnet build "$project" -c Release
+          dotnet run --project "$project" -c Release --no-build
+
   microphone:
     runs-on: windows-2025
     timeout-minutes: 20
