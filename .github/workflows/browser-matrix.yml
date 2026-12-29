@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0dcfbf5ed4657e80f391b73afc970f2ae58d7055
+          ref: 891f4d30df01198ff995c2a65cba5cbddb1741d6
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 0dcfbf5ed4657e80f391b73afc970f2ae58d7055
+          test "$(git rev-parse HEAD)" = 891f4d30df01198ff995c2a65cba5cbddb1741d6
           apply_slice() {
             local revision="$1"
             shift
@@ -35,13 +35,11 @@ jobs:
             git restore --source="$revision" --staged --worktree -- "$@"
             echo "Applied $revision"
           }
-          apply_slice 8d4da95b3594e7264611f6a70c1280e4915cc7e3 src/CardDurationEvidence.cs src/VisualCards.cs tests/card-consensus/BrowserTargeting.cs.txt tests/card-consensus/CardOcrFixture.cs.txt tests/card-consensus/Checks.csproj tests/card-consensus/Chrome.ps1 tests/card-consensus/Program.cs
-          apply_slice a3fd4a3eadf6bc11a9da326a3eba0dc1d99e44b8 src/PageLinks.cs tests/page-dispatch/BrowserTargeting.cs.txt tests/page-dispatch/Chrome.ps1
           apply_slice be5b803328d5d6b9110dead09194563b9017163a src/OrdinalTabs.cs src/Recovery.cs src/TabContinuation.cs src/TabWork.cs tests/tab-identity/Chrome.cs tests/tab-identity/Chrome.csproj
           apply_slice 21e4b2fe3a32cb07c1340e76ea72af0e9ffc688e src/Wiki.cs tests/wiki-route/BrowserTargeting.cs.txt tests/wiki-route/Chrome.ps1
           apply_slice 6f44099850468fb73b1437f93b3a2f0685ecd3f2 src/BrowserOps.cs tests/site-search/BrowserTargeting.cs.txt tests/site-search/Chrome.ps1
           apply_slice 7fbd965ff0cffec64e616bda3a54fcd5b87ab704 src/Scroll.cs tests/native-scroll
-          apply_slice dacbc5d71390248a2a3f3ac2ba1ebcad8b33faa5 src/Brain.cs src/ModelSafety.cs tests/inference-load
+          apply_slice 54e9a5df6eaec48d158de61d0ef04ec5b002e56e src/OrchestrationContracts.cs src/OrchestrationJournal.cs src/OrchestrationSnapshotStore.cs src/TaskOrchestration.cs tests/orchestration/p1-05/Orchestration.cs
           git diff --cached --stat
           git write-tree
       - if: matrix.suite == 'visual'
@@ -102,6 +100,9 @@ jobs:
         if: matrix.suite == 'routing'
         shell: pwsh
         run: ./tests/site-search/Chrome.ps1 -DisposableSession -AllowSingleDisplay
+      - name: Verify orchestration on combined assembly
+        if: matrix.suite == 'offline'
+        run: dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/program/DrewOrbit.dll
       - name: Original offline suite
         if: matrix.suite == 'offline'
         id: offline
@@ -125,7 +126,7 @@ jobs:
             $dest = Join-Path $root $variant
             New-Item -ItemType Directory -Force "$dest/src","$dest/tests" | Out-Null
             if ($variant -eq 'baseline') {
-              git archive --format=zip -o "$root/baseline.zip" 0dcfbf5ed4657e80f391b73afc970f2ae58d7055 src tests
+              git archive --format=zip -o "$root/baseline.zip" 891f4d30df01198ff995c2a65cba5cbddb1741d6 src tests
               if ($LASTEXITCODE -ne 0) { throw 'Baseline archive failed' }
               Expand-Archive "$root/baseline.zip" $dest -Force
             } else {
