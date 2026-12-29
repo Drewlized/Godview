@@ -266,6 +266,36 @@ Check(Static("OrchestrationRecoveryPolicy", "Decide",
     EnumValue("ExternalEffectState", "DefinitelyNotExecuted"), 2, 2, true).ToString()!.Contains("AskUser"),
     "exhausted retry budgets require user direction");
 
+var generationGate = New("ConversationGenerationGate");
+long generation = (long)Call(generationGate, "Begin", "speech-stream-a");
+var provisionalEnvelope = New("ConversationInstructionEnvelope", "speech-stream-a", generation, 1L,
+    "instruction-a", EnumValue("ConversationSegmentKind", "Provisional"),
+    "Open the selected document", true, false, false);
+Check((bool)Call(generationGate, "CanPreparePlan", provisionalEnvelope),
+    "provisional transcript may prepare a non-executing plan");
+Check(!(bool)Call(generationGate, "CanAuthorizeAction", provisionalEnvelope),
+    "provisional transcript cannot authorize an action");
+var finalEnvelope = New("ConversationInstructionEnvelope", "speech-stream-a", generation, 2L,
+    "instruction-a-final", EnumValue("ConversationSegmentKind", "Final"),
+    "Open the selected document", true, false, false);
+Check((bool)Call(generationGate, "CanAuthorizeAction", finalEnvelope),
+    "final user transcript may authorize a validated instruction");
+var negatedEnvelope = New("ConversationInstructionEnvelope", "speech-stream-a", generation, 3L,
+    "instruction-negated", EnumValue("ConversationSegmentKind", "Final"),
+    "Do not open the document", true, true, false);
+Check(!(bool)Call(generationGate, "CanAuthorizeAction", negatedEnvelope),
+    "negated transcript cannot authorize the opposite side effect");
+Check((bool)Call(generationGate, "Invalidate", "speech-stream-a", generation),
+    "audio discontinuity invalidates the current stream generation");
+Check(!(bool)Call(generationGate, "CanAuthorizeAction", finalEnvelope),
+    "late final transcript from an invalidated generation is rejected");
+long nextGeneration = (long)Call(generationGate, "Begin", "speech-stream-b");
+var newFinal = New("ConversationInstructionEnvelope", "speech-stream-b", nextGeneration, 1L,
+    "instruction-b", EnumValue("ConversationSegmentKind", "Correction"),
+    "Use the other application instead", true, false, false);
+Check((bool)Call(generationGate, "CanAuthorizeAction", newFinal),
+    "a correction in the current generation can authorize a replacement plan");
+
 var directive = Static("ConversationDirective", "Parse", "Stop.");
 Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "stop directive is recognized");
 directive = Static("ConversationDirective", "Parse", "Keep going");
