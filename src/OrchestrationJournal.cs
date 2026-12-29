@@ -111,7 +111,7 @@ internal sealed class OrchestrationJournal : IDisposable
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.UtcMilliseconds < 1 ||
             entry.Phase is not ("intent" or "verified") ||
-            (entry.Phase == "verified" && (entry.EvidenceSha256.Length != 64 ||
+            (entry.Phase == "verified" && (string.IsNullOrEmpty(entry.EvidenceSha256) || entry.EvidenceSha256.Length != 64 ||
                 !entry.EvidenceSha256.All(Uri.IsHexDigit))))
             throw new InvalidDataException("The orchestration journal sequence or record is invalid.");
         if (entry.Phase == "intent")
