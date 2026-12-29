@@ -544,7 +544,7 @@ internal sealed class ConversationOrchestrator
                     }
                     else
                     {
-                        if (checkpoint.SpecSha256 != saved.SpecDigest ||
+                        if (checkpoint.SpecSha256 != saved.SpecSha256 ||
                             !CryptographicOperations.FixedTimeEquals(
                             SHA256.HashData(Encoding.UTF8.GetBytes(evidence)),
                             Convert.FromHexString(checkpoint.EvidenceSha256)) ||
