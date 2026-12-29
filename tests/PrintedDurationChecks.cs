@@ -28,23 +28,32 @@ internal static class PrintedDurationChecks
     internal sealed record DirtyRegion(Rectangle Area,byte[] Pixels,int Pitch);
     // Isolated packed output; source and dirty buffers must remain immutable for the call.
     internal static byte[]? Reconstruct(byte[] previous,int width,int height,int pitch,int pixelStride,
+        long previousGeneration,long generation,long previousSequence,long sequence,MoveRegion[] moves,DirtyRegion[] dirty){
+        if(width<=0 || height<=0 || pixelStride<=0 || pixelStride>16)return null;
+        long row=(long)width*pixelStride;
+        if(row>64*1024*1024 || height>(64*1024*1024)/row)return null;
+        var output=new byte[(int)(row*height)];
+        return ReconstructInto(output,previous,width,height,pitch,pixelStride,previousGeneration,generation,previousSequence,sequence,moves,dirty)?output:null;
+    }
+    internal static bool ReconstructInto(byte[] output,byte[] previous,int width,int height,int pitch,int pixelStride,
         long previousGeneration,long generation,long previousSequence,long sequence,
         MoveRegion[] moves,DirtyRegion[] dirty){
         if(width<=0 || height<=0 || pixelStride<=0 || pixelStride>16 || previousGeneration<=0 ||
             generation!=previousGeneration || previousSequence<=0 || previousSequence==long.MaxValue ||
-            sequence!=previousSequence+1)return null;
+            sequence!=previousSequence+1)return false;
         long row=(long)width*pixelStride;
         if(row>int.MaxValue || pitch<row || (long)pitch*height>previous.Length ||
-            row*height>64*1024*1024)return null;
+            row*height>64*1024*1024)return false;
         bool Fits(Rectangle b)=>b.X>=0 && b.Y>=0 && b.Width>0 && b.Height>0 &&
             (long)b.X+b.Width<=width && (long)b.Y+b.Height<=height;
         foreach(var m in moves)
-            if(!Fits(m.Source) || !Fits(new Rectangle(m.Destination,m.Source.Size)))return null;
+            if(!Fits(m.Source) || !Fits(new Rectangle(m.Destination,m.Source.Size)))return false;
         foreach(var d in dirty)
             if(!Fits(d.Area) || d.Pitch<(long)d.Area.Width*pixelStride ||
-                (long)d.Pitch*d.Area.Height>d.Pixels.Length)return null;
+                (long)d.Pitch*d.Area.Height>d.Pixels.Length)return false;
         int packed=(int)row;
-        var output=new byte[packed*height];
+        if(output.Length<packed*height || ReferenceEquals(output,previous))return false;
+        foreach(var d in dirty)if(ReferenceEquals(output,d.Pixels))return false;
         for(int y=0;y<height;y++)Buffer.BlockCopy(previous,y*pitch,output,y*packed,packed);
         foreach(var m in moves)
             for(int y=0;y<m.Source.Height;y++)
@@ -53,7 +62,7 @@ internal static class PrintedDurationChecks
         foreach(var d in dirty)
             for(int y=0;y<d.Area.Height;y++)
                 Buffer.BlockCopy(d.Pixels,y*d.Pitch,output,(d.Area.Y+y)*packed+d.Area.X*pixelStride,d.Area.Width*pixelStride);
-        return output;
+        return true;
     }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
@@ -270,6 +279,31 @@ internal static class PrintedDurationChecks
             check(Reconstruct(source,w,h,pitch,bpp,1,1,1,3,[move],[patch])==null,"Incremental missing update requires full frame");
         }
         log($"RECONSTRUCTION_FIXTURE trials=200 elapsed_ms={reconstructionClock.Elapsed.TotalMilliseconds:F3} allocated={GC.GetTotalAllocatedBytes(false)-reconstructionAlloc}");
+        // Caller-owned exclusive destination; never alias any source.
+        foreach(var size in new[]{new Size(1920,1080),new Size(2560,1440),new Size(3840,2160)}){
+            int pitchBytes=size.Width*4;
+            var src=new byte[pitchBytes*size.Height];
+            var dst=new byte[src.Length];
+            var noMoves=Array.Empty<MoveRegion>();
+            var noDirty=Array.Empty<DirtyRegion>();
+            for(int warm=0;warm<3;warm++)ReconstructInto(dst,src,size.Width,size.Height,pitchBytes,4,1,1,1,2,noMoves,noDirty);
+            foreach(bool reuse in new[]{false,true}){
+                var samples=new double[20];
+                long allocated=GC.GetAllocatedBytesForCurrentThread();
+                for(int k=0;k<samples.Length;k++){
+                    long t=System.Diagnostics.Stopwatch.GetTimestamp();
+                    bool ok=reuse?ReconstructInto(dst,src,size.Width,size.Height,pitchBytes,4,1,1,1,2,noMoves,noDirty):
+                        Reconstruct(src,size.Width,size.Height,pitchBytes,4,1,1,1,2,noMoves,noDirty)!=null;
+                    samples[k]=System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds;
+                    if(!ok)throw new InvalidOperationException("Reconstruction benchmark failed");
+                }
+                long delta=GC.GetAllocatedBytesForCurrentThread()-allocated;
+                Array.Sort(samples);
+                log($"RECONSTRUCT_BENCH width={size.Width} height={size.Height} reuse={reuse} n=20 median={samples[9]:F3} p95={samples[18]:F3} allocated={delta} copied_bytes={(long)src.Length*20}");
+            }
+            check(!ReconstructInto(src,src,size.Width,size.Height,pitchBytes,4,1,1,1,2,noMoves,noDirty),"Reconstruction rejects aliased destination");
+            check(!ReconstructInto(dst,src,size.Width,size.Height,pitchBytes,4,1,1,long.MaxValue,long.MinValue,noMoves,noDirty),"Reconstruction rejects sequence overflow");
+        }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
