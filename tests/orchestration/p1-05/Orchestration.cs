@@ -819,6 +819,14 @@ try
     var recoveredTask = New("ConversationOrchestrator", "Recovered task", 128, reopened, journalTaskId, 2L);
     Check((long)Prop(recoveredTask, "PlanVersion")! == 2L, "plan version can be restored explicitly");
     Call(recoveredTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once"), Spec("save-b", "Excel", [], "save-b-once")));
+    object boundCheckpoint = CallRaw(reopened, "VerifiedCheckpoint", journalTaskId, "bound", "bound-once")!;
+    object staleReadbackClaim = New("OrchestrationEvidenceClaim", journalTaskId, "bound",
+        Prop(boundCheckpoint, "AttemptId"), (long)Prop(boundCheckpoint, "PlanVersion")!, "bound-once",
+        Prop(boundCheckpoint, "SpecSha256"), "verified-executed", "fresh-restore-readback",
+        "test-harness", "stale-observation", DateTimeOffset.UtcNow.AddMinutes(-2).ToUnixTimeMilliseconds(),
+        Prop(boundCheckpoint, "EvidenceSha256"));
+    Check(!(bool)CallRaw(reopened, "VerifyFreshReadback", staleReadbackClaim),
+        "restore rejects independently sourced evidence older than the freshness window");
     Check(!(bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 2L, "different current state", "stale checkpoint"),
           "historical checkpoint is not restored when fresh readback differs");
     Check((bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 2L, "fresh state readback", "Restored after readback"),
