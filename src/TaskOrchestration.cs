@@ -263,7 +263,7 @@ internal sealed class ConversationOrchestrator
         }
     }
 
-    internal bool TryStart(string actionId, long expectedVersion, out CancellationToken token)
+    internal bool TryStart(string actionId, long expectedVersion, long currentContextRevision, out CancellationToken token)
     {
         lock (gate)
         {
@@ -861,6 +861,12 @@ internal sealed class ConversationOrchestrator
             RefreshReady();
             return CompleteIfCurrentPlanVerified("current plan verified after independent reconciliation");
         }
+    }
+
+    internal long CurrentApprovalContextRevision(string actionId)
+    {
+        lock (gate) return approvalRequirements.TryGetValue(actionId, out var requirement)
+            ? requirement.ContextRevision : 0L;
     }
 
     internal string? CurrentEvidenceSpecDigest(string actionId)
