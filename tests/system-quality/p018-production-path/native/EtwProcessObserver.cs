@@ -90,8 +90,16 @@ public sealed class EtwProcessObserver : IAsyncDisposable
     public static EtwProcessObserver Start(IEnumerable<int> allowedProcessIds, int capacity = 4096)
     {
         var observer = StartPaused(allowedProcessIds, capacity);
-        observer.StartProcessing();
-        return observer;
+        try
+        {
+            observer.StartProcessing();
+            return observer;
+        }
+        catch
+        {
+            observer.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            throw;
+        }
     }
 
     /// <summary>
@@ -209,6 +217,9 @@ public sealed class EtwProcessObserver : IAsyncDisposable
         // TraceEventSession.Dispose stops the ETW session (StopOnDispose).
         // The processing task completes the channel only after callbacks quiesce.
         _session.Dispose();
+
+        if (_processingTask is null)
+            _events.Writer.TryComplete(_processingFailure);
 
         if (_processingTask is not null)
         {
