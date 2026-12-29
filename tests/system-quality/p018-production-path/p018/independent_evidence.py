@@ -629,6 +629,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                 and logical.get("post_state_sha256") == state_pair["post_state_sha256"]
                 and logical.get("pre_observed_at_utc_ms") == state_pair["pre_observed_at_utc_ms"]
                 and logical.get("post_observed_at_utc_ms") == state_pair["post_observed_at_utc_ms"]
+                and logical.get("pre_state_revision") == state_pair["pre"].get("revision")
+                and logical.get("post_state_revision") == state_pair["post"].get("revision")
                 and logical.get("outcome") == "already-satisfied"
                 and logical.get("dispatch_phase") == "not-dispatched"
             )
@@ -650,6 +652,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                 "post_state_sha256": state_pair["post_state_sha256"],
                 "pre_observed_at_utc_ms": state_pair["pre_observed_at_utc_ms"],
                 "post_observed_at_utc_ms": state_pair["post_observed_at_utc_ms"],
+                "pre_state_revision": state_pair["pre"].get("revision"),
+                "post_state_revision": state_pair["post"].get("revision"),
                 "outcome": "already-satisfied",
                 "dispatch_phase": "not-dispatched"
             }
