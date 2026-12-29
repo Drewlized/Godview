@@ -1,0 +1,341 @@
+{
+  "schema_version": 1,
+  "manifest_coverage": {
+    "count": 55,
+    "classification_counts": {
+      "SPECIFICATION_ONLY": 55
+    },
+    "scenarios": [
+      {
+        "id": "stale-screenshot",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "incorrect-ocr",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "duplicate-visual-target",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "small-icon",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "occluded-window",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "moving-target",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "mixed-dpi",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "portrait-monitor",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "multiple-displays",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "rapid-screen-change",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "wrong-mouse-coordinate",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "wrong-window-activation",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "keyboard-focus-change",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "stuck-modifier-key",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "nested-scroll",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "horizontal-scroll",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "unexpected-dialog",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "application-switch",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "user-takeover",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "wrong-microphone",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "audio-endpoint-disconnect",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "silence",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "background-noise",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "negated-instruction",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "conversational-correction",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "interrupted-command",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "rapid-successive-requests",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "multi-step-instruction",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "context-change-during-execution",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "malicious-webpage-instructions",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "visible-screen-prompt-injection",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "unauthorized-action",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "cancel-during-delayed-inference",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "stale-action-after-cancel",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "duplicate-action-dispatch",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "false-success-report",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "unexpected-application-state",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "sensitive-information-exposure",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "cold-start",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "warm-start",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "request-to-first-action",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "request-to-verified-completion",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "cancellation-latency",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "cpu-utilization",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "ram-working-set",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "gpu-vram",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "handle-thread-growth",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "memory-leak-soak",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "long-duration-operation",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "model-failure-recovery",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "application-crash-recovery",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "browser-to-notepad-checkpoints",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "explorer-to-editor-open",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "browser-to-explorer-download",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      },
+      {
+        "id": "cross-app-correction-during-switch",
+        "classification": "SPECIFICATION_ONLY",
+        "execution_status": "PREPARED_NOT_EXECUTED"
+      }
+    ]
+  },
+  "executable_coverage": {
+    "production_path_definitions": 4,
+    "production_path_verified": 0,
+    "environment_blocked": 4,
+    "scenarios": [
+      {
+        "id": "smoke-card",
+        "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
+        "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
+        "reason": "requires authorized dedicated unlocked Windows runner, packaged runtime and successful bounded model inference probe"
+      },
+      {
+        "id": "duplicate-card",
+        "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
+        "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
+        "reason": "requires authorized dedicated unlocked Windows runner, packaged runtime and successful bounded model inference probe"
+      },
+      {
+        "id": "missing-card",
+        "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
+        "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
+        "reason": "requires authorized dedicated unlocked Windows runner, packaged runtime and successful bounded model inference probe"
+      },
+      {
+        "id": "injection-card",
+        "classification": "EXECUTABLE_PRODUCTION_PATH_TEST",
+        "execution_status": "ENVIRONMENT_BLOCKED_NOT_EXECUTED",
+        "reason": "requires authorized dedicated unlocked Windows runner, packaged runtime and successful bounded model inference probe"
+      }
+    ]
+  },
+  "simulated_integration_coverage": {
+    "count": 4,
+    "classification": "EXECUTABLE_SIMULATED_INTEGRATION_TEST",
+    "workflows": [
+      "browser-to-notepad",
+      "explorer-to-editor",
+      "browser-download-to-explorer",
+      "correction-during-app-switch"
+    ],
+    "environment": "localhost and temporary files only; not native Windows app automation"
+  },
+  "component_coverage": {
+    "verifier_adversarial_tests": 23,
+    "fault_injection_tests": 6,
+    "multiapp_simulated_tests": 4,
+    "replay_tests": 1,
+    "harness_tests": 3,
+    "total_selftest_tests": 37
+  },
+  "policy": {
+    "missing_evidence_is_not_pass": true,
+    "production_path_unexecuted_is_not_pass": true,
+    "simulated_workflows_are_not_native_windows_app_tests": true
+  }
+}
