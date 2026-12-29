@@ -206,7 +206,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         failures.append("MISSING_ACCEPTANCE_CONTRACT")
         contract = {}
     mode = contract.get("mode")
-    if mode not in {"transition", "abstention", "already_satisfied_noop"}:
+    if not isinstance(mode, str) or mode not in {"transition", "abstention", "already_satisfied_noop"}:
         failures.append("INVALID_ACCEPTANCE_MODE")
     count_fields = ("expected_physical_inputs", "expected_logical_actions",
                     "expected_dispatch_attempts", "expected_external_effects")
@@ -228,9 +228,9 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                         "cancellation", "external_effect_observation", "state_observation"}
     for event in role_events:
         role = event.get("event_role")
-        if role is not None and role not in recognized_roles:
+        if role is not None and (not isinstance(role, str) or role not in recognized_roles):
             failures.append("INVALID_EVENT_ROLE")
-        if role in {"logical_action", "dispatch_attempt", "cancellation"}:
+        if isinstance(role, str) and role in {"logical_action", "dispatch_attempt", "cancellation"}:
             identifier = event.get("action_id") if role != "dispatch_attempt" else event.get("dispatch_id")
             if not isinstance(identifier, str) or not identifier:
                 failures.append("MISSING_ACTION_OR_DISPATCH_ID")
