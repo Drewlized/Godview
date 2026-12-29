@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "classification": "APPLICATION_LEVEL_ACCEPTANCE_SPECIFICATION_ONLY",
+  "execution_status": "NOT_EXECUTED",
+  "production_path_verified": 0,
+  "purpose": "Track four user-reported application defects as end-to-end acceptance contracts. These tests must exercise the installed application path and real application settings/backend boundaries, not mocks alone. No implementation owner is inferred from worker number.",
+  "ownership": {
+    "status": "UNASSIGNED_REQUIRES_PATH_OWNERSHIP_REVIEW",
+    "rule": "Before implementation, map each executable path to its existing reservation and owner. Do not edit reserved production files or assume W02 owns updater, settings, microphone capture and synthesis."
+  },
+  "evidence_common": [
+    "installed application package SHA-256 and version/build identity",
+    "OS build and hardware/device identifiers redacted to stable test aliases",
+    "timestamped UI and backend event correlation",
+    "before/after persisted configuration snapshots with secrets removed",
+    "failure logs and recovery outcome",
+    "independent observation of resulting behavior"
+  ],
+  "scenarios": [
+    {
+      "id": "update-version-detection-install-restart",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable application install with known current version/build and a signed newer test package available from the test update channel.",
+      "steps": [
+        "Record installed version, build ID and package hash.",
+        "Open the actual update UI and verify available update detection.",
+        "Download and verify package signature and cryptographic integrity.",
+        "Install through the normal application updater.",
+        "Restart the application and read the installed version/build from the running process."
+      ],
+      "acceptance": [
+        "The update UI reports the correct available version.",
+        "Installed package hash and signature match the published test package.",
+        "After restart, running process reports the expected new version/build.",
+        "Persisted non-secret configuration is unchanged."
+      ],
+      "failure_cases": [
+        "wrong installed build",
+        "signature or hash mismatch",
+        "restart into old version",
+        "configuration loss"
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "update-corrupt-download-rejection",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable test channel returns a truncated or hash-mismatched package.",
+      "steps": [
+        "Trigger update detection and download.",
+        "Observe integrity validation and user-facing error.",
+        "Verify installed version and package hash remain unchanged."
+      ],
+      "acceptance": [
+        "Corrupt package is never executed or installed.",
+        "Actionable error identifies integrity failure.",
+        "Existing install remains launchable."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "update-failure-recovery-rollback",
+      "area": "update_delivery",
+      "priority": "P0",
+      "setup": "Disposable test package with controlled post-download install failure.",
+      "steps": [
+        "Start normal update installation.",
+        "Inject failure at a documented safe test seam before commit or during staged activation.",
+        "Restart application and inspect recovery state."
+      ],
+      "acceptance": [
+        "Update transaction recovers or rolls back to a known-good version.",
+        "No partial installation is reported as success.",
+        "User receives actionable recovery status."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "update-configuration-preservation",
+      "area": "update_delivery",
+      "priority": "P1",
+      "setup": "Disposable profile with representative non-secret preferences and device/voice selections.",
+      "steps": [
+        "Snapshot allowed configuration fields.",
+        "Apply a valid update and restart.",
+        "Compare persisted configuration and actual UI selections."
+      ],
+      "acceptance": [
+        "Configuration schema migrations preserve supported values.",
+        "Removed settings are explicitly migrated or surfaced; no silent reset."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "microphone-settings-ui-enumeration-selection",
+      "area": "microphone",
+      "priority": "P0",
+      "setup": "Disposable Windows account with at least two authorized test audio endpoints.",
+      "steps": [
+        "Open actual microphone settings UI.",
+        "Verify device list is visible and matches OS enumeration.",
+        "Select each endpoint explicitly and verify displayed selection.",
+        "Restart and re-open settings."
+      ],
+      "acceptance": [
+        "Settings UI is visible and actionable.",
+        "Displayed endpoint identity matches selected capture endpoint.",
+        "Selection persists after restart."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "microphone-default-versus-explicit-device",
+      "area": "microphone",
+      "priority": "P0",
+      "setup": "Two test endpoints with different default and explicit selection states.",
+      "steps": [
+        "Set OS default endpoint A and verify application default mode uses A.",
+        "Select endpoint B explicitly and verify capture uses B despite default A.",
+        "Restart and verify configured mode and device identity."
+      ],
+      "acceptance": [
+        "Default mode follows OS default changes.",
+        "Explicit mode does not silently fall back to default.",
+        "Persisted mode and selected endpoint match actual capture."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "microphone-missing-disconnected-device-recovery",
+      "area": "microphone",
+      "priority": "P0",
+      "setup": "Disposable audio endpoints supporting controlled disconnect/reconnect.",
+      "steps": [
+        "Select endpoint A and initialize capture.",
+        "Disconnect A or make it unavailable.",
+        "Observe UI error and capture state.",
+        "Reconnect A or select endpoint B and retry."
+      ],
+      "acceptance": [
+        "Missing/unavailable device is reported explicitly.",
+        "No false recognition-ready state is shown.",
+        "Recovery re-enumerates and initializes the selected device without stale handles."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "microphone-capture-initialization-recognition-readiness",
+      "area": "microphone",
+      "priority": "P0",
+      "setup": "Authorized synthetic speech source and disposable capture endpoint.",
+      "steps": [
+        "Initialize capture using selected/default device.",
+        "Verify stream format and capture callbacks.",
+        "Submit bounded synthetic speech sample.",
+        "Observe recognition readiness and terminal result."
+      ],
+      "acceptance": [
+        "Capture initialization succeeds before recognition is marked ready.",
+        "Device replacement invalidates stale capture state.",
+        "Failures surface actionable errors and do not leave a phantom active stream."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "voice-selection-reaches-synthesis-backend",
+      "area": "voice_synthesis",
+      "priority": "P0",
+      "setup": "At least two distinct supported test voices and a deterministic short phrase.",
+      "steps": [
+        "Select voice A in actual settings UI and request preview.",
+        "Record backend request voice identifier and output metadata.",
+        "Select voice B and repeat preview.",
+        "Trigger a normal response using voice B."
+      ],
+      "acceptance": [
+        "Backend receives the exact selected voice ID for preview and normal playback.",
+        "Distinct supported voice IDs produce output from their corresponding voice engines/voices.",
+        "No cached voice A audio is replayed for voice B."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "voice-selection-persists-and-invalidates-cache",
+      "area": "voice_synthesis",
+      "priority": "P0",
+      "setup": "Disposable profile with deterministic synthesis cache enabled if present.",
+      "steps": [
+        "Select voice A and synthesize phrase P.",
+        "Switch to voice B and synthesize same phrase P.",
+        "Restart and synthesize P again."
+      ],
+      "acceptance": [
+        "Voice B selection persists after restart.",
+        "Cache identity includes voice/model/locale/configuration and invalidates incompatible audio.",
+        "Output metadata and playback correspond to selected voice."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "voice-unavailable-explicit-fallback",
+      "area": "voice_synthesis",
+      "priority": "P1",
+      "setup": "Select a test voice deliberately marked unavailable by the backend.",
+      "steps": [
+        "Select unavailable voice in settings.",
+        "Request preview and normal response playback.",
+        "Inspect user-facing fallback and actual backend voice."
+      ],
+      "acceptance": [
+        "Application does not silently claim unavailable voice is active.",
+        "Fallback voice is explicitly identified and can be accepted/rejected per product policy.",
+        "Recovery to an available voice updates backend selection."
+      ],
+      "owner_status": "UNASSIGNED"
+    },
+    {
+      "id": "voice-preview-and-normal-playback-consistency",
+      "area": "voice_synthesis",
+      "priority": "P1",
+      "setup": "Two supported voices, fixed phrase and normal response playback path.",
+      "steps": [
+        "Preview selected voice A.",
+        "Trigger normal response with the same voice A.",
+        "Switch to voice B and repeat both paths."
+      ],
+      "acceptance": [
+        "Preview and normal playback use the same selected voice configuration.",
+        "Voice switching takes effect on the next eligible synthesis request.",
+        "No stale queued audio from the previous voice is played after switch."
+      ],
+      "owner_status": "UNASSIGNED"
+    }
+  ]
+}
