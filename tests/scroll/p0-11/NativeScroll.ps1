@@ -1,7 +1,8 @@
 #Requires -Version 7
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][switch]$DisposableSession,
-    [string]$Chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe")
+    [string]$Chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+    [ValidateSet(0,100,500,1000)][int]$SustainedCommands=100)
 $ErrorActionPreference='Stop'
 if (!$DisposableSession -or ![Environment]::UserInteractive) { throw 'Use an isolated interactive Windows test session.' }
 if (!(Test-Path -LiteralPath $Chrome -PathType Leaf)) { throw 'Chrome not found.' }
@@ -41,6 +42,15 @@ function Build-Fixture([string]$variant) {
         if(([regex]::Matches($code,[regex]::Escape($pair[0]))).Count -ne 1){throw "Stage timing seam changed: $($pair[0])"}
         $code=$code.Replace($pair[0],$pair[1])
     }
+    # Instrument only ApplyScroll's 30ms wait, not item reveal. The wait
+    # itself is identical to production, with timestamps in the test copy.
+    $applyStart=$code.IndexOf('static (double Position,double ViewSize) ApplyScroll(')
+    if($applyStart -lt 0){throw 'ApplyScroll seam changed'}
+    $prefix=$code.Substring(0,$applyStart)
+    $suffix=$code.Substring($applyStart)
+    $wait='token.WaitHandle.WaitOne(30);'
+    if(([regex]::Matches($suffix,[regex]::Escape($wait))).Count -ne 1){throw 'ApplyScroll wait seam changed'}
+    $code=$prefix+$suffix.Replace($wait,'ScrollIntegration.WaitSample(token);')
     Set-Content -LiteralPath $scrollPath -Value $code -Encoding utf8NoBOM
     $app=Join-Path $work "$variant-app"
     dotnet publish (Join-Path $src 'DrewOrbit.csproj') -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.ScrollIntegration -p:OutputType=Exe -o $app | Out-Host
@@ -56,7 +66,7 @@ try {
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
     foreach($variant in 'baseline','candidate') {
         $exe=if($variant -eq 'baseline'){$baseline}else{$candidate}
-        $password | & $exe $Chrome $name (Join-Path $PSScriptRoot 'fixture.html') $variant | Tee-Object -FilePath (Join-Path $work "$variant.txt")
+        $password | & $exe $Chrome $name (Join-Path $PSScriptRoot 'fixture.html') $variant $SustainedCommands | Tee-Object -FilePath (Join-Path $work "$variant.txt")
         if ($LASTEXITCODE) { throw "$variant native scroll regression failed" }
     }
 } finally {

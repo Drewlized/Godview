@@ -31,15 +31,32 @@ internal static class ScrollIntegration
     // PowerShell harness. No telemetry or timing code is compiled into Release.
     static long stageAt;
     static bool timing;
+    static double waitMs;
+    static int waitCount;
+    static readonly System.Collections.Generic.List<double> waitSamples=new();
+    static readonly System.Collections.Generic.List<int> waitCounts=new();
+    internal static void WaitSample(CancellationToken token){
+        if(!timing){token.WaitHandle.WaitOne(30);return;}
+        long start=Stopwatch.GetTimestamp();
+        token.WaitHandle.WaitOne(30);
+        waitMs+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        waitCount++;
+    }
     static readonly System.Collections.Generic.Dictionary<string,System.Collections.Generic.List<double>> stageSamples=new();
     internal static void Mark(string name){
         if(!timing)return;
+        if(name=="dispatch"){waitMs=0;waitCount=0;}
+        if(name=="settle"){waitSamples.Add(waitMs);waitCounts.Add(waitCount);}
         long now=Stopwatch.GetTimestamp();
         if(!stageSamples.TryGetValue(name,out var samples))stageSamples[name]=samples=new();
         samples.Add(Stopwatch.GetElapsedTime(stageAt,now).TotalMilliseconds);
         stageAt=now;
     }
     static void PrintStages(string variant){
+        Require(waitSamples.Count==21&&waitCounts.Count==21,"Missing wait measurements");
+        var waits=waitSamples.Skip(1).OrderBy(x=>x).ToArray();
+        var counts=waitCounts.Skip(1).OrderBy(x=>x).ToArray();
+        Console.WriteLine($"WAIT_BREAKDOWN variant={variant} cold_ms={waitSamples[0]:F1} warm_median_ms={(waits[9]+waits[10])/2:F1} warm_p95_ms={waits[18]:F1} median_count={(counts[9]+counts[10])/2.0:F1}");
         foreach(var pair in stageSamples){
             var a=pair.Value.OrderBy(x=>x).ToArray();
             Require(a.Length==21,"Missing stage samples: "+pair.Key);
@@ -234,7 +251,9 @@ setInterval(report,40);report();
 
     [STAThread]
     public static int Main(string[] args){
-        if(args.Length!=4 || args[3] is not ("baseline" or "candidate"))throw new ArgumentException("Chrome, temporary user, fixture file, variant required");
+        if(args.Length!=5 || args[3] is not ("baseline" or "candidate") ||
+            !int.TryParse(args[4],out int sustained) || sustained is not (0 or 100 or 500 or 1000))
+            throw new ArgumentException("Chrome, temporary user, fixture file, variant, sustained sample count required");
         bool baseline=args[3]=="baseline";
         string password=Console.ReadLine()??throw new Exception("Missing temporary account input");
         using var port=new TcpListener(IPAddress.Loopback,0);port.Start();
@@ -701,6 +720,50 @@ setInterval(report,40);report();
                 }
                 Require(GetCursorPos(out var itemPointer)&&itemPointer==pointer,"Item reveal moved physical cursor");
             }else Console.WriteLine("BASELINE no typed item-reveal interface");
+            if(sustained>0){
+                desiredLayout="page";
+                Await(t=>t.Layout=="page"&&t.Y==0&&t.X==0,"Sustained fixture unavailable");
+                Thread.Sleep(450);
+                // Separate idle telemetry/control and sustained production block.
+                // No forced GC or browser/system-memory inference in measured block.
+                self.Refresh();
+                long idleAlloc=GC.GetTotalAllocatedBytes(true),idlePrivate=self.PrivateMemorySize64;
+                int idleReceived=Volatile.Read(ref received);
+                Thread.Sleep(5000);
+                self.Refresh();
+                Console.WriteLine($"STRESS_IDLE variant={args[3]} ms=5000 allocated_bytes={GC.GetTotalAllocatedBytes(true)-idleAlloc} private_delta={self.PrivateMemorySize64-idlePrivate} telemetry_reports={Volatile.Read(ref received)-idleReceived}");
+                Require(Run("scroll down")=="Scrolled down.","Sustained warmup failed");
+                Await(t=>t.Y>0,"Sustained warmup movement");
+                self.Refresh();
+                chrome.Refresh();
+                long stressAlloc=GC.GetTotalAllocatedBytes(true),stressPrivate=self.PrivateMemorySize64,stressCpu=self.TotalProcessorTime.Ticks;
+                long browserPrivate=chrome.PrivateMemorySize64,browserCpu=chrome.TotalProcessorTime.Ticks;
+                int reportsStart=Volatile.Read(ref received),stressHandles=self.HandleCount,stressThreads=self.Threads.Count;
+                int gen0=GC.CollectionCount(0),gen1=GC.CollectionCount(1),gen2=GC.CollectionCount(2);
+                var sustainedTimes=new double[sustained];
+                for(int i=0;i<sustained;i++){
+                    var old=latest!;
+                    bool upDirection=i%2==0;
+                    long startTick=Stopwatch.GetTimestamp();
+                    Require(Run(upDirection?"scroll up":"scroll down")==(upDirection?"Scrolled up.":"Scrolled down."),"Sustained production reply");
+                    var observed=Await(t=>t.Layout=="page"&&(upDirection?t.Y<old.Y:t.Y>old.Y)&&t.Ends>old.Ends,"Sustained independent movement absent");
+                    Require(observed.A==0&&observed.B==0&&observed.C==0&&observed.X==0&&observed.AX==0&&observed.CX==0,"Sustained wrong axis or pane");
+                    sustainedTimes[i]=Stopwatch.GetElapsedTime(startTick).TotalMilliseconds;
+                    if((i+1)%25==0 || i+1==sustained){
+                        self.Refresh();chrome.Refresh();
+                        var gc=GC.GetGCMemoryInfo();
+                        Console.WriteLine($"STRESS_CHECKPOINT variant={args[3]} commands={i+1} private_bytes={self.PrivateMemorySize64} private_delta={self.PrivateMemorySize64-stressPrivate} working_bytes={self.WorkingSet64} managed_live_estimate={GC.GetTotalMemory(false)} last_gc_heap={gc.HeapSizeBytes} last_gc_committed={gc.TotalCommittedBytes} last_gc_fragmented={gc.FragmentedBytes} allocated_bytes={GC.GetTotalAllocatedBytes(true)-stressAlloc} handles={self.HandleCount} handle_delta={self.HandleCount-stressHandles} threads={self.Threads.Count} thread_delta={self.Threads.Count-stressThreads} gen0={GC.CollectionCount(0)-gen0} gen1={GC.CollectionCount(1)-gen1} gen2={GC.CollectionCount(2)-gen2} telemetry_reports={Volatile.Read(ref received)-reportsStart} cpu_ms={TimeSpan.FromTicks(self.TotalProcessorTime.Ticks-stressCpu).TotalMilliseconds:F1} browser_main_private_delta={chrome.PrivateMemorySize64-browserPrivate} browser_main_working_bytes={chrome.WorkingSet64} browser_main_cpu_ms={TimeSpan.FromTicks(chrome.TotalProcessorTime.Ticks-browserCpu).TotalMilliseconds:F1}");
+                        Require(GetCursorPos(out var stressCursor)&&stressCursor==pointer,"Sustained cursor moved");
+                    }
+                }
+                Array.Sort(sustainedTimes);
+                double Rank(double q)=>sustainedTimes[(int)Math.Ceiling(sustained*q)-1];
+                Console.WriteLine($"STRESS_SUMMARY variant={args[3]} n={sustained} median_ms={(sustainedTimes[sustained/2-1]+sustainedTimes[sustained/2])/2:F1} p95_ms={Rank(.95):F1} p99_ms={Rank(.99):F1} max_ms={sustainedTimes[^1]:F1}");
+                // Observe quiescence without forcing a collection. Browser main
+                // excludes renderer processes; do not call this total browser RAM.
+                Thread.Sleep(5000);self.Refresh();
+                Console.WriteLine($"STRESS_QUIESCENT variant={args[3]} private_bytes={self.PrivateMemorySize64} managed_live_estimate={GC.GetTotalMemory(false)} handles={self.HandleCount} threads={self.Threads.Count}");
+            }
             ProbeScrollEvents(h,args[3],phrase=>Run(phrase));
             Require(GetCursorPos(out var eventPointer)&&eventPointer==pointer,"Event calibration moved physical cursor");
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
