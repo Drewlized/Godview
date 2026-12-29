@@ -32,7 +32,8 @@ public sealed class EtwProcessObserver : IAsyncDisposable
     private readonly Channel<ProcessLifecycleObservation> _events;
     private readonly HashSet<int> _allowedProcessIds;
     private readonly object _allowlistGate = new();
-    private readonly Task _processingTask;
+    private Task? _processingTask;
+    private int _processingStarted;
     private long _sequence;
     private long _queueDropped;
     private Exception? _processingFailure;
@@ -84,6 +85,32 @@ public sealed class EtwProcessObserver : IAsyncDisposable
             throw;
         }
 
+    }
+
+    public static EtwProcessObserver Start(IEnumerable<int> allowedProcessIds, int capacity = 4096)
+    {
+        var observer = StartPaused(allowedProcessIds, capacity);
+        observer.StartProcessing();
+        return observer;
+    }
+
+    /// <summary>
+    /// Starts the ETW kernel session and enables process events, but defers
+    /// consuming the ETW buffer until StartProcessing. This allows a test to
+    /// enroll an exact PID before queued process-start events are delivered.
+    /// </summary>
+    public static EtwProcessObserver StartPaused(IEnumerable<int> allowedProcessIds, int capacity = 4096)
+    {
+        ArgumentNullException.ThrowIfNull(allowedProcessIds);
+        return new EtwProcessObserver(allowedProcessIds, capacity);
+    }
+
+    public void StartProcessing()
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        if (Interlocked.CompareExchange(ref _processingStarted, 1, 0) != 0)
+            throw new InvalidOperationException("ETW event processing can be started only once.");
+
         _processingTask = Task.Run(() =>
         {
             try
@@ -103,12 +130,6 @@ public sealed class EtwProcessObserver : IAsyncDisposable
                 _events.Writer.TryComplete(_processingFailure);
             }
         });
-    }
-
-    public static EtwProcessObserver Start(IEnumerable<int> allowedProcessIds, int capacity = 4096)
-    {
-        ArgumentNullException.ThrowIfNull(allowedProcessIds);
-        return new EtwProcessObserver(allowedProcessIds, capacity);
     }
 
     public void AllowProcessId(int processId)
@@ -189,13 +210,16 @@ public sealed class EtwProcessObserver : IAsyncDisposable
         // The processing task completes the channel only after callbacks quiesce.
         _session.Dispose();
 
-        try
+        if (_processingTask is not null)
         {
-            await _processingTask.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            throw new TimeoutException("ETW process observer did not quiesce within five seconds.");
+            try
+            {
+                await _processingTask.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException("ETW process observer did not quiesce within five seconds.");
+            }
         }
     }
 }
