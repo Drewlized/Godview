@@ -181,7 +181,7 @@ internal static class PrintedDurationChecks
                 try{return fill(display,buffer.AsSpan());}
                 finally{lock(owner.gate){filling=false;}}
             }
-            internal Reader Publish(){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Writer));if(owner.retired)throw new ObjectDisposedException(nameof(FrameSlots));live=false;owner.refs[slot]=1;return new Reader(owner,slot);}}
+            internal Reader Publish(){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Writer));if(filling)throw new InvalidOperationException("Writer still filling");if(owner.retired)throw new ObjectDisposedException(nameof(FrameSlots));live=false;owner.refs[slot]=1;return new Reader(owner,slot);}}
             public void Dispose(){lock(owner.gate){if(filling)throw new InvalidOperationException("Writer filling");if(live){live=false;owner.refs[slot]=0;owner.RetireIfIdle();}}}
         }
         internal sealed class Reader:IDisposable {
@@ -194,6 +194,13 @@ internal static class PrintedDurationChecks
                     if(!live || offset<0 || destination.Length>owner.buffers[slot].Length-offset)return false;
                     owner.buffers[slot].AsSpan(offset,destination.Length).CopyTo(destination);
                     return true;
+                }
+            }
+            internal bool CompareAndRemember(byte[] snapshot,bool initialized){
+                lock(owner.gate){
+                    if(!live || snapshot.Length!=owner.buffers[slot].Length || snapshot.Length>64*1024)throw new InvalidOperationException("Invalid semantic snapshot");
+                    var current=owner.buffers[slot].AsSpan();bool equal=initialized && current.SequenceEqual(snapshot);
+                    if(!equal)current.CopyTo(snapshot);return equal;
                 }
             }
             public void Dispose(){lock(owner.gate){if(live){live=false;owner.refs[slot]--;owner.RetireIfIdle();}}}
@@ -251,7 +258,13 @@ internal static class PrintedDurationChecks
         readonly System.Collections.Generic.Dictionary<string,long> sequences=new(StringComparer.Ordinal);
         readonly System.Collections.Generic.Dictionary<string,long> ticks=new(StringComparer.Ordinal);
         readonly System.Collections.Generic.Dictionary<string,long> publishedSequences=new(StringComparer.Ordinal);
+        readonly System.Collections.Generic.Dictionary<string,(object Session,long Semantic,long Tick)> publishedSemantic=new(StringComparer.Ordinal);
         readonly object issuer=new();
+        internal sealed class SemanticState {
+            internal readonly byte[] Snapshot;
+            internal long Generation;
+            internal SemanticState(int bytes){Snapshot=new byte[bytes];}
+        }
         internal CaptureAuthority(MonitorScope initial,long topology){
             if(topology<=0)throw new ArgumentException("Topology");scope=initial;this.topology=topology;
         }
@@ -283,12 +296,18 @@ internal static class PrintedDurationChecks
         }
         // Linearize only bounded managed publication/read operations with scope replacement.
         // No provider callback or native acquisition executes under this gate.
-        internal FrameSlots.Reader? PublishAuthorized(Stamp stamp,FrameSlots.Writer writer){
+        internal FrameSlots.Reader? PublishAuthorized(Stamp stamp,FrameSlots.Writer writer,object? session=null,SemanticState? semantic=null){
             lock(gate){
                 if(!AuthorizedLocked(stamp) || (publishedSequences.TryGetValue(stamp.Display,out var prior) && stamp.Sequence<=prior))return null;
                 var reader=writer.Publish();
-                try{publishedSequences[stamp.Display]=stamp.Sequence;return reader;}
-                catch{reader.Dispose();throw;}
+                try{
+                    // The bounded exact comparison and successful-publication metadata share the authority fence.
+                    if(session!=null && semantic!=null){
+                        if(!reader.CompareAndRemember(semantic.Snapshot,semantic.Generation!=0))semantic.Generation=checked(semantic.Generation+1);
+                        publishedSemantic[stamp.Display]=(session,semantic.Generation,stamp.Tick);
+                    }else publishedSemantic.Remove(stamp.Display);
+                    publishedSequences[stamp.Display]=stamp.Sequence;return reader;
+                }catch{publishedSemantic.Remove(stamp.Display);reader.Dispose();throw;}
             }
         }
         internal byte ReadAuthorized(Stamp stamp,FrameSlots.Reader reader,int offset){
@@ -304,6 +323,11 @@ internal static class PrintedDurationChecks
         bool UsefulLocked(Stamp stamp,long now,long maxAge,System.Threading.CancellationToken cancel)=>
             !cancel.IsCancellationRequested && maxAge>=0 && now>=stamp.Tick && now-stamp.Tick<=maxAge && AuthorizedLocked(stamp) &&
             publishedSequences.TryGetValue(stamp.Display,out var published) && published==stamp.Sequence;
+        internal bool SemanticUseful(Stamp stamp,object session,long semantic,long now,long maxAge,System.Threading.CancellationToken cancel){
+            lock(gate)return semantic>0 && !cancel.IsCancellationRequested && maxAge>=0 && AuthorizedLocked(stamp) &&
+                publishedSemantic.TryGetValue(stamp.Display,out var latest) && ReferenceEquals(session,latest.Session) &&
+                latest.Semantic==semantic && now>=latest.Tick && now-latest.Tick<=maxAge;
+        }
         internal bool Useful(Stamp stamp,long now,long maxAge,System.Threading.CancellationToken cancel){
             lock(gate)return UsefulLocked(stamp,now,maxAge,cancel);
         }
@@ -318,7 +342,7 @@ internal static class PrintedDurationChecks
         internal void Replace(MonitorScope next,long topology){
             lock(gate){
                 if(next.Generation<=scope.Generation || topology<this.topology)throw new InvalidOperationException("Obsolete authorization");
-                scope=next;this.topology=topology;sequences.Clear();ticks.Clear();publishedSequences.Clear();
+                scope=next;this.topology=topology;sequences.Clear();ticks.Clear();publishedSequences.Clear();publishedSemantic.Clear();
             }
         }
     }
@@ -351,20 +375,25 @@ internal static class PrintedDurationChecks
         FrameSlots? pool;
         readonly FrameBudget budget;
         readonly int bytes;
+        readonly bool exactSmallFrames;
+        CaptureAuthority.SemanticState? semantic;
+        IDisposable? semanticLease;
         bool busy;
         readonly object gate=new();
         bool closed;
-        internal AuthorizedSource(CaptureAuthority authority,string display,long authorization,long topology,FrameBudget budget,int bytes){
+        internal AuthorizedSource(CaptureAuthority authority,string display,long authorization,long topology,FrameBudget budget,int bytes,bool exactSmallFrames=false){
+            if(exactSmallFrames && (bytes<=0 || bytes>64*1024))throw new ArgumentException("Exact semantic fixture size");
             this.authority=authority;this.display=display;this.authorization=authorization;this.topology=topology;
-            this.budget=budget;this.bytes=bytes;
+            this.budget=budget;this.bytes=bytes;this.exactSmallFrames=exactSmallFrames;
         }
         internal sealed class Observation:IDisposable {
             readonly AuthorizedSource source;
             readonly CaptureAuthority.Stamp stamp;
             readonly FrameSlots.Reader reader;
+            readonly long semanticGeneration;
             bool disposed;
-            internal Observation(AuthorizedSource source,CaptureAuthority.Stamp stamp,FrameSlots.Reader reader){
-                this.source=source;this.stamp=stamp;this.reader=reader;
+            internal Observation(AuthorizedSource source,CaptureAuthority.Stamp stamp,FrameSlots.Reader reader,long semanticGeneration){
+                this.source=source;this.stamp=stamp;this.reader=reader;this.semanticGeneration=semanticGeneration;
             }
             internal string Display=>stamp.Display;
             internal bool Authorized{get{lock(source.gate)return !disposed && !source.closed && source.authority.Authorized(stamp);}}
@@ -386,6 +415,10 @@ internal static class PrintedDurationChecks
             internal bool AcceptResult(long now,long maxAge,System.Threading.CancellationToken cancel){
                 lock(source.gate)return !disposed && !source.closed && source.authority.Useful(stamp,now,maxAge,cancel);
             }
+            // Exact-content semantic reuse is recognition-only. Strict publication freshness remains separate.
+            internal bool AcceptSemanticResult(long now,long maxAge,System.Threading.CancellationToken cancel){
+                lock(source.gate)return !disposed && !source.closed && source.authority.SemanticUseful(stamp,source,semanticGeneration,now,maxAge,cancel);
+            }
             public void Dispose(){lock(source.gate){if(!disposed){disposed=true;reader.Dispose();}}}
         }
         internal Observation? Capture(long sequence,long tick,FillFrame acquire){
@@ -395,7 +428,17 @@ internal static class PrintedDurationChecks
                 if(closed || busy || !authority.AllowsSource(display,authorization,topology))return null;
                 stamp=authority.Admit(display,authorization,topology,sequence,tick);
                 if(stamp==null)return null;
-                pool??=new FrameSlots(2,bytes,budget);
+                if(pool==null){
+                    try{
+                        if(exactSmallFrames){
+                            semanticLease=budget.Reserve(checked(bytes+128L),0)??throw new InvalidOperationException("Semantic admission denied");
+                            semantic=new CaptureAuthority.SemanticState(bytes);
+                        }
+                        pool=new FrameSlots(2,bytes,budget);
+                    }catch{
+                        semantic=null;semanticLease?.Dispose();semanticLease=null;throw;
+                    }
+                }
                 writer=pool.Acquire();
                 if(writer==null)return null;
                 busy=true;
@@ -406,13 +449,13 @@ internal static class PrintedDurationChecks
                     if(!writer.Fill(display,acquire))return null;
                     lock(gate){
                         if(closed)return null;
-                        var published=authority.PublishAuthorized(stamp,writer);
-                        return published==null?null:new Observation(this,stamp,published);
+                        var published=authority.PublishAuthorized(stamp,writer,this,semantic);
+                        return published==null?null:new Observation(this,stamp,published,semantic?.Generation??0);
                     }
                 }
             }finally{lock(gate){busy=false;}}
         }
-        public void Dispose(){lock(gate){if(!closed){closed=true;pool?.Dispose();}}}
+        public void Dispose(){lock(gate){if(!closed){closed=true;pool?.Dispose();if(semantic!=null){Array.Clear(semantic.Snapshot);semantic=null;semanticLease?.Dispose();semanticLease=null;}}}}
     }
     // Synthetic transfer planner: no native capture, CUDA loading or driver changes.
     internal enum PerceptionTransfer { CpuRegion, D3DLocal, CudaLocal, CrossAdapter }
@@ -1510,6 +1553,52 @@ void main(uint3 thread : SV_DispatchThreadID) {
                 "Retired session denies region and late result while reader owns reservation");
             sessionObservation?.Dispose();
             check(sessionBudget.Used==(0L,0L),"Retired session releases logical reservation after reader");
+        }
+
+        // Replay exact, bounded synthetic observations; no pixel similarity or action authority.
+        foreach(int rate in new[]{0,1,25,100}){
+            var replayAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A"),1);
+            var replayBudget=new FrameBudget(1024,0);
+            using(var replay=new AuthorizedSource(replayAuthority,"A",1,1,replayBudget,16,true)){
+                byte value=0;int recognitionRuns=1,avoided=0;
+                var cached=replay.Capture(1,1,(d,dst)=>{dst.Fill(value);return true;});
+                if(cached==null)throw new InvalidOperationException("Replay initial publication");
+                try{
+                    for(int i=1;i<=100;i++){
+                        bool changed=(i*rate/100)!=((i-1)*rate/100);
+                        if(changed)value++;
+                        var incoming=replay.Capture(i+1,i+1,(d,dst)=>{dst.Fill(value);return true;});
+                        if(incoming==null)throw new InvalidOperationException("Replay publication");
+                        if(cached.AcceptResult(i+1,1000,default))throw new InvalidOperationException("Semantic reuse authorized strict stale publication");
+                        bool reused=cached.AcceptSemanticResult(i+1,0,default);
+                        if(reused==changed)throw new InvalidOperationException("Exact semantic replay acceptance mismatch");
+                        if(reused){avoided++;incoming.Dispose();}
+                        else{recognitionRuns++;cached.Dispose();cached=incoming;}
+                    }
+                    check(recognitionRuns==rate+1 && avoided==100-rate,"Exact semantic replay rate "+rate);
+                    log($"SEMANTIC_REPLAY change_percent={rate} publications=101 recognition_admissions={recognitionRuns} exact_reuse={avoided} synthetic=true");
+                    check(!cached.AcceptSemanticResult(102,0,default),"Semantic current publication expires");
+                    replayAuthority.Replace(new MonitorScope(2,MonitorMode.Single,["A"],["A"],"A"),2);
+                    check(!cached.AcceptSemanticResult(101,1000,default),"Semantic reuse rejects revoked topology");
+                }finally{cached.Dispose();}
+            }
+            check(replayBudget.Used==(0L,0L),"Semantic replay logical ownership retired");
+        }
+        var semanticAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A"),1);
+        var semanticBudget=new FrameBudget(1024,0);
+        using(var oldSemantic=new AuthorizedSource(semanticAuthority,"A",1,1,semanticBudget,16,true))
+        using(var newSemantic=new AuthorizedSource(semanticAuthority,"A",1,1,semanticBudget,16,true)){
+            using var oldContent=oldSemantic.Capture(1,1,(d,dst)=>{dst.Fill(7);return true;});
+            using var replacement=newSemantic.Capture(2,2,(d,dst)=>{dst.Fill(7);return true;});
+            check(oldContent!=null && replacement!=null && !oldContent.AcceptSemanticResult(2,10,default) &&
+                replacement.AcceptSemanticResult(2,10,default),"Identical content from a different published session cannot reuse recognition");
+        }
+        var deniedSemanticBudget=new FrameBudget(160,0);
+        using(var deniedSemantic=new AuthorizedSource(semanticAuthority,"A",1,1,deniedSemanticBudget,16,true)){
+            bool deniedAllocation=false;
+            try{deniedSemantic.Capture(3,3,(d,dst)=>throw new Exception("Admission must precede provider"));}
+            catch(InvalidOperationException){deniedAllocation=true;}
+            check(deniedAllocation && deniedSemanticBudget.Used==(0L,0L),"Semantic snapshot plus pool admission failure rolls back");
         }
         var retirementAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A","B"],"A"),1);
         var retirementBudget=new FrameBudget(32,0);
