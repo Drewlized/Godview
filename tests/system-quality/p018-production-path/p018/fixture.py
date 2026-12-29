@@ -17,7 +17,7 @@ class Handler(BaseHTTPRequestHandler):
         path=urlparse(self.path).path
         if path=="/":body=HTML.replace("__RUN_ID__",_RUN_ID).encode()
         elif path=="/redirect":
-            self.send_response(302);self.send_header("Location","/final");self.end_headers();return
+            self.send_response(302);self.send_header("Location","/final");self.send_header("Content-Length","0");self.send_header("Connection","close");self.end_headers();self.close_connection=True;return
         elif path=="/final":body=b"<title>Report</title><main data-document-id='redirect-final'>final</main>"
         elif path=="/events":
             with _LOCK:body=json.dumps(_EVENTS).encode()

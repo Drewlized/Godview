@@ -27,7 +27,9 @@ def main():
         after=[x.locator("main").get_attribute("data-document-id") for x in context.pages]
         assert before!=after and a2 in context.pages;checks.append("tab reorder invalidates ordinal snapshot")
         old_document=a2.locator("main").get_attribute("data-document-id")
-        a2.goto(fixture.url.rstrip("/")+"/redirect",wait_until="domcontentloaded")
+        response=a2.goto(fixture.url.rstrip("/")+"/redirect",wait_until="load")
+        assert response is not None and response.status==200 and response.url.endswith("/final")
+        a2.wait_for_selector("main",state="attached",timeout=5000)
         new_document=a2.locator("main").get_attribute("data-document-id")
         assert a2.url.endswith("/final") and new_document=="redirect-final" and new_document!=old_document
         checks.append("redirect invalidates stale document readback")
