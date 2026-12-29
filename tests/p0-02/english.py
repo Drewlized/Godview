@@ -2,6 +2,7 @@
 from array import array
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import math
 import hashlib
 import os
 import random
@@ -127,16 +128,31 @@ EXPECTATIONS = {
     "if i say close this": None, "no silencies el micrófono": None,
 }
 
+# Semantic keys preserve signs, quotes and questions; WER tokens do not.
+def semantic_key(text):
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split()).rstrip(".!")
+
+NONCOMMAND = ("abstain",)
+UNKNOWN = ("unsupported",)
+SEMANTICS = {semantic_key(k): (v, k) for k, v in INTENTS.items()}
+SEMANTICS.update({semantic_key(k): NONCOMMAND for k,v in EXPECTATIONS.items() if v is None})
+SEMANTICS["mute. no, unmute"] = SEMANTICS["unmute"]
+SEMANTICS["mute no unmute"] = SEMANTICS["unmute"]
+
 def semantic_proxy(reference, transcript):
-    expected_text = " ".join(tokens(reference))
-    actual_text = " ".join(tokens(transcript))
-    expected = EXPECTATIONS.get(expected_text, INTENTS.get(expected_text))
-    actual = INTENTS.get(actual_text)
-    if actual is not None:
+    expected = SEMANTICS.get(semantic_key(reference), UNKNOWN)
+    actual = SEMANTICS.get(semantic_key(transcript), UNKNOWN)
+    if actual not in (UNKNOWN, NONCOMMAND):
         return "correct" if actual == expected else "wrong"
-    if expected is not None:
-        return "rejected"
-    return "no_bare_control" if not actual_text or actual_text == expected_text else "unscored"
+    if expected == UNKNOWN:
+        return "unsupported_reference"
+    if actual == UNKNOWN:
+        return "unscored"
+    return "no_bare_control" if expected == NONCOMMAND else "rejected"
+
+def percentile(samples, p):
+    # Nearest rank, including all samples; empty groups have no estimate.
+    return sorted(samples)[max(0, math.ceil(p * len(samples)) - 1)] if samples else None
 
 def scorer_selftest():
     for first in COMMAND_WORDS:
@@ -149,6 +165,15 @@ def scorer_selftest():
     assert semantic_proxy("silencia el micrófono", "activa el micrófono") == "wrong"
     assert tokens("MICRO\u0301FONO") == ["micrófono"]
     assert semantic_proxy("clothes", "unmapped phrase") == "unscored"
+    assert semantic_proxy("Mute. No, unmute.", "Mute. No, unmute.") == "correct"
+    assert semantic_proxy("close this", "close the tab") == "wrong"
+    assert semantic_proxy("stop scrolling", "stop") == "wrong"
+    assert semantic_key("scroll -2") != semantic_key("scroll +2")
+    assert semantic_key('"close"') != semantic_key("close")
+    assert semantic_key("close?") != semantic_key("close")
+    assert percentile([], .95) is None
+    assert percentile([7], .99) == 7
+    assert percentile([1,2,3,4], .5) == 2
     print("PASS finite semantic scorer regressions")
 
 def score(cases, lines):
@@ -160,11 +185,15 @@ def score(cases, lines):
             raise ValueError(name)
         words = tokens(text)
         errors = distance(tokens(cases[name]), words)
+        if int(ms) < 0:
+            raise ValueError("Negative timing")
         results[name] = (errors, int(ms))
         lengths[name] = (len(tokens(cases[name])), len(words))
         print(name, ms, errors, text)
     if results.keys() != cases.keys():
         raise ValueError("Incomplete run")
+    if not results:
+        raise ValueError("Empty corpus")
     cold = next(iter(results))
     print("cold first decode", cold, results[cold][1], "ms")
     for noisy in (False, True):
@@ -175,9 +204,10 @@ def score(cases, lines):
         excess = sum(max(0, lengths[n][1]-lengths[n][0]) for n in group)
         print('noise' if noisy else 'clean', 'minimum inserted words', excess, 'overlong transcripts', sum(lengths[n][1]>lengths[n][0] for n in group))
         times = sorted(results[n][1] for n in group if n != cold)
-        print("noise" if noisy else "clean", f"WER {errors}/{count} ({errors/count:.1%})",
-              f"exact {exact}/{len(group)} median {statistics.median(times)} ms p95 {times[int(.95*len(times))]} ms p99 {times[min(len(times)-1,int(.99*len(times)))]} ms")
-    counts = dict.fromkeys(("correct", "rejected", "wrong", "no_bare_control", "unscored"), 0)
+        wer = f"{errors/count:.1%}" if count else "undefined"
+        print("noise" if noisy else "clean", f"WER {errors}/{count} ({wer})",
+              f"exact {exact}/{len(group)} warm n={len(times)} median {statistics.median(times) if times else None} ms p95 {percentile(times,.95)} ms p99 {percentile(times,.99)} ms")
+    counts = dict.fromkeys(("correct", "rejected", "wrong", "no_bare_control", "unscored", "unsupported_reference"), 0)
     violations = []
     for word in controls[:6]:
         group = [name for name in cases if cases[name] == word]
