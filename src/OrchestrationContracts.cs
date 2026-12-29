@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 
 namespace DrewOrbit;
 
@@ -166,6 +167,38 @@ internal sealed class ApplicationCapabilityRegistry
 
     static string Key(string application, string operation) =>
         (application ?? "").Trim() + "\u001f" + (operation ?? "").Trim();
+}
+
+/// <summary>
+/// Ephemeral approval capability bound to one exact action revision, app operation,
+/// target identity, parameter digest and authoritative context revision. It is
+/// intentionally not serialized in task snapshots; restart requires fresh approval.
+/// </summary>
+internal sealed record OrchestrationApprovalGrant(
+    string ApprovalId, string TaskId, string ActionId, long PlanVersion,
+    string Application, string Operation, string TargetIdentity,
+    string ParameterSha256, long ContextRevision,
+    long ExpiresAtUtcMilliseconds, bool ExplicitUserOrigin)
+{
+    internal bool Authorizes(string taskId, string actionId, long planVersion,
+        string application, string operation, string targetIdentity,
+        string parameterSha256, long contextRevision, long nowUtcMilliseconds)
+    {
+        if (!ExplicitUserOrigin || string.IsNullOrWhiteSpace(ApprovalId) ||
+            string.IsNullOrWhiteSpace(TaskId) || string.IsNullOrWhiteSpace(ActionId) ||
+            string.IsNullOrWhiteSpace(Application) || string.IsNullOrWhiteSpace(Operation) ||
+            string.IsNullOrWhiteSpace(TargetIdentity) || PlanVersion < 1 ||
+            ContextRevision < 1 || ExpiresAtUtcMilliseconds <= nowUtcMilliseconds ||
+            nowUtcMilliseconds < 0 || ParameterSha256 == null || parameterSha256 == null ||
+            ParameterSha256.Length != 64 || parameterSha256.Length != 64 ||
+            !ParameterSha256.All(Uri.IsHexDigit) || !parameterSha256.All(Uri.IsHexDigit))
+            return false;
+        return TaskId == taskId && ActionId == actionId && PlanVersion == planVersion &&
+            Application == application && Operation == operation &&
+            TargetIdentity == targetIdentity && ContextRevision == contextRevision &&
+            CryptographicOperations.FixedTimeEquals(
+                Convert.FromHexString(ParameterSha256), Convert.FromHexString(parameterSha256));
+    }
 }
 
 internal enum ExternalEffectState
