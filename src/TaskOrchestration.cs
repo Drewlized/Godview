@@ -354,13 +354,13 @@ internal sealed class ConversationOrchestrator
         {
             if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed)
                 return false;
+            bool durable = PersistTerminal("Cancelled", reason);
             foreach (var pair in running.ToArray())
             {
                 CancelAndDispose(pair.Value);
                 running.Remove(pair.Key);
                 statuses[pair.Key] = OrchestrationActionStatus.Cancelled;
             }
-            bool durable = PersistTerminal("Cancelled", reason);
             foreach (string id in statuses.Keys.ToArray())
                 if (statuses[id] is OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready)
                     statuses[id] = OrchestrationActionStatus.Cancelled;
@@ -535,8 +535,8 @@ internal sealed class ConversationOrchestrator
                     "task-failed" => OrchestrationTaskStatus.Failed,
                     _ => throw new InvalidDataException("Unknown durable task terminal state.")
                 };
-                if (restoredStatus is OrchestrationTaskStatus.Cancelled or
-                    OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed &&
+                if ((restoredStatus is OrchestrationTaskStatus.Cancelled or
+                    OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed) &&
                     restoredStatus != journalTerminalStatus)
                     return false;
                 restoredStatus = journalTerminalStatus;
