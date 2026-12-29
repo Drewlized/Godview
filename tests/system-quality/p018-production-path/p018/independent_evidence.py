@@ -172,8 +172,11 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             if prior_at is not None and at < prior_at:
                 failures.append("INDEPENDENT_EVENT_TIME_REGRESSION")
             prior_at = at
+    def _event_seq_key(event):
+        seq=event.get("seq")
+        return seq if isinstance(seq,int) and not isinstance(seq,bool) and seq > 0 else 10**18
     actions = sorted((e for e in events if isinstance(e, dict) and isinstance(e.get("kind"), str) and e.get("kind") in _ACTIONS),
-                     key=lambda e: e.get("seq", 10**18))
+                     key=_event_seq_key)
     effects = []
     for action in actions:
         effect_id = action.get("external_effect_id")

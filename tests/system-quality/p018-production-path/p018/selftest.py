@@ -76,6 +76,12 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();e["events"][0]["window_generation"]=5;self.reseal(e);self.assertIn("WRONG_FIRST_ACTION:window_generation",self.verify(e)["failure_codes"])
  def test_foreground_focus_must_match_target_window(self):
   e=self.evidence();e["events"][0]["foreground_window_id"]="w2";self.reseal(e);self.assertIn("FOCUS_TARGET_MISMATCH",self.verify(e)["failure_codes"])
+ def test_non_integer_sequence_fails_closed_without_sort_exception(self):
+  e=self.evidence();e["events"][0]["seq"]="1";self.reseal(e);self.assertIn("INDEPENDENT_EVENT_SEQUENCE_GAP",self.verify(e)["failure_codes"])
+ def test_boolean_source_gap_count_is_not_zero(self):
+  e=self.evidence();e["receipt"]["sources"][0]["gap_count"]=True;self.reseal(e);self.assertTrue(any(x.startswith("SOURCE_GAP:") for x in self.verify(e)["failure_codes"]))
+ def test_non_string_event_source_fails_closed(self):
+  e=self.evidence();e["events"][0]["source"]=[];self.reseal(e);codes=self.verify(e)["failure_codes"];self.assertIn("INVALID_EVENT_KIND_OR_SOURCE",codes);self.assertIn("UNTRUSTED_EVENT_SOURCE",codes)
  def test_malformed_source_interval_fails_without_exception(self):
   e=self.evidence();e["receipt"]["sources"][0]["start"]=None;self.resign(e);self.assertFalse(self.verify(e)["passed"])
  def test_event_must_be_inside_its_source_coverage_interval(self):
