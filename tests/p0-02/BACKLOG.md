@@ -53,3 +53,6 @@ Coordinator CI #41 raw correct/rejected/wrong 43/20/1; combined 34/30/0, mute/un
 
 ## Continuity and research checkpoint
 f3c9596/60968f0 isolated generation and sequence validator, nonretryable loss fixture; native integration and action invalidation pending. RESEARCH.md documents Microsoft packet semantics, Moonshine licensing and Sherpa streaming candidates. holdout.json freezes independent English/Spanish text and intent expectations; audio generation and scoring pending. PR mergeable=true at 5dfb058; earlier conflict not reproducible. CI #45/#50 recognition jobs running at inspection.
+
+## Utterance identity and acoustic padding
+Isolated UtteranceGate d88818c/5cacd29 rejects stale session/generation/utterance/revision and duplicate final tickets; serialized owner only. Wire invalidation to continuity and cancellation before integration. Synthetic padding experiment GODVIEW_PADDING_MS=0/200/500 preserves original PCM samples, compare raw hypotheses and latency; not executed yet. CI #50 Parakeet running, #59 queued at inspection. No production decoder changes.
