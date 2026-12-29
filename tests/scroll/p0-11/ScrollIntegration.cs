@@ -101,6 +101,9 @@ internal static class ScrollIntegration
     static extern bool SetWindowPos(nint h,nint after,int x,int y,int w,int height,uint flags);
 
     static void Require(bool ok,string reason){if(!ok)throw new Exception(reason);}
+    // Reflection keeps the original comparison baseline independently compilable.
+    static Func<int,TReceipt?,TGrant?> AdaptGrant<TReceipt,TGrant>(Func<int,object?,object?> source)
+        where TReceipt:class where TGrant:class => (i,r)=>(TGrant?)source(i,r);
     static Sample Await(Func<Sample,bool> predicate,string reason,int ms=6000){
         Require(SpinWait.SpinUntil(()=>latest is {} s && predicate(s),ms),reason);
         return latest!;
@@ -1074,14 +1077,39 @@ setInterval(report,40);report();
                 object permit=Activator.CreateInstance(permitType,
                     System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,
                     new object[]{scopeGeneration,currentGeneration,Screen.AllScreens.Select(x=>x.DeviceName).ToArray()},null)!;
+                var grantType=typeof(Desktop).GetNestedType("ScrollDispatchGrant",System.Reflection.BindingFlags.NonPublic)!;
+                var receiptType=typeof(Desktop).GetNestedType("ScrollDispatchReceipt",System.Reflection.BindingFlags.NonPublic)!;
+                var adapt=typeof(ScrollIntegration).GetMethod("AdaptGrant",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!
+                    .MakeGenericMethod(receiptType,grantType);
+                object? forcedGrant=null;
+                int grantSequence=0;
+                object NewGrant(Func<bool> live,CancellationToken token){
+                    int id=++grantSequence;
+                    return Activator.CreateInstance(grantType,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,
+                        new object[]{"fixture-task","fixture-action-"+id,"fixture-key-"+id,1L,Guid.NewGuid().ToString("N"),new string('a',64),1L,live,token},null)!;
+                }
                 (string Outcome,int Actions,int Authorized,int Attempted,int Observed,bool PossibleEffect) Search(int budget,CancellationToken searchToken){
                     object result;
-                    try{result=searchMethod.Invoke(null,new object[]{h,searchPane,searchItem,searchPoint,false,false,budget,TimeSpan.FromSeconds(12),searchToken,permit})!;}
+                    Func<int,object?,object?> source=(i,prior)=>{
+                        if(prior!=null){
+                            var local=(bool)prior.GetType().GetProperty("LocalVerificationCompleted")!.GetValue(prior)!;
+                            Require(local&&latest is {Layout:"search",A:>0,ItemActivations:0},"Fixture grant issued without prior local/DOM progress");
+                        }
+                        return forcedGrant??NewGrant(()=>!searchToken.IsCancellationRequested,searchToken);
+                    };
+                    object authority=adapt.Invoke(null,new object[]{source})!;
+                    try{result=searchMethod.Invoke(null,new object[]{h,searchPane,searchItem,searchPoint,false,false,budget,TimeSpan.FromSeconds(12),searchToken,permit,authority})!;}
                     catch(System.Reflection.TargetInvocationException e) when(e.InnerException!=null){
                         System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();throw;
                     }
                     var resultType=result.GetType();
                     int Count(string name)=>(int)resultType.GetProperty(name)!.GetValue(result)!;
+                    var receipts=(Array)resultType.GetProperty("Receipts")!.GetValue(result)!;
+                    Require(receipts.Length==Count("AuthorizedActions"),"Missing durable attempt receipts");
+                    int CountReceipt(string field)=>receipts.Cast<object>().Count(r=>(bool)r.GetType().GetProperty(field)!.GetValue(r)!);
+                    Require(CountReceipt("Attempted")==Count("AttemptedActions")&&
+                        CountReceipt("ProviderMovementObserved")==Count("ObservedMovementActions")&&
+                        CountReceipt("LocalVerificationCompleted")==Count("CompletedActions"),"Durable receipt/ledger mismatch");
                     return(resultType.GetProperty("Outcome")!.GetValue(result)!.ToString()!,
                         Count("CompletedActions"),Count("AuthorizedActions"),Count("AttemptedActions"),Count("ObservedMovementActions"),
                         (bool)resultType.GetProperty("ExternalEffectPossible")!.GetValue(result)!);
@@ -1103,6 +1131,18 @@ setInterval(report,40);report();
                 Require(wrongGround==("Uncertain",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0}&&
                     GetForegroundWindow()==originalForeground,"Wrong ground allowed movement or focus change");
                 searchItem=originalItem;
+                // Deterministic barrier: current at reservation and immediately
+                // before expensive final checks, revoked at the last authority check.
+                int authorityChecks=0;
+                forcedGrant=NewGrant(()=>Interlocked.Increment(ref authorityChecks)<3,CancellationToken.None);
+                var deniedAtFence=Search(1,CancellationToken.None);
+                Thread.Sleep(450);
+                Require(authorityChecks==3&&deniedAtFence==("Uncertain",0,1,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0}&&
+                    GetForegroundWindow()==originalForeground,"Revoked durable grant crossed dispatch");
+                var duplicate=Search(1,CancellationToken.None);
+                Require(duplicate==("Uncertain",0,0,0,0,false)&&latest is {A:0,Y:0,ItemActivations:0},"Consumed grant reused");
+                forcedGrant=null;
+                Console.WriteLine("PASS durable grant final-barrier revocation and duplicate refusal");
                 var exhausted=Search(1,CancellationToken.None);
                 var firstSearch=Await(t=>t.A>0,"Bounded search first movement unavailable");
                 Require(exhausted==("BudgetExhausted",1,1,1,1,true)&&firstSearch.ItemVisible==0&&firstSearch.Y==0&&firstSearch.AX==0&&firstSearch.ItemActivations==0,"Bounded search exceeded action budget or wrong target");

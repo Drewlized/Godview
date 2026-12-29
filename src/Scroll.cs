@@ -311,20 +311,83 @@ public static partial class Desktop
     }
 
     internal enum ScrollSearchOutcome { Visible, Boundary, BudgetExhausted, Cancelled, Uncertain }
+    // Adapter-shaped, ephemeral grant. W03 owns actual durable intent and
+    // idempotency; this type cannot create or authenticate a journal record.
+    internal sealed record ScrollDispatchIdentity(string TaskId,string ActionId,string IdempotencyKey,
+        long PlanVersion,string AttemptId,string SpecSha256,long ContextRevision);
+    internal sealed record ScrollDispatchReceipt(ScrollDispatchIdentity Identity,bool Attempted,
+        bool ProviderMovementObserved,bool LocalVerificationCompleted);
+    internal sealed class ScrollDispatchGrant {
+        internal ScrollDispatchIdentity Identity {get;}
+        readonly Func<bool> current;
+        readonly CancellationToken cancellation;
+        int claimed;
+        internal ScrollDispatchGrant(string taskId,string actionId,string idempotencyKey,long planVersion,
+            string attemptId,string specSha256,long contextRevision,Func<bool> current,CancellationToken cancellation){
+            static bool Bounded(string x,int max)=>!string.IsNullOrWhiteSpace(x)&&x.Length<=max;
+            if(!Bounded(taskId,128)||!Bounded(actionId,128)||!Bounded(idempotencyKey,256)||
+                planVersion<1||contextRevision<1||!Guid.TryParseExact(attemptId,"N",out _)||
+                specSha256==null||specSha256.Length!=64||!specSha256.All(Uri.IsHexDigit))
+                throw new ArgumentException("Invalid durable scroll identity.");
+            Identity=new(taskId,actionId,idempotencyKey,planVersion,attemptId,specSha256,contextRevision);
+            this.current=current??throw new ArgumentNullException(nameof(current));
+            this.cancellation=cancellation;
+        }
+        internal void RequireCurrent(){
+            cancellation.ThrowIfCancellationRequested();
+            if(!current())throw Error("The scroll action authorization is no longer current.");
+            cancellation.ThrowIfCancellationRequested();
+        }
+        internal void Claim(){
+            RequireCurrent();
+            if(Interlocked.Exchange(ref claimed,1)!=0)throw Error("The scroll action grant was already consumed.");
+        }
+    }
     internal sealed record ScrollSearchResult(ScrollSearchOutcome Outcome,int AuthorizedActions,
-        int AttemptedActions,int ObservedMovementActions,int CompletedActions,bool ExternalEffectPossible,string? FailureKind);
+        int AttemptedActions,int ObservedMovementActions,int CompletedActions,bool ExternalEffectPossible,string? FailureKind,
+        ScrollDispatchReceipt[] Receipts);
     sealed class ScrollSearchLedger {
         internal int Authorized,Attempted,Observed,Completed;
-        internal Action? ValidateDispatch;
+        internal Action? ValidateDispatch,FinalLocalGuard;
+        ScrollDispatchGrant? grant;
+        readonly System.Collections.Generic.List<ScrollDispatchReceipt> receipts=new(8);
+        internal ScrollDispatchReceipt? Previous=>receipts.Count==0?null:receipts[^1];
+        internal void Authorize(ScrollDispatchGrant next){
+            var identity=next.Identity;
+            if(receipts.Count>0&&(identity.TaskId!=receipts[0].Identity.TaskId||
+                identity.PlanVersion!=receipts[0].Identity.PlanVersion||
+                identity.ContextRevision<receipts[^1].Identity.ContextRevision||
+                receipts.Any(r=>r.Identity.ActionId==identity.ActionId||r.Identity.IdempotencyKey==identity.IdempotencyKey||
+                    r.Identity.AttemptId==identity.AttemptId)))throw Error("The durable scroll identity changed or was reused.");
+            next.Claim();
+            grant=next;
+            receipts.Add(new(identity,false,false,false));
+            Authorized++;
+        }
+        internal void RequireCurrent()=> (grant??throw Error("No authorized scroll action remains.")).RequireCurrent();
         internal void BeforeDispatch(){
+            RequireCurrent();
             ValidateDispatch?.Invoke();
+            RequireCurrent();
+            FinalLocalGuard?.Invoke();
             if(Attempted>=Authorized)throw Error("No authorized scroll action remains.");
-            // Set before the external call, including calls which throw or time out.
+            // External calls cannot be atomically fenced against OS/user changes.
+            // Commit the possible-effect record BEFORE crossing the boundary.
+            receipts[^1]=receipts[^1] with {Attempted=true};
             Attempted++;
         }
-        internal void ObserveMovement(){if(Observed<Attempted)Observed=Attempted;}
+        internal void ObserveMovement(){
+            if(Observed>=Attempted)return;
+            receipts[^1]=receipts[^1] with {ProviderMovementObserved=true};
+            Observed=Attempted;
+        }
+        internal void Complete(){
+            RequireCurrent();
+            receipts[^1]=receipts[^1] with {LocalVerificationCompleted=true};
+            Completed++;
+        }
         internal ScrollSearchResult Result(ScrollSearchOutcome outcome,string? failureKind=null)=>
-            new(outcome,Authorized,Attempted,Observed,Completed,Attempted>0,failureKind);
+            new(outcome,Authorized,Attempted,Observed,Completed,Attempted>0,failureKind,receipts.ToArray());
     }
     // Pure conservative rectangular coverage, including negative and rotated
     // monitor geometry. Excluded overlap is refused even on cloned displays.
@@ -363,17 +426,23 @@ public static partial class Desktop
             selected=layout.Where(m=>devices.Contains(m.Device,StringComparer.Ordinal)).Select(m=>m.Bounds).ToArray();
             excluded=layout.Where(m=>!devices.Contains(m.Device,StringComparer.Ordinal)).Select(m=>m.Bounds).ToArray();
         }
+        internal void RequireGeneration(){
+            if(currentGeneration()!=generation)throw Error("The scroll display authorization changed.");
+        }
         internal void Require(Rectangle window,Point point){
-            if(currentGeneration()!=generation||!layout.SequenceEqual(Monitors())||
+            RequireGeneration();
+            if(!layout.SequenceEqual(Monitors())||
                !window.Contains(point)||!ScrollDisplayCovered(window,selected,excluded))
                 throw Error("The scroll display authorization changed or excludes this window.");
+            RequireGeneration();
         }
     }
     // Unwired bounded prototype: caller grounds a single existing item AND its
     // intended viewport. Never searches by guessed text or realizes placeholders.
     // Deadline is cooperative: a synchronous provider call may overrun it.
     internal static ScrollSearchResult FindGroundedScrollItem(nint h,AutomationElement pane,AutomationElement item,
-        Point point,bool horizontal,bool up,int maxActions,TimeSpan maxElapsed,CancellationToken cancellation,ScrollMonitorPermit permit){
+        Point point,bool horizontal,bool up,int maxActions,TimeSpan maxElapsed,CancellationToken cancellation,ScrollMonitorPermit permit,
+        Func<int,ScrollDispatchReceipt?,ScrollDispatchGrant?> authorize){
         if(maxActions is <1 or >8 || maxElapsed<=TimeSpan.Zero || maxElapsed>TimeSpan.FromSeconds(15))
             throw new ArgumentOutOfRangeException(nameof(maxActions),"Require a bounded scroll budget.");
         var ledger=new ScrollSearchLedger();
@@ -392,7 +461,7 @@ public static partial class Desktop
                 // Typed search never activates a window. Require the current
                 // authorized foreground before accessing the grounded provider.
                 var bounds=Bounds(h);
-                if(permit==null)return ledger.Result(ScrollSearchOutcome.Uncertain);
+                if(permit==null||authorize==null)return ledger.Result(ScrollSearchOutcome.Uncertain);
                 permit.Require(bounds,point);RequireFocus(h);
                 var idle=Measure();
                 bool browser=Browser(h);
@@ -450,19 +519,34 @@ public static partial class Desktop
                     if(up?position==0:position==100)return ledger.Result(ScrollSearchOutcome.Boundary);
                     void StepGuard(bool dispatched){
                         Guard(dispatched||ledger.Attempted>0);
+                        if(dispatched)ledger.RequireCurrent();
                         if(!dispatched){
                             Verify();
                             if(Visible())throw Error("The item visibility changed before dispatch.");
                         }
                     }
-                    ledger.Authorized++;
-                    ledger.ValidateDispatch=()=>{permit.Require(Bounds(h),point);RequireFocus(h);RequireScrollLease(token);};
+                    // W03 adapter must reconcile the prior local receipt with
+                    // fresh independent evidence before issuing another grant.
+                    var grant=authorize(ledger.Authorized,ledger.Previous);
+                    if(grant==null)return ledger.Result(ScrollSearchOutcome.Uncertain);
+                    ledger.Authorize(grant);
+                    ledger.ValidateDispatch=()=>{
+                        Verify();
+                        if(Visible())throw Error("The item visibility changed before dispatch.");
+                        if(AxisPosition(scroll,horizontal)!=previous)throw Error("Scroll target changed.");
+                    };
+                    ledger.FinalLocalGuard=()=>{
+                        RequireFocus(h);
+                        GuardLinkInput(idle,bounds,true,ledger.Attempted>0);
+                        permit.RequireGeneration();
+                        RequireScrollLease(token);
+                    };
                     var result=ApplyScroll(h,point,pane,scroll,up,token,StepGuard,false,false,page,bounds,false,horizontal,horizontal?other:0,ledger);
                     Verify();
                     if(AxisPosition(scroll,horizontal)!=result.Position||result.ViewSize!=range||
                         (up?result.Position>=previous:result.Position<=previous)||!seen.Add(result.Position))
                         return ledger.Result(ScrollSearchOutcome.Uncertain);
-                    ledger.Completed++;
+                    ledger.Complete();
                     previous=result.Position;
                 }
             }catch(OperationCanceledException){
@@ -528,20 +612,22 @@ public static partial class Desktop
         if(AxisPosition(scroll,horizontal)!=start || AxisSize(scroll,horizontal)!=size ||
             WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
         RequireScrollLease(token);
-        ledger?.BeforeDispatch();
         if(wheel){
             // Screen coordinates packed as signed 16-bit halves. No keys or
             // modifier bits; never resend after an uncertain acknowledgement.
             int delta=(horizontal?(up?-1:1):(up?1:-1))*(small?120:smooth?240:360);
+            ledger?.BeforeDispatch();
             if(ButtonMessage(renderer,horizontal?0x020Eu:0x020Au,delta<<16,(point.X&65535)|(point.Y<<16),0x22,300,out _)==0)
                 throw Error("The browser didn't acknowledge scrolling. I didn't retry.");
         }else if(browser && size>0 && size<100){
             double distance=(small?30:85)*size/(100-size);
             double destination=Math.Clamp(start+(up?-distance:distance),0,100);
+            ledger?.BeforeDispatch();
             scroll.SetScrollPercent(horizontal?destination:ScrollPattern.NoScroll,horizontal?ScrollPattern.NoScroll:destination);
         }else{
             var amount=small?(up?ScrollAmount.SmallDecrement:ScrollAmount.SmallIncrement):
                 (up?ScrollAmount.LargeDecrement:ScrollAmount.LargeIncrement);
+            ledger?.BeforeDispatch();
             scroll.Scroll(horizontal?amount:ScrollAmount.NoAmount,horizontal?ScrollAmount.NoAmount:amount);
         }
         check?.Invoke(true);
