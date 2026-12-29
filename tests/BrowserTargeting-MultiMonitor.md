@@ -113,3 +113,17 @@ These are inspected paths, not exhaustive caller or ownership graph. No shared e
 Context prototype a5f3b4a: nine isolated assertions for monotonic time, stream/window/focus/movement/topology/revision generations. No native action authority. Pending CI. Extend with explicit utterance/observation IDs, current authoritative generation, cancellation, manual takeover and out-of-order publication tests.
 
 P0: retrieve four-way and concurrency results from CI 34–38; compare snapshot candidate ab2ef32 and 7f510cf. P1: measure transient retained bytes, lock timings and concurrent misses; implement bounded single-flight with immutable owned input and independent cancellation. P1: finish capture ownership audit and stage instrumentation. P2: adaptive perception prototype and held-out visual recognition. Physical mixed-DPI remains blocked.
+
+
+## Verified allocation results and capture research
+
+CI 40 (fe87acc, run 52510353834): 800 OCR observations, 100 per mode/workload. Static median/p95/p99 ms: none 15.320/20.790/23.456; PNG 23.728/34.640/35.165; legacy 13.027/20.266/20.511; locked rows 12.528/13.607/20.181. Changing: none 15.162/17.197/19.383; PNG 23.565/26.234/26.689; legacy 15.422/19.625/185.494; locked rows 15.480/16.649/21.582. Static locked-row managed allocation approximately 3353 bytes/observation. Historical 2.33 MB comparison is cross-run, not matched resource evidence. No whole-system speedup claimed. CI 38 and 40 passed 1260 exact hits; elapsed timing highly variable; add synchronized starts and longer repeated windows. Browser correctness 6 correct, 17 abstentions, zero wrong/unverified.
+
+Official design references:
+- https://learn.microsoft.com/en-us/windows/uwp/audio-video-camera/screen-capture : WGC frame pool, GPU surfaces, system-relative timestamp, frame lifetime. Investigate consent and platform availability before native experiment.
+- https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/desktop-dup-api : DXGI desktop duplication, dirty/move rectangles, move-before-dirty reconstruction, rotation, pointer and recovery. Native backend not implemented.
+- https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-printwindow : existing synchronous PrintWindow path; evaluate latency and blank frames.
+- https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-cachingforclients : UIA observation caching candidate; never replace live verification.
+
+Context correction 0779b93 and c64ad65: authoritative generation, explicit clock frequency, separate visual stream, finalized complete non-discontinuous nonsuperseded speech, completion timestamp, deterministic pre-dispatch invalidation barriers. No external atomicity guarantee. Worker 02/03/05 proposal: validate explicit timestamp quality and units, publish immutable authoritative generation, re-read at final dispatch boundary, treat external changes as uncertain outcomes; historical evidence has no action authority. Acknowledgments pending.
+153038e adds synthetic overlapping move and dirty precedence tests. Next: bounded 2D reconstruction with generation and sequence checks; native WGC/DXGI isolated compile and consent tests; bounded single-flight recognition; full ownership graph; matched allocation/GC and concurrency benchmark. No shared production integration authorized.
