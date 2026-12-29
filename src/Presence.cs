@@ -142,6 +142,9 @@ internal sealed class VisualMemory
         return match!=null && match.Area==point.Area && point.Area.Contains(point.Cursor) &&
             Math.Abs(match.At-point.At)<=350?match:null;
     }
+    // A newer nearby frame is fine. A cleared or evicted original is not.
+    internal bool Retains(Desktop.Snapshot frame,Desktop.Pointing point,long now)=>
+        now>=point.At && now-point.At<=5000 && System.Linq.Enumerable.Any(frames,f=>ReferenceEquals(f,frame));
     internal static bool AskAboutPoint(string q){
         if(!Reference(q) || Regex.IsMatch(q,@"(?i)\b(?:click|tap|select|press|run|send|delete|open|switch|start|close|scroll|launch|type|paste|move|change|set|play|write|draw|not|don['’]t|never|if i|example)\b"))return false;
         return Regex.IsMatch(q,@"(?i)\b(?:what|why|how|which|explain|describe|read|identify|recognize|decipher|tell me|make sense of|any idea|walk me through)\b") &&

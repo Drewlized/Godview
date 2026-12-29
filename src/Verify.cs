@@ -366,6 +366,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(memory.Near(1,pin.At,1690)?.Image=="before","Speech selects earlier image on negative-origin display");
             Assert(memory.Near(2,pin.At,1690)==null && memory.Near(1,3000,3100)==null,"Stale and wrong-window references discarded");
             Assert(pin.Matches(1,new(-1001,500),bounds,1400) && !pin.Matches(1,new(-980,500),bounds,1400) && !pin.Matches(2,pin.Cursor,bounds,1400),"Pointer drift and window changes prevent stale clicks");
+            var exact=memory.PointFrame(pin,1690,false,false)!;
+            Assert(exact!=null && memory.Retains(exact,pin,1690) && !memory.Retains(exact,pin,6081),"Pointer frame expires with its speech reference");
+            Assert(memory.PointFrame(pin,1690,true,false)==null && memory.PointFrame(pin,1690,true,true)!=null,"Pointing respects provider window sharing");
+            Assert(memory.PointFrame(pin with {Area=new(-1920,12,1700,900)},1690,false,false)==null,"Changed window geometry rejects the old pointer");
             Assert(memory.Near(1,1510,7800)==null,"Old frames expire");
             memory.Push(new(1,5,"Window",bounds,9900,"new"));
             memory.Clear();
@@ -423,6 +427,18 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                             Array.Sort(times);
                             Log($"Capture to label ms n=32 p50={times[15]:F3} p95={times[30]:F3} p99={times[31]:F3}");
                             Assert(CaptureLabel.Text.StartsWith("All · "),"Private window fixture pixels and capture label verified");
+                            var current=moments.Near(window,Now,Now)!;
+                            var area=current.Area;
+                            var cursor=new System.Drawing.Point(area.Left+area.Width/2,area.Top+area.Height/2);
+                            var reference=new Desktop.Pointing(window,cursor,area,current.At);
+                            var turn=new SpeechTurn(this,viewTest.Token);
+                            var oldPoint=reference with {At=current.At-351};
+                            var retry=await AskAtPoint("What is this icon?",window,oldPoint,turn,viewTest.Token);
+                            Assert(retry.Contains("point again"),"A current window cannot substitute for missed speech-time pixels");
+                            Assert(moments.PointFrame(reference,Now,false,false)==current,"Exact fixture pointer resolves before marking");
+                            var reading=AskAtPoint("What is this icon?",window,reference,turn,viewTest.Token);
+                            InvalidateView(0);
+                            Assert((await reading).Contains("point again"),"Clearing the view during marking prevents inference");
                         }finally{
                             if(!fixture.HasExited && (!fixture.CloseMainWindow() || !fixture.WaitForExit(2000)))fixture.Kill();
                         }

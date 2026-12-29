@@ -147,25 +147,36 @@ public partial class Popup
         {
             if(!Live && request!=1 && Navigate.IsChecked!=true)await Review(q,"Use a local snapshot of “"+Desktop.Name(target)+"”?","Read window",token);
             if(intent.Kind=="see")Thread(q,"Reading the window…");
-            var anchor=Live && point!=null && point.Window==target && VisualMemory.AskAboutPoint(q) && brain.Online==null ? point : null;
-            var snapshot=Live?moments.Near(target,anchor?.At??Now,Now):null;
-            if(anchor!=null && snapshot==null && Desktop.Viewable(target)){
-                try{snapshot=await Task.Run(()=>Desktop.CaptureMoment(target),token).WaitAsync(TimeSpan.FromSeconds(2),token);}
-                catch(Exception)when(!token.IsCancellationRequested){}
-            }
-            if(snapshot!=null && (anchor==null || snapshot.Area==anchor.Area) && Desktop.Current(snapshot)){
-                picture=snapshot.Image;
-                if(anchor!=null && anchor.Area.Contains(anchor.Cursor)){
-                    picture=await Task.Run(()=>Desktop.MarkReference(snapshot,anchor),token);
-                    q=q+"\n"+Desktop.PointerHint(anchor)+await Task.Run(()=>Symbols.Describe(anchor.Cursor,target),token).WaitAsync(TimeSpan.FromSeconds(2),token);
-                }
-            }
+            if(Live && point!=null && VisualMemory.AskAboutPoint(q) && !Desktop.DisplayQuestion(q) && !Desktop.AllViews(q))
+                return await AskAtPoint(q,target,point,spoken,token,true);
+            var snapshot=Live?moments.Near(target,Now,Now):null;
+            if(snapshot!=null && Desktop.Current(snapshot))picture=snapshot.Image;
             if(picture==null){
                 try{picture=await Task.Run(()=>Operator.Capture(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
                 catch(Exception)when(intent.Kind=="chat" && !token.IsCancellationRequested){}
             }
         }
         return await brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
+    }
+    async Task<string> AskAtPoint(string q,IntPtr target,Desktop.Pointing? point,SpeechTurn spoken,CancellationToken token,bool describe=false){
+        const string missed="I missed the view at your pointer. Please point again and ask.";
+        var provider=brain.Online;
+        if(provider!=null && !brain.OnlineVision)return "Window sharing is off for this provider.";
+        if(!Live || standby || point==null || point.Window!=target)return missed;
+        var frame=moments.PointFrame(point,Now,provider!=null,brain.OnlineVision);
+        if(frame==null || !Desktop.Current(frame))return missed;
+        var marked=await Task.Run(()=>Desktop.MarkReference(frame,point),token)
+            .ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding);
+        token.ThrowIfCancellationRequested();
+        string details="";
+        if(describe && provider==null && Now-frame.At<=350 && moments.Retains(frame,point,Now) && Desktop.Current(frame))
+            details=await Task.Run(()=>Symbols.Describe(point.Cursor,target),token).WaitAsync(TimeSpan.FromSeconds(2),token);
+        token.ThrowIfCancellationRequested();
+        if(!Live || standby || !ReferenceEquals(provider,brain.Online) || provider!=null && !brain.OnlineVision ||
+            !moments.Retains(frame,point,Now) || !Desktop.Current(frame))return missed;
+        Thread(q,provider==null?"Reading the marked window locally…":"Sharing the marked window with "+provider.Model+"…");
+        return await brain.Ask(q+"\n"+Desktop.PointerHint(point)+details,marked,
+            s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
     }
     // Begin speaking a stable first sentence while the rest of the reply
     // is still streaming. Keep one playback device and one audio buffer.
