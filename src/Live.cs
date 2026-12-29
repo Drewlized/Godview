@@ -26,6 +26,7 @@ public partial class Popup
     }
     readonly Lazy<Task<Streaming>> recognizer=new(()=>Task.Run(()=>new Streaming{Completion=Completion}));
     readonly SemaphoreSlim streamLock=new(1);
+    long captureAttempt;
     readonly SemaphoreSlim decodeLock=new(1);
     CancellationTokenSource? live;
     bool Live=>live!=null;
@@ -295,13 +296,21 @@ public partial class Popup
             {
                 for(int attempt=0;!token.IsCancellationRequested;attempt++){
                 try{
-                await Task.Run(()=>engine.Listen(voice,(words,final,samples)=>{
-                    var stamp=StampDelivery();if(!token.IsCancellationRequested)_=Dispatcher.InvokeAsync(()=>DeliverWords(stamp,words,final,samples,token));
-                },v=>{
-                    if(!token.IsCancellationRequested && mode!=3)Orb.Input=SmallOrb.Input=v;
-                },token,samples=>{
-                    var stamp=StampDelivery();if(!token.IsCancellationRequested)_=Dispatcher.InvokeAsync(()=>{if(AcceptDelivery(stamp,token))EarlyDecode(samples,token);});
-                }),token);
+                long attemptId=Interlocked.Increment(ref captureAttempt);
+                bool CurrentAttempt()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
+                await Task.Run(async ()=>{
+                    try{
+                        await engine.Listen(voice,(words,final,samples)=>{
+                            var stamp=StampDelivery();
+                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
+                        },v=>{
+                            if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
+                        },token,samples=>{
+                            var stamp=StampDelivery();
+                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,token))EarlyDecode(samples,token);});
+                        }).ConfigureAwait(false);
+                    }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
+                },token);
                 break;
                 }catch(Exception ex)when(!token.IsCancellationRequested && attempt<2 && ex is IOException or NAudio.MmException){
                     DropDraft();heard="";earlyDone="";phrase++;

@@ -147,6 +147,23 @@ public sealed class Voice : IDisposable
         }
         _=old.CancelAsync();
     }
+    // Bind streaming capture to the same immutable route generation as short capture.
+    internal (CancellationToken Token, Func<bool> Current, Func<int> Resolve) CaptureRoute()
+    {
+        CancellationTokenSource binding;
+        Func<bool,int,int>? lookup;
+        int input;
+        lock(selectionLock) { binding=route; lookup=resolver; input=inputDevice; }
+        bool Current() { lock(selectionLock) return binding==route && !shutdown.IsCancellationRequested; }
+        int Resolve()
+        {
+            if(!Current())throw new IOException("Microphone selection changed.");
+            int index=lookup?.Invoke(true,input)??input;
+            if(!Current())throw new IOException("Microphone selection changed.");
+            return index;
+        }
+        return (binding.Token,Current,Resolve);
+    }
     public float Gain { get; set; } = 1f;
     public double Speed { get; set; } = 1.0;
     public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : Voices[0]; }

@@ -129,55 +129,142 @@ internal sealed class Streaming : IDisposable
     }
     public async Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)
     {
-        int index=voice.ResolveDevice?.Invoke(true,voice.InputDevice)??voice.InputDevice;
+        var route=voice.CaptureRoute();
+        using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(token,route.Token);
+        var ct=lifetime.Token;
+        int index=route.Resolve();
         bool opened=false;
-        try{await CaptureStream(true).ConfigureAwait(false);}
-        catch(NAudio.MmException) when(!opened && !token.IsCancellationRequested){
-            await CaptureStream(false).ConfigureAwait(false);
-        }
-        async Task CaptureStream(bool stereo){
-        var converter=stereo?new Input48():null;
-        string deviceName="Windows default";
-        if(index>=0){try{deviceName=WaveInEvent.GetCapabilities(index).ProductName;}catch(NAudio.MmException){deviceName="Selected microphone";}}
-        var health=new MicHealth(deviceName,stereo?48000:16000,Dropped);
-        using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=32,NumberOfBuffers=5};
-        var queue=Channel.CreateBounded<(float[] pcm,long at)>(new BoundedChannelOptions(64){SingleReader=true,FullMode=BoundedChannelFullMode.DropOldest},_=>Interlocked.Increment(ref Dropped));
-        var clean=new MicrophoneFilter(voice.OutputReference);
-        long lastPacket=Environment.TickCount64;
-        using var watchdog=new Timer(_=>{
-            if(Environment.TickCount64-Interlocked.Read(ref lastPacket)>2600)
-                queue.Writer.TryComplete(new IOException("Microphone stopped sending audio."));
-        },null,3000,800);
-        mic.DataAvailable+=(_,e)=>{
-            Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
-            if(token.IsCancellationRequested)return;
-            int count=e.BytesRecorded/2;
-            float[] block=converter?.Convert(e.Buffer.AsSpan(0,e.BytesRecorded),voice.Gain)??new float[count];
-            float gain=voice.Gain/32768f;
-            if(converter==null)for(int i=0;i<count;i++)
-            {
-                block[i]=Math.Clamp(BitConverter.ToInt16(e.Buffer,i*2)*gain,-1,1);
-            }
-            health.Observe(block,Environment.TickCount64);
-            Observe?.Invoke(block);
-            queue.Writer.TryWrite((block,voice.OutputReference.Position));
-        };
-        mic.RecordingStopped+=(_,e)=>queue.Writer.TryComplete(e.Exception);
-        token.ThrowIfCancellationRequested();
-        using var feed=new Feed(this,callback,pause);
-        mic.StartRecording();opened=true;Health=health;CaptureRate=mic.WaveFormat.SampleRate;
         try
         {
-            await foreach(var chunk in queue.Reader.ReadAllAsync(token).ConfigureAwait(false))
+            try { await CaptureStream(true).ConfigureAwait(false); }
+            catch(NAudio.MmException ex) when(!opened && (int)ex.Result==32 && !ct.IsCancellationRequested)
             {
-                token.ThrowIfCancellationRequested();
-                var rms=clean.Process(chunk.pcm,chunk.at);
-                meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
-                feed.Push(chunk.pcm);
+                // Only an unsupported format may select the alternative format.
+                await CaptureStream(false).ConfigureAwait(false);
             }
-            if(!token.IsCancellationRequested)throw new IOException("Microphone disconnected. Check Audio devices.");
         }
-        finally {Health=null;mic.StopRecording();voice.OutputReference.Clear();}
+        catch(OperationCanceledException) when(!token.IsCancellationRequested && !route.Current())
+        {
+            throw new IOException("Microphone selection changed.");
+        }
+
+        async Task CaptureStream(bool stereo)
+        {
+            var converter=stereo?new Input48():null;
+            string deviceName="Windows default";
+            if(index>=0){try{deviceName=WaveInEvent.GetCapabilities(index).ProductName;}catch(NAudio.MmException){deviceName="Selected microphone";}}
+            var health=new MicHealth(deviceName,stereo?48000:16000,Dropped);
+            using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=32,NumberOfBuffers=5};
+            // A missing packet invalidates this utterance; never concatenate audio across a gap.
+            var queue=Channel.CreateBounded<(float[] pcm,long at)>(new BoundedChannelOptions(64){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
+            var clean=new MicrophoneFilter(voice.OutputReference);
+            var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var callbacks=new object();
+            bool retired=false,started=false;
+            Exception? failure=null;
+            long lastPacket=0;
+            void Fail(Exception error)
+            {
+                if(Interlocked.CompareExchange(ref failure,error,null)==null)queue.Writer.TryComplete(error);
+            }
+            void RequireCurrent()
+            {
+                ct.ThrowIfCancellationRequested();
+                if(!route.Current())throw new IOException("Microphone selection changed.");
+                if(Volatile.Read(ref failure) is Exception error)throw new IOException("Continuous microphone capture failed: "+error.Message,error);
+            }
+            void CheckDevice()
+            {
+                RequireCurrent();
+                if(route.Resolve()!=index)throw new IOException("Selected microphone moved or disconnected.");
+                RequireCurrent();
+            }
+            mic.DataAvailable+=(_,e)=>{
+                lock(callbacks)
+                {
+                    if(retired || ct.IsCancellationRequested || !route.Current() || Volatile.Read(ref failure)!=null)return;
+                    try
+                    {
+                        int count=e.BytesRecorded;
+                        if(count<0 || count>e.Buffer.Length || count%(stereo?4:2)!=0)
+                            throw new IOException("Invalid microphone packet.");
+                        if(count==0)return;
+                        Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
+                        float gain=Math.Clamp(voice.Gain,.25f,4f);
+                        float[] block=converter?.Convert(e.Buffer.AsSpan(0,count),gain)??new float[count/2];
+                        if(converter==null)
+                        {
+                            float scale=gain/32768f;
+                            for(int i=0;i<block.Length;i++)block[i]=Math.Clamp(BitConverter.ToInt16(e.Buffer,i*2)*scale,-1,1);
+                        }
+                        if(block.Length==0)return;
+                        health.Observe(block,Environment.TickCount64);
+                        Observe?.Invoke(block);
+                        if(!queue.Writer.TryWrite((block,voice.OutputReference.Position)))
+                        {
+                            Interlocked.Increment(ref Dropped);
+                            Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
+                        }
+                    }
+                    catch(Exception error){Fail(error);}
+                }
+            };
+            mic.RecordingStopped+=(_,e)=>{
+                lock(callbacks)
+                {
+                    if(!retired && !ct.IsCancellationRequested)
+                        Fail(e.Exception??new IOException("Microphone disconnected. Check Audio devices."));
+                    stopped.TrySetResult(e.Exception);
+                }
+            };
+            using var feed=new Feed(this,(words,final,samples)=>{
+                RequireCurrent();
+                if(final)CheckDevice();
+                callback(words,final,samples);
+            },samples=>{
+                RequireCurrent();
+                pause?.Invoke(samples);
+            });
+            long startTime=Environment.TickCount64, nextCheck=startTime;
+            using var watchdog=new Timer(_=>{
+                if(ct.IsCancellationRequested)return;
+                long last=Interlocked.Read(ref lastPacket);
+                if(Environment.TickCount64-(last==0?startTime:last)>=3000)
+                    Fail(new IOException(last==0?"No microphone packets received.":"Microphone stopped sending audio."));
+            },null,3000,250);
+            try
+            {
+                CheckDevice();
+                mic.StartRecording();started=opened=true;
+                CheckDevice();
+                Health=health;CaptureRate=mic.WaveFormat.SampleRate;
+                await foreach(var chunk in queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+                {
+                    RequireCurrent();
+                    long now=Environment.TickCount64;
+                    if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
+                    var rms=clean.Process(chunk.pcm,chunk.at);
+                    meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
+                    RequireCurrent();
+                    feed.Push(chunk.pcm);
+                }
+                RequireCurrent();
+                throw new IOException("Microphone disconnected. Check Audio devices.");
+            }
+            finally
+            {
+                lock(callbacks)retired=true;
+                Health=null;
+                try
+                {
+                    if(started)
+                    {
+                        mic.StopRecording();
+                        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+                    }
+                }
+                finally{voice.OutputReference.Clear();}
+            }
         }
     }
     public void Dispose()=>decoder.Dispose();

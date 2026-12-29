@@ -112,6 +112,21 @@ class Voice
                 $"opens [{string.Join(",",v.opens)}], expected [{string.Join(",",expected)}], rejected={rejected}");
         }
         Apply(v,new Config("B"));
+        var streamRoute=v.CaptureRoute();
+        Check(streamRoute.Current() && streamRoute.Resolve()==1,"continuous capture resolves selected endpoint");
+        Apply(v,new Config("A"));
+        Check(!streamRoute.Current(),"continuous capture generation invalidated on device change");
+        try{streamRoute.Resolve();Check(false,"retired continuous capture resolved");}
+        catch(IOException){Check(true,"retired continuous capture cannot resolve a new device");}
+        Apply(v,new Config("B"));
+        Check(!streamRoute.Current() && v.CaptureRoute().Resolve()==1,"A-B-A does not revive continuous capture generation");
+        var unplug=v.CaptureRoute();
+        ids=["A"];
+        try{unplug.Resolve();Check(false,"continuous capture silently fell back");}
+        catch(IOException){Check(true,"continuous capture refuses missing endpoint");}
+        ids=["B","A"];
+        Check(unplug.Resolve()==0,"continuous capture resolves endpoint after index reorder");
+        ids=["A","B"];
         await Listen(1);
         v.fail=true;
         await Listen(1);
