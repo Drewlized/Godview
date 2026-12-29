@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -58,26 +57,20 @@ internal static class BrowserTargeting
         server.Start();
         var serving = Serve(server);
         int failures = 0;
+        var user = args[1];
+        var password = Console.ReadLine() ?? throw new Exception("Missing temporary test account input");
         Console.WriteLine("Displays: "+Screen.AllScreens.Length);
         foreach (var screen in Screen.AllScreens)
         foreach (string mode in new[]{"visible","adjacent","covered","duplicate","disabled"})
         {
             var area = screen.WorkingArea;
-            var profile = Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
-            var start = new ProcessStartInfo("runas.exe") { UseShellExecute=false };
-            start.ArgumentList.Add("/trustlevel:0x20000");
-            var command = new StringBuilder().Append('"').Append(args[0]).Append('"');
+            var profile = Path.Combine(@"C:\Users", user, "AppData", "Local",Guid.NewGuid().ToString("N"));
+            var start = new ProcessStartInfo(args[0]) { UseShellExecute=false, UserName=user, Domain=Environment.MachineName, PasswordInClearText=password, LoadUserProfile=true, WorkingDirectory=Path.GetDirectoryName(args[0])! };
             foreach (var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
                 "--disable-background-networking","--force-renderer-accessibility","--disable-features=Translate",
                 $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode})
-                command.Append(' ').Append('"').Append(arg).Append('"');
-            start.ArgumentList.Add(command.ToString());
-            using var launcher = Process.Start(start)!;
-            if (!launcher.WaitForExit(10000) || launcher.ExitCode!=0) throw new Exception("Standard user Chrome launch failed");
-            Process? FindFixture() => Process.GetProcessesByName("chrome").FirstOrDefault(p=>p.MainWindowTitle.Contains("Fixture /"+mode));
-            Process? found = null;
-            if (!SpinWait.SpinUntil(()=>(found=FindFixture())!=null,20000)) throw new Exception("Chrome fixture unavailable: "+mode);
-            using var chrome = found!;
+                start.ArgumentList.Add(arg);
+            using var chrome = Process.Start(start)!;
             try
             {
                 bool Title(string title) { chrome.Refresh(); return chrome.MainWindowTitle.Contains(title); }
