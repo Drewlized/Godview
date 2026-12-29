@@ -301,6 +301,9 @@ public static partial class Desktop
                 token.WaitHandle.WaitOne(30);
             }
             throw Error("I couldn't verify that the item became visible. I didn't retry.");
+        }catch(ElementNotAvailableException){
+            RequireScrollLease(token);
+            throw Error("The item is no longer available. I stopped scrolling.");
         }finally{EndScroll();}
     }
 

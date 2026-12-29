@@ -17,11 +17,11 @@ namespace DrewOrbit;
 // pixel offsets independently of UIA. No real profiles, external sites or input hooks.
 internal static class ScrollIntegration
 {
-    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax,int X,int AX,int ItemVisible,int ItemActivations);
+    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax,int X,int AX,int ItemVisible,int ItemActivations,int CX,int AXMax);
     sealed record StopOnMove(int StartingY,CancellationTokenSource Source,bool Horizontal=false);
     static StopOnMove? stopOnMove;
     static long cancellationAt;
-    static volatile bool requestChildEdge;
+    static volatile bool requestChildEdge,requestRightEdge;
     static long scrollEndReceivedAt;
     static volatile Sample? latest;
     static volatile bool navigate;
@@ -75,7 +75,9 @@ async function report(){
    x:Math.round(scrollX),ax:Math.round(document.getElementById('a')?.scrollLeft??0),
    itemvisible:(()=>{const el=document.getElementById('reveal-target');if(!el)return 0;const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
    return x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&el.contains(document.elementFromPoint(x,y))?1:0})(),
-   itemactivations:document.getElementById('reveal-target')?.dataset.activations??0});
+   itemactivations:document.getElementById('reveal-target')?.dataset.activations??0,
+   cx:Math.round(document.getElementById('c')?.scrollLeft??0),
+   axmax:document.getElementById('a')?document.getElementById('a').scrollWidth-document.getElementById('a').clientWidth:0});
   let command=await (await fetch('/state?'+q,{cache:'no-store'})).text();
   if(command==='navigate'){
    let next=new URL(location.href);next.searchParams.set('page','B');location.assign(next.href);
@@ -85,6 +87,9 @@ async function report(){
   }else if(command==='child-edge'){
    const child=document.getElementById('c');
    if(child)child.scrollTo({top:child.scrollHeight,behavior:'instant'});
+  }else if(command==='right-edge'){
+   const pane=document.getElementById('a');
+   if(pane)pane.scrollTo({left:pane.scrollWidth,behavior:'instant'});
   }
  }finally{sending=false;}
 }
@@ -98,7 +103,7 @@ setInterval(report,40);report();
             string reply;
             if(path=="/state"){
                 var q=c.Request.QueryString;
-                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!),int.Parse(q["x"]!),int.Parse(q["ax"]!),int.Parse(q["itemvisible"]!),int.Parse(q["itemactivations"]!));
+                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!),int.Parse(q["x"]!),int.Parse(q["ax"]!),int.Parse(q["itemvisible"]!),int.Parse(q["itemactivations"]!),int.Parse(q["cx"]!),int.Parse(q["axmax"]!));
                 if(latest is {} previous && previous.Page==next.Page && previous.Layout==next.Layout && next.Ends>previous.Ends)
                     Interlocked.Exchange(ref scrollEndReceivedAt,Stopwatch.GetTimestamp());
                 latest=next;
@@ -110,7 +115,8 @@ setInterval(report,40);report();
                     stop.Source.Cancel();
                 }
                 reply=navigate && next.Page=="A"?"navigate":next.Layout!=desiredLayout?"layout:"+desiredLayout:
-                    requestChildEdge && next.Layout=="nested" && next.C<next.CMax?"child-edge":"ok";
+                    requestChildEdge && next.Layout=="nested" && next.C<next.CMax?"child-edge":
+                    requestRightEdge && next.Layout=="mixed" && next.AX<next.AXMax?"right-edge":"ok";
                 c.Response.ContentType="text/plain";
             }else{
                 reply=fixture+telemetry;
@@ -447,6 +453,61 @@ setInterval(report,40);report();
                 Thread.Sleep(450);
                 Require(rejected&&latest?.AX==hStopped.AX&&latest.A==hStopped.A,"Cancelled horizontal request retained repeat");
                 Console.WriteLine($"PASS horizontal post-dispatch cancellation x={h1.AX}->{hStopped.AX} y={hStopped.A} observation_to_return_ms={horizontalCancelMs:F1}");
+                requestRightEdge=true;
+                var xEdge=Await(t=>t.Layout=="mixed"&&t.AXMax>0&&t.AX==t.AXMax,"Horizontal edge setup unavailable");
+                requestRightEdge=false;
+                Thread.Sleep(450);
+                rejected=false;
+                try{Run("scroll right");}catch(InvalidOperationException e){rejected=e.Message.Contains("right edge");}
+                Thread.Sleep(450);
+                Require(rejected&&latest?.AX==xEdge.AX&&latest.A==hStopped.A&&latest.X==0&&latest.Y==0,"Right boundary caused movement");
+                Require(Run("scroll left a little")=="Scrolled left.","Right boundary reversal");
+                var xReversed=Await(t=>t.AX<xEdge.AX,"Right edge reversal unavailable");
+                Require(xReversed.A==xEdge.A&&xReversed.X==0&&xReversed.Y==0,"Boundary reversal moved wrong axis");
+                Console.WriteLine($"PASS horizontal right boundary and reversal x={xEdge.AX}->{xReversed.AX}");
+
+                desiredLayout="nested-x";
+                Await(t=>t.Layout=="nested-x"&&t.CX==0&&t.AX==0&&t.A==0&&t.C==0,"Nested horizontal fixture unavailable");
+                Thread.Sleep(450);
+                Require(Run("scroll right a little")=="Scrolled right.","Nested horizontal command failed");
+                var nestedX=Await(t=>t.CX>0,"Nested horizontal child did not move");
+                Require(nestedX.AX==0&&nestedX.A==0&&nestedX.C==0&&nestedX.X==0&&nestedX.Y==0,"Nested horizontal moved ancestor/other axis");
+                Require(Run("scroll left a little")=="Scrolled left.","Nested horizontal reversal failed");
+                var nestedBack=Await(t=>t.CX==0,"Nested horizontal reversal did not reach left edge");
+                Require(nestedBack.AX==0&&nestedBack.A==0&&nestedBack.C==0,"Nested reversal moved ancestor");
+                rejected=false;
+                try{Run("scroll left");}catch(InvalidOperationException e){rejected=e.Message.Contains("left edge");}
+                Thread.Sleep(450);
+                Require(rejected&&latest is {CX:0,AX:0,A:0,C:0,X:0,Y:0},"Nested horizontal left boundary leaked movement");
+                Console.WriteLine($"PASS nested horizontal child={nestedX.CX}->0 ancestor=0; exact left boundary refused");
+
+                // RTL provider orientation may be logical or physical. Do not
+                // label a refusal a capability pass or accept wrong-axis movement.
+                desiredLayout="rtl";
+                Await(t=>t.Layout=="rtl"&&t.AX==0&&t.A==0,"RTL fixture unavailable");
+                Thread.Sleep(450);
+                var rtlRoot=System.Windows.Automation.AutomationElement.FromHandle(h);
+                var rtlPane=rtlRoot.FindFirst(System.Windows.Automation.TreeScope.Descendants,
+                    new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty,"Primary pane"));
+                if(rtlPane!=null && rtlPane.TryGetCurrentPattern(System.Windows.Automation.ScrollPattern.Pattern,out var rtlRaw))
+                    Console.WriteLine($"RTL_PROVIDER start_percent={((System.Windows.Automation.ScrollPattern)rtlRaw).Current.HorizontalScrollPercent}");
+                bool rtlMoved=false;string? rtlRefusal=null;
+                try{rtlMoved=Run("scroll left a little")=="Scrolled left.";}
+                catch(InvalidOperationException e){rtlRefusal=e.Message;}
+                Thread.Sleep(900);
+                var rtlLeft=latest!;
+                Require(rtlLeft.A==0&&rtlLeft.X==0&&rtlLeft.Y==0&&rtlLeft.AX<=0,"RTL wrong axis/direction");
+                Console.WriteLine($"RTL actual_left={rtlLeft.AX} verified={rtlMoved} refusal={rtlRefusal}");
+                if(rtlMoved){
+                    Require(rtlLeft.AX<0,"RTL false success");
+                    Require(Run("scroll right a little")=="Scrolled right.","RTL reversal failed");
+                    var rtlRight=Await(t=>t.AX>rtlLeft.AX,"RTL reversal did not move");
+                    Require(rtlRight.AX==0&&rtlRight.A==0&&rtlRight.X==0&&rtlRight.Y==0,"RTL reversal wrong direction/axis");
+                    Console.WriteLine("PASS RTL physical direction and reversal");
+                }else{
+                    Require(rtlRefusal!=null&&rtlLeft.AX==0,"RTL unverified movement; investigate provider mapping");
+                    Console.WriteLine("RTL capability not verified: safe refusal with zero movement");
+                }
 
                 desiredLayout="page";
                 Await(t=>t.Layout=="page"&&t.X==0&&t.Y==0,"Vertical-only fixture unavailable");
@@ -470,15 +531,18 @@ setInterval(report,40);report();
             Thread.Sleep(450);
             var reveal=typeof(Desktop).GetMethod("RevealScrollItem",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
             if(reveal!=null){
-                var itemRoot=System.Windows.Automation.AutomationElement.FromHandle(h);
                 var condition=new System.Windows.Automation.AndCondition(
                     new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty,"P0-11 reveal target"),
                     new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty,System.Windows.Automation.ControlType.Button));
-                var matches=itemRoot.FindAll(System.Windows.Automation.TreeScope.Descendants,condition);
-                Require(matches.Count==1,"Synthetic item was not uniquely grounded");
-                var item=matches[0];
-                string Reveal(CancellationToken token){
-                    try{return (string)reveal.Invoke(null,new object?[]{h,item,token,null})!;}
+                System.Windows.Automation.AutomationElement GroundItem(){
+                    var itemRoot=System.Windows.Automation.AutomationElement.FromHandle(h);
+                    var matches=itemRoot.FindAll(System.Windows.Automation.TreeScope.Descendants,condition);
+                    Require(matches.Count==1,"Synthetic item was not uniquely grounded");
+                    return matches[0];
+                }
+                var item=GroundItem();
+                string Reveal(CancellationToken token,Action? beforeItem=null){
+                    try{return (string)reveal.Invoke(null,new object?[]{h,item,token,beforeItem})!;}
                     catch(System.Reflection.TargetInvocationException e) when(e.InnerException!=null){
                         System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();throw;
                     }
@@ -498,6 +562,35 @@ setInterval(report,40);report();
                     Thread.Sleep(450);
                     Require(latest?.Y==seen.Y&&latest.ItemActivations==0,"Already-visible reveal moved or activated item");
                     Console.WriteLine($"PASS grounded item reveal moved page={seen.Y}, no activation, repeat unchanged");
+
+                    // Recreate an offscreen item and change document in its
+                    // final callback, before ScrollIntoView can be dispatched.
+                    desiredLayout="page";
+                    Await(t=>t.Layout=="page"&&t.Y==0,"Item race reset failed");
+                    desiredLayout="item";
+                    Await(t=>t.Layout=="item"&&t.Y==0&&t.ItemVisible==0,"Fresh item unavailable");
+                    Thread.Sleep(450);
+                    item=GroundItem();
+                    int itemGuards=0;bool itemRejected=false;
+                    try{Reveal(CancellationToken.None,()=>{
+                        if(++itemGuards!=2)return;
+                        desiredLayout="page";
+                        Await(t=>t.Layout=="page"&&t.Y==0,"Item race navigation failed");
+                        Thread.Sleep(450);
+                    });}catch(InvalidOperationException e){
+                        Console.WriteLine("Item navigation refusal: "+e.Message);
+                        itemRejected=e.Message.Contains("item or page changed")||e.Message.Contains("no longer available");
+                    }catch(System.Windows.Automation.ElementNotAvailableException){itemRejected=true;}
+                    Thread.Sleep(500);
+                    Require(itemGuards==2&&itemRejected&&latest is {Layout:"page",Y:0,X:0,A:0,ItemActivations:0},"Changed item page was not safely refused");
+                    itemRejected=false;
+                    try{Reveal(CancellationToken.None);}catch(InvalidOperationException e){
+                        Console.WriteLine("Stale item refusal: "+e.Message);
+                        itemRejected=e.Message.Contains("item or page changed")||e.Message.Contains("no longer available");
+                    }catch(System.Windows.Automation.ElementNotAvailableException){itemRejected=true;}
+                    Thread.Sleep(500);
+                    Require(itemRejected&&latest is {Layout:"page",Y:0,X:0,A:0,ItemActivations:0},"Stale item caused movement");
+                    Console.WriteLine("PASS item navigation race and stale item reference refused; destination unchanged");
                 }else{
                     bool unsupported=false;
                     try{Reveal(CancellationToken.None);}catch(InvalidOperationException e){unsupported=e.Message.Contains("doesn't expose scroll-into-view");}
