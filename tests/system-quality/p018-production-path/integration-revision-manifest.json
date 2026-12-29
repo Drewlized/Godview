@@ -195,9 +195,9 @@
   },
   "latest_executable_validation_candidate_sha": "f358ed62fc7d3a04224397a03680d544f9fd0ac9",
   "current_validation": {
-    "latest_run_number": 295,
-    "latest_run_id": 52551765701,
-    "latest_exact_sha": "b31604df5a17946def6d63ddb988b0f43bb1971f",
+    "latest_run_number": 302,
+    "latest_run_id": 52553318552,
+    "latest_exact_sha": "cad98aa868f9929f978123ed1b0ee60a11f937b0",
     "status": "SUCCESS_COMPONENT_ONLY",
     "component": {
       "executed": 142,
@@ -205,15 +205,14 @@
       "failed": 0,
       "errors": 0
     },
-    "windows": "SKIPPED on push; explicit workflow dispatch required",
+    "windows": "SKIPPED on push; Windows workflow dispatch required",
     "chromium": "SKIPPED on push",
-    "cross_worker": "SKIPPED; explicit run_cross_worker=true dispatch not executed",
+    "cross_worker": "SKIPPED",
     "production_path": "SKIPPED; production_path_verified remains zero",
     "qualifications": [
-      "Run #294 on a449a9f executed 142/142 self-tests successfully but failed the subsequent scenario-manifest assertion because the workflow still expected 141.",
-      "W04 corrected the workflow assertion to 142 in commit b31604df5a17946def6d63ddb988b0f43bb1971f.",
-      "Run #295 on exact HEAD b31604df5a17946def6d63ddb988b0f43bb1971f passed all 142 self-tests, fixture smoke, 12-stage synthetic performance smoke and scenario-manifest validation.",
-      "Windows, Chromium, cross-worker and production-path jobs were skipped on push; the new published-WPF UIA acceptance harness has not yet executed."
+      "Run #302 passed on exact SHA cad98aa868f9929f978123ed1b0ee60a11f937b0: 142/142 component tests, fixture smoke, synthetic performance smoke and scenario/coverage validation.",
+      "Run #302 did not execute Windows compilation, the 21-case preference persistence harness, published-WPF UIA, physical microphone, speech synthesis, Chromium or cross-worker acceptance.",
+      "The current source revision adds malformed-settings preservation and explicit recovery. A Windows workflow dispatch is required to compile and execute the C# acceptance changes."
     ]
   },
   "native_clock_adapter": {
@@ -242,9 +241,10 @@
       "updater": "JUAMORROA assigned; exact branch/claim pending coordinator approval"
     },
     "settings_ui_harness": {
-      "status": "ADDED_NOT_EXECUTED",
-      "exact_revision": "a449a9f44288b5ac25d94418cbeed63a753b1d75",
-      "coverage": "Published WPF assembly UIA harness for settings, voice filtering/selection persistence, locked-save retry, close guard and microphone/speaker selectors. Does not start capture or synthesis; requires Windows workflow dispatch."
+      "status": "EXTENDED_NOT_EXECUTED",
+      "exact_revision": "cad98aa868f9929f978123ed1b0ee60a11f937b0",
+      "coverage": "Published WPF assembly UIA harness seeds malformed preferences, verifies user-visible warning, closes unchanged without overwriting the original, then selects a voice and verifies exact-byte corrupt backup plus recovered preferences. Also covers voice filtering/selection persistence, locked-save retry, close guard and microphone/speaker selector visibility. Does not start actual capture or synthesis.",
+      "required_validation": "Windows workflow dispatch"
     }
   },
   "native_etw_adapter": {
@@ -648,21 +648,19 @@
   },
   "production_path_verified": 0,
   "preferences_persistence_acceptance": {
-    "source": "tests/system-quality/p018-production-path/preferences_persistence_acceptance.cs",
-    "runner": "tests/system-quality/p018-production-path/preferences_persistence_acceptance.ps1",
-    "checks": 13,
-    "coverage": [
-      "legacy settings deserialize",
-      "default voice resolution",
-      "stable voice identity",
-      "missing voice fallback preserves saved ID",
-      "interrupted stale temp is not committed",
-      "atomic replacement",
-      "locked destination failure preserves original",
-      "temporary cleanup",
-      "retry after unlock"
-    ],
-    "status": "PASS 13/13 in run #277; rerun in #278."
+    "status": "EXTENDED_NOT_EXECUTED",
+    "exact_revision": "cad98aa868f9929f978123ed1b0ee60a11f937b0",
+    "total_checks": 21,
+    "new_checks": 6,
+    "coverage": "Recovery authorization truth table; unique adjacent backup; exact-byte backup preservation; existing atomic replacement, stale-temp, locked destination, retry, 32 concurrent writers and latency sample set.",
+    "prior_execution": {
+      "run": 277,
+      "run_id": 52546156135,
+      "exact_sha": "47fe2084665164a882ae9b91c41825898985405f",
+      "passed": 13,
+      "failed": 0,
+      "qualification": "Prior 13-case isolated persistence harness only; it predates the six new malformed-recovery assertions."
+    }
   },
   "paint_catalog_differential": {
     "run": 277,
