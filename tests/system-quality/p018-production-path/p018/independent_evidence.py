@@ -12,7 +12,7 @@ _SOURCE_KINDS = {
     "desktop_input": {"pointerdown", "key", "key_down", "key_up", "native_input", "uia_invoke", "window_activate", "mouse_move", "mouse_up", "wheel"},
     "process_focus": {"focus", "foreground_change", "process_start", "process_exit", "window_snapshot", "process_snapshot"},
     "browser_dom": {"click", "submit", "navigate", "navigation", "dom_mutation", "load", "unload", "download"},
-    "orchestration_journal": {"logical_action"},
+    "orchestration_journal": {"logical_action", "terminal_reconciliation"},
 }
 _PHYSICAL_INPUT_KINDS = _SOURCE_KINDS["desktop_input"]
 
@@ -475,8 +475,10 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     elif mode == "authorized_noop":
         if expected != "authorized_noop":
             failures.append("AUTHORIZED_NOOP_CONTRACT_MISMATCH")
-        if physical_inputs or dispatches or native_entries or native_returns or cancellations or terminal_events or effect_observations:
+        if physical_inputs or dispatches or native_entries or native_returns or cancellations or effect_observations:
             failures.append("EFFECT_DURING_AUTHORIZED_NOOP")
+        if len(terminal_events) > 1:
+            failures.append("AUTHORIZED_NOOP_DUPLICATE_TERMINAL_RECONCILIATION")
         if len(logical_actions) != 1:
             failures.append("AUTHORIZED_NOOP_REQUIRES_ONE_LOGICAL_ACTION")
         else:
@@ -499,6 +501,20 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                 failures.append("AUTHORIZED_NOOP_MISSING_JOURNAL_PROVENANCE")
             if "possible_effect_journal_sequence" in logical or "possible_effect_journal_hash" in logical:
                 failures.append("AUTHORIZED_NOOP_CANNOT_CLAIM_POSSIBLE_EFFECT_RECEIPT")
+            for terminal in terminal_events:
+                terminal_sequence = terminal.get("journal_sequence")
+                terminal_hash = terminal.get("journal_record_hash")
+                if (terminal.get("source") != "orchestration_journal"
+                        or terminal.get("kind") != "terminal_reconciliation"
+                        or terminal.get("action_id") != logical.get("action_id")
+                        or terminal.get("attempt_identity") != logical.get("attempt_identity")
+                        or terminal.get("authorization_stamp_id") != logical.get("authorization_stamp_id")
+                        or not isinstance(terminal_sequence, int) or isinstance(terminal_sequence, bool) or terminal_sequence < 1
+                        or not isinstance(terminal_hash, str) or _SHA256.fullmatch(terminal_hash) is None
+                        or _event_seq_key(terminal) <= _event_seq_key(logical)
+                        or not _finite_number(terminal.get("at")) or not _finite_number(logical.get("at"))
+                        or terminal.get("at") <= logical.get("at")):
+                    failures.append("AUTHORIZED_NOOP_TERMINAL_RECONCILIATION_MISMATCH")
         journal_coverage = source_by_name.get("orchestration_journal")
         if (not isinstance(journal_coverage, dict) or journal_coverage.get("complete") is not True
                 or journal_coverage.get("gap_count") != 0
@@ -525,6 +541,12 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                         or not isinstance(revision, int) or isinstance(revision, bool) or revision < 1
                         or not _finite_number(observation.get("at"))):
                     failures.append("AUTHORIZED_NOOP_STATE_OBSERVATION_UNTRUSTED")
+                if (not _valid_effect_identity(observation.get("process_start_id"))
+                        or not _valid_effect_identity(observation.get("window_id"))
+                        or not isinstance(observation.get("window_generation"), int)
+                        or isinstance(observation.get("window_generation"), bool)
+                        or observation.get("window_generation") < 1):
+                    failures.append("AUTHORIZED_NOOP_STATE_MISSING_PROCESS_WINDOW_IDENTITY")
             identity_fields = ("source", "observer_id", "source_generation", "process_start_id",
                                "window_id", "window_generation", "document_id")
             if any(pre.get(field) != post.get(field) for field in identity_fields):
