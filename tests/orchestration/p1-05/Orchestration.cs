@@ -842,11 +842,19 @@ try
         "compact-task", "write", "compact-key")!, "AttemptId")!;
     Check((bool)Call(compactJournal, "TryBegin", "compact-task", 1L, "pending", "pending-key"),
         "compaction fixture retains a second unresolved external intent");
+    long pendingIntentIdentity = (long)Call(compactJournal, "CurrentIntentSequence",
+        "compact-task", "pending", "pending-key");
     Check((bool)Call(compactJournal, "RecordTaskTerminal", "compact-task", 3L, "Cancelled",
         "user explicitly cancelled while another write remained unresolved"),
         "terminal cancellation is durably journaled independently of the task snapshot");
     long bytesReclaimed = (long)Call(compactJournal, "Compact");
     Check(bytesReclaimed > 0, "atomic journal compaction reclaims superseded lifecycle records");
+    Check((bool)Call(compactJournal, "TryBegin", "compact-task", 1L, "post-compact", "post-compact-key"),
+        "new action can append after journal compaction");
+    long postCompactIntentIdentity = (long)Call(compactJournal, "CurrentIntentSequence",
+        "compact-task", "post-compact", "post-compact-key");
+    Check(postCompactIntentIdentity > pendingIntentIdentity,
+        "global intent identity does not reuse a sequence number after compaction");
     object compactState = Call(compactJournal, "Inspect");
     string compactedAttemptId = (string)Prop(Call(compactJournal, "VerifiedCheckpoint",
         "compact-task", "write", "compact-key")!, "AttemptId")!;
