@@ -563,6 +563,17 @@ class EvidenceEquivalenceTests(unittest.TestCase):
   self.assertFalse(metadata_reference_is_nonexecution(".github/workflows/a.yml",f"      - 'tests/{manifest}'",manifest))
   self.assertFalse(metadata_reference_is_nonexecution("src/App.cs",f"const string path = \"{manifest}\";",manifest))
 
+class VisualTargetingHarnessSourceContractTests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  root=Path(__file__).resolve().parents[4]
+  cls.script=(root/"tests/system-quality/p018-production-path/visual_targeting_acceptance.ps1").read_text(encoding="utf-8")
+ def test_compile_only_mode_skips_all_desktop_interaction_guards(self):
+  self.assertIn("if (-not $CompileOnly) { Assert-DisposableDesktop }",self.script)
+  self.assertIn("if ($CompileOnly) {",self.script)
+  self.assertLess(self.script.index("if ($CompileOnly) {"),self.script.index("\\nAssert-DisposableDesktop\\n$name"))
+  self.assertIn("Add-Type -AssemblyName System.Windows.Forms",self.script)
+
 class NativeCollectorSourceContractTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
