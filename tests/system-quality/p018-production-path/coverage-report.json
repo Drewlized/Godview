@@ -733,10 +733,10 @@
     "application_defect_scenarios": 20,
     "application_ui_source_contract_tests": 3,
     "evidence_equivalence_tests": 2,
-    "last_executed_selftest_count": 129,
-    "last_executed_sha": "0b46da054d3db8ded2f8a09b3005fc4de2bbe37d",
-    "last_executed_run": 254,
-    "last_execution_result": "129/129 passed in run #254 on exact SHA 0b46da054d3db8ded2f8a09b3005fc4de2bbe37d; sequential, bounded-concurrent, adaptive and full-contention 12-stage synthetic harness smoke passed. ETW Windows runtime job was canceled before execution.",
+    "last_executed_selftest_count": 130,
+    "last_executed_sha": "1728a220764809dbf64dc0103885fe4cb98ffaa1",
+    "last_executed_run": 263,
+    "last_execution_result": "130/130 passed on exact SHA 1728a220764809dbf64dc0103885fe4cb98ffaa1; 12-stage sequential, bounded-concurrent, adaptive and full-contention smoke passed; metadata equivalence proof correctly identified source/acceptance/workflow differences.",
     "native_collector_source_contract_tests": 3,
     "performance_harness": {
       "stages": 12,
@@ -746,15 +746,15 @@
         "adaptive_scheduling",
         "concurrent_contention"
       ],
-      "status": "SYNTHETIC_ADAPTER_SMOKE_PASSED_RUN_254; NO_GODVIEW_END_TO_END_MEASUREMENT",
-      "resource_metrics": [
-        "process/system CPU",
-        "RAM available and process RSS",
-        "GPU utilization and VRAM",
-        "queue depth",
-        "measurement overhead"
-      ],
-      "contract": "performance-workload-contract.json"
+      "status": "SYNTHETIC_ADAPTER_SMOKE_PASSED",
+      "whole_system_measurement": false
+    },
+    "evidence_equivalence_artifact": {
+      "run": 263,
+      "artifact_id": 18153423361,
+      "allowlisted_metadata_unreferenced": true,
+      "equivalent": false,
+      "reason": "Executable, dependency, acceptance and workflow paths differ; fresh exact-head Windows/Chromium validation required."
     }
   },
   "policy": {
