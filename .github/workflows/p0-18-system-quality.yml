@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install pinned dependencies
-        run: python -m pip install psutil==6.1.1 playwright==1.58.0 hypothesis==6.183.0
+        run: python -m pip install -r tests/system-quality/p018-production-path/requirements-component.txt
       - name: Recorder, verifier and latency tests
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.selftest
@@ -63,9 +63,10 @@ jobs:
           # Match the established P0-11/P0-16 runner-only fixture pattern.
           # Shared source and tests are never edited; only a throwaway stage is patched.
           $stage = Join-Path $env:RUNNER_TEMP ('p018-offline-' + [guid]::NewGuid().ToString('N'))
-          New-Item -ItemType Directory -Path "$stage/src","$stage/tests" | Out-Null
-          Get-ChildItem src -File | Copy-Item -Destination "$stage/src"
-          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$stage/tests"
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item -Recurse src (Join-Path $stage 'src')
+          New-Item -ItemType Directory -Path (Join-Path $stage 'tests') | Out-Null
+          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 (Join-Path $stage 'tests')
           $apps = Join-Path $stage 'src/Apps.cs'
           $code = Get-Content -Raw -LiteralPath $apps
           $needle = 'new(() => Task.Run(Discover));'
@@ -83,9 +84,27 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  chromium-fixture:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chromium fixture dependencies
+        run: python -m pip install playwright==1.58.0
+      - name: Install disposable Chromium
+        run: python -m playwright install chromium
+      - name: Verify Chromium first-action event capture
+        working-directory: tests/system-quality/p018-production-path
+        run: python -m p018.chromium_smoke
+
   production-path:
     if: github.event_name == 'workflow_dispatch' && inputs.run_production_path
-    needs: [windows-release, component]
+    needs: [windows-release, component, chromium-fixture]
     runs-on: [self-hosted, windows, x64, godview-interactive]
     timeout-minutes: 45
     steps:
