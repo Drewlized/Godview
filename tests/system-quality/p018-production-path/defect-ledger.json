@@ -632,9 +632,9 @@
         "W04 application-defect-scenarios.json update_delivery group"
       ],
       "severity": "P0 user-reported defect pending reproduction",
-      "responsible_worker": "UNASSIGNED_COORDINATOR_PATH_OWNERSHIP_REQUIRED",
+      "responsible_worker": "JUAMORROA_ASSIGNED; COORDINATOR_BRANCH_AND_RESERVATION_APPROVAL_PENDING",
       "proposed_correction": "Identify updater implementation owner and reserved paths, then wire installed-app acceptance harness without modifying another worker's reservation.",
-      "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
+      "retest_status": "OPEN_NOT_REPRODUCED; JUAMORROA ACKNOWLEDGED PROPOSED APP-UPDATER SCOPE; NO IMPLEMENTATION BRANCH OR PACKAGE YET.",
       "performance_impact": "Unknown.",
       "remaining_dependencies": [
         "Updater owner and exact revision",
@@ -651,20 +651,21 @@
         "Open actual installed application settings and verify visibility, enumeration, selection and persistence."
       ],
       "expected_behavior": "Microphone settings UI is visible, device enumeration is correct, default/explicit selection is clear and settings persist after restart.",
-      "observed_behavior": "User reports microphone settings were missing; no independent application-path reproduction yet. Source-tree review locates the AudioSetup modal entry in src/Preferences.cs and its window in src/AudioSetup.cs; Preferences.cs/Popup.xaml are not in W02 PR #4 reservation.",
+      "observed_behavior": "User reports microphone settings were missing; no independent application-path reproduction yet. Source-tree review locates the AudioSetup modal entry in src/Preferences.cs and its window in src/AudioSetup.cs; Preferences.cs/Popup.xaml are not in W02 PR #4 reservation. W02 explicitly cleared W04's Preferences.cs/Popup.xaml UI reservation on PR #11 comment 8188017839; W04 implemented non-mutating voice search, atomic preference persistence, unavailable saved-voice status and accessible settings status. These are source changes only; no installed-app or microphone run.",
       "independent_evidence": [
         "W04 application-defect-scenarios.json microphone settings scenarios",
         "PR #4 currently reserves AudioSetup.cs and Voice.cs; exact settings UI ownership is unconfirmed"
       ],
       "severity": "P0 user-reported defect pending reproduction",
-      "responsible_worker": "W02_BACKEND_AUDIOSETUP_PR4; UI_OWNER_UNASSIGNED",
+      "responsible_worker": "W04_UI_PREFERENCES_POPUP; W02_AUDIOSETUP_VOICE_BACKEND",
       "proposed_correction": "Coordinator to identify settings UI owner; W02 to confirm whether any AudioSetup path is in scope.",
-      "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
+      "retest_status": "UI SOURCE CHANGE IMPLEMENTED; STATIC SOURCE-CONTRACT TESTS AUTHORED; WINDOWS BUILD/RUNTIME VALIDATION PENDING; ORIGINAL USER REPORT NOT YET REPRODUCED.",
       "performance_impact": "Unknown.",
       "remaining_dependencies": [
-        "Settings UI owner and exact revision",
-        "Disposable Windows audio endpoints",
-        "Restart/persistence harness"
+        "Exact current PR #11 Windows Release compile",
+        "Actual application launch in disposable Windows test session",
+        "Device enumeration/selection persistence and restart",
+        "W02 endpoint-missing fail-closed contract verification"
       ]
     },
     {
@@ -676,7 +677,7 @@
         "Run actual selected/default endpoint capture initialization, readiness, disconnect and replacement scenarios."
       ],
       "expected_behavior": "Capture initializes against selected device, recognition readiness follows valid stream setup, and disconnect/replacement reports actionable status and recovers.",
-      "observed_behavior": "User reports microphone operation failed; no independent application-path reproduction yet. PR #4 reserves src/AudioSetup.cs and src/Voice.cs; actual application capture path still requires end-to-end verification. W02 run #107 microphone job passed only a no-recording WASAPI probe and frame-ring checks; actual capture path remains unverified.",
+      "observed_behavior": "User reports microphone operation failed; no independent application-path reproduction yet. PR #4 reserves src/AudioSetup.cs and src/Voice.cs; actual application capture path still requires end-to-end verification. W02 run #107 microphone job passed only a no-recording WASAPI probe and frame-ring checks; actual capture path remains unverified. W02 contract says missing explicit endpoint must fail closed; read-only source review at PR #4 head 49daef7 found Resolve returns -1 and Voice.ListenAsync may treat -1 as Windows default. W04 reported this mismatch on PR #4 comment 8188470907. No capture was activated.",
       "independent_evidence": [
         "W04 application-defect-scenarios.json microphone capture scenarios",
         "PR #4 contains AudioSetup.cs and WASAPI capture tests; exact integration status pending owner response"
@@ -684,12 +685,12 @@
       "severity": "P0 user-reported defect pending reproduction",
       "responsible_worker": "W02_AUDIOSETUP_VOICE_PR4",
       "proposed_correction": "Map capture implementation and tests to PR #4 reservation; add actual application-path acceptance, no mock-only pass.",
-      "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
+      "retest_status": "OPEN; ACTUAL CAPTURE NOT RUN; SOURCE-LEVEL DEFAULT-FALLBACK CONTRACT MISMATCH REPORTED TO W02.",
       "performance_impact": "Unknown.",
       "remaining_dependencies": [
-        "W02 exact implementation revision and confirmation",
-        "Authorized disposable audio endpoints",
-        "Capture-to-recognition readiness adapter"
+        "W02 endpoint resolution correction/confirmation",
+        "Authorized virtual audio input",
+        "Nonempty packet, recognition readiness, disconnect/reconnect and cancellation tests"
       ]
     },
     {
@@ -701,21 +702,52 @@
         "Select two distinct supported voices in actual settings; verify backend request identity, preview, normal playback, cache invalidation and restart persistence."
       ],
       "expected_behavior": "Selected voice reaches synthesis backend; distinct supported voices produce corresponding output; selection persists; preview and normal playback honor it.",
-      "observed_behavior": "User reports changing voices continued producing the same voice; no independent application-path reproduction yet. src/Preferences.cs restores/saves voice.Selected; src/Voice.cs provides synthesis selection. PR #4 reserves Voice.cs but not Preferences.cs/Popup.xaml. W02 run #107 speech/scorer checks do not demonstrate selected voice reaching the installed-app synthesis backend; voice selection path remains unverified.",
+      "observed_behavior": "User reports changing voices continued producing the same voice; no independent application-path reproduction yet. src/Preferences.cs restores/saves voice.Selected; src/Voice.cs provides synthesis selection. PR #4 reserves Voice.cs but not Preferences.cs/Popup.xaml. W02 run #107 speech/scorer checks do not demonstrate selected voice reaching the installed-app synthesis backend; voice selection path remains unverified. W04 corrected source-level search selection mutation and atomic voice preference save, and surfaces an unavailable saved voice with explicit Windows System fallback. W02 source review found SpeakAsync may silently switch to WindowsVoice on pre-playback synthesis failure; finding posted on PR #4 comment 8188470907. No actual synthesis output was generated or compared.",
       "independent_evidence": [
         "W04 application-defect-scenarios.json voice_synthesis scenarios",
         "PR #4 reserves src/Voice.cs; exact backend/UI integration and owner confirmation pending"
       ],
       "severity": "P0 user-reported defect pending reproduction",
-      "responsible_worker": "W02_VOICE_BACKEND_PR4; UI_PERSISTENCE_OWNER_UNASSIGNED",
+      "responsible_worker": "W04_UI_PREFERENCES_POPUP; W02_VOICE_BACKEND_PR4",
       "proposed_correction": "Map UI-to-backend voice selection and cache keys to reserved source/tests; validate actual synthesis metadata and output, not UI label alone.",
-      "retest_status": "OPEN_NOT_REPRODUCED_NOT_VERIFIED",
+      "retest_status": "UI SOURCE CHANGE IMPLEMENTED; BACKEND CONTRACT MISMATCH REPORTED TO W02; STATIC TESTS AUTHORED; ACTUAL DISTINCT SYNTHESIS/PREVIEW/CONVERSATION/RESTART VALIDATION PENDING.",
       "performance_impact": "Unknown.",
       "remaining_dependencies": [
-        "W02 exact Voice.cs revision and confirmation",
-        "Two distinct available test voices",
-        "Synthesis backend request/output observability",
-        "Cache invalidation and restart harness"
+        "W02 resolution of implicit synthesis fallback",
+        "Two supported distinct voices and actual output capture in authorized test environment",
+        "Preview vs conversation speaker identity verification",
+        "Restart persistence and cache behavior",
+        "Exact current PR #11 Windows build"
+      ]
+    },
+    {
+      "id": "P018-VOICE-UI-001",
+      "category": "source_level_settings_ui_correctness_gap",
+      "affected_commit": "556292671c84c50ae3ac355bcf66a83be1c525d6",
+      "reproduction_steps": [
+        "Type a search query that filters out the currently selected voice in the Voices pane.",
+        "Observe the old FilterVoices implementation selecting Picker.SelectedIndex=0 and Pick updating voice.Selected during filtering.",
+        "Load a preference file containing a voice identity absent from the current catalog.",
+        "Inspect the old Restore fallback and Save write behavior."
+      ],
+      "expected_behavior": "Filtering must never mutate selected voice. Only explicit user selection changes Voice.Selected. Missing saved voice must be surfaced, not silently represented as another voice. Preference persistence should replace atomically and surface failures.",
+      "observed_behavior": "Old FilterVoices auto-selected the first matching list item, which could change the backend selection during search. Restore silently substituted Voice.Voices[0] for an unavailable saved identity. Save used File.WriteAllText and swallowed errors.",
+      "independent_evidence": [
+        "Source review of Preferences.cs at PR #11 base HEAD 556292671c84c50ae3ac355bcf66a83be1c525d6",
+        "W02 no-conflict acknowledgment on PR #11 comment 8188017839",
+        "W04 implementation commits a579b4a6f044edfc5548dd3a0df0a8d5fad3f604 and 78582caf3c04756701e90b74166a624991f6f7fc",
+        "Three source-contract regressions added to selftest.py; exact 126-test suite pending CI"
+      ],
+      "severity": "P1 application settings correctness",
+      "responsible_worker": "W04",
+      "proposed_correction": "Suppress selection-change callbacks while filtering, preserve selection only when present in results, persist only explicit selection using same-directory temporary-file replacement, and show a visible fallback when the saved voice is unavailable.",
+      "retest_status": "SOURCE CORRECTION IMPLEMENTED; STATIC REGRESSION TESTS AUTHORED; WINDOWS COMPILE AND ACTUAL APPLICATION RUNTIME ACCEPTANCE PENDING.",
+      "performance_impact": "No production performance measurement; preference writes occur only on explicit selection or settings save.",
+      "remaining_dependencies": [
+        "Exact-head Windows Release build",
+        "Disposable Windows app startup and voice picker interaction",
+        "Actual selected voice reaching synthesis backend",
+        "Restart persistence and fallback acceptance"
       ]
     }
   ]
