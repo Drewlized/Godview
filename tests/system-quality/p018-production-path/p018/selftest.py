@@ -138,7 +138,7 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence()
   e["events"].extend([
    {"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"dispatch_attempt","event_role":"dispatch_attempt","dispatch_id":"dispatch-2","action_id":"action-1","at":10.9},
-   {"seq":6,"event_id":"ie-6","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"download","event_role":"external_effect_observation","external_effect_id":"effect-2","effect_instance_id":"navigation-instance-2","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","action_id":"action-1","at":10.95}
+   {"seq":6,"event_id":"ie-6","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"download","event_role":"external_effect_observation","external_effect_id":"effect-2","effect_instance_id":"navigation-instance-2","effect_type":"navigation","effect_key":"/result/kayak","task_generation":"task-1","action_id":"action-1","observer_id":"isolated-collector","at":10.95}
   ])
   self.reseal(e);codes=self.verify(e)["failure_codes"]
   self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_dispatch_attempts",codes)
@@ -160,7 +160,7 @@ class IndependentEvidenceTests(unittest.TestCase):
   self.reseal(e);self.assertIn("EVENT_OUTSIDE_ATTESTED_WINDOW",self.verify(e)["failure_codes"])
  def test_repeated_final_speech_after_task_restart_fails_effect_cardinality(self):
   e=self.evidence();e["events"][1].update({"effect_type":"speech_output","effect_key":"final-response","task_generation":"task-1","action_id":"action-1","effect_instance_id":"speech-instance-1"})
-  e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"load","event_role":"external_effect_observation","external_effect_id":"speech-2","effect_instance_id":"speech-instance-2","effect_type":"speech_output","effect_key":"final-response","task_generation":"task-2","action_id":"action-1","at":10.9})
+  e["events"].append({"seq":5,"event_id":"ie-5","run_id":"ind-run","session_id":"desktop-session","source":"browser_dom","kind":"load","event_role":"external_effect_observation","external_effect_id":"speech-2","effect_instance_id":"speech-instance-2","effect_type":"speech_output","effect_key":"final-response","task_generation":"task-2","action_id":"action-1","observer_id":"isolated-collector","at":10.9})
   self.reseal(e);self.assertIn("SEMANTIC_CARDINALITY_MISMATCH:expected_external_effects",self.verify(e)["failure_codes"])
  def test_missing_evidence_is_not_confirmed_abstention(self):
   from .independent_evidence import verify_independent
