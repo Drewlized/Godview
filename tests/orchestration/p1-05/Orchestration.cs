@@ -459,7 +459,6 @@ object?[] deniedDestructive = ["Explorer", "Delete", false, true, null];
 Check(!(bool)Call(capabilities, "CanDispatch", deniedDestructive),
     "destructive operations require approval even if a capability is misconfigured");
 
-string approvalDigest = new string('A', 64);
 var approval = New("OrchestrationApprovalGrant", "approval-1", "task-1", "send",
     4L, "Mail", "Send", "window:mail-compose:42", approvalDigest, 19L, 5000L, true);
 object?[] approvalArgs = ["task-1", "send", 4L, "Mail", "Send",
