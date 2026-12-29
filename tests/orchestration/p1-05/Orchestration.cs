@@ -1223,10 +1223,25 @@ try
     var concurrentJournal = New("OrchestrationJournal", concurrentReconcilePath);
     Check((bool)Call(concurrentJournal, "TryBegin", "task-race", 7L, "action-race", "key-race"),
         "concurrent reconciliation fixture begins with one durable intent");
-    Task<bool> reconcileA = Task.Run(() => (bool)Call(concurrentJournal, "ReconcileNotExecuted",
-        "task-race", "action-race", "key-race", "independent readback A"));
-    Task<bool> reconcileB = Task.Run(() => (bool)Call(concurrentJournal, "ReconcileNotExecuted",
-        "task-race", "action-race", "key-race", "independent readback B"));
+    // Capture both independent claims from the same durable intent before racing
+    // the journal transition; the reflection adapter must not race claim construction
+    // against the winner changing the latest journal phase.
+    string concurrentAttempt = (string)CallRaw(concurrentJournal, "CurrentAttemptId",
+        "task-race", "action-race", "key-race")!;
+    long concurrentVersion = (long)CallRaw(concurrentJournal, "CurrentIntentPlanVersion",
+        "task-race", "action-race", "key-race")!;
+    string concurrentSpec = (string)CallRaw(concurrentJournal, "CurrentIntentSpecSha256",
+        "task-race", "action-race", "key-race")!;
+    object concurrentClaimA = MakeClaim("task-race", "action-race", concurrentAttempt,
+        concurrentVersion, "key-race", concurrentSpec, "proven-not-executed",
+        "independent-readback", "independent readback A");
+    object concurrentClaimB = MakeClaim("task-race", "action-race", concurrentAttempt,
+        concurrentVersion, "key-race", concurrentSpec, "proven-not-executed",
+        "independent-readback", "independent readback B");
+    Task<bool> reconcileA = Task.Run(() => (bool)CallRaw(concurrentJournal,
+        "ReconcileNotExecuted", concurrentClaimA)!);
+    Task<bool> reconcileB = Task.Run(() => (bool)CallRaw(concurrentJournal,
+        "ReconcileNotExecuted", concurrentClaimB)!);
     Task.WaitAll(reconcileA, reconcileB);
     Check(reconcileA.Result ^ reconcileB.Result,
         "concurrent reconciliation is serialized and exactly one not-executed transition wins");
