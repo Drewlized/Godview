@@ -89,7 +89,7 @@ jobs:
 
   parakeet-benchmark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -137,6 +137,20 @@ jobs:
             if [ "$code" -ne 0 ]; then result="$code"; fi
           done
           exit "$result"
+      - name: Compare independent leading and trailing context
+        if: always()
+        run: |
+          set +e
+          set -o pipefail
+          result=0
+          for pair in 200:0 500:0 0:200 0:500; do
+            pre=${pair%:*}
+            post=${pair#*:}
+            GODVIEW_VERIFIER_ONLY=1 GODVIEW_PRE_MS="$pre" GODVIEW_POST_MS="$post" python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee "context-$pre-$post.txt"
+            code=${PIPESTATUS[0]}
+            if [ "$code" -ne 0 ]; then result="$code"; fi
+          done
+          exit "$result"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -148,3 +162,4 @@ jobs:
             verifier-full.txt
             padding-200.txt
             padding-500.txt
+            context-*.txt
