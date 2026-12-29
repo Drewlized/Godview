@@ -13,7 +13,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,6 +25,8 @@ jobs:
       - name: Publish Windows Release
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
       - name: Check the published assembly
+        env:
+          P010_CORPUS: ${{ runner.temp }}/p010-corpus.json
         run: dotnet run --file tests/browser/p010-tab-routing/Routing.cs -- artifacts/program/DrewOrbit.dll
       - name: Offline checks on a private desktop with a disposable Paint catalog entry
         shell: pwsh
@@ -82,8 +84,11 @@ jobs:
             $password | dotnet tests/browser/p010-tab-routing/bin/Release/net10.0-windows/Chrome.dll artifacts/program/DrewOrbit.dll $chrome $name
             if ($LASTEXITCODE) { throw "Chrome tab checks failed: $LASTEXITCODE" }
             $log = Join-Path $env:RUNNER_TEMP 'p010-samples.txt'
-            # Three fresh harness/browser launches per revision, 40 warm switches each.
-            foreach ($variant in 'baseline','candidate','candidate','baseline','baseline','candidate') {
+            # ABBA BAAB. Each block contains both MSAA and UIA measurements.
+            $blocks = @{ baseline = 0; candidate = 0 }
+            foreach ($variant in 'baseline','candidate','candidate','baseline','candidate','baseline','baseline','candidate') {
+              $env:P010_BLOCK = [string]$blocks[$variant]
+              $blocks[$variant]++
               if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
                 throw 'Existing session detected before timing.'
               }
@@ -97,3 +102,20 @@ jobs:
           } finally {
             Remove-LocalUser -SID $account.SID
           }
+
+      - name: Retain synthetic browser observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p010-browser-evidence
+          path: |
+            ${{ runner.temp }}/p010-samples.txt
+            ${{ runner.temp }}/p010-corpus.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Mandatory Chrome safety verification
+        if: always()
+        shell: pwsh
+        run: |
+          python tests/browser/p010-tab-routing/profile.py safety (Join-Path $env:RUNNER_TEMP 'p010-samples.txt')
+          if ($LASTEXITCODE) { throw 'P0-10 independent browser safety gate failed.' }

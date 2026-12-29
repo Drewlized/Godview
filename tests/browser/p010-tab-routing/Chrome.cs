@@ -120,7 +120,8 @@ internal static partial class Chrome
             Require(GetCursorPos(out var pointer), "Cursor unavailable");
             if (args.Length == 4) {
                 Profile(args[3], window, browser, relative, ordinal, choose, Guard, Verify,
-                    () => Volatile.Read(ref transitions), timeout.Token);
+                    () => Volatile.Read(ref transitions), () => Volatile.Read(ref seen),
+                    int.Parse(Environment.GetEnvironmentVariable("P010_BLOCK")!), timeout.Token);
                 Require(GetCursorPos(out var end) && end == pointer, "Pointer moved during timing");
                 return;
             }

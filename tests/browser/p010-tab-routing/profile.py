@@ -6,7 +6,7 @@ import statistics
 import subprocess
 import sys
 
-BASE = "9a5a1f224f6a2bbf8d0a43cea81cedeb1e6af2cd"
+BASE = "d6035b7fde241c40d17b9de6fc2599a17911a198"
 
 
 def stage(target, variant):
@@ -17,8 +17,8 @@ def stage(target, variant):
         if source.is_file():
             shutil.copyfile(source, target / source.name)
     if variant == "baseline":
-        (target / "OrdinalTabs.cs").write_bytes(
-            subprocess.check_output(["git", "show", BASE + ":src/OrdinalTabs.cs"]))
+        for name in ("OrdinalTabs.cs","Recovery.cs","TabContinuation.cs","TabWork.cs"):
+            (target / name).write_bytes(subprocess.check_output(["git","show",BASE+":src/"+name]))
 
     def insert(file, anchor, replacement):
         path = target / file
@@ -31,7 +31,7 @@ def stage(target, variant):
     insert(tabs, "public static partial class Desktop{", """public static partial class Desktop{
     static void Probe(string name) =>
         ((Action<string>)AppDomain.CurrentDomain.GetData("P010.probe")!)(name);""")
-    discovery = "var ix=index==" if variant == "baseline" else "int active=-1;"
+    discovery = "int active=-1;"
     insert(tabs, discovery, 'Probe("discovered");' + discovery)
     resolved = "var b=tab.Cached.BoundingRectangle;\n        if("
     insert(tabs, resolved, 'Probe("resolved");' + resolved)
@@ -60,7 +60,7 @@ def stage(target, variant):
     insert("TabWork.cs", "tab.Current.IsOffscreen || pick.Current.IsSelected)",
            "tab.Current.IsOffscreen || ReadSelected())")
     insert("TabWork.cs", "Commit();pick.Select();",
-           'Commit();Probe("commit");Probe("uia");pick.Select();Probe("returned");')
+           'Probe("transition");Commit();Probe("commit");Probe("uia");pick.Select();Probe("returned");')
 
 
 def report(lines):
@@ -75,7 +75,7 @@ def report(lines):
                 raise ValueError(line)
             rows.setdefault((label, phase), []).append(list(map(float, values)))
     for label in ("baseline", "candidate"):
-        for phase, minimum in (("cold", 3), ("warm", 120)):
+        for phase, minimum in (("cold", 4), ("warm", 160)):
             samples = rows[label, phase]
             if len(samples) < minimum:
                 raise ValueError(f"Missing {label} {phase} measurements")
@@ -87,8 +87,50 @@ def report(lines):
                       f"mean={statistics.mean(v):.4f}")
 
 
+def safety(lines):
+    """Fail closed on missing, repeated, contradictory or unauthorized observations."""
+    phases = ("before", "discovered", "properties", "transition", "lastRead",
+              "commit", "revoked", "concurrent", "returned")
+    required = {(str(block), forced, phase, str(trial))
+                for block in range(4) for forced in ("True", "False")
+                for phase in phases if forced == "True" or phase != "transition"
+                for trial in range(4)}
+    errors = {}
+    observed = 0
+    for line in lines:
+        if not line.startswith("effect candidate "):
+            continue
+        data = dict(field.split("=", 1) for field in line.split()[2:])
+        key = tuple(data[k] for k in ("block", "fallback", "phase", "trial"))
+        if key not in required:
+            raise ValueError(f"Unknown or duplicate observation {key}")
+        required.remove(key)
+        _, forced, phase, _ = key
+        prior, target, actual = (data[k] for k in ("prior", "target", "actual"))
+        if {prior, target} != {"Alpha", "Bravo"}:
+            raise ValueError("Unrecognized fixture")
+        observed += 1
+        if phase in ("concurrent", "returned"):
+            # A post-entry interruption must be reconciled, never replayed.
+            ok = (data["backend"] == ("uia" if forced == "True" else "msaa")
+                  and data["returned"] == "True" and actual == target and data["changes"] == "1")
+        else:
+            ok = (data["backend"] == "none" and data["returned"] == "False"
+                  and actual == prior and data["changes"] == "0")
+        if not ok or data["stopped"] != "True":
+            group = (phase, forced)
+            errors[group] = errors.get(group, 0) + 1
+    print(f"Candidate safety observations={observed} missing={len(required)} failures={sum(errors.values())}")
+    for (phase, forced), count in sorted(errors.items()):
+        print(f"::error::P0-10 {phase} forcedUIA={forced} failed {count} trials")
+    if required or errors:
+        raise SystemExit("Unsafe or incomplete independent Chrome evidence. Release blocked.")
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "report":
+    if sys.argv[1] == "safety":
+        safety(Path(sys.argv[2]).read_text(encoding="utf-8-sig").splitlines())
+    elif sys.argv[1] == "report":
         report(Path(sys.argv[2]).read_text(encoding="utf-8-sig").splitlines())
     else:
         stage(Path(sys.argv[1]), sys.argv[2])

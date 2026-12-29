@@ -9,7 +9,7 @@ internal static partial class Chrome
     static void Profile(string label, nint window, Process browser,
         Func<string,int> relative, Func<string,int> ordinal,
         Func<nint,int,CancellationToken,bool,Action?,string> choose,
-        Action guard, Action<string> verify, Func<int> count, CancellationToken token) {
+        Action guard, Action<string> verify, Func<int> count, Func<string> observed, int block, CancellationToken token) {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         using var process = Process.GetCurrentProcess();
         var marks = new Dictionary<string,long>(12);
@@ -33,6 +33,9 @@ internal static partial class Chrome
             "dispatch_start_ms document_lookup_ms document_reads controls_findall_calls");
         const double MiB = 1024 * 1024;
         for (int i = 0; i <= 40; i++) {
+            // Counterbalance backend against direction and block order.
+            bool forceUIA=((i + block) & 3)<2;
+            AppDomain.CurrentDomain.SetData("P010.noMSAA",forceUIA);
             guard();
             int initial = count();
             // Pick a different fixture even if startup restored the second tab.
@@ -60,6 +63,7 @@ internal static partial class Chrome
             process.Refresh();
             browser.Refresh();
             var edge = marks.ContainsKey("uia") ? "uia" : "msaa";
+            Require(edge==(forceUIA?"uia":"msaa"),"Unexpected timing backend");
             double[] costs = [
                 Stage("start","choose"), Stage("choose","discovered"), Stage("discovered","resolved"),
                 Stage("resolved","bridge"), Stage("bridge",edge), Stage(edge,"returned"),
@@ -71,62 +75,80 @@ internal static partial class Chrome
             ];
             Console.WriteLine($"sample {label} {(i==0?"cold":"warm")} " +
                 string.Join(" ",costs.Select(v => v.ToString("F5"))));
-            Console.WriteLine($"dispatch {label} sample={i} backend={edge}");
+            Console.WriteLine($"dispatch {label} sample={i} backend={edge} block={block}");
         }
 
-        // Simulate a speech correction before commit, near the call, and
-        // on its return. No retry or second action while outcome is uncertain.
-        foreach (bool fallback in new[] { false, true })
-        foreach (string phase in new[] { "before", "discovered", "properties", "lastRead", "commit", "concurrent", "returned" }) {
+        // Keep diagnostic collection independent from the mandatory release gate.
+        // Never reissue a selection, even when the local task reports cancellation.
+        foreach(bool fallback in new[] {false,true})
+        foreach(string phase in new[]{"before","discovered","properties","transition","lastRead","commit","revoked","concurrent","returned"}){
+            if(phase=="transition" && !fallback)continue;
             AppDomain.CurrentDomain.SetData("P010.noMSAA",fallback);
-            for (int i = 0; i < (phase is "before" or "discovered" ? 1 : 4); i++) {
+            for(int i=0;i<4;i++){
                 guard();
-                int initial = count();
-                bool bravo = browser.MainWindowTitle.StartsWith("P010 Bravo");
-                var prior = bravo ? "Bravo" : "Alpha";
-                var expected = bravo ? "Alpha" : "Bravo";
+                string prior=observed();
+                Require(prior is "Alpha" or "Bravo","Unexpected initial document");
+                verify(prior);
+                string expected=prior=="Alpha"?"Bravo":"Alpha";
+                int initial=count();
                 marks.Clear();
-                using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
-                using var entering = new ManualResetEventSlim(false);
+                using var cancel=CancellationTokenSource.CreateLinkedTokenSource(token);
+                using var entering=new ManualResetEventSlim(false);
+                long interrupted=0;
+                bool revoked=false,stopped=false;
                 int readNumber=0;
-                long cancelled = 0;
-                void Interrupt() {
-                    Interlocked.Exchange(ref cancelled, Now());
-                    cancel.Cancel();
+                void Guard(){
+                    guard();
+                    if(revoked)throw new UnauthorizedAccessException("Fixture grant withdrawn");
                 }
-                var correction = phase == "concurrent" ? Task.Run(() => {
-                    if (!entering.Wait(5000,token)) throw new TimeoutException("No native boundary");
+                void Interrupt(){
+                    Interlocked.Exchange(ref interrupted,Now());
+                    if(phase=="revoked")revoked=true;
+                    else cancel.Cancel();
+                }
+                var correction=phase=="concurrent" ? Task.Run(()=>{
+                    if(!entering.Wait(5000,token))throw new TimeoutException("No native boundary");
                     Interrupt();
                 }) : Task.CompletedTask;
-                AppDomain.CurrentDomain.SetData("P010.probe", (Action<string>)(stage => {
+                AppDomain.CurrentDomain.SetData("P010.probe",(Action<string>)(stage=>{
                     Mark(stage);
-                    if (stage == phase && (stage!="lastRead" || ++readNumber==2)) Interrupt();
-                    if (stage is "msaa" or "uia") entering.Set();
+                    bool finalRead=stage=="lastRead" && ++readNumber==2;
+                    if((phase is "lastRead" or "revoked")?finalRead:stage==phase){
+                        // Vary scheduling without moving the deterministic injection point.
+                        switch((block+i)%4){
+                            case 1: Thread.Yield();break;
+                            case 2: Thread.Sleep(1);break;
+                            case 3: Task.Run(Interrupt).GetAwaiter().GetResult();return;
+                        }
+                        Interrupt();
+                    }
+                    if(stage is "msaa" or "uia")entering.Set();
                 }));
-                if (phase=="before") Interrupt();
-                bool stopped = false;
-                try {
-                    choose(window, bravo ? -2 : 2, cancel.Token, false, guard);
-                } catch (OperationCanceledException) when (cancel.IsCancellationRequested) { stopped = true; }
-                long completed = Now();
+                if(phase=="before")Interrupt();
+                try{choose(window,prior=="Bravo"?-2:2,cancel.Token,false,Guard);}
+                catch(OperationCanceledException) when(cancel.IsCancellationRequested){stopped=true;}
+                catch(UnauthorizedAccessException) when(revoked){stopped=true;}
+                long completed=Now();
                 correction.GetAwaiter().GetResult();
-                bool dispatched = marks.ContainsKey("uia") || marks.ContainsKey("msaa");
-                string backend = marks.ContainsKey("uia") ? "uia" : dispatched ? "msaa" : "none";
-                Require(!fallback || backend!="msaa","Forced fallback used MSAA");
-                Require(dispatched==marks.ContainsKey("returned"),"Unreconciled native entry");
-                Require(cancelled != 0 && stopped, "Correction was not observed");
-                if(phase is "before" or "discovered" or "properties" || (phase=="commit" || phase=="lastRead") && !fallback)
-                    Require(!dispatched,"Dispatched despite cancellation before native call");
-                if(phase is "concurrent" or "returned")Require(dispatched,"Missing native entry");
-                // A known shared fallback gap is recorded independently from safety assertions.
-                // Reconcile even if the request was cancelled before UIA Select.
-                if((phase=="commit" || phase=="lastRead") && dispatched)
-                    Console.WriteLine($"BLOCKER {label} UIA entered after cancellation at {phase}");
-                verify(dispatched ? expected : prior);
-                Thread.Sleep(100);
-                Require(count() == initial + (dispatched ? 1 : 0), "Late or additional transition");
-                Console.WriteLine($"cancel {label} {phase} fallback={fallback} backend={backend} inside_envelope={dispatched && cancelled < marks["returned"]} " +
-                    $"dispatched={dispatched} latency_ms={Elapsed(cancelled,completed):F4}");
+                Require(interrupted!=0,"Injection point missed");
+                string backend=marks.ContainsKey("uia")?"uia":marks.ContainsKey("msaa")?"msaa":"none";
+                bool entered=backend!="none";
+                // The browser's visibility beacon and foreground title are the oracle.
+                // Do not infer the observed page from the native return or exception.
+                if(entered)SpinWait.SpinUntil(()=>count()!=initial,4000);
+                Thread.Sleep(120+30*i);
+                string actual=observed();
+                verify(actual);
+                int changes=count()-initial;
+                bool accepted=marks.TryGetValue("returned",out long returned);
+                Console.WriteLine($"effect {label} block={block} fallback={fallback} phase={phase} trial={i} " +
+                    $"prior={prior} target={expected} actual={actual} changes={changes} backend={backend} " +
+                    $"stopped={stopped} returned={accepted} inside={accepted && interrupted<returned} " +
+                    $"local_ms={Elapsed(interrupted,completed):F4} observed_ms={Elapsed(interrupted,Now()):F4}");
+                Require(entered==accepted,"Uncertain native entry. Stop without retry.");
+                Require(changes is 0 or 1 && (changes==0?actual==prior:actual==expected),"Unexpected or duplicate effect");
+                if(phase is not ("concurrent" or "returned") && (changes!=0 || entered))
+                    Console.WriteLine($"BLOCKER {label} {backend} {phase} actual={actual} changes={changes}");
             }
         }
     }

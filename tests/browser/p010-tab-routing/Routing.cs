@@ -215,5 +215,57 @@ Check(!Stable(Row(a,b,Slot("3",130,title:"changed"))), "invalidated title");
 Check(!Stable(Row(a,b,Slot("3",130,hidden:true))), "hidden during guard");
 Check(!Stable(Row(a,Slot("2",32,active:true),c)), "selection changed");
 Check(!Stable(Row(a,b,Slot("profile2.3",130))), "replacement with same name and geometry");
+// Share synthetic, revision-aware fixtures with speech, orchestration and QE.
+// Emit expected policy and actual parsed proposals separately. No live inputs.
+var fluent=Method("FluentAction").CreateDelegate<Func<string,string>>();
+string Proposal(Func<object?> parse){
+    try {
+        var result=parse();
+        if(result is int i)return i==0?"miss":"index="+i;
+        if(result==null)return "miss";
+        var first=Property(result,"First")!;
+        return Property(first,"Index") is int n && n!=0?"index="+n:"title";
+    } catch(TargetInvocationException e) when(e.InnerException is InvalidOperationException){return "clarify";}
+      catch(InvalidOperationException){return "clarify";}
+}
+var corpus=new List<object>();
+int speechWrong=0,compoundWrong=0;
+foreach(string lead in new[]{"go to","please go to","switch to","please select"})
+foreach(string separator in new[]{" ",": "})
+foreach(int number in new[]{1,2,7,10,23})
+foreach(string sign in new[]{"-","−","–","+"}){
+    string raw=$"{lead} tab{separator}{sign}{number}";
+    string normalized=fluent(raw);
+    string direct=Proposal(()=>ordinal(raw));
+    string speech=Proposal(()=>ordinal(normalized));
+    string compound=Proposal(()=>follow.Invoke(null,[raw+" then refresh"]));
+    Check(direct=="clarify","terminal signed decision "+raw);
+    if(speech.StartsWith("index="))speechWrong++;
+    if(compound.StartsWith("index="))compoundWrong++;
+    corpus.Add(new{raw,normalized,continuation=raw+" then refresh",direct,speech,compound,
+        expected="clarify",maxDispatch=0,revision=2,final=true});
+}
+Console.WriteLine($"Semantic replay: speech wrong indexes={speechWrong}/160 compound wrong indexes={compoundWrong}/160");
+foreach(var (partial,finalText,alternative,policy) in new[]{
+    ("go to tab two","do not go to tab two","go to tab two","deny"),
+    ("go to tab two","go to tab -two","go to tab two","clarify"),
+    ("ve a la siguiente pestaña","no pases a la siguiente pestan\u0303a","siguiente pestaña","deny"),
+    ("select tab two","select tab ٢","select tab 2","clarify"),
+    ("open tab","open tab −(3)","open tab 3","clarify"),
+    ("open tab","open tab \u200b−2","open tab 2","clarify"),
+    ("go to the next tab","go to the next tab, no, previous","next tab","clarify"),
+    ("open tab two","open tab two then do not refresh","open tab two then refresh","deny"),
+    ("next tab","“next tab”","next tab","deny"),
+    ("select tab","select tab menos dos","select tab two","clarify"),
+    ("go to tab","go to tab positive two","go to tab two","clarify"),
+    ("select tab","how do I select tab 2?","select tab 2","discussion"),
+    ("switch tabs","switch tabs and search for Mars","switch tabs","needs-two-tabs"),
+    ("select tab two","select tab two and search for minus three","select tab two","preserve-payload")
+})corpus.Add(new{partial,finalText,alternative,policy,partialDispatch=false,revision=2,
+    secondaryCanAuthorize=false,requireNewAttemptOnCorrection=true});
+if(Environment.GetEnvironmentVariable("P010_CORPUS") is string corpusPath)
+    File.WriteAllText(corpusPath,System.Text.Json.JsonSerializer.Serialize(corpus,
+        new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
+
 Console.WriteLine($"Tab routing: {total - failed}/{total} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
