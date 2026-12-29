@@ -11,7 +11,7 @@ internal interface IPacketSource
 }
 internal sealed class PacketOwnership
 {
-    internal enum Result { Empty, Consumed, Silent, Rejected, Cancelled }
+    internal enum Result { Empty, Consumed, Silent, Rejected, Cancelled, Dropped }
     internal delegate bool CopyPacket(ReadOnlySpan<byte> data,int frames,bool silent);
     readonly IPacketSource source;
     readonly int owner=Environment.CurrentManagedThreadId,frameBytes,maxFrames;
@@ -22,7 +22,23 @@ internal sealed class PacketOwnership
         if(frameBytes<=0 || maxFrames<=0 || maxFrames>int.MaxValue/frameBytes)throw new ArgumentOutOfRangeException();
         this.frameBytes=frameBytes;this.maxFrames=maxFrames;
     }
-    internal Result Read(CopyPacket copy,CancellationToken cancellation){
+    // The adapter supplies metadata for the current acquisition. No publication
+    // until native release has returned successfully.
+    internal Result ReadOwned(OwnedPacketRing ring,Func<int,uint,OwnedPacketRing.Stamp> metadata,CancellationToken cancellation){
+        bool staged=false;
+        try{
+            var result=Read((data,frames,silent)=>{
+                throw new InvalidOperationException("Metadata callback required");
+            },cancellation,(data,frames,flags)=>{
+                staged=ring.Stage(data,metadata(frames,flags));
+                return staged;
+            });
+            if(staged && !ring.Commit(cancellation))return Result.Cancelled;
+            return result;
+        }catch{ring.Abort();ring.MarkLoss();throw;}
+    }
+    internal delegate bool StagePacket(ReadOnlySpan<byte> data,int frames,uint flags);
+    internal Result Read(CopyPacket copy,CancellationToken cancellation,StagePacket? stage=null){
         if(Environment.CurrentManagedThreadId!=owner || active || retired)throw new InvalidOperationException("Native owner unavailable");
         if(cancellation.IsCancellationRequested)return Result.Cancelled;
         active=true;
@@ -38,11 +54,10 @@ internal sealed class PacketOwnership
                 if(frames<=0 || frames>maxFrames || (flags&~7u)!=0 || (!silent && data.Length!=frames*frameBytes)){
                     retired=true;throw new InvalidOperationException("Invalid packet metadata");
                 }
-                if(cancellation.IsCancellationRequested)result=Result.Cancelled;
-                else if((flags&1)!=0){retired=true;result=Result.Rejected;}
-                else if(copy(silent?ReadOnlySpan<byte>.Empty:data,frames,silent)){
+                if(cancellation.IsCancellationRequested){consumed=frames;result=Result.Cancelled;}
+                else if(stage!=null ? stage(silent?ReadOnlySpan<byte>.Empty:data,frames,flags) : (flags&1)==0 && copy(silent?ReadOnlySpan<byte>.Empty:data,frames,silent)){
                     consumed=frames;result=silent?Result.Silent:Result.Consumed;
-                }
+                }else{consumed=frames;result=Result.Dropped;}
             }catch(Exception e){processing=e;retired=true;}
             finally{
                 try{source.Release(consumed);}
