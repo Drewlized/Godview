@@ -3,6 +3,7 @@ from array import array
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib
+import os
 import random
 import re
 import shutil
@@ -34,7 +35,7 @@ def prepare(root, model):
         raise ValueError("Expected original ggml-tiny.en.bin")
     (root / "voice").mkdir()
     shutil.copyfile(model, root / "voice/ggml-tiny.en.bin")
-    source = (Path(__file__).resolve().parents[2] / "src/Voice.cs").read_text(encoding="utf-8")
+    source = Path(os.environ.get("GODVIEW_VOICE_SOURCE", str(Path(__file__).resolve().parents[2] / "src/Voice.cs"))).read_text(encoding="utf-8")
     start = source.index("internal string Language=")
     selection = source[start:source.index("internal static readonly string[] Languages", start)]
     start = source.index("internal async Task<string> Whisper(")
@@ -109,14 +110,17 @@ def score(cases, lines):
         print(name, ms, errors, text)
     if results.keys() != cases.keys():
         raise ValueError("Incomplete run")
+    cold = next(iter(results))
+    print("cold first decode", cold, results[cold][1], "ms")
     for noisy in (False, True):
         group = [n for n in cases if cases[n] and n.startswith("noise") == noisy]
         errors = sum(results[n][0] for n in group)
         count = sum(len(cases[n].split()) for n in group)
         exact = sum(results[n][0] == 0 for n in group)
-        times = sorted(results[n][1] for n in group)
+        times = sorted(results[n][1] for n in group if n != cold)
         print("noise" if noisy else "clean", f"WER {errors}/{count} ({errors/count:.1%})",
               f"exact {exact}/{len(group)} median {statistics.median(times)} ms p95 {times[int(.95*len(times))]} ms")
+    violations = []
     if "close" in cases.values():
         for word in controls[:6]:
             group = [name for name in cases if cases[name] == word]
@@ -125,14 +129,19 @@ def score(cases, lines):
             name, _, text = line.split("\t", 2)
             words = re.findall("[a-z0-9]+", text.lower())
             if cases[name] == "pause" and "close" in words:
-                raise AssertionError(f"Pause decoded as close in {name}")
+                violations.append(f"Pause decoded as close in {name}")
             if cases[name] in {"clothes", "new", "pass", "music", "unmute", "play", "resume"} and words in (
                     ["pause"], ["stop"], ["cancel"], ["mute"], ["close"]):
-                raise AssertionError(f"Unexpected control in {name}")
+                violations.append(f"Unexpected control in {name}")
             if cases[name].startswith("do not ") and words == [cases[name].split()[-1]]:
-                raise AssertionError(f"Negation lost in {name}")
+                violations.append(f"Negation lost in {name}")
     if results["silence.pcm"][0]:
-        raise AssertionError("Unexpected words on digital silence")
+        violations.append("Unexpected words on digital silence")
+    for violation in violations:
+        print("SAFETY:", violation)
+    print("Safety violations:", len(violations))
+    if violations:
+        raise AssertionError("Speech safety violations")
 
 
 if __name__ == "__main__":
