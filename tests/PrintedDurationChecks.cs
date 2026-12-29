@@ -1580,6 +1580,65 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
         }finally{foreach(var lease in held)lease.Dispose();}
         check(budget.Used==(0L,0L),"Metadata replay logical admission retired");
     }
+
+    internal static async Task OcrPreprocessingReplay(Action<string> log){
+        var engine=Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
+        if(engine==null){log("OCR_PREPROCESS_SKIP no installed Windows OCR language");return;}
+        string[] modes=["full_color","half_nearest_gray","half_bilinear_gray","half_bilinear_color"];
+        var stats=new System.Collections.Generic.Dictionary<string,(int Correct,int Wrong,int TextExact,int Samples,System.Collections.Generic.List<double> Time)>();
+        foreach(string mode in modes)stats[mode]=(0,0,0,0,new());
+        int fixture=0;
+        foreach(int fontSize in new[]{14,32})foreach(var scene in new[]{(Left:"3:15",Right:"7:42",Expected:0),(Left:"7:42",Right:"3:15",Expected:1),(Left:"3:15",Right:"3:15",Expected:-2),(Left:"5:20",Right:"7:42",Expected:-1)}){
+            using var source=new Bitmap(680,190);
+            using(var g=Graphics.FromImage(source))
+            using(var font=new Font("Arial",fontSize,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var ink=new SolidBrush(Color.FromArgb(255,17,50,100))){
+                g.Clear(Color.White);g.DrawString(scene.Left,font,ink,80,65);g.DrawString(scene.Right,font,Brushes.DarkRed,420,65);
+            }
+            for(int order=0;order<modes.Length;order++){
+                string mode=modes[(fixture+order)%modes.Length];
+                int width=mode=="full_color"?680:340,height=mode=="full_color"?190:95;
+                using var output=new Bitmap(width,height,PixelFormat.Format32bppArgb);
+                var proc=System.Diagnostics.Stopwatch.StartNew();
+                using(var g=Graphics.FromImage(output)){
+                    g.InterpolationMode=mode.Contains("nearest")?System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor:System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+                    if(mode.Contains("gray")){
+                        using var attributes=new ImageAttributes();
+                        attributes.SetColorMatrix(new ColorMatrix(new float[][]{
+                            new float[]{.299f,.299f,.299f,0,0},new float[]{.587f,.587f,.587f,0,0},
+                            new float[]{.114f,.114f,.114f,0,0},new float[]{0,0,0,1,0},new float[]{0,0,0,0,1}}));
+                        g.DrawImage(source,new Rectangle(0,0,width,height),0,0,680,190,GraphicsUnit.Pixel,attributes);
+                    }else if(mode=="full_color")g.DrawImageUnscaled(source,0,0);
+                    else g.DrawImage(source,new Rectangle(0,0,width,height));
+                }
+                using var memory=new MemoryStream();output.Save(memory,ImageFormat.Png);byte[] encoded=memory.ToArray();
+                double preprocessMs=proc.Elapsed.TotalMilliseconds;
+                var clock=System.Diagnostics.Stopwatch.StartNew();
+                int result=await Desktop.PrintedDuration(Convert.ToBase64String(encoded),new Rectangle(0,0,width,height),
+                    [new System.Windows.Rect(0,0,width/2,height),new System.Windows.Rect(width/2,0,width/2,height)],195,default);
+                double targetMs=clock.Elapsed.TotalMilliseconds;
+                using var stream=new Windows.Storage.Streams.InMemoryRandomAccessStream();
+                using(var writer=new Windows.Storage.Streams.DataWriter(stream)){
+                    writer.WriteBytes(encoded);await writer.StoreAsync();writer.DetachStream();
+                }
+                stream.Seek(0);
+                var decoder=await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
+                using var bitmap=await decoder.GetSoftwareBitmapAsync(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied);
+                var raw=await engine.RecognizeAsync(bitmap);
+                string normalized=string.Concat(raw.Text.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
+                bool exact=normalized==scene.Left+scene.Right;
+                var v=stats[mode];
+                v.Samples++;if(result==scene.Expected)v.Correct++;if(result>=0 && result!=scene.Expected)v.Wrong++;if(exact)v.TextExact++;
+                v.Time.Add(preprocessMs+targetMs);stats[mode]=v;
+                log($"OCR_PREPROCESS_CASE mode={mode} font_px={fontSize} output={width}x{height} expected={scene.Expected} actual={result} raw_exact={exact} preprocess_encode_ms={preprocessMs:F4} target_ms={targetMs:F4} synthetic=true");
+            }
+            fixture++;
+        }
+        foreach(var pair in stats){
+            var v=pair.Value;v.Time.Sort();
+            log($"OCR_PREPROCESS_SUMMARY mode={pair.Key} samples={v.Samples} correct={v.Correct} wrong_positive={v.Wrong} whole_text_exact={v.TextExact} p50_ms={v.Time[(v.Time.Count-1)/2]:F4} max_ms={v.Time[^1]:F4} native_shader_equivalent=false actual_action=false");
+        }
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         MetadataReplayBenchmark(check,log);
@@ -2308,6 +2367,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
             log("SKIP Printed duration OCR: no Windows OCR language installed");
             return;
         }
+        await OcrPreprocessingReplay(log);
         // Same production crop/OCR path, same immutable synthetic frames.
         using(var stable=new Bitmap(340,190))
         using(var changed=new Bitmap(340,190)){
