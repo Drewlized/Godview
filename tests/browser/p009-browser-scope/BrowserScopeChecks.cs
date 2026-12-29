@@ -53,6 +53,20 @@ internal static class BrowserScopeChecks
             var actual = Desktop.WikiTerm(command,active);
             Check("WikiTerm",actual==expected,$"active={active} command={command} expected={expected??"<none>"} actual={actual??"<none>"}");
         }
+        foreach(var (cmd,expected) in new (string,string?)[] {
+            ("search this site for alpine lakes","alpine lakes"),
+            ("search for alpine lakes in the address bar",null),
+            ("search here for C++","C++"),
+            ("search this site for lakes then open the first link",null),
+            ("do not search this site for lakes",null),
+            ("search for alpine lakes in a new tab",null),
+            ("search for polar bears instead of lakes",null)
+        }) {
+            string? got=Desktop.PageQuery(Actions.CommandText(cmd));
+            Check("PageQuery",got==expected,$"command={cmd} expected={expected??"<none>"} actual={got??"<none>"}");
+        }
+        foreach(var cmd in new[]{"busca lagos en esta página","busca en Wikipedia lagos","no busques lagos","go to the second tab then search for lakes","switch to tab -1 then refresh","switch to tab two then go back","switch to tab two, actually three, then search for lakes"})
+            Console.WriteLine($"OBSERVE only command={cmd} page={Desktop.PageQuery(Actions.CommandText(cmd))??"<none>"} wiki={Desktop.WikiTerm(cmd,true)??"<none>"}");
         Check("explicit new tab", Desktop.PageIntent("open the first link in a new tab")==null, "excluded from same-tab parser");
     }
 
@@ -63,12 +77,27 @@ internal static class BrowserScopeChecks
             var path = c.Request.Url!.AbsolutePath;
             string query = c.Request.QueryString["q"] ?? "";
             hits.Enqueue((path, query));
+            if(path=="/redirector"){
+                c.Response.Redirect("/wrong?q="+Uri.EscapeDataString(query));
+                c.Response.Close();
+                continue;
+            }
             string input = "<input name=q aria-label='Search' type=search autocomplete=off value='" +
                 (path=="/replace" ? "old query" : "") + "'>";
             string form = "<form role=search action='/answer'>" + input + "<button>Search</button></form>";
             string link = "<a href='/destination'>Alpine lake article</a>";
             string body = path switch {
-                "/cancel" => form,
+                "/cancel" or "/latecancel" or "/repeat" => form,
+                "/ambiguous" => form+form,
+                "/redirect" => form.Replace("/answer","/redirector"),
+                "/other-tab" => form.Replace("role=search","role=search target=_blank"),
+                "/no-effect" => form.Replace("<form ", "<form onsubmit='return false' "),
+                "/suggestion" => form+"<script>document.querySelector('input').oninput=e=>e.target.value='suggested'</script>",
+                "/focus-change" => form+"<input id=other aria-label=Comments><script>document.querySelector('input').oninput=()=>document.getElementById('other').focus()</script>",
+                "/delayed" => form+"<script>document.querySelector('form').onsubmit=e=>{e.preventDefault();setTimeout(()=>e.target.submit(),350)}</script>",
+                "/dynamic" => form+"<script>document.querySelector('form').onsubmit=e=>{e.preventDefault();document.body.innerHTML='<h1>Results</h1>';history.pushState({},'', '/answer?'+new URLSearchParams(new FormData(e.target)))}</script>",
+                "/cancelled-followup" => form,
+                "/wrong" => "<h1>Unrelated destination</h1>",
                 "/wiki" => "<h1>Wikipedia-style fixture</h1>"+form,
                 "/replace" => "<h1>Search results</h1>"+form+link,
                 "/journal" => "<aside>Unfamiliar journal</aside>"+form,
@@ -108,6 +137,7 @@ internal static class BrowserScopeChecks
         if(mode is "wiki" or "journal") Desktop.Navigate(h,mode=="wiki"?"zoom in":"zoom out",ct);
         Thread.Sleep(350);
         var before=Desktop.ScopeState(h);
+        if(mode=="journal") Discovery.Compare(h);
         int tabs=Tabs(h);
         if(before.Url!=root+path || before.Tab.Length==0 || tabs!=1) throw new Exception($"Initial document/tab mismatch url={before.Url} tabs={tabs} keyLength={before.Tab.Length}");
         hits.Clear();
@@ -146,19 +176,58 @@ internal static class BrowserScopeChecks
             bool cancelled=false;
             if(mode=="cancel")timeout.Cancel();
             timer.Restart();
-            try {result=Desktop.InPage(h,query,ct);}
-            catch(OperationCanceledException) when(mode=="cancel"){cancelled=true;}
-            catch(InvalidOperationException e) when(mode=="missing"){result=e.Message;}
-            if(mode is "missing" or "cancel"){
+            int guards=0;
+            void Guard(){
+                guards++;
+                if((mode=="latecancel" && guards==3) || (mode=="cancelled-followup" && guards==4))timeout.Cancel();
+            }
+            try {
+                result=Desktop.InPage(h,query,ct,guard:Guard);
+                if(mode=="repeat"){
+                    if(!SpinWait.SpinUntil(()=>Title("/answer"),2500))throw new Exception("First search missing");
+                    Desktop.Navigate(h,"back",ct);
+                    if(!SpinWait.SpinUntil(()=>Title(path),3000))throw new Exception("Failed to restore source");
+                    result+=" | "+Desktop.InPage(h,query,ct);
+                }
+            }
+            catch(OperationCanceledException) when(mode is "cancel" or "latecancel" or "cancelled-followup"){cancelled=true;}
+            catch(InvalidOperationException e) when(mode is "missing" or "focus-change" or "suggestion"){result=e.Message;}
+            if(mode is "latecancel" or "cancelled-followup" or "focus-change" or "suggestion" or "ambiguous"){
+                Thread.Sleep(300);
+                ok=Desktop.ScopeState(h)==before && Tabs(h)==1 &&
+                    !hits.Any(e=>e.Path is "/submit" or "/answer") &&
+                    (mode switch {
+                        "latecancel" => cancelled && guards==3 && !hits.Any(e=>e.Path=="/typed"),
+                        "cancelled-followup" => cancelled && guards==4 && hits.Count(e=>e.Path=="/typed")==1,
+                        "ambiguous" => !hits.Any(e=>e.Path=="/typed") && result.Contains("multiple"),
+                        _ => hits.Any(e=>e.Path=="/typed") && result.Contains("couldn’t verify")
+                    });
+                result+=" guards="+guards;
+            } else if(mode is "redirect" or "other-tab" or "no-effect" or "dynamic"){
+                Thread.Sleep(350);
+                var observed=Desktop.ScopeState(h);
+                bool same=observed.Tab==before.Tab && Tabs(h)==1;
+                bool reported=result.StartsWith("Opened search results");
+                bool one=hits.Count(e=>e.Path=="/submit" && e.Value==query)==1;
+                ok=one && (mode switch {
+                    "redirect" => same && !reported && Title("/wrong") && hits.Count(e=>e.Path=="/wrong")==1,
+                    "other-tab" => !reported && Tabs(h)==2 && hits.Count(e=>e.Path=="/answer")==1,
+                    "no-effect" => !reported && same && observed.Url==before.Url && !hits.Any(e=>e.Path=="/answer"),
+                    _ => reported && same && observed.Url==root+"/answer?q=alpine+lakes+C%2B%2B" &&
+                         AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Results"))!=null
+                });
+                result+=$" selected={observed.Url} same={same} tabCount={Tabs(h)}";
+            } else if(mode is "missing" or "cancel"){
                 Thread.Sleep(300);
                 ok=Desktop.ScopeState(h)==before && Tabs(h)==1 && Bar()==original && (mode!="cancel" || cancelled) &&
                     !hits.Any(e=>e.Path is "/typed" or "/submit" or "/answer");
             } else {
                 bool reached=SpinWait.SpinUntil(()=>Title("/answer"),2500);
                 var after=Desktop.ScopeState(h);
-                ok=reached && after.Tab==before.Tab && Tabs(h)==1 &&
+                int expected=mode=="repeat"?2:1;
+                ok=result.StartsWith("Opened search results") && reached && after.Tab==before.Tab && Tabs(h)==1 &&
                     after.Url==root+"/answer?q=alpine+lakes+C%2B%2B" &&
-                    hits.Count(e=>e.Path=="/submit")==1 && hits.Count(e=>e.Path=="/answer")==1 &&
+                    hits.Count(e=>e.Path=="/submit")==expected && hits.Count(e=>e.Path=="/answer")==expected &&
                     hits.Where(e=>e.Path is "/submit" or "/answer").All(e=>e.Value==query);
                 result+=" url="+after.Url;
             }
@@ -176,7 +245,7 @@ internal static class BrowserScopeChecks
         using var server=new HttpListener();server.Prefixes.Add(root+"/");server.Start();
         var serving=Serve(server);
         var user=args[1];var password=Console.ReadLine()??throw new Exception("Missing disposable account");
-        foreach(var mode in new[]{"wiki","replace","journal","missing","cancel","below","duplicate","newtab"}){
+        foreach(var mode in new[]{"wiki","replace","journal","missing","cancel","below","duplicate","newtab","redirect","other-tab","no-effect","dynamic","ambiguous","suggestion","focus-change","latecancel","cancelled-followup","delayed","repeat"}){
             var profile=Path.Combine(@"C:\Users",user,"AppData","Local",Guid.NewGuid().ToString("N"));
             var start=new ProcessStartInfo(args[0]){UseShellExecute=false,UserName=user,Domain=Environment.MachineName,PasswordInClearText=password,LoadUserProfile=true,WorkingDirectory=Path.GetDirectoryName(args[0])!};
             foreach(var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check","--disable-background-networking","--force-renderer-accessibility","--disable-features=Translate","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1","--window-size=850,620",root+"/"+mode})start.ArgumentList.Add(arg);

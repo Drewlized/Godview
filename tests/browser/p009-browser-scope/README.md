@@ -1,9 +1,31 @@
-# P0-09 — Browser scope
+# P0-09 browser scope
 
-Session web-2ebabb2b16f5. Baseline 50d31b2b3ca8ead9e1f31251b9170eb74a74598a.
+Drewlized23 · web-2ebabb2b16f5 · [PR #7](https://github.com/Drewlized/Godview/pull/7) · baseline 50d31b2b3ca8ead9e1f31251b9170eb74a74598a
 
-Isolated disposable-browser regression work. No external website, account, model or microphone is used. Production routing is read-only until overlapping intent ownership is coordinated.
+Run the dedicated branch workflow on disposable hosted runners. Never use an occupied desktop. The harness references production code by copying the checkout into an isolated build and choosing a test startup object. No application source file in the checkout is patched. Production changes require coordinator allocation.
 
-Initial hypothesis: the Wikipedia-specific search predicate may accept a request explicitly directed to the web or another site when Wikipedia is active. The typed handler evaluates the Wikipedia route before its explicit web-search exclusion. Reproduce with the actual baseline predicates before proposing a fix.
+## Evidence boundaries
 
-Expected scope: this directory and a dedicated P0-09 Windows CI workflow. PR #5 remains separate.
+| Layer | What is exercised | What a pass does not establish |
+| --- | --- | --- |
+| Private desktop | Unmodified x64 Release publish, then baseline Offline.ps1 in a temporary copy with a Paint catalog entry for Windows Server | Installed Paint discovery or browser behavior |
+| Predicate checks | Desktop.WikiTerm and PageIntent in the compiled Godview assembly | Which route wins in the integrated UI |
+| Native browser | Godview Desktop methods, real Chrome, disposable Windows account and profiles, local HTTP records, document URL, tab count and tab identity | Microphone, model, full application orchestration or live websites |
+| Browser observer | Playwright-driven local pages, input and submit records, request count, final URL and page marker | Godview choosing an element or producing a verified response |
+| Synthetic controls | Mutated observation records and W01 expected-effect ledgers | Live OCR, ranking, model fallback, tab admission or OS dispatch |
+
+For Python 3.12, run `python -B effects.py` and `python -B card_evidence.py`. The optional `python -B effects.py --browser` requires Playwright 1.58.0 and its Chromium binary. Intercepted pages use only synthetic data. The paired benchmark alternates the order of identical fixture workloads with a 200 ms wait and a document-ready condition versus the same condition alone. Both arms must meet identical effect checks. Report sample count and tails, noting p99 equals the maximum for 24 samples. The wait is a test comparator, not a measured production delay.
+
+## How to interpret failures
+
+1. Compare the explicit web/Google/GitHub commands with an active Wikipedia page against an explicit Wikipedia command. A non-null WikiTerm for an external scope is a predicate failure. Check routing order separately before concluding an app-level wrong action.
+2. Compare the input, submit payload, actual GET, final browser URL and selected tab. A text change alone is insufficient. The missing-field and cancellation probes require zero observed site activity. A negative result is limited to the observation interval.
+3. Check below-fold links before and after an explicit page-down. Duplicate links require abstention. Opening a new tab and returning is a navigation primitive check. It does not prove correct execution of a compound spoken command.
+4. Investigate failures before changing expectations. Keep failed production cases visible. W01 owns visual-card selection. DIAZEL owns tab and language routing. W05 owns scrolling. W04 owns integrated acceptance and independent evidence.
+
+## Engineering references
+
+- [Chromium accessibility architecture](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/accessibility/overview.md) explains the browser-side accessibility snapshot. Compare UI Automation observations with an independent HTTP effect and a fresh document read.
+- [UI Automation caching](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/caching-in-ui-automation-clients) informs the matched read-only discovery benchmark. Never dispatch based solely on a cached element.
+- [Playwright actionability](https://playwright.dev/python/docs/actionability) describes the preconditions for simulated user actions. These do not prove a destination. The observer separately checks submission, request count and result identity.
+- [OSWorld](https://arxiv.org/abs/2404.07972) motivates separate fixture setup and execution-based outcome checks. The observer additionally checks intermediate events to catch duplicate dispatch.
