@@ -107,7 +107,7 @@ jobs:
         run: python -m p018.chromium_smoke
 
   production-path:
-    if: github.event_name == 'workflow_dispatch' && inputs.run_production_path
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_production_path) || (github.event_name == 'push' && vars.GODVIEW_P018_RUN_PRODUCTION == 'true')
     needs: [windows-release, component, chromium-fixture]
     runs-on: [self-hosted, windows, x64, godview-interactive]
     timeout-minutes: 45

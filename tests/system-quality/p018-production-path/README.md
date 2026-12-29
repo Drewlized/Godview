@@ -1,6 +1,6 @@
 # P0-18 production-path quality harness
 
-Three evidence tiers are separate: component checks; Windows Release/offline checks; and production-path execution on a dedicated unlocked self-hosted Windows desktop. The latter is manual-dispatch only and requires Chrome, no existing Chrome/Godview process, packaged runtime assets, GODVIEW_TEST_MODEL_READY=1 and non-empty GODVIEW_MODEL_ASSET_DIR. Preflight fails closed with JSON evidence and records display geometry/system DPI.
+Three evidence tiers are separate: component checks; Windows Release/offline checks; and production-path execution on a dedicated unlocked self-hosted Windows desktop. The latter is gated by the workflow-dispatch input or repository variable GODVIEW_P018_RUN_PRODUCTION=true on a push to the reserved branch. It requires Chrome, no existing Chrome/Godview process, packaged runtime assets, GODVIEW_TEST_MODEL_READY=1 and non-empty GODVIEW_MODEL_ASSET_DIR. The production job is never enabled by default. Preflight fails closed with JSON evidence and records display geometry/system DPI.
 
 Component checks:
 ```powershell
