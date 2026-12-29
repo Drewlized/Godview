@@ -7,7 +7,7 @@ Coordinate ownership in a draft pull request named with the ID. Check existing [
 | ID | Assignment | Required evidence |
 | --- | --- | --- |
 | P0-01 | Trace silent failures | Follow “open Facebook” and a failed visible click through both typed and live routes. Identify where a task stalls, cancels or loses focus. Show a verified destination or a specific error. |
-| P0-02 | Microphone and English recognition | Compare selected endpoint, stereo channels, resampling, clipping, dropped chunks, noise, partial revisions and final words against known phrases. Measure word error and intended actions separately. |
+| P0-02 | Microphone and English recognition | Compare selected endpoint, stereo channels, resampling, clipping, dropped chunks, noise, partial revisions and final words against known phrases. Measure word error and intended actions separately. `tests/p0-02/README.md` now documents the production `--audio-hardware-acceptance` run; physical evidence remains pending an owner-operated Windows endpoint run. |
 | P0-03 | Noise, echo and speaker filtering | Test silence, music, video speech, Godview output and overlapping voices. Count false actions, missed stops and rejected real requests. Preserve mute and avoid storing audio. |
 | P0-04 | Turn boundaries and concurrent tasks | Replay pauses, long speech, repeated scrolling, “please don’t open … YouTube”, imperfect Stop/Cancel and late callbacks. Include live completion logic. Measure merges, splits, stale actions and delay. |
 | P0-05 | Conversational intent | Compare “open this”, “can you please open this?”, “could you bring that up?” and “let’s take a look at this”. Repeat with other verbs, discussion, negation, topic changes and disfluencies. No unrelated search. |

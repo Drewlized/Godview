@@ -54,6 +54,10 @@ public partial class Popup : Window
             fieldMode=true;var trial=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
             trial.Run(new Popup());return;
         }
+        if(args.Contains("--audio-hardware-acceptance")){
+            using var hardwareMutex=new Mutex(true,Unique,out bool hardwareFirst);
+            Environment.ExitCode=AudioHardwareAcceptance.RunAsync(PrefFile,hardwareFirst).GetAwaiter().GetResult();return;
+        }
         if(args.Contains("--verify-model-routing")){CheckRecognitionRoutes().GetAwaiter().GetResult();return;}
         if(args.Contains("--benchmark-asr")){SpeechAudit.Benchmark().GetAwaiter().GetResult();return;}
         if(args.Contains("--speech-audit")){SpeechAudit.Listen().GetAwaiter().GetResult();return;}

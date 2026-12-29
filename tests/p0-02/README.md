@@ -29,3 +29,18 @@ Use `python tests/p0-02/english.py /path/to/ggml-tiny.en.bin --controls` with Fl
 3. Use Check mic to see peak dBFS and first-packet time. Stop early or complete the ten-second check: both must retain the application gain. The meter shows pre-gain peak amplitude. Check quiet, clipped and missing input warnings. It does not write operating-system settings.
 4. With English selected, use Test speech. Speak the displayed four words in order. Select another named input and repeat at the same gain and model. Record the two score rows, repeat with silence, cancellation and a missing local model. Samples and transcripts must stay out of files and the action dispatcher. WaveIn startup and local decode milliseconds are separate measurements. Neither measures acoustic or virtual-device transport delay.
 5. Test live interruption, echo and partial/final disagreement with P0-04. Keep model selection, device settings and input conditions fixed. No automatic gain, noise-gate or recognition threshold changes are part of this comparison.
+
+## Integrated physical endpoint and contention run
+
+The production executable now has an owner-operated acceptance mode. It calls the actual saved endpoint resolver, `Voice.ListenAsync`, `Voice.SpeakAsync`, `Streaming.Listen`, and local `Voice.Decode` methods. It refuses Windows-default routes and a missing saved voice so the test cannot silently switch devices or voices. It requires the production `voice/` models beside `DrewOrbit.exe`; model assets are provisioned separately and are never fetched by this command.
+
+Use a disposable Windows account with the GODVIEW app closed, a named microphone and speakers selected and saved in GODVIEW Audio settings, a saved installed voice, English recognition, and the same approved local model assets used by the app. Prefer headphones. Do not run against a live personal profile. From the published app directory, run:
+
+~~~powershell
+& .\DrewOrbit.exe --audio-hardware-acceptance
+if ($LASTEXITCODE -ne 0) { throw "Physical audio acceptance failed: $LASTEXITCODE" }
+~~~
+
+The operator speaks `pause stop cancel mute` for each capture prompt, listens to the selected voice and types `heard` only when the named speakers actually produced it, then unplugs and reconnects the named microphone when prompted. The final 90-second phase runs GODVIEW streaming recognition and offline local decode concurrently; repeat the phrase every 8–12 seconds.
+
+Evidence printed to the console includes endpoint names, truncated SHA-256 fingerprints of Windows endpoint IDs, WinMM indexes, first-packet/capture/decode/playback timings, meter peaks, word-edit counts, packet gaps and drops, decoder p50/p95/max, process CPU, and working-set delta. It does not print transcript text or save audio. Keep the console output with the exact app source revision, Windows build, device models, model hashes, driver versions and run date. Run the same procedure on baseline and candidate builds on the same machine and hardware before accepting a performance change. A CI compile or synthetic endpoint test is not physical acceptance.

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -24,6 +25,8 @@ public sealed class AudioSetup : Window
     // ID and resolve it before each recording or playback, including after sleep.
     sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false);
     sealed record Endpoint(int Index,string Id,string Name);
+    internal sealed record HardwareRoute(string Microphone,string Speakers,string MicrophoneFingerprint,
+        string SpeakerFingerprint,int MicrophoneIndex,int SpeakerIndex,string Language,string WhisperModel,float Gain);
     static readonly string SettingsFile=Path.Combine(
         AppPaths.LocalDataRoot,"DrewOrbit","audio.json");
     static readonly object SettingsWriteGate=new();
@@ -130,6 +133,27 @@ public sealed class AudioSetup : Window
         voice.BindDevices(-1,-1,(input,_)=>RequireDevice(input,input?settings.Mic:settings.Speakers));
     }
     public static void Restore(Voice voice) => Apply(voice,ReadConfig(out _));
+
+    // Physical acceptance must bind to two explicit, currently present endpoints.
+    // Windows default is intentionally rejected because it can silently resolve to
+    // a different device after unplug/replug or when the default changes.
+    internal static HardwareRoute ReadHardwareRoute()
+    {
+        Config settings=ReadConfig(out string? error);
+        if(error!=null)throw new IOException("Audio settings could not be read: "+error);
+        if(string.IsNullOrWhiteSpace(settings.Mic)||string.IsNullOrWhiteSpace(settings.Speakers))
+            throw new IOException("Select and save a named microphone and named speakers in GODVIEW Audio settings first.");
+        int input=RequireDevice(true,settings.Mic);
+        int output=RequireDevice(false,settings.Speakers);
+        Endpoint microphone=ListEndpoints(true).FirstOrDefault(x=>x.Id==settings.Mic)
+            ??throw new IOException("Selected microphone changed during endpoint enumeration.");
+        Endpoint speakers=ListEndpoints(false).FirstOrDefault(x=>x.Id==settings.Speakers)
+            ??throw new IOException("Selected speakers changed during endpoint enumeration.");
+        static string Fingerprint(string id)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..12].ToLowerInvariant();
+        return new(microphone.Name,speakers.Name,Fingerprint(settings.Mic),Fingerprint(settings.Speakers),
+            input,output,Voice.Languages.Contains(settings.Language)?settings.Language:"en",
+            settings.WhisperModel,Math.Clamp(settings.Gain,.25f,4));
+    }
 
     static SolidColorBrush Paint(string hex)
     {
