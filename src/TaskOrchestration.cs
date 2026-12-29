@@ -140,7 +140,7 @@ internal sealed class ConversationOrchestrator
         PlanVersion = initialPlanVersion;
         this.eventLimit = Math.Clamp(eventLimit, 8, 4096);
         this.journal = journal;
-        AddEvent("created", Instruction);
+        AddEvent("created", TaskId);
     }
 
     internal void AddPlan(IEnumerable<OrchestrationActionSpec> plan)
@@ -161,8 +161,10 @@ internal sealed class ConversationOrchestrator
                     if (string.IsNullOrWhiteSpace(action.Id) || action.Id.Length > 128 ||
                         string.IsNullOrWhiteSpace(action.Application) || action.Application.Length > 128 ||
                         string.IsNullOrWhiteSpace(action.IdempotencyKey) || action.IdempotencyKey.Length > 256 ||
-                        action.Description is { Length: > 512 } || action.Preconditions is { Length: > 1024 } ||
-                        action.CompletionCriteria is { Length: > 1024 } || action.DependsOn is null ||
+                        string.IsNullOrWhiteSpace(action.Description) || action.Description.Length > 512 ||
+                        string.IsNullOrWhiteSpace(action.Preconditions) || action.Preconditions.Length > 1024 ||
+                        string.IsNullOrWhiteSpace(action.CompletionCriteria) || action.CompletionCriteria.Length > 1024 ||
+                        action.DependsOn is null ||
                         action.DependsOn.Count > MaxDependenciesPerAction)
                         throw new ArgumentException("Every action needs an ID, application and idempotency key.");
                     if (actions.ContainsKey(action.Id)) throw new InvalidOperationException("Duplicate action ID: " + action.Id);
@@ -217,6 +219,10 @@ internal sealed class ConversationOrchestrator
 
     internal bool Complete(OrchestrationActionResult result)
     {
+        if (result == null || string.IsNullOrWhiteSpace(result.ActionId) ||
+            result.Summary?.Length > 512 || result.Evidence?.Length > 4096 ||
+            result.IdempotencyKey?.Length > 256)
+            return false;
         lock (gate)
         {
             if (result.PlanVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
@@ -270,6 +276,7 @@ internal sealed class ConversationOrchestrator
         {
             if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed)
                 return false;
+            if (PlanVersion == long.MaxValue) return false;
             PlanVersion++;
             foreach (var pair in running.ToArray())
             {
@@ -282,7 +289,7 @@ internal sealed class ConversationOrchestrator
             currentPlan.Clear();
             Instruction = instruction.Trim();
             Status = OrchestrationTaskStatus.Active;
-            AddEvent("instruction-revised", Instruction);
+            AddEvent("instruction-revised", "version:" + PlanVersion);
             return true;
         }
     }
