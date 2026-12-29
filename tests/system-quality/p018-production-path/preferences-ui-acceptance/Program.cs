@@ -29,6 +29,10 @@ internal static class Program
         };
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(appDir, "DrewOrbit.dll"));
         popupType = assembly.GetType("DrewOrbit.Popup", throwOnError: true)!;
+        string audioFile=AudioSettingsFile(assembly);
+        const string malformedAudio="{ deliberately malformed audio settings";
+        Directory.CreateDirectory(Path.GetDirectoryName(audioFile)!);
+        File.WriteAllText(audioFile,malformedAudio);
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         ui = Dispatcher.CurrentDispatcher;
         string initialPreferenceFile = PreferenceFile();
@@ -40,7 +44,7 @@ internal static class Program
         Exception? failure = null;
         var work = Task.Run(() =>
         {
-            try { RunAcceptance(first, local); }
+            try { RunAcceptance(first, local, audioFile, malformedAudio); }
             catch (Exception ex) { failure = ex; }
             finally { ui.BeginInvoke(new Action(() => frame.Continue = false)); }
         });
@@ -54,7 +58,7 @@ internal static class Program
             Console.Error.WriteLine("P018_UI FAIL " + failure);
             return 1;
         }
-        Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, general checkbox recovery, voice filter, voice selection persistence, locked-read preservation, locked-save recovery, close guard and audio endpoint selectors; capture and synthesis deliberately not started.");
+        Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, general checkbox recovery, voice filter, voice selection persistence, locked-read preservation, locked-save recovery, close guard and audio endpoint selectors, malformed audio recovery, locked-save retry and exact endpoint persistence; capture and synthesis deliberately not started.");
         return 0;
     }
 
@@ -95,7 +99,7 @@ internal static class Program
         return window;
     }
 
-    static void RunAcceptance(Window first, string local)
+    static void RunAcceptance(Window first, string local, string audioFile, string malformedAudio)
     {
         var root = Root(first);
         Invoke(root, "Open settings, models and voices");
@@ -175,8 +179,45 @@ internal static class Program
         if (mic.Length == 0 || speakers.Length == 0) throw new InvalidOperationException("Audio endpoint selectors are not visible or named.");
         if (!buttons.Cast<AutomationElement>().Any(x => x.Current.Name == "Check mic"))
             throw new InvalidOperationException("Microphone level-check control is missing.");
-        Invoke(audio, "Cancel");
-        ui.Invoke(()=>{if(audioWindow.IsVisible)audioWindow.Close();second.Close();});
+        var audioStatus=Find(audio,"AudioSettingsStatus",ControlType.Text);
+        if(!audioStatus.Current.HelpText.StartsWith("Audio settings could not be read",StringComparison.Ordinal))
+            throw new InvalidOperationException("Malformed audio settings did not produce an actionable recovery status.");
+        Invoke(FindPrefix(audio,"Microphone, ",ControlType.Button));
+        Invoke(AutomationElement.RootElement,"Windows default");
+        Invoke(FindPrefix(audio,"Speakers, ",ControlType.Button));
+        Invoke(AutomationElement.RootElement,"Windows default");
+        using(var lockedAudio=new FileStream(audioFile,FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+        {
+            Invoke(audio,"Save audio");
+            string failure=Find(audio,"AudioSettingsStatus",ControlType.Text).Current.HelpText;
+            if(!failure.StartsWith("Could not save audio settings",StringComparison.Ordinal))
+                throw new InvalidOperationException("Locked audio settings did not expose a recoverable save failure.");
+            if(!ui.Invoke(()=>audioWindow.IsVisible))
+                throw new InvalidOperationException("Failed audio settings persistence closed the window.");
+        }
+        if(File.ReadAllText(audioFile)!=malformedAudio)
+            throw new InvalidOperationException("Failed audio settings persistence modified the malformed original.");
+        var audioSaveTimer=System.Diagnostics.Stopwatch.StartNew();
+        Invoke(audio,"Save audio");
+        audioSaveTimer.Stop();
+        Wait(()=>!ui.Invoke(()=>audioWindow.IsVisible));
+        using(var audioDocument=JsonDocument.Parse(File.ReadAllText(audioFile)))
+        {
+            var settings=audioDocument.RootElement;
+            if(settings.GetProperty("Mic").GetString()!="" || settings.GetProperty("Speakers").GetString()!="")
+                throw new InvalidOperationException("Windows-default endpoint identities did not persist exactly.");
+        }
+        var audioBackups=Directory.GetFiles(Path.GetDirectoryName(audioFile)!,Path.GetFileName(audioFile)+".corrupt-*.bak");
+        if(audioBackups.Length!=1 || File.ReadAllText(audioBackups[0])!=malformedAudio)
+            throw new InvalidOperationException("Audio recovery did not preserve the exact malformed original.");
+        Console.WriteLine("P018_UI audio_settings_save_retry_ms="+audioSaveTimer.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" audio_corrupt_backup_count="+audioBackups.Length);
+        var reopenedAudioWindow=ui.Invoke(()=>OpenAudioForAcceptance(second));
+        var reopenedHandle=ui.Invoke(()=>new WindowInteropHelper(reopenedAudioWindow).Handle);
+        var reopenedAudio=AutomationElement.FromHandle(reopenedHandle);
+        Find(reopenedAudio,"Microphone, Windows default",ControlType.Button);
+        Find(reopenedAudio,"Speakers, Windows default",ControlType.Button);
+        Invoke(reopenedAudio,"Cancel");
+        ui.Invoke(()=>{if(reopenedAudioWindow.IsVisible)reopenedAudioWindow.Close();second.Close();});
 
         File.WriteAllText(prefFile, "{ deliberately malformed preferences");
         Window third = ui.Invoke(CreatePopup);
@@ -252,8 +293,22 @@ internal static class Program
         throw new InvalidOperationException("Audio settings modal did not appear.");
     }
 
-    static void Invoke(AutomationElement root, string name)
+    static AutomationElement FindPrefix(AutomationElement root,string prefix,ControlType type)
     {
+        var condition=new PropertyCondition(AutomationElement.ControlTypeProperty,type);
+        var elements=root.FindAll(TreeScope.Descendants,condition);
+        foreach(AutomationElement element in elements)
+            if(element.Current.Name.StartsWith(prefix,StringComparison.Ordinal))return element;
+        throw new InvalidOperationException("UIA element prefix not found: "+prefix);
+    }
+
+    static void Invoke(AutomationElement element)
+        =>((InvokePattern)element.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+
+    static void Invoke(AutomationElement root, string name)
+        =>Invoke(Find(root,name,ControlType.Button));
+
+
         var button = Find(root, name, ControlType.Button);
         ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
     }
@@ -300,6 +355,14 @@ internal static class Program
         var value = field.GetValue(window) ?? throw new InvalidOperationException("Options panel missing.");
         return (Visibility)(value.GetType().GetProperty("Visibility")?.GetValue(value) ?? Visibility.Collapsed) == Visibility.Visible;
     });
+
+    static string AudioSettingsFile(Assembly assembly)
+    {
+        var type=assembly.GetType("DrewOrbit.AudioSetup",throwOnError:true)!;
+        var field=type.GetField("SettingsFile",BindingFlags.Static|BindingFlags.NonPublic)
+            ??throw new MissingFieldException("AudioSetup.SettingsFile");
+        return (string)(field.GetValue(null)??throw new InvalidOperationException("Audio settings path missing."));
+    }
 
     static string PreferenceFile()
     {
