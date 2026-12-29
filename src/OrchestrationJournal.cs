@@ -21,6 +21,7 @@ internal sealed record OrchestrationJournalSnapshot(
 /// </summary>
 internal sealed class OrchestrationJournal : IDisposable
 {
+    const long MaxJournalBytes = 16L * 1024 * 1024;
     readonly object gate = new();
     readonly FileStream stream;
     readonly Dictionary<string, OrchestrationJournalEntry> latest = new(StringComparer.Ordinal);
@@ -34,6 +35,8 @@ internal sealed class OrchestrationJournal : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         if (File.Exists(full))
         {
+            if (new FileInfo(full).Length > MaxJournalBytes)
+                throw new InvalidDataException("The orchestration journal exceeds its bounded size; compact or reconcile it before continuing.");
             foreach (string line in File.ReadLines(full))
             {
                 if (string.IsNullOrWhiteSpace(line)) throw new InvalidDataException("The orchestration journal contains an empty record.");
@@ -52,7 +55,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            Require(taskId, nameof(taskId)); Require(actionId, nameof(actionId)); Require(idempotencyKey, nameof(idempotencyKey));
+            Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128); Require(idempotencyKey, nameof(idempotencyKey), 256);
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
             if (latest.TryGetValue(idempotencyKey, out var prior) &&
                 (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId))
@@ -67,7 +70,7 @@ internal sealed class OrchestrationJournal : IDisposable
         lock (gate)
         {
             ThrowIfDisposed();
-            Require(evidence, nameof(evidence));
+            Require(evidence, nameof(evidence), 4096);
             if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
             if (!latest.TryGetValue(idempotencyKey, out var prior) ||
                 prior.Phase != "intent" || prior.TaskId != taskId ||
@@ -78,18 +81,18 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
-    internal bool ReconcileNotExecuted(string taskId, string planVersionActionId, string idempotencyKey, string independentEvidence)
+    internal bool ReconcileNotExecuted(string taskId, string actionId, string idempotencyKey, string independentEvidence)
     {
         lock (gate)
         {
             ThrowIfDisposed();
-            Require(taskId, nameof(taskId)); Require(planVersionActionId, nameof(planVersionActionId));
-            Require(idempotencyKey, nameof(idempotencyKey)); Require(independentEvidence, nameof(independentEvidence));
+            Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128);
+            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(independentEvidence, nameof(independentEvidence), 4096);
             if (!latest.TryGetValue(idempotencyKey, out var prior) || prior.Phase != "intent" ||
-                prior.TaskId != taskId || prior.ActionId != planVersionActionId)
+                prior.TaskId != taskId || prior.ActionId != actionId)
                 return false;
             string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(independentEvidence)));
-            Append(taskId, prior.PlanVersion, prior.ActionId, idempotencyKey, "not-executed", digest);
+            Append(taskId, prior.PlanVersion, actionId, idempotencyKey, "not-executed", digest);
             return true;
         }
     }
@@ -126,6 +129,8 @@ internal sealed class OrchestrationJournal : IDisposable
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
         try
         {
+            if (stream.Length + bytes.Length > MaxJournalBytes)
+                throw new IOException("The orchestration journal reached its 16 MiB safety limit.");
             stream.Write(bytes);
             stream.Flush(true);
         }
@@ -163,9 +168,10 @@ internal sealed class OrchestrationJournal : IDisposable
         sequence = entry.Sequence;
     }
 
-    static void Require(string value, string name)
+    static void Require(string value, string name, int max)
     {
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("A non-empty value is required.", name);
+        if (string.IsNullOrWhiteSpace(value) || value.Length > max)
+            throw new ArgumentException("A bounded non-empty value is required.", name);
     }
 
     void ThrowIfDisposed()
