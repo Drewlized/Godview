@@ -8,6 +8,14 @@ namespace DrewOrbit;
 
 internal static class PrintedDurationChecks
 {
+    // Synthetic monotonic ticks in one clock domain; not a production contract.
+    internal sealed record ContextStamp(long Tick,long Stream,long Window,long Focus,long Movement,long Topology,long Revision);
+    internal sealed record ContextIntent(long Tick,long Stream,long Window,long Focus,long Movement,long Topology,long Revision);
+    internal static bool ContextFresh(ContextStamp f,ContextIntent i,long now,long maxAge)=>
+        f.Tick>=0 && i.Tick>=0 && maxAge>=0 && now>=f.Tick && now>=i.Tick &&
+        now-f.Tick<=maxAge && now-i.Tick<=maxAge &&
+        f.Stream==i.Stream && f.Window==i.Window && f.Focus==i.Focus &&
+        f.Movement==i.Movement && f.Topology==i.Topology && f.Revision==i.Revision;
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -131,6 +139,18 @@ internal static class PrintedDurationChecks
             check(unexpected==0 && shared.Metrics.Hits==concurrency*20,"Concurrent exact hits preserve odd dimensions and alpha");
             log($"OCR_CONCURRENCY workers={concurrency} n={concurrency*20} elapsed_ms={clock.Elapsed.TotalMilliseconds:F3} allocated={GC.GetTotalAllocatedBytes(false)-alloc}");
         }
+        // Isolated synchronized context contract: no native action authority.
+        var observation=new ContextStamp(100,1,2,3,4,5,6);
+        var intent=new ContextIntent(110,1,2,3,4,5,6);
+        check(ContextFresh(observation,intent,120,50),"Context matching generations");
+        check(!ContextFresh(observation,intent,151,50),"Context stale frame rejected");
+        check(!ContextFresh(observation,intent,109,50),"Context future utterance rejected");
+        check(!ContextFresh(observation,intent with { Revision=7 },120,50),"Context correction invalidates");
+        check(!ContextFresh(observation,intent with { Focus=9 },120,50),"Context focus change invalidates");
+        check(!ContextFresh(observation,intent with { Movement=9 },120,50),"Context scroll or movement invalidates");
+        check(!ContextFresh(observation,intent with { Topology=9 },120,50),"Context display change invalidates");
+        check(!ContextFresh(observation,intent with { Stream=9 },120,50),"Context stream restart invalidates");
+        check(!ContextFresh(observation,intent with { Window=9 },120,50),"Context window switch invalidates");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
