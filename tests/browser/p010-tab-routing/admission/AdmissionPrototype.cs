@@ -35,14 +35,35 @@ internal static class AdmissionPrototype {
    Require(!owner.Consume(a)&&!owner.Consume(b),"ABA stale");
    Require(owner.Consume(c)&&!owner.Consume(c),"fresh single use");
   }
+  {
+   var owner=new Owner();var a=Issue(owner,op,stamp);
+   var b=Issue(owner,op,stamp with {Context=2});
+   var c=Issue(owner,op,stamp);
+   Require(a.Issued.Operation==c.Issued.Operation && a.Issued.Authority==c.Issued.Authority,"exact semantic ABA");
+   Require(!owner.Consume(a)&&!owner.Consume(b)&&owner.Consume(c),"exact ABA reference rejection");
+   Require(!new Owner().Consume(c),"foreign owner rejection");
+  }
   foreach(bool revokeFirst in new[]{true,false}){
    var owner=new Owner();var grant=Issue(owner,op,stamp);
-   using var read=new ManualResetEventSlim();using var proceed=new ManualResetEventSlim();
+   var read=new ManualResetEventSlim();var proceed=new ManualResetEventSlim();
+   var stop=new CancellationTokenSource();
    bool won=false;
-   var worker=Task.Run(()=>{Require(ReferenceEquals(owner.Read(),grant.Issued),"initial read");read.Set();Require(proceed.Wait(TimeSpan.FromSeconds(10)),"release barrier timeout");won=owner.Consume(grant);});
-   Require(read.Wait(TimeSpan.FromSeconds(10)),"worker did not reach barrier");
-   if(revokeFirst)Require(owner.Revoke(grant.Issued),"revocation wins");
-   proceed.Set();worker.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+   var worker=Task.Run(()=>{Require(ReferenceEquals(owner.Read(),grant.Issued),"initial read");read.Set();Require(proceed.Wait(TimeSpan.FromSeconds(10),stop.Token),"release barrier timeout");stop.Token.ThrowIfCancellationRequested();won=owner.Consume(grant);});
+   Exception? failure=null;
+   try {
+    Require(read.Wait(TimeSpan.FromSeconds(10)),"worker did not reach barrier");
+    if(revokeFirst)Require(owner.Revoke(grant.Issued),"revocation wins");
+    proceed.Set();worker.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+   } catch(Exception ex){failure=ex;throw;}
+   finally {
+    stop.Cancel();proceed.Set();
+    try {worker.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();}
+    catch(Exception ex){Console.Error.WriteLine("Worker retirement: "+ex);if(failure==null)throw;}
+    finally {
+     if(worker.IsCompleted){read.Dispose();proceed.Dispose();stop.Dispose();}
+     else Console.Error.WriteLine("Worker failed to retire; synchronization objects retained");
+    }
+   }
    Require(won!=revokeFirst,"ordered race");
    if(!revokeFirst){Require(!owner.Revoke(grant.Issued),"stale revoke");Require(owner.Revoke(grant.Committed),"postcommit revoke");}
    Require(!owner.Consume(grant),"no replay");
