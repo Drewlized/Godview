@@ -252,8 +252,10 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (grant == null || approvalVerifier == null || !approvalVerifier.Verify(grant) ||
-                Status != OrchestrationTaskStatus.Paused ||
+            bool trustedApproval;
+            try { trustedApproval = grant != null && approvalVerifier != null && approvalVerifier.Verify(grant); }
+            catch { return false; }
+            if (!trustedApproval || grant == null || Status != OrchestrationTaskStatus.Paused ||
                 !approvalRequirements.TryGetValue(grant.ActionId, out var requirement) ||
                 !actions.TryGetValue(grant.ActionId, out var spec) ||
                 !currentPlan.Contains(grant.ActionId) ||
