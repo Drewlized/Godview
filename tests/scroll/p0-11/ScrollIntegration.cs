@@ -474,7 +474,7 @@ internal static class ScrollIntegration
                     bool supported=pattern is bool hasScrollPattern&&axis is bool canScroll
                         ?hasScrollPattern&&canScroll
                         :node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw)&&
-                            AxisScrollable((ScrollPattern)raw,horizontal);
+                            (horizontal?((ScrollPattern)raw).Current.HorizontallyScrollable:((ScrollPattern)raw).Current.VerticallyScrollable);
                     if(supported)return true;
                 }
                 node=TreeWalker.ControlViewWalker.GetParent(node,cache);

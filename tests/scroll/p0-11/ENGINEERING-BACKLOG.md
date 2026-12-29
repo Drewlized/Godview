@@ -343,3 +343,6 @@ W04's current independent evidence verifier binds external effect observations t
 - CI #63 (`52540460364`) compiled and passed Windows Release, native UIA2 read-only probe, offline fixture suite and Chromium. Native scroll completed the ordinary baseline/candidate browser and WPF scroll cases, then failed inside the new candidate-only CacheRequest activation benchmark.
 - The benchmark treated a cached `IsScrollPatternAvailable`/axis property returning UIA NotSupported as a hard negative. Production `ScrollOwnerBatchedCore` explicitly falls back to a fresh `TryGetCurrentPattern` read for unsupported cached pattern/axis properties. The benchmark now mirrors that conservative fallback and includes mode/worker/sample/depth context if a fresh owner still cannot be found.
 - This is a test-harness correction only. No production scroll behavior changed and no cache-performance result is claimed from #63.
+
+
+- CI #64 (`52542636350`) caught one additional compile-scope issue in the baseline source copy: the new test helper referenced `AxisScrollable`, which is a private member of the production `Desktop` type and is not in scope in the harness. The fallback now reads the selected axis directly from the fresh `ScrollPattern.Current` value. This is test-only; CI #64's native job failed before any cache measurements and no runtime result is claimed.
