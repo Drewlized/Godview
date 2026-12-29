@@ -229,9 +229,9 @@ public partial class Popup
         if(preview!=null){StopSample();return;}
         using var c=new CancellationTokenSource();
         preview=c;Sample.Content="Stop preview";
-        try {await voice.SpeakAsync("Hi Drew. I'm Godview, your local desktop assistant. How can I help?",_=>{},c.Token);}
+        try {await voice.SpeakAsync("Hi Drew. I'm Godview, your local desktop assistant. How can I help?",_=>{},c.Token);VoiceStatus.Text="Preview completed.";}
         catch(Exception) when(c.IsCancellationRequested){}
-        catch(Exception ex){Sample.ToolTip=ex.Message;Sample.Content="Playback failed · try again";preview=null;}
+        catch(Exception ex){Sample.ToolTip=ex.Message;Sample.Content="Playback failed · try again";VoiceStatus.Text="Preview failed: "+ex.Message;preview=null;}
         finally {if(preview==c)StopSample();}
     }
     void ThemeClick(object s,RoutedEventArgs e){theme=int.Parse((string)((Button)s).Tag);SetLook();}
