@@ -1,0 +1,93 @@
+#Requires -Version 7
+param(
+    [Parameter(Mandatory)][string]$AppDirectory,
+    [Parameter(Mandatory)][string]$Evidence,
+    [switch]$DisposableWindowsAccount
+)
+$ErrorActionPreference = 'Stop'
+if (!$DisposableWindowsAccount -and $env:GITHUB_ACTIONS -ne 'true') {
+    throw 'Run only in a disposable Windows test account or isolated VM. Do not use a live Godview installation.'
+}
+$app = (Resolve-Path -LiteralPath $AppDirectory).Path
+$exe = Join-Path $app 'DrewOrbit.exe'
+if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing published executable' }
+function Assert-NoGodview {
+    if (@(Get-Process -Name DrewOrbit -ErrorAction SilentlyContinue).Count -gt 0) {
+        throw 'Another Godview process is running. No command was dispatched.'
+    }
+}
+function Start-Observed([int]$iteration) {
+    Assert-NoGodview
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $process = Start-Process -FilePath $exe -ArgumentList '--tray' -WorkingDirectory $app -PassThru
+    $quit = $null
+    try {
+        $eventName = "Local\DrewOrbit.Main.2026.idle.$($process.Id)"
+        $ready = $false
+        while ($watch.Elapsed.TotalSeconds -lt 25) {
+            $process.Refresh()
+            if ($process.HasExited) { throw "Godview exited before readiness: $($process.ExitCode)" }
+            try {
+                $event = [Threading.EventWaitHandle]::OpenExisting($eventName)
+                try { $ready = $event.WaitOne(0) } finally { $event.Dispose() }
+            } catch [Threading.WaitHandleCannotBeOpenedException] {}
+            if ($ready) { break }
+            Start-Sleep -Milliseconds 40
+        }
+        if (!$ready) { throw 'Tray idle readiness was not observed' }
+        $startup = $watch.Elapsed.TotalMilliseconds
+        Start-Sleep -Milliseconds 1000
+        $process.Refresh()
+        if ($process.HasExited) { throw 'Godview exited during idle observation' }
+        $cpuBefore = $process.TotalProcessorTime.TotalMilliseconds
+        $sample = [Diagnostics.Stopwatch]::StartNew()
+        Start-Sleep -Milliseconds 3000
+        $process.Refresh()
+        if ($process.HasExited) { throw 'Godview exited during idle observation' }
+        $cpu = $process.TotalProcessorTime.TotalMilliseconds - $cpuBefore
+        $wall = $sample.Elapsed.TotalMilliseconds
+        $working = $process.WorkingSet64
+        $private = $process.PrivateMemorySize64
+        $shutdown = [Diagnostics.Stopwatch]::StartNew()
+        $quit = Start-Process -FilePath $exe -ArgumentList '--quit' -WorkingDirectory $app -PassThru
+        if (!$quit.WaitForExit(10000)) { throw 'Quit command process did not exit' }
+        if ($quit.ExitCode -ne 0) { throw "Quit command exited $($quit.ExitCode)" }
+        if (!$process.WaitForExit(15000)) { throw 'Godview did not shut down on its own' }
+        if ($process.ExitCode -ne 0) { throw "Godview exit code $($process.ExitCode)" }
+        Assert-NoGodview
+        [pscustomobject]@{
+            iteration = $iteration
+            trayReadyMs = [math]::Round($startup,2)
+            idleSampleMs = [math]::Round($wall,2)
+            processCpuMs = [math]::Round($cpu,2)
+            normalizedCpuPercent = [math]::Round(100*$cpu/$wall/[Environment]::ProcessorCount,3)
+            workingSetBytes = $working
+            privateBytes = $private
+            shutdownMs = [math]::Round($shutdown.Elapsed.TotalMilliseconds,2)
+            cleanExit = $true
+        }
+    } finally {
+        if ($null -ne $quit) {
+            if (!$quit.HasExited) { $quit.Kill(); $quit.WaitForExit() }
+            $quit.Dispose()
+        }
+        if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }
+        $process.Dispose()
+    }
+}
+Assert-NoGodview
+$observations = @()
+foreach ($iteration in 1..3) {
+    $observations += Start-Observed $iteration
+}
+$report = [ordered]@{
+    sourceRevision = (Get-Content (Join-Path $app 'source-revision.txt') -Raw).Trim()
+    environment = 'disposable hosted Windows x64'
+    logicalProcessors = [Environment]::ProcessorCount
+    sampleCount = $observations.Count
+    readiness = 'actual application tray-ready event; no microphone or external inference model activated'
+    observations = $observations
+}
+$report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $Evidence -Encoding utf8
+$report | ConvertTo-Json -Depth 5
+Write-Host 'PASS three actual startup, idle observation and clean restart cycles'

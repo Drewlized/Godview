@@ -114,3 +114,63 @@ jobs:
             artifacts/*-paint-fixture.txt
           if-no-files-found: warn
           retention-days: 14
+
+  startup-preview:
+    name: Actual Windows startup and restart - ${{ matrix.variant }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, candidate]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish matched self-contained Windows x64 application
+        shell: pwsh
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $revision = $env:GITHUB_SHA
+          $source = (Get-Location).Path
+          if ($env:VARIANT -eq 'baseline') {
+            $revision = 'a20618e17af29a633843891186ec13dbfaa568f2'
+            $source = Join-Path $env:RUNNER_TEMP 'godview-startup-baseline'
+            New-Item -ItemType Directory -Force $source | Out-Null
+            $archive = Join-Path $env:RUNNER_TEMP 'godview-startup-baseline.zip'
+            git archive --format=zip -o $archive $revision src
+            if ($LASTEXITCODE -ne 0) { throw 'Baseline archive failed' }
+            Expand-Archive $archive $source -Force
+          } elseif ((git rev-parse HEAD).Trim() -ne $revision) { throw 'Candidate revision mismatch' }
+          dotnet publish (Join-Path $source 'src/DrewOrbit.csproj') -c Release -r win-x64 --self-contained true -o artifacts/preview
+          if ($LASTEXITCODE -ne 0) { throw 'Self-contained publish failed' }
+          $revision | Set-Content artifacts/preview/source-revision.txt
+          Copy-Item packaging/preview/README.txt artifacts/preview/README-DEV-PREVIEW.txt
+      - name: Launch actual executable, observe idle, quit and restart three times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pwsh -NoProfile -File tests/lead/StartupPreview.ps1 -AppDirectory artifacts/preview -Evidence artifacts/startup-evidence.json
+          if ($LASTEXITCODE -ne 0) { throw 'Actual startup or shutdown acceptance failed' }
+      - name: Upload startup evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-evidence-${{ matrix.variant }}-${{ github.sha }}
+          path: artifacts/startup-evidence.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload startup-tested development preview (not production release)
+        if: ${{ success() && matrix.variant == 'candidate' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Godview-dev-preview-windows-x64-${{ github.sha }}
+          path: artifacts/preview/
+          if-no-files-found: error
+          retention-days: 14
