@@ -628,6 +628,12 @@ Check((bool)Call(lifecycleTask, "Pause") && (string)Call(lifecycleJournal, "Late
     "pause transition is durably recorded");
 Check((bool)Call(lifecycleTask, "Resume") && (string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Executing",
     "resume transition is durably recorded as Executing");
+Check((bool)Call(lifecycleTask, "YieldToUser", "user took over the desktop") &&
+    (string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Interrupted",
+    "user takeover is persisted as a distinct Interrupted lifecycle state");
+Check((bool)Call(lifecycleTask, "Resume") &&
+    (string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Executing",
+    "interrupted task resumes only through a durable transition after no unresolved effects remain");
 Check((bool)Call(lifecycleTask, "Revise", "Corrected task objective") &&
     (string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Preparing",
     "active conversational correction advances the plan and preserves lifecycle history");
@@ -638,13 +644,13 @@ Check((bool)Call(lifecycleTask, "Cancel", "user cancelled corrected task") &&
 var lifecycleHistory = (IEnumerable)Call(lifecycleJournal, "TaskLifecycleHistory", "task-lifecycle");
 string[] lifecycleStates = lifecycleHistory.Cast<object>()
     .Select(x => ((string)Prop(x, "ActionId")!).Replace("$lifecycle:", "", StringComparison.Ordinal)).ToArray();
-Check(lifecycleStates.SequenceEqual(["Preparing", "Paused", "Executing", "Preparing", "Cancelled"]),
+Check(lifecycleStates.SequenceEqual(["Preparing", "Paused", "Executing", "Interrupted", "Executing", "Preparing", "Cancelled"]),
     "journal preserves ordered lifecycle and correction history without raw instruction text");
 _ = Call(lifecycleJournal, "Compact");
 Call(lifecycleJournal, "Dispose");
 lifecycleJournal = New("OrchestrationJournal", lifecyclePath);
 Check((string)Call(lifecycleJournal, "LatestTaskLifecycleState", "task-lifecycle") == "Cancelled" &&
-    ((IEnumerable)Call(lifecycleJournal, "TaskLifecycleHistory", "task-lifecycle")).Cast<object>().Count() == 5 &&
+    ((IEnumerable)Call(lifecycleJournal, "TaskLifecycleHistory", "task-lifecycle")).Cast<object>().Count() == 7 &&
     !(bool)Call(lifecycleJournal, "TryBegin", "task-lifecycle", 3L, "late-action", "late-action-key"),
     "lifecycle state and terminal dispatch fence survive compaction and restart");
 Call(lifecycleJournal, "Dispose");
