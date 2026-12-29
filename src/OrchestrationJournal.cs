@@ -38,6 +38,7 @@ internal sealed class OrchestrationJournal : IDisposable
     const int CurrentSchemaVersion = 4;
     const long MaxJournalBytes = 16L * 1024 * 1024;
     const int MaxLifecycleEvents = 2048;
+    const long MaxEvidenceAgeMilliseconds = 30_000;
     const string ZeroHash = "0000000000000000000000000000000000000000000000000000000000000000";
     readonly object gate = new();
     readonly string path;
@@ -337,6 +338,23 @@ internal sealed class OrchestrationJournal : IDisposable
             return latest.TryGetValue(idempotencyKey, out var entry) &&
                 (entry.Phase is "intent" or "uncertain") && entry.TaskId == taskId && entry.ActionId == actionId
                 ? entry.SpecSha256 : null;
+        }
+    }
+
+    internal bool VerifyFreshReadback(OrchestrationEvidenceClaim claim)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            if (claim == null || !latest.TryGetValue(claim.IdempotencyKey, out var prior) ||
+                prior.Phase != "verified" || prior.TaskId != claim.TaskId ||
+                prior.ActionId != claim.ActionId || prior.AttemptId != claim.AttemptId ||
+                prior.PlanVersion != claim.PlanVersion || prior.SpecSha256 != claim.SpecSha256 ||
+                claim.Outcome != "verified-executed" || claim.DispatchPhase != "fresh-restore-readback" ||
+                !IsValidEvidenceClaim(claim) || claim.EvidenceSha256 != prior.EvidenceSha256 ||
+                !VerifyEvidence(claim))
+                return false;
+            return true;
         }
     }
 
@@ -660,6 +678,20 @@ internal sealed class OrchestrationJournal : IDisposable
         };
     }
 
+    bool IsValidEvidenceClaim(OrchestrationEvidenceClaim claim)
+    {
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        return claim != null && !string.IsNullOrWhiteSpace(claim.TaskId) && claim.TaskId.Length <= 128 &&
+            !string.IsNullOrWhiteSpace(claim.ActionId) && claim.ActionId.Length <= 128 &&
+            !string.IsNullOrWhiteSpace(claim.AttemptId) && claim.AttemptId.Length == 32 &&
+            !string.IsNullOrWhiteSpace(claim.IdempotencyKey) && claim.IdempotencyKey.Length <= 256 &&
+            IsDigest(claim.SpecSha256) && !string.IsNullOrWhiteSpace(claim.DispatchPhase) &&
+            claim.DispatchPhase.Length <= 64 && !string.IsNullOrWhiteSpace(claim.SourceId) &&
+            claim.SourceId.Length <= 128 && !string.IsNullOrWhiteSpace(claim.ObservationId) &&
+            claim.ObservationId.Length <= 256 && claim.ObservedAtUtcMilliseconds >= now - MaxEvidenceAgeMilliseconds &&
+            claim.ObservedAtUtcMilliseconds <= now + 5_000 && IsDigest(claim.EvidenceSha256);
+    }
+
     bool ClaimMatchesIntent(OrchestrationEvidenceClaim claim, OrchestrationJournalEntry prior, string outcome)
     {
         if (claim == null || prior.Phase is not ("intent" or "uncertain") || claim.TaskId != prior.TaskId || claim.ActionId != prior.ActionId ||
@@ -669,12 +701,7 @@ internal sealed class OrchestrationJournal : IDisposable
             (outcome == "verified-executed" && claim.DispatchPhase != "post-dispatch-readback") ||
             (outcome == "uncertain" && claim.DispatchPhase != "native-call-may-have-started") ||
             (outcome == "proven-not-executed" && claim.DispatchPhase is not ("pre-dispatch-guard" or "independent-readback")) ||
-            string.IsNullOrWhiteSpace(claim.DispatchPhase) || claim.DispatchPhase.Length > 64 ||
-            string.IsNullOrWhiteSpace(claim.SourceId) || claim.SourceId.Length > 128 ||
-            string.IsNullOrWhiteSpace(claim.ObservationId) || claim.ObservationId.Length > 256 ||
-            claim.ObservedAtUtcMilliseconds < 1 ||
-            claim.ObservedAtUtcMilliseconds > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30_000 ||
-            !IsDigest(claim.EvidenceSha256))
+            !IsValidEvidenceClaim(claim))
             return false;
         return true;
     }
