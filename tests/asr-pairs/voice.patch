@@ -41,7 +41,7 @@
      {
          ct.ThrowIfCancellationRequested();
          // Digital silence cannot contain a command. Do not invoke native inference.
-@@ -492,13 +496,17 @@
+@@ -492,13 +496,27 @@
          var selected=ChosenWhisper(modelId,lang);
          // Whisper consumes 50 encoder frames per second. Keep padding for short commands.
          int context = Math.Clamp(data.Length / 320 + 120, 320, 1500);
@@ -52,6 +52,16 @@
 +        bool controls=volume && modelId=="tiny.en" && lang=="en" && data.Length<=2*Rate;
 +        string text=await ReadWhisper(selected,data,lang,controls?1500:context,ct,controls).ConfigureAwait(false);
          ct.ThrowIfCancellationRequested();
++        if(controls)
++        {
++            if(AudioControlAgreement.Resolve(text,text).Length==0)return "";
++            // Require a second exact read with competing noncommands.
++            // Neither pass sees the primary text or the other result.
++            var contrast=await AudioControlAgreement.Read(selected,data,true,ct).ConfigureAwait(false);
++            if(AudioControlAgreement.Resolve(text,contrast).Length==0)return "";
++            var free=await AudioControlAgreement.Read(selected,data,false,ct).ConfigureAwait(false);
++            if(AudioControlAgreement.Veto(text,free))return "";
++        }
          // Never infer a command by collapsing a loop or replacing the entire
          // hypothesis on a retry. Keep conversational-length audio unaffected.
          if(modelId=="tiny.en" && data.Length<=2*Rate &&

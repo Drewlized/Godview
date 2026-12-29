@@ -31,6 +31,16 @@ jobs:
           for name in english.generate(root, True):
               if name != "silence.pcm":
                   (root / name).rename(pathlib.Path("pcm") / ("negative_" + name))
+          english.controls = ["a nude", "and mute", "newts", "stay mute", "mute button",
+                              "quote unmute", "do not touch mute", "music", "meeting", "undo mute"]
+          hold = pathlib.Path("holdout")
+          hold.mkdir()
+          for name in english.generate(hold, True):
+              if name != "silence.pcm":
+                  (hold / name).rename(pathlib.Path("pcm") / ("hold_" + name))
+          from hashlib import sha256
+          clips = list(pathlib.Path("pcm").glob("*.pcm"))
+          print("PCM inputs", len(clips), "distinct", len({sha256(p.read_bytes()).digest() for p in clips}))
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -67,14 +77,14 @@ jobs:
       - name: Verify model inputs
         shell: pwsh
         run: |
-          foreach ($id in 'tiny.en','parakeet','zipformer-en') {
+          foreach ($id in 'tiny.en','parakeet') {
             $row = Get-Content recovery/src/speech-models.txt | Where-Object { ($_ -split ' ')[2] -eq $id }
             $hash,$size,$key,$file,$url = $row -split ' '
             curl.exe --silent --show-error --fail --location --retry 3 $url -o $file
             if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne $hash) { throw $id }
-            if ($id -ne 'tiny.en') {
-              mkdir $id
-              tar.exe -xjf $file -C $id --strip-components 1
+            if ($id -eq 'parakeet') {
+              mkdir parakeet
+              tar.exe -xjf $file -C parakeet --strip-components 1
               if ($LASTEXITCODE) { throw 'archive' }
             }
           }

@@ -12,7 +12,7 @@ if len(refs) != 3:
     raise ValueError(refs)
 (root / "Probe.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
-<ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>
+<Nullable>annotations</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>
 """ + "\n".join(refs) + "</ItemGroup></Project>")
 
 
@@ -54,6 +54,8 @@ class Probe {
                     throw new Exception("Unsafe control agreement");
             }
         }
+        foreach(var veto in new[]{"Newt.", "a newt", "Mute?", "unmute", "not mute", "say mute", ""})
+            if(!AudioControlAgreement.Veto("mute",veto))throw new Exception("Missed veto");
         using var model=WhisperFactory.FromPath("ggml-tiny.en.bin");
         factory=model;
         var probe=new Probe();
@@ -61,16 +63,8 @@ class Probe {
             await probe.Decode(new float[]{1},new CancellationToken(true));
             throw new Exception("Cancellation ignored");
         } catch(OperationCanceledException) {}
-        var cfg=new OnlineRecognizerConfig();
-        string Zip(string file)=>Path.GetFullPath(Path.Combine("zipformer-en",file));
-        cfg.ModelConfig.Transducer.Encoder=Zip("encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx");
-        cfg.ModelConfig.Transducer.Decoder=Zip("decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx");
-        cfg.ModelConfig.Transducer.Joiner=Zip("joiner-epoch-99-avg-1-chunk-16-left-128.onnx");
-        cfg.ModelConfig.Tokens=Zip("tokens.txt");
-        cfg.ModelConfig.NumThreads=3;
-        using var decoder=new OnlineRecognizer(cfg);
         var files=Directory.GetFiles("pcm","*.pcm").Order().ToArray();
-        if(files.Length!=209)throw new Exception("Incomplete corpus");
+        if(files.Length!=289)throw new Exception("Incomplete corpus");
         int mute=0, unmute=0, wrong=0;
         foreach(var file in files) {
             var id=Path.GetFileNameWithoutExtension(file);
@@ -82,14 +76,9 @@ class Probe {
                Regex.IsMatch(output,@"^close (this|it)[.,!]*$",RegexOptions.IgnoreCase))
                 throw new Exception("Clothes substitution accepted");
             if(!AudioControlAgreement.IsCandidate(output))continue;
-            using var stream=decoder.CreateStream();
-            stream.AcceptWaveform(16000,data);
-            stream.AcceptWaveform(16000,new float[16000]);
-            while(decoder.IsReady(stream))decoder.Decode(stream);
-            Console.WriteLine($"ZIP {id} {decoder.GetResult(stream).Text}");
             var key=output.Trim().TrimEnd('.',',','!').ToLowerInvariant();
             Console.WriteLine($"CONTROL {id} {key}");
-            if(id.StartsWith("negative_"))wrong++;
+            if(id.Contains('_'))wrong++;
             else if(key=="mute" && id.EndsWith("03"))mute++;
             else if(key=="unmute" && id.EndsWith("05"))unmute++;
             else wrong++;
