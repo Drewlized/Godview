@@ -1266,6 +1266,45 @@ try
         "durable terminal task state blocks dispatch even under a new action idempotency key");
     Call(compactReopened, "Dispose");
 
+    string delayedCompactPath = journalPath + ".delayed-after-compact";
+    var delayedCompactJournal = New("OrchestrationJournal", delayedCompactPath);
+    Check((bool)Call(delayedCompactJournal, "TryBegin", "delayed-task", 1L, "write", "delayed-key"),
+        "delayed-callback compaction fixture starts the first exact attempt");
+    string delayedAttemptOne = (string)CallRaw(delayedCompactJournal, "CurrentAttemptId",
+        "delayed-task", "write", "delayed-key")!;
+    string delayedSpec = (string)CallRaw(delayedCompactJournal, "CurrentIntentSpecSha256",
+        "delayed-task", "write", "delayed-key")!;
+    object delayedOldVerifiedClaim = MakeClaim("delayed-task", "write", delayedAttemptOne, 1L,
+        "delayed-key", delayedSpec, "verified-executed", "post-dispatch-readback", "late first-attempt completion");
+    object delayedOldNotExecutedClaim = MakeClaim("delayed-task", "write", delayedAttemptOne, 1L,
+        "delayed-key", delayedSpec, "proven-not-executed", "independent-readback", "first attempt independently absent");
+    Check((bool)CallRaw(delayedCompactJournal, "ReconcileNotExecuted", delayedOldNotExecutedClaim),
+        "first delayed-callback attempt is independently reconciled before retry");
+    Check((bool)Call(delayedCompactJournal, "TryBegin", "delayed-task", 2L, "write", "delayed-key"),
+        "retry receives a distinct durable attempt identity");
+    string delayedAttemptTwo = (string)CallRaw(delayedCompactJournal, "CurrentAttemptId",
+        "delayed-task", "write", "delayed-key")!;
+    Check(delayedAttemptTwo != delayedAttemptOne, "retry attempt identity differs from the reconciled attempt");
+    Call(delayedCompactJournal, "Compact");
+    Call(delayedCompactJournal, "Dispose");
+    var delayedCompactReopened = New("OrchestrationJournal", delayedCompactPath);
+    bool delayedVerifyRejected = false;
+    try { CallRaw(delayedCompactReopened, "RecordVerified", delayedOldVerifiedClaim); }
+    catch (TargetInvocationException ex) { delayedVerifyRejected = ex.InnerException is InvalidOperationException; }
+    Check(delayedVerifyRejected &&
+        !(bool)CallRaw(delayedCompactReopened, "ReconcileNotExecuted", delayedOldNotExecutedClaim),
+        "delayed verification and not-executed reconciliation from an old attempt are rejected after compaction and restart");
+    Check((string?)CallRaw(delayedCompactReopened, "CurrentAttemptId",
+        "delayed-task", "write", "delayed-key") == delayedAttemptTwo,
+        "compaction and restart preserve the current retry attempt identity");
+    object delayedCurrentClaim = MakeClaim("delayed-task", "write", delayedAttemptTwo, 2L,
+        "delayed-key", delayedSpec, "verified-executed", "post-dispatch-readback", "fresh readback for second attempt");
+    CallRaw(delayedCompactReopened, "RecordVerified", delayedCurrentClaim);
+    Check((string?)Prop(Call(delayedCompactReopened, "VerifiedCheckpoint",
+        "delayed-task", "write", "delayed-key")!, "AttemptId") == delayedAttemptTwo,
+        "only the current post-restart attempt can persist its verified outcome");
+    Call(delayedCompactReopened, "Dispose");
+
     // Deterministic crash injection exercises the journal's durability boundaries.
     string faultRoot = journalPath + ".faults";
     object verifierProxy = DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy));
@@ -1415,6 +1454,7 @@ finally
         journalPath + ".compact-test", journalPath + ".compact-test.lease",
         journalPath + ".compact-test.tampered", journalPath + ".compact-test.tampered.lease",
         journalPath + ".compact-test.compact.interrupted.tmp",
+        journalPath + ".delayed-after-compact", journalPath + ".delayed-after-compact.lease",
         faultRoot + ".before-append", faultRoot + ".before-append.lease",
         faultRoot + ".partial-append", faultRoot + ".partial-append.lease",
         faultRoot + ".durable-intent", faultRoot + ".durable-intent.lease",
