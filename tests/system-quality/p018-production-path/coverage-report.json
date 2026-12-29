@@ -720,8 +720,8 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 132,
-    "independent_evidence_contract_tests": 66,
+    "total_selftest_tests": 140,
+    "independent_evidence_contract_tests": 73,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
     "chromium_tab_navigation_smoke": "WORKFLOW_STEP_ADDED; NEXT_CI_PENDING",
@@ -734,9 +734,9 @@
     "application_ui_source_contract_tests": 3,
     "evidence_equivalence_tests": 2,
     "last_executed_selftest_count": 132,
-    "last_executed_sha": "47fe2084665164a882ae9b91c41825898985405f",
-    "last_executed_run": 277,
-    "last_execution_result": "132 tests executed; 130 passed, 1 stale preference-write assertion failed and 1 visual harness newline-search assertion errored. Windows job passed QPC, ETW runtime, W01 compile-only harness, 13/13 atomic preferences checks, WPF Release publish and 1,789 Paint/Worker01 offline checks. Chromium passed.",
+    "last_executed_sha": "c472719eb2c00371597c6cf880f67f3a94550c92",
+    "last_executed_run": 278,
+    "last_execution_result": "132/132 passed in run #278 on exact SHA c472719eb2c00371597c6cf880f67f3a94550c92; 140-test suite including new causal-binding and persistence-close regressions is authored but not yet executed.",
     "native_collector_source_contract_tests": 3,
     "performance_harness": {
       "stages": 12,
@@ -755,7 +755,8 @@
       "allowlisted_metadata_unreferenced": true,
       "equivalent": false,
       "reason": "Executable, dependency, acceptance and workflow paths differ; fresh exact-head Windows/Chromium validation required."
-    }
+    },
+    "pending_tests": 8
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
