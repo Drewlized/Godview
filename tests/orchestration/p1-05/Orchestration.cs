@@ -111,8 +111,8 @@ var callbackToken = (CancellationToken)callbackStart[2]!;
 using var throwingRegistration = callbackToken.Register(() => throw new InvalidOperationException("synthetic executor callback"));
 Check((bool)Call(callbackFailure, "Revise", "Replace callback task") &&
       callbackToken.IsCancellationRequested &&
-      Prop(callbackFailure, "ActionStatuses")!.ToString() != null,
-    "throwing cancellation callbacks cannot abort correction cleanup");
+      !(bool)Call(callbackFailure, "Complete", Result("callback", callbackVersion, "callback-once")),
+    "throwing cancellation callbacks cannot abort correction cleanup or admit stale completion");
 
 int stressFailures = 0;
 Parallel.For(0, 2048, i =>
@@ -272,10 +272,29 @@ try
     Check(!(bool)Call(recoveredTask, "TryStart", unresolvedStart),
           "unresolved write stays fenced pending independent reconciliation");
     Call(reopened, "Dispose");
+
+    string secondWriterRejected = journalPath + ".lock";
+    var firstWriter = New("OrchestrationJournal", secondWriterRejected);
+    bool concurrentWriterRejected = false;
+    try { var secondWriter = New("OrchestrationJournal", secondWriterRejected); Call(secondWriter, "Dispose"); }
+    catch (TargetInvocationException) { concurrentWriterRejected = true; }
+    Check(concurrentWriterRejected, "a second process cannot open the same journal for concurrent writes");
+    Call(firstWriter, "Dispose");
+
+    string corruptPath = journalPath + ".truncated";
+    File.WriteAllText(corruptPath, "{\\"Sequence\\":1,\\"TaskId\\":");
+    bool truncatedRejected = false;
+    try { var corrupt = New("OrchestrationJournal", corruptPath); Call(corrupt, "Dispose"); }
+    catch (TargetInvocationException) { truncatedRejected = true; }
+    Check(truncatedRejected, "truncated journal records fail closed and require reconciliation");
+    if (File.Exists(secondWriterRejected)) File.Delete(secondWriterRejected);
+    if (File.Exists(corruptPath)) File.Delete(corruptPath);
 }
 finally
 {
     if (File.Exists(journalPath)) File.Delete(journalPath);
+    if (File.Exists(journalPath + ".lock")) File.Delete(journalPath + ".lock");
+    if (File.Exists(journalPath + ".truncated")) File.Delete(journalPath + ".truncated");
 }
 
 Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks passed");
