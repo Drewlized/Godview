@@ -67,6 +67,81 @@ def event_digest(events: list[dict]) -> str:
     return hashlib.sha256(canonical_bytes(events)).hexdigest()
 
 
+def _validate_noop_state_pair(evidence: dict, events: list[dict], collector_id: str,
+                              expected_state: Any) -> tuple[list[str], dict | None]:
+    """Bind pre/post no-op state to two authenticated observations in one lifetime."""
+    failures: list[str] = []
+    observations = [e for e in events if isinstance(e, dict) and e.get("event_role") == "state_observation"]
+    phases = [e.get("observation_phase") for e in observations]
+    if len(observations) != 2 or phases.count("pre") != 1 or phases.count("post") != 1:
+        return ["NOOP_REQUIRES_PRE_AND_POST_STATE_OBSERVATIONS"], None
+    pre = next(e for e in observations if e.get("observation_phase") == "pre")
+    post = next(e for e in observations if e.get("observation_phase") == "post")
+    for observation in (pre, post):
+        generation = observation.get("source_generation")
+        revision = observation.get("revision")
+        if (not isinstance(observation.get("source"), str)
+                or observation.get("source") not in {"process_focus", "browser_dom"}
+                or observation.get("kind") != "state_observation"
+                or observation.get("observer_id") != collector_id
+                or not _valid_effect_identity(observation.get("observer_id"))
+                or not isinstance(generation, int) or isinstance(generation, bool) or generation < 1
+                or not isinstance(revision, int) or isinstance(revision, bool) or revision < 1
+                or not _finite_number(observation.get("at"))):
+            failures.append("NOOP_STATE_OBSERVATION_UNTRUSTED")
+        if (not _valid_effect_identity(observation.get("process_start_id"))
+                or not _valid_effect_identity(observation.get("window_id"))
+                or not isinstance(observation.get("window_generation"), int)
+                or isinstance(observation.get("window_generation"), bool)
+                or observation.get("window_generation") < 1):
+            failures.append("NOOP_STATE_MISSING_PROCESS_WINDOW_IDENTITY")
+        if observation.get("source") == "browser_dom":
+            document_revision = observation.get("document_revision")
+            if (not _valid_effect_identity(observation.get("document_id"))
+                    or not isinstance(document_revision, int)
+                    or isinstance(document_revision, bool) or document_revision < 1):
+                failures.append("NOOP_STATE_MISSING_DOCUMENT_IDENTITY")
+    identity_fields = ("source", "observer_id", "source_generation", "process_start_id",
+                       "window_id", "window_generation", "document_id", "document_revision")
+    if any(pre.get(field) != post.get(field) for field in identity_fields):
+        failures.append("NOOP_STATE_IDENTITY_CHANGED")
+    if (not isinstance(pre.get("revision"), int) or isinstance(pre.get("revision"), bool)
+            or not isinstance(post.get("revision"), int) or isinstance(post.get("revision"), bool)
+            or post.get("revision") <= pre.get("revision", 0)):
+        failures.append("NOOP_STATE_REVISION_NOT_ADVANCED")
+    initial_state, final_state = evidence.get("initial_state"), evidence.get("final_state")
+    if (not isinstance(initial_state, dict) or not isinstance(final_state, dict)
+            or pre.get("value") != initial_state.get("value")
+            or post.get("value") != final_state.get("value")
+            or pre.get("at") != initial_state.get("observed_at")
+            or post.get("at") != final_state.get("observed_at")):
+        failures.append("NOOP_STATE_RECEIPT_MISMATCH")
+    try:
+        expected_hash = hashlib.sha256(canonical_bytes(expected_state)).hexdigest()
+        pre_hash = hashlib.sha256(canonical_bytes(pre.get("value"))).hexdigest()
+        post_hash = hashlib.sha256(canonical_bytes(post.get("value"))).hexdigest()
+        state_identity = {field: pre.get(field) for field in identity_fields}
+        identity_hash = hashlib.sha256(canonical_bytes(state_identity)).hexdigest()
+    except (TypeError, ValueError, OverflowError):
+        expected_hash = pre_hash = post_hash = identity_hash = ""
+        failures.append("NOOP_STATE_NOT_CANONICAL")
+    for observation, digest in ((pre, pre_hash), (post, post_hash)):
+        if observation.get("state_sha256") != digest:
+            failures.append("NOOP_STATE_DIGEST_MISMATCH")
+    if expected_state is None or expected_hash != pre_hash or expected_hash != post_hash:
+        failures.append("NOOP_EXPECTED_STATE_DIGEST_MISMATCH")
+    pre_utc, post_utc = pre.get("observed_at_utc_ms"), post.get("observed_at_utc_ms")
+    if (not isinstance(pre_utc, int) or isinstance(pre_utc, bool) or pre_utc < 1
+            or not isinstance(post_utc, int) or isinstance(post_utc, bool) or post_utc <= pre_utc):
+        failures.append("NOOP_STATE_UTC_ORDER_INVALID")
+    return failures, {
+        "pre": pre, "post": post, "state_identity_sha256": identity_hash,
+        "expected_state_sha256": expected_hash, "pre_state_sha256": pre_hash,
+        "post_state_sha256": post_hash, "pre_observed_at_utc_ms": pre_utc,
+        "post_observed_at_utc_ms": post_utc
+    }
+
+
 class ReceiptReplayStore:
     """Persistent one-use receipt IDs; exclusive file creation is atomic across processes."""
     def __init__(self, directory: Path):
