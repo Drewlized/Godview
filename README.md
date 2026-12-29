@@ -1,5 +1,7 @@
 # Godview for Windows
 
+[Start here](START-HERE.md) · [Shared goal and release rules](docs/GOAL.md) · [Open work and acceptance tests](docs/BACKLOG.md)
+
 Godview is a Windows 11 voice and text assistant with local inference, a floating overlay, UI Automation and on-device speech recognition. The app still uses the DrewOrbit assembly and the Drew Orbit data folder so existing settings remain compatible.
 
 ## Build

@@ -1,5 +1,7 @@
 # Start a Godview team task
 
+**Start with the [shared goal and release rules](docs/GOAL.md).** The six areas below are ownership suggestions. Pick an open ID from the [full work queue](docs/BACKLOG.md) for each worker. Assign different IDs and coordinate overlapping files. The next release starts with P0.
+
 **Drew** can invite people from [Settings → Collaborators](https://github.com/Drewlized/Godview/settings/access). Each person must accept their invitation with their own GitHub account. This project is private. Do not share account passwords, authentication codes, API keys or personal voice profiles.
 
 **Each teammate** can open a fresh folder in the desktop app on their own Windows PC. Sign in to GitHub with the invited account. Give the agent the common prompt below, plus one of the numbered assignments. Each person should use a different assignment. If several people work in one area, agree on separate files and branch names first.
