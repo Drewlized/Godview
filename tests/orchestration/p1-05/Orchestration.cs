@@ -5,6 +5,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -419,6 +420,25 @@ finally
     if (File.Exists(journalPath + ".lock")) File.Delete(journalPath + ".lock");
     if (File.Exists(journalPath + ".truncated")) File.Delete(journalPath + ".truncated");
 }
+
+var lifecycleSamples = new List<double>(1024);
+for (int i = 0; i < 1024; i++)
+{
+    var sampleTask = NewTask("Benchmark task " + i);
+    Call(sampleTask, "AddPlan", Plan(Spec("action", "App", [], "bench-" + i)));
+    long sampleVersion = (long)Prop(sampleTask, "PlanVersion")!;
+    object?[] sampleStart = ["action", sampleVersion, null];
+    long startedAt = Stopwatch.GetTimestamp();
+    _ = Call(sampleTask, "TopologicalOrder");
+    _ = Call(sampleTask, "ReadyActions");
+    bool sampleStarted = (bool)Call(sampleTask, "TryStart", sampleStart);
+    bool sampleCompleted = sampleStarted && (bool)Call(sampleTask, "Complete", Result("action", sampleVersion, "bench-" + i));
+    lifecycleSamples.Add(Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
+    if (!sampleCompleted) failures++;
+}
+lifecycleSamples.Sort();
+double Percentile(double p) => lifecycleSamples[Math.Clamp((int)Math.Ceiling(p * lifecycleSamples.Count) - 1, 0, lifecycleSamples.Count - 1)];
+Console.WriteLine($"BENCHMARK lifecycle_reflection_ms n={lifecycleSamples.Count} p50={Percentile(.50):F4} p95={Percentile(.95):F4} p99={Percentile(.99):F4}");
 
 Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks passed");
 return failures == 0 ? 0 : 1;
