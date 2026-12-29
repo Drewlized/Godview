@@ -179,7 +179,12 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            EnsureActive();
+            // Plan reconstruction is read-only preparation. Permit rebuilding a
+            // candidate plan against a stale snapshot even when the journal has
+            // advanced; TryStart remains fenced by HasDurablePlanVersion until
+            // RestoreSnapshot validates and adopts the journal-authoritative version.
+            if (Status != OrchestrationTaskStatus.Active || running.Count != 0 || receipts.Count != 0)
+                throw new InvalidOperationException("A plan can only be built before execution or receipt publication.");
             var incoming = plan.ToArray();
             if (incoming.Length == 0) throw new ArgumentException("A plan must contain at least one action.");
             if (actions.Count + incoming.Length > MaxActionsPerTask) throw new InvalidOperationException("The task action history limit has been reached.");
