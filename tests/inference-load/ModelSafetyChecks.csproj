@@ -12,7 +12,7 @@
     <Compile Include="../../src/ModelSafety.cs" Link="ModelSafety.cs" />
     <EmbeddedResource Include="../../src/strong-models.txt" LogicalName="models.sha256" />
     <EmbeddedResource Include="../../src/speech-models.txt" LogicalName="speech-models.txt" />
-    <PackageReference Include="SharpCompress" Version="0.39.0" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
     <Compile Remove="BrainStreamProgram.cs;benchmark/**/*.cs" />
   </ItemGroup>
 </Project>

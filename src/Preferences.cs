@@ -306,7 +306,7 @@ public partial class Popup
         }
     }
 
-    async void InstallLocalModel(object? sender,RoutedEventArgs e)
+    async void InstallLocalModelClick(object? sender,RoutedEventArgs e)
     {
         if(aiModelInstall!=null){aiModelInstall.Cancel();return;}
         string model=brain.Model;
