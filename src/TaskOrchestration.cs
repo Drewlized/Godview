@@ -448,6 +448,8 @@ internal sealed class ConversationOrchestrator
             { AttemptId = attemptIds.GetValueOrDefault(result.ActionId) ?? "" };
             receipts.Add(result.ActionId, receipt);
             statuses[result.ActionId] = OrchestrationActionStatus.Succeeded;
+            approvalRequirements.Remove(result.ActionId);
+            approvalGrants.Remove(result.ActionId);
             AddEvent("action-verified", result.ActionId);
             RefreshReady();
             if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
@@ -565,6 +567,7 @@ internal sealed class ConversationOrchestrator
             if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Interrupted", "user-takeover:" + reason))
                 return false;
+            approvalGrants.Clear();
             foreach (var pair in running.ToArray())
             {
                 CancelAndDispose(pair.Value);
@@ -627,6 +630,8 @@ internal sealed class ConversationOrchestrator
                 true, summary, "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64)
             { AttemptId = checkpoint.AttemptId });
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
+            approvalRequirements.Remove(actionId);
+            approvalGrants.Remove(actionId);
             AddEvent("checkpoint-restored", actionId);
             RefreshReady();
             if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
@@ -960,6 +965,8 @@ internal sealed class ConversationOrchestrator
                 true, summary, "sha256:" + evidenceClaim.EvidenceSha256, Environment.TickCount64)
             { AttemptId = verifiedAttempt.AttemptId };
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
+            approvalRequirements.Remove(actionId);
+            approvalGrants.Remove(actionId);
             AddEvent("blocked-action-reconciled-verified", actionId);
             RefreshReady();
             return CompleteIfCurrentPlanVerified("current plan verified after independent reconciliation");
