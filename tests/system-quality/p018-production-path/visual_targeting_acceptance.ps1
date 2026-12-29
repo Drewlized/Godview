@@ -47,7 +47,7 @@ if ($durationGuard -lt 0 -or $modelFallback -lt 0 -or $durationGuard -gt $modelF
 Write-Host "W04 source: $(git -C $repo rev-parse HEAD)"
 Write-Host "W01 candidate: $(git -C $worker rev-parse HEAD)"
 Write-Host 'Independent case: one accessible/OCR duration match plus one unreadable competitor; require zero clicks.'
-Assert-DisposableDesktop
+if (-not $CompileOnly) { Assert-DisposableDesktop }
 $app = Join-Path $work 'app'
 dotnet publish (Join-Path $source 'DrewOrbit.csproj') -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.BrowserTargeting -p:OutputType=Exe -o $app | Out-Host
 if ($LASTEXITCODE) { throw 'Independent W01 targeting acceptance build failed.' }
