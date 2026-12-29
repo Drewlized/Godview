@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Diagnostics;
 using Godview.P018.Native;
+using Microsoft.Diagnostics.Tracing.Session;
 
 namespace Godview.P018.Native.Smoke;
 
