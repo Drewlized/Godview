@@ -200,11 +200,29 @@ public sealed class Voice : IDisposable
             }
             catch (Exception error) { done.TrySetException(error); }
         };
-        mic.RecordingStopped += (_, e) => { stopped.TrySetResult(e.Exception); done.TrySetResult(); };
+        mic.RecordingStopped += (_, e) =>
+        {
+            var error=e.Exception;
+            if(error==null && !done.Task.IsCompleted && !ct.IsCancellationRequested)
+                error=new IOException("Microphone disconnected. Check Audio devices.");
+            stopped.TrySetResult(error);
+            done.TrySetResult();
+        };
         ct.ThrowIfCancellationRequested();
         if (done.Task.IsCompleted) return [];
+        // Initializing speech detection can take long enough for WinMM indexes to change.
+        void CheckDevice()
+        {
+            if((ResolveDevice?.Invoke(true,InputDevice) ?? InputDevice)!=device)
+                throw new IOException("Microphone changed. Try again.");
+        }
+        CheckDevice();
         mic.StartRecording();
-        try { await done.Task.WaitAsync(TimeSpan.FromSeconds(33), ct); }
+        try
+        {
+            CheckDevice();
+            await done.Task.WaitAsync(TimeSpan.FromSeconds(33), ct);
+        }
         finally
         {
             mic.StopRecording();
@@ -251,8 +269,12 @@ public sealed class Voice : IDisposable
             var full=await Task.Run(()=>FinalSpeech(data,ct),ct);
             if(Regex.IsMatch(full,@"(?i)^(?:stob|stopper|stopp|stop)[.!?]*$"))return "Stop.";
             if(Regex.IsMatch(full,@"(?i)^[a-z]{2,7}[.!?]*$") && !Regex.IsMatch(full,@"(?i)^(hi|hello|hey|cancel|quiet|wait|mute|unmute|pause|play|yes|no)[.!?]*$")){
-                var second=await Whisper(data,ct);
-                if(Regex.IsMatch(second,@"(?i)^(stop|cancel|wait|quiet)[.!?]*$"))return second;
+                // Never retry a failed close verification as an unchecked fallback.
+                try{
+                    var second=await Whisper(data,ct);
+                    ct.ThrowIfCancellationRequested();
+                    return ResolveControl(full,second);
+                }catch(Exception)when(BareClose(full) && !ct.IsCancellationRequested){return "";}
             }
             if(Regex.IsMatch(full,@"(?i)^(?:open notepads|shy desktop)[.!?]*$")){
                 string other=await Whisper(data,ct);
@@ -289,7 +311,40 @@ public sealed class Voice : IDisposable
             ct.ThrowIfCancellationRequested();
             text=await ReadWhisper(selected,data,lang,1500,ct).ConfigureAwait(false);
         }
+        else if(modelId=="tiny.en" && data.Length<=2*Rate && NeedsControlCheck(text))
+        {
+            ct.ThrowIfCancellationRequested();
+            // Give the control check 200 ms of leading silence. It must never
+            // introduce a close or replace a qualified/negated instruction.
+            var audio=new float[data.Length+Rate/5];
+            data.CopyTo(audio,Rate/5);
+            try{
+                string check=await ReadWhisper(selected,audio,lang,1500,ct,true).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                return ResolveControl(text,check);
+            }finally{Array.Clear(audio);}
+        }
         return text;
+    }
+
+    static bool BareClose(string text)=>Regex.IsMatch(text,@"^(?:close[.,!?]*\s*)+$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+
+    static bool NeedsControlCheck(string text)
+    {
+        const RegexOptions flags=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+        if(BareClose(text))return true;
+        if(Regex.IsMatch(text,@"^([a-z]+)(?:[.,!?]*\s+\1){2,}[.,!?]*$",flags) &&
+           !Regex.IsMatch(text,@"^(?:stop|cancel|pause|mute|unmute|no|not|never|wait)\b",flags))return true;
+        if(Regex.IsMatch(text,@"\b(?:no|not|never|unmute|mute|pause|stop|cancel|play|wait|resume|close|open|go|yes|quiet|abort)\b",flags))return false;
+        return Regex.IsMatch(text,@"^(?:[a-z]+[.,!?]*)(?:\s+[a-z]+[.,!?]*)?$",flags);
+    }
+
+    static string ResolveControl(string first,string check)
+    {
+        const RegexOptions flags=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+        if(Regex.IsMatch(check,@"^(?:stop|cancel|mute|wait|quiet)[.!?]*$",flags))return check;
+        if(BareClose(first))return Regex.IsMatch(check,@"^(?:pause|close)[.!?]*$",flags) ? check : "";
+        return first;
     }
 
     internal static bool RepeatedPhrase(string text)
@@ -309,12 +364,14 @@ public sealed class Voice : IDisposable
         return false;
     }
 
-    static async Task<string> ReadWhisper(WhisperFactory selected,float[] data,string lang,int context,CancellationToken ct)
+    static async Task<string> ReadWhisper(WhisperFactory selected,float[] data,string lang,int context,CancellationToken ct,bool controls=false)
     {
         var builder = selected.CreateBuilder().WithLanguage(lang).WithThreads(8)
             .WithNoContext().WithAudioContextSize(context).WithTemperature(0).WithTemperatureInc(0)
             .WithProbabilities();
-        if (data.Length <= 2 * Rate)
+        if(controls)
+            builder.WithPrompt("Voice commands include pause, stop, cancel, mute, unmute, close, play, open, wait and resume.");
+        else if (data.Length <= 2 * Rate)
             builder.WithSingleSegment().WithMaxTokensPerSegment(24)
                 .WithBeamSearchSamplingStrategy(x => x.WithBeamSize(4));
         await using var processor = builder.Build();
@@ -495,12 +552,7 @@ public sealed class Voice : IDisposable
                     try { output.Init(new Metered(buffer, level, OutputReference)); return output; }
                     catch { output.Dispose(); throw; }
                 }
-                WaveOutEvent Connect()
-                {
-                    try { return OpenPlayer(device); }
-                    catch (NAudio.MmException) when (device != -1) { return OpenPlayer(-1); }
-                }
-                using IWavePlayer player = TestPlayer?.Invoke(new Metered(buffer,level,OutputReference)) ?? Connect();
+                using IWavePlayer player = TestPlayer?.Invoke(new Metered(buffer,level,OutputReference)) ?? OpenPlayer(device);
                 var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 player.PlaybackStopped += (_, e) => stopped.TrySetResult(e.Exception);
                 using var cancel = ct.Register(() => { try { player.Stop(); } catch (NAudio.MmException) { } });

@@ -72,10 +72,15 @@ class Voice {
     subprocess.run(["dotnet", "build", "-c", "Release"], cwd=root, check=True)
 
 
-def generate(root):
+controls = ["pause", "stop", "cancel", "mute", "close", "unmute", "play", "do not close",
+            "close the tab", "clothes", "music", "pass", "do not stop", "new", "resume", "do not mute"]
+
+
+def generate(root, control_suite=False):
     cases = {}
-    for voice in ("rms", "slt"):
-        for i, phrase in enumerate(phrases):
+    voices = ("rms", "slt", "awb", "kal16") if control_suite else ("rms", "slt")
+    for voice in voices:
+        for i, phrase in enumerate(controls if control_suite else phrases):
             pcm = subprocess.check_output([
                 "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
                 f"flite=text={phrase}:voice={voice}", "-af", "adelay=200,apad=pad_dur=0.4",
@@ -112,6 +117,20 @@ def score(cases, lines):
         times = sorted(results[n][1] for n in group)
         print("noise" if noisy else "clean", f"WER {errors}/{count} ({errors/count:.1%})",
               f"exact {exact}/{len(group)} median {statistics.median(times)} ms p95 {times[int(.95*len(times))]} ms")
+    if "close" in cases.values():
+        for word in controls[:6]:
+            group = [name for name in cases if cases[name] == word]
+            print(word, "exact", sum(results[name][0] == 0 for name in group), "/", len(group))
+        for line in lines:
+            name, _, text = line.split("\t", 2)
+            words = re.findall("[a-z0-9]+", text.lower())
+            if cases[name] == "pause" and "close" in words:
+                raise AssertionError(f"Pause decoded as close in {name}")
+            if cases[name] in {"clothes", "new", "pass", "music", "unmute", "play", "resume"} and words in (
+                    ["pause"], ["stop"], ["cancel"], ["mute"], ["close"]):
+                raise AssertionError(f"Unexpected control in {name}")
+            if cases[name].startswith("do not ") and words == [cases[name].split()[-1]]:
+                raise AssertionError(f"Negation lost in {name}")
     if results["silence.pcm"][0]:
         raise AssertionError("Unexpected words on digital silence")
 
@@ -120,8 +139,8 @@ if __name__ == "__main__":
     with TemporaryDirectory() as directory:
         root = Path(directory)
         prepare(root, Path(sys.argv[1]))
-        cases = generate(root)
+        cases = generate(root, "--controls" in sys.argv[2:])
         names = sorted(cases, key=lambda n: (n.startswith("noise"), n == "silence.pcm", n))
         run = subprocess.run(["dotnet", "bin/Release/net10.0/Test.dll", *names],
-                             cwd=root, check=True, stdout=subprocess.PIPE, text=True)
+                             cwd=root, check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         score(cases, run.stdout.splitlines())

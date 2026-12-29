@@ -21,12 +21,18 @@ with TemporaryDirectory() as directory:
 </Project>""", encoding="utf-8")
     for name in ("Input48.cs", "MicHealth.cs"):
         (root / name).write_bytes((src / name).read_bytes())
+    capture = Path(__file__).with_name("CaptureFixture.cs").read_text(encoding="utf-8")
+    (root / "CaptureFixture.cs").write_text(capture.replace(
+        "// CAPTURE", section(voice, "async Task<float[]> Capture(", "static readonly Lazy<OfflineRecognizer>")),
+        encoding="utf-8")
     fixture = Path(__file__).with_name("Fixture.cs").read_text(encoding="utf-8")
     methods = [
         section(setup, "sealed record Config", "static readonly string SettingsFile"),
         section(setup, "static int Resolve(", "static List<Endpoint> ListEndpoints"),
         section(setup, "static void Apply(", "public static void Restore"),
         section(setup, "void Refresh(", "void Notice("),
+        section(setup, "internal static int WordEdits(", "// Each sample is"),
+        section(voice, "internal async Task<string> Decode(", "internal async Task<string> Whisper("),
         section(voice, "async Task<string> ProcessWhisper(", "static async Task<string> ReadWhisper("),
         section(voice, "public int InputDevice", "public double Speed"),
         section(voice, "public async Task<string> ListenAsync", "// Compute a speech boundary"),

@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using System.Text.Json;
 // check.py inserts the production methods. Only the platform and unrelated services are faked.
 namespace NAudio { class MmException : Exception {} }
 static class ListeningCue { public static bool Enabled; }
@@ -6,10 +8,11 @@ class Voice
     // METHODS
     static string[] ids = ["A", "B"];
     static int waveInGetNumDevs() => ids.Length;
-    static int waveOutGetNumDevs() => 0;
-    static string Identity(bool mic, int i) => ids[i];
+    static string[] outputs=["X","Y"];
+    static int waveOutGetNumDevs() => outputs.Length;
+    static string Identity(bool mic, int i) => (mic?ids:outputs)[i];
     static List<Endpoint> ListEndpoints(bool mic) =>
-        [new(-1,"","Windows default"), ..ids.Select((id,i)=>new Endpoint(i,id,"Same label"))];
+        [new(-1,"","Windows default"), ..(mic?ids:outputs).Select((id,i)=>new Endpoint(i,id,"Same label"))];
     static string ModelStatus(string id, string lang) => "";
     static string[] Languages = ["en"];
     string Language = "", WhisperModel = "";
@@ -28,7 +31,14 @@ class Voice
     TaskCompletionSource? manual;
     Func<float[],bool>? AcceptSpeaker = null;
     Action? Transcribing = null;
-    Task<string> Decode(float[] data,CancellationToken ct) => Task.FromResult("unexpected");
+    string primary="", verification="";
+    int checks;
+    string FinalSpeech(float[] data,CancellationToken ct)=>primary;
+    Task<string> Whisper(float[] data,CancellationToken ct){
+        checks++;
+        if(verification=="missing")throw new FileNotFoundException();
+        return Task.FromResult(verification);
+    }
     List<int> opens=[];
     bool fail;
     Task<float[]> Capture(Action<float> meter,TaskCompletionSource done,CancellationToken ct,int index)
@@ -41,14 +51,16 @@ class Voice
     // Isolate the retry policy from native inference. english.py exercises real inference.
     const int Rate=16000;
     List<int> contexts=[];
-    string firstPass="";
+    string firstPass="", secondPass="second pass";
+    int controlSamples;
     Action? afterRead;
     string ChosenWhisper(string id,string lang) => id;
-    Task<string> ReadWhisper(string model,float[] data,string lang,int context,CancellationToken ct)
+    Task<string> ReadWhisper(string model,float[] data,string lang,int context,CancellationToken ct,bool controls=false)
     {
         contexts.Add(context);
+        if(controls)controlSamples=data.Length;
         afterRead?.Invoke();
-        return Task.FromResult(contexts.Count==1 ? firstPass : "second pass");
+        return Task.FromResult(contexts.Count==1 ? firstPass : secondPass);
     }
 
     static async Task<int> Main()
@@ -123,6 +135,52 @@ class Voice
         health.Observe([0],5000);
         Check(health.State(5000)=="Low input" && health.State(6301)=="Mic stalled",
             "quiet packets versus stalled input");
+        var settings=new Config("B","Y",Gain:2.5f);
+        var restored=JsonSerializer.Deserialize<Config>(JsonSerializer.Serialize(settings))!;
+        Apply(v,restored);
+        Check(v.Gain==2.5f && v.ResolveDevice!(true,-1)==0 && v.ResolveDevice(false,-1)==1,"independent preferences survive restart");
+        Apply(v,restored with {Mic="A"});
+        Check(v.ResolveDevice!(false,-1)==1,"changing input preserves output");
+        outputs=["X"];
+        v.Refresh("A","Y");
+        Check(v.speakers.Id=="Y" && v.mic.Id=="A","missing output survives refresh");
+        bool missing=false;
+        try{v.ResolveDevice!(false,-1);}catch(IOException){missing=true;}
+        Check(missing && v.ResolveDevice!(true,-1)==1,"no silent output fallback or input change");
+        outputs=["Y","X"];
+        Check(v.ResolveDevice!(false,-1)==0,"reconnected output moves to index zero");
+        Apply(v,JsonSerializer.Deserialize<Config>("""{"Mic":"A","Gain":1.5}""")!);
+        Check(v.Gain==1.5f && v.ResolveDevice!(false,0)==-1,"legacy default output");
+        Apply(v,restored);
+        ids=["A"];
+        await Listen();
+        const string script="pause stop cancel mute";
+        Check(WordEdits(script,"Pause. STOP, cancel! mute.")==0,"case and punctuation");
+        Check(WordEdits(script,"close stop cancel mute")==1,"pause substitution counted");
+        Check(WordEdits(script,"stop cancel cancel mute")==2,"omission and duplicate");
+        Check(WordEdits(script,"")==4,"empty transcript");
+        Check(ResolveControl("Close.","Pause.")=="Pause.","pause overrides close");
+        Check(ResolveControl("Close!","")=="" && ResolveControl("Close","do not close")=="","unverified close abstains");
+        Check(ResolveControl("close","Close.")=="Close.","confirmed close preserved");
+        Check(ResolveControl("plus","Close.")=="plus","second pass cannot introduce close");
+        Check(ResolveControl("Pods.","Pause.")=="Pods.","unrelated word cannot introduce pause");
+        foreach(string command in new[]{"stop","cancel","mute"})
+            Check(ResolveControl("uncertain",command)==command,"confirmed "+command);
+        foreach(string phrase in new[]{"do not close","never mute","unmute","pause","stop","close the tab","cancel","play","open settings"})
+            Check(!NeedsControlCheck(phrase),"no reinterpretation of "+phrase);
+        v.Language="en";
+        v.WhisperModel="default";
+        v.primary="Close.";
+        v.verification="Pause.";
+        Check(await v.Decode([1],default)=="Pause.","default route honors corroborating pause");
+        v.verification="missing";
+        v.checks=0;
+        Check(await v.Decode([1],default)=="" && v.checks==1,"missing verifier cannot release close");
+        v.primary="do not close";
+        v.checks=0;
+        Check(await v.Decode([1],default)==v.primary && v.checks==0,"negation preserved in default route");
+        v.primary="close the tab";
+        Check(await v.Decode([1],default)==v.primary && v.checks==0,"qualified close unchanged");
         const string loop="Go back. go BACK! Go back";
         async Task Probe(string phrase,bool retry,string model="tiny.en",int size=Rate)
         {
@@ -136,11 +194,20 @@ class Voice
         await Probe(loop,true);
         await Probe("Open three tabs. Open three tabs. Open three tabs.",true,size:2*Rate);
         await Probe("Go back, go back.",false);
+        await Probe("do not mute",false);
+        await Probe("unmute",false);
         await Probe("stop stop stop stop stop stop",false);
         await Probe("Do not open it. Open it.",false);
         await Probe("Go back. Go back. Go forward.",false);
         await Probe(loop,false,"small.en");
         await Probe(loop,false,size:2*Rate+1);
+        v.contexts.Clear();
+        v.firstPass="Close.";v.secondPass="Pause.";
+        var original=new float[Rate];
+        original[1]=.5f;
+        var resolved=await v.ProcessWhisper(original,"en","tiny.en",default);
+        Check(resolved=="Pause." && v.controlSamples==Rate+Rate/5 && original[1]==.5f &&
+            v.contexts.SequenceEqual([320,1500]),"pause verification shifts only the temporary audio");
         using var cancel=new CancellationTokenSource();
         v.contexts.Clear();
         v.firstPass=loop;
@@ -149,6 +216,7 @@ class Voice
         try { await v.ProcessWhisper(new float[Rate],"en","tiny.en",cancel.Token); }
         catch(OperationCanceledException) { canceled=true; }
         Check(canceled && v.contexts.Count==1,"cancellation prevents retry");
+        await CaptureFixture.Run(Check);
         return failures;
     }
 }
