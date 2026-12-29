@@ -44,6 +44,8 @@ object NewTask(string instruction, int limit = 128) => New("ConversationOrchestr
 var task = NewTask("Prepare the report");
 string taskId = (string)Prop(task, "TaskId")!;
 Check(taskId.Length == 32, "stable task identifier is created");
+var restoredIdentity = New("ConversationOrchestrator", "Restored task", 128, null, taskId);
+Check((string)Prop(restoredIdentity, "TaskId")! == taskId, "stable task identity can be restored explicitly");
 Call(task, "AddPlan", Plan(Spec("a", "Word", [], "write-a"), Spec("b", "Excel", ["a"], "write-b"), Spec("c", "PowerPoint", ["b"], "write-c")));
 Check(Strings(Call(task, "TopologicalOrder")).SequenceEqual(["a", "b", "c"]), "dependency graph has deterministic topological order");
 Check(Strings(Call(task, "ReadyActions")).SequenceEqual(["a"]), "only dependency-free action is initially ready");
