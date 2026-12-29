@@ -212,10 +212,18 @@ class IndependentEvidenceTests(unittest.TestCase):
   attempt={"task_id":"task-noop","action_id":"action-noop","idempotency_key":"idem-noop","plan_version":3,"attempt_id":"attempt-noop","spec_sha256":"c"*64}
   e=self.evidence(True)
   e["events"]=[
-   {"seq":1,"event_id":"noop-pre","run_id":"ind-run","session_id":"desktop-session","source":"process_focus","kind":"state_observation","event_role":"state_observation","observation_phase":"pre","observer_id":"isolated-collector","source_generation":1,"revision":1,"process_start_id":"proc-900-start","window_id":"w1","window_generation":4,"value":"before","at":10.0},
+   {"seq":1,"event_id":"noop-pre","run_id":"ind-run","session_id":"desktop-session","source":"process_focus","kind":"state_observation","event_role":"state_observation","observation_phase":"pre","observer_id":"isolated-collector","source_generation":1,"revision":1,"process_start_id":"proc-900-start","window_id":"w1","window_generation":4,"value":"before","at":10.0,"observed_at_utc_ms":10000},
    {"seq":2,"event_id":"noop-journal","run_id":"ind-run","session_id":"desktop-session","source":"orchestration_journal","kind":"logical_action","event_role":"logical_action","action_id":"action-noop","attempt_identity":attempt,"authorization_stamp_id":"auth-noop","journal_sequence":8,"journal_record_hash":"d"*64,"at":10.7},
-   {"seq":3,"event_id":"noop-post","run_id":"ind-run","session_id":"desktop-session","source":"process_focus","kind":"state_observation","event_role":"state_observation","observation_phase":"post","observer_id":"isolated-collector","source_generation":1,"revision":2,"process_start_id":"proc-900-start","window_id":"w1","window_generation":4,"value":"before","at":11.2}
+   {"seq":3,"event_id":"noop-post","run_id":"ind-run","session_id":"desktop-session","source":"process_focus","kind":"state_observation","event_role":"state_observation","observation_phase":"post","observer_id":"isolated-collector","source_generation":1,"revision":2,"process_start_id":"proc-900-start","window_id":"w1","window_generation":4,"value":"before","at":11.2,"observed_at_utc_ms":11200}
   ]
+  from .independent_evidence import canonical_bytes
+  import hashlib
+  for observation in (e["events"][0],e["events"][2]):
+   observation["state_sha256"]=hashlib.sha256(canonical_bytes(observation["value"])).hexdigest()
+  state_identity={"source":"process_focus","observer_id":"isolated-collector","source_generation":1,"process_start_id":"proc-900-start","window_id":"w1","window_generation":4,"document_id":None,"document_revision":None}
+  state_identity_hash=hashlib.sha256(canonical_bytes(state_identity)).hexdigest()
+  state_hash=hashlib.sha256(canonical_bytes("before")).hexdigest()
+  e["events"][1].update({"evidence_receipt_id":"receipt-1","pre_state_observation_id":"noop-pre","post_state_observation_id":"noop-post","observer_id":"isolated-collector","state_identity_sha256":state_identity_hash,"expected_state_sha256":state_hash,"pre_state_sha256":state_hash,"post_state_sha256":state_hash,"pre_observed_at_utc_ms":10000,"post_observed_at_utc_ms":11200,"outcome":"already-satisfied","dispatch_phase":"not-dispatched"})
   e["receipt"]["sources"].append({"name":"orchestration_journal","start":10.0,"end":12.5,"complete":True,"gap_count":0})
   e["initial_state"]={"value":"before","observed_at":10.0}
   e["final_state"]={"value":"before","observed_at":11.2}
