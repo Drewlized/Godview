@@ -453,6 +453,9 @@ try
         "send", "send-once"), "interrupted write is journaled at its original plan version");
     Call(firstVerifiedJournal, "Dispose");
     var verifiedRecoveryJournal = New("OrchestrationJournal", verifiedRecoveryPath);
+    Check(!(bool)Call(verifiedRecoveryJournal, "ReconcileVerified", "different-task",
+        "send", "send-once", "unrelated readback"),
+        "verified reconciliation rejects an intent belonging to a different task");
     var planningTaskV2 = New("ConversationOrchestrator", "Send the approved message", 128,
         verifiedRecoveryJournal, "task-verified-reconcile", 2L);
     Call(planningTaskV2, "AddPlan", Plan(Spec("send", "Mail", [], "send-once")));
