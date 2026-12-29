@@ -78,6 +78,42 @@ internal static class PrintedDurationChecks
             return System.Threading.Interlocked.CompareExchange(ref consumed,1,0)==0;
         }
     }
+    // Isolated exact-content single-flight. Owned input, bounded active work, no result cache.
+    internal sealed record RecognitionKey(long Generation,long Window,Rectangle Region,int Width,int Height,int Format,string Language,string Options);
+    internal sealed class RecognitionFlights {
+        sealed record Flight(RecognitionKey Key,byte[] Bytes,TaskCompletionSource<string> Completion);
+        readonly object gate=new();
+        readonly System.Collections.Generic.List<Flight> active=new();
+        long generation=1;
+        internal void Invalidate(long next){lock(gate){if(next<=generation)throw new ArgumentOutOfRangeException(nameof(next));generation=next;}}
+        internal async Task<string> Read(RecognitionKey key,byte[] bytes,Func<byte[],Task<string>> recognize,System.Threading.CancellationToken ct){
+            ct.ThrowIfCancellationRequested();
+            Flight? flight=null;bool producer=false;
+            lock(gate){
+                if(key.Generation!=generation || bytes.Length==0 || bytes.Length>1024*1024)throw new InvalidOperationException("Invalid recognition input");
+                foreach(var f in active)if(f.Key==key && f.Bytes.AsSpan().SequenceEqual(bytes)){flight=f;break;}
+                if(flight==null){
+                    if(active.Count>=4)throw new InvalidOperationException("Recognition capacity exhausted");
+                    flight=new Flight(key,(byte[])bytes.Clone(),new(TaskCreationOptions.RunContinuationsAsynchronously));
+                    active.Add(flight);producer=true;
+                }
+            }
+            if(producer)_=Produce(flight,recognize);
+            var result=await flight.Completion.Task.WaitAsync(ct);
+            lock(gate){ct.ThrowIfCancellationRequested();if(key.Generation!=generation)throw new InvalidOperationException("Obsolete recognition");}
+            return result;
+        }
+        async Task Produce(Flight f,Func<byte[],Task<string>> recognize){
+            try{
+                var value=await recognize((byte[])f.Bytes.Clone());
+                lock(gate){
+                    active.Remove(f);
+                    if(f.Key.Generation==generation)f.Completion.TrySetResult(value);
+                    else f.Completion.TrySetException(new InvalidOperationException("Obsolete recognition"));
+                }
+            }catch(Exception e){lock(gate){active.Remove(f);f.Completion.TrySetException(e);}}
+        }
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -337,6 +373,33 @@ internal static class PrintedDurationChecks
             lateCancel.Cancel();
             check(!pending.TryConsume(current,1,2,120,lateCancel.Token),"Dispatch late cancellation rejected");
         }
+        var flights=new RecognitionFlights();
+        var key=new RecognitionKey(1,1,new Rectangle(0,0,2,2),2,2,32,"en","fixture");
+        var pixels=new byte[16];
+        var recognitionRelease=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int recognitions=0;
+        Task<string> RecognizeOnce(byte[] b){System.Threading.Interlocked.Increment(ref recognitions);return recognitionRelease.Task;}
+        using(var oneCancel=new System.Threading.CancellationTokenSource()){
+            var first=flights.Read(key,pixels,RecognizeOnce,oneCancel.Token);
+            var second=flights.Read(key,pixels,RecognizeOnce,default);
+            oneCancel.Cancel();
+            bool cancelled=false;
+            try{await first;}catch(OperationCanceledException){cancelled=true;}
+            recognitionRelease.SetResult("3:15");
+            check(cancelled && await second=="3:15" && recognitions==1,"Single-flight independent consumer cancellation and one producer");
+        }
+        var late=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var obsolete=flights.Read(key,pixels,b=>late.Task,default);
+        flights.Invalidate(2);
+        late.SetResult("3:15");
+        bool rejected=false;
+        try{await obsolete;}catch(InvalidOperationException){rejected=true;}
+        check(rejected,"Single-flight late generation result rejected");
+        var nextKey=key with {Generation=2};
+        bool failed=false;
+        try{await flights.Read(nextKey,pixels,b=>Task.FromException<string>(new InvalidOperationException("fixture")),default);}
+        catch(InvalidOperationException){failed=true;}
+        check(failed && await flights.Read(nextKey,pixels,b=>Task.FromResult("3:15"),default)=="3:15","Single-flight failure does not poison retry");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
