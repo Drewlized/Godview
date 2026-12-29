@@ -319,7 +319,6 @@ internal sealed class ConversationOrchestrator
             var cts = new CancellationTokenSource();
             running[actionId] = cts;
             approvalGrants.Remove(actionId);
-            approvalRequirements.Remove(actionId);
             statuses[actionId] = OrchestrationActionStatus.Running;
             token = cts.Token;
             AddEvent("action-started", actionId);
@@ -357,8 +356,17 @@ internal sealed class ConversationOrchestrator
             running.Remove(actionId);
             CancelAndDispose(cts);
             PlanVersion++;
+            attemptIds.Remove(actionId);
+            approvalGrants.Remove(actionId);
             statuses[actionId] = OrchestrationActionStatus.Pending;
             RefreshReady();
+            string? lifecycle = journal.LatestTaskLifecycleState(TaskId);
+            if (lifecycle == null || !journal.RecordTaskLifecycle(TaskId, PlanVersion, lifecycle,
+                "plan-version-advanced-after-pre-dispatch-refusal:" + actionId))
+            {
+                Status = OrchestrationTaskStatus.Paused;
+                return false;
+            }
             AddEvent("refused-before-dispatch", actionId + ":version:" + PlanVersion);
             return true;
         }
