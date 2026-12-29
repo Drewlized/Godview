@@ -1,0 +1,158 @@
+name: Live Windows model acceptance
+on:
+  push:
+    branches: [work/astra/voice-recovery-20261229]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Combine verified Paint and orchestration sources without overwriting newer files
+        shell: bash
+        run: |
+          set -euo pipefail
+          apply_slice() {
+            local revision="$1"
+            shift
+            git diff --exit-code "$(git merge-base HEAD "$revision")" HEAD -- "$@"
+            git restore --source="$revision" --staged --worktree -- "$@"
+          }
+          apply_slice 5f5261431b1f8db3d87f2122b42045ecc95f3d5c src/Apps.cs
+          apply_slice 54e9a5df6eaec48d158de61d0ef04ec5b002e56e src/OrchestrationContracts.cs src/OrchestrationJournal.cs src/OrchestrationSnapshotStore.cs src/TaskOrchestration.cs tests/orchestration/p1-05/Orchestration.cs
+          git write-tree | tee source-tree.txt
+      - name: Compile acceptance entry point against production source
+        run: |
+          Copy-Item tests/live-models/Native.cs.txt src/NativeAcceptance.cs
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.NativeAcceptance -p:OutputType=Exe -o artifacts/probe
+      - name: Exercise real downloads on a clean profile
+        run: ./artifacts/probe/DrewOrbit.exe install
+      - name: Initialize each native runtime and recognize spoken preview
+        if: ${{ !cancelled() && hashFiles('artifacts/probe/DrewOrbit.exe') != '' }}
+        run: |
+          $failed = @()
+          foreach ($id in 'kokoro-int8','vad','tiny.en','parakeet','zipformer-en','small.en','large-v3-turbo') {
+            & ./artifacts/probe/DrewOrbit.exe $id
+            if ($LASTEXITCODE -ne 0) { $failed += $id }
+          }
+          if ($failed.Count) { throw "Native failures $failed" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Kokoro-PCM-${{ github.sha }}
+          path: kokoro-preview.wav
+          if-no-files-found: warn
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Combine verified Paint and orchestration sources without overwriting newer files
+        shell: bash
+        run: |
+          set -euo pipefail
+          apply_slice() {
+            local revision="$1"
+            shift
+            git diff --exit-code "$(git merge-base HEAD "$revision")" HEAD -- "$@"
+            git restore --source="$revision" --staged --worktree -- "$@"
+          }
+          apply_slice 5f5261431b1f8db3d87f2122b42045ecc95f3d5c src/Apps.cs
+          apply_slice 54e9a5df6eaec48d158de61d0ef04ec5b002e56e src/OrchestrationContracts.cs src/OrchestrationJournal.cs src/OrchestrationSnapshotStore.cs src/TaskOrchestration.cs tests/orchestration/p1-05/Orchestration.cs
+          git write-tree | tee source-tree.txt
+      - name: Build self-contained Windows x64 preview
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained true -o artifacts/preview
+          if ($LASTEXITCODE) { throw 'Publish failed' }
+          Copy-Item source-tree.txt artifacts/preview/
+          $env:GITHUB_SHA | Set-Content artifacts/preview/source-revision.txt
+          Copy-Item packaging/preview/README.txt artifacts/preview/README-DEV-PREVIEW.txt
+      - run: pwsh -NoProfile -File tests/lead/StartupPreview.ps1 -AppDirectory artifacts/preview -Evidence artifacts/startup-evidence.json
+      - run: dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/preview/DrewOrbit.dll
+      - run: pwsh -NoProfile -File tests/Offline.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-binaries-${{ github.sha }}
+          path: artifacts/preview/
+          if-no-files-found: error
+          retention-days: 1
+  audio-regression:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Combine verified Paint and orchestration sources without overwriting newer files
+        shell: bash
+        run: |
+          set -euo pipefail
+          apply_slice() {
+            local revision="$1"
+            shift
+            git diff --exit-code "$(git merge-base HEAD "$revision")" HEAD -- "$@"
+            git restore --source="$revision" --staged --worktree -- "$@"
+          }
+          apply_slice 5f5261431b1f8db3d87f2122b42045ecc95f3d5c src/Apps.cs
+          apply_slice 54e9a5df6eaec48d158de61d0ef04ec5b002e56e src/OrchestrationContracts.cs src/OrchestrationJournal.cs src/OrchestrationSnapshotStore.cs src/TaskOrchestration.cs tests/orchestration/p1-05/Orchestration.cs
+          git write-tree | tee source-tree.txt
+      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: W02 audio regression on integrated production methods
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          python tests/p0-02/check.py
+          if ($LASTEXITCODE -ne 0) { throw 'Audio regression failed' }
+      - name: Published audio hardware command rejects unnamed endpoints without capture
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          dotnet run --project tests/p0-02/audio-hardware-cli/AudioHardwareCli.csproj -c Release -- artifacts/program
+          if ($LASTEXITCODE -ne 0) { throw 'Audio hardware command preflight failed' }
+      - name: W04 preferences persistence acceptance
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests/system-quality/p018-production-path/preferences_persistence_acceptance.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Preferences acceptance failed' }
+      - name: W04 published WPF settings UI Automation acceptance
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          dotnet run --project tests/system-quality/p018-production-path/preferences-ui-acceptance/PreferencesUiAcceptance.csproj -c Release -- artifacts/program
+          if ($LASTEXITCODE -ne 0) { throw 'Published WPF settings UIA acceptance failed' }
+
+  package:
+    needs: [install, preview, audio-regression]
+    runs-on: windows-2025
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-binaries-${{ github.sha }}
+          path: preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Godview-voice-preview-win-x64-${{ github.sha }}
+          path: preview/
+          if-no-files-found: error
+          retention-days: 30

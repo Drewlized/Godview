@@ -110,7 +110,7 @@
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
      <Button Name="GlowQuick" Click="ToggleGlow" FontSize="11" Height="26" Width="63" Padding="2,0" Margin="0,0,3,0"/>
      <Button Content="&#xE710;" ToolTip="New chat · clear memory" Click="NewChat" Style="{StaticResource Symbol}"/>
-     <Button Content="&#xE713;" ToolTip="Settings, models and voices" Click="Settings" Style="{StaticResource Symbol}"/>
+     <Button Content="&#xE713;" ToolTip="Settings, models and voices" AutomationProperties.Name="Open settings, models and voices" Click="Settings" Style="{StaticResource Symbol}"/>
      <Button Content="&#xE73F;" ToolTip="Switch to mini view" x:Name="Compact" Click="Mini" Style="{StaticResource Symbol}"/>
      <Button Content="&#xE8BB;" ToolTip="Hide to tray · Esc" Click="Dismiss" Style="{StaticResource Symbol}"/>
     </StackPanel>
@@ -189,13 +189,15 @@
       <Button Content="Models" x:Name="ModelTab" Click="ShowModels" Padding="10,6" Margin="0,2,4,2"/>
       <Button Content="Appearance" x:Name="StyleTab" Click="ShowStyle" Padding="10,6" Margin="0,2"/>
      </StackPanel>
-     <StackPanel Grid.Row="1" x:Name="General">
+     <ScrollViewer Grid.Row="1" x:Name="General" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <CheckBox x:Name="Speak" Content="Spoken replies"/>
       <CheckBox x:Name="Follow" Content="Live voice and all displays"/>
       <CheckBox x:Name="Pin" Content="Keep Godview on top"/>
       <CheckBox x:Name="Navigate" Content="Automatic desktop navigation" ToolTip="Execute verified actions without prompts. Stop if the target is uncertain or the action is sensitive."/>
       <CheckBox x:Name="OnlineReference" IsEnabled="False" Content="Saved references only" ToolTip="Local build. No automatic online lookup."/>
-      <Button Content="Audio devices and calibration" BorderBrush="#2B435A" HorizontalContentAlignment="Left" Click="Devices" Foreground="#94EFFF" Margin="0,9,0,8" Height="38"/>
+      <Button x:Name="SpeechSetupLink" Click="OpenSpeechSetup" Height="36" Margin="0,8,0,0" Foreground="#9DEFFF" AutomationProperties.LiveSetting="Polite" Content="Set up speech models"/>
+      <Button Content="Microphone, speakers and calibration" BorderBrush="#2B435A" HorizontalContentAlignment="Left" Click="Devices" Foreground="#94EFFF" Margin="0,9,0,8" Height="38" AutomationProperties.Name="Open microphone and speaker device settings" ToolTip="Select persistent audio endpoints, check microphone signal, test speakers and configure recognition."/>
+      <Button Content="Check Godview updates" BorderBrush="#2B435A" Click="CheckGodviewUpdates" Foreground="#94EFFF" Height="34" Margin="0,0,0,8" AutomationProperties.Name="Check Godview application updates" ToolTip="Check the official Godview application releases; does not install Windows updates."/>
       <UniformGrid Columns="2">
        <Button Content="Hand tracking and camera" BorderBrush="#2B435A" Click="Camera" Foreground="#94EFFF" Height="38" FontSize="12" Padding="3,4" Margin="0,0,4,0"/>
        <Button Content="Local memory" BorderBrush="#2B435A" Click="OpenMemory" Foreground="#94EFFF" Height="38" Margin="4,0,0,0" ToolTip="Private notes and opt-in preferences for local replies"/>
@@ -208,16 +210,17 @@
        </Grid>
       </Border>
       <TextBlock x:Name="Examples" Foreground="#A0B6CB" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
-     </StackPanel>
+       <TextBlock x:Name="SettingsStatus" Foreground="#F0C98A" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+     </StackPanel></ScrollViewer>
      <Grid Grid.Row="1" x:Name="VoicesPane" Visibility="Collapsed" Margin="0,12,0,4">
-      <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/><RowDefinition Height="36"/><RowDefinition Height="38"/></Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/><RowDefinition Height="30"/><RowDefinition Height="36"/><RowDefinition Height="38"/></Grid.RowDefinitions>
       <Border Background="#111E2E" CornerRadius="11" Padding="12,0">
        <Grid>
         <TextBlock Text="Search by name, US, UK or gender" Foreground="#96AEC5" x:Name="VoiceHint" VerticalAlignment="Center"/>
-        <TextBox Background="Transparent" CaretBrush="White" BorderThickness="0" VerticalContentAlignment="Center" Foreground="White" TextChanged="FilterVoices" x:Name="Search"/>
+        <TextBox Background="Transparent" CaretBrush="White" BorderThickness="0" VerticalContentAlignment="Center" Foreground="White" TextChanged="FilterVoices" x:Name="Search" AutomationProperties.Name="Filter available voices"/>
        </Grid>
       </Border>
-      <ListBox x:Name="Picker" Grid.Row="1" Margin="0,7,0,7" SelectionChanged="Pick" Background="Transparent" BorderThickness="0" Foreground="White" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox x:Name="Picker" Grid.Row="1" Margin="0,7,0,7" SelectionChanged="Pick" Background="Transparent" BorderThickness="0" Foreground="White" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Available voices">
        <ListBox.ItemContainerStyle>
         <Style TargetType="ListBoxItem">
          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
@@ -230,8 +233,10 @@
         </Style>
        </ListBox.ItemContainerStyle>
       </ListBox>
-      <DockPanel Grid.Row="2"><TextBlock x:Name="SpeedText" Width="100" VerticalAlignment="Center"/><Slider x:Name="Speed" Minimum="0.85" Maximum="1.25" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="SpeedChange" VerticalAlignment="Center"/></DockPanel>
-      <Button Grid.Row="3" x:Name="Sample" Click="PreviewVoice" Content="Preview" Background="#202D49" Foreground="#AEEFFF"/>
+      <TextBlock Grid.Row="2" x:Name="VoiceStatus" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#F0C98A" FontSize="11" AutomationProperties.LiveSetting="Polite"/>
+       <DockPanel Grid.Row="3"><TextBlock x:Name="SpeedText" Width="100" VerticalAlignment="Center"/><Slider x:Name="Speed" Minimum="0.85" Maximum="1.25" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="SpeedChange" VerticalAlignment="Center"/></DockPanel>
+       <DockPanel Grid.Row="4"><Button DockPanel.Dock="Right" Margin="6,0,0,0" Click="OpenSpeechSetup" Content="Voice packs" Foreground="#9DEFFF" Padding="9,4"/>
+       <Button x:Name="Sample" Click="PreviewVoice" Content="Preview" Background="#202D49" Foreground="#AEEFFF" AutomationProperties.Name="Preview or stop the selected voice"/></DockPanel>
      </Grid>
      <ScrollViewer Grid.Row="1" x:Name="ModelsPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <UniformGrid Columns="3" Margin="0,6,0,2" Name="ProfileGrid">
@@ -257,6 +262,11 @@
        </StackPanel><TextBlock Text="No GPU" HorizontalAlignment="Right" FontSize="12" Foreground="#80EEEF"/></Grid>
       </Button>
       <TextBlock Name="ModelHint" Foreground="#8CB5C8" FontSize="12" TextWrapping="Wrap" Margin="3,0,2,6"/>
+      <Button x:Name="InstallEngineRuntime" Click="InstallEngineRuntimeClick" Content="Install Windows AI runtime" Height="34" Margin="2,2,2,2" Background="#10374A" Foreground="#92F5FF" FontWeight="SemiBold" AutomationProperties.Name="Install or verify pinned Windows local AI runtime"/>
+      <TextBlock x:Name="EngineRuntimeStatus" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,1,2,4"/>
+      <Button x:Name="InstallLocalModel" Click="InstallLocalModelClick" Content="Install or verify selected model" Height="36" Margin="2,2,2,2" Background="#10374A" Foreground="#92F5FF" FontWeight="SemiBold" AutomationProperties.Name="Install or verify selected local AI model"/>
+      <TextBlock x:Name="ModelInstallStatus" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,2,2,6"/>
+      <Button x:Name="OpenModelsFolder" Click="OpenModelsFolderClick" Content="Open local model folder" Height="30" Margin="2,0,2,6" Background="#14283C" Foreground="#B8D7E6"/>
       <Button Tag="2B" Click="ChooseModel" Padding="4,3" Height="49" Margin="0,0,0,5" x:Name="M2B">
        <Grid Width="310"><StackPanel>
         <TextBlock Text="Qwen3-VL  ·  2B" FontSize="15" FontWeight="SemiBold"/>

@@ -1,4 +1,6 @@
 using System;
+using System.Buffers;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -24,50 +26,236 @@ internal static class ModelSafety
         "" or "-2B" or "-4B" or "-27B"=>["model"+suffix+".gguf","vision"+suffix+".gguf"],
         _=>[]
     };
+    internal static bool Present(string name)
+    {
+        string path=ModelStore.EngineFile(name);
+        return PresentFile(path,name);
+    }
     internal static bool Present(string dir,string name){
+        return PresentFile(Path.Combine(dir,name),name);
+    }
+    static bool PresentFile(string path,string name){
         try{
-            var f=new FileInfo(Path.Combine(dir,name));
+            var f=new FileInfo(path);
             return f.Exists && name switch{
                 Q4First=>f.Length==23664328800L,Q4Second=>f.Length==11520258240L,
                 Q4Vision=>f.Length==899283200L,_=>f.Length>0
             };
         }catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
     }
+
+    static Dictionary<string,(string hash,string url)> Pinned()
+    {
+        using var stream=typeof(ModelSafety).Assembly.GetManifestResourceStream("models.sha256");
+        if(stream==null)throw new InvalidDataException("The pinned local AI model manifest is missing.");
+        using var reader=new StreamReader(stream);
+        var result=new Dictionary<string,(string,string)>(StringComparer.Ordinal);
+        foreach(string line in reader.ReadToEnd().Split('\n',StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] parts=line.Trim().Split(' ',StringSplitOptions.RemoveEmptyEntries);
+            if(parts.Length<3||parts[0].Length!=64||!Uri.TryCreate(parts[^1],UriKind.Absolute,out var uri)||uri.Scheme!=Uri.UriSchemeHttps)
+                continue;
+            if(parts[0].Any(c=>!Uri.IsHexDigit(c)))continue;
+            result[parts[1]]=(parts[0].ToLowerInvariant(),parts[^1]);
+        }
+        return result;
+    }
+
+    internal static async Task Install(string suffix,CancellationToken ct=default,Action<ModelInstaller.Progress>? progress=null)
+    {
+        string[] required=Required(suffix);
+        if(required.Length==0)throw new ArgumentException("Unknown local model profile.",nameof(suffix));
+        var pinned=Pinned();
+        foreach(string name in required)
+        {
+            ct.ThrowIfCancellationRequested();
+            if(!pinned.TryGetValue(name,out var item))throw new InvalidDataException("Selected AI model file is missing from the pinned manifest: "+name);
+            string path=Path.Combine(ModelStore.ManagedEngineRoot,name);
+            await ModelInstaller.InstallRemoteFileAsync(name,name,0,item.hash,item.url,path,progress,ct).ConfigureAwait(false);
+        }
+        if(!await Verify(suffix,ct).ConfigureAwait(false))throw new InvalidDataException("The installed AI model failed its GGUF and SHA-256 checks.");
+    }
+
     internal static async Task<bool> Verify(string suffix,CancellationToken ct=default,Action<long>? progress=null)
+    {
+        using var files=await VerifyAndPin(suffix,ct,progress).ConfigureAwait(false);
+        return files!=null;
+    }
+
+    // Keep the exact hashed files open with read-only sharing until the
+    // backend is retired. This closes the verify-to-open replacement window
+    // and prevents replacing memory-mapped weights while that server lives.
+    internal static async Task<VerifiedModelFiles?> VerifyAndPin(string suffix,CancellationToken ct=default,Action<long>? progress=null)
     {
         ct.ThrowIfCancellationRequested();
         var required=Required(suffix);
-        if(required.Length==0)return false;
-        var dir=Path.Combine(AppContext.BaseDirectory,"engine");
-        if(!required.All(name=>Present(dir,name)))return false;
-        using var stream=typeof(ModelSafety).Assembly.GetManifestResourceStream("models.sha256");
-        if(stream==null)return false;
-        using var reader=new StreamReader(stream);
-        var files=reader.ReadToEnd().Split('\n',StringSplitOptions.RemoveEmptyEntries)
-            .Select(s=>s.Trim().Split(' ',StringSplitOptions.RemoveEmptyEntries))
-            .Where(a=>a.Length>=2 && a[0].Length==64).ToDictionary(a=>a[1],a=>a[0]);
+        if(required.Length==0||!required.All(Present))return null;
+        var hashes=Pinned().ToDictionary(pair=>pair.Key,pair=>pair.Value.hash,StringComparer.Ordinal);
+        return await VerifyFilesAndPin(required,EnginePath,hashes,ct,progress).ConfigureAwait(false);
+    }
+
+    static string EnginePath(string name)=>ModelStore.EngineFile(name);
+
+    internal static async Task<VerifiedModelFiles?> VerifyFilesAndPin(string[] required,string directory,
+        IReadOnlyDictionary<string,string> hashes,CancellationToken ct,Action<long>? progress=null)
+    {
+        ct.ThrowIfCancellationRequested();
+        if(required.Length==0||!required.All(name=>Present(directory,name)))return null;
+        return await VerifyFilesAndPin(required,name=>Path.Combine(directory,name),hashes,ct,progress).ConfigureAwait(false);
+    }
+
+    internal static async Task<VerifiedModelFiles?> VerifyFilesAndPin(string[] required,Func<string,string> pathFor,
+        IReadOnlyDictionary<string,string> hashes,CancellationToken ct,Action<long>? progress=null)
+    {
+        ct.ThrowIfCancellationRequested();
+        if(required.Length==0||!required.All(name=>File.Exists(pathFor(name))))return null;
+        var handles=new FileStream?[required.Length];
         long verified=0;
-        bool Check(string name)
+        try
         {
+            var checks=required.Select((name,index)=>(Func<CancellationToken,Task<bool>>)(checkToken=>Task.Run(()=>
+            {
+                checkToken.ThrowIfCancellationRequested();
+                if(!hashes.TryGetValue(name,out var hash))return false;
+                var file=VerifyFileAndPin(pathFor(name),hash,checkToken,bytes=>progress?.Invoke(Interlocked.Add(ref verified,bytes)));
+                handles[index]=file;
+                return file!=null;
+            },checkToken)));
+            bool valid=await VerifyAll(checks,ct).ConfigureAwait(false);
+            if(!valid||handles.Any(handle=>handle==null))
+            {
+                foreach(var handle in handles)handle?.Dispose();
+                return null;
+            }
             ct.ThrowIfCancellationRequested();
-            if(!files.TryGetValue(name,out var hash)) return false;
-            using var f=new FileStream(Path.Combine(dir,name),FileMode.Open,FileAccess.Read,FileShare.Read,1024*1024,FileOptions.SequentialScan);
-            Span<byte> header=stackalloc byte[4];
-            if(f.Read(header)!=4 || !header.SequenceEqual("GGUF"u8))return false;
-            f.Position=0;
-            using var digest=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var block=new byte[1024*1024];
-            while(true){
+            return new VerifiedModelFiles(handles.Select(handle=>handle!).ToArray());
+        }
+        catch
+        {
+            foreach(var handle in handles)handle?.Dispose();
+            throw;
+        }
+    }
+
+    internal static FileStream? VerifyFileAndPin(string path,string expectedHash,CancellationToken ct,
+        Action<long>? progress=null,int bufferSize=1024*1024,int streamBufferSize=1)
+    {
+        ct.ThrowIfCancellationRequested();
+        if(bufferSize<=0)throw new ArgumentOutOfRangeException(nameof(bufferSize));
+        if(streamBufferSize<=0)throw new ArgumentOutOfRangeException(nameof(streamBufferSize));
+        var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,streamBufferSize,FileOptions.SequentialScan);
+        try
+        {
+            if(VerifyOpenedFile(file,expectedHash,ct,progress,bufferSize))return file;
+            file.Dispose();
+            return null;
+        }
+        catch{file.Dispose();throw;}
+    }
+
+    internal static bool VerifyFile(string path,string expectedHash,CancellationToken ct,Action<long>? progress=null,
+        int bufferSize=1024*1024,int streamBufferSize=1)
+    {
+        ct.ThrowIfCancellationRequested();
+        if(bufferSize<=0)throw new ArgumentOutOfRangeException(nameof(bufferSize));
+        if(streamBufferSize<=0)throw new ArgumentOutOfRangeException(nameof(streamBufferSize));
+        using var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,streamBufferSize,FileOptions.SequentialScan);
+        return VerifyOpenedFile(file,expectedHash,ct,progress,bufferSize);
+    }
+
+    static bool VerifyOpenedFile(FileStream file,string expectedHash,CancellationToken ct,Action<long>? progress,int bufferSize)
+    {
+        Span<byte> header=stackalloc byte[4];
+        if(file.Read(header)!=4||!header.SequenceEqual("GGUF"u8))return false;
+        file.Position=0;
+        using var digest=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] block=ArrayPool<byte>.Shared.Rent(bufferSize);
+        try
+        {
+            while(true)
+            {
                 ct.ThrowIfCancellationRequested();
-                int bytes=f.Read(block);
+                int bytes=file.Read(block,0,bufferSize);
                 if(bytes==0)break;
                 digest.AppendData(block,0,bytes);
-                var read=Interlocked.Add(ref verified,bytes);
-                progress?.Invoke(read);
+                progress?.Invoke(bytes);
             }
-            return Convert.ToHexString(digest.GetHashAndReset()).Equals(hash,StringComparison.OrdinalIgnoreCase);
         }
-        var checks=await Task.WhenAll(required.Select(name=>Task.Run(()=>Check(name),ct)));
-        return checks.All(x=>x);
+        finally{ArrayPool<byte>.Shared.Return(block);}
+        return Convert.ToHexString(digest.GetHashAndReset()).Equals(expectedHash,StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Cancel sibling reads as soon as one asset fails integrity checks.
+    internal static async Task<bool> VerifyAll(IEnumerable<Func<CancellationToken,Task<bool>>> checks,CancellationToken ct)
+    {
+        using var linked=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var work=checks.Select(async check=>
+        {
+            try
+            {
+                bool valid=await check(linked.Token).ConfigureAwait(false);
+                if(!valid)linked.Cancel();
+                return valid;
+            }
+            catch{linked.Cancel();throw;}
+        });
+        try
+        {
+            var results=await Task.WhenAll(work).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            return results.All(valid=>valid);
+        }
+        catch(OperationCanceledException) when(!ct.IsCancellationRequested){return false;}
+    }
+}
+
+internal sealed class VerifiedModelFiles(FileStream[] handles):IDisposable
+{
+    FileStream[]? owned=handles;
+    FileStream[] Files=>Volatile.Read(ref owned)??throw new ObjectDisposedException(nameof(VerifiedModelFiles));
+    internal string ModelPath=>Files[0].Name;
+    internal string ProjectorPath=>Files[^1].Name;
+    internal long TotalBytes=>Files.Sum(file=>file.Length);
+    // llama.cpp discovers split siblings next to the first shard.
+    internal bool ShardsTogether{
+        get{
+            var files=Files;
+            var directory=Path.GetDirectoryName(files[0].Name);
+            return files.Skip(1).Take(files.Length-2).All(file=>
+                string.Equals(directory,Path.GetDirectoryName(file.Name),StringComparison.Ordinal));
+        }
+    }
+    internal VerifiedModelFiles Transfer()=>new(Interlocked.Exchange(ref owned,null)??throw new ObjectDisposedException(nameof(VerifiedModelFiles)));
+    public void Dispose(){var release=Interlocked.Exchange(ref owned,null);if(release is null)return;foreach(var handle in release)handle.Dispose();}
+}
+
+internal static class ModelRetirement
+{
+    internal static async Task<string> Discover(System.Diagnostics.Process scan,CancellationToken token,TimeSpan budget)
+    {
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(budget);
+        try
+        {
+            var ct=deadline.Token;
+            var output=scan.StandardOutput.ReadToEndAsync(ct);
+            var errors=scan.StandardError.ReadToEndAsync(ct);
+            var exited=scan.WaitForExitAsync(ct);
+            await Task.WhenAll(output,errors,exited).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if(scan.ExitCode!=0)throw new IOException("Device discovery failed.");
+            return await output.ConfigureAwait(false)+"\n"+await errors.ConfigureAwait(false);
+        }
+        finally{await Stop(scan,null).ConfigureAwait(false);}
+    }
+
+    internal static async Task Stop(System.Diagnostics.Process worker,VerifiedModelFiles? pins)
+    {
+        try{if(!worker.HasExited)worker.Kill(true);}
+        catch(InvalidOperationException) when(worker.HasExited){}
+        catch(System.ComponentModel.Win32Exception){/* Observe natural exit if termination was denied. */}
+        await worker.WaitForExitAsync().ConfigureAwait(false);
+        worker.Dispose();
+        pins?.Dispose();
     }
 }

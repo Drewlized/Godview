@@ -396,7 +396,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 }finally{Desktop.PointerFeedback=prior;}
             }
             Assert(AudioSetup.CheckModelConfig(),"Whisper selection persistence, old configuration and language gates");
-            Assert(AudioSetup.CheckRecognizerUi(voice),"Actual WPF model list and language switching without saving");
+            Assert(AudioSetup.CheckRecognizerUi(voice),"Actual WPF model list, dark dropdown menus and language switching without saving");
             bool visualOnly=Environment.GetCommandLineArgs().Contains("--visual-only");
             var init=visualOnly?Task.CompletedTask:brain.Prepare();
             var tts=visualOnly?Task.CompletedTask:voice.WarmupAsync();

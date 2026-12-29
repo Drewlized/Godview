@@ -124,7 +124,7 @@ public sealed class Gestures : Window
     readonly HandView display = new(){Height=210};
     readonly CheckBox flipX=new(){Content="Reverse X",Foreground=White,IsChecked=false,Margin=new Thickness(0,5,16,2)}, flipY=new(){Content="Reverse Y",Foreground=White,IsChecked=false,Margin=new Thickness(0,5,16,2)},drag=new(){Content="Pinch to drag",Foreground=White,Margin=new Thickness(0,5,0,2)};
     readonly ComboBox monitor=new(){Width=245,Height=30};
-    static readonly string DirectionFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Drew Orbit","hand-direction.json");
+    static readonly string DirectionFile=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","hand-direction.json");
     bool heldDown;
     Point? pinchOrigin,dragOffset;
     Point? eased;

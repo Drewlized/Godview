@@ -1,0 +1,287 @@
+name: P1-05 orchestration validation
+
+on:
+  # One canonical push validation per changed P1-05 branch head. This avoids
+  # duplicate push/PR builds; push path filters inspect the current commit diff,
+  # so README/INTEGRATION-only commits do not launch the Windows matrix.
+  push:
+    branches:
+      - "work/astra/orchestration-20261229"
+    paths:
+      - ".github/workflows/orchestration.yml"
+      - "src/TaskOrchestration.cs"
+      - "src/OrchestrationJournal.cs"
+      - "src/OrchestrationContracts.cs"
+      - "src/OrchestrationSnapshotStore.cs"
+      - "tests/orchestration/p1-05/Orchestration.cs"
+      - "tests/Offline.ps1"
+      - "tests/PrivateDesktop.ps1"
+      - "src/DrewOrbit.csproj"
+  workflow_dispatch:
+    inputs:
+      benchmark_checkpoint:
+        description: "Run the matched synchronous/asynchronous durable journal benchmark"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # GitHub retains only one pending run per concurrency group. A branch-only
+  # group can silently cancel a queued acceptance run even with
+  # cancel-in-progress:false. Unique run IDs preserve every exact-head result.
+  group: p1-05-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  windows-release-and-regression:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact pushed head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Record toolchain
+        shell: pwsh
+        run: |
+          dotnet --info | Tee-Object artifacts-dotnet-info.txt
+
+      - name: Publish Windows Release
+        id: publish
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE -ne 0) { throw "Windows Release publish failed: $LASTEXITCODE" }
+
+      - name: Run dedicated orchestration regressions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force artifacts/validation | Out-Null
+          $harnessArgs = @('artifacts/program/DrewOrbit.dll')
+          if ('${{ github.event_name }}' -eq 'push' -or '${{ inputs.benchmark_checkpoint }}' -eq 'true') { $harnessArgs += '--benchmark-checkpoint' }
+          dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- @harnessArgs 2>&1 |
+            Tee-Object -FilePath artifacts/validation/orchestration.log
+          if ($LASTEXITCODE -ne 0) { throw "Orchestration regression harness failed: $LASTEXITCODE" }
+          $lines = Get-Content artifacts/validation/orchestration.log
+          $pass = @($lines | Where-Object { $_ -match '^PASS ' }).Count
+          $fail = @($lines | Where-Object { $_ -match '^FAIL ' }).Count
+          $benchmark = $lines | Where-Object { $_ -match '^BENCHMARK lifecycle_reflection_ms ' } | Select-Object -Last 1
+          $allocation = $lines | Where-Object { $_ -match '^BENCHMARK runtime_allocations ' } | Select-Object -Last 1
+          $journalAppend = $lines | Where-Object { $_ -match '^BENCHMARK journal_append_ms ' } | Select-Object -Last 1
+          $journalStorage = $lines | Where-Object { $_ -match '^BENCHMARK journal_storage ' } | Select-Object -Last 1
+          $snapshotIo = $lines | Where-Object { $_ -match '^BENCHMARK snapshot_io_ms ' } | Select-Object -Last 1
+          $syncMatched = $lines | Where-Object { $_ -match '^BENCHMARK persistence_sync_matched ' } | Select-Object -Last 1
+          $asyncMatched = $lines | Where-Object { $_ -match '^BENCHMARK persistence_async_matched ' } | Select-Object -Last 1
+          $benchmarkRequested = '${{ github.event_name }}' -eq 'push' -or '${{ inputs.benchmark_checkpoint }}' -eq 'true'
+          if ($benchmarkRequested -and (!$syncMatched -or !$asyncMatched)) {
+            throw 'Matched persistence benchmark checkpoint was requested but its sync/async results are missing.'
+          }
+          $life = [regex]::Match([string]$benchmark, '^BENCHMARK lifecycle_reflection_ms n=(\d+) p50=([\d.]+) p95=([\d.]+) p99=([\d.]+)$')
+          $alloc = [regex]::Match([string]$allocation, '^BENCHMARK runtime_allocations bytes=(\d+) gc0=(\d+) gc1=(\d+) gc2=(\d+) rounds=(\d+) warmup=(\d+)$')
+          $append = [regex]::Match([string]$journalAppend, '^BENCHMARK journal_append_ms n=(\d+) p50=([\d.]+) p95=([\d.]+) p99=([\d.]+)$')
+          $storage = [regex]::Match([string]$journalStorage, '^BENCHMARK journal_storage bytes_before=(\d+) bytes_after=(\d+) reclaimed=(-?\d+) compact_ms=([\d.]+) replay_ms=([\d.]+)$')
+          $snapshot = [regex]::Match([string]$snapshotIo, '^BENCHMARK snapshot_io_ms saves=(\d+) loads=(\d+) save_total=([\d.]+) load_total=([\d.]+)$')
+          if (!$life.Success -or !$alloc.Success -or !$append.Success -or !$storage.Success -or !$snapshot.Success) {
+            throw 'One or more orchestration performance measurements are missing or malformed.'
+          }
+          $benchmarkResult = [ordered]@{
+            samples = [int]$life.Groups[1].Value
+            p50_ms = [double]$life.Groups[2].Value
+            p95_ms = [double]$life.Groups[3].Value
+            p99_ms = [double]$life.Groups[4].Value
+            measurement = 'reflection-harness task lifecycle; not end-to-end UI/model latency'
+            runtime = [ordered]@{
+              allocated_bytes = [long]$alloc.Groups[1].Value
+              gc0 = [int]$alloc.Groups[2].Value
+              gc1 = [int]$alloc.Groups[3].Value
+              gc2 = [int]$alloc.Groups[4].Value
+              rounds = [int]$alloc.Groups[5].Value
+              warmup = [int]$alloc.Groups[6].Value
+            }
+            journal_append = [ordered]@{
+              samples = [int]$append.Groups[1].Value
+              p50_ms = [double]$append.Groups[2].Value
+              p95_ms = [double]$append.Groups[3].Value
+              p99_ms = [double]$append.Groups[4].Value
+            }
+            journal_storage = [ordered]@{
+              bytes_before = [long]$storage.Groups[1].Value
+              bytes_after = [long]$storage.Groups[2].Value
+              bytes_reclaimed = [long]$storage.Groups[3].Value
+              compact_ms = [double]$storage.Groups[4].Value
+              replay_ms = [double]$storage.Groups[5].Value
+            }
+            snapshot_io = [ordered]@{
+              saves = [int]$snapshot.Groups[1].Value
+              loads = [int]$snapshot.Groups[2].Value
+              save_total_ms = [double]$snapshot.Groups[3].Value
+              load_total_ms = [double]$snapshot.Groups[4].Value
+            }
+            matched_persistence = [ordered]@{
+              requested = $benchmarkRequested
+              sync = [string]$syncMatched
+              async = [string]$asyncMatched
+            }
+          }
+          $summary = $lines | Where-Object { $_ -match '^SUMMARY ' } | Select-Object -Last 1
+          $summaryMatch = [regex]::Match([string]$summary, '^SUMMARY (\d+)/(\d+) deterministic checks passed$')
+          if (!$summaryMatch.Success) {
+            throw 'Machine-readable orchestration summary is missing or malformed.'
+          }
+          $result = [ordered]@{
+            suite = 'p1-05-orchestration'
+            passed = [int]$summaryMatch.Groups[1].Value
+            total = [int]$summaryMatch.Groups[2].Value
+            failures = $fail
+            benchmark = $benchmarkResult
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
+            captured_utc = [DateTime]::UtcNow.ToString('o')
+          }
+          $result | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/orchestration-results.json -Encoding utf8
+          if ($fail -ne 0 -or $pass -ne $result.total) { throw "Orchestration assertions failed: $fail" }
+
+      - name: Run existing offline regression suite
+        if: github.event_name == 'push' && steps.publish.outcome == 'success'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pwsh -NoProfile -File tests/Offline.ps1 2>&1 |
+            Tee-Object -FilePath artifacts/validation/offline.log
+          if ($LASTEXITCODE -ne 0) { throw "Existing offline regression failed: $LASTEXITCODE" }
+          $lines = Get-Content artifacts/validation/offline.log
+          $summary = $lines | Where-Object { $_ -match '^Verified \d+ offline checks\.$' } | Select-Object -Last 1
+          $offlineMatch = [regex]::Match([string]$summary, '^Verified (\d+) offline checks\.$')
+          if (!$offlineMatch.Success) { throw 'Offline regression summary is missing or malformed.' }
+          [ordered]@{
+            suite = 'existing-offline'
+            passed = [int]$offlineMatch.Groups[1].Value
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
+            captured_utc = [DateTime]::UtcNow.ToString('o')
+          } | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/offline-results.json -Encoding utf8
+
+      - name: Upload validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-05-windows-release-and-validation-${{ github.run_id }}
+          path: |
+            artifacts/program/
+            artifacts/validation/
+            artifacts-dotnet-info.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+  offline-baseline:
+    if: github.event_name == 'push'
+    name: Untouched-base offline comparison
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact PR base commit without P1-05 changes
+        uses: actions/checkout@v4
+        with:
+          ref: 891f4d30df01198ff995c2a65cba5cbddb1741d6
+          clean: true
+
+      - name: Install matching .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run untouched-base offline regression
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force baseline | Out-Null
+          dotnet --info | Tee-Object baseline/toolchain.txt
+          pwsh -NoProfile -File tests/Offline.ps1 2>&1 |
+            Tee-Object -FilePath baseline/offline.log
+          $baselineExit = $LASTEXITCODE
+          "exit_code=$baselineExit" | Set-Content baseline/offline-exit.txt
+          if ($baselineExit -ne 0) { throw "Untouched-base offline regression failed: $baselineExit" }
+
+      - name: Upload untouched-base comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-05-offline-baseline-${{ github.run_id }}
+          path: baseline/
+          if-no-files-found: warn
+          retention-days: 30
+
+  fixture-assisted-offline:
+    if: github.event_name == 'push'
+    name: Fixture-assisted offline comparison (synthetic Paint catalog)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact P1-05 pushed head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Install matching .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check out matched Luna source separately
+        uses: actions/checkout@v4
+        with:
+          ref: 891f4d30df01198ff995c2a65cba5cbddb1741d6
+          path: luna
+
+      - name: Run offline regression with disposable Paint catalog fixture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($variant in @('baseline','candidate')) {
+            $root = if ($variant -eq 'baseline') { 'luna' } else { '.' }
+            $fixture = Join-Path $env:RUNNER_TEMP ('p105-offline-fixture-' + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path "$fixture/src","$fixture/tests" | Out-Null
+            Get-ChildItem "$root/src" -File | Copy-Item -Destination "$fixture/src"
+            Copy-Item "$root/tests/Offline.ps1","$root/tests/PrivateDesktop.ps1" "$fixture/tests"
+            # This is fixture-assisted validation only. The repository and its Apps.cs
+            # remain untouched; Windows Server does not include packaged Paint.
+            $apps = Join-Path $fixture 'src/Apps.cs'
+            $source = Get-Content -LiteralPath $apps -Raw
+            $marker = 'new(() => Task.Run(Discover));'
+            if (!$source.Contains($marker)) { throw 'Update the disposable Paint catalog fixture.' }
+            $replacement = 'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));'
+            $source.Replace($marker, $replacement) | Set-Content -LiteralPath $apps -Encoding utf8
+            pwsh -NoProfile -File "$fixture/tests/Offline.ps1" 2>&1 |
+              Tee-Object -FilePath "$fixture/offline-fixture-assisted.log"
+            if ($LASTEXITCODE -ne 0) { throw "Fixture-assisted offline regression failed: $LASTEXITCODE" }
+            "validation_mode=fixture-assisted; synthetic_catalog=Paint" |
+              Set-Content "$fixture/validation-mode.txt"
+            $logs = @(Get-ChildItem "$fixture/artifacts/check-*/run-*/verification.txt")
+            if ($logs.Count -ne 1) { throw 'Missing or ambiguous verification log' }
+            $passed = @(Get-Content -LiteralPath $logs[0].FullName | Where-Object { $_ -match '^PASS' })
+            if (!$passed.Count) { throw 'No assertions recorded' }
+            Write-Host "$variant passed $($passed.Count) checks with synthetic Paint"
+            $variant | Set-Content "$fixture/variant.txt"
+            if ($variant -eq 'baseline') { $baseline = $passed }
+            elseif (Compare-Object $baseline $passed -SyncWindow 0) { throw 'Offline assertion sequence changed' }
+          }
+
+      - name: Upload fixture-assisted evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-05-offline-fixture-assisted-${{ github.run_id }}
+          path: ${{ runner.temp }}/p105-offline-fixture-*/
+          if-no-files-found: warn
+          retention-days: 30

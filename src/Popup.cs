@@ -21,8 +21,14 @@ using Forms=System.Windows.Forms;
 namespace DrewOrbit;
 public partial class Popup : Window
 {
+#if GODVIEW_LOCAL
+    static readonly string Unique=@"Local\DrewOrbit.Development.2026."+
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(AppContext.BaseDirectory.ToUpperInvariant())))[..16];
+#else
     const string Unique=@"Local\DrewOrbit.Main.2026";
-    static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Drew Orbit");
+#endif
+    static readonly string Folder=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit");
     static readonly string PrefFile=Path.Combine(Folder,"preferences.json");
     static bool check;
     static EventWaitHandle? wake;
@@ -48,11 +54,21 @@ public partial class Popup : Window
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [STAThread] static void Main(string[] args)
     {
+#if GODVIEW_LOCAL
+        if(args.Contains("--local-browser") || args.Contains("--local-large") || args.Contains("--local-audio") || args.Contains("--prepare-local") || args.Contains("--verify-local")){
+            RunLocalChecks(args);
+            return;
+        }
+#endif
     if(args.Contains("--virtual-pointer-target")){VirtualPointerTest.Target();return;}
     if(args.Contains("--verify-virtual-pointer")){VirtualPointerTest.Run();return;}
         if(args.Contains("--verify-navigation") || args.Contains("--verify-typed-paint")){
             fieldMode=true;var trial=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
             trial.Run(new Popup());return;
+        }
+        if(args.Contains("--audio-hardware-acceptance")){
+            using var hardwareMutex=new Mutex(true,Unique,out bool hardwareFirst);
+            Environment.ExitCode=AudioHardwareAcceptance.RunAsync(PrefFile,hardwareFirst).GetAwaiter().GetResult();return;
         }
         if(args.Contains("--verify-model-routing")){CheckRecognitionRoutes().GetAwaiter().GetResult();return;}
         if(args.Contains("--benchmark-asr")){SpeechAudit.Benchmark().GetAwaiter().GetResult();return;}
@@ -106,7 +122,7 @@ public partial class Popup : Window
         Left=check?-5000:area.Left+(area.Width-Width)/2;
         Top=check?0:area.Top+14;
         if(!check && !fieldMode)SourceInitialized+=(_,_)=>PollDock(initial:true);
-        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;_=LoadLive();_=voice.WarmupAsync();}}SyncEdges();};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;}}SyncEdges();};
         Loaded+=Start;
         Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);});
@@ -120,7 +136,7 @@ public partial class Popup : Window
                 return;
             }
             if(mode==0 && !Live && (Status.Text!="Mic off" || CaptionPill.IsVisible || PillTitle.Text!="Godview"))UpdateIdle();
-            if(ModelsPane.IsVisible)ModelInfo();
+            if(ModelsPane.IsVisible)UpdateModelStatus();
             SyncEdges();
             if(Live && !check) CaptureLive();
         };
@@ -158,8 +174,12 @@ public partial class Popup : Window
         State(0);
         Apps.WarmUp();
         if(check){ShowInTaskbar=false;await Verify();return;}
+        ModelDownloads.Installed+=OnInstalled;
+        Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
+        RefreshSpeechStatus();
         SetMini(true);
         SetupDock();
+        if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
         if(trayStartup){
             hidden=DateTime.UtcNow;
             Hide();
@@ -171,10 +191,9 @@ public partial class Popup : Window
             }
             return;
         }
-        _=LoadLive();
+        // Live recognition and synthesis models are loaded only after an explicit
+        // microphone or speech request; normal shell readiness stays lightweight.
         clock.Start();
-
-        _=voice.WarmupAsync();
     }
     async Task Prepare(){try{await brain.Prepare();}catch{}}
     IntPtr Message(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled)
@@ -300,7 +319,7 @@ public partial class Popup : Window
         bool has=Input.Text.Trim().Length>0;
         Placeholder.Visibility=VisibleIf(Input.Text.Length==0);
         MicIcon.Text=has?"\uE74A":Live?"\uE71A":mode==1?"\uE73E":"\uE720";
-        Talk.ToolTip=has?"Send · Enter":Live?"End live session":mode==1?"Finish listening":"Start talking";
+        Talk.ToolTip=has?"Send · Enter":Live?"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
         Art.ToolTip=Live?"Stop live voice":mode==1?"Finish listening":"Talk to Godview";
     }
     void CoreClick(object s,MouseButtonEventArgs e){if(ReviewTarget.IsVisible)return;if(Live)Cancel(s,e);else if(mode==1) voice.Finish();else Run(null);}
@@ -480,6 +499,11 @@ public partial class Popup : Window
         }
         if(!fromMic)ResetTurns();
         if(!loaded || modal || Options.IsVisible)return;
+        if(text==null && !check && !fieldMode && MissingSpeech())
+        {
+            ShowAudio(true);
+            return;
+        }
         if(text==null && Follow.IsChecked==true){BeginLive();return;}
         var target=previous=Desktop.Target(previous);
         int request=attach;

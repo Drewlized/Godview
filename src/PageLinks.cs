@@ -372,10 +372,45 @@ public static partial class Desktop
         }
         Validate();
         // Chromium may expose an old href until the link receives accessibility focus.
+        void VerifySelection(){
+            if(anchored)return;
+            var current=CurrentLinks();
+            CheckChoices(current);
+            var live=ChoosePageLink(current,request,point,out _);
+            if(live==null || !Automation.Compare(a,live.Node) || live.Url!=chosen.Url)
+                throw Error("The visible choices changed. I stopped.");
+        }
+        // Chromium can still expose the old hit-test node after a cover
+        // appears. Compare a small physical-pixel patch across the final
+        // callbacks. A match never substitutes for the live UIA checks.
+        int[] DispatchPixels(){
+            ct.ThrowIfCancellationRequested();
+            const int side=17;
+            using var image=new System.Drawing.Bitmap(side,side);
+            using(var graphics=System.Drawing.Graphics.FromImage(image))
+                graphics.CopyFromScreen(p.X-side/2,p.Y-side/2,0,0,image.Size);
+            var pixels=new int[side*side];
+            for(int y=0;y<side;y++)
+                for(int x=0;x<side;x++)pixels[y*side+x]=image.GetPixel(x,y).ToArgb();
+            return pixels;
+        }
+        int[]? activationPixels=null;
         void BeforeInput(){
             Validate();
             dispatchGuard?.Invoke();
             ct.ThrowIfCancellationRequested();
+            // A guard can wait for OCR or other external work. Recheck the
+            // selection after that wait, including focus at activation only.
+            if(activationPixels!=null || dispatchGuard!=null){
+                VerifySelection();
+                Validate();
+                if(activationPixels!=null){
+                    if(!a.Current.HasKeyboardFocus)throw Error("The link lost focus.");
+                    if(!activationPixels.SequenceEqual(DispatchPixels()))
+                        throw Error("The link changed or is covered. I stopped.");
+                }
+                ct.ThrowIfCancellationRequested();
+            }
         }
         if(!a.Current.HasKeyboardFocus && !WebAccessible(h,chosen,p,false,ct,BeforeInput)){
             BeforeInput();a.SetFocus();
@@ -394,12 +429,8 @@ public static partial class Desktop
         if(request.Operation=="label")return string.IsNullOrWhiteSpace(name)?new("The link has no readable label."):new("Copied the link text.",name);
         if(request.Operation=="address")return new("Copied the link address.",chosen.Url);
         AnnounceIndependent(p,ct);
-        if(!anchored){
-            // An insertion above an ordinal or a newly ambiguous title invalidates the choice.
-            var current=CurrentLinks();CheckChoices(current);
-            var live=ChoosePageLink(current,request,point,out _);
-            if(live==null || !Automation.Compare(a,live.Node) || live.Url!=chosen.Url)throw Error("The visible choices changed. I stopped.");
-        }
+        activationPixels=DispatchPixels();
+        VerifySelection();
         checkpoint?.Invoke();
         Validate();
         if(!a.Current.HasKeyboardFocus)throw Error("The link lost focus.");

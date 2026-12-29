@@ -15,11 +15,15 @@ pwsh -NoProfile -File tests/Offline.ps1
 
 The build produces `artifacts/program/DrewOrbit.exe`. The offline checks build a disposable copy, redirect local settings and run the first section of Verify.cs on a private Windows desktop. They stop before tests that need model files. A passing check does not establish live speech, browsing, or takeover behavior.
 
-## Runtime
+## First launch and local models
 
-This repository is a development checkout. The Windows Desktop Runtime 10, the local llama.cpp runtime under `engine`, its GGUF models and matching projectors, and the separate `voice` model directory are needed for full operation. See `src/strong-models.txt` for pinned hashes and model sources. Keep models and runtime assets out of Git. Check the licenses of each external package before redistribution. The two ONNX files required by the project are generic model assets with licenses alongside them.
+The Windows x64 self-contained test package includes the .NET and native application runtimes. Speech and inference weights stay outside the package and Git. GODVIEW stores them under `%LOCALAPPDATA%\\Drew Orbit\\Models` and verifies HTTPS downloads against pinned sizes and SHA-256 values before installing them.
 
-To try a complete build on a development PC with the separate runtime assets, put copies of the approved runtime folders beside the executable, then run `artifacts/program/DrewOrbit.exe --tray`. That runs with listening off. Use a separate Windows test account or disposable VM for interactive checks. The standard app uses the same single-instance ID and per-user settings as other Godview builds.
+Open **Settings → Audio devices** and choose **Install speech models** to provision the English streaming recognizer, Parakeet final decoder, Silero speech gate and compact Whisper model. Choose a Whisper option in the same screen to install its additional model. The verified picker offers Automatic, tiny.en, small.en and large-v3-turbo. **Install Kokoro voice pack** adds local voices; Windows System voice remains available without it.
+
+Open **Settings → Models** and choose **Install Windows AI runtime**, then **Install or verify selected model**. This installs the pinned llama.cpp Windows Vulkan runtime and selected local vision model. Model weights can require 1.55–36.1 GB of free space. Existing development assets beside `DrewOrbit.exe` remain readable as a compatibility fallback.
+
+Use a separate Windows test account or disposable VM for interactive checks. The standard app uses the same single-instance ID and per-user settings as other Godview builds. See `src/strong-models.txt` and `src/speech-models.txt` for pinned model sources; check external licenses before redistribution.
 
 ## Engineering workflow
 

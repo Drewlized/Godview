@@ -26,28 +26,51 @@ public static partial class Desktop{
         var root=AutomationElement.FromHandle(h);
         var old=WebPage(h);
         var top=old.Current.BoundingRectangle.Top;
-        var tabs=Controls(root,ControlType.TabItem).Where(t=>t.Current.IsEnabled&&!t.Current.IsOffscreen&&!t.Current.BoundingRectangle.IsEmpty&&t.Current.BoundingRectangle.Bottom<=top).OrderBy(t=>t.Current.BoundingRectangle.Left).ToArray();
-        var selected=Array.FindIndex(tabs,t=>t.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true);
-        int ix=task.Index-1;
+        var frame=root.Current.BoundingRectangle;
+        var cache=tabProperties??=CreateTabProperties();
+        AutomationElement[] tabs;
+        using(cache.Activate()){
+            tabs=Controls(root,ControlType.TabItem).Where(t=>!t.Cached.IsOffscreen &&
+                !t.Cached.BoundingRectangle.IsEmpty && t.Cached.BoundingRectangle.Bottom<=top)
+                .OrderBy(t=>t.Cached.BoundingRectangle.Left).ToArray();
+        }
+        var row=tabs.Select(Stamp).ToArray();
+        if(!SupportedTabDirection(NativeStyle(h,-20)) || !HorizontalTabs(row,frame.Left,frame.Right,top) ||
+           row.Count(t=>t.Selected)!=1)return "I need one complete tab row with a single selection.";
+        int selected=Array.FindIndex(row,t=>t.Selected);
+        var strip=TreeWalker.ControlViewWalker.GetParent(tabs[selected]);
+        if(strip==null)return "I couldn't identify the tab strip.";
+        string originalUrl=Val(old);
+        void CheckRow(int active){
+            ct.ThrowIfCancellationRequested();
+            using(cache.Activate()){
+                var current=Controls(strip,ControlType.TabItem).Select(Stamp).ToArray();
+                if(!SupportedTabDirection(NativeStyle(h,-20)) || current.Length!=row.Length ||
+                    current.Where((item,i)=>item!=(row[i] with { Selected=i==active })).Any())
+                    throw Error("The tab strip changed. I stopped.");
+            }
+            ct.ThrowIfCancellationRequested();
+        }
+        int ix=TabSlot(task.Index,tabs.Length,selected);
         if(task.Index==0){
             var wanted=Words(task.Title);
-            var matches=tabs.Where(t=>(" "+Words(TabName(t.Current.Name))+" ").Contains(" "+wanted+" ")).ToArray();
-            var exact=matches.Where(t=>Words(TabName(t.Current.Name))==wanted).ToArray();
+            var matches=tabs.Where(t=>(" "+Words(TabName(t.Cached.Name))+" ").Contains(" "+wanted+" ")).ToArray();
+            var exact=matches.Where(t=>Words(TabName(t.Cached.Name))==wanted).ToArray();
             if(exact.Length==1)matches=exact;
             if(matches.Length!=1)return matches.Length==0?"I cannot find that tab in this browser window.":"More than one tab matches. Which one?";
             ix=Array.IndexOf(tabs,matches[0]);
-        }else if(task.Index==-1)ix=tabs.Length-1;
-        else if(task.Index<-1){
-            if(selected<0||tabs.Length<2||task.Index==-3&&tabs.Length!=2)return "Which visible tab should I use?";
-            ix=(selected+tabs.Length+(task.Index==-2?-1:1))%tabs.Length;
         }
         if(ix<0||ix>=tabs.Length)return "That tab is not visible.";
-        var tab=tabs[ix];var name=TabName(tab.Current.Name);
+        var tab=tabs[ix];
+        if(!tab.Current.IsEnabled)return "That tab is disabled. I stopped.";
+        var name=row[ix].Title;
         if(!tab.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pattern))return "This tab cannot be selected directly.";
         var pick=(SelectionItemPattern)pattern;
-        void Guard(){ct.ThrowIfCancellationRequested();idle.RequireUnchanged();RequireFocus(h);before?.Invoke();}
+        void Guard(){ct.ThrowIfCancellationRequested();idle.RequireUnchanged();RequireFocus(h);before?.Invoke();ct.ThrowIfCancellationRequested();idle.RequireUnchanged();RequireFocus(h);}
         var key=string.Join(".",tab.GetRuntimeId());
         Guard();
+        CheckRow(selected);
+        if(!Automation.Compare(old,WebPage(h)) || Val(old)!=originalUrl)throw Error("The original page changed.");
         if(!pick.Current.IsSelected){
             var p=ActionPoint(tab);
             if(!tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
@@ -55,8 +78,8 @@ public static partial class Desktop{
                 return "The tab is covered or moved. I stopped.";
             AnnounceIndependent(p,ct);
             void Stable(){
-                Guard();
-                if(!tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
+                Guard();CheckRow(selected);
+                if(Val(old)!=originalUrl || !tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
                     tab.Current.BoundingRectangle.Bottom>top || GetAncestor(WindowFromPoint(p),2)!=h ||
                     !Receives(tab,p) || !Automation.Compare(old,WebPage(h)))throw Error("The tab changed. I stopped.");
             }
@@ -73,6 +96,7 @@ public static partial class Desktop{
             var url=Val(page);
             void Recheck(){
                 Guard();
+                CheckRow(ix);
                 var now=WebPage(h);
                 if(!pick.Current.IsSelected || !Automation.Compare(page,now) || Val(now)!=url || CurrentTabKey(h,now)!=key)
                     throw Error("The tab or page changed. I stopped.");
@@ -101,6 +125,6 @@ public static partial class Desktop{
         }
         Commit();
         if(title.Length>0 && AccessibleActivation(h,new Item(tab,"TabItem",title,box),37,Commit,ct,null))return;
-        Commit();pick.Select();
+        Commit();ct.ThrowIfCancellationRequested();pick.Select();
     }
 }

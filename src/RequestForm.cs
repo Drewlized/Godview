@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows;
 namespace DrewOrbit;
-partial class Popup{
+public partial class Popup{
     void RecentActivity(object sender,RoutedEventArgs e){
         string[] rows;
         lock(turnLog) rows=turnLog.TakeLast(80).ToArray();
@@ -52,12 +52,25 @@ partial class Popup{
     }
 }
 internal static class RequestForm{
+    const RegexOptions opt=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+    static string Imperative(string text){
+        return Regex.Replace(text,@"^(opening|clicking|switching|selecting|pressing|bringing|pulling|trying|tapping|going|taking) ",m=>m.Groups[1].Value.ToLowerInvariant() switch{
+            "opening"=>"open ","clicking"=>"click ","switching"=>"switch ","selecting"=>"select ","pressing"=>"press ","bringing"=>"bring ","pulling"=>"pull ","trying"=>"try ","tapping"=>"tap ","going"=>"go ",_=>"take "},opt);
+    }
     internal static string Normalize(string text){
-        const RegexOptions opt=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-        if(text.Length>180 || Intent.IsDiscussion(text) || Regex.IsMatch(text,@"\b(no|not|never|avoid|without|instead|or|and|then|if|why|example|say|type|search|write|copy|send|delete|buy|pay|cancel|stop)\b|[^\p{L}\p{N} '’]",opt))return text;
+        if(text.Length>180 || Intent.IsDiscussion(text))return text;
+        // Remove hesitation only in the lead-in. Never edit a target or payload.
+        var prefix=Regex.Match(text,@"^(?:(?:um+|uh+|please|(?:could|would|can|will) you|(?<mind>(?:do you )?mind)),? )+",opt);
+        if(prefix.Success){
+            string action=text[prefix.Length..];
+            if(prefix.Groups["mind"].Success)action=Imperative(action);
+            action=Regex.Replace(action,@"^(?:bring|pull) ((?:this|that)(?: one)?) up$","open $1",opt);
+            if(Regex.IsMatch(action,@"^(?:open|click|tap|select|press|take|have) [a-z ]+$",opt) &&
+               Desktop.AtPointer(action))return action;
+        }
+        if(Regex.IsMatch(text,@"\b(no|not|never|avoid|without|instead|or|and|then|if|why|example|say|type|search|write|copy|send|delete|buy|pay|cancel|stop)\b|[^\p{L}\p{N} '’]",opt))return text;
         string q=Regex.Replace(text,@"^(?:mind|do you mind|can we|could we|would it be possible to|i['’]d (?:like|love) to|i would (?:love|like) to) (?:please )?","",opt);
-        if(q!=text)q=Regex.Replace(q,@"^(opening|clicking|switching|selecting|bringing|pulling|trying|tapping|going|taking) ",m=>m.Groups[1].Value.ToLowerInvariant() switch{
-            "opening"=>"open ","clicking"=>"click ","switching"=>"switch ","selecting"=>"select ","bringing"=>"bring ","pulling"=>"pull ","trying"=>"try ","tapping"=>"tap ","going"=>"go ",_=>"take "},opt);
+        if(q!=text)q=Imperative(q);
         q=Regex.Replace(q,@"^(?:see|try) (?=(?:the )?(?:first|second|third|fourth|fifth|last|\d+)(?: tab| link| result)$)","open ",opt);
         q=Regex.Replace(q,@"^(?:bring|pull) (.+) up$|^get (.+) open$",m=>"open "+m.Groups[1].Value+m.Groups[2].Value,opt);
         if(q==text)return text;

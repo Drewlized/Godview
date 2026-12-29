@@ -9,6 +9,8 @@ public static partial class Desktop
     internal static string FluentAction(string raw)
     {
         if(raw.IndexOfAny(new[]{'"','“','”'})>=0)return raw;
+        // Preserve signed numeric tokens before Words can erase their sign.
+        if(Regex.IsMatch(raw,@"[+\-\u2013\u2014\u2212\uFF0B\uFF0D\uFE62\uFE63]\s*\p{Nd}"))return raw;
         var text=Words(AssistantAddress.Body(raw));
         if(Regex.IsMatch(text,@"\b(?:not|no|never|don t|won t|should|if|why|how|instead|except|twice|times|then|or|without|cancel|stop)\b"))return raw;
         if(Regex.IsMatch(raw,@"[/:\\@#=+]|[.]\w") || Regex.IsMatch(text,@"\b(?:type|write|paste|search|say|dictate|rename|message|send)\b"))return raw;
