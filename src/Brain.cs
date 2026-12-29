@@ -14,15 +14,28 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
+internal sealed record BrainStartupTiming(string Model,string EngineVersion,string Outcome,double DiscoveryMs,double? VerificationMs,double? HardwareDiscoveryMs,double? EngineReadyMs,long? ReadyWorkingSetBytes);
+internal sealed record BrainInferenceTiming(string Model,double PayloadBuildMs,double? TimeToFirstContentMs,double StreamMs,double TotalMs,int ContentChunks,int OutputCharacters,string Outcome,long? CpuMs,long? WorkingSetBeforeBytes,long? WorkingSetAfterBytes);
+
 // One local server, two independent slots: planning and conversation keep
 // separate prompt caches while sharing the same weights and total context.
 internal sealed class Brain : IDisposable
 {
+    sealed class StartupTrace(string model)
+    {
+        internal string Model= model,EngineVersion="unknown";
+        internal double DiscoveryMs;
+        internal double? VerificationMs,HardwareDiscoveryMs,EngineReadyMs;
+        internal long? ReadyWorkingSetBytes;
+        internal BrainStartupTiming Snapshot(string outcome)=>new(Model,EngineVersion,outcome,DiscoveryMs,VerificationMs,HardwareDiscoveryMs,EngineReadyMs,ReadyWorkingSetBytes);
+    }
     readonly List<(string q,string a)> history = new();
     Process? process;
     HttpClient? client;
     Task? startup;
     CancellationTokenSource? starting;
+    BrainStartupTiming? latestStartup;
+    BrainInferenceTiming? latestInference;
     int integrity;
     internal string LoadingStage=>Volatile.Read(ref integrity) switch{
         <0=>"Starting local engine",
@@ -42,13 +55,21 @@ internal sealed class Brain : IDisposable
     public string Model { get; set; } = "8B";
     internal string UsageHint(){
         if(Online!=null)return "Cloud model · Provider limits and charges may apply. Godview cannot read the remaining balance.";
+        var startup=Volatile.Read(ref latestStartup);
+        var inference=Volatile.Read(ref latestInference);
+        string measurements="";
+        if(startup!=null)measurements+=$"\nLast local startup ({startup.Model}, {startup.EngineVersion}, {startup.Outcome}): asset discovery {startup.DiscoveryMs:F0} ms · integrity {startup.VerificationMs?.ToString("F0")??"—"} ms · hardware scan {startup.HardwareDiscoveryMs?.ToString("F0")??"—"} ms · launch to server ready (includes model load) {startup.EngineReadyMs?.ToString("F0")??"—"} ms"+
+            (startup.ReadyWorkingSetBytes is long ready?$" · ready working set {ready/1073741824d:F2} GiB":"");
+        if(inference!=null)measurements+=$"\nLast local response ({inference.Model}, {inference.Outcome}): payload {inference.PayloadBuildMs:F0} ms · first content {inference.TimeToFirstContentMs?.ToString("F0")??"—"} ms · stream {inference.StreamMs:F0} ms · total {inference.TotalMs:F0} ms · {inference.OutputCharacters} chars/{inference.ContentChunks} chunks"+
+            (inference.CpuMs is long cpu?$" · server CPU {cpu} ms":"")+
+            (inference.WorkingSetBeforeBytes is long before && inference.WorkingSetAfterBytes is long after?$" · working set {before/1073741824d:F2}→{after/1073741824d:F2} GiB":"");
         try{
             if(process is { HasExited:false } p){
                 p.Refresh();
-                return $"Local inference · No API credits\nServer working set {p.WorkingSet64/1073741824d:F2} GiB · {Backend}\nGPU memory is separate. Model sizes show disk usage.";
+                return $"Local inference · No API credits\nServer working set {p.WorkingSet64/1073741824d:F2} GiB · {Backend}\nGPU memory is separate. Model sizes show disk usage.{measurements}";
             }
         }catch(InvalidOperationException){}
-        return "Local inference · No API credits. Model sizes show disk usage.";
+        return "Local inference · No API credits. Model sizes show disk usage."+measurements;
     }
     public Remote? Online {get;private set;}
     public bool OnlineVision=>Online is {Vision:true,AllowWindow:true};
@@ -104,11 +125,23 @@ internal sealed class Brain : IDisposable
 
     async Task Start(int request,string model,bool gaming,CancellationToken ct)
     {
+        var trace=new StartupTrace(model);
+        string outcome="failed";
+        try{await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);outcome="ready";}
+        catch(OperationCanceledException){outcome="canceled";throw;}
+        finally{lock(lifecycle)if(request==generation)Volatile.Write(ref latestStartup,trace.Snapshot(outcome));}
+    }
+
+    async Task StartCore(int request,string model,bool gaming,CancellationToken ct,StartupTrace trace)
+    {
         string dir = Path.Combine(AppContext.BaseDirectory, "engine");
         string suffix = model switch { "2B"=>"-2B", "4B"=>"-4B", "8B"=>"", "27B"=>"-27B", ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>ModelSafety.Q4Suffix, _=>throw new ArgumentException("Unknown local model.") };
+        var discovery=Stopwatch.StartNew();
         var assets=ModelSafety.Required(suffix);
         bool q4=ModelSafety.IsQwen4(model);
-        if(!assets.All(name=>ModelSafety.Present(dir,name)))
+        bool present=assets.All(name=>ModelSafety.Present(dir,name));
+        trace.DiscoveryMs=discovery.Elapsed.TotalMilliseconds;
+        if(!present)
             throw new FileNotFoundException($"The {model} model or vision file is missing. Select another installed model.");
         // Verification, device discovery and server warmup must not take over
         // the window's dispatcher when listening starts or the model changes.
@@ -117,7 +150,11 @@ internal sealed class Brain : IDisposable
             if(percent<=Volatile.Read(ref integrity))return;
             lock(lifecycle)if(request==generation && percent>integrity)Volatile.Write(ref integrity,percent);
         }
-        if(!await ModelSafety.Verify(suffix,ct,q4?Progress:null).ConfigureAwait(false))
+        var verification=Stopwatch.StartNew();
+        bool verified;
+        try{verified=await ModelSafety.Verify(suffix,ct,q4?Progress:null).ConfigureAwait(false);}
+        finally{trace.VerificationMs=verification.Elapsed.TotalMilliseconds;}
+        if(!verified)
             throw new InvalidDataException("Model verification failed. Choose a different local model in Settings.");
         lock(lifecycle){
             if(request!=generation)throw new OperationCanceledException(ct);
@@ -132,6 +169,7 @@ internal sealed class Brain : IDisposable
         // Disable long reasoning traces for short spoken turns and JSON routing.
         string device="none";
         int availableMiB=0;
+        var hardwareDiscovery=Stopwatch.StartNew();
         if(!gaming && model!=ModelSafety.Qwen4Cpu)try{
             using var scan=Process.Start(new ProcessStartInfo(Path.Combine(dir,"llama-server.exe"),"--list-devices"){WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true});
             if(scan!=null){
@@ -150,6 +188,7 @@ internal sealed class Brain : IDisposable
                 }
             }
         }catch{}
+        trace.HardwareDiscoveryMs=hardwareDiscovery.Elapsed.TotalMilliseconds;
         lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=device=="none"?"CPU":device;}
         string placement=q4?Qwen4Placement(device,availableMiB):
             device=="none"?"-ngl 0 --no-mmproj-offload":model=="27B" ? "-ngl auto --fit on --fit-target 1600 --reasoning off -ub 256 -ctk q8_0 -ctv q8_0 -fa on" : "-ngl 99 -ub 128";
@@ -161,7 +200,8 @@ internal sealed class Brain : IDisposable
         info.Environment["LLAMA_API_KEY"] = key;
         Process worker;
         HttpClient http;
-        lock(lifecycle)
+        var engineReady=Stopwatch.StartNew();
+        try{lock(lifecycle)
         {
             // Verification can outlive a change of model, a reset or closing Orbit.
             if(request!=generation) throw new OperationCanceledException();
@@ -171,9 +211,10 @@ internal sealed class Brain : IDisposable
             {
                 BaseAddress=new Uri($"http://127.0.0.1:{port}/"), Timeout=TimeSpan.FromSeconds(90)
             };
-        }
+        }}catch{trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;throw;}
         http.DefaultRequestHeaders.Authorization = new("Bearer",key);
         var elapsed = Stopwatch.StartNew();
+        try{
         while(elapsed.Elapsed.TotalSeconds < (q4?120:75) && process == worker && !worker.HasExited)
         {
             await Task.Delay(120);
@@ -182,11 +223,17 @@ internal sealed class Brain : IDisposable
             {
                 using var tick = new CancellationTokenSource(500);
                 using var health = await http.GetAsync("health",tick.Token);
-                if (health.IsSuccessStatusCode && !worker.HasExited) return;
+                if (health.IsSuccessStatusCode && !worker.HasExited){
+                    try{worker.Refresh();trace.ReadyWorkingSetBytes=worker.WorkingSet64;}catch(InvalidOperationException){}
+                    try{var version=FileVersionInfo.GetVersionInfo(info.FileName);trace.EngineVersion=version.ProductVersion is {Length:>0} product?product:version.FileVersion??"unknown";}catch{}
+                    trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;
+                    return;
+                }
             }
             catch(HttpRequestException) { }
             catch(OperationCanceledException) when(process==worker) { }
         }
+        }finally{trace.EngineReadyMs??=engineReady.Elapsed.TotalMilliseconds;}
         lock(lifecycle){
             if(request!=generation)throw new OperationCanceledException(ct);
             StopWorker();
@@ -292,8 +339,18 @@ internal sealed class Brain : IDisposable
         // parsing off the render thread, and coalesce bursts of decoded tokens.
         byte[] Serialize() => planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=1,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
             JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=0,temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
+        var payloadBuild=Stopwatch.StartNew();
         var payload=picture==null?Serialize():await Task.Run(Serialize,token);
-        var response=await Complete(http,payload,planner!=null?null:Report,token);
+        double payloadBuildMs=payloadBuild.Elapsed.TotalMilliseconds;
+        Process? measured=process;
+        TimeSpan? cpuBefore=ReadCpu(measured);
+        long? workingSetBefore=ReadWorkingSet(measured);
+        var response=await Complete(http,payload,planner!=null?null:Report,token,observe:timing=>{
+            TimeSpan? cpuAfter=ReadCpu(measured);
+            long? workingSetAfter=ReadWorkingSet(measured);
+            long? cpuMs=cpuBefore is TimeSpan beforeCpu && cpuAfter is TimeSpan afterCpu?Math.Max(0,(long)(afterCpu-beforeCpu).TotalMilliseconds):null;
+            Volatile.Write(ref latestInference,new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter));
+        });
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
         stream(response);
@@ -313,8 +370,17 @@ internal sealed class Brain : IDisposable
         }
     }
 
-    internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI")
+    internal readonly record struct CompletionTiming(double? TimeToFirstContentMs,double StreamMs,double TotalMs,int ContentChunks,int OutputCharacters,string Outcome);
+    static TimeSpan? ReadCpu(Process? p){try{return p is {HasExited:false}?p.TotalProcessorTime:null;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}}
+    static long? ReadWorkingSet(Process? p){try{if(p is not {HasExited:false})return null;p.Refresh();return p.WorkingSet64;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}}
+
+    internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null)
     {
+        var total=Stopwatch.StartNew();
+        double? firstContentMs=null;
+        int contentChunks=0,outputCharacters=0;
+        string outcome="failed";
+        try{
         using var req=new HttpRequestMessage(HttpMethod.Post,endpoint)
         {
             Content = new ByteArrayContent(payload)
@@ -338,7 +404,13 @@ internal sealed class Brain : IDisposable
             if(choices.GetArrayLength()>0 && choices[0].TryGetProperty("finish_reason",out var finish) && finish.ToString()=="stop")complete=true;
             if(choices.GetArrayLength()>0 && choices[0].GetProperty("delta").TryGetProperty("content",out var part))
             {
-                answer.Append(part.GetString());
+                string chunk=part.GetString()??"";
+                if(chunk.Length>0){
+                    firstContentMs??=total.Elapsed.TotalMilliseconds;
+                    contentChunks++;
+                    outputCharacters+=chunk.Length;
+                }
+                answer.Append(chunk);
                 if(report!=null && answer.Length>16 && ".!?".Contains(answer[answer.Length-1])){
                     var duplicate=System.Text.RegularExpressions.Regex.Match(answer.ToString(),@"(?i)(?:^|(?<=[.!?])\s+)(?<sentence>[^.!?\r\n]{8,180}[.!?])\s+\k<sentence>$");
                     if(duplicate.Success){answer.Length=duplicate.Groups["sentence"].Index+duplicate.Groups["sentence"].Length;complete=true;break;}
@@ -353,7 +425,13 @@ internal sealed class Brain : IDisposable
         token.ThrowIfCancellationRequested();
         string response=answer.ToString().Trim();
         if(response.Length==0 || !complete) throw new IOException("The reply was interrupted. Please try again.");
+        outcome="complete";
         return response;
+        }catch(OperationCanceledException){outcome="canceled";throw;}
+        finally{
+            var timing=new CompletionTiming(firstContentMs,firstContentMs is double first?Math.Max(0,total.Elapsed.TotalMilliseconds-first):0,total.Elapsed.TotalMilliseconds,contentChunks,outputCharacters,outcome);
+            try{observe?.Invoke(timing);}catch{}
+        }
     }
 
     void StopWorker(){
