@@ -61,6 +61,8 @@ internal static class ContextualReferenceResolver
             return new(null, true, "Candidate identity is duplicated in the observation.");
         if (q is "the other one" or "other one" or "the other")
         {
+            if (string.IsNullOrWhiteSpace(previousId) || !fresh.Any(x => x.Id == previousId))
+                return new(null, false, "A previous grounded reference is required to identify the alternative.");
             var pool = fresh.Where(x => x.Id != previousId).ToArray();
             return pool.Length == 1
                 ? new(pool[0].Id, false, "Unique alternative to the previous reference.")
