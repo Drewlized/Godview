@@ -214,6 +214,123 @@ internal sealed class ApplicationCapabilityRegistry
         (application ?? "").Trim() + "\u001f" + (operation ?? "").Trim();
 }
 
+internal enum OrchestrationSubsystemState
+{
+    Unavailable,
+    Initializing,
+    Ready,
+    Degraded,
+    Stale,
+    Failed
+}
+
+/// <summary>
+/// One independently initialized subsystem's readiness evidence. A subsystem can
+/// be unavailable without falsely marking the entire shell or unrelated capabilities
+/// ready. Readiness expires and is revisioned; a cached boolean is not authoritative.
+/// </summary>
+internal sealed record OrchestrationSubsystemReadiness(
+    OrchestrationSubsystemState State,
+    long Revision,
+    long ObservedAtUtcMilliseconds,
+    long ExpiresAtUtcMilliseconds,
+    string Detail)
+{
+    internal bool IsReady(long nowUtcMilliseconds) =>
+        State == OrchestrationSubsystemState.Ready && Revision > 0 &&
+        ObservedAtUtcMilliseconds > 0 && ObservedAtUtcMilliseconds <= nowUtcMilliseconds &&
+        ExpiresAtUtcMilliseconds > ObservedAtUtcMilliseconds &&
+        nowUtcMilliseconds <= ExpiresAtUtcMilliseconds &&
+        Detail != null && Detail.Length <= 256;
+}
+
+/// <summary>
+/// Per-turn capability readiness. It deliberately separates speech input, text
+/// reasoning, vision/targeting, speech output and recovery so an unavailable
+/// microphone does not disable typed conversation, and unavailable vision does
+/// not make the shell appear uninitialized. External-write approval and live
+/// dispatch authorization remain separate contracts.
+/// </summary>
+internal sealed record OrchestrationTurnReadiness(
+    long TurnRevision,
+    long AcceptedUserIntentRevision,
+    long SpeechRevision,
+    long ObservationRevision,
+    long CancellationEpoch,
+    string ProcessLifetimeId,
+    string? WindowLifetimeId,
+    string? BrowserDocumentIdentity,
+    long BrowserDocumentRevision,
+    string? TargetIdentity,
+    long CapturedAtUtcMilliseconds,
+    long ExpiresAtUtcMilliseconds,
+    bool RecoveryInProgress,
+    OrchestrationSubsystemReadiness Shell,
+    OrchestrationSubsystemReadiness Settings,
+    OrchestrationSubsystemReadiness Microphone,
+    OrchestrationSubsystemReadiness FirstAudioPacket,
+    OrchestrationSubsystemReadiness Recognition,
+    OrchestrationSubsystemReadiness Vision,
+    OrchestrationSubsystemReadiness Target,
+    OrchestrationSubsystemReadiness Inference,
+    OrchestrationSubsystemReadiness Conversation,
+    OrchestrationSubsystemReadiness SpeechOutput,
+    OrchestrationSubsystemReadiness Recovery)
+{
+    internal bool IsCurrent(long nowUtcMilliseconds) =>
+        TurnRevision > 0 && AcceptedUserIntentRevision >= 0 && SpeechRevision >= 0 &&
+        ObservationRevision >= 0 && CancellationEpoch >= 0 &&
+        !string.IsNullOrWhiteSpace(ProcessLifetimeId) && ProcessLifetimeId.Length <= 128 &&
+        CapturedAtUtcMilliseconds > 0 && CapturedAtUtcMilliseconds <= nowUtcMilliseconds &&
+        ExpiresAtUtcMilliseconds > CapturedAtUtcMilliseconds &&
+        nowUtcMilliseconds <= ExpiresAtUtcMilliseconds &&
+        Shell != null && Settings != null && Microphone != null && FirstAudioPacket != null &&
+        Recognition != null && Vision != null && Target != null && Inference != null &&
+        Conversation != null && SpeechOutput != null && Recovery != null;
+
+    internal bool MatchesCurrent(long expectedTurnRevision, long expectedCancellationEpoch,
+        string expectedProcessLifetimeId, string? expectedWindowLifetimeId,
+        string? expectedBrowserDocumentIdentity, long expectedBrowserDocumentRevision,
+        string? expectedTargetIdentity, long nowUtcMilliseconds) =>
+        IsCurrent(nowUtcMilliseconds) && TurnRevision == expectedTurnRevision &&
+        CancellationEpoch == expectedCancellationEpoch &&
+        ProcessLifetimeId == expectedProcessLifetimeId &&
+        WindowLifetimeId == expectedWindowLifetimeId &&
+        BrowserDocumentIdentity == expectedBrowserDocumentIdentity &&
+        BrowserDocumentRevision == expectedBrowserDocumentRevision &&
+        TargetIdentity == expectedTargetIdentity;
+
+    internal bool CanAcceptSpeech(long nowUtcMilliseconds) =>
+        IsCurrent(nowUtcMilliseconds) && !RecoveryInProgress &&
+        Shell.IsReady(nowUtcMilliseconds) && Settings.IsReady(nowUtcMilliseconds) &&
+        Microphone.IsReady(nowUtcMilliseconds) && FirstAudioPacket.IsReady(nowUtcMilliseconds) &&
+        Recognition.IsReady(nowUtcMilliseconds) && Recovery.IsReady(nowUtcMilliseconds);
+
+    internal bool CanAcceptText(long nowUtcMilliseconds) =>
+        IsCurrent(nowUtcMilliseconds) && !RecoveryInProgress &&
+        Shell.IsReady(nowUtcMilliseconds) && Settings.IsReady(nowUtcMilliseconds) &&
+        Inference.IsReady(nowUtcMilliseconds) && Conversation.IsReady(nowUtcMilliseconds) &&
+        Recovery.IsReady(nowUtcMilliseconds);
+
+    internal bool CanReason(long nowUtcMilliseconds) => CanAcceptText(nowUtcMilliseconds);
+
+    internal bool CanObserve(long nowUtcMilliseconds) =>
+        IsCurrent(nowUtcMilliseconds) && !RecoveryInProgress &&
+        Shell.IsReady(nowUtcMilliseconds) && Settings.IsReady(nowUtcMilliseconds) &&
+        Vision.IsReady(nowUtcMilliseconds) && Target.IsReady(nowUtcMilliseconds) &&
+        ObservationRevision > 0 && !string.IsNullOrWhiteSpace(WindowLifetimeId) &&
+        !string.IsNullOrWhiteSpace(TargetIdentity) && Recovery.IsReady(nowUtcMilliseconds);
+
+    internal bool CanSpeakResponse(long nowUtcMilliseconds) =>
+        CanReason(nowUtcMilliseconds) && SpeechOutput.IsReady(nowUtcMilliseconds);
+
+    internal bool CanDispatchRead(long nowUtcMilliseconds) =>
+        CanReason(nowUtcMilliseconds) && CanObserve(nowUtcMilliseconds);
+
+    internal bool CanDispatchExternalWrite(long nowUtcMilliseconds) =>
+        CanDispatchRead(nowUtcMilliseconds) && AcceptedUserIntentRevision > 0;
+}
+
 /// <summary>
 /// Ephemeral approval capability bound to one exact action revision, app operation,
 /// target identity, parameter digest and authoritative context revision. It is
