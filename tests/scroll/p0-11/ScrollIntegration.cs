@@ -114,11 +114,15 @@ internal static class ScrollIntegration
     // its full ordinary guard/settlement logic. No event is a proof of success.
     sealed record TracePoll(long Tick,double Position,double Size,bool Valid);
     sealed record TraceEvent(long Tick,double Value);
-    sealed class EventObservation(double initial){
-        internal readonly double Initial=initial;
+    sealed record LiveScrollPair(double Position,double Size);
+    sealed class EventObservation(double initial,double initialSize,string mode){
+        internal readonly double Initial=initial,InitialSize=initialSize;
+        internal readonly string Mode=mode;
+        internal int EventWakeups;
+        internal long ShadowProposal;
         internal readonly long Started=Stopwatch.GetTimestamp();
         internal long FirstEvent,FirstPoll,Dispatch,DispatchBegin,RequestEntry,MethodEntry,MethodReturn;
-        internal int Events,PollCount,DomCount,Id;
+        internal int Events,PollCount,DomCount,Id,Direction;
         internal readonly System.Collections.Concurrent.ConcurrentQueue<DomObservation> Dom=new();
         internal readonly System.Collections.Concurrent.ConcurrentQueue<TracePoll> Polls=new();
         internal readonly System.Collections.Concurrent.ConcurrentQueue<TraceEvent> Notifications=new();
@@ -130,7 +134,11 @@ internal static class ScrollIntegration
         using var ready=new ManualResetEvent(false);
         using var stop=new ManualResetEvent(false);
         EventObservation? active=null;
-        double livePercent=double.NaN;
+        LiveScrollPair? livePair=null;
+        // No wait handle accessed from provider callbacks; notifications are
+        // hints only. One bounded monitor pulse, never a UIA call on callback.
+        object wakeGate=new();
+        int wakeSequence=0;
         Exception? observerFailure=null;
         string? registrationFailure=null;
         var observerThread=new Thread(()=>{
@@ -146,6 +154,9 @@ internal static class ScrollIntegration
                 int count=Interlocked.Increment(ref observation.Events);
                 if(count<=256)observation.Notifications.Enqueue(new TraceEvent(tick,value));
                 if(value!=observation.Initial)Interlocked.CompareExchange(ref observation.FirstEvent,tick,0);
+                if(observation.Mode=="event"){
+                    lock(wakeGate){wakeSequence++;Monitor.Pulse(wakeGate);}
+                }
             };
             try{
                 var windowRoot=System.Windows.Automation.AutomationElement.FromHandle(window);
@@ -156,7 +167,7 @@ internal static class ScrollIntegration
                 Require(found.Count==1,"Event calibration pane was not uniquely grounded");
                 target=found[0];
                 var pattern=(System.Windows.Automation.ScrollPattern)target.GetCurrentPattern(System.Windows.Automation.ScrollPattern.Pattern);
-                Volatile.Write(ref livePercent,pattern.Current.VerticalScrollPercent);
+                Volatile.Write(ref livePair,new LiveScrollPair(pattern.Current.VerticalScrollPercent,pattern.Current.VerticalViewSize));
                 try{
                     System.Windows.Automation.Automation.AddAutomationPropertyChangedEventHandler(target,
                         System.Windows.Automation.TreeScope.Element,observer,System.Windows.Automation.ScrollPattern.VerticalScrollPercentProperty);
@@ -169,21 +180,64 @@ internal static class ScrollIntegration
                     AutomationElementMode=System.Windows.Automation.AutomationElementMode.None};
                 paired.Add(System.Windows.Automation.ScrollPattern.VerticalScrollPercentProperty);
                 paired.Add(System.Windows.Automation.ScrollPattern.VerticalViewSizeProperty);
-                while(!stop.WaitOne(30)){
+                EventObservation? previousObservation=null;
+                double lastPosition=double.NaN;
+                long changedAt=0,lastPoll=0;
+                int stable=0,postDispatchPolls=0,seenWake=0;
+                bool invalid=false;
+                while(!stop.WaitOne(0)){
+                    var current=Volatile.Read(ref active);
+                    if(!ReferenceEquals(current,previousObservation)){
+                        previousObservation=current;lastPosition=current?.Initial??double.NaN;
+                        changedAt=0;stable=0;postDispatchPolls=0;invalid=false;
+                        lock(wakeGate)seenWake=wakeSequence;
+                    }
+                    int interval=current!=null&&current.Mode!="fixed"&&changedAt!=0&&
+                        Stopwatch.GetElapsedTime(changedAt).TotalMilliseconds>=90?60:30;
+                    bool woke=false;
+                    lock(wakeGate){
+                        if(!stop.WaitOne(0)&&!(current?.Mode=="event"&&seenWake!=wakeSequence))
+                            Monitor.Wait(wakeGate,interval);
+                        woke=current?.Mode=="event"&&seenWake!=wakeSequence;
+                        seenWake=wakeSequence;
+                    }
+                    if(stop.WaitOne(0))break;
+                    // Coalesce event bursts and impose a 10ms minimum cadence.
+                    if(woke&&lastPoll!=0){
+                        int rest=(int)Math.Ceiling(10-Stopwatch.GetElapsedTime(lastPoll).TotalMilliseconds);
+                        if(rest>0&&stop.WaitOne(rest))break;
+                    }
                     var snapshot=target.GetUpdatedCache(paired);
                     var cachedPosition=snapshot.GetCachedPropertyValue(System.Windows.Automation.ScrollPattern.VerticalScrollPercentProperty,true);
                     var cachedRange=snapshot.GetCachedPropertyValue(System.Windows.Automation.ScrollPattern.VerticalViewSizeProperty,true);
                     double value=cachedPosition is double p?p:double.NaN;
                     double range=cachedRange is double r?r:double.NaN;
-                    Volatile.Write(ref livePercent,value);
+                    Volatile.Write(ref livePair,new LiveScrollPair(value,range));
                     var observation=Volatile.Read(ref active);
+                    lastPoll=Stopwatch.GetTimestamp();
                     if(observation!=null){
-                        long tick=Stopwatch.GetTimestamp();
+                        long tick=lastPoll;
+                        if(woke&&ReferenceEquals(current,observation))Interlocked.Increment(ref observation.EventWakeups);
                         if(double.IsFinite(value)&&value!=observation.Initial)Interlocked.CompareExchange(ref observation.FirstPoll,tick,0);
                         var dom=latest;
                         bool valid=dom is {Layout:"single",X:0,Y:0,AX:0,B:0,C:0,CX:0};
                         if(Interlocked.Increment(ref observation.PollCount)<=256)
                             observation.Polls.Enqueue(new TracePoll(tick,double.IsFinite(value)?value:-1,double.IsFinite(range)?range:-1,valid&&double.IsFinite(value)&&double.IsFinite(range)));
+                        // Actual online shadow decision (not replay and NOT a
+                        // production success). Each mode sees only its own samples.
+                        long dispatch=Interlocked.Read(ref observation.Dispatch);
+                        if(ReferenceEquals(current,observation)&&dispatch>0&&tick>=dispatch){
+                            postDispatchPolls++;
+                            if(!valid||!double.IsFinite(value)||value<0||value>100||range!=observation.InitialSize||
+                                (observation.Direction>0?value<lastPosition:value>lastPosition))invalid=true;
+                            if(value!=lastPosition){changedAt=tick;stable=0;lastPosition=value;}else stable++;
+                            bool moved=observation.Direction>0?value>observation.Initial:value<observation.Initial;
+                            double elapsed=Stopwatch.GetElapsedTime(dispatch,tick).TotalMilliseconds;
+                            double quiet=changedAt==0?0:Stopwatch.GetElapsedTime(changedAt,tick).TotalMilliseconds;
+                            if(!invalid&&moved&&elapsed>=660&&elapsed<=1200&&stable>=4&&
+                                (observation.Mode=="fixed"?postDispatchPolls>=23:quiet>=120))
+                                Interlocked.CompareExchange(ref observation.ShadowProposal,tick,0);
+                        }
                     }
                 }
             }catch(Exception e){observerFailure=e;}
@@ -198,7 +252,8 @@ internal static class ScrollIntegration
         observerThread.SetApartmentState(ApartmentState.MTA);
         observerThread.Start();
         int eventCoverage=0,pollCoverage=0;
-        const int samples=6;
+        const int samples=12;
+        string[] modes={"fixed","adaptive","event"};
         try{
             Require(ready.WaitOne(8000),"UIA event calibration registration timed out");
             Require(observerFailure==null,"UIA observer setup failed: "+observerFailure);
@@ -212,10 +267,10 @@ internal static class ScrollIntegration
                 long armSent=Interlocked.Read(ref armSentAt);
                 Require(armSent>0&&ack.Receipt>=armSent,"Invalid trace clock bracket");
                 var old=latest!;
-                double initial=Volatile.Read(ref livePercent);
-                Require(double.IsFinite(initial),"UIA initial percentage unavailable");
+                var initial=Volatile.Read(ref livePair);
+                Require(initial!=null&&double.IsFinite(initial.Position)&&double.IsFinite(initial.Size),"UIA initial position/range unavailable");
                 bool down=i%2==0;
-                var observation=new EventObservation(initial){Id=traceId};
+                var observation=new EventObservation(initial!.Position,initial.Size,modes[i%3]){Id=traceId,Direction=down?1:-1};
                 Volatile.Write(ref active,observation);
                 Volatile.Write(ref activeTrace,observation);
                 Require(execute(down?"scroll down a little":"scroll up a little")==(down?"Scrolled down.":"Scrolled up."),"Event calibration production reply");
@@ -249,7 +304,9 @@ internal static class ScrollIntegration
                 double? browserEndLower=complete==null?null:Relative(armSent)+complete.End-ack.Armed;
                 double? browserEndUpper=complete==null?null:Relative(ack.Receipt)+complete.End-ack.Armed;
                 var traceData=new {
-                    schema=2,variant,index=i+1,traceId,initial=observation.Initial,direction=down?1:-1,
+                    schema=2,variant,index=i+1,traceId,initial=observation.Initial,initialSize=observation.InitialSize,direction=down?1:-1,
+                    observerMode=observation.Mode,eventWakeups=observation.EventWakeups,
+                    shadowProposal=Optional(Interlocked.Read(ref observation.ShadowProposal)),
                     requestEntry=Relative(observation.RequestEntry),methodEntry=Relative(observation.MethodEntry),
                     dispatchBegin=Relative(observation.DispatchBegin),dispatchEnd=0,
                     firstIndependentMovement=movement==null?null:(double?)Relative(movement.Receipt),
@@ -266,6 +323,13 @@ internal static class ScrollIntegration
                     events=observation.Notifications.ToArray().Where(e=>e.Tick<=observationEnd).Select(e=>new {t=Relative(e.Tick),value=e.Value}).ToArray()
                 };
                 Console.WriteLine("SETTLE_TRACE "+System.Text.Json.JsonSerializer.Serialize(traceData));
+                Console.WriteLine("ONLINE_SHADOW "+System.Text.Json.JsonSerializer.Serialize(new{
+                    variant,index=i+1,mode=observation.Mode,observations=observation.PollCount,eventWakeups=observation.EventWakeups,
+                    requestToFirstMovement=traceData.firstIndependentMovement-traceData.requestEntry,
+                    requestToVerified=traceData.verificationComplete-traceData.requestEntry,
+                    proposedAfterDispatch=traceData.shadowProposal,
+                    proposalBeforeBrowserCompletion=traceData.shadowProposal.HasValue&&browserEndLower.HasValue?traceData.shadowProposal.Value<browserEndLower.Value:(bool?)null
+                }));
                 Require(dom.Length>0&&movement!=null&&complete!=null&&completionReceipt!=null,"Command-specific DOM trace incomplete");
                 Require(!traceData.postVerificationPixelChange,"Movement resumed after independent verification");
                 // Drain notifications between samples. A provider callback
@@ -277,10 +341,60 @@ internal static class ScrollIntegration
             Volatile.Write(ref activeTrace,null);
             Volatile.Write(ref requestedTraceId,0);
             stop.Set();
+            lock(wakeGate)Monitor.Pulse(wakeGate);
             Require(observerThread.Join(10000),"UIA event calibration cleanup timed out");
         }
         Require(observerFailure==null,"UIA observer/cleanup failed: "+observerFailure);
         Console.WriteLine($"EVENT_COVERAGE variant={variant} event={eventCoverage}/{samples} poll={pollCoverage}/{samples}; observation only; production settlement unchanged");
+    }
+
+    // Read-only paired benchmark: same point, exact live reference and fresh
+    // cached candidate. Compare returned identity after each pair, outside timing.
+    static void ProbeOwnerReads(nint window,string variant,Point pointer){
+        var flags=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic;
+        var batched=typeof(Desktop).GetMethod("ScrollOwnerBatched",flags);
+        if(batched==null)return;
+        var direct=typeof(Desktop).GetMethod("ScrollOwner",flags)!;
+        var live=direct.CreateDelegate<Func<Point,nint,CancellationToken,bool,System.Windows.Automation.AutomationElement?>>();
+        var batch=batched.CreateDelegate<Func<Point,nint,CancellationToken,bool,System.Windows.Automation.AutomationElement?>>();
+        foreach(string layout in new[]{"single","nested","mixed"}){
+            desiredLayout=layout;
+            Await(t=>t.Layout==layout&&t.A==0&&t.Y==0&&t.AX==0&&t.C==0,"Read-only owner fixture unavailable");
+            Thread.Sleep(450);
+            var root=System.Windows.Automation.AutomationElement.FromHandle(window);
+            string name=layout=="nested"?"Nested child":"Primary pane";
+            var target=root.FindFirst(System.Windows.Automation.TreeScope.Descendants,
+                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty,name));
+            Require(target!=null,"Read-only benchmark pane unavailable");
+            var box=target!.Current.BoundingRectangle;
+            var point=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
+            foreach(bool horizontal in layout=="mixed"?new[]{false,true}:new[]{false}){
+                using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                var l=live(point,window,timeout.Token,horizontal);
+                var b=batch(point,window,timeout.Token,horizontal);
+                Require(l!=null&&b!=null&&System.Windows.Automation.Automation.Compare(l,b),"Batched warmup differs from live owner");
+                var elapsed=new double[2,20];var allocated=new long[2,20];
+                for(int i=0;i<20;i++){
+                    System.Windows.Automation.AutomationElement?[] results=new System.Windows.Automation.AutomationElement?[2];
+                    for(int j=0;j<2;j++){
+                        int mode=(i+j)%2;
+                        var read=mode==0?live:batch;
+                        long before=GC.GetAllocatedBytesForCurrentThread(),tick=Stopwatch.GetTimestamp();
+                        results[mode]=read(point,window,timeout.Token,horizontal);
+                        elapsed[mode,i]=Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+                        allocated[mode,i]=GC.GetAllocatedBytesForCurrentThread()-before;
+                    }
+                    Require(results[0]!=null&&results[1]!=null&&System.Windows.Automation.Automation.Compare(results[0],results[1]),"Batched owner identity differs");
+                }
+                for(int mode=0;mode<2;mode++){
+                    var times=Enumerable.Range(0,20).Select(i=>elapsed[mode,i]).OrderBy(x=>x).ToArray();
+                    var bytes=Enumerable.Range(0,20).Select(i=>allocated[mode,i]).OrderBy(x=>x).ToArray();
+                    Console.WriteLine($"OWNER_READ_BENCH variant={variant} layout={layout} horizontal={horizontal} mode={(mode==0?"live":"batched")} n=20 median_ms={(times[9]+times[10])/2:F3} p95_ms={times[18]:F3} median_managed_bytes={(bytes[9]+bytes[10])/2.0:F1}");
+                }
+            }
+            Require(latest is {A:0,Y:0,X:0,AX:0,C:0,CX:0,ItemActivations:0}&&GetCursorPos(out var cursor)&&cursor==pointer,"Read-only probe changed fixture or cursor");
+        }
+        Console.WriteLine("PASS live vs batched owner identity; read-only fixture, no dispatch");
     }
 
     // Separate, ordinary standard-user WPF process. Independent offsets are
@@ -1311,6 +1425,7 @@ setInterval(report,40);report();
                     Require(measured.X==0&&measured.A==0&&measured.B==0&&measured.C==0,"Profile wrong axis");
                 }
             }finally{profileCore=false;}
+            ProbeOwnerReads(h,args[3],pointer);
             ProbeScrollEvents(h,args[3],phrase=>Run(phrase));
             Require(GetCursorPos(out var eventPointer)&&eventPointer==pointer,"Event calibration moved physical cursor");
             ProbeNativeWpf(root,args[1],password,args[3],pointer);

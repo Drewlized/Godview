@@ -92,6 +92,42 @@ public static partial class Desktop
         }
         return null;
     }
+    // Read-only candidate, NOT used by ordinary dispatch or final verification.
+    // One fresh element-only batch per traversal step; no retained target state.
+    // Benchmark against the live route before considering integration.
+    internal static AutomationElement? ScrollOwnerBatched(Point point,nint h,CancellationToken token,bool horizontal){
+        RequireScrollLease(token);
+        if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
+        var axis=horizontal?ScrollPattern.HorizontallyScrollableProperty:ScrollPattern.VerticallyScrollableProperty;
+        var cache=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.Full};
+        cache.Add(AutomationElement.IsOffscreenProperty);
+        cache.Add(AutomationElement.IsEnabledProperty);
+        cache.Add(AutomationElement.BoundingRectangleProperty);
+        cache.Add(AutomationElement.NativeWindowHandleProperty);
+        cache.Add(AutomationElement.IsScrollPatternAvailableProperty);
+        cache.Add(axis);
+        AutomationElement? node;
+        using(cache.Activate())node=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
+        for(int depth=0;node!=null&&depth<32;depth++,node=TreeWalker.ControlViewWalker.GetParent(node,cache)){
+            RequireScrollLease(token);
+            // Preserve the existing UIA default-value semantics for missing
+            // ordinary element properties; never infer axis support.
+            if(node.GetCachedPropertyValue(AutomationElement.IsOffscreenProperty) is not bool off||
+                node.GetCachedPropertyValue(AutomationElement.IsEnabledProperty) is not bool enabled||
+                node.GetCachedPropertyValue(AutomationElement.BoundingRectangleProperty) is not System.Windows.Rect box||
+                node.GetCachedPropertyValue(AutomationElement.NativeWindowHandleProperty) is not int hwnd)
+                return null;
+            if(!off&&enabled&&box.Contains(point.X,point.Y)){
+                var available=node.GetCachedPropertyValue(AutomationElement.IsScrollPatternAvailableProperty,true);
+                var value=node.GetCachedPropertyValue(axis,true);
+                if(available is bool hasPattern&&hasPattern&&value is bool canScroll&&canScroll)return node;
+                if((available is not bool||available is true&&value is not bool)&&
+                    node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw)&&AxisScrollable((ScrollPattern)raw,horizontal))return node;
+            }
+            if(hwnd==h.ToInt64())break;
+        }
+        return null;
+    }
     static bool AxisScrollable(ScrollPattern scroll,bool horizontal)=>horizontal?scroll.Current.HorizontallyScrollable:scroll.Current.VerticallyScrollable;
     static double AxisPosition(ScrollPattern scroll,bool horizontal)=>horizontal?scroll.Current.HorizontalScrollPercent:scroll.Current.VerticalScrollPercent;
     static double AxisSize(ScrollPattern scroll,bool horizontal)=>horizontal?scroll.Current.HorizontalViewSize:scroll.Current.VerticalViewSize;

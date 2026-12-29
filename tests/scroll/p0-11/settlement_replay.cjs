@@ -122,6 +122,6 @@ for(const file of process.argv.slice(2)){
  const raw=fs.readFileSync(file), data=raw[0]===255&&raw[1]===254?raw.toString("utf16le"):raw.toString("utf8");
  let n=0;for(const line of data.split(/\r?\n/)){const at=line.indexOf("SETTLE_TRACE ");if(at<0)continue;const trace=JSON.parse(line.slice(at+13));n++;
  if(trace.schema!==2||!(trace.requestEntry<=trace.methodEntry&&trace.methodEntry<=trace.dispatchBegin&&trace.dispatchBegin<=0&&0<=trace.returned&&trace.returned<=trace.verificationComplete&&trace.verificationComplete<=trace.observationEnd)||trace.armSent>trace.armAck||trace.browserEndLower>trace.browserEndUpper)throw Error("Invalid timing schema/order");
- for(const mode of ["fixed","adaptive","event","progress","provider","monotonic"]){const result=evaluate(trace,mode);console.log("REPLAY_REAL "+JSON.stringify({variant:trace.variant,index:trace.index,oracle:trace.oracle,returned:trace.returned,verificationComplete:trace.verificationComplete,observationEnd:trace.observationEnd,browserEndLower:trace.browserEndLower,browserEndUpper:trace.browserEndUpper,mode,...result}));}}
- if(n!==6)throw Error("Expected six real traces per variant: "+file+" got "+n);
+ for(const mode of ["fixed","adaptive","event","progress","provider","monotonic"]){const result=evaluate(trace,mode);console.log("REPLAY_REAL "+JSON.stringify({variant:trace.variant,index:trace.index,observerMode:trace.observerMode??"legacy-fixed",oracle:trace.oracle,returned:trace.returned,verificationComplete:trace.verificationComplete,observationEnd:trace.observationEnd,browserEndLower:trace.browserEndLower,browserEndUpper:trace.browserEndUpper,mode,...result}));}}
+ if(n!==6&&n!==12)throw Error("Expected six legacy or twelve online-mode real traces per variant: "+file+" got "+n);
 }
