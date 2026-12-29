@@ -100,12 +100,12 @@ static LRESULT CALLBACK WindowProc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
     return DefWindowProcW(hwnd,message,wp,lp);
 }
 static int ProviderMain(const wchar_t* mapName){
-    Apartment apartment(COINIT_APARTMENTTHREADED);
-    if(FAILED(apartment.hr))return 10;
     Handle map(OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,mapName));
     if(!map.h)return 11;
     Mapping memory(map.h);
     if(!memory.data)return 12;
+    Apartment apartment(COINIT_APARTMENTTHREADED);
+    if(FAILED(apartment.hr))return 10;
     state=memory.data;
     HINSTANCE instance=GetModuleHandleW(nullptr);
     WNDCLASSW klass{};klass.lpfnWndProc=WindowProc;klass.hInstance=instance;klass.lpszClassName=L"P011DelayProvider";
@@ -164,7 +164,8 @@ static bool Sample(bool connection,bool shortTimeout,bool slow,int replicate,int
     ComPtr<IUIAutomation2> client;
     HRESULT hr=CoCreateInstance(__uuidof(CUIAutomation8),nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(client.GetAddressOf()));
     if(FAILED(hr))return false;
-    if(shortTimeout&&(FAILED(client->put_ConnectionTimeout(750))||FAILED(client->put_TransactionTimeout(750))))return false;
+    // Explicitly reset both values for each client; do not assume settings are instance-local.
+    if(FAILED(client->put_ConnectionTimeout(shortTimeout?750:2000))||FAILED(client->put_TransactionTimeout(shortTimeout?750:20000)))return false;
     if(FAILED(client->put_AutoSetFocus(FALSE)))return false;
     DWORD connectionTimeout=0,transactionTimeout=0;
     if(FAILED(client->get_ConnectionTimeout(&connectionTimeout))||FAILED(client->get_TransactionTimeout(&transactionTimeout)))return false;

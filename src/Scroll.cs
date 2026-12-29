@@ -12,27 +12,38 @@ public static partial class Desktop
 {
     // Interpret a direction separately from cadence and distance. One turn gets
     // one bounded move, even if the speaker repeats "down" or says "keep".
+    // These immutable grammars are reused rather than competing for the
+    // framework's small global static Regex cache with other routes.
+    const string ScrollSurface=@"(?:(?:the|this|that) )?(?:web ?page|window|screen|page|list|article|document|feed)";
+    const string ScrollDistance=@"(?:(?:(?:a (?:tiny )?)?(?:little(?: bit)?|bit|touch|tad)|slightly|some)(?: (?:more|further|farther))?|further|farther|more|another page)";
+    const string ScrollVerb=@"(?:(?:continue|keep(?: on)?|carry on) (?:to )?scroll(?:ing)?|scroll(?:ing)?|move|go|page|show me|take me)";
+    static readonly Regex ScrollQuoted=new(@"(?<![\p{L}\p{N}])['‘’]|['‘’](?![\p{L}\p{N}])|^\s*>");
+    static readonly Regex ScrollLead=new(@"^(?:(?:um+|uh+|hey|just|please|can we|could we|mind|do you mind|would you mind|let s) )+");
+    static readonly Regex ScrollRepeated=new(@"\b(scroll|down|up|left|right)(?: (?:uh |um )?\1\b)+");
+    static readonly Regex ScrollSmooth=new(@"\b(?:smooth(?:ly)?|gently|slow(?:ly)?)\b");
+    static readonly Regex ScrollShort=new(@"\b(?:little|bit|slightly|tiny|gently|slow(?:ly)?|touch|tad)\b");
+    static readonly Regex ScrollSpace=new(@"\s+");
+    static readonly Regex ScrollPointing=new(@"^(?:show me|take me) (?:up|down)$");
+    static readonly Regex ScrollVertical=new("^(?:"+ScrollVerb+"(?: "+ScrollSurface+")?|(?="+ScrollDistance+" )) ?(?:"+ScrollDistance+@" )?(?<dir>up|down)(?: "+ScrollDistance+")?(?: (?:on |in )?"+ScrollSurface+@")?(?: again| for me| please)?$");
+    static readonly Regex ScrollHorizontal=new(@"^scroll (?:the (?:page|window|spreadsheet|panel) )?(?:"+ScrollDistance+@" )?(?:to the )?(?<dir>left|right)(?: "+ScrollDistance+@")?(?: again| for me| please)?$");
+    static readonly Regex ScrollRepeat=new(@"^(?:keep(?: on)? scrolling|carry on scrolling|continue scrolling|scroll again|scroll (?:some|a little|a bit) more|scroll (?:further|farther))$");
     internal static string? ScrollRequest(string text){
-        if(text.Length>250 || Intent.IsDiscussion(text) || text.IndexOfAny(['"','“','”'])>=0)return null;
+        if(text.Length>250 || Intent.IsDiscussion(text) || text.IndexOfAny(['"','“','”','«','»','\u0060'])>=0 || ScrollQuoted.IsMatch(text))return null;
         string q=Words(Actions.CommandText(text));
-        q=Regex.Replace(q,@"^(?:(?:um+|uh+|hey|just|please|can we|could we|mind|do you mind|would you mind|let s) )+","");
-        q=Regex.Replace(q,@"\b(scroll|down|up|left|right)(?: (?:uh |um )?\1\b)+","$1");
-        bool smooth=Regex.IsMatch(q,@"\b(?:smooth(?:ly)?|gently|slow(?:ly)?)\b");
-        bool shortStep=Regex.IsMatch(q,@"\b(?:little|bit|slightly|tiny|gently|slow(?:ly)?|touch|tad)\b");
-        q=Regex.Replace(q,@"\b(?:smooth(?:ly)?|gently|slow(?:ly)?)\b","").Trim();
-        q=Regex.Replace(q,@"\s+"," ");
-        const string surface=@"(?:(?:the|this|that) )?(?:web ?page|window|screen|page|list|article|document|feed)";
-        const string amount=@"(?:(?:(?:a (?:tiny )?)?(?:little(?: bit)?|bit|touch|tad)|slightly|some)(?: (?:more|further|farther))?|further|farther|more|another page)";
-        const string verb=@"(?:(?:continue|keep(?: on)?|carry on) (?:to )?scroll(?:ing)?|scroll(?:ing)?|move|go|page|show me|take me)";
-        if(Regex.IsMatch(q,@"^(?:show me|take me) (?:up|down)$"))return null;
-        var m=Regex.Match(q,"^(?:"+verb+"(?: "+surface+")?|(?="+amount+" )) ?(?:"+amount+@" )?(?<dir>up|down)(?: "+amount+")?(?: (?:on |in )?"+surface+@")?(?: again| for me| please)?$");
+        q=ScrollLead.Replace(q,"");
+        q=ScrollRepeated.Replace(q,"$1");
+        bool smooth=ScrollSmooth.IsMatch(q);
+        bool shortStep=ScrollShort.IsMatch(q);
+        q=ScrollSmooth.Replace(q,"").Trim();
+        q=ScrollSpace.Replace(q," ");
+        if(ScrollPointing.IsMatch(q))return null;
+        var m=ScrollVertical.Match(q);
         string direction;
         if(m.Success)direction=m.Groups["dir"].Value;
-        // Explicit horizontal scroll only; do not consume general "move left"
-        // or pointing commands owned by other interaction routes.
-        else if(Regex.Match(q,@"^scroll (?:the (?:page|window|spreadsheet|panel) )?(?:"+amount+@" )?(?:to the )?(?<dir>left|right)(?: "+amount+@")?(?: again| for me| please)?$") is {Success:true} horizontalMatch)
+        // Explicit horizontal scroll only; do not consume general movement.
+        else if(ScrollHorizontal.Match(q) is {Success:true} horizontalMatch)
             direction=horizontalMatch.Groups["dir"].Value;
-        else if(Regex.IsMatch(q,@"^(?:keep(?: on)? scrolling|carry on scrolling|continue scrolling|scroll again|scroll (?:some|a little|a bit) more|scroll (?:further|farther))$"))direction="repeat";
+        else if(ScrollRepeat.IsMatch(q))direction="repeat";
         else return null;
         return "scroll "+direction+(shortStep?" small":"")+(smooth?" smooth":"");
     }

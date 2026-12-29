@@ -169,3 +169,17 @@ jobs:
       - name: Owned standard-user read-only delayed provider experiment
         shell: pwsh
         run: pwsh -NoProfile -File tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
+  parser-comparison:
+    if: contains(github.event.head_commit.message, '[p011-parser]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Exact extracted parser comparison and allocation benchmark
+        run: python3 tests/scroll/p0-11/parser_benchmark.py
