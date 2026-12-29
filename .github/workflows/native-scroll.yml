@@ -19,7 +19,7 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
       - run: python tests/native-scroll/prepare.py
-      - run: pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -ComparisonOrder candidate-first
+      - run: pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -ComparisonOrder baseline-first
   delay:
     runs-on: windows-2025
     timeout-minutes: 12

@@ -164,19 +164,44 @@ public static partial class Desktop
     // Never reduce page identity to a 32-bit hash. A tab change can
     // preserve the URL and reuse the same renderer window.
     readonly record struct ScrollPageIdentity(string WindowOrUrl,string Document,string Tab);
-    static ScrollPageIdentity ScrollPage(nint h,AutomationElement owner){
+    static ScrollPageIdentity ScrollPage(nint h,AutomationElement owner,CancellationToken token=default){
+        RequireScrollLease(token);
         if(!Browser(h))return new(Name(h),owner.Current.AutomationId,"");
-        // Always observe the active browser document, not a cached/detached owner.
-        var page=WebPage(h);
-        if(page.Current.IsOffscreen)throw Error("The scroll page is no longer visible.");
-        var tab=CurrentTabKey(h,page);
-        if(string.IsNullOrEmpty(tab))throw Error("I couldn't verify the active scroll tab.");
-        return new(Val(page),string.Join(".",page.GetRuntimeId()),tab);
+        // Discover documents and selected tabs in one fresh traversal.
+        // Avoid a second full browser tree walk at each dispatch/settle fence.
+        var filter=new OrCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),
+            new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem),
+                             new PropertyCondition(SelectionItemPattern.IsSelectedProperty,true)));
+        var root=AutomationElement.FromHandle(h);
+        var cache=new CacheRequest{TreeScope=TreeScope.Element};
+        cache.Add(AutomationElement.ControlTypeProperty);
+        cache.Add(AutomationElement.IsOffscreenProperty);
+        AutomationElementCollection matches;
+        using(cache.Activate())matches=root.FindAll(TreeScope.Descendants,filter);
+        RequireScrollLease(token);
+        var visible=matches.Cast<AutomationElement>().Where(x=>!x.Cached.IsOffscreen).ToArray();
+        var page=visible.FirstOrDefault(x=>x.Cached.ControlType==ControlType.Document &&
+            Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https");
+        if(page==null || page.Current.IsOffscreen)throw Error("The scroll page is no longer visible.");
+        double top=page.Current.BoundingRectangle.Top;
+        var selected=visible.Where(x=>x.Cached.ControlType==ControlType.TabItem &&
+            x.Current.BoundingRectangle.Bottom<=top).Take(2).ToArray();
+        if(selected.Length!=1 || selected[0].Current.IsOffscreen ||
+           selected[0].GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is not true)
+            throw Error("I couldn't verify the active scroll tab.");
+        var tab=string.Join(".",selected[0].GetRuntimeId());
+        var document=string.Join(".",page.GetRuntimeId());
+        var url=Val(page);
+        if(tab.Length==0 || document.Length==0 || !Uri.TryCreate(url,UriKind.Absolute,out var active) ||
+           active.Scheme is not ("http" or "https"))throw Error("I couldn't verify the active scroll page.");
+        RequireScrollLease(token);
+        return new(url,document,tab);
     }
 
     static void RequireScrollTarget(nint h,Point point,AutomationElement owner,ScrollPageIdentity page,Rectangle bounds,CancellationToken token,bool horizontal=false){
         RequireScrollLease(token);RequireFocus(h);
-        if(bounds!=Bounds(h) || !OwnsScroll(owner,point,h,token,horizontal) || page!=ScrollPage(h,owner))
+        if(bounds!=Bounds(h) || !OwnsScroll(owner,point,h,token,horizontal) || page!=ScrollPage(h,owner,token))
             throw Error("The scroll target or page changed. I couldn't verify the scroll.");
         RequireScrollLease(token);
     }
@@ -197,7 +222,7 @@ public static partial class Desktop
             before?.Invoke();RequireScrollLease(token);BrowserFocus(h,token);RequireFocus(h);
             var idle=Measure();
             var (owner,p)=VisibleScroll(h,bounds,token,horizontal);
-            var page=ScrollPage(h,owner);
+            var page=ScrollPage(h,owner,token);
             var key=string.Join(".",owner.GetRuntimeId());
             bool up=repeat?previous!.Up:value.StartsWith("scroll up",StringComparison.Ordinal)||value.StartsWith("scroll left",StringComparison.Ordinal);
             bool small=value.Contains(" small"),smooth=value.Contains(" smooth");
@@ -242,7 +267,7 @@ public static partial class Desktop
             RequireScrollLease(token);RequireFocus(h);
             var owner=ScrollOwner(point,h,token)??throw Error("This area doesn't expose independent scrolling. I left your mouse in place.");
             var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
-            ApplyScroll(h,point,owner,scroll,up,token,checkInput,false,false,ScrollPage(h,owner),Bounds(h));
+            ApplyScroll(h,point,owner,scroll,up,token,checkInput,false,false,ScrollPage(h,owner,token),Bounds(h));
             RequireScrollLease(token);
         }finally{EndScroll();}
     }
