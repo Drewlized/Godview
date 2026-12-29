@@ -733,10 +733,10 @@
     "application_defect_scenarios": 20,
     "application_ui_source_contract_tests": 3,
     "evidence_equivalence_tests": 2,
-    "last_executed_selftest_count": 141,
-    "last_executed_sha": "f358ed62fc7d3a04224397a03680d544f9fd0ac9",
-    "last_executed_run": 293,
-    "last_execution_result": "141/141 passed in run #293 on exact SHA f358ed62fc7d3a04224397a03680d544f9fd0ac9; 12-stage sequential, bounded-concurrent, adaptive and full-contention synthetic smoke passed. Windows/Chromium/cross-worker jobs were skipped on push.",
+    "last_executed_selftest_count": 142,
+    "last_executed_sha": "b31604df5a17946def6d63ddb988b0f43bb1971f",
+    "last_executed_run": 295,
+    "last_execution_result": "Run #295 executed 142 tests on exact SHA b31604df5a17946def6d63ddb988b0f43bb1971f: 142 passed, 0 failed, 0 errors. Disposable fixture smoke, 12-stage synthetic performance smoke and scenario manifest validation passed. Windows, Chromium, cross-worker and production jobs were skipped on push.",
     "native_collector_source_contract_tests": 3,
     "performance_harness": {
       "stages": 12,
@@ -756,8 +756,8 @@
       "equivalent": false,
       "reason": "Executable, dependency, acceptance and workflow paths differ; fresh exact-head Windows/Chromium validation required."
     },
-    "pending_tests": 1,
-    "last_execution_passed": 141,
+    "pending_tests": 0,
+    "last_execution_passed": 142,
     "last_execution_failed": 0
   },
   "policy": {
