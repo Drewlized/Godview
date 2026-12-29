@@ -512,46 +512,90 @@ internal static class PrintedDurationChecks
     delegate void UnmapTexture(IntPtr context,IntPtr resource,uint sub);
     [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
     delegate int DeviceRemovedReason(IntPtr device);
-    // A failed completion proof retains references and admission until the isolated process exits.
-    static readonly System.Collections.Generic.List<(IDisposable Lease,IntPtr Device,IntPtr Context,IntPtr Source,IntPtr Staging)> nativeQuarantine=new();
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct QueryDesc {public uint Query,Misc;}
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate int CreateQuery(IntPtr device,in QueryDesc desc,out IntPtr query);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate void EndQuery(IntPtr context,IntPtr query);
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
+    delegate int GetQueryData(IntPtr context,IntPtr query,out int data,uint size,uint flags);
+    // Track partial outputs directly. An ambiguous Release is never retried.
+    internal sealed class NativeOwnership {
+        internal IntPtr Factory,Adapter,Device,Context,Source,Staging,Query;
+        internal bool Pending,ReleaseUncertain;
+        internal int Released;
+        internal void ReleaseOne(ref IntPtr pointer,Func<IntPtr,int> release){
+            if(pointer==IntPtr.Zero)return;
+            ReleaseUncertain=true;
+            release(pointer);
+            pointer=IntPtr.Zero;Released++;ReleaseUncertain=false;
+        }
+        internal bool TryRetire(Func<IntPtr,int> release,out Exception? failure){
+            failure=null;
+            if(Pending || ReleaseUncertain)return false;
+            try{
+                ReleaseOne(ref Query,release);ReleaseOne(ref Staging,release);ReleaseOne(ref Source,release);
+                ReleaseOne(ref Context,release);ReleaseOne(ref Device,release);
+                ReleaseOne(ref Adapter,release);ReleaseOne(ref Factory,release);
+                return true;
+            }catch(Exception e){failure=e;return false;}
+        }
+    }
+    // Unresolved native references and their estimated admission survive until process exit.
+    static readonly System.Collections.Generic.List<(IDisposable Lease,NativeOwnership Owner)> nativeQuarantine=new();
+    // Poll only between native calls; a blocked driver call still needs process containment.
+    internal static int AwaitEvent(Func<(int Hr,int Done)> poll,Func<bool> expired,Action delay,System.Threading.CancellationToken cancel){
+        int attempts=0;
+        while(true){
+            cancel.ThrowIfCancellationRequested();
+            if(expired())throw new TimeoutException("D3D11 event completion deadline");
+            var result=poll();attempts++;
+            cancel.ThrowIfCancellationRequested();
+            if(expired())throw new TimeoutException("D3D11 event completion deadline");
+            if(result.Hr==0 && result.Done!=0)return attempts;
+            if(result.Hr!=1) {
+                System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(result.Hr);
+                throw new InvalidOperationException("Unexpected D3D11 event status");
+            }
+            delay();
+        }
+    }
     internal static bool TextureAbiValid()=>System.Runtime.InteropServices.Marshal.SizeOf<TextureDesc>()==44 &&
         System.Runtime.InteropServices.Marshal.SizeOf<TextureBox>()==24 &&
+        System.Runtime.InteropServices.Marshal.SizeOf<QueryDesc>()==8 &&
         System.Runtime.InteropServices.Marshal.SizeOf<MappedData>()==IntPtr.Size+8 &&
         System.Runtime.InteropServices.Marshal.SizeOf<SubresourceData>()==IntPtr.Size+8;
     // Explicit adapter LUID is required for hardware trials; no automatic fallback or desktop access.
-    static void CreateSyntheticDevice(ulong? selected,Action<string> log,out IntPtr device,out uint feature,out IntPtr context){
-        device=context=IntPtr.Zero;feature=0;
+    static uint CreateSyntheticDevice(ulong? selected,Action<string> log,NativeOwnership owner){
         if(selected==null){
             System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(
-                D3D11CreateDevice(IntPtr.Zero,5,IntPtr.Zero,0,IntPtr.Zero,0,7,out device,out feature,out context));
-            return;
+                D3D11CreateDevice(IntPtr.Zero,5,IntPtr.Zero,0,IntPtr.Zero,0,7,out owner.Device,out uint feature,out owner.Context));
+            if(owner.Device==IntPtr.Zero || owner.Context==IntPtr.Zero)throw new InvalidOperationException("Missing D3D11 outputs");
+            return feature;
         }
         var iid=new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
-        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(CreateDXGIFactory1(in iid,out var factory));
-        try{
-            for(uint i=0;i<64;i++){
-                int hr=ComMethod<EnumAdapter>(factory,12)(factory,i,out var adapter);
-                if(hr==unchecked((int)0x887A0002))break;
-                System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
-                try{
-                    System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(ComMethod<GetAdapterDesc>(adapter,10)(adapter,out var desc));
-                    ulong luid=((ulong)(uint)desc.LuidHigh<<32)|desc.LuidLow;
-                    if(luid!=selected.Value)continue;
-                    // Software and Microsoft virtual/basic adapters are not hardware evidence.
-                    if((desc.Flags&2)!=0 || desc.Vendor==0x1414)
-                        throw new InvalidOperationException("Requested adapter is software or Microsoft basic/virtual");
-                    if(ComMethod<FactoryIsCurrent>(factory,13)(factory)==0)
-                        throw new InvalidOperationException("Requested adapter snapshot expired");
-                    System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(
-                        D3D11CreateDevice(adapter,0,IntPtr.Zero,0,IntPtr.Zero,0,7,out device,out feature,out context));
-                    if(ComMethod<FactoryIsCurrent>(factory,13)(factory)==0)
-                        throw new InvalidOperationException("Adapter topology changed during device creation");
-                    log($"D3D11_DEVICE requested_luid={luid:X16} vendor={desc.Vendor:X4} device={desc.Device:X4} flags={desc.Flags} physical_execution_verified=false");
-                    return;
-                }finally{System.Runtime.InteropServices.Marshal.Release(adapter);}
+        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(CreateDXGIFactory1(in iid,out owner.Factory));
+        for(uint i=0;i<64;i++){
+            int hr=ComMethod<EnumAdapter>(owner.Factory,12)(owner.Factory,i,out owner.Adapter);
+            if(hr==unchecked((int)0x887A0002))break;
+            System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(ComMethod<GetAdapterDesc>(owner.Adapter,10)(owner.Adapter,out var desc));
+            ulong luid=((ulong)(uint)desc.LuidHigh<<32)|desc.LuidLow;
+            if(luid!=selected.Value){
+                owner.ReleaseOne(ref owner.Adapter,System.Runtime.InteropServices.Marshal.Release);
+                continue;
             }
-            throw new InvalidOperationException("Requested adapter unavailable");
-        }finally{System.Runtime.InteropServices.Marshal.Release(factory);}
+            if((desc.Flags&2)!=0 || desc.Vendor==0x1414)throw new InvalidOperationException("Requested adapter is software or Microsoft basic/virtual");
+            if(ComMethod<FactoryIsCurrent>(owner.Factory,13)(owner.Factory)==0)throw new InvalidOperationException("Requested adapter snapshot expired");
+            System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(
+                D3D11CreateDevice(owner.Adapter,0,IntPtr.Zero,0,IntPtr.Zero,0,7,out owner.Device,out uint feature,out owner.Context));
+            if(owner.Device==IntPtr.Zero || owner.Context==IntPtr.Zero)throw new InvalidOperationException("Missing D3D11 outputs");
+            if(ComMethod<FactoryIsCurrent>(owner.Factory,13)(owner.Factory)==0)throw new InvalidOperationException("Adapter topology changed during device creation");
+            log($"D3D11_DEVICE requested_luid={luid:X16} vendor={desc.Vendor:X4} device={desc.Device:X4} flags={desc.Flags} physical_execution_verified=false");
+            return feature;
+        }
+        throw new InvalidOperationException("Requested adapter unavailable");
     }
     internal static void SyntheticTextureBenchmark(Action<string> log,System.Threading.CancellationToken cancel){
         if(!TextureAbiValid())throw new InvalidOperationException("D3D11 texture ABI mismatch");
@@ -570,6 +614,7 @@ internal static class PrintedDurationChecks
         // Keep estimates charged across all three device/texture replacements: release of COM ownership
         // does not prove that GC or the driver reclaimed memory before the next allocation.
         var retired=new System.Collections.Generic.List<IDisposable>();
+        Exception? benchmarkFailure=null;
         try{
         foreach(var dimensions in new[]{(1920,1080),(2560,1440),(3840,2160)}){
             cancel.ThrowIfCancellationRequested();
@@ -578,10 +623,11 @@ internal static class PrintedDurationChecks
             long estimate=checked(3L*sourceBytes+4L*regionBytes+8L*1024*1024);
             long gpuEstimate=selected.HasValue?checked(2L*sourceBytes+2L*regionBytes+8L*1024*1024):0;
             var lease=budget.Reserve(estimate,gpuEstimate)??throw new InvalidOperationException("Synthetic texture budget denied");
-            IntPtr device=IntPtr.Zero,context=IntPtr.Zero,source=IntPtr.Zero,staging=IntPtr.Zero;
-            bool pending=false;
+            var owner=new NativeOwnership();
+            Exception? primary=null;
             try{
-                CreateSyntheticDevice(selected,log,out device,out uint feature,out context);
+                uint feature=CreateSyntheticDevice(selected,log,owner);
+                IntPtr device=owner.Device,context=owner.Context;
                 int hr;
                 var input=new byte[sourceBytes];var expected=new byte[regionBytes];var actual=new byte[regionBytes];
                 var random=new Random(707);random.NextBytes(input);
@@ -594,13 +640,20 @@ internal static class PrintedDurationChecks
                     IntPtr mem=System.Runtime.InteropServices.Marshal.AllocHGlobal(System.Runtime.InteropServices.Marshal.SizeOf<SubresourceData>());
                     try{
                         System.Runtime.InteropServices.Marshal.StructureToPtr(init,mem,false);
-                        hr=create(device,in td,mem,out source);
+                        owner.Pending=true; // initial upload may be queued
+                        hr=create(device,in td,mem,out owner.Source);
                         System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
                     }finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(mem);}
                 }finally{pinned.Free();}
                 var stagingDesc=td;stagingDesc.Width=cw;stagingDesc.Height=ch;stagingDesc.Usage=3;stagingDesc.CpuAccess=0x20000;
-                hr=create(device,in stagingDesc,IntPtr.Zero,out staging);
+                hr=create(device,in stagingDesc,IntPtr.Zero,out owner.Staging);
                 System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                if(owner.Source==IntPtr.Zero || owner.Staging==IntPtr.Zero)throw new InvalidOperationException("Missing D3D11 texture");
+                var queryDesc=new QueryDesc();
+                System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(ComMethod<CreateQuery>(device,24)(device,in queryDesc,out owner.Query));
+                if(owner.Query==IntPtr.Zero)throw new InvalidOperationException("Missing D3D11 event query");
+                var endQuery=ComMethod<EndQuery>(context,28);
+                var getData=ComMethod<GetQueryData>(context,29);
                 log($"D3D11_SYNTHETIC_INIT backend={backend} feature=0x{feature:X} width={width} height={height} format=RGBA8 cpu_bytes_estimated={estimate} gpu_bytes_estimated={gpuEstimate} init_ms={watch.Elapsed.TotalMilliseconds:F3}");
                 var copy=ComMethod<CopyTextureRegion>(context,46);
                 var map=ComMethod<MapTexture>(context,14);
@@ -611,32 +664,54 @@ internal static class PrintedDurationChecks
                 var submit=new System.Collections.Generic.List<double>();
                 var wait=new System.Collections.Generic.List<double>();
                 var read=new System.Collections.Generic.List<double>();
+                var eventTotal=new System.Collections.Generic.List<double>();
+                var eventWait=new System.Collections.Generic.List<double>();
+                var eventMap=new System.Collections.Generic.List<double>();
+                int polls=0;
                 uint pitch=0;
                 void Cpu(int x,int y){
                     for(int row=0;row<ch;row++)
                         Buffer.BlockCopy(input,((y+row)*width+x)*bpp,expected,row*cw*bpp,cw*bpp);
                 }
-                void Native(int x,int y,bool measured){
+                void Native(int x,int y,bool measured,bool eventMode=false){
                     var box=new TextureBox{Left=(uint)x,Top=(uint)y,Right=(uint)(x+cw),Bottom=(uint)(y+ch),Back=1};
                     var timer=System.Diagnostics.Stopwatch.StartNew();
-                    pending=true;
-                    copy(context,staging,0,0,0,0,source,0,in box);
+                    owner.Pending=true;
+                    copy(context,owner.Staging,0,0,0,0,owner.Source,0,in box);
                     double submitted=timer.Elapsed.TotalMilliseconds;
                     // Blocking Map on immediate context establishes completion for this staging copy.
                     // It is NOT interruptible; process-level CI timeout is the outer bound.
-                    int result=map(context,staging,0,1,0,out var mapped);
+                    double completedAt=submitted;
+                    if(eventMode){
+                        endQuery(context,owner.Query);
+                        var eventTimer=System.Diagnostics.Stopwatch.StartNew();
+                        polls+=AwaitEvent(()=>{
+                            int hr=getData(context,owner.Query,out int done,4,0);
+                            return(hr,done);
+                        },()=>eventTimer.ElapsedMilliseconds>=2000,()=>System.Threading.Thread.Sleep(1),cancel);
+                        completedAt=timer.Elapsed.TotalMilliseconds;
+                    }
+                    int result=map(context,owner.Staging,0,1,eventMode?0x100000u:0u,out var mapped);
                     System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(result);
                     double mappedAt=timer.Elapsed.TotalMilliseconds;
+                    Exception? readFailure=null;
                     try{
                         pitch=mapped.RowPitch;
                         if(mapped.Data==IntPtr.Zero || pitch<cw*bpp || pitch>1024*1024)
                             throw new InvalidOperationException("Invalid staging mapping");
                         for(int row=0;row<ch;row++)
                             System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(mapped.Data,checked(row*(int)pitch)),actual,row*cw*bpp,cw*bpp);
-                    }finally{unmap(context,staging,0);pending=false;}
+                    }catch(Exception e){readFailure=e;throw;}
+                    finally{
+                        try{unmap(context,owner.Staging,0);owner.Pending=false;}
+                        catch(Exception e){if(readFailure==null)throw;readFailure.Data["D3D11_UNMAP_SECONDARY"]=e;}
+                    }
                     System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(removed(device));
                     double end=timer.Elapsed.TotalMilliseconds;
-                    if(measured){gpuApi.Add(end);submit.Add(submitted);wait.Add(mappedAt-submitted);read.Add(end-mappedAt);}
+                    if(measured){
+                        if(eventMode){eventTotal.Add(end);eventWait.Add(completedAt-submitted);eventMap.Add(mappedAt-completedAt);}
+                        else{gpuApi.Add(end);submit.Add(submitted);wait.Add(mappedAt-submitted);read.Add(end-mappedAt);}
+                    }
                 }
                 Cpu(0,0);Native(0,0,false);
                 if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("D3D11 initial pixel mismatch");
@@ -646,7 +721,12 @@ internal static class PrintedDurationChecks
                     if((i&1)==0){
                         var t=System.Diagnostics.Stopwatch.StartNew();Cpu(x,y);cpu.Add(t.Elapsed.TotalMilliseconds);
                         Native(x,y,true);
+                        if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Blocking crop mismatch");
+                        Native(x,y,true,true);
                     }else{
+                        Native(x,y,true,true);
+                        Cpu(x,y);
+                        if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Event crop mismatch");
                         Native(x,y,true);
                         var t=System.Diagnostics.Stopwatch.StartNew();Cpu(x,y);cpu.Add(t.Elapsed.TotalMilliseconds);
                     }
@@ -657,21 +737,28 @@ internal static class PrintedDurationChecks
                     log($"D3D11_SYNTHETIC backend={backend} width={width} height={height} stage={stage} n={list.Count} p50_ms={Q(.5):F4} p95_ms={Q(.95):F4} p99_ms={Q(.99):F4} region_bytes={regionBytes} row_pitch={pitch}");
                 }
                 Report("cpu_crop",cpu);Report("native_crop_readback",gpuApi);Report("submit",submit);Report("map_wait",wait);Report("row_read_unmap",read);
-            }finally{
-                if(pending){
-                    nativeQuarantine.Add((lease,device,context,source,staging));
-                    log($"D3D11_SYNTHETIC_QUARANTINE reserved_cpu={budget.Used.Cpu} reserved_gpu={budget.Used.Gpu}");
-                }else{
-                    foreach(var pointer in new[]{staging,source,context,device})
-                        if(pointer!=IntPtr.Zero)System.Runtime.InteropServices.Marshal.Release(pointer);
+                Report("event_crop_readback",eventTotal);Report("event_completion",eventWait);Report("event_map",eventMap);
+                log($"D3D11_EVENT_POLLS width={width} height={height} polls={polls} samples={eventTotal.Count}");
+            }catch(Exception e){primary=e;throw;}
+            finally{
+                if(owner.TryRetire(System.Runtime.InteropServices.Marshal.Release,out var cleanup)){
                     retired.Add(lease);
-                    log($"D3D11_SYNTHETIC_RETIRE held_cpu_estimate={budget.Used.Cpu} held_gpu_estimate={budget.Used.Gpu} physical_reclamation_verified=false");
+                    try{log($"D3D11_SYNTHETIC_RETIRE released_refs={owner.Released} held_cpu_estimate={budget.Used.Cpu} held_gpu_estimate={budget.Used.Gpu} physical_reclamation_verified=false");}
+                    catch(Exception e) when(primary!=null){primary.Data["D3D11_RETIRE_LOG"]=e;}
+                }else{
+                    nativeQuarantine.Add((lease,owner));
+                    try{log($"D3D11_SYNTHETIC_QUARANTINE pending={owner.Pending} release_uncertain={owner.ReleaseUncertain} released_refs={owner.Released} reserved_cpu={budget.Used.Cpu} reserved_gpu={budget.Used.Gpu} cleanup_error={cleanup?.GetType().Name}");}
+                    catch(Exception e) when(primary!=null){primary.Data["D3D11_CLEANUP_LOG"]=e;}
+                    if(primary!=null && cleanup!=null)primary.Data["D3D11_CLEANUP"]=cleanup;
+                    if(primary==null)throw new InvalidOperationException("COM retirement unresolved",cleanup);
                 }
             }
         }
-        }finally{
+        }catch(Exception e){benchmarkFailure=e;throw;}
+        finally{
             foreach(var reservation in retired)reservation.Dispose();
-            log($"D3D11_SYNTHETIC_END logical_reserved_cpu={budget.Used.Cpu} logical_reserved_gpu={budget.Used.Gpu} physical_reclamation_verified=false");
+            try{log($"D3D11_SYNTHETIC_END logical_reserved_cpu={budget.Used.Cpu} logical_reserved_gpu={budget.Used.Gpu} physical_reclamation_verified=false");}
+            catch(Exception e) when(benchmarkFailure!=null){benchmarkFailure.Data["D3D11_END_LOG"]=e;}
         }
     }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
@@ -1127,6 +1214,41 @@ internal static class PrintedDurationChecks
         if(Environment.GetEnvironmentVariable("GODVIEW_P007_DXGI_DISCOVERY")=="1")
             check(DiscoverAdapters(log)>0,"Native DXGI adapter discovery");
         check(TextureAbiValid(),"Native D3D11 texture ABI");
+        // Deterministic ownership fault model: fake pointers are never passed to native code.
+        var partial=new NativeOwnership{Factory=new IntPtr(1),Adapter=new IntPtr(2),Device=new IntPtr(3),Context=new IntPtr(4)};
+        var releaseOrder=new System.Collections.Generic.List<long>();
+        int ReleaseFixture(IntPtr ptr){releaseOrder.Add(ptr.ToInt64());return 0;}
+        check(partial.TryRetire(ReleaseFixture,out _) && releaseOrder.Count==4 &&
+            releaseOrder[0]==4 && releaseOrder[3]==1 && partial.Device==IntPtr.Zero,"D3D11 partial device and stale factory ownership retires");
+        var unresolved=new NativeOwnership{Device=new IntPtr(1),Source=new IntPtr(2),Pending=true};
+        releaseOrder.Clear();
+        check(!unresolved.TryRetire(ReleaseFixture,out _) && releaseOrder.Count==0 && unresolved.Source!=IntPtr.Zero,
+            "D3D11 pending upload/copy/map/cancellation quarantines all refs");
+        unresolved.Pending=false;
+        check(unresolved.TryRetire(ReleaseFixture,out _) && releaseOrder.Count==2,"D3D11 completed ownership retires");
+        var ambiguous=new NativeOwnership{Device=new IntPtr(1),Context=new IntPtr(2),Query=new IntPtr(3)};
+        int releaseCalls=0;
+        int FailingRelease(IntPtr ptr){releaseCalls++;if(ptr==new IntPtr(2))throw new InvalidOperationException("fixture");return 0;}
+        check(!ambiguous.TryRetire(FailingRelease,out var releaseFailure) && releaseFailure!=null && ambiguous.ReleaseUncertain &&
+            ambiguous.Query==IntPtr.Zero && ambiguous.Context!=IntPtr.Zero && ambiguous.Device!=IntPtr.Zero,
+            "D3D11 ambiguous release preserves unresolved refs");
+        check(!ambiguous.TryRetire(FailingRelease,out _) && releaseCalls==2,"D3D11 ambiguous Release is never retried");
+        int queryAttempts=0;
+        check(AwaitEvent(()=>++queryAttempts<3?(1,0):(0,1),()=>false,()=>{},default)==3,"D3D11 event S_FALSE then completion");
+        bool queryTimeout=false;
+        queryAttempts=0;
+        try{AwaitEvent(()=>{queryAttempts++;return(1,0);},()=>queryAttempts>=3,()=>{},default);}catch(TimeoutException){queryTimeout=true;}
+        check(queryTimeout && queryAttempts==3,"D3D11 event deadline bounds returned polls");
+        using(var queryCancel=new System.Threading.CancellationTokenSource()){
+            bool queryCancelled=false;
+            try{AwaitEvent(()=>{queryCancel.Cancel();return(1,0);},()=>false,()=>{},queryCancel.Token);}
+            catch(OperationCanceledException){queryCancelled=true;}
+            check(queryCancelled,"D3D11 event cancellation before subsequent poll");
+        }
+        bool queryDeviceLost=false;
+        try{AwaitEvent(()=>(unchecked((int)0x887A0005),0),()=>false,()=>{},default);}
+        catch(Exception e) when(e.HResult==unchecked((int)0x887A0005)){queryDeviceLost=true;}
+        check(queryDeviceLost,"D3D11 event device removal is not completion");
         if(Environment.GetEnvironmentVariable("GODVIEW_P007_SYNTHETIC_D3D11")=="1"){
             SyntheticTextureBenchmark(log,default);
             check(true,"Native D3D11 synthetic texture crop and staging pixels");
