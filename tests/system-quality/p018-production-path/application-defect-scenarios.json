@@ -5,8 +5,31 @@
   "production_path_verified": 0,
   "purpose": "Track four user-reported application defects as end-to-end acceptance contracts. These tests must exercise the installed application path and real application settings/backend boundaries, not mocks alone. No implementation owner is inferred from worker number.",
   "ownership": {
-    "status": "UNASSIGNED_REQUIRES_PATH_OWNERSHIP_REVIEW",
-    "rule": "Before implementation, map each executable path to its existing reservation and owner. Do not edit reserved production files or assume W02 owns updater, settings, microphone capture and synthesis."
+    "update_delivery": {
+      "status": "NO_APPLICATION_UPDATER_IDENTIFIED",
+      "evidence": "Main-branch source tree contains src/UpdateCheck.cs, which automates Windows Settings > Windows Update; no application package updater/install/rollback implementation was identified. Update delivery owner requires coordinator assignment."
+    },
+    "microphone": {
+      "backend_paths": [
+        "src/AudioSetup.cs",
+        "src/Voice.cs"
+      ],
+      "reservation": "PR #4 W02 includes both files and WASAPI capture/streaming tests.",
+      "ui_entry_paths": [
+        "src/Preferences.cs",
+        "src/Popup.xaml"
+      ],
+      "ui_reservation": "Neither UI entry file appears in PR #4 or other currently open PR changed-file reservations; coordinator must assign/confirm owner."
+    },
+    "voice_synthesis": {
+      "backend_path": "src/Voice.cs",
+      "reservation": "PR #4 W02 includes Voice.cs.",
+      "ui_and_persistence_paths": [
+        "src/Preferences.cs",
+        "src/Popup.xaml"
+      ],
+      "ui_reservation": "Not in PR #4 or other currently open PR changed-file reservations; do not assume W02 owns UI/persistence."
+    }
   },
   "evidence_common": [
     "installed application package SHA-256 and version/build identity",
@@ -41,7 +64,7 @@
         "restart into old version",
         "configuration loss"
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
     },
     {
       "id": "update-corrupt-download-rejection",
@@ -58,7 +81,7 @@
         "Actionable error identifies integrity failure.",
         "Existing install remains launchable."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
     },
     {
       "id": "update-failure-recovery-rollback",
@@ -75,7 +98,7 @@
         "No partial installation is reported as success.",
         "User receives actionable recovery status."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
     },
     {
       "id": "update-configuration-preservation",
@@ -91,7 +114,7 @@
         "Configuration schema migrations preserve supported values.",
         "Removed settings are explicitly migrated or surfaced; no silent reset."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
     },
     {
       "id": "microphone-settings-ui-enumeration-selection",
@@ -109,7 +132,7 @@
         "Displayed endpoint identity matches selected capture endpoint.",
         "Selection persists after restart."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "W02_BACKEND_RESERVATION_PR4; UI_ENTRYPOINT_PREFERENCES_POPUP_OWNER_UNASSIGNED"
     },
     {
       "id": "microphone-default-versus-explicit-device",
@@ -126,7 +149,7 @@
         "Explicit mode does not silently fall back to default.",
         "Persisted mode and selected endpoint match actual capture."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "W02_BACKEND_RESERVATION_PR4; UI_ENTRYPOINT_PREFERENCES_POPUP_OWNER_UNASSIGNED"
     },
     {
       "id": "microphone-missing-disconnected-device-recovery",
@@ -144,7 +167,7 @@
         "No false recognition-ready state is shown.",
         "Recovery re-enumerates and initializes the selected device without stale handles."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "W02_BACKEND_RESERVATION_PR4; UI_ENTRYPOINT_PREFERENCES_POPUP_OWNER_UNASSIGNED"
     },
     {
       "id": "microphone-capture-initialization-recognition-readiness",
@@ -162,7 +185,7 @@
         "Device replacement invalidates stale capture state.",
         "Failures surface actionable errors and do not leave a phantom active stream."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "W02_BACKEND_RESERVATION_PR4; UI_ENTRYPOINT_PREFERENCES_POPUP_OWNER_UNASSIGNED"
     },
     {
       "id": "voice-selection-reaches-synthesis-backend",
@@ -180,7 +203,7 @@
         "Distinct supported voice IDs produce output from their corresponding voice engines/voices.",
         "No cached voice A audio is replayed for voice B."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "W02_VOICE_BACKEND_RESERVATION_PR4; UI_PERSISTENCE_PREFERENCES_POPUP_OWNER_UNASSIGNED"
     },
     {
       "id": "voice-selection-persists-and-invalidates-cache",
@@ -197,7 +220,7 @@
         "Cache identity includes voice/model/locale/configuration and invalidates incompatible audio.",
         "Output metadata and playback correspond to selected voice."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "W02_VOICE_BACKEND_RESERVATION_PR4; UI_PERSISTENCE_PREFERENCES_POPUP_OWNER_UNASSIGNED"
     },
     {
       "id": "voice-unavailable-explicit-fallback",
@@ -214,7 +237,7 @@
         "Fallback voice is explicitly identified and can be accepted/rejected per product policy.",
         "Recovery to an available voice updates backend selection."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "W02_VOICE_BACKEND_RESERVATION_PR4; UI_PERSISTENCE_PREFERENCES_POPUP_OWNER_UNASSIGNED"
     },
     {
       "id": "voice-preview-and-normal-playback-consistency",
@@ -231,7 +254,7 @@
         "Voice switching takes effect on the next eligible synthesis request.",
         "No stale queued audio from the previous voice is played after switch."
       ],
-      "owner_status": "UNASSIGNED"
+      "owner_status": "W02_VOICE_BACKEND_RESERVATION_PR4; UI_PERSISTENCE_PREFERENCES_POPUP_OWNER_UNASSIGNED"
     }
   ]
 }
