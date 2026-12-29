@@ -720,8 +720,8 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 107,
-    "independent_evidence_contract_tests": 57,
+    "total_selftest_tests": 109,
+    "independent_evidence_contract_tests": 58,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
     "chromium_tab_navigation_smoke": "WORKFLOW_STEP_ADDED; NEXT_CI_PENDING",
@@ -729,7 +729,8 @@
     "worker02_native": "ADDED; PENDING",
     "worker02_ownership": "ADDED; PENDING",
     "worker03_orchestration": "ADDED; PENDING",
-    "native_collector_core_tests": 8
+    "native_collector_core_tests": 9,
+    "application_defect_scenarios": 12
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
@@ -768,7 +769,8 @@
         "abstention",
         "already_satisfied_noop"
       ],
-      "production_path_verified": 0
+      "production_path_verified": 0,
+      "effect_identity_policy": "Opaque external_effect_id and effect_instance_id are canonical ASCII protocol tokens (maximum 128 chars); Unicode, format-control and confusable identifiers are rejected. Matching IDs alone are not proof of physical equivalence across independent collectors. The current single-receipt/single-collector contract does not authenticate per-observation independent collectors; cross-collector equivalence remains unsupported and must fail closed pending multi-key observation receipts and causal/time/process/window/document correlation."
     },
     "limitation": "The verifier counts all independently recorded physical inputs, including mouse movement, button release, wheel and key-down/up, as actions subject to first-action and allowed-action checks.",
     "native_collector_core": {
@@ -783,13 +785,17 @@
         "bounded metadata privacy guard",
         "canonical event digest",
         "monotonic source-local timestamp ordering",
-        "caller-supplied QPC holdover drift bound"
+        "caller-supplied QPC holdover drift bound",
+        "bounded metadata field count and key alphabet",
+        "bounded source-loss ledger and source event count",
+        "bounded canonical event count and byte size"
       ],
       "native_api_adapters": "NOT_IMPLEMENTED",
       "limitations": [
         "No ETW, WinEvent, UIA/MSAA, Chromium CDP, or low-level input hooks are connected yet.",
         "Synthetic core tests do not prove Windows event collection or completeness.",
-        "No signing service or independently held key custody is implemented."
+        "No signing service or independently held key custody is implemented.",
+        "Current receipt schema authenticates one collector identity only; it cannot independently authenticate multiple observer identities or prove physical equivalence by matching effect IDs."
       ]
     },
     "adversarial_cases": [
@@ -843,5 +849,18 @@
     "adapter_mode": "EXTERNAL_COMMANDS_REQUIRED",
     "synthetic_smoke_only": true,
     "whole_system_measurements": 0
+  },
+  "application_defects": {
+    "classification": "APPLICATION_LEVEL_ACCEPTANCE_SPECIFICATION_ONLY",
+    "execution_status": "NOT_EXECUTED",
+    "production_path_verified": 0,
+    "areas": [
+      "update_delivery",
+      "microphone",
+      "voice_synthesis"
+    ],
+    "ownership": "UNASSIGNED_REQUIRES_PATH_OWNERSHIP_REVIEW",
+    "file": "application-defect-scenarios.json",
+    "count": 12
   }
 }
