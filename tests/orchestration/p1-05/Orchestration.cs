@@ -212,12 +212,13 @@ try
     Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "bound", "bound-once"),
           "verified action remains idempotent after restart");
     var recoveredTask = New("ConversationOrchestrator", "Recovered task", 128, reopened, journalTaskId);
+    Call(recoveredTask, "Revise", "Reconcile and continue with the verified Paint work");
     Call(recoveredTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once"), Spec("save-b", "Excel", [], "save-b-once")));
-    Check((bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 1L),
+    Check((bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 2L),
           "verified checkpoint restores into the matching stable task");
-    Check(!(bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "save-b", 1L),
+    Check(!(bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "save-b", 2L),
           "unresolved write is not restored as completed");
-    object?[] unresolvedStart = ["save-b", 1L, null];
+    object?[] unresolvedStart = ["save-b", 2L, null];
     Check(!(bool)Call(recoveredTask, "TryStart", unresolvedStart),
           "unresolved write stays fenced pending independent reconciliation");
     Call(reopened, "Dispose");
