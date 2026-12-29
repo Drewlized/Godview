@@ -41,6 +41,22 @@ if(args.Length==1 && args[0]=="--self-test"){
     await Task.WhenAll(producer,consumer).WaitAsync(deadline.Token);
     Check(concurrent.Read(new byte[4])==0);
     Console.WriteLine("Concurrent frame ordering passed; retry attempts counted as overflow="+concurrent.DroppedFrames);
+    var continuity=new Continuity();
+    continuity.Begin(1,0);
+    Check(continuity.Accept(1,0,2));
+    // Real-time producer cannot retry: third frame is genuinely lost.
+    var live=new FrameRing(2,2);
+    Check(live.Write(new byte[6])==2 && live.DroppedFrames==1);
+    Check(!continuity.Accept(1,3,1) && !continuity.Valid);
+    Check(!continuity.Accept(1,4,1));
+    continuity.Begin(2,0);
+    Check(!continuity.Accept(1,5,1) && continuity.Valid);
+    Check(continuity.Accept(2,0,1));
+    Check(!continuity.Accept(2,1,1,true));
+    continuity.Begin(2,2);
+    continuity.Invalidate();
+    Check(!continuity.Accept(2,2,1));
+    Console.WriteLine("Discontinuity and stale generation checks passed");
     Console.WriteLine("Frame ring self-test passed");
     return;
 }
