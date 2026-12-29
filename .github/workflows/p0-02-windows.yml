@@ -18,6 +18,8 @@ jobs:
       - run: python tests/p0-02/check.py
       - name: Compile isolated WASAPI probe (no recording)
         run: dotnet build tests/p0-02/wasapi/Probe.csproj -c Release
+      - name: Test bounded frame ring without recording
+        run: dotnet run --project tests/p0-02/wasapi/Probe.csproj -c Release --no-build -- --self-test
       - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
       - name: Offline suite with a synthetic Paint catalog entry on Windows Server
         shell: pwsh
