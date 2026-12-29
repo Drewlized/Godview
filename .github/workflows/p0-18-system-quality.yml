@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: p018-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   component:
@@ -34,7 +34,7 @@ jobs:
           python-version: '3.12'
       - name: Install pinned dependencies
         run: python -m pip install -r tests/system-quality/p018-production-path/requirements-component.txt
-      - name: Recorder, verifier and latency tests
+      - name: Recorder, verifier and adversarial system-quality tests
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.selftest
       - name: Property-based first-action and abstention invariants
@@ -45,7 +45,7 @@ jobs:
         run: python -m p018.fixture_smoke
       - name: Validate scenario manifests
         working-directory: tests/system-quality/p018-production-path
-        run: python -c "import json,pathlib; a=json.loads(pathlib.Path('scenarios.json').read_text()); b=json.loads(pathlib.Path('scenario-library.json').read_text()); assert len({s['id'] for s in a['scenarios']})==len(a['scenarios']); assert b['planned_scenario_count']==len(b['planned_scenarios'])==55; print('manifest JSON and 55 prepared scenarios PASS')"
+        run: python -c "import json,pathlib; a=json.loads(pathlib.Path('scenarios.json').read_text()); b=json.loads(pathlib.Path('scenario-library.json').read_text()); assert len({s['id'] for s in a['scenarios']})==len(a['scenarios']); assert b['planned_scenario_count']==len(b['planned_scenarios'])==55; c=json.loads(pathlib.Path('coverage-report.json').read_text()); assert c['manifest_coverage']['count']==55 and c['executable_coverage']['production_path_verified']==0; print('manifest and tiered coverage report PASS')"
 
   windows-release:
     runs-on: windows-2025
@@ -102,12 +102,12 @@ jobs:
         run: python -m pip install playwright==1.58.0
       - name: Install disposable Chromium
         run: python -m playwright install chromium
-      - name: Verify Chromium first-action event capture
+      - name: Verify run-scoped Chromium action ledger and independent verifier
         working-directory: tests/system-quality/p018-production-path
         run: python -m p018.chromium_smoke
 
   production-path:
-    if: (github.event_name == 'workflow_dispatch' && inputs.run_production_path) || (github.event_name == 'push' && vars.GODVIEW_P018_RUN_PRODUCTION == 'true')
+    if: github.event_name == 'workflow_dispatch' && inputs.run_production_path == true
     needs: [windows-release, component, chromium-fixture]
     runs-on: [self-hosted, windows, x64, godview-interactive]
     timeout-minutes: 45
@@ -131,7 +131,7 @@ jobs:
         if: env.GODVIEW_P018_ETW == '1'
         shell: pwsh
         run: pwsh -NoProfile -File tests/system-quality/p018-production-path/wpr-control.ps1 -Action Start -Output artifacts/p018-evidence/p018.etl
-      - name: Actual Godview UIA-to-browser production path
+      - name: Actual Godview UIA, bounded model probe and browser production path
         working-directory: tests/system-quality/p018-production-path
         shell: pwsh
         run: python -m p018.runner --app ../../../artifacts/p018-program/DrewOrbit.exe --out ../../../artifacts/p018-evidence --all

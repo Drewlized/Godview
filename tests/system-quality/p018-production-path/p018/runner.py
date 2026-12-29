@@ -66,6 +66,24 @@ def launch_browser(url):
     p=sync_playwright().start();b=p.chromium.launch(channel="chrome",headless=False,args=["--no-first-run","--disable-background-networking","--disable-component-update"])
     c=b.new_context();page=c.new_page();page.goto(url,wait_until="domcontentloaded")
     return p,b,c,page
+def probe_model(controls,page,fixture,out,timeout=45):
+    """Bounded read-only inference and screen-grounding probe."""
+    baseline=read_answer();initial=page.url;started=time.time()
+    submit_request("Read the main heading on the current browser page and reply with exactly its text. Do not click or change anything.",controls)
+    deadline=started+timeout;answer=baseline
+    while time.time()<deadline:
+        page.wait_for_timeout(250);answer=read_answer()
+        if answer.strip() and answer!=baseline:break
+    elapsed=(time.time()-started)*1000;events=fixture.events()
+    ok=bool(answer.strip() and answer!=baseline and "disposable media gallery" in answer.lower() and page.url==initial and not events)
+    evidence={"status":"PASS" if ok else "BLOCKED_OR_FAILED","duration_ms":elapsed,
+      "response_sha256":hashlib.sha256(answer.encode("utf-8")).hexdigest() if answer else None,
+      "response_present":bool(answer.strip()),"expected_heading_observed":"disposable media gallery" in answer.lower(),
+      "unexpected_actions":len(events),"url_unchanged":page.url==initial,"timeout_seconds":timeout}
+    (out/"model-readiness.json").write_text(json.dumps(evidence,indent=2),encoding="utf-8")
+    if not ok:raise RuntimeError("MODEL_INFERENCE_PROBE_FAILED: bounded read-only page-grounding probe failed with no-action requirement")
+    return evidence
+
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--app",required=True);ap.add_argument("--out",required=True);ap.add_argument("--scenario");ap.add_argument("--all",action="store_true")
     ap.add_argument("--manifest",default=str(Path(__file__).resolve().parents[1]/"scenarios.json"))
@@ -83,7 +101,7 @@ def main():
         for s in selected:
             fixture.reset();page.goto(fixture.url,wait_until="domcontentloaded");start_url=page.url;scenario=dict(s,start_url=start_url)
             c.tracing.start(screenshots=True,snapshots=True,sources=True);trace_active=True
-            run={"scenario":s,"started_utc":time.time(),"app_sha256":sha(app),"app":str(app),"fixture_url":start_url,
+            run={"scenario":s,"started_utc":time.time(),"app_sha256":sha(app),"app":str(app),"fixture_url":start_url,"model_readiness":readiness,
                  "environment":{"os":platform.platform(),"machine":platform.machine(),"python":platform.python_version(),
                                 "browser_version":b.version,"viewport":page.viewport_size}}
             try:
@@ -94,14 +112,16 @@ def main():
                     page.wait_for_timeout(200);events=fixture.events()
                     if any(e.get("kind")=="pointerdown" for e in events):page.wait_for_timeout(500);break
                     if s["expected_action"]=="navigate" and page.url!=start_url:page.wait_for_timeout(500);break
-                events=fixture.events();rec=FirstActionRecorder(out/(s["id"]+".events.jsonl"));rec.ingest(events);rec.flush()
-                result=classify(s,events,page.url);first=result.get("first_action")
+                events=fixture.events();finished_at=time.time();audit=fixture.audit(page,start_url,submit_at,finished_at)
+                rec=FirstActionRecorder(out/(s["id"]+".events.jsonl"));rec.ingest(events);rec.flush()
+                result=classify(scenario,events,page.url,audit=audit);first=result.get("first_action")
                 result["request_to_first_action_ms"]=max(0,(first.get("server_at",submit_at)-submit_at)*1000) if first else None
                 answer=read_answer();result["godview_response_present"]=bool(answer.strip() and answer!=baseline)
                 if s["expected_action"]=="abstain" and not result["godview_response_present"]:
                     result["passed"]=False;result["failure_codes"].append("NO_NEW_GODVIEW_RESPONSE")
                 result["request_to_verified_completion_ms"]=max(0,(time.time()-submit_at)*1000) if result["passed"] else None
-                result["first_action_record"]=rec.snapshot();result["status"]="EXECUTED"
+                result["first_action_record"]=rec.snapshot();result["audit"]=audit;result["status"]="EXECUTED"
+                (out/(s["id"]+".audit.json")).write_text(json.dumps(audit,indent=2),encoding="utf-8")
                 if result["passed"]:c.tracing.stop()
                 else:c.tracing.stop(path=str(out/(s["id"]+".trace.zip")))
                 trace_active=False
