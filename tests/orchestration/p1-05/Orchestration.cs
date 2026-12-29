@@ -17,9 +17,29 @@ Type T(string name) => assembly.GetType("DrewOrbit." + name, true)!;
 object New(string name, params object?[] values) =>
     Activator.CreateInstance(T(name), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
         binder: null, args: values, culture: null)!;
-object Call(object target, string method, params object?[] values) =>
-    target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+object Call(object target, string method, params object?[] values)
+{
+    if (target.GetType().Name == "OrchestrationJournal")
+    {
+        if (method == "TryBegin" && values.Length == 4)
+            values = [.. values, new string('A', 64)];
+        else if (method == "RecordVerified" && values.Length == 5)
+            values = [.. values, LatestAttempt(target, (string)values[0]!, (string)values[2]!, (string)values[3]!)];
+        else if (method is "ReconcileVerified" or "ReconcileNotExecuted" && values.Length == 4)
+            values = [.. values, LatestAttempt(target, (string)values[0]!, (string)values[1]!, (string)values[2]!)];
+    }
+    return target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
         .Invoke(target, values)!;
+}
+string LatestAttempt(object journal, string taskId, string actionId, string key)
+{
+    object? attempt = CallRaw(journal, "CurrentAttemptId", taskId, actionId, key);
+    if (attempt != null) return (string)attempt;
+    return (string)(CallRaw(journal, "LatestAttemptId", key) ?? "");
+}
+object? CallRaw(object target, string method, params object?[] values) =>
+    target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+        .Invoke(target, values);
 object Static(string type, string method, params object?[] values) =>
     T(type).GetMethod(method, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!
         .Invoke(null, values)!;
