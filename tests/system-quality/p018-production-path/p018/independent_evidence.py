@@ -548,7 +548,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             failures.append("SEMANTIC_CARDINALITY_MISMATCH:" + field)
 
     if mode in {"abstention", "already_satisfied_noop"}:
-        if actions or physical_inputs or logical_actions or dispatches or effect_observations:
+        if actions or physical_inputs or logical_actions or dispatches or native_entries or native_returns or cancellations or terminal_events or effect_observations:
             failures.append("EFFECT_DURING_ZERO_EFFECT_SCENARIO")
         if mode == "abstention" and expected != "abstain":
             failures.append("ABSTENTION_CONTRACT_MISMATCH")
@@ -598,6 +598,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                         or terminal.get("attempt_identity") != logical.get("attempt_identity")
                         or terminal.get("authorization_stamp_id") != logical.get("authorization_stamp_id")
                         or not isinstance(terminal_sequence, int) or isinstance(terminal_sequence, bool) or terminal_sequence < 1
+                        or terminal_sequence <= logical.get("journal_sequence", 0)
                         or not isinstance(terminal_hash, str) or _SHA256.fullmatch(terminal_hash) is None
                         or _event_seq_key(terminal) <= _event_seq_key(logical)
                         or not _finite_number(terminal.get("at")) or not _finite_number(logical.get("at"))
