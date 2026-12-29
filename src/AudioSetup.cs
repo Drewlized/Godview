@@ -22,7 +22,7 @@ using PopupControl=System.Windows.Controls.Primitives.Popup;
 
 namespace DrewOrbit;
 
-public sealed class AudioSetup : Window
+public sealed partial class AudioSetup : Window
 {
     // WinMM indexes change when devices are unplugged. Save the Windows endpoint
     // ID and resolve it before each recording or playback, including after sleep.
@@ -445,6 +445,10 @@ public sealed class AudioSetup : Window
             selector.Click+=(_,_)=>ShowPicker(selector,isInput);
         }
         panel.Children.Add(input);
+        play.Click+=(_,_)=>TestSpeaker();
+        panel.Children.Add(Row(Text("Speakers",15,white,true),play,14));
+        panel.Children.Add(output);
+        AddHardwareCheck(panel);
         readiness.TextWrapping=TextWrapping.Wrap;
         var setup=Button("Speech setup");
         AutomationProperties.SetLiveSetting(readiness,System.Windows.Automation.AutomationLiveSetting.Polite);
@@ -490,9 +494,6 @@ public sealed class AudioSetup : Window
         forget.Click+=(_,_)=>{pendingVoice=null;changedVoice=true;Notice("Save audio to remove your voice profile.");State();};
         State();
         panel.Children.Add(new Border{Height=1,Background=line,Margin=new Thickness(0,19,0,0)});
-        play.Click+=(_,_)=>TestSpeaker();
-        panel.Children.Add(Row(Text("Speakers",15,white,true),play,14));
-        panel.Children.Add(output);
         foreach(string code in Voice.Languages){
             string langTitle=code=="auto"?"Auto · detect language":code=="en"?"English":code;
             if(code!="auto" && code!="en")try{langTitle=System.Globalization.CultureInfo.GetCultureInfo(code).EnglishName+" · "+code;}catch{}
@@ -567,7 +568,7 @@ public sealed class AudioSetup : Window
         System.Windows.Interop.HwndSource? window=null;
         nint OnDeviceChange(nint hwnd,int message,nint wParam,nint lParam,ref bool handled){
             const int DeviceChange=0x0219;
-            if(message==DeviceChange){devices.Stop();devices.Start();}
+            if(message==DeviceChange){StopHardwareCheck("Device change detected. Check both selections and retry.");devices.Stop();devices.Start();}
             return 0;
         }
         SourceInitialized+=(_,_)=>{
@@ -575,9 +576,9 @@ public sealed class AudioSetup : Window
             window?.AddHook(OnDeviceChange);
         };
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){e.Handled=true;if(choices?.IsOpen==true) choices.IsOpen=false; else Close();}};
-        Deactivated+=(_,_)=>StopMic(false);
+        Deactivated+=(_,_)=>{StopHardwareCheck("Audio check stopped when the window lost focus.");StopMic(false);};
         Closed+=(_,_)=>{
-            closed=true;devices.Stop();window?.RemoveHook(OnDeviceChange);scoring?.Cancel();downloadClock.Stop();
+            closed=true;StopHardwareCheck("Audio check closed.");devices.Stop();window?.RemoveHook(OnDeviceChange);scoring?.Cancel();downloadClock.Stop();
             if(choices!=null) choices.IsOpen=false;
             StopMic(false);speaking?.Cancel();restoreSpeaker?.Invoke();
         };
@@ -698,6 +699,7 @@ public sealed class AudioSetup : Window
     void State()
     {
         bool idle=capture==null && speaking==null && !processing;
+        runHardware.IsEnabled=idle||hardwareRun!=null;
         gain.IsEnabled=idle;
         compare.IsEnabled=idle;
         recognizer.IsEnabled=language.IsEnabled=idle;

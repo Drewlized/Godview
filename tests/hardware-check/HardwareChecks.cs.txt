@@ -1,0 +1,101 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace DrewOrbit;
+
+public sealed partial class AudioSetup
+{
+    internal void CheckUnnamedRefusal()
+    {
+        mic=new(-1,"","Windows default");
+        speakers=new(-1,"","Windows default");
+        runHardware.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        if(hardwareRun!=null || processing || !hardwareHint.Text.Contains("named microphone"))
+            throw new Exception("Unnamed device check did not fail closed");
+        Console.WriteLine("PASS WPF button refuses unnamed endpoints without opening devices");
+    }
+}
+
+internal static class HardwareChecks
+{
+    [STAThread]
+    static void Main()
+    {
+        AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("test-profile"));
+        var app=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
+        using var voice=new Voice();
+        var window=new AudioSetup(voice);
+        try{window.Show();window.CheckUnnamedRefusal();}
+        finally{window.Close();app.Shutdown();}
+        Confirmation().GetAwaiter().GetResult();
+        foreach(string scenario in new[]{"ok","silence","reset-only","nan","mismatch","empty","no-output",
+            "cancel-capture","cancel-before-play","cancel-output","moved-input","moved-output","no-device","failed-output"})
+            Exercise(scenario).GetAwaiter().GetResult();
+    }
+
+    static async Task Confirmation()
+    {
+        var yes=Task.FromResult(true);
+        int checks=0;
+        void Verify()=>Interlocked.Increment(ref checks);
+        if(await AudioHardwareCheck.Confirm(Task.FromResult(false),Verify,default)||checks!=0)
+            throw new Exception("No sound accepted");
+        if(!await AudioHardwareCheck.Confirm(yes,Verify,default)||checks!=1)
+            throw new Exception("Positive response missing revalidation");
+        try{
+            await AudioHardwareCheck.Confirm(yes,()=>throw new IOException("removed"),default);
+            throw new Exception("Stale confirmation accepted");
+        }catch(IOException){}
+        using var stop=new CancellationTokenSource();
+        var pending=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result=AudioHardwareCheck.Confirm(pending.Task,Verify,stop.Token);
+        stop.Cancel();
+        try{await result.WaitAsync(TimeSpan.FromSeconds(2));throw new Exception("Cancelled answer accepted");}
+        catch(OperationCanceledException){}
+        pending.SetResult(true);
+        if(checks!=1)throw new Exception("Late response resurrected test");
+        Console.WriteLine("PASS audibility refusal, confirmation, stale endpoint and cancelled prompt");
+    }
+
+    static async Task Exercise(string scenario)
+    {
+        using var stop=new CancellationTokenSource();
+        int listens=0,plays=0,routes=0;
+        bool accepted=false;
+        try
+        {
+            var result=await AudioHardwareCheck.Run((level,ct)=>{
+                listens++;
+                if(scenario!="reset-only")level(scenario=="silence"?0:scenario=="nan"?float.NaN:.2f);
+                level(0);
+                if(scenario=="cancel-capture")stop.Cancel();
+                return Task.FromResult(scenario=="empty"?"":scenario=="mismatch"?"The sky is not blue":"The sky is blue.");
+            },(level,ct)=>{
+                plays++;
+                if(scenario=="failed-output")throw new IOException("simulated output failure");
+                level(scenario=="no-output"?0:.12f);
+                level(0);
+                if(scenario=="cancel-output")stop.Cancel();
+                return Task.CompletedTask;
+            },()=>{
+                routes++;
+                if(scenario=="no-device" || scenario=="moved-input"&&routes==2 || scenario=="moved-output"&&plays!=0)
+                    throw new IOException("simulated endpoint loss");
+            },message=>{
+                if(scenario=="cancel-before-play"&&message.StartsWith("Microphone and phrase"))stop.Cancel();
+            },stop.Token);
+            if(result.InputLevels!=1 || result.OutputLevels!=1 || result.FirstPacketMs<0)throw new Exception("Invalid evidence");
+            accepted=true;
+        }
+        catch(IOException) when(scenario!="ok"){}
+        catch(OperationCanceledException) when(stop.IsCancellationRequested){}
+        int expectedPlays=scenario is "ok" or "no-output" or "cancel-output" or "moved-output" or "failed-output"?1:0;
+        if(accepted!=(scenario=="ok")||listens!=(scenario=="no-device"?0:1)||plays!=expectedPlays)
+            throw new Exception($"Unexpected outcome {scenario}: {accepted} listen={listens} play={plays}");
+        Console.WriteLine($"PASS simulated {scenario} listen={listens} play={plays}");
+    }
+}
