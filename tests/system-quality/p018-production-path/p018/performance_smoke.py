@@ -16,5 +16,14 @@ def main():
         assert r["sample_count_per_condition"]==2 and len(r["results"]["baseline"])==2
         assert r["results"]["baseline"][0]["stage_results"][0]["metrics"]["end_to_end_verified_action_ms"]==8.0
         assert r["results"]["baseline"][0]["concurrency_peak"]==len(REQUIRED_STAGES)
-    print("PASS counterbalanced concurrent 8-stage performance harness smoke")
+        assert r["summary"]["baseline"]["end_to_end_wall_ms"]["max"] is not None
+        pipeline={**config,"execution_mode":"sequential_pipeline"}
+        pipeline_out=Path(d)/"pipeline.json";p=asyncio.run(run_benchmark(pipeline,pipeline_out,smoke=True))
+        row=p["results"]["baseline"][0]
+        assert p["execution_mode"]=="sequential_pipeline" and row["concurrency_peak"]==1
+        starts=[x["started_perf"] for x in row["stage_results"]]
+        finishes=[x["finished_perf"] for x in row["stage_results"]]
+        assert all(finishes[i] <= starts[i+1] for i in range(len(starts)-1))
+        assert all("queue_delay_ms" in x and "spawn_ms" in x for x in row["stage_results"])
+    print("PASS sequential pipeline latency and concurrent 8-stage contention harness smoke")
 if __name__=="__main__":main()
