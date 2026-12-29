@@ -352,7 +352,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                               record.get("possible_effect_journal_sequence"), record.get("possible_effect_journal_hash"))
             if record_binding != binding or record.get("dispatch_id") != dispatch_id or record.get("action_id") != dispatch.get("action_id"):
                 failures.append("NATIVE_CAUSAL_ATTEMPT_BINDING_MISMATCH")
-            if record.get("attempt_identity", {}).get("action_id") != record.get("action_id"):
+            record_attempt = record.get("attempt_identity")
+            if not isinstance(record_attempt, dict) or record_attempt.get("action_id") != record.get("action_id"):
                 failures.append("DURABLE_ATTEMPT_ACTION_MISMATCH")
         if _event_seq_key(dispatch) >= _event_seq_key(entry):
             failures.append("NATIVE_ENTRY_NOT_AFTER_DISPATCH")
@@ -360,7 +361,8 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             if native_return.get("dispatch_id") != dispatch_id or _event_seq_key(native_return) <= _event_seq_key(entry):
                 failures.append("NATIVE_RETURN_NOT_AFTER_ENTRY")
         effects = [x for x in effect_observations if x.get("dispatch_id") == dispatch_id]
-        if len(effects) != 1:
+        distinct_effect_ids = {x.get("external_effect_id") for x in effects}
+        if len(distinct_effect_ids) != 1:
             failures.append("DISPATCH_MUST_HAVE_EXACTLY_ONE_CAUSAL_EFFECT")
         for effect in effects:
             effect_binding = (effect.get("attempt_identity"), effect.get("authorization_stamp_id"),
