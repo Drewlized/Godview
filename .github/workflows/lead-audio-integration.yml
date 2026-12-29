@@ -92,6 +92,12 @@ jobs:
         run: |
           pwsh -NoProfile -File tests/system-quality/p018-production-path/preferences_persistence_acceptance.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Preferences acceptance failed' }
+      - name: W04 published WPF settings UI Automation acceptance
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          dotnet run --project tests/system-quality/p018-production-path/preferences-ui-acceptance/PreferencesUiAcceptance.csproj -c Release -- artifacts/program
+          if ($LASTEXITCODE -ne 0) { throw 'Published WPF settings UIA acceptance failed' }
       - name: Preserve original and fixture evidence
         if: always()
         uses: actions/upload-artifact@v4
