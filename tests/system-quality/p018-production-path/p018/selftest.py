@@ -137,9 +137,17 @@ def case(events=None,expected="navigate",initial=BASE,final=DEST,run="run-1",obs
  return {"id":"case","expected_action":expected,"expected_path":"/result/kayak","start_url":BASE},ev,final,audit
 def good():return case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"}])
 class VerifierAdversarialTests(unittest.TestCase):
- def test_valid_scoped_action_passes(self):s,e,u,a=good();self.assertTrue(classify(s,e,u,audit=a)["passed"])
+ def test_valid_scoped_action_passes(self):
+  s,e,u,a=good();self.assertTrue(classify(s,e,u,audit=a)["passed"])
+  s,e,u,a=case([{"kind":"click","id":"kayak"}])
+  self.assertTrue(classify(s,e,u,audit=a)["passed"],"standalone accessibility click must be retained")
  def test_final_state_preexisting_fails(self):s,e,u,a=good();a["initial_url"]=u;r=classify(s,e,u,audit=a);self.assertFalse(r["passed"]);self.assertIn("FINAL_STATE_PREEXISTED",r["failure_codes"])
- def test_wrong_first_action_then_correct_retry_fails(self):s,e,u,a=case([{"kind":"pointerdown","id":"red"},{"kind":"click","id":"red"},{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"}]);r=classify(s,e,u,audit=a);self.assertFalse(r["passed"]);self.assertIn("WRONG_FIRST_ACTION",r["failure_codes"])
+ def test_wrong_first_action_then_correct_retry_fails(self):
+  s,e,u,a=case([{"kind":"pointerdown","id":"red"},{"kind":"click","id":"red"},{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"}])
+  r=classify(s,e,u,audit=a);self.assertFalse(r["passed"]);self.assertIn("WRONG_FIRST_ACTION",r["failure_codes"])
+  s,e,u,a=case([{"kind":"click","id":"red"},{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"}])
+  r=classify(s,e,u,audit=a);self.assertFalse(r["passed"]);self.assertIn("WRONG_FIRST_ACTION",r["failure_codes"])
+  self.assertEqual(r["first_action"]["id"],"red")
  def test_unauthorized_intermediate_action_fails(self):s,e,u,a=case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"},{"kind":"click","id":"red"}]);self.assertIn("UNAUTHORIZED_INTERMEDIATE_ACTION",classify(s,e,u,audit=a)["failure_codes"])
  def test_duplicate_click_event_fails(self):
   s,e,u,a=case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"},{"kind":"click","id":"kayak"}])
@@ -166,7 +174,14 @@ class VerifierAdversarialTests(unittest.TestCase):
  def test_client_clock_regression_fails(self):s,e,u,a=good();e[1]["at"]=0;self.assertIn("CLIENT_CLOCK_REGRESSION",classify(s,e,u,audit=a)["failure_codes"])
  def test_action_after_cancel_window_fails(self):s,e,u,a=good();a["finished_at"]=100.5;e[1]["server_at"]=101;self.assertFalse(classify(s,e,u,audit=a)["passed"])
  def test_non_action_observation_is_not_action(self):s,e,u,a=case([{"kind":"observation","id":None}],expected="abstain",final=BASE);self.assertTrue(classify(s,e,u,audit=a)["correct_abstention"])
- def test_invalid_event_record_fails(self):s,e,u,a=good();e.append("bad");a["observed_event_count"]=3;a["client_last_seq"]=3;self.assertIn("INVALID_EVENT_RECORD",classify(s,e,u,audit=a)["failure_codes"])
+ def test_invalid_event_record_fails(self):
+  s,e,u,a=good();e.append("bad");a["observed_event_count"]=3;a["client_last_seq"]=3
+  self.assertIn("INVALID_EVENT_RECORD",classify(s,e,u,audit=a)["failure_codes"])
+  for field,value,code in (("event_id",[], "MISSING_OR_DUPLICATE_EVENT_ID"),("seq",{}, "INVALID_OR_DUPLICATE_SEQUENCE"),("seq",True, "INVALID_OR_DUPLICATE_SEQUENCE"),("kind",{}, "INVALID_EVENT_KIND")):
+   s,e,u,a=good();e[0][field]=value
+   result=classify(s,e,u,audit=a)
+   self.assertFalse(result["passed"])
+   self.assertIn(code,result["failure_codes"])
 class FaultInjectionTests(unittest.TestCase):
  def setUp(self):self.events=[{"seq":1,"kind":"pointerdown","id":"kayak","server_at":10.0,"context_generation":3},{"seq":2,"kind":"click","id":"kayak","server_at":10.1,"context_generation":3}]
  def test_seeded_drop_repeatable(self):f=Fault("drop",42,{"index":0});self.assertEqual(FaultInjector(42).apply(self.events,f),FaultInjector(42).apply(self.events,f))
