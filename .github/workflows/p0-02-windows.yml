@@ -68,3 +68,30 @@ jobs:
           path: |
             baseline.txt
             candidate.txt
+
+  parakeet-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Download upstream English INT8 model
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          curl --fail --location --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2 -o "$RUNNER_TEMP/parakeet.tar.bz2"
+          sha256sum "$RUNNER_TEMP/parakeet.tar.bz2"
+          tar -xjf "$RUNNER_TEMP/parakeet.tar.bz2" -C "$RUNNER_TEMP"
+      - name: Measure independent default recognizer
+        run: |
+          set -o pipefail
+          python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" | tee parakeet.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parakeet-benchmark
+          path: parakeet.txt
