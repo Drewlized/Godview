@@ -720,8 +720,8 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 109,
-    "independent_evidence_contract_tests": 58,
+    "total_selftest_tests": 112,
+    "independent_evidence_contract_tests": 61,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
     "chromium_tab_navigation_smoke": "WORKFLOW_STEP_ADDED; NEXT_CI_PENDING",
@@ -770,7 +770,7 @@
         "already_satisfied_noop"
       ],
       "production_path_verified": 0,
-      "effect_identity_policy": "Opaque external_effect_id and effect_instance_id are canonical ASCII protocol tokens (maximum 128 chars); Unicode, format-control and confusable identifiers are rejected. Matching IDs alone are not proof of physical equivalence across independent collectors. The current single-receipt/single-collector contract does not authenticate per-observation independent collectors; cross-collector equivalence remains unsupported and must fail closed pending multi-key observation receipts and causal/time/process/window/document correlation."
+      "effect_identity_policy": "Opaque effect and occurrence IDs are canonical ASCII protocol tokens (maximum 128 chars). The receipt schema authenticates exactly one collector_id. Every effect observation must name that same observer_id. An observation claiming a second collector fails UNSUPPORTED_MULTI_OBSERVER_CORRELATION even if IDs match. Current system does not deduplicate across independently operated collectors; physical equivalence needs a multi-key signed observation envelope and causal/time/process/window/document correlation, with ambiguous matches rejected."
     },
     "limitation": "The verifier counts all independently recorded physical inputs, including mouse movement, button release, wheel and key-down/up, as actions subject to first-action and allowed-action checks.",
     "native_collector_core": {
@@ -795,14 +795,18 @@
         "No ETW, WinEvent, UIA/MSAA, Chromium CDP, or low-level input hooks are connected yet.",
         "Synthetic core tests do not prove Windows event collection or completeness.",
         "No signing service or independently held key custody is implemented.",
-        "Current receipt schema authenticates one collector identity only; it cannot independently authenticate multiple observer identities or prove physical equivalence by matching effect IDs."
+        "Current receipt schema authenticates one collector identity only; it cannot independently authenticate multiple observer identities or prove physical equivalence by matching effect IDs.",
+        "Collector restart/session recovery and authenticated multi-collector correlation are not implemented."
       ]
     },
     "adversarial_cases": [
       "external_effect_id malformed values: null, boolean, numeric, list, object, empty, whitespace-only, oversized and non-JSON-serializable; validate before event hashing",
       "two real occurrences incorrectly sharing one external_effect_id but carrying distinct collector-derived effect_instance_id",
       "one effect_instance_id incorrectly attributed to multiple external_effect_id values",
-      "duplicate dispatch without a second independently observed effect"
+      "duplicate dispatch without a second independently observed effect",
+      "Unicode homoglyph, format-control, bidi and full-width effect IDs",
+      "matching external/instance IDs asserted by a second observer without independent authentication",
+      "simultaneous identical effects with distinct occurrence IDs must count separately"
     ]
   },
   "runner_safety": {
