@@ -311,3 +311,54 @@ W03 owns authorization generation, journal attempt identity, typed grant publica
 The writer closes new channel admission under a small admission-state lock without waiting for the admission semaphore. Accepted records remain queued and drain in FIFO order. `WaitForRetirementAsync(timeout)` returns false if the worker or pending admissions have not retired; timeout does not imply persistence stopped and the exclusive journal lease remains held. `DisposeAsync` is graceful and may wait indefinitely if synchronous storage hangs. It does not dispose the underlying journal.
 
 The writer acquires an exclusive in-process journal lease. A second async wrapper, direct synchronous mutation, compaction and journal disposal are rejected while the lease is active; reads remain serialized by the journal lock. The worker enters the lease's execution scope for each operation. Ownership transfers only after worker completion and zero pending admissions. The caller may dispose or reopen the journal only after `IsRetired` is true and the lease has been released. If bounded retirement returns false, JUAMORROA's updater must defer replacement and preserve the current installation.
+
+
+## Application startup and per-turn readiness investigation
+
+Read-only source trace (no edits to unreserved application files):
+
+- `Popup.Main` creates the WPF shell; `Popup` constructs `Brain` and `Voice` and attaches `Loaded += Start`. `Start` restores preferences, marks the shell loaded, sets the home/status UI and warms the app catalog before all independent services are proven ready.
+- Normal visible startup fires `LoadLive()` and `voice.WarmupAsync()` without awaiting either. Tray startup hides and returns before those background initializers; they start when the window is later revealed. This is resource-conscious but means shell visibility and service readiness are deliberately separate.
+- `LoadLive` awaits the lazy streaming recognizer but catches and suppresses initialization exceptions. The first visible failure can therefore be delayed until the user starts live listening.
+- `BeginLive` calls `Prepare()` without awaiting it, publishes the "Listening" UI state, then waits for the recognizer and opens capture. A user can see Listening while recognition/microphone readiness is still pending. A later failure resets the session and reports voice unavailable.
+- `Voice.ListenAsync` tries the configured input device and can fall back to the Windows default device on `NAudio.MmException`; settings selection alone therefore does not identify the actual active capture device. `Streaming.Listen` starts `WaveInEvent`, sets `Health`/capture rate after `StartRecording`, uses a bounded 64-block channel with `DropOldest` and increments `Dropped`, and has a 2.6-second no-packet watchdog. The current application path does not publish a first-valid-packet readiness revision into the orchestration layer.
+- `Brain.Ready` currently means startup completed successfully and the worker process remains alive. `Brain.Start` polls the local HTTP `health` endpoint; that is engine-process health, not proof that the first real inference or the current conversation/context has succeeded. `Popup.Prepare` catches startup exceptions; `Voice.WarmupAsync` suppresses offline ASR/TTS warm-up errors; lazy TurnSense initialization can return null and degrade its completion score to 1.
+- Visual capture is asynchronous and may report "No image"; it is not represented by a single authoritative per-turn readiness object. Current target/window checks are performed in the desktop path, but W01's observation generation, browser document identity and final target freshness still need to be exported into a shared revisioned readiness snapshot.
+- Conversation execution does have per-session cancellation tokens, turn state, progress publication and recovery routing. However, the shell's `loaded` flag is not a composite readiness signal; audio, vision, inference and conversation can be independently unavailable while the shell remains visible.
+
+### W03 readiness contract
+
+`OrchestrationSubsystemReadiness` and `OrchestrationTurnReadiness` are now defined in W03's reserved contracts file and covered by deterministic degraded-mode fixtures. Every subsystem has an explicit state, revision, observed-at and expiry. The turn snapshot binds turn revision, accepted user-intent revision, speech and observation revisions, cancellation epoch, process/window lifetime, browser document identity/revision and target identity.
+
+Capability rules are intentionally independent:
+- `CanAcceptSpeech`: shell + settings + microphone + first valid audio packet + recognition + recovery ready.
+- `CanAcceptText` / `CanReason`: shell + settings + inference + conversation + recovery ready.
+- `CanObserve`: shell + settings + vision + target + fresh observation + recovery ready.
+- `CanSpeakResponse`: reasoning ready plus speech-output ready.
+- `CanDispatchRead`: reasoning plus current observation/target.
+- `CanDispatchExternalWrite`: grounded read capability plus an accepted user-intent revision. Signed authorization, durable intent, typed possible-effect receipt and final CAS remain mandatory and separate.
+
+The fixtures verify that microphone failure still permits typed conversation, vision failure leaves reasoning available but disables grounded dispatch, inference failure prevents false conversational readiness, recovery-in-progress fences actions, and expired or replaced cancellation/document/target revisions cannot reuse readiness. This is a pure contract/prototype: no UI binding, service initialization, shared app entry point or production dispatch path was changed.
+
+### Cross-worker readiness publication ownership
+
+- JUAMORROA publishes shell/settings/recovery and process lifetime readiness; updater activation must await verified writer retirement.
+- W02 publishes actual microphone selection/open, first valid packet, recognition readiness, accepted speech revision/negation provenance and speech-output readiness.
+- W01 publishes current visual observation, target/window/process lifetime and browser document identity/revision.
+- W06 publishes model asset verification, inference process health, first successful inference, context construction and conversation readiness; process health alone is insufficient.
+- W04 independently accepts the user-visible degraded/ready state and tests that no capability is presented as ready without its underlying evidence.
+- W03 validates revisions/freshness and enforces orchestration policy; readiness never grants native authorization.
+
+## Technical research synthesis
+
+- .NET Channels' `WaitToWriteAsync` signals when channel space is available; `TryComplete` closes future writes. A bounded channel with wait/backpressure and a dedicated reader is appropriate for journal I/O only if callers await the per-record durable acknowledgment. Do not use a dropping mode for intents.
+- Microsoft UI Automation's Invoke pattern is intended for stateless controls that perform one unambiguous action; stateful controls should use Toggle/SelectionItem patterns. MSAA `accDoDefaultAction` is a default-action invocation, not an outcome receipt. DIAZEL's source comment notes that a provider can enqueue activation and return before the UI thread handles it, reinforcing the need to separate native return from independently observed effect.
+- Temporal's deterministic workflow replay and activity retry model is useful for orchestration history, but an external GUI activity may have happened before a retry. Preserve idempotency and independent reconciliation; never automatically retry uncertain UI effects.
+- LangGraph's durability modes suggest synchronous persistence for consequential state and asynchronous persistence only for non-authorizing intermediate context. Do not allow an async checkpoint to authorize an action before its durable receipt.
+- Microsoft UFO's HostAgent/AppAgent decomposition and dynamic task graph are useful for specialized application workers and replanning. GODVIEW's journal/authorization gate remains the authority boundary; a shared blackboard or model-generated tool request is not authorization.
+
+## Performance evidence and outstanding benchmark work
+
+The historical CI #594 failed-harness exploratory Windows measurements remain the only prior raw journal baseline: 64 append samples p50 8.1570 ms / p95 11.4241 ms / p99 22.6680 ms; compaction 14.9743 ms; replay 2.3269 ms; journal bytes 76,122 → 76,672 (reclaimed -550); 32 snapshot saves 362.6382 ms total and 32 loads 5.5053 ms total. These are not accepted baseline numbers because the harness failed and the fixture was small. CI #619's 33.2916 ms cancellation-to-quiescence value is one injected blocked-write sample only.
+
+The current instrumentation exposes queue residence, serialization, append, durable flush and record bytes. Admission wait, acknowledgment delivery, matched synchronous/asynchronous throughput, CPU/RAM, queue-depth distributions, rejection rates and sustained-operation percentiles remain to be measured. No group commit is implemented; each consequential journal record still receives its own `Flush(true)`. Compaction growth on small fixtures may reflect retained unresolved records and checkpoint metadata; retention-distribution benchmarks are still required. No end-to-end user responsiveness improvement is claimed.
