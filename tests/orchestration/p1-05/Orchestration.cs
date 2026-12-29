@@ -437,6 +437,67 @@ finally
     if (File.Exists(journalPath + ".truncated")) File.Delete(journalPath + ".truncated");
 }
 
+string snapshotPath = journalPath + ".snapshot.json";
+try
+{
+    var snapshotTask = NewTask("Private raw instruction must not be persisted");
+    Call(snapshotTask, "AddPlan", Plan(Spec("draft", "Word", [], "snapshot-draft"),
+        Spec("export", "Word", ["draft"], "snapshot-export")));
+    long snapshotVersion = (long)Prop(snapshotTask, "PlanVersion")!;
+    object?[] snapshotStart = ["draft", snapshotVersion, null];
+    Call(snapshotTask, "TryStart", snapshotStart);
+    Call(snapshotTask, "Complete", Result("draft", snapshotVersion, "snapshot-draft"));
+    object snapshot = Call(snapshotTask, "CreateSnapshot");
+    var snapshotStore = New("OrchestrationSnapshotStore", snapshotPath);
+    Call(snapshotStore, "Save", snapshot);
+    var loadedSnapshot = Call(snapshotStore, "Load");
+    Check((string?)Prop(loadedSnapshot, "TaskId") == (string?)Prop(snapshot, "TaskId") &&
+          (long)Prop(loadedSnapshot, "PlanVersion")! == snapshotVersion &&
+          ((Array)Prop(loadedSnapshot, "Actions")!).Length == 2,
+        "atomic task snapshot restores stable identity, version and bounded action metadata");
+    string snapshotJson = File.ReadAllText(snapshotPath);
+    Check(!snapshotJson.Contains("Private raw instruction", StringComparison.Ordinal),
+        "task snapshots persist objective digests rather than raw private instructions");
+    File.WriteAllText(snapshotPath + ".orphan.tmp", "incomplete replacement");
+    Check((long)Prop(Call(snapshotStore, "Load"), "PlanVersion")! == snapshotVersion,
+        "orphaned temporary snapshot writes do not replace the committed snapshot");
+
+    int checksumMarker = snapshotJson.LastIndexOf("\"ChecksumSha256\":\"", StringComparison.Ordinal);
+    int checksumValue = checksumMarker + "\"ChecksumSha256\":\"".Length;
+    char[] tamperedSnapshot = snapshotJson.ToCharArray();
+    tamperedSnapshot[checksumValue] = tamperedSnapshot[checksumValue] == '0' ? '1' : '0';
+    File.WriteAllText(snapshotPath, new string(tamperedSnapshot));
+    bool checksumRejected = false;
+    try { Call(snapshotStore, "Load"); }
+    catch (TargetInvocationException) { checksumRejected = true; }
+    Check(checksumRejected, "tampered task snapshots fail checksum verification");
+
+    Call(snapshotStore, "Save", snapshot);
+    string validSnapshot = File.ReadAllText(snapshotPath);
+    File.WriteAllText(snapshotPath, validSnapshot.Replace("\"SchemaVersion\":1", "\"SchemaVersion\":2", StringComparison.Ordinal));
+    bool schemaRejected = false;
+    try { Call(snapshotStore, "Load"); }
+    catch (TargetInvocationException) { schemaRejected = true; }
+    Check(schemaRejected, "unknown task snapshot schema versions fail closed");
+    Call(snapshotStore, "Save", snapshot);
+
+    bool snapshotWriterRejected = false;
+    using (var snapshotLease = new FileStream(snapshotPath + ".lock", FileMode.OpenOrCreate,
+        FileAccess.ReadWrite, FileShare.None))
+    {
+        try { Call(snapshotStore, "Save", snapshot); }
+        catch (TargetInvocationException) { snapshotWriterRejected = true; }
+    }
+    Check(snapshotWriterRejected, "snapshot store rejects a concurrent process writer");
+    Check((long)Prop(Call(snapshotStore, "Load"), "PlanVersion")! == snapshotVersion,
+        "failed concurrent snapshot writes preserve the previous committed snapshot");
+}
+finally
+{
+    foreach (string file in new[] { snapshotPath, snapshotPath + ".lock", snapshotPath + ".orphan.tmp" })
+        if (File.Exists(file)) File.Delete(file);
+}
+
 int benchmarkFailures = 0;
 var lifecycleSamples = new List<double>(1024);
 for (int i = 0; i < 1024; i++)
