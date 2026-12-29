@@ -2060,6 +2060,24 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     object secondTicket = await AwaitWriterTicket((Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
         "queue-task-2", 1L, "draw", "queue-key-2", new string('B', 64), CancellationToken.None)!);
 
+    bool secondWriterRejected = false, synchronousMutationRejected = false;
+    bool compactionRejected = false, journalDisposeRejected = false;
+    try
+    {
+        _ = New("OrchestrationJournalWriter", asyncJournal, 1);
+    }
+    catch (TargetInvocationException ex) { secondWriterRejected = ex.InnerException is InvalidOperationException; }
+    try
+    {
+        _ = CallRaw(asyncJournal, "TryBegin", "sync-bypass", 1L, "draw",
+            "sync-bypass-key", new string('7', 64));
+    }
+    catch (TargetInvocationException ex) { synchronousMutationRejected = ex.InnerException is InvalidOperationException; }
+    try { _ = CallRaw(asyncJournal, "Compact"); }
+    catch (TargetInvocationException ex) { compactionRejected = ex.InnerException is InvalidOperationException; }
+    try { _ = CallRaw(asyncJournal, "Dispose"); }
+    catch (TargetInvocationException ex) { journalDisposeRejected = ex.InnerException is InvalidOperationException; }
+
     using var admissionCancellation = new CancellationTokenSource();
     Task thirdAdmission = (Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
         "queue-task-3", 1L, "draw", "queue-key-3", new string('C', 64), admissionCancellation.Token)!;
@@ -2131,6 +2149,9 @@ using (var releaseWriter = new ManualResetEventSlim(false))
         CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-2", "draw", "queue-key-2") is string &&
         CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-3", "draw", "queue-key-3") == null &&
         CallRaw(asyncJournal, "CurrentAttemptId", "queue-task-4", "draw", "queue-key-4") == null;
+    bool ownershipTransferredAfterRetirement = (bool)Prop(asyncWriter, "IsRetired")! &&
+        (bool)CallRaw(asyncJournal, "TryBegin", "sync-after-retirement", 1L,
+            "draw", "sync-after-retirement-key", new string('8', 64))!;
     bool metricsSane = (int)Prop(asyncWriter, "Capacity")! == 1 &&
         (long)Prop(asyncWriter, "AcceptedCount")! == 2 &&
         (long)Prop(asyncWriter, "CompletedCount")! == 2 &&
@@ -2142,6 +2163,8 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     Console.WriteLine($"TEST_METRIC async_writer_release_to_retirement_ms={writerReleaseToRetirementMs:F4} (single injected blocked-write sample; excludes the deliberate 75 ms timeout)");
     Check(entered && producerWasBackpressured && fourthRejectedAtWaiterLimit &&
         firstWaitCancelledDuringPersistence && thirdCancelledBeforeAdmission &&
+        secondWriterRejected && synchronousMutationRejected && compactionRejected &&
+        journalDisposeRejected && ownershipTransferredAfterRetirement &&
         fifthWasWaiting && timeoutReportedNotRetired && fifthAdmissionClosed &&
         postShutdownAdmissionRejected && callerWaitCancelled && cancellationAfterAckPreservesReceipt &&
         firstDurable && secondDurable && firstSequence == 1 && secondSequence == 2 &&
