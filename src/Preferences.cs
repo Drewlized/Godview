@@ -72,8 +72,6 @@ public partial class Popup
             // clicks do not authorize replacement of a damaged preferences file.
             Options.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,
                 (RoutedEventHandler)AuthorizePreferenceRecovery, true);
-            Options.AddHandler(System.Windows.Controls.Primitives.Selector.SelectionChangedEvent,
-                (System.Windows.Controls.SelectionChangedEventHandler)AuthorizePreferenceRecovery, true);
             Options.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
                 (System.Windows.Controls.TextChangedEventHandler)AuthorizePreferenceRecovery, true);
             Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent,
@@ -149,12 +147,6 @@ public partial class Popup
         if(source is System.Windows.Controls.Primitives.ButtonBase button)
         {
             if(button.Tag is null)return; // navigation, Done, preview and cancel are not settings edits
-            preferencesRecoveryAuthorized=true;return;
-        }
-        if(source is System.Windows.Controls.Primitives.Selector selector)
-        {
-            if(selector.Name!="Picker" || updatingVoicePicker)return;
-            if(e is System.Windows.Controls.SelectionChangedEventArgs changed && changed.AddedItems.Count==0)return;
             preferencesRecoveryAuthorized=true;return;
         }
         if(source is System.Windows.Controls.Primitives.TextBoxBase textBox)
@@ -347,10 +339,11 @@ public partial class Popup
         if(updatingVoicePicker || Picker.SelectedItem is not string name ||
            !Voice.Voices.Contains(name,StringComparer.Ordinal))return;
         StopSample();
+        string previous=voice.Selected;
         voice.Selected=name;
         savedVoiceIdentity=name;
         savedVoiceUnavailable=false;
-        AuthorizePreferenceRecovery(s,e);
+        if(!string.Equals(previous,name,StringComparison.Ordinal))MarkPreferenceRecoveryAuthorized();
         if(Save())VoiceStatus.Text="Selected voice saved. Preview it to verify playback.";
         Sample.Content="Preview "+name.Split(" · ")[0];
         Sample.IsEnabled=true;
