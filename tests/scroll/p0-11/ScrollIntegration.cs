@@ -57,6 +57,108 @@ internal static class ScrollIntegration
         return latest!;
     }
 
+    // Test-only calibration: compare notification delivery and read-only
+    // polling on the same known pane while the production path still uses
+    // its full ordinary guard/settlement logic. No event is a proof of success.
+    sealed class EventObservation(double initial){
+        internal readonly double Initial=initial;
+        internal readonly long Started=Stopwatch.GetTimestamp();
+        internal long FirstEvent,FirstPoll;
+        internal int Events;
+    }
+    static void ProbeScrollEvents(nint window,string variant,Func<string,string> execute){
+        desiredLayout="single";
+        Await(t=>t.Layout=="single"&&t.A==0&&t.Y==0,"Event probe pane unavailable");
+        Thread.Sleep(450);
+        using var ready=new ManualResetEvent(false);
+        using var stop=new ManualResetEvent(false);
+        EventObservation? active=null;
+        double livePercent=double.NaN;
+        Exception? observerFailure=null;
+        string? registrationFailure=null;
+        var observerThread=new Thread(()=>{
+            System.Windows.Automation.AutomationElement? target=null;
+            bool registered=false;
+            System.Windows.Automation.AutomationPropertyChangedEventHandler observer=(sender,e)=>{
+                // Do not query UIA, invoke application code, or signal a
+                // disposable wait handle in an asynchronous provider callback.
+                var observation=Volatile.Read(ref active);
+                if(observation==null||e.Property!=System.Windows.Automation.ScrollPattern.VerticalScrollPercentProperty||
+                    e.NewValue is not double value||!double.IsFinite(value)||value==observation.Initial)return;
+                Interlocked.Increment(ref observation.Events);
+                Interlocked.CompareExchange(ref observation.FirstEvent,Stopwatch.GetTimestamp(),0);
+            };
+            try{
+                var windowRoot=System.Windows.Automation.AutomationElement.FromHandle(window);
+                var filter=new System.Windows.Automation.AndCondition(
+                    new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.NameProperty,"Primary pane"),
+                    new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.IsScrollPatternAvailableProperty,true));
+                var found=windowRoot.FindAll(System.Windows.Automation.TreeScope.Descendants,filter);
+                Require(found.Count==1,"Event calibration pane was not uniquely grounded");
+                target=found[0];
+                var pattern=(System.Windows.Automation.ScrollPattern)target.GetCurrentPattern(System.Windows.Automation.ScrollPattern.Pattern);
+                Volatile.Write(ref livePercent,pattern.Current.VerticalScrollPercent);
+                try{
+                    System.Windows.Automation.Automation.AddAutomationPropertyChangedEventHandler(target,
+                        System.Windows.Automation.TreeScope.Element,observer,System.Windows.Automation.ScrollPattern.VerticalScrollPercentProperty);
+                    registered=true;
+                }catch(InvalidOperationException e){registrationFailure=e.Message;}
+                catch(COMException e){registrationFailure=e.Message;}
+                ready.Set();
+                while(!stop.WaitOne(30)){
+                    double value=pattern.Current.VerticalScrollPercent;
+                    Volatile.Write(ref livePercent,value);
+                    var observation=Volatile.Read(ref active);
+                    if(observation!=null&&double.IsFinite(value)&&value!=observation.Initial)
+                        Interlocked.CompareExchange(ref observation.FirstPoll,Stopwatch.GetTimestamp(),0);
+                }
+            }catch(Exception e){observerFailure=e;}
+            finally{
+                if(registered&&target!=null){
+                    try{System.Windows.Automation.Automation.RemoveAutomationPropertyChangedEventHandler(target,observer);}
+                    catch(Exception e){observerFailure??=e;}
+                }
+                ready.Set();
+            }
+        }){IsBackground=true,Name="P0-11 UIA event calibration"};
+        observerThread.SetApartmentState(ApartmentState.MTA);
+        observerThread.Start();
+        int eventCoverage=0,pollCoverage=0;
+        const int samples=6;
+        try{
+            Require(ready.WaitOne(8000),"UIA event calibration registration timed out");
+            Require(observerFailure==null,"UIA observer setup failed: "+observerFailure);
+            Console.WriteLine($"EVENT_PROBE variant={variant} registration={(registrationFailure==null?"registered":registrationFailure)} poll_interval_ms=30");
+            for(int i=0;i<samples;i++){
+                var old=latest!;
+                double initial=Volatile.Read(ref livePercent);
+                Require(double.IsFinite(initial),"UIA initial percentage unavailable");
+                bool down=i%2==0;
+                var observation=new EventObservation(initial);
+                Volatile.Write(ref active,observation);
+                Require(execute(down?"scroll down a little":"scroll up a little")==(down?"Scrolled down.":"Scrolled up."),"Event calibration production reply");
+                var seen=Await(t=>t.Layout=="single"&&(down?t.A>old.A:t.A<old.A)&&t.Ends>old.Ends,"Event calibration DOM movement absent");
+                Require(seen.Y==0&&seen.X==0&&seen.AX==0&&seen.B==0&&seen.C==0&&seen.CX==0,"Event calibration wrong target/axis");
+                long returned=Stopwatch.GetTimestamp();
+                Volatile.Write(ref active,null);
+                long firstEvent=Interlocked.Read(ref observation.FirstEvent),firstPoll=Interlocked.Read(ref observation.FirstPoll);
+                bool eventSeen=firstEvent>0&&firstEvent<=returned,pollSeen=firstPoll>0&&firstPoll<=returned;
+                if(eventSeen)eventCoverage++;if(pollSeen)pollCoverage++;
+                string Delay(long tick)=>tick>0&&tick<=returned?Stopwatch.GetElapsedTime(observation.Started,tick).TotalMilliseconds.ToString("F1"):"missing";
+                Console.WriteLine($"EVENT_SAMPLE variant={variant} i={i+1} dom_delta={seen.A-old.A} first_event_ms={Delay(firstEvent)} first_poll_ms={Delay(firstPoll)} events={Volatile.Read(ref observation.Events)} return_ms={Stopwatch.GetElapsedTime(observation.Started,returned).TotalMilliseconds:F1}");
+                // Drain notifications between samples. A provider callback
+                // can still be delayed; do not treat this as causal proof.
+                Thread.Sleep(200);
+            }
+        }finally{
+            Volatile.Write(ref active,null);
+            stop.Set();
+            Require(observerThread.Join(10000),"UIA event calibration cleanup timed out");
+        }
+        Require(observerFailure==null,"UIA observer/cleanup failed: "+observerFailure);
+        Console.WriteLine($"EVENT_COVERAGE variant={variant} event={eventCoverage}/{samples} poll={pollCoverage}/{samples}; observation only; production settlement unchanged");
+    }
+
     static async Task Serve(HttpListener server,string fixture){
         const string telemetry = """
 <script>
@@ -599,6 +701,8 @@ setInterval(report,40);report();
                 }
                 Require(GetCursorPos(out var itemPointer)&&itemPointer==pointer,"Item reveal moved physical cursor");
             }else Console.WriteLine("BASELINE no typed item-reveal interface");
+            ProbeScrollEvents(h,args[3],phrase=>Run(phrase));
+            Require(GetCursorPos(out var eventPointer)&&eventPointer==pointer,"Event calibration moved physical cursor");
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
             return 0;
         }finally{
