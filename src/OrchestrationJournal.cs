@@ -1142,6 +1142,10 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         EnqueueAsync(j => j.RecordTaskLifecycle(taskId, planVersion, state, detail),
             admissionCancellation);
 
+    internal Task<OrchestrationJournalWriteTicket<bool>> EnqueuePossibleEffectAsync(
+        OrchestrationAttemptIdentity attempt, CancellationToken admissionCancellation = default) =>
+        EnqueueAsync(j => j.RecordPossibleEffect(attempt), admissionCancellation);
+
     internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueMarkUncertainAsync(
         OrchestrationEvidenceClaim claim, CancellationToken admissionCancellation = default) =>
         EnqueueAsync(j => j.MarkUncertain(claim), admissionCancellation);
