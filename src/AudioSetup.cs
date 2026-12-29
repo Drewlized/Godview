@@ -602,6 +602,11 @@ public sealed class AudioSetup : Window
                     if(item.IsEnabled){view.recognizer.SelectedItem=item;if(view.ChosenModel!=id)return false;}
                 }
             }
+            // The previous pass ends on Cantonese. Reject English-only selection
+            // there, then require the same installed model to select in English.
+            view.PopulateModels("tiny.en");
+            if(view.ChosenModel!="default")return false;
+            view.language.SelectedIndex=Array.IndexOf(Voice.Languages,"en");
             view.PopulateModels("tiny.en");
             return view.ChosenModel=="tiny.en";
         }finally{view.Close();}
