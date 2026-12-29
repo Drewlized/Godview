@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 
 var assembly = Assembly.LoadFrom(Path.GetFullPath(args.Single()));
 Type T(string name) => assembly.GetType("DrewOrbit." + name, true)!;
@@ -100,6 +101,55 @@ Check((bool)Call(stale, "Revise", "Open the other document"), "correction increm
 var staleToken = (CancellationToken)staleStart[2]!;
 Check(staleToken.IsCancellationRequested, "correction propagates cancellation to in-flight work");
 Check(!(bool)Call(stale, "Complete", Result("open", staleVersion, "open-once")), "late result from superseded plan is rejected");
+
+var callbackFailure = NewTask("Cancellation callback must not strand state");
+Call(callbackFailure, "AddPlan", Plan(Spec("callback", "App", [], "callback-once")));
+long callbackVersion = (long)Prop(callbackFailure, "PlanVersion")!;
+object?[] callbackStart = ["callback", callbackVersion, null];
+Call(callbackFailure, "TryStart", callbackStart);
+var callbackToken = (CancellationToken)callbackStart[2]!;
+using var throwingRegistration = callbackToken.Register(() => throw new InvalidOperationException("synthetic executor callback"));
+Check((bool)Call(callbackFailure, "Revise", "Replace callback task") &&
+      callbackToken.IsCancellationRequested &&
+      Prop(callbackFailure, "ActionStatuses")!.ToString() != null,
+    "throwing cancellation callbacks cannot abort correction cleanup");
+
+int stressFailures = 0;
+Parallel.For(0, 2048, i =>
+{
+    try
+    {
+        var candidate = NewTask("Generated race " + i);
+        Call(candidate, "AddPlan", Plan(Spec("action", "App", [], "race-" + i)));
+        long v = (long)Prop(candidate, "PlanVersion")!;
+        int winners = 0;
+        CancellationToken winner = default;
+        Parallel.For(0, 8, _ =>
+        {
+            object?[] attempt = ["action", v, null];
+            if ((bool)Call(candidate, "TryStart", attempt))
+            {
+                Interlocked.Increment(ref winners);
+                winner = (CancellationToken)attempt[2]!;
+            }
+        });
+        if (winners != 1 || winner.IsCancellationRequested) { Interlocked.Increment(ref stressFailures); return; }
+        using var startRace = new ManualResetEventSlim(false);
+        bool completed = false, cancelled = false;
+        Task completion = Task.Run(() => { startRace.Wait(); completed = (bool)Call(candidate, "Complete", Result("action", v, "race-" + i)); });
+        Task cancellation = Task.Run(() => { startRace.Wait(); cancelled = (bool)Call(candidate, "Cancel", "generated race"); });
+        startRace.Set();
+        Task.WaitAll(completion, cancellation);
+        string state = Prop(candidate, "Status")!.ToString()!;
+        int receiptCount = ((IEnumerable)Call(candidate, "Receipts")).Cast<object>().Count();
+        if (completed == cancelled ||
+            (completed && (state != "Completed" || receiptCount != 1)) ||
+            (cancelled && (state != "Cancelled" || receiptCount != 0)))
+            Interlocked.Increment(ref stressFailures);
+    }
+    catch { Interlocked.Increment(ref stressFailures); }
+});
+Check(stressFailures == 0, "2,048 generated concurrent start/complete/cancel sequences preserve single-dispatch and terminal-state invariants");
 
 var stopped = NewTask("Type a draft");
 Call(stopped, "AddPlan", Plan(Spec("type", "Notepad", [], "type-once")));
