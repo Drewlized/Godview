@@ -111,8 +111,12 @@ public static partial class Desktop
                 var locked=crop.LockBits(new Rectangle(0,0,width,height),
                     System.Drawing.Imaging.ImageLockMode.ReadOnly,crop.PixelFormat);
                 try{
-                    lock(gate){
-                        foreach(var entry in entries){
+                    // Snapshot immutable owned entries; eviction cannot invalidate a
+                    // managed array held by this reader. Never hold gate during row comparison.
+                    (int Width,int Height,byte[] Pixels,string Caption)[] snapshot;
+                    lock(gate)snapshot=entries.ToArray();
+                    {
+                        foreach(var entry in snapshot){
                             ct.ThrowIfCancellationRequested();
                             if(entry.Width!=width || entry.Height!=height)continue;
                             bool equal=true;
@@ -123,9 +127,9 @@ public static partial class Desktop
                                     equal=row.SequenceEqual(entry.Pixels.AsSpan(y*rowBytes,rowBytes));
                                 }
                             }
-                            if(equal){ct.ThrowIfCancellationRequested();hits++;return entry.Caption;}
+                            if(equal){ct.ThrowIfCancellationRequested();lock(gate)hits++;return entry.Caption;}
                         }
-                        misses++;
+                        lock(gate)misses++;
                     }
                     pixels=new byte[checked(rowBytes*height)];
                     for(int y=0;y<height;y++){
