@@ -75,7 +75,7 @@ jobs:
 
   parakeet-benchmark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,24 +93,36 @@ jobs:
       - name: Measure independent default recognizer
         run: |
           set -o pipefail
-          python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" | tee parakeet.txt
+          python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" 2>&1 | tee parakeet.txt
       - name: Measure combined production recognition even if raw model fails
         if: always()
         run: |
           curl --fail --location --retry 3 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin -o "$RUNNER_TEMP/ggml-small.en.bin"
           sha256sum "$RUNNER_TEMP/ggml-small.en.bin"
           set -o pipefail
-          python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" | tee combined.txt
+          python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee combined.txt
       - name: Diagnose independent small.en verifier
         if: always()
         run: |
           set -o pipefail
-          GODVIEW_VERIFIER_ONLY=1 python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" | tee verifier.txt
+          GODVIEW_VERIFIER_ONLY=1 python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee verifier.txt
       - name: Compare full-context small.en verifier
         if: always()
         run: |
           set -o pipefail
-          GODVIEW_VERIFIER_ONLY=1 GODVIEW_FULL_CONTEXT=1 python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" | tee verifier-full.txt
+          GODVIEW_VERIFIER_ONLY=1 GODVIEW_FULL_CONTEXT=1 python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee verifier-full.txt
+      - name: Compare padded verifier inputs
+        if: always()
+        run: |
+          set +e
+          set -o pipefail
+          result=0
+          for padding in 200 500; do
+            GODVIEW_VERIFIER_ONLY=1 GODVIEW_PADDING_MS="$padding" python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" 2>&1 | tee "padding-$padding.txt"
+            code=${PIPESTATUS[0]}
+            if [ "$code" -ne 0 ]; then result="$code"; fi
+          done
+          exit "$result"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -120,3 +132,5 @@ jobs:
             combined.txt
             verifier.txt
             verifier-full.txt
+            padding-200.txt
+            padding-500.txt
