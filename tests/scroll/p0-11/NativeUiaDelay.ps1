@@ -16,7 +16,7 @@ $batch=Join-Path $work 'build.cmd'
   "call `"$vcvars`""
   'if errorlevel 1 exit /b 1'
   "cd /d `"$work`""
-  "cl.exe /nologo /W4 /EHsc /std:c++17 `"$source`" /Fe:uia2_delay_probe.exe /link ole32.lib oleaut32.lib uiautomationcore.lib user32.lib"
+  "cl.exe /nologo /W4 /we4477 /EHsc /std:c++17 `"$source`" /Fe:uia2_delay_probe.exe /link ole32.lib oleaut32.lib uiautomationcore.lib user32.lib"
   'exit /b %errorlevel%'
 ) | Set-Content -LiteralPath $batch -Encoding ascii
 & cmd.exe /d /c $batch

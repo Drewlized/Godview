@@ -8,6 +8,7 @@
 #include <cwchar>
 #include <string>
 #include <new>
+#include <cmath>
 #include <initializer_list>
 using Microsoft::WRL::ComPtr;
 
@@ -185,12 +186,16 @@ static bool Sample(bool connection,bool shortTimeout,bool slow,int replicate,int
     auto exit=connection?&s->connectExit:&s->nameExit;
     LONG beforeEnter=Load(enter),beforeExit=Load(exit);
     LARGE_INTEGER frequency{},start{},finish{};
-    QueryPerformanceFrequency(&frequency);QueryPerformanceCounter(&start);
+    if(!QueryPerformanceFrequency(&frequency)||frequency.QuadPart<=0)return false;
+    ULONGLONG coarseStart=GetTickCount64();
+    if(!QueryPerformanceCounter(&start))return false;
     bool match=false;
     if(connection)hr=client->ElementFromHandle(hwnd,element.GetAddressOf());
     else match=Name(element.Get(),hr);
-    QueryPerformanceCounter(&finish);
+    if(!QueryPerformanceCounter(&finish))return false;
+    ULONGLONG coarseElapsed=GetTickCount64()-coarseStart;
     double duration=1000.0*static_cast<double>(finish.QuadPart-start.QuadPart)/frequency.QuadPart;
+    bool validClock=std::isfinite(duration)&&duration>=0&&std::abs(duration-static_cast<double>(coarseElapsed))<=100.0&&(!slow||duration>0);
     LONG entered=Load(enter)-beforeEnter,exited=Load(exit)-beforeExit;
     // Observe a possible late provider return. Never use this as action proof.
     if(slow)Sleep(1800);
@@ -202,13 +207,14 @@ static bool Sample(bool connection,bool shortTimeout,bool slow,int replicate,int
     const char* classification=entered<=0?"provider-not-observed":
         hr==static_cast<HRESULT>(0x80131505L)?"timeout":
         FAILED(hr)?"other-error":match?"custom-success":"fallback-or-mismatch";
-    std::printf("UIA_DELAY mode=%s timeout=%s replicate=%d delay_ms=%ld connection_ms=%lu transaction_ms=%lu elapsed_ms=%.3f hr=0x%08lx matched_custom=%d provider_enter_at_return=%ld provider_exit_at_return=%ld provider_enter_after=%ld provider_exit_after=%ld check_hr=0x%08lx classification=%s\n",
+    std::printf("UIA_DELAY mode=%s timeout=%s replicate=%d delay_ms=%ld connection_ms=%lu transaction_ms=%lu elapsed_ms=%.3f coarse_ms=%llu clock_valid=%d hr=0x%08lx matched_custom=%d provider_enter_at_return=%ld provider_exit_at_return=%ld provider_enter_after=%ld provider_exit_after=%ld check_hr=0x%08lx classification=%s\n",
         connection?"connection":"transaction",shortTimeout?"short":"default",replicate,(long)delay,
-        (unsigned long)connectionTimeout,(unsigned long)transactionTimeout,(unsigned long long)duration,
+        (unsigned long)connectionTimeout,(unsigned long)transactionTimeout,duration,
+        static_cast<unsigned long long>(coarseElapsed),static_cast<int>(validClock),
         (unsigned long)hr,(int)match,(long)entered,(long)exited,(long)lateEnter,(long)lateExit,(unsigned long)checkHr,classification);
     // Responsive controls must reach our provider. For delayed cases, log
     // actual outcome, including fallback or missing entry; no guessed cutoff.
-    bool valid=slow||(SUCCEEDED(hr)&&match&&entered>0&&exited>0);
+    bool valid=validClock&&(slow||(SUCCEEDED(hr)&&match&&entered>0&&exited>0));
     element.Reset();client.Reset();
     PostMessageW(hwnd,WM_CLOSE,0,0);
     if(WaitForSingleObject(child.h,5000)!=WAIT_OBJECT_0){
