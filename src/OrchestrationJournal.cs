@@ -9,45 +9,71 @@ using System.Text.Json;
 namespace DrewOrbit;
 
 internal sealed record OrchestrationJournalEntry(
-    long Sequence, string TaskId, long PlanVersion, string ActionId,
-    string IdempotencyKey, string Phase, string EvidenceSha256, long UtcMilliseconds);
+    int SchemaVersion, long Sequence, long IntentSequence, string TaskId, long PlanVersion,
+    string ActionId, string IdempotencyKey, string Phase, string EvidenceSha256,
+    long UtcMilliseconds, string PreviousHash, string RecordHash);
 
 internal sealed record OrchestrationJournalSnapshot(
     int IntentCount, int VerifiedCount, IReadOnlyList<string> NeedsReconciliation);
 
 /// <summary>
-/// Local write-ahead ledger. An intent is flushed before dispatch; an unresolved
-/// intent is never silently retried after restart. Evidence is stored as a digest.
+/// Local write-ahead ledger. Intent is flushed before dispatch. Sequence numbers,
+/// schema validation, checksums and a hash chain detect accidental corruption and
+/// ordinary edits; the unkeyed chain is NOT an authenticated signature.
 /// </summary>
 internal sealed class OrchestrationJournal : IDisposable
 {
+    const int CurrentSchemaVersion = 1;
     const long MaxJournalBytes = 16L * 1024 * 1024;
+    const string ZeroHash = "0000000000000000000000000000000000000000000000000000000000000000";
     readonly object gate = new();
-    readonly FileStream stream;
+    readonly string path;
+    readonly FileStream lease;
+    FileStream? stream;
     readonly Dictionary<string, OrchestrationJournalEntry> latest = new(StringComparer.Ordinal);
     long sequence;
+    string lastHash = ZeroHash;
     bool disposed;
 
     internal OrchestrationJournal(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A local journal path is required.");
-        string full = Path.GetFullPath(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        if (File.Exists(full))
+        this.path = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(this.path)!);
+        // Own the journal for the entire replay/append lifetime. This closes the
+        // replay-then-open race where another writer could append between those phases.
+        lease = new FileStream(this.path + ".lease", FileMode.OpenOrCreate,
+            FileAccess.ReadWrite, FileShare.None, 1, FileOptions.WriteThrough);
+        try
         {
-            if (new FileInfo(full).Length > MaxJournalBytes)
+            foreach (string orphan in Directory.GetFiles(Path.GetDirectoryName(this.path)!,
+                Path.GetFileName(this.path) + ".compact.*.tmp"))
+                try { File.Delete(orphan); } catch (IOException) { }
+            stream = new FileStream(this.path, FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                FileShare.Read | FileShare.Delete, 4096, FileOptions.WriteThrough);
+            if (stream.Length > MaxJournalBytes)
                 throw new InvalidDataException("The orchestration journal exceeds its bounded size; compact or reconcile it before continuing.");
-            foreach (string line in File.ReadLines(full))
+            stream.Position = 0;
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true, 4096, leaveOpen: true))
             {
-                if (string.IsNullOrWhiteSpace(line)) throw new InvalidDataException("The orchestration journal contains an empty record.");
-                OrchestrationJournalEntry entry;
-                try { entry = JsonSerializer.Deserialize<OrchestrationJournalEntry>(line) ?? throw new InvalidDataException("Empty journal record."); }
-                catch (JsonException ex) { throw new InvalidDataException("The orchestration journal is corrupt; reconcile it before continuing.", ex); }
-                Apply(entry);
+                while (reader.ReadLine() is string line)
+                {
+                    if (string.IsNullOrWhiteSpace(line))
+                        throw new InvalidDataException("The orchestration journal contains an empty or partial record.");
+                    OrchestrationJournalEntry entry;
+                    try { entry = JsonSerializer.Deserialize<OrchestrationJournalEntry>(line) ?? throw new InvalidDataException("Empty journal record."); }
+                    catch (JsonException ex) { throw new InvalidDataException("The orchestration journal is corrupt; reconcile it before continuing.", ex); }
+                    Apply(entry);
+                }
             }
+            stream.Position = stream.Length;
         }
-        stream = new FileStream(full, FileMode.Append, FileAccess.Write, FileShare.Read,
-            4096, FileOptions.WriteThrough);
+        catch
+        {
+            stream?.Dispose();
+            lease.Dispose();
+            throw;
+        }
     }
 
     internal bool TryBegin(string taskId, long planVersion, string actionId, string idempotencyKey)
@@ -78,7 +104,7 @@ internal sealed class OrchestrationJournal : IDisposable
                 prior.Phase != "intent" || prior.TaskId != taskId ||
                 prior.ActionId != actionId || prior.PlanVersion != planVersion)
                 throw new InvalidOperationException("A matching write-ahead intent is required before recording verification.");
-            string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(evidence)));
+            string digest = Digest(Encoding.UTF8.GetBytes(evidence));
             Append(taskId, planVersion, actionId, idempotencyKey, "verified", digest);
         }
     }
@@ -93,9 +119,7 @@ internal sealed class OrchestrationJournal : IDisposable
             if (!latest.TryGetValue(idempotencyKey, out var prior) || prior.Phase != "intent" ||
                 prior.TaskId != taskId || prior.ActionId != actionId)
                 return false;
-            string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(independentEvidence)));
-            // Preserve the original intent version: the current plan may have advanced while
-            // the external effect was in flight or while the process was unavailable.
+            string digest = Digest(Encoding.UTF8.GetBytes(independentEvidence));
             Append(taskId, prior.PlanVersion, actionId, idempotencyKey, "verified", digest);
             return true;
         }
@@ -111,7 +135,7 @@ internal sealed class OrchestrationJournal : IDisposable
             if (!latest.TryGetValue(idempotencyKey, out var prior) || prior.Phase != "intent" ||
                 prior.TaskId != taskId || prior.ActionId != actionId)
                 return false;
-            string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(independentEvidence)));
+            string digest = Digest(Encoding.UTF8.GetBytes(independentEvidence));
             Append(taskId, prior.PlanVersion, actionId, idempotencyKey, "not-executed", digest);
             return true;
         }
@@ -142,37 +166,154 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    /// <summary>
+    /// Atomically rewrites the latest state for every idempotency key. An unresolved
+    /// intent is retained; verified and not-executed fences are represented by a
+    /// synthetic intent+terminal pair carrying the original IntentSequence identity.
+    /// The exclusive lease is held across replacement and reopen.
+    /// </summary>
+    internal long Compact()
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return CompactCore();
+        }
+    }
+
+    long CompactCore()
+    {
+        stream!.Flush(true);
+        long before = stream.Length;
+        var compacted = new List<OrchestrationJournalEntry>(latest.Count * 2);
+        long nextSequence = 0;
+        string previousHash = ZeroHash;
+        foreach (var prior in latest.Values.OrderBy(x => x.IntentSequence)
+            .ThenBy(x => x.IdempotencyKey, StringComparer.Ordinal))
+        {
+            var intent = CreateEntry(++nextSequence, prior.IntentSequence, prior.TaskId,
+                prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, "intent", "",
+                prior.UtcMilliseconds, previousHash);
+            compacted.Add(intent);
+            previousHash = intent.RecordHash;
+            if (prior.Phase != "intent")
+            {
+                var terminal = CreateEntry(++nextSequence, prior.IntentSequence, prior.TaskId,
+                    prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, prior.Phase,
+                    prior.EvidenceSha256, prior.UtcMilliseconds, previousHash);
+                compacted.Add(terminal);
+                previousHash = terminal.RecordHash;
+            }
+        }
+
+        byte[] document = Encoding.UTF8.GetBytes(string.Join("\n",
+            compacted.Select(JsonSerializer.Serialize)) + (compacted.Count == 0 ? "" : "\n"));
+        if (document.LongLength > MaxJournalBytes)
+            throw new IOException("The compacted journal would exceed its safety limit.");
+        string temporary = path + ".compact." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, 4096, FileOptions.WriteThrough))
+            {
+                output.Write(document);
+                output.Flush(true);
+            }
+            stream.Dispose();
+            stream = null;
+            try
+            {
+                File.Replace(temporary, path, null);
+            }
+            finally
+            {
+                // Reopen whichever complete journal is at the canonical path. If
+                // replacement failed, the original file remains the source of truth.
+                stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite,
+                    FileShare.Read | FileShare.Delete, 4096, FileOptions.WriteThrough);
+                stream.Position = stream.Length;
+            }
+            latest.Clear();
+            sequence = 0;
+            lastHash = ZeroHash;
+            foreach (var entry in compacted) Apply(entry);
+            return before - stream.Length;
+        }
+        catch
+        {
+            if (stream == null && File.Exists(path))
+            {
+                stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite,
+                    FileShare.Read | FileShare.Delete, 4096, FileOptions.WriteThrough);
+                stream.Position = stream.Length;
+            }
+            throw;
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
     void Append(string taskId, long planVersion, string actionId, string key, string phase, string digest)
     {
-        var entry = new OrchestrationJournalEntry(sequence + 1, taskId, planVersion, actionId,
-            key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        long intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
+        var entry = CreateEntry(sequence + 1, intentSequence, taskId, planVersion,
+            actionId, key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
         try
         {
-            if (stream.Length + bytes.Length > MaxJournalBytes)
-                throw new IOException("The orchestration journal reached its 16 MiB safety limit.");
-            stream.Write(bytes);
+            if (stream!.Length + bytes.Length > MaxJournalBytes)
+            {
+                _ = CompactCore();
+                if (stream!.Length + bytes.Length > MaxJournalBytes)
+                    throw new IOException("The orchestration journal reached its 16 MiB safety limit after compaction.");
+                // Compaction rewrites sequence/hash state; construct the append record again.
+                intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
+                entry = CreateEntry(sequence + 1, intentSequence, taskId, planVersion,
+                    actionId, key, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
+                bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
+            }
+            stream!.Write(bytes);
             stream.Flush(true);
         }
         catch
         {
             disposed = true;
-            stream.Dispose();
+            stream?.Dispose();
+            stream = null;
+            lease.Dispose();
             throw;
         }
         Apply(entry);
     }
 
+    OrchestrationJournalEntry CreateEntry(long recordSequence, long intentSequence,
+        string taskId, long planVersion, string actionId, string key, string phase,
+        string digest, long utcMilliseconds, string previousHash)
+    {
+        var entry = new OrchestrationJournalEntry(CurrentSchemaVersion, recordSequence,
+            intentSequence, taskId, planVersion, actionId, key, phase, digest,
+            utcMilliseconds, previousHash, "");
+        return entry with { RecordHash = HashEntry(entry) };
+    }
+
     void Apply(OrchestrationJournalEntry entry)
     {
-        if (entry.Sequence != sequence + 1 || string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
+        if (entry.SchemaVersion != CurrentSchemaVersion ||
+            entry.Sequence != sequence + 1 || entry.IntentSequence < 1 ||
+            entry.IntentSequence > entry.Sequence || string.IsNullOrWhiteSpace(entry.TaskId) || entry.TaskId.Length > 128 ||
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) || entry.ActionId.Length > 128 ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.IdempotencyKey.Length > 256 || entry.UtcMilliseconds < 1 ||
             entry.Phase is not ("intent" or "verified" or "not-executed") ||
+            entry.PreviousHash != lastHash || !IsDigest(entry.RecordHash) ||
+            !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(entry.RecordHash),
+                Convert.FromHexString(HashEntry(entry))) ||
             (entry.Phase is "verified" or "not-executed") &&
-                (string.IsNullOrEmpty(entry.EvidenceSha256) || entry.EvidenceSha256.Length != 64 ||
-                 !entry.EvidenceSha256.All(Uri.IsHexDigit)))
-            throw new InvalidDataException("The orchestration journal sequence or record is invalid.");
+                !IsDigest(entry.EvidenceSha256) ||
+            entry.Phase == "intent" && entry.EvidenceSha256 != "")
+            throw new InvalidDataException("The orchestration journal schema, sequence, checksum or hash chain is invalid.");
+
         if (entry.Phase == "intent")
         {
             if (latest.TryGetValue(entry.IdempotencyKey, out var prior) &&
@@ -180,13 +321,22 @@ internal sealed class OrchestrationJournal : IDisposable
                  prior.ActionId != entry.ActionId || prior.PlanVersion >= entry.PlanVersion))
                 throw new InvalidDataException("The orchestration journal contains an unreconciled duplicate intent.");
         }
-        else if (!latest.TryGetValue(entry.IdempotencyKey, out var prior) ||
-                 prior.Phase != "intent" || prior.TaskId != entry.TaskId ||
-                 prior.ActionId != entry.ActionId || prior.PlanVersion != entry.PlanVersion)
+        else if (!latest.TryGetValue(entry.IdempotencyKey, out var previous) ||
+                 previous.Phase != "intent" || previous.TaskId != entry.TaskId ||
+                 previous.ActionId != entry.ActionId || previous.PlanVersion != entry.PlanVersion ||
+                 previous.IntentSequence != entry.IntentSequence)
             throw new InvalidDataException("The orchestration journal contains an unmatched verification or reconciliation.");
+
         latest[entry.IdempotencyKey] = entry;
         sequence = entry.Sequence;
+        lastHash = entry.RecordHash;
     }
+
+    static string HashEntry(OrchestrationJournalEntry entry) =>
+        Digest(JsonSerializer.SerializeToUtf8Bytes(entry with { RecordHash = "" }));
+
+    static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    static bool IsDigest(string value) => value != null && value.Length == 64 && value.All(Uri.IsHexDigit);
 
     static void Require(string value, string name, int max)
     {
@@ -205,7 +355,9 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             if (disposed) return;
             disposed = true;
-            stream.Dispose();
+            stream?.Dispose();
+            stream = null;
+            lease.Dispose();
         }
     }
 }
