@@ -29,6 +29,9 @@ internal static class CardDurationEvidence
     internal static int Combine(int previous, int next) =>
         previous == Missing ? next : next == Missing || previous == next ? previous : Conflict;
 
+    internal static bool ReusePrinted(string original, string current) =>
+        !string.IsNullOrEmpty(original) && string.Equals(original, current, StringComparison.Ordinal);
+
     internal static int Select(int[] labels, int[] printed, int requested, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

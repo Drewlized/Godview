@@ -37,3 +37,18 @@ for(int i=0;i<times.Length;i++){
 }
 Array.Sort(times);
 Console.WriteLine($"Synthetic 1k decisions p50/p95/p99 (100ns ticks) {times[499]}/{times[949]}/{times[989]}");
+
+string frame = new string('A', 256*1024);
+string identical = new string(frame.ToCharArray());
+string changed = frame[..^1] + "B";
+Assert(!ReusePrinted("", "") && !ReusePrinted(frame, changed) && ReusePrinted(frame, identical));
+int reads=0;
+for(int i=0;i<times.Length;i++){
+    string next=i%2==0?identical:changed;
+    long start=Stopwatch.GetTimestamp();
+    if(!ReusePrinted(frame,next)) reads++;
+    times[i]=Stopwatch.GetElapsedTime(start).Ticks;
+}
+Assert(reads==500);
+Array.Sort(times);
+Console.WriteLine($"Synthetic 256 KiB frame comparison p50/p95/p99 (100ns ticks) {times[499]}/{times[949]}/{times[989]}, OCR requests 1000 -> {reads}");

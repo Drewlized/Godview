@@ -156,13 +156,18 @@ public static partial class Desktop
         void VerifyVisual(){
             Check();
             var fresh=ObserveCards(h,ct,original.Length);
-            if(fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
+            if(fresh.Frame.Area!=original.Frame.Area || fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
                !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes) ||
-               !fresh.Titles.SequenceEqual(original.Titles) || !fresh.Labels.SequenceEqual(original.Labels) ||
-               !SameCardImage(original,fresh,index))
+               !fresh.Titles.SequenceEqual(original.Titles) || !fresh.Labels.SequenceEqual(original.Labels))
                 throw Error("The video choices changed. I stopped before clicking.");
-            if(original.Length>0 && !PrintedDuration(fresh,ct).GetAwaiter().GetResult().SequenceEqual(printed!))
-                throw Error("The visible durations changed. I stopped.");
+            // Only identical encoded frames at the same origin with identical
+            // crops can reuse pixel evidence. Always recheck live UIA and activity.
+            if(original.Length<=0 || !CardDurationEvidence.ReusePrinted(original.Frame.Image,fresh.Frame.Image)){
+                if(!SameCardImage(original,fresh,index))
+                    throw Error("The video image changed. I stopped.");
+                if(original.Length>0 && !PrintedDuration(fresh,ct).GetAwaiter().GetResult().SequenceEqual(printed!))
+                    throw Error("The visible durations changed. I stopped.");
+            }
             Check();
         }
         VerifyVisual();
@@ -170,10 +175,11 @@ public static partial class Desktop
             Check();
             var doc=WebPage(h);
             var ordered=OrderedLinks(PageCandidates(doc,ct).Where(l=>l.Video));
-            if(!doc.GetRuntimeId().SequenceEqual(original.Document) || CurrentTabKey(h,doc)!=original.Tab ||
+            if(Val(doc)!=original.Url || !doc.GetRuntimeId().SequenceEqual(original.Document) || CurrentTabKey(h,doc)!=original.Tab ||
                !ChoiceKeys(ordered).SequenceEqual(original.Keys) ||
                original.Length>0 && !CardLabels(ordered,ct).SequenceEqual(original.Labels))
                 throw Error("The selected video changed.");
+            Check();
         }
         return UsePage(h,new("open","video","",index+1,false),null,ct,Recheck,()=>{VerifyVisual();Recheck();});
     }
