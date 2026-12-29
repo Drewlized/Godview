@@ -421,7 +421,7 @@ try
     Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
     Call(journal, "TryBegin", "task-a", 1L, "save-b", "save-b-once");
 
-    var journalTask = New("ConversationOrchestrator", "Journal-bound task", 128, journal, "task-a");
+    var journalTask = New("ConversationOrchestrator", "Journal-bound task", 128, journal, "task-bound");
     string journalTaskId = (string)Prop(journalTask, "TaskId")!;
     Call(journalTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once")));
     long journalVersion = (long)Prop(journalTask, "PlanVersion")!;
@@ -550,8 +550,9 @@ try
     Check((bool)Call(cancelledRecovery, "ReconcileNotExecuted", "task-cancelled", "cancelled-write",
         "cancelled-write-key", "independent application inspection confirms no message was sent"),
         "cancelled write requires independent not-executed evidence before recovery");
-    Check((bool)Call(cancelledRecovery, "TryBegin", "task-cancelled", 2L, "cancelled-write", "cancelled-write-key"),
-        "reconciled cancelled write can retry only under a newer plan version");
+    Check(!(bool)Call(cancelledRecovery, "TryBegin", "task-cancelled", 2L, "cancelled-write", "cancelled-write-key") &&
+          !(bool)Call(cancelledRecovery, "TryBegin", "task-cancelled", 2L, "new-action", "new-action-key"),
+        "terminal cancellation remains a task-wide dispatch fence even after not-executed reconciliation");
     Call(cancelledRecovery, "RecordVerified", "task-cancelled", 2L, "cancelled-write",
         "cancelled-write-key", "independent readback confirms the message state");
     Call(cancelledRecovery, "Dispose");
