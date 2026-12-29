@@ -1,8 +1,9 @@
 # P0-18 production-path quality harness
 
-Three evidence tiers are separate: component checks; Windows Release/offline checks; and production-path execution on a dedicated unlocked self-hosted Windows desktop. The latter is gated by the workflow-dispatch input or repository variable GODVIEW_P018_RUN_PRODUCTION=true on a push to the reserved branch. It requires Chrome, no existing Chrome/Godview process, packaged runtime assets, GODVIEW_TEST_MODEL_READY=1 and non-empty GODVIEW_MODEL_ASSET_DIR. The production job is never enabled by default. Preflight fails closed with JSON evidence and records display geometry/system DPI.
+P0-18 separates component tests, executable simulated integration tests, executable production-path definitions, and production-path-verified scenarios. Current coverage: **55 specification-only manifest scenarios**, **37 component self-tests**, **4 simulated multi-app workflows**, and **4 executable production-path definitions**. The four production-path definitions remain **environment blocked / not executed** until the coordinator authorizes a dedicated isolated Windows runner with an unlocked desktop, packaged runtime, and verified model usability. A skipped production job is never a production pass.
 
-Component checks:
+## Component and simulated integration tests
+
 ```powershell
 python -m pip install -r tests/system-quality/p018-production-path/requirements-component.txt
 cd tests/system-quality/p018-production-path
@@ -12,7 +13,10 @@ python -m p018.fixture_smoke
 python -m p018.chromium_smoke
 ```
 
-Production reproduction:
+The 37 deterministic self-tests include 23 verifier adversarial cases, 6 seeded fault-injection cases, 4 synthetic multi-app checkpoint workflows, 1 replay-integrity test, and 3 harness checks. The multi-app workflows use localhost and temporary files only; they do **not** automate real Notepad, Explorer, or a native editor.
+
+## Production reproduction (authorized dedicated disposable VM only)
+
 ```powershell
 dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/p018-program
 $env:GODVIEW_TEST_MODEL_READY='1'
@@ -20,11 +24,19 @@ $env:GODVIEW_MODEL_ASSET_DIR='C:\GodviewTestModels'
 pwsh -NoProfile -File tests/system-quality/p018-production-path/preflight.ps1 -App artifacts/p018-program/DrewOrbit.exe -Output artifacts/p018-evidence/preflight.json
 python -m pip install -r tests/system-quality/p018-production-path/requirements.txt
 python -m p018.runner --app artifacts/p018-program/DrewOrbit.exe --out artifacts/p018-evidence --all
-python -m p018.replay --events artifacts/p018-evidence/smoke-card.events.jsonl --scenario smoke-card --final-url http://127.0.0.1:PORT/result/sailboat
+python -m p018.replay --events artifacts/p018-evidence/smoke-card.events.jsonl --audit artifacts/p018-evidence/smoke-card.audit.json --scenario smoke-card --final-url http://127.0.0.1:PORT/result/sailboat
 ```
 
-The runner uses UIA ValuePattern to set Input and UIA InvokePattern on Talk/Send to call Godview's own TalkClick/Run handler. It verifies the full-view tooltip and fails closed in mini mode. Each run records app-start-to-UI-ready latency, request-to-first-action and request-to-verified-completion; summaries include n, median, p95 and p99. The browser fixture orders first actions by client sequence so out-of-order beacons cannot hide an earlier wrong action.
+The runner uses UIA ValuePattern on Input and InvokePattern on Talk/Send to call Godview's actual TalkClick/Run path. It refuses mini mode and unready controls. Before scenarios, it performs a bounded read-only inference/grounding probe against the synthetic gallery and requires the expected heading, an updated answer, unchanged URL, and zero actions. The readiness environment variable and model directory are operator preflight signals, not proof of inference usability.
 
-Process telemetry records CPU, RSS, Windows working set, handles and threads. If nvidia-smi is present, GPU utilization and VRAM are recorded; otherwise the evidence says GPU telemetry is unavailable. Optional ETW is enabled only by GODVIEW_P018_ETW=1 on the dedicated runner; default WPR GeneralProfile is not GPU/VRAM telemetry.
+Each scenario receives a unique run nonce. The fixture records run/session identity, event IDs, contiguous client sequence, monotonic client timestamps, server receipt time, observer-side event count, initial URL and execution window. A pass requires complete audit evidence, exact same-origin destination, a non-preexisting final state, one intended pointer action and no unauthorized intermediate action. Missing observation is not abstention. Replay requires both the event ledger and its audit JSON.
 
-Run only in a dedicated disposable VM/test account. Runner refuses if Chrome or Godview is already present and cleans up only the PID it launched. Wrong first action remains failed after retries. Ambiguous/missing targets require zero action and unchanged URL. Browser traces are retained on failed synthetic fixture scenarios. Broader scenarios remain prepared-not-executed until adapters exist.
+## Telemetry and isolation
+
+Process telemetry records CPU, RSS, Windows working set, handles and threads. NVIDIA GPU/VRAM is measured only when `nvidia-smi` is present; otherwise the artifact explicitly reports unavailable. Optional WPR uses ETW and is enabled only with `GODVIEW_P018_ETW=1`; GeneralProfile is not equivalent to GPU telemetry. The runner refuses to start if Chrome or Godview is already present and cleans up only the process PID it started. Do not use a user's active desktop, microphone, personal files, accounts, or browser profile.
+
+The production job can run only after an explicit `workflow_dispatch` with the required boolean input enabled. A repository variable on push no longer authorizes desktop execution. Workflow concurrency does not cancel an active interactive run when a newer commit is pushed.
+
+## Evidence limits
+
+The browser observer detects missing/duplicated/reordered beacons represented in its client sequence and server ledger. It cannot prove no action occurred outside the monitored browser, or independently verify native Windows application state. Cancellation after forced runner termination, physical actions outside the fixture, native-control behavior, real multi-app UIA, audio, inference performance and hardware soak remain unmeasured until their isolated adapters are implemented and executed.
