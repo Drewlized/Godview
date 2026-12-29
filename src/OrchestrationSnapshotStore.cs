@@ -29,11 +29,13 @@ internal sealed class OrchestrationSnapshotStore
     const long MaxSnapshotBytes = 1024 * 1024;
     readonly object gate = new();
     readonly string path;
+    readonly Action<string>? faultInjector;
 
-    internal OrchestrationSnapshotStore(string path)
+    internal OrchestrationSnapshotStore(string path, Action<string>? faultInjector = null)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A local snapshot path is required.");
         this.path = Path.GetFullPath(path);
+        this.faultInjector = faultInjector;
         Directory.CreateDirectory(Path.GetDirectoryName(this.path)!);
     }
 
@@ -53,14 +55,35 @@ internal sealed class OrchestrationSnapshotStore
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
+                Fault("before-temp-write");
                 using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write,
                     FileShare.None, 4096, FileOptions.WriteThrough))
                 {
-                    stream.Write(document);
+                    if (faultInjector == null)
+                        stream.Write(document);
+                    else
+                    {
+                        int split = Math.Max(1, document.Length / 2);
+                        stream.Write(document, 0, split);
+                        stream.Flush(true);
+                        Fault("during-temp-write");
+                        stream.Write(document, split, document.Length - split);
+                    }
                     stream.Flush(true);
+                    Fault("after-temp-flush");
                 }
-                if (File.Exists(path)) File.Replace(temporary, path, null);
-                else File.Move(temporary, path);
+                if (File.Exists(path))
+                {
+                    Fault("before-replace");
+                    File.Replace(temporary, path, null);
+                    Fault("after-replace");
+                }
+                else
+                {
+                    Fault("before-first-move");
+                    File.Move(temporary, path);
+                    Fault("after-first-move");
+                }
             }
             finally
             {
@@ -76,6 +99,7 @@ internal sealed class OrchestrationSnapshotStore
             using var lease = new FileStream(path + ".lock", FileMode.OpenOrCreate,
                 FileAccess.ReadWrite, FileShare.None);
             if (!File.Exists(path)) return null;
+            Fault("before-load-read");
             var info = new FileInfo(path);
             if (info.Length < 1 || info.Length > MaxSnapshotBytes)
                 throw new InvalidDataException("The orchestration snapshot size is invalid.");
@@ -89,6 +113,7 @@ internal sealed class OrchestrationSnapshotStore
             {
                 throw new InvalidDataException("The orchestration snapshot is corrupt; reconcile before continuing.", ex);
             }
+            Fault("after-load-read");
             Validate(document.Snapshot);
             if (!IsDigest(document.ChecksumSha256))
                 throw new InvalidDataException("The orchestration snapshot checksum is invalid.");
@@ -128,6 +153,8 @@ internal sealed class OrchestrationSnapshotStore
             if (action.DependsOn.Any(dependency => !ids.Contains(dependency)))
                 throw new InvalidDataException("The orchestration snapshot contains an unknown dependency.");
     }
+
+    void Fault(string boundary) => faultInjector?.Invoke(boundary);
 
     static bool Bounded(string value, int max) =>
         !string.IsNullOrWhiteSpace(value) && value.Length <= max;
