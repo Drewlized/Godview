@@ -82,6 +82,15 @@ try { Call(cyclic, "AddPlan", Plan(Spec("x", "App", ["y"], "x-once"), Spec("y", 
 catch (TargetInvocationException) { cycleRejected = true; }
 Check(cycleRejected && Strings(Call(cyclic, "ReadyActions")).Length == 0, "cyclic plan is rejected without partial mutation");
 
+var boundedPlan = NewTask("Bounded plan");
+object[] oversizedSpecs = Enumerable.Range(0, 513)
+    .Select(i => Spec("limit-" + i, "App", [], "limit-key-" + i)).ToArray();
+bool actionLimitRejected = false;
+try { Call(boundedPlan, "AddPlan", Plan(oversizedSpecs)); }
+catch (TargetInvocationException) { actionLimitRejected = true; }
+Check(actionLimitRejected && Strings(Call(boundedPlan, "ReadyActions")).Length == 0,
+    "action history is bounded and oversized plans are rejected atomically");
+
 var stale = NewTask("Open the first document");
 Call(stale, "AddPlan", Plan(Spec("open", "Explorer", [], "open-once")));
 long staleVersion = (long)Prop(stale, "PlanVersion")!;
