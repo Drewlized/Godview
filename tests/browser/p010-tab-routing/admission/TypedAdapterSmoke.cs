@@ -27,13 +27,21 @@ internal static class TypedAdapterSmoke
         Check(empty.Publish("missing", null!, 1) == null &&
             empty.Record(null!) == null && !empty.Consume(null!, 1) &&
             !empty.Invalidate(), "unconfigured refusal");
-        foreach (string mode in new[] { "positive", "revoked", "expired", "concurrent" })
+        foreach (string mode in new[] { "positive", "revoked", "expired", "concurrent", "blocked-before-append", "blocked-during-append", "blocked-after-durable-flush" })
         {
             string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid()+".jsonl");
             try
             {
                 string attempt;
-                using (var journal = new OrchestrationJournal(path, new RejectEvidence()))
+                using var entered = new ManualResetEventSlim();
+                using var release = new ManualResetEventSlim();
+                bool blocked = mode.StartsWith("blocked-", StringComparison.Ordinal);
+                using (var journal = new OrchestrationJournal(path, new RejectEvidence(), phase => {
+                    if (blocked && phase == mode.Substring(8)+":possible-effect") {
+                        entered.Set();
+                        if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("persistence barrier");
+                    }
+                }))
                 {
                 var verifier = new Verifier();
                 var owner = new ConversationOrchestrator("select fixture tab",128,journal,
@@ -50,7 +58,31 @@ internal static class TypedAdapterSmoke
                 verifier.Current = stamp;
                 var adapter = new P010TypedAdapter(owner);
                 var grant = adapter.Publish("select",stamp,now) ?? throw new Exception("grant refused");
-                var receipt = adapter.Record(grant) ?? throw new Exception("receipt refused");
+                OrchestrationPossibleEffectReceipt receipt;
+                if (blocked)
+                {
+                    var recording = Task.Run(() => adapter.Record(grant));
+                    Task<bool>? revocation = null;
+                    bool independent = false;
+                    try
+                    {
+                        Check(entered.Wait(TimeSpan.FromSeconds(10)),mode+" persistence entered");
+                        using var requested = new ManualResetEventSlim();
+                        revocation = Task.Factory.StartNew(() => {
+                            requested.Set();
+                            return adapter.Invalidate();
+                        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                        Check(requested.Wait(TimeSpan.FromSeconds(5)),mode+" revocation requested");
+                        independent = revocation.Wait(TimeSpan.FromSeconds(1));
+                    }
+                    finally { release.Set(); }
+                    Check(recording.Wait(TimeSpan.FromSeconds(10)),mode+" persistence retired");
+                    Check(revocation != null && revocation.Wait(TimeSpan.FromSeconds(10)),mode+" revocation retired");
+                    receipt = recording.Result ?? throw new Exception("receipt refused");
+                    Check(!adapter.Consume(receipt,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),mode+" revoked receipt refused");
+                    Check(independent,mode+" storage-independent invalidation");
+                }
+                else receipt = adapter.Record(grant) ?? throw new Exception("receipt refused");
                 attempt = grant.Attempt.AttemptId;
                 Check(ReferenceEquals(receipt.Grant,grant),mode+" original grant");
                 Check(adapter.Record(grant)==null,mode+" duplicate receipt refused");
