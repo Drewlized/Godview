@@ -159,6 +159,8 @@ var directive = Static("ConversationDirective", "Parse", "Stop.");
 Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "stop directive is recognized");
 directive = Static("ConversationDirective", "Parse", "Keep going");
 Check(directive.ToString()!.Contains("Resume", StringComparison.Ordinal), "resume directive is recognized");
+directive = Static("ConversationDirective", "Parse", "Go back");
+Check(directive.ToString()!.Contains("GoBack", StringComparison.Ordinal), "go-back directive is recognized without dispatching an undo");
 directive = Static("ConversationDirective", "Parse", "Actually do this instead: summarize the page");
 Check(directive.ToString()!.Contains("ReplaceInstruction", StringComparison.Ordinal), "correction directive is recognized");
 directive = Static("ConversationDirective", "Parse", "detén");
