@@ -138,6 +138,9 @@ jobs:
       - name: Compile W04 visual-targeting acceptance harness without desktop interaction
         shell: pwsh
         run: ./tests/system-quality/p018-production-path/visual_targeting_acceptance.ps1 -CompileOnly -WorkerPath worker01-current
+      - name: Run isolated atomic preferences persistence acceptance
+        shell: pwsh
+        run: ./tests/system-quality/p018-production-path/preferences_persistence_acceptance.ps1
       - name: Publish Windows x64 Release
         id: publish
         shell: pwsh

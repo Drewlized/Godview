@@ -563,6 +563,17 @@ class EvidenceEquivalenceTests(unittest.TestCase):
   self.assertFalse(metadata_reference_is_nonexecution(".github/workflows/a.yml",f"      - 'tests/{manifest}'",manifest))
   self.assertFalse(metadata_reference_is_nonexecution("src/App.cs",f"const string path = \"{manifest}\";",manifest))
 
+class PreferencesPersistenceSourceContractTests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  root=Path(__file__).resolve().parents[4]
+  cls.source=(root/"src/Preferences.cs").read_text(encoding="utf-8")
+ def test_voice_resolution_and_atomic_durable_write_are_explicit(self):
+  self.assertIn("ResolveSavedVoice",self.source)
+  self.assertIn("FileOptions.WriteThrough",self.source)
+  self.assertIn("stream.Flush(true)",self.source)
+  self.assertIn("File.Move(temporary,fullPath,true)",self.source)
+
 class VisualTargetingHarnessSourceContractTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
