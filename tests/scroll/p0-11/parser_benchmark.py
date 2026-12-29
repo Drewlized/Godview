@@ -1,5 +1,6 @@
 """Generate a parser-only comparison from exact reserved/shared repository methods."""
 import pathlib
+import re
 import subprocess
 import tempfile
 
@@ -14,9 +15,20 @@ def between(source, start, end):
         raise RuntimeError(f"Extraction seam changed: {start!r}/{end!r}")
     return source[source.index(start):source.index(end)]
 words=next(line for line in read("src/Desktop.cs").splitlines() if "static string Words(string s)" in line)
-def parser(class_name, source):
+def parser(class_name, source, generated_regex=False):
     part=between(source,"    // Interpret a direction","    // Retain only geometry")
-    return f"internal static class {class_name} {{\n{words}\n{part}\n}}\n"
+    if generated_regex:
+        # Keep the exact pattern expressions and all calling code. Only the
+        # construction mechanism differs; source-generator fallback is allowed.
+        def convert(m):
+            name, pattern = m.groups()
+            return (f"    [GeneratedRegex({pattern})]\n"
+                    f"    private static partial Regex {name}Generated();\n"
+                    f"    static readonly Regex {name}={name}Generated();")
+        part, count = re.subn(r"^    static readonly Regex (Scroll\w+)=new\((.*)\);$",convert,part,flags=re.M)
+        if count != 10:
+            raise RuntimeError(f"Expected 10 immutable scroll grammars, got {count}")
+    return f"internal static partial class {class_name} {{\n{words}\n{part}\n}}\n"
 actions=between(read("src/Actions.cs"),"    internal static string CommandText(string text)","    // Building the plan is side-effect free")
 intent=read("src/Intent.cs")
 sites=between(intent,"    internal static readonly Dictionary<string,string> Sites=","    // The current turn alone must support an audio adjustment.")
@@ -27,6 +39,7 @@ generated = (
     "using System;\nusing System.Collections.Generic;\nusing System.Text.RegularExpressions;\nnamespace DrewOrbit;\n"
     +parser("DesktopReference",read("src/Scroll.cs",REF))
     +parser("DesktopCandidate",read("src/Scroll.cs"))
+    +parser("DesktopGenerated",read("src/Scroll.cs"),generated_regex=True)
     +"internal static class Actions {\n"+actions+"\n}\n"
     +"internal static class Intent {\n"+sites+discussion+"\n}\n"
     +"internal static class AssistantAddress"+address+"\n"
