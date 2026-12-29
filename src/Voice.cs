@@ -230,6 +230,8 @@ public sealed class Voice : IDisposable
             ct.ThrowIfCancellationRequested();
             if (error != null) throw error;
         }
+        // Do not release a transcript if the selected endpoint disappeared or moved during capture.
+        CheckDevice();
         return detector.Finish();
     }
 
