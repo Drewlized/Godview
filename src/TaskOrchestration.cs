@@ -122,6 +122,7 @@ internal sealed class ConversationOrchestrator
     const int MaxActionsPerTask = 512;
     const int MaxDependenciesPerAction = 64;
     const int MaxInstructionLength = 4000;
+    const int MaxDispatchAdmissionAttempts = MaxActionsPerTask * 8;
     readonly object gate = new();
     readonly Dictionary<string, OrchestrationActionSpec> actions = new(StringComparer.Ordinal);
     readonly HashSet<string> currentPlan = new(StringComparer.Ordinal);
@@ -129,9 +130,11 @@ internal sealed class ConversationOrchestrator
     readonly Dictionary<string, CancellationTokenSource> running = new(StringComparer.Ordinal);
     readonly Dictionary<string, OrchestrationReceipt> receipts = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> attemptIds = new(StringComparer.Ordinal);
+    readonly HashSet<string> dispatchAdmissionAttempts = new(StringComparer.Ordinal);
     readonly Dictionary<string, (string Operation, string TargetIdentity, string ParameterSha256, long ContextRevision)> approvalRequirements = new(StringComparer.Ordinal);
     readonly Dictionary<string, OrchestrationApprovalGrant> approvalGrants = new(StringComparer.Ordinal);
     readonly IOrchestrationApprovalVerifier? approvalVerifier;
+    readonly OrchestrationDispatchAdmissionGate? dispatchAdmission;
     readonly Queue<OrchestrationEvent> events = new();
     readonly int eventLimit;
     readonly OrchestrationJournal? journal;
@@ -160,6 +163,11 @@ internal sealed class ConversationOrchestrator
 
     internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal,
         string? taskId, long initialPlanVersion, IOrchestrationApprovalVerifier? approvalVerifier)
+        : this(instruction, eventLimit, journal, taskId, initialPlanVersion, approvalVerifier, null) { }
+
+    internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal,
+        string? taskId, long initialPlanVersion, IOrchestrationApprovalVerifier? approvalVerifier,
+        IOrchestrationAuthorizationVerifier? authorizationVerifier)
     {
         if (string.IsNullOrWhiteSpace(instruction) || instruction.Length > MaxInstructionLength) throw new ArgumentException("An instruction must contain 1–4000 characters.");
         if (initialPlanVersion < 1) throw new ArgumentOutOfRangeException(nameof(initialPlanVersion));
@@ -169,6 +177,7 @@ internal sealed class ConversationOrchestrator
         this.eventLimit = Math.Clamp(eventLimit, 8, 4096);
         this.journal = journal;
         this.approvalVerifier = approvalVerifier;
+        dispatchAdmission = authorizationVerifier == null ? null : new OrchestrationDispatchAdmissionGate(authorizationVerifier);
         AddEvent("created", TaskId);
         if (this.journal != null && this.journal.LatestTaskLifecycleState(TaskId) == null &&
             !this.journal.RecordTaskLifecycle(TaskId, PlanVersion, "Preparing", "task-created"))
@@ -179,6 +188,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             // Plan reconstruction is read-only preparation. Permit rebuilding a
             // candidate plan against a stale snapshot even when the journal has
             // advanced; TryStart remains fenced by HasDurablePlanVersion until
@@ -238,6 +248,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             if (!HasDurablePlanVersion() ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) || running.Count != 0 ||
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
@@ -262,6 +273,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             bool trustedApproval;
             try { trustedApproval = grant != null && approvalVerifier != null && approvalVerifier.Verify(grant); }
             catch { return false; }
@@ -290,6 +302,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             token = new CancellationToken(true);
             string? lifecycle = journal?.LatestTaskLifecycleState(TaskId);
             if (Status != OrchestrationTaskStatus.Active || expectedVersion != PlanVersion ||
@@ -352,6 +365,71 @@ internal sealed class ConversationOrchestrator
     }
 
     /// <summary>
+    /// Publishes a one-use current authorization stamp only for the exact journal
+    /// attempt whose intent and Executing lifecycle have already been durably acknowledged.
+    /// Call before potentially blocking provider reads; the returned attempt and stamp
+    /// must be passed separately to TryConsumeDispatchAdmission at the native-entry boundary.
+    /// </summary>
+    internal OrchestrationAttemptIdentity? PublishDispatchAdmission(string actionId,
+        OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
+    {
+        if (dispatchAdmission == null || stamp == null) return null;
+        lock (gate)
+        {
+            if (journal == null || Status != OrchestrationTaskStatus.Active ||
+                !HasDurablePlanVersion() || !running.ContainsKey(actionId) ||
+                !currentPlan.Contains(actionId) ||
+                !actions.TryGetValue(actionId, out var spec) ||
+                !statuses.TryGetValue(actionId, out var actionState) ||
+                actionState != OrchestrationActionStatus.Running ||
+                !attemptIds.TryGetValue(actionId, out var attemptId) ||
+                string.IsNullOrWhiteSpace(attemptId) ||
+                dispatchAdmissionAttempts.Contains(attemptId) ||
+                dispatchAdmissionAttempts.Count >= MaxDispatchAdmissionAttempts)
+                return null;
+
+            string specDigest = SpecDigest(spec);
+            if (journal.LatestTaskLifecycleState(TaskId) != "Executing" ||
+                journal.LatestTaskLifecyclePlanVersion(TaskId) != PlanVersion ||
+                journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey) != attemptId ||
+                journal.CurrentIntentPlanVersion(TaskId, actionId, spec.IdempotencyKey) != PlanVersion ||
+                journal.CurrentIntentSpecSha256(TaskId, actionId, spec.IdempotencyKey) != specDigest)
+                return null;
+
+            var attempt = new OrchestrationAttemptIdentity(TaskId, actionId,
+                spec.IdempotencyKey, PlanVersion, attemptId, specDigest);
+            if (!attempt.IsValid) return null;
+            dispatchAdmissionAttempts.Add(attemptId);
+            if (!dispatchAdmission.PublishCurrent(attempt, stamp, nowUtcMilliseconds))
+            {
+                dispatchAdmissionAttempts.Remove(attemptId);
+                return null;
+            }
+            return attempt;
+        }
+    }
+
+    /// <summary>
+    /// Lock-free final managed admission. W05 must call this after its last
+    /// provider/target read and immediately before native entry; no callback,
+    /// provider read, lock or fallback may intervene. This does not make the
+    /// following operating-system call atomic with revocation or cancellation.
+    /// </summary>
+    internal bool TryConsumeDispatchAdmission(OrchestrationAttemptIdentity attempt,
+        OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds) =>
+        dispatchAdmission?.TryConsume(attempt, stamp, nowUtcMilliseconds) ?? false;
+
+    /// <summary>
+    /// Authority owners call this on speech correction/discontinuity, observation
+    /// replacement/staleness, monitor revocation, cancellation or target/process
+    /// lifetime change. A published attempt is retired and cannot be republished.
+    /// </summary>
+    internal bool InvalidateDispatchAdmission()
+    {
+        lock (gate) return dispatchAdmission?.Invalidate() ?? false;
+    }
+
+    /// <summary>
     /// Records a refusal only when the adapter proves its native call was never entered.
     /// A guard exception or unknown dispatch phase must remain uncertain instead.
     /// </summary>
@@ -362,6 +440,7 @@ internal sealed class ConversationOrchestrator
             return false;
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             if (journal == null || PlanVersion == long.MaxValue || expectedVersion != PlanVersion ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
@@ -406,6 +485,7 @@ internal sealed class ConversationOrchestrator
             return false;
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             if (!HasDurablePlanVersion() || result.PlanVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(result.ActionId) || !actions.TryGetValue(result.ActionId, out var spec) ||
                 !running.TryGetValue(result.ActionId, out var cts) || cts.IsCancellationRequested ||
@@ -499,6 +579,7 @@ internal sealed class ConversationOrchestrator
         if (string.IsNullOrWhiteSpace(instruction) || instruction.Length > MaxInstructionLength) return false;
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             if (!HasDurablePlanVersion() ||
                 Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed ||
                 journal?.TaskTerminalCheckpoint(TaskId) != null)
@@ -532,6 +613,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             if (!HasDurablePlanVersion() || expectedVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !currentPlan.Contains(actionId) || !running.TryGetValue(actionId, out var cts) ||
                 !attemptIds.TryGetValue(actionId, out string? currentAttempt) ||
@@ -554,6 +636,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             if (Status != OrchestrationTaskStatus.Active || !HasDurablePlanVersion() ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Paused", "user-paused"))
                 return false;
@@ -593,6 +676,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
                 !HasDurablePlanVersion() ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Interrupted", "user-takeover:" + reason))
@@ -614,6 +698,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed ||
                 journal?.TaskTerminalCheckpoint(TaskId) != null)
                 return false;
@@ -639,6 +724,7 @@ internal sealed class ConversationOrchestrator
         if (freshClaim == null || string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             var durableTerminal = journal?.TaskTerminalCheckpoint(TaskId);
             if (journal == null || !HasDurablePlanVersion() ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
@@ -713,6 +799,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             if (snapshot == null || freshEvidence == null || Status != OrchestrationTaskStatus.Active ||
                 running.Count != 0 || receipts.Count != 0 || snapshot.SchemaVersion != 1 || snapshot.TaskId != TaskId ||
                 snapshot.PlanVersion != PlanVersion || snapshot.InstructionSha256 != Digest(Instruction) ||
@@ -937,6 +1024,7 @@ internal sealed class ConversationOrchestrator
         if (evidenceClaim == null) return false;
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             bool isCurrent = currentPlan.Contains(actionId);
             if (journal == null || !HasDurablePlanVersion() || journal.TaskTerminalCheckpoint(TaskId) != null ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
@@ -979,6 +1067,7 @@ internal sealed class ConversationOrchestrator
         if (evidenceClaim == null || string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
+            dispatchAdmission?.Invalidate();
             bool isCurrent = currentPlan.Contains(actionId);
             if (journal == null || !HasDurablePlanVersion() || journal.TaskTerminalCheckpoint(TaskId) != null ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
