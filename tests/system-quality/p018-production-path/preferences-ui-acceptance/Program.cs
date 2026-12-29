@@ -65,6 +65,15 @@ internal static class Program
         return 0;
     }
 
+    static void InstallVoiceFixture(string local)
+    {
+        string root=Path.Combine(local,"Drew Orbit","Models","voice","kokoro-multi-lang-v1_0");
+        Directory.CreateDirectory(Path.Combine(root,"espeak-ng-data"));
+        foreach(string name in new[]{"model.onnx","voices.bin","tokens.txt"})
+            File.WriteAllText(Path.Combine(root,name),"UI acceptance fixture");
+        File.WriteAllText(Path.Combine(root,"espeak-ng-data","en_dict"),"UI acceptance fixture");
+    }
+
     static Window OpenAudioForAcceptance(Window popup)
     {
         var voiceField=popupType.GetField("voice",BindingFlags.Instance|BindingFlags.NonPublic)
@@ -117,12 +126,16 @@ internal static class Program
         Invoke(Root(first), "Voices");
         var search = Find(Root(first), "Filter available voices", ControlType.Edit);
         var picker = Find(Root(first), "Available voices", ControlType.List);
+        var initiallyAvailable=ListItems(picker);
+        if(initiallyAvailable.Length!=1 || !initiallyAvailable[0].Current.Name.Contains("Windows",StringComparison.Ordinal))
+            throw new InvalidOperationException("Uninstalled model-backed voices were exposed before Kokoro setup.");
         string original = SelectedVoice(first);
         string prefFile = PreferenceFile();
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("p018-no-match");
         DrainUiDispatcher();
         Wait(() => ListItems(picker).Length == 0);
         if (SelectedVoice(first) != original) throw new InvalidOperationException("Voice filter changed the selected voice.");
+        InstallVoiceFixture(local);
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("");
         DrainUiDispatcher();
         Wait(() => ListItems(picker).Length > 1);

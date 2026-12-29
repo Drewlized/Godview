@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -36,57 +37,66 @@ public static partial class Desktop
         int seconds=ClipLength(speech);
         if(seconds<=0)return -1;
         var phrase=Words(Actions.CommandText(clipTime.Replace(speech," length ")));
-        return Regex.IsMatch(phrase,@"^(?:(?:just|please|can we|i d like to|i want to|let s) )*(?:show me|play|watch|choose|open|put on|click(?: on)?|i d like|i want) (?:the )?(?:length (?:long )?(?:video|one|clip|preview)|(?:video|one|clip|preview) (?:that s |with |lasting )?length)(?: please| for me)?$")?seconds:-1;
+        return Regex.IsMatch(phrase,@"^(?:(?:just|please|can we|i d like to|i want to|let s) )*(?:show me|play|watch|choose|pick|open|put on|click(?: on)?|i d like|i want) (?:the )?(?:length (?:long )?(?:video|one|clip|preview)|(?:video|one|clip|preview) (?:that s |with |lasting )?length)(?: please| for me)?$")?seconds:-1;
     }
-    static int DurationIndex(WebLink[] cards,int seconds,CancellationToken ct){
-        int found=-1;
+    static int[] CardLabels(WebLink[] cards,IEnumerable<WebLink> links,CancellationToken ct){
+        var labels=new int[cards.Length];
         for(int i=0;i<cards.Length;i++){
             ct.ThrowIfCancellationRequested();
-            var c=cards[i];
-            var times=Controls(c.Node,ControlType.Text)
-                .Where(t=>!t.Current.IsOffscreen && !t.Current.BoundingRectangle.IsEmpty && c.Box.Contains(t.Current.BoundingRectangle))
-                .Select(t=>ClipLength(t.Current.Name??"")).Append(ClipLength(c.Title))
-                .Where(n=>n>=0).Distinct().ToArray();
-            if(!times.Contains(seconds))continue;
-            if(found>=0 || times.Length!=1)return -2;
-            found=i;
+            // OrderedLinks chooses one representative for the click. A separate
+            // thumbnail or caption anchor can still contradict its duration.
+            int value=CardDurationEvidence.Missing;
+            foreach(var c in links.Where(l=>SameVideo(cards[i].Url,l.Url))){
+                ct.ThrowIfCancellationRequested();
+                value=CardDurationEvidence.Combine(value,CardDurationEvidence.Read(c.Title));
+                foreach(var t in Controls(c.Node,ControlType.Text)){
+                    ct.ThrowIfCancellationRequested();
+                    var info=t.Current;
+                    if(info.IsOffscreen || info.BoundingRectangle.IsEmpty || !c.Box.Contains(info.BoundingRectangle))continue;
+                    value=CardDurationEvidence.Combine(value,CardDurationEvidence.Read(info.Name??""));
+                }
+            }
+            labels[i]=value;
         }
-        return found;
+        return labels;
     }
     internal sealed record CardView(nint Window,string Tab,string Url,int[] Document,Snapshot Frame,
-        string[] Keys,string[] Titles,System.Windows.Rect[] Boxes,Activity Idle,int Length,int DurationMatch);
+        string[] Keys,string[] Titles,System.Windows.Rect[] Boxes,Activity Idle,int Length,int[] Labels);
     internal static CardView ObserveCards(nint h,CancellationToken ct,int length=-1){
         BrowserFocus(h,ct);
         var idle=Measure();
         var page=WebPage(h);
         string url=Val(page),tab=CurrentTabKey(h,page);
         if(tab=="")throw Error("I couldn't verify the current tab.");
-        var links=PageCandidates(page,ct).Where(x=>x.Video).ToArray();
+        var pageLinks=PageCandidates(page,ct);
+        var links=pageLinks.Where(x=>x.Video).ToArray();
         var cards=OrderedLinks(links);
-        if(cards.Length is 0 or >36)throw Error("I need a clearer view of the video links. Try scrolling to the row you mean.");
-        int match=length>0?DurationIndex(cards,length,ct):-1;
+        if(cards.Length==0 || cards.Length>(length>0?12:36))throw Error("I need a clearer view of the video links. Try scrolling to the row you mean.");
+        int[] labels=length>0?CardLabels(cards,pageLinks,ct):[];
         var frame=CaptureMoment(h,length>0);
         var boxes=cards.Select(c=>links.Where(l=>SameVideo(c.Url,l.Url) && l.Thumbnail)
             .OrderByDescending(l=>l.Box.Width*l.Box.Height).FirstOrDefault()?.Box??c.Box).ToArray();
         idle.RequireUnchanged();ct.ThrowIfCancellationRequested();
         if(!Current(frame) || CurrentTabKey(h,page)!=tab || Val(page)!=url)throw Error("The page changed while I was looking.");
-        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>Words(c.Title)).ToArray(),boxes,idle,length,match);
+        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>Words(c.Title)).ToArray(),boxes,idle,length,labels);
     }
     // Chrome can expose only the link's aria-label and omit the visible caption.
     // Read each bounded card at native resolution, never treating OCR as a click location.
-    internal static async Task<int> PrintedDuration(CardView view,CancellationToken ct){
-        if(view.Length<=0 || view.Boxes.Length>12)return -1;
-        using var data=new MemoryStream(Convert.FromBase64String(view.Frame.Image));
+    internal static Task<int[]> PrintedDuration(CardView view,CancellationToken ct) =>
+        PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Labels,view.Length,ct);
+    internal static async Task<int[]> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct){
+        ct.ThrowIfCancellationRequested();
+        if(length<=0 || boxes.Length is 0 or >12 || labels.Length!=boxes.Length)return [];
+        using var data=new MemoryStream(Convert.FromBase64String(encoded));
         using var image=new Bitmap(data);
-        var area=view.Frame.Area;
-        if(image.Size!=area.Size)return -1;
-        int found=-1;
-        for(int i=0;i<view.Boxes.Length;i++){
+        if(image.Size!=area.Size)return [];
+        var printed=new int[boxes.Length];
+        for(int i=0;i<boxes.Length;i++){
             ct.ThrowIfCancellationRequested();
-            var b=view.Boxes[i];
-            if(b.Width<50 || b.Height<28 || b.Width>1600 || b.Height>900 ||
-                b.Left<area.Left || b.Top<area.Top || b.Right>area.Right || b.Bottom>area.Bottom)return -1;
-            var rect=Rectangle.FromLTRB((int)b.Left-area.Left,(int)b.Top-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
+            var b=boxes[i];
+            if(!double.IsFinite(b.Left+b.Top+b.Right+b.Bottom) || b.Width<50 || b.Height<28 || b.Width>1600 || b.Height>900 ||
+                b.Left<area.Left || b.Top<area.Top || b.Right>area.Right || b.Bottom>area.Bottom)return [];
+            var rect=Rectangle.FromLTRB((int)Math.Floor(b.Left)-area.Left,(int)Math.Floor(b.Top)-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
             int zoom=Math.Max(rect.Width,rect.Height)<=700?3:2;
             using var enlarged=new Bitmap(rect.Width*zoom,rect.Height*zoom);
             using(var g=Graphics.FromImage(enlarged)){
@@ -96,16 +106,15 @@ public static partial class Desktop
             }
             string caption;
             try{caption=await PanelReader.Read(enlarged,ct).ConfigureAwait(false);}
-            catch(InvalidOperationException){return -1;}
-            caption=Regex.Replace(caption,@"(?<=\d)\s*:\s*(?=\d)",":");
-            if(ClipLength(caption)!=view.Length)continue;
-            if(found>=0)return -2;
-            found=i;
+            catch(InvalidOperationException){return [];}
+            ct.ThrowIfCancellationRequested();
+            printed[i]=CardDurationEvidence.Read(caption);
+            if(printed[i]<=0 || (labels[i]!=-1 && labels[i]!=printed[i]))return [];
         }
-        return found;
+        return printed;
     }
     internal static int ResolveCard(CardView view,string json){
-        if(json.Length>800)return -1;
+        if(view.Length>0 || json.Length>800)return -1;
         try{
             using var result=JsonDocument.Parse(json);
             var root=result.RootElement;
@@ -143,32 +152,46 @@ public static partial class Desktop
         }
         return changed<12;
     }
-    internal static LinkOutcome ActivateCard(CardView original,int index,CancellationToken ct,Action guard,int printed=-1,bool slowModel=false){
+    internal static LinkOutcome ActivateCard(CardView original,int index,CancellationToken ct,Action guard,int[]? printed=null,bool slowModel=false){
         var h=original.Window;
         void Check(){
             ct.ThrowIfCancellationRequested();guard();original.Idle.RequireUnchanged();
             if(!Current(original.Frame) || Environment.TickCount64-original.Frame.At>(slowModel?40000:18000))
                 throw Error("The view changed before I could act.");
         }
-        Check();
-        var fresh=ObserveCards(h,ct,original.Length);
-        if(printed>=0 && PrintedDuration(fresh,ct).GetAwaiter().GetResult()!=printed)
-            throw Error("The visible duration changed. I stopped.");
-        if(fresh.DurationMatch!=original.DurationMatch || fresh.DurationMatch==-2 ||
-            fresh.DurationMatch>=0 && fresh.DurationMatch!=index)throw Error("The visible lengths changed. I stopped.");
-        if(fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
-           !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes) ||
-           !SameCardImage(original,fresh,index))throw Error("The video choices changed. I stopped before clicking.");
+        if(original.Length>0 && (printed==null || index<0 ||
+            CardDurationEvidence.Select(original.Labels,printed,original.Length,ct)!=index))
+            throw Error("I couldn't verify every video length.");
+        void VerifyVisual(){
+            Check();
+            var fresh=ObserveCards(h,ct,original.Length);
+            if(fresh.Frame.Area!=original.Frame.Area || fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
+               !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes) ||
+               !fresh.Titles.SequenceEqual(original.Titles) || !fresh.Labels.SequenceEqual(original.Labels))
+                throw Error("The video choices changed. I stopped before clicking.");
+            // Only identical encoded frames at the same origin with identical
+            // crops can reuse pixel evidence. Always recheck live UIA and activity.
+            if(original.Length<=0 || !CardDurationEvidence.ReusePrinted(original.Frame.Image,fresh.Frame.Image)){
+                if(!SameCardImage(original,fresh,index))
+                    throw Error("The video image changed. I stopped.");
+                if(original.Length>0 && !PrintedDuration(fresh,ct).GetAwaiter().GetResult().SequenceEqual(printed!))
+                    throw Error("The visible durations changed. I stopped.");
+            }
+            Check();
+        }
+        VerifyVisual();
         void Recheck(){
             Check();
             var doc=WebPage(h);
-            var ordered=OrderedLinks(PageCandidates(doc,ct).Where(l=>l.Video));
-            if(!doc.GetRuntimeId().SequenceEqual(original.Document) || CurrentTabKey(h,doc)!=original.Tab ||
+            var links=PageCandidates(doc,ct);
+            var ordered=OrderedLinks(links.Where(l=>l.Video));
+            if(Val(doc)!=original.Url || !doc.GetRuntimeId().SequenceEqual(original.Document) || CurrentTabKey(h,doc)!=original.Tab ||
                !ChoiceKeys(ordered).SequenceEqual(original.Keys) ||
-               original.Length>0 && DurationIndex(ordered,original.Length,ct)!=original.DurationMatch)
+               original.Length>0 && !CardLabels(ordered,links,ct).SequenceEqual(original.Labels))
                 throw Error("The selected video changed.");
+            Check();
         }
-        return UsePage(h,new("open","video","",index+1,false),null,ct,Recheck,Recheck);
+        return UsePage(h,new("open","video","",index+1,false),null,ct,Recheck,()=>{VerifyVisual();Recheck();});
     }
 }
 
@@ -180,6 +203,7 @@ public partial class Popup
     async Task<string> PickVisualCard(string goal,nint h,CancellationToken token,int trace){
         predictions.Reset();
         int length=Desktop.RequestedLength(goal);
+        if(CardDurationEvidence.NeedsClarification(goal,length))return "I couldn't verify a single video length. Which title do you mean?";
         if(brain.Online!=null || (brain.Model=="2B" && length<=0))return "Please give me the title or position. This model isn't reliable enough for thumbnail selection.";
         var owner=session;
         State(2,"Checking video thumbnails locally");
@@ -193,18 +217,15 @@ public partial class Popup
         if(brain.Online!=null || owner!=session)throw new OperationCanceledException(ct);
         var view=await Uncovered(h,ct,()=>Desktop.ObserveCards(h,ct,length));
         Flow(trace,"thumbnail observation");
-        int index=view.DurationMatch;
-        if(index==-2)return "Several lengths match. Which title do you mean?";
-        int printed=-1;
-        if(index>=0)Flow(trace,"matched visible duration");
-        else if(length>0){
+        int index=-1;
+        int[]? printed=null;
+        if(length>0){
             printed=await Task.Run(()=>Desktop.PrintedDuration(view,ct),ct);
-            if(printed==-2)return "Several videos have that length. Which title do you mean?";
-            if(printed>=0){index=printed;Flow(trace,"matched printed duration");}
-        }
-        if(index<0){
+            index=CardDurationEvidence.Select(view.Labels,printed,length,ct);
+            if(index<0)return "I couldn't verify a unique video length. Which title do you mean?";
+            Flow(trace,"matched printed duration");
+        }else{
             if(brain.Model=="2B")return "I couldn't verify the video length. Which title do you mean?";
-            if(length>0)await brain.Prepare().WaitAsync(ct);
             if(brain.Online!=null || owner!=session)throw new OperationCanceledException(ct);
             string json=await brain.LocalCards(CardPrompt,goal,view.Frame.Image,ct);
             ct.ThrowIfCancellationRequested();
@@ -215,7 +236,7 @@ public partial class Popup
         if(brain.Online!=null || session!=owner)throw new OperationCanceledException(ct);
         // Large local models can take longer than the normal observation
         // budget. Always capture again and revalidate the full card set.
-        var result=await Uncovered(h,ct,()=>Desktop.ActivateCard(view,index,ct,RequireReadyToDispatch,slowModel:slow));
+        var result=await Uncovered(h,ct,()=>Desktop.ActivateCard(view,index,ct,RequireReadyToDispatch,printed:printed,slowModel:slow));
         ct.ThrowIfCancellationRequested();
         if(session!=owner)throw new OperationCanceledException(ct);
         recentPage=result.Step;

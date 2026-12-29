@@ -22,11 +22,16 @@ internal sealed class Streaming : IDisposable
     public Streaming()
     {
         var cfg=new OnlineRecognizerConfig();
-        string FileAt(string n)=>Path.Combine(AppContext.BaseDirectory,"voice","stream",n);
+        string FileAt(string n)=>ModelStore.VoiceAsset(Path.Combine("stream",n));
         cfg.ModelConfig.Transducer.Encoder=FileAt("encoder.int8.onnx");
         cfg.ModelConfig.Transducer.Decoder=FileAt("decoder.int8.onnx");
-        cfg.ModelConfig.Transducer.Joiner=FileAt("joiner.int8.onnx");
+        string joiner=FileAt("joiner.int8.onnx");
+        if(!File.Exists(joiner))joiner=FileAt("joiner.onnx");
+        cfg.ModelConfig.Transducer.Joiner=joiner;
         cfg.ModelConfig.Tokens=FileAt("tokens.txt");
+        foreach(string path in new[]{cfg.ModelConfig.Transducer.Encoder,cfg.ModelConfig.Transducer.Decoder,
+            cfg.ModelConfig.Transducer.Joiner,cfg.ModelConfig.Tokens})
+            if(!File.Exists(path))throw new FileNotFoundException("Live speech models are not installed. Open Audio settings and install speech models.",path);
         cfg.ModelConfig.NumThreads=3;
         cfg.EnableEndpoint=1;
         cfg.Rule1MinTrailingSilence=2.2f;

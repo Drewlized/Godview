@@ -18,6 +18,7 @@ public partial class Popup
     int voicePickerUpdateVersion;
     bool savedVoiceUnavailable;
     string savedVoiceIdentity="";
+    CancellationTokenSource? aiModelInstall;
     bool persistenceCloseGuardAttached;
     bool preferencesLoadFailed;
     bool preferencesRecoveryAuthorized;
@@ -53,10 +54,11 @@ public partial class Popup
         PointerChanged(this,new());ReplyStyle.Text=p.Reply??"";
         brain.Use(null);
         ModelInfo();
-        VoiceHint.Text=$"Search {Voice.Voices.Length} voices by name, region or gender";
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
         var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
+        if(!Voice.IsVoiceAvailable(voiceResolution.Selected))
+            voiceResolution=(Voice.Voices[^1],voiceResolution.SavedIdentity,true);
         savedVoiceIdentity=voiceResolution.SavedIdentity;
         savedVoiceUnavailable=voiceResolution.Unavailable;
         voice.Selected=voiceResolution.Selected;
@@ -104,6 +106,7 @@ public partial class Popup
         ArgumentNullException.ThrowIfNull(catalog);
         if(string.IsNullOrWhiteSpace(fallback))throw new ArgumentException("A visible fallback voice is required.",nameof(fallback));
         string identity=savedIdentity??"";
+        if(string.IsNullOrWhiteSpace(identity))return (fallback,"",false);
         bool exists=catalog.Contains(identity,StringComparer.Ordinal);
         bool unavailable=!string.IsNullOrWhiteSpace(identity)&&!exists;
         string selected=unavailable?fallback:exists?identity:catalog.FirstOrDefault()??fallback;
@@ -235,10 +238,10 @@ public partial class Popup
         ModelsPane.Visibility=VisibleIf(page==3);Mark(ModelTab,page>=3);
         if(page==1)Picker.ScrollIntoView(voice.Selected);
         if(page==3){
-            var dir=Path.Combine(AppContext.BaseDirectory,"engine");
-            M4Q.IsEnabled=ModelSafety.Required(ModelSafety.Q4Suffix).All(f=>ModelSafety.Present(dir,f));
-            QwenBadge.Text=M4Q.IsEnabled?"3B active":"Missing files";
-            M4Cpu.IsEnabled=M4Q.IsEnabled;
+            bool q4=ModelSafety.Required(ModelSafety.Q4Suffix).All(ModelSafety.Present);
+            M4Q.IsEnabled=true;
+            QwenBadge.Text=q4?"Installed":"Download";
+            M4Cpu.IsEnabled=true;
             ModelInfo();
         }
     }
@@ -264,6 +267,82 @@ public partial class Popup
         ArtModel.Text=DrewOrbit.Art.Available?"Images    ·    Z-Image-Turbo    ·    Local":"Image model unavailable";
         ModelHint.Text=brain.Online!=null?"Chat • "+brain.Online:brain.Failed?brain.StartupIssue:
             (brain.Ready?"Ready":brain.LoadingStage)+"  ·  "+(brain.ActiveModel==""?brain.Model:brain.ActiveModel)+" · "+brain.Backend+" · Local";
+        string suffix=brain.Model switch{"2B"=>"-2B","4B"=>"-4B","8B"=>"","27B"=>"-27B",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>ModelSafety.Q4Suffix,_=>""};
+        string[] required=ModelSafety.Required(suffix);
+        bool installed=required.Length>0&&required.All(ModelSafety.Present);
+        string size=brain.Model switch{"2B"=>"about 1.55 GB","4B"=>"about 2.95 GB","8B"=>"about 5.78 GB","27B"=>"about 14.07 GB",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>"about 36.1 GB",_=>"the selected size"};
+        EngineRuntimeStatus.Text=ModelInstaller.ManagedRuntimePresent()
+            ?"Pinned Windows runtime is installed and verified."
+            :ModelStore.LegacyRuntimePresent
+                ?"Existing llama.cpp files were found beside the app. Install the pinned runtime for managed local setup."
+                :"Install the pinned llama.cpp Windows Vulkan runtime (about 30 MiB) before starting local AI.";
+        ModelInstallStatus.Text=installed
+            ?"Model files are present. GODVIEW checks their pinned SHA-256 and GGUF headers before starting local inference."
+            :$"Model files are missing. The verified download is {size} and will be stored in your local GODVIEW model folder.";
+    }
+
+    async void InstallEngineRuntimeClick(object? sender,RoutedEventArgs e)
+    {
+        if(aiModelInstall!=null){aiModelInstall.Cancel();return;}
+        var cancellation=aiModelInstall=new CancellationTokenSource();
+        InstallEngineRuntime.Content="Cancel runtime download";
+        InstallLocalModel.IsEnabled=false;
+        EngineRuntimeStatus.Text="Downloading the pinned llama.cpp Windows runtime. SHA-256 is checked before installation.";
+        try
+        {
+            await ModelInstaller.InstallEngineRuntimeAsync(progress=>Dispatcher.BeginInvoke(()=>
+                EngineRuntimeStatus.Text=$"Downloading {progress.Item} · {progress.Completed/1048576d:F1} / {Math.Max(progress.Total,1)/1048576d:F1} MiB"),cancellation.Token);
+            EngineRuntimeStatus.Text="Windows AI runtime installed and verified. Choose the selected model again to start local inference.";
+        }
+        catch(OperationCanceledException){EngineRuntimeStatus.Text="Runtime download cancelled. Partial data can resume on retry.";}
+        catch(Exception error){EngineRuntimeStatus.Text="Runtime setup failed. Retry after checking the connection or available disk space.";EngineRuntimeStatus.ToolTip=error.Message;}
+        finally
+        {
+            aiModelInstall=null;cancellation.Dispose();
+            InstallEngineRuntime.Content="Install Windows AI runtime";
+            InstallLocalModel.IsEnabled=true;
+            ModelInfo();
+        }
+    }
+
+    async void InstallLocalModelClick(object? sender,RoutedEventArgs e)
+    {
+        if(aiModelInstall!=null){aiModelInstall.Cancel();return;}
+        string model=brain.Model;
+        string suffix=model switch{"2B"=>"-2B","4B"=>"-4B","8B"=>"","27B"=>"-27B",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>ModelSafety.Q4Suffix,_=>""};
+        if(ModelSafety.Required(suffix).Length==0){ModelInstallStatus.Text="Choose a supported local model first.";return;}
+        var cancellation=aiModelInstall=new CancellationTokenSource();
+        InstallLocalModel.Content="Cancel model download";
+        InstallLocalModel.IsEnabled=true;
+        InstallEngineRuntime.IsEnabled=false;
+        OpenModelsFolder.IsEnabled=false;
+        ModelInstallStatus.Text="Downloading pinned model files. Each file is SHA-256 checked before activation.";
+        try
+        {
+            await ModelSafety.Install(suffix,cancellation.Token,progress=>{
+                string detail=progress.Total>0
+                    ?$"{progress.Completed/1073741824d:F2} / {progress.Total/1073741824d:F2} GiB"
+                    :$"{progress.Completed/1073741824d:F2} GiB";
+                Dispatcher.BeginInvoke(()=>ModelInstallStatus.Text=$"Downloading {progress.Item} · {detail}");
+            });
+            ModelInstallStatus.Text="Model installed and passed SHA-256 and GGUF checks. Choose it again to start local inference.";
+        }
+        catch(OperationCanceledException){ModelInstallStatus.Text="Model download cancelled. Verified files remain installed; partial files can resume on retry.";}
+        catch(Exception error){ModelInstallStatus.Text="Model setup failed. Retry after checking the connection or available disk space.";ModelInstallStatus.ToolTip=error.Message;}
+        finally
+        {
+            aiModelInstall=null;cancellation.Dispose();
+            InstallLocalModel.Content="Install or verify selected model";
+            InstallEngineRuntime.IsEnabled=true;
+            OpenModelsFolder.IsEnabled=true;
+            ModelInfo();
+        }
+    }
+
+    void OpenModelsFolderClick(object? sender,RoutedEventArgs e)
+    {
+        try{Directory.CreateDirectory(ModelStore.Root);System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe",ModelStore.Root){UseShellExecute=true});}
+        catch(Exception error){ModelInstallStatus.Text="Could not open the local model folder.";ModelInstallStatus.ToolTip=error.Message;}
     }
     void ApplyProfile(string name,string manual){
         brain.SetProfile(name,manual);
@@ -315,7 +394,9 @@ public partial class Popup
         if(Picker==null || Search==null)return;
         string selected=voice.Selected;
         var q=Search.Text.Trim();
-        var matches=Voice.Voices.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
+        int availableVoices=Voice.Voices.Count(Voice.IsVoiceAvailable);
+        VoiceHint.Text=$"Search {availableVoices} installed voice{(availableVoices==1?"":"s")} by name, region or gender. Install Kokoro in Audio settings for more.";
+        var matches=Voice.Voices.Where(Voice.IsVoiceAvailable).Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
            term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male",StringComparison.OrdinalIgnoreCase):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
         VoiceHint.Visibility=VisibleIf(q=="");
         // ItemsSource replacement can deliver SelectionChanged after this method returns.
@@ -329,16 +410,16 @@ public partial class Popup
         {
             if(updateVersion==voicePickerUpdateVersion)updatingVoicePicker=false;
         }));
-        Sample.Content=Voice.Voices.Contains(selected,StringComparer.Ordinal)
+        Sample.Content=Voice.IsVoiceAvailable(selected)
             ?"Preview "+selected.Split(" · ")[0]:"Voice unavailable";
-        Sample.IsEnabled=Voice.Voices.Contains(selected,StringComparer.Ordinal);
+        Sample.IsEnabled=Voice.IsVoiceAvailable(selected);
         if(VoiceStatus!=null && !savedVoiceUnavailable && VoiceStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))
             VoiceStatus.Text="";
     }
     void Pick(object s,RoutedEventArgs e)
     {
         if(updatingVoicePicker || Picker.SelectedItem is not string name ||
-           !Voice.Voices.Contains(name,StringComparer.Ordinal))return;
+           !Voice.IsVoiceAvailable(name))return;
         StopSample();
         string previous=voice.Selected;
         voice.Selected=name;
@@ -371,9 +452,9 @@ public partial class Popup
         var prior=preview;
         preview=null;
         prior?.Cancel();
-        Sample.Content=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal)
+        Sample.Content=Voice.IsVoiceAvailable(voice.Selected)
             ?"Preview "+voice.Selected.Split(" · ")[0]:"Voice unavailable";
-        Sample.IsEnabled=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal);
+        Sample.IsEnabled=Voice.IsVoiceAvailable(voice.Selected);
         Sample.ToolTip=null;
     }
     async void PreviewVoice(object s,RoutedEventArgs e)=>await PreviewVoiceAsync();

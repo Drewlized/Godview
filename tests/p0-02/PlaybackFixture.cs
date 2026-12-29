@@ -8,6 +8,8 @@ using NAudio.Wave;
 class PlaybackFixture
 {
     static readonly string Dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
+    static string AssetPath(string relative)=>Path.Combine(Dir,relative);
+    static class ModelInstaller { internal static bool KokoroPresent()=>true; }
     readonly SemaphoreSlim audio=new(1,1);
     readonly CancellationTokenSource shutdown=new();
     readonly PlaybackReference OutputReference=new();

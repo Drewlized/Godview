@@ -7,6 +7,7 @@ sealed class PreviewFixture
     sealed class Voice
     {
         public static readonly string[] Voices=["A","B"];
+        public static bool IsVoiceAvailable(string name)=>Voices.Contains(name,StringComparer.Ordinal);
         public string Selected="A";
         internal readonly List<TaskCompletionSource> Calls=[];
         public Task SpeakAsync(string text,Action<float> meter,CancellationToken token)
