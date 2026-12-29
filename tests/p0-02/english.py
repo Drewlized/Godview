@@ -128,7 +128,24 @@ def score(cases, lines):
         print('noise' if noisy else 'clean', 'minimum inserted words', excess, 'overlong transcripts', sum(lengths[n][1]>lengths[n][0] for n in group))
         times = sorted(results[n][1] for n in group if n != cold)
         print("noise" if noisy else "clean", f"WER {errors}/{count} ({errors/count:.1%})",
-              f"exact {exact}/{len(group)} median {statistics.median(times)} ms p95 {times[int(.95*len(times))]} ms")
+              f"exact {exact}/{len(group)} median {statistics.median(times)} ms p95 {times[int(.95*len(times))]} ms p99 {times[min(len(times)-1,int(.99*len(times)))]} ms")
+    # Transcript-level command proxies, not actual action execution.
+    command_words = {"pause", "stop", "cancel", "mute", "close", "unmute", "play", "resume"}
+    correct = rejected = wrong = 0
+    for line in lines:
+        name, _, text = line.split("\t", 2)
+        expected = cases[name]
+        normalized = " ".join(re.findall("[a-z0-9]+", text.lower()))
+        if expected in command_words:
+            if normalized == expected:
+                correct += 1
+            elif normalized in command_words:
+                wrong += 1
+            else:
+                rejected += 1
+        elif normalized in command_words:
+            wrong += 1
+    print("Command transcript proxies: correct", correct, "rejected", rejected, "wrong", wrong)
     violations = []
     if "close" in cases.values():
         for word in controls[:6]:
