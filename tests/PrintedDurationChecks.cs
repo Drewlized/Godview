@@ -1619,16 +1619,17 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
     internal enum DuplicationAdmission { Reject,Retire,Full,Incremental,PointerOnly }
     internal sealed record DuplicationEvidence(bool Authorized,bool Acquired,bool AccessLost,bool SameSession,
         bool SameGeometry,bool SameFormat,bool SameRotation,bool HasPrevious,uint AccumulatedFrames,
-        bool MetadataComplete,bool RectanglesValid,bool ProtectedMasked,bool PresentChanged,bool PointerChanged);
+        bool MetadataComplete,bool RectanglesValid,bool ProtectedMasked,bool PresentChanged,bool PointerChanged,
+        bool PreviousAcquiredImageCommitted=false,bool MetadataBoundToAcquiredImage=false);
     internal static DuplicationAdmission AdmitDuplication(DuplicationEvidence e){
         if(!e.Authorized)return DuplicationAdmission.Reject;
         if(e.AccessLost || !e.SameSession || !e.SameGeometry || !e.SameFormat || !e.SameRotation)return DuplicationAdmission.Retire;
         if(!e.Acquired)return DuplicationAdmission.Reject;
         // Protected-content masking is a degraded observation; never bypass via another backend.
         if(e.ProtectedMasked)return DuplicationAdmission.Reject;
-        if(!e.HasPrevious || !e.MetadataComplete || !e.RectanglesValid || e.AccumulatedFrames>1)return DuplicationAdmission.Full;
+        if(!e.HasPrevious || !e.MetadataComplete || !e.RectanglesValid || (e.AccumulatedFrames>1 && (!e.PreviousAcquiredImageCommitted || !e.MetadataBoundToAcquiredImage)))return DuplicationAdmission.Full;
         if(!e.PresentChanged && e.AccumulatedFrames==0)return e.PointerChanged?DuplicationAdmission.PointerOnly:DuplicationAdmission.Reject;
-        if(!e.PresentChanged || e.AccumulatedFrames!=1)return DuplicationAdmission.Full;
+        if(!e.PresentChanged || e.AccumulatedFrames==0)return DuplicationAdmission.Full;
         return DuplicationAdmission.Incremental;
     }
     internal static void DuplicationAdmissionReplay(Action<bool,string> check){
@@ -1643,7 +1644,9 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
         check(AdmitDuplication(f with{SameFormat=false})==DuplicationAdmission.Retire,"Format transition retires prior texture");
         check(AdmitDuplication(f with{ProtectedMasked=true})==DuplicationAdmission.Reject,"Protected content cannot authorize recognition or fallback");
         check(AdmitDuplication(f with{HasPrevious=false})==DuplicationAdmission.Full,"First frame requires full authorized texture");
-        check(AdmitDuplication(f with{AccumulatedFrames=2})==DuplicationAdmission.Full,"Accumulated frame conservative full fallback");
+        check(AdmitDuplication(f with{AccumulatedFrames=2})==DuplicationAdmission.Full,"Unproven accumulated frame requires full fallback");
+        check(AdmitDuplication(f with{AccumulatedFrames=3,PreviousAcquiredImageCommitted=true,MetadataBoundToAcquiredImage=true})==DuplicationAdmission.Incremental,"Bound accumulated metadata can reconstruct from committed prior acquired image");
+        check(AdmitDuplication(f with{AccumulatedFrames=3,PreviousAcquiredImageCommitted=true})==DuplicationAdmission.Full,"Missing acquired metadata binding cannot authorize incremental work");
         check(AdmitDuplication(f with{MetadataComplete=false})==DuplicationAdmission.Full,"Missing metadata cannot suppress visual work");
         check(AdmitDuplication(f with{RectanglesValid=false})==DuplicationAdmission.Full,"Invalid boxes never reach native commands");
         check(AdmitDuplication(f with{PresentChanged=false,AccumulatedFrames=0,PointerChanged=true})==DuplicationAdmission.PointerOnly,"Pointer-only evidence separate from image generation");
@@ -1724,7 +1727,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
                         return(submitted,mappedAt-submitted,clock.Elapsed.TotalMilliseconds-mappedAt,exact);
                     }
                     NativePhase phase=NativePhase.UploadPending;
-                    foreach(string scene in new[]{"static","scroll","two_dirty","missing","gap","topology","cross_moves","dirty_over_move","ambiguous_moves","incomplete","video"}){
+                    foreach(string scene in new[]{"static","scroll","two_dirty","missing","gap","topology","cross_moves","dirty_over_move","ambiguous_moves","incomplete","accumulated_coalesced","video"}){
                         Buffer.BlockCopy(previous,0,current,0,bytes);
                         ReplayMove[] moves=[];Rectangle[] dirty=[];
                         bool allowed=scene!="gap" && scene!="topology" && scene!="ambiguous_moves" && scene!="incomplete";
@@ -1756,6 +1759,13 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
                             }
                             // Ambiguous overlapping destinations are rejected before native copy.
                             if(scene=="ambiguous_moves")moves=[moves[0],moves[1],new ReplayMove(new Rectangle(0,0,1,1),Point.Empty)];
+                        }
+                        if(scene=="accumulated_coalesced"){
+                            // Two sparse updates represented as one conservative dirty superset.
+                            // The oracle is final acquired content, not the intermediate image.
+                            current[(w+1)*4]^=1;current[(3*w+5)*4+2]^=1;
+                            dirty=[new Rectangle(1,1,5,3)];
+                            allowed=AdmitDuplication(new DuplicationEvidence(true,true,false,true,true,true,true,true,2,true,true,false,true,false,true,true))==DuplicationAdmission.Incremental;
                         }
                         if(scene=="video"){for(int i=0;i<bytes;i+=4)current[i]^=1;dirty=[full];}
                         var uploadClock=System.Diagnostics.Stopwatch.StartNew();Upload(owner.Source,current,phase);
@@ -1926,6 +1936,112 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
             }
         }finally{image.UnlockBits(bits);}
         return(key,copied,key==prior,clock.Elapsed.TotalMilliseconds,GC.GetAllocatedBytesForCurrentThread()-startAlloc);
+    }
+    // Bounded one-entry exact snapshot candidate. Digest hints are not authority.
+    // Caller owns immutable bitmap and generation; this only decides recognition reuse.
+    internal sealed record PanelSnapshotIdentity(Guid Session,string Display,long Authorization,long Topology,long Configuration,
+        string Language,Rectangle Region,PixelFormat Format,int Rotation);
+    internal sealed class PanelExactSnapshot:IDisposable {
+        readonly object gate=new();readonly byte[] pixels;readonly IDisposable lease;
+        PanelSnapshotIdentity? identity;bool disposed;
+        internal PanelExactSnapshot(FrameBudget budget,int capacity){
+            if(capacity<=0 || capacity>64*1024*1024)throw new ArgumentException("Snapshot capacity");
+            lease=budget.Reserve(checked(capacity+128L),0)??throw new InvalidOperationException("Snapshot admission");
+            try{pixels=new byte[capacity];}catch{lease.Dispose();throw;}
+        }
+        internal unsafe (bool Hit,long Copied) Observe(Bitmap image,PanelSnapshotIdentity key){
+            lock(gate){
+                if(disposed)throw new ObjectDisposedException(nameof(PanelExactSnapshot));
+                var region=key.Region;
+                if(key.Session==Guid.Empty || key.Authorization<=0 || key.Topology<=0 || key.Configuration<=0 ||
+                    key.Format!=image.PixelFormat || (key.Format!=PixelFormat.Format32bppRgb && key.Format!=PixelFormat.Format32bppArgb) ||
+                    region.X<0 || region.Y<0 || region.Width<=0 || region.Height<=0 ||
+                    (long)region.X+region.Width>image.Width || (long)region.Y+region.Height>image.Height)
+                    throw new InvalidOperationException("Invalid snapshot identity");
+                int row=checked(region.Width*4),size=checked(row*region.Height);
+                if(size>pixels.Length)throw new InvalidOperationException("Snapshot admission exceeded");
+                var data=image.LockBits(region,ImageLockMode.ReadOnly,key.Format);
+                try{
+                    if(data.Scan0==IntPtr.Zero || Math.Abs((long)data.Stride)<row)
+                        throw new InvalidOperationException("Invalid snapshot stride");
+                    bool equal=identity==key;
+                    if(equal){
+                        if(data.Stride==row)equal=new ReadOnlySpan<byte>((void*)data.Scan0,size).SequenceEqual(pixels.AsSpan(0,size));
+                        else for(int y=0;y<region.Height && equal;y++)
+                            equal=new ReadOnlySpan<byte>((void*)IntPtr.Add(data.Scan0,checked(y*data.Stride)),row).SequenceEqual(pixels.AsSpan(y*row,row));
+                    }
+                    if(equal)return(true,0);
+                    identity=null; // never publish an incomplete copy if an exception occurs
+                    if(data.Stride==row)new ReadOnlySpan<byte>((void*)data.Scan0,size).CopyTo(pixels);
+                    else for(int y=0;y<region.Height;y++)new ReadOnlySpan<byte>((void*)IntPtr.Add(data.Scan0,checked(y*data.Stride)),row).CopyTo(pixels.AsSpan(y*row,row));
+                    identity=key;return(false,size);
+                }finally{image.UnlockBits(data);}
+            }
+        }
+        internal void Invalidate(){lock(gate){identity=null;}}
+        public void Dispose(){lock(gate){if(!disposed){disposed=true;identity=null;Array.Clear(pixels);lease.Dispose();}}}
+    }
+    internal static void PanelExactSnapshotReplay(Action<bool,string> check,Action<string> log){
+        foreach(var dims in new[]{(1920,1080),(2560,1440),(3840,2160),(321,197)}){
+            int w=dims.Item1,h=dims.Item2,size=checked(w*h*4);
+            var budget=new FrameBudget(size+128L,0);
+            using var image=new Bitmap(w,h,PixelFormat.Format32bppRgb);
+            using(var g=Graphics.FromImage(image))g.Clear(Color.FromArgb(255,11,55,99));
+            var key=new PanelSnapshotIdentity(Guid.NewGuid(),"A",1,1,1,"en-US",new Rectangle(0,0,w,h),image.PixelFormat,0);
+            long cold=GC.GetAllocatedBytesForCurrentThread();
+            using(var cache=new PanelExactSnapshot(budget,size)){
+                cold=GC.GetAllocatedBytesForCurrentThread()-cold;
+                check(!cache.Observe(image,key).Hit,"First exact snapshot is a miss");
+                string prior=MeasurePanelHash(image,"",false,true).Key;
+                foreach(int percent in new[]{0,1,25,100}){
+                    var exact=new System.Collections.Generic.List<double>();var sha=new System.Collections.Generic.List<double>();
+                    long copied=0,alloc=0,shaAlloc=0;int hits=0;
+                    for(int n=0;n<8;n++){
+                        if(percent>0){
+                            using var g=Graphics.FromImage(image);using var ink=new SolidBrush(Color.FromArgb(255,80+n,20+percent,113));
+                            g.FillRectangle(ink,0,0,w,Math.Max(1,h*percent/100));
+                        }
+                        (bool Hit,long Copied) result=default;
+                        (string Key,long Copied,bool Hit,double Ms,long Allocated) hash=default;
+                        void Exact(){
+                            long before=GC.GetAllocatedBytesForCurrentThread();var stamp=System.Diagnostics.Stopwatch.StartNew();
+                            result=cache.Observe(image,key);exact.Add(stamp.Elapsed.TotalMilliseconds);alloc+=GC.GetAllocatedBytesForCurrentThread()-before;
+                        }
+                        void Hash(){hash=MeasurePanelHash(image,prior,true,true);sha.Add(hash.Ms);shaAlloc+=hash.Allocated;}
+                        if((n&1)==0){Exact();Hash();}else{Hash();Exact();}
+                        if(result.Hit!=hash.Hit || result.Hit!=(percent==0))throw new InvalidOperationException("Exact snapshot versus SHA oracle mismatch");
+                        if(result.Hit)hits++;copied+=result.Copied;prior=hash.Key;
+                    }
+                    exact.Sort();sha.Sort();
+                    log($"PANEL_EXACT_REPLAY width={w} height={h} region_percent={percent} n=8 hits={hits} exact_p50_ms={exact[3]:F4} exact_max_ms={exact[^1]:F4} sha_p50_ms={sha[3]:F4} sha_max_ms={sha[^1]:F4} exact_copied_bytes={copied} exact_thread_alloc={alloc} sha_thread_alloc={shaAlloc} snapshot_cold_alloc={cold} retained_estimate={budget.Used.Cpu} actual_ocr=false");
+                }
+            }
+            check(budget.Used==(0L,0L),"Exact snapshot reservation retired logically");
+        }
+        using var pixels=new Bitmap(17,13,PixelFormat.Format32bppArgb);
+        using(var g=Graphics.FromImage(pixels))g.Clear(Color.FromArgb(255,40,80,110));
+        var roi=new Rectangle(2,3,7,5);var identity=new PanelSnapshotIdentity(Guid.NewGuid(),"A",1,1,1,"en-US",roi,pixels.PixelFormat,0);
+        var smallBudget=new FrameBudget(roi.Width*roi.Height*4+128,0);
+        using(var cache=new PanelExactSnapshot(smallBudget,roi.Width*roi.Height*4)){
+            check(!cache.Observe(pixels,identity).Hit && cache.Observe(pixels,identity).Hit,"Partial ARGB region exact reuse");
+            pixels.SetPixel(0,0,Color.Red);
+            check(cache.Observe(pixels,identity).Hit,"Outside-region changes do not invalidate region OCR");
+            pixels.SetPixel(3,4,Color.FromArgb(127,40,80,110));
+            check(!cache.Observe(pixels,identity).Hit,"Alpha-only change invalidates exact snapshot without digest authority");
+            pixels.SetPixel(3,4,Color.FromArgb(127,41,80,110));
+            check(!cache.Observe(pixels,identity).Hit,"Color-only change invalidates exact snapshot");
+            foreach(var revised in new[]{identity with{Configuration=2},identity with{Topology=2},
+                identity with{Session=Guid.NewGuid()},identity with{Authorization=2},identity with{Language="es-ES"},
+                identity with{Rotation=90},identity with{Region=new Rectangle(3,3,7,5)}}){
+                check(!cache.Observe(pixels,revised).Hit,"Changed semantic dependency cannot reuse old recognition");
+                check(cache.Observe(pixels,revised).Hit,"New dependency may reuse identical pixels only after refresh");
+            }
+            cache.Invalidate();check(!cache.Observe(pixels,identity).Hit,"Explicit invalidation forces miss");
+            var workers=new Task<bool>[4];for(int i=0;i<workers.Length;i++)workers[i]=Task.Run(()=>cache.Observe(pixels,identity).Hit);
+            Task.WhenAll(workers).GetAwaiter().GetResult();
+            check(Array.TrueForAll(workers,x=>x.Result),"Concurrent readers use serialized exact snapshot");
+        }
+        check(smallBudget.Used==(0L,0L),"Partial snapshot reservation retired");
     }
     internal static void PanelHashReplay(Action<bool,string> check,Action<string> log){
         foreach(var dims in new[]{(1920,1080),(2560,1440),(3840,2160),(321,197)}){
@@ -2113,6 +2229,21 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
                 int result=await Desktop.PrintedDuration(Convert.ToBase64String(encoded.ToArray()),new Rectangle(0,0,w,h),
                     [new System.Windows.Rect(0,0,w/2,h),new System.Windows.Rect(w/2,0,w/2,h)],195,default);
                 double elapsed=timer.Elapsed.TotalMilliseconds;
+                if(scene.Name=="ambiguous" && !half){
+                    for(int card=0;card<2;card++){
+                        using var crop=new Bitmap(w/2*3,h*3);
+                        using(var cg=Graphics.FromImage(crop)){
+                            cg.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            cg.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                            cg.DrawImage(output,new Rectangle(Point.Empty,crop.Size),new Rectangle(card*w/2,0,w/2,h),GraphicsUnit.Pixel);
+                        }
+                        PanelReader.Clear();
+                        string caption=await PanelReader.Read(crop,default);
+                        string normalized=System.Text.RegularExpressions.Regex.Replace(caption,@"(?<=\d)\s*:\s*(?=\d)",":");
+                        var markers=System.Text.RegularExpressions.Regex.Matches(normalized,@"\b\d{1,2}:\d{2}\b");
+                        log($"OCR_DUPLICATE_DIAGNOSTIC card={card} markers={string.Join(",",System.Linq.Enumerable.Select(System.Linq.Enumerable.Cast<System.Text.RegularExpressions.Match>(markers),m=>m.Value))} generated=true actual_action=false");
+                    }
+                }
                 // Exercise actual production PanelReader on private generated input, no cache reuse.
                 PanelReader.Clear();string text=await PanelReader.Read(output,default);
                 bool label=text.Contains(scene.Label,StringComparison.OrdinalIgnoreCase);
@@ -2195,6 +2326,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
     {
         MetadataReplayBenchmark(check,log);
         PanelHashReplay(check,log);
+        PanelExactSnapshotReplay(check,log);
         DuplicationAdmissionReplay(check);
         FairRecognitionReplay(check,log);
         ObservationReaderReplay(check);
