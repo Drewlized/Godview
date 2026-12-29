@@ -41,6 +41,7 @@ jobs:
           apply_slice 21e4b2fe3a32cb07c1340e76ea72af0e9ffc688e src/Wiki.cs tests/wiki-route/BrowserTargeting.cs.txt tests/wiki-route/Chrome.ps1
           apply_slice 6f44099850468fb73b1437f93b3a2f0685ecd3f2 src/BrowserOps.cs tests/site-search/BrowserTargeting.cs.txt tests/site-search/Chrome.ps1
           apply_slice 7fbd965ff0cffec64e616bda3a54fcd5b87ab704 src/Scroll.cs tests/native-scroll
+          apply_slice dacbc5d71390248a2a3f3ac2ba1ebcad8b33faa5 src/Brain.cs src/ModelSafety.cs tests/inference-load
           git diff --cached --stat
           git write-tree
       - if: matrix.suite == 'visual'
@@ -153,3 +154,5 @@ jobs:
         run: pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -ComparisonOrder baseline-first
       - if: matrix.suite == 'delay'
         run: pwsh -NoProfile -File tests/native-scroll/NativeUiaDelay.ps1 -DisposableSession
+      - if: matrix.suite == 'delay'
+        run: ./tests/inference-load/Run.ps1
