@@ -265,7 +265,7 @@ internal sealed class OrchestrationJournal : IDisposable
         }
 
         byte[] document = Encoding.UTF8.GetBytes(string.Join("\n",
-            compacted.Select(JsonSerializer.Serialize)) + (compacted.Count == 0 ? "" : "\n"));
+            compacted.Select(entry => JsonSerializer.Serialize(entry))) + (compacted.Count == 0 ? "" : "\n"));
         if (document.LongLength > MaxJournalBytes)
             throw new IOException("The compacted journal would exceed its safety limit.");
         string temporary = path + ".compact." + Guid.NewGuid().ToString("N") + ".tmp";
