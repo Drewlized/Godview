@@ -360,8 +360,10 @@ internal sealed class ConversationOrchestrator
         }
     }
 
-    internal bool RestoreVerifiedCheckpoint(string actionId, long expectedVersion, string summary = "Restored from local journal")
+    internal bool RestoreVerifiedCheckpoint(string actionId, long expectedVersion, string freshEvidence,
+        string summary = "Restored after independent readback")
     {
+        if (string.IsNullOrWhiteSpace(freshEvidence) || freshEvidence.Length > 4096) return false;
         lock (gate)
         {
             if (journal == null || Status != OrchestrationTaskStatus.Active ||
@@ -372,6 +374,9 @@ internal sealed class ConversationOrchestrator
                 return false;
             var checkpoint = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
             if (checkpoint == null) return false;
+            byte[] freshDigest = SHA256.HashData(Encoding.UTF8.GetBytes(freshEvidence));
+            if (!CryptographicOperations.FixedTimeEquals(freshDigest, Convert.FromHexString(checkpoint.EvidenceSha256)))
+                return false;
             receipts.Add(actionId, new OrchestrationReceipt(actionId, checkpoint.PlanVersion, spec.IdempotencyKey,
                 true, summary, "sha256:" + checkpoint.EvidenceSha256, Environment.TickCount64));
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
