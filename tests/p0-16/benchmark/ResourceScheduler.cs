@@ -42,7 +42,7 @@ internal sealed class ResourceBudgetScheduler(int capacity,TimeSpan maxQueueAge,
 
     internal static DeviceChoice ChooseDevice(ScheduledWork work,long modelMemoryBytes,IReadOnlyList<DeviceOffer> offers,IReadOnlyList<string> preference){
         if(modelMemoryBytes<0)return new(null,false,"invalid memory estimate");
-        var eligible=offers.Where(x=>x.Available&&x.ModelValidated&&x.QueueCapacity>0&&x.QueueDepth>=0&&x.QueueDepth<x.QueueCapacity&&x.FreeMemoryBytes>=modelMemoryBytes&&(x.UtilizationPercent is null||(x.UtilizationPercent.Value>=0&&x.UtilizationPercent.Value<=100))&&!x.ThermallyLimited).ToArray();
+        var eligible=offers.Where(x=>x.Available&&x.ModelValidated&&x.QueueCapacity>0&&x.QueueDepth>=0&&x.QueueDepth<x.QueueCapacity&&x.FreeMemoryBytes>=modelMemoryBytes&&(x.UtilizationPercent is null||(double.IsFinite(x.UtilizationPercent.Value)&&x.UtilizationPercent.Value>=0&&x.UtilizationPercent.Value<=100))&&!x.ThermallyLimited).ToArray();
         if(eligible.Length==0)return new(null,false,"no available backend has validated model support, queue capacity and memory headroom");
         double Cost(DeviceOffer x){double queued=(double)x.QueueDepth/x.QueueCapacity;double utilization=(x.UtilizationPercent??50)/100d;double memoryPressure=modelMemoryBytes/(double)Math.Max(1,x.FreeMemoryBytes);double contention=x.ForegroundContended?(work.Priority==WorkPriority.Interactive?.10:.30):0;int rank=-1;for(int i=0;i<preference.Count;i++)if(preference[i]==x.Device){rank=i;break;}double preferencePenalty=rank<0?1.0:rank*.001;return queued*.45+utilization*.35+memoryPressure*.10+contention+preferencePenalty;}
         DeviceOffer selected=eligible.OrderBy(Cost).First();bool fallback=preference.Count>0&&selected.Device!=preference[0];
@@ -73,6 +73,7 @@ internal sealed class ResourceBudgetScheduler(int capacity,TimeSpan maxQueueAge,
         Check(fallback.Device=="CPU"&&fallback.ExplicitFallback&&fallback.Reason.Contains("fallback"),"unvalidated NPU cannot be reported as acceleration and CPU fallback is explicit");
         Check(ResourceBudgetScheduler.ChooseDevice(work,3_000_000_000,[npu with{FreeMemoryBytes=2_000_000_000},cpu],["NPU","CPU"]).Device=="CPU","memory pressure excludes NPU");
         Check(ResourceBudgetScheduler.ChooseDevice(work,20_000_000_000,[npu with{ModelValidated=false},cpu with{ModelValidated=false}],["NPU","CPU"]).Device is null,"no validated backend fails closed");
+        Check(ResourceBudgetScheduler.ChooseDevice(work,1_000_000_000,[npu with{UtilizationPercent=double.NaN},cpu with{UtilizationPercent=double.NaN}],["NPU","CPU"]).Device is null,"nonfinite utilization telemetry fails closed");
         Check(ResourceBudgetScheduler.ChooseDevice(work,1_000_000_000,[npu with{ThermallyLimited=true},cpu],["NPU","CPU"]).Device=="CPU","thermal-limited device is not selected");
         return passed;
     }
