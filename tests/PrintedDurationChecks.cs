@@ -24,8 +24,8 @@ internal static class PrintedDurationChecks
             using (var font = new Font("Arial", 32, FontStyle.Bold, GraphicsUnit.Pixel))
             {
                 g.Clear(Color.White);
-                g.DrawString(left, font, Brushes.Black, 225, 120);
-                g.DrawString(right, font, Brushes.Black, 565, 120);
+                g.DrawString(left.Replace("|", "\n"), font, Brushes.Black, left.Contains("|")?40:225, left.Contains("|")?35:120);
+                g.DrawString(right.Replace("|", "\n"), font, Brushes.Black, right.Contains("|")?380:565, right.Contains("|")?35:120);
             }
             using var data = new MemoryStream();
             image.Save(data, ImageFormat.Png);
@@ -37,5 +37,7 @@ internal static class PrintedDurationChecks
         check(await Match("7:42", "3:15") == 1, "Printed duration moved to second card");
         check(await Match("3:15", "3:15") == -2, "Duplicate printed durations ambiguous");
         check(await Match("5:20", "7:42") == -1, "Missing printed duration");
+        check(await Match("3:15", "3:15|7:42") == -2, "Conflicting timestamps on competing card must abstain");
+        check(await Match("3:15|7:42", "5:20") == -2, "Requested duration among conflicting timestamps must abstain");
     }
 }
