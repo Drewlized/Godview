@@ -16,5 +16,7 @@ string term=m.Groups[1].Value.Trim();
 Replace-Exact 'if(boxes.Length==0 || buttons.Length==0)' 'if(boxes.Length!=1 || buttons.Length!=1)'
 Replace-Exact 'for(int attempt=0;attempt<4;attempt++)' 'for(int attempt=0;attempt<1;attempt++)'
 Replace-Exact 'Press(submit);break;' 'ct.ThrowIfCancellationRequested();Press(submit);break;'
-Replace-Exact 'return "Wikipedia received the search, but I couldn’t verify the result.";' 'return "I could not verify a Wikipedia search result." ;'
+$old = 'return "Wikipedia received the search, but I couldn' + [char]0x2019 + 't verify the result.";'
+Replace-Exact $old 'return "I could not verify a Wikipedia search result.";'
+
 Set-Content $p $s -Encoding utf8
