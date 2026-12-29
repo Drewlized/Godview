@@ -11,7 +11,19 @@ namespace DrewOrbit;
 internal sealed record OrchestrationJournalEntry(
     int SchemaVersion, long Sequence, long IntentSequence, string AttemptId, string TaskId, long PlanVersion,
     string ActionId, string IdempotencyKey, string SpecSha256, string Phase, string EvidenceSha256,
-    long UtcMilliseconds, string PreviousHash, string RecordHash);
+    string EvidenceBindingSha256, long UtcMilliseconds, string PreviousHash, string RecordHash);
+
+public sealed record OrchestrationEvidenceClaim(
+    string TaskId, string ActionId, string AttemptId, long PlanVersion, string SpecSha256,
+    string Outcome, string DispatchPhase, string SourceId, string ObservationId,
+    long ObservedAtUtcMilliseconds, string EvidenceSha256);
+
+public interface IOrchestrationEvidenceVerifier
+{
+    // Implementations must independently compare the claim with a fresh native/application readback.
+    // Returning true is an explicit trust decision; a caller-supplied string or hash alone is not proof.
+    bool Verify(OrchestrationEvidenceClaim claim);
+}
 
 internal sealed record OrchestrationJournalSnapshot(
     int IntentCount, int VerifiedCount, IReadOnlyList<string> NeedsReconciliation);
@@ -29,15 +41,17 @@ internal sealed class OrchestrationJournal : IDisposable
     readonly object gate = new();
     readonly string path;
     readonly FileStream lease;
+    readonly IOrchestrationEvidenceVerifier evidenceVerifier;
     FileStream? stream;
     readonly Dictionary<string, OrchestrationJournalEntry> latest = new(StringComparer.Ordinal);
     long sequence;
     string lastHash = ZeroHash;
     bool disposed;
 
-    internal OrchestrationJournal(string path)
+    internal OrchestrationJournal(string path, IOrchestrationEvidenceVerifier evidenceVerifier)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A local journal path is required.");
+        this.evidenceVerifier = evidenceVerifier ?? throw new ArgumentNullException(nameof(evidenceVerifier));
         this.path = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(this.path)!);
         // Own the journal for the entire replay/append lifetime. This closes the
@@ -93,57 +107,52 @@ internal sealed class OrchestrationJournal : IDisposable
                 (prior.Phase != "not-executed" || prior.TaskId != taskId || prior.ActionId != actionId ||
                  prior.PlanVersion >= planVersion || prior.SpecSha256 != specSha256))
                 return false;
-            Append(taskId, planVersion, actionId, idempotencyKey, specSha256, "intent", "");
+            Append(taskId, planVersion, actionId, idempotencyKey, specSha256, "intent", "", "");
             return true;
         }
     }
 
-    internal void RecordVerified(string taskId, long planVersion, string actionId, string idempotencyKey, string attemptId, string evidence)
+    internal void RecordVerified(OrchestrationEvidenceClaim claim)
     {
         lock (gate)
         {
             ThrowIfDisposed();
-            Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128);
-            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(attemptId, nameof(attemptId), 32); Require(evidence, nameof(evidence), 4096);
-            if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
-            if (!latest.TryGetValue(idempotencyKey, out var prior) ||
-                prior.Phase != "intent" || prior.TaskId != taskId ||
-                prior.ActionId != actionId || prior.PlanVersion != planVersion ||
-                prior.AttemptId != attemptId)
-                throw new InvalidOperationException("The exact matching write-ahead attempt is required before recording verification.");
-            string digest = Digest(Encoding.UTF8.GetBytes(evidence));
-            Append(taskId, planVersion, actionId, idempotencyKey, prior.SpecSha256, "verified", digest);
+            if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
+                prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
+                !evidenceVerifier.Verify(claim))
+                throw new InvalidOperationException("Fresh independently verified evidence for the exact active attempt is required.");
+            Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
+                claim.SpecSha256, "verified", claim.EvidenceSha256, EvidenceBindingDigest(claim));
         }
     }
 
-    internal bool ReconcileVerified(string taskId, string actionId, string idempotencyKey, string attemptId, string independentEvidence)
+    internal bool ReconcileVerified(OrchestrationEvidenceClaim claim)
     {
         lock (gate)
         {
             ThrowIfDisposed();
-            Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128);
-            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(attemptId, nameof(attemptId), 32); Require(independentEvidence, nameof(independentEvidence), 4096);
-            if (!latest.TryGetValue(idempotencyKey, out var prior) || prior.Phase != "intent" ||
-                prior.TaskId != taskId || prior.ActionId != actionId || prior.AttemptId != attemptId)
+            if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
+                prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
+                !evidenceVerifier.Verify(claim))
                 return false;
-            string digest = Digest(Encoding.UTF8.GetBytes(independentEvidence));
-            Append(taskId, prior.PlanVersion, actionId, idempotencyKey, prior.SpecSha256, "verified", digest);
+            Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
+                claim.SpecSha256, "verified", claim.EvidenceSha256, EvidenceBindingDigest(claim));
             return true;
         }
     }
 
-    internal bool ReconcileNotExecuted(string taskId, string actionId, string idempotencyKey, string attemptId, string independentEvidence)
+    internal bool ReconcileNotExecuted(OrchestrationEvidenceClaim claim)
     {
         lock (gate)
         {
             ThrowIfDisposed();
-            Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128);
-            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(attemptId, nameof(attemptId), 32); Require(independentEvidence, nameof(independentEvidence), 4096);
-            if (!latest.TryGetValue(idempotencyKey, out var prior) || prior.Phase != "intent" ||
-                prior.TaskId != taskId || prior.ActionId != actionId || prior.AttemptId != attemptId)
+            if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
+                prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "proven-not-executed") ||
+                claim.DispatchPhase is not ("pre-dispatch-guard" or "independent-readback") ||
+                !evidenceVerifier.Verify(claim))
                 return false;
-            string digest = Digest(Encoding.UTF8.GetBytes(independentEvidence));
-            Append(taskId, prior.PlanVersion, actionId, idempotencyKey, prior.SpecSha256, "not-executed", digest);
+            Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
+                claim.SpecSha256, "not-executed", claim.EvidenceSha256, EvidenceBindingDigest(claim));
             return true;
         }
     }
@@ -163,7 +172,7 @@ internal sealed class OrchestrationJournal : IDisposable
             if (latest.ContainsKey(key)) return false;
             string phase = "task-" + terminalState.ToLowerInvariant();
             var entry = CreateEntry(sequence + 1, sequence + 1, Guid.NewGuid().ToString("N"),
-                taskId, planVersion, "$task", key, "", phase, Digest(Encoding.UTF8.GetBytes(detail)),
+                taskId, planVersion, "$task", key, "", phase, Digest(Encoding.UTF8.GetBytes(detail)), "",
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
             WriteEntry(entry);
             return true;
@@ -268,13 +277,13 @@ internal sealed class OrchestrationJournal : IDisposable
             {
                 var terminal = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId,
                     prior.TaskId, prior.PlanVersion, "$task", prior.IdempotencyKey, "", prior.Phase,
-                    prior.EvidenceSha256, prior.UtcMilliseconds, previousHash);
+                    prior.EvidenceSha256, "", prior.UtcMilliseconds, previousHash);
                 compacted.Add(terminal);
                 previousHash = terminal.RecordHash;
                 continue;
             }
             var intent = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId, prior.TaskId,
-                prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, prior.SpecSha256, "intent", "",
+                prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, prior.SpecSha256, "intent", "", "",
                 prior.UtcMilliseconds, previousHash);
             compacted.Add(intent);
             previousHash = intent.RecordHash;
@@ -282,7 +291,7 @@ internal sealed class OrchestrationJournal : IDisposable
             {
                 var terminal = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId, prior.TaskId,
                     prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, prior.SpecSha256, prior.Phase,
-                    prior.EvidenceSha256, prior.UtcMilliseconds, previousHash);
+                    prior.EvidenceSha256, prior.EvidenceBindingSha256, prior.UtcMilliseconds, previousHash);
                 compacted.Add(terminal);
                 previousHash = terminal.RecordHash;
             }
@@ -349,7 +358,8 @@ internal sealed class OrchestrationJournal : IDisposable
                     throw new IOException("The orchestration journal reached its 16 MiB safety limit after compaction.");
                 entry = CreateEntry(sequence + 1, entry.IntentSequence, entry.AttemptId,
                     entry.TaskId, entry.PlanVersion, entry.ActionId, entry.IdempotencyKey,
-                    entry.SpecSha256, entry.Phase, entry.EvidenceSha256, entry.UtcMilliseconds, lastHash);
+                    entry.SpecSha256, entry.Phase, entry.EvidenceSha256, entry.EvidenceBindingSha256,
+                    entry.UtcMilliseconds, lastHash);
                 bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(entry) + "\n");
             }
             stream!.Write(bytes);
@@ -367,22 +377,24 @@ internal sealed class OrchestrationJournal : IDisposable
     }
 
     void Append(string taskId, long planVersion, string actionId, string key,
-        string specSha256, string phase, string digest)
+        string specSha256, string phase, string digest, string bindingDigest)
     {
         long intentSequence = phase == "intent" ? sequence + 1 : latest[key].IntentSequence;
         string attemptId = phase == "intent" ? Guid.NewGuid().ToString("N") : latest[key].AttemptId;
         var entry = CreateEntry(sequence + 1, intentSequence, attemptId, taskId, planVersion,
-            actionId, key, specSha256, phase, digest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
+            actionId, key, specSha256, phase, digest, bindingDigest,
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
         WriteEntry(entry);
     }
 
     OrchestrationJournalEntry CreateEntry(long recordSequence, long intentSequence,
         string attemptId, string taskId, long planVersion, string actionId, string key,
-        string specSha256, string phase, string digest, long utcMilliseconds, string previousHash)
+        string specSha256, string phase, string digest, string bindingDigest,
+        long utcMilliseconds, string previousHash)
     {
         var entry = new OrchestrationJournalEntry(CurrentSchemaVersion, recordSequence,
             intentSequence, attemptId, taskId, planVersion, actionId, key, specSha256, phase, digest,
-            utcMilliseconds, previousHash, "");
+            bindingDigest, utcMilliseconds, previousHash, "");
         return entry with { RecordHash = HashEntry(entry) };
     }
 
@@ -433,6 +445,23 @@ internal sealed class OrchestrationJournal : IDisposable
         sequence = entry.Sequence;
         lastHash = entry.RecordHash;
     }
+
+    bool ClaimMatchesIntent(OrchestrationEvidenceClaim claim, OrchestrationJournalEntry prior, string outcome)
+    {
+        if (claim == null || claim.TaskId != prior.TaskId || claim.ActionId != prior.ActionId ||
+            claim.AttemptId != prior.AttemptId || claim.PlanVersion != prior.PlanVersion ||
+            claim.SpecSha256 != prior.SpecSha256 || claim.IdempotencyKey != prior.IdempotencyKey ||
+            claim.Outcome != outcome || string.IsNullOrWhiteSpace(claim.SourceId) || claim.SourceId.Length > 128 ||
+            string.IsNullOrWhiteSpace(claim.ObservationId) || claim.ObservationId.Length > 256 ||
+            claim.ObservedAtUtcMilliseconds < 1 ||
+            claim.ObservedAtUtcMilliseconds > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30_000 ||
+            !IsDigest(claim.EvidenceSha256))
+            return false;
+        return true;
+    }
+
+    static string EvidenceBindingDigest(OrchestrationEvidenceClaim claim) =>
+        Digest(JsonSerializer.SerializeToUtf8Bytes(claim));
 
     static string HashEntry(OrchestrationJournalEntry entry) =>
         Digest(JsonSerializer.SerializeToUtf8Bytes(entry with { RecordHash = "" }));
