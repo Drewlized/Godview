@@ -114,7 +114,10 @@ struct OwnedChild{
             si.lpAttributeList=attributes.list;
         }
         PROCESS_INFORMATION pi{};
-        DWORD flags=CREATE_SUSPENDED|CREATE_NO_WINDOW|(count?EXTENDED_STARTUPINFO_PRESENT:0);
+        // These fixture children use explicit IPC exclusively. Do not
+        // allocate a console host inside the measured job. Unexpected
+        // members must still fail the exact accounting checks.
+        DWORD flags=CREATE_SUSPENDED|DETACHED_PROCESS|(count?EXTENDED_STARTUPINFO_PRESENT:0);
         if(!CreateProcessW(exe,command.data(),nullptr,nullptr,count?TRUE:FALSE,flags,
             nullptr,nullptr,&si.StartupInfo,&pi))return false;
         process.h=pi.hProcess;pid=pi.dwProcessId;
@@ -326,7 +329,7 @@ static int HelperMain(const wchar_t* mapArg,const wchar_t* requestArg,const wcha
                 std::wstring command=L"\""+std::wstring(exe)+L"\" "+leaf;
                 STARTUPINFOW startup{};startup.cb=sizeof(startup);
                 PROCESS_INFORMATION child{};
-                if(!CreateProcessW(exe,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
+                if(!CreateProcessW(exe,command.data(),nullptr,nullptr,FALSE,DETACHED_PROCESS,
                     nullptr,nullptr,&startup,&child))hr=HRESULT_FROM_WIN32(GetLastError());
                 else{
                     wire->descendantPid=child.dwProcessId;
@@ -500,6 +503,7 @@ static bool HelperExperiment(){
         HelperSession session;
         LONG generation=50+op;
         if(!session.Start(hwnd,pid,generation,true)||!session.Run(SpawnDescendant,true)||!session.Run(op,true))return false;
+        session.child.ObserveMembers("two-leaves");
         if(session.child.descendantCount!=2)return false;
         bool rootExited=op==SpawnDescendantExit;
         if(rootExited&&WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0)return false;
