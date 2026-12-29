@@ -1973,6 +1973,75 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
             }
         }finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(memory);}
     }
+    // Generated screen cards: evaluate accuracy independently from scheduling admission.
+    // Half-resolution is preliminary only; every consequential candidate uses full-resolution verification.
+    internal static async Task ExpandedOcrReplay(Action<string> log){
+        var engine=Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
+        if(engine==null){log("OCR_EXPANDED_SKIP no installed Windows OCR language");return;}
+        var scenes=new[]{
+            (Name:"small",Left:"3:15",Right:"3:51",Label:"PLAY",Font:12,Dark:false,Low:false,Hide:false,Expected:0),
+            (Name:"dark",Left:"3:51",Right:"3:15",Label:"WATCH",Font:20,Dark:true,Low:false,Hide:false,Expected:1),
+            (Name:"low_contrast",Left:"3:15",Right:"3:51",Label:"NEXT",Font:18,Dark:false,Low:true,Hide:false,Expected:0),
+            (Name:"spanish",Left:"3:51",Right:"3:15",Label:"Reproducción",Font:24,Dark:false,Low:false,Hide:false,Expected:1),
+            (Name:"mixed_scale",Left:"3:15",Right:"3:51",Label:"Zoom 125%",Font:15,Dark:false,Low:false,Hide:false,Expected:0),
+            (Name:"browser",Left:"3:51",Right:"3:15",Label:"Browser tab",Font:18,Dark:true,Low:false,Hide:false,Expected:1),
+            (Name:"ambiguous",Left:"3:15",Right:"3:15",Label:"PLAY",Font:24,Dark:false,Low:false,Hide:false,Expected:-2),
+            (Name:"absent",Left:"3:51",Right:"3:50",Label:"NEXT",Font:24,Dark:false,Low:false,Hide:false,Expected:-1),
+            (Name:"occluded",Left:"3:15",Right:"3:51",Label:"Dialog",Font:26,Dark:false,Low:false,Hide:true,Expected:-1),
+            (Name:"transient",Left:"3:51",Right:"3:15",Label:"Loading",Font:14,Dark:true,Low:true,Hide:false,Expected:1),
+        };
+        var fullTimes=new System.Collections.Generic.List<double>();var halfTimes=new System.Collections.Generic.List<double>();
+        int fullCorrect=0,halfCorrect=0,fullWrong=0,halfWrong=0,fullMiss=0,halfMiss=0,prelimMismatch=0,fullLabel=0,halfLabel=0;
+        int fixture=0;
+        foreach(var scene in scenes){
+            using var source=new Bitmap(680,190,PixelFormat.Format32bppRgb);
+            using(var g=Graphics.FromImage(source))
+            using(var font=new Font("Arial",scene.Font,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var labelFont=new Font("Segoe UI",18,FontStyle.Regular,GraphicsUnit.Pixel))
+            using(var background=new SolidBrush(scene.Dark?Color.FromArgb(32,34,40):Color.White))
+            using(var ink=new SolidBrush(scene.Low?(scene.Dark?Color.FromArgb(76,80,85):Color.FromArgb(185,185,185)):(scene.Dark?Color.White:Color.FromArgb(18,35,75)))){
+                g.FillRectangle(background,0,0,680,190);
+                g.DrawString(scene.Label,labelFont,ink,30,10);
+                g.DrawRectangle(scene.Dark?Pens.Gray:Pens.Silver,20,43,305,135);
+                g.DrawRectangle(scene.Dark?Pens.Gray:Pens.Silver,355,43,305,135);
+                g.FillPolygon(Brushes.SteelBlue,new[]{new Point(40,105),new Point(40,119),new Point(52,112)});
+                g.FillPolygon(Brushes.SteelBlue,new[]{new Point(375,105),new Point(375,119),new Point(387,112)});
+                g.DrawString(scene.Left,font,ink,80,65);
+                g.DrawString(scene.Right,font,ink,420,65);
+                if(scene.Hide)g.FillRectangle(background,65,55,200,65);
+            }
+            async Task<(int Target,double Ms,bool Label)> Recognize(bool half){
+                var timer=System.Diagnostics.Stopwatch.StartNew();
+                int w=half?340:680,h=half?95:190;
+                using var output=new Bitmap(w,h,PixelFormat.Format32bppRgb);
+                using(var g=Graphics.FromImage(output)){
+                    if(half){g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;g.DrawImage(source,new Rectangle(0,0,w,h));}
+                    else g.DrawImageUnscaled(source,0,0);
+                }
+                using var encoded=new MemoryStream();output.Save(encoded,ImageFormat.Png);
+                int result=await Desktop.PrintedDuration(Convert.ToBase64String(encoded.ToArray()),new Rectangle(0,0,w,h),
+                    [new System.Windows.Rect(0,0,w/2,h),new System.Windows.Rect(w/2,0,w/2,h)],195,default);
+                double elapsed=timer.Elapsed.TotalMilliseconds;
+                // Exercise actual production PanelReader on private generated input, no cache reuse.
+                PanelReader.Clear();string text=await PanelReader.Read(output,default);
+                bool label=text.Contains(scene.Label,StringComparison.OrdinalIgnoreCase);
+                return(result,elapsed,label);
+            }
+            (int Target,double Ms,bool Label) full,half;
+            if((fixture++&1)==0){full=await Recognize(false);half=await Recognize(true);}
+            else{half=await Recognize(true);full=await Recognize(false);}
+            fullTimes.Add(full.Ms);halfTimes.Add(half.Ms);
+            if(full.Target==scene.Expected)fullCorrect++;if(half.Target==scene.Expected)halfCorrect++;
+            if(full.Target>=0 && full.Target!=scene.Expected)fullWrong++;if(half.Target>=0 && half.Target!=scene.Expected)halfWrong++;
+            if(full.Target<0 && scene.Expected>=0)fullMiss++;if(half.Target<0 && scene.Expected>=0)halfMiss++;
+            if(full.Label)fullLabel++;if(half.Label)halfLabel++;
+            if(full.Target!=half.Target)prelimMismatch++;
+            log($"OCR_EXPANDED_CASE scene={scene.Name} font_px={scene.Font} expected={scene.Expected} full={full.Target} half_preliminary={half.Target} full_label_exact={full.Label} half_label_exact={half.Label} full_ms={full.Ms:F3} half_ms={half.Ms:F3} actual_action=false generated=true");
+        }
+        fullTimes.Sort();halfTimes.Sort();
+        double P(System.Collections.Generic.List<double> x,double p)=>x[(int)Math.Ceiling(x.Count*p)-1];
+        log($"OCR_EXPANDED_SUMMARY language={engine.RecognizerLanguage.LanguageTag} n={scenes.Length} full_correct={fullCorrect} half_correct={halfCorrect} full_wrong_positive={fullWrong} half_wrong_positive={halfWrong} full_missed={fullMiss} half_missed={halfMiss} full_label_exact={fullLabel} half_label_exact={halfLabel} preliminary_disagreement={prelimMismatch} full_p50_ms={P(fullTimes,.5):F3} full_p95_ms={P(fullTimes,.95):F3} half_p50_ms={P(halfTimes,.5):F3} half_p95_ms={P(halfTimes,.95):F3} full_verification_required=true actual_action=false");
+    }
     internal static async Task OcrPreprocessingReplay(Action<string> log){
         var engine=Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
         if(engine==null){log("OCR_PREPROCESS_SKIP no installed Windows OCR language");return;}
@@ -2765,6 +2834,7 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
             return;
         }
         await OcrPreprocessingReplay(log);
+        await ExpandedOcrReplay(log);
         await RecognitionWorkloadReplay(check,log);
         // Same production crop/OCR path, same immutable synthetic frames.
         using(var stable=new Bitmap(340,190))
