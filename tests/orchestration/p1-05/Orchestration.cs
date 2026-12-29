@@ -211,8 +211,8 @@ try
           "unresolved intent is not blindly replayed after restart");
     Check(!(bool)Call(reopened, "TryBegin", "task-a", 1L, "bound", "bound-once"),
           "verified action remains idempotent after restart");
-    var recoveredTask = New("ConversationOrchestrator", "Recovered task", 128, reopened, journalTaskId);
-    Call(recoveredTask, "Revise", "Reconcile and continue with the verified Paint work");
+    var recoveredTask = New("ConversationOrchestrator", "Recovered task", 128, reopened, journalTaskId, 2L);
+    Check((long)Prop(recoveredTask, "PlanVersion")! == 2L, "plan version can be restored explicitly");
     Call(recoveredTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once"), Spec("save-b", "Excel", [], "save-b-once")));
     Check((bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 2L),
           "verified checkpoint restores into the matching stable task");
