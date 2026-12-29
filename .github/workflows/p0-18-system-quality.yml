@@ -23,7 +23,10 @@ permissions:
   actions: read
 
 concurrency:
-  group: p018-v2-${{ github.ref }}
+  # GitHub keeps only one pending run per concurrency group; a ref-only key
+  # silently replaces earlier pending commits even with cancel-in-progress=false.
+  # Include the commit SHA so every executable validation candidate keeps its slot.
+  group: p018-v2-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
