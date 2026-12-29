@@ -120,6 +120,7 @@ internal sealed class OrchestrationSnapshotStore
                 action.DependsOn == null || action.DependsOn.Length > 64 ||
                 action.DependsOn.Any(x => !Bounded(x, 128)) ||
                 action.State is not ("Pending" or "Ready" or "Running" or "Succeeded" or "Failed" or "Cancelled" or "Superseded" or "Blocked") ||
+                (action.State == "Succeeded" && !IsDigest(action.EvidenceSha256)) ||
                 !ids.Add(action.Id) || !keys.Add(action.IdempotencyKey))
                 throw new InvalidDataException("The orchestration snapshot contains an invalid action.");
         }
