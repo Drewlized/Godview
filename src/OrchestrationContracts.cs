@@ -325,16 +325,22 @@ internal sealed class ConversationGenerationGate
 
     internal bool CanPreparePlan(ConversationInstructionEnvelope envelope)
     {
-        lock (gate)
-            return IsCurrent(envelope) && envelope.IsUserOrigin &&
-                (envelope.Kind is ConversationSegmentKind.Provisional or ConversationSegmentKind.Final or ConversationSegmentKind.Correction) &&
-                !string.IsNullOrWhiteSpace(envelope.Text) && envelope.Text.Length <= 4000;
+        // Untrusted screen/tool-originated content must not advance the user's
+        // revision watermark and thereby suppress a later legitimate utterance.
+        if (envelope == null || !envelope.IsUserOrigin ||
+            envelope.Kind is not (ConversationSegmentKind.Provisional or ConversationSegmentKind.Final or ConversationSegmentKind.Correction) ||
+            string.IsNullOrWhiteSpace(envelope.Text) || envelope.Text.Length > 4000)
+            return false;
+        lock (gate) return IsCurrent(envelope);
     }
 
     internal bool CanAuthorizeAction(ConversationInstructionEnvelope envelope)
     {
+        // Check origin before IsCurrent mutates the monotonic revision watermark.
+        // User negations/supersessions still advance the watermark to fence stale finals.
+        if (envelope == null || !envelope.IsUserOrigin) return false;
         lock (gate)
-            return IsCurrent(envelope) && envelope.IsUserOrigin &&
+            return IsCurrent(envelope) &&
                 (envelope.Kind is ConversationSegmentKind.Final or ConversationSegmentKind.Correction) &&
                 !envelope.IsNegated && !envelope.IsSuperseded &&
                 !string.IsNullOrWhiteSpace(envelope.Text) && envelope.Text.Length <= 4000;
