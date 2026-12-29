@@ -84,3 +84,28 @@ jobs:
           path: artifacts/p011-native-*/*.txt
           if-no-files-found: warn
           retention-days: 7
+  allocation-profile:
+    if: contains(github.event.head_commit.message, '[p011-profile]')
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Separate synthetic EventPipe diagnostic run
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession -SustainedCommands 0 -CaptureAllocationTrace
+      - name: Preserve synthetic GC and allocation traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p011-allocation-profile
+          path: |
+            artifacts/p011-native-*/*.nettrace
+            artifacts/p011-native-*/*.txt
+          if-no-files-found: warn
+          retention-days: 7

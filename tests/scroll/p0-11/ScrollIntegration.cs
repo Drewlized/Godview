@@ -27,6 +27,9 @@ internal static class ScrollIntegration
     static volatile bool navigate;
     static volatile string desiredLayout="page";
     static int received;
+    static int pauseTelemetryRequested;
+    static volatile bool profileTelemetry;
+    static long telemetryParseBytes,telemetryParseCount;
     // Instrumentation is injected into BOTH throwaway source copies by the
     // PowerShell harness. No telemetry or timing code is compiled into Release.
     static long stageAt;
@@ -304,6 +307,10 @@ internal static class ScrollIntegration
         var info=new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,UserName=user,
             Domain=Environment.MachineName,PasswordInClearText=password,LoadUserProfile=true,
             WorkingDirectory=Path.GetDirectoryName(exe)!};
+        // The optional EventPipe capture is scoped to the controller; the
+        // synthetic provider has its own process and is not part of this trace.
+        foreach(string key in new[]{"DOTNET_EnableEventPipe","DOTNET_EventPipeOutputPath","DOTNET_EventPipeConfig","DOTNET_EventPipeCircularMB","DOTNET_EventPipeOutputStreaming"})
+            info.Environment.Remove(key);
         info.ArgumentList.Add("--native-wpf-fixture");info.ArgumentList.Add(root);
         using var child=Process.Start(info)??throw new Exception("Native fixture startup failed");
         NativeSample AwaitNative(Func<NativeSample,bool> predicate,string error){
@@ -388,7 +395,7 @@ internal static class ScrollIntegration
     static async Task Serve(HttpListener server,string fixture){
         const string telemetry = """
 <script>
-let sending=false,ends=0,traceId=0,armedAt=0,firstMove=-1,lastMove=-1,endAt=-1,endCount=0;
+let sending=false,ends=0,traceId=0,armedAt=0,firstMove=-1,lastMove=-1,endAt=-1,endCount=0,pauseUntil=0;
 document.addEventListener('scroll',e=>{
  if(traceId&&e.target===document.getElementById('a')){
   const t=performance.now();if(firstMove<0)firstMove=t;lastMove=t;
@@ -403,7 +410,7 @@ document.addEventListener('scrollend',e=>{
 // shortcut or an instruction to trust an arbitrary website.
 document.addEventListener('scrollend',()=>ends++,true);
 async function report(){
- if(sending)return;sending=true;
+ if(sending||performance.now()<pauseUntil)return;sending=true;
  try{
   let q=new URLSearchParams({page:new URLSearchParams(location.search).get('page')||'A',
    y:Math.round(scrollY),a:Math.round(document.getElementById('a')?.scrollTop??0),
@@ -418,7 +425,9 @@ async function report(){
    axmax:document.getElementById('a')?document.getElementById('a').scrollWidth-document.getElementById('a').clientWidth:0});
   if(traceId){for(const [k,v] of Object.entries({tid:traceId,origin:performance.timeOrigin,armed:armedAt,sent:performance.now(),first:firstMove,last:lastMove,end:endAt,endcount:endCount}))q.set(k,v);}
   let command=await (await fetch('/state?'+q,{cache:'no-store'})).text();
-  if(command.startsWith('trace:')){
+  if(command==='pause-telemetry'){
+   pauseUntil=performance.now()+6500;
+  }else if(command.startsWith('trace:')){
    const id=Number(command.slice(6));if(id!==traceId){traceId=id;armedAt=performance.now();firstMove=lastMove=endAt=-1;endCount=0;}
   }else if(command==='navigate'){
    let next=new URL(location.href);next.searchParams.set('page','B');location.assign(next.href);
@@ -441,6 +450,8 @@ setInterval(report,40);report();
             HttpListenerContext c;
             try{c=await server.GetContextAsync();}catch(HttpListenerException) when(!server.IsListening){return;}
             string path=c.Request.Url!.AbsolutePath;
+            bool measure=profileTelemetry&&path=="/state";
+            long parseAllocated=measure?GC.GetAllocatedBytesForCurrentThread():0;
             string reply;
             if(path=="/native"){
                 var q=c.Request.QueryString;
@@ -471,6 +482,8 @@ setInterval(report,40);report();
                 reply=navigate && next.Page=="A"?"navigate":next.Layout!=desiredLayout?"layout:"+desiredLayout:
                     requestChildEdge && next.Layout=="nested" && next.C<next.CMax?"child-edge":
                     requestRightEdge && next.Layout=="mixed" && next.AX<next.AXMax?"right-edge":"ok";
+                if(next.Layout=="page"&&reply=="ok"&&Interlocked.Exchange(ref pauseTelemetryRequested,0)==1)
+                    reply="pause-telemetry";
                 int wanted=Volatile.Read(ref requestedTraceId);
                 if(next.Layout=="single"&&wanted!=browserId&&reply=="ok"){
                     if(wanted>0)Interlocked.CompareExchange(ref armSentAt,Stopwatch.GetTimestamp(),0);
@@ -484,6 +497,10 @@ setInterval(report,40);report();
             var bytes=Encoding.UTF8.GetBytes(reply);
             c.Response.Headers["Cache-Control"]="no-store";
             c.Response.ContentLength64=bytes.Length;
+            if(measure){
+                Interlocked.Add(ref telemetryParseBytes,GC.GetAllocatedBytesForCurrentThread()-parseAllocated);
+                Interlocked.Increment(ref telemetryParseCount);
+            }
             try{await c.Response.OutputStream.WriteAsync(bytes);}catch(HttpListenerException){}
             finally{c.Response.Close();}
         }
@@ -525,6 +542,7 @@ setInterval(report,40);report();
             Await(s=>s.Page=="A"&&s.Y==0,"Initial page telemetry unavailable");
             Thread.Sleep(800);
             Console.WriteLine($"Chrome={chrome.MainModule?.FileVersionInfo.FileVersion} display={area}");
+            bool profileCore=false;
             string Run(string phrase,Action? before=null,CancellationToken token=default){
                 stageAt=Stopwatch.GetTimestamp();
                 if(Volatile.Read(ref activeTrace) is {} entryTrace)Interlocked.Exchange(ref entryTrace.RequestEntry,stageAt);
@@ -535,8 +553,10 @@ setInterval(report,40);report();
                 var clock=Stopwatch.StartNew();
                 var currentTrace=Volatile.Read(ref activeTrace);
                 if(currentTrace!=null)Interlocked.Exchange(ref currentTrace.MethodEntry,Stopwatch.GetTimestamp());
+                long coreBefore=profileCore?GC.GetAllocatedBytesForCurrentThread():0;
                 string result=Desktop.NavigateScroll(h,parsed,timeout.Token,before);
                 long methodReturned=Stopwatch.GetTimestamp();
+                if(profileCore)Console.WriteLine($"PROFILE_CORE variant={args[3]} phrase={phrase} calling_thread_managed_bytes={GC.GetAllocatedBytesForCurrentThread()-coreBefore}");
                 if(currentTrace!=null)Interlocked.Exchange(ref currentTrace.MethodReturn,methodReturned);
                 Console.WriteLine($"SCROLL phrase={phrase} parsed={parsed} reply={result} ms={clock.ElapsedMilliseconds}");
                 return result;
@@ -1014,6 +1034,50 @@ setInterval(report,40);report();
                 Thread.Sleep(5000);self.Refresh();
                 Console.WriteLine($"STRESS_QUIESCENT variant={args[3]} private_bytes={self.PrivateMemorySize64} managed_live_estimate={GC.GetTotalMemory(false)} handles={self.HandleCount} threads={self.Threads.Count}");
             }
+            // Separate attribution experiment, outside clean benchmark windows.
+            desiredLayout="page";
+            Await(t=>t.Layout=="page"&&t.X==0,"Allocation profile page unavailable");
+            Thread.Sleep(450);
+            var idlePosition=latest!;
+            Interlocked.Exchange(ref telemetryParseBytes,0);
+            Interlocked.Exchange(ref telemetryParseCount,0);
+            profileTelemetry=true;
+            long activeBefore=GC.GetTotalAllocatedBytes(true);
+            int activeReports=Volatile.Read(ref received);
+            long activeStart=Stopwatch.GetTimestamp();
+            Thread.Sleep(5000);
+            long activeBytes=GC.GetTotalAllocatedBytes(true)-activeBefore;
+            double activeMs=Stopwatch.GetElapsedTime(activeStart).TotalMilliseconds;
+            profileTelemetry=false;
+            int activeCount=Volatile.Read(ref received)-activeReports;
+            long parseBytes=Interlocked.Read(ref telemetryParseBytes),parseCount=Interlocked.Read(ref telemetryParseCount);
+            Console.WriteLine($"PROFILE_IDLE variant={args[3]} telemetry=on elapsed_ms={activeMs:F1} process_managed_bytes={activeBytes} reports={activeCount} synchronous_parse_bytes={parseBytes} measured_parse_reports={parseCount}");
+            Interlocked.Exchange(ref pauseTelemetryRequested,1);
+            Require(SpinWait.SpinUntil(()=>Volatile.Read(ref pauseTelemetryRequested)==0,3000),"Telemetry pause request not delivered");
+            Thread.Sleep(300);
+            int pausedReports=Volatile.Read(ref received);
+            long pausedBefore=GC.GetTotalAllocatedBytes(true),pausedStart=Stopwatch.GetTimestamp();
+            Thread.Sleep(5000);
+            long pausedBytes=GC.GetTotalAllocatedBytes(true)-pausedBefore;
+            double pausedMs=Stopwatch.GetElapsedTime(pausedStart).TotalMilliseconds;
+            Require(Volatile.Read(ref received)==pausedReports,"Telemetry pause control still received requests");
+            Console.WriteLine($"PROFILE_IDLE variant={args[3]} telemetry=paused elapsed_ms={pausedMs:F1} process_managed_bytes={pausedBytes} reports=0");
+            Require(SpinWait.SpinUntil(()=>Volatile.Read(ref received)>pausedReports,5000),"Telemetry did not resume");
+            Require(latest is {} afterIdle&&afterIdle.Y==idlePosition.Y&&afterIdle.X==idlePosition.X,"Idle control moved page");
+            if(latest!.Y==0){
+                Require(Run("scroll down")=="Scrolled down.","Profile warmup failed");
+                Await(t=>t.Y>0,"Profile warmup no movement");
+            }
+            profileCore=true;
+            try{
+                for(int i=0;i<10;i++){
+                    var old=latest!;
+                    bool up=i%2==0;
+                    Require(Run(up?"scroll up a little":"scroll down a little")==(up?"Scrolled up.":"Scrolled down."),"Profile core reply");
+                    var measured=Await(t=>t.Layout=="page"&&(up?t.Y<old.Y:t.Y>old.Y)&&t.Ends>old.Ends,"Profile independent movement unavailable");
+                    Require(measured.X==0&&measured.A==0&&measured.B==0&&measured.C==0,"Profile wrong axis");
+                }
+            }finally{profileCore=false;}
             ProbeScrollEvents(h,args[3],phrase=>Run(phrase));
             Require(GetCursorPos(out var eventPointer)&&eventPointer==pointer,"Event calibration moved physical cursor");
             ProbeNativeWpf(root,args[1],password,args[3],pointer);

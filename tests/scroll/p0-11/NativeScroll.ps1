@@ -3,8 +3,10 @@
 param([Parameter(Mandatory)][switch]$DisposableSession,
     [string]$Chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     [ValidateSet(0,100,500,1000)][int]$SustainedCommands=100,
-    [ValidateSet('baseline-first','candidate-first')][string]$ComparisonOrder='baseline-first')
+    [ValidateSet('baseline-first','candidate-first')][string]$ComparisonOrder='baseline-first',
+    [switch]$CaptureAllocationTrace)
 $ErrorActionPreference='Stop'
+if ($CaptureAllocationTrace -and $SustainedCommands -ne 0){throw 'EventPipe profile is a separate short diagnostic run; set SustainedCommands=0.'}
 if (!$DisposableSession -or ![Environment]::UserInteractive) { throw 'Use an isolated interactive Windows test session.' }
 if (!(Test-Path -LiteralPath $Chrome -PathType Leaf)) { throw 'Chrome not found.' }
 $session=(Get-Process -Id $PID).SessionId
@@ -69,8 +71,30 @@ try {
     Write-Host "COMPARISON_ORDER $ComparisonOrder sustained=$SustainedCommands"
     foreach($variant in $variants) {
         $exe=if($variant -eq 'baseline'){$baseline}else{$candidate}
-        $password | & $exe $Chrome $name (Join-Path $PSScriptRoot 'fixture.html') $variant $SustainedCommands | Tee-Object -FilePath (Join-Path $work "$variant.txt")
-        if ($LASTEXITCODE) { throw "$variant native scroll regression failed" }
+        $oldEnv=@{}
+        try {
+            if($CaptureAllocationTrace){
+                $traceEnv=@{
+                    DOTNET_EnableEventPipe='1'
+                    DOTNET_EventPipeOutputPath=(Join-Path $work "$variant-{pid}.nettrace")
+                    DOTNET_EventPipeConfig='Microsoft-Windows-DotNETRuntime:1:5'
+                    DOTNET_EventPipeCircularMB='40'
+                    DOTNET_EventPipeOutputStreaming='1'
+                }
+                foreach($key in $traceEnv.Keys){
+                    $oldEnv[$key]=[Environment]::GetEnvironmentVariable($key,'Process')
+                    [Environment]::SetEnvironmentVariable($key,$traceEnv[$key],'Process')
+                }
+                Write-Host "PROFILE_ONLY ${variant}: EventPipe GC allocation sampling; timings not clean."
+            }
+            $password | & $exe $Chrome $name (Join-Path $PSScriptRoot 'fixture.html') $variant $SustainedCommands | Tee-Object -FilePath (Join-Path $work "$variant.txt")
+            if ($LASTEXITCODE) { throw "$variant native scroll regression failed" }
+        } finally {
+            foreach($key in $oldEnv.Keys){[Environment]::SetEnvironmentVariable($key,$oldEnv[$key],'Process')}
+        }
+        if($CaptureAllocationTrace -and !(Get-ChildItem -LiteralPath $work -Filter "$variant-*.nettrace" | Where-Object Length -gt 0)){
+            throw "Missing $variant EventPipe trace"
+        }
     }
 } finally {
     Remove-LocalUser -SID $account.SID
