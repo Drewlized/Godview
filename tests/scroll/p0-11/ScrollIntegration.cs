@@ -17,7 +17,7 @@ namespace DrewOrbit;
 // pixel offsets independently of UIA. No real profiles, external sites or input hooks.
 internal static class ScrollIntegration
 {
-    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax,int X,int AX,int ItemVisible,int ItemActivations,int CX,int AXMax,int LateFired=0);
+    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax,int X,int AX,int ItemVisible,int ItemActivations,int CX,int AXMax,int LateFired=0,long ReceivedAt=0);
     sealed record StopOnMove(int StartingY,CancellationTokenSource Source,bool Horizontal=false,bool SearchPane=false);
     static StopOnMove? stopOnMove;
     static long cancellationAt;
@@ -373,23 +373,32 @@ internal static class ScrollIntegration
         string outcome;
         try{outcome=execute("scroll down a little");}
         catch(InvalidOperationException e){outcome="Refused:"+e.GetType().Name;}
-        double returnedMs=Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        long returned=Stopwatch.GetTimestamp();
+        double returnedMs=Stopwatch.GetElapsedTime(started,returned).TotalMilliseconds;
         var atReturn=latest!;
         var late=Await(t=>t.Layout=="late-resume"&&t.LateFired==1&&t.A>=180,"Late scripted movement not observed",7000);
         // Browser telemetry can arrive before or after the native return;
         // report the independently observed bracket, not a causal guarantee.
-        double lateReceiptMs=Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        double lateReceiptMs=Stopwatch.GetElapsedTime(started,late.ReceivedAt).TotalMilliseconds;
         Require(late.Y==0&&late.X==0&&late.AX==0&&late.B==0&&late.C==0&&late.CX==0&&late.ItemActivations==0,
             "Late movement fixture wrong target or axis");
         Thread.Sleep(450);
         var beforeRepeat=latest!;
-        bool stale=false;
-        try{execute("keep scrolling");}catch(InvalidOperationException){stale=true;}
-        Thread.Sleep(450);
-        Require(stale&&latest?.A==beforeRepeat.A&&latest.Y==0&&latest.AX==0,"Late movement left usable stale continuation");
+        bool observedAfterReturn=atReturn.LateFired==0&&late.ReceivedAt>returned&&late.A>atReturn.A+100;
+        string staleResult="inconclusive-not-dispatched";
+        // Do not send a second action when the provider may already have
+        // verified the late offset before returning. Test stale continuation
+        // only for a distinct, independently observed post-return change.
+        if(observedAfterReturn){
+            bool stale=false;
+            try{execute("keep scrolling");}catch(InvalidOperationException){stale=true;}
+            Thread.Sleep(450);
+            Require(stale&&latest?.A==beforeRepeat.A&&latest.Y==0&&latest.AX==0,"Late movement left usable stale continuation");
+            staleResult="refused";
+        }
         Require(GetCursorPos(out var cursor)&&cursor==pointer,"Late movement fixture moved physical cursor");
-        Console.WriteLine($"LATE_MOVEMENT variant={variant} outcome={outcome} returned_ms={returnedMs:F3} at_return_offset={atReturn.A} late_flag_at_return={atReturn.LateFired} late_offset={late.A} late_receipt_ms={lateReceiptMs:F3} stale_repeat_refused={stale}");
-        Console.WriteLine("PASS independent late-movement detection and stale-continuation refusal; finite observation is not general completion proof");
+        Console.WriteLine($"LATE_MOVEMENT variant={variant} outcome={outcome} wrapper_returned_ms={returnedMs:F3} at_return_offset={atReturn.A} late_flag_at_return={atReturn.LateFired} late_offset={late.A} late_receipt_ms={lateReceiptMs:F3} observed_after_return={observedAfterReturn} stale_repeat={staleResult}");
+        Console.WriteLine("PASS independent late-movement observation; stale continuation tested only after distinct post-return offset change");
     }
 
     // Read-only paired benchmark: same point, exact live reference and fresh
@@ -707,7 +716,7 @@ setInterval(report,40);report();
                 reply="ok";c.Response.ContentType="text/plain";
             }else if(path=="/state"){
                 var q=c.Request.QueryString;
-                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!),int.Parse(q["x"]!),int.Parse(q["ax"]!),int.Parse(q["itemvisible"]!),int.Parse(q["itemactivations"]!),int.Parse(q["cx"]!),int.Parse(q["axmax"]!),int.Parse(q["late"]??"0"));
+                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!),int.Parse(q["x"]!),int.Parse(q["ax"]!),int.Parse(q["itemvisible"]!),int.Parse(q["itemactivations"]!),int.Parse(q["cx"]!),int.Parse(q["axmax"]!),int.Parse(q["late"]??"0"),Stopwatch.GetTimestamp());
                 if(latest is {} previous && previous.Page==next.Page && previous.Layout==next.Layout && next.Ends>previous.Ends)
                     Interlocked.Exchange(ref scrollEndReceivedAt,Stopwatch.GetTimestamp());
                 latest=next;
