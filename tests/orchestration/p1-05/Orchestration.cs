@@ -1202,10 +1202,11 @@ long blockedTaskNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 Task<object?> blockedTaskPublication = Task.Run(() => CallRaw(blockedTask,
     "PublishDispatchAdmission", "blocked-action", blockedTaskStamp, blockedTaskNow));
 bool taskProviderReadEntered = BlockingAuthorizationVerifierProxy.WaitUntilEntered(TimeSpan.FromSeconds(5));
+long blockedTaskGenerationBeforeCancel = (long)Prop(blockedTask, "NextAuthorizationGeneration")!;
 Task<bool> cancelDuringProviderRead = Task.Run(() => (bool)Call(blockedTask,
     "Cancel", "revoked during provider verification"));
 bool cancellationRevokedBeforeTaskLock = SpinWait.SpinUntil(
-    () => (long)Prop(blockedTask, "NextAuthorizationGeneration")! >= 2,
+    () => (long)Prop(blockedTask, "NextAuthorizationGeneration")! > blockedTaskGenerationBeforeCancel,
     TimeSpan.FromSeconds(2));
 BlockingAuthorizationVerifierProxy.Release();
 object? blockedTaskGrant = null;
@@ -1284,6 +1285,12 @@ finally
 }
 bool durablePossibleEffectRetained = (bool)CallRaw(blockedEffectJournal,
     "HasUnresolvedForTask", "task-blocked-effect")!;
+Console.WriteLine("TEST_DIAG blocked_effect started=" + blockedEffectStarted +
+    " grant=" + (blockedEffectGrant != null) + " flush_blocked=" + possibleEffectFlushBlocked +
+    " generation_before=" + beforeBlockedEffectGeneration +
+    " revoked_before_lock=" + effectFlushRevokedBeforeTaskLock +
+    " receipt_null=" + (blockedEffectReceipt == null) +
+    " cancelled=" + blockedEffectCancelled + " unresolved=" + durablePossibleEffectRetained);
 Check(blockedEffectStarted && blockedEffectGrant != null && possibleEffectFlushBlocked &&
     effectFlushRevokedBeforeTaskLock && blockedEffectReceipt == null &&
     blockedEffectCancelled && durablePossibleEffectRetained,
