@@ -101,18 +101,17 @@ internal static class Program
 
     static void RunAcceptance(Window first, string local, string audioFile, string malformedAudio)
     {
-        var root = Root(first);
-        Invoke(root, "Open settings, models and voices");
+        Invoke(Root(first), "Open settings, models and voices");
         Wait(() => OptionsVisible(first));
         if (!ReadText(first, "SettingsStatus").StartsWith("Settings could not be read", StringComparison.Ordinal))
             throw new InvalidOperationException("Malformed preferences were not surfaced to the user.");
-        Invoke(root, "Done");
+        Invoke(Root(first), "Done");
         Wait(() => !OptionsVisible(first));
         if (File.ReadAllText(PreferenceFile()) != "{ deliberately malformed preferences")
             throw new InvalidOperationException("Closing unchanged settings overwrote the malformed original.");
-        Invoke(root, "Open settings, models and voices");
+        Invoke(Root(first), "Open settings, models and voices");
         Wait(() => OptionsVisible(first));
-        Invoke(root, "Voices");
+        Invoke(Root(first), "Voices");
         var search = Find(root, "Filter available voices", ControlType.Edit);
         var picker = Find(root, "Available voices", ControlType.List);
         string original = SelectedVoice(first);
@@ -122,13 +121,13 @@ internal static class Program
         if (SelectedVoice(first) != original) throw new InvalidOperationException("Voice filter changed the selected voice.");
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("");
         Wait(() => ListItems(picker).Length > 1);
-        Invoke(root, "Done");
+        Invoke(Root(first), "Done");
         Wait(() => !OptionsVisible(first));
         if (File.ReadAllText(prefFile) != "{ deliberately malformed preferences")
             throw new InvalidOperationException("Voice filtering or navigation authorized an unintended settings overwrite.");
-        Invoke(root, "Open settings, models and voices");
+        Invoke(Root(first), "Open settings, models and voices");
         Wait(() => OptionsVisible(first));
-        Invoke(root, "Voices");
+        Invoke(Root(first), "Voices");
         search = Find(root, "Filter available voices", ControlType.Edit);
         picker = Find(root, "Available voices", ControlType.List);
 
@@ -146,13 +145,13 @@ internal static class Program
             pendingChoice = SelectDifferentVoice(picker, firstChoice);
             Wait(() => SelectedVoice(first) == pendingChoice);
             Wait(() => VoiceStatus(first).StartsWith("Could not save settings", StringComparison.Ordinal));
-            Invoke(root, "Done");
+            Invoke(Root(first), "Done");
             Wait(() => OptionsVisible(first));
-            Invoke(root, "Quit Godview");
+            Invoke(Root(first), "Quit Godview");
             Wait(() => ui.Invoke(() => first.IsVisible));
             if (!OptionsVisible(first)) throw new InvalidOperationException("Failed persistence closed the settings page.");
         }
-        Invoke(root, "Done");
+        Invoke(Root(first), "Done");
         Wait(() => !OptionsVisible(first));
         if (ReadSpeaker(prefFile) != pendingChoice) throw new InvalidOperationException("Retry did not persist the latest voice choice.");
         ui.Invoke(() => first.Close());
