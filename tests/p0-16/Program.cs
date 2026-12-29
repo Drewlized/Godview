@@ -25,6 +25,33 @@ try{
     var bytes=new FileInfo(fixturePath).Length;
     Check(ModelSafety.VerifyFile(fixturePath,expectedHash,ct),"production verifier accepts a complete synthetic GGUF with its expected digest");
     Check(!ModelSafety.VerifyFile(fixturePath,new string('0',64),ct),"production verifier rejects a mismatched digest");
+    using(var pinned=ModelSafety.VerifyFileAndPin(fixturePath,expectedHash,ct)){
+        Check(pinned is not null,"pinned verifier returns a handle only after a complete digest match");
+        bool replacementBlocked=false;
+        try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);}catch(IOException){replacementBlocked=true;}
+        Check(replacementBlocked,"verified asset lease blocks write/replacement after hashing completes");
+    }
+    bool replacementReleased=false;
+    try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);replacementReleased=true;}catch(IOException){}
+    Check(replacementReleased,"disposing verified asset lease releases the update lock");
+    using(var canceledPinnedHash=new CancellationTokenSource()){
+        bool canceled=false;
+        try{using var lease=ModelSafety.VerifyFileAndPin(fixturePath,expectedHash,canceledPinnedHash.Token,n=>{if(n>=mebibyte)canceledPinnedHash.Cancel();});}catch(OperationCanceledException){canceled=true;}
+        bool releasedAfterCancellation=false;
+        try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);releasedAfterCancellation=true;}catch(IOException){}
+        Check(canceled&&releasedAfterCancellation,"canceled pinned verification releases its file handle");
+    }
+    using(var rejected=ModelSafety.VerifyFileAndPin(fixturePath,new string('0',64),ct))
+        Check(rejected is null,"pinned verifier never returns a lease for a mismatched digest");
+    var siblingPath=Path.Combine(Path.GetDirectoryName(fixturePath)!,"godview-p016-sibling-"+Guid.NewGuid().ToString("N")+".gguf");
+    try{
+        File.WriteAllBytes(siblingPath,"GGUF-sibling"u8.ToArray());
+        var names=new[]{Path.GetFileName(fixturePath),Path.GetFileName(siblingPath)};
+        var hashes=new Dictionary<string,string>{{names[0],expectedHash},{names[1],new string('0',64)}};
+        using var partial=await ModelSafety.VerifyFilesAndPin(names,Path.GetDirectoryName(fixturePath)!,hashes,ct);
+        bool verifiedSiblingReleased=false;try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);verifiedSiblingReleased=true;}catch(IOException){}
+        Check(partial is null&&verifiedSiblingReleased,"multi-asset pin failure releases already verified sibling handles");
+    }finally{if(File.Exists(siblingPath))File.Delete(siblingPath);}
     var badHeaderPath=Path.Combine(Path.GetTempPath(),"godview-p016-bad-"+Guid.NewGuid().ToString("N")+".gguf");
     try{
         File.WriteAllBytes(badHeaderPath,"NOPE"u8.ToArray());

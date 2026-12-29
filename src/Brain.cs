@@ -54,6 +54,7 @@ internal sealed class Brain : IDisposable
     readonly List<(string q,string a)> history = new();
     Process? process;
     HttpClient? client;
+    VerifiedModelFiles? verifiedFiles;
     Task? startup;
     CancellationTokenSource? starting;
     BrainStartupTiming? latestStartup;
@@ -170,13 +171,16 @@ internal sealed class Brain : IDisposable
         var trace=new StartupTrace(model);
         string outcome="failed";
         try{await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);outcome="ready";}
-        catch(OperationCanceledException){outcome="canceled";throw;}
+        catch(OperationCanceledException){outcome="canceled";RetireFailedStartup(request);throw;}
+        catch{RetireFailedStartup(request);throw;}
         finally{lock(lifecycle)if(request==generation){
             Volatile.Write(ref latestStartup,trace.Snapshot(outcome));
             if(outcome=="ready" && trace.VerificationMs is double verify && trace.HardwareDiscoveryMs is double hardware && trace.EngineReadyMs is double ready)
                 completedStartups.GetOrAdd(model,_=>new BrainTimingWindow()).Add(trace.DiscoveryMs+verify+hardware+ready);
         }}
     }
+
+    void RetireFailedStartup(int expected){lock(lifecycle)if(generation==expected)StopWorker();}
 
     async Task StartCore(int request,string model,bool gaming,CancellationToken ct,StartupTrace trace)
     {
@@ -197,10 +201,11 @@ internal sealed class Brain : IDisposable
             lock(lifecycle)if(request==generation && percent>integrity)Volatile.Write(ref integrity,percent);
         }
         var verification=Stopwatch.StartNew();
-        bool verified;
-        try{verified=await ModelSafety.Verify(suffix,ct,q4?Progress:null).ConfigureAwait(false);}
+        VerifiedModelFiles? pinnedModel;
+        try{pinnedModel=await ModelSafety.VerifyAndPin(suffix,ct,q4?Progress:null).ConfigureAwait(false);}
         finally{trace.VerificationMs=verification.Elapsed.TotalMilliseconds;}
-        if(!verified)
+        using var modelPin=pinnedModel;
+        if(modelPin is null)
             throw new InvalidDataException("Model verification failed. Choose a different local model in Settings.");
         lock(lifecycle){
             if(request!=generation)throw new OperationCanceledException(ct);
@@ -252,6 +257,7 @@ internal sealed class Brain : IDisposable
             // Verification can outlive a change of model, a reset or closing Orbit.
             if(request!=generation) throw new OperationCanceledException();
             worker = process = Process.Start(info) ?? throw new IOException("Could not start the local engine.");
+            verifiedFiles=modelPin.Transfer();
             try{worker.PriorityClass=ProcessPriorityClass.BelowNormal;}catch(System.ComponentModel.Win32Exception){}
             http = client = new HttpClient(new HttpClientHandler { UseProxy=false,AllowAutoRedirect=false })
             {
@@ -512,6 +518,7 @@ internal sealed class Brain : IDisposable
         client?.Dispose();client=null;
         try { if(process is { HasExited:false }) process.Kill(true); } catch { }
         process?.Dispose();process=null;
+        verifiedFiles?.Dispose();verifiedFiles=null;
     }
     string? RequestContext(int expected,Process? measured){
         lock(lifecycle){

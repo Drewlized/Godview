@@ -58,6 +58,39 @@ internal static class ModelSafety
         return await VerifyAll(required.Select(name=>(Func<CancellationToken,Task<bool>>)(checkToken=>Task.Run(()=>Check(name,checkToken),checkToken))),ct);
     }
 
+    // Keep the exact hashed files open with read-only sharing until the
+    // backend is retired. This closes the verify-to-open replacement window
+    // and prevents replacing memory-mapped weights while that server lives.
+    internal static async Task<VerifiedModelFiles?> VerifyAndPin(string suffix,CancellationToken ct=default,Action<long>? progress=null){
+        ct.ThrowIfCancellationRequested();var required=Required(suffix);if(required.Length==0)return null;
+        var dir=Path.Combine(AppContext.BaseDirectory,"engine");if(!required.All(name=>Present(dir,name)))return null;
+        using var resource=typeof(ModelSafety).Assembly.GetManifestResourceStream("models.sha256");if(resource==null)return null;
+        using var reader=new StreamReader(resource);var files=reader.ReadToEnd().Split('\n',StringSplitOptions.RemoveEmptyEntries).Select(s=>s.Trim().Split(' ',StringSplitOptions.RemoveEmptyEntries)).Where(a=>a.Length>=2&&a[0].Length==64).ToDictionary(a=>a[1],a=>a[0]);
+        return await VerifyFilesAndPin(required,dir,files,ct,progress).ConfigureAwait(false);
+    }
+
+    internal static async Task<VerifiedModelFiles?> VerifyFilesAndPin(string[] required,string dir,IReadOnlyDictionary<string,string> files,CancellationToken ct,Action<long>? progress=null){
+        ct.ThrowIfCancellationRequested();if(required.Length==0||!required.All(name=>Present(dir,name)))return null;
+        var handles=new FileStream?[required.Length];long verified=0;
+        try{
+            var checks=required.Select((name,index)=>(Func<CancellationToken,Task<bool>>)(checkToken=>Task.Run(()=>{
+                checkToken.ThrowIfCancellationRequested();if(!files.TryGetValue(name,out var hash))return false;
+                var file=VerifyFileAndPin(Path.Combine(dir,name),hash,checkToken,bytes=>progress?.Invoke(Interlocked.Add(ref verified,bytes)));
+                handles[index]=file;return file!=null;
+            },checkToken)));
+            bool valid=await VerifyAll(checks,ct).ConfigureAwait(false);
+            if(!valid||handles.Any(x=>x==null)){foreach(var handle in handles)handle?.Dispose();return null;}
+            return new VerifiedModelFiles(handles.Select(x=>x!).ToArray());
+        }catch{foreach(var handle in handles)handle?.Dispose();throw;}
+    }
+
+    internal static FileStream? VerifyFileAndPin(string path,string expectedHash,CancellationToken ct,Action<long>? progress=null,int bufferSize=1024*1024,int streamBufferSize=1){
+        ct.ThrowIfCancellationRequested();if(bufferSize<=0)throw new ArgumentOutOfRangeException(nameof(bufferSize));if(streamBufferSize<=0)throw new ArgumentOutOfRangeException(nameof(streamBufferSize));
+        var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,streamBufferSize,FileOptions.SequentialScan);
+        try{if(VerifyOpenedFile(file,expectedHash,ct,progress,bufferSize))return file;file.Dispose();return null;}
+        catch{file.Dispose();throw;}
+    }
+
     internal static bool VerifyFile(string path,string expectedHash,CancellationToken ct,Action<long>? progress=null,int bufferSize=1024*1024,int streamBufferSize=1)
     {
         ct.ThrowIfCancellationRequested();
@@ -65,6 +98,10 @@ internal static class ModelSafety
         if(streamBufferSize<=0)throw new ArgumentOutOfRangeException(nameof(streamBufferSize));
         // The verifier supplies large explicit reads; a second FileStream buffer is redundant.
         using var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,streamBufferSize,FileOptions.SequentialScan);
+        return VerifyOpenedFile(f,expectedHash,ct,progress,bufferSize);
+    }
+
+    static bool VerifyOpenedFile(FileStream f,string expectedHash,CancellationToken ct,Action<long>? progress,int bufferSize){
         Span<byte> header=stackalloc byte[4];
         if(f.Read(header)!=4 || !header.SequenceEqual("GGUF"u8))return false;
         f.Position=0;
@@ -103,4 +140,11 @@ internal static class ModelSafety
         try{return (await Task.WhenAll(work).ConfigureAwait(false)).All(x=>x);}
         catch(OperationCanceledException) when(!ct.IsCancellationRequested){return false;}
     }
+}
+
+internal sealed class VerifiedModelFiles(FileStream[] handles):IDisposable
+{
+    FileStream[]? owned=handles;
+    internal VerifiedModelFiles Transfer(){var transfer=Interlocked.Exchange(ref owned,null)??throw new ObjectDisposedException(nameof(VerifiedModelFiles));return new VerifiedModelFiles(transfer);}
+    public void Dispose(){var release=Interlocked.Exchange(ref owned,null);if(release is null)return;foreach(var handle in release)handle.Dispose();}
 }
