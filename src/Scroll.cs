@@ -359,7 +359,7 @@ public static partial class Desktop
             // Screen coordinates packed as signed 16-bit halves. No keys or
             // modifier bits; never resend after an uncertain acknowledgement.
             int delta=(horizontal?(up?-1:1):(up?1:-1))*(small?120:smooth?240:360);
-            if(ButtonMessage(renderer,horizontal?0x020E:0x020A,delta<<16,(point.X&65535)|(point.Y<<16),0x22,300,out _)==0)
+            if(ButtonMessage(renderer,horizontal?0x020Eu:0x020Au,delta<<16,(point.X&65535)|(point.Y<<16),0x22,300,out _)==0)
                 throw Error("The browser didn't acknowledge scrolling. I didn't retry.");
         }else if(browser && size>0 && size<100){
             double distance=(small?30:85)*size/(100-size);
