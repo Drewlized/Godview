@@ -63,7 +63,13 @@ object Call(object target, string method, params object?[] values)
     }
     else if (target.GetType().Name == "ConversationOrchestrator")
     {
-        if (method == "Complete" && values.Length == 1)
+        if (method == "TryStart" && values.Length == 3)
+        {
+            string action = (string)values[0]!;
+            long contextRevision = (long)CallRaw(target, "CurrentApprovalContextRevision", action)!;
+            values = [values[0], values[1], contextRevision, values[2]];
+        }
+        else if (method == "Complete" && values.Length == 1)
         {
             var result = values[0]!;
             string attempt = (string)Prop(result, "AttemptId")!;
