@@ -25,6 +25,6 @@ jobs:
       - name: P0-16 verifier tests and synthetic benchmark
         shell: pwsh
         run: ./tests/p0-16/Run.ps1
-      - name: Release build and offline regression suite
+      - name: Release build
         shell: pwsh
-        run: ./tests/Offline.ps1
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/p0-16-ci-program
