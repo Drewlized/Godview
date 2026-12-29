@@ -960,6 +960,8 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
     long accepted;
     long completed;
     long pendingAdmissions;
+    readonly object admissionStateGate = new();
+    TaskCompletionSource<bool> admissionsDrained = CompletedSignal();
     Exception? failure;
     bool stopping;
 
@@ -982,8 +984,61 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
     internal int Capacity => capacity;
     internal long AcceptedCount => Interlocked.Read(ref accepted);
     internal long CompletedCount => Interlocked.Read(ref completed);
-    internal long PendingAdmissions => Interlocked.Read(ref pendingAdmissions);
+    internal long PendingAdmissions { get { lock (admissionStateGate) return pendingAdmissions; } }
     internal bool IsFaulted => Volatile.Read(ref failure) != null;
+    internal bool IsRetired => worker.IsCompleted && PendingAdmissions == 0;
+
+    static TaskCompletionSource<bool> CompletedSignal()
+    {
+        var signal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        signal.TrySetResult(true);
+        return signal;
+    }
+
+    void EnterAdmission()
+    {
+        lock (admissionStateGate)
+        {
+            ThrowIfUnavailable();
+            if (pendingAdmissions >= capacity)
+                throw new OrchestrationJournalBackpressureException();
+            if (pendingAdmissions++ == 0)
+                admissionsDrained = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+    }
+
+    void ExitAdmission()
+    {
+        lock (admissionStateGate)
+        {
+            if (--pendingAdmissions == 0)
+                admissionsDrained.TrySetResult(true);
+        }
+    }
+
+    void StopAdmissions()
+    {
+        lock (admissionStateGate)
+        {
+            stopping = true;
+            channel.Writer.TryComplete();
+        }
+    }
+
+    internal async Task<bool> WaitForRetirementAsync(TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        if (timeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(timeout));
+        StopAdmissions();
+        Task drained;
+        lock (admissionStateGate) drained = admissionsDrained.Task;
+        try
+        {
+            await Task.WhenAll(worker, drained).WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+            return IsRetired;
+        }
+        catch (TimeoutException) { return false; }
+    }
 
     internal Task<OrchestrationJournalWriteTicket<bool>> EnqueueBeginAsync(
         string taskId, long planVersion, string actionId, string idempotencyKey,
@@ -1017,13 +1072,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         Func<OrchestrationJournal, T> operation, CancellationToken admissionCancellation)
     {
         if (operation == null) throw new ArgumentNullException(nameof(operation));
-        int pending = (int)Interlocked.Increment(ref pendingAdmissions);
-        if (pending > capacity)
-        {
-            Interlocked.Decrement(ref pendingAdmissions);
-            throw new OrchestrationJournalBackpressureException();
-        }
-
+        EnterAdmission();
         bool gateAcquired = false;
         try
         {
@@ -1034,6 +1083,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
             {
                 while (await channel.Writer.WaitToWriteAsync(admissionCancellation).ConfigureAwait(false))
                 {
+                    ThrowIfUnavailable();
                     long next = checked(sequence + 1);
                     var request = new QueuedWrite<T>(next, operation);
                     if (!channel.Writer.TryWrite(request)) continue;
@@ -1054,7 +1104,7 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
         finally
         {
             if (gateAcquired) admissionGate.Release();
-            Interlocked.Decrement(ref pendingAdmissions);
+            ExitAdmission();
         }
     }
 
@@ -1090,29 +1140,21 @@ internal sealed class OrchestrationJournalWriter : IAsyncDisposable
 
     void ThrowIfUnavailable()
     {
-        if (stopping) throw new ObjectDisposedException(nameof(OrchestrationJournalWriter));
+        if (Volatile.Read(ref stopping)) throw new ObjectDisposedException(nameof(OrchestrationJournalWriter));
         if (Volatile.Read(ref failure) is Exception exception)
             throw new IOException("The durable journal writer has faulted; reopen and replay the journal before continuing.", exception);
     }
 
     public async ValueTask DisposeAsync()
     {
-        await admissionGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            if (!stopping)
-            {
-                stopping = true;
-                channel.Writer.TryComplete();
-            }
-        }
-        finally
-        {
-            admissionGate.Release();
-        }
-        // Accepted writes drain in FIFO order. Shutdown never drops an admitted
-        // intent and never converts an unresolved intent into a retryable result.
-        await worker.ConfigureAwait(false);
+        StopAdmissions();
+        Task drained;
+        lock (admissionStateGate) drained = admissionsDrained.Task;
+        // DisposeAsync is intentionally graceful and may wait indefinitely if
+        // synchronous storage is hung. Call WaitForRetirementAsync with a bounded
+        // timeout when an updater needs a decision; timeout is not proof that the
+        // worker stopped, and the journal must remain owned/open until IsRetired.
+        await Task.WhenAll(worker, drained).ConfigureAwait(false);
     }
 }
 
