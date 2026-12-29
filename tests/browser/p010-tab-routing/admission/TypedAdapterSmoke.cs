@@ -12,6 +12,10 @@ internal static class TypedAdapterSmoke
         public bool Verify(OrchestrationAuthorizationStamp stamp) =>
             ReferenceEquals(Volatile.Read(ref Current), stamp);
     }
+    sealed class RejectEvidence : IOrchestrationEvidenceVerifier
+    {
+        public bool Verify(OrchestrationEvidenceClaim claim) => false;
+    }
     static void Check(bool ok, string label)
     {
         if (!ok) throw new Exception(label);
@@ -29,14 +33,14 @@ internal static class TypedAdapterSmoke
             try
             {
                 string attempt;
-                using (var journal = new OrchestrationJournal(path))
+                using (var journal = new OrchestrationJournal(path, new RejectEvidence()))
                 {
                 var verifier = new Verifier();
                 var owner = new ConversationOrchestrator("select fixture tab",128,journal,
                     "task-"+mode,1,null,verifier);
                 owner.AddPlan(new[] { new OrchestrationActionSpec("select","Browser",
                     "select fixture tab",Array.Empty<string>(),"key-"+mode,"ready","verified") });
-                Check(owner.TryStart("select",1,out _),mode+" durable start");
+                Check(owner.TryStart("select",1,1,out _),mode+" durable start");
                 long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 var stamp = new OrchestrationAuthorizationStamp("stamp-"+mode,"fixture",
                     "stream",1,1,"instruction","endpoint",1,12,0,1,true,now-2,
@@ -67,12 +71,12 @@ internal static class TypedAdapterSmoke
                     mode+" final admission");
                 Check(!adapter.Consume(receipt,now+10001),mode+" duplicate or expired admission refused");
                 }
-                using var reopened = new OrchestrationJournal(path);
+                using var reopened = new OrchestrationJournal(path, new RejectEvidence());
                 Check(reopened.CurrentAttemptId("task-"+mode,"select","key-"+mode)==attempt,mode+" durable attempt replay");
                 Check(reopened.HasUnresolvedForTask("task-"+mode),mode+" unresolved possible effect replay");
                 var restarted = new ConversationOrchestrator("select fixture tab",128,reopened,"task-"+mode,1);
                 restarted.AddPlan(new[]{new OrchestrationActionSpec("select","Browser","select fixture tab",Array.Empty<string>(),"key-"+mode,"ready","verified")});
-                Check(!restarted.TryStart("select",1,out _),mode+" restart refuses duplicate attempt");
+                Check(!restarted.TryStart("select",1,1,out _),mode+" restart refuses duplicate attempt");
             }
             finally { foreach(var f in new[]{path,path+".lease"}) if(File.Exists(f)) File.Delete(f); }
         }
