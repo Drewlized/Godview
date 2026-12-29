@@ -479,6 +479,7 @@ class RunnerReadinessTests(unittest.TestCase):
 class HarnessTests(unittest.TestCase):
  def test_percentiles(self):p=percentiles([10,20,30,40,50,60,70,80,90,100]);self.assertEqual((p["n"],p["median"],p["p95"],p["p99"]),(10,55,100,100))
  def test_empty_percentiles(self):self.assertEqual(percentiles([])["n"],0)
+ def test_percentiles_include_worst_case(self):self.assertEqual(percentiles([2,5,9])["max"],9)
  def test_resource_sampler_identity(self):
   s=ResourceSampler(process_names=(psutil.Process().name(),));s.sample();self.assertTrue(s.rows);self.assertIn("rss_bytes",s.rows[0]);self.assertIn("handle_count",s.rows[0])
 if __name__=="__main__":
