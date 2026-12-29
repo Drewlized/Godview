@@ -173,6 +173,34 @@ internal static class PrintedDurationChecks
             public void Dispose(){lock(owner.gate){if(live){live=false;owner.refs[slot]--;}}}
         }
     }
+    // One pending observation per authorized display; one consumer at a time.
+    internal sealed class LatestFrames:IDisposable {
+        readonly object gate=new();
+        readonly System.Collections.Generic.Dictionary<string,(long Sequence,FrameSlots.Reader Lease)> pending=new(StringComparer.Ordinal);
+        readonly System.Collections.Generic.Dictionary<string,long> last=new(StringComparer.Ordinal);
+        readonly int limit;MonitorScope scope;bool closed;long dropped;
+        internal LatestFrames(MonitorScope scope,int limit){if(limit<=0)throw new ArgumentException("Capacity");this.scope=scope;this.limit=limit;}
+        internal long Dropped {get{lock(gate)return dropped;}}
+        internal bool Offer(string display,long generation,long sequence,FrameSlots.Reader lease){
+            lock(gate){
+                if(closed || !scope.Allows(display,generation) || sequence<=0 ||
+                    (last.TryGetValue(display,out long seen) && sequence<=seen) ||
+                    (!pending.ContainsKey(display) && pending.Count>=limit) ||
+                    (!last.ContainsKey(display) && last.Count>=limit)){dropped++;return false;}
+                var owned=lease.Retain();
+                if(pending.Remove(display,out var old)){old.Lease.Dispose();dropped++;}
+                pending.Add(display,(sequence,owned));last[display]=sequence;return true;
+            }
+        }
+        internal FrameSlots.Reader? Take(string display,long generation){
+            lock(gate){if(closed || !scope.Allows(display,generation) || !pending.Remove(display,out var item))return null;return item.Lease;}
+        }
+        internal void ChangeScope(MonitorScope next){
+            lock(gate){if(closed || next.Generation<=scope.Generation)throw new InvalidOperationException("Obsolete scope");Clear();scope=next;}
+        }
+        void Clear(){foreach(var item in pending.Values){item.Lease.Dispose();dropped++;}pending.Clear();last.Clear();}
+        public void Dispose(){lock(gate){if(!closed){closed=true;Clear();}}}
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -486,6 +514,20 @@ internal static class PrintedDurationChecks
             bool disposed=false;
             try{retained.Read(0);}catch(ObjectDisposedException){disposed=true;}
             check(disposed,"Frame released consumer cannot read reused storage");
+        }
+        var queuePool=new FrameSlots(3,16);
+        using(var queue=new LatestFrames(single,2)){
+            using var w1=queuePool.Acquire()!;
+            using var f1=w1.Publish();
+            using var w2=queuePool.Acquire()!;
+            using var f2=w2.Publish();
+            check(queue.Offer("A",1,1,f1) && queue.Offer("A",1,2,f2) && queue.Dropped==1,"Latest frame replaces pending older observation");
+            check(!queue.Offer("B",1,3,f1) && !queue.Offer("A",1,1,f1),"Latest frame rejects excluded and out of order observations");
+            using var latest=queue.Take("A",1);
+            check(latest!=null && queue.Take("A",1)==null,"Latest frame queue transfers one pending lease");
+            check(queue.Offer("A",1,3,f1),"Latest frame accepts new sequence");
+            queue.ChangeScope(removed);
+            check(queue.Take("A",1)==null && !queue.Offer("A",6,4,f1),"Latest frame scope change purges pending and rejects removed display");
         }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
