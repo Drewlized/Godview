@@ -1,13 +1,23 @@
 name: Card consensus
 on:
-  push:
-    branches: [work/astra/duration-consensus-20261229]
   pull_request:
     branches: [integration/lead-audio-baseline-20261229]
     paths: ['src/VisualCards.cs', 'src/CardDurationEvidence.cs', 'tests/card-consensus/**', '.github/workflows/card-consensus.yml']
 permissions:
   contents: read
 jobs:
+  chrome:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - shell: pwsh
+        run: ./tests/card-consensus/Chrome.ps1 -DisposableSession -AllowSingleDisplay
   cards:
     runs-on: windows-2025
     timeout-minutes: 20
