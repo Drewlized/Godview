@@ -174,7 +174,7 @@ internal sealed class ApplicationCapabilityRegistry
 /// target identity, parameter digest and authoritative context revision. It is
 /// intentionally not serialized in task snapshots; restart requires fresh approval.
 /// </summary>
-internal sealed record OrchestrationApprovalGrant(
+public sealed record OrchestrationApprovalGrant(
     string ApprovalId, string TaskId, string ActionId, long PlanVersion,
     string Application, string Operation, string TargetIdentity,
     string ParameterSha256, long ContextRevision,
@@ -201,7 +201,7 @@ internal sealed record OrchestrationApprovalGrant(
     }
 }
 
-internal interface IOrchestrationApprovalVerifier
+public interface IOrchestrationApprovalVerifier
 {
     // Must verify a trusted, explicit user-confirmation event; finalized ASR text alone is not approval.
     bool Verify(OrchestrationApprovalGrant grant);
