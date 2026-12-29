@@ -68,9 +68,9 @@ public partial class Popup
             // clicks do not authorize replacement of a damaged preferences file.
             Options.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,
                 (RoutedEventHandler)AuthorizePreferenceRecovery, true);
-            Options.AddHandler(Selector.SelectionChangedEvent,
+            Options.AddHandler(System.Windows.Controls.Primitives.Selector.SelectionChangedEvent,
                 (RoutedEventHandler)AuthorizePreferenceRecovery, true);
-            Options.AddHandler(TextBoxBase.TextChangedEvent,
+            Options.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
                 (RoutedEventHandler)AuthorizePreferenceRecovery, true);
             Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent,
                 (RoutedEventHandler)AuthorizePreferenceRecovery, true);
