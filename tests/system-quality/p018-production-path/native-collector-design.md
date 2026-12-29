@@ -28,7 +28,7 @@ No stream may be marked complete merely because its subscription call succeeded.
 - Preserve each source's local sequence. The merger assigns a global sequence only where ordering is provable; if timestamp uncertainty intervals overlap, retain a partial-order/ambiguous relation rather than inventing a total order.
 - Bind every event to run_id, session_id, collector ID, source, source sequence, process creation identity and window generation where applicable.
 - Distinguish physical_input, logical_action, dispatch_attempt, external_effect_observation, cancellation and state_observation. A DOM click, a low-level mouse event, a dispatch attempt and a navigation are not interchangeable.
-- A repeated observation of one effect uses the same stable external_effect_id and identical semantic identity (effect_type, effect_key, task_generation). Different effect IDs are different effects even if the final URL is identical.
+- A repeated observation of one effect uses the same stable external_effect_id, collector-derived effect_instance_id and identical semantic identity (effect_type, effect_key, task_generation, action_id). Different external effect IDs are different effects even if the final URL is identical. Reusing one external_effect_id for distinct effect_instance_id values, or reusing one instance ID under different external IDs, fails closed. Every scenario explicitly declares expected_effects; zero-effect scenarios use an explicit empty list.
 
 ## Cancellation, delayed work and quiescence
 
@@ -65,7 +65,7 @@ Implemented in `p018/collector_core.py` (synthetic fixtures only):
 - Source coverage tracks start/end, event count, monotonic source-local timestamps, loss count and explicit gaps. Any loss invalidates completeness.
 - Cancellation and final-sequence fences reject post-cancel actions and post-receipt events.
 - Bounded metadata rejects common personal-content fields, nested/binary payloads and oversized strings. No key values, typed text or clipboard content are captured.
-- Canonical event digest is deterministic. This is an integrity primitive, not authentication or a signature.
+- Canonical event digest is deterministic. external_effect_id and effect_instance_id are validated before event canonicalization/digesting and before deduplication. This is an integrity primitive, not authentication or a signature.
 
 Eight synthetic core regressions are included in the component suite. The core is not an ETW, WinEvent, UIA/MSAA, Chromium CDP or input-hook collector; it has no signing service and does not establish independent source completeness. Those remain explicit blockers.
 
