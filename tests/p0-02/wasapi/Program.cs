@@ -10,8 +10,8 @@ if (args.Length == 0) {
         }
     return;
 }
-if (args.Length != 2 || !int.TryParse(args[1],out int seconds) || seconds<1 || seconds>300)
-    throw new ArgumentException("Specify an explicit capture endpoint ID and duration (1-300 seconds).");
+if (args.Length != 2 || !int.TryParse(args[1],out int seconds) || seconds<1 || seconds>28800)
+    throw new ArgumentException("Specify an explicit capture endpoint ID and duration (1-28800 seconds).");
 using var device=devices.GetDevice(args[0]);
 if(device.DataFlow!=DataFlow.Capture || device.State!=DeviceState.Active)
     throw new InvalidOperationException("Selected recording endpoint unavailable.");
@@ -20,6 +20,11 @@ var format=capture.WaveFormat;
 Console.WriteLine($"Format: {format}; block alignment {format.BlockAlign}");
 long bytes=0, packets=0, invalid=0, maxGap=0, last=0;
 var clock=Stopwatch.StartNew();
+using var cancel=new CancellationTokenSource();
+Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;cancel.Cancel();};
+using var process=Process.GetCurrentProcess();
+var cpuStart=process.TotalProcessorTime;
+long allocationStart=GC.GetTotalAllocatedBytes(true);
 var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
 capture.DataAvailable+=(_,e)=>{
     long now=clock.ElapsedTicks;
@@ -31,9 +36,11 @@ capture.DataAvailable+=(_,e)=>{
 };
 capture.RecordingStopped+=(_,e)=>stopped.TrySetResult(e.Exception);
 capture.StartRecording();
-await Task.WhenAny(Task.Delay(TimeSpan.FromSeconds(seconds)),stopped.Task);
+await Task.WhenAny(Task.Delay(TimeSpan.FromSeconds(seconds),cancel.Token),stopped.Task);
 if(!stopped.Task.IsCompleted)capture.StopRecording();
 var failure=await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
 Console.WriteLine($"Packets={packets} bytes={bytes} invalid={invalid} max callback gap ms={maxGap*1000.0/Stopwatch.Frequency:F2}");
+process.Refresh();
+Console.WriteLine($"Received frames={bytes/format.BlockAlign}; nominal audio ms={bytes*1000.0/format.AverageBytesPerSecond:F2}; elapsed ms={clock.Elapsed.TotalMilliseconds:F2}; CPU ms={(process.TotalProcessorTime-cpuStart).TotalMilliseconds:F2}; peak working set={process.PeakWorkingSet64}; handles={process.HandleCount}; managed allocations={GC.GetTotalAllocatedBytes(true)-allocationStart}");
 if(failure!=null)throw new IOException("Capture stopped; no fallback endpoint used.",failure);
 if(invalid!=0 || packets==0)Environment.ExitCode=1;
