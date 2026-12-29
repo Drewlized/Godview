@@ -44,6 +44,8 @@ internal static class ScrollIntegration
     }
     static readonly System.Collections.Generic.Dictionary<string,System.Collections.Generic.List<double>> stageSamples=new();
     internal static void Mark(string name){
+        if(name=="dispatch" && Volatile.Read(ref activeTrace) is {} trace)
+            Interlocked.Exchange(ref trace.Dispatch,Stopwatch.GetTimestamp());
         if(!timing)return;
         if(name=="dispatch"){waitMs=0;waitCount=0;}
         if(name=="settle"){waitSamples.Add(waitMs);waitCounts.Add(waitCount);}
@@ -52,6 +54,7 @@ internal static class ScrollIntegration
         samples.Add(Stopwatch.GetElapsedTime(stageAt,now).TotalMilliseconds);
         stageAt=now;
     }
+    static EventObservation? activeTrace;
     static void PrintStages(string variant){
         Require(waitSamples.Count==21&&waitCounts.Count==21,"Missing wait measurements");
         var waits=waitSamples.Skip(1).OrderBy(x=>x).ToArray();
@@ -77,11 +80,15 @@ internal static class ScrollIntegration
     // Test-only calibration: compare notification delivery and read-only
     // polling on the same known pane while the production path still uses
     // its full ordinary guard/settlement logic. No event is a proof of success.
+    sealed record TracePoll(long Tick,double Position,double Size,bool Valid);
+    sealed record TraceEvent(long Tick,double Value);
     sealed class EventObservation(double initial){
         internal readonly double Initial=initial;
         internal readonly long Started=Stopwatch.GetTimestamp();
-        internal long FirstEvent,FirstPoll;
-        internal int Events;
+        internal long FirstEvent,FirstPoll,Dispatch;
+        internal int Events,PollCount;
+        internal readonly System.Collections.Concurrent.ConcurrentQueue<TracePoll> Polls=new();
+        internal readonly System.Collections.Concurrent.ConcurrentQueue<TraceEvent> Notifications=new();
     }
     static void ProbeScrollEvents(nint window,string variant,Func<string,string> execute){
         desiredLayout="single";
@@ -101,9 +108,11 @@ internal static class ScrollIntegration
                 // disposable wait handle in an asynchronous provider callback.
                 var observation=Volatile.Read(ref active);
                 if(observation==null||e.Property!=System.Windows.Automation.ScrollPattern.VerticalScrollPercentProperty||
-                    e.NewValue is not double value||!double.IsFinite(value)||value==observation.Initial)return;
-                Interlocked.Increment(ref observation.Events);
-                Interlocked.CompareExchange(ref observation.FirstEvent,Stopwatch.GetTimestamp(),0);
+                    e.NewValue is not double value||!double.IsFinite(value))return;
+                long tick=Stopwatch.GetTimestamp();
+                int count=Interlocked.Increment(ref observation.Events);
+                if(count<=256)observation.Notifications.Enqueue(new TraceEvent(tick,value));
+                if(value!=observation.Initial)Interlocked.CompareExchange(ref observation.FirstEvent,tick,0);
             };
             try{
                 var windowRoot=System.Windows.Automation.AutomationElement.FromHandle(window);
@@ -126,8 +135,15 @@ internal static class ScrollIntegration
                     double value=pattern.Current.VerticalScrollPercent;
                     Volatile.Write(ref livePercent,value);
                     var observation=Volatile.Read(ref active);
-                    if(observation!=null&&double.IsFinite(value)&&value!=observation.Initial)
-                        Interlocked.CompareExchange(ref observation.FirstPoll,Stopwatch.GetTimestamp(),0);
+                    if(observation!=null&&double.IsFinite(value)){
+                        long tick=Stopwatch.GetTimestamp();
+                        if(value!=observation.Initial)Interlocked.CompareExchange(ref observation.FirstPoll,tick,0);
+                        double range=pattern.Current.VerticalViewSize;
+                        var dom=latest;
+                        bool valid=dom is {Layout:"single",X:0,Y:0,AX:0,B:0,C:0,CX:0};
+                        if(double.IsFinite(range)&&Interlocked.Increment(ref observation.PollCount)<=256)
+                            observation.Polls.Enqueue(new TracePoll(tick,value,range,valid));
+                    }
                 }
             }catch(Exception e){observerFailure=e;}
             finally{
@@ -153,22 +169,36 @@ internal static class ScrollIntegration
                 bool down=i%2==0;
                 var observation=new EventObservation(initial);
                 Volatile.Write(ref active,observation);
+                Volatile.Write(ref activeTrace,observation);
                 Require(execute(down?"scroll down a little":"scroll up a little")==(down?"Scrolled down.":"Scrolled up."),"Event calibration production reply");
                 var seen=Await(t=>t.Layout=="single"&&(down?t.A>old.A:t.A<old.A)&&t.Ends>old.Ends,"Event calibration DOM movement absent");
                 Require(seen.Y==0&&seen.X==0&&seen.AX==0&&seen.B==0&&seen.C==0&&seen.CX==0,"Event calibration wrong target/axis");
                 long returned=Stopwatch.GetTimestamp();
                 Volatile.Write(ref active,null);
+                Volatile.Write(ref activeTrace,null);
                 long firstEvent=Interlocked.Read(ref observation.FirstEvent),firstPoll=Interlocked.Read(ref observation.FirstPoll);
                 bool eventSeen=firstEvent>0&&firstEvent<=returned,pollSeen=firstPoll>0&&firstPoll<=returned;
                 if(eventSeen)eventCoverage++;if(pollSeen)pollCoverage++;
                 string Delay(long tick)=>tick>0&&tick<=returned?Stopwatch.GetElapsedTime(observation.Started,tick).TotalMilliseconds.ToString("F1"):"missing";
                 Console.WriteLine($"EVENT_SAMPLE variant={variant} i={i+1} dom_delta={seen.A-old.A} first_event_ms={Delay(firstEvent)} first_poll_ms={Delay(firstPoll)} events={Volatile.Read(ref observation.Events)} return_ms={Stopwatch.GetElapsedTime(observation.Started,returned).TotalMilliseconds:F1}");
+                long dispatch=Interlocked.Read(ref observation.Dispatch);
+                long oracle=Interlocked.Read(ref scrollEndReceivedAt);
+                Require(dispatch>0,"Missing calibration dispatch mark");
+                double Relative(long tick)=>Stopwatch.GetElapsedTime(dispatch,tick).TotalMilliseconds;
+                var traceData=new {
+                    variant,index=i+1,initial=observation.Initial,direction=down?1:-1,
+                    returned=Relative(returned),oracle=oracle>=dispatch&&oracle<=returned?Relative(oracle):(double?)null,
+                    polls=observation.Polls.ToArray().Where(p=>p.Tick>=dispatch&&p.Tick<=returned).Select(p=>new {t=Relative(p.Tick),pos=p.Position,size=p.Size,valid=p.Valid}).ToArray(),
+                    events=observation.Notifications.ToArray().Where(e=>e.Tick>=dispatch&&e.Tick<=returned).Select(e=>new {t=Relative(e.Tick),value=e.Value}).ToArray()
+                };
+                Console.WriteLine("SETTLE_TRACE "+System.Text.Json.JsonSerializer.Serialize(traceData));
                 // Drain notifications between samples. A provider callback
                 // can still be delayed; do not treat this as causal proof.
                 Thread.Sleep(200);
             }
         }finally{
             Volatile.Write(ref active,null);
+            Volatile.Write(ref activeTrace,null);
             stop.Set();
             Require(observerThread.Join(10000),"UIA event calibration cleanup timed out");
         }

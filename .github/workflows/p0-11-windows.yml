@@ -66,3 +66,13 @@ jobs:
       - name: Production scroll and real Chrome (disposable session)
         shell: pwsh
         run: pwsh -NoProfile -File tests/scroll/p0-11/NativeScroll.ps1 -DisposableSession
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Replay settlement policies (shadow only)
+        shell: pwsh
+        run: |
+          $logs=@(Get-ChildItem artifacts/p011-native-*/*.txt | ForEach-Object FullName)
+          if($logs.Count -ne 2){throw 'Expected both native comparison logs'}
+          node tests/scroll/p0-11/settlement_replay.cjs @logs
+          if($LASTEXITCODE){throw 'Shadow replay failed'}
