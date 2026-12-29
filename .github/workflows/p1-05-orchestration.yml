@@ -29,7 +29,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: p1-05-${{ github.ref_name }}
+  # GitHub retains only one pending run per concurrency group. A branch-only
+  # group can silently cancel a queued acceptance run even with
+  # cancel-in-progress:false. Unique run IDs preserve every exact-head result.
+  group: p1-05-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:

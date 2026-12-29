@@ -406,3 +406,8 @@ The task owner rechecks the independent immutable authorization generation after
 ### Task-state mutation/publication barrier
 
 All task-state mutators enter a short authorization mutation barrier before acquiring the orchestrator lock and leave it immediately after acquiring that lock. This closes the race where a new grant could be published after a pre-lock invalidation but before the state mutation. Publication checks the barrier both before and after the external verifier and again after its CAS; one-use consumption also fails closed while a mutation is active. This is only a managed admission fence: it does not make native OS entry atomic with cancellation. Explicit monitor/authority revocation remains a direct lock-free invalidation and does not wait for the task lock or journal I/O.
+
+
+### CI pending-run provenance correction
+
+GitHub concurrency groups retain at most one pending run. Therefore `cancel-in-progress: false` on a branch-wide group prevents cancellation of the running job but does **not** preserve an older queued run: a newer push replaces the pending run in that same group. The workflow now uses a unique `github.run_id` concurrency key, so neither running nor queued exact-head acceptance evidence is silently superseded. Documentation-only commits remain path-filtered; executable changes should still be batched into explicit checkpoints.
