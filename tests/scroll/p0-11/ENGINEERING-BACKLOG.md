@@ -336,3 +336,10 @@ W04's current independent evidence verifier binds external effect observations t
 - CI #62 (\`52539965333\`) passed change-scope and Chromium; Windows remained in progress at inspection. The native-scroll harness failed at compile time before executing baseline/candidate tests because the new benchmark omitted \`using System.Windows.Automation\` and passed an out-of-scope \`h\` instead of the existing \`window\` handle.
 - Corrected the UIA namespace import and call-site variable in the next test-only commit. No production code was changed and no benchmark result is claimed from #62.
 - The benchmark remains read-only and will compare shared-per-call, thread-clone-per-call, thread-lifetime activation and fresh-per-call cache definitions on dedicated MTA workers. Every iteration performs a new \`AutomationElement.FromPoint\`; no target element is reused.
+
+
+### CI #63 cache activation runtime diagnosis
+
+- CI #63 (`52540460364`) compiled and passed Windows Release, native UIA2 read-only probe, offline fixture suite and Chromium. Native scroll completed the ordinary baseline/candidate browser and WPF scroll cases, then failed inside the new candidate-only CacheRequest activation benchmark.
+- The benchmark treated a cached `IsScrollPatternAvailable`/axis property returning UIA NotSupported as a hard negative. Production `ScrollOwnerBatchedCore` explicitly falls back to a fresh `TryGetCurrentPattern` read for unsupported cached pattern/axis properties. The benchmark now mirrors that conservative fallback and includes mode/worker/sample/depth context if a fresh owner still cannot be found.
+- This is a test-harness correction only. No production scroll behavior changed and no cache-performance result is claimed from #63.

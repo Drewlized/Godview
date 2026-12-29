@@ -465,9 +465,18 @@ internal static class ScrollIntegration
                 var axis=node.GetCachedPropertyValue(axisProperty,true);
                 bool windowMatches=hwnd is int nativeHwnd&&(nativeHwnd==0||nativeHwnd==window.ToInt64());
                 if(off is bool isOffscreen&&enabled is bool isEnabled&&box is System.Windows.Rect bounds&&
-                    pattern is bool hasScrollPattern&&axis is bool canScroll&&windowMatches&&
-                    !isOffscreen&&isEnabled&&hasScrollPattern&&canScroll&&bounds.Contains(point.X,point.Y))
-                    return true;
+                    windowMatches&&!isOffscreen&&isEnabled&&bounds.Contains(point.X,point.Y))
+                {
+                    // Match production ScrollOwnerBatchedCore semantics: a provider
+                    // may return NotSupported for cached pattern/axis properties.
+                    // Only then fall back to a fresh live pattern query; never treat
+                    // a missing cached value as a positive capability.
+                    bool supported=pattern is bool hasScrollPattern&&axis is bool canScroll
+                        ?hasScrollPattern&&canScroll
+                        :node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw)&&
+                            AxisScrollable((ScrollPattern)raw,horizontal);
+                    if(supported)return true;
+                }
                 node=TreeWalker.ControlViewWalker.GetParent(node,cache);
                 clientCalls++;
             }
@@ -514,7 +523,7 @@ internal static class ScrollIntegration
                             allocated[index][sample]=GC.GetAllocatedBytesForCurrentThread()-bytesBefore;
                             depths[index][sample]=depth;
                             calls[index][sample]=clientCalls;
-                            if(!found)throw new InvalidOperationException("Cache activation benchmark could not rediscover the live scroll owner.");
+                            if(!found)throw new InvalidOperationException($"Cache activation benchmark could not rediscover the live scroll owner (mode={mode}, worker={index}, sample={sample}, depth={depth}, uia_client_api_calls={clientCalls}).");
                         }
 
                         if(mode=="thread-persistent")
@@ -541,7 +550,7 @@ internal static class ScrollIntegration
                                 Sample(n,definition,mode=="fresh-per-call",true);
                         }
                     }
-                    catch(Exception ex){errors[index]=ex;}
+                    catch(Exception ex){errors[index]=new InvalidOperationException($"Cache activation benchmark worker failed (mode={mode}, worker={index}).",ex);}
                 });
                 threads[worker].IsBackground=true;
                 threads[worker].SetApartmentState(ApartmentState.MTA);
