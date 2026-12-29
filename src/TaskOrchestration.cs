@@ -295,8 +295,15 @@ internal sealed class ConversationOrchestrator
                 return false;
             if (approvalRequirements.TryGetValue(actionId, out var approvalRequirement))
             {
-                if (!approvalGrants.TryGetValue(actionId, out var grant) ||
-                    currentContextRevision != approvalRequirement.ContextRevision ||
+                if (!approvalGrants.TryGetValue(actionId, out var grant))
+                {
+                    approvalGrants.Remove(actionId);
+                    return false;
+                }
+                bool trustedApproval;
+                try { trustedApproval = approvalVerifier != null && approvalVerifier.Verify(grant); }
+                catch { trustedApproval = false; }
+                if (!trustedApproval || currentContextRevision != approvalRequirement.ContextRevision ||
                     !grant.Authorizes(TaskId, actionId, PlanVersion, actions[actionId].Application,
                         approvalRequirement.Operation, approvalRequirement.TargetIdentity,
                         approvalRequirement.ParameterSha256, currentContextRevision,
