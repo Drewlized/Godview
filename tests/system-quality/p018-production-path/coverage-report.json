@@ -734,9 +734,9 @@
     "application_ui_source_contract_tests": 3,
     "evidence_equivalence_tests": 2,
     "last_executed_selftest_count": 142,
-    "last_executed_sha": "b31604df5a17946def6d63ddb988b0f43bb1971f",
-    "last_executed_run": 295,
-    "last_execution_result": "Run #295 executed 142 tests on exact SHA b31604df5a17946def6d63ddb988b0f43bb1971f: 142 passed, 0 failed, 0 errors. Disposable fixture smoke, 12-stage synthetic performance smoke and scenario manifest validation passed. Windows, Chromium, cross-worker and production jobs were skipped on push.",
+    "last_executed_sha": "bdc01eff5174bf7a71da92451b96b38a5d1fd8bf",
+    "last_executed_run": 322,
+    "last_execution_result": "Run #322 executed 142 tests on exact SHA bdc01eff5174bf7a71da92451b96b38a5d1fd8bf: 142 passed, 0 failed, 0 errors. Includes shared external-effect-ID distinct-instance occurrence accounting and authorized-noop attempt/stamp/journal/state-claim binding. Fixture smoke, synthetic 12-stage performance smoke and scenario-manifest validation passed. Windows, Chromium, cross-worker and production jobs were skipped.",
     "native_collector_source_contract_tests": 3,
     "performance_harness": {
       "stages": 12,
@@ -1107,5 +1107,28 @@
       "status": "NO_EXACT_REVISION_OR_PR_IDENTIFIED",
       "search": "Repository PR/issue search for JUAMORROA returned no results; cross-review remains unverified."
     }
+  },
+  "independent_effect_occurrence_accounting": {
+    "status": "COMPONENT_TESTED",
+    "exact_sha": "bdc01eff5174bf7a71da92451b96b38a5d1fd8bf",
+    "semantics": [
+      "deduplicate exact repeated observations by effect_instance_id",
+      "distinct instance IDs remain distinct when external_effect_id is reused",
+      "reject conflicting reuse of one effect_instance_id",
+      "compare expected cardinality and effect type/key multiset by occurrence"
+    ]
+  },
+  "authorized_noop_contract": {
+    "status": "COMPONENT_TESTED_NOT_INTEGRATED",
+    "exact_sha": "bdc01eff5174bf7a71da92451b96b38a5d1fd8bf",
+    "semantics": [
+      "exact six-field attempt identity and authorization stamp",
+      "durable logical-action journal sequence/hash distinct from possible-effect receipt",
+      "signed pre/post state observation IDs from same observer/source generation/process/window/document identity",
+      "expected/pre/post state hashes and UTC ordering",
+      "zero physical input, dispatch, native entry/return and external effects",
+      "already-satisfied outcome and not-dispatched phase"
+    ],
+    "integration_blocker": "W03 journal does not yet expose a typed authorized-noop phase/receipt; W04 will not fabricate a possible-effect receipt."
   }
 }
