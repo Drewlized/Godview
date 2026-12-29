@@ -30,12 +30,19 @@ internal sealed class PacketOwnership
             var result=Read((data,frames,silent)=>{
                 throw new InvalidOperationException("Metadata callback required");
             },cancellation,(data,frames,flags)=>{
-                staged=ring.Stage(data,metadata(frames,flags));
+                var stamp=metadata(frames,flags);
+                if(stamp.Frames!=frames || stamp.Flags!=flags)throw new InvalidOperationException("Conflicting native metadata");
+                staged=ring.Stage(data,stamp);
                 return staged;
             });
             if(staged && !ring.Commit(cancellation))return Result.Cancelled;
+            if(!staged && result==Result.Cancelled)ring.MarkLoss();
             return result;
-        }catch{ring.Abort();ring.MarkLoss();throw;}
+        }catch(Exception primary){
+            try{if(staged)ring.Abort();else ring.MarkLoss();}
+            catch(Exception cleanup){throw new AggregateException(primary,cleanup);}
+            throw;
+        }
     }
     internal delegate bool StagePacket(ReadOnlySpan<byte> data,int frames,uint flags);
     internal Result Read(CopyPacket copy,CancellationToken cancellation,StagePacket? stage=null){
