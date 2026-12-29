@@ -210,7 +210,9 @@ internal static class Program
         var audioBackups=Directory.GetFiles(Path.GetDirectoryName(audioFile)!,Path.GetFileName(audioFile)+".corrupt-*.bak");
         if(audioBackups.Length!=1 || File.ReadAllText(audioBackups[0])!=malformedAudio)
             throw new InvalidOperationException("Audio recovery did not preserve the exact malformed original.");
-        Console.WriteLine("P018_UI audio_settings_save_retry_ms="+audioSaveTimer.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" audio_corrupt_backup_count="+audioBackups.Length);
+        double audioWriteMs=(double)(audioWindow.GetType().GetProperty("LastSettingsWriteMs",BindingFlags.Static|BindingFlags.NonPublic)?.GetValue(null)??-1d);
+        if(audioWriteMs<0)throw new InvalidOperationException("Audio settings write latency was not recorded.");
+        Console.WriteLine("P018_UI audio_settings_write_ms="+audioWriteMs.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" audio_save_ui_latency_ms="+audioSaveTimer.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" audio_corrupt_backup_count="+audioBackups.Length);
         var reopenedAudioWindow=ui.Invoke(()=>OpenAudioForAcceptance(second));
         var reopenedHandle=ui.Invoke(()=>new WindowInteropHelper(reopenedAudioWindow).Handle);
         var reopenedAudio=AutomationElement.FromHandle(reopenedHandle);
