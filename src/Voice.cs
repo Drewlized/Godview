@@ -563,7 +563,8 @@ public sealed class Voice : IDisposable
         double speed = Math.Clamp(Speed, .85, 1.25);
         string selected=Selected;
         bool system = selected==Voices[^1];
-        int index = Math.Max(0, Array.IndexOf(Voices, selected));
+        int index = Array.IndexOf(Voices, selected);
+        if (index < 0) throw new InvalidOperationException("Selected voice is unavailable. Choose an installed voice.");
         bool piper = PiperChoices.ContainsKey(selected);
         int rate = piper || system ? 22050 : 24000;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token);
@@ -605,7 +606,7 @@ public sealed class Voice : IDisposable
                             if (piper) await Piper(spoken, Append, ct, speed, selected);
                             else GenerateKokoro(spoken, index, speed, Append, ct);
                         }
-                        catch (Exception) when (!started && !ct.IsCancellationRequested) { system = true; }
+                        catch (Exception ex) when (!started && !ct.IsCancellationRequested) { throw new IOException("Selected voice could not start. Check its installed model or explicitly select another voice.", ex); }
                     }
                     if (system)
                     {
