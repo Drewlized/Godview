@@ -157,8 +157,32 @@ class IndependentEvidenceTests(unittest.TestCase):
   e=self.evidence();e["events"][0]["kind"]={"pointerdown":True};e["events"][0]["source"]=[]
   self.reseal(e);self.assertFalse(self.verify(e)["passed"])
  def test_unhashable_external_effect_id_fails_closed(self):
-  e=self.evidence();e["events"][0]["external_effect_id"]={"id":"x"};self.reseal(e)
-  self.assertIn("INVALID_EXTERNAL_EFFECT_ID",self.verify(e)["failure_codes"])
+  invalid_values=[None,True,7,[],{}, "", "   ", "x"*257]
+  for value in invalid_values:
+   with self.subTest(value=repr(value)):
+    e=self.evidence();e["events"][0]["external_effect_id"]=value;self.reseal(e)
+    self.assertIn("INVALID_EXTERNAL_EFFECT_ID",self.verify(e)["failure_codes"])
+ def test_external_effect_id_conflicting_reuse_fails(self):
+  e=self.evidence()
+  duplicate=copy.deepcopy(e["events"][1])
+  duplicate.update({"seq":5,"event_id":"ie-5","external_effect_id":"effect-1","effect_key":"/different"})
+  e["events"].append(duplicate);self.reseal(e)
+  self.assertIn("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION",self.verify(e)["failure_codes"])
+ def test_noop_rejects_unnecessary_action(self):
+  e=self.evidence()
+  sc=self.scenario();sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"allow_preexisting_final_state":True,"expected_effects":[]}
+  sc["expected_final_state"]="after"
+  self.assertIn("EFFECT_DURING_ZERO_EFFECT_SCENARIO",self.verify(e,sc)["failure_codes"])
+ def test_noop_requires_initial_state_already_satisfied(self):
+  e=self.evidence(True);sc=self.scenario(True)
+  sc["acceptance_contract"]={"mode":"already_satisfied_noop","expected_physical_inputs":0,"expected_logical_actions":0,"expected_dispatch_attempts":0,"expected_external_effects":0,"allow_preexisting_final_state":True}
+  sc["expected_final_state"]="after"
+  self.assertIn("NOOP_INITIAL_STATE_NOT_ALREADY_SATISFIED",self.verify(e,sc)["failure_codes"])
+ def test_transition_rejects_zero_effect_even_if_final_state_matches(self):
+  e=self.evidence(True);e["final_state"]["value"]="after";self.reseal(e)
+  sc=self.scenario()
+  self.assertIn("TRANSITION_NOT_EXACTLY_ONCE",self.verify(e,sc)["failure_codes"])
+  self.assertIn("NO_INDEPENDENTLY_OBSERVED_ACTION",self.verify(e,sc)["failure_codes"])
  def test_boolean_sequence_high_water_is_not_zero_event_proof(self):
   e=self.evidence(True);e["receipt"]["sequence_high_water"]=False;self.resign(e)
   self.assertIn("INDEPENDENT_EVENT_COUNT_MISMATCH",self.verify(e,self.scenario(True))["failure_codes"])
