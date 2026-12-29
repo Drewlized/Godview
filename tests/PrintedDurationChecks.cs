@@ -343,6 +343,21 @@ internal static class PrintedDurationChecks
         }
         public void Dispose(){lock(gate){if(!closed){closed=true;pool?.Dispose();}}}
     }
+    // Synthetic transfer planner: no native capture, CUDA loading or driver changes.
+    internal enum PerceptionTransfer { CpuRegion, D3DLocal, CudaLocal, CrossAdapter }
+    internal static PerceptionTransfer PlanTransfer(bool authorized,long captureAdapter,long inferenceAdapter,
+        bool gpuInference,bool cudaInterop,bool sharedAdapterTransfer){
+        if(!authorized || captureAdapter==0)throw new InvalidOperationException("Unauthorized or unknown capture source");
+        if(!gpuInference || inferenceAdapter==0)return PerceptionTransfer.CpuRegion;
+        if(captureAdapter==inferenceAdapter)return cudaInterop?PerceptionTransfer.CudaLocal:PerceptionTransfer.D3DLocal;
+        return sharedAdapterTransfer?PerceptionTransfer.CrossAdapter:PerceptionTransfer.CpuRegion;
+    }
+    internal static long RegionBytes(int width,int height,int stride,Rectangle region){
+        if(width<=0 || height<=0 || stride<=0 || stride>16 || region.X<0 || region.Y<0 ||
+            region.Width<=0 || region.Height<=0 || (long)region.X+region.Width>width ||
+            (long)region.Y+region.Height>height)throw new ArgumentException("Invalid region");
+        return checked((long)region.Width*region.Height*stride);
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -765,6 +780,19 @@ internal static class PrintedDurationChecks
             recovered?.Dispose();
             using var reentrant=directSource.Capture(4,103,(d,dst)=>{directSource.Dispose();dst.Fill(5);return true;});
             check(reentrant==null && directBudget.Used==(0L,0L),"Reentrant source retirement rejects publication and recovers budget");
+        }
+        check(PlanTransfer(true,1,1,true,true,false)==PerceptionTransfer.CudaLocal,"GPU same adapter CUDA candidate");
+        check(PlanTransfer(true,1,1,true,false,false)==PerceptionTransfer.D3DLocal,"GPU vendor-neutral local candidate");
+        check(PlanTransfer(true,1,2,true,true,false)==PerceptionTransfer.CpuRegion,"GPU hybrid adapter fallback");
+        check(PlanTransfer(true,1,2,true,true,true)==PerceptionTransfer.CrossAdapter,"GPU explicit cross-adapter candidate");
+        bool deniedGpu=false;
+        try{PlanTransfer(false,1,1,true,true,true);}catch(InvalidOperationException){deniedGpu=true;}
+        check(deniedGpu,"GPU unauthorized display cannot select transfer");
+        foreach(var size in new[]{new Size(1920,1080),new Size(2560,1440),new Size(3840,2160)}){
+            long full=RegionBytes(size.Width,size.Height,4,new Rectangle(0,0,size.Width,size.Height));
+            long crop=RegionBytes(size.Width,size.Height,4,new Rectangle(0,0,320,180));
+            check(full==(long)size.Width*size.Height*4 && crop==230400,"GPU theoretical region payload");
+            log($"GPU_TRANSFER_MODEL width={size.Width} height={size.Height} full_bytes={full} crop_bytes={crop} theoretical_only=true");
         }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
