@@ -98,17 +98,26 @@ internal static class Program
         var search = Find(root, "Filter available voices", ControlType.Edit);
         var picker = Find(root, "Available voices", ControlType.List);
         string original = SelectedVoice(first);
+        string prefFile = PreferenceFile();
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("p018-no-match");
         Wait(() => ListItems(picker).Length == 0);
         if (SelectedVoice(first) != original) throw new InvalidOperationException("Voice filter changed the selected voice.");
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("");
         Wait(() => ListItems(picker).Length > 1);
+        Invoke(root, "Done");
+        Wait(() => !OptionsVisible(first));
+        if (File.ReadAllText(prefFile) != "{ deliberately malformed preferences")
+            throw new InvalidOperationException("Voice filtering or navigation authorized an unintended settings overwrite.");
+        Invoke(root, "Open settings, models and voices");
+        Wait(() => OptionsVisible(first));
+        Invoke(root, "Voices");
+        search = Find(root, "Filter available voices", ControlType.Edit);
+        picker = Find(root, "Available voices", ControlType.List);
 
         string firstChoice = SelectDifferentVoice(picker, original);
         Wait(() => SelectedVoice(first) == firstChoice);
         if (!VoiceStatus(first).Contains("Selected voice saved", StringComparison.Ordinal))
             throw new InvalidOperationException("Selecting a voice did not report a successful save.");
-        string prefFile = PreferenceFile();
         if (ReadSpeaker(prefFile) != firstChoice) throw new InvalidOperationException("Persisted voice identity differs from the selected catalog entry.");
         var recoveryBackups = Directory.GetFiles(Path.GetDirectoryName(prefFile)!, Path.GetFileName(prefFile) + ".corrupt-*.bak");
         if (recoveryBackups.Length != 1 || File.ReadAllText(recoveryBackups[0]) != "{ deliberately malformed preferences")
