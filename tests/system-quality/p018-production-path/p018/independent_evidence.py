@@ -308,11 +308,11 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         if len(logical_actions) != 1 or len(dispatches) != 1 or effect_count != 1:
             failures.append("TRANSITION_NOT_EXACTLY_ONCE")
         logical_ids = {e.get("action_id") for e in logical_actions if isinstance(e.get("action_id"), str)}
-        if any(e.get("action_id") not in logical_ids for e in dispatches):
+        if any(not isinstance(e.get("action_id"), str) or e.get("action_id") not in logical_ids for e in dispatches):
             failures.append("DISPATCH_ACTION_LINK_MISMATCH")
-        if any(e.get("action_id") not in logical_ids for e in physical_inputs):
+        if any(not isinstance(e.get("action_id"), str) or e.get("action_id") not in logical_ids for e in physical_inputs):
             failures.append("PHYSICAL_INPUT_ACTION_LINK_MISMATCH")
-        if any(e.get("action_id") not in logical_ids for e in effect_observations):
+        if any(not isinstance(e.get("action_id"), str) or e.get("action_id") not in logical_ids for e in effect_observations):
             failures.append("EXTERNAL_EFFECT_ACTION_LINK_MISMATCH")
 
     initial, final = evidence.get("initial_state"), evidence.get("final_state")
