@@ -124,7 +124,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
         if not valid_window or not _finite_number(at) or not started <= at <= quiet_until:
             failures.append("EVENT_OUTSIDE_ATTESTED_WINDOW")
         else:
-            if at > finished and ((isinstance(event.get("kind"), str) and event.get("kind") in _ACTIONS) or event.get("event_role") in {"physical_input", "logical_action", "dispatch_attempt"}):
+            if at > finished and ((isinstance(event.get("kind"), str) and event.get("kind") in _ACTIONS) or (isinstance(event.get("event_role"), str) and event.get("event_role") in {"physical_input", "logical_action", "dispatch_attempt"})):
                 failures.append("LATE_ACTION_AFTER_COMPLETION")
         kind, source_name = event.get("kind"), event.get("source")
         if isinstance(kind, str) and kind in _ACTIONS and isinstance(source_name, str) and kind not in _SOURCE_KINDS.get(source_name, set()):
@@ -208,6 +208,7 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     mode = contract.get("mode")
     if not isinstance(mode, str) or mode not in {"transition", "abstention", "already_satisfied_noop"}:
         failures.append("INVALID_ACCEPTANCE_MODE")
+        mode = None
     count_fields = ("expected_physical_inputs", "expected_logical_actions",
                     "expected_dispatch_attempts", "expected_external_effects")
     expected_counts = {}
