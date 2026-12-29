@@ -1232,48 +1232,48 @@ Check(blockedTaskStarted && taskProviderReadEntered && cancellationRevokedBefore
     blockedTaskGrant == null && blockedTaskCancelled,
     "task cancellation revokes authorization before waiting for a blocked publication lock");
 
-string correctionPath = Path.Combine(Path.GetTempPath(),
+string blockedSpeechCorrectionPath = Path.Combine(Path.GetTempPath(),
     "godview-p1-05-blocked-speech-correction-" + Guid.NewGuid().ToString("N") + ".jsonl");
-object correctionJournal = New("OrchestrationJournal", correctionPath);
+object blockedSpeechCorrectionJournal = New("OrchestrationJournal", blockedSpeechCorrectionPath);
 BlockingAuthorizationVerifierProxy.Reset();
 object correctionVerifier = DispatchProxy.Create(
     T("IOrchestrationAuthorizationVerifier"), typeof(BlockingAuthorizationVerifierProxy));
-object correctionTask = New("ConversationOrchestrator", "Blocked speech correction", 128,
-    correctionJournal, "task-blocked-correction", 1L, null, correctionVerifier);
-Call(correctionTask, "AddPlan", Plan(Spec("correction-action", "Browser", [], "correction-key")));
-object?[] correctionStart = ["correction-action", 1L, null];
-bool correctionStarted = (bool)Call(correctionTask, "TryStart", correctionStart);
-object correctionStamp = AuthorizationStamp("stamp-blocked-correction",
-    authorizationGeneration: (long)Prop(correctionTask, "NextAuthorizationGeneration")!);
-Task<object?> correctionPublication = Task.Run(() => CallRaw(correctionTask,
-    "PublishDispatchAdmission", "correction-action", correctionStamp,
+object blockedSpeechCorrectionTask = New("ConversationOrchestrator", "Blocked speech correction", 128,
+    blockedSpeechCorrectionJournal, "task-blocked-correction", 1L, null, correctionVerifier);
+Call(blockedSpeechCorrectionTask, "AddPlan", Plan(Spec("correction-action", "Browser", [], "correction-key")));
+object?[] blockedSpeechCorrectionStart = ["correction-action", 1L, null];
+bool blockedSpeechCorrectionStarted = (bool)Call(blockedSpeechCorrectionTask, "TryStart", blockedSpeechCorrectionStart);
+object blockedSpeechCorrectionStamp = AuthorizationStamp("stamp-blocked-correction",
+    authorizationGeneration: (long)Prop(blockedSpeechCorrectionTask, "NextAuthorizationGeneration")!);
+Task<object?> blockedSpeechCorrectionPublication = Task.Run(() => CallRaw(blockedSpeechCorrectionTask,
+    "PublishDispatchAdmission", "correction-action", blockedSpeechCorrectionStamp,
     DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
-bool correctionProviderReadEntered = BlockingAuthorizationVerifierProxy.WaitUntilEntered(TimeSpan.FromSeconds(5));
-long correctionGenerationBefore = (long)Prop(correctionTask, "NextAuthorizationGeneration")!;
-Task<bool> speechCorrection = Task.Run(() => (bool)Call(correctionTask,
+bool blockedSpeechCorrectionProviderReadEntered = BlockingAuthorizationVerifierProxy.WaitUntilEntered(TimeSpan.FromSeconds(5));
+long blockedSpeechCorrectionGenerationBefore = (long)Prop(blockedSpeechCorrectionTask, "NextAuthorizationGeneration")!;
+Task<bool> blockedSpeechSpeechCorrection = Task.Run(() => (bool)Call(blockedSpeechCorrectionTask,
     "Revise", "Actually do the corrected request instead."));
-bool speechCorrectionRevokedBeforeLock = SpinWait.SpinUntil(
-    () => (long)Prop(correctionTask, "NextAuthorizationGeneration")! > correctionGenerationBefore,
+bool blockedSpeechSpeechCorrectionRevokedBeforeLock = SpinWait.SpinUntil(
+    () => (long)Prop(blockedSpeechCorrectionTask, "NextAuthorizationGeneration")! > blockedSpeechCorrectionGenerationBefore,
     TimeSpan.FromSeconds(2));
 BlockingAuthorizationVerifierProxy.Release();
-object? correctionGrant = null;
-bool correctionApplied = false;
+object? blockedSpeechCorrectionGrant = null;
+bool blockedSpeechCorrectionApplied = false;
 try
 {
-    correctionGrant = await correctionPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
-    correctionApplied = await speechCorrection.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    blockedSpeechCorrectionGrant = await blockedSpeechCorrectionPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    blockedSpeechCorrectionApplied = await blockedSpeechSpeechCorrection.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
 }
 finally
 {
     BlockingAuthorizationVerifierProxy.Release();
-    await correctionPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
-    await speechCorrection.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    await blockedSpeechCorrectionPublication.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    await blockedSpeechSpeechCorrection.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
 }
-Check(correctionStarted && correctionProviderReadEntered && speechCorrectionRevokedBeforeLock &&
-    correctionGrant == null && correctionApplied,
+Check(blockedSpeechCorrectionStarted && blockedSpeechCorrectionProviderReadEntered && blockedSpeechSpeechCorrectionRevokedBeforeLock &&
+    blockedSpeechCorrectionGrant == null && blockedSpeechCorrectionApplied,
     "speech correction revokes a blocked publication before waiting for the task-state lock");
-Call(correctionJournal, "Dispose");
-foreach (string file in new[] { correctionPath, correctionPath + ".lease" })
+Call(blockedSpeechCorrectionJournal, "Dispose");
+foreach (string file in new[] { blockedSpeechCorrectionPath, blockedSpeechCorrectionPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
 
