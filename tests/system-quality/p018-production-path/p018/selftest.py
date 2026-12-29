@@ -265,6 +265,16 @@ class IndependentEvidenceTests(unittest.TestCase):
   duplicate.update({"seq":5,"event_id":"ie-5","external_effect_id":"effect-1","effect_instance_id":"navigation-instance-2","effect_key":"/different"})
   e["events"].append(duplicate);self.reseal(e)
   self.assertIn("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION",self.verify(e)["failure_codes"])
+ def test_occurrence_identity_is_validated_even_with_malformed_role(self):
+  e=self.evidence();e["events"][1]["event_role"]={"not":"a role"};e["events"][1]["effect_instance_id"]="effect-\u200b1";self.reseal(e)
+  codes=self.verify(e)["failure_codes"]
+  self.assertIn("MISSING_OR_INVALID_EFFECT_INSTANCE_ID",codes)
+  self.assertIn("INVALID_EVENT_ROLE",codes)
+ def test_effect_observation_missing_external_id_fails_closed(self):
+  e=self.evidence();del e["events"][1]["external_effect_id"];self.reseal(e)
+  codes=self.verify(e)["failure_codes"]
+  self.assertIn("INVALID_EXTERNAL_EFFECT_ID",codes)
+  self.assertIn("MISSING_REQUIRED_EFFECT_ATTRIBUTION",codes)
  def test_external_effect_id_is_validated_before_canonical_hashing(self):
   e=self.evidence();e["events"][1]["external_effect_id"]=b"not-json-serializable";e["events"][1]["effect_instance_id"]=b"also-not-json"
   codes=self.verify(e)["failure_codes"]
