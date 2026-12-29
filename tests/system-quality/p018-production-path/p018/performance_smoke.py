@@ -15,5 +15,6 @@ def main():
         out=Path(d)/"result.json";r=asyncio.run(run_benchmark(config,out,smoke=True))
         assert r["sample_count_per_condition"]==2 and len(r["results"]["baseline"])==2
         assert r["results"]["baseline"][0]["stage_results"][0]["metrics"]["end_to_end_verified_action_ms"]==8.0
+        assert r["results"]["baseline"][0]["concurrency_peak"]==len(REQUIRED_STAGES)
     print("PASS counterbalanced concurrent 8-stage performance harness smoke")
 if __name__=="__main__":main()

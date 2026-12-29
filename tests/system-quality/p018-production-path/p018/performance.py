@@ -41,6 +41,7 @@ async def _run_stage(stage,context):
     env.update({"GODVIEW_P018_CONDITION":context["condition"],"GODVIEW_P018_TRIAL":str(context["trial"]),
       "GODVIEW_P018_SEED":str(context["seed"]),"GODVIEW_P018_WORKLOAD_ID":context["workload_id"],
       "GODVIEW_P018_STAGE":stage["name"]})
+    start_perf=time.perf_counter()
     start=time.perf_counter_ns()
     proc=await asyncio.create_subprocess_exec(*map(str,command),stdout=asyncio.subprocess.PIPE,
       stderr=asyncio.subprocess.PIPE,env=env)
@@ -52,7 +53,8 @@ async def _run_stage(stage,context):
         if not lines:raise RuntimeError(f'{stage["name"]} emitted no JSON metrics.')
         metrics=json.loads(lines[-1])
         if not isinstance(metrics,dict):raise RuntimeError(f'{stage["name"]} metrics must be a JSON object.')
-        return {"stage":stage["name"],"wall_ms":round(wall,3),"metrics":metrics,"return_code":proc.returncode}
+        return {"stage":stage["name"],"wall_ms":round(wall,3),"started_perf":start_perf,
+          "finished_perf":time.perf_counter(),"metrics":metrics,"return_code":proc.returncode}
     except BaseException:
         if proc.returncode is None:
             proc.kill()
@@ -60,8 +62,18 @@ async def _run_stage(stage,context):
             except Exception:pass
         raise
 
+def _gpu_sample():
+    try:
+        out=subprocess.check_output(["nvidia-smi","--query-gpu=utilization.gpu,memory.used","--format=csv,noheader,nounits"],text=True,stderr=subprocess.DEVNULL,timeout=2)
+        values=[]
+        for line in out.splitlines():
+            util,mem=[x.strip() for x in line.split(",")[:2]]
+            values.append({"utilization_pct":float(util),"vram_used_mib":float(mem)})
+        return values
+    except Exception:return None
+
 async def _resource_sampler(stop,rows):
-    root=psutil.Process()
+    root=psutil.Process();last_gpu=0.0
     while not stop.is_set():
         members=[root]
         try:members += root.children(recursive=True)
@@ -73,9 +85,11 @@ async def _resource_sampler(stop,rows):
                     live.append({"pid":p.pid,"cpu_pct":p.cpu_percent(None),"rss_bytes":p.memory_info().rss,
                       "threads":p.num_threads(),"handles":getattr(p,"num_handles",lambda:None)()})
             except (psutil.Error,OSError):continue
-        rows.append({"at":time.perf_counter(),"processes":live,
+        now=time.perf_counter();gpu=None
+        if now-last_gpu>=1.0:gpu=_gpu_sample();last_gpu=now
+        rows.append({"at":now,"processes":live,
           "cpu_pct":sum(x["cpu_pct"] for x in live),"rss_bytes":sum(x["rss_bytes"] for x in live),
-          "threads":sum(x["threads"] for x in live),"handles":sum(x["handles"] or 0 for x in live)})
+          "threads":sum(x["threads"] for x in live),"handles":sum(x["handles"] or 0 for x in live),"gpu":gpu})
         try:await asyncio.wait_for(stop.wait(),timeout=.1)
         except asyncio.TimeoutError:pass
 
@@ -83,15 +97,28 @@ async def run_trial(config,condition,trial,seed):
     context={"condition":condition,"trial":trial,"seed":seed,"workload_id":config["workload_id"]}
     samples=[];stop=asyncio.Event();sampler=asyncio.create_task(_resource_sampler(stop,samples))
     started=time.perf_counter()
+    tasks=[asyncio.create_task(_run_stage(s,context)) for s in config["stages"]]
     try:
-        results=await asyncio.gather(*[_run_stage(s,context) for s in config["stages"]])
+        results=await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:task.cancel()
+        await asyncio.gather(*tasks,return_exceptions=True)
+        raise
     finally:
         stop.set();await sampler
     elapsed=(time.perf_counter()-started)*1000
     def peak(k):return max((r[k] for r in samples),default=0)
+    timeline=[]
+    for item in results:timeline.extend([(item["started_perf"],1),(item["finished_perf"],-1)])
+    active=concurrency_peak=0
+    for _,delta in sorted(timeline,key=lambda x:(x[0],-x[1])):
+        active+=delta;concurrency_peak=max(concurrency_peak,active)
+    gpu_rows=[g for row in samples for g in (row.get("gpu") or [])]
     resource={"cpu_pct_peak":max((r["cpu_pct"] for r in samples),default=0),
       "rss_peak_bytes":peak("rss_bytes"),"threads_peak":peak("threads"),"handles_peak":peak("handles"),
-      "sample_count":len(samples)}
+      "gpu_util_peak_pct":max((g["utilization_pct"] for g in gpu_rows),default=None),
+      "vram_peak_mib":max((g["vram_used_mib"] for g in gpu_rows),default=None),
+      "concurrency_peak":concurrency_peak,"sample_count":len(samples)}
     metrics={}
     for result in results:
         metrics[result["stage"]]=result["metrics"]
@@ -101,7 +128,7 @@ async def run_trial(config,condition,trial,seed):
             if isinstance(v,(int,float)) and not isinstance(v,bool):flattened.setdefault(k,[]).append(v)
     for k,vals in flattened.items():metrics.setdefault("aggregates",{})[k]=sum(vals)
     return {"condition":condition,"trial":trial,"seed":seed,"elapsed_ms":round(elapsed,3),
-      "stage_results":results,"stage_metrics":metrics,"resource":resource}
+      "stage_results":results,"stage_metrics":metrics,"resource":resource,"concurrency_peak":concurrency_peak}
 
 def _summarize(rows):
     metrics={}
@@ -111,6 +138,9 @@ def _summarize(rows):
         metrics.setdefault("rss_peak_bytes",[]).append(row["resource"]["rss_peak_bytes"])
         metrics.setdefault("threads_peak",[]).append(row["resource"]["threads_peak"])
         metrics.setdefault("handles_peak",[]).append(row["resource"]["handles_peak"])
+        metrics.setdefault("concurrency_peak",[]).append(row["concurrency_peak"])
+        if row["resource"]["gpu_util_peak_pct"] is not None:metrics.setdefault("gpu_util_peak_pct",[]).append(row["resource"]["gpu_util_peak_pct"])
+        if row["resource"]["vram_peak_mib"] is not None:metrics.setdefault("vram_peak_mib",[]).append(row["resource"]["vram_peak_mib"])
         for stage in row["stage_results"]:
             metrics.setdefault(stage["stage"]+".wall_ms",[]).append(stage["wall_ms"])
             for k,v in stage["metrics"].items():
@@ -140,8 +170,9 @@ async def run_benchmark(config,out,smoke=False):
         for metric,base in summary["baseline"].items():
             cand=summary["candidate"].get(metric)
             if cand and base["p50"] not in (None,0) and cand["p50"] is not None:
-                comparison[metric]={"baseline_p50":base["p50"],"candidate_p50":cand["p50"],
-                  "p50_improvement_pct":round((base["p50"]-cand["p50"])/base["p50"]*100,2)}
+                comparison[metric]={"baseline":base,"candidate":cand,"improvement_pct":{
+                  q:round((base[q]-cand[q])/base[q]*100,2) if base[q] not in (None,0) and cand[q] is not None else None
+                  for q in ("p50","p95","p99")}}
     output={"schema_version":1,"classification":"COMPONENT_HARNESS_ONLY" if smoke else "ADAPTER_MEASUREMENT",
       "production_measurement":False,"metadata":{**{k:config[k] for k in required},"runtime_settings":config.get("runtime_settings",{}),
       "hardware_declared":config.get("hardware",{}),"hardware_observed":hardware_snapshot()},
