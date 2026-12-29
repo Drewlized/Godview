@@ -24,7 +24,7 @@ public sealed record EtwLossSnapshot(
 /// Explicitly started, elevated-only ETW process lifecycle observer.
 /// It stores events only for caller-allowlisted PIDs, never command lines or
 /// process arguments, and exposes both kernel and collector queue loss.
-/// Constructing this type does not start an ETW session.
+/// Session activation occurs only through the explicit Start/StartPaused factory.
 /// </summary>
 public sealed class EtwProcessObserver : IAsyncDisposable
 {
@@ -74,9 +74,11 @@ public sealed class EtwProcessObserver : IAsyncDisposable
         _session = new TraceEventSession(sessionName);
         try
         {
+            // Enable the kernel provider before accessing Source: TraceEventSession.Source
+            // implicitly starts a normal session, after which kernel-provider activation is rejected.
+            _session.EnableKernelProvider(KernelTraceEventParser.Keywords.Process);
             _session.Source.Kernel.ProcessStart += OnProcessStart;
             _session.Source.Kernel.ProcessStop += OnProcessStop;
-            _session.EnableKernelProvider(KernelTraceEventParser.Keywords.Process);
         }
         catch
         {
