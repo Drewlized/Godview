@@ -150,7 +150,7 @@ internal sealed class OrchestrationJournal : IDisposable
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
                 prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "proven-not-executed") ||
                 claim.DispatchPhase is not ("pre-dispatch-guard" or "independent-readback") ||
-                !evidenceVerifier.Verify(claim))
+                !VerifyEvidence(claim))
                 return false;
             Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
                 claim.SpecSha256, "not-executed", claim.EvidenceSha256, EvidenceBindingDigest(claim));
