@@ -205,9 +205,9 @@ object AuthorizationStamp(string stampId, long speechRevision = 1,
     long monitorGrantRevision = 1, long contextRevision = 1,
     bool speechIsFinal = true, bool speechIsUserOrigin = true,
     bool speechIsNegated = false, bool speechIsSuperseded = false,
-    long? observationExpiresAt = null, long? expiresAt = null)
+    long? observationExpiresAt = null, long? expiresAt = null, long? issuedAt = null)
 {
-    long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    long now = issuedAt ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     return New("OrchestrationAuthorizationStamp", stampId, "w03", "speech-stream-1",
         1L, speechRevision, "utterance-" + speechRevision, "endpoint-1",
         1L, 12L, 0L, 1L, true, now - 2,
@@ -1100,6 +1100,14 @@ Check(oldStatePublished && oldGrantRevokedForReplacement && replacementPublished
     replacementStateConsumed && expiredObservationRejected && provisionalSpeechRejected &&
     negatedSpeechRejected && invalidationClearsCurrent && invalidatedStateCannotConsume,
     "speech revision, observation freshness, cancellation epoch, process/window and target replacement invalidate old authorization");
+
+long staleClock = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 60_000;
+object staleClockStamp = AuthorizationStamp("stamp-cached-clock", issuedAt: staleClock);
+object expiryGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
+Check((bool)Call(staleClockStamp, "IsCurrent", staleClock) &&
+    !(bool)Call(expiryGate, "PublishCurrent", staleAttempt, staleClockStamp, staleClock) &&
+    !(bool)Prop(expiryGate, "HasCurrent")!,
+    "a cached caller clock cannot publish an already expired observation or grant");
 
 object concurrentGate = New("OrchestrationDispatchAdmissionGate", gateVerifier);
 object authConcurrentAttempt = New("OrchestrationAttemptIdentity", "task-concurrent-auth",

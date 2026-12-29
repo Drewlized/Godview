@@ -687,7 +687,8 @@ internal sealed class OrchestrationDispatchAdmissionGate
     {
         if (attempt == null || stamp == null || Volatile.Read(ref mutationCount) != 0) return false;
         AdmissionState observed = Volatile.Read(ref current);
-        return ReferenceEquals(observed.Attempt, attempt) &&
+        return stamp.IsCurrent(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) &&
+            ReferenceEquals(observed.Attempt, attempt) &&
             ReferenceEquals(observed.Stamp, stamp) &&
             Volatile.Read(ref observed.Consumed) == 0 &&
             ReferenceEquals(Volatile.Read(ref current), observed);
@@ -713,7 +714,8 @@ internal sealed class OrchestrationDispatchAdmissionGate
         bool verified;
         try { verified = verifier.Verify(stamp); }
         catch { return false; }
-        if (!verified || Volatile.Read(ref mutationCount) != 0) return false;
+        // A blocked verifier may outlive both the observation and the grant.
+        if (!verified || !stamp.IsCurrent(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())) return false;
 
         if (Volatile.Read(ref mutationCount) != 0 || observed.Attempt != null ||
             stamp.AuthorizationGeneration <= observed.Generation)
@@ -761,7 +763,9 @@ internal sealed class OrchestrationDispatchAdmissionGate
             !ReferenceEquals(observed.Stamp, stamp) || !stamp.IsCurrent(nowUtcMilliseconds) ||
             Volatile.Read(ref mutationCount) != 0)
             return false;
-        if (Interlocked.CompareExchange(ref observed.Consumed, 1, 0) != 0)
+        // A caller may have sampled its clock before a slow provider read.
+        if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= stamp.ExpiresAtUtcMilliseconds ||
+            Interlocked.CompareExchange(ref observed.Consumed, 1, 0) != 0)
             return false;
         return Volatile.Read(ref mutationCount) == 0 &&
             ReferenceEquals(Volatile.Read(ref current), observed);

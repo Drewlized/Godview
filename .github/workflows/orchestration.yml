@@ -238,27 +238,44 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Check out matched Luna source separately
+        uses: actions/checkout@v4
+        with:
+          ref: 891f4d30df01198ff995c2a65cba5cbddb1741d6
+          path: luna
+
       - name: Run offline regression with disposable Paint catalog fixture
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $fixture = Join-Path $env:RUNNER_TEMP ('p105-offline-fixture-' + [guid]::NewGuid().ToString('N'))
-          New-Item -ItemType Directory -Path "$fixture/src","$fixture/tests" | Out-Null
-          Get-ChildItem src -File | Copy-Item -Destination "$fixture/src"
-          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$fixture/tests"
-          # This is fixture-assisted validation only. The repository and its Apps.cs
-          # remain untouched; Windows Server does not include packaged Paint.
-          $apps = Join-Path $fixture 'src/Apps.cs'
-          $source = Get-Content -LiteralPath $apps -Raw
-          $marker = 'new(() => Task.Run(Discover));'
-          if (!$source.Contains($marker)) { throw 'Update the disposable Paint catalog fixture.' }
-          $replacement = 'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));'
-          $source.Replace($marker, $replacement) | Set-Content -LiteralPath $apps -Encoding utf8
-          pwsh -NoProfile -File "$fixture/tests/Offline.ps1" 2>&1 |
-            Tee-Object -FilePath "$fixture/offline-fixture-assisted.log"
-          if ($LASTEXITCODE -ne 0) { throw "Fixture-assisted offline regression failed: $LASTEXITCODE" }
-          "validation_mode=fixture-assisted; synthetic_catalog=Paint" |
-            Set-Content "$fixture/validation-mode.txt"
+          foreach ($variant in @('baseline','candidate')) {
+            $root = if ($variant -eq 'baseline') { 'luna' } else { '.' }
+            $fixture = Join-Path $env:RUNNER_TEMP ('p105-offline-fixture-' + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path "$fixture/src","$fixture/tests" | Out-Null
+            Get-ChildItem "$root/src" -File | Copy-Item -Destination "$fixture/src"
+            Copy-Item "$root/tests/Offline.ps1","$root/tests/PrivateDesktop.ps1" "$fixture/tests"
+            # This is fixture-assisted validation only. The repository and its Apps.cs
+            # remain untouched; Windows Server does not include packaged Paint.
+            $apps = Join-Path $fixture 'src/Apps.cs'
+            $source = Get-Content -LiteralPath $apps -Raw
+            $marker = 'new(() => Task.Run(Discover));'
+            if (!$source.Contains($marker)) { throw 'Update the disposable Paint catalog fixture.' }
+            $replacement = 'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));'
+            $source.Replace($marker, $replacement) | Set-Content -LiteralPath $apps -Encoding utf8
+            pwsh -NoProfile -File "$fixture/tests/Offline.ps1" 2>&1 |
+              Tee-Object -FilePath "$fixture/offline-fixture-assisted.log"
+            if ($LASTEXITCODE -ne 0) { throw "Fixture-assisted offline regression failed: $LASTEXITCODE" }
+            "validation_mode=fixture-assisted; synthetic_catalog=Paint" |
+              Set-Content "$fixture/validation-mode.txt"
+            $logs = @(Get-ChildItem "$fixture/artifacts/check-*/run-*/verification.txt")
+            if ($logs.Count -ne 1) { throw 'Missing or ambiguous verification log' }
+            $passed = @(Get-Content -LiteralPath $logs[0].FullName | Where-Object { $_ -match '^PASS' })
+            if (!$passed.Count) { throw 'No assertions recorded' }
+            Write-Host "$variant passed $($passed.Count) checks with synthetic Paint"
+            $variant | Set-Content "$fixture/variant.txt"
+            if ($variant -eq 'baseline') { $baseline = $passed }
+            elseif (Compare-Object $baseline $passed -SyncWindow 0) { throw 'Offline assertion sequence changed' }
+          }
 
       - name: Upload fixture-assisted evidence
         if: always()
