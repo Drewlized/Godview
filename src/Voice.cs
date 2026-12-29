@@ -197,6 +197,9 @@ public sealed class Voice : IDisposable
             if (ct.IsCancellationRequested || done.Task.IsCompleted) return;
             try
             {
+                if(e.BytesRecorded<0 || e.BytesRecorded>e.Buffer.Length || (e.BytesRecorded & 1)!=0)
+                    throw new IOException("Invalid microphone packet. Try again.");
+                if(e.BytesRecorded==0)return;
                 var pcm = MemoryMarshal.Cast<byte, short>(e.Buffer.AsSpan(0, e.BytesRecorded));
                 float gain = Math.Clamp(Gain, .25f, 4f);
                 if (gain != 1f)
