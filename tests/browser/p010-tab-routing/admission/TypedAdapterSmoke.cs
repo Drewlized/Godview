@@ -27,6 +27,7 @@ internal static class TypedAdapterSmoke
         Check(empty.Publish("missing", null!, 1) == null &&
             empty.Record(null!) == null && !empty.Consume(null!, 1) &&
             !empty.Invalidate(), "unconfigured refusal");
+        int storageFailures = 0;
         foreach (string mode in new[] { "positive", "revoked", "expired", "concurrent", "blocked-before-append", "blocked-during-append", "blocked-after-durable-flush" })
         {
             string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid()+".jsonl");
@@ -80,7 +81,10 @@ internal static class TypedAdapterSmoke
                     Check(revocation != null && revocation.Wait(TimeSpan.FromSeconds(10)),mode+" revocation retired");
                     receipt = recording.Result ?? throw new Exception("receipt refused");
                     Check(!adapter.Consume(receipt,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),mode+" revoked receipt refused");
-                    Check(independent,mode+" storage-independent invalidation");
+                    if (!independent) {
+                        storageFailures++;
+                        Console.Error.WriteLine("FAIL "+mode+" invalidation blocked by persistence");
+                    } else Console.WriteLine("PASS "+mode+" storage-independent invalidation");
                 }
                 else receipt = adapter.Record(grant) ?? throw new Exception("receipt refused");
                 attempt = grant.Attempt.AttemptId;
@@ -112,5 +116,6 @@ internal static class TypedAdapterSmoke
             }
             finally { foreach(var f in new[]{path,path+".lease"}) if(File.Exists(f)) File.Delete(f); }
         }
+        Check(storageFailures == 0, "all three storage-independent invalidation boundaries");
     }
 }
