@@ -74,7 +74,7 @@ public partial class Popup
         try{JumpList.SetJumpList(Application.Current,list);list.Apply();}catch{/* Tray controls remain available. */}
         StateChanged+=(_,_)=>{if(WindowState==WindowState.Minimized)Cancel(this,new());};
     }
-    async Task LoadLive(){try{_=turnSense.Value;await recognizer.Value;}catch{}}
+    // Streaming and confidence models remain lazy until the user explicitly starts live capture.
     // Ordinary dialogue ("I tried it", "is that right?") does not justify
     // acquiring a screen image or running the vision model. Explicit Read
     // requests, visual intents and grounded questions take their own paths.
