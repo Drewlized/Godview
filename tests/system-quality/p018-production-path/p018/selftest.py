@@ -59,6 +59,13 @@ class NativeCollectorCoreTests(unittest.TestCase):
   for payload in ({"typed_text":"private"},{"clipboard_text":"private"},{"password":"secret"},{"target":"x"*1025}):
    with self.subTest(payload=tuple(payload)):
     with self.assertRaises(ValueError):validate_bounded_metadata(payload)
+ def test_collector_core_rejects_resource_exhaustion(self):
+  from .collector_core import SourceCoverage,canonical_event_digest,validate_bounded_metadata
+  with self.assertRaises(ValueError):validate_bounded_metadata({"k"+str(i):i for i in range(65)})
+  source=SourceCoverage("etw_process");source.start(1)
+  for _ in range(4096):source.mark_loss("bounded-gap")
+  with self.assertRaises(ValueError):source.mark_loss("overflow")
+  with self.assertRaises(ValueError):canonical_event_digest([{} for _ in range(100_001)])
  def test_event_digest_is_deterministic_and_content_sensitive(self):
   from .collector_core import canonical_event_digest
   events=[{"seq":1,"kind":"process_start","pid":900}]
