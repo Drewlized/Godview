@@ -65,6 +65,7 @@ def main():
         p,b,c,page=launch_browser(fixture.url)
         for s in selected:
             fixture.reset();page.goto(fixture.url,wait_until="domcontentloaded");start_url=page.url;scenario=dict(s,start_url=start_url)
+            c.tracing.start(screenshots=True,snapshots=True,sources=True);trace_active=True
             run={"scenario":s,"started_utc":time.time(),"app_sha256":sha(app),"app":str(app),"fixture_url":start_url}
             try:
                 baseline=read_answer();submit_at=time.time();submit_request(s["request"]);deadline=submit_at+(35 if s["expected_action"]=="abstain" else 100)
@@ -80,7 +81,12 @@ def main():
                     result["passed"]=False;result["failure_codes"].append("NO_NEW_GODVIEW_RESPONSE")
                 result["request_to_verified_completion_ms"]=max(0,(time.time()-submit_at)*1000) if result["passed"] else None
                 result["first_action_record"]=rec.snapshot();result["status"]="EXECUTED"
-            except Exception as e:result={"scenario_id":s["id"],"passed":False,"status":"BLOCKED","failure_codes":["HARNESS_OR_ENVIRONMENT_ERROR"],"error":str(e)}
+                if result["passed"]:c.tracing.stop()
+                else:c.tracing.stop(path=str(out/(s["id"]+".trace.zip")))
+                trace_active=False
+            except Exception as e:
+                result={"scenario_id":s["id"],"passed":False,"status":"BLOCKED","failure_codes":["HARNESS_OR_ENVIRONMENT_ERROR"],"error":str(e)}
+                if trace_active:c.tracing.stop(path=str(out/(s["id"]+".trace.zip")));trace_active=False
             run["finished_utc"]=time.time();run["result"]=result;(out/(s["id"]+".json")).write_text(json.dumps(run,indent=2),encoding="utf-8");results.append(result);page.goto(fixture.url,wait_until="domcontentloaded")
         executed=[x for x in results if x.get("status")=="EXECUTED"]
         lat=[x["request_to_first_action_ms"] for x in executed if x.get("request_to_first_action_ms") is not None]
