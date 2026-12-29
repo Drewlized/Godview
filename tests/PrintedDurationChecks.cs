@@ -98,6 +98,52 @@ internal static class PrintedDurationChecks
             log("SKIP Printed duration OCR: no Windows OCR language installed");
             return;
         }
+        // Same production crop/OCR path, same immutable synthetic frames.
+        using(var stable=new Bitmap(340,190))
+        using(var changed=new Bitmap(340,190)){
+            using(var g=Graphics.FromImage(stable))
+            using(var font=new Font("Arial",32,FontStyle.Bold,GraphicsUnit.Pixel)){
+                g.Clear(Color.White);g.DrawString("3:15",font,Brushes.Black,225,120);
+            }
+            using(var g=Graphics.FromImage(changed))g.DrawImageUnscaled(stable,0,0);
+            changed.SetPixel(0,0,Color.Red);
+            string Encode(Bitmap b){
+                using var m=new MemoryStream();b.Save(m,ImageFormat.Png);
+                return Convert.ToBase64String(m.ToArray());
+            }
+            string first=Encode(stable),second=Encode(changed);
+            var area=new Rectangle(0,0,340,190);
+            System.Windows.Rect[] boxes=[new(0,0,340,190)];
+            var random=new Random(707);
+            foreach(bool dynamic in new[]{false,true}){
+                var samples=new System.Collections.Generic.Dictionary<string,System.Collections.Generic.List<double>>();
+                foreach(string mode in new[]{"none","png","pixels"})samples[mode]=new();
+                for(int block=0;block<4;block++){
+                    var modes=new[]{"none","png","pixels"};
+                    random.Shuffle(modes.AsSpan());
+                    foreach(string mode in modes){
+                        var c=mode=="none"?null:new Desktop.DurationOcrCache(mode=="png");
+                        await Desktop.PrintedDuration(first,area,boxes,seconds,default,c);
+                        using var process=System.Diagnostics.Process.GetCurrentProcess();
+                        var cpu=process.TotalProcessorTime;
+                        long alloc=GC.GetTotalAllocatedBytes(false);
+                        for(int i=0;i<10;i++){
+                            var clock=System.Diagnostics.Stopwatch.StartNew();
+                            int result=await Desktop.PrintedDuration(dynamic && i%2==1?second:first,area,boxes,seconds,default,c);
+                            samples[mode].Add(clock.Elapsed.TotalMilliseconds);
+                            check(result==0,"Benchmark preserves duration recognition");
+                        }
+                        process.Refresh();
+                        log($"OCR_BENCH_RESOURCE mode={mode} changing={dynamic} block={block} cpu_ms={(process.TotalProcessorTime-cpu).TotalMilliseconds:F3} allocated={GC.GetTotalAllocatedBytes(false)-alloc} private={process.PrivateMemorySize64} working={process.WorkingSet64} handles={process.HandleCount}");
+                    }
+                }
+                foreach(var pair in samples){
+                    pair.Value.Sort();
+                    double Q(double p)=>pair.Value[(int)Math.Ceiling(p*pair.Value.Count)-1];
+                    log($"OCR_BENCH mode={pair.Key} changing={dynamic} n={pair.Value.Count} median={Q(.5):F3} p95={Q(.95):F3} p99={Q(.99):F3}");
+                }
+            }
+        }
         async Task<int> Match(string left, string right)
         {
             using var image = new Bitmap(680, 190);
