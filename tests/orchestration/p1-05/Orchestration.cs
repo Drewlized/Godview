@@ -804,6 +804,44 @@ Call(crashWindowJournal, "Dispose");
 foreach (string file in new[] { crashWindowPath, crashWindowPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
+// Second crash boundary: the lifecycle plan-version record is durable, but
+// the new task snapshot has not yet replaced the previous snapshot.
+string staleSnapshotPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-stale-snapshot-" + Guid.NewGuid().ToString("N") + ".jsonl");
+var staleSnapshotJournal = New("OrchestrationJournal", staleSnapshotPath);
+var staleSnapshotTask = New("ConversationOrchestrator", "Retry after checkpoint", 128,
+    staleSnapshotJournal, "task-stale-snapshot");
+Call(staleSnapshotTask, "AddPlan", Plan(Spec("write", "Excel", [], "stale-snapshot-write")));
+object?[] staleSnapshotStart = ["write", 1L, null];
+Check((bool)Call(staleSnapshotTask, "TryStart", staleSnapshotStart) &&
+    (bool)Call(staleSnapshotTask, "YieldToUser", "interrupt before reconciliation"),
+    "stale-snapshot fixture interrupts the original action");
+object stalePreReconcileSnapshot = Call(staleSnapshotTask, "CreateSnapshot");
+Check((bool)Call(staleSnapshotTask, "ReconcileBlockedAsNotExecuted", "write",
+    "independent readback proves no workbook write occurred") &&
+    (long)Prop(staleSnapshotTask, "PlanVersion")! == 2L,
+    "orchestrator durably advances the lifecycle plan version after reconciliation");
+Call(staleSnapshotJournal, "Dispose");
+staleSnapshotJournal = New("OrchestrationJournal", staleSnapshotPath);
+var staleSnapshotRestored = New("ConversationOrchestrator", "Retry after checkpoint", 128,
+    staleSnapshotJournal, "task-stale-snapshot", 1L);
+Call(staleSnapshotRestored, "AddPlan", Plan(Spec("write", "Excel", [], "stale-snapshot-write")));
+Check((bool)Call(staleSnapshotRestored, "RestoreSnapshot", stalePreReconcileSnapshot,
+    new Dictionary<string, string>()) &&
+    (long)Prop(staleSnapshotRestored, "PlanVersion")! == 2L,
+    "restore safely advances an older snapshot when the journal proves the only intervening change was non-execution reconciliation");
+Check((bool)Call(staleSnapshotRestored, "Resume"),
+    "restored stale snapshot resumes at the journal-authoritative plan version");
+object?[] staleSnapshotRetry = ["write", 2L, null];
+Check((bool)Call(staleSnapshotRestored, "TryStart", staleSnapshotRetry),
+    "stale snapshot recovery permits retry only after journal version reconciliation");
+string staleSnapshotAttempt = (string)Call(staleSnapshotRestored, "CurrentAttemptId", "write");
+Check((bool)Call(staleSnapshotRestored, "Complete",
+    Result("write", 2L, "stale-snapshot-write", true, "fresh workbook readback", staleSnapshotAttempt)),
+    "stale snapshot retry still requires independent completion evidence");
+Call(staleSnapshotJournal, "Dispose");
+foreach (string file in new[] { staleSnapshotPath, staleSnapshotPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
 // A conversational correction preserves verified progress but cannot silently
 // abandon an older external write whose outcome is still uncertain.
 string correctionPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-correction-" + Guid.NewGuid().ToString("N") + ".jsonl");
