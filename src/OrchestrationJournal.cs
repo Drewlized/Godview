@@ -530,7 +530,6 @@ internal sealed class OrchestrationJournal : IDisposable
                     FileShare.Read | FileShare.Delete, 4096, FileOptions.WriteThrough);
                 stream.Position = stream.Length;
             }
-            long highWaterIntentSequence = lastIntentSequence;
             latest.Clear();
             sequence = 0;
             lastIntentSequence = 0;
