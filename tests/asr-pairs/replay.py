@@ -44,16 +44,6 @@ class Probe {
         id=="tiny.en" && lang=="en" ? factory : throw new Exception("Unexpected model");
 """ + extract("static readonly Lazy<OfflineRecognizer> accurate=", "static float Meter(")
     + r"""
-    static async Task<string> Contrast(float[] samples,string prompt,int context) {
-        var builder=factory.CreateBuilder().WithLanguage("en").WithThreads(8)
-            .WithNoContext().WithAudioContextSize(context).WithTemperature(0).WithTemperatureInc(0)
-            .WithProbabilities().WithSingleSegment().WithMaxTokensPerSegment(24);
-        if(prompt.Length>0)builder.WithPrompt(prompt);
-        await using var processor=builder.Build();
-        var words=new List<string>();
-        await foreach(var s in processor.ProcessAsync(samples,default(CancellationToken)))words.Add(s.Text.Trim());
-        return string.Join(" ",words);
-    }
     static async Task Main() {
         foreach(var word in new[]{"mute","unmute"}) {
             var other=word=="mute"?"unmute":"mute";
@@ -69,7 +59,7 @@ class Probe {
                     throw new Exception("Unsafe control agreement");
             }
         }
-        foreach(var veto in new[]{"Newt.", "a newt", "Mute?", "unmute", "not mute", "say mute", "and mute", ""})
+        foreach(var veto in new[]{"Newt.", "a newt", "Mute?", "unmute", "not mute", "say mute", "and mute", "and you", "AND", ""})
             if(!AudioControlAgreement.Veto("mute",veto))throw new Exception("Missed veto");
         using var model=WhisperFactory.FromPath("ggml-tiny.en.bin");
         factory=model;
@@ -86,22 +76,6 @@ class Probe {
             var bytes=File.ReadAllBytes(file);
             var data=new float[bytes.Length/4];
             Buffer.BlockCopy(bytes,0,data,0,bytes.Length);
-            if(id is "hold_awb01" or "rms05" or "hold_noiseawb01") {
-                string[] variants={"","mute, unmute, and mute, newt, a newt, nude, the mute, do not mute, do not unmute.",
-                    "and mute, mute, unmute, stop, cancel, play, pause.",
-                    "And mute. Mute. Unmute. Do not unmute.",
-                    "unmute, and mute, mute, the mute, a mute.",
-                    "newt, a newt, mute, unmute, stop, cancel, play, pause.",
-                    "And mute, and unmute, unmute, mute.",
-                    "and mute, an mute, unmute, mute, newt, a newt.",
-                    "The commands are mute or unmute. Other phrases include and mute."};
-                for(int i=0;i<variants.Length;i++)
-                    Console.WriteLine($"CHALLENGE {id} {i} {await Contrast(data,variants[i],1500)}");
-                foreach(double rate in new[]{0.9,0.95,1.05,1.1}) {
-                    var alt=AudioControlAgreement.Resample(data,rate);
-                    Console.WriteLine($"ALT {id} {rate} {FinalSpeech(alt,default)} | {await Contrast(alt,"",1500)}");
-                }
-            }
             string output=await probe.Decode(data,default);
             if(id=="awb09" && !string.IsNullOrEmpty(output) &&
                Regex.IsMatch(output,@"^close (this|it)[.,!]*$",RegexOptions.IgnoreCase))

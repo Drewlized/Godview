@@ -506,6 +506,10 @@ public sealed class Voice : IDisposable
                     try{
                         var check=await ReadWhisper(selected,alternate,lang,1500,ct,true).ConfigureAwait(false);
                         if(AudioControlAgreement.Resolve(text,check).Length==0)return "";
+                        // A vocabulary prompt can hide a conjunction. Apply
+                        // the same unprompted veto at each rate as well.
+                        var neutral=await AudioControlAgreement.Read(selected,alternate,false,ct).ConfigureAwait(false);
+                        if(AudioControlAgreement.Veto(text,neutral))return "";
                     }finally{Array.Clear(alternate);}
                 }
             }
