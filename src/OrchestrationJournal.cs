@@ -369,6 +369,17 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    internal OrchestrationJournalEntry? NotExecutedCheckpoint(string taskId, string actionId, string idempotencyKey)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return latest.TryGetValue(idempotencyKey, out var entry) &&
+                entry.Phase == "not-executed" && entry.TaskId == taskId && entry.ActionId == actionId
+                ? entry : null;
+        }
+    }
+
     internal OrchestrationJournalEntry? VerifiedCheckpoint(string taskId, string actionId, string idempotencyKey)
     {
         lock (gate)
