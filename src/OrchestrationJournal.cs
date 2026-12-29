@@ -53,6 +53,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             Require(taskId, nameof(taskId)); Require(actionId, nameof(actionId)); Require(idempotencyKey, nameof(idempotencyKey));
+            if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
             if (latest.ContainsKey(idempotencyKey)) return false;
             Append(taskId, planVersion, actionId, idempotencyKey, "intent", "");
             return true;
@@ -65,6 +66,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             Require(evidence, nameof(evidence));
+            if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
             if (!latest.TryGetValue(idempotencyKey, out var prior) ||
                 prior.Phase != "intent" || prior.TaskId != taskId ||
                 prior.ActionId != actionId || prior.PlanVersion != planVersion)
