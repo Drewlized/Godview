@@ -13,6 +13,7 @@ internal sealed record ConversationDirective(ConversationDirectiveKind Kind, str
 {
     internal static ConversationDirective Parse(string text)
     {
+        if (text is null || text.Length > 4000) return new(ConversationDirectiveKind.None);
         string q = Normalize(text);
         if (q.Length == 0) return new(ConversationDirectiveKind.None);
         if (Is(q, "stop", "cancel", "abort", "halt", "para", "detente", "detén", "cancelar", "arrête", "arrêtez", "parar", "pare"))
@@ -50,6 +51,7 @@ internal static class ContextualReferenceResolver
         IReadOnlyList<OrchestrationReference> candidates, string? previousId,
         long observedNow, long maxAgeMilliseconds = 3000)
     {
+        if (candidates.Count > 256) return new(null, true, "Too many candidates to resolve safely.");
         string q = string.Join(" ", (phrase ?? "").Trim().ToLowerInvariant()
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (maxAgeMilliseconds < 0) throw new ArgumentOutOfRangeException(nameof(maxAgeMilliseconds));
@@ -98,6 +100,9 @@ internal sealed record OrchestrationEvent(long Sequence, long PlanVersion, strin
 
 internal sealed class ConversationOrchestrator
 {
+    const int MaxActionsPerTask = 512;
+    const int MaxDependenciesPerAction = 64;
+    const int MaxInstructionLength = 4000;
     readonly object gate = new();
     readonly Dictionary<string, OrchestrationActionSpec> actions = new(StringComparer.Ordinal);
     readonly HashSet<string> currentPlan = new(StringComparer.Ordinal);
@@ -125,7 +130,8 @@ internal sealed class ConversationOrchestrator
 
     internal ConversationOrchestrator(string instruction, int eventLimit, OrchestrationJournal? journal, string? taskId)
     {
-        Instruction = string.IsNullOrWhiteSpace(instruction) ? throw new ArgumentException("An instruction is required.") : instruction.Trim();
+        if (string.IsNullOrWhiteSpace(instruction) || instruction.Length > MaxInstructionLength) throw new ArgumentException("An instruction must contain 1–4000 characters.");
+        Instruction = instruction.Trim();
         TaskId = string.IsNullOrWhiteSpace(taskId) ? Guid.NewGuid().ToString("N") : taskId.Trim();
         this.eventLimit = Math.Clamp(eventLimit, 8, 4096);
         this.journal = journal;
@@ -139,14 +145,19 @@ internal sealed class ConversationOrchestrator
             EnsureActive();
             var incoming = plan.ToArray();
             if (incoming.Length == 0) throw new ArgumentException("A plan must contain at least one action.");
+            if (actions.Count + incoming.Length > MaxActionsPerTask) throw new InvalidOperationException("The task action history limit has been reached.");
             var added = new List<string>();
             try
             {
                 var duplicateKeys = actions.Values.Select(x => x.IdempotencyKey).ToHashSet(StringComparer.Ordinal);
                 foreach (var action in incoming)
                 {
-                    if (string.IsNullOrWhiteSpace(action.Id) || string.IsNullOrWhiteSpace(action.Application) ||
-                        string.IsNullOrWhiteSpace(action.IdempotencyKey))
+                    if (string.IsNullOrWhiteSpace(action.Id) || action.Id.Length > 128 ||
+                        string.IsNullOrWhiteSpace(action.Application) || action.Application.Length > 128 ||
+                        string.IsNullOrWhiteSpace(action.IdempotencyKey) || action.IdempotencyKey.Length > 256 ||
+                        action.Description?.Length > 512 || action.Preconditions?.Length > 1024 ||
+                        action.CompletionCriteria?.Length > 1024 || action.DependsOn is null ||
+                        action.DependsOn.Count > MaxDependenciesPerAction)
                         throw new ArgumentException("Every action needs an ID, application and idempotency key.");
                     if (actions.ContainsKey(action.Id)) throw new InvalidOperationException("Duplicate action ID: " + action.Id);
                     if (!duplicateKeys.Add(action.IdempotencyKey)) throw new InvalidOperationException("Duplicate idempotency key: " + action.IdempotencyKey);
@@ -248,7 +259,7 @@ internal sealed class ConversationOrchestrator
 
     internal bool Revise(string instruction)
     {
-        if (string.IsNullOrWhiteSpace(instruction)) return false;
+        if (string.IsNullOrWhiteSpace(instruction) || instruction.Length > MaxInstructionLength) return false;
         lock (gate)
         {
             if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed)
