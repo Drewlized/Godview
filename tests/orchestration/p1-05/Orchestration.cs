@@ -543,6 +543,10 @@ try
     try { Call(journal, "TryBegin", "task-a", 0L, "bad", "bad-once"); }
     catch (TargetInvocationException) { invalidJournalVersion = true; }
     Check(invalidJournalVersion, "invalid plan version is rejected before journal mutation");
+    bool emptySpecDigestRejected = false;
+    try { CallRaw(journal, "TryBegin", "task-a", 1L, "bad-spec", "bad-spec-key", ""); }
+    catch (TargetInvocationException ex) { emptySpecDigestRejected = ex.InnerException is ArgumentException; }
+    Check(emptySpecDigestRejected, "journal refuses execution intents without a canonical action specification digest");
     Check((bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "write-ahead intent is recorded before side effect");
     string saveAAttempt = (string)Call(journal, "CurrentAttemptId", "task-a", "save-a", "save-a-once");
     bool forgedJournalReceiptRejected = false;
@@ -552,6 +556,14 @@ try
     try { CallRaw(journal, "RecordVerified", forgedClaim); }
     catch (TargetInvocationException ex) { forgedJournalReceiptRejected = ex.InnerException is InvalidOperationException; }
     Check(forgedJournalReceiptRejected, "journal rejects completion carrying a different attempt ID");
+    object untrustedStringClaim = New("OrchestrationEvidenceClaim", "task-a", "save-a", saveAAttempt,
+        1L, "save-a-once", saveASpec, "verified-executed", "post-dispatch-readback",
+        "arbitrary-string", "not-a-native-observation", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("made-up evidence"))));
+    bool untrustedEvidenceRejected = false;
+    try { CallRaw(journal, "RecordVerified", untrustedStringClaim); }
+    catch (TargetInvocationException ex) { untrustedEvidenceRejected = ex.InnerException is InvalidOperationException; }
+    Check(untrustedEvidenceRejected, "journal requires its injected evidence authority, not an arbitrary caller string");
     Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "duplicate side effect is blocked before dispatch");
     Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
     Call(journal, "TryBegin", "task-bound", 1L, "save-b", "save-b-once");
