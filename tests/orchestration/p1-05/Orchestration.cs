@@ -216,6 +216,31 @@ object AuthorizationStamp(string stampId, long speechRevision = 1,
         browserDocumentIdentity, browserDocumentRevision, exactTargetIdentity,
         expiresAt ?? now + 10_000, new string('A', 64));
 }
+object ReadinessFixture(string unavailableSubsystem = "", bool recoveryInProgress = false,
+    long turnExpiryOffset = 10_000, long acceptedIntentRevision = 1,
+    long speechRevision = 1, long observationRevision = 1,
+    long cancellationEpoch = 0, string processLifetime = "process-ready",
+    string windowLifetime = "window-ready", string browserDocument = "document-ready",
+    long browserDocumentRevision = 1, string targetIdentity = "target-ready")
+{
+    long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    object Subsystem(string name)
+    {
+        bool ready = !string.Equals(name, unavailableSubsystem, StringComparison.Ordinal);
+        return New("OrchestrationSubsystemReadiness",
+            EnumValue("OrchestrationSubsystemState", ready ? "Ready" : "Unavailable"),
+            ready ? 1L : 0L, now - 10, now + 5_000,
+            ready ? "fixture ready" : "fixture unavailable");
+    }
+    return New("OrchestrationTurnReadiness",
+        1L, acceptedIntentRevision, speechRevision, observationRevision, cancellationEpoch,
+        processLifetime, windowLifetime, browserDocument, browserDocumentRevision, targetIdentity,
+        now - 5, now + turnExpiryOffset, recoveryInProgress,
+        Subsystem("Shell"), Subsystem("Settings"), Subsystem("Microphone"),
+        Subsystem("FirstAudioPacket"), Subsystem("Recognition"), Subsystem("Vision"),
+        Subsystem("Target"), Subsystem("Inference"), Subsystem("Conversation"),
+        Subsystem("SpeechOutput"), Subsystem("Recovery"));
+}
 object Result(string id, long version, string key, bool success = true,
     string evidence = "fresh state readback", string? attemptId = null)
 {
@@ -226,6 +251,85 @@ object Result(string id, long version, string key, bool success = true,
     return result;
 }
 object NewTask(string instruction, int limit = 128) => New("ConversationOrchestrator", instruction, limit);
+
+long readinessNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+object allReadyTurn = ReadinessFixture();
+bool allReadyCapabilities = (bool)CallRaw(allReadyTurn, "IsCurrent", readinessNow)! &&
+    (bool)CallRaw(allReadyTurn, "MatchesCurrent", 1L, 0L, "process-ready",
+        "window-ready", "document-ready", 1L, "target-ready", readinessNow)! &&
+    (bool)CallRaw(allReadyTurn, "CanAcceptSpeech", readinessNow)! &&
+    (bool)CallRaw(allReadyTurn, "CanAcceptText", readinessNow)! &&
+    (bool)CallRaw(allReadyTurn, "CanObserve", readinessNow)! &&
+    (bool)CallRaw(allReadyTurn, "CanReason", readinessNow)! &&
+    (bool)CallRaw(allReadyTurn, "CanSpeakResponse", readinessNow)! &&
+    (bool)CallRaw(allReadyTurn, "CanDispatchRead", readinessNow)! &&
+    (bool)CallRaw(allReadyTurn, "CanDispatchExternalWrite", readinessNow)!;
+Check(allReadyCapabilities,
+    "current per-turn readiness enables only independently ready speech text vision inference and dispatch capabilities");
+
+object microphoneUnavailableTurn = ReadinessFixture("Microphone");
+bool microphoneDegradesSpeechOnly =
+    !(bool)CallRaw(microphoneUnavailableTurn, "CanAcceptSpeech", readinessNow)! &&
+    (bool)CallRaw(microphoneUnavailableTurn, "CanAcceptText", readinessNow)! &&
+    (bool)CallRaw(microphoneUnavailableTurn, "CanReason", readinessNow)! &&
+    (bool)CallRaw(microphoneUnavailableTurn, "CanObserve", readinessNow)! &&
+    (bool)CallRaw(microphoneUnavailableTurn, "CanDispatchRead", readinessNow)!;
+Check(microphoneDegradesSpeechOnly,
+    "unavailable microphone blocks speech acceptance without falsely disabling typed conversation or independent vision");
+
+object audioPacketUnavailableTurn = ReadinessFixture("FirstAudioPacket");
+bool noAudioPacketIsNotSpeechReady =
+    !(bool)CallRaw(audioPacketUnavailableTurn, "CanAcceptSpeech", readinessNow)! &&
+    (bool)CallRaw(audioPacketUnavailableTurn, "CanAcceptText", readinessNow)!;
+Check(noAudioPacketIsNotSpeechReady,
+    "selected microphone is insufficient until a first valid audio packet and recognition readiness are observed");
+
+object visionUnavailableTurn = ReadinessFixture("Vision");
+bool visionDegradesExecutionOnly =
+    (bool)CallRaw(visionUnavailableTurn, "CanAcceptSpeech", readinessNow)! &&
+    (bool)CallRaw(visionUnavailableTurn, "CanAcceptText", readinessNow)! &&
+    !(bool)CallRaw(visionUnavailableTurn, "CanObserve", readinessNow)! &&
+    !(bool)CallRaw(visionUnavailableTurn, "CanDispatchRead", readinessNow)! &&
+    !(bool)CallRaw(visionUnavailableTurn, "CanDispatchExternalWrite", readinessNow)!;
+Check(visionDegradesExecutionOnly,
+    "unavailable vision or target freshness blocks grounded actions while conversational reasoning remains available");
+
+object inferenceUnavailableTurn = ReadinessFixture("Inference");
+bool inferenceDegradesReasoning =
+    (bool)CallRaw(inferenceUnavailableTurn, "CanAcceptSpeech", readinessNow)! &&
+    !(bool)CallRaw(inferenceUnavailableTurn, "CanAcceptText", readinessNow)! &&
+    (bool)CallRaw(inferenceUnavailableTurn, "CanObserve", readinessNow)! &&
+    !(bool)CallRaw(inferenceUnavailableTurn, "CanDispatchRead", readinessNow)! &&
+    !(bool)CallRaw(inferenceUnavailableTurn, "CanSpeakResponse", readinessNow)!;
+Check(inferenceDegradesReasoning,
+    "inference unavailability is distinct from microphone and vision readiness and prevents a false conversational-ready state");
+
+object recoveryInProgressTurn = ReadinessFixture(recoveryInProgress: true);
+bool recoveryFencesActions =
+    (bool)CallRaw(recoveryInProgressTurn, "IsCurrent", readinessNow)! &&
+    !(bool)CallRaw(recoveryInProgressTurn, "CanAcceptSpeech", readinessNow)! &&
+    !(bool)CallRaw(recoveryInProgressTurn, "CanAcceptText", readinessNow)! &&
+    !(bool)CallRaw(recoveryInProgressTurn, "CanObserve", readinessNow)! &&
+    !(bool)CallRaw(recoveryInProgressTurn, "CanDispatchRead", readinessNow)!;
+Check(recoveryFencesActions,
+    "recovery-in-progress is visible separately and fences speech reasoning perception and dispatch without hiding the shell");
+
+object expiredReadinessTurn = ReadinessFixture(turnExpiryOffset: -1);
+bool expiredTurnCannotAuthorize =
+    !(bool)CallRaw(expiredReadinessTurn, "IsCurrent", readinessNow)! &&
+    !(bool)CallRaw(expiredReadinessTurn, "CanAcceptText", readinessNow)!;
+bool staleCancellationRevisionRejected =
+    !(bool)CallRaw(allReadyTurn, "MatchesCurrent", 1L, 1L, "process-ready",
+        "window-ready", "document-ready", 1L, "target-ready", readinessNow);
+bool replacedDocumentRejected =
+    !(bool)CallRaw(allReadyTurn, "MatchesCurrent", 1L, 0L, "process-ready",
+        "window-ready", "document-replaced", 2L, "target-ready", readinessNow);
+bool replacedTargetRejected =
+    !(bool)CallRaw(allReadyTurn, "MatchesCurrent", 1L, 0L, "process-ready",
+        "window-ready", "document-ready", 1L, "target-replaced", readinessNow);
+Check(expiredTurnCannotAuthorize && staleCancellationRevisionRejected &&
+    replacedDocumentRejected && replacedTargetRejected,
+    "expired turn snapshots and A-B-A cancellation document or target replacement cannot reuse readiness");
 
 var evidenceTask = NewTask("Evidence is mandatory");
 Call(evidenceTask, "AddPlan", Plan(Spec("evidence", "Word", [], "evidence-once")));
