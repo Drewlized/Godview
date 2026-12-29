@@ -408,7 +408,7 @@ try
           "historical checkpoint is not restored when fresh readback differs");
     Check((bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "bound", 2L, "fresh state readback", "Restored after readback"),
           "verified checkpoint restores only after matching fresh independent readback");
-    Check(!(bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "save-b", 2L),
+    Check(!(bool)Call(recoveredTask, "RestoreVerifiedCheckpoint", "save-b", 2L, "fresh readback", "unverified write"),
           "unresolved write is not restored as completed");
     object?[] unresolvedStart = ["save-b", 2L, null];
     Check(!(bool)Call(recoveredTask, "TryStart", unresolvedStart),
