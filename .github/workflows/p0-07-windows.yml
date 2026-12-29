@@ -21,6 +21,7 @@ jobs:
       - name: Run private desktop suite and read-only DXGI discovery
         env:
           GODVIEW_P007_DXGI_DISCOVERY: '1'
+          GODVIEW_P007_SYNTHETIC_D3D11: '1'
         run: pwsh -NoProfile -File tests/Offline.ps1
       - name: Verify read-only preflight and blocked launcher
         shell: pwsh
