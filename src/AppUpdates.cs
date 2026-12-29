@@ -18,8 +18,8 @@ internal static class AppUpdates
     const string ReleaseRoot="https://github.com/Drewlized/Godview/releases/tag/";
     const int MaxMetadataBytes=256*1024;
     static readonly HttpClient Client=new(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=Timeout.InfiniteTimeSpan};
-    static readonly Regex StableTag=new(@"^v?(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$",RegexOptions.CultureInvariant);
-    static readonly Regex Sha256=new(@"^sha256:[0-9a-fA-F]{64}$",RegexOptions.CultureInvariant);
+    static readonly Regex StableTag=new(@"^v?(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\z",RegexOptions.CultureInvariant);
+    static readonly Regex Sha256=new(@"^sha256:[0-9a-fA-F]{64}\z",RegexOptions.CultureInvariant);
     internal enum State { Current, Available, NoRelease, NoPackage, InvalidMetadata, Unavailable }
     internal sealed record Result(State Status,string Message,Uri? ReleasePage=null);
     internal static string InstalledVersion=>typeof(AppUpdates).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
@@ -102,7 +102,7 @@ internal static class AppUpdates
             string expected="https://github.com/Drewlized/Godview/releases/download/"+tag+"/"+name;
             if(Text(asset,"state")!="uploaded" || Text(asset,"browser_download_url")!=expected ||
                 Text(asset,"digest") is not string digest || !Sha256.IsMatch(digest) ||
-                !asset.TryGetProperty("size",out var size)||!size.TryGetInt64(out long length)||length<=0)
+                !asset.TryGetProperty("size",out var size)||size.ValueKind!=JsonValueKind.Number||!size.TryGetInt64(out long length)||length<=0)
                 continue;
             packages++;
         }

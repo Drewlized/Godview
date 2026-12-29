@@ -24,6 +24,9 @@ Check((await Query(Release(),installed:"0.37.0-preview.1")).Status==AppUpdates.S
 Check((await Query(Release(tag:"v0.36.0-rc.1"))).Status==AppUpdates.State.InvalidMetadata,"prerelease tag rejected on stable feed");
 Check((await Query(Release(tag:"../../malicious"))).Status==AppUpdates.State.InvalidMetadata,"path-shaped version rejected");
 Check((await Query(Release(tag:"v00.36.0"))).Status==AppUpdates.State.InvalidMetadata,"noncanonical version rejected");
+Check((await Query(Release(tag:"v0.36.0\n"))).Status==AppUpdates.State.InvalidMetadata,"trailing newline is not a version");
+Check((await Query(Release().Replace("\"size\":100","\"size\":\"100\""))).Status==AppUpdates.State.NoPackage,"non-numeric asset size rejected");
+Check((await Query(Release(digest:"sha256:"+new string('a',64)+"\n"))).Status==AppUpdates.State.NoPackage,"digest with trailing newline rejected");
 Check((await Query(Release(draft:true))).Status==AppUpdates.State.InvalidMetadata,"draft rejected");
 Check((await Query(Release(prerelease:true))).Status==AppUpdates.State.InvalidMetadata,"prerelease flag rejected");
 Check((await Query(Release(package:false))).Status==AppUpdates.State.NoPackage,"new release without Windows package is not installable");
