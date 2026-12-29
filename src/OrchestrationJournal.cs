@@ -150,7 +150,7 @@ internal sealed class OrchestrationJournal : IDisposable
         {
             ThrowIfDisposed();
             if (!latest.TryGetValue(claim?.IdempotencyKey ?? "", out var prior) ||
-                prior.Phase != "intent" || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
+                prior.Phase is not ("intent" or "uncertain") || !ClaimMatchesIntent(claim, prior, "verified-executed") ||
                 !VerifyEvidence(claim))
                 return false;
             Append(claim.TaskId, claim.PlanVersion, claim.ActionId, claim.IdempotencyKey,
@@ -235,6 +235,9 @@ internal sealed class OrchestrationJournal : IDisposable
                 return false;
             string lifecycleTerminal = terminalState;
             string? priorLifecycle = LatestTaskLifecycleStateUnsafe(taskId);
+            var priorLifecycleEvent = latest.Values.Where(x => x.Phase == "task-state" && x.TaskId == taskId)
+                .OrderByDescending(x => x.IntentSequence).FirstOrDefault();
+            if (priorLifecycleEvent != null && priorLifecycleEvent.PlanVersion > planVersion) return false;
             if (IsTerminalLifecycleState(priorLifecycle) && priorLifecycle != lifecycleTerminal) return false;
             if (priorLifecycle != lifecycleTerminal)
             {
@@ -464,10 +467,13 @@ internal sealed class OrchestrationJournal : IDisposable
                     FileShare.Read | FileShare.Delete, 4096, FileOptions.WriteThrough);
                 stream.Position = stream.Length;
             }
+            long highWaterIntentSequence = lastIntentSequence;
             latest.Clear();
             sequence = 0;
+            lastIntentSequence = 0;
             lastHash = ZeroHash;
             foreach (var entry in compacted) Apply(entry);
+            lastIntentSequence = Math.Max(lastIntentSequence, highWaterIntentSequence);
             return before - stream.Length;
         }
         catch
@@ -563,7 +569,8 @@ internal sealed class OrchestrationJournal : IDisposable
 
         if (entry.Phase == "task-state")
         {
-            if (!entry.ActionId.StartsWith("$lifecycle:", StringComparison.Ordinal) ||
+            if (entry.IntentSequence <= lastIntentSequence ||
+                !entry.ActionId.StartsWith("$lifecycle:", StringComparison.Ordinal) ||
                 !IsLifecycleState(entry.ActionId["$lifecycle:".Length..]) ||
                 !entry.IdempotencyKey.StartsWith("$lifecycle:" + entry.TaskId + ":", StringComparison.Ordinal) ||
                 !IsDigest(entry.EvidenceSha256) || latest.ContainsKey(entry.IdempotencyKey))
@@ -584,7 +591,8 @@ internal sealed class OrchestrationJournal : IDisposable
                 "task-failed" => "Failed",
                 _ => ""
             };
-            if (entry.ActionId != "$task" || entry.IdempotencyKey != "$task:" + entry.TaskId ||
+            if (entry.IntentSequence <= lastIntentSequence ||
+                entry.ActionId != "$task" || entry.IdempotencyKey != "$task:" + entry.TaskId ||
                 !IsDigest(entry.EvidenceSha256) || terminalState.Length == 0 ||
                 LatestTaskLifecycleStateUnsafe(entry.TaskId) != terminalState ||
                 latest.ContainsKey(entry.IdempotencyKey))
@@ -592,8 +600,10 @@ internal sealed class OrchestrationJournal : IDisposable
         }
         else if (entry.Phase == "intent")
         {
-            if (latest.TryGetValue(entry.IdempotencyKey, out var prior) &&
-                (prior.Phase != "not-executed" || prior.TaskId != entry.TaskId ||
+            bool hasPriorAttempt = latest.TryGetValue(entry.IdempotencyKey, out var prior);
+            if (entry.IntentSequence <= lastIntentSequence ||
+                hasPriorAttempt &&
+                (prior!.Phase != "not-executed" || prior.TaskId != entry.TaskId ||
                  prior.ActionId != entry.ActionId || prior.PlanVersion >= entry.PlanVersion ||
                  prior.AttemptId == entry.AttemptId || prior.SpecSha256 != entry.SpecSha256))
                 throw new InvalidDataException("The orchestration journal contains an unreconciled duplicate intent.");
