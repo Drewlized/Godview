@@ -25,6 +25,15 @@ with TemporaryDirectory() as directory:
         if old not in decoder:
             raise ValueError("Encoder context experiment anchor missing")
         decoder = decoder.replace(old, "int context = 1500;")
+    if combined:
+        anchors = {
+            "var full=await Task.Run(()=>FinalSpeech(data,ct),ct);": 'var primaryTimer=System.Diagnostics.Stopwatch.StartNew(); var full=await Task.Run(()=>FinalSpeech(data,ct),ct); Console.Error.WriteLine($"primary ms={primaryTimer.ElapsedMilliseconds} transcript={full}");',
+            "return SameAudioControl(full,second) ? full : \"\";": 'Console.Error.WriteLine($"polarity primary={full} secondary={second} agree={SameAudioControl(full,second)}"); return SameAudioControl(full,second) ? full : "";',
+        }
+        for old,new in anchors.items():
+            if old not in decoder:
+                raise ValueError("Diagnostic anchor missing: "+old)
+            decoder=decoder.replace(old,new)
     (root / "Program.cs").write_text("""using SherpaOnnx;
 using Whisper.net;
 using System.Text;
@@ -44,6 +53,7 @@ class Voice {
             var bytes=File.ReadAllBytes(path);
             float[] samples=new float[bytes.Length/4];
             Buffer.BlockCopy(bytes,0,samples,0,bytes.Length);
+            Console.Error.WriteLine($"sample={path} frames={samples.Length} peak={samples.Select(Math.Abs).DefaultIfEmpty().Max()}");
             var timer=System.Diagnostics.Stopwatch.StartNew();
             var text=""" + ("await v.Whisper(samples,default)" if combined and os.environ.get("GODVIEW_VERIFIER_ONLY")=="1" else "await v.Decode(samples,default)" if combined else "FinalSpeech(samples,default)") + """;
             Console.WriteLine($"{path}\\t{timer.ElapsedMilliseconds}\\t{text}");
