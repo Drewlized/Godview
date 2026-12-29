@@ -67,14 +67,14 @@ jobs:
       - name: Verify model inputs
         shell: pwsh
         run: |
-          foreach ($id in 'tiny.en','parakeet') {
+          foreach ($id in 'tiny.en','parakeet','zipformer-en') {
             $row = Get-Content recovery/src/speech-models.txt | Where-Object { ($_ -split ' ')[2] -eq $id }
             $hash,$size,$key,$file,$url = $row -split ' '
             curl.exe --silent --show-error --fail --location --retry 3 $url -o $file
             if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne $hash) { throw $id }
-            if ($id -eq 'parakeet') {
-              mkdir parakeet
-              tar.exe -xjf $file -C parakeet --strip-components 1
+            if ($id -ne 'tiny.en') {
+              mkdir $id
+              tar.exe -xjf $file -C $id --strip-components 1
               if ($LASTEXITCODE) { throw 'archive' }
             }
           }

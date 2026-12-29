@@ -61,6 +61,14 @@ class Probe {
             await probe.Decode(new float[]{1},new CancellationToken(true));
             throw new Exception("Cancellation ignored");
         } catch(OperationCanceledException) {}
+        var cfg=new OnlineRecognizerConfig();
+        string Zip(string file)=>Path.GetFullPath(Path.Combine("zipformer-en",file));
+        cfg.ModelConfig.Transducer.Encoder=Zip("encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx");
+        cfg.ModelConfig.Transducer.Decoder=Zip("decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx");
+        cfg.ModelConfig.Transducer.Joiner=Zip("joiner-epoch-99-avg-1-chunk-16-left-128.onnx");
+        cfg.ModelConfig.Tokens=Zip("tokens.txt");
+        cfg.ModelConfig.NumThreads=3;
+        using var decoder=new OnlineRecognizer(cfg);
         var files=Directory.GetFiles("pcm","*.pcm").Order().ToArray();
         if(files.Length!=209)throw new Exception("Incomplete corpus");
         int mute=0, unmute=0, wrong=0;
@@ -74,17 +82,11 @@ class Probe {
                Regex.IsMatch(output,@"^close (this|it)[.,!]*$",RegexOptions.IgnoreCase))
                 throw new Exception("Clothes substitution accepted");
             if(!AudioControlAgreement.IsCandidate(output))continue;
-            foreach(var speed in new[]{0.90,0.95,1.05,1.10}) {
-                var audio=new float[(int)((data.Length-1)/speed)];
-                for(int n=0;n<audio.Length;n++) {
-                    double pos=n*speed;
-                    int j=(int)pos;
-                    audio[n]=data[j]+(data[j+1]-data[j])*(float)(pos-j);
-                }
-                var check=FinalSpeech(audio,default);
-                var words=await ReadWhisper(factory,audio,"en",1500,default,true);
-                Console.WriteLine($"VOTE {id} {speed} | {check} | {words}");
-            }
+            using var stream=decoder.CreateStream();
+            stream.AcceptWaveform(16000,data);
+            stream.AcceptWaveform(16000,new float[16000]);
+            while(decoder.IsReady(stream))decoder.Decode(stream);
+            Console.WriteLine($"ZIP {id} {decoder.GetResult(stream).Text}");
             var key=output.Trim().TrimEnd('.',',','!').ToLowerInvariant();
             Console.WriteLine($"CONTROL {id} {key}");
             if(id.StartsWith("negative_"))wrong++;
