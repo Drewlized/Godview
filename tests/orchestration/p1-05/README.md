@@ -21,6 +21,7 @@ accounts. It reports each deterministic check and exits nonzero on failure.
 - Stable task IDs and monotonically increasing plan versions.
 - Explicit active, paused, cancelled and completed lifecycle transitions.
 - New-plan replacement supersedes pending work and cancels in-flight tokens.
+- Manual takeover cancels running work and blocks resume until the plan is reconciled.
 - Results from old plan versions and non-running actions are rejected.
 - Dependency-ordered actions become ready only after predecessor evidence is
   supplied and accepted.
