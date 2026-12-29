@@ -37,6 +37,7 @@ internal sealed class OrchestrationJournal : IDisposable
 {
     const int CurrentSchemaVersion = 3;
     const long MaxJournalBytes = 16L * 1024 * 1024;
+    const int MaxLifecycleEvents = 2048;
     const string ZeroHash = "0000000000000000000000000000000000000000000000000000000000000000";
     readonly object gate = new();
     readonly string path;
@@ -173,6 +174,46 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    internal bool RecordTaskLifecycle(string taskId, long planVersion, string state, string detail)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            Require(taskId, nameof(taskId), 128);
+            if (planVersion < 1) throw new ArgumentOutOfRangeException(nameof(planVersion));
+            if (!IsLifecycleState(state) || state is "Cancelled" or "Completed" or "Failed")
+                throw new ArgumentException("A nonterminal lifecycle state is required.", nameof(state));
+            if (detail == null || detail.Length > 4096 ||
+                latest.ContainsKey("$task:" + taskId) || IsTerminalLifecycleState(LatestTaskLifecycleStateUnsafe(taskId)))
+                return false;
+            string? prior = LatestTaskLifecycleStateUnsafe(taskId);
+            if (!CanTransitionLifecycle(prior, state)) return false;
+            int retained = latest.Values.Count(x => x.Phase == "task-state");
+            if (retained >= MaxLifecycleEvents) _ = CompactCore(MaxLifecycleEvents - 1);
+            AppendTaskLifecycle(taskId, planVersion, state, detail);
+            return true;
+        }
+    }
+
+    internal string? LatestTaskLifecycleState(string taskId)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return LatestTaskLifecycleStateUnsafe(taskId);
+        }
+    }
+
+    internal IReadOnlyList<OrchestrationJournalEntry> TaskLifecycleHistory(string taskId)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return latest.Values.Where(x => x.Phase == "task-state" && x.TaskId == taskId)
+                .OrderBy(x => x.IntentSequence).ToArray();
+        }
+    }
+
     internal bool RecordTaskTerminal(string taskId, long planVersion, string terminalState, string detail)
     {
         lock (gate)
@@ -186,6 +227,16 @@ internal sealed class OrchestrationJournal : IDisposable
                 throw new ArgumentException("A bounded terminal transition detail is required.", nameof(detail));
             string key = "$task:" + taskId;
             if (latest.ContainsKey(key)) return false;
+            string lifecycleTerminal = terminalState;
+            string? priorLifecycle = LatestTaskLifecycleStateUnsafe(taskId);
+            if (IsTerminalLifecycleState(priorLifecycle) && priorLifecycle != lifecycleTerminal) return false;
+            if (priorLifecycle != lifecycleTerminal)
+            {
+                if (priorLifecycle == null) AppendTaskLifecycle(taskId, planVersion, "Preparing", "task-created");
+                priorLifecycle = LatestTaskLifecycleStateUnsafe(taskId);
+                if (!CanTransitionLifecycle(priorLifecycle, lifecycleTerminal)) return false;
+                AppendTaskLifecycle(taskId, planVersion, lifecycleTerminal, detail);
+            }
             string phase = "task-" + terminalState.ToLowerInvariant();
             var entry = CreateEntry(sequence + 1, checked(lastIntentSequence + 1), Guid.NewGuid().ToString("N"),
                 taskId, planVersion, "$task", key, "", phase, Digest(Encoding.UTF8.GetBytes(detail)), "",
@@ -321,16 +372,29 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
-    long CompactCore()
+    long CompactCore(int retainLifecycleEvents = MaxLifecycleEvents)
     {
         stream!.Flush(true);
         long before = stream.Length;
         var compacted = new List<OrchestrationJournalEntry>(latest.Count * 2);
         long nextSequence = 0;
         string previousHash = ZeroHash;
-        foreach (var prior in latest.Values.OrderBy(x => x.IntentSequence)
-            .ThenBy(x => x.IdempotencyKey, StringComparer.Ordinal))
+        var retainedLifecycleKeys = latest.Values.Where(x => x.Phase == "task-state")
+            .OrderByDescending(x => x.IntentSequence).Take(retainLifecycleEvents)
+            .Select(x => x.IdempotencyKey).ToHashSet(StringComparer.Ordinal);
+        foreach (var prior in latest.Values.Where(x => x.Phase != "task-state" ||
+                retainedLifecycleKeys.Contains(x.IdempotencyKey))
+            .OrderBy(x => x.IntentSequence).ThenBy(x => x.IdempotencyKey, StringComparer.Ordinal))
         {
+            if (prior.Phase == "task-state")
+            {
+                var lifecycle = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId,
+                    prior.TaskId, prior.PlanVersion, prior.ActionId, prior.IdempotencyKey, "",
+                    "task-state", prior.EvidenceSha256, "", prior.UtcMilliseconds, previousHash);
+                compacted.Add(lifecycle);
+                previousHash = lifecycle.RecordHash;
+                continue;
+            }
             if (prior.Phase.StartsWith("task-", StringComparison.Ordinal))
             {
                 var terminal = CreateEntry(++nextSequence, prior.IntentSequence, prior.AttemptId,
@@ -465,21 +529,33 @@ internal sealed class OrchestrationJournal : IDisposable
             entry.PlanVersion < 1 || string.IsNullOrWhiteSpace(entry.ActionId) || entry.ActionId.Length > 128 ||
             string.IsNullOrWhiteSpace(entry.IdempotencyKey) || entry.IdempotencyKey.Length > 256 || entry.UtcMilliseconds < 1 ||
             entry.Phase is not ("intent" or "uncertain" or "verified" or "not-executed" or
-                "task-cancelled" or "task-completed" or "task-failed") ||
+                "task-state" or "task-cancelled" or "task-completed" or "task-failed") ||
             entry.PreviousHash != lastHash || !IsDigest(entry.RecordHash) ||
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(entry.RecordHash),
                 Convert.FromHexString(HashEntry(entry))) ||
             entry.Phase.StartsWith("task-", StringComparison.Ordinal) && entry.SpecSha256 != "" ||
             !entry.Phase.StartsWith("task-", StringComparison.Ordinal) && !IsDigest(entry.SpecSha256) ||
             (entry.Phase is "uncertain" or "verified" or "not-executed") && !IsDigest(entry.EvidenceBindingSha256) ||
-            (entry.Phase is "intent" or "task-cancelled" or "task-completed" or "task-failed") &&
+            (entry.Phase is "intent" or "task-state" or "task-cancelled" or "task-completed" or "task-failed") &&
                 entry.EvidenceBindingSha256 != "" ||
-            (entry.Phase is "uncertain" or "verified" or "not-executed" or "task-cancelled" or "task-completed" or "task-failed") &&
+            (entry.Phase is "uncertain" or "verified" or "not-executed" or "task-state" or "task-cancelled" or "task-completed" or "task-failed") &&
                 !IsDigest(entry.EvidenceSha256) ||
             entry.Phase == "intent" && (entry.EvidenceSha256 != "" || entry.EvidenceBindingSha256 != ""))
             throw new InvalidDataException("The orchestration journal schema, sequence, checksum or hash chain is invalid.");
 
-        if (entry.Phase.StartsWith("task-", StringComparison.Ordinal))
+        if (entry.Phase == "task-state")
+        {
+            if (!entry.ActionId.StartsWith("$lifecycle:", StringComparison.Ordinal) ||
+                !IsLifecycleState(entry.ActionId["$lifecycle:".Length..]) ||
+                !entry.IdempotencyKey.StartsWith("$lifecycle:" + entry.TaskId + ":", StringComparison.Ordinal) ||
+                !IsDigest(entry.EvidenceSha256) || latest.ContainsKey(entry.IdempotencyKey))
+                throw new InvalidDataException("The orchestration journal contains an invalid lifecycle event.");
+            string? priorLifecycle = LatestTaskLifecycleStateUnsafe(entry.TaskId);
+            if (priorLifecycle != null && !CanTransitionLifecycle(priorLifecycle,
+                entry.ActionId["$lifecycle:".Length..]))
+                throw new InvalidDataException("The orchestration journal contains an invalid lifecycle transition.");
+        }
+        else if (entry.Phase.StartsWith("task-", StringComparison.Ordinal))
         {
             if (entry.ActionId != "$task" || entry.IdempotencyKey != "$task:" + entry.TaskId ||
                 !IsDigest(entry.EvidenceSha256) ||
@@ -507,6 +583,43 @@ internal sealed class OrchestrationJournal : IDisposable
         sequence = entry.Sequence;
         lastIntentSequence = Math.Max(lastIntentSequence, entry.IntentSequence);
         lastHash = entry.RecordHash;
+    }
+
+    void AppendTaskLifecycle(string taskId, long planVersion, string state, string detail)
+    {
+        string key = "$lifecycle:" + taskId + ":" + Guid.NewGuid().ToString("N");
+        var entry = CreateEntry(sequence + 1, checked(lastIntentSequence + 1), Guid.NewGuid().ToString("N"),
+            taskId, planVersion, "$lifecycle:" + state, key, "", "task-state",
+            Digest(Encoding.UTF8.GetBytes(detail)), "", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lastHash);
+        WriteEntry(entry);
+    }
+
+    string? LatestTaskLifecycleStateUnsafe(string taskId) =>
+        latest.Values.Where(x => x.Phase == "task-state" && x.TaskId == taskId)
+            .OrderByDescending(x => x.IntentSequence).Select(x => x.ActionId["$lifecycle:".Length..])
+            .FirstOrDefault();
+
+    static bool IsTerminalLifecycleState(string? state) =>
+        state is "Cancelled" or "Completed" or "Failed";
+
+    static bool IsLifecycleState(string state) =>
+        state is "Preparing" or "AwaitingApproval" or "Executing" or "Paused" or
+            "Interrupted" or "RecoveryRequired" or "Cancelled" or "Completed" or "Failed";
+
+    static bool CanTransitionLifecycle(string? prior, string next)
+    {
+        if (prior == null) return next == "Preparing";
+        if (prior == next) return true;
+        return prior switch
+        {
+            "Preparing" => next is "AwaitingApproval" or "Executing" or "Paused" or "Interrupted" or "RecoveryRequired" or "Cancelled" or "Failed",
+            "AwaitingApproval" => next is "Preparing" or "Executing" or "Paused" or "Interrupted" or "Cancelled" or "Failed",
+            "Executing" => next is "Preparing" or "Paused" or "Interrupted" or "RecoveryRequired" or "Completed" or "Cancelled" or "Failed",
+            "Paused" => next is "Preparing" or "Executing" or "Interrupted" or "RecoveryRequired" or "Cancelled" or "Failed",
+            "Interrupted" => next is "Preparing" or "Paused" or "RecoveryRequired" or "Cancelled" or "Failed",
+            "RecoveryRequired" => next is "Preparing" or "Paused" or "Executing" or "Interrupted" or "Cancelled" or "Failed",
+            _ => false
+        };
     }
 
     bool ClaimMatchesIntent(OrchestrationEvidenceClaim claim, OrchestrationJournalEntry prior, string outcome)
