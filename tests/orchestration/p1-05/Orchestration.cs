@@ -625,6 +625,8 @@ try
           !(bool)Call(compactReopened, "TryBegin", "compact-task", 1L, "pending", "pending-key") &&
           (string?)Prop(compactedTerminal, "Phase") == "task-cancelled",
         "compacted verified, unresolved and terminal cancellation fences survive restart");
+    Check(!(bool)Call(compactReopened, "TryBegin", "compact-task", 4L, "new-action", "new-key"),
+        "durable terminal task state blocks dispatch even under a new action idempotency key");
     Call(compactReopened, "Dispose");
 
     string tamperedJournalPath = compactPath + ".tampered";
