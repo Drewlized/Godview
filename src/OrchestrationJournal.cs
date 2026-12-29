@@ -159,6 +159,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     internal bool TryBegin(string taskId, long planVersion, string actionId, string idempotencyKey, string specSha256)
     {
+        EnsureWriterOwnership();
         lock (gate)
         {
             ThrowIfDisposed();
@@ -187,6 +188,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     internal bool MarkUncertain(OrchestrationEvidenceClaim claim)
     {
+        EnsureWriterOwnership();
         lock (gate)
         {
             ThrowIfDisposed();
@@ -202,6 +204,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     internal void RecordVerified(OrchestrationEvidenceClaim claim)
     {
+        EnsureWriterOwnership();
         lock (gate)
         {
             ThrowIfDisposed();
@@ -216,6 +219,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     internal bool ReconcileVerified(OrchestrationEvidenceClaim claim)
     {
+        EnsureWriterOwnership();
         lock (gate)
         {
             ThrowIfDisposed();
@@ -231,6 +235,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     internal bool ReconcileNotExecuted(OrchestrationEvidenceClaim claim)
     {
+        EnsureWriterOwnership();
         lock (gate)
         {
             ThrowIfDisposed();
@@ -247,6 +252,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     internal bool RecordTaskLifecycle(string taskId, long planVersion, string state, string detail)
     {
+        EnsureWriterOwnership();
         lock (gate)
         {
             ThrowIfDisposed();
@@ -301,6 +307,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     internal bool RecordTaskTerminal(string taskId, long planVersion, string terminalState, string detail)
     {
+        EnsureWriterOwnership();
         lock (gate)
         {
             ThrowIfDisposed();
@@ -495,6 +502,7 @@ internal sealed class OrchestrationJournal : IDisposable
     /// </summary>
     internal long Compact()
     {
+        EnsureWriterOwnership();
         lock (gate)
         {
             ThrowIfDisposed();
@@ -890,6 +898,7 @@ internal sealed class OrchestrationJournal : IDisposable
 
     public void Dispose()
     {
+        EnsureWriterOwnership();
         lock (gate)
         {
             EnsureWriterOwnership();
