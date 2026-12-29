@@ -70,7 +70,7 @@
         "restart into old version",
         "configuration loss"
       ],
-      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
     },
     {
       "id": "update-corrupt-download-rejection",
@@ -87,7 +87,7 @@
         "Actionable error identifies integrity failure.",
         "Existing install remains launchable."
       ],
-      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
     },
     {
       "id": "update-failure-recovery-rollback",
@@ -104,7 +104,7 @@
         "No partial installation is reported as success.",
         "User receives actionable recovery status."
       ],
-      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
     },
     {
       "id": "update-configuration-preservation",
@@ -120,7 +120,7 @@
         "Configuration schema migrations preserve supported values.",
         "Removed settings are explicitly migrated or surfaced; no silent reset."
       ],
-      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
     },
     {
       "id": "microphone-settings-ui-enumeration-selection",
@@ -138,7 +138,7 @@
         "Displayed endpoint identity matches selected capture endpoint.",
         "Selection persists after restart."
       ],
-      "owner_status": "W02_BACKEND_RESERVATION_PR4; UI_ENTRYPOINT_PREFERENCES_POPUP_OWNER_UNASSIGNED"
+      "owner_status": "W04_UI_RESERVATION_CLEARED; W02_AUDIOSETUP_VOICE_BACKEND; APPLICATION_PATH_VALIDATION_PENDING"
     },
     {
       "id": "microphone-default-versus-explicit-device",
@@ -155,7 +155,7 @@
         "Explicit mode does not silently fall back to default.",
         "Persisted mode and selected endpoint match actual capture."
       ],
-      "owner_status": "W02_BACKEND_RESERVATION_PR4; UI_ENTRYPOINT_PREFERENCES_POPUP_OWNER_UNASSIGNED"
+      "owner_status": "W04_UI_RESERVATION_CLEARED; W02_AUDIOSETUP_VOICE_BACKEND; APPLICATION_PATH_VALIDATION_PENDING"
     },
     {
       "id": "microphone-missing-disconnected-device-recovery",
@@ -173,7 +173,7 @@
         "No false recognition-ready state is shown.",
         "Recovery re-enumerates and initializes the selected device without stale handles."
       ],
-      "owner_status": "W02_BACKEND_RESERVATION_PR4; UI_ENTRYPOINT_PREFERENCES_POPUP_OWNER_UNASSIGNED"
+      "owner_status": "W02_AUDIOSETUP_VOICE_BACKEND; W04_SETTINGS_UI_ENTRYPOINT; ACTUAL_CAPTURE_AND_RECOVERY_UNVERIFIED"
     },
     {
       "id": "microphone-capture-initialization-recognition-readiness",
@@ -191,7 +191,7 @@
         "Device replacement invalidates stale capture state.",
         "Failures surface actionable errors and do not leave a phantom active stream."
       ],
-      "owner_status": "W02_BACKEND_RESERVATION_PR4; UI_ENTRYPOINT_PREFERENCES_POPUP_OWNER_UNASSIGNED"
+      "owner_status": "W02_AUDIOSETUP_VOICE_BACKEND; W04_SETTINGS_UI_ENTRYPOINT; ACTUAL_CAPTURE_AND_RECOVERY_UNVERIFIED"
     },
     {
       "id": "voice-selection-reaches-synthesis-backend",
@@ -209,7 +209,7 @@
         "Distinct supported voice IDs produce output from their corresponding voice engines/voices.",
         "No cached voice A audio is replayed for voice B."
       ],
-      "owner_status": "W02_VOICE_BACKEND_RESERVATION_PR4; UI_PERSISTENCE_PREFERENCES_POPUP_OWNER_UNASSIGNED"
+      "owner_status": "W04_PREFERENCES_POPUP_UI_RESERVATION_CLEARED; W02_VOICE_SYNTHESIS_BACKEND; ACTUAL_OUTPUT_AND_RESTART_VALIDATION_PENDING"
     },
     {
       "id": "voice-selection-persists-and-invalidates-cache",
@@ -226,7 +226,7 @@
         "Cache identity includes voice/model/locale/configuration and invalidates incompatible audio.",
         "Output metadata and playback correspond to selected voice."
       ],
-      "owner_status": "W02_VOICE_BACKEND_RESERVATION_PR4; UI_PERSISTENCE_PREFERENCES_POPUP_OWNER_UNASSIGNED"
+      "owner_status": "W04_PREFERENCES_POPUP_UI_RESERVATION_CLEARED; W02_VOICE_SYNTHESIS_BACKEND; ACTUAL_OUTPUT_AND_RESTART_VALIDATION_PENDING"
     },
     {
       "id": "voice-unavailable-explicit-fallback",
@@ -243,7 +243,7 @@
         "Fallback voice is explicitly identified and can be accepted/rejected per product policy.",
         "Recovery to an available voice updates backend selection."
       ],
-      "owner_status": "W02_VOICE_BACKEND_RESERVATION_PR4; UI_PERSISTENCE_PREFERENCES_POPUP_OWNER_UNASSIGNED"
+      "owner_status": "W04_PREFERENCES_POPUP_UI_RESERVATION_CLEARED; W02_VOICE_SYNTHESIS_BACKEND; ACTUAL_OUTPUT_AND_RESTART_VALIDATION_PENDING"
     },
     {
       "id": "voice-preview-and-normal-playback-consistency",
@@ -260,7 +260,7 @@
         "Voice switching takes effect on the next eligible synthesis request.",
         "No stale queued audio from the previous voice is played after switch."
       ],
-      "owner_status": "W02_VOICE_BACKEND_RESERVATION_PR4; UI_PERSISTENCE_PREFERENCES_POPUP_OWNER_UNASSIGNED"
+      "owner_status": "W04_PREFERENCES_POPUP_UI_RESERVATION_CLEARED; W02_VOICE_SYNTHESIS_BACKEND; ACTUAL_OUTPUT_AND_RESTART_VALIDATION_PENDING"
     },
     {
       "id": "update-interrupted-download-resume",
@@ -277,7 +277,7 @@
         "Resume validates range/ETag or restarts from a clean transfer; mixed content is rejected.",
         "Installed version and configuration remain unchanged until a complete verified package is staged."
       ],
-      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
     },
     {
       "id": "update-wrong-version-architecture-or-channel",
@@ -294,7 +294,7 @@
         "Downgrade, wrong-channel, wrong-architecture and inconsistent-version packages are rejected explicitly.",
         "No installed files or configuration change on rejection."
       ],
-      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
     },
     {
       "id": "update-insufficient-storage-preflight",
@@ -311,7 +311,7 @@
         "No partial install is reported as success.",
         "Temporary data is bounded and cleaned or safely resumable; existing install remains launchable."
       ],
-      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
     },
     {
       "id": "update-locked-files-staged-activation",
@@ -328,7 +328,7 @@
         "Application reports restart/defer or rollback status explicitly.",
         "Activation occurs only after all required files are staged and verified."
       ],
-      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
     },
     {
       "id": "update-failed-restart-health-check-rollback",
@@ -345,7 +345,7 @@
         "Previous known-good version is restored atomically or recovery mode is explicit.",
         "Non-secret configuration is preserved and no mixed-version state remains."
       ],
-      "owner_status": "NO_APPLICATION_UPDATER_IDENTIFIED_COORDINATOR_ASSIGNMENT_REQUIRED"
+      "owner_status": "JUAMORROA_ASSIGNED_UPDATER_SCOPE; BRANCH_AND_RESERVATION_PENDING_COORDINATOR_APPROVAL"
     },
     {
       "id": "portable-preview-side-by-side-no-overwrite",
@@ -363,7 +363,7 @@
         "Stable install files, version, registration, shortcuts and profile remain byte-for-byte or semantically unchanged.",
         "No silent overwrite, uninstall, upgrade or path redirection of the stable install occurs."
       ],
-      "owner_status": "JUAMORROA_TRANSFER_AND_RESERVATION_CLEARANCE_PENDING"
+      "owner_status": "JUAMORROA_ASSIGNED_PACKAGING_SCOPE; NO_CANDIDATE_PACKAGE_OR_APPROVED_BRANCH"
     },
     {
       "id": "portable-preview-profile-and-config-isolation",
@@ -381,7 +381,7 @@
         "Preview writes do not mutate stable configuration, device/voice selections or caches.",
         "No secrets or private content are copied into test evidence."
       ],
-      "owner_status": "JUAMORROA_TRANSFER_AND_RESERVATION_CLEARANCE_PENDING"
+      "owner_status": "JUAMORROA_ASSIGNED_PACKAGING_SCOPE; NO_CANDIDATE_PACKAGE_OR_APPROVED_BRANCH"
     },
     {
       "id": "portable-preview-removal-preserves-stable-install",
@@ -398,7 +398,7 @@
         "Cleanup removes only preview-owned files and registrations.",
         "No global uninstall or shared profile deletion occurs."
       ],
-      "owner_status": "JUAMORROA_TRANSFER_AND_RESERVATION_CLEARANCE_PENDING"
+      "owner_status": "JUAMORROA_ASSIGNED_PACKAGING_SCOPE; NO_CANDIDATE_PACKAGE_OR_APPROVED_BRANCH"
     }
   ]
 }
