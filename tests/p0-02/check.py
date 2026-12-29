@@ -27,6 +27,7 @@ with TemporaryDirectory() as directory:
         section(setup, "static int Resolve(", "static List<Endpoint> ListEndpoints"),
         section(setup, "static void Apply(", "public static void Restore"),
         section(setup, "void Refresh(", "void Notice("),
+        section(voice, "async Task<string> ProcessWhisper(", "static async Task<string> ReadWhisper("),
         section(voice, "public int InputDevice", "public double Speed"),
         section(voice, "public async Task<string> ListenAsync", "// Compute a speech boundary"),
     ]

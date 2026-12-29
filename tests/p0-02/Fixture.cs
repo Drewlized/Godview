@@ -38,6 +38,19 @@ class Voice
         return Task.FromResult(Array.Empty<float>());
     }
 
+    // Isolate the retry policy from native inference. english.py exercises real inference.
+    const int Rate=16000;
+    List<int> contexts=[];
+    string firstPass="";
+    Action? afterRead;
+    string ChosenWhisper(string id,string lang) => id;
+    Task<string> ReadWhisper(string model,float[] data,string lang,int context,CancellationToken ct)
+    {
+        contexts.Add(context);
+        afterRead?.Invoke();
+        return Task.FromResult(contexts.Count==1 ? firstPass : "second pass");
+    }
+
     static async Task<int> Main()
     {
         var v=new Voice();
@@ -110,6 +123,32 @@ class Voice
         health.Observe([0],5000);
         Check(health.State(5000)=="Low input" && health.State(6301)=="Mic stalled",
             "quiet packets versus stalled input");
+        const string loop="Go back. go BACK! Go back";
+        async Task Probe(string phrase,bool retry,string model="tiny.en",int size=Rate)
+        {
+            v.firstPass=phrase;
+            v.contexts.Clear();
+            var result=await v.ProcessWhisper(new float[size],"en",model,default);
+            int[] expected=retry ? [320,1500] : [320];
+            Check(v.contexts.SequenceEqual(expected) && result==(retry ? "second pass" : phrase),
+                $"decode contexts {string.Join(",",v.contexts)} for {model} {size} {phrase}");
+        }
+        await Probe(loop,true);
+        await Probe("Open three tabs. Open three tabs. Open three tabs.",true,size:2*Rate);
+        await Probe("Go back, go back.",false);
+        await Probe("stop stop stop stop stop stop",false);
+        await Probe("Do not open it. Open it.",false);
+        await Probe("Go back. Go back. Go forward.",false);
+        await Probe(loop,false,"small.en");
+        await Probe(loop,false,size:2*Rate+1);
+        using var cancel=new CancellationTokenSource();
+        v.contexts.Clear();
+        v.firstPass=loop;
+        v.afterRead=cancel.Cancel;
+        bool canceled=false;
+        try { await v.ProcessWhisper(new float[Rate],"en","tiny.en",cancel.Token); }
+        catch(OperationCanceledException) { canceled=true; }
+        Check(canceled && v.contexts.Count==1,"cancellation prevents retry");
         return failures;
     }
 }

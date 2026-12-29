@@ -281,6 +281,36 @@ public sealed class Voice : IDisposable
         ct.ThrowIfCancellationRequested();
         // Whisper consumes 50 encoder frames per second. Keep padding for short commands.
         int context = Math.Clamp(data.Length / 320 + 120, 320, 1500);
+        string text=await ReadWhisper(selected,data,lang,context,ct).ConfigureAwait(false);
+        // A shortened encoder window can produce a loop even on one spoken command.
+        // Re-read the audio once. Never infer the intended words by deleting repeats.
+        if(modelId=="tiny.en" && data.Length<=2*Rate && RepeatedPhrase(text))
+        {
+            ct.ThrowIfCancellationRequested();
+            text=await ReadWhisper(selected,data,lang,1500,ct).ConfigureAwait(false);
+        }
+        return text;
+    }
+
+    internal static bool RepeatedPhrase(string text)
+    {
+        var words=text.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
+        if(words.Length<6) return false;
+        for(int i=0;i<words.Length;i++) words[i]=words[i].TrimEnd('.',',','!','?');
+        if(words.All(w=>string.Equals(w,words[0],StringComparison.OrdinalIgnoreCase))) return false;
+        // Require at least three complete copies of a multiword unit.
+        for(int size=2;size<=words.Length/3;size++)
+        {
+            if(words.Length%size!=0) continue;
+            int i=size;
+            while(i<words.Length && string.Equals(words[i],words[i%size],StringComparison.OrdinalIgnoreCase)) i++;
+            if(i==words.Length) return true;
+        }
+        return false;
+    }
+
+    static async Task<string> ReadWhisper(WhisperFactory selected,float[] data,string lang,int context,CancellationToken ct)
+    {
         var builder = selected.CreateBuilder().WithLanguage(lang).WithThreads(8)
             .WithNoContext().WithAudioContextSize(context).WithTemperature(0).WithTemperatureInc(0)
             .WithProbabilities();
