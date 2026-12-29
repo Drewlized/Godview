@@ -1,0 +1,75 @@
+"""Build timing probes in throwaway source copies. Never rewrite the checkout."""
+import math
+from pathlib import Path
+import shutil
+import statistics
+import subprocess
+import sys
+
+BASE = "fa51ee8b8ecc5165f78a83034e5dec7230673909"
+
+
+def stage(target, variant):
+    if variant not in ("baseline", "candidate"):
+        raise ValueError(variant)
+    target.mkdir(parents=True, exist_ok=False)
+    for source in Path("src").iterdir():
+        if source.is_file():
+            shutil.copyfile(source, target / source.name)
+    if variant == "baseline":
+        (target / "OrdinalTabs.cs").write_bytes(
+            subprocess.check_output(["git", "show", BASE + ":src/OrdinalTabs.cs"]))
+
+    def insert(file, anchor, replacement):
+        path = target / file
+        source = path.read_text(encoding="utf-8-sig")
+        if source.count(anchor) != 1:
+            raise ValueError(f"Review {file} probe at {anchor!r}")
+        path.write_text(source.replace(anchor, replacement), encoding="utf-8")
+
+    tabs = "OrdinalTabs.cs"
+    insert(tabs, "public static partial class Desktop{", """public static partial class Desktop{
+    static void Probe(string name) =>
+        ((Action<string>)AppDomain.CurrentDomain.GetData("P010.probe")!)(name);""")
+    insert(tabs, "var ix=index==", 'Probe("discovered");var ix=index==')
+    insert(tabs, "if(!tab.Current.IsEnabled)", 'Probe("resolved");if(!tab.Current.IsEnabled)')
+    insert(tabs, "SelectBrowserTab(h,tab,selected,Guard,ct);",
+           'Probe("bridge");SelectBrowserTab(h,tab,selected,Guard,ct);Probe("settle");')
+    # Only in the temporary timing build. Include the native boundary, not
+    # merely the bridge (which also validates and waits for a response).
+    insert("AccessibleButton.cs", "commit();\n        token.ThrowIfCancellationRequested();\n        element.accDoDefaultAction(child);",
+           'commit();Probe("commit");token.ThrowIfCancellationRequested();'
+           'Probe("msaa");element.accDoDefaultAction(child);Probe("returned");')
+    insert("TabWork.cs", "Commit();pick.Select();",
+           'Commit();Probe("commit");Probe("uia");pick.Select();Probe("returned");')
+
+
+def report(lines):
+    header = None
+    rows = {}
+    for line in lines:
+        if line.startswith("fields "):
+            header = line.split()[1:]
+        if line.startswith("sample "):
+            _, label, phase, *values = line.split()
+            if not header or len(values) != len(header):
+                raise ValueError(line)
+            rows.setdefault((label, phase), []).append(list(map(float, values)))
+    for label in ("baseline", "candidate"):
+        for phase, minimum in (("cold", 3), ("warm", 120)):
+            samples = rows[label, phase]
+            if len(samples) < minimum:
+                raise ValueError(f"Missing {label} {phase} measurements")
+            for key, column in zip(header, zip(*samples)):
+                v = sorted(column)
+                q = [v[math.ceil(p * len(v)) - 1] for p in (.5, .95, .99)]
+                print(f"METRIC {label} {phase} {key} n={len(v)} "
+                      f"p50={q[0]:.4f} p95={q[1]:.4f} p99={q[2]:.4f} "
+                      f"mean={statistics.mean(v):.4f}")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "report":
+        report(Path(sys.argv[2]).read_text(encoding="utf-8-sig").splitlines())
+    else:
+        stage(Path(sys.argv[1]), sys.argv[2])

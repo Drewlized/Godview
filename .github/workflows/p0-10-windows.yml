@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -42,6 +43,21 @@ jobs:
           $source.Replace($marker, 'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));') | Set-Content -LiteralPath $apps -Encoding utf8
           pwsh -NoProfile -File "$stage/tests/Offline.ps1"
           if ($LASTEXITCODE) { throw "Offline suite failed: $LASTEXITCODE" }
+      - name: Prepare isolated Release timing builds and measure parser costs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $suite = 'tests/browser/p010-tab-routing'
+          foreach ($variant in 'baseline','candidate') {
+            $stage = Join-Path $env:RUNNER_TEMP "p010-$variant"
+            python "$suite/profile.py" "$stage/src" $variant
+            if ($LASTEXITCODE) { throw 'Timing source drift' }
+            dotnet publish "$stage/src/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -o "$stage/out"
+            if ($LASTEXITCODE) { throw 'Timing build failed' }
+            Write-Host "Windows parser $variant"
+            dotnet run --file "$suite/Benchmark.cs" -c Release -- "$stage/out/DrewOrbit.dll"
+            if ($LASTEXITCODE) { throw 'Parser measurement failed' }
+          }
       - name: Real Chrome tab selection in a disposable hosted session
         shell: pwsh
         env:
@@ -65,6 +81,19 @@ jobs:
             Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
             $password | dotnet tests/browser/p010-tab-routing/bin/Release/net10.0-windows/Chrome.dll artifacts/program/DrewOrbit.dll $chrome $name
             if ($LASTEXITCODE) { throw "Chrome tab checks failed: $LASTEXITCODE" }
+            $log = Join-Path $env:RUNNER_TEMP 'p010-samples.txt'
+            # Three fresh harness/browser launches per revision, 40 warm switches each.
+            foreach ($variant in 'baseline','candidate','candidate','baseline','baseline','candidate') {
+              if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
+                throw 'Existing session detected before timing.'
+              }
+              $dll = Join-Path $env:RUNNER_TEMP "p010-$variant/out/DrewOrbit.dll"
+              $password | dotnet tests/browser/p010-tab-routing/bin/Release/net10.0-windows/Chrome.dll $dll $chrome $name $variant |
+                Tee-Object -FilePath $log -Append
+              if ($LASTEXITCODE) { throw "Timing run failed: $LASTEXITCODE" }
+            }
+            python tests/browser/p010-tab-routing/profile.py report $log
+            if ($LASTEXITCODE) { throw 'Incomplete timing data' }
           } finally {
             Remove-LocalUser -SID $account.SID
           }

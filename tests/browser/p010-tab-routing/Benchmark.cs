@@ -23,7 +23,7 @@ Measure("tabs", [
 ]);
 
 void Measure(string label, (string text, int expected)[] corpus) {
-    const int batches = 30, warmup = 5, repeats = 10;
+    const int batches = 100, warmup = 5, repeats = 10;
     int count = repeats * corpus.Length;
     double[] elapsed = new double[batches], allocated = new double[batches];
     for (int i = -warmup; i < batches; i++) {
@@ -45,5 +45,6 @@ void Measure(string label, (string text, int expected)[] corpus) {
     double Median(double[] values) => (values[batches/2 - 1] + values[batches/2]) / 2;
     Console.WriteLine($"{label} batches={batches} requests_per_batch={count} " +
         $"median_us={Median(elapsed):F3} p95_us={elapsed[(int)Math.Ceiling(.95*batches)-1]:F3} " +
+        $"p99_us={elapsed[(int)Math.Ceiling(.99*batches)-1]:F3} " +
         $"median_allocated_bytes={Median(allocated):F1}");
 }

@@ -10,7 +10,7 @@ using System.Windows.Automation;
 
 // Disposable hosted Windows job only. Exercise the published assembly with test=false.
 // The browser reports the visible document independently from Godview's UIA readback.
-internal static class Chrome
+internal static partial class Chrome
 {
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(nint window, int command);
@@ -61,14 +61,14 @@ internal static class Chrome
     static void Main(string[] args) {
         Require(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
             Environment.GetEnvironmentVariable("P010_RUNNER") == "github-hosted" &&
-            Environment.UserInteractive && args.Length == 3, "Use the disposable Windows CI job.");
+            Environment.UserInteractive && args.Length is 3 or 4, "Use the disposable Windows CI job.");
         var desktop = Assembly.LoadFrom(Path.GetFullPath(args[0])).GetType("DrewOrbit.Desktop", true)!;
         MethodInfo Method(string name) => desktop.GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)
             ?? throw new MissingMethodException(name);
         var relative = Method("RelativeTab").CreateDelegate<Func<string, int>>();
         var ordinal = Method("TabPosition").CreateDelegate<Func<string, int>>();
         var choose = Method("ChooseTab").CreateDelegate<Func<nint, int, CancellationToken, bool, Action?, string>>();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(4));
         using var port = new TcpListener(IPAddress.Loopback, 0);
         port.Start();
         string root = $"http://127.0.0.1:{((IPEndPoint)port.LocalEndpoint).Port}/{Guid.NewGuid():N}/";
@@ -79,8 +79,8 @@ internal static class Chrome
         string seen = "";
         int transitions = 0;
         var serving = Serve(server, id => {
-            Volatile.Write(ref seen, id);
             Interlocked.Increment(ref transitions);
+            Volatile.Write(ref seen, id);
         }, timeout.Token);
         var start = new ProcessStartInfo(args[1]) {
             UseShellExecute = false, UserName = args[2], Domain = Environment.MachineName,
@@ -118,8 +118,16 @@ internal static class Chrome
             Guard();
             Console.WriteLine($"Windows={Environment.OSVersion.Version} Chrome={browser.MainModule?.FileVersionInfo.FileVersion}");
             Require(GetCursorPos(out var pointer), "Cursor unavailable");
+            if (args.Length == 4) {
+                Profile(args[3], window, browser, relative, ordinal, choose, Guard, Verify,
+                    () => Volatile.Read(ref transitions), timeout.Token);
+                Require(GetCursorPos(out var end) && end == pointer, "Pointer moved during timing");
+                return;
+            }
             void Route(string command, string expected) {
                 Guard();
+                int initial = Volatile.Read(ref transitions);
+                bool already = browser.MainWindowTitle.StartsWith("P010 " + expected);
                 int index = relative(command);
                 if (index == 0) index = ordinal(command);
                 Require(index != 0, $"Unrecognized command {command}");
@@ -127,6 +135,8 @@ internal static class Chrome
                 string reply = choose(window, index, timeout.Token, false, Guard);
                 Require(reply.StartsWith("Showing tab "), $"Unverified {command}: {reply}");
                 Verify(expected);
+                Require(Volatile.Read(ref transitions) == initial + (already ? 0 : 1),
+                    $"Incorrect first or extra intermediate selection for {command}");
                 Console.WriteLine($"PASS {command} -> {expected} ({watch.ElapsedMilliseconds} ms)");
             }
             Route("show me tab two", "Bravo");
