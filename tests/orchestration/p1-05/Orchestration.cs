@@ -22,6 +22,8 @@ object New(string name, params object?[] values)
         values = [values[0], DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy)), null];
     else if (name == "OrchestrationJournal" && values.Length == 2)
         values = [.. values, null];
+    if (name == "OrchestrationSnapshotStore" && values.Length == 1)
+        values = [values[0], null];
     return Activator.CreateInstance(T(name), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
         binder: null, args: values, culture: null)!;
 }
