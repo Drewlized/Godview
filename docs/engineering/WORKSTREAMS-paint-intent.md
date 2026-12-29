@@ -1,0 +1,1 @@
+Astra on work/astra/paint-intent-20261229 from 891f4d30df01198ff995c2a65cba5cbddb1741d6. Reserve src/Apps.cs, tests/paint-intent/** and .github/workflows/paint-intent.yml. Separate Paint intent from installed launch eligibility. Require unchanged offline suite, absent-app refusal and adversarial parsing checks. Luna owns integration.
