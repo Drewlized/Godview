@@ -69,15 +69,15 @@ public partial class Popup
             Options.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,
                 (RoutedEventHandler)AuthorizePreferenceRecovery, true);
             Options.AddHandler(System.Windows.Controls.Primitives.Selector.SelectionChangedEvent,
-                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+                (System.Windows.Controls.SelectionChangedEventHandler)AuthorizePreferenceRecovery, true);
             Options.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
-                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+                (System.Windows.Controls.TextChangedEventHandler)AuthorizePreferenceRecovery, true);
             Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent,
                 (RoutedEventHandler)AuthorizePreferenceRecovery, true);
             Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent,
                 (RoutedEventHandler)AuthorizePreferenceRecovery, true);
             Options.AddHandler(System.Windows.Controls.Primitives.RangeBase.ValueChangedEvent,
-                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+                (RoutedPropertyChangedEventHandler<double>)AuthorizePreferenceRecovery, true);
             preferencesRecoveryTrackingAttached=true;
         }
         if(!persistenceCloseGuardAttached)
