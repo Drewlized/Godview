@@ -189,6 +189,13 @@ internal static class PrintedDurationChecks
             internal Reader(FrameSlots owner,int slot){this.owner=owner;this.slot=slot;}
             internal Reader Retain(){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Reader));checked{owner.refs[slot]++;}return new Reader(owner,slot);}}
             internal byte Read(int offset){lock(owner.gate){if(!live)throw new ObjectDisposedException(nameof(Reader));return owner.buffers[slot][offset];}}
+            internal bool CopyRange(int offset,Span<byte> destination){
+                lock(owner.gate){
+                    if(!live || offset<0 || destination.Length>owner.buffers[slot].Length-offset)return false;
+                    owner.buffers[slot].AsSpan(offset,destination.Length).CopyTo(destination);
+                    return true;
+                }
+            }
             public void Dispose(){lock(owner.gate){if(live){live=false;owner.refs[slot]--;owner.RetireIfIdle();}}}
         }
     }
@@ -268,9 +275,22 @@ internal static class PrintedDurationChecks
                 return reader.Read(offset);
             }
         }
-        internal bool Current(Stamp stamp){
-            lock(gate)return stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization) &&
-                sequences.TryGetValue(stamp.Display,out var seen) && seen==stamp.Sequence;
+        bool CurrentLocked(Stamp stamp)=>AuthorizedLocked(stamp) &&
+            sequences.TryGetValue(stamp.Display,out var seen) && seen==stamp.Sequence;
+        internal bool Current(Stamp stamp){lock(gate)return CurrentLocked(stamp);}
+        // Synthetic clock domain only: caller must supply ticks from the same authoritative clock.
+        bool UsefulLocked(Stamp stamp,long now,long maxAge,System.Threading.CancellationToken cancel)=>
+            !cancel.IsCancellationRequested && maxAge>=0 && now>=stamp.Tick && now-stamp.Tick<=maxAge && CurrentLocked(stamp);
+        internal bool Useful(Stamp stamp,long now,long maxAge,System.Threading.CancellationToken cancel){
+            lock(gate)return UsefulLocked(stamp,now,maxAge,cancel);
+        }
+        internal bool CopyUseful(Stamp stamp,FrameSlots.Reader reader,int offset,Span<byte> destination,long now,long maxAge,System.Threading.CancellationToken cancel){
+            // Cap each critical section. No callback or unbounded/native operation executes here.
+            if(destination.Length==0 || destination.Length>64*1024)return false;
+            lock(gate){
+                if(!UsefulLocked(stamp,now,maxAge,cancel))return false;
+                return reader.CopyRange(offset,destination);
+            }
         }
         internal void Replace(MonitorScope next,long topology){
             lock(gate){
@@ -316,16 +336,34 @@ internal static class PrintedDurationChecks
             this.budget=budget;this.bytes=bytes;
         }
         internal sealed class Observation:IDisposable {
-            readonly CaptureAuthority authority;
+            readonly AuthorizedSource source;
             readonly CaptureAuthority.Stamp stamp;
             readonly FrameSlots.Reader reader;
-            internal Observation(CaptureAuthority authority,CaptureAuthority.Stamp stamp,FrameSlots.Reader reader){
-                this.authority=authority;this.stamp=stamp;this.reader=reader;
+            bool disposed;
+            internal Observation(AuthorizedSource source,CaptureAuthority.Stamp stamp,FrameSlots.Reader reader){
+                this.source=source;this.stamp=stamp;this.reader=reader;
             }
             internal string Display=>stamp.Display;
-            internal bool Authorized=>authority.Authorized(stamp);
-            internal byte Read(int offset)=>authority.ReadAuthorized(stamp,reader,offset);
-            public void Dispose()=>reader.Dispose();
+            internal bool Authorized{get{lock(source.gate)return !disposed && !source.closed && source.authority.Authorized(stamp);}}
+            internal byte Read(int offset){
+                lock(source.gate){
+                    if(disposed || source.closed)throw new InvalidOperationException("Retired observation session");
+                    return source.authority.ReadAuthorized(stamp,reader,offset);
+                }
+            }
+            // Destination is caller-owned pre-reserved storage. Fail closed and zero on denial.
+            internal bool CopyUseful(int offset,Span<byte> destination,long now,long maxAge,System.Threading.CancellationToken cancel){
+                if(destination.Length>64*1024)throw new ArgumentOutOfRangeException(nameof(destination));
+                lock(source.gate){
+                    if(!disposed && !source.closed && source.authority.CopyUseful(stamp,reader,offset,destination,now,maxAge,cancel))return true;
+                    destination.Clear();return false;
+                }
+            }
+            // Revalidate late OCR/inference results independently; not an external dispatch permission.
+            internal bool AcceptResult(long now,long maxAge,System.Threading.CancellationToken cancel){
+                lock(source.gate)return !disposed && !source.closed && source.authority.Useful(stamp,now,maxAge,cancel);
+            }
+            public void Dispose(){lock(source.gate){if(!disposed){disposed=true;reader.Dispose();}}}
         }
         internal Observation? Capture(long sequence,long tick,FillFrame acquire){
             CaptureAuthority.Stamp? stamp;
@@ -346,7 +384,7 @@ internal static class PrintedDurationChecks
                     lock(gate){
                         if(closed)return null;
                         var published=authority.PublishAuthorized(stamp,writer);
-                        return published==null?null:new Observation(authority,stamp,published);
+                        return published==null?null:new Observation(this,stamp,published);
                     }
                 }
             }finally{lock(gate){busy=false;}}
@@ -1143,6 +1181,16 @@ internal static class PrintedDurationChecks
             check(excludedSource.Capture(1,100,AcquireFixture)==null && acquisitions==0,"Excluded source never invokes acquisition");
             using var ownedObservation=allowedSource.Capture(1,100,AcquireFixture);
             check(ownedObservation!=null && ownedObservation.Display=="A" && ownedObservation.Read(15)==42 && acquisitions==1,"Source bound observation published");
+            var regionFixture=new byte[8];
+            check(ownedObservation!=null && ownedObservation.CopyUseful(4,regionFixture,100,10,default) &&
+                Array.TrueForAll(regionFixture,x=>x==42),"Authorized bounded region copy");
+            check(ownedObservation!=null && !ownedObservation.CopyUseful(12,regionFixture,100,10,default) &&
+                Array.TrueForAll(regionFixture,x=>x==0),"Out-of-bounds region fails closed");
+            check(ownedObservation!=null && ownedObservation.AcceptResult(100,10,default) && !ownedObservation.AcceptResult(111,10,default),"Recognition result freshness and expiry");
+            using(var regionCancel=new System.Threading.CancellationTokenSource()){
+                regionCancel.Cancel();
+                check(ownedObservation!=null && !ownedObservation.AcceptResult(101,10,regionCancel.Token),"Cancelled recognition result rejected");
+            }
             using var revokedDuringCopy=allowedSource.Capture(2,101,(d,destination)=>{
                 sourceAuthority.Replace(new MonitorScope(2,MonitorMode.Single,["B"],["A","B"],"B"),2);
                 destination.Fill(17);return true;
@@ -1151,9 +1199,26 @@ internal static class PrintedDurationChecks
             bool revokedRead=false;
             try{ownedObservation!.Read(0);}catch(InvalidOperationException){revokedRead=true;}
             check(revokedRead,"Revoked observation read is fenced by authority");
+            Array.Fill(regionFixture,(byte)255);
+            check(ownedObservation!=null && !ownedObservation.CopyUseful(0,regionFixture,101,10,default) &&
+                Array.TrueForAll(regionFixture,x=>x==0) && !ownedObservation.AcceptResult(101,10,default),
+                "Revoked bulk read clears destination and rejects late result");
             check(allowedSource.Capture(3,102,AcquireFixture)==null && acquisitions==1,"Revoked source cannot acquire again");
         }
         check(sourceBudget.Used==(0L,0L),"Source frame ownership fully retired");
+        var sessionAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A"],"A"),1);
+        var sessionBudget=new FrameBudget(32,0);
+        using(var sessionSource=new AuthorizedSource(sessionAuthority,"A",1,1,sessionBudget,16)){
+            using var sessionObservation=sessionSource.Capture(1,100,(d,dst)=>{dst.Fill(8);return true;});
+            sessionSource.Dispose();
+            var sessionRegion=new byte[8];Array.Fill(sessionRegion,(byte)255);
+            check(sessionObservation!=null && !sessionObservation.Authorized &&
+                !sessionObservation.CopyUseful(0,sessionRegion,100,10,default) && !sessionObservation.AcceptResult(100,10,default) &&
+                Array.TrueForAll(sessionRegion,x=>x==0) && sessionBudget.Used==(32L,0L),
+                "Retired session denies region and late result while reader owns reservation");
+            sessionObservation?.Dispose();
+            check(sessionBudget.Used==(0L,0L),"Retired session releases logical reservation after reader");
+        }
         var retirementAuthority=new CaptureAuthority(new MonitorScope(1,MonitorMode.Single,["A"],["A","B"],"A"),1);
         var retirementBudget=new FrameBudget(32,0);
         using(var denied=new AuthorizedSource(retirementAuthority,"B",1,1,retirementBudget,16)){
