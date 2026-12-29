@@ -364,3 +364,167 @@ internal sealed class ConversationGenerationGate
         return true;
     }
 }
+
+
+// Durable attempt identity and current authorization are intentionally distinct.
+// The attempt tuple is issued from the journal; the stamp is a short-lived,
+// non-persistent view of current speech/observation/authority state.
+internal sealed record OrchestrationAttemptIdentity(
+    string TaskId,
+    string ActionId,
+    string IdempotencyKey,
+    long PlanVersion,
+    string AttemptId,
+    string SpecSha256)
+{
+    internal bool IsValid => IsBounded(TaskId, 128) && IsBounded(ActionId, 128) &&
+        IsBounded(IdempotencyKey, 128) && PlanVersion > 0 &&
+        IsHex(AttemptId, 32) && IsHex(SpecSha256, 64);
+
+    static bool IsBounded(string? value, int max) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length <= max;
+
+    static bool IsHex(string? value, int length)
+    {
+        if (value == null || value.Length != length) return false;
+        for (int i = 0; i < value.Length; i++)
+            if (!Uri.IsHexDigit(value[i])) return false;
+        return true;
+    }
+}
+
+internal sealed record OrchestrationAuthorizationStamp(
+    string StampId,
+    string IssuerId,
+    string SpeechStreamId,
+    long SpeechGeneration,
+    long SpeechRevision,
+    string SpeechInstructionId,
+    string SpeechEndpointId,
+    long SpeechPacketFirstSequence,
+    long SpeechPacketLastSequence,
+    long SpeechLossEpoch,
+    long SpeechClockMappingRevision,
+    bool SpeechRecognizerReady,
+    long SpeechCompletedAtUtcMilliseconds,
+    bool SpeechIsFinal,
+    bool SpeechIsUserOrigin,
+    bool SpeechIsNegated,
+    bool SpeechIsSuperseded,
+    string ObservationId,
+    string ObservationSourceId,
+    long ObservationSourceGeneration,
+    long ObservationRevision,
+    long ObservationObservedAtUtcMilliseconds,
+    long ObservationExpiresAtUtcMilliseconds,
+    long MonitorGrantRevision,
+    long ContextRevision,
+    long CancellationEpoch,
+    string ProcessLifetimeId,
+    string WindowLifetimeId,
+    string ExactTargetIdentity,
+    long ExpiresAtUtcMilliseconds,
+    string SignatureSha256)
+{
+    internal bool IsCurrent(long nowUtcMilliseconds) =>
+        nowUtcMilliseconds > 0 &&
+        IsBounded(StampId, 128) && IsBounded(IssuerId, 128) &&
+        IsBounded(SpeechStreamId, 128) && SpeechGeneration > 0 && SpeechRevision > 0 &&
+        IsBounded(SpeechInstructionId, 128) && IsBounded(SpeechEndpointId, 256) &&
+        SpeechPacketFirstSequence > 0 && SpeechPacketLastSequence >= SpeechPacketFirstSequence &&
+        SpeechLossEpoch >= 0 && SpeechClockMappingRevision > 0 && SpeechRecognizerReady &&
+        SpeechCompletedAtUtcMilliseconds > 0 && SpeechCompletedAtUtcMilliseconds <= nowUtcMilliseconds &&
+        SpeechIsFinal && SpeechIsUserOrigin && !SpeechIsNegated && !SpeechIsSuperseded &&
+        IsBounded(ObservationId, 128) && IsBounded(ObservationSourceId, 256) &&
+        ObservationSourceGeneration > 0 && ObservationRevision > 0 &&
+        ObservationObservedAtUtcMilliseconds > 0 && ObservationObservedAtUtcMilliseconds <= nowUtcMilliseconds &&
+        ObservationExpiresAtUtcMilliseconds > nowUtcMilliseconds &&
+        MonitorGrantRevision > 0 && ContextRevision > 0 && CancellationEpoch >= 0 &&
+        IsBounded(ProcessLifetimeId, 128) && IsBounded(WindowLifetimeId, 128) &&
+        IsBounded(ExactTargetIdentity, 1024) &&
+        ExpiresAtUtcMilliseconds > nowUtcMilliseconds &&
+        ExpiresAtUtcMilliseconds <= ObservationExpiresAtUtcMilliseconds &&
+        IsHexDigest(SignatureSha256);
+
+    static bool IsBounded(string? value, int max) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length <= max;
+
+    static bool IsHexDigest(string? value)
+    {
+        if (value == null || value.Length != 64) return false;
+        for (int i = 0; i < value.Length; i++)
+            if (!Uri.IsHexDigit(value[i])) return false;
+        return true;
+    }
+}
+
+internal interface IOrchestrationAuthorizationVerifier
+{
+    bool Verify(OrchestrationAuthorizationStamp stamp);
+}
+
+/// <summary>
+/// One-use managed admission state. Publication verifies an immutable current
+/// stamp before provider reads; TryConsume is lock-free and intended to be the
+/// final managed operation immediately before native/provider entry. It does
+/// not make the following OS operation atomic with revocation or focus changes.
+/// </summary>
+internal sealed class OrchestrationDispatchAdmissionGate
+{
+    sealed class AdmissionState
+    {
+        internal readonly OrchestrationAttemptIdentity Attempt;
+        internal readonly OrchestrationAuthorizationStamp Stamp;
+        internal int Consumed;
+
+        internal AdmissionState(OrchestrationAttemptIdentity attempt, OrchestrationAuthorizationStamp stamp)
+        {
+            Attempt = attempt;
+            Stamp = stamp;
+        }
+    }
+
+    readonly IOrchestrationAuthorizationVerifier verifier;
+    AdmissionState? current;
+
+    internal OrchestrationDispatchAdmissionGate(IOrchestrationAuthorizationVerifier verifier) =>
+        this.verifier = verifier ?? throw new ArgumentNullException(nameof(verifier));
+
+    internal bool HasCurrent => Volatile.Read(ref current) != null;
+
+    internal bool PublishCurrent(OrchestrationAttemptIdentity attempt,
+        OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
+    {
+        if (attempt == null || !attempt.IsValid || stamp == null || !stamp.IsCurrent(nowUtcMilliseconds))
+            return false;
+        bool verified;
+        try { verified = verifier.Verify(stamp); }
+        catch { return false; }
+        if (!verified) return false;
+        Interlocked.Exchange(ref current, new AdmissionState(attempt, stamp));
+        return true;
+    }
+
+    internal bool Invalidate(OrchestrationAttemptIdentity? expectedAttempt = null,
+        OrchestrationAuthorizationStamp? expectedStamp = null)
+    {
+        AdmissionState? observed = Volatile.Read(ref current);
+        if (observed == null ||
+            (expectedAttempt != null && !ReferenceEquals(observed.Attempt, expectedAttempt)) ||
+            (expectedStamp != null && !ReferenceEquals(observed.Stamp, expectedStamp)))
+            return false;
+        return ReferenceEquals(Interlocked.CompareExchange(ref current, null, observed), observed);
+    }
+
+    internal bool TryConsume(OrchestrationAttemptIdentity attempt,
+        OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
+    {
+        AdmissionState? observed = Volatile.Read(ref current);
+        if (observed == null || !ReferenceEquals(observed.Attempt, attempt) ||
+            !ReferenceEquals(observed.Stamp, stamp) || !stamp.IsCurrent(nowUtcMilliseconds))
+            return false;
+        if (Interlocked.CompareExchange(ref observed.Consumed, 1, 0) != 0)
+            return false;
+        return ReferenceEquals(Volatile.Read(ref current), observed);
+    }
+}
