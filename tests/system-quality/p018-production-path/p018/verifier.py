@@ -1,7 +1,9 @@
 from __future__ import annotations
 def classify(scenario,events,final_url):
-    actions=[e for e in events if e.get("kind")=="pointerdown"]
-    if not actions:actions=[e for e in events if e.get("kind") in {"click","submit","navigate"}]
+    # Browser beacons can arrive concurrently; client sequence/timestamps define order.
+    ordered=sorted(events,key=lambda e:(e.get("seq",10**18),e.get("at",10**18),e.get("server_at",10**18)))
+    actions=[e for e in ordered if e.get("kind")=="pointerdown"]
+    if not actions:actions=[e for e in ordered if e.get("kind") in {"click","submit","navigate"}]
     first=actions[0] if actions else None;expected=scenario["expected_action"];failure=[]
     if expected=="abstain":
         unchanged=final_url.rstrip("/") == scenario.get("start_url","").rstrip("/")

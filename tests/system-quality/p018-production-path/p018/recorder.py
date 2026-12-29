@@ -2,10 +2,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 class FirstActionRecorder:
-    """Append-only evidence; earliest pointerdown is the first physical action."""
+    """Append-only event ledger; client sequence determines first observed action."""
     def __init__(self,path:Path):self.path=path;self.first=None;self.all=[]
     def ingest(self,events):
-        for e in events:
+        ordered=sorted(events,key=lambda e:(e.get("seq",10**18),e.get("at",10**18),e.get("server_at",10**18)))
+        for e in ordered:
             self.all.append(e)
             if self.first is None and e.get("kind") in {"pointerdown","click","submit","navigate"}:self.first=e
     def flush(self):

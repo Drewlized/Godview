@@ -52,5 +52,11 @@ class P018Tests(unittest.TestCase):
             s={"id":"replay","expected_action":"navigate","expected_path":"/result/kayak"}
             r=replay_events(p,s,"http://127.0.0.1/result/kayak")
             self.assertFalse(r["passed"]);self.assertFalse(r["first_action_correct"]);self.assertTrue(r["final_state_correct"])
+    def test_first_action_uses_client_sequence_not_beacon_arrival_order(self):
+        s={"id":"ordered","expected_action":"navigate","expected_path":"/result/kayak"}
+        events=[{"kind":"pointerdown","id":"kayak","seq":1,"at":20},{"kind":"pointerdown","id":"wrong","seq":2,"at":21}]
+        events.reverse()
+        r=classify(s,events,"http://127.0.0.1/result/kayak")
+        self.assertTrue(r["first_action_correct"])
     def test_empty_percentiles(self):self.assertEqual(percentiles([])["n"],0)
 if __name__=="__main__":unittest.main(verbosity=2)
