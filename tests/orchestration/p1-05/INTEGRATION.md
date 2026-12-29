@@ -396,3 +396,8 @@ The durable attempt and ephemeral authorization grant are deliberately separate.
 7. If native entry or outcome is uncertain, retain the unresolved journal fence and reconcile. Do not call it not-executed based on absent early evidence, and do not automatically repeat the external action. Only independent evidence can establish non-execution or verified completion. Reusing an idempotency identity with a changed specification is rejected.
 
 The current harness now includes a bounded blocked-verifier race through the task-owned API: cancellation must advance the independent authorization generation before waiting for the task lock, and the blocked publication must fail closed. This specifically protects DIAZEL/W05 revocation from being queued behind a potentially slow authority-verifier callback. It still does not prove atomicity with Windows native entry or replace W04's independent effect verification.
+
+
+### Revocation during possible-effect durability
+
+The task owner rechecks the independent immutable authorization generation after the possible-effect journal append has returned from `Flush(true)` and before publishing the receipt to W05. If revocation wins during storage latency, the conservative journal fence remains unresolved, but the adapter receives no usable receipt and cannot reach its final consume/native-entry boundary. This avoids treating a valid durable record as proof that authorization is still current. A deterministic `after-durable-flush:possible-effect` barrier exercises cancellation while the flush is blocked.

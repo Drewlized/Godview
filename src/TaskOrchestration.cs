@@ -447,8 +447,14 @@ internal sealed class ConversationOrchestrator
                 attempt.SpecSha256 != SpecDigest(spec))
                 return null;
             OrchestrationPossibleEffectReceipt? receipt = journal.RecordPossibleEffect(grant);
-            if (receipt == null || !receipt.IsValid ||
-                !possibleEffectReceipts.TryAdd(attempt.AttemptId, receipt))
+            if (receipt == null || !receipt.IsValid)
+                return null;
+            // The journal record is deliberately conservative and remains durable
+            // if cancellation wins during Flush(true). Never publish its receipt to
+            // an adapter after the independent authorization generation changed.
+            if (dispatchAdmission?.IsCurrent(attempt, grant.AuthorizationStamp) != true)
+                return null;
+            if (!possibleEffectReceipts.TryAdd(attempt.AttemptId, receipt))
                 return null;
             return receipt;
         }

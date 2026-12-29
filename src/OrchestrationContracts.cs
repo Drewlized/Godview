@@ -657,20 +657,6 @@ internal sealed class OrchestrationDispatchAdmissionGate
     }
 
     internal bool HasCurrent => Volatile.Read(ref current).Attempt != null;
-
-    // A read-only, callback-free check used before writing the conservative
-    // possible-effect fence. It is advisory: final native admission still
-    // requires TryConsume after the adapter's last provider/target read.
-    internal bool IsCurrent(OrchestrationAttemptIdentity attempt,
-        OrchestrationAuthorizationStamp stamp)
-    {
-        if (attempt == null || stamp == null) return false;
-        AdmissionState observed = Volatile.Read(ref current);
-        return ReferenceEquals(observed.Attempt, attempt) &&
-            ReferenceEquals(observed.Stamp, stamp) &&
-            Volatile.Read(ref observed.Consumed) == 0 &&
-            ReferenceEquals(Volatile.Read(ref current), observed);
-    }
     internal long NextAuthorizationGeneration
     {
         get

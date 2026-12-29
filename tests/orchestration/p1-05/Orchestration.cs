@@ -1230,6 +1230,69 @@ Console.WriteLine("TEST_DIAG blocked_task started=" + blockedTaskStarted +
 Check(blockedTaskStarted && taskProviderReadEntered && cancellationRevokedBeforeTaskLock &&
     blockedTaskGrant == null && blockedTaskCancelled,
     "task cancellation revokes authorization before waiting for a blocked publication lock");
+
+string blockedEffectPath = Path.Combine(Path.GetTempPath(),
+    "godview-p1-05-blocked-possible-effect-" + Guid.NewGuid().ToString("N") + ".jsonl");
+using var possibleEffectFlushEntered = new ManualResetEventSlim(false);
+using var releasePossibleEffectFlush = new ManualResetEventSlim(false);
+Action<string> possibleEffectFault = boundary =>
+{
+    if (boundary == "after-durable-flush:possible-effect")
+    {
+        possibleEffectFlushEntered.Set();
+        if (!releasePossibleEffectFlush.Wait(TimeSpan.FromSeconds(8)))
+            throw new TimeoutException("Possible-effect flush barrier was not released.");
+    }
+};
+object blockedEffectEvidenceVerifier = DispatchProxy.Create(
+    T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy));
+object blockedEffectJournal = New("OrchestrationJournal", blockedEffectPath,
+    blockedEffectEvidenceVerifier, possibleEffectFault);
+object blockedEffectVerifier = DispatchProxy.Create(
+    T("IOrchestrationAuthorizationVerifier"), typeof(TestAuthorizationVerifierProxy));
+object blockedEffectTask = New("ConversationOrchestrator", "Cancellation during durable possible-effect",
+    128, blockedEffectJournal, "task-blocked-effect", 1L, null, blockedEffectVerifier);
+Call(blockedEffectTask, "AddPlan", Plan(Spec("blocked-effect", "Browser", [], "blocked-effect-key")));
+object?[] blockedEffectStart = ["blocked-effect", 1L, null];
+bool blockedEffectStarted = (bool)Call(blockedEffectTask, "TryStart", blockedEffectStart);
+long beforeBlockedEffectGeneration = (long)Prop(blockedEffectTask, "NextAuthorizationGeneration")!;
+object blockedEffectStamp = AuthorizationStamp("stamp-blocked-effect",
+    authorizationGeneration: beforeBlockedEffectGeneration);
+object? blockedEffectGrant = CallRaw(blockedEffectTask, "PublishDispatchAdmission",
+    "blocked-effect", blockedEffectStamp, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+Task<object?> blockedEffectRecord = Task.Run(() => CallRaw(blockedEffectTask,
+    "RecordPossibleEffect", blockedEffectGrant!));
+bool possibleEffectFlushBlocked = possibleEffectFlushEntered.Wait(TimeSpan.FromSeconds(5));
+Task<bool> cancelDuringPossibleEffectFlush = Task.Run(() => (bool)Call(blockedEffectTask,
+    "Cancel", "revoked during durable possible-effect write"));
+bool effectFlushRevokedBeforeTaskLock = SpinWait.SpinUntil(
+    () => (long)Prop(blockedEffectTask, "NextAuthorizationGeneration")! > beforeBlockedEffectGeneration,
+    TimeSpan.FromSeconds(2));
+releasePossibleEffectFlush.Set();
+object? blockedEffectReceipt = null;
+bool blockedEffectCancelled = false;
+try
+{
+    blockedEffectReceipt = await blockedEffectRecord.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    blockedEffectCancelled = await cancelDuringPossibleEffectFlush.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+}
+finally
+{
+    releasePossibleEffectFlush.Set();
+    await blockedEffectRecord.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+    await cancelDuringPossibleEffectFlush.WaitAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+}
+bool durablePossibleEffectRetained = (bool)CallRaw(blockedEffectJournal,
+    "HasUnresolvedForTask", "task-blocked-effect")!;
+Check(blockedEffectStarted && blockedEffectGrant != null && possibleEffectFlushBlocked &&
+    effectFlushRevokedBeforeTaskLock && blockedEffectReceipt == null &&
+    blockedEffectCancelled && durablePossibleEffectRetained,
+    "revocation during durable possible-effect flush withholds the adapter receipt but preserves the unresolved journal fence");
+Call(blockedEffectJournal, "Dispose");
+foreach (string file in new[] { blockedEffectPath, blockedEffectPath + ".lease" })
+    if (File.Exists(file)) File.Delete(file);
+
+
 Call(blockedTaskJournal, "Dispose");
 foreach (string file in new[] { blockedTaskPath, blockedTaskPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
