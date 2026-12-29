@@ -30,6 +30,21 @@ try{
         File.WriteAllBytes(badHeaderPath,"NOPE"u8.ToArray());
         Check(!ModelSafety.VerifyFile(badHeaderPath,expectedHash,ct),"production verifier rejects a non-GGUF header");
     }finally{if(File.Exists(badHeaderPath))File.Delete(badHeaderPath);}
+    var truncatedPath=Path.Combine(Path.GetTempPath(),"godview-p016-short-"+Guid.NewGuid().ToString("N")+".gguf");
+    try{
+        File.WriteAllBytes(truncatedPath,"GG"u8.ToArray());
+        Check(!ModelSafety.VerifyFile(truncatedPath,expectedHash,ct),"production verifier rejects a truncated GGUF header");
+    }finally{if(File.Exists(truncatedPath))File.Delete(truncatedPath);}
+    bool writeBlocked=false,attemptedWrite=false;
+    bool replacementGuarded=ModelSafety.VerifyFile(fixturePath,expectedHash,ct,_=>{
+        if(attemptedWrite)return;
+        attemptedWrite=true;
+        try{using var writer=new FileStream(fixturePath,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);}
+        catch(IOException){writeBlocked=true;}
+    });
+    Check(replacementGuarded && attemptedWrite && writeBlocked,"read-only verification handle blocks replacing file contents during hashing");
+    var concurrent=await Task.WhenAll(Enumerable.Range(0,4).Select(_=>Task.Run(()=>ModelSafety.VerifyFile(fixturePath,expectedHash,ct))));
+    Check(concurrent.All(x=>x),"concurrent independent verification calls preserve complete hash checks");
     long progressed=0;
     Check(ModelSafety.VerifyFile(fixturePath,expectedHash,ct,n=>Interlocked.Add(ref progressed,n)) && progressed==bytes,"progress reports every verified byte");
     using(var canceledHash=new CancellationTokenSource()){
