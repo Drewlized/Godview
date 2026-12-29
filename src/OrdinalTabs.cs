@@ -12,9 +12,35 @@ public static partial class Desktop{
         @"(?: from the left| to the front| instead| for me)?$")]
     private static partial Regex OrdinalTabPattern();
 
+    // A parser miss can be reinterpreted as a literal title or passed on to
+    // model navigation. Stop malformed *commands* before punctuation is lost.
+    const string TabLead=@"^(?:(?:i want to|let s|can we|please|just|go ahead and) )*" +
+        @"(?:(?:bring|pull|activate|switch|change|flip|move|jump|skip|take me|go|open|select|pick|choose|view|show me|click|hit|use|return|head|focus|swap)(?: over| back| up)?(?: to| on| into)? )?" +
+        @"(?:my |the )?";
+    const string TabCue=@"(?:left|right|next|previous|prev|following|prior|other|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|leftmost|rightmost|\d+(?:st|nd|rd|th)?)";
+    [GeneratedRegex(TabLead+@"(?:" +
+        TabCue+@"(?: or| and)? "+TabCue+@" (?:browser |chrome )?tabs?|" +
+        TabCue+@" (?:browser |chrome )?tabs? (?:from the right|or|no|wait|stop|cancel|not|actually|i mean|(?:and|then) (?:the )?"+TabCue+@")|" +
+        @"tab (?:number )?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:or|no|wait|cancel|not|\d+)|" +
+        @"(?:tab (?:number )?(?:0\d*|\d{3,}|\d+[a-z]+)|(?:0\d*|\d{3,})(?:st|nd|rd|th)? tab)|" +
+        @"(?:do not|don t|dont|never|not|no|cancel|stop) (?:\w+ ){0,6}tabs?)\b")]
+    private static partial Regex UnsafeTabRequest();
+
+    [GeneratedRegex(TabLead+@"(?:tab (?:number )?)?[-−+]\s*\d+(?:st|nd|rd|th)?(?: tab)?\b",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)]
+    private static partial Regex SignedTabRequest();
+
+    static string TabWords(string text){
+        string command=Actions.CommandText(text);
+        string words=Words(command);
+        if(UnsafeTabRequest().IsMatch(words) || SignedTabRequest().IsMatch(command))
+            throw Error("Which tab do you mean? I stopped without switching.");
+        return words;
+    }
+
     internal static int TabPosition(string text){
         if(!text.Contains("tab",StringComparison.OrdinalIgnoreCase))return 0;
-        string words=Words(Actions.CommandText(text));
+        string words=TabWords(text);
         var m=OrdinalTabPattern().Match(words);
         if(!m.Success)return 0;
         string n=m.Groups[1].Value+m.Groups[2].Value;
@@ -24,7 +50,9 @@ public static partial class Desktop{
             string suffix=number is 11 or 12 or 13?"th":(number%10) switch{
                 1=>"st",2=>"nd",3=>"rd",_=>"th"
             };
-            return n.EndsWith(suffix,StringComparison.Ordinal)?number:0;
+            if(!n.EndsWith(suffix,StringComparison.Ordinal))
+                throw Error("Which tab do you mean? That number has an invalid ending.");
+            return number;
         }
         return n switch{"one" or "first" or "leftmost"=>1,"second" or "two"=>2,"third" or "three"=>3,"fourth" or "four"=>4,"fifth" or "five"=>5,"sixth" or "six"=>6,"seventh" or "seven"=>7,"eighth" or "eight"=>8,"ninth" or "nine"=>9,"tenth" or "ten"=>10,"last" or "rightmost"=>-1,_=>0};
     }
@@ -37,8 +65,9 @@ public static partial class Desktop{
     private static partial Regex RelativeTabPattern();
 
     internal static int RelativeTab(string raw){
-        if(!raw.Contains("tab",StringComparison.OrdinalIgnoreCase) || Intent.IsDiscussion(raw))return 0;
-        string q=Words(Actions.CommandText(raw));
+        if(!raw.Contains("tab",StringComparison.OrdinalIgnoreCase))return 0;
+        string q=TabWords(raw);
+        if(Intent.IsDiscussion(raw))return 0;
         var m=RelativeTabPattern().Match(q);
         if(!m.Success)return 0;
         int direction=m.Groups[1].Value switch{
@@ -57,6 +86,36 @@ public static partial class Desktop{
             throw Error("Which tab do you mean, the one to the left or the one to the right?");
         return direction!=0?direction:side;
     }
+    // Runtime IDs are comparable only within this window and this operation.
+    // Names alone are not identity (two tabs can show the same document).
+    internal readonly record struct TabStamp(string Id,string Title,double Left,double Top,
+        double Width,double Height,bool Offscreen,bool Enabled,bool Selected);
+
+    static TabStamp Stamp(AutomationElement tab){
+        var b=tab.Cached.BoundingRectangle;
+        return new(string.Join(".",tab.GetRuntimeId()),TabName(tab.Cached.Name),b.Left,b.Top,b.Width,b.Height,
+            tab.Cached.IsOffscreen,tab.Cached.IsEnabled,
+            tab.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty) is true);
+    }
+
+    internal static bool HorizontalTabs(TabStamp[] row,double left,double right,double limit){
+        if(row.Length==0)return false;
+        var ids=new System.Collections.Generic.HashSet<string>();
+        double mid=row[0].Top+row[0].Height/2;
+        for(int i=0;i<row.Length;i++){
+            var t=row[i];
+            if(t.Offscreen || t.Id.Length==0 || !ids.Add(t.Id) ||
+                !(t.Width>0 && t.Height>0 && t.Left>=left && t.Left+t.Width<=right &&
+                  t.Top<=mid && mid<t.Top+t.Height && t.Top+t.Height<=limit))return false;
+            // Adjacent Chrome tabs may overlap at the edges, never at both centers.
+            if(i>0 && row[i-1].Left+row[i-1].Width/2>=t.Left+t.Width/2)return false;
+        }
+        return true;
+    }
+
+    internal static bool SameTabs(TabStamp[] original,TabStamp[] current)=>
+        original.AsSpan().SequenceEqual(current);
+
     internal static string ChooseTab(IntPtr h,int index,CancellationToken ct,bool test=false,Action? before=null){
         ct.ThrowIfCancellationRequested();Check(h);
         var idle=Measure();
@@ -71,6 +130,7 @@ public static partial class Desktop{
         cache.Add(AutomationElement.BoundingRectangleProperty);
         cache.Add(AutomationElement.IsOffscreenProperty);
         cache.Add(AutomationElement.NameProperty);
+        cache.Add(AutomationElement.IsEnabledProperty);
         cache.Add(SelectionItemPattern.IsSelectedProperty);
         AutomationElement[] tabs;
         using(cache.Activate()){
@@ -104,10 +164,26 @@ public static partial class Desktop{
         if(!tab.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pattern))return "The app doesn’t expose that tab for selection.";
         ct.ThrowIfCancellationRequested();
         if(!test && browser){
+            var original=tabs.Select(Stamp).ToArray();
+            if(!HorizontalTabs(original,frame.Left,frame.Right,limit))
+                return "I need one unambiguous, visible row of tabs.";
+            var strip=TreeWalker.ControlViewWalker.GetParent(anchor!);
+            if(strip==null)return "I couldn't identify the tab strip.";
+            var oldDocument=doc!.GetRuntimeId();
+            void VerifyOrder(){
+                // Query the live strip, not the page or the discovery cache.
+                // Include hidden/overflowed members here: an incomplete row
+                // must not silently change 'last', 'next' or 'other'.
+                using(cache.Activate()){
+                    var current=Controls(strip,ControlType.TabItem).Select(Stamp).OrderBy(t=>t.Left).ToArray();
+                    if(!SameTabs(original,current))
+                        throw Error("The tab changed or the strip is incomplete. I stopped.");
+                }
+            }
             idle.RequireUnchanged();Recheck();idle.RequireUnchanged();
             BrowserFocus(h,ct);
             idle.RequireInput(Measure(),false);
-            return ActivateTab(h,tab,(SelectionItemPattern)pattern,ct,Recheck,"Showing tab "+(ix+1)+": "+ShortTitle(name)+".",(name,b));
+            return ActivateTab(h,tab,(SelectionItemPattern)pattern,ct,Recheck,"Showing tab "+(ix+1)+": "+ShortTitle(name)+".",(name,b),VerifyOrder,oldDocument);
         }
         if(!test){
             Recheck();
@@ -123,29 +199,41 @@ public static partial class Desktop{
         return SpinWait.SpinUntil(()=>item.Current.IsSelected,1300)?"Showing tab "+(ix+1)+": "+ShortTitle(name)+".":"The tab did not switch.";
     }
     static string ActivateTab(nint h,AutomationElement tab,SelectionItemPattern selected,CancellationToken ct,Action? before,string message,
-                              (string Title,System.Windows.Rect Box)? expected=null){
+                              (string Title,System.Windows.Rect Box)? expected=null,Action? verifyOrder=null,int[]? oldDocument=null){
         var idle=Measure();
         var (title,box)=expected??(TabName(tab.Current.Name),tab.Current.BoundingRectangle);
         var key=string.Join(".",tab.GetRuntimeId());
         var p=ActionPoint(tab);
-        void Guard(){
+        void CheckTarget(){
             ct.ThrowIfCancellationRequested();RequireFocus(h);idle.RequireUnchanged();before?.Invoke();
             ct.ThrowIfCancellationRequested();RequireFocus(h);
             if(box!=tab.Current.BoundingRectangle || title!=TabName(tab.Current.Name) || tab.Current.IsOffscreen ||
                !tab.Current.IsEnabled || GetAncestor(WindowFromPoint(p),2)!=h || !Receives(tab,p))
                 throw Error("The tab moved or is covered. I stopped.");
         }
-        Guard();
-        if(!selected.Current.IsSelected){
+        void Guard(){
+            CheckTarget();
+            verifyOrder?.Invoke();
+            ct.ThrowIfCancellationRequested();idle.RequireUnchanged();RequireFocus(h);
+        }
+        CheckTarget();
+        bool switching=!selected.Current.IsSelected;
+        if(switching){
             AnnounceIndependent(p,ct);
             SelectBrowserTab(h,tab,selected,Guard,ct);
-        }
-        for(int i=0;i<14;i++){
-            if(ct.WaitHandle.WaitOne(75))ct.ThrowIfCancellationRequested();
+        }else verifyOrder?.Invoke();
+        // Read immediately when the provider has already committed. Keep
+        // the previous wait budget for an asynchronous tab/document change.
+        for(int i=0;i<=14;i++){
+            if(i>0 && ct.WaitHandle.WaitOne(75))ct.ThrowIfCancellationRequested();
+            ct.ThrowIfCancellationRequested();
             idle.RequireInput(Measure(),true);RequireFocus(h);
             if(!selected.Current.IsSelected)continue;
             var doc=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(d=>!d.Current.IsOffscreen);
-            if(doc!=null && key==CurrentTabKey(h,doc) && TabName(tab.Current.Name)==title)return message;
+            if(doc==null || (oldDocument!=null && switching==oldDocument.SequenceEqual(doc.GetRuntimeId())))continue;
+            if(key!=CurrentTabKey(h,doc) || TabName(tab.Current.Name)!=title || !selected.Current.IsSelected)continue;
+            idle.RequireInput(Measure(),true);RequireFocus(h);ct.ThrowIfCancellationRequested();
+            return message;
         }
         return "I couldn't verify that the requested tab is active.";
     }

@@ -43,7 +43,6 @@ foreach (var (command, expected) in new[] {
     ("switch to the other tab to the right", other),
     ("switch to the lefttab", 0),
     ("righttab", 0),
-    ("don't switch to the next tab", 0),
     ("should I switch to the previous tab?", 0),
     ("switch to the new tab", 0),
     ("reopen the last closed tab", 0),
@@ -101,8 +100,65 @@ Check(ordinal("switch to the 11th tab") == 11, "11th tab");
 Check(ordinal("switch to the 22nd tab") == 22, "22nd tab");
 Check(ordinal("switch to the 23rd tab") == 23, "23rd tab");
 Check(ordinal("switch to the 21st tab") == 21, "21st tab");
-Check(ordinal("open the 2st tab") == 0, "invalid ordinal suffix");
-Check(ordinal("select the 11st tab") == 0, "invalid teen suffix");
+// TabWork looks up a literal title on a parser miss, so exercise that entry
+// point and the direct routes. A phrase such as "2st" must not reach TabGoal.
+foreach (string command in new[] {
+    "open the 2st tab", "select the 11st tab", "open the 0th tab",
+    "go to tab number 0", "go to tab 01", "switch to tab -2", "open the −3rd tab",
+    "select tab +3", "select tab 2.5", "switch to tab 100", "open tab 3rd",
+    "switch to the left or right tab", "switch to the previous or next tab",
+    "next tab no previous tab", "next tab, wait", "previous tab actually next tab",
+    "go to the second tab from the right", "go to tab two or three", "open the first and last tabs",
+    "switch to the next tab then previous tab"
+}) {
+    Clarifies(() => work.Invoke(null, [command]), command + " via TabWork");
+    Clarifies(() => { if (relative(command) == 0) ordinal(command); }, command + " direct");
+}
+foreach (string command in new[] { "don't switch to the next tab", "do not open the third tab",
+    "dont select tab two", "never switch to the next tab", "cancel the previous tab" }) {
+    Clarifies(() => relative(command), command);
+    Clarifies(() => ordinal(command), command);
+}
+foreach (string text in new[] { "type next tab no previous tab", "how do I switch to tab -2?",
+    "search for tab 2.5", "open the left bank tab", "open the tab named next or previous",
+    "explain how to select the first and last tabs" }) {
+    Check(relative(text) == 0 && ordinal(text) == 0, text);
+}
+var literal = work.Invoke(null, ["switch to the next tab and search for left or right tab"]);
+Check(literal != null && Equals(Property(literal, "Query"), "left or right tab"), "preserve search payload");
 Check(ordinal("go to tab number 99") == 99, "numbered control");
+// Pure snapshots let us replay layouts other than the hosted Chrome build.
+// A pinned tab can be narrower, and two URLs can share the same title.
+var stamp = desktop.Assembly.GetType("DrewOrbit.Desktop+TabStamp", true)!;
+object Slot(string id, double x, double y = 0, double width = 80, bool hidden = false,
+        bool enabled = true, bool active = false, string title = "same") =>
+    Activator.CreateInstance(stamp, id, title, x, y, width, 32d, hidden, enabled, active)!;
+Array Row(params object[] slots) {
+    var row = Array.CreateInstance(stamp,slots.Length);
+    for (int i=0;i<slots.Length;i++) row.SetValue(slots[i],i);
+    return row;
+}
+bool Valid(Array row) => Method("HorizontalTabs").Invoke(null,[row,0d,320d,90d]) is true;
+var a=Slot("1",0,width:32,active:true);
+var b=Slot("2",32);
+var c=Slot("3",130);
+var initial=Row(a,b,c);
+bool Stable(Array row) => Method("SameTabs").Invoke(null,[initial,row]) is true;
+Check(Valid(initial) && Stable(Row(a,b,c)), "pinned and grouped spacing, duplicate titles with distinct IDs");
+Check(!Valid(Row(a,Slot("1",40))), "repeated runtime ID");
+Check(!Valid(Row(a,Slot("",40))), "absent identity");
+Check(!Valid(Row(a,Slot("2",0,35))), "vertical strip");
+Check(!Valid(Row(a,Slot("2",40,35))), "second row");
+Check(!Valid(Row(a,Slot("2",40,hidden:true))), "hidden group");
+Check(!Valid(Row(a,Slot("2",300))), "clipped overflow");
+Check(!Valid(Row(a,Slot("2",40,width:0))), "collapsed tab");
+Check(!Stable(Row(a,b)), "remove sibling after discovery");
+Check(!Stable(Row(a,b,c,Slot("4",220))), "insert after last");
+Check(!Stable(Row(a,Slot("3",32),Slot("2",130))), "same geometry reordered IDs");
+Check(!Stable(Row(a,b,Slot("3",130,enabled:false))), "disabled during guard");
+Check(!Stable(Row(a,b,Slot("3",130,title:"changed"))), "invalidated title");
+Check(!Stable(Row(a,b,Slot("3",130,hidden:true))), "hidden during guard");
+Check(!Stable(Row(a,Slot("2",32,active:true),c)), "selection changed");
+Check(!Stable(Row(a,b,Slot("profile2.3",130))), "replacement with same name and geometry");
 Console.WriteLine($"Tab routing: {total - failed}/{total} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
