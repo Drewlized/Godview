@@ -10,6 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Windows.Automation;
 
 namespace DrewOrbit;
 
@@ -491,7 +492,7 @@ internal static class ScrollIntegration
             var activationSetupBytes=new long[workers];
             var activationSetupMs=new double[workers];
             var errors=new Exception?[workers];
-            var process=System.Diagnostics.Process.GetCurrentProcess();
+            using var process=System.Diagnostics.Process.GetCurrentProcess();
             process.Refresh();
             var cpuBefore=process.TotalProcessorTime;
             var threads=new Thread[workers];
@@ -568,7 +569,7 @@ internal static class ScrollIntegration
             double P(double p)=>allLatency[Math.Clamp((int)Math.Ceiling(p*allLatency.Length)-1,0,allLatency.Length-1)];
             long MedianBytes=allAllocated[allAllocated.Length/2];
             int MedianDepth=allDepths[allDepths.Length/2];
-            Console.WriteLine($"CACHE_ACTIVATION_BENCH mode={mode} workers={workers} n={allLatency.Length} p50_ms={P(.50):F3} p95_ms={P(.95):F3} p99_ms={P(.99):F3} max_ms={allLatency[^1]:F3} median_per_call_bytes={MedianBytes} per_call_total_bytes={perCallTotal} setup_bytes={modeSetup} cpu_ms={cpuMs:F3} uiAutomationClientCalls={totalClientCalls} median_depth={MedianDepth} failures=0");
+            Console.WriteLine($"CACHE_ACTIVATION_BENCH mode={mode} workers={workers} n={allLatency.Length} p50_ms={P(.50):F3} p95_ms={P(.95):F3} p99_ms={P(.99):F3} max_ms={allLatency[^1]:F3} median_per_call_bytes={MedianBytes} per_call_total_bytes={perCallTotal} setup_bytes={modeSetup} cpu_ms={cpuMs:F3} uia_client_api_calls={totalClientCalls} median_depth={MedianDepth} failures=0");
         }
 
         Run("shared-per-call");
@@ -683,7 +684,7 @@ internal static class ScrollIntegration
                     Require(mtaError==null,"Dedicated read-only MTA failed: "+mtaError?.GetType().Name);
                     Array.Sort(mtaMs);Array.Sort(mtaBytes);
                     Console.WriteLine($"MTA_OWNER_BENCH startup_ms={mtaStartup:F3} n={samples} median_ms={(mtaMs[11]+mtaMs[12])/2:F3} median_managed_bytes={(mtaBytes[11]+mtaBytes[12])/2.0:F1}; separately scheduled, not matched IPC");
-                    if(variant=="candidate") ProbeCacheActivationConcurrency(point,h,horizontal);
+                    if(variant=="candidate") ProbeCacheActivationConcurrency(point,window,horizontal);
                 }
             }
             Require(latest is {A:0,Y:0,X:0,AX:0,C:0,CX:0,ItemActivations:0}&&GetCursorPos(out var cursor)&&cursor==pointer,"Read-only probe changed fixture or cursor");

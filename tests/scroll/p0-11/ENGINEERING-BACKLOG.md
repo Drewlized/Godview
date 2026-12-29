@@ -329,3 +329,10 @@ Raw CI #61 artifact \`18152475941\` contains baseline/candidate traces (35,559 b
 Read-only inspection of \`AccessibleButton.cs\`, \`NativeButton.cs\` and \`Desktop.Execute\` confirmed that the existing \`commit\`/\`finalCheck\` callbacks perform additional UIA validation and \`checkInput(false)\` work. In the MSAA path, MSAA reads are followed by \`commit()\`, which performs UIA reads, then \`accDoDefaultAction\`. Admission inside the existing callback would be too early. Required ordering is all callbacks/provider reads → fresh final target validation → immutable one-use admission → exactly one native/provider call. W05 has not modified these files or DIAZEL's reservations.
 
 W04's current independent evidence verifier binds external effect observations to action ID and effect identity but does not yet visibly bind them to exact AttemptId/dispatch ID or explicit native-entry/native-return events. W05 requested clarification and a coordinated test schema on PR #11; no W04 acknowledgment or integration is yet verified.
+
+
+### CI #62 cache-activation benchmark compile correction
+
+- CI #62 (\`52539965333\`) passed change-scope and Chromium; Windows remained in progress at inspection. The native-scroll harness failed at compile time before executing baseline/candidate tests because the new benchmark omitted \`using System.Windows.Automation\` and passed an out-of-scope \`h\` instead of the existing \`window\` handle.
+- Corrected the UIA namespace import and call-site variable in the next test-only commit. No production code was changed and no benchmark result is claimed from #62.
+- The benchmark remains read-only and will compare shared-per-call, thread-clone-per-call, thread-lifetime activation and fresh-per-call cache definitions on dedicated MTA workers. Every iteration performs a new \`AutomationElement.FromPoint\`; no target element is reused.
