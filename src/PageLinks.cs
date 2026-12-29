@@ -264,7 +264,7 @@ public static partial class Desktop
         else element.accSelect(1,child);
         return true;
     }
-    internal static LinkOutcome UsePage(nint h,PageRequest request,Pointing? anchor,CancellationToken ct,Action? checkpoint=null,Action? dispatchGuard=null,PageChoice? replyTo=null)
+    internal static LinkOutcome UsePage(nint h,PageRequest request,Pointing? anchor,CancellationToken ct,Action? checkpoint=null,Action? dispatchGuard=null,PageChoice? replyTo=null,Action? activationGuard=null)
     {
         ct.ThrowIfCancellationRequested();
         BrowserFocus(h,ct);
@@ -394,19 +394,24 @@ public static partial class Desktop
         if(request.Operation=="label")return string.IsNullOrWhiteSpace(name)?new("The link has no readable label."):new("Copied the link text.",name);
         if(request.Operation=="address")return new("Copied the link address.",chosen.Url);
         AnnounceIndependent(p,ct);
-        if(!anchored){
-            // An insertion above an ordinal or a newly ambiguous title invalidates the choice.
-            var current=CurrentLinks();CheckChoices(current);
-            var live=ChoosePageLink(current,request,point,out _);
-            if(live==null || !Automation.Compare(a,live.Node) || live.Url!=chosen.Url)throw Error("The visible choices changed. I stopped.");
-        }
         checkpoint?.Invoke();
-        Validate();
-        if(!a.Current.HasKeyboardFocus)throw Error("The link lost focus.");
-        GuardLinkInput(start,bounds,independent,false);ct.ThrowIfCancellationRequested();
-        if(!WebAccessible(h,chosen,p,true,ct,BeforeInput)){
+        void BeforeActivate(){
+            // Check after every checkpoint/dispatch guard, which can take time or
+            // allow the page to change. Re-resolve before the one actual click.
+            BeforeInput();
+            if(!anchored){
+                var current=CurrentLinks();CheckChoices(current);
+                var live=ChoosePageLink(current,request,point,out _);
+                if(live==null || !Automation.Compare(a,live.Node) || live.Url!=chosen.Url)
+                    throw Error("The visible choices changed. I stopped.");
+            }
+            activationGuard?.Invoke();
+            Validate();
+            if(!a.Current.HasKeyboardFocus)throw Error("The link lost focus.");
+        }
+        if(!WebAccessible(h,chosen,p,true,ct,BeforeActivate)){
             if(!a.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke))throw Error("The link is no longer available.");
-            BeforeInput();((InvokePattern)invoke).Invoke();
+            BeforeActivate();((InvokePattern)invoke).Invoke();
         }
         var clock=System.Diagnostics.Stopwatch.StartNew();
         while(clock.ElapsedMilliseconds<4000){
