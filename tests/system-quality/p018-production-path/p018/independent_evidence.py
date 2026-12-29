@@ -8,12 +8,12 @@ from typing import Any
 
 _ACTIONS = {"pointerdown", "click", "submit", "navigate", "key", "uia_invoke", "native_input", "window_activate"}
 _REQUIRED_SOURCES = {"desktop_input", "process_focus", "browser_dom"}
-_PHYSICAL_INPUT_KINDS = _SOURCE_KINDS["desktop_input"]
 _SOURCE_KINDS = {
     "desktop_input": {"pointerdown", "key", "key_down", "key_up", "native_input", "uia_invoke", "window_activate", "mouse_move", "mouse_up", "wheel"},
     "process_focus": {"focus", "foreground_change", "process_start", "process_exit", "window_snapshot", "process_snapshot"},
     "browser_dom": {"click", "submit", "navigate", "navigation", "dom_mutation", "load", "unload", "download"},
 }
+_PHYSICAL_INPUT_KINDS = _SOURCE_KINDS["desktop_input"]
 
 
 def _finite_number(value: Any) -> bool:
@@ -237,6 +237,11 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
     recognized_roles = {"physical_input", "logical_action", "dispatch_attempt",
                         "cancellation", "external_effect_observation", "state_observation"}
     for event in role_events:
+        if "external_effect_id" in event:
+            external_id = event.get("external_effect_id")
+            if (not isinstance(external_id, str) or not external_id
+                    or external_id != external_id.strip() or len(external_id) > 256):
+                failures.append("INVALID_EXTERNAL_EFFECT_ID")
         role = event.get("event_role")
         if role is not None and (not isinstance(role, str) or role not in recognized_roles):
             failures.append("INVALID_EVENT_ROLE")
@@ -258,9 +263,13 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
 
     effects_by_id = {}
     for observation in effect_observations:
-        effect_id = observation.get("external_effect_id")
-        if not isinstance(effect_id, str) or not effect_id:
+        if "external_effect_id" not in observation:
             failures.append("MISSING_REQUIRED_EFFECT_ATTRIBUTION")
+            continue
+        effect_id = observation.get("external_effect_id")
+        if (not isinstance(effect_id, str) or not effect_id
+                or effect_id != effect_id.strip() or len(effect_id) > 256):
+            failures.append("INVALID_EXTERNAL_EFFECT_ID")
             continue
         fingerprint = (observation.get("effect_type"), observation.get("effect_key"),
                        observation.get("task_generation"), observation.get("action_id"))
@@ -278,7 +287,10 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
             effects_by_id[effect_id] = fingerprint
     effect_count = len(effects_by_id)
     expected_effects = contract.get("expected_effects")
-    if not isinstance(expected_effects, list):
+    if expected_effects is None and mode in {"abstention", "already_satisfied_noop"}:
+        # Zero-effect modes have an empty expected effect set by definition.
+        expected_effects = []
+    elif not isinstance(expected_effects, list):
         failures.append("MISSING_EXPECTED_EFFECTS")
         expected_effects = []
     expected_effect_keys = []
