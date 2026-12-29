@@ -94,7 +94,7 @@
     {
       "id": "W02-TESTBUILD-001",
       "category": "confirmed_test_project_build_failure",
-      "affected_commit": "b7022661d084959387a4f058e8f711ca825f0354",
+      "affected_commit": "daa4a56928c7dbaf63af552f655fe41a9ed4e450",
       "reproduction_steps": [
         "Run Worker 02 microphone workflow 52519957301; build Probe.csproj."
       ],
@@ -107,7 +107,7 @@
       "severity": "P1 test-project blocker",
       "responsible_worker": "W02",
       "proposed_correction": "Rename colliding locals.",
-      "retest_status": "FIXED; latest head b21a6ed98fd8260d45ee7609a0f862d7cb879035 passed microphone job #52523155370; packet-regressions, freeze-holdout and speech-benchmark passed; Parakeet remained in progress.",
+      "retest_status": "CS0136 collision absent from latest Program.cs; latest Worker 02 workflow is in progress. P0-18 no-microphone and packet ownership jobs pending.",
       "performance_impact": "No runtime impact measured; test acceptance blocked.",
       "remaining_dependencies": [
         "Latest microphone workflow completion",
@@ -124,14 +124,14 @@
       "expected_behavior": "Matched comparison isolates Paint catalog availability.",
       "observed_behavior": "Baseline failed only at Paint target and negative request; isolated synthetic-catalog candidate passed 1,681 checks.",
       "independent_evidence": [
-        "Run 56 artifact 18145396016",
-        "Run 62 differential artifact 18145767434",
-        "Windows Server 2025 .NET 11.0.101"
+        "Run #56 artifact 18145396016",
+        "Run #62 differential artifact 18145767434",
+        "Run #62 matched baseline EXPECTED_MISSING_PAINT_CATALOG and disposable candidate PASS with 1,681 checks"
       ],
       "severity": "P2 environment mismatch, not product defect",
       "responsible_worker": "W03 / CI fixture owner",
       "proposed_correction": "Keep synthetic Paint entry in disposable test copy only.",
-      "retest_status": "Verified in runs 56, 57 and 62; metadata in run 62 differential artifact had a stale Worker 01 commit label and is corrected for next run.",
+      "retest_status": "Reproduced as hosted test-environment mismatch in matched run #62; synthetic Paint catalog remains only in disposable candidate stage. Not a product defect.",
       "performance_impact": "None.",
       "remaining_dependencies": [
         "Environment-specific app discovery remains separate from parser test"
@@ -140,7 +140,7 @@
     {
       "id": "W01-INTEGRATION-001",
       "category": "integration_gap_not_confirmed_defect",
-      "affected_commit": "8d021b63654e2bf10adeb88ee141583aed792434",
+      "affected_commit": "85d1fa5724a4ad32fa44f4b0a9823cfd66cff642",
       "reproduction_steps": [
         "Inspect production VisualCards.cs, PageLinks.cs and FullDisplays.cs for test-side capture authority/frame budget references."
       ],
@@ -153,7 +153,7 @@
       "severity": "P1 integration gap, not reproduced product defect",
       "responsible_worker": "W01",
       "proposed_correction": "Wire equivalent authoritative provenance/revocation into live capture or explicitly keep helpers test-only with a separate production proof.",
-      "retest_status": "Open integration gap; latest Worker 01 source passed P0-18's 1,681-check offline suite; physical monitor provenance remains unverified.",
+      "retest_status": "Open integration gap; run #62 passed 1,681 offline checks on prior pin 8d021b. Latest PR head 85d1fa is pinned in the next Windows run. Physical monitor provenance remains unverified.",
       "performance_impact": "Memory/OCR scheduling impact unmeasured.",
       "remaining_dependencies": [
         "Monitor authorization source",
@@ -164,7 +164,7 @@
     {
       "id": "W02-INTEGRATION-001",
       "category": "integration_gap_not_confirmed_defect",
-      "affected_commit": "b21a6ed98fd8260d45ee7609a0f862d7cb879035",
+      "affected_commit": "daa4a56928c7dbaf63af552f655fe41a9ed4e450",
       "reproduction_steps": [
         "Compare Voice.cs and AudioSetup.cs with PacketOwnership.cs, CaptureRetirement.cs and OwnedPacketRing.cs."
       ],
@@ -177,7 +177,7 @@
       "severity": "P1 integration gap, not confirmed runtime defect",
       "responsible_worker": "W02",
       "proposed_correction": "Wire endpoint identity, packet ownership, timestamp validity and cancellation retirement into production capture.",
-      "retest_status": "Open; compile fix awaits CI.",
+      "retest_status": "Open; selected endpoint identity is in production, packet ownership/retirement/clock helpers remain test-side. New P0-18 no-microphone probe and packet ownership/retirement jobs are pending.",
       "performance_impact": "Audio latency/drop rate not measured.",
       "remaining_dependencies": [
         "Final/provisional transcript identity",
@@ -188,7 +188,7 @@
     {
       "id": "W03-INTEGRATION-001",
       "category": "integration_gap_not_confirmed_defect",
-      "affected_commit": "4ddbaa19c637bcb76d36ea01f4876ffd3b75eb7e",
+      "affected_commit": "bfe83d46fea7d4ad78ef7abd14e522d6e9f03593",
       "reproduction_steps": [
         "Read latest P1-05 integration document and inspect TaskOrchestration/Journal/Contracts."
       ],
@@ -201,7 +201,7 @@
       "severity": "P1 integration gap, not confirmed product defect",
       "responsible_worker": "W03",
       "proposed_correction": "Owner-approved adapters and independent readback; async durable writer before critical-thread integration.",
-      "retest_status": "Open; latest CI queued.",
+      "retest_status": "Open; P0-18 pins this head for Windows orchestration/journal suite. No live pipeline integration; flush cost and power-loss boundaries remain unmeasured.",
       "performance_impact": "Synchronous Flush(true) impact unmeasured.",
       "remaining_dependencies": [
         "W01 provenance",
@@ -214,7 +214,7 @@
     {
       "id": "W05-NATIVE-001",
       "category": "native_regression_pending",
-      "affected_commit": "2e46034ed90421beb1b306c28a127873985c7c1d",
+      "affected_commit": "01bfd88c67cc857e3e80004d55411b7921a4a885",
       "reproduction_steps": [
         "Run NativeUiaDelay.ps1 and NativeScroll.ps1 with DisposableSession on isolated Windows runner."
       ],
@@ -227,7 +227,7 @@
       "severity": "P1 coverage pending, not product defect",
       "responsible_worker": "W05",
       "proposed_correction": "Complete pinned native job and add independent redirect/stale-document/cancel-before-dispatch cases.",
-      "retest_status": "P0-18 run 62: delayed UIA provider test passed; NativeScroll still in progress. No user desktop used.",
+      "retest_status": "Run #62 delayed UIA provider passed; NativeScroll still in progress on older pin. Latest PR head is pinned for next P0-18 run.",
       "performance_impact": "Native settlement/UIA provider performance pending.",
       "remaining_dependencies": [
         "Disposable interactive runner",

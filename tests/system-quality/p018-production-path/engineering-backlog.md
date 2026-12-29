@@ -9,10 +9,10 @@
 | P0 | Executable production path | BLOCKED-ENVIRONMENT | Four definitions; 0 production-path verified |
 | P1 | Browser action ledger first-action ordering and accessibility click handling | IMPLEMENTED; LATEST CI PENDING | Matching adjacent pointerdown/click coalesced; standalone click retained; mismatched/wrong first action rejected |
 | P1 | Worker 01 independent regression | PINNED WINDOWS TEST ADAPTER PASSED — 1,681 checks | Exact PR #1 head tests run in disposable staging copy; no shared worker file edits |
-| P1 | Worker 02 packet/capture regression | REVIEWED; TEST BUILD BLOCKER REPORTED | Frozen synthetic corpus locked and verified 192/192 WAVs; separate 16-case held-out artifact generated (192 WAVs); compile blocker remains |
-| P1 | Worker 03 durable orchestration / Paint differential | REVIEWED; CI CANCELLED | Matched Windows Server 2025 baseline/candidate differential passed; baseline lacks Paint catalog, synthetic candidate passes |
-| P1 | Worker 05 native navigation and scroll | REVIEWED; CI QUEUED | Native WPF/UIA and duplicate-tab/redirect/provider-stall cases pending |
-| P1 | Worker 06 whole-system performance | HARNESS IMPLEMENTED; SYNTHETIC SMOKE PASSED | Concurrent capture/OCR/ASR/inference/reasoning/native/playback run, n>=20 per condition, p50/p95/p99 |
+| P1 | Worker 02 packet/capture regression | LATEST HEAD PINNED FOR NO-MIC PROBE AND OWNERSHIP/RETIREMENT JOBS | Frozen synthetic corpus locked and verified 192/192 WAVs; separate 16-case held-out artifact generated (192 WAVs); compile blocker remains |
+| P1 | Worker 03 durable orchestration | LATEST HEAD PINNED FOR P0-18 WINDOWS ORCHESTRATION/JOURNAL SUITE | Matched Windows Server 2025 baseline/candidate differential passed; baseline lacks Paint catalog, synthetic candidate passes |
+| P1 | Worker 05 native navigation and scroll | RUN #62 DELAYED-UIA PASSED; NATIVE SCROLL IN PROGRESS; LATEST HEAD PINNED FOR RETEST | Native WPF/UIA and duplicate-tab/redirect/provider-stall cases pending |
+| P1 | Worker 06 whole-system performance | HARNESS IMPLEMENTED; SYNTHETIC SMOKE PASSED RUN #59; RE-RUN STEP ADDED | Concurrent capture/OCR/ASR/inference/reasoning/native/playback run, n>=20 per condition, p50/p95/p99 |
 | P1 | Whole-desktop independent collector | CONTRACT ONLY | ETW process lifecycle + UIA focus/structure + low-level input capture in disposable session; source completeness attestation |
 | P1 | Native multi-app checkpoints | BLOCKED-ADAPTER | Disposable Windows VM + per-process independent state verifier |
 
@@ -58,3 +58,6 @@ Latest verifier hardening: commit 27aefbe2bc05feeb8c0152c6c6f6391ffe908de0 makes
 
 
 Run #62: component, Chromium, Windows Release/offline and Worker 02 held-out jobs passed; Worker 01 latest pinned head passed 1,681 checks; Job Object smoke passed; Worker 05 delayed-UIA-provider step passed while NativeScroll remained in progress. Worker 02 latest microphone, packet-regressions, freeze-holdout and speech-benchmark jobs passed; Parakeet remained in progress. Latest W06 Windows workflow passed. P0-18 tab-navigation smoke and malformed-metadata verifier hardening require fresh CI.
+
+
+Latest run #62: component, Chromium, Windows Release/offline, Worker 02 frozen corpus generation passed; Worker 05 delayed UIA provider passed and native scroll remains in progress. Production path skipped. Paint differential artifact 18145767434 shows matched hosted baseline missing Paint catalog and disposable synthetic-catalog candidate passing 1,681 checks. Worker 02 held-out job generated audio but did not execute an ASR decoder or score action polarity. Runs #69–#80 were superseded/queued as subsequent evidence and commits arrived; check job-level status before treating them as acceptance.

@@ -723,8 +723,12 @@
     "total_selftest_tests": 77,
     "independent_evidence_contract_tests": 35,
     "windows_offline_checks": 1681,
-    "performance_harness_smoke": "PASSED_RUN_59",
-    "chromium_tab_navigation_smoke": "PENDING_RUN_71"
+    "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
+    "chromium_tab_navigation_smoke": "PENDING_RUN_71",
+    "windows_offline_checks_commit": "8d021b63654e2bf10adeb88ee141583aed792434",
+    "worker02_native": "ADDED; PENDING",
+    "worker02_ownership": "ADDED; PENDING",
+    "worker03_orchestration": "ADDED; PENDING"
   },
   "policy": {
     "missing_evidence_is_not_pass": true,
