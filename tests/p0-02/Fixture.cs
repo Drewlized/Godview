@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Text.Json;
 // check.py inserts the production methods. Only the platform and unrelated services are faked.
-namespace NAudio { class MmException : Exception {} }
+namespace NAudio { class MmException : Exception { public int Result {get; init;} } }
 static class ListeningCue { public static bool Enabled; }
 class Voice
 {
@@ -79,6 +79,11 @@ class Voice
             Console.WriteLine((ok?"PASS ":"FAIL ")+name);
             if(!ok) failures++;
         }
+        Check(MicFailure(new UnauthorizedAccessException("private")).Contains("access denied"),"diagnostic access denied");
+        Check(MicFailure(new NAudio.MmException{Result=32}).Contains("format unsupported"),"diagnostic native format");
+        Check(MicFailure(new NAudio.MmException{Result=4}).Contains("WinMM 4"),"diagnostic native result");
+        Check(MicFailure(new IOException("private")).Contains("unavailable"),"diagnostic device failure");
+        Check(!MicFailure(new InvalidOperationException("private")).Contains("private"),"diagnostic redaction");
         var first=v.ChosenWhisper("tiny.en","en");
         Check(ReferenceEquals(first,v.ChosenWhisper("tiny.en","en")),"same model reused");
         var second=v.ChosenWhisper("small.en","en");

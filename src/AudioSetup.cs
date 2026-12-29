@@ -535,7 +535,8 @@ public sealed class AudioSetup : Window
     internal static string MicFailure(Exception error) => error switch
     {
         UnauthorizedAccessException => "Microphone access denied. Check Windows microphone privacy settings.",
-        NAudio.MmException native => $"Microphone driver error (0x{native.HResult:X8}). Check the selected input and format.",
+        NAudio.MmException native when (int)native.Result == 32 => "Microphone format unsupported (WinMM 32). Check the selected input.",
+        NAudio.MmException native => $"Microphone driver error (WinMM {(int)native.Result}). Check the selected input and format.",
         IOException => "Microphone unavailable or changed. Reconnect the selected input.",
         _ => $"Microphone initialization failed ({error.GetType().Name}). Check the selected input."
     };
