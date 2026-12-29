@@ -464,6 +464,6 @@ class HarnessTests(unittest.TestCase):
   s=ResourceSampler(process_names=(psutil.Process().name(),));s.sample();self.assertTrue(s.rows);self.assertIn("rss_bytes",s.rows[0]);self.assertIn("handle_count",s.rows[0])
 if __name__=="__main__":
  suite=unittest.TestSuite()
- for cls in (VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,RunnerReadinessTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
+ for cls in (NativeCollectorCoreTests,VerifierAdversarialTests,IndependentEvidenceTests,EvidenceDurabilityTests,RunnerReadinessTests,FaultInjectionTests,MultiAppSimulatedTests,ReplayTests,HarnessTests):suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
  result=unittest.TextTestRunner(verbosity=2).run(suite)
  if not result.wasSuccessful():raise SystemExit(1)
