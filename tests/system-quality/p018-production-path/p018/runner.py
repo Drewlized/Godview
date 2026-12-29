@@ -29,8 +29,13 @@ def find_input(timeout=25):
         time.sleep(.25)
     raise RuntimeError("GODVIEW_INPUT_NOT_FOUND: expected XAML UIA Edit named Input")
 def submit_request(text):
-    from pywinauto.keyboard import send_keys
-    w,e=find_input();w.set_focus();e.set_focus();e.type_keys("^a",set_foreground=True);e.type_keys(text,with_spaces=True,set_foreground=True);send_keys("{ENTER}")
+    w,e=find_input()
+    w.set_focus()
+    e.set_edit_text(text)  # UIA ValuePattern; no coordinate or global keyboard injection.
+    talk=next((b for b in w.descendants(control_type="Button")
+               if b.element_info.automation_id=="Talk" or b.element_info.name=="Talk or send"),None)
+    if talk is None:raise RuntimeError("GODVIEW_TALK_BUTTON_NOT_FOUND: expected UIA Talk/Send button")
+    talk.invoke()  # UIA InvokePattern calls Godview's real TalkClick/Run path.
 def read_answer():
     from pywinauto import Desktop
     for w in Desktop(backend="uia").windows():
