@@ -83,6 +83,24 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    internal bool ReconcileVerified(string taskId, string actionId, string idempotencyKey, string independentEvidence)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            Require(taskId, nameof(taskId), 128); Require(actionId, nameof(actionId), 128);
+            Require(idempotencyKey, nameof(idempotencyKey), 256); Require(independentEvidence, nameof(independentEvidence), 4096);
+            if (!latest.TryGetValue(idempotencyKey, out var prior) || prior.Phase != "intent" ||
+                prior.TaskId != taskId || prior.ActionId != actionId)
+                return false;
+            string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(independentEvidence)));
+            // Preserve the original intent version: the current plan may have advanced while
+            // the external effect was in flight or while the process was unavailable.
+            Append(taskId, prior.PlanVersion, actionId, idempotencyKey, "verified", digest);
+            return true;
+        }
+    }
+
     internal bool ReconcileNotExecuted(string taskId, string actionId, string idempotencyKey, string independentEvidence)
     {
         lock (gate)
