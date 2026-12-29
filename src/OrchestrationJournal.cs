@@ -194,6 +194,17 @@ internal sealed class OrchestrationJournal : IDisposable
         }
     }
 
+    internal string? CurrentIntentSpecSha256(string taskId, string actionId, string idempotencyKey)
+    {
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            return latest.TryGetValue(idempotencyKey, out var entry) &&
+                entry.Phase == "intent" && entry.TaskId == taskId && entry.ActionId == actionId
+                ? entry.SpecSha256 : null;
+        }
+    }
+
     internal OrchestrationJournalEntry? VerifiedCheckpoint(string taskId, string actionId, string idempotencyKey)
     {
         lock (gate)
