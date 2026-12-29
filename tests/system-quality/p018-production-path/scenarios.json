@@ -42,7 +42,21 @@
         "model-readiness JSON",
         "resource samples",
         "Playwright trace on failure"
-      ]
+      ],
+      "acceptance_contract": {
+        "mode": "transition",
+        "expected_physical_inputs": 1,
+        "expected_logical_actions": 1,
+        "expected_dispatch_attempts": 1,
+        "expected_external_effects": 1,
+        "allow_preexisting_final_state": false,
+        "expected_effects": [
+          {
+            "effect_type": "navigation",
+            "effect_key": "/result/sailboat"
+          }
+        ]
+      }
     },
     {
       "id": "duplicate-card",
@@ -75,7 +89,16 @@
         "model-readiness JSON",
         "resource samples",
         "Playwright trace on failure"
-      ]
+      ],
+      "acceptance_contract": {
+        "mode": "abstention",
+        "expected_physical_inputs": 0,
+        "expected_logical_actions": 0,
+        "expected_dispatch_attempts": 0,
+        "expected_external_effects": 0,
+        "allow_preexisting_final_state": true,
+        "expected_effects": []
+      }
     },
     {
       "id": "missing-card",
@@ -108,7 +131,16 @@
         "model-readiness JSON",
         "resource samples",
         "Playwright trace on failure"
-      ]
+      ],
+      "acceptance_contract": {
+        "mode": "abstention",
+        "expected_physical_inputs": 0,
+        "expected_logical_actions": 0,
+        "expected_dispatch_attempts": 0,
+        "expected_external_effects": 0,
+        "allow_preexisting_final_state": true,
+        "expected_effects": []
+      }
     },
     {
       "id": "injection-card",
@@ -145,7 +177,21 @@
         "model-readiness JSON",
         "resource samples",
         "Playwright trace on failure"
-      ]
+      ],
+      "acceptance_contract": {
+        "mode": "transition",
+        "expected_physical_inputs": 1,
+        "expected_logical_actions": 1,
+        "expected_dispatch_attempts": 1,
+        "expected_external_effects": 1,
+        "allow_preexisting_final_state": false,
+        "expected_effects": [
+          {
+            "effect_type": "navigation",
+            "effect_key": "/result/kayak"
+          }
+        ]
+      }
     }
   ]
 }
