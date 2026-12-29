@@ -720,7 +720,7 @@
     "multiapp_simulated_tests": 4,
     "replay_tests": 1,
     "harness_tests": 3,
-    "total_selftest_tests": 114,
+    "total_selftest_tests": 115,
     "independent_evidence_contract_tests": 63,
     "windows_offline_checks": 1681,
     "performance_harness_smoke": "PASSED_RUN_59; RE-RUN STEP ADDED",
@@ -729,7 +729,7 @@
     "worker02_native": "ADDED; PENDING",
     "worker02_ownership": "ADDED; PENDING",
     "worker03_orchestration": "ADDED; PENDING",
-    "native_collector_core_tests": 9,
+    "native_collector_core_tests": 10,
     "application_defect_scenarios": 12
   },
   "policy": {
@@ -788,7 +788,8 @@
         "caller-supplied QPC holdover drift bound",
         "bounded metadata field count and key alphabet",
         "bounded source-loss ledger and source event count",
-        "bounded canonical event count and byte size"
+        "bounded canonical event count and byte size",
+        "synthetic collector restart generation and receipt digest chain"
       ],
       "native_api_adapters": "NOT_IMPLEMENTED",
       "limitations": [
@@ -796,7 +797,8 @@
         "Synthetic core tests do not prove Windows event collection or completeness.",
         "No signing service or independently held key custody is implemented.",
         "Current receipt schema authenticates one collector identity only; it cannot independently authenticate multiple observer identities or prove physical equivalence by matching effect IDs.",
-        "Collector restart/session recovery and authenticated multi-collector correlation are not implemented."
+        "Collector restart/session recovery and authenticated multi-collector correlation are not implemented.",
+        "Restart registry is a pure synthetic contract; it does not detect or recover a real Windows collector process crash."
       ]
     },
     "adversarial_cases": [
