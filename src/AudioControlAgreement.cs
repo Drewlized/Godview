@@ -31,9 +31,22 @@ internal static class AudioControlAgreement
     // This pass can only veto, never supply a command or change its polarity.
     internal static bool Veto(string word,string free) =>
         string.IsNullOrWhiteSpace(free) ||
-        Regex.IsMatch(free,@"[?""“”]|\b(?:newts?|not|never|no|don't|don’t|cannot|say|quote|stop|cancel)\b",
+        Regex.IsMatch(free,@"[?""“”]|\b(?:and|newts?|not|never|no|don't|don’t|cannot|say|quote|stop|cancel)\b",
             RegexOptions.IgnoreCase|RegexOptions.CultureInvariant) ||
         IsCandidate(free) && Resolve(word,free).Length==0;
+
+    internal static float[] Resample(float[] source,double speed)
+    {
+        if(source.Length<2)return Array.Empty<float>();
+        var samples=new float[(int)((source.Length-1)/speed)];
+        for(int i=0;i<samples.Length;i++)
+        {
+            double position=i*speed;
+            int j=(int)position;
+            samples[i]=source[j]+(source[j+1]-source[j])*(float)(position-j);
+        }
+        return samples;
+    }
 
     // Route ambiguous punctuation to the veto too. A question must never
     // fall through as an ordinary, unverified primary transcript.

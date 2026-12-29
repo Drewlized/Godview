@@ -71,8 +71,9 @@ jobs:
         shell: bash
         run: |
           set -eu
-          git -C recovery apply ../tests/asr-pairs/voice.patch
+          python tests/asr-pairs/overlay.py
           cp src/AudioControlAgreement.cs recovery/src/
+          dotnet build src/DrewOrbit.csproj -c Release
           dotnet build recovery/src/DrewOrbit.csproj -c Release
       - name: Verify model inputs
         shell: pwsh

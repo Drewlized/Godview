@@ -2,6 +2,11 @@
 from pathlib import Path
 
 source = Path("recovery/src/Voice.cs").read_text(encoding="utf-8-sig")
+actual = Path("src/Voice.cs").read_text(encoding="utf-8-sig")
+def decoder(text):
+    return text[text.index("internal async Task<string> Decode("):text.index("static float Meter(")]
+if decoder(source) != decoder(actual):
+    raise ValueError("Recovery build differs from the PR decoder")
 root = Path("probe")
 root.mkdir()
 project = Path("recovery/src/DrewOrbit.csproj").read_text()
@@ -54,7 +59,7 @@ class Probe {
                     throw new Exception("Unsafe control agreement");
             }
         }
-        foreach(var veto in new[]{"Newt.", "a newt", "Mute?", "unmute", "not mute", "say mute", ""})
+        foreach(var veto in new[]{"Newt.", "a newt", "Mute?", "unmute", "not mute", "say mute", "and mute", ""})
             if(!AudioControlAgreement.Veto("mute",veto))throw new Exception("Missed veto");
         using var model=WhisperFactory.FromPath("ggml-tiny.en.bin");
         factory=model;
