@@ -207,32 +207,38 @@ internal static class PrintedDurationChecks
         MonitorScope scope;
         long topology;
         readonly System.Collections.Generic.Dictionary<string,long> sequences=new(StringComparer.Ordinal);
+        readonly System.Collections.Generic.Dictionary<string,long> ticks=new(StringComparer.Ordinal);
+        readonly object issuer=new();
         internal CaptureAuthority(MonitorScope initial,long topology){
             if(topology<=0)throw new ArgumentException("Topology");scope=initial;this.topology=topology;
         }
         internal sealed class Stamp {
             internal readonly string Display;
             internal readonly long Authorization,Topology,Sequence,Tick;
-            internal Stamp(string display,long authorization,long topology,long sequence,long tick){
+            private readonly object issuer;
+            internal bool IssuedBy(object candidate)=>ReferenceEquals(issuer,candidate);
+            internal Stamp(object issuer,string display,long authorization,long topology,long sequence,long tick){
+                this.issuer=issuer;
                 Display=display;Authorization=authorization;Topology=topology;Sequence=sequence;Tick=tick;
             }
         }
         internal Stamp? Admit(string display,long authorization,long topology,long sequence,long tick){
             lock(gate){
                 if(topology!=this.topology || !scope.Allows(display,authorization) || sequence<=0 || tick<0 ||
-                    (sequences.TryGetValue(display,out var seen) && sequence<=seen))return null;
-                sequences[display]=sequence;
-                return new Stamp(display,authorization,topology,sequence,tick);
+                    (sequences.TryGetValue(display,out var seen) && sequence<=seen) ||
+                    (ticks.TryGetValue(display,out var priorTick) && tick<priorTick))return null;
+                sequences[display]=sequence;ticks[display]=tick;
+                return new Stamp(issuer,display,authorization,topology,sequence,tick);
             }
         }
         internal bool Current(Stamp stamp){
-            lock(gate)return stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization) &&
+            lock(gate)return stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization) &&
                 sequences.TryGetValue(stamp.Display,out var seen) && seen==stamp.Sequence;
         }
         internal void Replace(MonitorScope next,long topology){
             lock(gate){
                 if(next.Generation<=scope.Generation || topology<this.topology)throw new InvalidOperationException("Obsolete authorization");
-                scope=next;this.topology=topology;sequences.Clear();
+                scope=next;this.topology=topology;sequences.Clear();ticks.Clear();
             }
         }
     }
@@ -575,6 +581,10 @@ internal static class PrintedDurationChecks
         bool rollback=false;
         try{authority.Replace(new MonitorScope(1,MonitorMode.All,[],["A","B"],"A"),1);}catch(InvalidOperationException){rollback=true;}
         check(rollback,"Authoritative scope rollback rejected");
+        var otherAuthority=new CaptureAuthority(new MonitorScope(2,MonitorMode.Single,["B"],["A","B"],"B"),2);
+        var otherStamp=otherAuthority.Admit("B",2,2,1,102);
+        check(otherStamp!=null && !authority.Current(otherStamp),"Capture cross-authority stamp rejected");
+        check(authority.Admit("B",2,2,2,101)==null,"Capture timestamp rollback rejected");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
