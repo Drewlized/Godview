@@ -82,17 +82,25 @@ public partial class Popup
         VisualMemory.AskAboutPoint(q) ||
         Regex.IsMatch(q,@"(?i)\b(?:screen|display|monitor|window|webpage|cursor|highlighted|checkbox|dialog|button|icon|toolbar|screenshot|taskbar|sidebar|popup)\b") ||
         Regex.IsMatch(q,@"(?i)\b(?:(?:this|that|the|current|active|my|visible|selected) (?:page|tab|menu|image|picture|error|warning|selection|option|text|logo|symbol|field|link|file|notification|chart)|(?:look at|read|describe|inspect|see|summari[sz]e|identify) (?:it|this|that|these|those)|(?:what|which|where).{0,50} (?:shown|visible|showing|selected|looking at))\b");
+    // Keep implicit references local and answer-only. An explicit action still
+    // follows the normal intent, confirmation and target checks.
+    static bool QuestionAboutHere(string q)=>Regex.IsMatch(q,
+        @"(?ix)\b(?:
+            (?:what|where|which|how|why)\b.{0,72}\b(?:here|on\s+this\s+one|in\s+front\s+of\s+me|i(?:'m|\s+am)\s+seeing) |
+            (?:explain|help\s+me\s+with|walk\s+me\s+through|make\s+sense\s+of)\s+(?:what\s+i(?:'m|\s+am)\s+seeing|this\s+part|what(?:'s|\s+is)\s+happening\s+here)
+        )\b");
     async Task<string> Understand(string q,IntPtr target,int request,SpeechTurn spoken,CancellationToken token,Desktop.Pointing? point,int traceId=0,Intent? resolved=null)
     {
         bool auto=Navigate.IsChecked==true;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
-        if(request==0 && resolved==null && !visual && AnswerDirectly(q)){
+        bool here=Live && !standby && brain.Online==null && QuestionAboutHere(q);
+        if(request==0 && resolved==null && !visual && !here && AnswerDirectly(q)){
             predictions.Reset();
             token.ThrowIfCancellationRequested();
             Flow(traceId,"direct conversation");
             return await brain.Ask(q,null,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
         }
-        var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
+        var intent=request==1 || visual || (here && AnswerDirectly(q)) || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);
@@ -149,19 +157,31 @@ public partial class Popup
                 return await Operate(q,target,token);
         }
         string? picture=null;
-        if(intent.Kind=="see" || Live && intent.Kind=="chat" && ChatNeedsWindow(q) && (brain.Online==null || brain.OnlineVision) && Desktop.Viewable(target))
+        if(intent.Kind=="see" || Live && intent.Kind=="chat" && (ChatNeedsWindow(q) || here && brain.Online==null) && (brain.Online==null || brain.OnlineVision) && Desktop.Viewable(target))
         {
             if(!Live && request!=1 && Navigate.IsChecked!=true)await Review(q,"Use a local snapshot of “"+Desktop.Name(target)+"”?","Read window",token);
             if(intent.Kind=="see")Thread(q,"Reading the window…");
             if(Live && point!=null && VisualMemory.AskAboutPoint(q) && !Desktop.DisplayQuestion(q) && !Desktop.AllViews(q))
                 return await AskAtPoint(q,target,point,spoken,token,true);
             var snapshot=Live?moments.Near(target,Now,Now):null;
-            if(snapshot!=null && Desktop.Current(snapshot))picture=snapshot.Image;
+            if(snapshot!=null && Desktop.Current(snapshot)){
+                picture=snapshot.Image;
+                // Never wait for a slow accessibility provider on the speech path.
+                if(brain.Online==null && liveControls is {} scene && scene.Labels.IsCompletedSuccessfully &&
+                    scene.Frame.SameWindow(snapshot) && ReferenceEquals(scene.Frame.Image,picture) &&
+                    CurrentControls(scene,target) && scene.Labels.Result is {Length:>0} labels){
+                    token.ThrowIfCancellationRequested();
+                    return await brain.AskWithControls(q,labels,picture,
+                        s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
+                }
+            }
             if(picture==null){
                 try{picture=await Task.Run(()=>Operator.Capture(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
                 catch(Exception)when(intent.Kind=="chat" && !token.IsCancellationRequested){}
             }
         }
+        if(here && picture!=null)return await brain.AskLocalWindow(q,picture,
+            s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
         return await brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
     }
     async Task<string> AskAtPoint(string q,IntPtr target,Desktop.Pointing? point,SpeechTurn spoken,CancellationToken token,bool describe=false){
@@ -358,7 +378,8 @@ public partial class Popup
     {
         RefreshPill();
         CheckNumbers();
-        await RefreshFrame(Desktop.Target,(h,ct)=>Task.Run(()=>Desktop.CaptureMoment(h),ct),TimeSpan.FromSeconds(3));
+        var prior=latestView;
+        await RefreshFrame(Desktop.Target,(h,ct)=>Task.Run(()=>Desktop.CaptureMoment(h,previous:prior,live:true),ct),TimeSpan.FromSeconds(3));
     }
     int viewRevision;
     void InvalidateView(IntPtr target){

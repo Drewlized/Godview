@@ -83,10 +83,9 @@ public partial class Popup
         if(check || !Live || standby || mode==4 || numberBoard!=null)return;
         var before=latestView;
         latestView=frame;
-        bool replaced=before==null || before.Window!=frame.Window || before.Process!=frame.Process ||
-            before.Title!=frame.Title || before.Area!=frame.Area || before.Dpi!=frame.Dpi;
+        bool replaced=before==null || !before.SameWindow(frame);
         if(replaced && before!=null)comparingView?.Cancel();
-        if(replaced || !ReferenceEquals(before!.Image,frame.Image)){
+        if(replaced || before!.Digest!=frame.Digest || !ReferenceEquals(before.Image,frame.Image)){
             contentRevision++;
             liveControls=null;
             controlLifetime?.Cancel();controlLifetime?.Dispose();controlLifetime=null;

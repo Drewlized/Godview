@@ -69,7 +69,11 @@ public static partial class Desktop
         if(!GetLastInputInfo(ref sample)||!GetCursorPos(out var pt))throw Error("I couldn’t check for a takeover. I stopped.");
         return new(sample.Time,pt,GetForegroundWindow());
     }
-    internal sealed record Snapshot(IntPtr Window, uint Process, string Title,Rectangle Area,long At,string Image,uint Dpi);
+    internal sealed record Snapshot(IntPtr Window, uint Process, string Title,Rectangle Area,long At,string Image,uint Dpi){
+        internal string? Digest {get;init;}
+        internal bool SameWindow(Snapshot other)=>Window==other.Window && Process==other.Process &&
+            Dpi==other.Dpi && Area==other.Area && Title==other.Title;
+    }
     internal sealed record Pointing(IntPtr Window,Point Cursor,Rectangle Area,long At,uint Process,uint Dpi)
     {
         internal bool Matches(IntPtr window,Point cursor,Rectangle area,long now)=>
@@ -93,17 +97,19 @@ public static partial class Desktop
         if(owner==0 || dpi==0)return null;
         return new(h,p,Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom),Environment.TickCount64,owner,dpi);
     }
-    internal static Snapshot CaptureMoment(IntPtr window,bool native=false)
+    internal static Snapshot CaptureMoment(IntPtr window,bool native=false,Snapshot? previous=null,bool live=false)
     {
         var process=Check(window,true);
         var name=Name(window);
         var area=Bounds(window);
         long at=Environment.TickCount64;
         uint dpi=GetDpiForWindow(window);
-        var image=Operator.Capture(window,native);
+        var current=new Snapshot(window,process,name,area,at,"",dpi);
+        if(previous!=null && (!current.SameWindow(previous) || at-previous.At is <0 or >2000))previous=null;
+        var image=Operator.Capture(window,native,previous,live,out var digest);
         if(dpi==0 || GetDpiForWindow(window)!=dpi || Check(window,true)!=process || Name(window)!=name || Bounds(window)!=area)
             throw Error("The active window changed.");
-        return new(window,process,name,area,at,image,dpi);
+        return current with {Image=image,Digest=digest};
     }
     internal static bool Current(Snapshot s)
     {
@@ -167,7 +173,7 @@ internal sealed class VisualMemory
         if(frames.Count>0){
             var last=System.Linq.Enumerable.Last(frames);
             if(frame.At<=last.At)return last;
-            if(last.Window!=frame.Window || last.Process!=frame.Process || last.Dpi!=frame.Dpi || last.Area!=frame.Area || last.Title!=frame.Title)Clear();
+            if(!last.SameWindow(frame))Clear();
             else if(last.Image==frame.Image)frame=frame with {Image=last.Image};
             else if(frame.At-last.At<600)beforeChange=last;
         }
