@@ -37,6 +37,10 @@ with TemporaryDirectory() as directory:
     (root / "StreamingFixture.cs").write_text(stream_fixture.replace(
         "// STREAMING", section(streaming, "    public async Task Listen(", "    public void Dispose()=>decoder.Dispose();")
         .replace("public async Task Listen(", "async Task Listen(")), encoding="utf-8")
+    preferences = (src / "Preferences.cs").read_text(encoding="utf-8")
+    preview_fixture = Path(__file__).with_name("PreviewFixture.cs").read_text(encoding="utf-8")
+    (root / "PreviewFixture.cs").write_text(preview_fixture.replace(
+        "// PREVIEW", section(preferences, "    void StopSample()", "    void ThemeClick")), encoding="utf-8")
     fixture = Path(__file__).with_name("Fixture.cs").read_text(encoding="utf-8")
     methods = [
         section(setup, "internal static string MicFailure(", "void Level("),

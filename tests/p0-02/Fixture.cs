@@ -321,6 +321,7 @@ class Voice
         await CaptureFixture.Run(Check);
         await PlaybackFixture.Run(Check);
         await StreamingFixture.Run(Check);
+        await PreviewFixture.Run(Check);
         foreach(var model in v.chosenModels.Values)model.Dispose();
         Directory.Delete(Dir,true);
         return failures;

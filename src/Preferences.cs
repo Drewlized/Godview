@@ -367,20 +367,53 @@ public partial class Popup
     }
     void StopSample()
     {
-        preview?.Cancel();preview=null;
+        var prior=preview;
+        preview=null;
+        prior?.Cancel();
         Sample.Content=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal)
             ?"Preview "+voice.Selected.Split(" · ")[0]:"Voice unavailable";
         Sample.IsEnabled=Voice.Voices.Contains(voice.Selected,StringComparer.Ordinal);
+        Sample.ToolTip=null;
     }
-    async void PreviewVoice(object s,RoutedEventArgs e)
+    async void PreviewVoice(object s,RoutedEventArgs e)=>await PreviewVoiceAsync();
+    async Task PreviewVoiceAsync()
     {
         if(preview!=null){StopSample();return;}
         using var c=new CancellationTokenSource();
-        preview=c;Sample.Content="Stop preview";
-        try {await voice.SpeakAsync("Hi Drew. I'm Godview, your local desktop assistant. How can I help?",_=>{},c.Token);VoiceStatus.Text="Preview completed.";}
-        catch(Exception) when(c.IsCancellationRequested){}
-        catch(Exception ex){Sample.ToolTip=ex.Message;Sample.Content="Playback failed · try again";VoiceStatus.Text="Preview failed: "+ex.Message;preview=null;}
-        finally {if(preview==c)StopSample();}
+        string selected=voice.Selected;
+        preview=c;
+        Sample.Content="Stop preview";
+        Sample.ToolTip=null;
+        VoiceStatus.Text="Previewing "+selected.Split(" · ")[0]+"…";
+        bool Current()=>ReferenceEquals(preview,c) && !c.IsCancellationRequested &&
+            string.Equals(selected,voice.Selected,StringComparison.Ordinal);
+        string? failure=null;
+        try
+        {
+            await voice.SpeakAsync("Hi Drew. I'm Godview, your local desktop assistant. How can I help?",_=>{},c.Token);
+            if(Current())VoiceStatus.Text="Preview completed.";
+        }
+        catch(Exception ex)
+        {
+            if(Current())
+            {
+                failure=ex.Message;
+                VoiceStatus.Text="Preview failed: "+failure;
+            }
+        }
+        finally
+        {
+            // An obsolete completion must not reset the current preview's controls.
+            if(ReferenceEquals(preview,c))
+            {
+                StopSample();
+                if(failure!=null)
+                {
+                    Sample.Content="Playback failed · try again";
+                    Sample.ToolTip=failure;
+                }
+            }
+        }
     }
     void ThemeClick(object s,RoutedEventArgs e){theme=int.Parse((string)((Button)s).Tag);SetLook();}
     void GlowButtons(){
