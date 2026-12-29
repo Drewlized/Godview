@@ -463,8 +463,11 @@ internal sealed class ConversationOrchestrator
             }
             running.Remove(result.ActionId);
             cts.Dispose();
+            string receiptEvidence = result.EvidenceClaim is { } verifiedClaim
+                ? "sha256:" + verifiedClaim.EvidenceSha256
+                : result.Evidence;
             var receipt = new OrchestrationReceipt(result.ActionId, PlanVersion, spec.IdempotencyKey,
-                true, result.Summary, "sha256:" + result.EvidenceClaim!.EvidenceSha256, Environment.TickCount64)
+                true, result.Summary, receiptEvidence, Environment.TickCount64)
             { AttemptId = attemptIds.GetValueOrDefault(result.ActionId) ?? "" };
             receipts.Add(result.ActionId, receipt);
             statuses[result.ActionId] = OrchestrationActionStatus.Succeeded;
