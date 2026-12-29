@@ -81,7 +81,7 @@ internal sealed class OrchestrationJournal : IDisposable
             ThrowIfDisposed();
             var pending = latest.Values.Where(x => x.Phase == "intent")
                 .Select(x => x.IdempotencyKey).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-            return new(latest.Count(x => x.Value.Phase == "intent") + latest.Count(x => x.Value.Phase == "verified"),
+            return new(latest.Count,
                 latest.Values.Count(x => x.Phase == "verified"), pending);
         }
     }
