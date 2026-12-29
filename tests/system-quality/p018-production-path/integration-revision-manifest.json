@@ -242,8 +242,8 @@
     },
     "settings_ui_harness": {
       "status": "EXTENDED_NOT_EXECUTED",
-      "exact_revision": "cad98aa868f9929f978123ed1b0ee60a11f937b0",
-      "coverage": "Published WPF assembly UIA harness seeds malformed preferences, verifies user-visible warning, closes unchanged without overwriting the original, then selects a voice and verifies exact-byte corrupt backup plus recovered preferences. Also covers voice filtering/selection persistence, locked-save retry, close guard and microphone/speaker selector visibility. Does not start actual capture or synthesis.",
+      "exact_revision": "dc028d37dadd793474bab9dc6dbddab1ce2e279f",
+      "coverage": "Published WPF UIA seeds malformed preferences; verifies warning and unchanged close preservation; proves voice filtering/navigation do not authorize overwrite; actual voice selection backs up exact corrupt bytes and writes selected identity; third WPF instance changes the Follow checkbox and verifies persisted value plus exact backup. Also checks voice filter/selection persistence, locked-save retry/close guard and microphone/speaker selector visibility. Capture and synthesis are deliberately not started.",
       "required_validation": "Windows workflow dispatch"
     }
   },
@@ -649,7 +649,7 @@
   "production_path_verified": 0,
   "preferences_persistence_acceptance": {
     "status": "EXTENDED_NOT_EXECUTED",
-    "exact_revision": "cad98aa868f9929f978123ed1b0ee60a11f937b0",
+    "exact_revision": "dc028d37dadd793474bab9dc6dbddab1ce2e279f",
     "total_checks": 21,
     "new_checks": 6,
     "coverage": "Recovery authorization truth table; unique adjacent backup; exact-byte backup preservation; existing atomic replacement, stale-temp, locked destination, retry, 32 concurrent writers and latency sample set.",
@@ -660,7 +660,13 @@
       "passed": 13,
       "failed": 0,
       "qualification": "Prior 13-case isolated persistence harness only; it predates the six new malformed-recovery assertions."
-    }
+    },
+    "ui_recovery_cases": [
+      "malformed settings untouched on unchanged close",
+      "filter-only interaction does not authorize replacement",
+      "explicit voice selection recovers with exact-byte backup",
+      "general Follow checkbox recovers and persists"
+    ]
   },
   "paint_catalog_differential": {
     "run": 277,
