@@ -571,7 +571,7 @@ public sealed class Voice : IDisposable
         return Math.Clamp(MathF.Sqrt(Math.Max(0, rms - .001f) * 4.5f), 0, 1);
     }
 
-    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference, Func<bool> current) : IWaveProvider
+    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference, Func<bool> current,Action? consumed=null) : IWaveProvider
     {
         public WaveFormat WaveFormat => buffer.WaveFormat;
         // Keep a fractional source index across WaveOut callbacks. Align all
@@ -581,6 +581,7 @@ public sealed class Voice : IDisposable
         {
             if(!current())return 0;
             var n = buffer.Read(bytes, offset, count);
+            consumed?.Invoke();
             if(!current())return 0;
             var pcm=MemoryMarshal.Cast<byte, short>(bytes.AsSpan(offset,n));
             output.Add(pcm);
@@ -701,7 +702,11 @@ public sealed class Voice : IDisposable
         if (spoken.Length > 3500) spoken = spoken[..(char.IsHighSurrogate(spoken[3499])?3499:3500)] + " … See the rest on screen.";
         return spoken;
     }
+    // Bound queued PCM independently of answer length. Synthesis waits for
+    // actual consumption only when the queue is full; cancellation wakes it.
     internal Func<IWaveProvider,IWavePlayer>? TestPlayer;
+    internal static BufferedWaveProvider CreatePlaybackBuffer(int rate)=>
+        new(new WaveFormat(rate,16,1)){BufferDuration=TimeSpan.FromSeconds(12),ReadFully=true};
     public async Task SpeakAsync(string text, Action<float> level, CancellationToken token, System.Threading.Channels.ChannelReader<string>? continuation=null)
     {
         double speed = Math.Clamp(Speed, .85, 1.25);
@@ -729,9 +734,7 @@ public sealed class Voice : IDisposable
             await Task.Run(async () =>
             {
                 CheckSelection();
-                var buffer = new BufferedWaveProvider(new WaveFormat(rate, 16, 1)) {
-                    BufferDuration = TimeSpan.FromMinutes(6), ReadFully = true
-                };
+                var buffer = CreatePlaybackBuffer(rate);
                 int device = ResolveDevice?.Invoke(false, OutputDevice) ?? OutputDevice;
                 CheckSelection();
                 // Commit PCM and retire the provider under the same short lock
@@ -742,7 +745,14 @@ public sealed class Voice : IDisposable
                     lock(selectionLock)
                         return !retired && !ct.IsCancellationRequested && generation==selection && binding==route;
                 }
-                var provider=new Metered(buffer,level,OutputReference,Current);
+                var space=new object();
+                int waiting=0;
+                void SignalSpace()
+                {
+                    if(Volatile.Read(ref waiting)!=0)
+                        lock(space)Monitor.PulseAll(space);
+                }
+                var provider=new Metered(buffer,level,OutputReference,Current,SignalSpace);
                 WaveOutEvent OpenPlayer(int number)
                 {
                     var output = new WaveOutEvent { DeviceNumber = number, DesiredLatency = 90, NumberOfBuffers = 3 };
@@ -754,7 +764,7 @@ public sealed class Voice : IDisposable
                 if((ResolveDevice?.Invoke(false,OutputDevice)??OutputDevice)!=device)
                     throw new IOException("Selected output changed during initialization.");
                 var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
-                player.PlaybackStopped += (_, e) => stopped.TrySetResult(e.Exception);
+                player.PlaybackStopped += (_, e) => {stopped.TrySetResult(e.Exception);SignalSpace();};
                 object transport=new();
                 bool started=false,stopIssued=false;
                 void Stop()
@@ -767,21 +777,49 @@ public sealed class Voice : IDisposable
                         catch(Exception error) { stopped.TrySetResult(error); }
                     }
                 }
-                using var cancel=ct.Register(Stop);
+                using var cancel=ct.Register(()=>{SignalSpace();Stop();});
                 void Append(byte[] bytes, int n)
                 {
                     if(n==0)return;
-                    lock(selectionLock)
+                    if(n<0 || n>bytes.Length || (n&1)!=0)throw new IOException("Invalid PCM16 voice packet.");
+                    int offset=0;
+                    long progress=Environment.TickCount64;
+                    while(offset<n)
                     {
-                        if(!Current() || stopped.Task.IsCompleted)throw new OperationCanceledException(ct);
-                        if(n<0 || n>bytes.Length || n>buffer.BufferLength-buffer.BufferedBytes)
-                            throw new IOException("Invalid or overflowing voice buffer.");
-                        buffer.AddSamples(bytes,0,n);
-                    }
-                    lock(transport)
-                    {
-                        if(!Current())throw new OperationCanceledException(ct);
-                        if(!started){ player.Play(); started=true; }
+                        int amount;
+                        lock(selectionLock)
+                        {
+                            if(!Current() || stopped.Task.IsCompleted)throw new OperationCanceledException(ct);
+                            int room=(buffer.BufferLength-buffer.BufferedBytes)&~1;
+                            amount=Math.Min(n-offset,room);
+                            if(amount>0)buffer.AddSamples(bytes,offset,amount);
+                        }
+                        if(amount>0)
+                        {
+                            offset+=amount;progress=Environment.TickCount64;
+                            lock(transport)
+                            {
+                                if(!Current())throw new OperationCanceledException(ct);
+                                if(!started){player.Play();started=true;}
+                            }
+                        }
+                        else
+                        {
+                            if(Environment.TickCount64-progress>=3000)
+                                throw new IOException("Selected audio output stopped consuming speech.");
+                            lock(space)
+                            {
+                                Volatile.Write(ref waiting,1);
+                                try
+                                {
+                                    // Recheck after registering interest so a read cannot lose its wake-up.
+                                    if(!ct.IsCancellationRequested && !stopped.Task.IsCompleted &&
+                                        buffer.BufferLength-buffer.BufferedBytes<2)
+                                        Monitor.Wait(space,250);
+                                }
+                                finally{Volatile.Write(ref waiting,0);}
+                            }
+                        }
                     }
                 }
                 try
@@ -854,6 +892,27 @@ public sealed class Voice : IDisposable
         return settings;
     }
 
+    // A pipe read can split a PCM16 sample. Retain the trailing byte rather
+    // than publishing a half-frame to the concurrently draining audio device.
+    internal static async Task<int> StreamPcm16(Stream input,Action<byte[],int> append,CancellationToken ct,Action progress)
+    {
+        var data=new byte[4096];
+        int carry=0,total=0;
+        while(true)
+        {
+            int n=await input.ReadAsync(data.AsMemory(carry),ct).ConfigureAwait(false);
+            if(n==0)break;
+            total=checked(total+n);
+            int count=carry+n,aligned=count&~1;
+            if(aligned>0)append(data,aligned);
+            carry=count-aligned;
+            if(carry!=0)data[0]=data[aligned];
+            progress();
+        }
+        if(carry!=0)throw new IOException("Neural voice returned an incomplete PCM16 sample.");
+        return total;
+    }
+
     // Send only plain text through standard input, and stream PCM directly into playback.
     internal static async Task Piper(string text, Action<byte[],int> append, CancellationToken ct, double speed = 1, string? selected=null)
     {
@@ -875,16 +934,8 @@ public sealed class Voice : IDisposable
             var lines = string.Join('\n',SpeechParts(text));
             await process.StandardInput.WriteLineAsync(lines.AsMemory(), timeout.Token);
             process.StandardInput.Close();
-            var data = new byte[4096];
-            int bytes = 0;
-            while (true)
-            {
-                int n = await process.StandardOutput.BaseStream.ReadAsync(data.AsMemory(), timeout.Token);
-                if (n == 0) break;
-                append(data, n);
-                bytes += n;
-                timeout.CancelAfter(TimeSpan.FromSeconds(20));
-            }
+            int bytes=await StreamPcm16(process.StandardOutput.BaseStream,append,timeout.Token,
+                ()=>timeout.CancelAfter(TimeSpan.FromSeconds(20)));
             await process.WaitForExitAsync(timeout.Token);
             await errors;
             ct.ThrowIfCancellationRequested();

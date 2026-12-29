@@ -25,12 +25,14 @@ class PlaybackFixture
     Action? beforeAppend;
     Action<byte[],int>? late;
     string backend="";
+    byte[]? longPcm;
     void GenerateKokoro(string text,int index,double speed,Action<byte[],int> append,CancellationToken ct)
     {
         backend="K"+SpeakerIds[index];
         late=append;
         beforeAppend?.Invoke();
-        append([1,2],2);
+        if(longPcm!=null)append(longPcm,longPcm.Length);
+        else append([1,2],2);
     }
     Task Piper(string text,Action<byte[],int> append,CancellationToken ct,double speed,string selected)
     {
@@ -103,6 +105,46 @@ class PlaybackFixture
         public void Stop()=>Volatile.Write(ref stop,1);
         public void Dispose()=>Stop();
     }
+    // Independently drain real provider data while synthesis publishes more
+    // than the entire capacity, including a single oversized callback.
+    sealed class ContinuousDrain(IWaveProvider provider):IWavePlayer
+    {
+        public event EventHandler<StoppedEventArgs>? PlaybackStopped;
+        public PlaybackState PlaybackState {get;private set;}
+        public WaveFormat OutputWaveFormat=>provider.WaveFormat;
+        public float Volume {get;set;}
+        public int Nonzero;
+        int stop;
+        public void Init(IWaveProvider source){}
+        public void Pause()=>throw new NotSupportedException();
+        public void Play()
+        {
+            PlaybackState=PlaybackState.Playing;
+            _=Task.Run(async ()=>{
+                var data=new byte[8192];
+                try
+                {
+                    while(Volatile.Read(ref stop)==0)
+                    {
+                        int n=provider.Read(data,0,data.Length);
+                        if(n==0)break;
+                        for(int i=0;i<n;i++)if(data[i]!=0)Nonzero++;
+                        await Task.Delay(1);
+                    }
+                    PlaybackState=PlaybackState.Stopped;
+                    PlaybackStopped?.Invoke(this,new StoppedEventArgs());
+                }
+                catch(Exception ex){PlaybackStopped?.Invoke(this,new StoppedEventArgs(ex));}
+            });
+        }
+        public void Stop()=>Volatile.Write(ref stop,1);
+        public void Dispose()=>Stop();
+    }
+    sealed class SplitStream(byte[] data):MemoryStream(data)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken cancellationToken=default)
+            =>base.ReadAsync(buffer[..Math.Min(3,buffer.Length)],cancellationToken);
+    }
     static async Task Measure(Action<bool,string> check)
     {
         foreach(int rate in new[]{22050,24000})
@@ -114,6 +156,47 @@ class PlaybackFixture
             long allocated=GC.GetAllocatedBytesForCurrentThread()-start;
             Console.WriteLine($"buffer rate={rate} capacity={buffer.BufferLength} firstAppendAllocated={allocated} queued={buffer.BufferedDuration.TotalMilliseconds}ms");
             check(buffer.BufferLength==rate*720 && buffer.BufferedBytes==block.Length,"measured six-minute buffer "+rate);
+            var bounded=CreatePlaybackBuffer(rate);
+            long next=GC.GetAllocatedBytesForCurrentThread();
+            bounded.AddSamples(block,0,block.Length);
+            long candidate=GC.GetAllocatedBytesForCurrentThread()-next;
+            Console.WriteLine($"production buffer rate={rate} baselineCapacity={buffer.BufferLength} candidateCapacity={bounded.BufferLength} baselineFirstAppend={allocated} candidateFirstAppend={candidate}");
+            check(bounded.BufferLength==rate*24 && bounded.BufferedBytes==block.Length &&
+                candidate<allocated/10,"production buffer reduces allocation "+rate);
+        }
+        var pcm=new byte[]{1,2,3,4,5,6,7,8};
+        var observed=new List<byte>();
+        using(var split=new SplitStream(pcm))
+        {
+            int read=await StreamPcm16(split,(data,n)=>{
+                if((n&1)!=0)throw new Exception("half sample delivered");
+                observed.AddRange(data.Take(n));
+            },default,()=>{});
+            check(read==pcm.Length && observed.SequenceEqual(pcm),"odd pipe reads preserve every complete PCM16 frame");
+        }
+        using(var split=new SplitStream([1,2,3]))
+        {
+            try{await StreamPcm16(split,(_,_)=>{},default,()=>{});check(false,"truncated PCM accepted");}
+            catch(IOException){check(true,"truncated PCM rejected");}
+        }
+        var boundedVoice=new PlaybackFixture();
+        int capacity=CreatePlaybackBuffer(24000).BufferLength;
+        boundedVoice.longPcm=Enumerable.Repeat((byte)0x11,capacity*2+100).ToArray();
+        ContinuousDrain? continuous=null;
+        boundedVoice.TestPlayer=p=>continuous=new ContinuousDrain(p);
+        await boundedVoice.SpeakAsync("long fixture",_=>{},default).WaitAsync(TimeSpan.FromSeconds(10));
+        check(continuous!.Nonzero==boundedVoice.longPcm.Length,"bounded speech queue preserves oversized PCM callback");
+        using(var stop=new CancellationTokenSource())
+        {
+            var started=new TaskCompletionSource<Sink>(TaskCreationOptions.RunContinuationsAsynchronously);
+            boundedVoice.TestPlayer=p=>{var output=new Sink(p){hold=true};started.SetResult(output);return output;};
+            var task=boundedVoice.SpeakAsync("blocked output",_=>{},stop.Token);
+            var output=await started.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            await output.playing.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            await Task.Delay(40);
+            stop.Cancel();
+            try{await task.WaitAsync(TimeSpan.FromSeconds(4));check(false,"blocked producer returned success");}
+            catch(OperationCanceledException){check(output.stops==1 && output.disposals==1,"cancellation releases full speech queue");}
         }
         var v=new PlaybackFixture();
         List<double> durations=[];
