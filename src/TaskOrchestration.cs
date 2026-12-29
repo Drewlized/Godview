@@ -157,6 +157,9 @@ internal sealed class ConversationOrchestrator
         this.eventLimit = Math.Clamp(eventLimit, 8, 4096);
         this.journal = journal;
         AddEvent("created", TaskId);
+        if (this.journal != null && this.journal.LatestTaskLifecycleState(TaskId) == null &&
+            !this.journal.RecordTaskLifecycle(TaskId, PlanVersion, "Preparing", "task-created"))
+            throw new InvalidOperationException("The initial durable task lifecycle state could not be recorded.");
     }
 
     internal void AddPlan(IEnumerable<OrchestrationActionSpec> plan)
@@ -217,13 +220,17 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             token = new CancellationToken(true);
+            string? lifecycle = journal?.LatestTaskLifecycleState(TaskId);
             if (Status != OrchestrationTaskStatus.Active || expectedVersion != PlanVersion ||
+                lifecycle is "AwaitingApproval" or "Paused" or "Interrupted" or "RecoveryRequired" or "Cancelled" or "Completed" or "Failed" ||
                 !currentPlan.Contains(actionId) || !statuses.TryGetValue(actionId, out var state) || state != OrchestrationActionStatus.Ready)
                 return false;
             if (receipts.Values.Any(r => r.IdempotencyKey == actions[actionId].IdempotencyKey))
                 return false;
-            if (journal != null && !journal.TryBegin(TaskId, PlanVersion, actionId,
-                actions[actionId].IdempotencyKey, SpecDigest(actions[actionId])))
+            if (journal != null &&
+                (!journal.RecordTaskLifecycle(TaskId, PlanVersion, "Executing", "action-dispatch:" + actionId) ||
+                 !journal.TryBegin(TaskId, PlanVersion, actionId,
+                    actions[actionId].IdempotencyKey, SpecDigest(actions[actionId])))
                 return false;
             string? attemptId = journal == null
                 ? Guid.NewGuid().ToString("N")
@@ -306,6 +313,8 @@ internal sealed class ConversationOrchestrator
                     // external effect did not happen. Keep the fence and require readback.
                     if (result.EvidenceClaim?.Outcome == "uncertain")
                         _ = journal.MarkUncertain(result.EvidenceClaim);
+                    _ = journal.RecordTaskLifecycle(TaskId, PlanVersion, "RecoveryRequired",
+                        "external-action-outcome-uncertain:" + result.ActionId);
                     statuses[result.ActionId] = OrchestrationActionStatus.Blocked;
                     Status = OrchestrationTaskStatus.Paused;
                     AddEvent("action-outcome-uncertain", result.ActionId + ": " + result.Summary);
@@ -373,7 +382,11 @@ internal sealed class ConversationOrchestrator
                 journal?.TaskTerminalCheckpoint(TaskId) != null)
                 return false;
             if (PlanVersion == long.MaxValue) return false;
-            PlanVersion++;
+            long revisedVersion = PlanVersion + 1;
+            if (journal != null && !journal.RecordTaskLifecycle(TaskId, revisedVersion, "Preparing",
+                "instruction-correction:" + Digest(instruction)))
+                return false;
+            PlanVersion = revisedVersion;
             foreach (var pair in running.ToArray())
             {
                 CancelAndDispose(pair.Value);
@@ -396,6 +409,7 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             if (expectedVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+                journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "RecoveryRequired", "action-cancel-requested:" + actionId) ||
                 !currentPlan.Contains(actionId) || !running.TryGetValue(actionId, out var cts) ||
                 !attemptIds.TryGetValue(actionId, out string? currentAttempt) ||
                 !StringComparer.Ordinal.Equals(attemptId, currentAttempt))
@@ -413,7 +427,15 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (Status != OrchestrationTaskStatus.Active) return false;
+            if (Status != OrchestrationTaskStatus.Active ||
+                journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Paused", "user-paused"))
+                return false;
+            foreach (var pair in running.ToArray())
+            {
+                CancelAndDispose(pair.Value);
+                running.Remove(pair.Key);
+                statuses[pair.Key] = OrchestrationActionStatus.Blocked;
+            }
             Status = OrchestrationTaskStatus.Paused;
             AddEvent("paused", TaskId);
             return true;
@@ -425,7 +447,10 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             if (Status != OrchestrationTaskStatus.Paused || journal?.TaskTerminalCheckpoint(TaskId) != null ||
-                currentPlan.Any(id => statuses[id] == OrchestrationActionStatus.Blocked)) return false;
+                journal?.LatestTaskLifecycleState(TaskId) == "AwaitingApproval" ||
+                currentPlan.Any(id => statuses[id] == OrchestrationActionStatus.Blocked) ||
+                journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Executing", "task-resumed"))
+                return false;
             Status = OrchestrationTaskStatus.Active;
             AddEvent("resumed", TaskId);
             RefreshReady();
@@ -438,7 +463,9 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused)) return false;
+            if (Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+                journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Interrupted", "user-takeover:" + reason))
+                return false;
             foreach (var pair in running.ToArray())
             {
                 CancelAndDispose(pair.Value);
