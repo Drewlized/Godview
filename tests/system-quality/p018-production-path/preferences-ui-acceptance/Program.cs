@@ -112,8 +112,8 @@ internal static class Program
         Invoke(Root(first), "Open settings, models and voices");
         Wait(() => OptionsVisible(first));
         Invoke(Root(first), "Voices");
-        var search = Find(root, "Filter available voices", ControlType.Edit);
-        var picker = Find(root, "Available voices", ControlType.List);
+        var search = Find(Root(first), "Filter available voices", ControlType.Edit);
+        var picker = Find(Root(first), "Available voices", ControlType.List);
         string original = SelectedVoice(first);
         string prefFile = PreferenceFile();
         ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue("p018-no-match");
@@ -128,8 +128,8 @@ internal static class Program
         Invoke(Root(first), "Open settings, models and voices");
         Wait(() => OptionsVisible(first));
         Invoke(Root(first), "Voices");
-        search = Find(root, "Filter available voices", ControlType.Edit);
-        picker = Find(root, "Available voices", ControlType.List);
+        search = Find(Root(first), "Filter available voices", ControlType.Edit);
+        picker = Find(Root(first), "Available voices", ControlType.List);
 
         string firstChoice = SelectDifferentVoice(picker, original);
         Wait(() => SelectedVoice(first) == firstChoice);
