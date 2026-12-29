@@ -131,6 +131,7 @@ internal sealed class ConversationOrchestrator
     readonly Dictionary<string, OrchestrationReceipt> receipts = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> attemptIds = new(StringComparer.Ordinal);
     readonly HashSet<string> dispatchAdmissionAttempts = new(StringComparer.Ordinal);
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> possibleEffectAttempts = new(StringComparer.Ordinal);
     readonly Dictionary<string, (string Operation, string TargetIdentity, string ParameterSha256, long ContextRevision)> approvalRequirements = new(StringComparer.Ordinal);
     readonly Dictionary<string, OrchestrationApprovalGrant> approvalGrants = new(StringComparer.Ordinal);
     readonly IOrchestrationApprovalVerifier? approvalVerifier;
@@ -410,6 +411,33 @@ internal sealed class ConversationOrchestrator
     }
 
     /// <summary>
+    /// Durably records the conservative possible-effect boundary after the adapter's
+    /// blocking provider reads and before final managed admission/native entry.
+    /// A successful record does not mean native entry occurred; if admission is
+    /// subsequently revoked, independent not-executed reconciliation is still required.
+    /// </summary>
+    internal bool RecordPossibleEffect(OrchestrationAttemptIdentity attempt)
+    {
+        if (attempt == null || !attempt.IsValid) return false;
+        lock (gate)
+        {
+            if (journal == null || attempt.TaskId != TaskId ||
+                Status != OrchestrationTaskStatus.Active || !HasDurablePlanVersion() ||
+                !running.ContainsKey(attempt.ActionId) || !currentPlan.Contains(attempt.ActionId) ||
+                !actions.TryGetValue(attempt.ActionId, out var spec) ||
+                !statuses.TryGetValue(attempt.ActionId, out var actionState) ||
+                actionState != OrchestrationActionStatus.Running ||
+                !attemptIds.TryGetValue(attempt.ActionId, out var currentAttempt) ||
+                currentAttempt != attempt.AttemptId || attempt.PlanVersion != PlanVersion ||
+                attempt.IdempotencyKey != spec.IdempotencyKey ||
+                attempt.SpecSha256 != SpecDigest(spec))
+                return false;
+            if (!journal.RecordPossibleEffect(attempt)) return false;
+            return possibleEffectAttempts.TryAdd(attempt.AttemptId, 0);
+        }
+    }
+
+    /// <summary>
     /// Lock-free final managed admission. W05 must call this after its last
     /// provider/target read and immediately before native entry; no callback,
     /// provider read, lock or fallback may intervene. This does not make the
@@ -419,8 +447,12 @@ internal sealed class ConversationOrchestrator
         dispatchAdmission?.NextAuthorizationGeneration ?? 0;
 
     internal bool TryConsumeDispatchAdmission(OrchestrationAttemptIdentity attempt,
-        OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds) =>
-        dispatchAdmission?.TryConsume(attempt, stamp, nowUtcMilliseconds) ?? false;
+        OrchestrationAuthorizationStamp stamp, long nowUtcMilliseconds)
+    {
+        if (attempt == null || !possibleEffectAttempts.ContainsKey(attempt.AttemptId))
+            return false;
+        return dispatchAdmission?.TryConsume(attempt, stamp, nowUtcMilliseconds) ?? false;
+    }
 
     /// <summary>
     /// Authority owners call this on speech correction/discontinuity, observation
