@@ -268,7 +268,15 @@ internal sealed class ConversationOrchestrator
             AddEvent("action-verified", result.ActionId);
             RefreshReady();
             if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
+            {
+                if (!PersistTerminal("Completed", "all current-plan actions independently verified"))
+                {
+                    Status = OrchestrationTaskStatus.Paused;
+                    AddEvent("task-completion-persistence-failed", TaskId);
+                    return false;
+                }
                 Status = OrchestrationTaskStatus.Completed;
+            }
             return true;
         }
     }
@@ -352,11 +360,12 @@ internal sealed class ConversationOrchestrator
                 running.Remove(pair.Key);
                 statuses[pair.Key] = OrchestrationActionStatus.Cancelled;
             }
+            bool durable = PersistTerminal("Cancelled", reason);
             foreach (string id in statuses.Keys.ToArray())
                 if (statuses[id] is OrchestrationActionStatus.Pending or OrchestrationActionStatus.Ready)
                     statuses[id] = OrchestrationActionStatus.Cancelled;
             Status = OrchestrationTaskStatus.Cancelled;
-            AddEvent("cancelled", reason);
+            AddEvent(durable ? "cancelled" : "cancelled-not-durable", reason);
             return true;
         }
     }
@@ -385,7 +394,15 @@ internal sealed class ConversationOrchestrator
             AddEvent("checkpoint-restored", actionId);
             RefreshReady();
             if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
+            {
+                if (!PersistTerminal("Completed", "all restored checkpoints independently verified"))
+                {
+                    Status = OrchestrationTaskStatus.Paused;
+                    AddEvent("task-completion-persistence-failed", TaskId);
+                    return false;
+                }
                 Status = OrchestrationTaskStatus.Completed;
+            }
             return true;
         }
     }
@@ -507,9 +524,25 @@ internal sealed class ConversationOrchestrator
             }
 
             var restoredStatus = Enum.Parse<OrchestrationTaskStatus>(snapshot.Status);
-            // Recovery may fence an uncertain side effect, but it must not turn a
-            // terminal task (especially an explicit user cancellation) back into
-            // a resumable paused task.
+            var durableTerminal = journal?.TaskTerminalCheckpoint(TaskId);
+            if (durableTerminal != null)
+            {
+                if (durableTerminal.PlanVersion != snapshot.PlanVersion) return false;
+                var journalTerminalStatus = durableTerminal.Phase switch
+                {
+                    "task-cancelled" => OrchestrationTaskStatus.Cancelled,
+                    "task-completed" => OrchestrationTaskStatus.Completed,
+                    "task-failed" => OrchestrationTaskStatus.Failed,
+                    _ => throw new InvalidDataException("Unknown durable task terminal state.")
+                };
+                if (restoredStatus is OrchestrationTaskStatus.Cancelled or
+                    OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed &&
+                    restoredStatus != journalTerminalStatus)
+                    return false;
+                restoredStatus = journalTerminalStatus;
+            }
+            // A durable terminal journal transition wins over a stale pre-transition
+            // snapshot. Unresolved action intents remain fenced independently.
             Status = restoredStatus is OrchestrationTaskStatus.Cancelled or
                 OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed
                 ? restoredStatus
@@ -562,7 +595,15 @@ internal sealed class ConversationOrchestrator
             AddEvent("blocked-action-reconciled-verified", actionId);
             RefreshReady();
             if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
+            {
+                if (!PersistTerminal("Completed", "reconciled plan independently verified"))
+                {
+                    Status = OrchestrationTaskStatus.Paused;
+                    AddEvent("task-completion-persistence-failed", TaskId);
+                    return false;
+                }
                 Status = OrchestrationTaskStatus.Completed;
+            }
             return true;
         }
     }
@@ -627,6 +668,17 @@ internal sealed class ConversationOrchestrator
     void EnsureActive()
     {
         if (Status != OrchestrationTaskStatus.Active) throw new InvalidOperationException("The task is not active.");
+    }
+
+    bool PersistTerminal(string terminalState, string detail)
+    {
+        if (journal == null) return true;
+        try { return journal.RecordTaskTerminal(TaskId, PlanVersion, terminalState, detail ?? ""); }
+        catch (Exception ex)
+        {
+            AddEvent("terminal-state-journal-failed", ex.GetType().Name);
+            return false;
+        }
     }
 
     static void CancelAndDispose(CancellationTokenSource source)
