@@ -5,10 +5,17 @@ using System.Threading;
 using System.Windows.Automation;
 namespace DrewOrbit;
 public static partial class Desktop{
+    [GeneratedRegex(@"^(?:(?:i want to|let s|can we|please|just|go ahead and) )*" +
+        @"(?:(?:bring|pull|activate|switch|change|flip|move|jump|skip|take me|go|open|select|pick|choose|view|show me|click|hit|use|return|head|focus)(?: over| back| up)?(?: to| on| into)? )?" +
+        @"(?:my |the )?(?:(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|leftmost|rightmost|[1-9](?:[0-9]?(?:st|nd|rd|th))?) (?:browser |chrome |folder |explorer )?tab" +
+        @"|tab (?:number )?([1-9][0-9]?|one|two|three|four|five|six|seven|eight|nine|ten))" +
+        @"(?: from the left| to the front| instead| for me)?$")]
+    private static partial Regex OrdinalTabPattern();
+
     internal static int TabPosition(string text){
         if(!text.Contains("tab",StringComparison.OrdinalIgnoreCase))return 0;
         string words=Words(Actions.CommandText(text));
-        var m=Regex.Match(words,@"^(?:(?:i want to|let s|can we|please|just|go ahead and) )*(?:(?:bring|pull|activate|switch|change|flip|move|jump|skip|take me|go|open|select|pick|choose|view|show me|click|hit|use|return|head|focus)(?: over| back| up)?(?: to| on| into)? )?(?:my |the )?(?:(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|leftmost|rightmost|[1-9](?:[0-9]?(?:st|nd|rd|th))?) (?:browser |chrome |folder |explorer )?tab|tab (?:number )?([1-9][0-9]?|one|two|three|four|five|six|seven|eight|nine|ten))(?: from the left| to the front| instead| for me)?$");
+        var m=OrdinalTabPattern().Match(words);
         if(!m.Success)return 0;
         string n=m.Groups[1].Value+m.Groups[2].Value;
         if(char.IsAsciiDigit(n[0])){
@@ -23,10 +30,16 @@ public static partial class Desktop{
     }
     // Keep the same index contract as RunTabWork for searches and follow-ups.
     const int PreviousTab=-2, OtherTab=-3, NextTab=-4;
+    [GeneratedRegex(@"^(?:(?:please|just|can we|let s|now) )*" +
+        @"(?:(?:swap|switch|change|flip|move|go|jump|take me|show me|select|open)(?: over)?(?: to)? )?" +
+        @"(?:the |my )?(?:(next|previous|prev|other|left|right|following|prior) )?(?:browser |chrome )?tabs?" +
+        @"(?: to the (left|right))?(?: please| for me)?$")]
+    private static partial Regex RelativeTabPattern();
+
     internal static int RelativeTab(string raw){
         if(!raw.Contains("tab",StringComparison.OrdinalIgnoreCase) || Intent.IsDiscussion(raw))return 0;
         string q=Words(Actions.CommandText(raw));
-        var m=Regex.Match(q,@"^(?:(?:please|just|can we|let s|now) )*(?:(?:swap|switch|change|flip|move|go|jump|take me|show me|select|open)(?: over)?(?: to)? )?(?:the |my )?(?:(next|previous|prev|other|left|right|following|prior) )?(?:browser |chrome )?tabs?(?: to the (left|right))?(?: please| for me)?$");
+        var m=RelativeTabPattern().Match(q);
         if(!m.Success)return 0;
         int direction=m.Groups[1].Value switch{
             "left" or "previous" or "prev" or "prior"=>PreviousTab,
@@ -91,7 +104,7 @@ public static partial class Desktop{
         if(!tab.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pattern))return "The app doesn’t expose that tab for selection.";
         ct.ThrowIfCancellationRequested();
         if(!test && browser){
-            idle.RequireUnchanged();Recheck();
+            idle.RequireUnchanged();Recheck();idle.RequireUnchanged();
             BrowserFocus(h,ct);
             idle.RequireInput(Measure(),false);
             return ActivateTab(h,tab,(SelectionItemPattern)pattern,ct,Recheck,"Showing tab "+(ix+1)+": "+ShortTitle(name)+".",(name,b));

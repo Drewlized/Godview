@@ -13,6 +13,8 @@ using System.Windows.Automation;
 internal static class Chrome
 {
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(nint window, int command);
+    [DllImport("user32.dll")] static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
 
     static void Require(bool ok, string reason) {
@@ -233,6 +235,33 @@ internal static class Chrome
             Verify("Delta");
             Require(GetCursorPos(out var after) && after == pointer, "Physical pointer moved");
             Console.WriteLine("PASS forward -> Delta, cursor unchanged");
+
+            // Losing the foreground is distinct from a switch within the same window.
+            // Minimize only our verified fixture. A delayed request must not restore it.
+            bool minimized = false, refused = false;
+            int prior = Volatile.Read(ref transitions);
+            try {
+                choose(window, relative("previous tab"), timeout.Token, false, () => {
+                    Guard();
+                    Require(ShowWindowAsync(window, 6) && SpinWait.SpinUntil(
+                        () => IsIconic(window) && GetForegroundWindow() != window, 3000), "Fixture did not lose focus");
+                    minimized = true;
+                });
+            } catch (InvalidOperationException e) when (minimized &&
+                (e.Message.Contains("active window changed") || e.Message.Contains("tab changed"))) {
+                refused = true;
+            }
+            Thread.Sleep(250);
+            Require(refused && IsIconic(window) && GetForegroundWindow() != window &&
+                Volatile.Read(ref transitions) == prior, "Dispatched after focus loss");
+            browser.Refresh();
+            Require(!browser.HasExited && browser.MainWindowHandle == window && browser.MainWindowTitle.StartsWith("P010 Delta"),
+                "Fixture identity changed while minimized");
+            Require(ShowWindowAsync(window, 9) && SpinWait.SpinUntil(() => !IsIconic(window) &&
+                Volatile.Read(ref transitions) > prior, 4000), "Fixture did not return");
+            Verify("Delta");
+            Require(GetCursorPos(out after) && after == pointer, "Physical pointer moved during focus loss");
+            Console.WriteLine("PASS focus loss left Chrome minimized and Delta selected");
         } finally {
             timeout.Cancel();
             if (!browser.HasExited) browser.Kill(entireProcessTree: true);
