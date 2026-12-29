@@ -11,7 +11,7 @@ namespace DrewOrbit;
 
 internal enum OrchestrationTaskStatus { Active, Paused, Cancelled, Completed, Failed }
 internal enum OrchestrationActionStatus { Pending, Ready, Running, Succeeded, Failed, Cancelled, Superseded, Blocked }
-internal enum ConversationDirectiveKind { None, Pause, Resume, Stop, GoBack, ReplaceInstruction }
+internal enum ConversationDirectiveKind { None, Pause, Resume, Stop, StopSpeechPlayback, CancelAction, GoBack, ReplaceInstruction }
 
 internal sealed record ConversationDirective(ConversationDirectiveKind Kind, string Replacement = "")
 {
@@ -20,7 +20,11 @@ internal sealed record ConversationDirective(ConversationDirectiveKind Kind, str
         if (text is null || text.Length > 4000) return new(ConversationDirectiveKind.None);
         string q = Normalize(text);
         if (q.Length == 0) return new(ConversationDirectiveKind.None);
-        if (Is(q, "stop", "cancel", "abort", "halt", "para", "detente", "detén", "cancelar", "arrête", "arrêtez", "parar", "pare"))
+        if (Is(q, "stop talking", "stop speaking", "stop audio", "mute audio", "quiet audio", "silence playback"))
+            return new(ConversationDirectiveKind.StopSpeechPlayback);
+        if (Is(q, "cancel current action", "cancel this action", "stop current action", "stop this action"))
+            return new(ConversationDirectiveKind.CancelAction);
+        if (Is(q, "stop", "cancel", "abort", "halt", "stop task", "cancel task", "para", "detente", "detén", "cancelar", "arrête", "arrêtez", "parar", "pare"))
             return new(ConversationDirectiveKind.Stop);
         if (Is(q, "pause", "hold on", "wait", "pausa", "espera", "attends"))
             return new(ConversationDirectiveKind.Pause);
@@ -382,6 +386,25 @@ internal sealed class ConversationOrchestrator
             Instruction = instruction.Trim();
             Status = OrchestrationTaskStatus.Active;
             AddEvent("instruction-revised", "version:" + PlanVersion);
+            return true;
+        }
+    }
+
+    internal bool CancelAction(string actionId, long expectedVersion, string attemptId,
+        string reason = "User cancelled the current action.")
+    {
+        lock (gate)
+        {
+            if (expectedVersion != PlanVersion || Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
+                !currentPlan.Contains(actionId) || !running.TryGetValue(actionId, out var cts) ||
+                !attemptIds.TryGetValue(actionId, out string? currentAttempt) ||
+                !StringComparer.Ordinal.Equals(attemptId, currentAttempt))
+                return false;
+            running.Remove(actionId);
+            CancelAndDispose(cts);
+            statuses[actionId] = OrchestrationActionStatus.Blocked;
+            Status = OrchestrationTaskStatus.Paused;
+            AddEvent("action-cancel-requested-outcome-uncertain", reason);
             return true;
         }
     }
