@@ -181,6 +181,12 @@ class Voice
         v.verification="missing";
         v.checks=0;
         Check(await v.Decode([1],default)=="" && v.checks==1,"missing verifier cannot release close");
+        v.primary="stopper";v.verification="stopper";
+        Check(await v.Decode([1],default)=="stopper","ordinary stopper is not promoted to stop");
+        v.primary="stob";v.verification="Stop.";
+        Check(await v.Decode([1],default)=="Stop.","corroborated stop near-match");
+        v.primary="stopp";v.verification="do not stop";
+        Check(await v.Decode([1],default)=="stopp","negated verification cannot promote stop");
         v.primary="do not close";
         v.checks=0;
         Check(await v.Decode([1],default)==v.primary && v.checks==0,"negation preserved in default route");
