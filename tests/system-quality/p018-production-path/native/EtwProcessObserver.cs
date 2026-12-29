@@ -45,9 +45,18 @@ public sealed class EtwProcessObserver : IAsyncDisposable
         if (capacity is < 1 or > 65536)
             throw new ArgumentOutOfRangeException(nameof(capacity));
 
-        _allowedProcessIds = allowedProcessIds.ToHashSet();
-        if (_allowedProcessIds.Count is < 1 or > 64 || _allowedProcessIds.Any(pid => pid <= 0))
-            throw new ArgumentException("A bounded allowlist of positive process IDs is required.", nameof(allowedProcessIds));
+        _allowedProcessIds = new HashSet<int>();
+        var examined = 0;
+        foreach (var processId in allowedProcessIds)
+        {
+            if (++examined > 256 || processId <= 0)
+                throw new ArgumentException("A bounded allowlist of positive process IDs is required.", nameof(allowedProcessIds));
+            _allowedProcessIds.Add(processId);
+            if (_allowedProcessIds.Count > 64)
+                throw new ArgumentException("At most 64 process IDs may be allowlisted.", nameof(allowedProcessIds));
+        }
+        if (_allowedProcessIds.Count == 0)
+            throw new ArgumentException("At least one process ID must be allowlisted.", nameof(allowedProcessIds));
 
         _events = Channel.CreateBounded<ProcessLifecycleObservation>(
             new BoundedChannelOptions(capacity)
@@ -126,13 +135,16 @@ public sealed class EtwProcessObserver : IAsyncDisposable
 
         // TraceEvent instances are reused by the parser. Copy all required
         // scalar/string fields synchronously inside the callback.
+#pragma warning disable CS0618 // Exact QPC ticks are required for cross-source ordering.
+        var qpc = data.TimeStampQPC;
+#pragma warning restore CS0618
         var observation = new ProcessLifecycleObservation(
             Interlocked.Increment(ref _sequence),
             kind,
             data.ProcessID,
             data.ParentID,
             data.ProcessName ?? string.Empty,
-            data.TimeStampQPC);
+            qpc);
 
         if (!_events.Writer.TryWrite(observation))
             Interlocked.Increment(ref _queueDropped);
@@ -143,15 +155,9 @@ public sealed class EtwProcessObserver : IAsyncDisposable
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
 
-        try
-        {
-            // TraceEventSession.Dispose stops the ETW session (StopOnDispose).
-            _session.Dispose();
-        }
-        finally
-        {
-            _events.Writer.TryComplete();
-        }
+        // TraceEventSession.Dispose stops the ETW session (StopOnDispose).
+        // The processing task completes the channel only after callbacks quiesce.
+        _session.Dispose();
 
         try
         {
