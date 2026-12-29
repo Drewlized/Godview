@@ -231,6 +231,9 @@ internal static class PrintedDurationChecks
                 return new Stamp(issuer,display,authorization,topology,sequence,tick);
             }
         }
+        internal bool Authorized(Stamp stamp){
+            lock(gate)return stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization);
+        }
         internal bool Current(Stamp stamp){
             lock(gate)return stamp.IssuedBy(issuer) && stamp.Topology==topology && scope.Allows(stamp.Display,stamp.Authorization) &&
                 sequences.TryGetValue(stamp.Display,out var seen) && seen==stamp.Sequence;
@@ -498,7 +501,7 @@ internal static class PrintedDurationChecks
                 }
                 long delta=GC.GetAllocatedBytesForCurrentThread()-allocated;
                 Array.Sort(samples);
-                log($"RECONSTRUCT_BENCH width={size.Width} height={size.Height} reuse={reuse} n=20 median={samples[9]:F3} p95={samples[18]:F3} allocated={delta} copied_bytes={(long)src.Length*20}");
+                log($"RECONSTRUCT_BENCH width={size.Width} height={size.Height} reuse={reuse} n=20 median={(samples[9]+samples[10])/2:F3} p95={samples[18]:F3} p99={samples[19]:F3} allocated={delta} copied_bytes={(long)src.Length*20}");
             }
             check(!ReconstructInto(src,src,size.Width,size.Height,pitchBytes,4,1,1,1,2,noMoves,noDirty),"Reconstruction rejects aliased destination");
             check(!ReconstructInto(dst,src,size.Width,size.Height,pitchBytes,4,1,1,long.MaxValue,long.MinValue,noMoves,noDirty),"Reconstruction rejects sequence overflow");
@@ -616,6 +619,10 @@ internal static class PrintedDurationChecks
         check(globalBudget.Used==(frame4k*2,frame4k),"Global frame budget exactly once concurrent release");
         reservationB?.Dispose();
         check(globalBudget.Used==(0L,0L),"Global frame budget fully recovered");
+        var newerStamp=authority.Admit("B",2,2,2,104);
+        check(freshStamp!=null && newerStamp!=null && authority.Authorized(freshStamp) && !authority.Current(freshStamp),"Capture authorization distinct from latest sequence");
+        authority.Replace(new MonitorScope(3,MonitorMode.Single,["A"],["A","B"],"A"),3);
+        check(newerStamp!=null && !authority.Authorized(newerStamp),"Capture revocation rejects historical authorization");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
