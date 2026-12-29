@@ -593,7 +593,7 @@ public partial class Popup : Window
             }
             else if(Live && !standby && request==0 && !conversationOnly && ChangeQuestion(cmd)){
                 predictions.Reset();
-                answer=await DescribeChange(q,target,token);
+                answer=await DescribeChange(q,target,fromMic?point:null,token);
             }
             else if(glowRequest is bool lights){
                 predictions.Reset();

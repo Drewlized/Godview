@@ -182,10 +182,15 @@ internal sealed class VisualMemory
         frames.Enqueue(frame);
         return frame;
     }
-    internal (Desktop.Snapshot? Before,Desktop.Snapshot? After) RecentChange(IntPtr window,long now){
+    internal (Desktop.Snapshot? Before,Desktop.Snapshot? After) RecentChange(IntPtr window,long now,Desktop.Pointing? speech=null){
         var after=Near(window,now,now);
         if(after==null)return default;
-        Desktop.Snapshot? before=beforeChange;
+        // Use the timestamp only. An unrelated cursor cannot select another window.
+        if(speech!=null && speech.SameView(after) && now-speech.At is >=0 and <=4000){
+            var observed=PointFrame(speech,now,false,false);
+            if(observed!=null && observed.SameWindow(after))after=observed;
+        }
+        Desktop.Snapshot? before=beforeChange?.At<after.At?beforeChange:null;
         // On an animated view, prefer separated observations over two adjacent frames.
         foreach(var item in frames){
             if(item.At>=after.At || item.Image==after.Image)continue;

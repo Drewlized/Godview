@@ -216,34 +216,41 @@ public partial class Popup
         {
             var m=Regex.Match(text,@"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<=[.!?])\s+");
             int end=text.IndexOfAny(['。','！','？','।','؟']);
-            if(end>=0 && (!m.Success || end<m.Index))return end+1;
-            if(m.Success)return m.Index+m.Length;
+            int stop=end>=0 && (!m.Success || end<m.Index)?end+1:m.Success?m.Index+m.Length:0;
+            if(stop is >0 and <=140)return stop;
             if(text.Length>=68){
-                var pause=Regex.Match(text,@"^.{28,78}?(?:[,;:]\s+|[，；、،])");
+                var pause=Regex.Match(text,@"^.{28,90}?(?:[,;:]\s+|[，；、،])");
                 if(pause.Success)return pause.Length;
             }
-            return 0;
+            if(text.Length>=140){
+                int space=text.LastIndexOf(' ',129,70);
+                if(space>=0)return space+1;
+            }
+            return stop;
         }
         public void Push(string text)
         {
-            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
-            var next=text[sent..];
-            int n=Boundary(next);
-            if(n==0)return;
-            string part=next[..n].Trim();
-            if(part.Length==0)return;
-            popup.echo=text;popup.echoEnd=Now+1450;
-            sent+=n;
-            if(playback==null)
-            {
-                popup.State(3,"Speaking");popup.FollowWords(part);
-                playback=popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader);
+            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('\u0060'))return;
+            while(sent<text.Length){
+                var next=text[sent..];
+                int n=Boundary(next);
+                if(n==0)return;
+                string part=next[..n].Trim();
+                sent+=n;
+                if(part.Length==0)continue;
+                popup.echo=text;popup.echoEnd=Now+1450;
+                if(playback==null)
+                {
+                    popup.State(3,"Speaking");popup.FollowWords(part);
+                    playback=popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader);
+                }
+                else chunks.Writer.TryWrite(part);
             }
-            else chunks.Writer.TryWrite(part);
         }
         public async Task Finish(string text)
         {
             if(playback==null)return;
+            Push(text);
             popup.echo=text;
             if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
             chunks.Writer.TryComplete();

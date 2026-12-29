@@ -923,10 +923,16 @@ public sealed class Voice : IDisposable
                         byte[] pcm = WindowsVoice(spoken, speed, rate);
                         Append(pcm, pcm.Length);
                     }
-                    if(continuation==null || !await continuation.WaitToReadAsync(ct))break;
-                    var rest=new StringBuilder();
-                    while(continuation.TryRead(out var piece))rest.Append(piece).Append(' ');
-                    spoken=PrepareSpeech(rest.ToString());
+                    // A burst of model tokens must not turn the entire rest of
+                    // the answer into a single uncancellable synthesis call.
+                    spoken="";
+                    while(continuation!=null && await continuation.WaitToReadAsync(ct)){
+                        ct.ThrowIfCancellationRequested();
+                        var rest=new StringBuilder();
+                        while(rest.Length<180 && continuation.TryRead(out var piece))rest.Append(piece).Append(' ');
+                        spoken=PrepareSpeech(rest.ToString());
+                        if(spoken.Length>0)break;
+                    }
                     }while(spoken.Length!=0);
                     buffer.ReadFully = false;
                     if (!started) throw new IOException("The local voice produced no sound.");
