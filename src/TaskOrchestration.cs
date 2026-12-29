@@ -222,6 +222,7 @@ internal sealed class ConversationOrchestrator
             token = new CancellationToken(true);
             string? lifecycle = journal?.LatestTaskLifecycleState(TaskId);
             if (Status != OrchestrationTaskStatus.Active || expectedVersion != PlanVersion ||
+                journal?.HasUnresolvedForTask(TaskId) == true ||
                 lifecycle is "AwaitingApproval" or "Paused" or "Interrupted" or "RecoveryRequired" or "Cancelled" or "Completed" or "Failed" ||
                 !currentPlan.Contains(actionId) || !statuses.TryGetValue(actionId, out var state) || state != OrchestrationActionStatus.Ready)
                 return false;
@@ -361,7 +362,9 @@ internal sealed class ConversationOrchestrator
             statuses[result.ActionId] = OrchestrationActionStatus.Succeeded;
             AddEvent("action-verified", result.ActionId);
             RefreshReady();
-            if (currentPlan.Count > 0 && currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
+            if (isCurrent && currentPlan.Count > 0 &&
+                currentPlan.All(id => statuses[id] == OrchestrationActionStatus.Succeeded) &&
+                !journal.HasUnresolvedForTask(TaskId))
             {
                 if (!PersistTerminal("Completed", "all current-plan actions independently verified"))
                 {
@@ -451,6 +454,7 @@ internal sealed class ConversationOrchestrator
         lock (gate)
         {
             if (Status != OrchestrationTaskStatus.Paused || journal?.TaskTerminalCheckpoint(TaskId) != null ||
+                journal?.HasUnresolvedForTask(TaskId) == true ||
                 journal?.LatestTaskLifecycleState(TaskId) == "AwaitingApproval" ||
                 currentPlan.Any(id => statuses[id] == OrchestrationActionStatus.Blocked) ||
                 journal != null && !journal.RecordTaskLifecycle(TaskId, PlanVersion, "Executing", "task-resumed"))
@@ -742,10 +746,12 @@ internal sealed class ConversationOrchestrator
         if (evidenceClaim == null) return false;
         lock (gate)
         {
-            if (journal == null || journal.TaskTerminalCheckpoint(TaskId) != null || PlanVersion == long.MaxValue ||
+            bool isCurrent = currentPlan.Contains(actionId);
+            if (journal == null || journal.TaskTerminalCheckpoint(TaskId) != null ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
-                !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
-                statuses[actionId] != OrchestrationActionStatus.Blocked)
+                !actions.TryGetValue(actionId, out var spec) ||
+                statuses[actionId] is not (OrchestrationActionStatus.Blocked or OrchestrationActionStatus.Superseded) ||
+                isCurrent && (statuses[actionId] != OrchestrationActionStatus.Blocked || PlanVersion == long.MaxValue))
                 return false;
             string? blockedAttempt = journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey);
             long? intentVersion = journal.CurrentIntentPlanVersion(TaskId, actionId, spec.IdempotencyKey);
@@ -755,12 +761,17 @@ internal sealed class ConversationOrchestrator
                 evidenceClaim.IdempotencyKey != spec.IdempotencyKey || evidenceClaim.SpecSha256 != SpecDigest(spec) ||
                 !journal.ReconcileNotExecuted(evidenceClaim))
                 return false;
-            // A reconciled retry is a new execution decision. Advance the plan
-            // version so late results from the interrupted version stay fenced.
-            PlanVersion++;
-            statuses[actionId] = OrchestrationActionStatus.Pending;
-            RefreshReady();
-            AddEvent("blocked-action-reconciled-not-executed", actionId + ":version:" + PlanVersion);
+            if (isCurrent)
+            {
+                // A current-plan retry is a new execution decision. Historical
+                // superseded work is reconciled but is never silently reactivated.
+                PlanVersion++;
+                statuses[actionId] = OrchestrationActionStatus.Pending;
+                RefreshReady();
+            }
+            else statuses[actionId] = OrchestrationActionStatus.Superseded;
+            AddEvent(isCurrent ? "blocked-action-reconciled-not-executed" :
+                "superseded-action-reconciled-not-executed", actionId + ":version:" + PlanVersion);
             return true;
         }
     }
@@ -770,10 +781,11 @@ internal sealed class ConversationOrchestrator
         if (evidenceClaim == null || string.IsNullOrWhiteSpace(summary) || summary.Length > 512) return false;
         lock (gate)
         {
+            bool isCurrent = currentPlan.Contains(actionId);
             if (journal == null || journal.TaskTerminalCheckpoint(TaskId) != null ||
                 Status is not (OrchestrationTaskStatus.Active or OrchestrationTaskStatus.Paused) ||
-                !currentPlan.Contains(actionId) || !actions.TryGetValue(actionId, out var spec) ||
-                statuses[actionId] != OrchestrationActionStatus.Blocked ||
+                !actions.TryGetValue(actionId, out var spec) ||
+                statuses[actionId] is not (OrchestrationActionStatus.Blocked or OrchestrationActionStatus.Superseded) ||
                 !spec.DependsOn.All(id => statuses[id] == OrchestrationActionStatus.Succeeded))
                 return false;
             string? blockedAttempt = journal.CurrentAttemptId(TaskId, actionId, spec.IdempotencyKey);
@@ -787,7 +799,7 @@ internal sealed class ConversationOrchestrator
                 return false;
             var verifiedAttempt = journal.VerifiedCheckpoint(TaskId, actionId, spec.IdempotencyKey);
             if (verifiedAttempt == null) return false;
-            receipts[actionId] = new OrchestrationReceipt(actionId, PlanVersion, spec.IdempotencyKey,
+            receipts[actionId] = new OrchestrationReceipt(actionId, evidenceClaim.PlanVersion, spec.IdempotencyKey,
                 true, summary, "sha256:" + evidenceClaim.EvidenceSha256, Environment.TickCount64)
             { AttemptId = verifiedAttempt.AttemptId };
             statuses[actionId] = OrchestrationActionStatus.Succeeded;
