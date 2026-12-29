@@ -193,6 +193,7 @@ internal sealed class OrchestrationJournal : IDisposable
                 .OrderByDescending(x => x.IntentSequence).FirstOrDefault();
             if (priorEvent != null && priorEvent.PlanVersion > planVersion) return false;
             if (!CanTransitionLifecycle(prior, state)) return false;
+            if (prior == state && priorEvent?.PlanVersion == planVersion) return true;
             int retained = latest.Values.Count(x => x.Phase == "task-state");
             if (retained >= MaxLifecycleEvents) _ = CompactCore(MaxLifecycleEvents - 1);
             AppendTaskLifecycle(taskId, planVersion, state, detail);
