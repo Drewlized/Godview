@@ -218,6 +218,13 @@ class IndependentEvidenceTests(unittest.TestCase):
    with self.subTest(value=repr(value)):
     e=self.evidence();e["events"][1]["external_effect_id"]=value;self.reseal(e)
     self.assertIn("INVALID_EXTERNAL_EFFECT_ID",self.verify(e)["failure_codes"])
+ def test_unicode_effect_identity_ambiguity_fails_closed(self):
+  for field,value in (("external_effect_id","ｅffect-1"),("external_effect_id","effect-\u200b1"),("effect_instance_id","effect-\u04311"),("effect_instance_id","effect-1\u202e")):
+   with self.subTest(field=field,value=value):
+    e=self.evidence();e["events"][1][field]=value
+    codes=self.verify(e)["failure_codes"]
+    expected="INVALID_EXTERNAL_EFFECT_ID" if field=="external_effect_id" else "MISSING_OR_INVALID_EFFECT_INSTANCE_ID"
+    self.assertIn(expected,codes)
  def test_external_effect_id_conflicting_reuse_fails(self):
   e=self.evidence()
   duplicate=copy.deepcopy(e["events"][1])
