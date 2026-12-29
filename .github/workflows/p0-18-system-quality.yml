@@ -4,7 +4,11 @@ on:
   push:
     branches: [work/P0-18/w04-prodqe-20261229-a7c91e]
     paths:
-      - 'tests/system-quality/p018-production-path/**'
+      - 'tests/system-quality/p018-production-path/p018/**'
+      - 'tests/system-quality/p018-production-path/*.ps1'
+      - 'tests/system-quality/p018-production-path/*.json'
+      - '!tests/system-quality/p018-production-path/integration-revision-manifest.json'
+      - 'tests/system-quality/p018-production-path/requirements*.txt'
       - '.github/workflows/p0-18-system-quality.yml'
   workflow_dispatch:
     inputs:
