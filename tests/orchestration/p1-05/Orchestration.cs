@@ -1266,6 +1266,124 @@ try
         "durable terminal task state blocks dispatch even under a new action idempotency key");
     Call(compactReopened, "Dispose");
 
+    // Deterministic crash injection exercises the journal's durability boundaries.
+    string faultRoot = journalPath + ".faults";
+    object verifierProxy = DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy));
+
+    string beforeAppendPath = faultRoot + ".before-append";
+    var beforeAppendJournal = New("OrchestrationJournal", beforeAppendPath, verifierProxy,
+        (Action<string>)(point => { if (point == "before-append:intent") throw new IOException("injected before append"); }));
+    bool beforeAppendFailed = false;
+    try { Call(beforeAppendJournal, "TryBegin", "fault-task", 1L, "before", "before-key"); }
+    catch (TargetInvocationException) { beforeAppendFailed = true; }
+    Call(beforeAppendJournal, "Dispose");
+    var beforeAppendRecovered = New("OrchestrationJournal", beforeAppendPath);
+    Check(beforeAppendFailed &&
+        !Strings(Prop(Call(beforeAppendRecovered, "Inspect"), "NeedsReconciliation")!).Contains("before-key"),
+        "failure before intent append leaves no dispatchable or unresolved journal intent");
+    Call(beforeAppendRecovered, "Dispose");
+
+    string partialAppendPath = faultRoot + ".partial-append";
+    var partialAppendJournal = New("OrchestrationJournal", partialAppendPath, verifierProxy,
+        (Action<string>)(point => { if (point == "during-append:intent") throw new IOException("injected partial append"); }));
+    bool partialAppendFailed = false;
+    try { Call(partialAppendJournal, "TryBegin", "fault-task", 1L, "partial", "partial-key"); }
+    catch (TargetInvocationException) { partialAppendFailed = true; }
+    Call(partialAppendJournal, "Dispose");
+    bool partialTailRejected = false;
+    try { _ = New("OrchestrationJournal", partialAppendPath); }
+    catch (TargetInvocationException ex) { partialTailRejected = ex.InnerException is InvalidDataException; }
+    Check(partialAppendFailed && partialTailRejected,
+        "partial intent append fails closed on restart rather than guessing whether dispatch occurred");
+
+    string durableIntentPath = faultRoot + ".durable-intent";
+    var durableIntentJournal = New("OrchestrationJournal", durableIntentPath, verifierProxy,
+        (Action<string>)(point => { if (point == "after-durable-flush:intent") throw new IOException("injected after intent flush"); }));
+    bool durableIntentInterrupted = false;
+    try { Call(durableIntentJournal, "TryBegin", "fault-task", 1L, "after-flush", "after-flush-key"); }
+    catch (TargetInvocationException) { durableIntentInterrupted = true; }
+    Call(durableIntentJournal, "Dispose");
+    var durableIntentRecovered = New("OrchestrationJournal", durableIntentPath);
+    Check(durableIntentInterrupted &&
+        Strings(Prop(Call(durableIntentRecovered, "Inspect"), "NeedsReconciliation")!).Contains("after-flush-key"),
+        "crash after durable intent but before dispatch recovers as unresolved, never as pending");
+    Call(durableIntentRecovered, "Dispose");
+
+    string evidenceFlushPath = faultRoot + ".evidence-flush";
+    var evidenceFlushStart = New("OrchestrationJournal", evidenceFlushPath);
+    Check((bool)Call(evidenceFlushStart, "TryBegin", "fault-task", 1L, "verified", "verified-key"),
+        "evidence-flush fault fixture starts with a durable intent");
+    string evidenceAttempt = (string)CallRaw(evidenceFlushStart, "CurrentAttemptId",
+        "fault-task", "verified", "verified-key")!;
+    string evidenceSpec = (string)CallRaw(evidenceFlushStart, "CurrentIntentSpecSha256",
+        "fault-task", "verified", "verified-key")!;
+    object evidenceClaim = MakeClaim("fault-task", "verified", evidenceAttempt, 1L,
+        "verified-key", evidenceSpec, "verified-executed", "post-dispatch-readback", "independent state proof");
+    Call(evidenceFlushStart, "Dispose");
+    var evidenceFlushJournal = New("OrchestrationJournal", evidenceFlushPath, verifierProxy,
+        (Action<string>)(point => { if (point == "after-durable-flush:verified") throw new IOException("injected after evidence flush"); }));
+    bool evidenceFlushInterrupted = false;
+    try { CallRaw(evidenceFlushJournal, "RecordVerified", evidenceClaim); }
+    catch (TargetInvocationException) { evidenceFlushInterrupted = true; }
+    Call(evidenceFlushJournal, "Dispose");
+    var evidenceFlushRecovered = New("OrchestrationJournal", evidenceFlushPath);
+    Check(evidenceFlushInterrupted &&
+        Call(evidenceFlushRecovered, "VerifiedCheckpoint", "fault-task", "verified", "verified-key") != null,
+        "crash after evidence flush replays the verified outcome before receipt or snapshot publication");
+    Call(evidenceFlushRecovered, "Dispose");
+
+    string compactReplacePath = faultRoot + ".compact-replace";
+    var compactReplaceStart = New("OrchestrationJournal", compactReplacePath);
+    Check((bool)Call(compactReplaceStart, "TryBegin", "fault-task", 1L, "pending", "compact-pending"),
+        "compaction replacement fault fixture persists an unresolved action");
+    string compactAttempt = (string)CallRaw(compactReplaceStart, "CurrentAttemptId",
+        "fault-task", "pending", "compact-pending")!;
+    Call(compactReplaceStart, "Dispose");
+    var compactReplaceJournal = New("OrchestrationJournal", compactReplacePath, verifierProxy,
+        (Action<string>)(point => { if (point == "after-compaction-replace") throw new IOException("injected after replace"); }));
+    bool compactReplaceInterrupted = false;
+    try { Call(compactReplaceJournal, "Compact"); }
+    catch (TargetInvocationException) { compactReplaceInterrupted = true; }
+    Call(compactReplaceJournal, "Dispose");
+    var compactReplaceRecovered = New("OrchestrationJournal", compactReplacePath);
+    Check(compactReplaceInterrupted &&
+        (string?)Prop(CallRaw(compactReplaceRecovered, "CurrentAttemptId",
+            "fault-task", "pending", "compact-pending")!, "Length") == null,
+        "compaction crash after atomic replacement reopens the canonical journal");
+    Check((string?)CallRaw(compactReplaceRecovered, "CurrentAttemptId",
+        "fault-task", "pending", "compact-pending") == compactAttempt,
+        "compaction replacement preserves the original unresolved attempt identity");
+    Call(compactReplaceRecovered, "Dispose");
+
+    string terminalFlushPath = faultRoot + ".terminal-flush";
+    var terminalFlushJournal = New("OrchestrationJournal", terminalFlushPath, verifierProxy,
+        (Action<string>)(point => { if (point == "after-durable-flush:task-cancelled") throw new IOException("injected after terminal flush"); }));
+    bool terminalFlushInterrupted = false;
+    try { Call(terminalFlushJournal, "RecordTaskTerminal", "fault-terminal", 1L,
+        "Cancelled", "user cancelled during injected crash test"); }
+    catch (TargetInvocationException) { terminalFlushInterrupted = true; }
+    Call(terminalFlushJournal, "Dispose");
+    var terminalFlushRecovered = New("OrchestrationJournal", terminalFlushPath);
+    Check(terminalFlushInterrupted &&
+        (string?)Prop(Call(terminalFlushRecovered, "TaskTerminalCheckpoint", "fault-terminal")!, "Phase") == "task-cancelled" &&
+        !(bool)Call(terminalFlushRecovered, "TryBegin", "fault-terminal", 2L, "new", "new-after-cancel"),
+        "crash after durable terminal cancellation preserves the task-wide dispatch fence");
+    Call(terminalFlushRecovered, "Dispose");
+
+    string reopenFaultPath = faultRoot + ".reopen";
+    bool reopenFaultTriggered = false;
+    try
+    {
+        _ = New("OrchestrationJournal", reopenFaultPath, verifierProxy,
+            (Action<string>)(point => { if (point == "after-journal-open") throw new IOException("injected reopen failure"); }));
+    }
+    catch (TargetInvocationException) { reopenFaultTriggered = true; }
+    var reopenRecovered = New("OrchestrationJournal", reopenFaultPath);
+    Check(reopenFaultTriggered &&
+        Strings(Prop(Call(reopenRecovered, "Inspect"), "NeedsReconciliation")!).Count == 0,
+        "journal reopen failure releases the exclusive lease and permits a clean subsequent replay");
+    Call(reopenRecovered, "Dispose");
+
     string tamperedJournalPath = compactPath + ".tampered";
     string validJournal = File.ReadAllText(compactPath);
     File.WriteAllText(tamperedJournalPath,
