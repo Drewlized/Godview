@@ -215,7 +215,7 @@ public partial class Popup
         if(brain.Online!=null || session!=owner)throw new OperationCanceledException(ct);
         // Large local models can take longer than the normal observation
         // budget. Always capture again and revalidate the full card set.
-        var result=await Uncovered(h,ct,()=>Desktop.ActivateCard(view,index,ct,RequireReadyToDispatch,slowModel:slow));
+        var result=await Uncovered(h,ct,()=>Desktop.ActivateCard(view,index,ct,RequireReadyToDispatch,printed:printed,slowModel:slow));
         ct.ThrowIfCancellationRequested();
         if(session!=owner)throw new OperationCanceledException(ct);
         recentPage=result.Step;
