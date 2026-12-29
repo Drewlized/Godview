@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -10,6 +11,11 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace DrewOrbit;
+
+public static partial class Desktop
+{
+    internal static void VerifyFixtureWindow(nint h) => Check(h);
+}
 
 internal static class BrowserTargeting
 {
@@ -58,18 +64,27 @@ internal static class BrowserTargeting
         {
             var area = screen.WorkingArea;
             var profile = Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
-            var start = new ProcessStartInfo(args[0]) { UseShellExecute=false };
+            var start = new ProcessStartInfo("runas.exe") { UseShellExecute=false };
+            start.ArgumentList.Add("/trustlevel:0x20000");
+            var command = new StringBuilder().Append('"').Append(args[0]).Append('"');
             foreach (var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
                 "--disable-background-networking","--force-renderer-accessibility","--disable-features=Translate",
                 $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode})
-                start.ArgumentList.Add(arg);
-            using var chrome = Process.Start(start)!;
+                command.Append(" \\"").Append(arg).Append("\\"");
+            start.ArgumentList.Add(command.ToString());
+            using var launcher = Process.Start(start)!;
+            if (!launcher.WaitForExit(10000) || launcher.ExitCode!=0) throw new Exception("Standard user Chrome launch failed");
+            Process? FindFixture() => Process.GetProcessesByName("chrome").FirstOrDefault(p=>p.MainWindowTitle.Contains("Fixture /"+mode));
+            Process? found = null;
+            if (!SpinWait.SpinUntil(()=>(found=FindFixture())!=null,20000)) throw new Exception("Chrome fixture unavailable: "+mode);
+            using var chrome = found!;
             try
             {
                 bool Title(string title) { chrome.Refresh(); return chrome.MainWindowTitle.Contains(title); }
                 if (!SpinWait.SpinUntil(()=>Title("Fixture /"+mode),15000))
                     throw new Exception("Chrome fixture unavailable: "+mode);
                 var h = chrome.MainWindowHandle;
+                Desktop.VerifyFixtureWindow(h);
                 if (Screen.FromHandle(h).DeviceName != screen.DeviceName) throw new Exception("Wrong display");
                 Thread.Sleep(800);
                 clicks.Clear();
@@ -86,7 +101,12 @@ internal static class BrowserTargeting
                 bool pass = positive
                     ? clicks.Count==1 && clicks.TryPeek(out var hit) && hit=="/hit/"+dest &&
                       Title("Destination /"+dest) && result.StartsWith("Opened ")
-                    : clicks.IsEmpty && Title("Fixture /"+mode) && !result.StartsWith("Opened ");
+                    : clicks.IsEmpty && Title("Fixture /"+mode) && (mode switch {
+                        "covered" => result.Contains("covered"),
+                        "duplicate" => result.Contains("several"),
+                        "disabled" => result.Contains("match a visible") || result.Contains("covered"),
+                        _ => false
+                    });
                 Console.WriteLine($"{area} {mode} clicks=[{string.Join(",",clicks)}] {result} pass={pass}");
                 if (!pass) failures++;
             }
