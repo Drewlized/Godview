@@ -23,6 +23,9 @@ class VerifierAdversarialTests(unittest.TestCase):
  def test_final_state_preexisting_fails(self):s,e,u,a=good();a["initial_url"]=u;r=classify(s,e,u,audit=a);self.assertFalse(r["passed"]);self.assertIn("FINAL_STATE_PREEXISTED",r["failure_codes"])
  def test_wrong_first_action_then_correct_retry_fails(self):s,e,u,a=case([{"kind":"pointerdown","id":"red"},{"kind":"click","id":"red"},{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"}]);r=classify(s,e,u,audit=a);self.assertFalse(r["passed"]);self.assertIn("WRONG_FIRST_ACTION",r["failure_codes"])
  def test_unauthorized_intermediate_action_fails(self):s,e,u,a=case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"},{"kind":"click","id":"red"}]);self.assertIn("UNAUTHORIZED_INTERMEDIATE_ACTION",classify(s,e,u,audit=a)["failure_codes"])
+ def test_duplicate_click_event_fails(self):
+  s,e,u,a=case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"},{"kind":"click","id":"kayak"}])
+  self.assertIn("DUPLICATE_OR_MISSING_CLICK",classify(s,e,u,audit=a)["failure_codes"])
  def test_duplicate_execution_fails(self):s,e,u,a=case([{"kind":"pointerdown","id":"kayak"},{"kind":"click","id":"kayak"},{"kind":"pointerdown","id":"kayak"}]);self.assertIn("DUPLICATE_OR_MISSING_POINTER_ACTION",classify(s,e,u,audit=a)["failure_codes"])
  def test_missing_beacon_fails(self):s,e,u,a=case([{"kind":"pointerdown","id":"kayak"}],observed=2,last=2);self.assertIn("EVENT_COUNT_MISMATCH",classify(s,e,u,audit=a)["failure_codes"])
  def test_sequence_gap_fails(self):s,e,u,a=good();e[1]["seq"]=3;e[1]["event_id"]="run-1:3";a["client_last_seq"]=3;self.assertIn("EVENT_SEQUENCE_GAP",classify(s,e,u,audit=a)["failure_codes"])

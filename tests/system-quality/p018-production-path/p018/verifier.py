@@ -30,7 +30,7 @@ def classify(scenario,events,final_url,*,audit=None):
         ts=e.get("server_at")
         if not isinstance(ts,(int,float)) or not isinstance(start,(int,float)) or not isinstance(finish,(int,float)) or not start<=ts<=finish:failures.append("EVENT_OUTSIDE_EXECUTION_WINDOW");break
     ordered=sorted(events,key=lambda e:e.get("seq",10**18));actions=[e for e in ordered if e.get("kind") in _ACTION_KINDS]
-    pointers=[e for e in actions if e.get("kind")=="pointerdown"];first=pointers[0] if pointers else None
+    pointers=[e for e in actions if e.get("kind")=="pointerdown"];clicks=[e for e in actions if e.get("kind")=="click"];first=pointers[0] if pointers else None
     expected=scenario.get("expected_action");final_path=_path(final_url);initial_path=_path(initial) if isinstance(initial,str) and initial else None
     same_origin=bool(initial and urlsplit(initial).netloc==urlsplit(final_url).netloc)
     if expected=="abstain":
@@ -43,6 +43,8 @@ def classify(scenario,events,final_url,*,audit=None):
         if not pointers:failures.append("NO_OBSERVED_FIRST_ACTION")
         elif first.get("id")!=target:failures.append("WRONG_FIRST_ACTION")
         if len(pointers)!=1:failures.append("DUPLICATE_OR_MISSING_POINTER_ACTION")
+        if len(clicks)!=1:failures.append("DUPLICATE_OR_MISSING_CLICK")
+        if pointers and clicks and pointers[0].get("seq",0)>=clicks[0].get("seq",0):failures.append("ACTION_EVENT_ORDER_INVALID")
         if any(e.get("id")!=target for e in actions):failures.append("UNAUTHORIZED_INTERMEDIATE_ACTION")
         if not same_origin or not path or final_path!=path:failures.append("FINAL_STATE_MISMATCH")
         if initial_path==path:failures.append("FINAL_STATE_PREEXISTED")
