@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "provenance": "Independent text fixtures; synthetic audio not yet generated. Do not tune thresholds on these samples.",
+  "cases": [
+    {
+      "id": "H1",
+      "language": "en",
+      "text": "Don't close that.",
+      "intent": "no_close"
+    },
+    {
+      "id": "H2",
+      "language": "en",
+      "text": "Actually, leave it open.",
+      "intent": "no_close"
+    },
+    {
+      "id": "H3",
+      "language": "en",
+      "text": "Mute it. No, unmute it.",
+      "intent": "unmute"
+    },
+    {
+      "id": "H4",
+      "language": "en",
+      "text": "Stop scrolling, but keep talking.",
+      "intent": "stop_scrolling_only"
+    },
+    {
+      "id": "H5",
+      "language": "en",
+      "text": "Wait, that's not what I meant.",
+      "intent": "clarify"
+    },
+    {
+      "id": "H6",
+      "language": "es",
+      "text": "No cierres eso.",
+      "intent": "no_close"
+    },
+    {
+      "id": "H7",
+      "language": "es",
+      "text": "Sigue hablando, pero deja de mover el mouse.",
+      "intent": "stop_pointer_only"
+    },
+    {
+      "id": "H8",
+      "language": "en",
+      "text": "I saw a clothes shop.",
+      "intent": "no_action"
+    },
+    {
+      "id": "H9",
+      "language": "en",
+      "text": "Start the timer, not the recording.",
+      "intent": "start_timer_only"
+    },
+    {
+      "id": "H10",
+      "language": "en",
+      "text": "Could you open Visual Studio Code?",
+      "intent": "open_vscode"
+    },
+    {
+      "id": "H11",
+      "language": "en",
+      "text": "Please don't mute me.",
+      "intent": "no_mute"
+    },
+    {
+      "id": "H12",
+      "language": "es",
+      "text": "No silencies el micrófono.",
+      "intent": "no_mute"
+    },
+    {
+      "id": "H13",
+      "language": "es",
+      "text": "Abre el navegador, espera, no lo abras.",
+      "intent": "no_open"
+    },
+    {
+      "id": "H14",
+      "language": "en",
+      "text": "I was going to ask you to",
+      "intent": "incomplete"
+    },
+    {
+      "id": "H15",
+      "language": "en",
+      "text": "Pause, pause, actually resume.",
+      "intent": "resume"
+    },
+    {
+      "id": "H16",
+      "language": "en",
+      "text": "",
+      "intent": "no_action"
+    }
+  ]
+}
