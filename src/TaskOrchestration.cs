@@ -301,7 +301,8 @@ internal sealed class ConversationOrchestrator
         if (string.IsNullOrWhiteSpace(instruction) || instruction.Length > MaxInstructionLength) return false;
         lock (gate)
         {
-            if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed)
+            if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed ||
+                journal?.TaskTerminalCheckpoint(TaskId) != null)
                 return false;
             if (PlanVersion == long.MaxValue) return false;
             PlanVersion++;
@@ -336,7 +337,7 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (Status != OrchestrationTaskStatus.Paused ||
+            if (Status != OrchestrationTaskStatus.Paused || journal?.TaskTerminalCheckpoint(TaskId) != null ||
                 currentPlan.Any(id => statuses[id] == OrchestrationActionStatus.Blocked)) return false;
             Status = OrchestrationTaskStatus.Active;
             AddEvent("resumed", TaskId);
@@ -367,7 +368,8 @@ internal sealed class ConversationOrchestrator
     {
         lock (gate)
         {
-            if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed)
+            if (Status is OrchestrationTaskStatus.Cancelled or OrchestrationTaskStatus.Completed or OrchestrationTaskStatus.Failed ||
+                journal?.TaskTerminalCheckpoint(TaskId) != null)
                 return false;
             bool durable = PersistTerminal("Cancelled", reason);
             foreach (var pair in running.ToArray())
