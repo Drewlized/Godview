@@ -84,16 +84,41 @@ public static partial class Desktop
     }
     // Chrome can expose only the link's aria-label and omit the visible caption.
     // Read each bounded card at native resolution, never treating OCR as a click location.
-    internal static Task<int> PrintedDuration(CardView view,CancellationToken ct) =>
-        PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Length,ct);
+    // Request-local cache: exact lossless crop bytes, never a cached click decision.
+    internal sealed class DurationOcrCache {
+        const int Limit=4*1024*1024;
+        readonly System.Collections.Generic.List<(byte[] Pixels,string Caption)> entries=new();
+        int bytes;
+        internal async Task<string> Read(Bitmap crop,CancellationToken ct,Func<Bitmap,CancellationToken,Task<string>> read){
+            ct.ThrowIfCancellationRequested();
+            using var stream=new MemoryStream();
+            crop.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
+            var pixels=stream.ToArray();
+            foreach(var entry in entries){
+                ct.ThrowIfCancellationRequested();
+                if(entry.Pixels.AsSpan().SequenceEqual(pixels))return entry.Caption;
+            }
+            var caption=await read(crop,ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if(pixels.Length<=Limit && caption.Length<=4096){
+                while(entries.Count>=12 || bytes+pixels.Length>Limit){
+                    bytes-=entries[0].Pixels.Length;entries.RemoveAt(0);
+                }
+                entries.Add((pixels,caption));bytes+=pixels.Length;
+            }
+            return caption;
+        }
+    }
+    internal static Task<int> PrintedDuration(CardView view,CancellationToken ct,DurationOcrCache? cache=null) =>
+        PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Length,ct,cache);
 
-    internal static async Task<int> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int seconds,CancellationToken ct){
+    internal static async Task<int> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int seconds,CancellationToken ct,DurationOcrCache? cache=null){
         if(seconds<=0 || boxes.Length>12)return -3;
         using var data=new MemoryStream(Convert.FromBase64String(encoded));
         using var image=new Bitmap(data);
-        return await PrintedDuration(image,area,boxes,seconds,ct).ConfigureAwait(false);
+        return await PrintedDuration(image,area,boxes,seconds,ct,cache).ConfigureAwait(false);
     }
-    static async Task<int> PrintedDuration(Bitmap image,Rectangle area,System.Windows.Rect[] boxes,int seconds,CancellationToken ct){
+    static async Task<int> PrintedDuration(Bitmap image,Rectangle area,System.Windows.Rect[] boxes,int seconds,CancellationToken ct,DurationOcrCache? cache=null){
         if(seconds<=0 || boxes.Length>12 || image.Size!=area.Size)return -3;
         int found=-1;
         for(int i=0;i<boxes.Length;i++){
@@ -110,7 +135,7 @@ public static partial class Desktop
                 g.DrawImage(image,new Rectangle(Point.Empty,enlarged.Size),rect,GraphicsUnit.Pixel);
             }
             string caption;
-            try{caption=await PanelReader.Read(enlarged,ct).ConfigureAwait(false);}
+            try{caption=await (cache==null?PanelReader.Read(enlarged,ct):cache.Read(enlarged,ct,(b,t)=>PanelReader.Read(b,t))).ConfigureAwait(false);}
             catch(InvalidOperationException){return -3;}
             caption=Regex.Replace(caption,@"(?<=\d)\s*:\s*(?=\d)",":");
             // A crop with multiple time markers is not reliable duration
@@ -164,7 +189,7 @@ public static partial class Desktop
         }
         return changed<12;
     }
-    internal static LinkOutcome ActivateCard(CardView original,int index,CancellationToken ct,Action guard,int printed=-1,bool slowModel=false){
+    internal static LinkOutcome ActivateCard(CardView original,int index,CancellationToken ct,Action guard,int printed=-1,bool slowModel=false,DurationOcrCache? cache=null){
         if(original.Length>0 && (index<0 || ReconcileDuration(original.DurationMatch,printed)!=index))throw Error("I couldn't verify the video length.");
         var h=original.Window;
         void Check(){
@@ -184,7 +209,7 @@ public static partial class Desktop
             // samples belong to the immutable observation, not a live-screen cache.
             using var freshData=new MemoryStream(Convert.FromBase64String(fresh.Frame.Image));
             using var image=new Bitmap(freshData);
-            if((printed>=0 || original.DurationMatch>=0) && PrintedDuration(image,fresh.Frame.Area,fresh.Boxes,fresh.Length,ct).GetAwaiter().GetResult()!=printed)
+            if((printed>=0 || original.DurationMatch>=0) && PrintedDuration(image,fresh.Frame.Area,fresh.Boxes,fresh.Length,ct,cache).GetAwaiter().GetResult()!=printed)
                 throw Error("The visible duration changed. I stopped.");
             if(originalSamples==null){
                 using var originalData=new MemoryStream(Convert.FromBase64String(original.Frame.Image));
@@ -238,8 +263,9 @@ public partial class Popup
         int index=view.DurationMatch;
         if(index==-2)return "Several lengths match. Which title do you mean?";
         int printed=-1;
+        var cache=length>0?new Desktop.DurationOcrCache():null;
         if(length>0){
-            printed=await Task.Run(()=>Desktop.PrintedDuration(view,ct),ct);
+            printed=await Task.Run(()=>Desktop.PrintedDuration(view,ct,cache),ct);
             index=Desktop.ReconcileDuration(index,printed);
             if(index==-2)return "Several videos have that length. Which title do you mean?";
             if(index<0)return "I couldn't verify the video length. Which title do you mean?";
@@ -259,7 +285,7 @@ public partial class Popup
         if(brain.Online!=null || session!=owner)throw new OperationCanceledException(ct);
         // Large local models can take longer than the normal observation
         // budget. Always capture again and revalidate the full card set.
-        var result=await Uncovered(h,ct,()=>Desktop.ActivateCard(view,index,ct,RequireReadyToDispatch,printed:printed,slowModel:slow));
+        var result=await Uncovered(h,ct,()=>Desktop.ActivateCard(view,index,ct,RequireReadyToDispatch,printed:printed,slowModel:slow,cache:cache));
         ct.ThrowIfCancellationRequested();
         if(session!=owner)throw new OperationCanceledException(ct);
         recentPage=result.Step;
