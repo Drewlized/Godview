@@ -292,7 +292,7 @@ public partial class Popup
     }
     void Audio(object? s,RoutedEventArgs e)
     {
-        Speak.IsChecked=Speak.IsChecked!=true;SoundIcon();AuthorizePreferenceRecovery(s,e);Save();
+        Speak.IsChecked=Speak.IsChecked!=true;SoundIcon();MarkPreferenceRecoveryAuthorized();Save();
         if(mode==3)EndTurn();
     }
     void FilterVoices(object? s,RoutedEventArgs e)
