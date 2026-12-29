@@ -174,6 +174,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   allocation-profile:
+    needs: change-scope
     if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-profile]')
     runs-on: windows-2025
     timeout-minutes: 20
@@ -199,6 +200,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   allocation-trace-analysis:
+    needs: change-scope
     if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-analyze]')
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -225,6 +227,7 @@ jobs:
           test "${#baseline[@]}" = 1 && test "${#candidate[@]}" = 1
           dotnet run --project tests/scroll/p0-11/trace-analysis/TraceAnalysis.csproj -c Release -- "${baseline[0]}" "${candidate[0]}"
   native-uia-delay:
+    needs: change-scope
     if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-uia2delay]')
     runs-on: windows-2025
     timeout-minutes: 12
@@ -236,6 +239,7 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -File tests/scroll/p0-11/NativeUiaDelay.ps1 -DisposableSession
   parser-comparison:
+    needs: change-scope
     if: needs.change-scope.outputs.run_native == 'true' && contains(github.event.head_commit.message, '[p011-parser]')
     runs-on: ubuntu-latest
     timeout-minutes: 10

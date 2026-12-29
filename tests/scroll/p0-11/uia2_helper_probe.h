@@ -171,7 +171,7 @@ struct alignas(8) HelperWire{
 };
 static_assert(sizeof(HelperWire)<=128,"Bounded fixture schema");
 static constexpr LONG WireVersion=2,MaxRequests=11000;
-static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4,ReadCached=5,Partial=6,WrongAttempt=7,BadFlag=8,SpawnDescendant=9,SpawnDescendantExit=10;
+static constexpr LONG Ping=1,Read=2,Exit=3,Crash=4,ReadCached=5,Partial=6,WrongAttempt=7,BadFlag=8,SpawnDescendant=9,SpawnDescendantExit=10,SpawnDuringShutdown=11;
 static ULONGLONG AttemptIdentity(LONG generation,LONG sequence){
     return (static_cast<ULONGLONG>(static_cast<DWORD>(generation))<<32)|static_cast<DWORD>(sequence);
 }
@@ -255,7 +255,9 @@ static int HelperMain(const wchar_t* mapArg,const wchar_t* requestArg,const wcha
         HRESULT hr=S_OK;bool matched=false;
         if(op==Read)matched=ReadOwned(client.Get(),hwnd,pid,hr);
         else if(op==ReadCached)matched=ReadOwnedCached(client.Get(),cache.Get(),hwnd,pid,hr);
-        else if(op==SpawnDescendant||op==SpawnDescendantExit){
+        else if(op==SpawnDescendant||op==SpawnDescendantExit||op==SpawnDuringShutdown){
+            // Test-only barrier: an admitted creation can outlive closed admission.
+            if(op==SpawnDuringShutdown&&(!SetEvent(response.h)||WaitForSingleObject(request.h,5000)!=WAIT_OBJECT_0))return 42;
             // Controlled leaf executable, no shell, ping or grandchildren.
             // It stays alive until the parent has retained its process handle.
             wchar_t exe[32768]{};
@@ -349,7 +351,7 @@ struct HelperSession{
         // only the owning thread may read/write the single shared slot.
         if(GetCurrentThreadId()!=ownerThread)return false;
         if(child.closing||retired||pending||!wire||sequence>=MaxRequests-1||budgetMs==0||budgetMs>5000||
-            operation<Ping||operation>SpawnDescendantExit)return false;
+            operation<Ping||operation>SpawnDuringShutdown)return false;
         deadline=Clock::now()+std::chrono::milliseconds(budgetMs);
         pendingOperation=operation;
         wire->request=++sequence;wire->operation=operation;wire->attempt=AttemptIdentity(generation,sequence);
@@ -377,7 +379,7 @@ struct HelperSession{
             wire->responseRequest!=sequence||wire->responseOperation!=operation||
             wire->responseAttempt!=AttemptIdentity(generation,sequence)){retired=true;return Result::Stale;}
         if(FAILED(wire->hr)||(requireMatch&&!wire->matched)){retired=true;return Result::Invalid;}
-        if(operation==SpawnDescendant||operation==SpawnDescendantExit){
+        if(operation==SpawnDescendant||operation==SpawnDescendantExit||operation==SpawnDuringShutdown){
             if(!child.TrackDescendant(static_cast<DWORD>(wire->descendantPid))){retired=true;return Result::Invalid;}
             if(operation==SpawnDescendantExit)retired=true;
         }else if(operation==Exit)retired=true;
@@ -625,8 +627,22 @@ static bool HelperExperiment(){
         HelperSession session;
         if(!session.Start(hwnd,pid,72)||!session.Begin(SpawnDescendant)||
             WaitForSingleObject(session.response.h,5000)!=WAIT_OBJECT_0)return false;
-        if(session.Retire(100)||session.Begin(Ping)||!session.child.job.h||session.IpcClosed())return false;
+        JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info{};
+        if(!session.child.Accounting(info)||info.TotalProcesses!=2||
+            session.Retire(500)||session.Begin(Ping)||!session.child.job.h||session.IpcClosed())return false;
         std::puts("PASS unknown descendant identity remains unresolved; job query handle retained");
+    }
+    {
+        HelperSession session;
+        if(!session.Start(hwnd,pid,75)||!session.Begin(SpawnDuringShutdown)||
+            WaitForSingleObject(session.response.h,5000)!=WAIT_OBJECT_0)return false;
+        session.retired=true; // close new admission while the existing creation is paused
+        if(session.Begin(Ping)||!SetEvent(session.request.h)||
+            WaitForSingleObject(session.response.h,5000)!=WAIT_OBJECT_0)return false;
+        JOBOBJECT_BASIC_ACCOUNTING_INFORMATION info{};
+        if(!session.child.Accounting(info)||info.TotalProcesses!=2||session.Retire(500)||
+            !session.child.job.h||session.IpcClosed())return false;
+        std::puts("PASS creation after admission closure remains unresolved without identity receipt");
     }
     {
         HelperSession session;
@@ -650,7 +666,7 @@ static bool HelperExperiment(){
         OwnedChild startup;
         if(startup.StartCommand(L"--retirement-leaf",nullptr,0,fault)||!startup.confirmed||
             !startup.AllKnownExited())return false;
-        std::printf("PASS startup fault=%d process exit verified; no live suspended process\\n",fault);
+        std::printf("PASS startup fault=%d process exit verified; no live suspended process\n",fault);
     }
     {
         OwnedChild noNotifications;
