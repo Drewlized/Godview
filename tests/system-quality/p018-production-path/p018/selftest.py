@@ -225,9 +225,9 @@ class IndependentEvidenceTests(unittest.TestCase):
   e["events"].append(duplicate);self.reseal(e)
   self.assertIn("CONFLICTING_DUPLICATE_EFFECT_OBSERVATION",self.verify(e)["failure_codes"])
  def test_external_effect_id_is_validated_before_canonical_hashing(self):
-  e=self.evidence();e["events"][1]["external_effect_id"]=b"not-json-serializable"
+  e=self.evidence();e["events"][1]["external_effect_id"]=b"not-json-serializable";e["events"][1]["effect_instance_id"]=b"also-not-json"
   codes=self.verify(e)["failure_codes"]
-  self.assertIn("INVALID_EXTERNAL_EFFECT_ID",codes);self.assertIn("NON_CANONICAL_EVIDENCE",codes)
+  self.assertIn("INVALID_EXTERNAL_EFFECT_ID",codes);self.assertIn("MISSING_OR_INVALID_EFFECT_INSTANCE_ID",codes);self.assertIn("NON_CANONICAL_EVIDENCE",codes)
  def test_shared_external_effect_id_cannot_alias_two_real_occurrences(self):
   e=self.evidence();duplicate=copy.deepcopy(e["events"][1])
   duplicate.update({"seq":5,"event_id":"ie-5","effect_instance_id":"navigation-instance-2","source":"process_focus","kind":"window_snapshot","at":10.9})
