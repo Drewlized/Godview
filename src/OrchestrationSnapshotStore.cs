@@ -73,6 +73,8 @@ internal sealed class OrchestrationSnapshotStore
     {
         lock (gate)
         {
+            using var lease = new FileStream(path + ".lock", FileMode.OpenOrCreate,
+                FileAccess.ReadWrite, FileShare.None);
             if (!File.Exists(path)) return null;
             var info = new FileInfo(path);
             if (info.Length < 1 || info.Length > MaxSnapshotBytes)
@@ -88,6 +90,8 @@ internal sealed class OrchestrationSnapshotStore
                 throw new InvalidDataException("The orchestration snapshot is corrupt; reconcile before continuing.", ex);
             }
             Validate(document.Snapshot);
+            if (!IsDigest(document.ChecksumSha256))
+                throw new InvalidDataException("The orchestration snapshot checksum is invalid.");
             string actual = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(document.Snapshot)));
             if (!CryptographicOperations.FixedTimeEquals(
                 Convert.FromHexString(actual), Convert.FromHexString(document.ChecksumSha256)))
@@ -112,7 +116,7 @@ internal sealed class OrchestrationSnapshotStore
         {
             if (action == null || !Bounded(action.Id, 128) || !Bounded(action.Application, 128) ||
                 !Bounded(action.IdempotencyKey, 256) || !IsDigest(action.SpecSha256) ||
-                (action.EvidenceSha256.Length != 0 && !IsDigest(action.EvidenceSha256)) ||
+                (!string.IsNullOrEmpty(action.EvidenceSha256) && !IsDigest(action.EvidenceSha256)) ||
                 action.DependsOn == null || action.DependsOn.Length > 64 ||
                 action.DependsOn.Any(x => !Bounded(x, 128)) ||
                 action.State is not ("Pending" or "Ready" or "Running" or "Succeeded" or "Failed" or "Cancelled" or "Superseded" or "Blocked") ||
