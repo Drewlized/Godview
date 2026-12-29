@@ -40,3 +40,16 @@ application capability registry, durable database, or live cancellation adapter.
 Phrase parsing is intentionally narrow and deterministic. Multilingual coverage
 must be expanded using tested language-specific fixtures. "Go back" is exposed as
 a directive only; no undo or reverse action is dispatched. Task state and receipts are in-memory; the separate journal persists action intent and evidence digests for recovery. No existing live pipeline is wired to this code.
+
+## Architecture research translated into design
+
+- [OpenAI Skydive](https://openai.com/index/meet-skydive/) uses continuous desktop video/audio and gives user input priority. This core contributes versioned cancellation and a takeover fence, but the real input-arbitration and continuous-observation adapter remains outside this isolated assignment.
+- [OpenAI Realtime interruption guidance](https://developers.openai.com/api/docs/guides/realtime-conversations) cancels/truncates generated audio when VAD detects an interruption. Audio-response cancellation is not equivalent to cancelling a desktop side effect; this component therefore has its own executor cancellation token and stale-result fence.
+- [Microsoft UFO² HostAgent](https://github.com/microsoft/UFO/blob/main/documents/docs/ufo2/host_agent/overview.md) decomposes goals into dependency-ordered subtasks and coordinates app-specific AppAgents through shared state and an FSM. The DAG and explicit task lifecycle here are the first isolated substrate; per-app executors and a shared runtime blackboard are future integration work.
+- [Microsoft UFO³ Constellation Agent](https://github.com/microsoft/UFO/blob/main/documents/docs/galaxy/constellation_agent/overview.md) treats planning and replanning as a feedback loop over a task constellation. The current `Revise` operation invalidates the old version but intentionally leaves semantic replanning to an approved adapter.
+- [Agent S4](https://github.com/simular-ai/Agent-S/blob/main/agent_s4/README.md) evolves the agent-computer interface from task experience. Godview should first instrument stable action contracts and end-to-end fixtures; interface evolution can be evaluated later against held-out tasks.
+- [OpenAdapt](https://github.com/OpenAdaptAI/OpenAdapt/blob/main/packages/agent/README.md) checks record identity before typing, reads back after save, persists write-ahead intent, and distinguishes verified, stopped, uncertain and not-run outcomes. The journal here flushes intent before dispatch, stores evidence digests, and refuses automatic replay of unresolved writes; signed receipts and app-specific readback remain future work.
+- [WindowsWorld](https://aclanthology.org/2026.findings-acl.750/) emphasizes professional multi-app workflows and reports that leading agents still struggle on cross-application tasks. The regression suite starts with Word → Excel → PowerPoint dependency chains; it is not a substitute for WindowsWorld-style end-to-end evaluation.
+- [OSWorld](https://arxiv.org/abs/2404.07972) is an execution-based benchmark. Godview acceptance must measure actual task outcomes and wrong-action rates, not merely orchestration state transitions.
+
+These references inform the design; no benchmark score or competitor performance is claimed for Godview.
