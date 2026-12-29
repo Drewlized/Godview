@@ -171,14 +171,16 @@ class IndependentEvidenceTests(unittest.TestCase):
   e["events"].insert(0,move)
   for i,event in enumerate(e["events"],1):event["seq"]=i
   self.reseal(e)
-  self.assertIn("WRONG_FIRST_ACTION:kind",self.verify(e)["failure_codes"])
+  scenario=self.scenario();scenario["acceptance_contract"]["expected_physical_inputs"]=2
+  self.assertIn("WRONG_FIRST_ACTION:kind",self.verify(e,scenario)["failure_codes"])
  def test_unexpected_mouse_move_after_first_action_is_unauthorized(self):
   e=self.evidence()
   move={"seq":2,"event_id":"move-2","run_id":"ind-run","session_id":"desktop-session","source":"desktop_input","kind":"mouse_move","event_role":"physical_input","action_id":"action-1","target":"kayak","process":"chrome.exe","pid":900,"process_start_id":"proc-900-start","window_id":"w1","window_handle":"0x100","window_generation":4,"foreground_window_id":"w1","at":10.55}
   e["events"].insert(1,move)
   for i,event in enumerate(e["events"],1):event["seq"]=i
   self.reseal(e)
-  self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e)["failure_codes"])
+  scenario=self.scenario();scenario["acceptance_contract"]["expected_physical_inputs"]=2
+  self.assertIn("UNAUTHORIZED_OR_WRONG_PROCESS_WINDOW_ACTION",self.verify(e,scenario)["failure_codes"])
  def test_physical_input_role_requires_independent_desktop_source(self):
   e=self.evidence();e["events"][0]["source"]="process_focus";self.reseal(e)
   self.assertIn("PHYSICAL_INPUT_SOURCE_MISMATCH",self.verify(e)["failure_codes"])
