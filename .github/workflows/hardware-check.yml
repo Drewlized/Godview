@@ -1,0 +1,27 @@
+name: Audio hardware acceptance
+on:
+  push:
+    branches: [work/astra/hardware-check-20261229]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Check blocked preview digest and scan without launching it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          curl.exe --fail --silent --show-error --location -H "Authorization: Bearer $env:GH_TOKEN" "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/18180057338/zip" -o original.zip
+          if ($LASTEXITCODE) { throw 'Artifact retrieval failed' }
+          $actual = (Get-FileHash original.zip -Algorithm SHA256).Hash
+          Write-Host "Original package SHA256 $actual"
+          if ($actual -ne '0fc9f3ea9849446a202d4bc37927d3617eaaf22a0053f4b026b28e07f91016ca') { throw 'Unexpected package bytes' }
+          Expand-Archive original.zip original
+          Get-AuthenticodeSignature original/DrewOrbit.exe | Format-List Status,StatusMessage
+          Get-MpComputerStatus | Format-List AntivirusEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$pwd"
+          if ($LASTEXITCODE -ne 0 -or (Get-MpThreatDetection) -or !(Test-Path original/DrewOrbit.exe)) { throw 'No clean Defender result' }
