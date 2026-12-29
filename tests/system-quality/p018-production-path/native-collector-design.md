@@ -1,6 +1,6 @@
 # P0-18 independent Windows evidence collector — implementation contract
 
-Status: **DESIGN / INTERFACE CONTRACT ONLY**. No native collector is implemented or wired into the production runner. Synthetic signed events are contract fixtures, not evidence of OS execution.
+Status: **DESIGN + SYNTHETIC CORE; NATIVE ADAPTERS NOT IMPLEMENTED**. A pure, synthetic-testable collector core now models run-scoped process/window identity, HWND generations, QPC/UTC uncertainty, source coverage/loss, cancellation fencing, bounded metadata and canonical digests. It does not subscribe to Windows APIs or produce trusted OS evidence. Synthetic fixtures are not evidence of OS execution.
 
 ## Trust boundary
 
@@ -53,3 +53,31 @@ Receipt IDs are one-use and durably consumed before acceptance. Replay storage m
 ## Current validation boundary
 
 The verifier now tests semantic event roles, exact transition cardinality, zero-effect abstention/no-op, same-effect multi-collector observations, different-ID duplicate effects, missing attribution, cancellation, late actions and repeated speech across task generations. These are synthetic verifier contract tests only. Native ETW/UIA/Win32/CDP collection, source-loss measurement, trust-key custody, clock-uncertainty calibration and real OS end-to-end validation remain outstanding.
+
+
+## Incremental implementation boundary — 2026-12-29
+
+Implemented in `p018/collector_core.py` (synthetic fixtures only):
+
+- Immutable process identity binds run ID, PID, process-creation QPC, executable path and SHA-256. PID reuse creates a different identity.
+- Window identity binds HWND to the process identity and a per-run HWND generation. Destroy/recreate with the same handle increments the generation; stale destroy calls are rejected.
+- QPC-to-UTC calibration uses a bracketed QPC sample, preserves base uncertainty and requires an explicit caller-supplied holdover drift bound. Event order is not inferred when uncertainty intervals overlap.
+- Source coverage tracks start/end, event count, monotonic source-local timestamps, loss count and explicit gaps. Any loss invalidates completeness.
+- Cancellation and final-sequence fences reject post-cancel actions and post-receipt events.
+- Bounded metadata rejects common personal-content fields, nested/binary payloads and oversized strings. No key values, typed text or clipboard content are captured.
+- Canonical event digest is deterministic. This is an integrity primitive, not authentication or a signature.
+
+Eight synthetic core regressions are included in the component suite. The core is not an ETW, WinEvent, UIA/MSAA, Chromium CDP or input-hook collector; it has no signing service and does not establish independent source completeness. Those remain explicit blockers.
+
+## API research and adapter choices
+
+- **ETW:** use the Windows kernel process provider for process start/stop and retain ETW session loss counters. ETW has separate controller/provider/consumer roles; WPR/WPA are useful for performance traces, not substitutes for a purpose-built evidence collector. Candidate .NET consumer: Microsoft.Diagnostics.Tracing.TraceEvent (pin exact NuGet version and source commit before integration). References: https://learn.microsoft.com/en-us/windows/win32/ETW/about-event-tracing ; https://learn.microsoft.com/en-us/windows/win32/ETW/event-trace-properties ; https://github.com/microsoft/perfview/blob/main/documentation/TraceEvent/TraceEventLibrary.md
+- **Foreground/focus:** SetWinEventHook for EVENT_SYSTEM_FOREGROUND and EVENT_OBJECT_FOCUS, scoped to the disposable test session; resolve HWND to PID/thread and process creation identity. Reference: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwineventhook
+- **Accessibility:** prefer UI Automation event subscriptions with narrow TreeScope and cached properties; retain MSAA as a fallback only for providers that lack adequate UIA coverage. References: https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-eventsforclients ; https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-msaa
+- **Time:** use QPC for local ordering and GetSystemTimePreciseAsFileTime for UTC correlation; preserve calibration uncertainty and a measured/declared holdover bound. Do not sort events by UTC alone. Reference: https://learn.microsoft.com/en-us/windows/win32/sysinfo/acquiring-high-resolution-time-stamps
+- **Input:** do not enable global low-level keyboard/mouse hooks until the dedicated authorized runner exists. If needed, run on a dedicated message-loop thread, record only event kind/injected flag/coarse target metadata, never text or clipboard. Windows documents callback timeout and hook-removal hazards; evaluate Raw Input before using low-level hooks. Reference: https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc
+- **Containment:** per-run Job Object with KILL_ON_JOB_CLOSE and exact process identity; never terminate by process name. Reference: https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects
+
+## Benchmark framework shortlist
+
+BrowserGym is the preferred adapter candidate for unifying browser task execution and benchmark reporting; its ecosystem includes WebArena and VisualWebArena. OSWorld remains the complementary real-computer benchmark reference, including current Windows guest task assets. Use their evaluation ideas and task formats, not unpinned code or datasets; review each exact commit, dataset and dependency license before copying. References: https://github.com/ServiceNow/BrowserGym ; https://github.com/web-arena-x/webarena ; https://github.com/web-arena-x/visualwebarena ; https://github.com/xlang-ai/OSWorld
