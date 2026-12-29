@@ -77,8 +77,8 @@ internal static class BrowserScopeChecks
             var path = c.Request.Url!.AbsolutePath;
             string query = c.Request.QueryString["q"] ?? "";
             hits.Enqueue((path, query));
-            if(path=="/redirector"){
-                c.Response.Redirect("/wrong?q="+Uri.EscapeDataString(query));
+            if(path is "/redirector" or "/continue"){
+                c.Response.Redirect((path=="/continue"?"/answer?q=":"/wrong?q=")+Uri.EscapeDataString(query));
                 c.Response.Close();
                 continue;
             }
@@ -87,6 +87,15 @@ internal static class BrowserScopeChecks
             string form = "<form role=search action='/answer'>" + input + "<button>Search</button></form>";
             string link = "<a href='/destination'>Alpine lake article</a>";
             string body = path switch {
+                "/wp-ok" or "/wp-cancel" => form,
+                "/wp-two" => form+form,
+                "/wp-redirect" => form.Replace("/answer","/redirector"),
+                "/wp-tab" => form.Replace("role=search","role=search target=_blank"),
+                "/wp-retry" => form+"<script>document.querySelector('input').oninput=e=>e.target.value='overwritten'</script>",
+                "/wp-stale" => form+"<script>document.querySelector('input').oninput=e=>e.target.replaceWith(e.target.cloneNode())</script>",
+                "/wp-reload" => form+"<script>document.querySelector('input').oninput=()=>{if(!sessionStorage.once){sessionStorage.once=1;location.reload()}}</script>",
+                "/stationary" => form+"<script>document.querySelector('form').onsubmit=e=>{e.preventDefault();document.body.innerHTML='<h1>Fresh results for alpine lakes C++</h1>';navigator.sendBeacon('/fresh')}</script>",
+                "/legitimate" => form.Replace("/answer","/continue"),
                 "/cancel" or "/latecancel" or "/repeat" => form,
                 "/ambiguous" => form+form,
                 "/redirect" => form.Replace("/answer","/redirector"),
@@ -109,7 +118,8 @@ internal static class BrowserScopeChecks
                 _ => ""
             };
             string html = "<meta charset=utf-8><title>Scope "+path+"</title><style>body{margin:28px;font:18px system-ui} input{width:220px}a{display:block;padding:18px}</style>"+body+
-                "<script>document.addEventListener('submit',e=>navigator.sendBeacon('/submit?q='+encodeURIComponent(new FormData(e.target).get('q'))));"+
+                "<script>document.addEventListener('focusin',e=>navigator.sendBeacon('/focus?q='+e.target.tagName));"+
+                "document.addEventListener('submit',e=>navigator.sendBeacon('/submit?q='+encodeURIComponent(new FormData(e.target).get('q'))));"+
                 "document.addEventListener('input',e=>navigator.sendBeacon('/typed?q='+encodeURIComponent(e.target.value)));</script>";
             var bytes = Encoding.UTF8.GetBytes(html);
             c.Response.ContentType="text/html; charset=utf-8";
@@ -144,7 +154,36 @@ internal static class BrowserScopeChecks
         var timer=Stopwatch.StartNew();
         string result="";
         bool ok;
-        if(mode=="newtab"){
+        if(mode.StartsWith("wp-",StringComparison.Ordinal)){
+            const string term="alpine lakes";
+            int validations=0;
+            bool caught=false;
+            Desktop.WikiProbe.Origin=root;
+            Desktop.WikiProbe.AfterValidation=()=>{
+                if(++validations==2 && mode=="wp-cancel") timeout.Cancel();
+            };
+            try { result=Desktop.WikiProbe.SearchWiki(h,term,ct); }
+            catch(OperationCanceledException) when(mode=="wp-cancel"){caught=true;}
+            finally { Desktop.WikiProbe.AfterValidation=null; }
+            Thread.Sleep(400);
+            var after=Desktop.ScopeState(h);
+            int writes=hits.Count(e=>e.Path=="/typed");
+            int submits=hits.Count(e=>e.Path=="/submit");
+            int answers=hits.Count(e=>e.Path=="/answer");
+            bool same=after.Tab==before.Tab && Tabs(h)==1;
+            bool success=result.StartsWith("Found ");
+            bool exact=hits.Where(e=>e.Path is "/typed" or "/submit" or "/answer" or "/wrong").All(e=>e.Value==term);
+            ok=exact && (mode switch {
+                "wp-ok" => success && same && writes==1 && submits==1 && answers==1 && after.Url==root+"/answer?q=alpine+lakes",
+                "wp-redirect" => !success && same && writes==1 && submits==1 && answers==0 && Title("/wrong") && hits.Count(e=>e.Path=="/wrong")==1,
+                "wp-tab" => !success && Tabs(h)==2 && after.Tab!=before.Tab && writes==1 && submits==1 && answers==1,
+                "wp-two" => !success && same && after==before && writes==0 && submits==0 && answers==0,
+                "wp-cancel" => caught && validations==2 && same && after==before && writes==1 && submits==0 && answers==0,
+                "wp-reload" => !success && same && after==before && hits.Count(e=>e.Path==path)==1 && writes==1 && submits==0 && answers==0,
+                _ => !success && same && after==before && writes==1 && submits==0 && answers==0
+            });
+            result+=$" validations={validations} caught={caught} same={same} selected={after.Url}";
+        } else if(mode=="newtab"){
             Desktop.Navigate(h,"new tab",ct);
             bool changed=SpinWait.SpinUntil(()=>Tabs(h)==2,4500);
             if(changed) Desktop.Navigate(h,"previous tab",ct);
@@ -213,7 +252,7 @@ internal static class BrowserScopeChecks
                         _ => hits.Any(e=>e.Path=="/typed") && result.Contains("couldn’t verify")
                     });
                 result+=$" guards={guards} cancellationGuard={cancellationGuard}";
-            } else if(mode is "redirect" or "other-tab" or "no-effect" or "dynamic"){
+            } else if(mode is "redirect" or "other-tab" or "no-effect" or "dynamic" or "stationary"){
                 Thread.Sleep(350);
                 var observed=Desktop.ScopeState(h);
                 bool same=observed.Tab==before.Tab && Tabs(h)==1;
@@ -222,6 +261,8 @@ internal static class BrowserScopeChecks
                 ok=one && (mode switch {
                     "redirect" => same && !reported && Title("/wrong") && hits.Count(e=>e.Path=="/wrong")==1,
                     "other-tab" => !reported && Tabs(h)==2 && hits.Count(e=>e.Path=="/answer")==1,
+                    "stationary" => reported && same && observed.Url==before.Url && hits.Count(e=>e.Path=="/fresh")==1 &&
+                        AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Fresh results for alpine lakes C++"))!=null,
                     "no-effect" => !reported && same && observed.Url==before.Url && !hits.Any(e=>e.Path=="/answer"),
                     _ => reported && same && observed.Url==root+"/answer?q=alpine+lakes+C%2B%2B" &&
                          AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Results"))!=null
@@ -255,7 +296,7 @@ internal static class BrowserScopeChecks
         using var server=new HttpListener();server.Prefixes.Add(root+"/");server.Start();
         var serving=Serve(server);
         var user=args[1];var password=Console.ReadLine()??throw new Exception("Missing disposable account");
-        foreach(var mode in new[]{"wiki","replace","journal","missing","cancel","below","duplicate","newtab","redirect","other-tab","no-effect","dynamic","ambiguous","suggestion","focus-change","latecancel","cancelled-followup","delayed","repeat"}){
+        foreach(var mode in new[]{"wiki","replace","journal","missing","cancel","below","duplicate","newtab","redirect","other-tab","no-effect","dynamic","ambiguous","suggestion","focus-change","latecancel","cancelled-followup","delayed","repeat","legitimate","stationary","wp-ok","wp-two","wp-redirect","wp-tab","wp-cancel","wp-retry","wp-stale","wp-reload"}){
             var profile=Path.Combine(@"C:\Users",user,"AppData","Local",Guid.NewGuid().ToString("N"));
             var start=new ProcessStartInfo(args[0]){UseShellExecute=false,UserName=user,Domain=Environment.MachineName,PasswordInClearText=password,LoadUserProfile=true,WorkingDirectory=Path.GetDirectoryName(args[0])!};
             foreach(var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check","--disable-background-networking","--force-renderer-accessibility","--disable-features=Translate","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1","--window-size=850,620",root+"/"+mode})start.ArgumentList.Add(arg);

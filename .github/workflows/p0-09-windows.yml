@@ -36,6 +36,7 @@ jobs:
           New-Item -ItemType Directory artifacts | Out-Null
           Copy-Item src artifacts/browser -Recurse
           Copy-Item tests/browser/p009-browser-scope/*.cs artifacts/browser/
+          ./tests/browser/p009-browser-scope/wiki-probe.ps1
           dotnet publish artifacts/browser/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.BrowserScopeChecks -p:OutputType=Exe -o artifacts/browser-app
       - name: Exercise actual Chrome and routing predicates
         env:
@@ -55,6 +56,8 @@ jobs:
         run: |
           python -m pip install playwright==1.58.0
           python -m playwright install --with-deps chromium
+      - name: Check bounded readiness observer model
+        run: python -B tests/browser/p009-browser-scope/readiness.py
       - name: Check synthetic card outcome controls
         run: python -B tests/browser/p009-browser-scope/card_evidence.py
       - name: Exercise independent browser effects and paired readiness timings
