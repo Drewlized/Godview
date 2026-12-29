@@ -631,6 +631,30 @@ def verify_independent(scenario: dict, evidence: dict | None, *, trust_key: byte
                 and logical.get("outcome") == "already-satisfied"
                 and logical.get("dispatch_phase") == "not-dispatched"
             )
+            claim_payload = {
+                "attempt_identity": logical.get("attempt_identity"),
+                "authorization_stamp_id": logical.get("authorization_stamp_id"),
+                "evidence_receipt_id": receipt_id,
+                "pre_state_observation_id": state_pair["pre"].get("event_id"),
+                "post_state_observation_id": state_pair["post"].get("event_id"),
+                "observer_id": collector_id,
+                "source_generation": state_pair["pre"].get("source_generation"),
+                "process_start_id": state_pair["pre"].get("process_start_id"),
+                "window_id": state_pair["pre"].get("window_id"),
+                "window_generation": state_pair["pre"].get("window_generation"),
+                "document_id": state_pair["pre"].get("document_id"),
+                "document_revision": state_pair["pre"].get("document_revision"),
+                "expected_state_sha256": state_pair["expected_state_sha256"],
+                "pre_state_sha256": state_pair["pre_state_sha256"],
+                "post_state_sha256": state_pair["post_state_sha256"],
+                "pre_observed_at_utc_ms": state_pair["pre_observed_at_utc_ms"],
+                "post_observed_at_utc_ms": state_pair["post_observed_at_utc_ms"],
+                "outcome": "already-satisfied",
+                "dispatch_phase": "not-dispatched"
+            }
+            claim_hash = hashlib.sha256(canonical_bytes(claim_payload)).hexdigest()
+            if logical.get("authorized_noop_claim_sha256") != claim_hash:
+                claim_matches = False
             if not claim_matches:
                 failures.append("AUTHORIZED_NOOP_CLAIM_BINDING_MISMATCH")
             pre, post = state_pair["pre"], state_pair["post"]
