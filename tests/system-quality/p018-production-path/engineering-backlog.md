@@ -39,3 +39,6 @@
 - Matched Paint differential artifact: run #56 artifact 18145396016; baseline EXPECTED_MISSING_PAINT_CATALOG, candidate PASS with 1,660 checks on Windows Server 2025 / .NET 11.0.101.
 - Corrected Worker 02 held-out artifact: run #57 artifact 18144314611; 16 cases, 192 WAVs; archive SHA-256 31ab217cac5a8d398ec27b74f03fb49d0304424ae94645e1976e1d333176f51d; manifest SHA-256 0bb31819b0e2514090c6c52b74a2b260fd94ddac67e7b44b84ecc176692a869c.
 - Performance harness: eight concurrent stage adapters, counterbalanced baseline/candidate order, at least 20 paired samples per condition outside smoke, process-tree CPU/RSS/thread/handle sampling, GPU/VRAM peaks and p50/p95/p99. Only synthetic harness smoke is available; no Godview whole-system performance measurements.
+
+
+Structured cross-worker findings and retest evidence are maintained in defect-ledger.json. Entries distinguish confirmed harness/test-project failures from environment mismatches, integration gaps and measurement gaps; no architectural concern is promoted to a confirmed product defect without reproduction.

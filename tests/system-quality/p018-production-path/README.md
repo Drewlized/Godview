@@ -52,3 +52,8 @@ P0-18 now includes a separately executable, fail-closed evidence contract in `p0
 ## Reproducible whole-system performance harness
 
 p018/performance.py runs eight stage adapters concurrently (desktop capture, OCR, speech recognition, model inference, reasoning, native execution, speech playback and interruption). Baseline/candidate trial order is counterbalanced, the same seed/workload ID is paired, and at least 20 paired samples per condition are required outside smoke mode. It records stage wall time, adapter-provided cold/warm startup, capture-to-context, speech-to-understanding, time-to-first-output, verified-action and interruption latency; samples process-tree CPU/RSS/threads/handles and GPU/VRAM where available; and summarizes p50/p95/p99. Allocation, GC, queue/drop and cancellation recovery metrics must be supplied by adapters. The CI smoke uses synthetic commands only; no Godview whole-system performance improvement or production latency is claimed until real adapters and matched hardware/model identities are supplied.
+
+
+## Persistent defect and optimization ledger
+
+See defect-ledger.json for exact affected commits, reproduction steps, expected/observed behavior, independent evidence, severity, owner, proposed correction, retest status, performance impact and remaining integration dependencies. The ledger separates confirmed failures from environment mismatches, integration gaps and unmeasured performance risks.
