@@ -1190,7 +1190,7 @@ Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks pa
 return failures == 0 ? 0 : 1;
 
 
-class TestEvidenceVerifierProxy : DispatchProxy
+public class TestEvidenceVerifierProxy : DispatchProxy
 {
     protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
     {
