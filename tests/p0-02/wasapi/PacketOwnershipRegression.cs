@@ -32,6 +32,43 @@ internal static class PacketOwnershipRegression
         failed=false;try{p.Read((d,f,z)=>throw new ArgumentException("copy"),default);}catch(AggregateException e){failed=e.InnerExceptions.Count==2 && e.InnerExceptions[0] is ArgumentException;}
         Check(failed && p.Retired && s.Calls==1);
         More();
+        Concurrent();
+    }
+    static void Concurrent(){
+        const int count=100000;
+        var ring=new OwnedPacketRing(8,1,4,9);
+        using var start=new Barrier(2);
+        using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        Exception? error=null;
+        int published=0,consumed=0,done=0;
+        var reader=new Thread(()=>{
+            try{
+                var data=new byte[4];long previous=-1;
+                start.SignalAndWait(stop.Token);
+                while(!stop.IsCancellationRequested){
+                    if(ring.TryRead(data,out var stamp)){
+                        Check(stamp.Generation==9 && stamp.Sequence>previous);
+                        Check(BitConverter.ToInt32(data)==stamp.Sequence);
+                        previous=stamp.Sequence;consumed++;
+                    }else if(Volatile.Read(ref done)!=0)break;
+                    else Thread.Yield();
+                }
+            }catch(Exception e){error=e;stop.Cancel();}
+        });
+        reader.IsBackground=true;reader.Start();
+        try{
+            start.SignalAndWait(stop.Token);
+            var data=new byte[4];
+            for(int i=0;i<count;i++){
+                stop.Token.ThrowIfCancellationRequested();
+                BitConverter.TryWriteBytes(data,i);
+                if(ring.Stage(data,new(9,i,i,i*100L,1,0,0))){
+                    Check(ring.Commit(default));published++;
+                }
+            }
+        }finally{Volatile.Write(ref done,1);Check(reader.Join(22000));}
+        Check(error==null && !stop.IsCancellationRequested && published==consumed && published>0);
+        Check(ring.LossEpoch>=count-published);
     }
     static void More(){
         var s=new Source();var p=new PacketOwnership(s,2,4);var ring=new OwnedPacketRing(2,4,2,7);
