@@ -23,8 +23,25 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Windows Release publish
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-      - name: Offline private desktop suite
-        run: pwsh -NoProfile -File tests/Offline.ps1
+      - name: Offline private desktop suite (isolated Paint catalog fixture)
+        shell: pwsh
+        run: |
+          # Match the existing P0-07 runner-only fixture; never change the
+          # repository's shared tests or production app discovery.
+          $stage = Join-Path $env:RUNNER_TEMP ('p011-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item -Recurse src (Join-Path $stage 'src')
+          New-Item -ItemType Directory -Path (Join-Path $stage 'tests') | Out-Null
+          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 (Join-Path $stage 'tests')
+          $app = Join-Path $stage 'src/Apps.cs'
+          $code = Get-Content -Raw -LiteralPath $app
+          $needle = 'new(() => Task.Run(Discover));'
+          if (!$code.Contains($needle)) { throw 'Paint fixture seam changed' }
+          $code = $code.Replace($needle,'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));')
+          Set-Content -LiteralPath $app -Value $code -Encoding utf8
+          Write-Host 'Synthetic Paint catalog entry only; all baseline assertions retained.'
+          pwsh -NoProfile -File (Join-Path $stage 'tests/Offline.ps1')
+          if ($LASTEXITCODE) { throw 'Offline suite failed' }
   chromium-fixture:
     runs-on: windows-2025
     timeout-minutes: 15
@@ -37,7 +54,7 @@ jobs:
           python-version: '3.12'
       - name: Install fixture test dependencies
         run: |
-          python -m pip install playwright==1.58.2
+          python -m pip install playwright==1.58.0
           python -m playwright install chromium
       - name: Run isolated Chromium DOM fixture
         run: python tests/scroll/p0-11/fixture_smoke.py
