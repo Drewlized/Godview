@@ -23,18 +23,18 @@ def git(*args: str) -> bytes:
 def tree_map(revision: str) -> dict[str, str]:
     raw = git("ls-tree", "-r", "-z", "--full-tree", revision)
     result: dict[str, str] = {}
-    for entry in raw.split(b"\\0"):
+    for entry in raw.split(b"\0"):
         if not entry:
             continue
-        metadata, raw_path = entry.split(b"\\t", 1)
+        metadata, raw_path = entry.split(b"\t", 1)
         _mode, _kind, blob = metadata.decode("ascii").split()
         result[raw_path.decode("utf-8", "surrogateescape")] = blob
     return result
 
 
 def tree_digest(tree: Mapping[str, str]) -> str:
-    material = "\\n".join(
-        f"{path}\\0{blob}"
+    material = "\n".join(
+        f"{path}\0{blob}"
         for path, blob in sorted(tree.items())
         if path not in ALLOWLISTED_METADATA
     ).encode("utf-8", "surrogateescape")
@@ -118,7 +118,7 @@ def main() -> int:
     if not isinstance(base, str) or not base:
         raise SystemExit("No exact base validation SHA is recorded in the manifest.")
     result = evaluate(base, args.head)
-    rendered = json.dumps(result, indent=2, sort_keys=True) + "\\n"
+    rendered = json.dumps(result, indent=2, sort_keys=True) + "\n"
     print(rendered, end="")
     if args.report:
         destination = Path(args.report)
