@@ -30,6 +30,7 @@ def find_input(timeout=25):
     raise RuntimeError("GODVIEW_INPUT_NOT_FOUND: expected XAML UIA Edit named Input")
 def submit_request(text):
     w,e=find_input()
+    ui_ready_at=time.time()
     compact=next((b for b in w.descendants(control_type="Button")
                   if b.element_info.automation_id=="Compact"),None)
     if compact is None:raise RuntimeError("GODVIEW_VIEW_MODE_UNKNOWN: Compact control not found")
@@ -43,7 +44,7 @@ def submit_request(text):
                if b.element_info.automation_id=="Talk" or b.element_info.name=="Talk or send"),None)
     if talk is None or not talk.is_enabled() or not talk.is_visible():raise RuntimeError("GODVIEW_TALK_BUTTON_NOT_READY")
     talk.invoke()  # UIA InvokePattern calls Godview's real TalkClick/Run path.
-    return time.time()
+    return ui_ready_at
 def read_answer():
     from pywinauto import Desktop
     for w in Desktop(backend="uia").windows():
