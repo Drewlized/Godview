@@ -437,6 +437,7 @@ Check((bool)Call(capabilities, "CanDispatch", allowedRead),
 object?[] allowedDispatch = ["Mail", "Send", true, true, null];
 Check(!(bool)Call(capabilities, "CanDispatch", allowedDispatch),
     "a raw boolean approval flag cannot authorize an external write");
+string approvalDigest = new string('A', 64);
 object capabilityApprovalVerifier = DispatchProxy.Create(T("IOrchestrationApprovalVerifier"), typeof(TestApprovalVerifierProxy));
 object capabilityApprovalGrant = New("OrchestrationApprovalGrant", "trusted-user-confirmation:capability",
     "task-1", "send", 4L, "Mail", "Send", "window:mail-compose:42",
@@ -951,6 +952,7 @@ foreach (string file in new[] { correctionPath, correctionPath + ".lease" })
     if (File.Exists(file)) File.Delete(file);
 
 string journalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-" + Guid.NewGuid().ToString("N") + ".jsonl");
+string faultRoot = journalPath + ".faults";
 try
 {
     var journal = New("OrchestrationJournal", journalPath);
@@ -1310,7 +1312,6 @@ try
     Call(delayedCompactReopened, "Dispose");
 
     // Deterministic crash injection exercises the journal's durability boundaries.
-    string faultRoot = journalPath + ".faults";
     object verifierProxy = DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy));
 
     string intentDispatchPath = faultRoot + ".intent-before-lifecycle";
@@ -1484,7 +1485,7 @@ try
     catch (TargetInvocationException) { reopenFaultTriggered = true; }
     var reopenRecovered = New("OrchestrationJournal", reopenFaultPath);
     Check(reopenFaultTriggered &&
-        Strings(Prop(Call(reopenRecovered, "Inspect"), "NeedsReconciliation")!).Count == 0,
+        Strings(Prop(Call(reopenRecovered, "Inspect"), "NeedsReconciliation")!).Length == 0,
         "journal reopen failure releases the exclusive lease and permits a clean subsequent replay");
     Call(reopenRecovered, "Dispose");
 
