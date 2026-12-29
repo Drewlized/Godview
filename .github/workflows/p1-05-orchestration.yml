@@ -1,0 +1,113 @@
+name: P1-05 orchestration validation
+
+on:
+  push:
+    branches:
+      - "work/P1-05/**"
+    paths:
+      - ".github/workflows/p1-05-orchestration.yml"
+      - "src/TaskOrchestration.cs"
+      - "src/OrchestrationJournal.cs"
+      - "tests/orchestration/p1-05/**"
+      - "src/DrewOrbit.csproj"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/p1-05-orchestration.yml"
+      - "src/TaskOrchestration.cs"
+      - "src/OrchestrationJournal.cs"
+      - "tests/orchestration/p1-05/**"
+      - "tests/Offline.ps1"
+      - "tests/PrivateDesktop.ps1"
+      - "src/DrewOrbit.csproj"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p1-05-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-release-and-regression:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Record toolchain
+        shell: pwsh
+        run: |
+          dotnet --info | Tee-Object artifacts-dotnet-info.txt
+
+      - name: Publish Windows Release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE -ne 0) { throw "Windows Release publish failed: $LASTEXITCODE" }
+
+      - name: Run dedicated orchestration regressions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force artifacts/validation | Out-Null
+          dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/program/DrewOrbit.dll 2>&1 |
+            Tee-Object -FilePath artifacts/validation/orchestration.log
+          if ($LASTEXITCODE -ne 0) { throw "Orchestration regression harness failed: $LASTEXITCODE" }
+          $lines = Get-Content artifacts/validation/orchestration.log
+          $pass = @($lines | Where-Object { $_ -match '^PASS ' }).Count
+          $fail = @($lines | Where-Object { $_ -match '^FAIL ' }).Count
+          $summary = $lines | Where-Object { $_ -match '^SUMMARY ' } | Select-Object -Last 1
+          if (!$summary -or $summary -notmatch '^SUMMARY (\d+)/(\d+) deterministic checks passed$') {
+            throw 'Machine-readable orchestration summary is missing or malformed.'
+          }
+          $result = [ordered]@{
+            suite = 'p1-05-orchestration'
+            passed = [int]$Matches[1]
+            total = [int]$Matches[2]
+            failures = $fail
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
+            captured_utc = [DateTime]::UtcNow.ToString('o')
+          }
+          $result | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/orchestration-results.json -Encoding utf8
+          if ($fail -ne 0 -or $pass -ne $result.total) { throw "Orchestration assertions failed: $fail" }
+
+      - name: Run existing offline regression suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pwsh -NoProfile -File tests/Offline.ps1 2>&1 |
+            Tee-Object -FilePath artifacts/validation/offline.log
+          if ($LASTEXITCODE -ne 0) { throw "Existing offline regression failed: $LASTEXITCODE" }
+          $lines = Get-Content artifacts/validation/offline.log
+          $summary = $lines | Where-Object { $_ -match '^Verified \d+ offline checks\.$' } | Select-Object -Last 1
+          if (!$summary -or $summary -notmatch '^Verified (\d+) offline checks\.$') {
+            throw 'Offline regression summary is missing or malformed.'
+          }
+          [ordered]@{
+            suite = 'existing-offline'
+            passed = [int]$Matches[1]
+            commit = '${{ github.sha }}'
+            run_id = '${{ github.run_id }}'
+            captured_utc = [DateTime]::UtcNow.ToString('o')
+          } | ConvertTo-Json -Depth 5 | Set-Content artifacts/validation/offline-results.json -Encoding utf8
+
+      - name: Upload validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-05-validation-${{ github.run_id }}
+          path: |
+            artifacts/validation/
+            artifacts-dotnet-info.txt
+          if-no-files-found: warn
+          retention-days: 30
