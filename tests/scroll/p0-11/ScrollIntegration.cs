@@ -17,7 +17,11 @@ namespace DrewOrbit;
 // pixel offsets independently of UIA. No real profiles, external sites or input hooks.
 internal static class ScrollIntegration
 {
-    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends);
+    sealed record Sample(string Page, string Layout, int Y, int A, int B, int C, int Ends, int CMax);
+    sealed record StopOnMove(int StartingY,CancellationTokenSource Source);
+    static StopOnMove? stopOnMove;
+    static long cancellationAt;
+    static volatile bool requestChildEdge;
     static long scrollEndReceivedAt;
     static volatile Sample? latest;
     static volatile bool navigate;
@@ -66,13 +70,17 @@ async function report(){
   let q=new URLSearchParams({page:new URLSearchParams(location.search).get('page')||'A',
    y:Math.round(scrollY),a:Math.round(document.getElementById('a')?.scrollTop??0),
    b:Math.round(document.getElementById('b')?.scrollTop??0),
-   c:Math.round(document.getElementById('c')?.scrollTop??0),layout:document.getElementById('layout').value,ends});
+   c:Math.round(document.getElementById('c')?.scrollTop??0),layout:document.getElementById('layout').value,ends,
+   cmax:document.getElementById('c')?document.getElementById('c').scrollHeight-document.getElementById('c').clientHeight:0});
   let command=await (await fetch('/state?'+q,{cache:'no-store'})).text();
   if(command==='navigate'){
    let next=new URL(location.href);next.searchParams.set('page','B');location.assign(next.href);
   }else if(command.startsWith('layout:')){
    let next=new URL(location.href);next.searchParams.set('layout',command.slice(7));
    next.searchParams.set('page','C');location.assign(next.href);
+  }else if(command==='child-edge'){
+   const child=document.getElementById('c');
+   if(child)child.scrollTo({top:child.scrollHeight,behavior:'instant'});
   }
  }finally{sending=false;}
 }
@@ -86,12 +94,19 @@ setInterval(report,40);report();
             string reply;
             if(path=="/state"){
                 var q=c.Request.QueryString;
-                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!));
+                var next=new Sample(q["page"]??"",q["layout"]??"",int.Parse(q["y"]!),int.Parse(q["a"]!),int.Parse(q["b"]!),int.Parse(q["c"]!),int.Parse(q["ends"]!),int.Parse(q["cmax"]!));
                 if(latest is {} previous && previous.Page==next.Page && previous.Layout==next.Layout && next.Ends>previous.Ends)
                     Interlocked.Exchange(ref scrollEndReceivedAt,Stopwatch.GetTimestamp());
                 latest=next;
                 Interlocked.Increment(ref received);
-                reply=navigate && latest.Page=="A"?"navigate":latest.Layout!=desiredLayout?"layout:"+desiredLayout:"ok";
+                var stop=Volatile.Read(ref stopOnMove);
+                if(stop!=null && next.Layout=="page" && next.Y!=stop.StartingY &&
+                   ReferenceEquals(Interlocked.CompareExchange(ref stopOnMove,null,stop),stop)){
+                    Interlocked.Exchange(ref cancellationAt,Stopwatch.GetTimestamp());
+                    stop.Source.Cancel();
+                }
+                reply=navigate && next.Page=="A"?"navigate":next.Layout!=desiredLayout?"layout:"+desiredLayout:
+                    requestChildEdge && next.Layout=="nested" && next.C<next.CMax?"child-edge":"ok";
                 c.Response.ContentType="text/plain";
             }else{
                 reply=fixture+telemetry;
@@ -255,6 +270,24 @@ setInterval(report,40);report();
             Require(nested.Y==0&&nested.A==0&&nested.B==0,"Wrong ancestor/sibling moved");
             Console.WriteLine($"PASS nested child moved={nested.C} ancestor={nested.A} page={nested.Y}");
 
+            // Position only the synthetic child at its exact lower boundary.
+            requestChildEdge=true;
+            var edge=Await(t=>t.Layout=="nested"&&t.CMax>0&&t.C==t.CMax,"Child edge telemetry unavailable");
+            requestChildEdge=false;
+            Thread.Sleep(450);
+            Require(edge.Y==0&&edge.A==0,"Fixture edge setup scrolled ancestor");
+            rejected=false;
+            try{Run("scroll down");}catch(InvalidOperationException e){
+                Console.WriteLine("Child boundary refusal: "+e.Message);
+                rejected=e.Message.Contains("Already at the bottom");
+            }
+            Thread.Sleep(450);
+            Require(rejected&&latest is {Y:0,A:0} && latest.C==edge.C,"Child bottom request leaked to ancestor");
+            Require(Run("scroll up a little")=="Scrolled up.","Nested boundary reversal failed");
+            var reversed=Await(t=>t.C<edge.C,"Child did not reverse at boundary");
+            Require(reversed.Y==0&&reversed.A==0,"Boundary reversal scrolled ancestor");
+            Console.WriteLine($"PASS nested boundary refusal and reversal child={edge.C}->{reversed.C} ancestor=0");
+
             desiredLayout="page";
             Await(t=>t.Layout=="page"&&t.Y==0&&t.A==0&&t.B==0&&t.C==0,"Overlap fixture unavailable");
             Thread.Sleep(450);
@@ -292,6 +325,33 @@ setInterval(report,40);report();
                 Require(GetCursorPos(out var afterOverlap)&&afterOverlap==pointer,"Overlap changed physical cursor");
                 Console.WriteLine("PASS overlapping dispatch refused; stale context cleared; next command recovered");
             }
+            // Cancel using an independent DOM movement observation, after the
+            // dispatch actually changed the page. No claim to undo native input.
+            var prior=latest!;
+            var afterDispatchStop=new CancellationTokenSource();
+            Interlocked.Exchange(ref cancellationAt,0);
+            Volatile.Write(ref stopOnMove,new StopOnMove(prior.Y,afterDispatchStop));
+            bool interrupted=false;double cancelLatency=-1;
+            try{
+                Run("scroll down",token:afterDispatchStop.Token);
+            }catch(OperationCanceledException) when(afterDispatchStop.IsCancellationRequested){
+                interrupted=true;
+                cancelLatency=Stopwatch.GetElapsedTime(Interlocked.Read(ref cancellationAt)).TotalMilliseconds;
+            }finally{
+                Interlocked.Exchange(ref stopOnMove,null);
+                // The one-shot harness owns this source until exit; do not
+                // dispose while the telemetry callback might be using it.
+            }
+            Require(interrupted&&Interlocked.Read(ref cancellationAt)>0,"Post-dispatch cancellation was not observed");
+            Thread.Sleep(1000);
+            var stopped=latest!;
+            Require(stopped.Y>prior.Y&&stopped.A==0&&stopped.B==0,"Unexpected movement during post-dispatch cancellation");
+            rejected=false;
+            try{Run("keep scrolling");}catch(InvalidOperationException e){rejected=e.Message.Contains("context changed");}
+            Thread.Sleep(500);
+            Require(rejected&&latest?.Y==stopped.Y,"Cancelled operation allowed a stale repeat");
+            Require(GetCursorPos(out var stopPointer)&&stopPointer==pointer,"Post-dispatch cancel moved physical cursor");
+            Console.WriteLine($"PASS post-dispatch cancellation offset={prior.Y}->{stopped.Y} no_stale_repeat=True cancel_observation_to_return_ms={cancelLatency:F1}");
             Require(Volatile.Read(ref received)>10 && !serving.IsFaulted,"Telemetry server failed");
             return 0;
         }finally{
