@@ -35,3 +35,6 @@ Request coordinator approval for shared project dependency changes (src/DrewOrbi
 ## Verification checkpoint
 
 CI #28 Windows job passed; independent Parakeet and Whisper jobs running at inspection. Latest safety candidate requires fresh CI. No physical validation or production performance improvement claimed.
+
+## CI #28 measured failure
+Raw Parakeet: clean WER 16.7%, noisy 29.2%, pause 4/8, unmute 4/8; noiseawb05 unmute -> mute. Raw benchmark must retain safety failure. Candidate 50eb178/e906617 requires mute polarity agreement and abstains on close/pause disagreement. Combined production benchmark e464b5c/670a405 uses small.en verifier; acceptance zero opposite controls, report exact recall and p95 latency, no claim until measured. Raw model failure remains visible. Native WASAPI isolated experiments permitted; production project changes still require approval.
