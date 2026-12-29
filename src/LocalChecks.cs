@@ -58,6 +58,22 @@ public partial class Popup
             report.WriteLine(local.ActiveModel+" "+reply);
             if(local.ActiveModel!="2B" || reply.Trim().TrimEnd('.')!="12")Environment.ExitCode=1;
         }catch(Exception e){report.WriteLine(e);Environment.ExitCode=1;}
+        try{
+            // A synthetic JPEG exercises the real projector without capturing a desktop.
+            using var image=new System.Drawing.Bitmap(512,384);
+            using(var graphics=System.Drawing.Graphics.FromImage(image)){
+                graphics.Clear(System.Drawing.Color.White);
+                graphics.FillRectangle(System.Drawing.Brushes.Blue,128,64,256,256);
+            }
+            using var jpeg=new MemoryStream();
+            image.Save(jpeg,System.Drawing.Imaging.ImageFormat.Jpeg);
+            using var vision=new Brain{Model="4B"};
+            var color=vision.Ask("What color is the square? Answer with the color only.",
+                Convert.ToBase64String(jpeg.ToArray()),_=>{},timeout.Token).GetAwaiter().GetResult();
+            report.WriteLine(vision.ActiveModel+" "+color);
+            if(vision.ActiveModel!="4B" || !color.Trim().TrimEnd('.').Equals("blue",StringComparison.OrdinalIgnoreCase))
+                Environment.ExitCode=1;
+        }catch(Exception e){report.WriteLine(e);Environment.ExitCode=1;}
         report.WriteLine("Exit "+Environment.ExitCode);
     }
 }
