@@ -95,7 +95,14 @@ public sealed class Voice : IDisposable
     public static string[] Voices { get; } = SpeakerIds.Select(id =>
         $"{SpeakerNames[id]} · {(id >= 20 ? "UK" : "US")} · {(id is >= 11 and <= 19 or >= 24 ? "Male" : "Female")}")
         .Concat(Studio.Select(v=>v.Name)).Append(Classic.Name).Append("Windows · System").ToArray();
-    public string Selected { get; set; } = Voices[0];
+    readonly object selectionLock = new();
+    string selectedVoice = Voices[0];
+    long selectionGeneration;
+    public string Selected
+    {
+        get { lock(selectionLock) return selectedVoice; }
+        set { lock(selectionLock) { if(selectedVoice != value) { selectedVoice=value; selectionGeneration++; } } }
+    }
     public int InputDevice { get; set; } = -1;
     public int OutputDevice { get; set; } = -1;
     public Func<bool,int,int>? ResolveDevice { get; set; }
@@ -561,7 +568,15 @@ public sealed class Voice : IDisposable
         string spoken=PrepareSpeech(text);
         if (spoken.Length == 0) return;
         double speed = Math.Clamp(Speed, .85, 1.25);
-        string selected=Selected;
+        string selected;
+        long generation;
+        lock(selectionLock) { selected=selectedVoice; generation=selectionGeneration; }
+        void CheckSelection()
+        {
+            lock(selectionLock)
+                if(generation!=selectionGeneration)
+                    throw new OperationCanceledException("Voice selection changed.");
+        }
         bool system = selected==Voices[^1];
         int index = Array.IndexOf(Voices, selected);
         if (index < 0) throw new InvalidOperationException("Selected voice is unavailable. Choose an installed voice.");
@@ -574,6 +589,7 @@ public sealed class Voice : IDisposable
         {
             await Task.Run(async () =>
             {
+                CheckSelection();
                 var buffer = new BufferedWaveProvider(new WaveFormat(rate, 16, 1)) {
                     BufferDuration = TimeSpan.FromMinutes(6), ReadFully = true
                 };
@@ -592,6 +608,7 @@ public sealed class Voice : IDisposable
                 void Append(byte[] bytes, int n)
                 {
                     ct.ThrowIfCancellationRequested();
+                    CheckSelection();
                     buffer.AddSamples(bytes, 0, n);
                     if (!started) { started = true; player.Play(); }
                 }
@@ -606,7 +623,7 @@ public sealed class Voice : IDisposable
                             if (piper) await Piper(spoken, Append, ct, speed, selected);
                             else GenerateKokoro(spoken, index, speed, Append, ct);
                         }
-                        catch (Exception ex) when (!started && !ct.IsCancellationRequested) { throw new IOException("Selected voice could not start. Check its installed model or explicitly select another voice.", ex); }
+                        catch (Exception ex) when (ex is not OperationCanceledException && !started && !ct.IsCancellationRequested) { throw new IOException("Selected voice could not start. Check its installed model or explicitly select another voice.", ex); }
                     }
                     if (system)
                     {
