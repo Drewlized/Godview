@@ -99,6 +99,11 @@ jobs:
           sha256sum "$RUNNER_TEMP/ggml-small.en.bin"
           set -o pipefail
           python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" | tee combined.txt
+      - name: Diagnose independent small.en verifier
+        if: always()
+        run: |
+          set -o pipefail
+          GODVIEW_VERIFIER_ONLY=1 python -u tests/p0-02/parakeet.py "$RUNNER_TEMP/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$RUNNER_TEMP/ggml-small.en.bin" | tee verifier.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -106,3 +111,4 @@ jobs:
           path: |
             parakeet.txt
             combined.txt
+            verifier.txt
