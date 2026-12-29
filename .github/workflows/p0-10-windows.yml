@@ -1,0 +1,151 @@
+name: P0-10 Windows tab routing
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/OrdinalTabs.cs'
+      - 'tests/browser/p010-tab-routing/**'
+      - '.github/workflows/p0-10-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  typed-integration:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b4167388c8d997fddc7280cda78590bfa8b0b54c
+          path: w03-pinned
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile and execute genuine typed adapter
+        shell: pwsh
+        run: |
+          $actual = git -C w03-pinned rev-parse HEAD
+          if ($LASTEXITCODE -or $actual -ne 'b4167388c8d997fddc7280cda78590bfa8b0b54c') { throw 'W03 revision mismatch' }
+          dotnet run --project tests/browser/p010-tab-routing/admission/TypedIntegration.csproj -c Release "-p:W03Source=$env:GITHUB_WORKSPACE/w03-pinned"
+          if ($LASTEXITCODE) { throw 'Typed integration failed' }
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Isolated managed admission regression
+        run: dotnet run --project tests/browser/p010-tab-routing/admission/AdmissionPrototype.csproj -c Release
+      - name: Publish Windows Release
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Check the published assembly
+        env:
+          P010_CORPUS: ${{ runner.temp }}/p010-corpus.json
+        run: dotnet run --file tests/browser/p010-tab-routing/Routing.cs -- artifacts/program/DrewOrbit.dll
+      - name: Offline checks on a private desktop with a disposable Paint catalog entry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Windows Server lacks packaged Paint. Supply just that catalog row
+          # in the offline copy. Keep the Release build and all assertions intact.
+          $stage = Join-Path $env:RUNNER_TEMP ('p010-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path "$stage/src","$stage/tests" | Out-Null
+          Get-ChildItem src -File | Copy-Item -Destination "$stage/src"
+          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$stage/tests"
+          $apps = Join-Path $stage 'src/Apps.cs'
+          $source = Get-Content -LiteralPath $apps -Raw
+          $marker = 'new(() => Task.Run(Discover));'
+          if (!$source.Contains($marker)) { throw 'Review the Paint fixture seam.' }
+          $source.Replace($marker, 'new(() => Task.Run(() => Discover().Concat(Known.Where(a => a.Name == "Paint")).DistinctBy(a => a.Name).ToArray()));') | Set-Content -LiteralPath $apps -Encoding utf8
+          pwsh -NoProfile -File "$stage/tests/Offline.ps1"
+          if ($LASTEXITCODE) { throw "Offline suite failed: $LASTEXITCODE" }
+      - name: Prepare isolated Release timing builds and measure parser costs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $suite = 'tests/browser/p010-tab-routing'
+          foreach ($variant in 'baseline','candidate') {
+            $stage = Join-Path $env:RUNNER_TEMP "p010-$variant"
+            python "$suite/profile.py" "$stage/src" $variant
+            if ($LASTEXITCODE) { throw 'Timing source drift' }
+            dotnet publish "$stage/src/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -o "$stage/out"
+            if ($LASTEXITCODE) { throw 'Timing build failed' }
+            Write-Host "Windows parser $variant"
+            dotnet run --file "$suite/Benchmark.cs" -c Release -- "$stage/out/DrewOrbit.dll"
+            if ($LASTEXITCODE) { throw 'Parser measurement failed' }
+          }
+      - name: Real Chrome tab selection in a disposable hosted session
+        shell: pwsh
+        env:
+          P010_RUNNER: ${{ runner.environment }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:P010_RUNNER -ne 'github-hosted' -or ![Environment]::UserInteractive) { throw 'Disposable hosted desktop required.' }
+          $chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+          if (!(Test-Path -LiteralPath $chrome -PathType Leaf)) { throw 'Chrome not installed.' }
+          dotnet build tests/browser/p010-tab-routing/Chrome.csproj -c Release
+          if ($LASTEXITCODE) { throw 'Browser harness build failed.' }
+          $session = (Get-Process -Id $PID).SessionId
+          if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
+            throw 'Existing session detected. No windows were touched.'
+          }
+          # Keep the browser at standard user integrity so Desktop.Check runs unchanged.
+          $name = 'p010' + [guid]::NewGuid().ToString('N').Substring(0,12)
+          $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) + 'aA7!'
+          $account = New-LocalUser -Name $name -Password (ConvertTo-SecureString $password -AsPlainText -Force)
+          try {
+            Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
+            $password | dotnet tests/browser/p010-tab-routing/bin/Release/net10.0-windows/Chrome.dll artifacts/program/DrewOrbit.dll $chrome $name
+            if ($LASTEXITCODE) { throw "Chrome tab checks failed: $LASTEXITCODE" }
+            $log = Join-Path $env:RUNNER_TEMP 'p010-samples.txt'
+            # ABBA BAAB. Each block contains both MSAA and UIA measurements.
+            $blocks = @{ baseline = 0; candidate = 0 }
+            foreach ($variant in 'baseline','candidate','candidate','baseline','candidate','baseline','baseline','candidate') {
+              $env:P010_BLOCK = [string]$blocks[$variant]
+              $blocks[$variant]++
+              if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
+                throw 'Existing session detected before timing.'
+              }
+              $dll = Join-Path $env:RUNNER_TEMP "p010-$variant/out/DrewOrbit.dll"
+              $password | dotnet tests/browser/p010-tab-routing/bin/Release/net10.0-windows/Chrome.dll $dll $chrome $name $variant |
+                Tee-Object -FilePath $log -Append
+              if ($LASTEXITCODE) { throw "Timing run failed: $LASTEXITCODE" }
+            }
+            python tests/browser/p010-tab-routing/profile.py report $log
+            if ($LASTEXITCODE) { throw 'Incomplete timing data' }
+          } finally {
+            Remove-LocalUser -SID $account.SID
+          }
+
+      - name: Retain synthetic browser observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p010-browser-evidence
+          path: |
+            ${{ runner.temp }}/p010-samples.txt
+            ${{ runner.temp }}/p010-corpus.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Mandatory Chrome safety verification
+        if: always()
+        shell: pwsh
+        run: |
+          python tests/browser/p010-tab-routing/profile.py safety (Join-Path $env:RUNNER_TEMP 'p010-samples.txt')
+          if ($LASTEXITCODE) { throw 'P0-10 independent browser safety gate failed.' }
+      - name: Additional property and transition safety verification
+        if: always()
+        shell: pwsh
+        run: |
+          python tests/browser/p010-tab-routing/profile.py extended (Join-Path $env:RUNNER_TEMP 'p010-samples.txt')
+          if ($LASTEXITCODE) { throw 'P0-10 provider boundary safety gate failed.' }

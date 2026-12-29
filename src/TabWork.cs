@@ -26,7 +26,7 @@ public static partial class Desktop{
         var root=AutomationElement.FromHandle(h);
         var old=WebPage(h);
         var top=old.Current.BoundingRectangle.Top;
-        var tabs=Controls(root,ControlType.TabItem).Where(t=>t.Current.IsEnabled&&!t.Current.IsOffscreen&&!t.Current.BoundingRectangle.IsEmpty&&t.Current.BoundingRectangle.Bottom<=top).OrderBy(t=>t.Current.BoundingRectangle.Left).ToArray();
+        var tabs=Controls(root,ControlType.TabItem).Where(t=>!t.Current.IsOffscreen&&!t.Current.BoundingRectangle.IsEmpty&&t.Current.BoundingRectangle.Bottom<=top).OrderBy(t=>t.Current.BoundingRectangle.Left).ToArray();
         var selected=Array.FindIndex(tabs,t=>t.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true);
         int ix=task.Index-1;
         if(task.Index==0){
@@ -42,7 +42,9 @@ public static partial class Desktop{
             ix=(selected+tabs.Length+(task.Index==-2?-1:1))%tabs.Length;
         }
         if(ix<0||ix>=tabs.Length)return "That tab is not visible.";
-        var tab=tabs[ix];var name=TabName(tab.Current.Name);
+        var tab=tabs[ix];
+        if(!tab.Current.IsEnabled)return "That tab is disabled. I stopped.";
+        var name=TabName(tab.Current.Name);
         if(!tab.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pattern))return "This tab cannot be selected directly.";
         var pick=(SelectionItemPattern)pattern;
         void Guard(){ct.ThrowIfCancellationRequested();idle.RequireUnchanged();RequireFocus(h);before?.Invoke();}
@@ -101,6 +103,6 @@ public static partial class Desktop{
         }
         Commit();
         if(title.Length>0 && AccessibleActivation(h,new Item(tab,"TabItem",title,box),37,Commit,ct,null))return;
-        Commit();pick.Select();
+        Commit();ct.ThrowIfCancellationRequested();pick.Select();
     }
 }
