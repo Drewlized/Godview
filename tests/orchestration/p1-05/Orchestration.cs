@@ -19,7 +19,7 @@ Type T(string name) => assembly.GetType("DrewOrbit." + name, true)!;
 object New(string name, params object?[] values)
 {
     if (name == "OrchestrationJournal" && values.Length == 1)
-        values = [values[0], new TestEvidenceVerifier()];
+        values = [values[0], DispatchProxy.Create(T("IOrchestrationEvidenceVerifier"), typeof(TestEvidenceVerifierProxy))];
     return Activator.CreateInstance(T(name), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
         binder: null, args: values, culture: null)!;
 }
@@ -1190,12 +1190,23 @@ Console.WriteLine($"SUMMARY {checks - failures}/{checks} deterministic checks pa
 return failures == 0 ? 0 : 1;
 
 
-sealed class TestEvidenceVerifier : IOrchestrationEvidenceVerifier
+sealed class TestEvidenceVerifierProxy : DispatchProxy
 {
-    public bool Verify(OrchestrationEvidenceClaim claim) =>
-        claim != null && claim.SourceId == "test-harness" &&
-        !string.IsNullOrWhiteSpace(claim.ObservationId) &&
-        claim.ObservedAtUtcMilliseconds > 0 && claim.ObservedAtUtcMilliseconds <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30_000 &&
-        claim.EvidenceSha256.Length == 64 && claim.EvidenceSha256.All(Uri.IsHexDigit) &&
-        claim.Outcome is "verified-executed" or "proven-not-executed" or "uncertain";
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        if (targetMethod?.Name != "Verify" || args == null || args.Length != 1 || args[0] == null)
+            return false;
+        object claim = args[0]!;
+        object? Read(string name) => claim.GetType().GetProperty(name,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(claim);
+        string source = (string)Read("SourceId")!;
+        string observation = (string)Read("ObservationId")!;
+        long observedAt = (long)Read("ObservedAtUtcMilliseconds")!;
+        string digest = (string)Read("EvidenceSha256")!;
+        string outcome = (string)Read("Outcome")!;
+        return source == "test-harness" && !string.IsNullOrWhiteSpace(observation) &&
+            observedAt > 0 && observedAt <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30_000 &&
+            digest.Length == 64 && digest.All(Uri.IsHexDigit) &&
+            outcome is "verified-executed" or "proven-not-executed" or "uncertain";
+    }
 }
