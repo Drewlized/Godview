@@ -996,9 +996,6 @@ try
     Check(untrustedEvidenceRejected, "journal requires its injected evidence authority, not an arbitrary caller string");
     Check(!(bool)Call(journal, "TryBegin", "task-a", 1L, "save-a", "save-a-once"), "duplicate side effect is blocked before dispatch");
     Call(journal, "RecordVerified", "task-a", 1L, "save-a", "save-a-once", "reopened document matches");
-    Call(journal, "TryBegin", "task-bound", 1L, "save-b", "save-b-once");
-    string saveBAttempt = (string)Call(journal, "CurrentAttemptId", "task-bound", "save-b", "save-b-once");
-
     var journalTask = New("ConversationOrchestrator", "Journal-bound task", 128, journal, "task-bound");
     string journalTaskId = (string)Prop(journalTask, "TaskId")!;
     Call(journalTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once"),
@@ -1021,6 +1018,9 @@ try
     string receiptEvidenceDigest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("fresh state readback")));
     Check((string?)Prop(verifiedReceipt, "Evidence") == "sha256:" + receiptEvidenceDigest,
         "completion receipt stores only the evidence digest accepted by the independent verifier");
+    Check((bool)Call(journal, "TryBegin", "task-bound", 1L, "save-b", "save-b-once"),
+        "a second task action remains fenced behind the already verified predecessor");
+    string saveBAttempt = (string)Call(journal, "CurrentAttemptId", "task-bound", "save-b", "save-b-once");
     Check(!(bool)Call(journal, "RecordTaskTerminal", "task-bound", 1L, "Completed",
         "incorrectly completed while save-b remains unresolved"),
         "journal refuses task completion while any current or superseded external effect remains unresolved");
