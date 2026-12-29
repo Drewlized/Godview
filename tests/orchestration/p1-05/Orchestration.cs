@@ -90,7 +90,7 @@ var selected = Static("ContextualReferenceResolver", "Resolve", "that one", refs
 Check((string?)Prop(selected, "ReferenceId") == "left",
     "that one follows a uniquely focused grounded reference");
 
-var directive = Static("ConversationDirective", "Parse", "Stop");
+var directive = Static("ConversationDirective", "Parse", "Stop.");
 Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "stop directive is recognized");
 directive = Static("ConversationDirective", "Parse", "Keep going");
 Check(directive.ToString()!.Contains("Resume", StringComparison.Ordinal), "resume directive is recognized");
@@ -98,6 +98,10 @@ directive = Static("ConversationDirective", "Parse", "Actually do this instead: 
 Check(directive.ToString()!.Contains("ReplaceInstruction", StringComparison.Ordinal), "correction directive is recognized");
 directive = Static("ConversationDirective", "Parse", "detén");
 Check(directive.ToString()!.Contains("Stop", StringComparison.Ordinal), "Spanish stop directive is recognized");
+directive = Static("ConversationDirective", "Parse", "Don't stop");
+Check(directive.ToString()!.Contains("None", StringComparison.Ordinal), "negated stop phrase is not treated as cancellation");
+directive = Static("ConversationDirective", "Parse", "pausa");
+Check(directive.ToString()!.Contains("Pause", StringComparison.Ordinal), "Spanish pause directive is recognized");
 
 var bounded = NewTask("Bounded history", 8);
 for (int i = 0; i < 12; i++) Call(bounded, "Revise", "Revision " + i);
