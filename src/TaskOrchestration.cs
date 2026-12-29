@@ -53,8 +53,9 @@ internal static class ContextualReferenceResolver
         string q = string.Join(" ", (phrase ?? "").Trim().ToLowerInvariant()
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (maxAgeMilliseconds < 0) throw new ArgumentOutOfRangeException(nameof(maxAgeMilliseconds));
-        var fresh = candidates.Where(x => x.ObservedAt <= observedNow &&
-            observedNow - x.ObservedAt <= maxAgeMilliseconds).ToArray();
+        var fresh = candidates.Where(x => !string.IsNullOrWhiteSpace(x.Id) &&
+            !string.IsNullOrWhiteSpace(x.Application) && x.ObservedAt >= 0 &&
+            x.ObservedAt <= observedNow && observedNow - x.ObservedAt <= maxAgeMilliseconds).ToArray();
         if (fresh.Length == 0) return new(null, false, "No fresh grounded candidates.");
         if (fresh.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count() != fresh.Length)
             return new(null, true, "Candidate identity is duplicated in the observation.");
