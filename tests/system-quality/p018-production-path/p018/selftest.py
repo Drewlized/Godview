@@ -10,6 +10,56 @@ from .resources import ResourceSampler
 from .replay import replay_events
 from .faults import Fault,FaultInjector
 
+class NativeCollectorCoreTests(unittest.TestCase):
+ def test_process_identity_distinguishes_pid_reuse_and_runs(self):
+  from .collector_core import ProcessIdentity
+  digest="0"*64
+  first=ProcessIdentity("run-a",900,100,"C:/fixture/app.exe",digest)
+  reused=ProcessIdentity("run-a",900,200,"C:/fixture/app.exe",digest)
+  other_run=ProcessIdentity("run-b",900,100,"C:/fixture/app.exe",digest)
+  self.assertNotEqual(first,reused);self.assertNotEqual(first,other_run)
+ def test_window_handle_reuse_increments_generation(self):
+  from .collector_core import ProcessIdentity,WindowIdentityRegistry
+  process=ProcessIdentity("run-a",900,100,"C:/fixture/app.exe","0"*64)
+  registry=WindowIdentityRegistry()
+  first=registry.create("run-a",0x100,process,110);registry.destroy(first)
+  second=registry.create("run-a",0x100,process,220)
+  self.assertEqual((first.hwnd,second.hwnd),(0x100,0x100))
+  self.assertEqual((first.generation,second.generation),(1,2))
+  with self.assertRaises(ValueError):registry.destroy(first)
+ def test_qpc_correlation_preserves_uncertainty(self):
+  from .collector_core import QpcUtcAnchor
+  anchor=QpcUtcAnchor.bracketed(100,1_000_000_000,110,1000)
+  estimate=anchor.convert(1110)
+  self.assertGreaterEqual(estimate.uncertainty_ns,5_500_000)
+  self.assertTrue(QpcUtcAnchor.definitely_before(anchor.convert(100),estimate))
+  self.assertFalse(QpcUtcAnchor.definitely_before(estimate,anchor.convert(1110)))
+ def test_source_loss_prevents_complete_coverage(self):
+  from .collector_core import SourceCoverage
+  complete=SourceCoverage("process_focus");complete.start(100);complete.record(110);complete.stop(200)
+  self.assertTrue(complete.covers(100,200))
+  lost=SourceCoverage("etw_process");lost.start(100);lost.record(110);lost.mark_loss("ETW_EVENTS_LOST",2);lost.stop(200)
+  self.assertFalse(lost.covers(100,200));self.assertEqual(lost.lost_events,2)
+ def test_cancellation_and_final_receipt_fence_late_actions(self):
+  from .collector_core import CancellationFence
+  fence=CancellationFence();fence.cancel(5)
+  self.assertTrue(fence.permits_action(4));self.assertFalse(fence.permits_action(6))
+  fence.finalize(8)
+  self.assertTrue(fence.permits_observation(8));self.assertFalse(fence.permits_observation(9))
+  self.assertFalse(fence.permits_action(9))
+ def test_collector_metadata_rejects_personal_content_and_unbounded_values(self):
+  from .collector_core import validate_bounded_metadata
+  validate_bounded_metadata({"pid":900,"window_generation":2,"event_kind":"foreground_change"})
+  for payload in ({"typed_text":"private"},{"clipboard_text":"private"},{"password":"secret"},{"target":"x"*1025}):
+   with self.subTest(payload=tuple(payload)):
+    with self.assertRaises(ValueError):validate_bounded_metadata(payload)
+ def test_event_digest_is_deterministic_and_content_sensitive(self):
+  from .collector_core import canonical_event_digest
+  events=[{"seq":1,"kind":"process_start","pid":900}]
+  self.assertEqual(canonical_event_digest(events),canonical_event_digest(copy.deepcopy(events)))
+  changed=[{"seq":1,"kind":"process_exit","pid":900}]
+  self.assertNotEqual(canonical_event_digest(events),canonical_event_digest(changed))
+
 class IndependentEvidenceTests(unittest.TestCase):
  KEY=b"p018-test-only-independent-collector-key-32bytes"
  def evidence(self, abstain=False):
