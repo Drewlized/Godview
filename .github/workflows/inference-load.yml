@@ -8,7 +8,7 @@ on:
       - 'src/ModelSafety.cs'
       - 'tests/inference-load/**'
       - 'tests/Offline.ps1'
-      - '.github/workflows/inference-load-windows.yml'
+      - '.github/workflows/inference-load.yml'
   workflow_dispatch:
 
 permissions:

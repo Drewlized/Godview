@@ -173,6 +173,7 @@ using(var client=Client(_=>{
     Check(independent=="hello world." && completeSample is {Outcome:"complete"} && threw && canceledSample is {Outcome:"caller cancellation"},"canceling one concurrent request does not cancel its sibling");
 }
 
+SameUserMessage("boundary","",new string('a',8191)+"🖼/+","Unicode across segment boundary stays byte identical");
 SameUserMessage("multilingual café 🔍","style","AA+/=\"\\\n🖼","segmented escaping is byte identical");
 using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")}))){
     var bufferedClock=new ManualTimeProvider();

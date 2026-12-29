@@ -152,6 +152,24 @@ internal sealed class VerifiedModelFiles(FileStream[] handles):IDisposable
 
 internal static class ModelRetirement
 {
+    internal static async Task<string> Discover(System.Diagnostics.Process scan,CancellationToken token,TimeSpan budget)
+    {
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(budget);
+        try{
+            var ct=deadline.Token;
+            var output=scan.StandardOutput.ReadToEndAsync(ct);
+            var errors=scan.StandardError.ReadToEndAsync(ct);
+            var exited=scan.WaitForExitAsync(ct);
+            await Task.WhenAll(output,errors,exited).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if(scan.ExitCode!=0)throw new IOException("Device discovery failed.");
+            return await output.ConfigureAwait(false)+"\n"+await errors.ConfigureAwait(false);
+        }finally{
+            await Stop(scan,null).ConfigureAwait(false);
+        }
+    }
+
     internal static async Task Stop(System.Diagnostics.Process worker,VerifiedModelFiles? pins)
     {
         // Kill requests termination. Only a confirmed exit ends file ownership.

@@ -209,4 +209,21 @@ try{
     Check(observed.HasExited && !pin.CanRead,"owned worker exit observed and model file released");
     using var writable=File.OpenWrite(pinPath);
 }finally{File.Delete(pinPath);}
+foreach(bool cancelCaller in new[]{true,false}){
+    using var stopScan=new CancellationTokenSource();
+    var probe=Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -Command Start-Sleep -Seconds 30"){
+        UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true})!;
+    using var observedScan=Process.GetProcessById(probe.Id);
+    var scan=ModelRetirement.Discover(probe,stopScan.Token,TimeSpan.FromMilliseconds(cancelCaller?5500:150));
+    if(cancelCaller)stopScan.Cancel();
+    var elapsedScan=Stopwatch.StartNew();
+    bool stopped=false;
+    try{await scan.WaitAsync(TimeSpan.FromSeconds(8));}catch(OperationCanceledException){stopped=true;}
+    Check(stopped && observedScan.HasExited,"device scan retired on "+(cancelCaller?"caller cancellation":"deadline"));
+    Console.WriteLine($"SCAN cancelCaller={cancelCaller} exit_observed_ms={elapsedScan.Elapsed.TotalMilliseconds:F1}");
+}
+var okProbe=Process.Start(new ProcessStartInfo("cmd.exe","/d /c echo Vulkan0: fixture"){
+    UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true})!;
+var found=await ModelRetirement.Discover(okProbe,default,TimeSpan.FromSeconds(5));
+Check(found.Contains("Vulkan0: fixture"),"healthy device discovery still returns output");
 Console.WriteLine($"Verified {passed} P0-16 checks.");

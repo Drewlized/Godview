@@ -229,23 +229,19 @@ internal sealed class Brain : IDisposable
         int availableMiB=0;
         var hardwareDiscovery=Stopwatch.StartNew();
         if(!gaming && model!=ModelSafety.Qwen4Cpu)try{
-            using var scan=Process.Start(new ProcessStartInfo(Path.Combine(dir,"llama-server.exe"),"--list-devices"){WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true});
+            ct.ThrowIfCancellationRequested();
+            var scan=Process.Start(new ProcessStartInfo(Path.Combine(dir,"llama-server.exe"),"--list-devices"){WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true});
             if(scan!=null){
-                var stdout=scan.StandardOutput.ReadToEndAsync();var stderr=scan.StandardError.ReadToEndAsync();
-                using var timeout=new CancellationTokenSource(TimeSpan.FromMilliseconds(5500));
-                try{await scan.WaitForExitAsync(timeout.Token).ConfigureAwait(false);}
-                catch(OperationCanceledException)when(timeout.IsCancellationRequested){
-                    if(!scan.HasExited)scan.Kill();
-                    throw;
-                }
-                var options=System.Text.RegularExpressions.Regex.Matches(await stdout+"\n"+await stderr,@"(?m)^\s*(Vulkan\d+): ([^\r\n]+)").Cast<System.Text.RegularExpressions.Match>().OrderByDescending(x=>x.Value.Contains("NVIDIA")).ToList();
+                var output=await ModelRetirement.Discover(scan,ct,TimeSpan.FromMilliseconds(5500)).ConfigureAwait(false);
+                var options=System.Text.RegularExpressions.Regex.Matches(output,@"(?m)^\s*(Vulkan\d+): ([^\r\n]+)").Cast<System.Text.RegularExpressions.Match>().OrderByDescending(x=>x.Value.Contains("NVIDIA")).ToList();
                 if(options.Count>0){
                     device=options[0].Groups[1].Value;
                     var mb=System.Text.RegularExpressions.Regex.Match(options[0].Value,@"(\d+) MiB free");
                     if(mb.Success && options[0].Value.Contains("NVIDIA"))int.TryParse(mb.Groups[1].Value,out availableMiB);
                 }
             }
-        }catch{}
+        }catch(Exception) when(!ct.IsCancellationRequested){}
+        ct.ThrowIfCancellationRequested();
         trace.HardwareDiscoveryMs=hardwareDiscovery.Elapsed.TotalMilliseconds;
         lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=device=="none"?"CPU":device;}
         string placement=q4?Qwen4Placement(device,availableMiB):
@@ -366,7 +362,14 @@ internal sealed class Brain : IDisposable
         public override ScreenUrl Read(ref Utf8JsonReader reader,Type type,JsonSerializerOptions options)=>throw new NotSupportedException();
         public override void Write(Utf8JsonWriter writer,ScreenUrl value,JsonSerializerOptions options){
             writer.WriteStringValueSegment("data:image/jpeg;base64,".AsSpan(),false);
-            writer.WriteStringValueSegment(value.Data.AsSpan(),true);
+            // Bound the writer's escaping scratch space for large captures.
+            var remaining=value.Data.AsSpan();
+            const int block=8192;
+            while(remaining.Length>block){
+                writer.WriteStringValueSegment(remaining[..block],false);
+                remaining=remaining[block..];
+            }
+            writer.WriteStringValueSegment(remaining,true);
         }
     }
     async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false)
