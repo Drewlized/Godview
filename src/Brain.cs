@@ -41,6 +41,44 @@ internal sealed class BrainTimingWindow
     }
 }
 
+// Store one pending partial response per request. A stalled dispatcher
+// must not retain a queue of successively larger copies of the answer.
+internal sealed class BrainProgress(SynchronizationContext? context,Action<string> sink,
+    CancellationToken token,Func<bool> current) : IDisposable
+{
+    readonly object gate=new();
+    string? pending;
+    bool posted,closed;
+    public void Report(string text){
+        if(token.IsCancellationRequested || !current())return;
+        if(context==null){
+            lock(gate)if(closed)return;
+            sink(text);
+            return;
+        }
+        lock(gate){
+            if(closed)return;
+            pending=text;
+            if(posted)return;
+            posted=true;
+        }
+        context.Post(static state=>((BrainProgress)state!).Drain(),this);
+    }
+    void Drain(){
+        string? text;
+        lock(gate){
+            posted=false;
+            text=pending;
+            pending=null;
+            if(closed)return;
+        }
+        if(text!=null && !token.IsCancellationRequested && current())sink(text);
+    }
+    public void Dispose(){
+        lock(gate){closed=true;pending=null;}
+    }
+}
+
 internal sealed class Brain : IDisposable
 {
     sealed class StartupTrace(string model)
@@ -117,7 +155,7 @@ internal sealed class Brain : IDisposable
     readonly List<(string q,string a)> cloudHistory=new();
     public string ResponseStyle {get;set;}="";
     internal ReplyMemory? Preferences {get;set;}
-    public bool Ready => startup?.IsCompletedSuccessfully == true && process is { HasExited:false };
+    public bool Ready { get { lock(lifecycle)return startup?.IsCompletedSuccessfully == true && process is { HasExited:false }; } }
     public bool Failed => startup?.IsFaulted == true;
     readonly SemaphoreSlim switching=new(1,1);
     public string Profile {get; private set;}="Manual";
@@ -383,8 +421,19 @@ internal sealed class Brain : IDisposable
         if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
             throw new IOException("Use a local model or enable vision and desktop context for this provider.");
-        if(!send)await AwaitStartup(Ensure(wanted),token);
+        int requestGeneration=0;
+        if(!send){
+            Task ready;
+            lock(lifecycle){
+                ready=AwaitStartup(Ensure(wanted),token);
+                requestGeneration=generation;
+            }
+            await ready;
+        }
         token.ThrowIfCancellationRequested();
+        bool CurrentRequest()=>ReferenceEquals(remote,Online) && (send || Volatile.Read(ref generation)==requestGeneration);
+        if(!CurrentRequest())throw new OperationCanceledException("Provider changed.");
+        using var progress=new BrainProgress(context,stream,token,CurrentRequest);
         string identity=send?remote!.Model:ModelSafety.IsQwen4(wanted)?"Qwen4-35B-A3B":wanted=="27B"?"Qwen3.8-27B":$"Qwen3-VL-{wanted}";
         string userWords=planner==null && !localFrame?UserWords(prompt,picture!=null):prompt;
         var messages = new List<object> {
@@ -405,7 +454,10 @@ internal sealed class Brain : IDisposable
             bool started=false;
             try{
                 var output=await remote!.Send(messages,planner!=null,planner!=null?null:s=>{started=true;Report(s);},token);
-                token.ThrowIfCancellationRequested();CloudNotice=null;
+                progress.Dispose();
+                token.ThrowIfCancellationRequested();
+                if(!CurrentRequest())throw new OperationCanceledException("Provider changed.");
+                CloudNotice=null;
                 if(planner==null){
                     stream(output);
                     cloudHistory.Add((userWords,output));
@@ -418,11 +470,10 @@ internal sealed class Brain : IDisposable
         }
         HttpClient http;
         Process? measured;
-        int requestGeneration;
         lock(lifecycle){
+            if(!CurrentRequest() || ActiveModel!=wanted)throw new OperationCanceledException("The local model changed.");
             http=client ?? throw new IOException("The local engine stopped. Please retry.");
             measured=process;
-            requestGeneration=generation;
         }
         // A screen attachment can exceed a megabyte. Keep UTF-8 encoding and SSE
         // parsing off the render thread, and coalesce bursts of decoded tokens.
@@ -444,7 +495,8 @@ internal sealed class Brain : IDisposable
             Volatile.Write(ref latestInference,sample);
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
         },requestContext:()=>RequestContext(requestGeneration,measured));
-        lock(lifecycle)if(generation!=requestGeneration)throw new OperationCanceledException("The local model changed while this response was running.");
+        progress.Dispose();
+        if(!CurrentRequest())throw new OperationCanceledException("The local model changed while this response was running.");
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
         stream(response);
@@ -457,11 +509,7 @@ internal sealed class Brain : IDisposable
         }
         return response;
 
-        void Report(string text)
-        {
-            if(context==null)stream(text);
-            else context.Post(_=>{if(!token.IsCancellationRequested)stream(text);},null);
-        }
+        void Report(string text)=>progress.Report(text);
     }
 
     internal readonly record struct CompletionTiming(double? TimeToFirstContentMs,double StreamMs,double TotalMs,int ContentChunks,int OutputCharacters,string Outcome);

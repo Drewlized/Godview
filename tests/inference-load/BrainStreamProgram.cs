@@ -224,6 +224,34 @@ async Task MeasureScreenPipeline(){
     }
     Check(alloc[1]<alloc[0],"segmented request reduces managed allocations");
 }
+var queue=new HeldContext();
+var received=new List<string>();
+bool activeRequest=true;
+using(var gateToken=new CancellationTokenSource())
+using(var delivery=new BrainProgress(queue,received.Add,gateToken.Token,()=>activeRequest)){
+    for(int i=1;i<=1000;i++)delivery.Report(i.ToString());
+    Check(queue.Count==1,"1000 stalled partial updates retain only one callback");
+    queue.Drain();
+    Check(received.SequenceEqual(new[]{"1000"}),"latest partial update delivered");
+    delivery.Report("stale");
+    activeRequest=false;
+    queue.Drain();
+    Check(received.Count==1,"provider replacement invalidates a queued update");
+    activeRequest=true;
+    delivery.Report("cancelled");
+    gateToken.Cancel();
+    queue.Drain();
+    Check(received.Count==1,"cancelled partial update suppressed");
+}
+using(var delivery=new BrainProgress(queue,received.Add,default,()=>true)){
+    delivery.Report("completed");
+}
+queue.Drain();
+Check(received.Count==1,"queued partial cannot overwrite final response");
+using(var delivery=new BrainProgress(null,received.Add,default,()=>true)){
+    delivery.Report("live");
+    Check(received.Last()=="live","direct progress remains synchronous");
+}
 Console.WriteLine($"Verified {passed} Brain message-serialization and streaming-timing checks.");
 
 var window=new BrainTimingWindow();
@@ -269,4 +297,11 @@ sealed class WaitingStream(byte[] prefix,TaskCompletionSource? firstRead=null):S
     public override Task<int> ReadAsync(byte[] buffer,int offset,int count,CancellationToken token)=>ReadAsync(buffer.AsMemory(offset,count),token).AsTask();
     public override void Flush()=>throw new NotSupportedException(); public override long Seek(long offset,SeekOrigin origin)=>throw new NotSupportedException();
     public override void SetLength(long value)=>throw new NotSupportedException(); public override void Write(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
+}
+
+sealed class HeldContext:SynchronizationContext{
+    readonly Queue<(SendOrPostCallback Callback,object? State)> queued=new();
+    public int Count=>queued.Count;
+    public override void Post(SendOrPostCallback d,object? state)=>queued.Enqueue((d,state));
+    public void Drain(){while(queued.TryDequeue(out var item))item.Callback(item.State);}
 }

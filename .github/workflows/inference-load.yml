@@ -22,6 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -32,6 +33,29 @@ jobs:
         if: always()
         shell: pwsh
         run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/inference-load-ci-program
+      - name: Verify base and apply pinned disjoint sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          apply_slice() {
+            local revision="$1"
+            shift
+            fork=$(git merge-base HEAD "$revision")
+            git diff --exit-code "$fork" HEAD -- "$@"
+            git restore --source="$revision" --staged --worktree -- "$@"
+            echo "Applied $revision"
+          }
+          apply_slice 8d4da95b3594e7264611f6a70c1280e4915cc7e3 src/CardDurationEvidence.cs src/VisualCards.cs tests/card-consensus/BrowserTargeting.cs.txt tests/card-consensus/CardOcrFixture.cs.txt tests/card-consensus/Checks.csproj tests/card-consensus/Chrome.ps1 tests/card-consensus/Program.cs
+          apply_slice a3fd4a3eadf6bc11a9da326a3eba0dc1d99e44b8 src/PageLinks.cs tests/page-dispatch/BrowserTargeting.cs.txt tests/page-dispatch/Chrome.ps1
+          apply_slice be5b803328d5d6b9110dead09194563b9017163a src/OrdinalTabs.cs src/Recovery.cs src/TabContinuation.cs src/TabWork.cs tests/tab-identity/Chrome.cs tests/tab-identity/Chrome.csproj
+          apply_slice 21e4b2fe3a32cb07c1340e76ea72af0e9ffc688e src/Wiki.cs tests/wiki-route/BrowserTargeting.cs.txt tests/wiki-route/Chrome.ps1
+          apply_slice 6f44099850468fb73b1437f93b3a2f0685ecd3f2 src/BrowserOps.cs tests/site-search/BrowserTargeting.cs.txt tests/site-search/Chrome.ps1
+          apply_slice 7fbd965ff0cffec64e616bda3a54fcd5b87ab704 src/Scroll.cs tests/native-scroll
+          git diff --cached --stat
+          git write-tree
+      - name: Combined production Release
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/combined
       - name: Full offline suite with an isolated synthetic Paint catalog entry
         shell: pwsh
         run: |
