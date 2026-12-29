@@ -58,7 +58,7 @@ These references inform the design; no benchmark score or competitor performance
 
 | Priority | Item | Why it remains open |
 |---|---|---|
-| P0 | Windows Release compile and execute all dedicated checks | This environment has no .NET SDK and the PR currently has no CI run. |
+| P0 | Windows Release compile and execute all dedicated checks | Dedicated workflow is now active; validate its first run and fix any compile/runtime failures. |
 | P0 | Coordinator-approved live-pipeline adapter | The isolated core is not wired into `Live.cs`, `Streaming.cs` or other reserved paths. |
 | P1 | Persist the complete task/plan snapshot | The journal persists action intents and evidence digests, not the full instruction history or DAG. |
 | P1 | Independent application readback contracts | The core accepts evidence supplied by an adapter; it cannot inspect the actual app itself. |
@@ -69,4 +69,8 @@ These references inform the design; no benchmark score or competitor performance
 | P2 | Deterministic replay for validated workflows | Repeatable workflows should bypass unnecessary model calls only after held-out validation. |
 | P2 | WindowsWorld/OSWorld-style end-to-end evaluation | Unit state-machine checks do not measure cross-app task success, latency or wrong-side-effect rates. |
 
-The coordinator must approve shared integration and any workflow-file changes. Do not merge or deploy this branch.
+The coordinator approved the exclusive `.github/workflows/p1-05-orchestration.yml` workflow. Other workflow changes and all shared integration remain separately approval-gated. Do not merge or deploy this branch.
+
+## Validation workflow
+
+The exclusive Windows workflow is `.github/workflows/p1-05-orchestration.yml`. It runs on subsequent P1-05 branch pushes, relevant pull-request changes and manual dispatch. It publishes Windows Release, runs this harness against the published assembly, runs the existing offline regression suite, writes JSON summaries and uploads logs/toolchain evidence. The stress section generates 2,048 concurrent start/complete/cancel sequences and checks one-dispatch and terminal-state invariants. Journal tests also check concurrent-writer exclusion and fail-closed behavior for a truncated record.
