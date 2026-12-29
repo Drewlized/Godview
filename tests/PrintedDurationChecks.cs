@@ -1613,6 +1613,145 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
         check(budget.Used==(0L,0L),"Metadata replay logical admission retired");
     }
 
+
+    // D3D11 native copy experiment on generated textures only, no desktop access.
+    internal static void NativeMetadataReplay(Action<string> log,System.Threading.CancellationToken cancel){
+        var budget=new FrameBudget(512L*1024*1024,0);
+        var held=new System.Collections.Generic.List<IDisposable>();
+        Exception? outer=null;
+        try{
+            foreach(var dims in new[]{(1920,1080),(2560,1440),(3840,2160),(321,197)}){
+                int w=dims.Item1,h=dims.Item2,bytes=checked(w*h*4);
+                var lease=budget.Reserve(checked(7L*bytes+16L*1024*1024),0)??throw new InvalidOperationException("Native metadata admission");
+                var owner=new NativeOwnership();Exception? primary=null;
+                try{
+                    uint feature=CreateSyntheticDevice(null,0,log,owner);
+                    if(feature<0xb000)throw new InvalidOperationException("Native metadata requires feature 11");
+                    IntPtr device=owner.Device,ctx=owner.Context;
+                    var td=new TextureDesc{Width=(uint)w,Height=(uint)h,Mips=1,ArraySize=1,Format=28,SampleCount=1};
+                    var create=ComMethod<CreateTexture>(device,5);
+                    RequireNative(create(device,in td,IntPtr.Zero,out owner.PreviousSource),owner.PreviousSource,"Previous texture");
+                    RequireNative(create(device,in td,IntPtr.Zero,out owner.Source),owner.Source,"Current oracle texture");
+                    RequireNative(create(device,in td,IntPtr.Zero,out owner.ComputeOutput),owner.ComputeOutput,"Reconstructed texture");
+                    td.Usage=3;td.CpuAccess=0x20000;
+                    RequireNative(create(device,in td,IntPtr.Zero,out owner.Staging),owner.Staging,"Metadata readback staging");
+                    var previous=new byte[bytes];var current=new byte[bytes];var actual=new byte[bytes];
+                    new Random(710).NextBytes(previous);
+                    var copy=ComMethod<CopyTextureRegion>(ctx,46);var map=ComMethod<MapTexture>(ctx,14);var unmap=ComMethod<UnmapTexture>(ctx,15);
+                    var upload=ComMethod<UploadTexture>(ctx,48);var removed=ComMethod<DeviceRemovedReason>(device,39);
+                    owner.Advance(NativePhase.Initializing,NativePhase.Ready);
+                    void Upload(IntPtr texture,byte[] pixels,NativePhase prior){
+                        cancel.ThrowIfCancellationRequested();
+                        owner.UploadPin=System.Runtime.InteropServices.GCHandle.Alloc(pixels,System.Runtime.InteropServices.GCHandleType.Pinned);
+                        owner.Advance(prior,NativePhase.UploadInFlight);
+                        upload(ctx,texture,0,IntPtr.Zero,owner.UploadPin.AddrOfPinnedObject(),(uint)(w*4),0);
+                        owner.Advance(NativePhase.UploadInFlight,NativePhase.UploadPending);owner.UploadPin.Free();
+                    }
+                    Upload(owner.PreviousSource,previous,NativePhase.Ready);
+                    var full=new Rectangle(0,0,w,h);
+                    void Region(IntPtr from,IntPtr to,Rectangle src,Point dst){
+                        if(src.X<0 || src.Y<0 || src.Width<=0 || src.Height<=0 || (long)src.X+src.Width>w ||
+                            (long)src.Y+src.Height>h || dst.X<0 || dst.Y<0 || (long)dst.X+src.Width>w || (long)dst.Y+src.Height>h)
+                            throw new InvalidOperationException("Invalid native metadata region");
+                        var box=new TextureBox{Left=(uint)src.X,Top=(uint)src.Y,Right=(uint)(src.X+src.Width),Bottom=(uint)(src.Y+src.Height),Back=1};
+                        copy(ctx,to,0,(uint)dst.X,(uint)dst.Y,0,from,0,in box);
+                    }
+                    (double Submit,double Completion,double Read,bool Exact) Reconstruct(bool metadata,ReplayMove[] moves,Rectangle[] dirty){
+                        cancel.ThrowIfCancellationRequested();
+                        var clock=System.Diagnostics.Stopwatch.StartNew();owner.BeginCopy();
+                        Region(metadata?owner.PreviousSource:owner.Source,owner.ComputeOutput,full,Point.Empty);
+                        if(metadata){
+                            foreach(var m in moves){
+                                var d=m.Destination;
+                                Region(owner.PreviousSource,owner.ComputeOutput,new Rectangle(m.Source,d.Size),d.Location);
+                            }
+                            foreach(var d in dirty)Region(owner.Source,owner.ComputeOutput,d,d.Location);
+                        }
+                        Region(owner.ComputeOutput,owner.Staging,full,Point.Empty);
+                        owner.Advance(NativePhase.CopyInFlight,NativePhase.CopySubmitted);
+                        double submitted=clock.Elapsed.TotalMilliseconds;
+                        owner.BeginMap();int hr=map(ctx,owner.Staging,0,1,0,out var mapped);
+                        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                        owner.Advance(NativePhase.MapInFlight,NativePhase.Mapped);
+                        double mappedAt=clock.Elapsed.TotalMilliseconds;
+                        Exception? readFailure=null;
+                        try{
+                            if(mapped.Data==IntPtr.Zero || mapped.RowPitch<w*4 || mapped.RowPitch>int.MaxValue/h)
+                                throw new InvalidOperationException("Invalid full staging pitch");
+                            for(int y=0;y<h;y++)System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(mapped.Data,checked(y*(int)mapped.RowPitch)),actual,y*w*4,w*4);
+                        }catch(Exception e){readFailure=e;throw;}
+                        finally{
+                            try{unmap(ctx,owner.Staging,0);owner.Advance(NativePhase.Mapped,NativePhase.Unmapped);}
+                            catch(Exception e){if(readFailure==null)throw;readFailure.Data["UNMAP_SECONDARY"]=e;}
+                        }
+                        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(removed(device));
+                        bool exact=actual.AsSpan().SequenceEqual(current);
+                        return(submitted,mappedAt-submitted,clock.Elapsed.TotalMilliseconds-mappedAt,exact);
+                    }
+                    NativePhase phase=NativePhase.UploadPending;
+                    foreach(string scene in new[]{"static","scroll","two_dirty","missing","gap","topology","video"}){
+                        Buffer.BlockCopy(previous,0,current,0,bytes);
+                        ReplayMove[] moves=[];Rectangle[] dirty=[];
+                        bool allowed=scene!="gap" && scene!="topology";
+                        if(scene=="scroll" || scene=="missing" || scene=="gap" || scene=="topology"){
+                            int dy=7;
+                            for(int y=0;y<h-dy;y++)for(int x=0;x<w;x++){
+                                int from=((y+dy)*w+x)*4,to=(y*w+x)*4;
+                                for(int k=0;k<4;k++)current[to+k]=previous[from+k];
+                            }
+                            for(int y=h-dy;y<h;y++)for(int x=0;x<w;x++)current[(y*w+x)*4+1]^=1;
+                            moves=[new ReplayMove(new Rectangle(0,0,w,h-dy),new Point(0,dy))];dirty=[new Rectangle(0,h-dy,w,dy)];
+                        }
+                        if(scene=="two_dirty" || scene=="missing"){
+                            current[3]^=1;current[bytes-2]^=1;
+                            if(scene=="two_dirty")dirty=[new Rectangle(0,0,1,1),new Rectangle(w-1,h-1,1,1)];
+                        }
+                        if(scene=="video"){for(int i=0;i<bytes;i+=4)current[i]^=1;dirty=[full];}
+                        var uploadClock=System.Diagnostics.Stopwatch.StartNew();Upload(owner.Source,current,phase);
+                        double uploadMs=uploadClock.Elapsed.TotalMilliseconds;
+                        var baseline=new System.Collections.Generic.List<double>();var hybrid=new System.Collections.Generic.List<double>();
+                        var submits=new System.Collections.Generic.List<double>();var completions=new System.Collections.Generic.List<double>();var verification=new System.Collections.Generic.List<double>();
+                        int fallbacks=0;
+                        void Baseline(){var v=Reconstruct(false,[],[]);if(!v.Exact)throw new InvalidOperationException("Full native copy mismatch");baseline.Add(v.Submit+v.Completion+v.Read);}
+                        void Hybrid(){
+                            var v=Reconstruct(allowed,moves,dirty);
+                            double total=v.Submit+v.Completion+v.Read;
+                            submits.Add(v.Submit);completions.Add(v.Completion);verification.Add(v.Read);
+                            bool fallback=!allowed || !v.Exact;
+                            if(!v.Exact){
+                                var f=Reconstruct(false,[],[]);total+=f.Submit+f.Completion+f.Read;
+                                if(!f.Exact)throw new InvalidOperationException("Native metadata fallback mismatch");
+                            }
+                            if(fallback)fallbacks++;
+                            if(fallback!=(scene=="missing" || scene=="gap" || scene=="topology"))
+                                throw new InvalidOperationException("Unexpected native fallback decision");
+                            hybrid.Add(total);
+                        }
+                        for(int i=0;i<6;i++){if((i&1)==0){Baseline();Hybrid();}else{Hybrid();Baseline();}}
+                        phase=NativePhase.Unmapped;
+                        double Q(System.Collections.Generic.List<double> v,double p){v.Sort();return v[(int)Math.Ceiling(p*v.Count)-1];}
+                        log($"NATIVE_METADATA backend=WARP width={w} height={h} scene={scene} n=6 fallbacks={fallbacks} baseline_p50_ms={Q(baseline,.5):F4} baseline_max_ms={Q(baseline,1):F4} hybrid_p50_ms={Q(hybrid,.5):F4} hybrid_max_ms={Q(hybrid,1):F4} submit_p50_ms={Q(submits,.5):F4} map_p50_ms={Q(completions,.5):F4} read_verify_p50_ms={Q(verification,.5):F4} upload_ms={uploadMs:F4} full_readback_bytes={bytes} exact=true");
+                    }
+                }catch(Exception e){primary=e;throw;}
+                finally{
+                    if(owner.TryRetire(System.Runtime.InteropServices.Marshal.Release,out var cleanup)){
+                        held.Add(lease);
+                        try{log($"NATIVE_METADATA_RETIRE refs={owner.Released} phase={owner.Phase} cumulative_estimate={budget.Used.Cpu} physical_reclamation_verified=false");}
+                        catch(Exception e)when(primary!=null){primary.Data["NATIVE_METADATA_LOG"]=e;}
+                    }else{
+                        nativeQuarantine.Add((lease,owner));
+                        if(primary!=null){if(cleanup!=null)primary.Data["NATIVE_METADATA_CLEANUP"]=cleanup;}
+                        else throw new InvalidOperationException("Native metadata ownership unresolved",cleanup);
+                    }
+                }
+            }
+        }catch(Exception e){outer=e;throw;}
+        finally{
+            foreach(var lease in held)lease.Dispose();
+            try{log($"NATIVE_METADATA_END logical_reserved_cpu={budget.Used.Cpu} physical_reclamation_verified=false");}
+            catch(Exception e)when(outer!=null){outer.Data["NATIVE_METADATA_LOG"]=e;}
+        }
+    }
     internal static async Task OcrPreprocessingReplay(Action<string> log){
         var engine=Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
         if(engine==null){log("OCR_PREPROCESS_SKIP no installed Windows OCR language");return;}
@@ -2371,6 +2510,8 @@ void main(uint3 tid : SV_DispatchThreadID,uint3 gid : SV_GroupID,uint index : SV
             check(true,"Native WARP compute crop resize grayscale and exact staging pixels");
             SyntheticChangeBenchmark(log,default);
             check(true,"Native WARP exact tile change detection and staging map");
+            NativeMetadataReplay(log,default);
+            check(true,"Native WARP move dirty reconstruction and bounded fallback");
         }
         var gpuCaps=new TransferCapabilities(1,1,1,true,true,true,true,true,false,false,true,false,4096);
         check(ChooseTransfer(gpuCaps,1,4096)==PerceptionTransfer.D3DLocal,"GPU capability local D3D");
