@@ -103,6 +103,6 @@ public static partial class Desktop{
         }
         Commit();
         if(title.Length>0 && AccessibleActivation(h,new Item(tab,"TabItem",title,box),37,Commit,ct,null))return;
-        Commit();pick.Select();
+        Commit();ct.ThrowIfCancellationRequested();pick.Select();
     }
 }
