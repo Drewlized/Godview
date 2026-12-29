@@ -54,6 +54,33 @@ internal static class PrintedDurationChecks
             await geometryCache.Read(unsupported,default,Recognize);
             check(geometryCalls==4,"Unsupported pixel format always uses fresh OCR");
         }
+        // Exercise signed stride with independently owned unmanaged backing memory.
+        const int stride=64*4+16, rows=32;
+        var backing=System.Runtime.InteropServices.Marshal.AllocHGlobal(stride*rows);
+        try{
+            var raw=new byte[stride*rows];
+            for(int y=0;y<rows;y++)for(int x=0;x<64;x++){
+                int p=y*stride+x*4;
+                raw[p]=(byte)y;raw[p+1]=(byte)x;raw[p+3]=255;
+            }
+            System.Runtime.InteropServices.Marshal.Copy(raw,0,backing,raw.Length);
+            using var negative=new Bitmap(64,rows,-stride,PixelFormat.Format32bppArgb,
+                IntPtr.Add(backing,stride*(rows-1)));
+            using var positive=new Bitmap(64,rows,PixelFormat.Format32bppArgb);
+            for(int y=0;y<rows;y++)for(int x=0;x<64;x++)
+                positive.SetPixel(x,y,negative.GetPixel(x,y));
+            var signedCache=new Desktop.DurationOcrCache();
+            int signedCalls=0;
+            Task<string> SignedRead(Bitmap b,System.Threading.CancellationToken t){
+                signedCalls++;return Task.FromResult("3:15");
+            }
+            await signedCache.Read(negative,default,SignedRead);
+            await signedCache.Read(positive,default,SignedRead);
+            check(signedCalls==1,"Negative stride and padded rows match logical pixels");
+            positive.SetPixel(0,0,Color.Magenta);
+            await signedCache.Read(positive,default,SignedRead);
+            check(signedCalls==2,"Changed pixel after signed stride match invalidates");
+        }finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(backing);}
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
