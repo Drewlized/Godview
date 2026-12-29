@@ -423,6 +423,9 @@ Check(!(bool)Call(refusalTask, "RefuseBeforeDispatch", "open", 1L,
 Check((bool)Call(refusalTask, "RefuseBeforeDispatch", "open", 1L, refusedAttempt,
     "pre-action guard proved native dispatch was never entered"),
     "proven pre-call guard refusal durably reconciles the intent as not executed");
+Check(!(bool)Call(refusalJournal, "TryBegin", "task-refusal", 3L, "open",
+    "refusal-open-key", new string('B', 64)),
+    "a materially changed action specification cannot reuse the old idempotency key after refusal");
 Check((long)Prop(refusalTask, "PlanVersion")! == 2L &&
     Strings(Call(refusalTask, "ReadyActions")).SequenceEqual(["open"]) &&
     !(bool)Call(refusalTask, "Complete", Result("open", 1L, "refusal-open-key",
@@ -484,6 +487,11 @@ try
           "unresolved intent is not blindly replayed after restart");
     Check(!(bool)Call(reopened, "TryBegin", "task-bound", 1L, "bound", "bound-once"),
           "verified action remains idempotent after restart");
+    var changedSpecTask = New("ConversationOrchestrator", "Changed target", 128, reopened, journalTaskId, 2L);
+    Call(changedSpecTask, "AddPlan", Plan(Spec("bound", "Excel", [], "bound-once")));
+    Check(!(bool)Call(changedSpecTask, "RestoreVerifiedCheckpoint", "bound", 2L,
+        "fresh state readback", "changed target"),
+        "verified checkpoints cannot be rebound to a changed application or action specification");
     var recoveredTask = New("ConversationOrchestrator", "Recovered task", 128, reopened, journalTaskId, 2L);
     Check((long)Prop(recoveredTask, "PlanVersion")! == 2L, "plan version can be restored explicitly");
     Call(recoveredTask, "AddPlan", Plan(Spec("bound", "Paint", [], "bound-once"), Spec("save-b", "Excel", [], "save-b-once")));
