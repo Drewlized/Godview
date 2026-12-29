@@ -535,6 +535,49 @@ try
     Check(concurrentWriterRejected, "a second process cannot open the same journal for concurrent writes");
     Call(firstWriter, "Dispose");
 
+    string compactPath = journalPath + ".compact-test";
+    var compactJournal = New("OrchestrationJournal", compactPath);
+    Check((bool)Call(compactJournal, "TryBegin", "compact-task", 1L, "write", "compact-key"),
+        "compaction fixture starts with a durable write intent");
+    Check((bool)Call(compactJournal, "ReconcileNotExecuted", "compact-task", "write", "compact-key",
+        "independent observation says the first attempt did not execute"),
+        "compaction fixture records an explicit not-executed reconciliation");
+    Check((bool)Call(compactJournal, "TryBegin", "compact-task", 2L, "write", "compact-key"),
+        "compaction fixture retries only at a newer plan version");
+    Check((bool)Call(compactJournal, "ReconcileNotExecuted", "compact-task", "write", "compact-key",
+        "second independent observation says the retry did not execute"),
+        "compaction fixture retains the second reconciliation boundary");
+    Check((bool)Call(compactJournal, "TryBegin", "compact-task", 3L, "write", "compact-key"),
+        "compaction fixture starts the final verified attempt");
+    Call(compactJournal, "RecordVerified", "compact-task", 3L, "write", "compact-key",
+        "fresh independent readback confirms final state");
+    Check((bool)Call(compactJournal, "TryBegin", "compact-task", 1L, "pending", "pending-key"),
+        "compaction fixture retains a second unresolved external intent");
+    long bytesReclaimed = (long)Call(compactJournal, "Compact");
+    Check(bytesReclaimed > 0, "atomic journal compaction reclaims superseded lifecycle records");
+    object compactState = Call(compactJournal, "Inspect");
+    Check((int)Prop(compactState, "VerifiedCount")! == 1 &&
+          Strings(Prop(compactState, "NeedsReconciliation")!).SequenceEqual(["pending-key"]),
+        "compaction preserves verified fences and unresolved intents");
+    Call(compactJournal, "Dispose");
+    string orphanCompact = compactPath + ".compact.interrupted.tmp";
+    File.WriteAllText(orphanCompact, "partial compaction output");
+    var compactReopened = New("OrchestrationJournal", compactPath);
+    Check(!File.Exists(orphanCompact), "restart removes orphaned pre-replacement compaction output");
+    Check(!(bool)Call(compactReopened, "TryBegin", "compact-task", 4L, "write", "compact-key") &&
+          !(bool)Call(compactReopened, "TryBegin", "compact-task", 1L, "pending", "pending-key"),
+        "compacted verified and unresolved idempotency fences survive restart");
+    Call(compactReopened, "Dispose");
+
+    string tamperedJournalPath = compactPath + ".tampered";
+    string validJournal = File.ReadAllText(compactPath);
+    File.WriteAllText(tamperedJournalPath,
+        validJournal.Replace("compact-task", "tampered-task", StringComparison.Ordinal));
+    bool hashChainRejected = false;
+    try { var tamperedJournal = New("OrchestrationJournal", tamperedJournalPath); Call(tamperedJournal, "Dispose"); }
+    catch (TargetInvocationException ex) { hashChainRejected = ex.InnerException is InvalidDataException; }
+    Check(hashChainRejected, "journal hash chain detects record edits without recomputed integrity fields");
+
     string corruptPath = journalPath + ".truncated";
     File.WriteAllText(corruptPath, "{\"Sequence\":1,\"TaskId\":");
     bool truncatedRejected = false;
@@ -546,14 +589,16 @@ try
 }
 finally
 {
-    if (File.Exists(journalPath)) File.Delete(journalPath);
-    if (File.Exists(journalPath + ".lock")) File.Delete(journalPath + ".lock");
-    if (File.Exists(journalPath + ".truncated")) File.Delete(journalPath + ".truncated");
-    if (File.Exists(journalPath + ".cancelled")) File.Delete(journalPath + ".cancelled");
-    if (File.Exists(journalPath + ".concurrent-reconcile")) File.Delete(journalPath + ".concurrent-reconcile");
-    if (File.Exists(journalPath + ".stale-replay")) File.Delete(journalPath + ".stale-replay");
-    if (File.Exists(journalPath + ".verified-recovery")) File.Delete(journalPath + ".verified-recovery");
-    if (File.Exists(journalPath + ".verified-recovery.lock")) File.Delete(journalPath + ".verified-recovery.lock");
+    foreach (string file in new[] { journalPath, journalPath + ".lease", journalPath + ".lock",
+        journalPath + ".lock.lease", journalPath + ".truncated", journalPath + ".truncated.lease",
+        journalPath + ".cancelled", journalPath + ".cancelled.lease",
+        journalPath + ".concurrent-reconcile", journalPath + ".concurrent-reconcile.lease",
+        journalPath + ".stale-replay", journalPath + ".stale-replay.lease",
+        journalPath + ".verified-recovery", journalPath + ".verified-recovery.lease",
+        journalPath + ".compact-test", journalPath + ".compact-test.lease",
+        journalPath + ".compact-test.tampered", journalPath + ".compact-test.tampered.lease",
+        journalPath + ".compact-test.compact.interrupted.tmp" })
+        if (File.Exists(file)) File.Delete(file);
 }
 
 string snapshotPath = journalPath + ".snapshot.json";
