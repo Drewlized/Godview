@@ -39,7 +39,7 @@
 - Run #58 on head 7876228675f221eb7a590bb10e1ad2e1f9693bf0: all non-production jobs passed, including the first eight-stage performance harness smoke. Production path skipped.
 - Matched Paint differential artifact: run #56 artifact 18145396016; baseline EXPECTED_MISSING_PAINT_CATALOG, candidate PASS with 1,660 checks on Windows Server 2025 / .NET 11.0.101.
 - Corrected Worker 02 held-out artifact: run #57 artifact 18144314611; 16 cases, 192 WAVs; archive SHA-256 31ab217cac5a8d398ec27b74f03fb49d0304424ae94645e1976e1d333176f51d; manifest SHA-256 0bb31819b0e2514090c6c52b74a2b260fd94ddac67e7b44b84ecc176692a869c.
-- Performance harness: eight concurrent stage adapters, counterbalanced baseline/candidate order, at least 20 paired samples per condition outside smoke, process-tree CPU/RSS/thread/handle sampling, GPU/VRAM peaks and p50/p95/p99. Only synthetic harness smoke is available; no Godview whole-system performance measurements.
+- Performance harness: eight-stage pipeline adapters (desktop capture, perception, audio processing, speech recognition, inference, orchestration, native execution, playback), separate sequential_pipeline and concurrent_contention modes, counterbalanced baseline/candidate order, at least 20 paired samples per condition outside smoke, queue/spawn/stage latency, p50/p95/p99/max, process-tree CPU/RSS/thread/handle sampling and GPU/VRAM peaks where available. Only synthetic harness smoke and isolated W05 native measurements are available; no GODVIEW whole-system performance measurements.
 
 
 Structured cross-worker findings and retest evidence are maintained in defect-ledger.json. Entries distinguish confirmed harness/test-project failures from environment mismatches, integration gaps and measurement gaps; no architectural concern is promoted to a confirmed product defect without reproduction.
@@ -96,7 +96,7 @@ Latest worker snapshot: W01 PR #1 head 39f8; W02 PR #4 head 90fff; W03 PR #10 he
 ## Benchmark harness execution semantics
 
 The eight-stage harness now exposes two non-interchangeable modes:
-- `sequential_pipeline`: executes desktop capture → OCR/perception → speech recognition → inference → reasoning → native execution → playback → interruption adapters serially. Its elapsed time is sequential adapter pipeline wall time.
+- `sequential_pipeline`: executes desktop desktop capture → perception → audio processing → speech recognition → inference → orchestration → native execution → playback adapters serially. Its elapsed time is sequential adapter pipeline wall time.
 - `concurrent_contention`: launches all eight adapters concurrently to measure contention and process-tree resource peaks; its elapsed time is not presented as sequential task-completion latency.
 
 Each stage reports scheduler queue delay, process spawn time and execution wall time. Percentile summaries include p50/p95/p99 and max (worst observed). Missing adapter metrics (cold/warm startup, capture-to-context, speech-to-understanding, first model output, verified task completion, cancellation-to-quiescence, allocations/GC, queue depth, dropped observations, resource recovery and instrumentation overhead) are listed explicitly rather than fabricated. CI smoke exercises both modes with synthetic adapters only; production adapters and real hardware measurements remain absent.
