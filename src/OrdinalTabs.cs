@@ -30,10 +30,22 @@ public static partial class Desktop{
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)]
     private static partial Regex SignedTabRequest();
 
+    // Words removes quote marks. Preserve the distinction between a command
+    // and a quoted example after stripping the assistant address.
+    static bool QuotedTabText(string command)=>
+        command.AsSpan().TrimStart("¿¡ ") is ['«' or '“' or '‘' or '"' or '\'' or '`', ..];
+
+    static bool HasTabDigit(string command){
+        // Match the Unicode decimal digits used by SignedTabRequest.
+        foreach(char c in command)if(char.IsDigit(c))return true;
+        return false;
+    }
+
     static string TabWords(string text){
         string command=Actions.CommandText(text);
+        if(QuotedTabText(command))return "";
         string words=Words(command);
-        if(UnsafeTabRequest().IsMatch(words) || SignedTabRequest().IsMatch(command))
+        if(UnsafeTabRequest().IsMatch(words) || (HasTabDigit(command) && SignedTabRequest().IsMatch(command)))
             throw Error("Which tab do you mean? I stopped without switching.");
         return words;
     }
@@ -74,7 +86,9 @@ public static partial class Desktop{
 
     internal static int RelativeTab(string raw){
         if(raw.Contains("pestaña",StringComparison.OrdinalIgnoreCase)){
-            var words=Words(Actions.CommandText(raw));
+            var command=Actions.CommandText(raw);
+            if(QuotedTabText(command))return 0;
+            var words=Words(command);
             var match=SpanishRelativeTab().Match(words);
             if(match.Success)return (match.Groups[1].Value+match.Groups[2].Value) switch{
                 "anterior" or "la izquierda" or "a la izquierda" or "de la izquierda"=>PreviousTab,
