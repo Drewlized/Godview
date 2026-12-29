@@ -273,6 +273,7 @@ public sealed class Voice : IDisposable
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
         ct=lifetime.Token;
         ct.ThrowIfCancellationRequested();
+        if(data.All(sample=>sample==0f))return "";
         if(Language!="en" || WhisperModel!="default")return await Whisper(data,ct);
         try{
             var full=await Task.Run(()=>FinalSpeech(data,ct),ct);
@@ -356,6 +357,8 @@ public sealed class Voice : IDisposable
     static string ResolveControl(string first,string check)
     {
         const RegexOptions flags=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+        // A verifier must not turn a negated or qualified instruction into a bare control.
+        if(Regex.IsMatch(first,@"\b(?:no|not|never|don[’\x27]t|cannot|can[’\x27]t)\b",flags))return first;
         if(Regex.IsMatch(check,@"^(?:stop|cancel|mute|wait|quiet)[.!?]*$",flags))return check;
         if(BareClose(first))return Regex.IsMatch(check,@"^(?:pause|close)[.!?]*$",flags) ? check : "";
         return first;
