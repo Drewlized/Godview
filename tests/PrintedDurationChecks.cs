@@ -81,6 +81,30 @@ internal static class PrintedDurationChecks
             await signedCache.Read(positive,default,SignedRead);
             check(signedCalls==2,"Changed pixel after signed stride match invalidates");
         }finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(backing);}
+        foreach(bool png in new[]{false,true}){
+            var shared=new Desktop.DurationOcrCache(png);
+            int invoked=0;
+            async Task<string> ConcurrentRead(Bitmap b,System.Threading.CancellationToken t){
+                System.Threading.Interlocked.Increment(ref invoked);
+                await Task.Delay(5,t);return "3:15";
+            }
+            async Task<string> Work(int i){
+                using var b=new Bitmap(64,32);
+                b.SetPixel(0,0,Color.FromArgb(255,i,0,0));
+                return await shared.Read(b,default,ConcurrentRead);
+            }
+            var tasks=new Task<string>[32];
+            for(int i=0;i<tasks.Length;i++)tasks[i]=Work(i);
+            var results=await Task.WhenAll(tasks);
+            var m=shared.Metrics;
+            check(Array.TrueForAll(results,x=>x=="3:15") && m.Misses==invoked && m.Entries<=12 && m.Bytes<=4*1024*1024 && m.Evictions>0,"Concurrent cache bounded and consistent");
+            using var b=new Bitmap(64,32);
+            using var cancel=new System.Threading.CancellationTokenSource();
+            bool stopped=false;
+            try{await shared.Read(b,cancel.Token,(image,t)=>{cancel.Cancel();return Task.FromResult("3:15");});}
+            catch(OperationCanceledException){stopped=true;}
+            check(stopped,"Cancellation during OCR rejects evidence");
+        }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
@@ -118,7 +142,7 @@ internal static class PrintedDurationChecks
             foreach(bool dynamic in new[]{false,true}){
                 var samples=new System.Collections.Generic.Dictionary<string,System.Collections.Generic.List<double>>();
                 foreach(string mode in new[]{"none","png","pixels"})samples[mode]=new();
-                for(int block=0;block<4;block++){
+                for(int block=0;block<5;block++){
                     var modes=new[]{"none","png","pixels"};
                     random.Shuffle(modes.AsSpan());
                     foreach(string mode in modes){
@@ -127,12 +151,13 @@ internal static class PrintedDurationChecks
                         using var process=System.Diagnostics.Process.GetCurrentProcess();
                         var cpu=process.TotalProcessorTime;
                         long alloc=GC.GetTotalAllocatedBytes(false);
-                        for(int i=0;i<10;i++){
+                        for(int i=0;i<20;i++){
                             var clock=System.Diagnostics.Stopwatch.StartNew();
                             int result=await Desktop.PrintedDuration(dynamic && i%2==1?second:first,area,boxes,seconds,default,c);
                             samples[mode].Add(clock.Elapsed.TotalMilliseconds);
                             check(result==0,"Benchmark preserves duration recognition");
                         }
+                        if(c!=null){var m=c.Metrics;log($"OCR_CACHE mode={mode} changing={dynamic} block={block} hits={m.Hits} misses={m.Misses} evictions={m.Evictions} bytes={m.Bytes} entries={m.Entries} includes_warmup=true");}
                         process.Refresh();
                         log($"OCR_BENCH_RESOURCE mode={mode} changing={dynamic} block={block} cpu_ms={(process.TotalProcessorTime-cpu).TotalMilliseconds:F3} allocated={GC.GetTotalAllocatedBytes(false)-alloc} private={process.PrivateMemorySize64} working={process.WorkingSet64} handles={process.HandleCount}");
                     }
