@@ -991,26 +991,53 @@ internal static class PrintedDurationChecks
     internal static void SyntheticComputeBenchmark(Action<string> log,System.Threading.CancellationToken cancel){
         // WARP validates the shader and ownership on an isolated CI runner. Physical tests use a
         // separate explicit adapter fixture; do not report this as a physical accelerator.
-        const int ow=320,oh=180,outputBytes=ow*oh*4;
-        const string shaderSource=@"
+        const string shaderTemplate=@"
 Texture2D<uint4> src : register(t0);
 RWTexture2D<uint> dst : register(u0);
+uint4 readPixel(uint2 q) {
+    uint4 c=src.Load(int3(q,0));
+    return SWIZZLE;
+}
 [numthreads(8,8,1)]
-void main(uint3 thread : SV_DispatchThreadID) {
-    uint2 p=thread.xy;
-    if(p.x>=320 || p.y>=180) return;
-    uint w,h; src.GetDimensions(w,h);
-    uint2 q=uint2(w/4 + p.x*(w/2)/320, h/4 + p.y*(h/2)/180);
-    uint4 rgba=src.Load(int3(q,0));
-    dst[p]=(77*rgba.r+150*rgba.g+29*rgba.b+128)>>8;
+void main(uint3 tid : SV_DispatchThreadID) {
+    uint2 p=tid.xy;
+    if(p.x>=OW || p.y>=OH) return;
+    uint2 origin=uint2(CX,CY);
+    uint4 rgba;
+    FILTER
+    dst[p]=PACK;
 }";
-        var budget=new FrameBudget(256L*1024*1024,0);
+        // Three comparable central-crop cases plus two edge/odd-pitch correctness cases.
+        var cases=new[]{
+            (W:1920,H:1080,OW:320,OH:180,X:480,Y:270,CW:960,CH:540,Pad:0,Bgra:false,Bilinear:false,Color:false),
+            (W:2560,H:1440,OW:320,OH:180,X:640,Y:360,CW:1280,CH:720,Pad:0,Bgra:false,Bilinear:false,Color:false),
+            (W:3840,H:2160,OW:320,OH:180,X:960,Y:540,CW:1920,CH:1080,Pad:0,Bgra:false,Bilinear:false,Color:false),
+            (W:321,H:197,OW:37,OH:19,X:283,Y:171,CW:38,CH:26,Pad:12,Bgra:true,Bilinear:false,Color:true),
+            (W:121,H:333,OW:43,OH:27,X:1,Y:2,CW:120,CH:331,Pad:20,Bgra:false,Bilinear:true,Color:true)
+        };
+        var budget=new FrameBudget(320L*1024*1024,0);
         var retired=new System.Collections.Generic.List<IDisposable>();
         Exception? outer=null;
         try{
-            foreach(var dims in new[]{(1920,1080),(2560,1440),(3840,2160)}){
+            foreach(var c in cases){
                 cancel.ThrowIfCancellationRequested();
-                int width=dims.Item1,height=dims.Item2,bytes=checked(width*height*4);
+                int width=c.W,height=c.H,ow=c.OW,oh=c.OH;
+                if(width<=0 || height<=0 || width>4096 || height>4096 || ow<2 || oh<2 || ow>1024 || oh>1024 ||
+                    c.CW<=0 || c.CH<=0 || c.X<0 || c.Y<0 || (long)c.X+c.CW>width || (long)c.Y+c.CH>height ||
+                    c.Pad<0 || c.Pad>64)throw new InvalidOperationException("Invalid compute geometry");
+                int inputPitch=checked(width*4+c.Pad),bytes=checked(inputPitch*height),outputBytes=checked(ow*oh*4);
+                // All substituted constants are bounded numeric values, not external shader input.
+                string N(int v)=>v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                string filter=c.Bilinear?@"
+                    uint2 f=uint2(p.x*(CW-1)*256/(OW-1),p.y*(CH-1)*256/(OH-1));
+                    uint2 lo=f/256,hi=min(lo+1,uint2(CW-1,CH-1)),a=f%256;
+                    uint4 top=(readPixel(origin+lo)*(256-a.x)+readPixel(origin+uint2(hi.x,lo.y))*a.x+128)>>8;
+                    uint4 bottom=(readPixel(origin+uint2(lo.x,hi.y))*(256-a.x)+readPixel(origin+hi)*a.x+128)>>8;
+                    rgba=(top*(256-a.y)+bottom*a.y+128)>>8;"
+                    :"rgba=readPixel(origin+uint2(p.x*CW/OW,p.y*CH/OH));";
+                string shaderSource=shaderTemplate.Replace("SWIZZLE",c.Bgra?"c.bgra":"c")
+                    .Replace("FILTER",filter).Replace("PACK",c.Color?"rgba.r|(rgba.g<<8)|(rgba.b<<16)|(rgba.a<<24)":"(77*rgba.r+150*rgba.g+29*rgba.b+128)>>8")
+                    .Replace("OW",N(ow)).Replace("OH",N(oh)).Replace("CX",N(c.X)).Replace("CY",N(c.Y)).Replace("CW",N(c.CW)).Replace("CH",N(c.CH));
                 // Admit managed input, texture/upload estimates, output, staging, compiler and driver overhead.
                 // Retain charges across device replacements; not actual RAM/VRAM telemetry.
                 var lease=budget.Reserve(checked(3L*bytes+6L*outputBytes+16L*1024*1024),0)
@@ -1031,13 +1058,14 @@ void main(uint3 thread : SV_DispatchThreadID) {
                     var create=ComMethod<CreateTexture>(device,5);
                     var td=new TextureDesc{Width=(uint)width,Height=(uint)height,Mips=1,ArraySize=1,Format=30,SampleCount=1,Bind=8};
                     RequireNative(create(device,in td,IntPtr.Zero,out owner.Source),owner.Source,"Input RGBA8_UINT");
-                    var od=new TextureDesc{Width=ow,Height=oh,Mips=1,ArraySize=1,Format=42,SampleCount=1,Bind=0x80};
+                    var od=new TextureDesc{Width=(uint)ow,Height=(uint)oh,Mips=1,ArraySize=1,Format=42,SampleCount=1,Bind=0x80};
                     RequireNative(create(device,in od,IntPtr.Zero,out owner.ComputeOutput),owner.ComputeOutput,"Output R32_UINT");
                     od.Bind=0;od.Usage=3;od.CpuAccess=0x20000;
                     RequireNative(create(device,in od,IntPtr.Zero,out owner.Staging),owner.Staging,"Staging R32_UINT");
                     RequireNative(ComMethod<CreateTextureView>(device,7)(device,owner.Source,IntPtr.Zero,out owner.InputView),owner.InputView,"SRV");
                     RequireNative(ComMethod<CreateTextureView>(device,8)(device,owner.ComputeOutput,IntPtr.Zero,out owner.OutputView),owner.OutputView,"UAV");
                     var input=new byte[bytes];new Random(707).NextBytes(input);
+                    for(int y=0;y<height;y++)if(c.Pad>0)Array.Fill(input,(byte)0xCD,y*inputPitch+width*4,c.Pad);
                     var expected=new int[ow*oh];var actual=new int[ow*oh];
                     var setInput=ComMethod<SetComputeInput>(ctx,67);var setOutput=ComMethod<SetComputeOutput>(ctx,68);
                     var setShader=ComMethod<SetComputeShader>(ctx,69);var dispatch=ComMethod<DispatchCompute>(ctx,41);
@@ -1050,12 +1078,33 @@ void main(uint3 thread : SV_DispatchThreadID) {
                     owner.UploadPin=System.Runtime.InteropServices.GCHandle.Alloc(input,System.Runtime.InteropServices.GCHandleType.Pinned);
                     owner.Advance(NativePhase.Ready,NativePhase.UploadInFlight);
                     var uploadTimer=System.Diagnostics.Stopwatch.StartNew();
-                    upload(ctx,owner.Source,0,IntPtr.Zero,owner.UploadPin.AddrOfPinnedObject(),(uint)(width*4),0);
+                    upload(ctx,owner.Source,0,IntPtr.Zero,owner.UploadPin.AddrOfPinnedObject(),(uint)inputPitch,0);
                     owner.Advance(NativePhase.UploadInFlight,NativePhase.UploadPending);owner.UploadPin.Free();
                     log($"D3D11_COMPUTE_UPLOAD width={width} height={height} bytes={bytes} submit_ms={uploadTimer.Elapsed.TotalMilliseconds:F4}");
-                    void Cpu(){
+                    // Independent CPU reference uses floor of double coordinates and scalar channel arithmetic.
+                    int Channel(int x,int y,int channel){
+                        int mapped=c.Bgra && (channel==0 || channel==2)?2-channel:channel;
+                        return input[checked((c.Y+y)*inputPitch+(c.X+x)*4+mapped)];
+                    }
+                    int Interpolated(int x,int y,int channel){
+                        if(!c.Bilinear)return Channel((int)Math.Floor((double)x*c.CW/ow),(int)Math.Floor((double)y*c.CH/oh),channel);
+                        int fx=(int)Math.Floor((double)x*(c.CW-1)*256/(ow-1)),fy=(int)Math.Floor((double)y*(c.CH-1)*256/(oh-1));
+                        int left=fx/256,top=fy/256,right=Math.Min(left+1,c.CW-1),bottom=Math.Min(top+1,c.CH-1);
+                        double ax=(fx%256)/256.0,ay=(fy%256)/256.0;
+                        int t=(int)Math.Floor(Channel(left,top,channel)*(1-ax)+Channel(right,top,channel)*ax+0.5);
+                        int b=(int)Math.Floor(Channel(left,bottom,channel)*(1-ax)+Channel(right,bottom,channel)*ax+0.5);
+                        return (int)Math.Floor(t*(1-ay)+b*ay+0.5);
+                    }
+                    void CpuReference(){
                         for(int y=0;y<oh;y++)for(int x=0;x<ow;x++){
-                            int offset=checked(((height/4+y*(height/2)/oh)*width+width/4+x*(width/2)/ow)*4);
+                            int r=Interpolated(x,y,0),g=Interpolated(x,y,1),b=Interpolated(x,y,2);
+                            expected[y*ow+x]=c.Color?unchecked(r|(g<<8)|(b<<16)|(Interpolated(x,y,3)<<24)):(77*r+150*g+29*b+128)>>8;
+                        }
+                    }
+                    void Cpu(){
+                        if(c.Color || c.Bilinear){CpuReference();return;}
+                        for(int y=0;y<oh;y++)for(int x=0;x<ow;x++){
+                            int offset=checked((c.Y+y*c.CH/oh)*inputPitch+(c.X+x*c.CW/ow)*4);
                             expected[y*ow+x]=(77*input[offset]+150*input[offset+1]+29*input[offset+2]+128)>>8;
                         }
                     }
@@ -1066,11 +1115,11 @@ void main(uint3 thread : SV_DispatchThreadID) {
                         cancel.ThrowIfCancellationRequested();
                         var t=System.Diagnostics.Stopwatch.StartNew();owner.BeginCopy();
                         setInput(ctx,0,1,in owner.InputView);setOutput(ctx,0,1,in owner.OutputView,IntPtr.Zero);
-                        setShader(ctx,owner.Shader,IntPtr.Zero,0);dispatch(ctx,(ow+7)/8,(oh+7)/8,1);
+                        setShader(ctx,owner.Shader,IntPtr.Zero,0);dispatch(ctx,(uint)((ow+7)/8),(uint)((oh+7)/8),1);
                         // Context retains bound views. Unbind before copying and before retiring.
                         IntPtr none=IntPtr.Zero;
                         setOutput(ctx,0,1,in none,IntPtr.Zero);setInput(ctx,0,1,in none);setShader(ctx,none,none,0);
-                        var box=new TextureBox{Right=ow,Bottom=oh,Back=1};
+                        var box=new TextureBox{Right=(uint)ow,Bottom=(uint)oh,Back=1};
                         copy(ctx,owner.Staging,0,0,0,0,owner.ComputeOutput,0,in box);
                         owner.Advance(NativePhase.CopyInFlight,NativePhase.CopySubmitted);
                         double submitted=t.Elapsed.TotalMilliseconds;
@@ -1092,8 +1141,9 @@ void main(uint3 thread : SV_DispatchThreadID) {
                         if(measured){native.Add(total);submits.Add(submitted);waits.Add(mappedAt-submitted);rows.Add(total-mappedAt);}
                         cancel.ThrowIfCancellationRequested();
                     }
-                    Cpu();Native(false);
-                    if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Compute warmup mismatch");
+                    CpuReference();Native(false);
+                    if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Independent CPU reference mismatch");
+                    Cpu();if(!expected.AsSpan().SequenceEqual(actual))throw new InvalidOperationException("Compute optimized CPU mismatch");
                     using var proc=System.Diagnostics.Process.GetCurrentProcess();double cpuCost=0,nativeCost=0;
                     void TimeCpu(){var p=proc.TotalProcessorTime;var t=System.Diagnostics.Stopwatch.StartNew();Cpu();cpu.Add(t.Elapsed.TotalMilliseconds);cpuCost+=(proc.TotalProcessorTime-p).TotalMilliseconds;}
                     void TimeNative(){var p=proc.TotalProcessorTime;Native(true);nativeCost+=(proc.TotalProcessorTime-p).TotalMilliseconds;}
@@ -1106,7 +1156,7 @@ void main(uint3 thread : SV_DispatchThreadID) {
                         log($"D3D11_COMPUTE backend=WARP width={width} height={height} stage={stage} n={v.Count} p50_ms={Q(.5):F4} p95_ms={Q(.95):F4} p99_ms={Q(.99):F4} readback_bytes={outputBytes} row_pitch={pitch}");
                     }
                     Report("cpu_fused",cpu);Report("shader_and_readback",native);Report("dispatch_copy_submit",submits);Report("map_completion",waits);Report("read_unmap",rows);
-                    log($"D3D11_COMPUTE_EXACT width={width} height={height} trials=32 cpu_process_ms={cpuCost:F4} native_process_ms={nativeCost:F4} resident_input_reused=true physical_gpu=false");
+                    log($"D3D11_COMPUTE_EXACT width={width} height={height} output={ow}x{oh} input_pitch={inputPitch} crop={c.X},{c.Y},{c.CW},{c.CH} simulated_bgra={c.Bgra} bilinear={c.Bilinear} color={c.Color} trials=32 cpu_process_ms={cpuCost:F4} native_process_ms={nativeCost:F4} resident_input_reused=true physical_gpu=false");
                 }catch(Exception e){primary=e;throw;}
                 finally{
                     if(owner.TryRetire(System.Runtime.InteropServices.Marshal.Release,out var cleanup)){
