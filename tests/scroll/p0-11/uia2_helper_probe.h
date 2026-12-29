@@ -82,7 +82,8 @@ struct alignas(8) HelperWire{
     ULONGLONG attempt;
     LONG responseVersion,responseBytes,responseGeneration,responseRequest,responseOperation;
     ULONGLONG responseAttempt;
-    LONG hr,matched,descendantPid;
+    LONG hr,matched;
+    DWORD descendantPid;
 };
 static_assert(sizeof(HelperWire)<=128,"Bounded fixture schema");
 static constexpr LONG WireVersion=2,MaxRequests=11000;
@@ -176,7 +177,7 @@ static int HelperMain(const wchar_t* mapArg,const wchar_t* requestArg,const wcha
             if(!systemLength||systemLength>=MAX_PATH)hr=HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
             else{
                 std::wstring exe=std::wstring(system)+L"\\cmd.exe";
-                std::wstring command=L"\\""+exe+L"\\" /c ping -n 60 127.0.0.1 >nul";
+                std::wstring command=L"\"" + exe + L"\" /c ping -n 60 127.0.0.1 >nul";
                 STARTUPINFOW startup{};startup.cb=sizeof(startup);
                 PROCESS_INFORMATION child{};
                 if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
@@ -508,9 +509,9 @@ static bool HelperExperiment(){
         if(rootExited&&WaitForSingleObject(session.child.process.h,5000)!=WAIT_OBJECT_0)return false;
         auto retiredAt=Clock::now();
         if(!session.child.Retire()||WaitForSingleObject(descendant.h,0)!=WAIT_OBJECT_0)return false;
-        std::printf("HELPER_DESCENDANT_CLEANUP mode=%s job_active_before=%lu retire_ms=%.3f descendant_exit=1\\n",
+        std::printf("HELPER_DESCENDANT_CLEANUP mode=%s job_active_before=%lu retire_ms=%.3f descendant_exit=1\n",
             rootExited?"root-exited":"root-live",(unsigned long)active,Ms(retiredAt));
-        std::printf("PASS helper Job Object descendant cleanup mode=%s\\n",rootExited?"root-exited":"root-live");
+        std::printf("PASS helper Job Object descendant cleanup mode=%s\n",rootExited?"root-exited":"root-live");
     }
     {
         // Closing the last job handle models parent death: KILL_ON_JOB_CLOSE
