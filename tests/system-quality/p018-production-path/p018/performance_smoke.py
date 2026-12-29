@@ -25,5 +25,8 @@ def main():
         finishes=[x["finished_perf"] for x in row["stage_results"]]
         assert all(finishes[i] <= starts[i+1] for i in range(len(starts)-1))
         assert all("queue_delay_ms" in x and "spawn_ms" in x for x in row["stage_results"])
+        for i,stage_result in enumerate(row["stage_results"]):
+            expected_upstream="" if i==0 else row["stage_results"][i-1]["metrics"]["artifact_ref"]
+            assert stage_result["metrics"]["seen_upstream"]==expected_upstream
     print("PASS sequential pipeline latency and concurrent 8-stage contention harness smoke")
 if __name__=="__main__":main()
