@@ -235,6 +235,9 @@ Check(relative("next tab and search for ‘-2’")==0,"no payload interpretation
 Check(ordinal("select tab #2")==2,"ordinary number prefix");
 Check(ordinal("open tab 2!")==2,"ordinary terminal punctuation");
 Check(SlotIndex(next,3,2)==0 && SlotIndex(previous,3,0)==2,"Chrome sequential navigation wraps");
+Check(Method("SupportedTabDirection").Invoke(null,[0x00400000]) is false,"mirrored window unsupported");
+Check(Method("SupportedTabDirection").Invoke(null,[0x00000100]) is true,"ordinary window direction");
+Check(!Stable(Row(c,b,a)),"provider order must agree with visual order");
 Check(!Valid(Row(c,b,a)),"right-to-left source ordering cannot be treated as increasing x");
 Check(!Valid(Row(a,Slot("2",32,width:0,hidden:true),c)),"collapsed group");
 Check(!Stable(Row(a,Slot("2",32,width:44),c)),"group changed footprint");

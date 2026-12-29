@@ -20,6 +20,7 @@ internal static partial class Chrome
         long readStart=0, readTicks=0;
         void Mark(string stage) {
             switch(stage) {
+                case "readName":case "readBounds":case "readEnabled":case "readOffscreen":case "readSelected":
                 case "lastRead": case "properties": break;
                 case "findAll": finds++; break;
                 case "document": reads++; readStart=Now(); break;
@@ -80,11 +81,17 @@ internal static partial class Chrome
 
         // Keep diagnostic collection independent from the mandatory release gate.
         // Never reissue a selection, even when the local task reports cancellation.
+        string[] original={"before","discovered","properties","transition","lastRead","commit","revoked","concurrent","returned"};
+        string[] properties={"readName","readBounds","readEnabled","readOffscreen","readSelected"};
+        var extra=properties.SelectMany(name=>new[]{"cancel-"+name,"revoke-"+name}).Append("revoke-transition");
         foreach(bool fallback in new[] {false,true})
-        foreach(string phase in new[]{"before","discovered","properties","transition","lastRead","commit","revoked","concurrent","returned"}){
-            if(phase=="transition" && !fallback)continue;
+        foreach(string phase in original.Concat(extra)){
+            bool extension=!original.Contains(phase);
+            bool revoke=phase=="revoked" || phase.StartsWith("revoke-",StringComparison.Ordinal);
+            string hook=extension?phase.Split('-')[1]:phase;
+            if(hook=="transition" && !fallback)continue;
             AppDomain.CurrentDomain.SetData("P010.noMSAA",fallback);
-            for(int i=0;i<4;i++){
+            for(int i=0;i<(extension?1:4);i++){
                 guard();
                 string prior=observed();
                 Require(prior is "Alpha" or "Bravo","Unexpected initial document");
@@ -96,14 +103,14 @@ internal static partial class Chrome
                 using var entering=new ManualResetEventSlim(false);
                 long interrupted=0;
                 bool revoked=false,stopped=false;
-                int readNumber=0;
+                int readNumber=0,propertyNumber=0;
                 void Guard(){
                     guard();
                     if(revoked)throw new UnauthorizedAccessException("Fixture grant withdrawn");
                 }
                 void Interrupt(){
                     Interlocked.Exchange(ref interrupted,Now());
-                    if(phase=="revoked")revoked=true;
+                    if(revoke)revoked=true;
                     else cancel.Cancel();
                 }
                 var correction=phase=="concurrent" ? Task.Run(()=>{
@@ -113,6 +120,11 @@ internal static partial class Chrome
                 AppDomain.CurrentDomain.SetData("P010.probe",(Action<string>)(stage=>{
                     Mark(stage);
                     bool finalRead=stage=="lastRead" && ++readNumber==2;
+                    if(extension && stage==hook && (stage=="transition" || ++propertyNumber==2)){
+                        Interrupt();
+                        // Simulate slow validation after the read and before the next check.
+                        Thread.Sleep(5+block*5);
+                    }
                     if((phase is "lastRead" or "revoked")?finalRead:stage==phase){
                         // Vary scheduling without moving the deterministic injection point.
                         switch((block+i)%4){
@@ -141,7 +153,7 @@ internal static partial class Chrome
                 verify(actual);
                 int changes=count()-initial;
                 bool accepted=marks.TryGetValue("returned",out long returned);
-                Console.WriteLine($"effect {label} block={block} fallback={fallback} phase={phase} trial={i} " +
+                Console.WriteLine($"{(extension?"extra":"effect")} {label} block={block} fallback={fallback} phase={phase} trial={i} " +
                     $"prior={prior} target={expected} actual={actual} changes={changes} backend={backend} " +
                     $"stopped={stopped} returned={accepted} inside={accepted && interrupted<returned} " +
                     $"local_ms={Elapsed(interrupted,completed):F4} observed_ms={Elapsed(interrupted,Now()):F4}");

@@ -119,3 +119,9 @@ jobs:
         run: |
           python tests/browser/p010-tab-routing/profile.py safety (Join-Path $env:RUNNER_TEMP 'p010-samples.txt')
           if ($LASTEXITCODE) { throw 'P0-10 independent browser safety gate failed.' }
+      - name: Additional property and transition safety verification
+        if: always()
+        shell: pwsh
+        run: |
+          python tests/browser/p010-tab-routing/profile.py extended (Join-Path $env:RUNNER_TEMP 'p010-samples.txt')
+          if ($LASTEXITCODE) { throw 'P0-10 provider boundary safety gate failed.' }

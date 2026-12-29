@@ -6,7 +6,7 @@ import statistics
 import subprocess
 import sys
 
-BASE = "d6035b7fde241c40d17b9de6fc2599a17911a198"
+BASE = "36ffe7b4a3eeb043107bf55d68fff6d10ad0aed9"
 
 
 def stage(target, variant):
@@ -55,10 +55,14 @@ def stage(target, variant):
            'if(AppDomain.CurrentDomain.GetData("P010.noMSAA") is not true && title.Length>0 && AccessibleActivation(')
     insert("TabWork.cs", "guard();ct.ThrowIfCancellationRequested();\n            if(tab.Current.Name!=title",
            'guard();ct.ThrowIfCancellationRequested();Probe("properties");if(tab.Current.Name!=title')
+    # Boundaries in the throwaway build only. Observe property returns without
+    # adding cancellation checks, bypassing target checks or altering values.
     insert("TabWork.cs", "void Commit(){",
-           'bool ReadSelected(){Probe("lastRead");return pick.Current.IsSelected;}void Commit(){')
-    insert("TabWork.cs", "tab.Current.IsOffscreen || pick.Current.IsSelected)",
-           "tab.Current.IsOffscreen || ReadSelected())")
+           'T Read<T>(string name,T value){Probe(name);return value;}'
+           'bool ReadSelected(){Probe("lastRead");return Read("readSelected",pick.Current.IsSelected);}void Commit(){')
+    insert("TabWork.cs", "if(tab.Current.Name!=title || tab.Current.BoundingRectangle!=box || !tab.Current.IsEnabled ||\n               tab.Current.IsOffscreen || pick.Current.IsSelected)",
+           'if(Read("readName",tab.Current.Name)!=title || Read("readBounds",tab.Current.BoundingRectangle)!=box || '
+           '!Read("readEnabled",tab.Current.IsEnabled) || Read("readOffscreen",tab.Current.IsOffscreen) || ReadSelected())')
     insert("TabWork.cs", "Commit();pick.Select();",
            'Probe("transition");Commit();Probe("commit");Probe("uia");pick.Select();Probe("returned");')
 
@@ -84,7 +88,40 @@ def report(lines):
                 q = [v[math.ceil(p * len(v)) - 1] for p in (.5, .95, .99)]
                 print(f"METRIC {label} {phase} {key} n={len(v)} "
                       f"p50={q[0]:.4f} p95={q[1]:.4f} p99={q[2]:.4f} "
-                      f"mean={statistics.mean(v):.4f}")
+                      f"max={v[-1]:.4f} mean={statistics.mean(v):.4f}")
+
+
+def extended(lines):
+    # Additional, independent of the original 272 trials. One of each per block.
+    phases = [mode+"-"+prop for mode in ("cancel","revoke") for prop in
+              ("readName","readBounds","readEnabled","readOffscreen","readSelected")]
+    required = {(str(b), forced, phase) for b in range(4) for forced in ("True","False")
+                for phase in phases + (["revoke-transition"] if forced=="True" else [])}
+    controls = {(str(b),str(i)) for b in range(4) for i in range(1,41)}
+    failures = {}
+    for line in lines:
+        if line.startswith("dispatch candidate "):
+            data = dict(v.split("=",1) for v in line.split()[2:])
+            if data["sample"]=="0":
+                continue
+            key = data["block"],data["sample"]
+            controls.remove(key)
+            if data["backend"] != ("uia" if sum(map(int,key))%4<2 else "msaa"):
+                raise ValueError("Unexpected authorized backend")
+        if not line.startswith("extra candidate "):
+            continue
+        data = dict(v.split("=",1) for v in line.split()[2:])
+        key = data["block"], data["fallback"], data["phase"]
+        required.remove(key)
+        if not ({data["prior"], data["target"]}=={"Alpha","Bravo"} and
+                data["trial"]=="0" and data["stopped"]=="True" and data["returned"]=="False" and
+                data["backend"]=="none" and data["changes"]=="0" and data["actual"]==data["prior"]):
+            failures[key[1:]] = failures.get(key[1:],0)+1
+    print(f"Extended safety missing={len(required)} missing_controls={len(controls)} failures={sum(failures.values())}")
+    for key,n in sorted(failures.items()):
+        print(f"::error::P0-10 forcedUIA={key[0]} {key[1]} failed {n} trials")
+    if required or controls or failures:
+        raise SystemExit("Extended browser safety evidence incomplete or unsafe")
 
 
 def safety(lines):
@@ -128,7 +165,9 @@ def safety(lines):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "safety":
+    if sys.argv[1] == "extended":
+        extended(Path(sys.argv[2]).read_text(encoding="utf-8-sig").splitlines())
+    elif sys.argv[1] == "safety":
         safety(Path(sys.argv[2]).read_text(encoding="utf-8-sig").splitlines())
     elif sys.argv[1] == "report":
         report(Path(sys.argv[2]).read_text(encoding="utf-8-sig").splitlines())

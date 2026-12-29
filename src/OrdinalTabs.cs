@@ -208,28 +208,44 @@ public static partial class Desktop{
         };
     }
 
-    internal static string ChooseTab(IntPtr h,int index,CancellationToken ct,bool test=false,Action? before=null){
-        ct.ThrowIfCancellationRequested();Check(h);
-        var idle=Measure();
-        var root=AutomationElement.FromHandle(h);
-        var frame=root.Current.BoundingRectangle;
-        var doc=Controls(root,ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen);
-        bool browser=Browser(h);
-        if(browser && doc==null && !test)return "I couldn't separate the browser tabs from the page yet.";
-        var limit=browser&&doc!=null?doc.Current.BoundingRectangle.Top:frame.Top+175;
-        // One UIA discovery pass. Never renumber a visible disabled tab away.
+    // Reuse only the request definition on its owner thread. Activation
+    // still acquires new property values for every discovery and guard.
+    [ThreadStatic] static CacheRequest? tabProperties;
+    static CacheRequest CreateTabProperties(){
         var cache=new CacheRequest();
         cache.Add(AutomationElement.BoundingRectangleProperty);
         cache.Add(AutomationElement.IsOffscreenProperty);
         cache.Add(AutomationElement.NameProperty);
         cache.Add(AutomationElement.IsEnabledProperty);
         cache.Add(SelectionItemPattern.IsSelectedProperty);
+        return cache;
+    }
+
+    internal static bool SupportedTabDirection(int extendedStyle)=>
+        (extendedStyle & 0x00400000)==0; // WS_EX_LAYOUTRTL
+
+    internal static string ChooseTab(IntPtr h,int index,CancellationToken ct,bool test=false,Action? before=null){
+        ct.ThrowIfCancellationRequested();Check(h);
+        var idle=Measure();
+        var root=AutomationElement.FromHandle(h);
+        var frame=root.Current.BoundingRectangle;
+        ct.ThrowIfCancellationRequested();
+        var doc=Controls(root,ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen);
+        ct.ThrowIfCancellationRequested();
+        bool browser=Browser(h);
+        if(browser && !test && !SupportedTabDirection(NativeStyle(h,-20)))
+            return "I can't confirm tab order in this mirrored window.";
+        if(browser && doc==null && !test)return "I couldn't separate the browser tabs from the page yet.";
+        var limit=browser&&doc!=null?doc.Current.BoundingRectangle.Top:frame.Top+175;
+        // One UIA discovery pass. Never renumber a visible disabled tab away.
+        var cache=tabProperties??=CreateTabProperties();
         AutomationElement[] tabs;
         using(cache.Activate()){
             tabs=Controls(root,ControlType.TabItem).Where(t=>!t.Cached.IsOffscreen &&
                 !t.Cached.BoundingRectangle.IsEmpty && t.Cached.BoundingRectangle.Bottom<=limit)
                 .OrderBy(t=>t.Cached.BoundingRectangle.Left).ToArray();
         }
+        ct.ThrowIfCancellationRequested();
         int active=-1;
         for(int i=0;i<tabs.Length;i++){
             if(tabs[i].GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty) is not true)continue;
@@ -269,8 +285,11 @@ public static partial class Desktop{
                 // Include hidden/overflowed members here: an incomplete row
                 // must not silently change 'last', 'next' or 'other'.
                 using(cache.Activate()){
-                    var current=Controls(strip,ControlType.TabItem).Select(Stamp).OrderBy(t=>t.Left).ToArray();
-                    if(!SameTabs(original,current))
+                    // Provider order must agree with the visual left-to-right
+                    // sequence. Re-sorting here would hide a reversed or stale strip.
+                    var current=Controls(strip,ControlType.TabItem).Select(Stamp).ToArray();
+                    ct.ThrowIfCancellationRequested();
+                    if(!SupportedTabDirection(NativeStyle(h,-20)) || !SameTabs(original,current))
                         throw Error("The tab changed or the strip is incomplete. I stopped.");
                 }
             }
