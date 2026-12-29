@@ -1,5 +1,5 @@
 from __future__ import annotations
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 from .fixture import Fixture
 
 def main():
@@ -42,6 +42,16 @@ def main():
             guard.locator("#action").click();return True
         assert dispatch_if_current() is False and guard.evaluate("window.actions.length")==0
         checks.append("cancellation immediately before dispatch prevents action")
+        delayed=make_tab("delayed")
+        delayed.set_content('<title>Report</title><main data-document-id="old">old</main><script>setTimeout(()=>{document.querySelector("main").dataset.documentId="new"},400)</script>')
+        try:
+            delayed.wait_for_function('document.querySelector("main").dataset.documentId === "new"',timeout=100)
+            fast_rejected=False
+        except PlaywrightTimeoutError:
+            fast_rejected=True
+        assert fast_rejected
+        delayed.wait_for_function('document.querySelector("main").dataset.documentId === "new"',timeout=1500)
+        checks.append("fast verifier rejects stale state; slower verifier waits for fresh state")
         print("PASS tab navigation regression: "+", ".join(checks))
     finally:
         if browser:browser.close()
