@@ -89,6 +89,9 @@ public static partial class Desktop
         const int Limit=4*1024*1024;
         readonly System.Collections.Generic.List<(int Width,int Height,byte[] Pixels,string Caption)> entries=new();
         int bytes;
+        readonly object gate=new();
+        long hits,misses,evictions;
+        internal (long Hits,long Misses,long Evictions,int Bytes,int Entries) Metrics { get { lock(gate)return (hits,misses,evictions,bytes,entries.Count); } }
         readonly bool png;
         internal DurationOcrCache(bool png=false){this.png=png;}
         internal async Task<string> Read(Bitmap crop,CancellationToken ct,Func<Bitmap,CancellationToken,Task<string>> read){
@@ -98,6 +101,7 @@ public static partial class Desktop
             int width=crop.Width,height=crop.Height;
             if(!png && (crop.PixelFormat!=System.Drawing.Imaging.PixelFormat.Format32bppArgb ||
                 (long)width*height*4>Limit)){
+                lock(gate)misses++;
                 var uncached=await read(crop,ct).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();return uncached;
             }
@@ -119,17 +123,24 @@ public static partial class Desktop
                 }
             }finally{crop.UnlockBits(locked);}
             }
+            lock(gate){
             foreach(var entry in entries){
                 ct.ThrowIfCancellationRequested();
-                if(entry.Width==width && entry.Height==height && entry.Pixels.AsSpan().SequenceEqual(pixels))return entry.Caption;
+                if(entry.Width==width && entry.Height==height && entry.Pixels.AsSpan().SequenceEqual(pixels)){ct.ThrowIfCancellationRequested();hits++;return entry.Caption;}
+            }
+            misses++;
             }
             var caption=await read(crop,ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
+            lock(gate){
+            ct.ThrowIfCancellationRequested();
             if(pixels.Length<=Limit && caption.Length<=4096){
+                if(entries.Any(e=>e.Width==width && e.Height==height && e.Pixels.AsSpan().SequenceEqual(pixels)))return caption;
                 while(entries.Count>=12 || bytes+pixels.Length>Limit){
-                    bytes-=entries[0].Pixels.Length;entries.RemoveAt(0);
+                    bytes-=entries[0].Pixels.Length;entries.RemoveAt(0);evictions++;
                 }
                 entries.Add((width,height,pixels,caption));bytes+=pixels.Length;
+            }
             }
             return caption;
         }
