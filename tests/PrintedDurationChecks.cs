@@ -114,6 +114,37 @@ internal static class PrintedDurationChecks
             }catch(Exception e){lock(gate){active.Remove(f);f.Completion.TrySetException(e);}}
         }
     }
+    // Isolated authorization policy. Stable IDs must come from an authenticated topology provider.
+    internal enum MonitorMode { Single, Multiple, All, FollowActive }
+    internal sealed class MonitorScope {
+        readonly System.Collections.Generic.HashSet<string> selected;
+        readonly System.Collections.Generic.HashSet<string> connected;
+        readonly MonitorMode mode;
+        readonly string? active;
+        internal long Generation {get;}
+        internal MonitorScope(long generation,MonitorMode mode,string[] selected,string[] connected,string? active){
+            if(generation<=0 || !Enum.IsDefined(mode))throw new ArgumentException("Invalid scope");
+            this.selected=new(selected,StringComparer.Ordinal);
+            this.connected=new(connected,StringComparer.Ordinal);
+            if(this.selected.Contains("") || this.connected.Contains("") ||
+                (mode==MonitorMode.Single && this.selected.Count!=1) ||
+                (mode==MonitorMode.Multiple && this.selected.Count==0) ||
+                (mode==MonitorMode.All && this.selected.Count!=0))throw new ArgumentException("Invalid selection");
+            Generation=generation;this.mode=mode;this.active=active;
+        }
+        internal bool Allows(string display,long generation){
+            if(generation!=Generation || !connected.Contains(display))return false;
+            return mode switch{
+                MonitorMode.All=>true,
+                MonitorMode.Single or MonitorMode.Multiple=>selected.Contains(display),
+                MonitorMode.FollowActive=>display==active && (selected.Count==0 || selected.Contains(display)),
+                _=>false
+            };
+        }
+        // Spanning capture/action requires every intersected display to be authorized.
+        internal bool AllowsSpan(string[] displays,long generation)=>
+            displays.Length>0 && Array.TrueForAll(displays,d=>Allows(d,generation));
+    }
     internal static async Task Run(Action<bool,string> check, Action<string> log)
     {
         var cache=new Desktop.DurationOcrCache();
@@ -400,6 +431,19 @@ internal static class PrintedDurationChecks
         try{await flights.Read(nextKey,pixels,b=>Task.FromException<string>(new InvalidOperationException("fixture")),default);}
         catch(InvalidOperationException){failed=true;}
         check(failed && await flights.Read(nextKey,pixels,b=>Task.FromResult("3:15"),default)=="3:15","Single-flight failure does not poison retry");
+        var single=new MonitorScope(1,MonitorMode.Single,["A"],["A","B"],"B");
+        check(single.Allows("A",1) && !single.Allows("B",1),"Monitor single selection excludes active unauthorized display");
+        var multi=new MonitorScope(2,MonitorMode.Multiple,["A","B"],["A","B","C"],"C");
+        check(multi.AllowsSpan(["A","B"],2) && !multi.AllowsSpan(["A","C"],2),"Monitor spanning authorization");
+        var all=new MonitorScope(3,MonitorMode.All,[],["A","B"],"A");
+        check(all.AllowsSpan(["A","B"],3) && !all.Allows("C",3),"Monitor all connected only");
+        var follow=new MonitorScope(4,MonitorMode.FollowActive,["A"],["A","B"],"B");
+        check(!follow.Allows("A",4) && !follow.Allows("B",4),"Monitor follow cannot override restriction");
+        var reconnected=new MonitorScope(5,MonitorMode.Single,["A"],["A","B"],"A");
+        var removed=new MonitorScope(6,MonitorMode.Single,["A"],["B"],"B");
+        check(!removed.Allows("A",6) && !reconnected.Allows("A",1) && reconnected.Allows("A",5),"Monitor topology and authorization generation invalidation");
+        var unrestrictedFollow=new MonitorScope(7,MonitorMode.FollowActive,[],["A","B"],"B");
+        check(unrestrictedFollow.Allows("B",7) && !unrestrictedFollow.Allows("A",7),"Monitor unrestricted active follow");
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
