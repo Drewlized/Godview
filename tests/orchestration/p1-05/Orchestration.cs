@@ -688,7 +688,9 @@ foreach (string file in new[] { lifecyclePath, lifecyclePath + ".lease" })
 // target, parameter digest and current authoritative context revision.
 string approvalPath = Path.Combine(Path.GetTempPath(), "godview-p1-05-approval-" + Guid.NewGuid().ToString("N") + ".jsonl");
 var approvalJournal = New("OrchestrationJournal", approvalPath);
-var approvalTask = New("ConversationOrchestrator", "Save approved document", 128, approvalJournal, "task-approval");
+var approvalVerifier = DispatchProxy.Create(T("IOrchestrationApprovalVerifier"), typeof(TestApprovalVerifierProxy));
+var approvalTask = New("ConversationOrchestrator", "Save approved document", 128,
+    approvalJournal, "task-approval", 1L, approvalVerifier);
 Call(approvalTask, "AddPlan", Plan(Spec("save", "Paint", [], "approval-save-key")));
 string approvalParameters = new string('B', 64);
 Check((bool)Call(approvalTask, "RequireUserApproval", "save", "save-file",
@@ -698,23 +700,33 @@ Check((bool)Call(approvalTask, "RequireUserApproval", "save", "save-file",
 object?[] prematureApprovalStart = ["save", 1L, null];
 Check(!(bool)Call(approvalTask, "TryStart", prematureApprovalStart),
     "speech or plan preparation alone cannot authorize a pending external write");
+var noVerifierTask = NewTask("No trusted approval verifier");
+Call(noVerifierTask, "AddPlan", Plan(Spec("save", "Paint", [], "no-verifier-key")));
+Check((bool)Call(noVerifierTask, "RequireUserApproval", "save", "save-file",
+    "window:trusted/document:one", approvalParameters, 7L, "Approval required") &&
+    !(bool)Call(noVerifierTask, "ApprovePendingAction",
+        New("OrchestrationApprovalGrant", "trusted-user-confirmation:forged", Prop(noVerifierTask, "TaskId"),
+            "save", 1L, "Paint", "save-file", "window:trusted/document:one",
+            approvalParameters, 7L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 60_000, true), 7L),
+    "an explicit-user flag alone cannot authorize an action without the trusted approval verifier");
+Call(noVerifierTask, "Cancel", "test cleanup");
 long approvalExpiry = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 60_000;
-object wrongTargetGrant = New("OrchestrationApprovalGrant", "approval-wrong-target", "task-approval",
+object wrongTargetGrant = New("OrchestrationApprovalGrant", "trusted-user-confirmation:wrong-target", "task-approval",
     "save", 1L, "Paint", "save-file", "window:other/document:abc", approvalParameters,
     7L, approvalExpiry, true);
 Check(!(bool)Call(approvalTask, "ApprovePendingAction", wrongTargetGrant, 7L),
     "approval for a different desktop target cannot authorize this action");
-object wrongContextGrant = New("OrchestrationApprovalGrant", "approval-wrong-context", "task-approval",
+object wrongContextGrant = New("OrchestrationApprovalGrant", "trusted-user-confirmation:wrong-context", "task-approval",
     "save", 1L, "Paint", "save-file", "window:123/document:abc", approvalParameters,
     7L, approvalExpiry, true);
 Check(!(bool)Call(approvalTask, "ApprovePendingAction", wrongContextGrant, 8L),
     "approval is rejected when the authoritative context revision has changed");
-object nonUserGrant = New("OrchestrationApprovalGrant", "approval-not-user", "task-approval",
+object nonUserGrant = New("OrchestrationApprovalGrant", "trusted-user-confirmation:not-user", "task-approval",
     "save", 1L, "Paint", "save-file", "window:123/document:abc", approvalParameters,
     7L, approvalExpiry, false);
 Check(!(bool)Call(approvalTask, "ApprovePendingAction", nonUserGrant, 7L),
     "non-user-originated or inferred speech cannot satisfy explicit destructive approval");
-object validGrant = New("OrchestrationApprovalGrant", "approval-valid", "task-approval",
+object validGrant = New("OrchestrationApprovalGrant", "trusted-user-confirmation:valid", "task-approval",
     "save", 1L, "Paint", "save-file", "window:123/document:abc", approvalParameters,
     7L, approvalExpiry, true);
 Check((bool)Call(approvalTask, "ApprovePendingAction", validGrant, 7L),
@@ -724,7 +736,7 @@ Check(!(bool)CallRaw(approvalTask, "TryStart", "save", 1L, 8L, null),
 Check((bool)Call(approvalTask, "RequireUserApproval", "save", "save-file",
     "window:123/document:abc", approvalParameters, 7L, "Reconfirm after context change"),
     "stale dispatch invalidates the prior approval and returns to approval wait");
-object freshGrant = New("OrchestrationApprovalGrant", "approval-refreshed", "task-approval",
+object freshGrant = New("OrchestrationApprovalGrant", "trusted-user-confirmation:refreshed", "task-approval",
     "save", 1L, "Paint", "save-file", "window:123/document:abc", approvalParameters,
     7L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 60_000, true);
 Check((bool)Call(approvalTask, "ApprovePendingAction", freshGrant, 7L),
@@ -1423,5 +1435,19 @@ public class TestEvidenceVerifierProxy : DispatchProxy
             observedAt > 0 && observedAt <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30_000 &&
             digest.Length == 64 && digest.All(Uri.IsHexDigit) &&
             outcome is "verified-executed" or "proven-not-executed" or "uncertain";
+    }
+}
+
+
+public class TestApprovalVerifierProxy : DispatchProxy
+{
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        if (targetMethod?.Name != "Verify" || args == null || args.Length != 1 || args[0] == null)
+            return false;
+        object grant = args[0]!;
+        string approvalId = (string)grant.GetType().GetProperty("ApprovalId")!.GetValue(grant)!;
+        bool explicitUserOrigin = (bool)grant.GetType().GetProperty("ExplicitUserOrigin")!.GetValue(grant)!;
+        return explicitUserOrigin && approvalId.StartsWith("trusted-user-confirmation:", StringComparison.Ordinal);
     }
 }
