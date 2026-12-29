@@ -30,10 +30,15 @@ public static partial class Desktop{
         return n switch{"first" or "one"=>1,"second" or "two"=>2,"third" or "three"=>3,"fourth" or "four"=>4,"fifth" or "five"=>5,"last"=>-1,_=>int.Parse(n)};
     }
     internal static string? PageQuery(string cmd){
+        cmd=Regex.Replace(cmd,@"(?i)^could you (?=search this (?:site|page|website) for )","");
+        cmd=Regex.Replace(cmd,@"(?i)^busca (.+) en esta página$","search this page for $1");
+        cmd=Regex.Replace(cmd,@"(?i)^¿podrías buscar en este sitio (.+)\?$","search this site for $1");
         var m=Regex.Match(cmd,@"(?i)^(?:(?:on|in|using|inside) (?:this|the current) (?:page|site|website|tab)[, ]+)?(?:search(?: here| this site| this page| this website)?(?: for)?|look for|look up|find) (.{1,160}?)(?: (?:on|in) (?:this|the current) (?:page|site|website|tab))?$");
-        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"(?i)\b(?:another tab|new tab|and then|then (?:click|open|press|submit)|instead of|address bar|search on google|on youtube|on google|on wikipedia|on github|password|pin code|token|private|secret|my screen|my desktop|clipboard|in my files|the web)\b|[\p{Cc}\p{Cf}@]"))return null;
+        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"(?i)\b(?:another tab|new tab|in the .{1,48} tab|actually|and (?:then|open|click|send|submit)|then (?:click|open|press|submit)|address bar|search on google|on youtube|on google|on wikipedia|on github|password|pin code|token|private|secret|my screen|my desktop|clipboard|in my files|the web)\b|[\p{Cc}\p{Cf}@]"))return null;
         if(Regex.IsMatch(m.Groups[1].Value,@"(?i)^(?:google|bing|github|youtube|wikipedia)(?: for |$)"))return null;
-        return m.Groups[1].Value;
+        var term=m.Groups[1].Value;
+        if(Regex.IsMatch(term,@"(?i)\binstead of\b") && !Regex.IsMatch(term,"^(?:“[^“”]+”|\"[^\"]+\")$"))return null;
+        return term;
     }
     internal static bool SearchFocus(string q)=>Regex.IsMatch(Words(Actions.CommandText(q)),@"^(?:go to|select|click|hit|focus|press|tap|activate)(?: on)? (?:the |this )?(?:website |page |wikipedia )?search (?:box|bar|field|input)$");
     static AutomationElement WebPage(IntPtr h){
@@ -103,6 +108,8 @@ public static partial class Desktop{
         if(!box.Current.HasKeyboardFocus || Val(doc)!=original)throw Error("Search focus changed.");
         guard?.Invoke();
         ValidateField(initial,true);
+        var button=submit?SearchButton():null;
+        var buttonId=button?.GetRuntimeId();
         var writer=(ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern);
         ct.ThrowIfCancellationRequested();
         writer.SetValue(text);
@@ -118,11 +125,10 @@ public static partial class Desktop{
                 throw Error("I couldn't verify a unique search button.");
             return near;
         }
-        var button=SearchButton();
         guard?.Invoke();
         ValidateField(text,true);
         var fresh=SearchButton();
-        if((button==null)!=(fresh==null) || button!=null && !Automation.Compare(button,fresh))
+        if((buttonId==null)!=(fresh==null) || buttonId!=null && !buttonId.SequenceEqual(fresh!.GetRuntimeId()))
             throw Error("The search button changed.");
         RequireFocus(h);ct.ThrowIfCancellationRequested();
         if(!box.Current.HasKeyboardFocus || Val(box)!=text || Val(doc)!=original)throw Error("Search focus changed.");

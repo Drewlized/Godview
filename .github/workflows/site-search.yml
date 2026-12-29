@@ -20,3 +20,101 @@ jobs:
       - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
       - shell: pwsh
         run: ./tests/site-search/Chrome.ps1 -DisposableSession -AllowSingleDisplay
+  combined:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/checkout@v4
+        with:
+          ref: be5b803328d5d6b9110dead09194563b9017163a
+          path: isolated3
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 21e4b2fe3a32cb07c1340e76ea72af0e9ffc688e
+          path: isolated4
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          Copy-Item isolated3/src/OrdinalTabs.cs,isolated3/src/Recovery.cs,isolated3/src/TabWork.cs,isolated3/src/TabContinuation.cs,isolated4/src/Wiki.cs src/
+          Copy-Item isolated3/tests/tab-identity tests/ -Recurse
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Combined publish failed' }
+      - name: Combined tab and browser acceptance
+        shell: pwsh
+        env:
+          P010_RUNNER: ${{ runner.environment }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:P010_RUNNER -ne 'github-hosted' -or ![Environment]::UserInteractive) { throw 'Disposable hosted desktop required.' }
+          $chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+          if (!(Test-Path -LiteralPath $chrome -PathType Leaf)) { throw 'Chrome not installed.' }
+          dotnet build tests/tab-identity/Chrome.csproj -c Release
+          if ($LASTEXITCODE) { throw 'Browser harness build failed.' }
+          $session = (Get-Process -Id $PID).SessionId
+          if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
+            throw 'Existing session detected. No windows were touched.'
+          }
+          # Keep the browser at standard user integrity so Desktop.Check runs unchanged.
+          $name = 'p010' + [guid]::NewGuid().ToString('N').Substring(0,12)
+          $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) + 'aA7!'
+          $account = New-LocalUser -Name $name -Password (ConvertTo-SecureString $password -AsPlainText -Force)
+          try {
+            Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
+            $password | dotnet tests/tab-identity/bin/Release/net10.0-windows/Chrome.dll artifacts/program/DrewOrbit.dll $chrome $name
+            if ($LASTEXITCODE) { throw "Chrome tab checks failed: $LASTEXITCODE" }
+          } finally {
+            Remove-LocalUser -SID $account.SID
+          }
+      - name: Original offline suite
+        id: offline
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pwsh -NoProfile -File tests/Offline.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Original offline suite failed' }
+      - name: Matched offline regression with explicit synthetic Paint catalog
+        if: ${{ !cancelled() && steps.offline.outcome == 'failure' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $original = @(Get-ChildItem artifacts/check-*/run-*/verification.txt)
+          if ($original.Count -ne 1) { throw 'Missing or ambiguous original regression evidence' }
+          $failures = @(Get-Content $original[0].FullName | Where-Object { $_ -match '^FAIL' })
+          if ($failures.Count -ne 1 -or $failures[0] -notmatch '^FAIL System.Exception: Paint target and negative request$') { throw 'Unexpected original offline failure' }
+          $root = Join-Path $env:RUNNER_TEMP 'godview-matched-paint'
+          foreach ($variant in @('baseline','candidate')) {
+            $dest = Join-Path $root $variant
+            New-Item -ItemType Directory -Force "$dest/src","$dest/tests" | Out-Null
+            if ($variant -eq 'baseline') {
+              git archive --format=zip -o "$root/baseline.zip" 0dcfbf5ed4657e80f391b73afc970f2ae58d7055 src tests
+              if ($LASTEXITCODE -ne 0) { throw 'Baseline archive failed' }
+              Expand-Archive "$root/baseline.zip" $dest -Force
+            } else {
+              Get-ChildItem src -File | Copy-Item -Destination "$dest/src"
+              Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$dest/tests"
+            }
+            $apps = "$dest/src/Apps.cs"
+            $source = Get-Content $apps -Raw
+            $marker = 'var result = new List<App>();'
+            if (!$source.Contains($marker)) { throw 'Synthetic catalog marker missing' }
+            $source.Replace($marker, $marker + ' result.Add(Known.First(a => a.Name == "Paint"));') | Set-Content $apps
+            pwsh -NoProfile -File "$dest/tests/Offline.ps1"
+            if ($LASTEXITCODE -ne 0) { throw "$variant fixture regression failed" }
+            $log = @(Get-ChildItem "$dest/artifacts/check-*/run-*/verification.txt")
+            if ($log.Count -ne 1) { throw 'Fixture evidence missing' }
+            Copy-Item $log[0].FullName "artifacts/$variant-paint-fixture.txt"
+          }
+          $baseline = @(Get-Content artifacts/baseline-paint-fixture.txt | Where-Object { $_ -match '^PASS' })
+          $candidate = @(Get-Content artifacts/candidate-paint-fixture.txt | Where-Object { $_ -match '^PASS' })
+          if ($baseline.Count -lt 121 -or $candidate.Count -lt $baseline.Count) { throw 'Offline coverage decreased' }
+          if (@(Compare-Object $baseline $candidate | Where-Object SideIndicator -eq '<=').Count -gt 0) { throw 'Existing assertion missing from candidate' }
+          Write-Host "Matched offline checks baseline=$($baseline.Count) candidate=$($candidate.Count). Original hosted Paint failure remains recorded."

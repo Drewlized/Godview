@@ -144,6 +144,15 @@ internal static class BrowserTargeting
             ("search this site for alpine lakes","alpine lakes"),("search here for C++","C++"),
             ("search for alpine lakes in the address bar",null),("search this site for lakes then open the first link",null),
             ("search for polar bears instead of lakes",null),("search for lakes in a new tab",null),
+            ("could you search this site for C++  中文?", "C++  中文?"),
+            ("search for +42  and  -7","+42  and  -7"),
+            ("busca lagos en esta página","lagos"),
+            ("¿podrías buscar en este sitio café?","café?"),
+            ("no busques lagos",null),
+            ("search for lakes in the Library tab",null),
+            ("search for lakes, actually glaciers",null),
+            ("search for lakes and open the first link",null),
+            ("search this site for “instead of”","“instead of”"),
             ("search Wikipedia for oceans",null),("search Google for birds",null)
         })if(Desktop.PageQuery(command)!=expected)throw new Exception("Wrong search route "+command);
         const string origin="https://example.org/home";
@@ -152,8 +161,8 @@ internal static class BrowserTargeting
             ("https://example.org/find?q=C%2B%2Bmore",false),("https://example.org/find?q=C%2B%2B&s=other",false),
             ("https://other.org/find?q=C%2B%2B",false),("https://example.org/home#C%2B%2B",false)
         })if(Desktop.SiteSearchResult(origin,url,"C++")!=expected)throw new Exception("Wrong query "+url);
-        Console.WriteLine("PASS 14 scoped routing and result checks");
-        string[] modes=["stable","fields","buttons","duplicate-late","alter","cancel","redirect","type-only"];
+        Console.WriteLine("PASS 23 scoped routing and result checks");
+        string[] modes=["stable","fields","buttons","replace","duplicate-late","alter","cancel","redirect","type-only"];
         foreach (var screen in screens)
         foreach (string mode in modes)
         {
@@ -226,6 +235,8 @@ internal static class BrowserTargeting
                     "stable"=>exact && result.StartsWith("Opened search results") && writes.Count==1,
                     "redirect"=>exact && result.Contains("could not verify"),
                     "cancel"=>calls==3 && writes.IsEmpty && clicks.IsEmpty && result=="Cancelled",
+                    "buttons"=>writes.IsEmpty && clicks.IsEmpty && result.Contains("unique search button"),
+                    "replace"=>writes.Count==1 && clicks.IsEmpty && result.Contains("button changed"),
                     "type-only"=>writes.Count==1 && writes.TryPeek(out var typed) && typed==term && clicks.IsEmpty && result.StartsWith("Typed and verified"),
                     _=>clicks.IsEmpty && Title("Fixture /"+mode) && (result.Contains("multiple search") || result.Contains("unique search") || result.Contains("field changed") || result.Contains("after typing"))
                 };
