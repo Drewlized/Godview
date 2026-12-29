@@ -2092,11 +2092,32 @@ using (var releaseWriter = new ManualResetEventSlim(false))
     try { await abandonedWait.ConfigureAwait(false); }
     catch (OperationCanceledException) { callerWaitCancelled = true; }
 
-    // CompleteAsync closes admission but must drain already accepted records.
+    // Shutdown must close the channel without waiting for admissionGate. The
+    // first append is deliberately stalled and the bounded queue is full.
+    Task fifthAdmission = (Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
+        "queue-task-5", 1L, "draw", "queue-key-5", new string('5', 64), CancellationToken.None)!;
+    bool fifthWasWaiting = !fifthAdmission.IsCompleted;
+    Task<bool> boundedRetirement = (Task<bool>)CallRaw(asyncWriter, "WaitForRetirementAsync",
+        TimeSpan.FromMilliseconds(75), CancellationToken.None)!;
+    bool timeoutReportedNotRetired = !await boundedRetirement.ConfigureAwait(false);
+    bool fifthAdmissionClosed = false;
+    try { _ = await AwaitWriterTicket(fifthAdmission).ConfigureAwait(false); }
+    catch (ObjectDisposedException) { fifthAdmissionClosed = true; }
+    bool postShutdownAdmissionRejected = false;
+    try
+    {
+        _ = await AwaitWriterTicket((Task)CallRaw(asyncWriter, "EnqueueBeginAsync",
+            "queue-task-6", 1L, "draw", "queue-key-6", new string('6', 64), CancellationToken.None)!)
+            .ConfigureAwait(false);
+    }
+    catch (ObjectDisposedException) { postShutdownAdmissionRejected = true; }
+
     Task shutdown = DisposeJournalWriter(asyncWriter);
+    Task concurrentShutdown = DisposeJournalWriter(asyncWriter);
+    long retirementTick = Stopwatch.GetTimestamp();
     releaseWriter.Set();
-    await shutdown.ConfigureAwait(false);
-    double cancellationToQuiescenceMs = Stopwatch.GetElapsedTime(cancellationTick).TotalMilliseconds;
+    await Task.WhenAll(shutdown, concurrentShutdown).ConfigureAwait(false);
+    double writerReleaseToRetirementMs = Stopwatch.GetElapsedTime(retirementTick).TotalMilliseconds;
     bool firstDurable = await firstDurableAck.ConfigureAwait(false);
     bool secondDurable = await secondDurableAck.ConfigureAwait(false);
     using var afterAckCancellation = new CancellationTokenSource();
@@ -2115,12 +2136,14 @@ using (var releaseWriter = new ManualResetEventSlim(false))
         (long)Prop(asyncWriter, "CompletedCount")! == 2 &&
         (long)Prop(asyncWriter, "PendingAdmissions")! == 0 &&
         (double)Prop(firstTicket, "QueueResidenceMilliseconds")! >= 0 &&
-        (double)Prop(secondTicket, "QueueResidenceMilliseconds")! >= 0;
+        (double)Prop(secondTicket, "QueueResidenceMilliseconds")! >= 0 &&
+        (bool)Prop(asyncWriter, "IsRetired")!;
     Call(asyncJournal, "Dispose");
-    Console.WriteLine($"TEST_METRIC async_writer_caller_cancel_to_quiescence_ms={cancellationToQuiescenceMs:F4} (single injected blocked-write sample)");
+    Console.WriteLine($"TEST_METRIC async_writer_release_to_retirement_ms={writerReleaseToRetirementMs:F4} (single injected blocked-write sample; excludes the deliberate 75 ms timeout)");
     Check(entered && producerWasBackpressured && fourthRejectedAtWaiterLimit &&
         firstWaitCancelledDuringPersistence && thirdCancelledBeforeAdmission &&
-        callerWaitCancelled && cancellationAfterAckPreservesReceipt &&
+        fifthWasWaiting && timeoutReportedNotRetired && fifthAdmissionClosed &&
+        postShutdownAdmissionRejected && callerWaitCancelled && cancellationAfterAckPreservesReceipt &&
         firstDurable && secondDurable && firstSequence == 1 && secondSequence == 2 &&
         onlyAcceptedAttemptsPersisted && metricsSane,
         "bounded async journal writer bounds admission waiters, preserves FIFO durable acknowledgments, and never retracts an admitted record on cancellation");
