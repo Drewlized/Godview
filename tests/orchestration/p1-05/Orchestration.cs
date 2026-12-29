@@ -39,8 +39,15 @@ object Plan(params object[] specs) {
 }
 object Spec(string id, string app, string[] deps, string key) =>
     New("OrchestrationActionSpec", id, app, id, deps, key, "target exists", "fresh state confirms outcome");
-object Result(string id, long version, string key, bool success = true, string evidence = "fresh state readback") =>
-    New("OrchestrationActionResult", id, version, success, "done", evidence, key);
+object Result(string id, long version, string key, bool success = true,
+    string evidence = "fresh state readback", string? attemptId = null)
+{
+    object result = New("OrchestrationActionResult", id, version, success, "done", evidence, key);
+    if (attemptId != null)
+        result.GetType().GetProperty("AttemptId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .SetValue(result, attemptId);
+    return result;
+}
 object NewTask(string instruction, int limit = 128) => New("ConversationOrchestrator", instruction, limit);
 
 var evidenceTask = NewTask("Evidence is mandatory");
@@ -420,8 +427,17 @@ try
     long journalVersion = (long)Prop(journalTask, "PlanVersion")!;
     object?[] journalStart = ["bound", journalVersion, null];
     Check((bool)Call(journalTask, "TryStart", journalStart), "orchestrator persists intent before allowing dispatch");
-    Check((bool)Call(journalTask, "Complete", Result("bound", journalVersion, "bound-once")),
-        "orchestrator persists verification before issuing its receipt");
+    string journalAttemptId = (string)Call(journalTask, "CurrentAttemptId", "bound");
+    Check(!(bool)Call(journalTask, "Complete", Result("bound", journalVersion, "bound-once")),
+        "journal-bound completion without the matching action attempt ID is rejected");
+    Check(!(bool)Call(journalTask, "Complete", Result("bound", journalVersion, "bound-once",
+        true, "fresh state readback", new string('F', 32))),
+        "late or forged action attempt IDs cannot complete the current dispatch");
+    Check((bool)Call(journalTask, "Complete", Result("bound", journalVersion, "bound-once",
+        true, "fresh state readback", journalAttemptId)),
+        "matching action attempt ID persists verification before issuing its receipt");
+    Check((string?)Prop(((IEnumerable)Call(journalTask, "Receipts")).Cast<object>().Single(), "AttemptId") == journalAttemptId,
+        "verified receipt preserves the exact durable action attempt identity");
     Call(journal, "Dispose");
 
     var reopened = New("OrchestrationJournal", journalPath);
@@ -707,7 +723,8 @@ try
     Call(recoveryTask, "AddPlan", recoveryPlan);
     object?[] recoveryStart = ["draft", 1L, null];
     Call(recoveryTask, "TryStart", recoveryStart);
-    Call(recoveryTask, "Complete", Result("draft", 1L, "restore-draft", true, "canonical draft state"));
+    string recoveryAttemptId = (string)Call(recoveryTask, "CurrentAttemptId", "draft");
+    Call(recoveryTask, "Complete", Result("draft", 1L, "restore-draft", true, "canonical draft state", recoveryAttemptId));
     object recoverySnapshot = Call(recoveryTask, "CreateSnapshot");
     Call(snapshotStore, "Save", recoverySnapshot);
     Call(recoveryJournal, "Dispose");
