@@ -360,9 +360,9 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(GestureFilter.Direction(new(.18,.42),true,true).X>.81 && GestureFilter.Direction(new(.18,.42),true,true).Y>.57 && GestureFilter.Direction(new(.18,.42),false,false)==new Point(.18,.42),"Both camera direction corrections and unmodified mapping");
             var memory=new VisualMemory();
             var bounds=new System.Drawing.Rectangle(-1920,12,1480,800);
-            var pin=new Desktop.Pointing(1,new(-1000,500),bounds,1080);
-            memory.Push(new(1,5,"Window",bounds,1000,"before"));
-            memory.Push(new(1,5,"Window",bounds,1510,"after"));
+            var pin=new Desktop.Pointing(1,new(-1000,500),bounds,1080,5,96);
+            memory.Push(new(1,5,"Window",bounds,1000,"before",96));
+            memory.Push(new(1,5,"Window",bounds,1510,"after",96));
             Assert(memory.Near(1,pin.At,1690)?.Image=="before","Speech selects earlier image on negative-origin display");
             Assert(memory.Near(2,pin.At,1690)==null && memory.Near(1,3000,3100)==null,"Stale and wrong-window references discarded");
             Assert(pin.Matches(1,new(-1001,500),bounds,1400) && !pin.Matches(1,new(-980,500),bounds,1400) && !pin.Matches(2,pin.Cursor,bounds,1400),"Pointer drift and window changes prevent stale clicks");
@@ -370,8 +370,9 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(exact!=null && memory.Retains(exact,pin,1690) && !memory.Retains(exact,pin,6081),"Pointer frame expires with its speech reference");
             Assert(memory.PointFrame(pin,1690,true,false)==null && memory.PointFrame(pin,1690,true,true)!=null,"Pointing respects provider window sharing");
             Assert(memory.PointFrame(pin with {Area=new(-1920,12,1700,900)},1690,false,false)==null,"Changed window geometry rejects the old pointer");
+            Assert(memory.PointFrame(pin with {Dpi=144},1690,false,false)==null && memory.PointFrame(pin with {Process=7},1690,false,false)==null,"Same rectangle cannot substitute a different DPI or process");
             Assert(memory.Near(1,1510,7800)==null,"Old frames expire");
-            memory.Push(new(1,5,"Window",bounds,9900,"new"));
+            memory.Push(new(1,5,"Window",bounds,9900,"new",96));
             memory.Clear();
             Assert(memory.Near(1,9900,9990)==null,"Stopping clears visual history");
             using(var viewTest=new CancellationTokenSource()){
@@ -382,7 +383,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     int started=0;
                     var heldFrame=new TaskCompletionSource<Desktop.Snapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
                     Task<Desktop.Snapshot> Block(nint h,CancellationToken ct){started++;return heldFrame.Task;}
-                    Desktop.Snapshot Frame(nint h,string image)=>new(h,5,"Fixture",bounds,Now,image);
+                    Desktop.Snapshot Frame(nint h,string image)=>new(h,5,"Fixture",bounds,Now,image,96);
                     var timeout=RefreshFrame(_=>focus,Block,TimeSpan.Zero);
                     Assert(snapping && CaptureLabel.Text=="No image","Timeout reports loss while the capture worker is outstanding");
                     focus=22;
@@ -430,7 +431,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                             var current=moments.Near(window,Now,Now)!;
                             var area=current.Area;
                             var cursor=new System.Drawing.Point(area.Left+area.Width/2,area.Top+area.Height/2);
-                            var reference=new Desktop.Pointing(window,cursor,area,current.At);
+                            var reference=new Desktop.Pointing(window,cursor,area,current.At,current.Process,current.Dpi);
                             var turn=new SpeechTurn(this,viewTest.Token);
                             var oldPoint=reference with {At=current.At-351};
                             var retry=await AskAtPoint("What is this icon?",window,oldPoint,turn,viewTest.Token);
@@ -439,6 +440,26 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                             var reading=AskAtPoint("What is this icon?",window,reference,turn,viewTest.Token);
                             InvalidateView(0);
                             Assert((await reading).Contains("point again"),"Clearing the view during marking prevents inference");
+                            var lastFrame=current;
+                            for(int display=1;display<=System.Windows.Forms.Screen.AllScreens.Length;display++){
+                                if(fixture.HasExited || !Desktop.Current(lastFrame))throw new Exception("Fixture ownership changed");
+                                var moved=await Task.Run(()=>Desktop.Place(window,"move it to display "+display,viewTest.Token));
+                                var positioned=await Task.Run(()=>Desktop.CaptureMoment(window));
+                                Log($"Fixture display {display} dpi={positioned.Dpi} area={positioned.Area} {moved}");
+                                Assert(Desktop.DisplayLabel(window)=="Display "+display && positioned.Process==fixture.Id &&
+                                    Desktop.Current(positioned) && positioned.Dpi>0 && moved.Contains("display "+display+"."),
+                                    "Verified physical fixture placement and capture on display "+display);
+                                if(lastFrame.Area!=positioned.Area)
+                                    Assert(!Desktop.Current(lastFrame),"Previous fixture view invalid after monitor move");
+                                var rect=positioned.Area;
+                                var center=new System.Drawing.Point(rect.Left+rect.Width/2,rect.Top+rect.Height/2);
+                                var anchor=new Desktop.Pointing(window,center,rect,positioned.At,positioned.Process,positioned.Dpi);
+                                using var jpeg=new MemoryStream(Convert.FromBase64String(Desktop.MarkReference(positioned,anchor)));
+                                using var annotated=new System.Drawing.Bitmap(jpeg);
+                                var pink=annotated.GetPixel(annotated.Width/2+17,annotated.Height/2);
+                                Assert(pink.R>pink.G+60 && pink.B>pink.G+20,"Pointer annotation lands at center on display "+display);
+                                lastFrame=positioned;
+                            }
                         }finally{
                             if(!fixture.HasExited && (!fixture.CloseMainWindow() || !fixture.WaitForExit(2000)))fixture.Kill();
                         }

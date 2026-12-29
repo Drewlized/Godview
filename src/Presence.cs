@@ -69,14 +69,17 @@ public static partial class Desktop
         if(!GetLastInputInfo(ref sample)||!GetCursorPos(out var pt))throw Error("I couldn’t check for a takeover. I stopped.");
         return new(sample.Time,pt,GetForegroundWindow());
     }
-    internal sealed record Snapshot(IntPtr Window, uint Process, string Title,Rectangle Area,long At,string Image);
-    internal sealed record Pointing(IntPtr Window,Point Cursor,Rectangle Area,long At)
+    internal sealed record Snapshot(IntPtr Window, uint Process, string Title,Rectangle Area,long At,string Image,uint Dpi);
+    internal sealed record Pointing(IntPtr Window,Point Cursor,Rectangle Area,long At,uint Process,uint Dpi)
     {
         internal bool Matches(IntPtr window,Point cursor,Rectangle area,long now)=>
             Window==window && Area==area && now>=At && now-At<8000 &&
             Math.Abs(Cursor.X-cursor.X)<=6 && Math.Abs(Cursor.Y-cursor.Y)<=6;
+        internal bool SameView(Snapshot frame)=>frame.Window==Window && frame.Process==Process && frame.Dpi==Dpi &&
+            frame.Area==Area && Area.Contains(Cursor);
         internal void CheckClick(IntPtr window){
-            if(!GetCursorPos(out var p) || !Matches(window,p,Bounds(window),Environment.TickCount64) ||
+            GetWindowThreadProcessId(window,out var owner);
+            if(owner!=Process || GetDpiForWindow(window)!=Dpi || !GetCursorPos(out var p) || !Matches(window,p,Bounds(window),Environment.TickCount64) ||
                GetAncestor(WindowFromPoint(p),2)!=window)throw Error("Your pointer moved. I stopped before clicking.");
         }
     }
@@ -85,7 +88,10 @@ public static partial class Desktop
         if(!GetCursorPos(out var p))return null;
         var h=GetAncestor(WindowFromPoint(p),2);
         if((!Candidate(h) && !IconHost(h)) || !GetWindowRect(h,out var r))return null;
-        return new(h,p,Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom),Environment.TickCount64);
+        GetWindowThreadProcessId(h,out var owner);
+        uint dpi=GetDpiForWindow(h);
+        if(owner==0 || dpi==0)return null;
+        return new(h,p,Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom),Environment.TickCount64,owner,dpi);
     }
     internal static Snapshot CaptureMoment(IntPtr window,bool native=false)
     {
@@ -93,20 +99,21 @@ public static partial class Desktop
         var name=Name(window);
         var area=Bounds(window);
         long at=Environment.TickCount64;
+        uint dpi=GetDpiForWindow(window);
         var image=Operator.Capture(window,native);
-        if(Check(window,true)!=process || Name(window)!=name || Bounds(window)!=area)
+        if(dpi==0 || GetDpiForWindow(window)!=dpi || Check(window,true)!=process || Name(window)!=name || Bounds(window)!=area)
             throw Error("The active window changed.");
-        return new(window,process,name,area,at,image);
+        return new(window,process,name,area,at,image,dpi);
     }
     internal static bool Current(Snapshot s)
     {
         try{return Check(s.Window,true)==s.Process && !IsIconic(s.Window) &&
-            Name(s.Window)==s.Title && Bounds(s.Window)==s.Area;}
+            GetDpiForWindow(s.Window)==s.Dpi && Name(s.Window)==s.Title && Bounds(s.Window)==s.Area;}
         catch{return false;}
     }
     internal static string MarkReference(Snapshot frame,Pointing point)
     {
-        if(frame.Window!=point.Window || frame.Area!=point.Area || !frame.Area.Contains(point.Cursor))
+        if(!point.SameView(frame))
             throw Error("That reference is no longer available.");
         using var input=new System.IO.MemoryStream(Convert.FromBase64String(frame.Image));
         using var image=new Bitmap(input);
@@ -139,7 +146,7 @@ internal sealed class VisualMemory
     internal Desktop.Snapshot? PointFrame(Desktop.Pointing point,long now,bool online,bool permitted){
         if(online && !permitted || now<point.At || now-point.At>5000)return null;
         var match=Near(point.Window,point.At,now);
-        return match!=null && match.Area==point.Area && point.Area.Contains(point.Cursor) &&
+        return match!=null && point.SameView(match) &&
             Math.Abs(match.At-point.At)<=350?match:null;
     }
     // A newer nearby frame is fine. A cleared or evicted original is not.
@@ -158,7 +165,7 @@ internal sealed class VisualMemory
         if(frames.Count>0){
             var last=System.Linq.Enumerable.Last(frames);
             if(frame.At<=last.At)return;
-            if(last.Window!=frame.Window || last.Process!=frame.Process || last.Area!=frame.Area || last.Title!=frame.Title)Clear();
+            if(last.Window!=frame.Window || last.Process!=frame.Process || last.Dpi!=frame.Dpi || last.Area!=frame.Area || last.Title!=frame.Title)Clear();
         }
         Prune(frame.At);
         while(frames.Count>=12)frames.Dequeue();
