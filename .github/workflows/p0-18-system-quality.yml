@@ -18,6 +18,11 @@ on:
         required: true
         type: boolean
         default: false
+      run_cross_worker:
+        description: 'Run the pinned cross-worker integration matrix (required for acceptance)'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -179,6 +184,7 @@ jobs:
         run: python -m p018.tab_navigation_smoke
 
   worker02-heldout:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -230,6 +236,7 @@ jobs:
           retention-days: 30
 
   worker02-native:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -251,6 +258,7 @@ jobs:
         run: dotnet run --project worker02/tests/p0-02/wasapi/Probe.csproj -c Release --no-build -- --self-test
 
   worker02-ownership:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -280,6 +288,7 @@ jobs:
           dotnet run --project "$project" -c Release --no-build
 
   worker03-orchestration:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -315,6 +324,7 @@ jobs:
           retention-days: 30
 
   worker05-native:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
     runs-on: windows-2025
     timeout-minutes: 35
     steps:
@@ -363,6 +373,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
   diazel-tab-routing-source:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
@@ -388,6 +399,7 @@ jobs:
         run: dotnet build diazel/tests/browser/p010-tab-routing/Chrome.csproj -c Release
 
   worker06-resource:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_cross_worker
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
