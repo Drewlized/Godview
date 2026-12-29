@@ -5,9 +5,11 @@ from math import ceil
 from time import perf_counter
 from urllib.parse import parse_qs, urlsplit
 import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 
 TERM = "café + C++ & lakes"
-ORIGIN = "http://127.0.0.1:19009"
+
 
 
 @dataclass(frozen=True)
@@ -58,10 +60,8 @@ def browser_checks():
             context = browser.new_context(viewport={"width": width, "height": 700})
             try:
                 submits, requests = [], []
-                def serve(route):
-                    url = urlsplit(route.request.url)
-                    if url.netloc != "127.0.0.1:19009":
-                        return route.abort()
+                def serve(raw):
+                    url = urlsplit(raw)
                     if url.path == "/":
                         html = """<title>Search</title><body data-document="old">
                         <form><input id="site" name="q" aria-label="Search" type="search" value="old query">
@@ -87,17 +87,38 @@ def browser_checks():
                     elif url.path == "/answer":
                         requests.append(parse_qs(url.query)["q"][0])
                         if mode == "redirect":
-                            return route.fulfill(status=302, headers={"Location": "/wrong"})
+                            return None
                         html = '<body data-document="answer">Result'
                         if mode == "wrong":
                             html += "<script>history.replaceState({},'', '/wrong')</script>"
                     else:
                         html = '<body data-document="answer">Other'
-                    route.fulfill(content_type="text/html; charset=utf-8", body=html)
-                context.route("**/*", serve)
+                    return html
+                class Handler(BaseHTTPRequestHandler):
+                    def do_GET(self):
+                        html = serve(self.path)
+                        if html is None:
+                            self.send_response(302)
+                            self.send_header("Location", "/wrong")
+                            self.end_headers()
+                            return
+                        data = html.encode()
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/html; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("Content-Length", str(len(data)))
+                        self.end_headers()
+                        self.wfile.write(data)
+
+                    def log_message(self, *args):
+                        pass
+
+                server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                thread = Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+                thread.start()
                 page = context.new_page()
                 page.on("console", lambda m: submits.append(m.text[7:]) if m.text.startswith("submit=") else None)
-                page.goto(ORIGIN)
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
                 box = page.get_by_role("searchbox", name="Search", exact=True)
                 first = box.element_handle()
                 box.fill(TERM)
@@ -129,7 +150,11 @@ def browser_checks():
                 return elapsed
             finally:
                 context.close()
+                server.shutdown()
+                thread.join()
+                server.server_close()
         for mode in modes:
+            print("Effect case", mode, flush=True)
             trial(mode, "event", 1024)
         print("Playwright effects: 3 positive, 8 negative scenarios passed")
         for i in range(24):
