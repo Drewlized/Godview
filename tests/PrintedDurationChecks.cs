@@ -39,6 +39,21 @@ internal static class PrintedDurationChecks
             await cache.Read(crop,default,Read);
             check(calls==before+1,"Bounded cache evicts oldest crops");
         }
+        var geometryCache=new Desktop.DurationOcrCache();
+        int geometryCalls=0;
+        Task<string> Recognize(Bitmap b,System.Threading.CancellationToken t){
+            geometryCalls++;return Task.FromResult("3:15");
+        }
+        using(var a=new Bitmap(64,32))
+        using(var b=new Bitmap(32,64))
+        using(var unsupported=new Bitmap(64,32,PixelFormat.Format24bppRgb)){
+            await geometryCache.Read(a,default,Recognize);
+            await geometryCache.Read(b,default,Recognize);
+            check(geometryCalls==2,"Equal byte counts with different dimensions never alias");
+            await geometryCache.Read(unsupported,default,Recognize);
+            await geometryCache.Read(unsupported,default,Recognize);
+            check(geometryCalls==4,"Unsupported pixel format always uses fresh OCR");
+        }
         int seconds = Desktop.RequestedLength("Play the 3:15 video");
         check(seconds == 195, "Printed duration fixture reaches the duration route");
         check(Desktop.ReconcileDuration(0,1)==-2, "Cross-method competing cards");
