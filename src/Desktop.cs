@@ -1005,11 +1005,22 @@ public static partial class Desktop
                 if(owner!=null && owner.Current.ControlType==ControlType.Hyperlink)
                     imageBinding=new ImageLinkGuard(owner.Current.Name??"",Val(owner));
                 var peers=ReferenceEquals(view.Named,item)?view.RankedPeers:Array.Empty<Item>();
+                Point? announced=null;
+                void RecheckPoint(){
+                    if(announced is not Point point)return;
+                    RequireFocus(hwnd);
+                    if(GetAncestor(WindowFromPoint(point),2)!=hwnd || !Receives(a,point))
+                        throw Error("The announced control is covered. I stopped.");
+                    if(view.PointedAt!=null)
+                        InspectionGuard.RequirePointer(point,GetCursorPos(out var actual)?actual:null);
+                }
                 void ValidateClick(){
                     BeforeInput();
                     InspectionGuard.RequireSame(view,RequireView(hwnd));
                     if(!ReferenceStable(view,item) || !RankingStable(peers,item,Unchanged,token))
                         throw Error("A matching control changed before activation. Inspect again.");
+                    CheckLink();
+                    if(item.Kind!="Image")RecheckPoint();
                     token.ThrowIfCancellationRequested();
                 }
                 void CheckIndependentTarget(Action<Action>? activate=null)
@@ -1029,6 +1040,7 @@ public static partial class Desktop
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !RankingStable(peers,item,Unchanged,token))throw Error("A matching control moved. Inspect again.");
                         Validate();
+                        CheckLink();
                         token.ThrowIfCancellationRequested();
                     }
                     if(activate==null)CommitCheck();
@@ -1073,6 +1085,7 @@ public static partial class Desktop
                     var point=view.PointedAt??ActionPoint(a);
                     if(GetAncestor(WindowFromPoint(point),2)!=hwnd)throw Error("The control is covered. Bring the app forward and try again.");
                     AnnounceIndependent(point,token);
+                    announced=point;
                     token.ThrowIfCancellationRequested();
                     RequireFocus(hwnd);
                     if(!ReferenceEquals(view,RequireView(hwnd)) || !ReferenceStable(view,item) || !Unchanged(item) ||
@@ -1098,6 +1111,7 @@ public static partial class Desktop
                             c.Name??"",Val(owner));
                         if(view.BoundLink is {} bound && (!Automation.Compare(bound.Link.Element,owner) || bound.Url!=imageLink.Url))
                             throw Error("The image does not belong to the requested link.");
+                        RecheckPoint();
                         token.ThrowIfCancellationRequested();
                         ((InvokePattern)press).Invoke();checkInput?.Invoke(true);return;
                     }

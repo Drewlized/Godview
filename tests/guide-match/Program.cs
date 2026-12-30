@@ -25,6 +25,16 @@ foreach(object? stale in new object?[]{replaced,null}){
 }
 Console.WriteLine("PASS inspection identity, replacement, invalidation and optional binding");
 
+var announcedPoint=new System.Drawing.Point(-210,68);
+InspectionGuard.RequirePointer(announcedPoint,announcedPoint);
+foreach(var observed in new System.Drawing.Point?[]{null,new(-209,68),new(-210,69)}){
+    try{
+        InspectionGuard.RequirePointer(announcedPoint,observed);
+        throw new Exception("Accepted missing or moved pointer");
+    }catch(InvalidOperationException){}
+}
+Console.WriteLine("PASS stationary, unavailable, horizontal and vertical pointer checks");
+
 namespace DrewOrbit{
     public static partial class Desktop{
         internal sealed record Choice(string Label);
