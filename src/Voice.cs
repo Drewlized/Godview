@@ -635,13 +635,15 @@ public sealed class Voice : IDisposable
         return false;
     }
 
-    static async Task<string> ReadWhisper(WhisperFactory selected,float[] data,string lang,int context,CancellationToken ct,bool controls=false)
+    static async Task<string> ReadWhisper(WhisperFactory selected,float[] data,string lang,int context,CancellationToken ct,bool controls=false,string? manner=null)
     {
         var builder = selected.CreateBuilder().WithLanguage(lang).WithThreads(8)
             .WithNoContext().WithAudioContextSize(context).WithTemperature(0).WithTemperatureInc(0)
             .WithProbabilities();
         if(controls)
             builder.WithPrompt("Voice commands include pause, stop, cancel, mute, unmute, close, play, open, wait and resume.");
+        else if(manner!=null)
+            builder.WithPrompt(manner);
         else if (data.Length <= 2 * Rate)
             builder.WithSingleSegment().WithMaxTokensPerSegment(24)
                 .WithBeamSearchSamplingStrategy(x => x.WithBeamSize(4));
