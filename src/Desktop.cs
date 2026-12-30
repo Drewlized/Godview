@@ -822,10 +822,11 @@ public static partial class Desktop
         Nudged(to.Left-from.Left,to.Top-from.Top,to.Width-from.Width,to.Height-from.Height);
     // Only before anything is sent, and only the very same control. Everything else about
     // it must match, and the caller still checks the new place before the click. A choice
-    // made by position, nearby words or the pointer is never followed.
+    // made by position, nearby words or the pointer is never followed. Neither is a control
+    // whose press lasts, such as Send, Delete or Buy: that one is looked at again.
     static Item? Follow(View view,Item item){
         if(view.PointedAt!=null || view.Reference!=null || view.RankedPeers.Length>0 || view.TwinItems.Length>0 ||
-           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0)return null;
+           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0 || LastingEffect(Named(item)))return null;
         try{
             var rect=item.Element.Current.BoundingRectangle;
             if(!SmallMove(item.Rect,rect) || !view.Bounds.Contains((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2)))return null;
