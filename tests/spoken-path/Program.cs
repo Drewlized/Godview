@@ -64,6 +64,7 @@ partial class Popup{
         var clean=new MicrophoneFilter(voice.OutputReference);var random=new Random(seed);
 #if FIXED
         var auto=new AutoLevel(Known);engine.Level=auto;
+        if(Exactly){ExactWords.Wanted=null;ExactWords.Clock=()=>Clock.Now;engine.Exact.Shown=w=>p.Screen.Add((Clock.Now,w));}else engine.Exact.Shown=null;
         engine.Lost=(why,words)=>desk.Post(_=>{if(p.session==null && p.heard=="")p.NotHeard(why,words);},null);
 #endif
 #if FIXED
@@ -83,6 +84,7 @@ partial class Popup{
             clean.Process(block,voice.OutputReference.Position);
             feed.Push(block);
 #if FIXED
+            if(Exactly && engine.Exact.Reading is {IsCompleted:false} reading)reading.Wait();
 #endif
             desk.Settle(()=>p.decoding>0 || p.decodeLock.CurrentCount==0 || p.speakerPending>0);
         }
@@ -151,7 +153,7 @@ partial class Popup{
     // Every recording in words.tsv: the quick live words just before the end, and the words that were acted on.
     static void Dictate(string folder,string outFile){
         using var live=new StreamWriter(outFile+".live.tsv");using var acted=new StreamWriter(outFile+".final.tsv");using var steps=new StreamWriter(outFile+".steps.tsv");
-        Lead=9600;Noise=.0004f;int at=0;
+        Lead=9600;Noise=.0004f;int at=0;Exactly=Environment.GetEnvironmentVariable("EXACT")!="0";
         int part=int.Parse(Environment.GetEnvironmentVariable("PART")??"0"),parts=int.Parse(Environment.GetEnvironmentVariable("PARTS")??"1");
         using var screen=new StreamWriter(outFile+".screen.tsv");
         foreach(var row in File.ReadAllLines(Path.Combine(folder,"words.tsv")).Skip(1).Where((_,i)=>i%parts==part)){
