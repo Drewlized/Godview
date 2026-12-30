@@ -4,6 +4,9 @@ on:
     branches: [windows-tests/longer-tasks]
 permissions:
   contents: read
+concurrency:
+  group: windows-tests-longer-tasks
+  cancel-in-progress: true
 jobs:
   mouse:
     runs-on: windows-2025

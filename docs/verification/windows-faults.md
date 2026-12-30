@@ -8,7 +8,7 @@ pointer or screen capture was used, and the installed app was not run.
 | Fault, most harmful first | Result | How we know |
 |---|---|---|
 | 6. Unusual microphones | Two faults fixed. Device conversion not testable | See below |
-| 1. Global input hook stalls or dies | Not present | None of the 556 native imports in the 18 managed files that ship is a Windows hook, raw input registration or input block. Takeover polls GetLastInputInfo and the shortcut uses RegisterHotKey |
+| 1. Global input hook stalls or dies | Not present | None of the 556 native imports in the 18 managed files that ship is a Windows hook or an input block. While GODVIEW drags or draws, it asks for a copy of the mouse input (raw input). Windows never waits for that, so it can’t stall the mouse. Takeover polls GetLastInputInfo and the shortcut uses RegisterHotKey |
 | 8. First-run setup repeats | Not present | The real Restore and Save were run across repeated starts. See below |
 | 4. Handles or memory grow | Not present in these cycles | See the table below |
 | 3. Full-screen or elevated target | Elevated: refused. Real full-screen game: not testable | Six of six system processes are refused by the ownership check. Its message is "Godview cannot control elevated or protected apps." One wording gap is listed below |

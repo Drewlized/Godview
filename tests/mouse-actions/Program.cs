@@ -25,7 +25,7 @@ foreach (var (right, count) in new[] { (false, 2), (true, 1) }) {
 // 2. Something happens at every single moment of a drag: stop, the mouse, a key, another window, a refused move, a closed app.
 var full = new Fake(home); MouseGesture.Drag(full, from, to, () => { }, Yes, default); int moments = full.Calls;
 var kinds = new (string Name, Action<Fake, CancellationTokenSource> Do)[] {
-    ("stop", (_, c) => c.Cancel()), ("your mouse", (m, _) => { m.At = new(1200, 200); m.Person = true; }), ("a key", (m, _) => m.Key = true),
+    ("stop", (_, c) => c.Cancel()), ("your mouse", (m, _) => { m.Hand(new(1200, 200)); m.Person = true; }), ("a key", (m, _) => m.Key = true),
     ("another window in front", (m, _) => m.Window = 2), ("Windows refusing", (m, _) => m.RefuseMoves = true), ("your own click", (m, _) => m.IsDown = false) };
 foreach (var (name, act) in kinds) {
     int bad = 0, dropped = 0, taken = 0; string first = "";
@@ -42,6 +42,31 @@ foreach (var (name, act) in kinds) {
     Check(bad == 0 && dropped == 0 && taken == 0, $"{name} at each of {moments} moments: the button always comes up, only on the place or back at the start{(first == "" ? "" : " · " + first)}");
 }
 
+// The person's movement can come just before GODVIEW's own step, which would put the pointer back on its way and hide it.
+{
+    int missed = 0, tried = 0, slow = 0; string first = "";
+    for (int at = 1; at <= moments; at++) {
+        var m = new Fake(home); bool fired = false, held = false;
+        m.Before = n => { if (n == at && !fired) { fired = true; held = m.IsDown; m.Hand(new(m.At.X + 140, m.At.Y - 60)); } };
+        var e = Try(() => MouseGesture.Drag(m, from, to, () => { }, Yes, default));
+        // The very last call is the release itself, together with its place.
+        if (!held || m.Releases == 0) continue;
+        tried++;
+        if (e == null || m.ReleasedAt == to) { missed++; if (first == "") first = $"moment {at} of {moments}"; }
+    }
+    Check(tried > 400 && missed <= 1, $"One quick movement of your mouse at any of {tried} moments stops the drag, also when a step covers it ({missed} came with the release itself{(first == "" ? "" : ", " + first)})");
+    foreach (int step in new[] { 1, 2, -1 }) {
+        var m = new Fake(home); int began = 0; m.Before = n => { if (m.IsDown && n % 6 == 0) { began++; m.Hand(new(m.At.X + step, m.At.Y)); } };
+        if (Try(() => MouseGesture.Drag(m, from, to, () => { }, Yes, default)) is not InputTakeoverException || began > 12) slow++;
+    }
+    Check(slow == 0, "A slow movement adds up and stops it too");
+    var shaky = new Fake(home); shaky.Before = n => { if (n % 5 == 0) shaky.Hand(new(shaky.At.X + (n % 2 == 0 ? 1 : -1), shaky.At.Y)); };
+    Check(Try(() => MouseGesture.Drag(shaky, from, to, () => { }, Yes, default)) == null && shaky.ReleasedAt == to, "A desk that shakes doesn't stop it");
+    var wheel = new Fake(home); bool turned = false; wheel.Before = n => { if (n == 200 && !turned) { turned = true; wheel.Hand(wheel.At, true); } };
+    Check(Try(() => MouseGesture.Drag(wheel, from, to, () => { }, Yes, default)) is InputTakeoverException && wheel.ReleasedAt == from, "The wheel or another button stops it");
+    var deaf = new Fake(home) { Deaf = true }; MouseGesture.Drag(deaf, from, to, () => { }, Yes, default);
+    Check(deaf.ReleasedAt == to && deaf.At == home, "Without that ear the position is still checked, and everything works");
+}
 // 3. The place changes, or the app hangs.
 {
     var m = new Fake(home); var e = Try(() => MouseGesture.Drag(m, from, to, () => { }, () => Task.FromResult(false), default));
@@ -83,7 +108,7 @@ foreach (var (name, act) in kinds) {
     Check(m.Presses == 3 && m.Releases == 3 && told == 3 && m.Trail.All(p => p.Y is 300 or 500 || p.X == 700) && m.At == home, "Three lines are three strokes, with nothing drawn between them");
     int calls = m.Calls, held = 0, lost = 0;
     for (int at = 1; at <= calls; at++) {
-        m = new Fake(home); bool fired = false; m.Before = n => { if (n == at && !fired) { fired = true; m.At = new(1500, 900); } };
+        m = new Fake(home); bool fired = false; m.Before = n => { if (n == at && !fired) { fired = true; m.Hand(new(1500, 900)); } };
         var e = Try(() => MouseGesture.Strokes(m, lines, () => { }, null, default)); if (m.IsDown) held++; if (e != null && m.At != new Point(1500, 900)) lost++;
     }
     Check(held == 0 && lost == 0, $"Taking the mouse at each of {calls} moments of a drawing lets go and leaves it with you");
@@ -137,7 +162,7 @@ sealed class Fake(Point home) : IMouseWire
             if (Locked) return false;
             if (RefuseMoves && press == null) return false;
             if (press == true && RefusePress) return false;
-            if (to is { } p) { At = p; if (IsDown) Trail.Add(p); }
+            if (to is { } p) { At = p; tally?.Own(p); if (IsDown) Trail.Add(p); }
             if (press == true) { IsDown = true; Right = right; Presses++; PressedAt = At; }
             if (press == false) { Releases++; releases.Add(At); ReleasedAt = At; if (StuckReleases-- <= 0) IsDown = false; }
             return true;
@@ -145,4 +170,9 @@ sealed class Fake(Point home) : IMouseWire
     }
     public void Wait(int ms) { Tick(); Interlocked.Add(ref Clock, ms); if (RealTime) Thread.Sleep(ms); }
     public long Now => Interlocked.Read(ref Clock);
+    // What the person's own mouse does, also between two steps that would cover it.
+    MouseTally? tally; internal bool Deaf;
+    internal void Hand(Point p, bool button = false) { tally?.Theirs(p.X - At.X, p.Y - At.Y, button); At = p; }
+    public IDisposable? Listen(Point at) { tally = Deaf ? null : new(at); return null; }
+    public Point? Taken() => tally?.Taken;
 }

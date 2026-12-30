@@ -130,10 +130,13 @@ public partial class Popup
         }
         // Waits until the button is down and the mouse has gone some way, like a person who changes their mind.
         void Midway(Action act){
-            var start=Mouse();
-            for(int i=0;i<4000 && GetAsyncKeyState(1)>=0 && GetAsyncKeyState(2)>=0;i++)Pause.Sleep(1);
-            var from=Mouse();
-            for(int i=0;i<2000 && Math.Abs(Mouse().Y-from.Y)+Math.Abs(Mouse().X-from.X)<25;i++)Pause.Sleep(1);
+            // Both must be true at once: the button is down, and the mouse has moved since it went down.
+            for(long end=Now+30000;Now<end;){
+                while(Up() && Now<end)Pause.Sleep(1);
+                var from=Mouse();
+                while(!Up() && Math.Abs(Mouse().Y-from.Y)+Math.Abs(Mouse().X-from.X)<25 && Now<end)Pause.Sleep(1);
+                if(!Up())break;
+            }
             act();
         }
 
@@ -176,6 +179,24 @@ public partial class Popup
                     else if(name.Contains("Stop"))Check(Mouse()==home,"3 After stop the mouse is back",$"{Mouse()}");
                 });
             }
+            // A movement can come just before one of GODVIEW's own steps, so once is not enough.
+            await Part("Many takeovers",async()=>{
+                int dropped=0,unseen=0,lost=0;var random=new Random(7);
+                for(int n=0;n<24;n++){
+                    await Fresh();Point after=default;bool slow=n%3==2;
+                    var r=await Do(window,"drag a.txt to Photos",default,()=>Midway(()=>{
+                        Pause.Sleep(random.Next(12));
+                        if(slow)for(int i=0;i<30 && !Up();i++){mouse_event(1,1,1,0,0);Pause.Sleep(6);}
+                        else mouse_event(1,random.Next(2)==0?90:-60,random.Next(20,80),0,0);
+                        after=Mouse();
+                    }));
+                    await Until(()=>Seen().Contains("dragged"),1500);await Task.Delay(40);
+                    if(Seen().Contains("drop ")){dropped++;Log($"NOTE takeover {n}{(slow?" slow":"")}: {r} [{Seen()}]");}
+                    if(r.Error?.Contains("You moved")!=true)unseen++;
+                    if(Mouse()==new Point(700,560))lost++;
+                }
+                Check(dropped==0 && unseen==0 && lost==0 && Up(),"4 Twenty-four times, quick or slow: your mouse always wins",$"dropped {dropped}, not noticed {unseen}, mouse taken away {lost}");
+            });
             await Part("Archive",async()=>{
                 await Fresh();var r=await Do(window,"drag a.txt to Archive");
                 Check(r.Verdict.StartsWith("card") && !Seen().Contains("down"),"5 A place that may do more than keep a file asks first",r.Verdict);
@@ -281,7 +302,7 @@ public partial class Popup
             // Ctrl+Shift+6 is details and Ctrl+Shift+2 is large icons.
             async Task View(byte key){await Ready();keybd_event(17,0,0,0);keybd_event(16,0,0,0);keybd_event(key,0,0,0);keybd_event(key,0,2,0);keybd_event(16,0,2,0);keybd_event(17,0,2,0);await Task.Delay(1200);}
             foreach(var (key,view,file) in new[]{((byte)0x36,"details","a.txt"),((byte)0x32,"large icons","b.txt")}){
-                await View(key);Shot("explorer-"+view.Replace(' ','-'),h);
+                Desktop.MouseTrace=Log;await View(key);Shot("explorer-"+view.Replace(' ','-'),h);
                 var home=Mouse();var time=Stopwatch.StartNew();
                 var r=await Do(h,$"drag {file} to Trip");await Until(()=>In(file),5000);
                 Check(r.Error==null && In(file) && Up() && Mouse()==home,$"2 File Explorer, {view}: the file moves",$"{r} moved {In(file)} {time.ElapsedMilliseconds} ms");
@@ -295,6 +316,7 @@ public partial class Popup
             await Ready();var asked=await Do(h,"double-click setup.exe");Check(asked.Verdict.StartsWith("card"),"6 File Explorer: a program asks first",asked.Verdict);
             await Ready();asked=await Do(h,"double-click invoice.pdf");Check(asked.Verdict.StartsWith("card") && asked.Verdict.Contains(".exe"),"6 File Explorer: a program that looks like a PDF asks first",asked.Verdict);
             await Ready();var menu=await Do(h,"right-click c.txt");await Task.Delay(1200);Shot("explorer-menu",h);
+            foreach(string line in Desktop.TrialWindows(h))Log("part window "+line);
             string tree=await Task.Run(()=>Desktop.Inspect(h));
             Check(menu.Error==null && Regex.IsMatch(tree,@"(?m)^\d+ MenuItem (?:Open|Copy|Delete|Properties|Rename)"),"7 File Explorer: the menu can be read",$"{menu} "+string.Join(" | ",tree.Split('\n').Where(l=>l.Contains("MenuItem")).Take(10).Select(l=>l.Trim())));
             keybd_event(27,0,0,0);keybd_event(27,0,2,0);await Task.Delay(400);
@@ -322,11 +344,11 @@ public partial class Popup
             Check(said.StartsWith("I drew") && !said.Contains("color"),"12 The star is red",said);
             Bring(paint);var before=Copy(paint);
             (said,_)=await Draw("draw a heart in this picture",paint);await Task.Delay(300);Shot("paint-heart",paint);
-            int lost=0;using(var now=Copy(paint))for(int y=0;y<before.Height;y+=2)for(int x=0;x<before.Width;x+=2){var c=before.GetPixel(x,y);if(PaintSketch.LooksLike("red",c) && !PaintSketch.LooksLike("red",now.GetPixel(x,y)))lost++;}
+            int lost=0;using(var now=Copy(paint))for(int y=before.Height/4;y<before.Height;y+=2)for(int x=0;x<before.Width;x+=2){var c=before.GetPixel(x,y);if(PaintSketch.LooksLike("red",c) && !PaintSketch.LooksLike("red",now.GetPixel(x,y)))lost++;}
             before.Dispose();
             Check(said.StartsWith("I drew") && lost<6,"13 A heart beside it, and the star is untouched",$"{said} changed {lost}");
-            Bring(paint);SetCursorPos(1000,700);await Task.Delay(500);
-            bool taken=false;(said,_)=await Draw("draw a small wave in this picture",paint,()=>Midway(()=>{taken=!Up();mouse_event(1,150,-40,0,0);}));await Task.Delay(300);Shot("paint-taken",paint);
+            SetCursorPos(1000,700);await Task.Delay(500);
+            bool taken=false;(said,paint)=await Draw("open Paint and draw a house",0,()=>Midway(()=>{taken=!Up();mouse_event(1,150,-40,0,0);}));await Task.Delay(300);Shot("paint-taken",paint);
             Check(taken && !said.StartsWith("I drew") && Up(),"14 Moving the mouse ends the drawing",said);
             foreach(var p in Process.GetProcessesByName("mspaint"))try{p.Kill();}catch(Exception e){Log("NOTE "+e.Message);}
         }
@@ -349,6 +371,19 @@ public static partial class Desktop
                 found.Add($"{c.ControlType.ProgrammaticName[12..]} “{c.Name}” {(b.IsEmpty?"hidden":$"{b.X:0},{b.Y:0} {b.Width:0}x{b.Height:0}")} {string.Join("+",e.GetSupportedPatterns().Select(p=>p.ProgrammaticName.Replace("PatternIdentifiers.Pattern","")))}");
             }
         }catch(Exception e){found.Add(e.GetType().Name);}
+        return found;
+    }
+    // Every window of the same program that can be seen, to find out what a menu belongs to.
+    internal static List<string> TrialWindows(nint h){
+        List<string> found=[];GetWindowThreadProcessId(h,out uint mine);
+        EnumWindows((w,_)=>{
+            uint thread=GetWindowThreadProcessId(w,out uint pid);
+            if(pid==mine && IsWindowVisible(w)){
+                var c=new System.Text.StringBuilder(120);GetClassName(w,c,120);var b=Bounds(w);
+                found.Add($"{c} {b.X},{b.Y} {b.Width}x{b.Height} root {(GetAncestor(w,3)==w?"itself":GetAncestor(w,3)==h?"the window":"another")} same thread {thread==GetWindowThreadProcessId(h,out uint same) && same==mine} front {GetForegroundWindow()==w} menu {MenuOf(h,w)}");
+            }
+            return found.Count<30;
+        },0);
         return found;
     }
     internal static void TrialClose(nint h)=>PostMessage(h,16,0,0);

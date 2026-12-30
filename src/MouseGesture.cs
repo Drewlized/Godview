@@ -20,6 +20,29 @@ internal interface IMouseWire
     bool Send(Point? to,bool? press,bool right);
     void Wait(int ms);
     long Now {get;}
+    /// <summary>Starts to listen for the person's own mouse. Every one of their movements counts, also one that GODVIEW's next step would cover.</summary>
+    IDisposable? Listen(Point at);
+    /// <summary>Where the person has the mouse, once they used it since Listen. Otherwise null.</summary>
+    Point? Taken();
+}
+
+/// <summary>
+/// Adds up what the person's own mouse did between GODVIEW's steps. Looking only at the position misses a slow movement,
+/// because each step puts the pointer back on its way. A desk that shakes moves a mouse to and fro, which adds up to nothing.
+/// </summary>
+internal sealed class MouseTally(Point at)
+{
+    internal const int Enough=8;
+    readonly object gate=new();
+    Point last=at;long x,y;Point? taken;
+    internal void Own(Point p){lock(gate)last=p;}
+    internal void Theirs(int dx,int dy,bool button){
+        lock(gate){
+            x+=dx;y+=dy;last=new(last.X+dx,last.Y+dy);
+            if(taken!=null || button || Math.Abs(x)>Enough || Math.Abs(y)>Enough)taken=last;
+        }
+    }
+    internal Point? Taken{get{lock(gate)return taken;}}
 }
 
 /// <summary>Where GODVIEW left the pointer, and whether the person has taken it since.</summary>
@@ -76,9 +99,12 @@ internal sealed class HeldButton:IDisposable
     internal void Check(){lock(gate)RequireMine();}
     void RequireMine(){
         if(!held)throw new OperationCanceledException("The drag was stopped.");
-        if(!MouseGesture.Near(wire.Where(),hand.At))throw new InputTakeoverException("You moved the mouse, so I let go and stopped.",StopReason.YourInput);
+        const string moved="You moved the mouse, so I let go and stopped.";
+        if(!MouseGesture.Near(wire.Where(),hand.At))throw new InputTakeoverException(moved,StopReason.YourInput);
         if(!wire.Down(right))throw new InputTakeoverException("You used the mouse button, so I stopped.",StopReason.YourInput);
         if(wire.Others(right))throw new InputTakeoverException("You pressed a key or button, so I let go and stopped.",StopReason.HeldKey);
+        // Last, so that nothing slow lies between this and GODVIEW's own step.
+        if(wire.Taken()!=null)throw new InputTakeoverException(moved,StopReason.YourInput);
     }
     /// <summary>The intended end: let go right here, if everything is still as it should be.</summary>
     internal void Finish(){
@@ -91,13 +117,14 @@ internal sealed class HeldButton:IDisposable
             if(!held)return;
             held=false;
             var at=hand.At;
-            var now=wire.Where();
+            var now=wire.Taken()??wire.Where();
+            bool took=wire.Taken()!=null;
             Up(safe);
             if(safe is {} back)hand.At=back;
             // The person moved it. Give it back where they have it, not where the drag began.
-            if(now is {} theirs && !MouseGesture.Near(theirs,at)){
+            if(now is {} theirs && (took || !MouseGesture.Near(theirs,at))){
                 hand.Theirs=true;
-                if(safe!=null)wire.Send(theirs,null,right);
+                if(safe!=null || took)wire.Send(theirs,null,right);
             }
         }
     }
@@ -201,18 +228,21 @@ internal static class MouseGesture
         var home=wire.Where()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         var hand=new Hand(start);
         bool mine=false;
+        using var listening=wire.Listen(home);
         try{
             if(!wire.Send(start,null,false))throw new InvalidOperationException("Windows blocked that action.");
             mine=true;
             wire.Wait(30);
-            if(!Near(wire.Where(),start))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
+            if(wire.Taken()!=null || !Near(wire.Where(),start))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
             check();
             Rest(wire,start,front,0,token);
             work(front,hand);
         }
         finally{
-            // If the person has the mouse, it stays where they put it.
-            if(mine && !hand.Theirs && Near(wire.Where(),hand.At) && !wire.Others(null))wire.Send(home,null,false);
+            // If the person has the mouse, it stays where they put it, also when a step of ours had covered that.
+            if(mine && !hand.Theirs && wire.Taken() is {} theirs)wire.Send(theirs,null,false);
+            else
+            if(mine && !hand.Theirs && wire.Taken()==null && Near(wire.Where(),hand.At) && !wire.Others(null))wire.Send(home,null,false);
         }
     }
     static void Rest(IMouseWire wire,Point at,nint front,int ms,CancellationToken token){
@@ -220,7 +250,7 @@ internal static class MouseGesture
         do{
             if(ms>0)wire.Wait(Beat);
             token.ThrowIfCancellationRequested();
-            if(!Near(wire.Where(),at))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
+            if(wire.Taken()!=null || !Near(wire.Where(),at))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
             if(wire.Others(null))throw new InputTakeoverException("You pressed a key or button, so I stopped.",StopReason.HeldKey);
             RequireFront(wire,front);
         }while(wire.Now<end);

@@ -39,12 +39,80 @@ public static partial class Desktop
                 var (x,y)=MouseGesture.Absolute(p,new(GetSystemMetrics(76),GetSystemMetrics(77),GetSystemMetrics(78),GetSystemMetrics(79)));
                 // Move, absolute, over all displays, and every point on its own.
                 inputs.Add(new Input{MouseX=x,MouseY=y,MouseFlags=0x1|0x8000|0x4000|0x2000});
+                ear?.Tally.Own(p);
             }
             if(press is bool down)inputs.Add(Mouse(Physical(right)?(down?0x8:0x10):(down?0x2:0x4)));
             return inputs.Count==0 || SendInput((uint)inputs.Count,inputs.ToArray(),40)==inputs.Count;
         }
         public void Wait(int ms)=>Thread.Sleep(ms);
         public long Now=>Environment.TickCount64;
+        MouseEar? ear;
+        public IDisposable? Listen(Point at)=>ear=MouseEar.Start(at);
+        public Point? Taken()=>ear?.Tally.Taken;
+    }
+
+    /// <summary>
+    /// Hears the person's own mouse while GODVIEW holds it, for a few seconds at most. Windows only sends a copy of each movement here.
+    /// It is not a hook: nothing waits for it, so it can't slow the mouse down or lock it. Without it, the position is still checked at every step.
+    /// </summary>
+    sealed class MouseEar:IDisposable
+    {
+        internal readonly MouseTally Tally;
+        readonly Thread thread;readonly ManualResetEventSlim ready=new();
+        uint id;volatile bool heard;
+        MouseEar(Point at){
+            Tally=new(at);
+            thread=new(Run){IsBackground=true,Priority=ThreadPriority.AboveNormal,Name="Mouse takeover"};
+        }
+        internal static MouseEar? Start(Point at){
+            var ear=new MouseEar(at);
+            ear.thread.Start();
+            if(ear.ready.Wait(500) && ear.heard)return ear;
+            ear.Dispose();return null;
+        }
+        void Run(){
+            id=GetCurrentThreadId();
+            var window=new Window(this);
+            try{
+                window.CreateHandle(new(){Caption="Godview mouse takeover",Parent=-3}); // Never on the screen.
+                heard=RegisterRawInputDevices([new(){Page=1,Usage=2,Flags=0x100,Target=window.Handle}],1,Marshal.SizeOf<RawDevice>());
+                ready.Set();
+                while(heard && GetMessage(out var m,0,0,0)>0)DispatchMessage(ref m);
+            }finally{
+                ready.Set();
+                RegisterRawInputDevices([new(){Page=1,Usage=2,Flags=1}],1,Marshal.SizeOf<RawDevice>());
+                window.DestroyHandle();
+            }
+        }
+        // What GODVIEW sends has no device and names a place. The person's mouse has a device, or says how far it went.
+        void Hear(nint input){
+            var data=new byte[96];int size=data.Length;
+            if(GetRawInputData(input,0x10000003,data,ref size,24)<48 || BitConverter.ToInt32(data,0)!=0)return;
+            bool device=BitConverter.ToInt64(data,8)!=0,place=(BitConverter.ToUInt16(data,24)&1)!=0;
+            int buttons=BitConverter.ToUInt16(data,28),dx=BitConverter.ToInt32(data,36),dy=BitConverter.ToInt32(data,40);
+            // A pen or a remote desktop names a place too. The check of the position sees those.
+            if(place)dx=dy=0;
+            if(dx!=0 || dy!=0 || device && buttons!=0)Tally.Theirs(dx,dy,device && buttons!=0);
+        }
+        public void Dispose(){
+            if(id!=0)PostThreadMessage(id,0x12,0,0);
+            thread.Join(300);
+        }
+        sealed class Window(MouseEar ear):System.Windows.Forms.NativeWindow
+        {
+            protected override void WndProc(ref System.Windows.Forms.Message m){
+                if(m.Msg==0xFF)ear.Hear(m.LParam);
+                base.WndProc(ref m);
+            }
+        }
+        [StructLayout(LayoutKind.Sequential)] struct RawDevice{public ushort Page,Usage;public uint Flags;public nint Target;}
+        [StructLayout(LayoutKind.Sequential)] struct ThreadMessage{public nint Window;public uint Id;public nint A,B;public uint Time;public Point At;public uint More;}
+        [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(RawDevice[] devices,int count,int size);
+        [DllImport("user32.dll")] static extern int GetRawInputData(nint input,uint command,byte[] data,ref int size,int header);
+        [DllImport("user32.dll")] static extern int GetMessage(out ThreadMessage m,nint h,uint first,uint last);
+        [DllImport("user32.dll")] static extern nint DispatchMessage(ref ThreadMessage m);
+        [DllImport("user32.dll")] static extern bool PostThreadMessage(uint thread,uint message,nint a,nint b);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     }
 
     static bool MouseKind(string act,Item item)=>act switch{
@@ -232,7 +300,15 @@ public static partial class Desktop
         if(target==null)MouseGesture.Click(wire,from,act=="double"?2:1,act=="right",Check,token);
         else MouseGesture.Drag(wire,from,end,Check,()=>Task.Run(()=>{
             // The picture that travels with the mouse lets hits through. The place itself must be the one that was named.
-            try{return GetForegroundWindow()==h && Still(target,end);}
+            // A list can redraw its rows while something hangs over it, so one wrong look is not the end.
+            try{
+                for(int i=0;;i++){
+                    if(GetForegroundWindow()!=h)return false;
+                    if(Still(target,end))return true;
+                    if(i==9){MouseTrace?.Invoke($"place unchanged {Unchanged(target)} was {target.Rect} now {target.Element.Current.BoundingRectangle} top {TopAt(end)==h} hit {ReceivesNow(target.Element,end)}");return false;}
+                    if(token.WaitHandle.WaitOne(80))return false;
+                }
+            }
             catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){return false;}
         }),token);
     }
@@ -246,10 +322,17 @@ public static partial class Desktop
         },IntPtr.Zero);
         return found.ToArray();
     }
+    internal static Action<string>? MouseTrace{get;set;} // Only a test listens.
     static bool MenuOf(IntPtr h,IntPtr w){
-        if(!PopupOf(h,w))return false;
+        if(!PopupOf(h,w) && !LooseMenuOf(h,w))return false;
         var name=new StringBuilder(120);GetClassName(w,name,name.Capacity);
         return Regex.IsMatch(name.ToString(),@"^#32768$|PopupWindowSiteBridge|Xaml_WindowedPopup|DropDown|Menu",RegexOptions.IgnoreCase);
+    }
+    // The short menu of Windows 11 belongs to no window. It counts for the window whose thread shows it, or for the one in front.
+    static bool LooseMenuOf(IntPtr h,IntPtr w){
+        if(w==0 || w==h || !IsWindowVisible(w) || GetAncestor(w,3)!=w)return false;
+        uint thread=GetWindowThreadProcessId(h,out uint owner),other=GetWindowThreadProcessId(w,out uint pid);
+        return pid==owner && (thread==other || GetForegroundWindow()==h);
     }
     /// <summary>The menu that a right-click opened is in front. Bringing the window itself forward would close it.</summary>
     internal static bool FrontIsMenuOf(IntPtr h)=>MenuOf(h,GetForegroundWindow());
