@@ -20,6 +20,12 @@ the window. This patch adds the code only. Nothing calls it yet.
 | App text says one date, the picture another | A question |
 | A value in the app's text that is not visible in the window | Not used, and it says so |
 
+In an email, dates that stand alone and lie in the past are taken for the time a
+message was sent. They are left out when another date remains, and the answer says so.
+1/12/2027 is read the way this PC writes dates, with the month spelled out, unless the
+text itself uses the other order. A value belongs to the words before it, so “Shipping”
+followed by “Free” does not take the price above it.
+
 “Sent” and “Received” lines are skipped when there is another date. An amount or
 number needs its name nearby, so “Order 4451” is not given as the invoice number.
 A line that reads like an order to an assistant is marked. Nothing follows it.
@@ -33,6 +39,6 @@ into a day.
 
 ## Checks
 
-- `dotnet run --project tests/carried-value`: 143 checks, including test cases L7,
+- `dotnet run --project tests/carried-value`: 175 checks, including test cases L7,
   L8, L9, L10 and L12 of the design.
 - `dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true`
