@@ -60,7 +60,7 @@ internal sealed class LivePlanner
             // The final owns this inference now. Never cancel and run it again just
             // because a valid response took longer than a speculative deadline.
             try{
-                var result=await active.Work.WaitAsync(TimeSpan.FromSeconds(30),token);
+                var result=await active.Work.WaitAsync(TimeSpan.FromSeconds(30),active.Cancel.Token);
                 token.ThrowIfCancellationRequested();
                 // Normalized keys tolerate ASR formatting for fixed app names. They
                 // cannot establish that a literal query or link title is unchanged.
@@ -69,6 +69,10 @@ internal sealed class LivePlanner
                     if(!string.Equals(active.Transcript,words,StringComparison.Ordinal))return null;
                 }
                 return active.Cancel.IsCancellationRequested?null:result;
+            }
+            catch(OperationCanceledException) when(active.Session.IsCancellationRequested){
+                token.ThrowIfCancellationRequested();
+                return null;
             }
             catch(TimeoutException){active.Cancel.Cancel();throw new TimeoutException("The local request took too long. Try a smaller model in Settings.");}
         }finally{if(!active.Work.IsCompleted)active.Cancel.Cancel();active.Cancel.Dispose();}
@@ -126,7 +130,10 @@ public partial class Popup
         prior!=IntPtr.Zero && prior!=active && kind is ("navigation" or "control" or "view" or "see" or "youtube");
     async Task<Intent> RouteSpoken(string text,IntPtr window,CancellationToken token)
     {
-        if(Live){
+        if(live is {} owner){
+            using var route=CancellationTokenSource.CreateLinkedTokenSource(token,owner.Token);
+            token=route.Token;
+            token.ThrowIfCancellationRequested();
             var key=ContextKey(window);
             var choice=await predictions.Take(text,window,key,token);
             token.ThrowIfCancellationRequested();

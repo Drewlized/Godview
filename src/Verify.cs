@@ -437,6 +437,20 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(await planner.Take("could you get my browser",2,"",default)==null,"Changed window revokes prediction");
             Prime();
             Assert(await planner.Take("could you get my browser",1,"new context",default)==null,"Changed history revokes prediction");
+            using(var predictionSession=new CancellationTokenSource()){
+                var stalled=new TaskCompletionSource<Intent>(TaskCreationOptions.RunContinuationsAsynchronously);
+                planner.Forecast("open Paint",1,"",predictionSession.Token,_=>stalled.Task,true);
+                var claiming=planner.Take("open Paint",1,"",default);
+                Assert(!claiming.IsCompleted,"Final turn has claimed a pending prediction");
+                predictionSession.Cancel();
+                try{
+                    Assert(await claiming.WaitAsync(TimeSpan.FromSeconds(3))==null && !stalled.Task.IsCompleted,
+                        "Ending the microphone session releases a claimed prediction before resolver retirement");
+                }finally{stalled.TrySetResult(new Intent("app","Paint"));}
+                Prime();
+                Assert(await planner.Take("could you get my browser",1,"",default) is {Value:"Google Chrome"},
+                    "Late prediction cannot replace the following turn");
+            }
             using(var expired=new CancellationTokenSource()){
                 planner.Forecast("open a browser",1,"",expired.Token,ct=>Task.FromResult(new Intent("app","Chrome")));
                 expired.Cancel();
