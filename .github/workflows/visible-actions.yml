@@ -1,0 +1,22 @@
+name: visible-actions
+on:
+  push:
+    branches: [windows-tests/visible-actions]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-visible-actions
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests/visible-actions
+      - run: pwsh -NoProfile -File tests/ActionPictures.ps1

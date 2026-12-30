@@ -18,7 +18,7 @@ internal class LabelSurface:F.Form {
     [DllImport("gdi32.dll")]static extern bool DeleteDC(nint dc);
     protected override bool ShowWithoutActivation=>true;
     protected override F.CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x080800A0;return c;}}
-    internal static bool Reduced;
+    internal static bool Reduced;internal static uint Hide17=17;
     readonly F.Timer pulse=new(){Interval=15};
     nint dc,bits,prior;
     Point location;
@@ -103,7 +103,7 @@ internal class LabelSurface:F.Form {
         if(entering){start=now;Bounds=new Rectangle(where,extent);}
         expires=Environment.TickCount64+lifetime;
         if(!PaintLayer()){Free();throw new InvalidOperationException("Windows could not display the caption.");}
-        if(entering){SetWindowDisplayAffinity(Handle,17);Show();PaintLayer();}
+        if(entering){SetWindowDisplayAffinity(Handle,Hide17);Show();PaintLayer();}
         pulse.Start();
     }
     bool PaintLayer(){
@@ -140,7 +140,7 @@ internal class LabelSurface:F.Form {
             Hide();Free();return false;
         }
         if(!Visible){
-            SetWindowDisplayAffinity(Handle,17);
+            SetWindowDisplayAffinity(Handle,Hide17);
             Show();
             // WinForms may apply initial bounds or a suggested DPI rectangle on Show.
             if(!UpdateLayeredWindow(Handle,0,ref where,ref extent,dc,ref origin,0,ref blend,2)){
