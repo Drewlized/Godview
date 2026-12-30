@@ -37,7 +37,8 @@ public partial class Popup
             State(2,"Waiting for your click");Thread(q,ask1);if(Live)Caption(ask1);
             string seen=spot==null?"":spot.Text;int cursor=spot?.Start??-1;
             for(long end=Now+15000;Now<end;){
-                await Task.Delay(350,token);
+                if(!await Desktop.Clicked(end,token))break;
+                await Task.Delay(120,token); // The app moves its cursor first.
                 var front=Desktop.Target(0);
                 if(front==0 || Desktop.InputHeld() || await Look(front) is not {} there)continue;
                 if(there.Refuse!=null)return there.Refuse;
@@ -54,7 +55,9 @@ public partial class Popup
                 var (at,now)=(spot!,plan!);
                 string done=await Task.Run(()=>ask.Act==EditAct.Style?Desktop.StyleText(at,now,ask,ct,RequireReadyToDispatch):Desktop.EditText(at,now,ct,RequireReadyToDispatch),ct);
                 // The text was changed between reading and typing, for example while a question was open. Then work it out once more.
-                if(done==Desktop.TextMoved && !again && plan.Question==null && await Look(at.Window) is {Refuse:null} fresh && await Work(fresh) is {Refuse:null,Question:null} next){spot=fresh;plan=next;continue;}
+                if(done==Desktop.TextMoved && !again && plan.Question==null && await Look(at.Window) is {Refuse:null} fresh && await Work(fresh) is {Refuse:null,Question:null} next &&
+                    // It must still be the same part. A sentence that they just wrote is not "the last sentence" that they meant.
+                    next.Before.Substring(next.Start,next.Length)==now.Before.Substring(now.Start,now.Length)){spot=fresh;plan=next;continue;}
                 return done;
             }
         }

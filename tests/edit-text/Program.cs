@@ -92,6 +92,18 @@ Check(TextEdit.PutBack(Letter, after, after) == Letter && TextEdit.PutBack(Lette
 Check(TextEdit.PutBack(Letter, after, after.Replace("swimsuit", "swim suit")) == null && TextEdit.PutBack(Letter, after, "something else") == null && TextEdit.PutBack("a", "b", "") == null, "Changed since, so it is left alone");
 Check(TextEdit.Difference("abcdef", "abXYef") is { Start: 2, Length: 2, New: "XY" } && TextEdit.Difference("aa", "aaa") is { Length: 0, New: "a" }, "The smallest change");
 
+// After the third review.
+string? After(string words, string text, int cursor = 0) => EditRequest.Read(words) is { } r ? TextEdit.Plan(r, text, cursor, 0) is { } p ? p.Refuse ?? p.Question ?? p.After : "no plan" : "not mine";
+Check(After("change red to blue", "The red car.") == "The blue car." && After("change red to blue", "The car.") == "no plan", "Change one color word to another, only when it is there");
+Check(After("change the title to Summary", "Old name\n\nSome text is here.") == "Summary\n\nSome text is here." && After("change the title to something shorter", "Old name\n\nSome text is here.") == "not mine", "A title can be called Summary");
+Check(After("replace word towel with hat", "Bring a towel.") == "Bring a hat.", "“Word” without “the”");
+Check(After("replace towel with hat instead", "Bring a towel.") == "Bring a hat.", "“Instead” is not typed");
+foreach (string said in new[] { "replace Monday with Tuesday but not in the last paragraph", "replace Monday with Tuesday except in the title", "replace towel with hat at the bottom", "replace towel with hat and bold it", "replace Monday with Tuesday, not in the title" })
+    Check(After(said, "Monday towel.\n\nMonday again.") == "not mine", "More than one place or request: " + said);
+Check(After("replace Monday with Tuesday only in the last paragraph", "Monday.\n\nMonday again.") == "Monday.\n\nTuesday again.", "Only in one place");
+Check(After("replace 東京 with 大阪", "明日は東京に行きます。") == "明日は大阪に行きます。" && After("replace Word with Excel", "我用Word写") == "我用Excel写", "Words without spaces between them");
+Check(After("delete the word milk in the last paragraph", "Buy milk.\n\nSo milk and milk.", 14) == "Buy milk.\n\nSo and milk.", "A click answers which one, also inside a paragraph");
+
 // 7. Made-up texts and places: a change never touches anything outside its own characters.
 var random = new Random(11); string[] bits = ["One day.", "He said “go!” and left.", "milk", "Is it 3.5 or 4?", "A long line without an end", "Mr. Fox runs", "end..."], gaps = [" ", "\n", "\n\n", "  "], asks = ["delete the last sentence", "delete the second sentence", "delete the first paragraph", "delete the last word", "delete the third line", "delete the last line of the second paragraph"]; int wrong = 0, made = 0;
 for (int n = 0; n < 6000; n++) {
