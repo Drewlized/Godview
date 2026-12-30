@@ -54,3 +54,27 @@ Check(mic.State(3682)=="Mic stalled","stall state");
     for(int i=1;i<20;i++)whole&=late.Observe(new float[512],937+i*32);
     Check(!whole,"missing sound is still noticed");
 }
+// Sound that waits after a start. cost: milliseconds to read 32 ms of sound at that moment. Gives the longest
+// time that sound waited once reading had begun and settled, how much was left out, and whether the order held.
+static (int Worst,int Out,bool Order,int Left) Wait(int loading,Func<long,int> cost,long until=90000){
+    var q=new SpeechBacklog();long now=0,said=0;int worst=0,left=0;float last=0;bool order=true;long began=loading;
+    void Say(){while(said*32<now)q.Add([++said],0);}
+    now=loading;Say();
+    while(now<until){
+        if(q.Waiting==0){now+=32;Say();continue;}
+        var (pcm,_)=q.Next(default)!.Value;q.Pace(now);left+=q.TakeDropped();
+        order&=pcm[0]>last;last=pcm[0];
+        if(now>began+4000)worst=Math.Max(worst,q.Waiting*32);
+        now+=cost(now);Say();
+    }
+    return(worst,left*32,order,q.Waiting*32);
+}
+var pace=Wait(2000,_=>3);Check(pace.Out==0 && pace.Order,"a normal start loses nothing");
+pace=Wait(15000,_=>3);Check(pace.Out==0 && pace.Left<100,"15 seconds of loading are read afterwards");
+foreach(int slow in new[]{31,33,45,60}){pace=Wait(12000,_=>slow);Check(pace.Worst<=5000 && pace.Out>0 && pace.Order,$"reading at {slow} ms never falls far behind: {pace}");}
+pace=Wait(12000,t=>t<45000?45:3);Check(pace.Worst<=5000 && pace.Left<100,"and it recovers");
+pace=Wait(500,t=>t<4000?3:t<30000?40:3);Check(pace.Worst<=5000 && pace.Out>0,"also when the PC gets busy a few seconds after the start");
+int hit=0;pace=Wait(500,t=>t>10000 && hit++==0?4000:3);Check(pace.Out==0,"one hold-up of four seconds loses nothing");
+pace=Wait(500,t=>t<70000?3:45,120000);Check(pace.Out==0 && pace.Worst>10000,"later, sound waits up to 40 seconds as before");
+{var q=new SpeechBacklog();for(int i=1;i<=SpeechBacklog.Most+1;i++)q.Add([i],0);Check(q.Waiting is >150 and <200 && q.TakeDropped()>1000 && q.TakeDropped()==0,"a full queue keeps the newest seconds");}
+Console.WriteLine("Waiting sound checked");

@@ -21,6 +21,46 @@ WaveInEvent.Sound = at => at < sound.Length ? (short)(sound[at] * 32000) : (shor
 string Key(string s) => Regex.Replace(s.ToLowerInvariant().Replace("'", ""), "[^a-z]+", " ").Trim();
 
 using var engine = new Streaming();
+if (args.Contains("--start"))
+{
+    // The first minute after a start on a busy PC. The speech model takes long to load, and reading is slow at first.
+    // slow: how long each 32 ms of sound takes to read, on top of the work itself, and until when.
+    foreach (var (name, loading, slow, until) in new[] { ("model ready after 2 s, normal PC", 2000, 0, 0), ("model ready after 12 s, normal PC", 12000, 0, 0), ("model ready after 12 s, reading at real time until 45 s", 12000, 27, 45000), ("model ready after 12 s, reading slower than real time until 45 s", 12000, 45, 45000), ("model ready after 25 s, slow until 60 s", 25000, 40, 60000) })
+    {
+        var heard = new List<(long At, string Words)>(); int restarts = 0; double worst = 0;
+        WaveInEvent.Lost = 0; WaveInEvent.Clock.Restart(); using var end = new CancellationTokenSource();
+        // The requests go round and round, so there is always somebody talking.
+        WaveInEvent.Sound = at => (short)(sound[at % sound.Length] * 32000);
+        var load = Task.Delay(loading).ContinueWith(_ => engine);
+        var listening = new Thread(() => {
+            while (!end.IsCancellationRequested)
+                try
+                {
+                    Streaming.Listen(load, new Voice(), (words, final, samples) => {
+                        long now = WaveInEvent.Clock.ElapsedMilliseconds;
+                        lock (heard) { if (words != "") heard.Add((now, words)); worst = Math.Max(worst, Streaming.Late); }
+                    }, _ => { if (WaveInEvent.Clock.ElapsedMilliseconds < until) Thread.Sleep(slow); }, end.Token).GetAwaiter().GetResult();
+                }
+                catch (IOException) when (!end.IsCancellationRequested) { restarts++; Thread.Sleep(360); }
+                catch (OperationCanceledException) { }
+        }) { IsBackground = true };
+        listening.Start();
+        // How old the sound is that is being read, seen from outside: what matters is whether it hears what is said now.
+        int fresh = 0, looks = 0; var line = new System.Text.StringBuilder();
+        while (WaveInEvent.Clock.ElapsedMilliseconds < 70000)
+        {
+            Thread.Sleep(1000);
+            if (WaveInEvent.Clock.ElapsedMilliseconds < loading + 1000) continue;
+            long now = WaveInEvent.Clock.ElapsedMilliseconds; bool any; lock (heard) any = heard.Any(h => now - h.At < 2500);
+            bool ok = any && Streaming.Late <= 5000; looks++; if (ok) fresh++; line.Append(ok ? '#' : any ? 'o' : '.');
+        }
+        end.Cancel(); listening.Join(5000);
+        Console.WriteLine($"{name}: hears what is said now in {fresh} of {looks} seconds after loading, oldest words {worst / 1000:0.0} s late, microphone restarts {restarts}");
+        Console.WriteLine("   " + line + "   # hears now, o reads old words, . nothing");
+        Thread.Sleep(500);
+    }
+    Directory.Delete(link, true); return;
+}
 foreach (var busy in new[] { "quiet PC", "every shared thread taken for 3 s, twice", "processor full, 4 threads each core", "both, and pauses" })
 {
     var finals = new List<(long At, string Words)>(); int restarts = 0; long stopSeen = -1;
