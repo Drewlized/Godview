@@ -1,5 +1,5 @@
 # app	skill	start	words	expect
-edge	browser.new-tab	1	open a new tab	+New Tab*
+edge	browser.new-tab	1	open a new tab	title:^New Tab
 edge	browser.reopen-tab	3 Ctrl+W	reopen the tab I just closed	title:Page one
 edge	browser.next-tab	3	next tab	title:Page two
 edge	browser.previous-tab	3 Ctrl+2	previous tab	title:Page one
@@ -15,12 +15,12 @@ edge	browser.tab-8	9 Ctrl+9	go to the eighth tab	title:Page eight
 edge	browser.tab-left	3 Ctrl+2	move this tab to the left	
 edge	browser.tab-right	3	move this tab to the right	
 edge	browser.new-window	1	open a new window	windows:1
-edge	browser.bookmark	1	bookmark this page	
-edge	browser.bookmark-all	3	bookmark all tabs	
+edge	browser.bookmark	1	bookmark this page	title:^(Bookmark|Favorite) added|^Edit favorite
+edge	browser.bookmark-all	3	bookmark all tabs	title:all tabs
 edge	browser.bookmarks-bar	1	show the bookmarks bar	
 edge	browser.bookmarks	1	open my bookmarks	title:bookmarks|favorites
 edge	browser.history	1	show my history	title:history
-edge	browser.downloads	1	show my downloads	title:downloads
+edge	browser.downloads	1	show my downloads	title:download
 edge	browser.find	1	open the find bar	focus:Find
 edge	browser.find-what	1	find the word pancakes on this page	
 edge	browser.find-next	1 Ctrl+F "pancakes" Enter	go to the next match	
@@ -32,14 +32,14 @@ edge	browser.full-screen	1	go full screen	full
 edge	browser.reload	1	refresh the page	+loaded 2
 edge	browser.reload-hard	1	hard refresh	+loaded 2
 edge	browser.address-bar	1	go to the address bar	focus:Address and search bar
-edge	browser.home	1	go to the home page	
-edge	browser.save-page	1	save this page	
+edge	browser.home	1	go to the home page	title:New Tab
+edge	browser.save-page	1	save this page	title:^Save As
 edge	browser.source	1	show the page source	title:view-source|page1.html
-edge	browser.developer-tools	1	open the developer tools	
-edge	browser.open-file	1	open a file in the browser	
+edge	browser.developer-tools	1	open the developer tools	+Elements
+edge	browser.open-file	1	open a file in the browser	title:^Open$
 edge	browser.top	1 End	scroll to the top	+at the top
 edge	browser.bottom	1	scroll to the bottom	+at the bottom
-edge	browser.caret	1	turn on caret browsing	
+edge	browser.caret	1	turn on caret browsing	title:caret browsing
 edge	browser.profile	1	switch profile	
 edge	browser.page-back	1 Enter ~800	go back a page	title:Page one
 edge	browser.page-forward	1 Enter ~800 Alt+Left ~500	go forward a page	title:Page two

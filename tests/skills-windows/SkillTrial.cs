@@ -72,9 +72,11 @@ internal static class SkillTrial{
     sealed record Item(string Kind,string Name,string State,string Id);
     static Item[] Items(nint h){
         var read=Task.Run(()=>{
+            // Found before the cache is on. What comes from inside it can only be read, not searched.
+            var root=AutomationElement.FromHandle(h);
             var want=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.None};
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.IsOffscreenProperty,AutomationElement.AutomationIdProperty,AutomationElement.IsPasswordProperty,ValuePattern.ValueProperty,TogglePattern.ToggleStateProperty,SelectionItemPattern.IsSelectedProperty})want.Add(p);
-            using(want.Activate())return AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false)).Cast<AutomationElement>().Select(a=>{
+            using(want.Activate())return root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false)).Cast<AutomationElement>().Select(a=>{
                 string s="";
                 if(a.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState t)s+="["+t+"]";
                 if(a.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true) is true)s+="[Selected]";
@@ -82,7 +84,7 @@ internal static class SkillTrial{
                 return new Item(a.Cached.ControlType.ProgrammaticName.Replace("ControlType.",""),a.Cached.Name??"",s,a.Cached.AutomationId??"");
             }).ToArray();
         });
-        try{return read.Wait(8000)?read.Result:[];}catch(AggregateException){return [];}
+        try{return read.Wait(8000)?read.Result:[];}catch(AggregateException e){Log("  not read: "+e.InnerException?.GetType().Name+" "+Cut(e.InnerException?.Message??"",120));return [];}
     }
     static string Focus(){
         var read=Task.Run(()=>{var a=AutomationElement.FocusedElement;return a==null?"":a.Current.ControlType.ProgrammaticName.Replace("ControlType.","")+" “"+a.Current.Name+"”";});

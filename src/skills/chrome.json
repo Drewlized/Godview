@@ -32,7 +32,7 @@
         "(which|what) tab (is|uses) [using] [the most|so much|all my] (memory|cpu|ram|the most)"
       ],
       "steps": [
-        {"do": "press", "name": ["Chrome"], "role": "MenuItem", "then": {"see": ["More tools", "More Tools"]}},
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools", "More Tools"]}},
         {"do": "press", "name": ["More tools", "More Tools"], "role": "MenuItem"},
         {"do": "press", "name": ["Task manager", "Task Manager"], "role": "MenuItem", "then": {"title": ["Task Manager"]}}
       ],
@@ -47,7 +47,7 @@
         "(open|show|see|view|manage|check|edit|list|go to|turn off|remove) [me] [the|my|all my] (extensions|chrome extensions|browser extensions|extension list|add ons|addons)"
       ],
       "steps": [
-        {"do": "press", "name": ["Chrome"], "role": "MenuItem", "then": {"see": ["Extensions"]}},
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["Extensions"]}},
         {"do": "press", "name": ["Extensions"], "role": "MenuItem"},
         {"do": "press", "name": ["Manage extensions", "Manage Extensions"], "role": "MenuItem", "then": {"title": ["Extensions"]}}
       ],
