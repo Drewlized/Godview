@@ -14,7 +14,7 @@ namespace DrewOrbit;
 /// <summary>Local Start menu discovery. No caller-supplied file names, arguments or URIs.</summary>
 public static class Apps
 {
-    private sealed record App(string Name, string Target, string Aliases = "")
+    private sealed record App(string Name, string Target, string Aliases = "", string Launcher = "")
     {
         public IEnumerable<string> Names => Aliases.Split('|', StringSplitOptions.RemoveEmptyEntries).Prepend(Name);
         public bool Packaged => Target.Contains('!') && !Path.IsPathFullyQualified(Target);
@@ -83,8 +83,9 @@ public static class Apps
     {
         if(name=="G-Helper" || name.Length<2 || !Installed.Any(a=>a.Name==name))return false;
         string words=Regex.Replace(request.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
-        string app=Regex.Replace(name.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
-        return app.Length>=2 && (" "+words+" ").Contains(" "+app+" ") &&
+        // "Open Teams" names Microsoft Teams as clearly as its full name does.
+        return Installed.First(a=>a.Name==name).Names.Select(n=>Regex.Replace(n.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim())
+                .Any(app=>app.Length>=2 && (" "+words+" ").Contains(" "+app+" ")) &&
             !Regex.IsMatch(name,@"(?i)setup|driver|security|installer|uninstall|update|script|terminal|backup|recovery|reset|cleaner|hardware|firmware|password|shutdown|restart|utility|partition|antivirus|repair");
     }
     public static bool NeedsReview(string name)=>name=="G-Helper" || !Known.Any(a=>a.Name.Equals(name,StringComparison.OrdinalIgnoreCase));
@@ -118,11 +119,11 @@ public static class Apps
         var app=Find(name);
         if(app==null)return false;
         if(app.Packaged)return MatchesPackage(app.Target,pid);
-        try{
-            using var process=Process.GetProcessById(pid);
-            return SameExecutable(app.Target,process.MainModule?.FileName);
-        }catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or ArgumentException){return false;}
+        var seen=Desktop.ImagePath((uint)pid);
+        return Belongs(app,seen) || AppNames.SteamWindow(app.Name,app.Target,seen);
     }
+    private static bool Belongs(App app,string? seen)=>
+        SameExecutable(app.Target,seen) || AppNames.Versioned(app.Launcher,Path.GetFileName(app.Target),seen);
     public static string Catalog(string query)
     {
         string q = Key(query);
@@ -223,6 +224,15 @@ public static class Apps
         if (app == Helper && verified == null)
             throw new InvalidOperationException("G-Helper changed or moved since setup. Please open it yourself.");
         if (ActivateExisting(app)) return;
+        if (app.Launcher.Length > 0)
+        {
+            // Discord's own starter picks the newest version. The argument is fixed, never read from the shortcut.
+            var start = new ProcessStartInfo(app.Launcher) { WorkingDirectory = Path.GetDirectoryName(app.Launcher)!, UseShellExecute = false };
+            start.ArgumentList.Add("--processStart");
+            start.ArgumentList.Add(Path.GetFileName(app.Target));
+            using var starter = Process.Start(start);
+            return;
+        }
         using var launched = Process.Start(new ProcessStartInfo(app.Target)
         {
             WorkingDirectory = Path.GetDirectoryName(app.Target)!, UseShellExecute = false
@@ -274,6 +284,8 @@ public static class Apps
                     var package = Known.FirstOrDefault(x => x.Packaged && x.Target == id);
                     if (package != null) { result.Add(package); continue; }
                     string title = item.Name;
+                    if (Personal(title, () => item.ExtendedProperty("System.Link.TargetParsingPath") as string,
+                        () => item.ExtendedProperty("System.Link.Arguments") as string) is { } personal) { result.Add(personal); continue; }
                     var desktop = Known.FirstOrDefault(x => !x.Packaged && string.Equals(x.Name, title, StringComparison.OrdinalIgnoreCase));
                     if(desktop==null)
                     {
@@ -303,21 +315,45 @@ public static class Apps
             if (folder != null) Marshal.ReleaseComObject((object)folder);
             if (shell != null) Marshal.ReleaseComObject((object)shell);
         }
+        var unknown = result.Where(a => a != Helper && NeedsReview(a.Name)).DistinctBy(a => a.Name).ToArray();
+        var shorts = AppNames.ShortNames(unknown.Select(a => a.Name).ToArray(), result.Except(unknown).SelectMany(a => a.Names).ToArray());
+        for (int i = 0; i < unknown.Length; i++)
+            if (shorts[i].Length > 0) result[result.IndexOf(unknown[i])] = unknown[i] with { Aliases = (unknown[i].Aliases + "|" + shorts[i]).Trim('|') };
         return result.DistinctBy(a => a.Name).OrderBy(a => a == Helper ? -1 : NeedsReview(a.Name)?100:Array.FindIndex(Known, x => x.Name == a.Name)).ToArray();
+    }
+
+    // Discord and Spotify install for one person, outside Program Files.
+    private static App? Personal(string title, Func<string?> target, Func<string?> arguments)
+    {
+        if (!title.StartsWith("Discord", StringComparison.OrdinalIgnoreCase) && !title.Equals("Spotify", StringComparison.OrdinalIgnoreCase)) return null;
+        string path = target() ?? "", args = arguments() ?? "";
+        if (path.Length == 0 || !File.Exists(path)) return null;
+        if (AppNames.PersonalSpotify(title, path, args, Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)))
+            return Known.Single(x => x.Name == "Spotify") with { Target = path };
+        if (AppNames.DiscordProgram(title, path, args, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) is not { } program) return null;
+        try
+        {
+            var newest = Directory.EnumerateDirectories(Path.GetDirectoryName(path)!, "app-*")
+                .Where(d => File.Exists(Path.Combine(d, program)))
+                .OrderByDescending(d => Version.TryParse(Path.GetFileName(d)[4..], out var v) ? v : new Version()).FirstOrDefault();
+            return newest == null ? null : new(title, Path.Combine(newest, program), "", path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private static bool ActivateExisting(App app)
     {
         var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app.Target));
-        bool helperRunning = false;
+        bool helperRunning = false, running = false;
         try
         {
             foreach (var process in processes)
             {
                 string? exe;
-                try { exe = process.MainModule?.FileName; }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { continue; }
-                if (!string.Equals(exe, app.Target, StringComparison.OrdinalIgnoreCase)) continue;
+                // Also readable when the app runs as administrator.
+                exe = Desktop.ImagePath((uint)process.Id);
+                if (!Belongs(app, exe)) continue;
+                running = true;
                 helperRunning = app == Helper;
                 var h = process.MainWindowHandle;
                 if (h == IntPtr.Zero || !IsWindowVisible(h)) continue;
@@ -325,6 +361,9 @@ public static class Apps
                 if (!SetForegroundWindow(h)) throw StopReasons.Mark(new InvalidOperationException($"{app.Name} is open, but Windows kept another app in front. Click it once."), StopReason.WindowsRefused);
                 return true;
             }
+            // Starting OBS a second time only brings up its "already running" question.
+            if (running && app.Name == "OBS Studio")
+                throw new InvalidOperationException("OBS is already running without a window. Click its icon near the clock to show it.");
             if (app != Helper || processes.Length == 0) return false;
             if (!helperRunning) throw new InvalidOperationException("G-Helper is running but Orbit couldn’t verify it. Please use its tray icon.");
             OpenHiddenHelper();
