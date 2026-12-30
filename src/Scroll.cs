@@ -346,12 +346,14 @@ public static partial class Desktop
         check?.Invoke(true);
         // Chrome can report a one-pixel motion and pause during compositor animation.
         // Wait through that pause before making this a follow-up reference.
-        double last=start;int stable=0;
+        double last=start;
+        var settlement=new ScrollSettlement();
+        long began=Environment.TickCount64;
         var sampleCache=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.None};
         sampleCache.Add(horizontal?ScrollPattern.HorizontalScrollPercentProperty:ScrollPattern.VerticalScrollPercentProperty);
         sampleCache.Add(horizontal?ScrollPattern.HorizontalViewSizeProperty:ScrollPattern.VerticalViewSizeProperty);
         double minimum=size>0 && size<100?Math.Min(100,3*size/(100-size)):0;
-        for(int n=0;n<38;n++){
+        while(Environment.TickCount64-began<ScrollSettlement.LimitMs){
             RequireScrollLease(token);RequireFocus(h);
             check?.Invoke(true);
             RequireScrollLease(token);
@@ -364,9 +366,8 @@ public static partial class Desktop
             double after=sample.Position;
             if(!double.IsFinite(after) || after<0 || after>100 || (up?after>start:after<start))
                 throw Error("The scroll position changed unexpectedly.");
-            stable=last==after?stable+1:0;
             bool moved=after!=start && (!wheel || after==0 || after==100 || Math.Abs(after-start)>=minimum);
-            if(moved && stable>=4 && (!wheel || n>=22)){
+            if(settlement.Observe(after,moved,wheel,Environment.TickCount64-began)){
                 RequireScrollTarget(h,point,owner,page,bounds,token,horizontal);
                 CheckOtherAxis();
                 double confirmed=AxisPosition(scroll,horizontal);
@@ -376,7 +377,7 @@ public static partial class Desktop
                 check?.Invoke(true);
                 RequireScrollLease(token);
                 if(confirmed==after)return (confirmed,size);
-                stable=0;
+                settlement=new ScrollSettlement();
             }
             last=after;
             token.WaitHandle.WaitOne(30);
