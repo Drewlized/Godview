@@ -14,15 +14,21 @@ internal sealed class NearVoice
     // The soft start and end of the person's own words lie within a quarter second of a loud part of them.
     const int Own=8;readonly bool[] own=new bool[160];
     readonly float[] top=new float[6];int blocks;
-    double before,rested=1;int hold;bool behind;
+    double before,rested=1;int hold;bool behind,alone,along;int started;double peak;
     /// <summary>The person's usual loudness, or 0 while it isn't known.</summary>
     internal Func<float>? Usual;
+    // While another app plays sound, a softer voice after a pause may be its video. Once the person's loudness is known,
+    // that alone keeps the video out, and one loud sentence over music doesn't cost the next request.
+    double Kept=>Playing?.Invoke()==true && !Known?1:rested;
+    bool Known=>(Usual?.Invoke()??0)>0;
+    // One person talks in a room that was still before them. A voice far below the known loudness is somebody else.
+    bool Alone=>alone && !(Known && blocks>=top.Length && top[^1]<Usual!()*.35);
     /// <summary>Another app plays sound, so a softer voice after a pause may be the video that goes on.</summary>
     internal Func<bool>? Playing;
     /// <summary>Somebody else talks behind the person right now.</summary>
     internal bool Behind=>behind;
     /// <summary>How loud the person is, as far as this sentence, the last minute and earlier requests show.</summary>
-    internal double Voice=>Math.Max(blocks>=top.Length?top[^1]:0,Math.Max(before*(Playing?.Invoke()==true?1:rested),(Usual?.Invoke()??0)*.8));
+    internal double Voice=>Math.Max(blocks>=top.Length?top[^1]:0,Math.Max(before*Kept,(Usual?.Invoke()??0)*.8));
     // Just above the loudest moments of the softer voice, and never close to the person's own.
     double other;
     double Limit=>Math.Clamp(other*1.5,Voice*Least,Voice*Most);
@@ -52,6 +58,20 @@ internal sealed class NearVoice
             Array.Sort(sorted,0,soft);other=sorted[soft*9/10];
             behind=sorted[soft*6/10]>sorted[soft*15/100]*1.4;
         }
+        // The room was still just before the first word, so what gets softer or louder now is the same person. Looked at
+        // again when somebody much louder comes in: over a video it wasn't still before them.
+        if(rms>=Math.Max(.003,voice*.06)){
+            if(started==0 || rms>peak*3 && blocks-started>8){
+                int still=0,seen=0;float low=float.MaxValue,high=0;if(started==0)started=blocks;
+                for(int j=n-1-Own;j>=0 && seen<32;j--,seen++){float r=recent[(oldest+j)%recent.Length];low=Math.Min(low,r);high=Math.Max(high,r);if(r<=Math.Max(.0015,voice*.02))still++;}
+                // Silence, or a fan or a hum, which stays the same. Talk rises and falls.
+                alone=seen>=8 && (still>=seen*.85 || high<=low*2 && high<rms*.35);
+                along=Playing?.Invoke()==true;if(along && !Known)alone=false;peak=rms;
+            }else if(blocks-started<=8)peak=Math.Max(peak,rms);
+        }
+        // A video on this PC that starts in the middle of the sentence is somebody else.
+        if(alone && !along && Playing?.Invoke()==true)alone=false;
+        if(Alone)behind=false;
         return !behind || rms>=Limit;
     }
     // Nobody talks: silence, or a fan or a hum, which stays the same for half a second. Talk rises and falls.
@@ -88,7 +108,7 @@ internal sealed class NearVoice
     internal int Loud{get;private set;}
     /// <summary>The sentence without what only the softer voice said. Empty when the person said nothing.</summary>
     internal float[] Mine(float[] sound){
-        CutBefore=CutAfter=Loud=0;
+        CutBefore=CutAfter=Loud=0;if(Alone)return sound;
         int n=sound.Length/Block;if(n<4)return sound;
         var level=new double[n];
         for(int i=0;i<n;i++){double s=0;for(int j=i*Block;j<(i+1)*Block;j++)s+=sound[j]*sound[j];level[i]=Math.Sqrt(s/Block);}
@@ -127,7 +147,7 @@ internal sealed class NearVoice
     }
     /// <summary>The sentence is over.</summary>
     internal void End(bool said){
-        if(said && blocks>=top.Length && top[^1]>before*(Playing?.Invoke()==true?1:rested)){before=top[^1];rested=1;}
-        Array.Clear(top);blocks=0;
+        if(said && blocks>=top.Length && top[^1]>before*Kept){before=top[^1];rested=1;}
+        Array.Clear(top);blocks=0;alone=false;started=0;peak=0;
     }
 }

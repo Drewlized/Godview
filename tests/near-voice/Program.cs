@@ -44,6 +44,12 @@ Check(fade.N.Mine(fading).Length==fading.Length && fade.N.Loud==0,"one person wh
     return (n.Mine(ask).Length,ask.Length);
 }
 var paused=After(Room(156),false);Check(paused.Kept==paused.All,"a loud scene and a pause: the next long request stays whole");
+var headphones=After(Room(156),true,.03f);Check(headphones.Kept==headphones.All,"the same with music in the headphones, once the loudness is known");
+// One person whose voice fades to a third, in a room that was still before.
+float[] Fade(float to){var x=Talk(200,.05f,8,6);for(int i=0;i<x.Length;i++)x[i]*=1-(1-to)*i/x.Length;return Room(40).Concat(x).Concat(Room(10)).ToArray();}
+foreach(float usual in new[]{0f,.05f}){var soft=Fade(.35f);var f=Play(soft,usual);Check(f.Behind==0 && f.N.Mine(soft).Length==soft.Length,"a voice that fades stays whole, usual loudness "+usual);}
+// Known loudness: a TV at a fifth that begins in a still room is somebody else.
+var set=Room(60).Concat(Talk(200,.01f,5,4)).ToArray();Check(Play(set,.05f).N.Mine(set).Length==0,"a TV that begins in a still room isn't the person");
 var hum=After(fan[..(156*512)],false);Check(hum.Kept==hum.All,"the same with a fan");
 Check(After(Room(156),true).Kept==0,"while another app still plays sound, the softer voice after a pause counts as behind the person");
 var block=tv[..512];Check(Level(alone.N.Quieted(block,false))<Level(block)*.05,"the live reader gets it turned down");
