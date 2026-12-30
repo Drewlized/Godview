@@ -75,10 +75,13 @@ public static partial class Desktop{
     // Only by the way that lets Godview's own stop key step aside.
     // Windows sometimes lets only the program that was used last change what is in front. Then the window can still
     // take the keyboard itself. False: it stays behind, and the person has to click it.
-    internal static bool JobForward(IntPtr h){
+    // Windows counts that as input, so "input" says when it comes (false) and when it is over (true).
+    internal static bool JobForward(IntPtr h,Action<bool> input){
         try{Focus(h);return true;}
         catch(InvalidOperationException e) when(StopReasons.Of(e)==StopReason.WindowsRefused){}
-        try{AutomationElement.FromHandle(h).SetFocus();}catch(Exception e) when(JobGone(e)){}
+        var top=AutomationElement.FromHandle(h);
+        input(false);
+        try{top.SetFocus();}catch(Exception e) when(JobGone(e)){}finally{input(true);}
         return SpinWait.SpinUntil(()=>GetForegroundWindow()==h && !IsIconic(h),500);
     }
     internal static void JobEscape(IntPtr h,Action<Action> escape)=>escape(()=>{RequireFocus(h);Send(Key(27),Key(27,2));});
@@ -196,6 +199,13 @@ internal sealed class JobHands:IJobWorld{
     void Quiet(){
         if(Desktop.InputHeld() || !idle.SameInput(Desktop.Measure()))throw new InputTakeoverException("You took over. I stopped.");
     }
+    // Bringing a window forward can count as input. The person's hand on the mouse, or a held key, still wins.
+    void Coming(bool done){
+        if(!done){Quiet();ready();return;}
+        var now=Desktop.Measure();
+        if(Desktop.InputHeld() || now.Cursor!=idle.Cursor)throw new InputTakeoverException("You took over. I stopped.");
+        idle=now;
+    }
     public async Task Hold(CancellationToken token){token.ThrowIfCancellationRequested();Quiet();await checkpoint(token);token.ThrowIfCancellationRequested();Quiet();}
     public async Task Wait(int ms,CancellationToken token){
         for(int left=ms;left>0;left-=50){await Task.Delay(Math.Min(50,left),token);Quiet();}
@@ -239,7 +249,7 @@ internal sealed class JobHands:IJobWorld{
             ready();
             if(open.Count==1){
                 if(!Desktop.JobAllowed(open[0]))return JobWindow.Refused;
-                if(!await Off(()=>Desktop.JobForward(open[0]),token))return JobWindow.Behind;
+                if(!await Off(()=>Desktop.JobForward(open[0],Coming),token))return JobWindow.Behind;
             }else{
                 string? app=await Off(()=>Apps.CanonicalName(step.AppName),token);
                 if(app==null || app=="G-Helper")return JobWindow.NotOpen;
