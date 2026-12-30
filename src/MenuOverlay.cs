@@ -9,6 +9,34 @@ using Pixels=System.Drawing.Rectangle;
 
 namespace DrewOrbit;
 
+/// <summary>Windows moves and resizes a window at once, but its new picture comes one or two pictures later. Until then the
+/// old one would be seen at the new place. So the window is out of sight while it changes. It keeps the keyboard.</summary>
+internal sealed class QuietChange:IDisposable
+{
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(nint h,int key,ref int value,int size);
+    // The first picture has the new look in it, the second one sends it, and with the third it is there.
+    const int Pictures=3;
+    readonly nint handle;
+    // A display that sleeps brings no pictures, and the window must not stay away.
+    readonly DispatcherTimer late=new(DispatcherPriority.Send){Interval=TimeSpan.FromSeconds(.15)};
+    int seen;bool away;
+    internal QuietChange(nint handle){this.handle=handle;late.Tick+=(_,_)=>Back();}
+    internal void Begin(){
+        seen=0;if(away || !Hide(true))return;
+        away=true;CompositionTarget.Rendering+=Frame;late.Start();
+    }
+    void Frame(object? sender,EventArgs e){if(++seen>=Pictures)Back();}
+    internal void Back(){
+        if(!away)return;
+        away=false;CompositionTarget.Rendering-=Frame;late.Stop();Hide(false);
+    }
+    bool Hide(bool on){
+        int value=on?1:0;
+        try{return DwmSetWindowAttribute(handle,13,ref value,4)==0;}catch(Exception e) when(e is DllNotFoundException or EntryPointNotFoundException){return false;}
+    }
+    public void Dispose()=>Back();
+}
+
 /// <summary>A clear window over the bar and the menu that shows the light of a menu style. Clicks go through it, and it
 /// is hidden as soon as the light is gone.</summary>
 internal sealed class MenuOverlay:IDisposable

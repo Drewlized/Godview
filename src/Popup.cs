@@ -244,7 +244,7 @@ public partial class Popup : Window
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         // Take the final size first, so the menu never flashes up before the bar.
         SetMini(talk);
-        if(!IsVisible) {Show(); if(!MenuArrives(talk?Moment.Show:Moment.Open,talk,!talk))Fade(PanelRoot);}
+        if(!IsVisible) {ChangeQuietly();Show(); if(!MenuArrives(talk?Moment.Show:Moment.Open,talk,!talk))Fade(PanelRoot);}
         Activate();
         if(talk) {CloseOptions();if(!Live)Run(null);}
         else Input.Focus();
@@ -285,6 +285,7 @@ public partial class Popup : Window
         if(!on)SeeSpots();
         ShowBox(false);
         mini=on;if(!on)floatingWords?.Hide();
+        if(IsVisible)ChangeQuietly();
         PlaceReview(on);
         Height=on?SmallHeight:552;if(on)VisualOptions();
         if(!check && !fieldMode)PollDock();

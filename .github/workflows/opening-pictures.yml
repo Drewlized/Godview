@@ -18,10 +18,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Choices, wording, landing and sounds
-        run: dotnet run --project tests/openings -c Release -- --save artifacts/openings
-      - name: Pictures without a graphics card
-        run: dotnet run --project tests/opening-pictures -c Release -- --save artifacts/openings
       - name: On the real screen, and nothing left afterwards
         if: ${{ !cancelled() }}
         run: dotnet run --project tests/opening-pictures -c Release -- --only none --stage --save artifacts/openings

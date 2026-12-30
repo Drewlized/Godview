@@ -105,6 +105,6 @@ foreach(var o in Openings.All.Where(o=>only==null || o.Id==only)){
 }
 tiles?.Save(tilesFile!,ImageFormat.Png);
 if(only is null or "menus"){var thread=new Thread(()=>MenuPictures.Run(save,Check));thread.SetApartmentState(ApartmentState.STA);thread.Start();thread.Join();}
-if(args.Contains("--stage"))StageCheck.Run(save,Check);
+if(args.Contains("--stage")){QuietCheck.Run(save,Check);StageCheck.Run(save,Check);}
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;

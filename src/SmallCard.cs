@@ -106,7 +106,7 @@ public partial class Popup
         if(!IsVisible){
             SetMini(true);
             bool activate=ShowActivated;
-            try{ShowActivated=false;Show();}finally{ShowActivated=activate;}
+            try{ShowActivated=false;ChangeQuietly();Show();}finally{ShowActivated=activate;}
             MenuArrives(OpeningScore.MenuMoment.Show);
         }
         if(!Live && session==null)Caption("Right-click for settings.");
