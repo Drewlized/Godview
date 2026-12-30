@@ -3,7 +3,7 @@
 # live words, full transcript and decisions. Windows' own voices make the recordings.
 # No microphone, speaker, program or AI model is used, and it stays on a private desktop.
 # -Models is a folder with GODVIEW's installed voice models. It is only read.
-param([Parameter(Mandatory)][string]$Models,[string]$Set='plain',[string]$Source,[double]$Gain=1,[double]$Noise=0.0006,[switch]$Trace)
+param([Parameter(Mandatory)][string]$Models,[string]$Set='plain',[string]$Source,[double]$Gain=1,[double]$Noise=0.0006,[double]$Behind=0,[switch]$Trace)
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path "$PSScriptRoot/../..").Path
 if(!$Source){$Source=Join-Path $project 'src'}
@@ -64,6 +64,8 @@ try{
     Set-Stub 'Presence.cs' 'internal static Activity Measure()' 'return new(Feature.Input,new Point(5,5),FakeWindow.Handle);'
     Set-Once 'QuietInput.cs' 'internal static bool InputHeld()=>' 'internal static bool InputHeld()=>!Feature.On && '
     # A private desktop has no picture to compare just before the click.
+    # Whether another app plays sound is set by the test, not by what this PC happens to play.
+    Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' 'static bool SoundWithin(float[] audio,int late=0)=>WavMic.Behind>0?true:!Feature.On && '
     Set-Stub 'PageLinks.cs' 'int[] DispatchPixels()' 'return [0];'
     Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
     # Planning and effects.
@@ -102,9 +104,11 @@ try{
         $log=@()
         powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/MakeSpeech.ps1" -Lines "$PSScriptRoot/$Set.txt" -Out (Join-Path $work 'speech')
         if($LASTEXITCODE){throw 'No speech was made'}
+        # A voice in the background, like a video that plays in the room.
+        if($Behind){powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/MakeSpeech.ps1" -Lines "$PSScriptRoot/video.txt" -Out (Join-Path $work 'video');if($LASTEXITCODE){throw 'No speech was made'}}
         $list=@(Get-Content "$PSScriptRoot/$Set.txt" -Encoding utf8 | Where-Object {$_ -and $_[0] -ne '#'})
         Copy-Item "$PSScriptRoot/$Set.txt" lines.txt
-        Set-Content settings.txt "$Gain $Noise" -NoNewline
+        Set-Content settings.txt "$Gain $Noise $Behind" -NoNewline
         $parts=for($i=0;$i -lt $list.Count;$i+=14){"$i"}
         foreach($group in $parts){
             Set-Content only.txt 'spoken' -NoNewline;Set-Content from.txt $group -NoNewline

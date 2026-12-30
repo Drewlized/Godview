@@ -12,6 +12,8 @@ namespace DrewOrbit;
 // Same surface as WaveInEvent. Plays queued recordings over quiet room noise at normal speed.
 internal sealed class WavMic:IDisposable{
     internal static float Gain=1,Noise=.0006f;
+    // Another voice, repeated without end, at this share of its own level.
+    internal static float Behind;internal static float[] Video=[];static int videoAt;
     static readonly object gate=new();
     static float[] playing=[];static int at;static long ended;
     internal static void Play(float[] samples){lock(gate){playing=samples;at=0;ended=0;}}
@@ -36,6 +38,7 @@ internal sealed class WavMic:IDisposable{
                 for(int i=0;i<512;i++){
                     float v=0;
                     lock(gate)if(at<playing.Length){v=playing[at++]*Gain;if(at==playing.Length)ended=Environment.TickCount64;}
+                    if(Behind>0 && Video.Length>0){v+=Video[videoAt]*Behind;videoAt=(videoAt+1)%Video.Length;}
                     v+=((float)random.NextDouble()*2-1)*Noise*1.7f;
                     for(int k=1;k<=up;k++){
                         short x=(short)(Math.Clamp(last+(v-last)*k/up,-1,1)*32767);
@@ -52,8 +55,8 @@ internal sealed class WavMic:IDisposable{
     public void Dispose()=>running=false;
 }
 public partial class Popup{
-    static float[] Recording(int i){
-        using var reader=new WaveFileReader($"../../speech/{i:d3}.wav");
+    static float[] Recording(int i,string folder="speech"){
+        using var reader=new WaveFileReader($"../../{folder}/{i:d3}.wav");
         var b=new byte[reader.Length];int got=reader.Read(b,0,b.Length);var sound=new float[got/2];
         for(int k=0;k<sound.Length;k++)sound[k]=BitConverter.ToInt16(b,k*2)/32768f;
         return sound;
@@ -130,7 +133,8 @@ public partial class Popup{
     bool SelectsEveryday(){brain.SetProfile("Balanced","8B");return brain.SelectSize("compare these in detail",false,true,true)=="4B";}
     async Task SpokenPhase(){
         var set=File.ReadAllText("../../settings.txt").Split(' ').Select(x=>float.Parse(x,CultureInfo.InvariantCulture)).ToArray();
-        WavMic.Gain=set[0];WavMic.Noise=set[1];
+        WavMic.Gain=set[0];WavMic.Noise=set[1];WavMic.Behind=set[2];
+        if(set[2]>0)WavMic.Video=Directory.GetFiles("../../video").SelectMany((_,k)=>Recording(k,"video").Concat(new float[6400])).ToArray();
         int from=int.Parse(File.ReadAllText("../../from.txt"));
         var lines=File.ReadAllLines("../../lines.txt").Where(x=>x.Length>0 && x[0]!='#').ToArray();
         await Until(()=>Apps.CatalogReady,20000);
@@ -142,6 +146,12 @@ public partial class Popup{
         bool ready=await Until(()=>recognizer is {IsCompletedSuccessfully:true} r && r.Result.Health!=null,40000);
         Note($"listening after {Now-start} ms ready={ready}");
         await Task.Delay(1500);
+        if(WavMic.Behind>0){
+            lock(Feature.Effects)Feature.Effects.Clear();
+            await Task.Delay(12000);
+            Expect(Acts()=="",$"a video in the background starts nothing (part {from})",$"[{Acts()}] {string.Join(" | ",turnLog.TakeLast(6))}");
+            await Until(()=>session==null,4000);
+        }
         for(int i=from;i<Math.Min(lines.Length,from+14);i++){
             var part=lines[i].Split('|');string said=part[0].Trim(),want=part.Length>1?part[1].Trim():"";
             float[] sound=Recording(i);
