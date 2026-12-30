@@ -58,7 +58,7 @@ def do(c):
     (D/"tmp").write_text(c);os.replace(D/"tmp",D/"do.txt");return until(lambda:(D/"done.txt").exists(),3)
 def clicks():return (D/"clicks.txt").read_text().split("\n")[:-1] if (D/"clicks.txt").exists() else []
 def view():return hook("/state?since=999999999")["view"]
-until(lambda:view()["local"],180);print("model ready",view()["local"],flush=True)
+until(lambda:view()["local"],180);print("model ready",view()["local"],flush=True);assert view()["local"],"no AI model"
 def settle():
     end=time.time()+90;time.sleep(.3)
     while time.time()<end and view()["busy"]:time.sleep(.05)
