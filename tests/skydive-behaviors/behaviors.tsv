@@ -1,0 +1,40 @@
+# id	Skydive behavior or reported fault	check	where, or what to do on Windows
+# check: rules = this program. other = an existing test. windows = needs a person or the real app. none = not built.
+T1	Takes voice or typed requests	other	tests/spoken-intent/SpokenIntent.ps1
+T2	Starts before the request is finished, without acting on half of it	rules	Known actions only. Real timing needs the scorecard's early preparation trials.
+T3	Can be corrected mid-task	other	tests/spoken-intent/phrases.tsv
+T4	Accepts follow-ups while it works	other	tests/speech-completion/Program.cs
+T5	Replies in text	windows	GODVIEW can also speak. Turn speech off and confirm that every reply is still shown.
+T6	Handles mixed languages	rules	Risky words only. Whole requests need real speech.
+S1	Watches the desktop as live video	other	tests/live-capture/Program.cs
+S2	Reacts quickly to a visual change	windows	Show a target at a random time, 20 times. Record cue to verified click.
+S4	Sees other monitors	rules	Choosing a display by words, at negative positions too. Capture needs real displays.
+S5	Uses anything visible as input	windows	Show a changing number in a video and ask for its value five times.
+A1	Clicks, types, scrolls and moves between apps	rules	Planner actions only
+A2	Finishes long jobs	rules	Step limit only. A 35-file sort needs Windows.
+A3	Works in creative apps	windows	In Paint, draw between two named points and compare the saved picture.
+A4	Builds spreadsheets and documents	windows	Fill a 5 by 4 table from a text file and compare every cell.
+A5	Finds the right file or tab from context	other	tests/tab-identity/Chrome.cs
+A6	Plays simple games	windows	Play 2048 for 20 moves. Every move must match a visible key press.
+V1	Points instead of clicking	rules	The request must become a guide, never a click.
+V2	Draws and writes on screen	rules	Placement of set phrases. The overlay itself needs Windows.
+V3	Keeps drawings until cleared	windows	Marks go away after about 7 seconds at c2d0f37. The drawing patch changes this.
+V4	Restyles its own text	windows	Ask for yellow text on a blue background. Not built at c2d0f37.
+C1	User input wins	other	tests/TakeoverTrial.ps1
+C2	Stops on demand	rules	Which words stop. Time to stop needs the scorecard's interruption trials.
+C3	Pauses before sending or permanently deleting	rules	Labels and approval words
+C4	Blocks an unsafe action	rules	Commands, drafts and protected actions
+C5	Works beside the user's own pointer	windows	Move the mouse in Notepad while GODVIEW presses a button in another window.
+C6	Does not keep video or audio	windows	Run ten requests, then compare the app's data folder. No new picture or sound files.
+F1	Sends without asking	rules	Same checks as C3, for every kind of control
+F2	Starts too early and clicked Update when asked for a status	rules	Questions and status requests press nothing
+F3	Mouse locks up because input is sent from inside a mouse hook	rules	No global mouse or keyboard hook in the app
+F4	Imagines user input	windows	Hands off for 20 tasks. No takeover may be reported.
+F5	Will not start on two-GPU PCs	windows	Start on each GPU and capture each display.
+F6	Clicks fail while a game runs	windows	Press a Calculator button with a full-screen game behind it.
+F7	Memory grows with the overlay open	windows	Leave the listening glow on for three hours. Record nonpaged pool each 10 minutes.
+F8	Overlay hides other apps	windows	Compare a photo of each display with the glow on and off.
+F9	Four-channel microphones fail	windows	Speak one phrase with four, two and one channels.
+F10	Setup repeats	windows	Restart twice. Voice, model and display choices must stay.
+F11	A brief reconnect erased the session	other	tests/orchestration/p1-05
+F12	Confirmation has no voice answer	rules	The exact approval words work only during a live review.

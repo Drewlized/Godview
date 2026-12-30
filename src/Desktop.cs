@@ -261,9 +261,9 @@ public static partial class Desktop
     }
     static uint Check(IntPtr h,bool reading=false)
     {
-        if(!Candidate(h) || !IsWindowEnabled(h) || IsHungAppWindow(h)) throw Error("Choose an available app window first.");
+        if(!Candidate(h) || !IsWindowEnabled(h) || IsHungAppWindow(h)) throw Error(WhyRefused(h));
         GetWindowThreadProcessId(h,out uint pid);
-        if(!StandardUser(pid)) throw Error("Godview cannot control elevated or protected apps.");
+        if(!StandardUser(pid)) throw Error(WhyRefused(h));
         var b=new StringBuilder(200);
         GetClassName(h,b,b.Capacity);
         if(!reading && ProcessName(pid) is ("code" or "cursor" or "devenv" or "codex"))
@@ -336,7 +336,7 @@ public static partial class Desktop
         if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t)\b"))return false;
         if(kind=="Button" && Words(label) is ("captions" or "subtitles" or "theater mode" or "sidebar") && Mentions(goal,label))return true;
         if(kind=="Button" && PlaybackLabel(label) is {Length:>0} media && (pointed || PlaybackRequest(goal)==media))return true;
-        if(label.Length>70 || Sensitive(label))return false;
+        if(label.Length>70 || LastingEffect(label) || UnclearCommand(kind,label))return false;
         string name=ControlName(label);
         bool named=DirectLabel(goal)==name || Mentions(goal,name);
         if(toggle || kind=="CheckBox")return (pointed || named) && Regex.IsMatch(name,@"^(?:show |hide )?(?:captions|subtitles|sidebar|toolbar|tool bar|bookmarks bar|status bar|navigation pane|details pane|preview pane|ruler|line numbers|grid|gridlines|grid lines|word wrap|full screen|dark mode|light mode|theater mode|theatre mode)$");
@@ -453,10 +453,10 @@ public static partial class Desktop
             bool pointed=AtPointer(goal);
             if(pointed && PointedTarget(h).Value!=value)return false;
             bool bounded=view.Named==item && view.NamedGoal==goal;
-            if(item.Caption.Length>0 && Sensitive(Named(item)))return false; // The app's own name still counts.
+            if(item.Caption.Length>0 && LastingEffect(Named(item)))return false; // The app's own name still counts.
             if(item.Cell && item.Selectable)
                 return bounded && OrdinaryClick("ListItem",Shown(item),"click "+Shown(item));
-            if(item.Kind=="Image")return bounded && !Sensitive(item.Label);
+            if(item.Kind=="Image")return bounded && !LastingEffect(item.Label);
             if(!pointed && !bounded && view.Items.Count(i=>i.Kind==item.Kind && ControlName(i.Label)==ControlName(item.Label))>1)return false;
             if(!pointed && item.Kind=="Button" && PlaybackRequest(goal) is {Length:>0} media &&
                (PlaybackLabel(item.Label)!=media || view.Items.Count(i=>i.Kind=="Button" && PlaybackLabel(i.Label)==media)!=1))return false;

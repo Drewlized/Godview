@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace DrewOrbit;
+
+// Interrupted means the app ended while the task was running. Values are saved, so only append.
+internal enum TaskOutcome{Interrupted,Ended,Complete,Stopped,Failed}
+
+// Changed stays true once any step could have altered something, even after
+// older step descriptions are trimmed. Whole is false when words were left out
+// of the saved request, so it can be shown but never run again.
+internal sealed record PastTask(Guid Id,string Request,DateTimeOffset Started,DateTimeOffset Updated,
+    TaskOutcome Outcome,bool Traced,bool Changed,bool Whole,List<string> Steps);
+internal sealed record PastTasks(int Version,List<PastTask> Items);
+internal sealed record PastStep(string Text,bool Repeatable);
+
+internal static class TaskHistoryRules{
+    const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+
+    // Complete commands only. "Resume" alone still belongs to a paused task or a player.
+    internal static string? Command(string text){
+        string q=Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+        q=Regex.Replace(q,@"^(?:please |can you |could you |would you )+|(?: please)$","");
+        if(Regex.IsMatch(q,@"^(?:turn on|enable|start) (?:my |the )?task history$|^turn (?:my |the )?task history on$",Options))return "on";
+        if(Regex.IsMatch(q,@"^(?:turn off|disable) (?:my |the )?task history$|^turn (?:my |the )?task history off$",Options))return "off";
+        if(Regex.IsMatch(q,@"^(?:clear|delete|erase) (?:all )?(?:my |the )?task history$",Options))return "clear";
+        if(Regex.IsMatch(q,@"^(?:show|show me|open|read) (?:my |the )?task history$|^what were you working on$",Options))return "show";
+        if(Regex.IsMatch(q,@"^(?:resume|continue|finish) (?:my |the )?(?:last|previous|unfinished|interrupted) (?:task|request)$|^pick up where (?:i|we|you) left off$",Options))return "resume";
+        return null;
+    }
+
+    // Writing requests carry the person's own words. Keep only what comes before them.
+    static readonly Regex Writing=new(@"\b(?:type|dictate|insert|paste|write|reply|rename|draft|compose|saying|says|called|named|titled)\b"+
+        @"|(?:^|\b(?:and|then|to|please|you)\s+|[,;:]\s*)(?:enter|send|post|submit|comment|say|message|email|text|tell|copy|fill|put|add|note|share)\b",Options);
+    internal static (string Text,bool Whole) Keep(string request){
+        string text=Regex.Replace(request,"[\"“”][^\"“”]*(?:[\"“”]|$)","“…”");
+        var m=Writing.Match(text);
+        if(m.Success && m.Index+m.Length<text.Length)text=text[..(m.Index+m.Length)]+" …";
+        if(text.Length>300)text=text[..300]+"…";
+        return (text,text==request);
+    }
+
+    // Keep what kind of step ran, never typed text, page titles or window names.
+    internal static PastStep Step(string description,Func<string,bool> sensitive){
+        var click=Regex.Match(description,@"^Click (?<kind>\w+) “(?<label>.*?)” in ",RegexOptions.Singleline);
+        if(click.Success){
+            string kind=click.Groups["kind"].Value,label=click.Groups["label"].Value;
+            bool guarded=sensitive(label);
+            bool named=!guarded && label.Length is >0 and <=40 && (kind is "Button" or "MenuItem" or "CheckBox" or "RadioButton");
+            return new(named?$"Clicked {kind} “{label}”":$"Clicked a {kind}",!guarded && kind=="TabItem");
+        }
+        if(description.StartsWith("Click ",StringComparison.Ordinal))return new("Clicked a point",false);
+        if(description.StartsWith("Type ",StringComparison.Ordinal))return new("Typed text",false);
+        if(description.StartsWith("Open ",StringComparison.Ordinal))
+            return new("Opened "+Regex.Replace(description[5..],@" \(may .*\)$",""),true);
+        if(description.StartsWith("Switch to ",StringComparison.Ordinal))return new("Switched windows",true);
+        if(description.StartsWith("Scroll ",StringComparison.Ordinal))return new("Scrolled",true);
+        var key=Regex.Match(description,@"^Press (?<key>\S+) in ");
+        // Even an arrow key can change a value, and a link can add or remove something.
+        if(key.Success)return new("Pressed "+key.Groups["key"].Value,false);
+        // An action this file does not know may have changed something.
+        return new("Did another step",false);
+    }
+
+    static bool Settled(PastTask t)=>t.Outcome==TaskOutcome.Complete || t.Outcome==TaskOutcome.Ended && !t.Traced;
+    internal static PastTask? Unfinished(IReadOnlyCollection<PastTask> items)=>
+        items.Where(t=>!Settled(t) && !items.Any(later=>later.Whole && later.Request==t.Request && later.Started>t.Started && Settled(later)))
+             .OrderByDescending(t=>t.Updated).FirstOrDefault();
+
+    // Start again from the current screen only when every recorded step is safe
+    // to repeat. Otherwise the person decides what is left.
+    internal static (string? Request,string Reply) Resume(PastTask? task,DateTimeOffset now){
+        if(task==null)return (null,"There is no unfinished task to resume.");
+        if(now-task.Updated>TimeSpan.FromHours(12))return (null,$"The last unfinished task is from {task.Updated.LocalDateTime:g}: “{task.Request}” Ask for it again if you still want it.");
+        if(!task.Traced)return (null,$"“{task.Request}” stopped early and I didn’t record its steps. Check the result, then ask again if you still want it.");
+        if(task.Changed)return (null,$"“{task.Request}” stopped after steps I shouldn’t repeat:\n{string.Join("\n",task.Steps.TakeLast(6))}\nCheck the result, then tell me what is left.");
+        if(!task.Whole)return (null,$"“{task.Request}” stopped early. I don’t save the words you ask me to write, so please ask for it again.");
+        return (task.Request,"");
+    }
+
+    internal static string Describe(IReadOnlyList<PastTask> items,DateTimeOffset now){
+        if(items.Count==0)return "Task history is on. Nothing is saved yet.";
+        static string Age(TimeSpan t)=>t.TotalMinutes<1?"just now":t.TotalHours<1?$"{(int)t.TotalMinutes} min ago":t.TotalDays<1?$"{(int)t.TotalHours} h ago":$"{(int)t.TotalDays} d ago";
+        return string.Join("\n",items.OrderByDescending(t=>t.Updated).Take(8).Select(t=>
+            $"{t.Outcome switch{TaskOutcome.Complete=>"Reported complete",TaskOutcome.Ended=>"Ended",TaskOutcome.Stopped=>"Stopped by you",TaskOutcome.Failed=>"Stopped by a problem",_=>"Interrupted"}} · {Age(now-t.Updated)} · {t.Request}"+
+            (t.Steps.Count>0?$" · {t.Steps.Count} step{(t.Steps.Count==1?"":"s")}":"")))+
+            "\nSay “resume my last task” or “clear task history”.";
+    }
+}
+
+// The file itself is the setting. No file means nothing is recorded, and turning
+// history off deletes everything that was saved.
+internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<byte[],byte[]> unprotect,Func<DateTimeOffset>? clock=null){
+    internal const int Capacity=30,StepCapacity=40,MaxBytes=1024*1024;
+    internal static readonly TimeSpan Retention=TimeSpan.FromDays(7);
+    readonly string path=Path.GetFullPath(path);
+    DateTimeOffset Time=>clock?.Invoke()??DateTimeOffset.UtcNow;
+
+    internal bool Enabled=>File.Exists(path);
+
+    FileStream Lease(){
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);
+    }
+    // An abrupt end can leave a partly written copy. Only call this while holding the lease.
+    void DropCopies(){
+        foreach(string copy in Directory.GetFiles(Path.GetDirectoryName(path)!,Path.GetFileName(path)+".*.tmp"))File.Delete(copy);
+    }
+
+    List<PastTask> Load(){
+        byte[] data;
+        using(var stream=File.OpenRead(path)){
+            if(stream.Length>MaxBytes)throw new InvalidDataException("Task history is too large.");
+            data=new byte[stream.Length];
+            stream.ReadExactly(data);
+        }
+        var file=JsonSerializer.Deserialize<PastTasks>(unprotect(data));
+        if(file?.Version!=1 || file.Items==null || file.Items.Any(t=>t==null || t.Id==Guid.Empty || string.IsNullOrWhiteSpace(t.Request) || t.Steps==null))
+            throw new InvalidDataException("Task history is not readable.");
+        var oldest=Time-Retention;
+        return file.Items.Where(t=>t.Updated>=oldest).ToList();
+    }
+
+    void Save(List<PastTask> items){
+        items=items.OrderByDescending(t=>t.Updated).Take(Capacity).ToList();
+        var data=protect(JsonSerializer.SerializeToUtf8Bytes(new PastTasks(1,items)));
+        string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{
+            File.WriteAllBytes(temp,data);
+            File.Move(temp,path,true);
+        }finally{DropCopies();}
+    }
+
+    internal void TurnOn(){
+        using var lease=Lease();
+        if(!File.Exists(path))Save([]);
+    }
+    internal void TurnOff(){
+        using var lease=Lease();
+        File.Delete(path);DropCopies();
+    }
+    // Clearing also recovers from a file that can no longer be read.
+    internal void Clear(){
+        using var lease=Lease();
+        if(File.Exists(path))Save([]);
+    }
+    internal IReadOnlyList<PastTask> List(){
+        using var lease=Lease();
+        return File.Exists(path)?Load():[];
+    }
+
+    internal Guid? Begin(string request){
+        using var lease=Lease();
+        if(!File.Exists(path))return null;
+        var items=Load();
+        var now=Time;
+        var (text,whole)=TaskHistoryRules.Keep(request);
+        var task=new PastTask(Guid.NewGuid(),text,now,now,TaskOutcome.Interrupted,false,false,whole,[]);
+        items.Add(task);
+        Save(items);
+        return task.Id;
+    }
+    void Change(Guid id,Func<PastTask,PastTask> change){
+        using var lease=Lease();
+        // Turning history off during a task must not bring the file back.
+        if(!File.Exists(path))return;
+        var items=Load();
+        int i=items.FindIndex(t=>t.Id==id);
+        if(i<0)return;
+        items[i]=change(items[i]) with {Updated=Time};
+        Save(items);
+    }
+    internal void Trace(Guid id)=>Change(id,t=>t with {Traced=true});
+    internal void Add(Guid id,PastStep step)=>Change(id,t=>t with {
+        Changed=t.Changed || !step.Repeatable,Steps=[..t.Steps.TakeLast(StepCapacity-1),step.Text]});
+    internal void Finish(Guid id,TaskOutcome outcome)=>Change(id,t=>t.Outcome==TaskOutcome.Complete?t:t with {Outcome=outcome});
+    internal void Remove(Guid id){
+        using var lease=Lease();
+        if(!File.Exists(path))return;
+        var items=Load();
+        if(items.RemoveAll(t=>t.Id==id)>0)Save(items);
+    }
+}

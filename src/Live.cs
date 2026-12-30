@@ -56,6 +56,7 @@ public partial class Popup
             if(!Live){if(!IsVisible)Show();CloseOptions();BeginLive();}
             return;
         }
+        if(action is "--hide" or "--stop")StopWatches();
         if(action=="--hide"){Dismiss(this,new());return;}
         if(action=="--stop"){Cancel(this,new());return;}
         if(action=="--settings")
@@ -510,7 +511,7 @@ public partial class Popup
     }
     
     void ResetTurns(){
-        ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();priorSpeech="";replacementExpected=false;
+        ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,

@@ -17,8 +17,10 @@ internal static class SpokenProbe{
     internal const string Chat="{\"kind\":\"chat\",\"value\":\"\"}";
     internal static readonly string[] Unwanted=["{\"kind\":\"app\",\"value\":\"Notepad\"}","{\"kind\":\"navigation\",\"value\":\"scroll down\"}","{\"kind\":\"control\",\"value\":\"\"}"];
     internal static string Proposal=Chat;
+    internal static bool Browsing=true;  // Rows whose group starts with "desktop" run over an ordinary window.
     internal static TaskCompletionSource? Gate;
     internal static TaskCompletionSource Reached=new();
+    internal static Action<Popup>? Fresh;
     internal static void Act(string name){lock(Effects)Effects.Add(name);}
     internal static T Act<T>(string name,T result){Act(name);return result;}
     internal static T Model<T>(string name,T result){lock(Effects)Models.Add(name);return result;}
@@ -91,11 +93,12 @@ public partial class Popup{
     }
 
     async Task<(string[] effects,int last,string[] models)> Trial(Phrase p,bool during,StreamWriter trace){
+        SpokenProbe.Browsing=!p.Group.StartsWith("desktop");
         EndTurn();ResetTurns();ClearQueuedSpeech();
         using var mic=new CancellationTokenSource();
         live=mic;previous=SpokenProbe.Window;
         recent=lastLive=earlyDone=echo="";issuedAt=echoEnd=0;negativeUntil=0;recentPage=null;restoredLinks=null;pendingChoice=null;lastSpoken=null;standby=false;
-        SpokenProbe.Effects.Clear();SpokenProbe.Models.Clear();
+        SpokenProbe.Effects.Clear();SpokenProbe.Models.Clear();SpokenProbe.Fresh?.Invoke(this);
         lock(turnLog)turnLog.Clear();
         int last=0;
         for(int i=0;i<p.Say.Length;i++){

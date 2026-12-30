@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace DrewOrbit;
+
+public partial class Popup
+{
+    SpokenWindows pc=new();
+    string Effects=>string.Join(" ",SpokenProbe.Effects);
+    async Task Flow()
+    {
+        using var log=new StreamWriter("verification.txt"){AutoFlush=true};
+        int failed=0;
+        void Is(bool ok,string name){log.WriteLine((ok?"PASS ":"FAIL ")+name+(ok?"":$" · effects «{Effects}» answer «{Answer.Text}» caption «{PillText.Text}»"));if(!ok)failed++;}
+        CancellationTokenSource mic=new();
+        void Fresh(bool automatic=true){
+            StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();
+            mic.Cancel();mic=new();live=mic;previous=SpokenProbe.Window;
+            recent=lastLive=earlyDone=echo="";issuedAt=echoEnd=0;negativeUntil=0;pendingChoice=null;lastSpoken=null;standby=false;
+            SpokenProbe.Effects.Clear();SpokenProbe.Models.Clear();SpokenProbe.Gate=null;
+            pc=new();windows=pc;windowsDevices=new(pc){Tick=1};
+            Navigate.IsChecked=automatic;
+        }
+        void Say(string words)=>DeliverWords(StampDelivery(),words,true,[],mic.Token);
+        // Each turn comes well after the last one, so the repeat filter never hides a second “yes”.
+        async Task Turn(string words){issuedAt=0;Say(words);await Idle(mic);}
+        async Task Until(Func<bool> done){for(int i=0;i<400 && !done();i++)await Task.Delay(10);}
+        try{
+            // A question, then the four ways to not agree.
+            Fresh();await Turn("Turn off Wi-Fi.");
+            Is(Effects=="" && Answer.Text.Contains("Do you want that?"),"turning Wi-Fi off asks and sends nothing");
+            await Turn("Yes.");
+            Is(Effects=="radio:wifi:off" && Answer.Text=="Wi-Fi is off.","yes on the next turn sends it once and reports the reading");
+            await Turn("Yes.");Is(Effects=="radio:wifi:off","a second yes sends nothing");
+            Fresh();await Turn("Turn off Bluetooth.");await Turn("No.");await Turn("Yes.");
+            Is(Effects=="","no, then yes: nothing");
+            Fresh();await Turn("Turn off Bluetooth.");await Turn("Never mind.");
+            if(live==null){live=mic=new();}
+            await Turn("Yes.");Is(Effects=="","never mind, then yes: nothing");
+            Fresh();await Turn("Turn off Wi-Fi.");await Turn("What time is it?");await Turn("Yes.");
+            Is(Effects=="","yes counts only for the very next turn");
+            Fresh();await Turn("Turn off Wi-Fi.");await Turn("Okay.");
+            Is(Effects=="" && Answer.Text.Contains("Do you want that?"),"okay repeats the question");
+            await Turn("Yes, do it.");Is(Effects=="radio:wifi:off","yes after the repeated question works");
+            Fresh();await Turn("Turn off Wi-Fi.");Say("Stop.");await Idle(mic);
+            live=mic=new();await Turn("Yes.");Is(Effects=="","Stop, then yes: nothing");
+            Fresh();await Turn("Turn off Wi-Fi.");StopSession();live=mic=new();await Turn("Yes.");
+            Is(Effects=="","the Stop button, then yes: nothing");
+            Fresh();await Turn("Turn off Wi-Fi.");windowsOpenUntil=Now-1;await Turn("Yes.");
+            Is(Effects=="","an expired question can’t be approved");
+            Fresh();await Turn("Turn off Wi-Fi.");Park(true);Park(false);await Turn("Yes.");
+            Is(Effects=="","standby closes the question");
+            Fresh();await Turn("Turn off Wi-Fi.");await Turn("No, turn it off tomorrow.");await Turn("Yes.");
+            Is(!Effects.Contains("radio"),"a longer no is never an approval");
+
+            // The person takes over while a request waits, and a yes spoken too early.
+            Fresh();SpokenProbe.Reached=new(TaskCreationOptions.RunContinuationsAsynchronously);
+            await Turn("Turn off Wi-Fi.");
+            SpokenProbe.Gate=new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Say("Yes.");await Task.WhenAny(SpokenProbe.Reached.Task,Task.Delay(3000));
+            var acting=session;Is(acting!=null && Effects=="","the approved step waits at its checkpoint");
+            EndForTakeover(acting!);SpokenProbe.Gate.TrySetResult();SpokenProbe.Gate=null;await Idle(mic);await Turn("Yes.");
+            Is(Effects=="","taking over before the change: nothing, also after another yes");
+            Fresh();SpokenProbe.Reached=new(TaskCreationOptions.RunContinuationsAsynchronously);
+            SpokenProbe.Gate=new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Say("Set brightness to 40.");await Task.WhenAny(SpokenProbe.Reached.Task,Task.Delay(3000));
+            Say("Yes.");await Task.Delay(40);Say("Turn off Wi-Fi.");await Task.Delay(40);SpokenProbe.Gate.TrySetResult();SpokenProbe.Gate=null;await Idle(mic);
+            Is(!Effects.Contains("radio"),"a yes spoken before the question can’t answer it");
+            Fresh();await Turn("Turn off Wi-Fi.");windowsAskedAt=Now+5000;DropLateWindowsAnswer(Now);await Turn("Yes.");
+            Is(Effects=="","a queued answer older than the question is dropped");
+
+            // Automatic actions off: the button, not a voice yes.
+            Fresh(false);Say("Turn off Wi-Fi.");await Until(()=>mode==4);
+            Is(mode==4 && ConfirmRow.Visibility==System.Windows.Visibility.Visible && Effects=="","automatic actions off shows the button");
+            Say("Yes.");await Task.Delay(150);Is(Effects=="","a spoken yes doesn’t press the button");
+            Fresh(false);Say("Turn off Wi-Fi.");await Until(()=>mode==4);Accept(this,new());await Idle(mic);
+            Is(Effects=="radio:wifi:off","the button approves it once");
+            Fresh(false);Say("Turn on night light.");await Until(()=>mode==4);Is(mode==4 && Effects=="","a Settings page waits for the button too");
+            Accept(this,new());await Idle(mic);Is(Effects=="path:ms-settings:nightlight","then only its address is opened");
+            Fresh(false);Say("My Wi-Fi isn't working.");await Idle(mic);Is(Effects=="" && Answer.Text.Contains("Step 1"),"a complaint only lists the first step");
+            Say("Yes.");await Until(()=>mode==4);Is(mode==4 && Effects=="","an agreed fix still waits for the button");
+
+            // Restarts must end with the radio on.
+            foreach(bool wifi in new[]{true,false}){
+                string name=wifi?"wifi":"bluetooth",complaint=wifi?"My Wi-Fi isn't working.":"My Bluetooth isn't working.",title=wifi?"Wi-Fi":"Bluetooth";
+                bool On()=>pc.Power[wifi][0]==RadioPower.On;
+                Fresh();await Turn(complaint);Is(Effects=="" && Answer.Text.Contains("Do you want to try this one?"),name+": a complaint alone changes nothing");
+                await Turn("Yes.");Is(Effects==$"radio:{name}:off radio:{name}:on" && On() && Answer.Text.Contains("off and on"),name+": restart goes off, then on");
+                Fresh();pc.OffGate=new();await Turn(complaint);Say("Yes.");await Until(()=>Effects!="");
+                Say("Stop.");pc.OffGate.SetResult();await Until(On);await Task.Delay(100);
+                Is(On() && Effects==$"radio:{name}:off radio:{name}:on",name+": Stop in the middle still brings it back");
+                Fresh();pc.OffGate=new();await Turn(complaint);Say("Yes.");await Until(()=>Effects!="");
+                EndForTakeover(session!);pc.OffGate.SetResult();await Until(On);Is(On(),name+": taking over in the middle still brings it back");
+                Fresh();int tries=0;var held=pc;pc.OnSet=(w,on)=>{if(on && ++tries<3)return false;held.Power[w]=[on?RadioPower.On:RadioPower.Off];return true;};
+                await Turn(complaint);await Turn("Yes.");await Until(On);Is(On() && tries==3,name+": a refused “on” is tried again");
+                Fresh();held=pc;pc.OnSet=(w,on)=>{held.Power[w]=[on?RadioPower.On:RadioPower.Off];return !on?throw new InvalidOperationException("lost"):true;};
+                await Turn(complaint);await Turn("Yes.");await Until(On);Is(On(),name+": an error after “off” still leads to “on”");
+                Fresh();held=pc;pc.OnSet=(w,on)=>{if(on)return false;held.Power[w]=[RadioPower.Off];return true;};
+                await Turn(complaint);await Turn("Yes.");Is(Answer.Text.Contains("couldn’t turn it back on") && Answer.Text.Contains("Windows+A"),name+": a radio that stays off is reported");
+                // "Off" that arrives after the first "on".
+                Fresh();held=pc;pc.OnSet=(w,on)=>{if(!on){_=Task.Delay(30).ContinueWith(_=>held.Power[w]=[RadioPower.Off]);return true;}held.Power[w]=[RadioPower.On];return true;};
+                await Turn(complaint);await Turn("Yes.");await Task.Delay(200);Is(On(),name+": a late “off” is corrected");
+                Fresh();pc.Power[wifi]=[RadioPower.On,RadioPower.On];await Turn(complaint);await Turn("Yes.");Is(Effects=="",name+": two radios are left alone");
+                Fresh();pc.Allowed=false;await Turn(complaint);await Turn("Yes.");Is(Effects=="" && Answer.Text.Contains("didn’t allow"),name+": refused access changes nothing");
+            }
+
+            // The device says something else afterwards.
+            Fresh();pc.OnSet=(_,_)=>true;await Turn("Turn off Wi-Fi.");await Turn("Yes.");
+            Is(Effects=="radio:wifi:off" && Answer.Text.Contains("still reports on"),"a radio that ignores the request is reported, not retried");
+            Fresh();pc.Displays[0].Follow=_=>60;await Turn("Set brightness to 20.");
+            Is(Effects=="brightness:20" && Answer.Text.Contains("still reads 60%"),"a screen that ignores the request is reported");
+            Fresh();pc.Displays[0].Follow=_=>null;await Turn("Set brightness to 40.");
+            Is(Effects=="brightness:40" && Answer.Text.Contains("couldn’t read"),"brightness that can’t be read back is unconfirmed");
+            Fresh();await Turn("Set brightness to 40.");Is(Effects=="brightness:40" && Answer.Text=="Brightness now reads 40%.","brightness reports the reading");
+            Fresh();await Turn("Set brightness to 5.");Is(Effects=="","a very dark screen asks");
+            previous=(IntPtr)77;await Turn("Yes.");Is(Effects=="brightness:5" && pc.SeenWindow==SpokenProbe.Window,"yes uses the window from the question");
+            Fresh();await Turn("Bluetooth on?");Is(!Effects.Contains("radio"),"a question about the radio changes nothing");
+
+            // Music.
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"SECRETTITLE","Second"));await Turn("Pause the music.");
+            Is(Effects=="media:pause:Spotify" && Answer.Text=="Paused Spotify.","one player is paused and confirmed");
+            Is(!recent.Contains("Spotify"),"what is playing stays out of the next model request");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"SECRETTITLE","Second"));await Turn("What song is this?");
+            Is(Effects=="" && Answer.Text.Contains("SECRETTITLE") && recent=="","a title is shown but not kept");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"First","Second"));await Turn("Next song.");
+            Is(Effects=="media:next:Spotify" && Answer.Text.Contains("Second"),"next is confirmed by the new title");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));await Turn("Next song.");
+            Is(Effects=="media:next:Spotify" && Answer.Text.Contains("couldn’t confirm"),"next without a title is unconfirmed and not repeated");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"A"){Follows=false});await Turn("Pause the music.");
+            Is(Effects=="media:pause:Spotify" && Answer.Text.Contains("didn’t confirm"),"a player that ignores pause is reported once");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"A"){Follows=false,Throws=true});await Turn("Pause the music.");
+            Is(Effects=="media:pause:Spotify" && Answer.Text.Contains("didn’t confirm"),"an error after pause is unknown and not repeated");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));pc.Media.Add(new("Chrome",PlayerState.Playing));await Turn("Pause the music.");
+            Is(Effects=="" && Answer.Text.Contains("pause Spotify"),"two playing apps ask which one");
+            await Turn("Pause Chrome.");Is(Effects=="media:pause:Chrome","the suggested words work");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Paused));pc.Media.Add(new("Chrome",PlayerState.Paused));await Turn("Play the music.");
+            Is(Effects=="" && Answer.Text.Contains("resume Spotify"),"two paused apps ask which one");
+
+            // Settings pages and fixes.
+            Fresh();await Turn("Open Wi-Fi and Bluetooth settings.");Is(Effects=="" && Answer.Text.Contains("Which one"),"two pages ask which one");
+            await Turn("Bluetooth.");Is(Effects=="path:ms-settings:bluetooth","the named page opens");
+            Fresh();await Turn("Open Wi-Fi and Bluetooth settings.");await Turn("Never mind.");if(live==null)live=mic=new();await Turn("Bluetooth.");
+            Is(!Effects.Contains("path"),"never mind closes the page question");
+            Fresh();pc.Muted=true;await Turn("There's no sound.");Is(Effects=="","no sound: unmuting asks first");
+            await Turn("Yes.");Is(Effects=="unmute" && Answer.Text.Contains("Does it work now?"),"then it unmutes");
+            await Turn("Yes.");Is(Effects=="unmute" && windowsFix==null,"yes to “does it work now” only closes the list");
+            Fresh();await Turn("My PC is slow.");await Turn("Next.");await Turn("Next.");Is(!Effects.Contains("radio") && !Effects.Contains("close"),"slow PC steps close nothing");
+            log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
+        }catch(Exception e){log.WriteLine("FAIL harness "+e);Environment.ExitCode=1;}
+    }
+}

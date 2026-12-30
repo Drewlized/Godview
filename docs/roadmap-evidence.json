@@ -786,6 +786,22 @@
         "result": "A tab that becomes active up to two seconds after the click is accepted. Renamed, inactive and stopped cases do not proceed. 21 checks pass.",
         "limitations": "WPF fixture on a private desktop. Chrome timing is unmeasured.",
         "evidence": "docs/verification/tab-identity.md"
+      },
+      {
+        "scope": "Sixteen reviewed bugs in tabs, folders, notes, searches, slow answers and voice failures",
+        "revision": "c18bf3f",
+        "checks": [
+          "tests/request-rules",
+          "tests/saved-data",
+          "tests/engine-job",
+          "tests/inference-load/Run.ps1",
+          "tests/Offline.ps1",
+          "tests/tab-identity",
+          "tests/explorer-tabs"
+        ],
+        "result": "Request rules went from 30 failures to none. Saved data, engine job, inference and offline checks pass. Hosted browser and Explorer runs are recorded separately.",
+        "limitations": "No real vertical tab strip, real model crash or real microphone disconnection was tested.",
+        "evidence": "docs/verification/tabs-notes-and-lost-answers.md"
       }
     ]
   },

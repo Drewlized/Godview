@@ -18,6 +18,8 @@
     <Content Include="catalog.tsv;symbols.dat;mdi-license.txt;apache-2.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Page Include="Popup.xaml"/>
     <EmbeddedResource Include="free-models.txt" LogicalName="free-models.txt"/>
+    <EmbeddedResource Include="settings.tsv" LogicalName="settings.tsv"/>
+    <EmbeddedResource Include="windows-problems.json" LogicalName="windows-problems.json"/>
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3"/>
     <EmbeddedResource Include="Field.hlsl" LogicalName="Field.hlsl"/>
     <EmbeddedResource Include="strong-models.txt" LogicalName="models.sha256"/>
@@ -26,6 +28,7 @@
     <Content Include="wespeaker_en_voxceleb_resnet34.onnx;wespeaker-license.txt;smart-turn-v3.2-cpu.onnx;smart-turn-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
     <PackageReference Include="NAudio.WinMM" Version="2.2.1"/>
     <PackageReference Include="System.Speech" Version="10.0.0"/>
+    <PackageReference Include="System.Management" Version="10.0.0"/>
     <PackageReference Include="Whisper.net" Version="1.9.6"/>
     <PackageReference Include="Whisper.net.Runtime.Vulkan" Version="1.9.6" Condition="'$(GodviewLocal)' == 'true'"/>
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.6"/>
