@@ -71,7 +71,9 @@ public partial class Popup
                 Set(next);Remember(()=>ReplyStyle.Text==next,()=>Set(was));
                 return (c.Name switch{"short"=>"I’ll keep my answers short.","long"=>"I’ll answer in more detail.",_=>"I’ll answer the normal way."})+(was.Trim()!=""?" This replaces what you wrote under Answers.":"");
             }
-            case Part.Model:return Page("You choose the AI model there.",()=>FullMenu(3));
+            case Part.MicrophoneLevel:return MicrophoneLevel(c);
+            case Part.Model:return ChooseAi(c.Name);
+            case Part.LargeModel:return c.On?await Switch("Very large AI for hard questions",true):NoLargeAi()??await Switch("Very large AI for hard questions",false);
             case Part.Open:return c.Name switch{
                 "online"=>Page("An online AI sends your words to another company, so you choose it there with a click.",()=>FullMenu(3)),
                 "key"=>Page("Keys are never set by voice. Type it there yourself.",()=>FullMenu(4)),
