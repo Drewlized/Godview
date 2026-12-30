@@ -1,0 +1,39 @@
+name: quick-reading
+on:
+  push:
+    branches: [windows-tests/quick-reading]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-quick-reading
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        reading: [before, quick]
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          if('${{ matrix.reading }}' -eq 'quick'){Copy-Item tests/quick-reading/FromTheStart.cs src/}
+          # Everything here runs as administrator, which GODVIEW refuses. Only that check is off, in this throwaway copy.
+          $d=Get-Content -Raw src/Desktop.cs;$same='static bool StandardUser(uint pid)'
+          if(($d -split [regex]::Escape($same)).Count -ne 2){throw 'The administrator check has moved.'}
+          $d.Replace($same,"static bool StandardUser(uint pid)=>true;`n    static bool RealStandardUser(uint pid)")|Set-Content -NoNewline src/Desktop.cs
+          foreach($t in 'tests/dialog-button/DialogButton.ps1','tests/Grounding.ps1','tests/windows-flow/WindowsFlow.ps1'){
+            $clock=[Diagnostics.Stopwatch]::StartNew()
+            pwsh -NoProfile -File $t *> "$env:RUNNER_TEMP/out.txt"
+            "RESULT ${{ matrix.reading }} $t exit $LASTEXITCODE after $([int]$clock.Elapsed.TotalSeconds) s"
+            Get-Content "$env:RUNNER_TEMP/out.txt" -Tail 25
+            Get-ChildItem artifacts -Recurse -Filter verification.txt | ForEach-Object {Get-Content $_.FullName | Select-String 'FAIL|^PASS [a-z]' ; Remove-Item $_.FullName}
+          }
+          exit 0
