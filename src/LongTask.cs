@@ -116,6 +116,25 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     }
     /// <summary>A long job is asked once more whether all of it is done. After the second doubt it ends, and says so.</summary>
     internal bool Doubt(string evidence){doubt=evidence.Trim();return ++doubts<2;}
+    /// <summary>The person said yes to the ordinary steps of this job. Never covers sending, buying, deleting or a private box.</summary>
+    internal bool Allowed{get;set;}
+    internal bool Saved{get;set;}
+    readonly List<(IntPtr Window,string Title,string Text)> windows=new();
+    /// <summary>What a window of this job showed last, so that a name found there can be used in the next one. Buttons and IDs are left out.</summary>
+    internal void Read(IntPtr window,string title,string tree,Func<string,string>? clean=null){
+        var lines=tree.Split('\n').Select(l=>Regex.Replace(l.TrimEnd('\r'),@"^\d+ (?=[A-Z])","")).Where(l=>Regex.IsMatch(l,@"^(?:Text|Document|Edit|DataItem|ListItem|Hyperlink|Header\w*|Custom|Group)\b") && l.Length>7);
+        string text=string.Join("\n",lines.Distinct());
+        if(clean!=null)text=clean(text); // Orders inside a page are no facts.
+        if(text.Length>1800)text=text[..1800];
+        windows.RemoveAll(w=>w.Window==window);
+        if(text.Length>0)windows.Add((window,title,text));
+        if(windows.Count>4)windows.RemoveAt(0);
+    }
+    /// <summary>The other windows of this job, the newest last. Null when there is none.</summary>
+    internal string? Earlier(IntPtr window){
+        var other=windows.Where(w=>w.Window!=window).TakeLast(2).Select(w=>$"[{w.Title}]\n{w.Text}").ToArray();
+        return on && other.Length>0?string.Join("\n\n",other):null;
+    }
     internal bool NeedsProof=>on && steps.Count>Short;
     internal string Title=>!on?$"Control   /   {steps.Count+1} of {Short}":steps.Count<Short?$"Control   /   step {steps.Count+1}":$"Long job   /   step {steps.Count+1} of at most {Most}";
     internal string Looking=>steps.Count==0?"":steps.Count<Short?"Checking the result…":$"{steps.Count} steps done. Checking the result…";

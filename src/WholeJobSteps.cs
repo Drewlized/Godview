@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Automation;
+
+namespace DrewOrbit;
+
+// The steps of a whole job that the person did not name word for word: which are ordinary, which are asked each time and which
+// are left to the person. And saving under a name, which never replaces a file.
+public static partial class Desktop
+{
+    internal enum JobStep { Go, Ask, Leave }
+
+    /// <summary>One yes for the job covers Go. Ask is asked every time. Leave is never done. It also binds typing to the box that was judged.</summary>
+    internal static (JobStep Answer,string Why) JudgeJobStep(IntPtr h,string act,string value,string desc){
+        try{
+            if(act=="open")return (Apps.NeedsReview(value)?JobStep.Ask:JobStep.Go,"");
+            if(act is "switch" or "scroll")return (JobStep.Go,"");
+            var view=RequireView(h);string process=ProcessName(view.Pid);
+            if(act=="click"){
+                if(ResolveItem(h,value,0,0) is not {} item || !Unchanged(item))return (JobStep.Ask,"");
+                return (LastingEffect(Named(item)) || DraftEvidence.Commit("click",value,desc)?JobStep.Ask:JobStep.Go,"");
+            }
+            if(act is not ("type" or "key"))return (JobStep.Ask,"");
+            var f=AutomationElement.FocusedElement;
+            if(f==null || !InWindow(h,f) || !f.Current.IsEnabled || f.Current.IsOffscreen)return (JobStep.Leave,"The cursor isn’t in a box I can check.");
+            if(f.Current.IsPassword)return (JobStep.Leave,"That’s a password box. I leave those to you.");
+            if(Hosts.IsMatch(process))return (JobStep.Leave,"I don’t type or press keys in "+process+".");
+            string name=f.Current.Name??"";
+            bool address=Browser(h) && Regex.IsMatch(name,"^(?:address and search bar|search or enter (?:web )?address|address field)$",RegexOptions.IgnoreCase);
+            // Many lines and no send button behind Enter: an editor, or a box that asks for Enter itself.
+            bool page=f.Current.ControlType==ControlType.Document && Editors.IsMatch(process) || Editors.IsMatch(process) && f.Current.ControlType==ControlType.Edit ||
+                f.Current is {NativeWindowHandle:not 0} c && c.ClassName.Contains("edit",StringComparison.OrdinalIgnoreCase) && (BoxStyle(c.NativeWindowHandle,-16)&0x1004)==0x1004;
+            if(act=="key"){
+                string key=value.ToLowerInvariant();
+                if(key is "tab" or "shift+tab" or "home" or "end" or "pageup" or "pagedown" or "left" or "right" or "up" or "down" or "ctrl+a" or "ctrl+f")return (JobStep.Go,"");
+                return (key=="enter" && (page || address || SearchField(name))?JobStep.Go:JobStep.Ask,"");
+            }
+            // A search in the address bar goes to the search page. A web address made up by the model does not.
+            if(address)return (Regex.IsMatch(value,@"^[\p{L}\p{N} ,'’?-]{2,120}$")?JobStep.Go:JobStep.Ask,"");
+            string named=Regex.Replace(Regex.Replace(name+" "+f.Current.HelpText+" "+f.Current.AutomationId,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," ");
+            if(!page && Protected.IsMatch(named))return (JobStep.Leave,"That box can hold something private, so I leave it to you.");
+            if(!OrdinaryField(view.Pid,f,value.Replace("\r","").Replace('\n',' ')))return (JobStep.Ask,"");
+            view.ApprovedField=f;
+            return (JobStep.Go,"");
+        }catch(Exception e)when(TextGone(e)){return (JobStep.Ask,"");}
+    }
+
+    /// <summary>Several lines, only in a box that takes them. Enter never sends anything there.</summary>
+    static void TypeLines(IntPtr h,AutomationElement focus,string value,Action before,CancellationToken token){
+        if(ReadTextSpot(h) is not {} spot || !Automation.Compare(spot.Field,focus))throw Error("Select an editable text field first.");
+        if(spot.Refuse!=null)throw Error(spot.Refuse);
+        if(!Editors.IsMatch(spot.Process) && !TakesEnter(spot) && !IsRich(spot.Field.Current.ClassName))throw Error("That box takes only one line.");
+        if(spot.Length>0)throw Error("Some text is selected there, and typing would replace it.");
+        token.ThrowIfCancellationRequested();RequireFocus(h);before();
+        TypeOver(spot,TextEdit.Flat(value));
+    }
+
+    static readonly Regex Runs=new(@"\.(?:exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|reg|lnk|url|msi|msix|dll|cpl|jar|inf)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>A name that Windows accepts and that can't be run or lead to another folder.</summary>
+    internal static bool GoodFileName(string name)=>name.Length is >0 and <=100 && name.Trim()==name && !name.EndsWith('.') && !Regex.IsMatch(name,@"[\\/:*?""<>|\p{Cc}\p{Cf}]") && !Runs.IsMatch(name) &&
+        !Regex.IsMatch(name,@"^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)",RegexOptions.IgnoreCase);
+    /// <summary>A file that has this name already, with any ending.</summary>
+    internal static string? Taken(string folder,string name)=>Directory.EnumerateFileSystemEntries(folder).Select(p=>Path.GetFileName(p)!)
+        .FirstOrDefault(f=>f.Equals(name,StringComparison.OrdinalIgnoreCase) || Path.GetFileNameWithoutExtension(f).Equals(name,StringComparison.OrdinalIgnoreCase));
+    // Names in quotation marks look the same to the person as names without.
+    internal static (string Name,string Path)? SaveFolder(string place,bool picture)=>(place==""?picture?"pictures":"documents":place.ToLowerInvariant()) switch{
+        "desktop"=>("Desktop",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
+        "documents"=>("Documents",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
+        "pictures"=>("Pictures",Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
+        "downloads"=>("Downloads",Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders","{374DE290-123F-4565-9164-39C4925E467B}",null) as string is {} set?Environment.ExpandEnvironmentVariables(set):
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads")),
+        _=>null};
+    internal static bool Saves(IntPtr h){
+        if(h==0)return false;
+        GetWindowThreadProcessId(h,out uint pid);
+        try{return pid!=0 && ProcessName(pid) is "notepad" or "mspaint" or "winword" or "wordpad" or "excel" or "powerpnt";}catch(ArgumentException){return false;}
+    }
+    [DllImport("user32.dll",EntryPoint="GetWindow")] static extern IntPtr Related(IntPtr h,uint relation);
+    static bool SaveDialogOf(IntPtr h,IntPtr front){
+        if(front==0 || front==h || !IsWindowVisible(front))return false;
+        var kind=new System.Text.StringBuilder(40);GetClassName(front,kind,kind.Capacity);
+        if(kind.ToString()!="#32770")return false;
+        GetWindowThreadProcessId(front,out uint a);GetWindowThreadProcessId(h,out uint b);
+        // New versions show this window from a helper program. Then it belongs to the app's window.
+        return a==b || Related(front,4)==h;
+    }
+    /// <summary>
+    /// Saves the open document. With a name it becomes a new file there, and an existing file is never replaced.
+    /// Without a name it is the app's own Save, for a document that has a file already.
+    /// </summary>
+    internal static (bool Saved,string Text) SaveNow(IntPtr h,string name,string place,Action ready,CancellationToken token){
+        uint pid=Check(h);string process=ProcessName(pid);
+        if(!Saves(h))return (false,"I can save in Notepad, Paint, Word, Excel and PowerPoint for now. Please save this one yourself.");
+        string folder="",shown="";
+        if(name!=""){
+            if(!GoodFileName(name))return (false,$"Windows can’t use “{name}” as a file name. Which name should I use?");
+            if(SaveFolder(place,process=="mspaint") is not {} there || !Directory.Exists(there.Path))return (false,"I can’t find that folder. Desktop, Documents, Pictures or Downloads?");
+            (shown,folder)=there;
+            if(Taken(folder,name) is {} old)return (false,$"There is already a “{old}” in {shown}, and I don’t save over it. Which other name should I use?");
+        }
+        ready();Focus(h);
+        for(int i=0;i<20 && GetForegroundWindow()!=h;i++)if(token.WaitHandle.WaitOne(30))token.ThrowIfCancellationRequested();
+        RequireFocus(h);ready();
+        if(name=="")Press(83,true);else if(process=="notepad")Press(83,true,true);else Press(123);
+        IntPtr dialog=0;
+        for(int i=0;i<(name==""?14:60) && dialog==0;i++){
+            if(token.WaitHandle.WaitOne(100))token.ThrowIfCancellationRequested();
+            var front=GetForegroundWindow();if(SaveDialogOf(h,front))dialog=front;
+        }
+        if(name=="")return dialog!=0?(false,"This one has no name yet. Type a name in the window that opened, or tell me “save it as” and a name."):
+            Name(h).StartsWith('*')?(false,"I pressed Save, but it still shows changes that aren’t saved. Please check it."):(true,"Saved it.");
+        if(dialog==0)return (false,"The save window didn’t open. Nothing was saved.");
+        AutomationElement? box=null,save=null;
+        for(int i=0;i<30 && (box==null || save==null);i++){
+            try{
+                var root=AutomationElement.FromHandle(dialog);
+                box=root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,"1001"),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit)));
+                save=root.FindFirst(TreeScope.Children,new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,"1"),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)));
+            }catch(Exception e)when(TextGone(e)){}
+            if(token.WaitHandle.WaitOne(100))token.ThrowIfCancellationRequested();
+        }
+        if(box==null || save==null || !box.TryGetCurrentPattern(ValuePattern.Pattern,out var words) || !save.TryGetCurrentPattern(InvokePattern.Pattern,out var press))
+            return (false,"I opened the save window, but I can’t read it. Please finish it there.");
+        string full=Path.Combine(folder,name);
+        ready();((ValuePattern)words).SetValue(full);
+        if(token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
+        if(((ValuePattern)words).Current.Value!=full)return (false,"The save window changed the name I typed. Please finish it there.");
+        ready();
+        if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
+        // Once more, right before the button: nobody else made a file with this name.
+        if(Taken(folder,name)!=null)return (false,$"A “{name}” just appeared in {shown}, so I didn’t save over it.");
+        ((InvokePattern)press).Invoke();
+        for(int i=0;i<80;i++){
+            if(token.WaitHandle.WaitOne(100))token.ThrowIfCancellationRequested();
+            if(!IsWindow(dialog) || !IsWindowVisible(dialog))if(Taken(folder,name) is {} made)return (true,$"Saved it as “{made}” in {shown}.");
+            var front=GetForegroundWindow();
+            if(i>8 && front!=dialog && SaveDialogOf(dialog,front))return (false,"Windows is asking something about saving. That answer is yours.");
+        }
+        return (false,$"I pressed Save, but I can’t find “{name}” in {shown}. Please check it.");
+    }
+}

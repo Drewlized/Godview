@@ -121,7 +121,9 @@ public partial class Popup
             try{
                 await Clear();await job.Ready();time.Restart();
                 string shown="";int asked=0;bool refused=false;
-                Input.Text=job.Words;TalkClick(Talk,new());
+                // The small bar keeps typed words to itself, so the menu is opened first, as a person would.
+                void Say(string words){SetMini(false);Input.Text=words;TalkClick(Talk,new());}
+                Say(job.Words);for(int wait=0;wait<40 && session==null;wait++)await Task.Delay(50);
                 while(time.Elapsed<TimeSpan.FromMinutes(14)){
                     await Task.Delay(60);
                     string now=Answer.Text.Replace("\n"," / ");
@@ -135,7 +137,7 @@ public partial class Popup
                     await Task.Delay(1200);
                     if(session!=null)continue;
                     // A question in words. The person says yes, twice at most.
-                    if((WindowsQuestionOpen || PickOpen || parts?.Waiting==true) && asked<4){asked++;TrialLog($"   QUESTION · {Answer.Text} · the person says yes");Input.Text="yes";TalkClick(Talk,new());await Task.Delay(300);continue;}
+                    if((WindowsQuestionOpen || PickOpen || parts?.Waiting==true) && asked<4){asked++;TrialLog($"   QUESTION · {Answer.Text} · the person says yes");Say("yes");await Task.Delay(300);continue;}
                     break;
                 }
                 bool late=session!=null;if(late)StopSession();

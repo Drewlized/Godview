@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace DrewOrbit;
+
+// Questions during a whole job: one for the job, and one each time for what can't be taken back.
+public partial class Popup
+{
+    // "Yes" or a click answers it, also while automatic actions are on. The same question as in the second look.
+    async Task AskInJob(string goal,string text,string button,CancellationToken token){
+        DropWindowsQuestion();secondLook=true;
+        try{
+            var open=Review(goal,text,button,token);
+            if(Live){CodeHint.Text="Say “yes” or “no”";Caption(text);}
+            await open;
+        }finally{secondLook=false;}
+    }
+    /// <summary>A step the person did not name. Null when it may be done now, or why not.</summary>
+    async Task<string?> AllowJobStep(string goal,IntPtr h,string act,string value,string desc,string step,List<string> pressed,LongTask job,CancellationToken token){
+        var (answer,why)=await Task.Run(()=>Desktop.JudgeJobStep(h,act,value,desc),token);
+        if(answer==Desktop.JobStep.Leave)return "Stopped · "+why;
+        if(act is not ("scroll" or "switch")){
+            var facts=await Task.Run(()=>Desktop.Facts(h,act,value),token);
+            var found=SecondCheck.Examine(goal,facts,pressed,recent,askedOverSound);
+            // What the person said not to do stays undone, whatever was allowed.
+            if(found.Look==SecondCheck.Look.Stop)return found.Text;
+            // That a step was not named is what the one question is about. Every other doubt is asked by itself.
+            if(found.Look==SecondCheck.Look.Ask && found.Why is not ("untraced" or "inferred"))answer=Desktop.JobStep.Ask;
+            if(act=="click")pressed.Add(facts.Target);
+        }
+        token.ThrowIfCancellationRequested();
+        long asked=job.Now;
+        if(answer==Desktop.JobStep.Ask){await AskInJob(goal,step+"\n\n"+desc+"?","Allow step",token);job.Waited(asked);}
+        else if(!job.Allowed){
+            await AskInJob(goal,"To do this job I need steps you didn’t name. The first one: "+desc+".\nMay I do the ordinary steps? I still ask before I send, buy or delete anything.","Allow job",token);
+            job.Waited(asked);job.Allowed=true;
+        }
+        else{Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
+        return null;
+    }
+    async Task<(bool Saved,string Text)> SaveStep(string goal,WholeJob.Saving saving,IntPtr h,string step,CancellationToken token){
+        await TaskCheckpoint(token);RequireReadyToDispatch();
+        State(2,"Acting");Thread(step,saving.Name==""?"Saving…":$"Saving it as “{saving.Name}”…");
+        using var view=await ClearView.Begin(this,h,token);
+        return await Task.Run(()=>Desktop.SaveNow(h,saving.Name,saving.Place,RequireReadyToDispatch,token),token);
+    }
+    // "Open Paint, draw a red house with a yellow sun and save it as My House". Every drawing goes on the same new canvas.
+    async Task<string> PaintingTurn(PaintSketch[] sketches,string q,IntPtr target,CancellationToken token,Action<string> trace){
+        cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
+        var saving=WholeJob.Save(q);
+        string all=string.Join(", ",sketches.Select(s=>(s.Ink==""?"":s.Ink+" ")+s.Subject));
+        if(Navigate.IsChecked!=true)await Review(q,$"Draw {all} in Paint with your mouse{(saving==null?"":" and save it")}?","Draw",token);
+        State(2,"Drawing");Thread(q,"Planning the drawing…");
+        var drawings=new List<System.Drawing.PointF[][][]>();
+        foreach(var sketch in sketches){
+            if(sketch.Known.Length>0)drawings.Add(sketch.Known.Select(PaintSketch.Lines).ToArray());
+            else if(await Operator.SketchLines(brain,sketch.Subject,token) is {} plan)drawings.Add([plan]);
+            else return $"I couldn’t plan a drawing of “{sketch.Subject}”. Try something simpler, like a house, a cat or a star.";
+        }
+        await TaskCheckpoint(token);
+        var paint=await Task.Run(()=>Desktop.NewPaint(q,token),token);
+        string note="";
+        using(await ClearView.Begin(this,paint,token)){
+            await Desktop.ReadyForRequest(token);
+            for(int i=0;i<sketches.Length;i++){
+                await TaskCheckpoint(token);
+                Thread(q,$"Drawing {sketches[i].Subject} · {i+1} of {sketches.Length}");
+                // After the first one it is a picture with something in it, so the next one looks for an empty place.
+                var sketch=sketches[i] with{Here=i>0,Size=sketches.Length>1 && i==0?Math.Min(sketches[i].Size,.6):sketches[i].Size};
+                string said=await Task.Run(()=>Desktop.DrawInPaint(paint,sketch,drawings[i],null,RequireReadyToDispatch,trace,token),token);
+                if(said.Contains("couldn’t set the color"))note+=$" I couldn’t set the color to {sketch.Ink}.";
+            }
+        }
+        string drawn=$"I drew {all} in a new Paint canvas.{note}";
+        if(saving==null)return drawn+" It isn’t saved.";
+        if(saving.Name=="")saving=saving with{Name=char.ToUpper(sketches[0].Subject[0])+sketches[0].Subject[1..]};
+        var kept=await SaveStep(q,saving,paint,"Saving",token);
+        return drawn+" "+(kept.Saved?kept.Text:"It isn’t saved. "+kept.Text);
+    }
+}

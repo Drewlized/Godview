@@ -722,6 +722,9 @@ public partial class Popup : Window
             else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && MouseWords.Read(cmd) is {} gesture && !Intent.IsDiscussion(q)){
                 answer=await MouseTurn(gesture,q,target,point,token,traceId);
             }
+            else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && !Intent.IsDiscussion(q) && WholeJob.Painting(q,Desktop.IsPaint(target)) is {} painting){
+                answer=await PaintingTurn(painting,q,target,token,TraceStep);read=false;
+            }
             else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && Desktop.PaintGoal(cmd)==null &&
                 PaintSketch.Read(cmd,Desktop.IsPaint(target)) is {} sketch && !Intent.IsDiscussion(q)){
                 answer=await SketchTurn(sketch,q,target,point,token,TraceStep);read=false;
@@ -1314,6 +1317,9 @@ public partial class Popup : Window
         if(before!=null)pressed=before; // The second check still knows what was pressed.
         var job=going??new LongTask(); // After a question the same count goes on.
         var gesture=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
+        // "Open Notepad, write a list and save it": the ordinary steps in between get one yes.
+        bool whole=LongerJobs.On && Navigate.IsChecked==true && intended==null && WholeJob.Several(goal);
+        var saving=whole?WholeJob.Save(goal):null;
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
         // "Double-click this" is bound to where the person pointed, like "click this".
         bool atPoint=Desktop.AtPointer(goal) || gesture is {Pointed:true};
@@ -1347,7 +1353,19 @@ public partial class Popup : Window
             // Two or more fit equally well. Ask about the best one instead of showing numbers.
             if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)
                 return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,steps,pressed,job,token,traceId);
-            if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
+            if(whole && act=="done" && saving!=null && !job.Saved && !(Desktop.Saves(h) && steps.Count>0))return "Stopped · "+value+" It isn’t saved yet.";
+            if(act=="stop" || act=="done" && !(whole && saving!=null && !job.Saved))return (act=="done"?"":"Stopped · ")+value;
+            // Saving is one checked step. The model often presses the menu instead, or calls the job done before it is saved.
+            if(whole && saving!=null && !job.Saved && Desktop.Saves(h) && steps.Count>0 && (act is "save" or "done" ||
+                act=="click" && Regex.IsMatch(await Task.Run(()=>Desktop.Describe(h,act,value,x,y),token),"^Click \\w+ “save(?: as)?\\b",RegexOptions.IgnoreCase))){
+                bool last=act=="done" || saving.Last;
+                var kept=await SaveStep(goal,saving,h,step,token);
+                if(!kept.Saved)return "Stopped · "+kept.Text;
+                job.Saved=true;job.Did("save",kept.Text);steps.Add(kept.Text);
+                if(last){HistoryComplete(traceId);return "Done. "+kept.Text;}
+                idle=Desktop.Measure();await Task.Delay(240,token);continue;
+            }
+            if(act=="save")return "Stopped · I can’t save this window for you. Please save it yourself.";
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
             if(job.Refuse(act,desc) is {} limit)return limit;
             if(!job.MayRepeat(act,value,desc) || !LongerJobs.On && act!="scroll" && steps.LastOrDefault()==desc)return "I stopped before repeating the last action.";
@@ -1376,6 +1394,10 @@ public partial class Popup : Window
                 await Review(goal,step+"\n\n"+(mouse.Ask??desc)+(rest?"\nThe other items of this job go there too.":""),"Allow step",token,click:mouse.Ask!=null);
                 job.Waited(asked);
                 if(rest)dropsAllowed=mouse.Place;
+                idle=Desktop.Measure();
+            }
+            else if(!auto && whole){
+                if(await AllowJobStep(goal,h,act,value,desc,step,pressed,job,token) is {} left)return left;
                 idle=Desktop.Measure();
             }
             else if(!auto){

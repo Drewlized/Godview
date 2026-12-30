@@ -44,6 +44,51 @@ internal static class WholeJob
         return [..parts.Select(p=>p.Trim()).Where(p=>p.Length>0)];
     }
 
+    const string Places="desktop|documents|pictures|downloads";
+    static readonly Regex save=new("^"+Polite+@"save(?: (?:it|this|that|them|(?:the|my|this) (?:file|picture|drawing|image|document|doc|note|list|letter|text|sheet)))?(?<rest>(?: .+)?)$",Loose);
+    static readonly Regex saveAs=new(@" (?:as|named|called|with the name|under the name)(?: of)? (?<name>.+)$",Loose);
+    static readonly Regex savePlace=new(@" (?:in|on|to|into|onto)(?: (?:my|the))? (?<place>"+Places+@")(?: folder)?(?= |$)",Loose);
+    internal sealed record Saving(string Name,string Place,bool Last);
+    /// <summary>"Save it on my desktop as Packing list". Null when the request doesn't ask to save, or names a place that isn't known here.</summary>
+    internal static Saving? Save(string text){
+        var parts=Parts(text);
+        for(int i=0;i<parts.Length;i++){
+            if(save.Match(parts[i]) is not {Success:true} m)continue;
+            string rest=m.Groups["rest"].Value.TrimEnd(),place="",name="";
+            // The last place counts: "as Notes on Pictures in Documents".
+            if(Regex.Matches(rest,savePlace.ToString(),Loose).LastOrDefault() is {} at && (at.Index==0 || at.Index+at.Length==rest.Length)){place=at.Groups["place"].Value.ToLowerInvariant();rest=rest.Remove(at.Index,at.Length);}
+            if(saveAs.Match(rest) is {Success:true} called){name=called.Groups["name"].Value.Trim().Trim('"','“','”','\'').Trim();rest=rest[..called.Index];}
+            // "…as Trip in the Holiday folder": a folder that isn't known here is not a part of the name.
+            if(rest.Trim().Length>0 || Regex.IsMatch(name,@" (?:in|on|to|into) (?:the |my |a |this )?.+ folder$",Loose))return null;
+            return new(name,place,i==parts.Length-1);
+        }
+        return null;
+    }
+    /// <summary>More than one thing to do, or a limit such as "but don't send it".</summary>
+    internal static bool Several(string text)=>Parts(text).Length>1 || Limited(text);
+
+    /// <summary>"Open Paint, draw a red house with a yellow sun and save it as My House". Null when anything else is asked for too.</summary>
+    internal static PaintSketch[]? Painting(string text,bool inPaint){
+        var parts=Parts(text);
+        if(parts.Length<2 || Limited(text) || !Regex.IsMatch(text,@"\bpaint\b",Loose) && !inPaint)return null;
+        var all=new List<PaintSketch>();bool saves=false;
+        for(int i=0;i<parts.Length;i++){
+            string part=Regex.Replace(parts[i],"^"+Polite,"",Loose);
+            if(i==0 && Regex.IsMatch(part,@"^(?:open|launch|start|go to)(?: up)?(?: (?:microsoft|ms))? paint$",Loose))continue;
+            if(i==parts.Length-1 && all.Count>0 && Save(text) is {Last:true}){saves=true;continue;}
+            // Each thing can have a color of its own.
+            string app=Regex.Match(part,@"(?: in| using| with)(?: (?:microsoft|ms))? paint$",Loose).Value;
+            if(app!="")part=part[..^app.Length];
+            var verb=Regex.Match(part,@"^(?:draw|sketch|doodle|paint|make|create|add|put)(?: me)? ",Loose);
+            if(!verb.Success)return null;
+            foreach(string thing in Regex.Split(part[verb.Length..],@",? (?:and|with|plus) (?=(?:an?|the|some|one) )|, (?=(?:an?|the|some) )",Loose)){
+                if(PaintSketch.Read("draw "+thing,true) is not {Here:false} sketch || sketch.Ink=="several")return null;
+                all.Add(sketch);
+            }
+        }
+        return all.Count is >0 and <=6 && (saves || all.Count>1)?[..all]:null;
+    }
+
     static bool Asks(string text)=>!WindowsControl.OnlyAsks(text) && !SpokenRepair.IsConversation(text) && !Intent.IsDiscussion(text);
 
     /// <summary>One answer for the whole sentence is not enough.</summary>
