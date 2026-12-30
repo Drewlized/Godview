@@ -556,6 +556,10 @@ internal sealed class OrchestrationJournal : IDisposable
         var retainedLifecycleKeys = latest.Values.Where(x => x.Phase == "task-state")
             .OrderByDescending(x => x.IntentSequence).Take(retainLifecycleEvents)
             .Select(x => x.IdempotencyKey).ToHashSet(StringComparer.Ordinal);
+        // A terminal record depends on its task's newest state, however old that task is.
+        foreach (var newest in latest.Values.Where(x => x.Phase == "task-state")
+            .GroupBy(x => x.TaskId, StringComparer.Ordinal).Select(g => g.MaxBy(x => x.IntentSequence)!))
+            retainedLifecycleKeys.Add(newest.IdempotencyKey);
         foreach (var prior in latest.Values.Where(x => x.Phase != "task-state" ||
                 retainedLifecycleKeys.Contains(x.IdempotencyKey))
             .OrderBy(x => x.IntentSequence).ThenBy(x => x.IdempotencyKey, StringComparer.Ordinal))
