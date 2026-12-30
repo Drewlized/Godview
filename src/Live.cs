@@ -960,6 +960,7 @@ public partial class Popup
         {
             var questionAtDecode=heardOpen;
             string streaming=words,decoded="";
+            bool ownRequest=false;
             if(samples.Length>=4800)
             {
                 if(NeedsCompleteSpeech(streaming))DropDraft();
@@ -993,6 +994,8 @@ public partial class Popup
                         predictions.Reset();Caption(HeardRequest.Question(pending.Words));
                         Flow(id,"confirmation disagreement");return;
                     }
+                    // Only the quick reading was a yes. The careful one is a request of its own, which closes the question.
+                    if(Approves(pending,streaming) && !Approves(pending,refined)){heardOpen=null;ClearCard();ownRequest=true;}
                 }
                 if(owner==null && StraySpeech(streaming,refined)){Flow(id,"unconfirmed speech skipped");predictions.Reset();return;}
                 if(!string.IsNullOrWhiteSpace(refined) && !IsEcho(refined)){
@@ -1005,7 +1008,7 @@ public partial class Popup
                         predictions.Reset();Caption(issue);
                         Flow(id,"target disagreement");return;
                     }
-                    words=ChooseSpeech(streaming,decoded);
+                    words=ownRequest?decoded:ChooseSpeech(streaming,decoded);
                     Flow(id,words==decoded?"full transcript selected":"streaming transcript retained");
                 }
             }
