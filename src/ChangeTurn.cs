@@ -306,7 +306,7 @@ public partial class Popup
         Changed("which microphone I use",now,()=>AudioSetup.SavedMicrophone,id=>{if(!Listens(id))panelTrouble=AudioTrouble;},"I listen with the microphone from before.");
         // The new one may hear nothing, so going back also has a button.
         var mine=lastChange;
-        WhenFree(()=>{SetMini(true);Notice("Microphone","I listen with "+pick.Name+" now. It was "+before+".","Put it back",()=>{if(lastChange==mine)Caption(mine!.Value.Back().Say);}),overNote:true,still:()=>mine!=null && lastChange==mine);
+        WhenFree(()=>{SetMini(true);Notice("Microphone","I listen with "+pick.Name+" now. It was "+before+".","Put it back",()=>{if(lastChange==mine)Caption(mine!.Value.Back().Say);});},overNote:true,still:()=>mine!=null && lastChange==mine);
         return "I listen with "+pick.Name+" now.";
     }
     // Listening goes on with the new microphone. It never stops without a word.
