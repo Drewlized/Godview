@@ -3,7 +3,7 @@
 # Four copies of the app with the real speech models: before, with the reader loading beside the window, with its
 # model also read only once, and with the program compiled ahead as well. The first start of each copy is shown apart.
 # Only for a disposable GitHub computer: it starts Godview many times and installs speech models for this user.
-param([int]$Times=8)
+param([int]$Times=8,[string]$Only)
 $ErrorActionPreference='Stop'
 if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Only for a disposable GitHub runner.'}
 $project=(Resolve-Path "$PSScriptRoot/../..").Path
@@ -46,12 +46,14 @@ function Start-One([string]$name,[string]$mode,[string]$opening){
 $code=1
 try{
     New-Item -ItemType Directory $work | Out-Null
-    New-Copy before $false $false $false;New-Copy beside $true $false $false;New-Copy once $true $true $false;New-Copy compiled $true $true $true
-    $install=Start-Process "$work/before/DrewOrbit.exe" --install-speech -PassThru -Wait;"speech models: exit $($install.ExitCode)"
     $all=@{}
     # --talk begins to listen at once. Without it, this is a click on the program, and the reader loads by itself.
     $kinds=@('before','beside','once','compiled' | ForEach-Object{,@($_,$_,'--talk','none')})+@(,@('click before','before','','none'))+@(,@('click once','once','','none'))
     if(Test-Path "$project/src/Openings.cs"){$kinds+=,@('click once, opening','once','','')}
+    if($Only){$kinds=@($kinds | Where-Object{$_[0] -match $Only})}
+    # The copy called before also installs the speech models.
+    foreach($copy in @('before') + @($kinds | ForEach-Object{$_[1]}) | Select-Object -Unique){New-Copy $copy ($copy -ne 'before') ($copy -in 'once','compiled') ($copy -eq 'compiled')}
+    $install=Start-Process "$work/before/DrewOrbit.exe" --install-speech -PassThru -Wait;"speech models: exit $($install.ExitCode)"
     for($i=0;$i -le $Times;$i++){foreach($kind in $kinds){
         $name=$kind[0]
         $m=Start-One $kind[1] $kind[2] $kind[3]
