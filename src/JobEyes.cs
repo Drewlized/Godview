@@ -91,6 +91,11 @@ public static partial class Desktop{
         }
         return (near,page);
     }
+    // Which window of the app this is: its own one, or a small one that belongs to it.
+    internal static string JobBox(IntPtr h)=>Browser(h)?"":JobDialog(h)?JobRules.Box(Name(h)):JobRules.Main;
+    // Whether what a button opens is open. A split button does something else than open its list.
+    static bool? JobOpened(AutomationElement e)=>JobRole(e) is "Button" or "MenuItem" or "Hyperlink" && e.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p)?
+        ((ExpandCollapsePattern)p).Current.ExpandCollapseState switch{ExpandCollapseState.Expanded=>true,ExpandCollapseState.Collapsed=>false,_=>null}:null;
     static bool? JobOn(AutomationElement e)=>e.TryGetCurrentPattern(TogglePattern.Pattern,out var p)?((TogglePattern)p).Current.ToggleState switch{ToggleState.On=>true,ToggleState.Off=>false,_=>null}:null;
     static SeenPress? JobSee(IntPtr h,AutomationElement? hit,(string App,string Name) app){
         var node=JobControl(hit);
@@ -99,13 +104,16 @@ public static partial class Desktop{
         string role=JobRole(node),name=c.IsPassword?"":Clean(c.Name??"",300);
         bool browser=Browser(h);
         var (near,page)=JobAround(h,node,name);
-        return new(app.App,app.Name,role,name,c.AutomationId??"",near,null,browser,browser && page,"",c.IsPassword);
+        return new(app.App,app.Name,role,name,c.AutomationId??"",near,null,browser,browser && page,"",c.IsPassword,JobBox(h));
     }
     internal static (SeenPress? Seen,Func<bool?>? On) JobPress(IntPtr h,Point p,(string,string) app){
         var node=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         var seen=JobSee(h,node,app);
+        if(seen is {Role:"Hyperlink"} && JobOpened(JobControl(node)!) is {} link)return (seen with{Opens=!link},null);
         if(seen is not {Role:"CheckBox" or "Button" or "MenuItem"})return (seen,null);
         var box=JobControl(node)!;
+        // Read before the press takes effect.
+        if(JobOpened(box) is {} open)seen=seen with{Opens=!open};
         // A menu closes when it is pressed, so its tick is read before.
         if(seen.Role=="MenuItem"){bool? now=JobOn(box);return (seen,now==null?null:()=>!now);}
         // A switch in Settings is a button that can be on or off. One whose name changes with it, such as "Mute", stays a press.
@@ -137,7 +145,7 @@ public static partial class Desktop{
             if(text!=null && (seen.Role=="Document" || seen.Browser && !seen.Page))text=text.Length+"/"+text.GetHashCode();
             if(seen.Role=="ComboBox" && text==null)return (null,seen);
         }
-        return (new(key,app.App,app.Name,seen.Role,seen.Name,seen.Id,seen.Near,text,secret,seen.Browser,seen.Page),seen with{Secret=secret});
+        return (new(key,app.App,app.Name,seen.Role,seen.Name,seen.Id,seen.Near,text,secret,seen.Browser,seen.Page,Box:seen.Box),seen with{Secret=secret});
     }
     static string? JobText(AutomationElement e,int most){
         if(e.TryGetCurrentPattern(ValuePattern.Pattern,out var v)){

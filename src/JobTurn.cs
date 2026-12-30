@@ -73,7 +73,8 @@ public partial class Popup{
     // "Do the same with the Smith file" means the job that was just shown or repeated, and only right after it.
     Guid jobLast;
     long jobLastUntil;
-    void JobIsLast(ShownJob job){jobLast=job.Id;jobLastUntil=Now+JobIdleMinutes*60000L;}
+    string[] jobLastFiles=[]; // Only for "this other file".
+    void JobIsLast(ShownJob job){if(jobLast!=job.Id)jobLastFiles=[];jobLast=job.Id;jobLastUntil=Now+JobIdleMinutes*60000L;}
     JobWant? JobWanted(string q,IReadOnlyList<string> names)=>JobWith.Read(q,names) is {} want && (want.Job.Length>0 || jobLast!=default && Now<=jobLastUntil)?want:null;
     internal IExplorer JobExplorer=>explorer;
     static readonly IReadOnlyList<string> noNames=Array.Empty<string>();
@@ -142,15 +143,23 @@ public partial class Popup{
         var (part,at,why)=JobSlots.Changing(job,want.File);
         if(part is JobVaries.None or JobVaries.Several)return why;
         var runs=new List<ShownRun>();
-        if(part==JobVaries.File){
+        if(part is JobVaries.File or JobVaries.Path){
             ExplorerView[] views;
             try{views=await DirectTurns.Sta(explorer.Views).WaitAsync(TimeSpan.FromSeconds(15),token);}
             catch(InvalidOperationException ex) when(ex.GetType()==typeof(InvalidOperationException)){return ex.Message;}
             catch(Exception ex) when(ex is TimeoutException or COMException or InvalidCastException or UnauthorizedAccessException){return "Windows didn’t let me look at File Explorer. I did nothing.";}
-            var (paths,unclear)=JobFileWork.Pick(want,views,previous,job.Steps.First(s=>s.File?.Item==at).File!.At);
+            var (paths,unclear)=JobFileWork.Pick(want,views,previous,part==JobVaries.Path?"":job.Steps.First(s=>s.File?.Item==at).File!.At);
             if(paths.Length==0)return plain?"“"+job.Name+"” needs a file. Select it in File Explorer and say “do my "+job.Name+" job” again.":unclear;
             if(plain && paths.Length>1)return $"{paths.Length} files are selected. Say “do my {job.Name} job for these {paths.Length}”, or select only one.";
-            foreach(string path in paths)runs.Add(new(job,[path],JobFileWork.Name(path)));
+            // "This other file", while the last one is still selected.
+            if(want.Other && jobLastFiles.Length>0 && paths.Any(p=>jobLastFiles.Contains(p,StringComparer.OrdinalIgnoreCase)))
+                return JobFileWork.Name(paths.First(p=>jobLastFiles.Contains(p,StringComparer.OrdinalIgnoreCase)))+" is the file I just did. Select the other one in File Explorer, then ask again.";
+            if(part==JobVaries.Path && paths.Any(p=>!File.Exists(p) || !JobRules.Typeable(p)))return "I can only open a file there, not a folder.";
+            foreach(string path in paths)runs.Add(part==JobVaries.Path?new(JobSlots.WithPath(job,at,path),null,JobFileWork.Name(path)){Opens=path}:new(job,[path],JobFileWork.Name(path)));
+        }else if(want.Names.Length==0){
+            // "For another customer" says that it is somebody else, not who.
+            if(part!=JobVaries.Text)return "Which one? Say its name, such as “do the same for …”.";
+            runs.Add(new(JobSlots.With(job,at,null)));
         }else{
             if(want.Unclear)return $"I’m not sure if “{want.Names[0]} and {want.Names[1]}” is one or two. Say them one at a time.";
             if(want.Names.Length>JobFileWork.Most)return $"I do up to {JobFileWork.Most} at a time.";
@@ -158,7 +167,7 @@ public partial class Popup{
             foreach(string name in want.Names)runs.Add(new(JobSlots.With(job,at,name),null,"“"+name+"”"));
         }
         for(int i=0;i<runs.Count;i++){runs[i].Number=i+1;runs[i].Total=runs.Count;if(i>0)runs[i-1].Then=runs[i];}
-        if(Navigate.IsChecked!=true)await Review(q,"Do “"+job.Name+"” for "+string.Join(", ",runs.Select(r=>r.Item))+"?\n"+JobRules.List(job),"Do it",token);
+        if(Navigate.IsChecked!=true)await Review(q,"Do “"+job.Name+"”"+(runs[0].Item.Length==0?"":" for "+string.Join(", ",runs.Select(r=>r.Item)))+"?\n"+JobRules.List(job),"Do it",token);
         return await JobPlay(q,runs[0],token);
     }
     const string JobGone="That job was deleted, so I won’t go on with it.";
@@ -376,11 +385,15 @@ public partial class Popup{
             var reply=await run.Go(hands,(i,step)=>{Flow(0,$"job step {i+1} of {run.Job.Steps.Count}");Caption((run.Total>1?$"{run.Number} of {run.Total} · ":"")+$"Step {i+1} of {run.Job.Steps.Count} · {step}");},token);
             token.ThrowIfCancellationRequested();
             Flow(0,"job "+reply.Why);
+            if(reply.Why==JobStop.Finished){
+                if(run.Number==1)jobLastFiles=[];
+                jobLastFiles=[..jobLastFiles,..run.Opens is {} opened?[opened]:run.Paths];
+            }
             if(reply.Why==JobStop.Finished && run.Then is {} next){
-                next.Before=[..run.Before,(run.Item,run.Whole)];next.Typed=run.Typed;next.Agreed=run.Agreed;
+                next.Before=[..run.Before,(run.Item,run.Whole)];next.Typed=run.Typed;next.Agreed=run.Agreed;next.Renamed=run.Renamed;
                 jobWaiting=run=next;continue;
             }
-            if(reply.Why==JobStop.Finished){jobWaiting=null;return run.Total>1?run.All(reply.Text):reply.Text;}
+            if(reply.Why==JobStop.Finished){jobWaiting=null;return (run.Total>1?run.All(reply.Text):reply.Text)+JobLearned(run);}
             // With automatic actions off, a step that asks needs its button, as everywhere else.
             if(reply.Why==JobStop.Approve && Navigate.IsChecked!=true){
                 await Review(q,reply.Text,"Allow step",token);
@@ -391,6 +404,13 @@ public partial class Popup{
             Ask(new(null,0,null,false,Job:new(JobQuestion.Run,Run:run,Why:reply.Why)),reply.Why switch{JobStop.Approve or JobStop.Replace=>45,JobStop.Fill=>120,_=>600});
             return reply.Text;
         }
+    }
+
+    // The person agreed that a control has another name now. The next time it is found at once.
+    string JobLearned(ShownRun run){
+        if(jobs.Find(run.Job.Id) is not {} saved || run.Learned(saved) is not {} next)return "";
+        try{return jobs.Change(saved,next)?" I’ll remember the new name"+(run.Renamed.Count==1?"":"s")+".":"";}
+        catch(Exception ex) when(ex is InvalidOperationException || StorageProblem(ex)){return "";}
     }
 
     // The part before the empty line is said. The list of steps is only shown.

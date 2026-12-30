@@ -14,8 +14,17 @@ namespace DrewOrbit;
 public static partial class Desktop{
     internal static List<IntPtr> JobWindows(string app)=>Windows().Where(h=>GetWindow4(h)==IntPtr.Zero && JobApp(h)?.App==app).ToList();
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindow")] static extern IntPtr GetWindowRaw(IntPtr h,uint relation);
-    internal static bool JobDialog(IntPtr h)=>!Browser(h) && GetWindow4(h)!=IntPtr.Zero;
+    // Some old programs give every window an owner that nobody sees.
+    internal static bool JobDialog(IntPtr h)=>!Browser(h) && GetWindow4(h) is var owner && owner!=IntPtr.Zero && IsWindowVisible(owner);
     static IntPtr GetWindow4(IntPtr h)=>GetWindowRaw(h,4); // The owner. A dialog has one.
+    internal static string JobTitle(IntPtr h)=>Clean(Name(h),60);
+    // The window of the same app that a step was shown in, when it can be used right now: the one behind a small window
+    // that doesn't hold it up, or the small window behind the big one. 0 when there is none.
+    internal static IntPtr JobOther(IntPtr h,JobStep step){
+        if(step.Box!=JobRules.Main)return Windows().Where(w=>w!=h && JobDialog(w) && JobApp(w)?.App==step.App && JobBox(w)==step.Box).ToArray() is [var only]?only:0;
+        for(int i=0;i<4 && JobDialog(h);i++)h=GetWindow4(h);
+        return h!=0 && !JobDialog(h) && IsWindowEnabled(h) && JobApp(h)?.App==step.App?h:0;
+    }
     internal static IntPtr JobFront()=>GetForegroundWindow();
     internal static string JobProgram(IntPtr h){GetWindowThreadProcessId(h,out uint pid);return BrowserImage(pid);}
 
@@ -33,12 +42,16 @@ public static partial class Desktop{
         if(at<0){
             if(view.Unusable.Any(u=>u.Off && JobRules.Plain(u.Label)==JobRules.Plain(step.Name)))return new(JobSight.Off);
             JobReveal(h,step);
-            return new(JobSight.None);
+            // One control with nearly the same name is only something to ask about.
+            if(step.Do==JobDo.Open || step.Starts || view.Items.Where(i=>i.Kind==step.Role && JobRules.Alike(step.Role,step.Name,Named(i))).Take(2).ToArray() is not [var like])return new(JobSight.None);
+            return Seen(like) with{Sight=JobSight.Near};
         }
-        var item=items[at];
-        string? text=item.Kind is "Edit" or "ComboBox" && !item.Element.Current.IsPassword?JobText(item.Element,JobRules.MaxWords+1):null;
-        string near=step.Place.Length==0 || step.Do==JobDo.Key?"":JobAround(h,item.Element,Named(item)).Near;
-        return new(JobSight.One,Named(item),JobOn(item.Element),text,new JobTarget(view,item),step.Place.Length==0 || JobRules.SamePlace(step.Place,near)?null:near);
+        return Seen(items[at]);
+        JobFound Seen(Item item){
+            string? text=item.Kind is "Edit" or "ComboBox" && !item.Element.Current.IsPassword?JobText(item.Element,JobRules.MaxWords+1):null;
+            string near=step.Place.Length==0 || step.Do==JobDo.Key?"":JobAround(h,item.Element,Named(item)).Near;
+            return new(JobSight.One,Named(item),JobOn(item.Element),text,new JobTarget(view,item),step.Place.Length==0 || JobRules.SamePlace(step.Place,near)?null:near,Open:JobOpened(item.Element));
+        }
     }
     // The window, its title without counts and signs for unsaved work, the control, and what is chosen or can be written in.
     // Two chats in one window differ only there.
@@ -163,6 +176,7 @@ internal sealed class JobHands:IJobWorld{
     Desktop.Activity idle;
     IntPtr window;
     bool maybe,menu;
+    long pressed=long.MinValue/2; // When this job last pressed something. A page can need a while after it.
     public bool Sent{get;private set;}
 
     JobHands(Popup owner,Func<CancellationToken,Task> checkpoint,Action ready,Desktop.Activity idle){this.owner=owner;this.checkpoint=checkpoint;this.ready=ready;this.idle=idle;}
@@ -190,6 +204,12 @@ internal sealed class JobHands:IJobWorld{
         if(Desktop.JobPrivateWindow(window,token)==true)return true;
         normal.Add(window);return false;
     }
+    // A small window is in front, and this step was shown in the app's own one.
+    bool InWay(JobStep step)=>step.Box==JobRules.Main && Desktop.JobDialog(window);
+    // Shown in a small window, and none is there.
+    bool NoBox(JobStep step)=>step.Box.Length==8 && !Desktop.JobDialog(window);
+    public Task<string?> InTheWay(JobStep step,CancellationToken token)=>Off(()=>Front(step.App) && step.Box.Length>0 && Desktop.JobDialog(window) && Desktop.JobBox(window)!=step.Box?Desktop.JobTitle(window):null,token);
+    public Task<bool> Lost(JobStep step,CancellationToken token)=>Off(()=>!Front(step.App) || NoBox(step),token);
     bool Front(string app){
         var h=Desktop.JobFront();
         if(Desktop.JobApp(h)?.App!=app)return false;
@@ -219,6 +239,12 @@ internal sealed class JobHands:IJobWorld{
             }
             if(!await Until(()=>Front(step.App),12000,token))return JobWindow.NotOpen;
         }
+        // A small window that lets the one behind it be used, such as Find, only has to make room, or come forward again.
+        if((InWay(step) || NoBox(step)) && await Off(()=>Desktop.JobOther(window,step),token) is var other && other!=0){
+            await Hold(token);ready();
+            await Off(()=>{Desktop.Focus(other);return true;},token);
+            window=other;
+        }
         if(!await Off(()=>Desktop.JobAllowed(window),token))return JobWindow.Refused;
         // Repeating a job never works in a private window, because none was shown there.
         if(await Off(()=>Private(token),token))return JobWindow.Private;
@@ -226,22 +252,32 @@ internal sealed class JobHands:IJobWorld{
         if(JobRules.PrivatePage(address))return JobWindow.Private;
         if(JobRules.OnSite(step,address))return JobWindow.Ready;
         // The step before may still be loading this page.
-        if(step.Do!=JobDo.Go)return await Until(()=>Front(step.App) && JobRules.OnSite(step,Desktop.JobAddress(window)),5000,token)?JobWindow.Ready:JobWindow.Elsewhere;
+        if(step.Do!=JobDo.Go)return await Until(()=>Front(step.App) && JobRules.OnSite(step,Desktop.JobAddress(window)),Environment.TickCount64-pressed<30000?ShownRun.SlowMs:5000,token)?JobWindow.Ready:JobWindow.Elsewhere;
         string browser=await Off(()=>Desktop.JobProgram(window),token);
         if(browser.Length==0 || !Desktop.Browser(window))return JobWindow.Elsewhere;
         await Hold(token);ready();
         var start=new ProcessStartInfo(browser){UseShellExecute=false};start.ArgumentList.Add(step.Site);
         using(Process.Start(start)){}
-        // The same address, or, when the site moved it, at least the same site after a while.
-        bool there=await Until(()=>Front(step.App) && JobRules.Address(Desktop.JobAddress(window))==step.Site,5000,token) ||
-            await Off(()=>Front(step.App) && JobRules.Host(Desktop.JobAddress(window))==JobRules.Host(step.Site),token);
+        // The same address, or, when the site moved it, at least another page of the same site after a while.
+        // The page that was there before proves nothing: a slow one can still be on its way.
+        long asked=Environment.TickCount64;
+        bool there=await Until(()=>{
+            if(!Front(step.App))return false;
+            string now=Desktop.JobAddress(window);
+            return JobRules.Address(now)==step.Site || Environment.TickCount64-asked>=5000 && now!=address && JobRules.Host(now)==JobRules.Host(step.Site);
+        },ShownRun.SlowMs,token);
         if(!there)return JobWindow.Elsewhere;
         return await Off(()=>Private(token) || JobRules.PrivatePage(Desktop.JobAddress(window)),token)?JobWindow.Private:JobWindow.Ready;
     }
     public Task<JobFound> Find(JobStep step,CancellationToken token)=>Off(()=>{
         // A dialog of the same app may have opened since.
         if(!Front(step.App) || step.Site.Length>0 && !JobRules.OnSite(step,page=Desktop.JobAddress(window))){Sight="elsewhere";return new JobFound(JobSight.None);}
-        try{return Desktop.JobFind(window,step,token,s=>Sight=s);}
+        // The same name in a small window that came up is about something else.
+        if(InWay(step) || NoBox(step)){Sight="box";return new JobFound(JobSight.None);}
+        try{
+            var found=Desktop.JobFind(window,step,token,s=>Sight=s);
+            return found.Sight is JobSight.One or JobSight.Near && step.Box.Length==8 && Desktop.JobBox(window)!=step.Box?found with{Box=Desktop.JobTitle(window)}:found;
+        }
         catch(InvalidOperationException){return new JobFound(JobSight.None);} // Changed while it was read. It is read again.
     },token);
     public string Sight{get;private set;}="";
@@ -295,6 +331,7 @@ internal sealed class JobHands:IJobWorld{
     public async Task Act(JobStep step,JobFound found,string? words,CancellationToken token){
         Sent=maybe=menu=false;
         var h=window;
+        if(step.Do is JobDo.Press or JobDo.Open or JobDo.Key)pressed=Environment.TickCount64;
         using var clear=await ClearView.Begin(owner,h,token);
         try{
             await Task.Run(()=>{

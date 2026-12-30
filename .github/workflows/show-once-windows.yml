@@ -15,7 +15,7 @@ jobs:
         # An account of its own is closest to a normal PC. The other one still gives an answer when it can't sign in.
         how: [OwnSession, ThisAccount]
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:

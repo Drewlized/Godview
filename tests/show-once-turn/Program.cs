@@ -91,6 +91,37 @@ async Task<Popup> Taught(params JobStep[] steps){
     JobWatch.Next=()=>Draft(Of(new("move",1,inbox,to)),Of(new("move",2,inbox,to)));await p.Turn("watch me do this");Has(await p.Turn("done"),"only one file at a time","two different files");Check(p.Store.List().Count==2,"not saved");
     Directory.Delete(to,true);Put("scan_mo.pdf");Pick("scan_mo.pdf");Has(await p.Turn("do my invoice job"),"“Invoices” isn’t there any more","the folder is gone");Directory.Delete(root,true);
 }
+{ // "Do that again with this other file"
+    string root=Directory.CreateTempSubdirectory("show-once-other").FullName,inbox=Path.Combine(root,"Scans"),to=Path.Combine(root,"Invoices");Directory.CreateDirectory(inbox);Directory.CreateDirectory(to);
+    string At(string n)=>Path.Combine(inbox,n);foreach(string n in new[]{"scan_ana.pdf","scan_bo.pdf","scan_kim.pdf","scan_lee.pdf"})File.WriteAllText(At(n),n);
+    var p=New();JobHands.Files=p.explorer;p.previous=7;void Pick(params string[] full)=>p.explorer.Open=[new(7,inbox,"Scans",full)];
+    JobWatch.Next=()=>Draft(new JobStep(JobDo.File,"explorer","File Explorer",File:new("rename",1,inbox,"","scan {1}","{1^} invoice")));await p.Turn("watch me do this");await p.Turn("done");await p.Turn("invoice");
+    Pick(At("scan_ana.pdf"));Has(await p.Turn("do that again with this other file"),"for “scan_ana.pdf”","right after it was shown");
+    Pick(At("Ana invoice.pdf"));Has(await p.Turn("now with this other file"),"“Ana invoice.pdf” is the file I just did. Select the other one","the last one is still selected");
+    Pick(At("scan_bo.pdf"));Has(await p.Turn("now with this other file"),"for “scan_bo.pdf”","after a wrong choice it is still about the same job");
+    Pick();Has(await p.Turn("do it again with another file"),"No file is selected in File Explorer. Select it and ask again.","nothing selected");
+    Pick(At("scan_kim.pdf"),At("scan_lee.pdf"));Has(await p.Turn("again with this file"),"You said 1, but 2 files are selected","two are not one");Check(File.Exists(At("scan_kim.pdf")),"nothing done");
+    Has(await p.Turn("do that again with these other files"),"for all 2","both");
+    Is(await p.Turn("what time is it"),null,"something else");Is(await p.Turn("now with this other file"),null,"later it means nothing");
+    // An app that opens the file in its own box.
+    string box=JobRules.Box("Open");JobWatch.Next=()=>Draft(Press("June.pdf") with{Role="ListItem",Box=box},Press("Open") with{Box=box},Press("Refresh"));await p.Turn("watch me do this");await p.Turn("done");await p.Turn("viewer");
+    JobHands.Did.Clear();Pick(At("Bo invoice.pdf"));Has(await p.Turn("do that again with this other file"),"I did all 3 steps of “viewer” for “Bo invoice.pdf”","it opens that one");Is(string.Join("|",JobHands.Did),"Fill File name:="+At("Bo invoice.pdf")+"|Press Open|Press Refresh","through the field for the name");
+    Check(p.Store.Find("viewer")!.Steps[0].Name=="June.pdf","the job itself stays as it was shown");Has(await p.Turn("now with this other file"),"is the file I just did","the same one again");
+    Pick(to);Has(await p.Turn("now with this other file"),"not a folder","a folder");
+    Directory.Delete(root,true);
+}
+{ // Another customer has no name yet, and a new name for a button is kept
+    var p=await Taught(Fill("Customer"),Press("Show"));await p.Turn("ask me");
+    Has(await p.Turn("do the same for another customer"),"what should I put in “Customer”?","it asks who");Has(await p.Turn("Smith"),"I did all 2 steps","and goes on");Is(JobHands.Did[^2],"Fill Customer=Smith","never the word “another”");
+    p=await Taught(Press("Sort by name"),Press("Close"));var plain=JobHands.See;
+    try{
+        JobHands.See=s=>s.Name=="Sort by name"?new(JobSight.Near,"Sort list by name"):plain(s);
+        Has(await p.Turn("do my report job"),"I can’t find “Sort by name”. Press “Sort list by name” instead?","a new name");Is(JobHands.Did.Count,0,"nothing pressed yet");
+        Has(await p.Turn("no"),"stopped before step 1","no");Is(p.Store.Find("report")!.Steps[0].Name,"Sort by name","nothing changed");
+        await p.Turn("do my report job");Has(await p.Turn("yes"),"I’ll remember the new name.","yes");Is(p.Store.Find("report")!.Steps[0].Name,"Sort list by name","kept");
+        Has(await p.Turn("do my report job"),"I did all 2 steps","the next time it asks nothing");
+    }finally{JobHands.See=plain;}
+}
 { // What happened to the files while a job is shown
     string root=Directory.CreateTempSubdirectory("show-once-seen").FullName,a=Path.Combine(root,"a"),b=Path.Combine(root,"b");Directory.CreateDirectory(a);Directory.CreateDirectory(b);
     string In(string folder,string n){string p=Path.Combine(folder,n);return p;}

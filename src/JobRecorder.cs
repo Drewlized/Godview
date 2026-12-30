@@ -6,12 +6,13 @@ namespace DrewOrbit;
 
 internal enum JobPlace{Open,Private,Protected}
 // What Windows says about the control under one press. Page: inside a web page, not the
-// browser's own buttons. Site: the address of the page before the press took effect.
+// browser's own buttons. Site: the address of the page before the press took effect. Box: as in JobStep.
+// Opens: the press opens (true) or closes (false) a menu or a part of the window.
 internal sealed record SeenPress(string App,string AppName,string Role,string Name,string Id="",string Near="",
-    bool? On=null,bool Browser=false,bool Page=false,string Site="",bool Secret=false);
+    bool? On=null,bool Browser=false,bool Page=false,string Site="",bool Secret=false,string Box="",bool? Opens=null);
 // The field that has the keyboard. Text is null when it must not be read or can't be.
 internal sealed record SeenField(string Key,string App,string AppName,string Role,string Name,string Id,string Near,
-    string? Text,bool Secret=false,bool Browser=false,bool Page=false,string Site="");
+    string? Text,bool Secret=false,bool Browser=false,bool Page=false,string Site="",string Box="");
 internal enum PressKind{Left,Double,Right,Drag}
 
 // Turns what was seen into steps. It knows nothing about positions, and keeps the words
@@ -137,7 +138,7 @@ internal sealed class JobRecorder{
         if(c.Role is "Slider" or "Spinner"){Yours("set "+Short(c.Name),c.App,c.AppName);return;}
         if(JobRules.Pays(c.Name)){Yours("press "+Short(c.Name)+", because I never pay",c.App,c.AppName);return;}
         pressed=at;
-        var step=new JobStep(c.On!=null?JobDo.Set:JobDo.Press,c.App,c.AppName,c.Role,c.Name,c.Id,JobRules.Near(c.Near,c.App,SiteOf(c.App,c.Page)),On:c.On,Site:On(c.App,c.Browser && c.Page),Mark:MarkOf(c.App,c.Browser && c.Page));
+        var step=new JobStep(c.On!=null?JobDo.Set:JobDo.Press,c.App,c.AppName,c.Role,c.Name,c.Id,JobRules.Near(c.Near,c.App,SiteOf(c.App,c.Page)),On:c.On??c.Opens,Site:On(c.App,c.Browser && c.Page),Mark:MarkOf(c.App,c.Browser && c.Page),Box:c.Box);
         // The first press of a double click was already noted.
         if(kind==PressKind.Double){
             if(steps.LastOrDefault() is {} prior && prior with{Do=JobDo.Open,On=null}==step with{Do=JobDo.Open,On=null}){
@@ -197,7 +198,7 @@ internal sealed class JobRecorder{
             if(f.Browser)Arrived(f.App);
             // Typing on in the same field after choosing a suggestion is still one step.
             if(Full)return;
-            Add(new(JobDo.Fill,f.App,f.AppName,f.Role,JobRules.Partner(f.Name),f.Id,JobRules.Near(f.Near,f.App,SiteOf(f.App,f.Page)),Site:On(f.App,f.Browser && f.Page),Mark:MarkOf(f.App,f.Browser && f.Page,f.Name)));fieldStep=steps.Count-1;
+            Add(new(JobDo.Fill,f.App,f.AppName,f.Role,JobRules.Partner(f.Name),f.Id,JobRules.Near(f.Near,f.App,SiteOf(f.App,f.Page)),Site:On(f.App,f.Browser && f.Page),Mark:MarkOf(f.App,f.Browser && f.Page,f.Name),Box:f.Box));fieldStep=steps.Count-1;
         }
         // Checked at every reading, because the window can become private at any moment.
         if(mixed || !JobRules.Typeable(last) || JobRules.PrivateText(last) || f.Name.Trim().Length==0 && JobRules.LikePassword(last))words.Remove(fieldStep);else words[fieldStep]=last;
@@ -224,7 +225,7 @@ internal sealed class JobRecorder{
         if(key is "Ctrl+V" or "Ctrl+X")pasting=true;
         // Place is the field the key went to, so repeating it can go there first.
         bool typed=where.Role is "Edit" or "ComboBox";
-        Add(new(JobDo.Key,where.App,where.AppName,typed?where.Role:"",key,typed?where.Id:"",typed?JobRules.Partner(where.Name):"",Site:On(where.App,where.Browser && where.Page),Mark:MarkOf(where.App,where.Browser && where.Page,typed?where.Name:"")));
+        Add(new(JobDo.Key,where.App,where.AppName,typed?where.Role:"",key,typed?where.Id:"",typed?JobRules.Partner(where.Name):"",Site:On(where.App,where.Browser && where.Page),Mark:MarkOf(where.App,where.Browser && where.Page,typed?where.Name:""),Box:where.Box));
     }
 
     internal sealed record Draft(List<JobStep> Steps,Dictionary<int,string> Words,int LeftOut);

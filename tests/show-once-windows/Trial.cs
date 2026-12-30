@@ -22,7 +22,8 @@ public partial class Popup{
         readonly TcpListener door=new(IPAddress.Loopback,0);
         internal readonly ConcurrentQueue<string> Hits=new();
         internal volatile int Count=3;
-        internal volatile bool Gone,Swapped;
+        internal volatile bool Gone,Swapped,Renamed;
+        internal volatile int Slow;
         internal string At=>"http://127.0.0.1:"+((IPEndPoint)door.LocalEndpoint).Port;
         internal PracticePages(){door.Start();_=Task.Run(async()=>{while(true){try{var c=await door.AcceptTcpClientAsync();_=Task.Run(()=>Serve(c));}catch(Exception e) when(e is SocketException or ObjectDisposedException or InvalidOperationException){return;}}});}
         void Serve(TcpClient c){
@@ -31,6 +32,7 @@ public partial class Popup{
                 var s=c.GetStream();var b=new byte[8192];int n=s.Read(b,0,b.Length);
                 string path=Encoding.UTF8.GetString(b,0,n).Split(' ').ElementAtOrDefault(1)??"/";
                 if(path.StartsWith("/hit?"))Hits.Enqueue(Uri.UnescapeDataString(path[5..]));
+                if(path=="/later")System.Threading.Thread.Sleep(Slow); // A page that takes its time.
                 if(path=="/letters")Hits.Enqueue("letters opened");
                 byte[] body=Encoding.UTF8.GetBytes(Page(path.Split('?')[0]));
                 s.Write(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"));s.Write(body);
@@ -44,6 +46,11 @@ public partial class Popup{
                 "/inbox"=>$"<a href=/letters>Inbox ({Count})</a><p><a href=/blank>Archive</a>",
                 "/months"=>Swapped?group("August")+group("July"):group("July")+group("August"),
                 "/tools"=>Button(Gone?"Clean up everything":"Sort by name","'sorted'"),
+                "/lists"=>Button(Renamed?"Sort list by name":"Sort by name","'listed'"),
+                "/far"=>"<div style='height:1300px'>A long page.</div>"+Button("Make summary","'summary'"),
+                "/filters"=>"<button id=f aria-expanded=false onclick=\"d.hidden=!d.hidden;f.setAttribute('aria-expanded',!d.hidden)\">Filters</button><div id=d hidden><p>"+Button("Use filters","'filtered'")+"</div>",
+                "/first"=>"<a href=/later>Open the list</a><p>"+Button("Make list","'wrong page'"),
+                "/later"=>Button("Make list","'right page'"),
                 "/update"=>Button("Send update","'sent'"),
                 "/notes"=>"<label>Notes <input id=n size=60></label><p>"+Button("Preview","'note '+n.value"),
                 "/member"=>"<label>Nickname <input></label><p><label>Password <input type=password></label><p>"+Button("Show list","'list'"),
@@ -98,9 +105,9 @@ public partial class Popup{
             Check(jobSign==null && jobWatch==null,"nothing watches after “done”");
             if(reply.Contains("Should I keep those words"))await Say(words??"ask me");
             var job=jobs.Find(name);
-            string steps=job==null?"nothing saved":string.Join(" > ",job.Steps.Select(s=>s.Do+(s.File is {} file?$" {file.How} {file.Item} {Path.GetFileName(file.To)} {file.From}>{file.New}":s.Name==""?"":" "+s.Name)+(s.Do==JobDo.Go?" "+Regex.Replace(s.Site,@":\d+",""):"")+(s.On==null?"":s.On==true?" on":" off")));
+            string steps=job==null?"nothing saved":string.Join(" > ",job.Steps.Select(s=>s.Do+(s.File is {} file?$" {file.How} {file.Item} {Path.GetFileName(file.To)} {file.From}>{file.New}":s.Name==""?"":" "+s.Name)+(s.Do==JobDo.Go?" "+Regex.Replace(s.Site,@":\d+",""):"")+(s.Do!=JobDo.Set || s.On==null?"":s.On==true?" on":" off")));
             Check(Regex.IsMatch(steps,"^"+expected+"$"),"it learned the steps",steps);
-            if(job!=null)foreach(var s in job.Steps)Log($"  step {s.Do} role={s.Role} name={s.Name} id={s.Id} group={s.Place} app={s.App}");
+            if(job!=null)foreach(var s in job.Steps)Log($"  step {s.Do} role={s.Role} name={s.Name} id={s.Id} group={s.Place} app={s.App} box={s.Box} on={s.On}");
             return job;
         }
         // Repeats a job. Each expected question has its answer. Any other question is a failure.
@@ -405,6 +412,90 @@ public partial class Popup{
                 pages.Hits.Clear();await Page("blank");
                 Finished(await Say("do my order job for Smith, Jones and Lee"));
                 foreach(string n in new[]{"Smith","Jones","Lee"})Check(await Hit("order "+n+" true"),"the page got "+n,string.Join(", ",pages.Hits));
+            });
+            // --- The same job on another day
+            await Part("24 A smaller window, with the button further down",async()=>{
+                await Page("far");await Person("place","Practice far","20","20","1000","700");
+                await Teach("summary",async()=>await Person("click",browser,"Button","Make summary"),"Go http://127.0.0.1/far > Press Make summary");
+                Check(await Hit("summary"),"showing it reached the page");
+                pages.Hits.Clear();await Page("blank");Log("  now at "+await Person("place","Practice blank","260","150","640","420"));
+                Finished(await Do("summary"));Check(await Hit("summary"),"it is found in the small window",string.Join(", ",pages.Hits));
+                await Person("place",browser,"20","20","1000","700");
+            });
+            await Part("25 Other scaling",async()=>{
+                await Page("lists");await Notepad();await Person("place","June.txt","40","60","760","480");
+                await Teach("scaled",async()=>{await Person("click","June.txt","MenuItem","Edit");await Person("click","June.txt","MenuItem","Select All");await Person("window","Practice lists","5000");await Person("click",browser,"Button","Sort by name");},"Press Edit > Press Select All > (?:Go http://127.0.0.1/lists > )?Press Sort by name");
+                string was=await Person("scaled"),now=await Person("scale","1");
+                if(now==was)now=await Person("scale","2");
+                try{
+                    if(now==was){Skip("this computer’s screen stays at "+was);return;}
+                    Log("  scaling "+was+" then "+now);
+                    pages.Hits.Clear();await Person("window","June.txt","5000");
+                    Finished(await Do("scaled"));Check(await Hit("listed"),"both windows are worked in at "+now,string.Join(", ",pages.Hits));
+                }finally{await Person("scale","0");}
+            });
+            await Part("26 A button with a slightly different name",async()=>{
+                pages.Renamed=false;await Page("lists");
+                await Teach("listing",async()=>await Person("click",browser,"Button","Sort by name"),"Go http://127.0.0.1/lists > Press Sort by name");
+                pages.Renamed=true;pages.Hits.Clear();await Page("blank");
+                await Do("listing",("I can’t find “Sort by name”. Press “Sort list by name” instead\\?","no"));
+                await Task.Delay(500);Check(!pages.Hits.Contains("listed"),"“no” presses nothing");
+                await Page("blank");
+                string reply=await Do("listing",("instead\\?","yes"));Finished(reply);
+                Check(await Hit("listed") && reply.Contains("I’ll remember the new name"),"“yes” presses it, and it is remembered",reply);
+                pages.Hits.Clear();await Page("blank");
+                Finished(await Do("listing"));Check(await Hit("listed"),"the next time it asks nothing");
+            });
+            await Part("27 One step is done already",async()=>{
+                await Page("filters");
+                await Teach("filter",async()=>{await Person("click",browser,"Button","Filters");await Person("click",browser,"Button","Use filters");},"Go http://127.0.0.1/filters > Press Filters > Press Use filters");
+                pages.Hits.Clear();await Page("blank");Finished(await Do("filter"));Check(await Hit("filtered"),"from the start");
+                pages.Hits.Clear();await Page("filters");await Person("click",browser,"Button","Filters");
+                Check(await Person("has",browser,"Button","Use filters","1500")=="yes","the person opened the filters already");
+                Finished(await Do("filter"));Check(await Hit("filtered"),"it doesn’t close them again",string.Join(", ",pages.Hits));
+            });
+            await Part("28 A box in between",async()=>{
+                await Person("desk");await Person("window","Practice desk","5000");
+                await Teach("desk",async()=>{await Person("click","Practice desk","Button","Make list");await Person("click","Practice desk","Button","OK");},"Press Make list > Press OK");
+                Check(await Person("counts")=="1 1","showing it pressed both",await Person("counts"));
+                Finished(await Do("desk"));Check(await Person("counts")=="2 2","a plain repeat",await Person("counts"));
+                await Person("ask","Practice notice");
+                string reply=await Do("desk");
+                Check(reply.Contains("the box “Practice notice” is in the way"),"it says what is in the way",reply);
+                Check(await Person("asked")=="open" && await Person("counts")=="2 2","it pressed nothing, also not the OK in the box",await Person("asked")+" "+await Person("counts"));
+                await Person("answer");
+                Finished(await Say("continue"));Check(await Person("counts")=="3 3","and then it goes on",await Person("counts"));
+                await Person("shut");
+            });
+            await Part("29 A slow page",async()=>{
+                pages.Slow=0;await Page("first");
+                await Teach("later",async()=>{await Person("click",browser,"Hyperlink","Open the list");await Person("window","Practice later","9000");await Task.Delay(700);await Person("click",browser,"Button","Make list");},"Go http://127.0.0.1/first > Press Open the list > Press Make list");
+                pages.Slow=12000;pages.Hits.Clear();await Page("blank");
+                Finished(await Do("later"));
+                Check(await Hit("right page") && !pages.Hits.Contains("wrong page"),"it waits twelve seconds, and leaves the same button on the old page alone",string.Join(", ",pages.Hits));
+                pages.Slow=0;
+            });
+            await Part("30 Do that again with this other file",async()=>{
+                await Files("scan_uma","scan_vic");await Select("scan_uma");
+                await Teach("rename scan",async()=>{await Select("scan_uma");await Person("key","F2");await Person("key","Ctrl+A");await Person("type","Uma invoice");await Person("key","Enter");await Task.Delay(1200);},"File rename 1  scan \\{1\\}>\\{1\\^\\} invoice");
+                await Select("scan_vic");Finished(await Say("do that again with this other file"));
+                Check(There(scans).Contains("Vic invoice"),"the other file has its new name",There(scans));
+                await Select("Vic invoice");string reply=await Say("now with this other file");
+                Check(reply.Contains("is the file I just did"),"the same file again is noticed",reply);
+            });
+            await Part("31 Another file in the app’s own box",async()=>{
+                File.WriteAllText(note,"june words");string july=Path.Combine(work,"July.txt");File.WriteAllText(july,"july words");
+                foreach(string open in new[]{"June.txt","July.txt","Scans","made-up folder"})await Person("close",open);
+                await Person("start",Path.Combine(Environment.SystemDirectory,"notepad.exe"));await Person("window","Untitled - Notepad","15000");
+                await Teach("open note",async()=>{
+                    await Person("click","Untitled - Notepad","MenuItem","File");await Person("click","Untitled - Notepad","MenuItem","Open...*");await Person("window","Open","8000");
+                    await Person("key","Ctrl+A");await Person("type",note);await Person("click","Open","Button|SplitButton","Open");await Person("window","June.txt","6000");
+                },"Press File > Press Open.* > (?:Key Ctrl\\+A > )?Fill File name:.* > Press Open");
+                await Explorer();await Person("click","made-up folder","ListItem","July*");
+                string reply=await Say("do that again with this other file");Finished(reply);
+                for(int i=0;i<20 && await Person("title","July.txt")=="";i++)await Task.Delay(200);
+                Check(await Person("title","July.txt")!="","Notepad has the other file",await Person("titles"));
+                await Person("close","July.txt");
             });
             await Part("23 A reminder rings on time",async()=>{
                 long asked=Now;string reply=await Say("remind me in one minute to stretch");

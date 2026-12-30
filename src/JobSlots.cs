@@ -58,7 +58,8 @@ internal static class NameShape{
     }
 }
 
-internal enum JobVaries{None,File,Text,Row,Several}
+// Path: the file is chosen in the box where an app opens files.
+internal enum JobVaries{None,File,Text,Row,Several,Path}
 // Which parts of a job change from one time to the next, and how the rest follows from them.
 // A part that follows is written "{customer}", the same way as in the steps of skills.
 internal static class JobSlots{
@@ -120,12 +121,21 @@ internal static class JobSlots{
         return open.Length>0?open:Enumerable.Range(0,job.Steps.Count).Where(i=>job.Steps[i].Do==JobDo.Fill).ToArray();
     }
     static int[] Rows(ShownJob job)=>Enumerable.Range(0,job.Steps.Count).Where(i=>Row(job.Steps[i])).ToArray();
+    // The one step that says which file to open, in a box with the button "Open" after it. Never where a file is saved.
+    static readonly Regex fileField=new(@"^(?:file ?name|bestandsnaam|dateiname|nombre de archivo|nom du fichier|nome file)$",RegexOptions.CultureInvariant);
+    static readonly Regex fileRow=new(@"\.[A-Za-z0-9]{2,5}$",RegexOptions.CultureInvariant);
+    static int? Opened(ShownJob job){
+        var at=Enumerable.Range(0,job.Steps.Count-1).Where(i=>job.Steps[i] is {Box.Length:8} s && (s.Do==JobDo.Fill && fileField.IsMatch(JobRules.Plain(s.Name)) || s is {Do:JobDo.Press,Role:"ListItem" or "DataItem"} && fileRow.IsMatch(s.Name.Trim())) &&
+            job.Steps.Skip(i+1).TakeWhile(n=>n.Box==s.Box).FirstOrDefault(n=>n.Do==JobDo.Press && n.Role is "Button" or "SplitButton") is {} press && JobRules.Plain(press.Name) is "open" or "openen" or "öffnen" or "abrir" or "ouvrir" or "apri").ToArray();
+        return at.Length==1?at[0]:null;
+    }
     // What "do it with …" can mean for this job. File is said when the words were "the … file" or "these".
     internal static (JobVaries Part,int At,string Why) Changing(ShownJob job,bool file){
         var files=Files(job);var texts=Texts(job);
         string Fields()=>string.Join(" and ",texts.Take(3).Select(i=>JobRules.Field(job.Steps[i])));
         if(file){
             if(files.Length==1)return (JobVaries.File,files[0],"");
+            if(files.Length==0 && Opened(job) is {} open)return (JobVaries.Path,open,"");
             return (JobVaries.None,0,files.Length>1?"“"+job.Name+"” uses "+files.Length+" different files, so I can’t tell which one to change.":
                 texts.Length>0?"“"+job.Name+"” doesn’t use a file. It uses words in "+Fields()+".":"“"+job.Name+"” doesn’t use a file.");
         }
@@ -137,25 +147,34 @@ internal static class JobSlots{
         if(rows.Length==1)return (JobVaries.Row,rows[0],"");
         return (JobVaries.None,0,"Nothing in “"+job.Name+"” changes, so I can’t use it for something else.");
     }
-    internal static ShownJob With(ShownJob job,int at,string value)=>job with{Steps=job.Steps.Select((s,i)=>i!=at?s:s.Do==JobDo.Fill?s with{Words=value}:s with{Name=value,Id=""}).ToList()};
+    internal static ShownJob WithPath(ShownJob job,int at,string path)=>job with{Steps=job.Steps.Select((s,i)=>i!=at?s:s.Do==JobDo.Fill?s with{Words=path}:
+        // The row of the old file isn't there for another folder. The field under it takes any file. 1148 is its number in every Windows language.
+        new JobStep(JobDo.Fill,s.App,s.AppName,"Edit","File name:","1148",Words:path,Box:s.Box)).ToList()};
+    // Null asks for the words.
+    internal static ShownJob With(ShownJob job,int at,string? value)=>job with{Steps=job.Steps.Select((s,i)=>i!=at?s:s.Do==JobDo.Fill?s with{Words=value}:s with{Name=value!,Id=""}).ToList()};
 }
 
 // "Do the same for these five", "do that with the Smith file", "do my order job for Smith, Jones and Lee".
+// Other: "this other file", so not the one from before. "Another customer" has no name yet: then Names is empty.
 // Job is empty for the last one. Count is 0 when no number was said.
-internal sealed record JobWant(string Job,bool Selected,int Count,string[] Names,bool File,bool Unclear=false);
+internal sealed record JobWant(string Job,bool Selected,int Count,string[] Names,bool File,bool Unclear=false,bool Other=false);
 internal static class JobWith{
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     static readonly string[] numbers=["one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
     static readonly string count=@"(?<n>\d{1,3}|"+string.Join('|',numbers)+")";
     const string Thing=@"(?:files?|ones?|items?|documents?|docs?|pdfs?|pictures?|photos?|images?|invoices?|scans?|folders?|sheets?|reports?)";
     static readonly Regex lead=new(@"^(?:(?:please|okay|ok|so|now|then|and|godview|(?:can|could|would|will) you|i want you to|go ahead and)[, ]+)+",Options);
-    static readonly Regex ask=new(@"^(?:(?:do|repeat|redo|run)\s+(?:(?<same>(?:exactly )?the same(?: (?:thing|job|steps))?|that|this|it|that job|this job)(?: again)?|(?:my |the )(?<job>.+?) (?:job|routine)|(?<job>.+?) job)|(?<same>(?:and )?the same|same)(?: thing)?)\s+(?:for|with|to|on|using)\s+(?<what>.+)$",Options);
+    static readonly Regex ask=new(@"^(?:(?:do|repeat|redo|run)\s+(?:(?<same>(?:exactly )?the same(?: (?:thing|job|steps))?|that|this|it|that job|this job)(?: again)?|(?:my |the )(?<job>.+?) (?:job|routine)(?: again)?|(?<job>.+?) job(?: again)?)|(?<same>(?:and )?the same|same)(?: thing)?)\s+(?:for|with|to|on|using)\s+(?<what>.+)$",Options);
 
+    static readonly Regex again=new(@"^(?:(?:please|okay|ok|so|and|then|godview|(?:can|could|would|will) you)[, ]+)*(?:(?:(?:do|try|repeat|run) (?:(?:it|that|this|the same(?: thing| job)?) )?)?(?:again|once more|one more time)(?: now)?|now(?: again)?|(?:do|try|repeat|run) (?:it|that|this|the same(?: thing| job)?)(?= ?,? but))[, ]+(?:but |only |just |now )?(?:with|for|on|using) (?<what>.+)$",Options);
     internal static JobWant? Read(string text,IReadOnlyList<string> names){
         string q=Regex.Replace(Regex.Replace(text.Trim(),@"\s+"," "),@"[.!?]+$","");
         if(q.Length is 0 or >200)return null;
-        q=lead.Replace(q,"");
-        if(ask.Match(q) is not {Success:true} m)return null;
+        // "Now with this other file" leaves out what to do. Without a word for "again" it is about something else.
+        if(ask.Match(lead.Replace(q,"")) is not {Success:true} m){
+            if(again.Match(q) is not {Success:true} short1 || Read("do the same for "+short1.Groups["what"].Value,names) is not {File:true} meant)return null;
+            return meant;
+        }
         string job="";
         if(m.Groups["job"].Success){
             string key=JobRules.Plain(JobPhrases.Name(m.Groups["job"].Value)??m.Groups["job"].Value);
@@ -166,8 +185,10 @@ internal static class JobWith{
         if(what.Length==0 || Regex.IsMatch(what,@"^(?:me|us|now|today|once|that|it|everything|anything|something|someone)$",Options))return null;
         if(Regex.Match(what,@"^(?:(?:all|each|every one)(?: of)? )?(?:(?<one>this)|these|those|them|(?:the|my|these|those)(?: other)?(?: "+count+@")? (?:selected|highlighted|marked))(?: other)?(?: "+count+@")?(?: (?:selected|highlighted|marked))?(?: "+Thing+")?$",Options) is {Success:true} these){
             string n=these.Groups["n"].Value.ToLowerInvariant();
-            return new(job,true,these.Groups["one"].Success?1:n==""?0:int.TryParse(n,out int k)?k:Array.IndexOf(numbers,n)+1,[],true);
+            return new(job,true,these.Groups["one"].Success?1:n==""?0:int.TryParse(n,out int k)?k:Array.IndexOf(numbers,n)+1,[],true,Other:Regex.IsMatch(what,@"\bother\b",Options));
         }
+        if(Regex.IsMatch(what,@"^(?:another|a different|the (?:other|next)) "+Thing+"$",Options))return new(job,true,1,[],true,Other:true);
+        if(Regex.IsMatch(what,@"^(?:another|a different|some other|the next)(?: \S+){1,3}$|^(?:someone|something|somebody) else$",Options))return new(job,false,0,[],false,Other:true);
         bool file=false;
         if(Regex.Match(what,@"^(?:the )?(?:file|files|document|documents) (?:called |named )?(?<w>.+)$|^the (?<w>.+?) (?:files?|documents?|pdfs?|pictures?|photos?|folders?|one|ones)$|^(?<w>.+?) (?:files?|documents?|pdfs?)$",Options) is {Success:true} f){file=true;what=f.Groups["w"].Value;}
         else if(Regex.IsMatch(what,@"^[^,]+\.[a-z0-9]{2,5}$",Options))file=true;

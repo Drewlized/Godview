@@ -15,8 +15,10 @@ internal enum JobDo{Press,Open,Set,Fill,Key,Go,Show,Yours,File,Say}
 // Site: a web address without anything after "?" or "#". For a control inside a page, only which site it was on.
 // Mark: eight characters made from the whole address, or from the name of the chat. They tell another page or chat apart,
 // and can't be read back.
+// Box: "main" for an app's own window, or eight characters made from the title of the small window that asked something.
+// On, for a press: whether it opened (true) or closed (false) a menu or a part of the page.
 internal sealed record JobStep(JobDo Do,string App,string AppName,string Role="",string Name="",string Id="",
-    string Place="",string? Words=null,bool? On=null,string Site="",FileStep? File=null,string Slot="",bool Starts=false,string Mark="");
+    string Place="",string? Words=null,bool? On=null,string Site="",FileStep? File=null,string Slot="",bool Starts=false,string Mark="",string Box="");
 internal sealed record ShownJob(Guid Id,string Name,DateTimeOffset Saved,List<JobStep> Steps);
 
 internal static class JobRules{
@@ -162,6 +164,40 @@ internal static class JobRules{
         return fit.Length==1?fit[0]:fit.Length==0?-1:-2;
     }
 
+    // A control that was probably only given another name: "Export" and "Export all" are not, "Sort by name" and "Sort list by name" are.
+    // It is never used without asking, so this only decides what is worth a question.
+    static readonly HashSet<string> turns=[.."no not dont never without all every everything none on off in out up down next previous back forward first last left right start stop begin end open close show hide add remove enable disable new old more less cancel delete discard erase clear send forever permanently as copy exit quit later now and or undo redo lock unlock".Split(' ')];
+    static readonly HashSet<string> namedOnce=["Button","Hyperlink","CheckBox","RadioButton","TabItem","MenuItem","SplitButton","ComboBox","Edit"];
+    internal static bool Alike(string role,string shown,string now){
+        if(!namedOnce.Contains(role) || Pays(now) || PrivateName(now) || now.Length>100)return false;
+        string a=Plain(Regex.Replace(shown,"['’]","")),b=Plain(Regex.Replace(now,"['’]",""));
+        if(a.Length<3 || b.Length<3)return false;
+        if(a==b || a.Replace(" ","")==b.Replace(" ",""))return true;
+        string[] x=a.Split(' '),y=b.Split(' ');
+        // "Week 11" and "Week 12" are two things.
+        if(!x.Where(w=>w.Any(char.IsDigit)).SequenceEqual(y.Where(w=>w.Any(char.IsDigit))))return false;
+        if(x.Except(y).Concat(y.Except(x)).Any(turns.Contains))return false;
+        var (few,many)=x.Length<=y.Length?(x,y):(y,x);
+        if(many.Length>few.Length)return many.Length-few.Length<=2 && few.All(many.Contains) && few.Any(w=>w.Length>2);
+        var other=Enumerable.Range(0,x.Length).Where(i=>x[i]!=y[i]).ToArray();
+        if(other.Length!=1)return false;
+        var (from,to)=(x[other[0]],y[other[0]]);
+        int least=Math.Min(from.Length,to.Length);
+        // "Follow" and "Following", "Send" and "Sent": the second says that it was done.
+        return least>=4 && from[0]==to[0] && !Regex.IsMatch(from+" "+to,@"^(\w+?)e? \1(?:e?d|t|ing)$|^(\w+?)(?:e?d|t|ing) \2e?$|^(\w+)[dt] \3[dt]$",Options) && Apart(from,to)<=(least>=7?2:1);
+    }
+    static int Apart(string a,string b){
+        var row=Enumerable.Range(0,b.Length+1).ToArray();
+        for(int i=1;i<=a.Length;i++){
+            int before=row[0];row[0]=i;
+            for(int j=1;j<=b.Length;j++){int up=row[j];row[j]=Math.Min(Math.Min(up,row[j-1])+1,before+(a[i-1]==b[j-1]?0:1));before=up;}
+        }
+        return row[^1];
+    }
+    // The small window that a step was shown in. Its title can hold a name, so only a number made from it is kept.
+    internal const string Main="main";
+    internal static string Box(string title)=>Hash("box "+Uncounted(title));
+
     internal static bool SearchField(string name)=>Regex.IsMatch(Plain(name),@"^(?:(?:type )?(?:here )?(?:to )?(?:search|find|filter)(?: .{1,40})?|.{1,30} search|buscar.*|rechercher.*|suchen?.*|zoeken.*|cerca.*|検索|搜索|搜尋|검색|поиск)$",Options);
     static string Quoted(string name)=>"“"+(name.Length>50?name[..49].TrimEnd()+"…":name)+"”";
     internal static string Say(JobStep s)=>s.Do switch{
@@ -195,7 +231,7 @@ internal static class JobRules{
         job.Steps is {Count:>0 and <=MaxSteps} && job.Steps.All(Valid) && (job.Steps.All(s=>s.Do==JobDo.Say) || job.Steps.All(s=>s.Do!=JobDo.Say));
     static bool Valid(JobStep? s)=>s!=null && Enum.IsDefined(s.Do) && s.App!=null && s.AppName!=null && s.Role!=null && s.Name!=null && s.Id!=null && s.Place!=null && s.Site!=null &&
         s.Name.Length<=300 && s.AppName.Length<=80 && (s.Words==null || s.Do==JobDo.Fill && Typeable(s.Words)) &&
-        s.Mark!=null && (s.Mark=="" || Regex.IsMatch(s.Mark,"^[0-9a-f]{8}$")) && (s.Site=="" || Site(s.Site)) && (s.Do!=JobDo.Go || s.Site!="") && (s.Site=="" || s.Do is not (JobDo.Show or JobDo.Yours)) && (s.Do!=JobDo.Set || s.On!=null) &&
+        s.Mark!=null && (s.Mark=="" || Regex.IsMatch(s.Mark,"^[0-9a-f]{8}$")) && s.Box!=null && (s.Box is "" or Main || Regex.IsMatch(s.Box,"^[0-9a-f]{8}$")) && (s.Site=="" || Site(s.Site)) && (s.Do!=JobDo.Go || s.Site!="") && (s.Site=="" || s.Do is not (JobDo.Show or JobDo.Yours)) && (s.Do!=JobDo.Set || s.On!=null) &&
         (s.Do!=JobDo.Key || JobKeys.Names.Contains(s.Name)) && (s.Do is not (JobDo.Press or JobDo.Open or JobDo.Set) || s.Name.Trim().Length>0) &&
         (s.Do==JobDo.File)==(s.File!=null) && (s.File==null || Valid(s.File)) && s.Slot!=null && (s.Slot=="" || s.Do==JobDo.Fill && Regex.IsMatch(s.Slot,"^[a-z][a-z0-9_]{0,23}$")) && (!s.Starts || JobSlots.Uses(s.Name)) &&
         (s.Do!=JobDo.Say || s==new JobStep(JobDo.Say,"","",Name:s.Name) && s.Name.Length>2 && s.Name.Trim()==s.Name && Typeable(s.Name) && !PrivateText(s.Name)) &&
@@ -282,7 +318,7 @@ internal static class JobPhrases{
     }
 
     // Cheap, so that the saved names are read only for words that could be about a job.
-    internal static bool Maybe(string text)=>Regex.IsMatch(text,@"\b(?:jobs?|routine|same|watch|learn|record|remember|show|do|redo|repeat|perform)\b",Options);
+    internal static bool Maybe(string text)=>Regex.IsMatch(text,@"\b(?:jobs?|routine|same|watch|learn|record|remember|show|do|redo|repeat|perform|again|(?:now|once more|one more time)(?=,? (?:but )?(?:with|for)\b))\b",Options);
     internal static (JobAsk Ask,string Name,string To) Read(string text,IReadOnlyList<string> names){
         string q=Request(text);
         if(q.Length==0 || q.Length>160)return (JobAsk.None,"","");
