@@ -171,6 +171,7 @@ public partial class Popup
         var window=new Popup();
         window.Loaded+=async(_,_)=>{
             try{await window.RunReal();}catch(Exception e){RealTrial.Log("FAIL harness "+e);}
+            RealTrial.Log("END real programs");
             Environment.Exit(0);
         };
         app.Run(window);
