@@ -6,6 +6,15 @@ sealed class ExplorerShell:IExplorer
     public ExplorerView[] Views()=>[];public string[] Order(ExplorerView v)=>[];public string? Sort(ExplorerView v,string c,bool d)=>null;public string? Show(ExplorerView v,string h)=>null;
     public void Mark(ExplorerView v,string p,bool on,bool clear){}public void Clear(ExplorerView v){}public string Recycle(string p)=>throw new NotSupportedException();public string? Place(string n)=>null;
 }
+sealed class ExcelApp:ISheets
+{
+    static Exception No=>new NotSupportedException();
+    public string? Missing()=>"none";public SheetView[] Open()=>[];public SheetView? Find(string b,string s)=>null;public string? Blocked(SheetView v,Area a)=>null;public string[][] Texts(SheetView v,Area a)=>throw No;
+    public string[][] Formulas(SheetView v,Area a)=>throw No;public void Put(SheetView v,Area a,Entry e)=>throw No;public void PutBack(SheetView v,Area a,string[][] f)=>throw No;public bool BreaksRule(SheetView v,Area a)=>false;
+    public void Clear(SheetView v,Area a)=>throw No;public void CopyDown(SheetView v,Area f,Area a)=>throw No;public string Stat(SheetView v,string f,Area a)=>throw No;public void Sort(SheetView v,int c,bool d)=>throw No;
+    public void MakeTable(SheetView v,Area a,bool h)=>throw No;public int AddColumn(SheetView v,string n)=>throw No;public int AddRow(SheetView v)=>throw No;public int Filter(SheetView v,int c,string s)=>throw No;public void Unfilter(SheetView v)=>throw No;
+    public void Go(SheetView v,Area a)=>throw No;public string[] Names(SheetView v)=>throw No;public void Activate(SheetView v,string s)=>throw No;public void Save(SheetView v)=>throw No;public string New()=>throw No;
+}
 static class Desktop
 {
     internal static string App="explorer";
@@ -37,7 +46,7 @@ public partial class Popup
     void RequireReadyToDispatch(){}
     // The real one shows a button when automatic actions are off, and waits.
     Task AllowWindowsStep(string q,string question,string button,CancellationToken token){if(Navigate.IsChecked!=true){Buttons.Add(button);if(Refuse)throw new OperationCanceledException();}return Task.CompletedTask;}
-    internal void Use(IExplorer e)=>explorer=e;
+    internal void Use(IExplorer e,ISheets s){explorer=e;sheets=s;}
     internal async Task<string?> Say(string words)
     {
         var open=waiting;waiting=nothingOpen;windowsPrivate=false;source=new();Gates=0;
@@ -52,7 +61,7 @@ static class Conversation
 {
     internal static async Task Run(Action<bool,string> check,Func<string> folder)
     {
-        string root="";Popup p=new();FakeExplorer pc=null!;var reports=new List<JobReport>();
+        string root="";Popup p=new();FakeExplorer pc=null!;FakeSheets xl=null!;var reports=new List<JobReport>();
         DirectTurns.Finished+=reports.Add;
         string Down(string n)=>Path.Combine(root,"Downloads",n);
         string Tree()=>string.Join("|",Directory.EnumerateFileSystemEntries(root,"*",SearchOption.AllDirectories).Order());
@@ -61,7 +70,8 @@ static class Conversation
             if(root!="")Directory.Delete(root,true);
             root=folder();foreach(string n in new[]{"a.pdf","b.pdf","c.pdf"})File.WriteAllText(Down(n),n);
             pc=new(root);pc.Windows.Add(new(7,Path.Combine(root,"Downloads"),"Downloads",[Down("a.pdf"),Down("b.pdf")]));
-            p=new();p.Navigate.IsChecked=automatic;p.Use(pc);Desktop.App=app;reports.Clear();
+            xl=new();xl.Fill("Item|Price","Pen|2","Desk|150");
+            p=new();p.Navigate.IsChecked=automatic;p.Use(pc,xl);Desktop.App=app;reports.Clear();
         }
         try{
             Fresh();await p.Say("Move these to Documents.");check(p.Said.StartsWith("Moved") && !File.Exists(Down("a.pdf")) && p.Private && reports.Count==1 && DirectTurns.Log.Last==reports[0],"a clear request runs at once: "+p.Said);
@@ -88,8 +98,26 @@ static class Conversation
             Fresh();pc.Windows.Clear();pc.Windows.Add(new(8,Path.Combine(root,"Documents"),"Documents",[Path.Combine(root,"Documents","x")]));pc.Windows.Add(new(9,Path.Combine(root,"Downloads"),"Downloads",[Down("a.pdf")]));Desktop.App="notepad";
             await p.Say("Delete the selected files.");check(p.Said.StartsWith("Which folder do you mean"),"which folder");check(p.Click("the second one")=="Use “Downloads”?" && p.Click("open chrome")==null,"and a choice needs one too");await p.Say("Downloads.");check(p.Said.StartsWith("Move 1 file to the Recycle Bin") && p.Asking,"then the usual question");await p.Say("Yes.");check(!File.Exists(Down("a.pdf")),"without repeating the request");
 
+            Fresh(app:"excel");await p.Say("Put 5 in B3.");check(p.Asking && xl.At[(3,2)]=="150","replacing a cell waits");await p.Say("Yes.");check(xl.At[(3,2)]=="5" && xl.Saves==0,"then writes and doesn’t save: "+p.Said);
+            Fresh(app:"excel");await p.Say("Add a column called Double that is Price times 2 and then sort by Price highest first.");check(xl.At[(2,1)]=="Desk" && reports.Count==2,"two parts in Excel: "+p.Said);
+            Fresh(app:"excel");xl.None="Excel isn’t open. Open the workbook first, then ask again.";await p.Say("Put 5 in B3.");check(p.Said==xl.None,"says why");
+            Fresh(app:"excel");await p.Say("What’s in B3?");check(p.Said=="B3 is “150”.","a question about a cell: "+p.Said);
 
             // What the first review found.
+            Fresh(app:"excel");await p.Say("Go to the Budget 2027 sheet and put 25 in C3.");check(!xl.At.ContainsKey((3,3)) && p.Said.StartsWith("I found no sheet called") && p.Said.EndsWith("I stopped there, because the next part depends on it."),"no such sheet: nothing goes into this one: "+p.Said);
+            Fresh(app:"excel");await p.Say("Sort by Cost and save this workbook.");check(xl.Saves==0 && xl.At[(2,1)]=="Pen","no such column: no save: "+p.Said);
+            Fresh(app:"excel");xl.Rule="7";await p.Say("Put 7 in C2 and save this workbook.");check(xl.Saves==0 && !xl.At.ContainsKey((2,3)),"a refused value: no save: "+p.Said);
+            Fresh(app:"excel");await p.Say("Clear the filter and sort by Price highest first.");check(xl.At[(2,1)]=="Desk","nothing to do is no reason to stop: "+p.Said);
+            Fresh(app:"excel");await p.Say("What’s in B3 and then sort by Price highest first.");check(p.Said.StartsWith("B3 is “150”.") && xl.At[(2,1)]=="Desk","an answer is no reason to stop: "+p.Said);
+            foreach(var (words,kind) in new[]{("Put 25 in C3.","cells"),("Sort by Price highest first.","sort"),("Clear C1 to C3.","clear"),("Fill C2 down to row 4.","cells")}){
+                Fresh(app:"excel");xl.At[(2,3)]="x";xl.At[(3,3)]="y";xl.Writes=0;xl.BusyAfter=true;await p.Say(words);if(p.Asking)await p.Say("Yes.");
+                var kept=reports.Single();check(xl.Writes>0 && !p.Said.Contains("Nothing was changed") && p.Said.Contains("it did change") && kept.Done==0 && kept.Changes.Single() is {Before:not null,After:null} one && one.Kind==kind,"changed, then busy ("+kind+"): "+p.Said);
+                xl.BusyAfter=false;var now=new Dictionary<(int,int),string>(xl.At);check(ExcelJobs.PutBack(xl,kept.Changes[0])!.Contains("Undo in Excel") && now.SequenceEqual(xl.At),"and an undo leaves it alone");
+            }
+            Fresh(app:"excel");xl.BusyAfter=true;await p.Say("Filter Price over 100.");check(p.Said.StartsWith("The filter is on, but") && reports[0].Changes.Single().Kind=="filter","a filter that can’t be counted: "+p.Said);
+            Fresh(app:"excel");xl.IsTable=true;xl.BusyAfter=true;await p.Say("Add a column called Tax.");check(p.Said.Contains("The new column is there") && !p.Said.Contains("Nothing") && reports[0].Changes.Single().Kind=="table-column","a column without a name yet: "+p.Said);
+            foreach(string words in new[]{"Clear B2 to B3.","Put 0 in B2 to B3.","Put 1, 2 in B2 to B3."}){Fresh(app:"excel");xl.Hidden=true;await p.Say(words);check(!p.Asking && xl.Writes==0 && p.Said.StartsWith("A filter hides some rows"),"hidden rows: "+words+" "+p.Said);}
+            Fresh(app:"excel");xl.Hidden=true;await p.Say("Put 5 in C2.");check(xl.At[(2,3)]=="5","one named cell is clear, also with a filter");
             foreach(string words in new[]{"Hold on.","I don't know yet.","Wait, let me think.","Um.","Yes.","Okay.","I'm not sure.","Give me a second.","You choose.","One moment please."}){
                 Fresh();await p.Say("Make a new folder.");int n=Directory.GetDirectories(Down("")).Length;await p.Say(words);check(p.Asking && p.Said=="What should I call the new folder?" && Directory.GetDirectories(Down("")).Length==n,"still thinking: "+words+" "+p.Said);
                 await p.Say("Taxes.");check(Directory.Exists(Down("Taxes")),"the name can still come after "+words);
@@ -106,6 +134,7 @@ static class Conversation
             foreach(string words in new[]{"Copy these to Taxes but not yet.","Move these to Documents after lunch.","Move these to Documents once I leave.","Delete these files after lunch.","Delete these files once I leave."}){Fresh();Directory.CreateDirectory(Down("Taxes"));string was=Tree();await p.Say(words);check(Tree()==was && (p.Said=="(not mine)" || p.Said.Contains("the whole name?")),"not now: "+words+" "+p.Said);}
             foreach(string words in new[]{"Make a folder called \"Taxes tomorrow\".","Move these to a folder called “Taxes tomorrow”."}){Fresh();await p.Say(words);check(Directory.Exists(Down("Taxes tomorrow")),"quotes leave no doubt: "+p.Said);}
             foreach(string name in new[]{"After Hours","Tomorrow","Notes 2027"}){Fresh();await p.Say("Make a folder called "+name+".");check(Directory.Exists(Down(name)),"an ordinary name: "+name+" "+p.Said);}
+            Fresh(app:"excel");await p.Say("Add a column called Tax tomorrow.");check(p.Asking && !xl.At.ContainsKey((1,3)),"a new column too: "+p.Said);await p.Say("Yes.");check(xl.At[(1,3)]=="Tax tomorrow","then it is the name");
             Fresh();Directory.CreateDirectory(Down("Old/deep"));File.WriteAllText(Down("Old/deep/a.txt"),"a");pc.Windows[0]=pc.Windows[0] with{Selected=[Down("Old")]};await p.Say("Delete these files.");File.WriteAllText(Down("Old/deep/new.txt"),"later");await p.Say("Yes.");check(File.Exists(Down("Old/deep/new.txt")) && p.Said.Contains("it changed after I asked"),"work added deep in a folder after the question: "+p.Said);
             await p.Say("Delete these files.");File.WriteAllText(Down("Old/deep/a.txt"),"longer");await p.Say("Yes.");check(Directory.Exists(Down("Old")),"or a file in it that changed");
             await p.Say("Delete these files.");await p.Say("Yes.");check(!Directory.Exists(Down("Old")),"an unchanged one goes: "+p.Said);
