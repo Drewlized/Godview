@@ -30,7 +30,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Build failed' }
       - name: Run
         shell: pwsh
-        run: pwsh -NoProfile -File tests/windows-trial/Existing.ps1 -Group ${{ matrix.group }}
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

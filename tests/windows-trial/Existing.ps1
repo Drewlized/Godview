@@ -34,6 +34,11 @@ function Invoke-Test($name,$file,$argList,$minutes=12){
   $last=if($result -eq 'PASS'){$lines[-1]}else{(@($lines | Where-Object {$_ -match 'FAIL|error|Exception|throw|incomplete'}|Select-Object -First 1)+@($lines[-1]))[0]}
   $last=("$last" -replace '\x1b\[[0-9;]*m','' -replace '\t',' ');if($last.Length -gt 220){$last=$last.Substring(0,220)}
   $script:rows+="$name`t$result`t$([int]$watch.Elapsed.TotalSeconds)`t$last";Write-Host $script:rows[-1]
+  if($result -ne 'PASS'){
+    Write-Host "::group::$name in full"
+    $bad=@($lines | Where-Object {$_ -cmatch 'FAIL|WRONG|MISSED|Exception|error '} | Select-Object -First 60);$bad | ForEach-Object {Write-Host "! $_"}
+    Write-Host '--- end of the log';$lines | Select-Object -Last 45 | ForEach-Object {Write-Host $_};Write-Host '::endgroup::'
+  }
 }
 if($groups.ContainsKey($Group)){
   foreach($n in $groups[$Group]){
@@ -52,6 +57,7 @@ if($groups.ContainsKey($Group)){
 }
 Get-ChildItem artifacts -Recurse -Filter verification.txt -ErrorAction SilentlyContinue | ForEach-Object {Copy-Item $_ ("out/logs/"+($_.FullName.Substring($root.Length+1) -replace '[\\/]','_'))}
 $rows | Set-Content "out/existing-$Group.tsv"
+if($env:GITHUB_STEP_SUMMARY){
 "### $Group`n`n| Test | Result | Seconds | Last line |`n|---|---|---|---|" | Add-Content $env:GITHUB_STEP_SUMMARY
-$rows | ForEach-Object {'| '+(($_ -replace '\|','/') -split "`t" -join ' | ')+' |'} | Add-Content $env:GITHUB_STEP_SUMMARY
+$rows | ForEach-Object {'| '+(($_ -replace '\|','/') -split "`t" -join ' | ')+' |'} | Add-Content $env:GITHUB_STEP_SUMMARY}
 if($rows -match "`t(FAIL|TIMEOUT)`t"){exit 1}
