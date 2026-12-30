@@ -72,8 +72,7 @@ public static partial class Desktop
         {
             case "close":
                 // A second request would answer "Leave site?" for the person.
-                if(w.Browser && StillAsks(h,ct))return new(TabAsks);
-                guard();
+                if(w.Browser){h=BrowserWindow(h);if(BrowserAsks(h))return new(TabAsks);}
                 if(!RequestClose(h,0x10,0,0))return new("Windows declined to close "+w.Name+".");
                 // An app may ask about unsaved work, so an open window is not a failure.
                 return new(Wait(()=>!IsWindowVisible(h) || !Candidate(h))?"Closed "+w.Name+".":"I asked "+w.Name+" to close. It may be waiting for you.");
