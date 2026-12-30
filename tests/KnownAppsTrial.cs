@@ -131,10 +131,10 @@ internal static class KnownAppsTrial{
 
         await With("Notepad",()=>new("notepad.exe","\""+text+"\"","made-up"),async h=>{
             await Skill("open the Font window and close it",h,"""
-                [{"do":"press","name":["Format"],"role":"MenuItem","then":{"see":["Font..."]}},
+                [{"do":"press","name":["Format"],"role":"Button","then":{"see":["Font..."]}},
                  {"do":"press","name":["Font..."],"role":"MenuItem","then":{"see":["Font style:"]}},
                  {"do":"key","key":"Esc","then":{"gone":["Font style:"]}}]
-                """);
+                """,1);
             App.Front(h);App.Leave();
             await Skill("write a line and read it back",h,"""[{"do":"fill","name":["Text Editor","Text editor"],"role":"Document","text":"Milk, bread and 12 eggs"}]""");
             App.Front(h);App.Leave();

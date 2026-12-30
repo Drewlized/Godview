@@ -55,5 +55,7 @@ Check(KnownSteps.Fill(steps,new Dictionary<string,string>{["person"]="Anna",["wo
 foreach(var (person,words) in new[]{("Anna",""),("","x"),("{words}","x"),("Anna","a\nb"),("…","x"),(new string('a',201),"x")})
     Check(KnownSteps.Fill(steps,new Dictionary<string,string>{["person"]=person,["words"]=words})==null,$"a value that doesn't fit is refused: “{(person.Length>9?person[..9]:person)}”, “{words.Replace("\n","\\n")}”");
 Check(KnownSteps.Fill(steps,new Dictionary<string,string>{["person"]="Anna"})==null,"a missing value is refused");
+foreach(var (role,has,want) in new[]{("Button","Button",1),("Button","MenuItem",1),("MenuItem","SplitButton",1),("Button","SplitButton MenuItem",2),("Button","Button MenuItem",1),("Button","Button Button",2),("Button","CheckBox",0),("Button","TabItem",0),("CheckBox","Button",0),("Edit","Button",0)})
+    Check(KnownSteps.Meant(role,has.Split(' '),k=>k).Length==want,$"a step for a {role} where the name belongs to {has}: {want switch{0=>"nothing",1=>"that one",_=>"unclear, so it stops"}}");
 Console.WriteLine($"{passed} checks passed.");
 return 0;
