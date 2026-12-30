@@ -447,5 +447,17 @@
     "result": "Release build succeeded with zero warnings. Twelve placement checks passed, including six new relative-position and work-area cases.",
     "limitations": "Physical multi-display movement, DPI transitions, application minimum sizes and maximized windows remain unverified.",
     "evidence": "docs/verification/window-placement.md"
+  },
+  "P1-06": {
+    "status": "in-progress",
+    "revision": "2658d9f991770f0f7b70881adc22c9ddad4e7811",
+    "scope": "fixture",
+    "checks": [
+      "dotnet build src/DrewOrbit.csproj -c Release --no-restore",
+      "dotnet run --project tests/endpoint-refresh/EndpointRefresh.csproj -c Release"
+    ],
+    "result": "Release build passed without warnings. Six isolated checks cover deferred, coalesced and subsequent device notifications.",
+    "limitations": "Physical USB and Bluetooth hot-plug behavior during audio checks remains unverified.",
+    "evidence": "docs/verification/audio-endpoint-refresh.md"
   }
 }

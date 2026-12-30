@@ -33,7 +33,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P1-03 · Display geometry** — Open
 - [ ] **P1-04 · Camera control** — Open
 - [ ] **P1-05 · Grounded planning and adaptation** — Open
-- [ ] **P1-06 · Voice and appearance settings** — Open
+- [ ] **P1-06 · Voice and appearance settings** — In progress · [Evidence](../docs/verification/audio-endpoint-refresh.md)
 - [ ] **P1-07 · Knowledge and visual questions** — Open
 
 ## P2
