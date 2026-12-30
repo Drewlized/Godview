@@ -185,7 +185,9 @@ foreach(var (rest,question) in new[]{("show me what this is","What is on display
     Says("take it away",ReplyChange.Kind.Clear);Says("hide the text",ReplyChange.Kind.Clear);
     foreach(string q in new[]{"make it bigger","make the text bigger","make it red","move it to the other screen","move it there","change the style","change the color","hide it","bigger"})Says(q,null,"",false);
     foreach(string q in new[]{"make it bigger","move it to the other screen","hide it","make it red"})Says(q,null,"",true,true);
-    Says("make the text bigger",ReplyChange.Kind.Bigger,"",true,true);
+    foreach(string q in new[]{"make the text bigger","make the font smaller","bigger text","bigger","normal size","change the color","make the words red"})Says(q,null,"",true,true);
+    foreach(string q in new[]{"make your text bigger","make the reply bigger","make the answer bigger"})Says(q,ReplyChange.Kind.Bigger,"",true,true);
+    Says("make the text bigger",ReplyChange.Kind.Bigger);
     foreach(string q in new[]{"move this window to the left","move the window to monitor 2","open ink","what is ink","delete it","close it","make it a pdf","make the window bigger","don't make it bigger","how do I make it bigger","move it to the trash","put it in my calendar","send it to Anna","make the volume louder",
         "make the pointer faster","faster","slower","make it slower","write hello","write in the box","change the wallpaper","show it to me","turn it up","turn it off","left","top","take a screenshot"})Says(q,null);
     Check(ReplyChange.Color("red please")=="red" && ReplyChange.Color("make it grey")=="gray" && ReplyChange.Color("Notepad")==null,"the answer to which color");
