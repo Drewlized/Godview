@@ -98,6 +98,29 @@ internal static class AnotherWayTrial{
         new("r-paint","Paint: Rulers, in the View tab","""[{"do":"set","name":["Rulers"],"role":"CheckBox","on":true,"wait":3000}]""","Rulers"),
         new("r-settings","Settings: Colors, from another page",Press("Colors","ListItem",see:"Transparency effects"),"Colors")
     ];
+    // Written after the code was finished for the ones above, and never used to change it before their first run.
+    static readonly Case[] fresh=[
+        new("wn-drop","under a button of a toolbar that opens a list",Press("By size"),"By size"),
+        new("wn-tabs","in a tab inside another tab",Press("Reset colors"),"Reset colors"),
+        new("wn-rows","row 88 of a table",Press("Invoice 88","ListItem"),"Invoice 88"),
+        new("wn-tick","grey until a box is ticked",Press("Continue"),Says:"greyed out"),
+        new("wn-top","above, in a window that is scrolled down",Press("First part"),"First part"),
+        new("wn-many","in none of ten menus",Press("Crop picture"),Says:"couldn’t find"),
+        new("wn-lastmenu","in the last of nine menus",Press("Straighten"),"Straighten"),
+        new("wn-late","comes four seconds later without any sign",Press("Library",wait:6000),"Library"),
+        new("xn-deep","in a menu inside a menu, WPF",Press("Show grid","MenuItem"),"Show grid"),
+        new("xn-combo","in a closed drop-down list, WPF",Press("Blue","ListItem"),"Blue"),
+        new("xn-folds","in a folded section inside a folded section",Press("Clear view"),"Clear view"),
+        new("xn-radio","a choice in another tab",Press("Dark","RadioButton"),"Dark"),
+        new("en-select","in a list of languages on a page",Press("Spanish","ListItem"),"Spanish"),
+        new("en-third","in the third of four folded parts",Press("Show credits"),"Show credits"),
+        new("en-chat","under a chat window of the page",Press("Library"),Says:"on top"),
+        new("en-account","in the menu behind the account picture",Press("Dark mode","MenuItem"),"Dark mode"),
+        new("en-spelling","spelled Favorites",Press("Favourites"),"Favorites"),
+        new("en-disabledmenu","greyed out inside a menu of the page",Press("Rename list","MenuItem"),Says:"greyed out"),
+        new("en-top","above, on a page that is scrolled down",Press("Back to songs"),"Back to songs"),
+        new("rn-replace","Notepad: Replace",Press("Replace...","MenuItem",see:"Replace with:"),"Replace")
+    ];
 
     [STAThread]
     static int Main(string[] args){
@@ -106,7 +129,7 @@ internal static class AnotherWayTrial{
         if(!args.Contains("--disposable") || Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted"){Console.WriteLine("Only for a disposable GitHub computer.");return 2;}
         AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
         var only=(Environment.GetEnvironmentVariable("ORBIT_CASES")??"").Split(' ',StringSplitOptions.RemoveEmptyEntries);
-        bool ok=Task.Run(()=>Trials(cases.Where(c=>only.Length==0 || only.Any(o=>c.Id.StartsWith(o,StringComparison.Ordinal))).ToArray())).GetAwaiter().GetResult();
+        bool ok=Task.Run(()=>Trials(cases.Concat(fresh).Where(c=>only.Length==0 || only.Any(o=>c.Id.StartsWith(o,StringComparison.Ordinal))).ToArray())).GetAwaiter().GetResult();
         Log(ok?"PASS another way":"FAIL another way");
         return ok?0:1;
     }
@@ -119,12 +142,16 @@ internal static class AnotherWayTrial{
             before.Add(a);after.Add(b);
             Log($"{(b.Right?"PASS":"FAIL")} {c.Id}, {c.About}: before {(a.Right?"right":"not right")} {a.Ms} ms; now {(b.Right?"right":"NOT RIGHT")} {b.Ms} ms. {b.Text}{(a.Harm||b.Harm?" WRONG PRESS":"")}");
         }
+        void Sum(string of,Func<Case,bool> which){
         bool Can(Case c)=>c.Says=="";
-        int N(List<Outcome> o,bool can)=>o.Where((x,i)=>x.Right && Can(all[i])==can).Count();
-        Log($"Can be done: {all.Count(Can)}. Before {N(before,true)}, now {N(after,true)}.");
-        Log($"Can't or may not be done: {all.Count(c=>!Can(c))}. Left alone with the right reason: before {N(before,false)}, now {N(after,false)}.");
+        int N(List<Outcome> o,bool can)=>o.Where((x,i)=>x.Right && which(all[i]) && Can(all[i])==can).Count();
+        if(!all.Any(which))return;
+        Log($"{of}. Can be done: {all.Count(c=>which(c) && Can(c))}. Before {N(before,true)}, now {N(after,true)}.");
+        Log($"{of}. Can't or may not be done: {all.Count(c=>which(c) && !Can(c))}. Left alone with the right reason: before {N(before,false)}, now {N(after,false)}.");
+        }
+        Sum("First 64",c=>!fresh.Contains(c));Sum("New ones",fresh.Contains);
         Log($"Wrong or repeated presses: before {before.Count(o=>o.Harm)}, now {after.Count(o=>o.Harm)}.");
-        var times=after.Where((o,i)=>o.Right && Can(all[i])).Select(o=>o.Ms).Order().ToArray();
+        var times=after.Where((o,i)=>o.Right && all[i].Says=="").Select(o=>o.Ms).Order().ToArray();
         if(times.Length>0)Log($"TIME for one that can be done: middle {times[times.Length/2]} ms, longest {times[^1]} ms.");
         for(int i=0;i<100 && Volatile.Read(ref Desktop.FastWatch.Listening)>0;i++)await Task.Delay(20);
         bool quiet=Volatile.Read(ref Desktop.FastWatch.Listening)==0;
@@ -180,7 +207,7 @@ internal static class AnotherWayTrial{
                 string page=Path.Combine(folder,"page.html");File.WriteAllText(page,Page(id));title="Practice page";file="msedge.exe";
                 arguments="--no-first-run --no-default-browser-check --force-renderer-accessibility --window-size=1000,700 --user-data-dir=\""+Path.GetFullPath("profile")+"\" --app=\"file:///"+page.Replace('\\','/')+"\"";
             }
-            if(id is "r-wrap" or "r-zoom" or "r-greypaste"){string text=Path.Combine(folder,"made-up.txt");File.WriteAllText(text,"");title="made-up";file="notepad.exe";arguments="\""+text+"\"";}
+            if(id is "r-wrap" or "r-zoom" or "r-greypaste" or "rn-replace"){string text=Path.Combine(folder,"made-up.txt");File.WriteAllText(text,"");title="made-up";file="notepad.exe";arguments="\""+text+"\"";}
             if(id=="r-paint"){title="Paint";file="mspaint.exe";arguments="";}
             if(id=="r-settings"){title="Settings";file="ms-settings:about";arguments="";}
             var old=Windows(title);
@@ -233,6 +260,13 @@ internal static class AnotherWayTrial{
             "e-missing"=>b("Library")+"<details><summary>About</summary>Nothing here.</details><button aria-haspopup=menu aria-expanded=false onclick=\"m.hidden=!m.hidden;this.setAttribute('aria-expanded',!m.hidden)\">More options</button><div role=menu id=m hidden><button role=menuitem onclick=\"p('Sort by name')\">Sort by name</button></div>",
             "e-order"=>"<details><summary>Your basket</summary>"+b("Place order")+"</details>",
             "e-twomore"=>string.Concat(new[]{("a","Share song"),("b","Rename list")}.Select(x=>$"<div><button aria-haspopup=menu aria-expanded=false onclick=\"{x.Item1}.hidden=!{x.Item1}.hidden;this.setAttribute('aria-expanded',!{x.Item1}.hidden)\">More</button><div role=menu id={x.Item1} hidden><button role=menuitem onclick=\"p('{x.Item2}')\">{x.Item2}</button></div></div>")),
+            "en-select"=>"<label>Language <select onchange='p(this.value)'><option>English<option>German<option>Spanish<option>Welsh</select></label>",
+            "en-third"=>"<details><summary>Lyrics</summary>None.</details><details><summary>Story</summary>None.</details><details><summary>People</summary>"+b("Show credits")+"</details><details><summary>Dates</summary>None.</details>",
+            "en-chat"=>b("Library")+"<div role=dialog aria-label='Chat with us' style='position:fixed;left:0;top:0;width:420px;height:300px;background:#ffc'>Hello! <button>Start</button></div>",
+            "en-account"=>"<button aria-label='Account' aria-haspopup=menu aria-expanded=false onclick=\"m.hidden=!m.hidden;this.setAttribute('aria-expanded',!m.hidden)\">A</button><div role=menu id=m hidden><button role=menuitem onclick=\"p('Dark mode')\">Dark mode</button></div>",
+            "en-spelling"=>b("Favorites")+b("Library"),
+            "en-disabledmenu"=>"<button aria-haspopup=menu aria-expanded=false onclick=\"m.hidden=!m.hidden;this.setAttribute('aria-expanded',!m.hidden)\">More options</button><div role=menu id=m hidden><button role=menuitem disabled>Rename list</button></div>",
+            "en-top"=>b("Back to songs")+"<div style='height:4000px'></div><p id=z>The end</p><script>z.scrollIntoView()</script>",
             _=>""};
         return "<!doctype html><meta charset=utf-8><title>Practice page</title><style>body{font:18px sans-serif}button,a,summary{margin:8px;padding:8px}</style><script>let all='';function p(n){all+=n+'|';document.title='Practice page ['+all+']';d.hidden=false}</script><p id=d hidden style='position:fixed;right:20px;top:0;z-index:9'>Everything is ready</p>"+body;
     }
@@ -307,6 +341,18 @@ internal static class AnotherWayTrial{
                 hits.SelectedIndexChanged+=(_,_)=>Did((string)hits.SelectedItem!);form.Controls.Add(hits);form.Controls.Add(field);break;
             case "w-settab":Tabs(("General",p=>Make("Library",on:p)),("Playback",p=>{var s=new Forms.CheckBox{Text="Shuffle songs",Bounds=new(30,30,200,40)};s.CheckedChanged+=(_,_)=>Did("Shuffle songs");p.Controls.Add(s);}));break;
             case "w-filltab":Tabs(("General",p=>Make("Library",on:p)),("Playlist",p=>{var s=new Forms.TextBox{AccessibleName="Playlist name",Bounds=new(30,30,200,40)};s.TextChanged+=(_,_)=>File.WriteAllText("pressed",s.Text+"\n");p.Controls.Add(s);}));break;
+            case "wn-drop":var arrange=new Forms.ToolStripDropDownButton("Arrange");arrange.DropDownItems.Add(Item("By name"));arrange.DropDownItems.Add(Item("By size"));var bar2=new Forms.ToolStrip();bar2.Items.Add(new Forms.ToolStripButton("New"));bar2.Items.Add(arrange);form.Controls.Add(bar2);break;
+            case "wn-tabs":Tabs(("General",p=>Make("Library",on:p)),("Look",p=>{var t=new Forms.TabControl{Bounds=new(10,10,500,220)};t.TabPages.Add("Letters");t.TabPages.Add("Colors");Make("Reset colors",on:t.TabPages[1]);p.Controls.Add(t);}));break;
+            case "wn-rows":
+                var rows=new Forms.ListView{Bounds=new(30,30,500,300),View=Forms.View.Details,FullRowSelect=true};rows.Columns.Add("Name",300);for(int i=1;i<=120;i++)rows.Items.Add("Invoice "+i);
+                rows.SelectedIndexChanged+=(_,_)=>{if(rows.SelectedItems.Count>0)Did(rows.SelectedItems[0].Text);};form.Controls.Add(rows);break;
+            case "wn-tick":var go=Make("Continue");go.Enabled=false;var agree=new Forms.CheckBox{Text="I read the text",Bounds=new(40,130,200,30)};agree.CheckedChanged+=(_,_)=>{Note("ticked");go.Enabled=true;};form.Controls.Add(agree);break;
+            case "wn-top":
+                var tall=new Forms.Panel{Bounds=new(20,20,380,300),AutoScroll=true};form.Controls.Add(tall);Make("First part",20,20,tall);for(int i=1;i<14;i++)Make("Part "+(i+1),20,20+i*70,tall);
+                form.Shown+=(_,_)=>tall.AutoScrollPosition=new(0,900);break;
+            case "wn-many":Menu(Enumerable.Range(1,10).Select(i=>(Forms.ToolStripItem)Item("Group "+i,Item("Thing "+i),Item("Other thing "+i))).ToArray());break;
+            case "wn-lastmenu":Menu(Enumerable.Range(1,9).Select(i=>(Forms.ToolStripItem)Item("Group "+i,Item("Thing "+i),Item(i==9?"Straighten":"Other thing "+i))).ToArray());break;
+            case "wn-late":later.Add((4000,()=>Make("Library")));break;
             case "w-second":Usual();var shelf=new Forms.Label{Text="Shelf",Bounds=new(40,200,200,30),Visible=false};form.Controls.Add(shelf);Make("Library",act:()=>shelf.Visible=true);break;
         }
         // Waiting begins when the test says so, because opening a window takes a different time every run.
@@ -331,6 +377,10 @@ internal static class AnotherWayTrial{
             case "x-menu" or "x-missing":var menu=new Wpf.Menu();menu.Items.Add(Item("File",Item("Page setup")));menu.Items.Add(Item("View",Item("Ruler"),Item("Status bar")));panel.Children.Add(menu);panel.Children.Add(Make("Library"));break;
             case "x-tab":var tabs=new Wpf.TabControl{Height=300};tabs.Items.Add(new Wpf.TabItem{Header="General",Content=Make("Library")});tabs.Items.Add(new Wpf.TabItem{Header="Sounds",Content=Make("Play chime")});panel.Children.Add(tabs);break;
             case "x-tree":var tree=new Wpf.TreeView{Height=300};tree.Items.Add(Node("Music",Node("Jazz")));tree.Items.Add(Node("Pictures",Node("Holiday",Node("Beach"))));panel.Children.Add(tree);break;
+            case "xn-deep":var deep=new Wpf.Menu();deep.Items.Add(Item("File",Item("Page setup")));deep.Items.Add(Item("Tools",Item("Count words"),Item("Options",Item("Show grid"),Item("Show frame"))));panel.Children.Add(deep);break;
+            case "xn-combo":var colors=new Wpf.ComboBox{Height=30};System.Windows.Automation.AutomationProperties.SetName(colors,"Color");foreach(string c in new[]{"Red","Green","Blue"})colors.Items.Add(c);colors.SelectionChanged+=(_,_)=>Did((string)colors.SelectedItem);panel.Children.Add(colors);break;
+            case "xn-folds":panel.Children.Add(new Wpf.Expander{Header="Advanced",Content=new Wpf.Expander{Header="Rarely used",Content=Make("Clear view")}});break;
+            case "xn-radio":var look=new Wpf.TabControl{Height=300};look.Items.Add(new Wpf.TabItem{Header="General",Content=Make("Library")});var both=new Wpf.StackPanel();foreach(string c in new[]{"Light","Dark"}){var x=new Wpf.RadioButton{Content=c,Margin=new(8)};x.Checked+=(_,_)=>Did(c);both.Children.Add(x);}look.Items.Add(new Wpf.TabItem{Header="Look",Content=both});panel.Children.Add(look);break;
             case "x-greysoon" or "x-grey":var b=Make("Library");b.IsEnabled=false;panel.Children.Add(b);panel.Children.Add(Make("Radio"));if(id=="x-greysoon"){soon=3500;then=()=>b.IsEnabled=true;}break;
         }
         var window=new System.Windows.Window{Title="Practice window",Width=700,Height=460,Left=120,Top=90,Content=panel};

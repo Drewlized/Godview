@@ -39,11 +39,13 @@ public static partial class Desktop{
             EnumWindows((h,_)=>{
                 if(PopupOf(active,h) || PopupOf(window,h))found.Add(h);
                 // Drop-down lists and the hidden end of a toolbar have no owner. They run on the same thread and have no title bar.
-                else if(h!=active && h!=window && IsWindowVisible(h) && GetWindowThreadProcessId(h,out uint p)==thread && p==pid && (NativeStyle(h,-16)&0x00C00000)!=0x00C00000 && !Bounds(h).IsEmpty)found.Add(h);
+                else if(h!=active && h!=window && IsWindowVisible(h) && GetWindowThreadProcessId(h,out uint p)==thread && p==pid && (NativeStyle(h,-16)&0x00C00000)!=0x00C00000 && Sized(h))found.Add(h);
                 return true;
             },0);
             return found.ToArray();
         }
+        // Some of a program's small windows have no size, and those can't be read.
+        static bool Sized(nint h){try{return Bounds(h) is {Width:>4,Height:>4};}catch(InvalidOperationException){return false;}}
         // From the first search on, what is in such a small window is read too.
         bool wide;
         nint[] small=[];

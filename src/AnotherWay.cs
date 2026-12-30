@@ -100,7 +100,7 @@ internal static class Ways{
                 if(n==what && (where=="" || v.Browser && where.StartsWith("browser",StringComparison.Ordinal) || where.Split(' ').Contains(v.Program.ToLowerInvariant())))return key;
         return "";
     }
-    static readonly Regex search=new(@"^(?:find a setting|search (?:settings|options|preferences|commands|menus?|tools|features|actions|all .*)|tell me.*|type to (?:search|filter).*|filter(?: .*)?|search|find)$");
+    static readonly Regex search=new(@"^(?:search box )?(?:find a setting|search (?:settings|options|preferences|commands|menus?|tools|features|actions|all .*)|tell me.*|type to (?:search|filter).*|filter(?: .*)?|search|find)$");
 
     // Near: a name like it is on the screen, so whoever planned this decides. In: only what this menu brought.
     internal static Way? Next(WayView v,KnownStep s,HashSet<string> tried,HashSet<string>? before,int depth,int changes,bool questions,out WayEnd end){
@@ -165,7 +165,8 @@ internal static class Ways{
     internal static HashSet<string> Names(WayView v)=>v.Controls.Where(c=>c.Shown).Select(c=>c.Kind+"|"+c.Name).ToHashSet();
     // What the search brought up. Any kind that can be pressed will do.
     internal static WayControl? Result(WayView v,KnownStep s,HashSet<string> before)=>
-        v.Controls.Where(c=>c.Shown && c.Enabled && pressable.Contains(c.Kind) && !before.Contains(c.Kind+"|"+c.Name) && Named(s,c)).ToArray() is {Length:1} one?one[0]:null;
+        v.Controls.Where(c=>c.Shown && c.Enabled && pressable.Contains(c.Kind) && !before.Contains(c.Kind+"|"+c.Name) &&
+            (Named(s,c) || s.Name!.Any(n=>FastAsked.Extra(Plain(n),Regex.Replace(c.Name,@"(?i)\s+settings$",""))==0))).ToArray() is {Length:1} one?one[0]:null;
 }
 
 // What was tried for one control, for one sentence to the person.
