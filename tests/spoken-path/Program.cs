@@ -27,11 +27,11 @@ partial class Popup{
     internal readonly List<string> Ran=new(),Steps=new(),Said=new();internal bool Stopped;
     async Task<string> Refine(float[] s,CancellationToken t){decoding++;try{decodeFailed=false;var said=await voice.Decode(s,t);Steps.Add("read: "+said);return said;}catch(OperationCanceledException){return "";}catch(Exception e){decodeFailed=true;Flow(phrase,"local decode failed "+e.Message);return "";}finally{decoding--;}}
     void Flow(int id,string stage){if(!stage.StartsWith("interim"))Steps.Add(stage);else last=stage;}string last="";
-    readonly VoiceOnset onset=new();void CutReply()=>Steps.Add("answer cut");void DropReplyAsk(){}static bool AnswersSecondLook(params object?[] _)=>false;static void DropParts(params object?[] _){}
+    readonly VoiceOnset onset=new();bool PickOpen=>false;void CutReply()=>Steps.Add("answer cut");void DropReplyAsk(){}static bool AnswersSecondLook(params object?[] _)=>false;static void DropParts(params object?[] _){}
     void Caption(string t)=>Said.Add(t);
     void Home(string? a=null,string? b=null){if(a!=null)Said.Add(a);}
     void Notice(string a,string b,string c,Action d)=>Said.Add(a);
-    void ClearCard(){}
+    void ClearCard()=>heardOpen=null;partial void DropWindowsQuestion()=>heardOpen=null;
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
     void StopSession(){ResetTurns();live?.Cancel();live=null;EndTurn();}

@@ -659,8 +659,8 @@ public partial class Popup
         }finally{speakerPending--;}
     }
     long roomStopped=long.MinValue/2;
-    // Music or a TV can keep that sentence open for many seconds, so its end counts too. A new task can always be stopped.
-    bool JustStopped=>session==null && Now-roomStopped<2500;
+    // Music or a TV can keep that sentence open for many seconds, so its end counts too. A new task or question can always be stopped.
+    bool JustStopped=>session==null && !AnswerExpected && Now-roomStopped<2500;
     // A stop that was heard over a TV or another voice. It ends the task or the spoken answer and the requests
     // that wait behind it. Listening, timers and reminders go on, in case it was the TV after all.
     void StopOverRoom()
