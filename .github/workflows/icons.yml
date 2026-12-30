@@ -1,0 +1,24 @@
+name: icons
+on:
+  push:
+    branches: [windows-tests/icons]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-icons
+  cancel-in-progress: true
+jobs:
+  press:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolution not changed: $_" }
+      - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
