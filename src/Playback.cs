@@ -23,7 +23,7 @@ public partial class Popup
     {
         predictions.Reset();
         if(check)return "Video plan intercepted.";
-        if(Navigate.IsChecked!=true || goal.Terms!="" && Sensitive(goal.Terms))
+        if(Navigate.IsChecked!=true || PrivateText.Details(goal.Terms))
             await Review(q,"YouTube · "+(goal.Terms.Length>0?goal.Terms:goal.Mode),"Continue",token);
         token.ThrowIfCancellationRequested();
         void Update(string line){if(!token.IsCancellationRequested){State(2,"YouTube");Thread(q,line);}}

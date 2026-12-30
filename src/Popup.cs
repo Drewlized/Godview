@@ -438,7 +438,7 @@ public partial class Popup : Window
                 "Inspect"=>"The window that opened did not match the requested app. I stopped there.",
                 "Allow step" when Desktop.LastingEffect(text)=>"That control could change data or permissions. I left it alone.",
                 "Allow step"=>"I couldn’t verify a unique control for that step. I left it alone.",
-                "Search" or "Continue" when Sensitive(question)=>"I left private details out of the search.",
+                "Search" or "Continue" when PrivateText.Details(question) || PrivateText.Details(text)=>"I left private details out of the search.",
                 _=>"I couldn’t verify this action for automatic execution. Nothing else was changed."
             };
             if(!secondLook)throw new InvalidOperationException(reason);
@@ -1059,7 +1059,7 @@ public partial class Popup : Window
                 answer=local.Text;
                 if(local.Confirm!=null)
                 {
-                    bool auto=Navigate.IsChecked==true && (local.Button is "Copy" or "Insert" or "Minimize" or "Maximize" or "Restore" || local.Button=="Show running app" || local.Button=="Search" && !Sensitive(q) || local.Button=="Open site" || local.Button=="Open" && !local.Text.Contains("G-Helper"));
+                    bool auto=Navigate.IsChecked==true && (local.Button is "Copy" or "Insert" or "Minimize" or "Maximize" or "Restore" || local.Button=="Show running app" || local.Button=="Search" && !PrivateText.Details(q) || local.Button=="Open site" || local.Button=="Open" && !local.Text.Contains("G-Helper"));
                     if(!auto)await Review(q,local.Text,local.Button??"Confirm",token);
                     else if(local.Button=="Insert" && await Task.Run(()=>Desktop.TextSelected(target),token))
                         await Object(q,new(SecondCheck.Look.Ask,"Replace the selected text?","Replace","selection"),true,token,traceId);

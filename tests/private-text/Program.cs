@@ -20,4 +20,29 @@ foreach(var text in new[]{"password hunter2","my address is on the card","sk-abc
     Check(Is("KeepOffClipboardHistory",text),"marked for Windows: "+text);
 foreach(var text in new[]{"meet me at noon","https://example.com/watch?v=abc123def456","C:\\Users\\a\\Pictures\\photo2024.png","buy milk, eggs and bread","2024","The herons nested here in 2019.","supercalifragilistic"})
     Check(!Is("KeepOffClipboardHistory",text),"left alone: "+text);
+foreach(var text in new[]{"lupus symptoms","hiv clinic near me","signs of depression","divorce lawyer","file for bankruptcy","payday loans","is my husband cheating on me","pregnancy test","immigration status","bank near me","medical records"})
+    Check(Is("Private",text),"private subject: "+text);
+foreach(var text in new[]{"red shoes","weather tomorrow","c++ std vector","justin bieber","funny cat videos","cheap flights to rome","how tall is everest","herons","drug store opening hours","pancake recipe"})
+    Check(!Is("Private",text),"ordinary subject: "+text);
+
+foreach(var said in new[]{"search for lupus symptoms","google lupus symptoms","look up lupus symptoms","look lupus symptoms up","Hey Orbit, can you search for lupus symptoms?",
+    "open chrome and search for lupus symptoms","I want you to google lupus symptoms","could you do a google search for lupus symptoms","find lupus symptoms on Google","I have been tired, look up lupus symptoms"})
+    Check(Is("AskedToSearch",said) && !Is("AskFirst",said,"lupus symptoms"),"runs straight away: "+said);
+foreach(var said in new[]{"I think I might have lupus symptoms","tell me about lupus symptoms","find a site about lupus symptoms","don't search for lupus symptoms","please do not google lupus symptoms",
+    "show me something on lupus symptoms","I was searching my desk and felt lupus symptoms"})
+    Check(Is("AskFirst",said,"lupus symptoms"),"asks first: "+said);
+Check(Is("AskFirst","google this","divorce lawyer near me"),"private words the person never said are asked about");
+Check(!Is("AskFirst","find a good pancake recipe","pancake recipe"),"an ordinary search the model chose is not held up");
+foreach(bool video in new[]{false,true}){
+    var question=(string)Call("PrivateText","Question","lupus symptoms",video)!;
+    var again=question.Split('“','”')[3];
+    Check(question.Contains("haven’t searched") && !Is("AskFirst",again,"lupus symptoms"),"the suggested words run straight away: "+again);
+}
+
+string? Goal(string cmd)=>(((string text,bool photos)?)Call("Desktop","WebGoal",cmd,""))?.text;
+Check(Goal("google best password managers")=="best password managers" && Goal("google bank holidays")=="bank holidays","a search they asked for uses the open browser");
+Check(Goal("google password hunter2")==null && Goal("google sam@example.com")==null && Goal("google my password")==null,"details never use the open browser");
+bool Tab(string q)=>Call("Desktop","TabWork",q) is {} t && t.GetType().GetProperty("Query",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!.GetValue(t)!=null;
+Check(Tab("go to the wikipedia tab and search for lupus symptoms"),"an asked search in a tab runs");
+Check(!Tab("go to the wikipedia tab and type lupus symptoms") && !Tab("go to the wikipedia tab and search for password hunter2") && Tab("go to the wikipedia tab and find herons"),"other tab text keeps the stricter rule");
 Console.WriteLine($"PASS {passed} private text checks");
