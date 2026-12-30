@@ -33,7 +33,7 @@ public partial class Popup
     string recent="",heard="",echo="",earlyDone="",lastLive="";
     long echoEnd,quietUntil,seenAt,issuedAt,frameAt;
     int phrase;
-    bool snapping;
+    readonly LiveCapture liveCapture=new();
     IntPtr frameTarget;
     readonly VisualMemory moments=new();
     Desktop.Pointing? spokenPoint;
@@ -148,7 +148,8 @@ public partial class Popup
             if(!Live && request!=1 && Navigate.IsChecked!=true)await Review(q,"Use a local snapshot of “"+Desktop.Name(target)+"”?","Read window",token);
             if(intent.Kind=="see")Thread(q,"Reading the window…");
             var anchor=Live && point!=null && point.Window==target && VisualMemory.AskAboutPoint(q) && brain.Online==null ? point : null;
-            var snapshot=Live?moments.Near(target,anchor?.At??Now,Now):null;
+            long observedAt=Now;
+            var snapshot=Live?moments.Near(target,anchor?.At??observedAt,observedAt):null;
             if(anchor!=null && snapshot==null && Desktop.Viewable(target)){
                 try{snapshot=await Task.Run(()=>Desktop.CaptureMoment(target),token).WaitAsync(TimeSpan.FromSeconds(2),token);}
                 catch(Exception)when(!token.IsCancellationRequested){}
@@ -271,7 +272,7 @@ public partial class Popup
         predictions.Reset();DropDraft();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
-        moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;
+        liveCapture.Invalidate();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;
     }
     async void BeginLive()
     {
@@ -339,7 +340,7 @@ public partial class Popup
     {
         RefreshPill();
         CheckNumbers();
-        if(snapping || live==null || mode==4 || standby || numberBoard!=null)return;
+        if(liveCapture.Busy || live==null || mode==4 || standby || numberBoard!=null)return;
         var source=live;
 
         moments.Prune(Now);
@@ -349,14 +350,21 @@ public partial class Popup
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
         previous=h;
         if(frameTarget==h && Now-frameAt<170)return;
-        snapping=true;
+        long generation=liveCapture.Generation;
+        bool CurrentCapture()=>live==source && generation==liveCapture.Generation && !standby &&
+            mode!=4 && numberBoard==null && Desktop.Target(previous)==h;
         try
         {
-            var frame=await Task.Run(()=>Desktop.CaptureMoment(h)).WaitAsync(TimeSpan.FromSeconds(3),source.Token);
-            if(!standby && live==source && Desktop.Target(previous)==h && Now-frame.At<2000){
+            var frame=await liveCapture.Read(()=>Desktop.CaptureMoment(h),TimeSpan.FromSeconds(3),source.Token);
+            if(frame!=null && CurrentCapture() && Now-frame.At is >=0 and <2000){
                 moments.Push(frame);frameTarget=h;frameAt=frame.At;CaptureLabel.Text="All · "+Desktop.DisplayLabel(h);See.ToolTip="Read the next window without acting · "+CaptureLabel.Text;
             }
-        }catch{if(live==source){moments.Clear();frameTarget=h;frameAt=Now;CaptureLabel.Text="No image";}}finally{snapping=false;}
+        }catch(OperationCanceledException)when(source.IsCancellationRequested){}
+        catch{
+            if(CurrentCapture()){
+                moments.Clear();frameTarget=h;frameAt=Now;CaptureLabel.Text="No image";
+            }
+        }
     }
     CancellationTokenSource? draftCancel;
     Task<string>? draft;

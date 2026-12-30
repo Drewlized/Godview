@@ -302,6 +302,7 @@ public partial class Popup : Window
             lastListening=source.Token;
             if(ListeningCue.Enabled)_=ListeningCue.Play(voice,lastListening);
         }
+        if(next==4)liveCapture.Invalidate();
         mode=Orb.Mode=SmallOrb.Mode=next;
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";

@@ -52,7 +52,7 @@ public partial class Popup
     void Park(bool value){
         ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();
         EndTurn();ClearNumbers();standby=value;heard=earlyDone="";phrase++;DropDraft();predictions.Reset();
-        moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
+        liveCapture.Invalidate();moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
         CaptureLabel.Text=value?"Mic only":"";
         State(1,value?"Standby":"Listening");
         var note=value?"Mic on · screen paused · say “Godview, wake up”":"Listening again";
@@ -90,6 +90,7 @@ public partial class Popup
             var board=await Task.Run(()=>Desktop.NumberControls(target),token).WaitAsync(TimeSpan.FromSeconds(5),token);
             token.ThrowIfCancellationRequested();
             if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
+            liveCapture.Invalidate();
             numberBoard=board;
         }else if(cmd is "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"){
             ClearNumbers();return "Numbers hidden.";
