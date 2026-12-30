@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace DrewOrbit;
 
 /// <summary>
-/// One change that Godview made and checked. Kinds: "move", "copy", "folder", "cells", "setting", "text",
+/// One change that Godview made and checked. Kinds: "move", "copy", "folder", "cells", "document", "setting", "text",
 /// and "none" for what can't be put back. Add one for each file, range or setting, right after the change.
 /// </summary>
 internal sealed record UndoStep(string Kind,string Say,string? From=null,string? To=null,string? Before=null,string? After=null,string? Why=null)

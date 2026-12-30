@@ -16,8 +16,9 @@ internal sealed record JobPart(string Name,JobState State,string Why="");
 /// Before and After hold the cell formulas, row by row, so the old cells can be written back. After is null when Excel
 /// made the change and then didn't let it be read. Stamp is what the
 /// undo code noted about a file right after the change, so it can tell whether someone changed it later.
+/// "office" is a change in Word, PowerPoint or Outlook, and Undo says how it goes back.
 /// </summary>
-internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null);
+internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null){internal OfficeUndo? Undo{get;init;}}
 /// <summary>What was asked, and what became of every part of it. Stopped means the person ended it early.</summary>
 internal sealed record JobReport(string Asked,JobPart[] Items,JobChange[] Changes,bool Stopped=false,string Text="")
 {
@@ -109,7 +110,7 @@ internal sealed record DirectStep
     /// <summary>A number, an ordinal or words that fit exactly one label. Null when the reply is about something else.</summary>
     internal static int? Pick(string reply,string[] labels)
     {
-        string q=System.Text.RegularExpressions.Regex.Replace(WindowsSettings.Words(reply),"^(?:(?:open|show me|read|the|use|its|i mean|number|option|in|on) )+|(?: (?:one|folder|window|workbook|please))+$","");
+        string q=System.Text.RegularExpressions.Regex.Replace(WindowsSettings.Words(reply),"^(?:(?:open|show me|read|the|use|its|i mean|number|option|in|on) )+|(?: (?:one|folder|window|workbook|document|presentation|message|email|please))+$","");
         int at=int.TryParse(q,out int n)?n-1:Array.IndexOf(["first","second","third","fourth","fifth","sixth"],q);
         if(at<0)at=Array.IndexOf(["one","two","three","four","five","six"],q);
         if(at>=0)return at<labels.Length?at:null;

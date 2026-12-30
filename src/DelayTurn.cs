@@ -231,6 +231,8 @@ public partial class Popup
             var act=await ReadDelayed(wanted.Text,token);
             if(act==null){
                 if(!Regex.IsMatch(Actions.CommandText(wanted.Text),@"(?i)^"+GuardedAction+@"\b"))return null;
+                // "Send Dana an email saying I'll call you tomorrow at 5". The time belongs to the message.
+                if(EndsInText(Actions.CommandText(q),target))return null;
                 return $"I can’t do “{wanted.Text}” later by myself, so I changed nothing. I can wait with music, sound, brightness, the desktop, or opening an app, site, folder or Settings page. For the rest, say “remind me” with the time.";
             }
             if(waiting.Full)return Many();
