@@ -47,8 +47,44 @@ jobs:
           name: sound-${{ matrix.part }}
           path: /tmp/sound
           retention-days: 1
+  build:
+    # Every version is built once, on a Linux computer, and handed to all Windows computers.
+    needs: plan
+    name: build ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.plan).versions }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: packages-${{ hashFiles('src/*.csproj') }}
+      - id: b
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          ref=$(echo "$VERSION" | cut -d= -f2)
+          git worktree add --detach source "origin/$ref" || git worktree add --detach source "$ref"
+          python3 tests/windows-trial/spoken/apply.py source/src scratch
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:EnableWindowsTargeting=true -o program
+          git -C source rev-parse HEAD > program/built-from.txt
+          echo "name=$(echo "$VERSION" | cut -d= -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program-${{ steps.b.outputs.name }}
+          path: program
+          retention-days: 1
   speak:
-    needs: [plan, voices]
+    needs: [plan, voices, build]
     name: ${{ matrix.version }} part ${{ matrix.part }}
     runs-on: windows-2025
     timeout-minutes: 75
@@ -66,29 +102,33 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - id: v
+        shell: pwsh
+        run: '"name=$($env:VERSION.Split("=")[0])" >> $env:GITHUB_OUTPUT'
+      - uses: actions/download-artifact@v4
+        with:
+          name: program-${{ steps.v.outputs.name }}
+          path: program
       - uses: actions/download-artifact@v4
         with:
           pattern: sound-*
           merge-multiple: true
           path: sound
+      # A cache belongs to one branch, so runs on this branch share it and other branches start their own.
       - uses: actions/cache@v4
         with:
-          path: ~/AppData/Local/Drew Orbit/Models
-          key: godview-models-${{ fromJSON(needs.plan.outputs.plan).model }}-1
-      - name: Build this version with the test microphone
+          path: |
+            ~/AppData/Local/Drew Orbit/Models
+            ~/AppData/Local/Drew Orbit/models.sha256
+          key: godview-models-${{ fromJSON(needs.plan.outputs.plan).model || 'speech' }}-${{ hashFiles('src/speech-models.txt', 'src/strong-models.txt') }}
+      - name: Prepare the test
         shell: pwsh
         run: |
           pip install -q pywin32 psutil websocket-client uiautomation pycaw comtypes
-          $ref = $env:VERSION.Split('=')[1]
-          git worktree add --detach source "origin/$ref"; if ($LASTEXITCODE) { git worktree add --detach source $ref }
-          python tests/windows-trial/spoken/apply.py source/src scratch
-          if ($LASTEXITCODE) { throw 'The test microphone does not fit this version' }
-          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
-          if ($LASTEXITCODE) { throw 'Build failed' }
+          "Built from $(Get-Content program/built-from.txt)"
           python tests/windows-trial/spoken/cases.py . cases.json ($env:PLAN | ConvertFrom-Json).lists
       - name: Install a pretend sound card
         continue-on-error: true
@@ -107,10 +147,17 @@ jobs:
         timeout-minutes: 12
         shell: pwsh
         run: |
+          $home2 = "$env:LOCALAPPDATA/Drew Orbit"; $list = "$home2/models.sha256"
+          function Get-Sums { Get-ChildItem "$home2/Models" -Recurse -File | Sort-Object FullName | ForEach-Object { "$((Get-FileHash $_).Hash) $($_.FullName.Substring($home2.Length))" } }
+          if (Test-Path $list) {
+            # From the cache: every file must be the one the app's own installer had checked.
+            if (Compare-Object (Get-Content $list) @(Get-Sums)) { 'The cached files changed, so they are fetched again'; Remove-Item "$home2/Models",$list -Recurse -Force } else { 'Speech files and model from the cache, checksums right'; exit 0 }
+          }
           $env:GODVIEW_TRIAL_INSTALL = '1'
           $p = Start-Process program/DrewOrbit.exe -PassThru -Wait -NoNewWindow
           if ($p.ExitCode) { throw "Model install ended with $($p.ExitCode)" }
-          Get-ChildItem "$env:LOCALAPPDATA/Drew Orbit/Models" -Recurse -File | Measure-Object Length -Sum | Format-List Count, Sum
+          Get-Sums | Set-Content $list
+          Get-ChildItem "$home2/Models" -Recurse -File | Measure-Object Length -Sum | Format-List Count, Sum
       - name: Speak and check
         shell: pwsh
         run: |

@@ -469,7 +469,7 @@ for n,c in enumerate(cases):
         if not app.alive():tally["app restarted"]+=1;print("@CRASH",c["id"],app.p.poll());app.start();KNOWN and plain_first()
         if FRESH and n:
             kill("dreworbit.exe");meet();app.start();end=time.time()+40
-            while time.time()<end and not hook("/state?since=999999999")["view"]["local"]:time.sleep(.3)
+            while MODEL and time.time()<end and not hook("/state?since=999999999")["view"]["local"]:time.sleep(.3)
         clean(keep);time.sleep(.35);app.listen();time.sleep(.5);before=usual() if FRESH or KNOWN else None;r=play(c,app,b);r["usual"]=before
     except Exception as e:
         import traceback;r=dict(id=c["id"],list=c["list"],group=c["group"],held=c["held"],say=" || ".join(c["say"]),want="+".join(c["want"]) or "none",result="test problem",cause=repr(e)[:200],where=traceback.format_exc()[-500:])
