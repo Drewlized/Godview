@@ -95,7 +95,7 @@ public partial class Popup{
     }
     const int QueueLife=120000,MostQueued=8;
     static bool AboutNow(string words)=>Regex.IsMatch(words,
-        @"\b(?:this|that|these|those|it|them|here|there|close|delete|remove|erase|discard|uninstall|empty|exit|quit|send|submit|post|enter|type|paste|replace|click|press)\b",
+        @"\b(?:this|that|these|those|it|them|here|there|close|delete|remove|erase|discard|uninstall|empty|exit|quit|send|submit|post|enter|type|paste|replace|click|press|undo|redo|save|buy|pay|order|reply|rename|move|restart|shut|(?:log|sign) out)\b",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // The last spoken request. A correction may name only the part that changes.
     string priorSpeech="";
