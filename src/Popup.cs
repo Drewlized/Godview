@@ -600,6 +600,11 @@ public partial class Popup : Window
                 await SplitRequest(q,fromMic,turn,windowsAsked.Click,token) is string firstPart){
                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
             }
+            // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
+            else if(request==0 && !mine && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
+                await Task.Run(()=>SeveralThings.Everyday(q,PartApp),token) is string usual){
+                text=q=usual;TraceStep("everyday words");
+            }
             if(mine && partStart){
                 await OpenedInFront(partList!,token);
                 target=previous=Desktop.Target(previous);
