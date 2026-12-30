@@ -15,7 +15,12 @@ internal static class PrivateText{
         @"[\w.+-]+@[\w-]+\.\w|\b\w+ at (?:gmail|outlook|hotmail|yahoo|icloud|proton ?mail)\b|\d{6,}|(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)|(?<!\d)\d{3}[ .-]\d{3}[ .-]\d{4}(?!\d)|(?<!\d)\d{3}[ -]\d{2}[ -]\d{4}(?!\d)"+
         @"|\b(?:password|passcode|passphrase|pin(?: code)?|security code|api key|secret key)\b\s*(?:[:=]\s*\S|(?:is\s+)?(?=\S*\d)\S{3,})"+
         @"|\bmy (?:\w+ ){0,3}(?:password|passcode|passphrase|pin(?: code)?|security code) is (?!not\b|wrong\b|incorrect\b|expired\b|weak\b|too\b|being\b)\S",Options);
-    internal static bool Details(string text)=>Detail.IsMatch(text);
+    // "Password sunshine" is a password. "Password manager" is a subject.
+    static readonly Regex Spoken=new(@"(?:\A|\b(?:for|google|search|up|my|the) )(?:password|passcode|passphrase) (?!(?:manag|reset|generat|check|crack|protect|recover|requirement|require|strength|secur|polic|rule|idea|hint|help|tip|example|keep|vault|hash|hygiene|spray|leak|breach|field|book|game|entrop|length|lock|authenticat|storage|safe|not|is|on|for|and|in|from|to|of|with|app|less)\w*)[^\s,.?!]+[\s.?!]*\z",Options);
+    // An account word with any number that is not simply a year.
+    static readonly Regex Number=new(@"(?<![\w.])(?!(?:19|20)\d\d(?!\d))\d{3,}",Options);
+    internal static bool Details(string text)=>Detail.IsMatch(text) || Spoken.IsMatch(text) || Number.IsMatch(text) && Account.IsMatch(text);
+    static readonly Regex Account=new(@"\b(?:passwords?|passcodes?|passphrases?|pin(?: code)?|cvv|cvc|(?:credit|debit|bank) cards?|card number|social security|ssn|bank|account|routing|iban|passport|licen[cs]e|insurance|medical|record|patient|member|policy) ?(?:number|no|id)?\b",Options);
 
     // Words about accounts and secrets. They also keep a request out of task history.
     static readonly Regex Guard=new(@"@|\b(?:passwords?|passcodes?|secrets?|tokens?|(?:credit|debit) cards?|social security|bank|pin code|address|phone number|private|medical)\b",Options);
