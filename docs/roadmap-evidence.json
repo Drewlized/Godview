@@ -283,6 +283,16 @@
         ],
         "result": "Eight crop decisions, three cancellation boundaries and 625 synthetic cases passed. Windows missed the initial duration.",
         "limitations": "Fixed-size OCR regression unresolved at this revision. Chrome evidence is scoped to a separate earlier fixture."
+      },
+      {
+        "revision": "5aed554dca5efacb19bb304014e2a553e5aafdad",
+        "scope": "fixture",
+        "evidence": "docs/verification/visual-card-identity.md",
+        "checks": [
+          "Windows card verification #21"
+        ],
+        "result": "227 offline checks, 60/60 duration decisions and eight Chrome cases passed. One correct navigation and seven abstentions.",
+        "limitations": "Synthetic model responses and disposable Chrome. No live model or physical display acceptance."
       }
     ],
     "checks": [
