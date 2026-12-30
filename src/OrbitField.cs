@@ -58,8 +58,18 @@ public sealed class OrbitField : Image
         SnapsToDevicePixels=true;
         IsVisibleChanged+=(_,_)=>gate.Show(IsVisible);
         SizeChanged+=(_,_)=>gate.Wake();
-        Unloaded+=(_,_)=>{gate.Show(false);renderer?.Dispose();renderer=null;};
-        Loaded+=(_,_)=>gate.Show(IsVisible);
+        Unloaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;gate.Show(false);renderer?.Dispose();renderer=null;};
+        Loaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;GraphicsGuard.Changed+=GraphicsChanged;FollowGraphics();gate.Show(IsVisible);};
+    }
+    void GraphicsChanged()=>Dispatcher.BeginInvoke(FollowGraphics);
+    // After a driver problem the orb stands still, and Windows draws the rest of Godview
+    // on the processor. Then the card gets another chance.
+    void FollowGraphics(){
+        bool paused=GraphicsGuard.Paused;
+        if(paused){renderer?.Dispose();renderer=null;software=false;}
+        var mode=paused?System.Windows.Interop.RenderMode.SoftwareOnly:System.Windows.Interop.RenderMode.Default;
+        if(RenderOptions.ProcessRenderMode!=mode)RenderOptions.ProcessRenderMode=mode;
+        gate.Pause(paused);
     }
     protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
     void Tick(object? sender,EventArgs e){
@@ -114,6 +124,7 @@ public sealed class OrbitField : Image
             renderedStill=null;
             Debug.WriteLine(ex);
             renderer?.Dispose();renderer=null;
+            if(GraphicsGuard.Lost(ex)){FollowGraphics();return;}
             if(software)gate.Fail();
             software=true;
         }
