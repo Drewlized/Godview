@@ -74,7 +74,7 @@ internal static class SkillTrial{
         var read=Task.Run(()=>{
             // Found before the cache is on. What comes from inside it can only be read, not searched.
             var root=AutomationElement.FromHandle(h);
-            var want=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.None};
+            var want=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.Full};
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.IsOffscreenProperty,AutomationElement.AutomationIdProperty,AutomationElement.IsPasswordProperty,ValuePattern.ValueProperty,TogglePattern.ToggleStateProperty,SelectionItemPattern.IsSelectedProperty})want.Add(p);
             using(want.Activate())return root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false)).Cast<AutomationElement>().Select(a=>{
                 string s="";
@@ -200,15 +200,15 @@ internal static class SkillTrial{
             h=page;await Task.Delay(1500);
         }
         if(found.Skill.Steps.Length>0){
-            var notes=new FastNotes();var did=new List<string>();
+            var notes=new FastNotes();var did=new List<string>();string saw="";
             using var limit=new CancellationTokenSource(45_000);
             var desk=Desktop.FastDesk.For(h,Desktop.Measure(),new(t=>{t.ThrowIfCancellationRequested();return Task.CompletedTask;},()=>{},_=>Task.FromResult<IDisposable>(new Free()),null,
-                (q,_,_)=>{asked.Add(q);return Task.CompletedTask;},Did:(_,_,text)=>did.Add(text)))!;
+                (q,_,_)=>{asked.Add(q);return Task.CompletedTask;},Saw:tree=>saw=tree,Did:(_,_,text)=>did.Add(text)))!;
             var time=Stopwatch.StartNew();
             try{
                 var r=await new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System).Carry(KnownSteps.Fill(found.Skill.Steps,found.Values)!,true,notes,limit.Token);
                 ran=$"{(r.Finished?"finished":r.Why.ToString())}, {r.Done} of {found.Skill.Steps.Length}, {(r.Confirmed?"checked":"not checked")}, {time.ElapsedMilliseconds} ms";
-                if(!r.Finished){Log("  trouble "+desk.Trouble);foreach(var n in notes.Read())Log($"  note {n.What} {n.Label} {n.Why}");}
+                if(!r.Finished){Log("  trouble "+desk.Trouble);foreach(var n in notes.Read())Log($"  note {n.What} {n.Label} {n.Why}");Log("  godview saw: "+Cut(saw,2500));}
             }catch(Exception e) when(e is not OutOfMemoryException){ran=e.GetType().Name+" "+Cut(e.Message,200);Log("  trouble "+desk.Trouble);}
         }
         Log("  ran: "+ran+(asked.Count>0?", asked: "+string.Join(" / ",asked):""));
