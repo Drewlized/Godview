@@ -609,7 +609,11 @@ public partial class Popup
         if(speakerPending>=4){
             DropDraft();spokenPoint=null;heard="";
             if(StrongHold){AbortUnresolved(possibleStop!,"overflow");return;}
-            if(repairing){Cancel(this,new());Caption("Task stopped. Please repeat the correction.");return;}
+            if(repairing){
+                TakeBackSpeech();
+                if(Live)State(1,"Listening");
+                Caption("Task stopped. Please repeat the correction.");return;
+            }
             ReleaseStopHold();Caption("Voice queue full. Please repeat that request.");return;
         }
         // A partial arriving during verification belongs to the next endpoint.

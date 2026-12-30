@@ -5,8 +5,10 @@ using System.Drawing.Drawing2D;
 using Forms=System.Windows.Forms;
 namespace DrewOrbit;
 // Producers may run on a worker. Drain and Close run on the UI thread.
-internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> render)
+internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> render,Func<long>? clock=null)
 {
+    const int MaxFrameAgeMs=100;
+    long Now=>clock?.Invoke()??Environment.TickCount64;
     readonly object gate=new();
     bool closed,queued;
     (Point Position,bool Arrived,CancellationToken Token,long At) latest;
@@ -15,7 +17,7 @@ internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> rende
         if(token.IsCancellationRequested)return;
         lock(gate){
             if(closed)return;
-            latest=(position,arrived,token,Environment.TickCount64);
+            latest=(position,arrived,token,Now);
             if(queued)return;
             queued=true;
         }
@@ -29,7 +31,7 @@ internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> rende
             latest=default;
             queued=false;
         }
-        if(!frame.Token.IsCancellationRequested && Environment.TickCount64-frame.At<=100)
+        if(!frame.Token.IsCancellationRequested && Now-frame.At<=MaxFrameAgeMs)
             render(frame.Position,frame.Arrived);
     }
     internal void Close(){

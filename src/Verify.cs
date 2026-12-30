@@ -889,6 +889,20 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(stopped && ownerForRepair.IsCancellationRequested && session==null && pendingTurns.Count==0,
                     "Queued withdrawal cancels the waiting checkpoint and follow-up before dispatch");
             }
+            {
+                using var overloadOwner=new CancellationTokenSource();
+                session=overloadOwner;State(2,"Acting");
+                pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
+                int pendingBeforeOverflow=speakerPending;
+                try{
+                    speakerPending=4;
+                    OnWords("no wait",false,[],default);
+                    QueueSpeakerFinal("no wait",[],default,false,SpokenRepair.Interrupts("no wait"));
+                    Assert(overloadOwner.IsCancellationRequested && session==null && pendingTurns.Count==0 &&
+                        possibleStop==null && speakerPending==4,
+                        "A full speaker queue cannot drop a correction and continue the old action");
+                }finally{speakerPending=pendingBeforeOverflow;}
+            }
             foreach(string changed in new[]{"focus","held","before","during","pointer"}){
                 using var takingOver=new CancellationTokenSource();
                 session=takingOver;State(2,"Acting");
@@ -1063,15 +1077,21 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             {
                 var posted=new System.Collections.Generic.Queue<Action>();
                 int rendered=0;
+                long frameClock=1000;
                 var frames=new PointerFrames(posted.Enqueue,(pos,arrived)=>{
                     if(!arrived || pos.X!=-73 || pos.Y!=44)throw new Exception("Stale pointer frame");
                     rendered++;
-                });
+                },()=>frameClock);
                 for(int n=0;n<500;n++)frames.Offer(new(n,48),false,default);
                 frames.Offer(new(-73,44),true,default);
+                frameClock+=100;
                 bool single=posted.Count==1;
                 posted.Dequeue()();
                 Assert(single && rendered==1,"501 queued pointer samples render the latest hotspot once");
+                frames.Offer(new(5,8),true,default);
+                frameClock+=101;
+                posted.Dequeue()();
+                Assert(rendered==1,"Frames older than 100 ms cannot show a stale destination");
                 using var stoppedMotion=new CancellationTokenSource();
                 frames.Offer(new(5,8),true,stoppedMotion.Token);
                 stoppedMotion.Cancel();
