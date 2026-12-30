@@ -130,7 +130,7 @@ public partial class Popup{
         string term=lookup.Label.Trim();
         if(!DisplayPhrase.Searchable(DisplayPhrase.Key(term)))return "Which words should I find on the display?";
         HideGuide();
-        floatingWords?.Hide();
+        floatingWords?.Hide();CutReply();
         Desktop.SearchSnapshot? snapshot=null;
         var result=await RunDisplaySearch(async ct=>{
             await Task.Delay(80,ct);
