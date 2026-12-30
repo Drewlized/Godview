@@ -225,7 +225,11 @@ public static partial class Desktop{
                     var item=view.Items[number-1];
                     if(!item.Rect.Contains(at.Box.Left+at.Box.Width/2,at.Box.Top+at.Box.Height/2))return FastMay.Lost;
                     if(step.Do is KnownDo.Double or KnownDo.Right){
-                        return FastMay.Person; // Until the real mouse is part of the app. See longer-tasks.
+                        if(!LongerJobs.On)return FastMay.Person; // The real mouse is switched off.
+                        string act=step.Do==KnownDo.Double?"double":"right",goal=(act=="double"?"double-click ":"right-click ")+at.Label;
+                        var verdict=JudgeMouse(target,act,id,"",goal,MouseWords.Read(goal));
+                        ready=new(step,at,id,seen.View,target,DescribeMouse(target,act,id,""));
+                        return Both(verdict.Refuse!=null?FastMay.Person:verdict.Auto?FastMay.Go:FastMay.Ask,Facts(target,act,id));
                     }
                     ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0),item.Kind=="MenuItem");
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
@@ -288,6 +292,7 @@ public static partial class Desktop{
                 await Task.Run(()=>{
                     RequireUnchanged();
                     if(step.Do==KnownDo.Key)PressKey(target.Window,step.Key,Gate,token);
+                    else if(step.Do is KnownDo.Double or KnownDo.Right)MouseAct(target.Window,act,target.Id,"",token,Gate,target.View,host.RequireReady);
                     else{
                         Execute(target.Window,"click",target.Id,0,0,token,true,null,Gate,target.View);
                         if(step.Do==KnownDo.Fill)Write(target.Window,at,step.Text,Gate,token);

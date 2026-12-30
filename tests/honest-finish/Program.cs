@@ -12,7 +12,7 @@ Ending Finish(string goal,string claim,Sight? end,params (string Act,string Valu
     var f=new HonestFinish(goal);
     foreach(var s in steps){
         f.Look(s.Before);
-        f.Did(s.Act,s.Value,s.Act=="click"?$"Click Button “{s.Label}” in App":s.Act,s.Typed);
+        f.Did(s.Act,s.Value,s.Act=="click"?$"Click Button “{s.Label}” in App":s.Act is "drag" or "double" or "right"?s.Label:s.Act,s.Typed);
     }
     f.Look(end);
     return f.Say(claim);
@@ -50,6 +50,15 @@ var saved=See("Profile",["Name","Email","Saved"],["Save"]);
 Says("a message that fades",Finish("save it and go home","ok",See("Home",["Welcome"]),Click("Save",form),Click("Home",saved)),"I clicked Save and clicked Home, and it was saved.",Proof.Seen);
 Says("the second save",Finish("save both","ok",form,Click("Save",form),Click("Save",saved)),"I clicked Save and clicked Save. I can’t confirm it was saved.",Proof.Unknown);
 Says("another window is not compared",Finish("save it","ok",See("Shop",["Saved"],[],2),Click("Save",form)),"I clicked Save. I can’t confirm it was saved.",Proof.Unknown);
+
+// The real mouse.
+(string,string,string,Sight?,Proof) Mouse(string act,string line,Sight? before)=>(act,"3",line,before,Proof.Unknown);
+var folder=See("Trip",["a.txt","b.txt","Archive"]);var without=See("Trip",["b.txt","Archive"]);
+Says("a drop that left the list",Finish("drag a.txt to Archive","ok",without,Mouse("drag","Drag ListItem “a.txt” onto ListItem “Archive” in Trip",folder)),"I dragged a.txt to Archive, and it was moved.",Proof.Seen);
+Says("a drop that did nothing",Finish("drag a.txt to Archive","ok",folder,Mouse("drag","Drag ListItem “a.txt” onto ListItem “Archive” in Trip",folder)),"I dragged a.txt to Archive. I can’t confirm it was moved.",Proof.Unknown);
+Says("one of two drops wasn't seen",Finish("drag both to Archive","ok",See("Trip",["a.txt","Archive"]),Mouse("drag","Drag ListItem “a.txt” onto ListItem “Archive” in Trip",folder),Mouse("drag","Drag ListItem “b.txt” onto ListItem “Archive” in Trip",folder)),"I dragged a.txt to Archive and dragged b.txt to Archive. I can’t confirm it was moved.",Proof.Unknown);
+Says("a double-click that opened something",Finish("double-click Trip","ok",See("Inside",["c.txt"]),Mouse("double","Double-click ListItem “Trip” in Files",See("Files",["Trip"]))),"I double-clicked Trip.",Proof.Seen);
+Says("a double-click without effect",Finish("double-click Trip","ok",See("Files",["Trip"]),Mouse("double","Double-click ListItem “Trip” in Files",See("Files",["Trip"]))),"I double-clicked Trip.",Proof.Unknown);
 
 // Silent proof.
 var dialog=See("Notes",["Shopping","Replace the file?"],["Save","Cancel"]);

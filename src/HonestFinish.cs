@@ -27,7 +27,7 @@ internal sealed class HonestFinish(string goal){
     readonly List<string> typed=[];
     Sight? latest;
     DateTime lookedAt=DateTime.UtcNow;
-    bool accepted,unfinished;
+    bool accepted,unfinished,unseenDrop;
     // Kept from the first reading after a step, since a short "Saved" message can fade.
     string? confirmed;
     string[] problems=[];
@@ -86,9 +86,13 @@ internal sealed class HonestFinish(string goal){
         if(sight==null || steps.Count==0 || steps[^1].Before is not {} before || before.Window!=sight.Window)return;
         if(Wanted() is not {} outcome || steps[^1].Outcome==null && steps[^1].Act!="enter")return;
         problems=Fresh(before,sight).Where(Problem).ToArray();
-        if(problems.Length==0 && Shows(outcome,before,sight))confirmed=outcome.Name;
+        if(problems.Length==0 && (steps[^1].Act=="drag"?Dropped(before,sight,steps[^1].Label):Shows(outcome,before,sight)))confirmed=outcome.Name;
         else if(problems.Length==0)accepted=Closed(outcome,before,sight,steps[^1].Label);
     }
+    // The dragged item left the list it was in, and the list itself is still there.
+    static bool Dropped(Sight before,Sight after,string item)=>item!="" && before.Title==after.Title &&
+        before.Texts.Contains(item,StringComparer.OrdinalIgnoreCase) && !after.Texts.Contains(item,StringComparer.OrdinalIgnoreCase) &&
+        before.Texts.Intersect(after.Texts,StringComparer.OrdinalIgnoreCase).Any();
     // The dialog with this button is gone and the window behind it is the same. The app took
     // the answer, which is less than a message that it worked. Never enough for a payment.
     static bool Closed(Goal outcome,Sight before,Sight after,string label)=>
@@ -98,7 +102,10 @@ internal sealed class HonestFinish(string goal){
     internal void Did(string act,string value,string description,Proof typing=Proof.Unknown){
         if(act=="type")typed.Add(value);
         string label=Regex.Match(description,@"^Click \w+ “(?<label>.*?)” in ",RegexOptions.Singleline).Groups["label"].Value;
-        string shown=label.Length>40?label[..40].TrimEnd()+"…":label;
+        var mouse=Regex.Match(description,@"^(?:Double-click|Right-click|Drag) \w+ “(?<item>.*?)” (?:onto \w+ “(?<place>.*?)” )?in ",RegexOptions.Singleline);
+        if(act is "double" or "right" or "drag")label=mouse.Groups["item"].Value;
+        static string Short(string text)=>text.Length>40?text[..40].TrimEnd()+"…":text;
+        string shown=Short(label),place=Short(mouse.Groups["place"].Value);
         string did=act switch{
             "click"=>shown==""?"clicked once":"clicked "+shown,
             "type"=>"typed the text",
@@ -106,9 +113,14 @@ internal sealed class HonestFinish(string goal){
             "scroll"=>"scrolled "+value,
             "switch"=>"switched windows",
             "open"=>"opened "+value,
+            "double" when shown!=""=>"double-clicked "+shown,
+            "right" when shown!=""=>"right-clicked "+shown,
+            "drag" when shown!="" && place!=""=>$"dragged {shown} to {place}",
             _=>"did one step"
         };
-        string? outcome=act=="click"?Outcome(label):null;
+        string? outcome=act=="click"?Outcome(label):act=="drag"?"move":null;
+        // Each drop needs its own proof. One that wasn't seen leaves the whole job unconfirmed.
+        if(act=="drag" && confirmed==null && steps.Any(s=>s.Act=="drag"))unseenDrop=true;
         // A new save or send needs its own evidence.
         if(outcome!=null){confirmed=null;problems=[];accepted=unfinished=false;}
         steps.Add(new(did,act=="key" && value.Equals("Enter",StringComparison.OrdinalIgnoreCase)?"enter":act,label,typing,latest,outcome,lookedAt));
@@ -168,7 +180,7 @@ internal sealed class HonestFinish(string goal){
             bool comparable=at.Before!=null && latest!=null && at.Before.Window==latest.Window;
             if(comparable && problems.Intersect(latest!.Texts).Any())
                 return new(did+", but the app shows a problem. Please check it.","",Proof.Missing);
-            if(confirmed==outcome.Name)return new(did+$", and it was {outcome.Did}.","",Proof.Seen);
+            if(confirmed==outcome.Name && !(unseenDrop && outcome.Name=="move"))return new(did+$", and it was {outcome.Did}.","",Proof.Seen);
             if(unfinished)return new(did+", and it’s still downloading.","",Proof.Unknown);
             if(accepted)return new(did+", and the app accepted it.","",Proof.Seen);
             if(comparable && at.Outcome!=null && latest!.Buttons.Except(at.Before!.Buttons,StringComparer.OrdinalIgnoreCase).Any(b=>Regex.IsMatch(b,Refuse,Options)))
@@ -180,7 +192,7 @@ internal sealed class HonestFinish(string goal){
         var last=steps[^1];
         // A small step needs no excuse. It is reported as done, and only task history knows that nothing was seen.
         bool unseen=steps.Any(s=>s.Act=="type" && s.Typed==Proof.Unknown) ||
-            last.Act is "click" or "enter" && (last.Before==null || latest==null || Same(last.Before,latest));
+            last.Act is "click" or "enter" or "double" or "right" && (last.Before==null || latest==null || Same(last.Before,latest));
         return new(Join(did+".",Observed(claim)),"",unseen?Proof.Unknown:Proof.Seen);
     }
     static string Join(string line,string more)=>more==""?line:line+" "+more;
