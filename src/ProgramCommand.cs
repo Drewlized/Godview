@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum ProgramAct{ZoomIn,ZoomOut,ZoomReset,TextBigger,TextSmaller,Find,NewTab,NewFile,NewPicture,CopyAll,SaveAs,ExportPdf,Export,Bold,Italic,Underline,Center,AlignLeft,AlignRight,Print,CloseTab,WrapOn,WrapOff}
+internal enum ProgramAct{ZoomIn,ZoomOut,ZoomReset,TextBigger,TextSmaller,Find,NewTab,NewFile,NewPicture,CopyAll,SaveAs,ExportPdf,Export,Bold,Italic,Underline,Center,AlignLeft,AlignRight,Print,CloseTab,WrapOn,WrapOff,Pause,Play,StopPlaying,NextItem,PreviousItem,FullScreen,LeaveFullScreen,Playlist,Repeat,BlackAndWhite,FlipAcross,FlipDown,Tool,Menu,UpFolder,SortBy,Extract}
 
 /// <summary>A key with its modifiers, as a program prints it: "Ctrl+Shift+S".</summary>
 internal sealed record Chord(string Name,int Key,bool Ctrl=false,bool Shift=false,bool Alt=false)
@@ -91,6 +91,29 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         const string wrap="(?:(?:word|text|line) ?wrap(?:ping)?)";
         if(Is($"(?:turn|switch) on (?:the )?{wrap}|(?:turn|switch) (?:the )?{wrap} on|enable (?:the )?{wrap}|wrap the (?:text|lines|words)"))return new(ProgramAct.WrapOn);
         if(Is($"(?:turn|switch) off (?:the )?{wrap}|(?:turn|switch) (?:the )?{wrap} off|disable (?:the )?{wrap}"))return new(ProgramAct.WrapOff);
+        // Players and picture programs whose buttons have no names. Bare "stop" stays GODVIEW's own.
+        const string Playing="(?:it|this|that|(?:the|this|that|my) (?:song|music|track|video|movie|film|playback|audio))";
+        if(Is($"pause(?: {Playing})?"))return new(ProgramAct.Pause);
+        if(Is($"(?:play|resume|unpause|continue)(?: {Playing})?|(?:keep|continue) playing"))return new(ProgramAct.Play);
+        if(Is("stop (?:the |this |that |my )?(?:song|music|track|video|movie|film|playback|audio)|stop playing(?: (?:it|this|that))?"))return new(ProgramAct.StopPlaying);
+        if(Is("(?:(?:play|go to|skip to) )?(?:the )?next (?:song|track|video|one)|skip (?:this|the) (?:song|track|video)"))return new(ProgramAct.NextItem);
+        if(Is("(?:(?:play|go to|go back to) )?(?:the )?previous (?:song|track|video|one)"))return new(ProgramAct.PreviousItem);
+        const string full="full[ -]?screen";
+        if(Is($"(?:(?:go|switch|change)(?: to)? |enter |make (?:it|this|(?:the|this) (?:video|movie|film)) )?{full}"))return new(ProgramAct.FullScreen);
+        if(Is($"(?:exit|leave|close|end|stop|get out of|go out of|turn off) (?:the )?{full}(?: mode)?"))return new(ProgramAct.LeaveFullScreen);
+        if(Is("(?:open|show)(?: me)? (?:the |my )?playlist"))return new(ProgramAct.Playlist);
+        if(Is("(?:loop|repeat) (?:it|(?:this|the|that) (?:song|track|music|video|movie|playlist))|turn on (?:repeat|loop(?:ing)?)|turn (?:repeat|loop(?:ing)?) on"))return new(ProgramAct.Repeat);
+        const string Shown="(?:it|this|that|(?:the|this|that|my) (?:picture|image|photo|drawing))";
+        if(Is($"(?:make|turn|change) {Shown} (?:in ?to |to )?(?:black and white|gr[ae]y ?scale)"))return new(ProgramAct.BlackAndWhite);
+        if(Is($"(?:flip|mirror) {Shown}(?: (?:horizontally|sideways|left to right))?"))return new(ProgramAct.FlipAcross);
+        if(Is($"flip {Shown} (?:vertically|upside down)"))return new(ProgramAct.FlipDown);
+        if(Is("go up(?: (?:one|a|1) (?:folder|level))?|(?:open|go to) the (?:parent|folder above)(?: folder)?"))return new(ProgramAct.UpFolder);
+        if(Regex.Match(w,"^(?:sort|order|arrange) (?:it |this |that |them |(?:the|these|my) files )?by (?:the )?(?:file )?(?<by>name|size|type|date)$") is {Success:true} sort)return new(ProgramAct.SortBy,sort.Groups["by"].Value);
+        if(Is("(?:extract|unzip) (?:it|this|that|them|everything|(?:the|this|these) (?:files?|zip|archive|zip file))"))return new(ProgramAct.Extract);
+        var tool=Regex.Match(w,"^(?:pick|choose|select|use|take|grab|get|switch to|change to|click(?: on)?) (?:the )?(?<tool>paint ?brush|brush|eraser|rubber|pencil|(?:bucket |paint )?fill|(?:paint )?bucket)(?: tool)?$");
+        if(tool.Success)return new(ProgramAct.Tool,tool.Groups["tool"].Value switch{"eraser" or "rubber"=>"eraser","pencil"=>"pencil","brush" or "paintbrush" or "paint brush"=>"paintbrush",_=>"bucket fill"});
+        var menu=Regex.Match(w,"^(?:open|click(?: on)?|show(?: me)?|press) (?:the )?(?<menu>file|edit|select|view|image|layer|colou?rs|tools|filters|windows|help) menu$");
+        if(menu.Success)return new(ProgramAct.Menu,menu.Groups["menu"].Value.Replace("colours","colors"));
         return null;
     }
     /// <summary>A name Windows accepts and that names a file, not a kind of file or a place.</summary>
@@ -103,7 +126,7 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         ProgramAct.Find=>["find"],ProgramAct.SaveAs=>["save as"],ProgramAct.Print=>["print"],ProgramAct.CloseTab=>["close tab","close current tab"],
         ProgramAct.NewFile=>["new","new file","new document","new text file"],ProgramAct.NewPicture=>["new","new image","new picture"],
         ProgramAct.Export=>["export","export as"],
-        ProgramAct.WrapOn or ProgramAct.WrapOff=>["word wrap"],
+        ProgramAct.WrapOn or ProgramAct.WrapOff=>["word wrap"],ProgramAct.UpFolder=>["up one level"],
         _=>ButtonNames(act)};
     /// <summary>The exact names of a button that does this at once. Find, print and save are not here: a button can search, print or save something else.</summary>
     internal static string[] ButtonNames(ProgramAct act)=>act switch{
@@ -114,11 +137,15 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         ProgramAct.Center=>["center","centre","align center","align centre","center text","center horizontally","align center horizontally"],
         ProgramAct.AlignLeft=>["align left","align text left"],ProgramAct.AlignRight=>["align right","align text right"],
         ProgramAct.ExportPdf=>["export directly as pdf","export as pdf","export to pdf"],
+        ProgramAct.Extract=>["extract"],
         _=>[]};
+    /// <summary>These words are menu entries with another meaning elsewhere, such as "Size" for letters.</summary>
+    internal static bool OnlyArchiver(ProgramAct act)=>act is ProgramAct.UpFolder or ProgramAct.SortBy or ProgramAct.Extract;
     /// <summary>"Print" without dots may print at once, so only an entry that says it opens a window counts.</summary>
-    internal static bool EntryFits(ProgramAct act,string label)
+    internal static bool EntryFits(ProgramAct act,string label,string text="")
     {
         string name=Label(label);
+        if(act==ProgramAct.SortBy)return name==text;
         return MenuNames(act).Contains(name) && (act is not (ProgramAct.Print or ProgramAct.SaveAs or ProgramAct.Export) || Regex.IsMatch(label.Split('\t')[0],@"(?:…|\.\.\.)\s*$"));
     }
     /// <summary>The name of a menu entry or button without its access key, dots and shortcut.</summary>
