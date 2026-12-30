@@ -112,5 +112,16 @@ foreach(string q in new[]{"set volume to 40","volume up","turn it down","mute","
     Check(Loudness(q)=="",$"“{q}” is not a volume amount, got “{Loudness(q)}”");
 Check(Call("SoundRequest","Disagree","turn it up to 15","turn it up to 50") is true && Call("SoundRequest","Disagree","turn it up to 50","turn it up to 50") is false,"two readings of an amount must agree");
 
+// Closing, and never shutting down Windows.
+bool Rule(string name,string q)=>Call("CloseRequest",name,Spoken(q)) is bool b?b:throw new Exception(name);
+foreach(string q in new[]{"shut it down","shut this down","shut that down please","can you shut it down","shut down","power it off"}){Check(Rule("Unclear",q),$"“{q}” asks what to close");Check(Call("Desktop","CloseGoal",Command(q))==null,$"“{q}” closes no window by itself");}
+foreach(string q in new[]{"shut down the computer","shut down windows","turn off my pc","restart my laptop","shut the computer down","reboot the pc","sign out of windows","please restart the computer"})Check(Rule("WantsPower",q) && !Rule("Unclear",q),$"“{q}” is refused");
+foreach(string q in new[]{"close this","close it","close Word","turn off the computer sound","turn off wifi","shut the door","shut down my startup apps","restart the video","turn it down","don't shut it down","how do I shut down the computer","restart wifi"})Check(!Rule("Unclear",q) && !Rule("WantsPower",q),$"“{q}” is something else");
+Check(Call("Desktop","CloseGoal","close this") is "this" && Call("Desktop","CloseGoal","close this window") is "window","“close this” still works");
+foreach(var (q,want) in new[]{("Word","word"),("close Spotify","spotify"),("I meant Discord","discord"),("this window","this window")})Check(Call("CloseRequest","Answer",q) as string==want,$"the answer “{q}” names {want}");
+Check(Call("CloseRequest","Known","winword") is false && Call("CloseRequest","Known","notepad") is true,"apps that never closed on “close this” now ask first");
+string sources=string.Join("\n",Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"../../../../../src"),"*.cs").Select(File.ReadAllText));
+Check(!System.Text.RegularExpressions.Regex.IsMatch(sources,@"ExitWindows|InitiateSystemShutdown|InitiateShutdown|SetSuspendState|shutdown\.exe|""shutdown ?[/""]|ShutdownWindows"),"no code can shut down Windows");
+
 Console.WriteLine($"Everyday request checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
