@@ -17,9 +17,11 @@ def find(id,seconds=10):
             c=w.Control(AutomationId=id,searchDepth=30)
             if c.Exists(0,0):return c
         time.sleep(.2)
+def value(c):
+    p=c.GetPattern(ui.PatternId.ValuePattern);return p.Value if p else ""
 def words(id):
     c=find(id,.1)
-    try:return c.GetValuePattern().Value if c and c.ControlTypeName=="EditControl" else c.Name if c else ""
+    try:return value(c) or c.Name if c else ""
     except Exception:return ""
 def dump():
     for w in windows():
@@ -31,14 +33,15 @@ def say(text):
     box=find("Input")
     if not box:dump();sys.exit("The box to type in was not found.")
     box.SetFocus();box.SendKeys("{Ctrl}a",waitTime=.05);box.SendKeys(text,interval=.01,waitTime=.1)
-    typed=box.GetValuePattern().Value
+    typed=value(box)
     if typed!=text:print("      in the box:",repr(typed))
     box.SendKeys("{Enter}",waitTime=.1);time.sleep(4)
     now=level.read();print(f"“{text}”: Windows has {now:.1f}% | {words('Answer')!r} | {words('CardText')!r}");return now
 first=level.read();print(f"Before: {first:.1f}%");level.write(83.7);start=level.read();print(f"Set for the test: {start:.1f}%")
 pid=lowtoken.start([exe],str(app));time.sleep(12)
 try:
-    check(psutil.pid_exists(pid) and lowtoken.elevated(pid)==False,"the app runs, without administrator rights")
+    print("process",pid,psutil.pid_exists(pid),"administrator:",lowtoken.elevated(pid),[w.Name for w in windows()])
+    check(psutil.pid_exists(pid) and not lowtoken.elevated(pid),"the app runs, without administrator rights")
     check(near(level.read(),start,.2),"starting the app changes nothing")
     low=say("my microphone is too loud");check(low<start-10,"“my microphone is too loud” turns it down")
     check(near(say("put it back"),start,.2),"“put it back” gives exactly the level from before")
