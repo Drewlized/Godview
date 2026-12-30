@@ -216,7 +216,11 @@ internal sealed class Brain : IDisposable
     {
         var trace=new StartupTrace(model);
         string outcome="failed";
-        try{await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);outcome="ready";}
+        try{
+            try{await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);}
+            catch(PortTakenException){await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);}
+            outcome="ready";
+        }
         catch(OperationCanceledException){outcome="canceled";RetireFailedStartup(request);throw;}
         catch{RetireFailedStartup(request);throw;}
         finally{lock(lifecycle)if(request==generation){
@@ -261,10 +265,6 @@ internal sealed class Brain : IDisposable
         }
         if(q4 && !modelPin.ShardsTogether)
             throw new InvalidDataException("Split model shards must be installed in the same directory.");
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        int port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
         var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         // The larger, hybrid model can use host RAM when the graphics card is busy.
         // Disable long reasoning traces for short spoken turns and JSON routing.
@@ -301,6 +301,11 @@ internal sealed class Brain : IDisposable
             device=="none"?"-ngl 0 --no-mmproj-offload":model=="27B" ? "-ngl auto --fit on --fit-target 4096 --no-mmproj-offload --reasoning off -ub 128 -ctk q8_0 -ctv q8_0 -fa on" : tight?"-ngl auto --fit on --fit-target 2048 -ub 128":"-ngl 99 -ub 128";
         string modelFile=modelPin.ModelPath;
         string visionFile=modelPin.ProjectorPath;
+        // Choose the port last. Device discovery above can take seconds.
+        using var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        int port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
         var info = new ProcessStartInfo(Path.Combine(runtime,"llama-server.exe"),
             $"--host 127.0.0.1 --port {port} -m \"{modelFile}\" --mmproj \"{visionFile}\" -c 12288 -np 2 -kvu --kv-unified-per-slot 11264 --no-cache-idle-slots --offline --no-slots -t {(gaming?4:6)} {placement} -dev {device} --no-webui --log-disable --sleep-idle-seconds 180 --cache-ram 0")
         {
@@ -309,6 +314,8 @@ internal sealed class Brain : IDisposable
         info.Environment["LLAMA_API_KEY"] = key;
         Process worker;
         HttpClient http;
+        int workerId;
+        var launched=DateTime.Now;
         var engineReady=Stopwatch.StartNew();
         try{lock(lifecycle)
         {
@@ -316,6 +323,7 @@ internal sealed class Brain : IDisposable
             if(request!=generation) throw new OperationCanceledException();
             worker = process = Process.Start(info) ?? throw new IOException("Could not start the local engine.");
             verifiedFiles=modelPin.Transfer();
+            workerId=worker.Id;
             try{worker.PriorityClass=ProcessPriorityClass.BelowNormal;}catch(System.ComponentModel.Win32Exception){}
             http = client = new HttpClient(new HttpClientHandler { UseProxy=false,AllowAutoRedirect=false })
             {
@@ -334,6 +342,7 @@ internal sealed class Brain : IDisposable
                 using var tick = new CancellationTokenSource(500);
                 using var health = await http.GetAsync("health",tick.Token);
                 if (health.IsSuccessStatusCode && !worker.HasExited){
+                    if(PortOwner.IsOther(port,workerId,launched))break;
                     try{worker.Refresh();trace.ReadyWorkingSetBytes=worker.WorkingSet64;}catch(InvalidOperationException){}
                     try{var version=FileVersionInfo.GetVersionInfo(info.FileName);trace.EngineVersion=version.ProductVersion is {Length:>0} product?product:version.FileVersion??"unknown";}catch{}
                     trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;
@@ -348,6 +357,7 @@ internal sealed class Brain : IDisposable
             if(request!=generation)throw new OperationCanceledException(ct);
             StopWorker();
         }
+        if(PortOwner.IsOther(port,workerId,launched))throw new PortTakenException();
         throw new IOException("Local AI could not start. Check engine files and available GPU memory, then retry.");
     }
 
