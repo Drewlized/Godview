@@ -28,6 +28,9 @@ Update-Source Popup.cs '    if(args.Contains("--virtual-pointer-target"))' '    
     if(args.Contains("--virtual-pointer-target"))'
 Update-Source Popup.cs 'fieldMode=true;var trial' 'fieldMode=true;check=true;var trial'
 Update-Source Popup.cs 'await TypedPaint();' 'await RunMouseTrial();'
+# The runner's own File Explorer runs as administrator. A second pass may use it, in this test build only.
+Update-Source Desktop.cs '    static bool StandardUser(uint pid)' '    static bool StandardUser(uint pid)=>Environment.GetEnvironmentVariable("GODVIEW_TRIAL_ADMIN")=="1" || ReallyStandard(pid);
+    static bool ReallyStandard(uint pid)'
 # The model is made up. Everything after its answer is the real code.
 Update-Source Brain.cs '=> Generate(prompt,picture,_=>{},token,instructions,goal:goal);' '=> Popup.TrialPlan is {} made ? Task.FromResult(made(instructions,prompt)) : Generate(prompt,picture,_=>{},token,instructions,goal:goal);'
 Push-Location $work
@@ -49,9 +52,29 @@ try{
         $p=[Diagnostics.Process]::Start($start)
         if(!$p.WaitForExit(480000)){$p.Kill($true);Write-Warning 'The trial timed out'}
         $keep=New-Item -ItemType Directory -Force (Join-Path $root "artifacts/mouse-windows")
-        Get-ChildItem $out -File | Copy-Item -Destination $keep
-        Get-Content "$out/verification.txt"
-        if((Get-Content "$out/verification.txt")[-1] -ne 'PASS mouse trial'){throw 'The mouse trial did not pass'}
+        function Show-Result($from,$name){
+            $lines=Get-Content "$from/verification.txt" | ForEach-Object { $_.Replace($id,'TEST-USER') }
+            $lines | Set-Content "$keep/$name.txt" -Encoding utf8
+            Write-Output "===== $name";$lines
+            Get-ChildItem $from -Filter 'shot-*.jpg' | ForEach-Object {
+                Copy-Item $_ "$keep/$name-$($_.Name)"
+                Write-Output "IMAGE $name-$($_.Name)"
+                $b=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+                for($i=0;$i -lt $b.Length;$i+=4000){Write-Output $b.Substring($i,[Math]::Min(4000,$b.Length-$i))}
+                Write-Output 'IMAGE-END'
+            }
+            if($lines[-1] -ne 'PASS mouse trial'){$script:bad=$true}
+        }
+        $bad=$false
+        Show-Result $out 'ordinary-user'
+        $second=(New-Item -ItemType Directory "$work/second").FullName
+        $env:GODVIEW_TRIAL_ADMIN='1'
+        try{
+            $q=Start-Process "$work/app/DrewOrbit.exe" '--verify-typed-paint' -WorkingDirectory $second -PassThru
+            if(!$q.WaitForExit(300000)){$q.Kill($true);Write-Warning 'The second pass timed out'}
+        }finally{$env:GODVIEW_TRIAL_ADMIN=$null}
+        Show-Result $second 'file-explorer-as-runner'
+        if($bad){throw 'The mouse trial did not pass'}
     }finally{
         Get-Process -IncludeUserName | Where-Object UserName -like "*\$id" | Stop-Process -Force -ErrorAction Continue
         Remove-LocalUser -SID $account.SID

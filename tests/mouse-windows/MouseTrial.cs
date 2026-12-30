@@ -25,7 +25,7 @@ static class MouseTarget
         using var form=new Forms.Form{Text="Mouse trial",ClientSize=new(820,620),StartPosition=Forms.FormStartPosition.Manual,Location=new(80,60),BackColor=Color.White};
         var list=new Forms.ListView{Bounds=new(10,10,520,240),View=Forms.View.Details,FullRowSelect=true,AllowDrop=true,MultiSelect=false,HideSelection=false};
         list.Columns.Add("Name",380);list.Columns.Add("Kind",120);
-        foreach(var (name,kind) in new[]{("a.txt","Text"),("b.txt","Text"),("Trip","File folder"),("Archive","File folder"),("setup.exe","Program")})list.Items.Add(new Forms.ListViewItem([name,kind]));
+        foreach(var (name,kind) in new[]{("a.txt","Text"),("b.txt","Text"),("Trip","File folder"),("Archive","File folder"),("setup.exe","Program"),("Photos","File folder")})list.Items.Add(new Forms.ListViewItem([name,kind]));
         var many=new Forms.ListBox{Bounds=new(550,10,250,330),IntegralHeight=false};
         for(int i=1;i<=15;i++)many.Items.Add("Entry "+i);
         // These do nothing at all when pressed.
@@ -82,9 +82,24 @@ public partial class Popup
         void Log(string text){lock(turnLog)File.AppendAllText("verification.txt",text+Environment.NewLine);}
         void Check(bool ok,string name,string seen=""){if(ok)passed++;else failed++;Log((ok?"PASS ":"FAIL ")+name+(seen==""?"":" · "+seen));}
         void Skip(string name,string why){skipped++;Log("SKIP "+name+" · "+why);}
-        void Shot(string name){
-            try{var b=Forms.SystemInformation.VirtualScreen;using var p=new Bitmap(b.Width,b.Height);using(var g=Graphics.FromImage(p))g.CopyFromScreen(b.Location,Point.Empty,b.Size);p.Save("shot-"+name+".png");}
-            catch(Exception e){Log("NOTE no picture: "+e.Message);}
+        // Only the window under test, small enough to travel in the log.
+        void Shot(string name,nint h){
+            try{
+                using var full=Copy(h);int w=Math.Min(720,full.Width),t=full.Height*w/full.Width;
+                using var small=new Bitmap(full,w,t);small.Save("shot-"+name+".jpg",System.Drawing.Imaging.ImageFormat.Jpeg);
+            }catch(Exception e){Log("NOTE no picture: "+e.Message);}
+        }
+        string About(nint h){
+            if(h==0)return "none";
+            GetWindowThreadProcessId(h,out var pid);string who="?";try{using var p=Process.GetProcessById((int)pid);who=p.ProcessName;}catch(Exception){}
+            var c=new System.Text.StringBuilder(100);GetClassName(h,c,100);GetWindowRect(h,out var r);
+            return $"{who} {c} “{Desktop.Name(h)}” {r.L},{r.T} {r.R-r.L}x{r.B-r.T}";
+        }
+        // Writes down every change of the window in front, so a stop can be explained.
+        IDisposable Fronts(){
+            var end=new CancellationTokenSource();
+            new Pause(()=>{nint last=-1;var t=Stopwatch.StartNew();while(!end.IsCancellationRequested){var h=GetForegroundWindow();if(h!=last){last=h;Log($"front {t.ElapsedMilliseconds} ms {About(h)}");}Pause.Sleep(5);}}){IsBackground=true}.Start();
+            return new EndFronts(end);
         }
         bool Up()=>GetAsyncKeyState(1)>=0 && GetAsyncKeyState(2)>=0;
         Point Mouse()=>GetCursorPos(out var p)?p:default;
@@ -133,6 +148,11 @@ public partial class Popup
         string Seen()=>string.Join(", ",lines.Where(l=>!l.StartsWith("done")));
         async Task Part(string name,Func<Task> work){try{await work();}catch(Exception e){Check(false,name,e.GetType().Name+": "+e.Message);}finally{if(!Up()){Check(false,name+" left a button down");mouse_event(4|0x10,0,0,0,0);}}}
         try{
+            if(Environment.GetEnvironmentVariable("GODVIEW_TRIAL_ADMIN")=="1"){
+                // The desktop's own File Explorer belongs to the runner, so this part runs as that account.
+                target.StandardInput.Close();target.WaitForExit(3000);
+                await Part("File Explorer",()=>Explorer());await Part("Paint",()=>Drawing());return;
+            }
             await Until(()=>window!=0,20000);
             await Fresh();
             Check(window!=0 && GetForegroundWindow()==window,"The test window is in front");
@@ -149,13 +169,17 @@ public partial class Popup
                 ("The place gets another name",_=>Send("rename"))}){
                 await Part(name,async()=>{
                     await Fresh();var home=Mouse();using var stop=new CancellationTokenSource();Point after=default;long up=0;
-                    var r=await Do(window,name.StartsWith("The place")?"drag a.txt to Trip":"drag a.txt to Archive",stop.Token,()=>Midway(()=>{act(stop);long at=Stopwatch.GetTimestamp();after=Mouse();while(!Up())Pause.Sleep(1);up=(long)Stopwatch.GetElapsedTime(at).TotalMilliseconds;}));
+                    var r=await Do(window,name.StartsWith("The place")?"drag a.txt to Trip":"drag a.txt to Photos",stop.Token,()=>Midway(()=>{act(stop);long at=Stopwatch.GetTimestamp();after=Mouse();while(!Up())Pause.Sleep(1);up=(long)Stopwatch.GetElapsedTime(at).TotalMilliseconds;}));
                     await Until(()=>Seen().Contains("dragged"),1500);await Task.Delay(60);
-                    Check(r.Error!=null && !Seen().Contains("drop ") && Up(),name+" in the middle of a drag drops nothing",$"{r.Error} [{Seen()}] button up after {up} ms");
+                    Check(r.Error!=null && !Seen().Contains("drop ") && Up(),name+" in the middle of a drag drops nothing",$"{r} [{Seen()}] button up after {up} ms");
                     if(name.Contains("person"))Check(Math.Abs(Mouse().X-after.X)<=60 && Math.Abs(Mouse().Y-after.Y)<=60 && Mouse()!=home,"4 The mouse stays with the person",$"{Mouse()}, they had it at {after}");
                     else if(name.Contains("Stop"))Check(Mouse()==home,"3 After stop the mouse is back",$"{Mouse()}");
                 });
             }
+            await Part("Archive",async()=>{
+                await Fresh();var r=await Do(window,"drag a.txt to Archive");
+                Check(r.Verdict.StartsWith("card") && !Seen().Contains("down"),"5 A place that may do more than keep a file asks first",r.Verdict);
+            });
             foreach(string how in new[]{"exit","crash"})
                 await Part("Godview ends",async()=>{
                     await Fresh();
@@ -173,7 +197,7 @@ public partial class Popup
             });
             await Part("Right-click",async()=>{
                 await Fresh();var r=await Do(window,"right-click a.txt");await Task.Delay(400);
-                Desktop.Inspect(window);string tree=await Task.Run(()=>Desktop.Inspect(window));Shot("menu");
+                Desktop.Inspect(window);string tree=await Task.Run(()=>Desktop.Inspect(window));Shot("menu",window);
                 Check(r.Error==null && Seen().Contains("down Right a.txt") && Regex.IsMatch(tree,@"(?m)^\d+ MenuItem Properties"),"7 The menu stays open and its entries can be read",$"{r} [{Seen()}] "+string.Join(" | ",tree.Split('\n').Where(l=>l.Contains("MenuItem")).Take(6).Select(l=>l.Trim())));
                 var entry=Regex.Match(tree,@"(?m)^(\d+) MenuItem Properties");
                 if(entry.Success){
@@ -246,7 +270,7 @@ public partial class Popup
             string root=Directory.CreateDirectory(Path.GetFullPath("Files for the trial")).FullName;
             Directory.CreateDirectory(Path.Combine(root,"Trip"));
             void Put(){foreach(string f in new[]{"a.txt","b.txt","c.txt","d.txt","setup.exe"}){File.Delete(Path.Combine(root,"Trip",f));File.WriteAllText(Path.Combine(root,f),"trial");}}
-            Put();Process.Start(new ProcessStartInfo("explorer.exe",$"\"{root}\""){UseShellExecute=true})?.Dispose();
+            Put();Process.Start(new ProcessStartInfo("explorer.exe",$"/separate,\"{root}\""){UseShellExecute=true})?.Dispose();
             nint h=0;await Until(()=>(h=Desktop.TrialWindow("Files for the trial"))!=0,20000);
             if(h==0){Skip("File Explorer","it didn't open for this account");return;}
             await Task.Delay(2500);
@@ -257,7 +281,7 @@ public partial class Popup
             // Ctrl+Shift+6 is details and Ctrl+Shift+2 is large icons.
             async Task View(byte key){await Ready();keybd_event(17,0,0,0);keybd_event(16,0,0,0);keybd_event(key,0,0,0);keybd_event(key,0,2,0);keybd_event(16,0,2,0);keybd_event(17,0,2,0);await Task.Delay(1200);}
             foreach(var (key,view,file) in new[]{((byte)0x36,"details","a.txt"),((byte)0x32,"large icons","b.txt")}){
-                await View(key);Shot("explorer-"+view.Replace(' ','-'));
+                await View(key);Shot("explorer-"+view.Replace(' ','-'),h);
                 var home=Mouse();var time=Stopwatch.StartNew();
                 var r=await Do(h,$"drag {file} to Trip");await Until(()=>In(file),5000);
                 Check(r.Error==null && In(file) && Up() && Mouse()==home,$"2 File Explorer, {view}: the file moves",$"{r} moved {In(file)} {time.ElapsedMilliseconds} ms");
@@ -269,7 +293,7 @@ public partial class Popup
                 await Task.Delay(1200);Check(r.Error!=null && Stayed(file) && Up(),$"3 File Explorer: {name} leaves the file where it was",$"{r.Error} stayed {Stayed(file)}");
             }
             await Ready();var asked=await Do(h,"double-click setup.exe");Check(asked.Verdict.StartsWith("card"),"6 File Explorer: a program asks first",asked.Verdict);
-            await Ready();var menu=await Do(h,"right-click c.txt");await Task.Delay(1200);Shot("explorer-menu");
+            await Ready();var menu=await Do(h,"right-click c.txt");await Task.Delay(1200);Shot("explorer-menu",h);
             string tree=await Task.Run(()=>Desktop.Inspect(h));
             Check(menu.Error==null && Regex.IsMatch(tree,@"(?m)^\d+ MenuItem (?:Open|Copy|Delete|Properties|Rename)"),"7 File Explorer: the menu can be read",$"{menu} "+string.Join(" | ",tree.Split('\n').Where(l=>l.Contains("MenuItem")).Take(10).Select(l=>l.Trim())));
             keybd_event(27,0,0,0);keybd_event(27,0,2,0);await Task.Delay(400);
@@ -288,28 +312,43 @@ public partial class Popup
                     return (await Task.Run(()=>Desktop.DrawInPaint(h,sketch,sketch.Known.Select(PaintSketch.Lines).ToArray(),at,()=>{},Log,stop)),h);
                 }catch(Exception e){return (e.GetType().Name+": "+e.Message,paint);}
             }
+            using var fronts=Fronts();
             var time=Stopwatch.StartNew();
-            var (said,paint)=await Draw("open Paint and draw a red star",0);await Task.Delay(300);Shot("paint-star");
+            var (said,paint)=await Draw("open Paint and draw a red star",0);await Task.Delay(300);Shot("paint-star",paint);
             Check(said.StartsWith("I drew") && Up(),"12 A star on a new canvas",$"{said} {time.ElapsedMilliseconds} ms");
             if(paint==0)return;
-            Check(!said.Contains("color"),"12 The star is red",said);
+            foreach(string line in Desktop.TrialParts(paint))Log("part "+line);
+            Check(said.StartsWith("I drew") && !said.Contains("color"),"12 The star is red",said);
             Bring(paint);var before=Copy(paint);
-            (said,_)=await Draw("draw a heart in this picture",paint);await Task.Delay(300);Shot("paint-heart");
+            (said,_)=await Draw("draw a heart in this picture",paint);await Task.Delay(300);Shot("paint-heart",paint);
             int lost=0;using(var now=Copy(paint))for(int y=0;y<before.Height;y+=2)for(int x=0;x<before.Width;x+=2){var c=before.GetPixel(x,y);if(PaintSketch.LooksLike("red",c) && !PaintSketch.LooksLike("red",now.GetPixel(x,y)))lost++;}
             before.Dispose();
             Check(said.StartsWith("I drew") && lost<6,"13 A heart beside it, and the star is untouched",$"{said} changed {lost}");
             Bring(paint);SetCursorPos(1000,700);await Task.Delay(500);
-            (said,_)=await Draw("draw a small wave in this picture",paint,()=>Midway(()=>mouse_event(1,150,-40,0,0)));await Task.Delay(300);Shot("paint-taken");
-            Check(!said.StartsWith("I drew") && Up(),"14 Moving the mouse ends the drawing",said);
+            bool taken=false;(said,_)=await Draw("draw a small wave in this picture",paint,()=>Midway(()=>{taken=!Up();mouse_event(1,150,-40,0,0);}));await Task.Delay(300);Shot("paint-taken",paint);
+            Check(taken && !said.StartsWith("I drew") && Up(),"14 Moving the mouse ends the drawing",said);
             foreach(var p in Process.GetProcessesByName("mspaint"))try{p.Kill();}catch(Exception e){Log("NOTE "+e.Message);}
         }
         Bitmap Copy(nint h){GetWindowRect(h,out var r);var b=new Bitmap(r.R-r.L,r.B-r.T);using var g=Graphics.FromImage(b);g.CopyFromScreen(r.L,r.T,0,0,b.Size);return b;}
     }
+    sealed class EndFronts(CancellationTokenSource s):IDisposable{public void Dispose()=>s.Cancel();}
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,System.Text.StringBuilder text,int size);
     static int trialTurn=940000;
 }
 public static partial class Desktop
 {
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint message,nint a,nint b);
     internal static nint TrialWindow(string title)=>Windows().FirstOrDefault(w=>Name(w).StartsWith(title,StringComparison.OrdinalIgnoreCase));
+    internal static List<string> TrialParts(nint h){
+        List<string> found=[];
+        try{
+            foreach(System.Windows.Automation.AutomationElement e in System.Windows.Automation.AutomationElement.FromHandle(h).FindAll(System.Windows.Automation.TreeScope.Descendants,System.Windows.Automation.Condition.TrueCondition)){
+                var c=e.Current;if(c.Name=="" || found.Count>=140)continue;
+                var b=c.BoundingRectangle;
+                found.Add($"{c.ControlType.ProgrammaticName[12..]} “{c.Name}” {(b.IsEmpty?"hidden":$"{b.X:0},{b.Y:0} {b.Width:0}x{b.Height:0}")} {string.Join("+",e.GetSupportedPatterns().Select(p=>p.ProgrammaticName.Replace("PatternIdentifiers.Pattern","")))}");
+            }
+        }catch(Exception e){found.Add(e.GetType().Name);}
+        return found;
+    }
     internal static void TrialClose(nint h)=>PostMessage(h,16,0,0);
 }
