@@ -13,12 +13,14 @@ internal static class NewParts{
         TextEdit.On|=File.Exists(Of("edit-text"));
         BeforeAfter.On|=File.Exists(Of("before-and-after"));
         LongerJobs.On|=File.Exists(Of("mouse-and-longer-jobs"));
+        Office.On|=File.Exists(Of("word-and-powerpoint"));
     }
     // False when it could not be kept. It then counts only until Godview closes.
     internal static bool Save(){
         try{
             Keep("watch-for-something",Watch);Keep("edit-text",TextEdit.On);
             Keep("before-and-after",BeforeAfter.On);Keep("mouse-and-longer-jobs",LongerJobs.On);
+            Keep("word-and-powerpoint",Office.On);
             return true;
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
     }
@@ -31,6 +33,7 @@ public partial class Popup{
         Switch(EditTextSwitch,TextEdit.On,on=>TextEdit.On=on);
         Switch(BeforeAfterSwitch,BeforeAfter.On,on=>BeforeAfter.On=on);
         Switch(LongerJobsSwitch,LongerJobs.On,on=>LongerJobs.On=on);
+        Switch(OfficeSwitch,Office.On,on=>Office.On=on);
         void Switch(System.Windows.Controls.CheckBox box,bool on,Action<bool> set){
             box.IsChecked=on;
             // Not Click: a screen reader or voice control changes the box without one.
