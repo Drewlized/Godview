@@ -85,6 +85,17 @@
         "result": "A detected takeover stops the task and clears queued requests. The end-to-end case failed at 2d97ca7 and passes here.",
         "limitations": "Private desktop with simulated input. No physical mouse, keyboard, microphone or live application run.",
         "evidence": "docs/verification/input-takeover.md"
+      },
+      {
+        "scope": "Echo comparison, stopping sounds and spoken corrections",
+        "revision": "fc3c348",
+        "checks": [
+          "tests/speech-turns",
+          "tests/spoken-repair"
+        ],
+        "result": "All speech turn checks and 131 correction checks pass.",
+        "limitations": "Synthetic speech and text only.",
+        "evidence": "docs/verification/listening-and-reading.md"
       }
     ]
   },
@@ -615,6 +626,17 @@
         "result": "A failed speech load is retried on the next request, and mute clips up to 2.5 seconds are checked.",
         "limitations": "Stub loader and synthetic samples. No microphone or real speech pack.",
         "evidence": "docs/verification/recovered-voice-fixes.md"
+      },
+      {
+        "scope": "Microphone loss, exclusive use and opposite-phase channels",
+        "revision": "fc3c348",
+        "checks": [
+          "tests/speech-turns",
+          "tests/WindowsFaults.ps1"
+        ],
+        "result": "Live voice retries for about 15 seconds and opposite-phase channels no longer cancel out.",
+        "limitations": "Stand-in devices only.",
+        "evidence": "docs/verification/windows-faults.md"
       }
     ]
   },
@@ -679,7 +701,19 @@
     ],
     "result": "Release build succeeded with zero warnings. Twelve placement checks passed, including six new relative-position and work-area cases.",
     "limitations": "Physical multi-display movement, DPI transitions, application minimum sizes and maximized windows remain unverified.",
-    "evidence": "docs/verification/window-placement.md"
+    "evidence": "docs/verification/window-placement.md",
+    "additionalEvidence": [
+      {
+        "scope": "Opening a named app before the sentence ends",
+        "revision": "fc3c348",
+        "checks": [
+          "tests/history-watch-hold/FeatureTrial.ps1"
+        ],
+        "result": "15 early-opening checks pass. The app opens once and a changed mind is handled.",
+        "limitations": "Launching is recorded, not performed. No live microphone.",
+        "evidence": "docs/verification/type-freely-and-start-early.md"
+      }
+    ]
   },
   "P1-06": {
     "status": "in-progress",
@@ -815,6 +849,16 @@
         "result": "123 checks through the real window and 116 rule checks pass.",
         "limitations": "No real microphone, shortcut, screen capture or notification was used.",
         "evidence": "docs/verification/history-watch-hold.md"
+      },
+      {
+        "scope": "Vertical tab strips in browsers",
+        "revision": "fc3c348",
+        "checks": [
+          "tests/vertical-tabs/VerticalTabs.ps1"
+        ],
+        "result": "67 checks pass.",
+        "limitations": "Fixture windows, not real browsers.",
+        "evidence": "docs/verification/vertical-tabs.md"
       }
     ]
   },
@@ -877,6 +921,17 @@
         "result": "68 conversations and 681 rule checks pass with stand-in hardware.",
         "limitations": "No real radio, screen, player or Settings page was changed.",
         "evidence": "docs/verification/windows-help.md"
+      },
+      {
+        "scope": "Typing dictated words without a question",
+        "revision": "fc3c348",
+        "checks": [
+          "tests/early-launch",
+          "tests/Grounding.ps1"
+        ],
+        "result": "Dictated words go into ordinary boxes. Private, paid, command and unnamed boxes still ask.",
+        "limitations": "Word lists were not checked by native speakers.",
+        "evidence": "docs/verification/type-freely-and-start-early.md"
       }
     ]
   }
