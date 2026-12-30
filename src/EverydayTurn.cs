@@ -26,6 +26,12 @@ public partial class Popup
                 return Actions.Volume.Read().Text;
             },token);
         }
+        if(DesktopRequest.Read(q) is bool show && !Intent.IsDiscussion(q))
+            return await Everyday(q,null,show?"Minimize all windows?":"Bring the windows back?","Continue",async ct=>{
+                await TaskCheckpoint(ct);RequireReadyToDispatch();
+                windows.ShowDesktop(show);
+                return show?"Here’s the desktop. Say “bring everything back” to undo that.":"I brought the windows back.";
+            },token);
         if(TypeRequest.Read(q) is {} typing && Navigate.IsChecked==true && await TypeTurn(q,typing,target,token) is string typed)return typed;
         return await CloseTurn(q,target,token);
     }
