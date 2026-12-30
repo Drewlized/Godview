@@ -313,6 +313,7 @@ public partial class Popup
         Caption("Live mic and all displays  ·  Esc stops");
         try
         {
+            _=brain.WakeIfResting();
             var engineLoad=StartRecognizer();
             if(!check)_=ObserveWindow(token);
             var engine=await engineLoad.WaitAsync(token);
