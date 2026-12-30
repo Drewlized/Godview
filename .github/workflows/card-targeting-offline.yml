@@ -8,6 +8,9 @@ on:
       - 'src/PanelReader.cs'
       - 'src/Verify.cs'
       - 'tests/CardTiming.cs'
+      - 'tests/CardDrift.cs'
+      - 'tests/CardDrift.ps1'
+      - 'src/PageLinks.cs'
       - 'tests/Offline.ps1'
       - 'tests/PrivateDesktop.ps1'
       - 'src/CardDurationEvidence.cs'
@@ -43,3 +46,18 @@ jobs:
           if ($LASTEXITCODE) { throw 'Card verification failed' }
           $log = Get-Content "$root/artifacts/check-*/run-*/verification.txt"
           if (@($log -match 'CARD cached=.*exact=30 ').Count -ne 2) { throw 'Missing OCR measurements' }
+  chrome:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Exercise stable and changing cards on a disposable Chrome profile
+        shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: pwsh -NoProfile -File tests/CardDrift.ps1 -DisposableSession -AllowSingleDisplay
