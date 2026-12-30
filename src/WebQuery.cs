@@ -20,7 +20,7 @@ public static partial class Desktop{
             term=current.Groups[1].Value;
         }
         if(!photos && !q.Contains("google"))return null;
-        return(term,photos);
+        return(Actions.WithoutPlease(term),photos);
     }
     internal static string GoogleInTab(IntPtr h,string text,bool photos,CancellationToken ct,Action<string> log){
         ct.ThrowIfCancellationRequested();var page=WebPage(h);var original=Val(page);
