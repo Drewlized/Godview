@@ -457,7 +457,9 @@ public sealed class Voice : IDisposable
     internal async Task RestartVoice()
     {
         if(!await audio.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false))return;
-        try{if(kokoro.Drop() is {} old)await Task.Run(old.Dispose).ConfigureAwait(false);}
+        try{DropQuick();
+            // A quick answer may be in the making. The voice isn't closed under it.
+            await Task.Run(()=>{lock(making)kokoro.Drop()?.Dispose();}).ConfigureAwait(false);}
         catch(Exception e)when(e is not OutOfMemoryException){Debug.WriteLine(e);}
         finally{audio.Release();}
     }
