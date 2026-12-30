@@ -104,8 +104,8 @@ public static partial class Desktop{
             }
             var names=target.Starts?seen.Names.Where(n=>target.Names.Any(t=>Begins(n,t))).Distinct():target.Names;
             return FastSeen.Join(names.Select(n=>{
-                var f=seen.Index.Find(Words(n),Bounds(active),Mine);
-                return new FastSeen(f.Match,f.Box,f.Match==SceneMatch.Unique?seen.Controls.FirstOrDefault(c=>Rectangle.Intersect(c.Box,Bounds(active))==f.Box && Same(c.Name,n)).Name??n:"");
+                var f=seen.Index.Find(Words(n),seen.Area,Mine);
+                return new FastSeen(f.Match,f.Box,f.Match==SceneMatch.Unique?seen.Controls.FirstOrDefault(c=>Rectangle.Intersect(c.Box,seen.Area)==f.Box && Same(c.Name,n)).Name??n:"");
             }).ToArray());
         }
         FastTarget? scrolled;
@@ -123,7 +123,7 @@ public static partial class Desktop{
         // The same words in the control's own name, so that "Anna" is not "Annabel".
         static bool Begins(string name,string start)=>(Words(name)+" ").StartsWith(Words(start)+" ",StringComparison.Ordinal);
         static bool Same(string name,string said)=>Words(name)==Words(said) || ControlName(name)==ControlName(said) || Aliases(name).Contains(Words(said));
-        sealed record Seen(SceneIndex Index,List<string> Names,List<(string Name,Rectangle Box)> Controls);
+        sealed record Seen(Rectangle Area,SceneIndex Index,List<string> Names,List<(string Name,Rectangle Box)> Controls);
         // For the planner: the controls that are there now. Null when they could not be read.
         internal async Task<FastScreen?> Screen(CancellationToken token){
             if(!SameWindow())return null;
@@ -141,6 +141,15 @@ public static partial class Desktop{
             // Godview's own bar moves aside before a press.
             GetWindowThreadProcessId(top,out uint pid);
             return pid==Environment.ProcessId;
+        }
+        // A menu can reach past the edge of the window that opened it.
+        static Rectangle WithMenus(nint owner,Rectangle area){
+            int seen=0;
+            EnumWindows((w,_)=>{
+                if(PopupOf(owner,w)){area=Rectangle.Union(area,Bounds(w));seen++;}
+                return seen<12;
+            },IntPtr.Zero);
+            return area;
         }
         // Reads names and places. A target narrows it to its kind and group.
         Seen Read(CancellationToken stop,FastTarget? target,List<FastControl>? list){
@@ -204,9 +213,10 @@ public static partial class Desktop{
             // A row in Settings and the switch in it can have the same name. Only one of them can be turned on.
             if(target?.Switch==true && controls.Count>1 && controls.Where(c=>switches.Contains(c.Item3)).ToList() is {Count:>0} real)controls=real;
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);
-            index.PublishControls(area,0,controls);
-            index.PublishText(area,0,text);
-            return new(index,controls.Select(c=>c.Item1).ToList(),controls.Select(c=>(c.Item1,c.Item3)).ToList());
+            var scope=WithMenus(window,area);
+            index.PublishControls(scope,0,controls);
+            index.PublishText(scope,0,text);
+            return new(scope,index,controls.Select(c=>c.Item1).ToList(),controls.Select(c=>(c.Item1,c.Item3)).ToList());
         }
         static ControlType? Kind(string role)=>typeof(ControlType).GetField(role,System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.Static)?.GetValue(null) as ControlType;
 

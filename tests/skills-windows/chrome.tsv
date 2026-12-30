@@ -45,12 +45,11 @@ chrome	browser.page-back	1 Enter ~800	go back a page	title:Page one
 chrome	browser.page-forward	1 Enter ~800 Alt+Left ~500	go forward a page	title:Page two
 chrome	chrome.task-manager	1	open the chrome task manager	title:Task Manager
 chrome	chrome.extensions	1	open my extensions	title:Extensions
-chrome	chrome.translate	1	translate this page	
+chrome	chrome.translate	1	translate this page	+Translate this page?
 chrome	chrome.theme	1	change the chrome theme	+Customize Chrome*
 chrome	chrome.split-view	3	open split view	title:Choose a tab
 chrome	chrome.help	1	open chrome help	title:Chrome Help
 chrome	chrome.reading-mode	1	open reading mode	+Reading mode*
-chrome	chrome.side-bookmarks	1	show my bookmarks at the side	
+chrome	chrome.side-bookmarks	1	show my bookmarks at the side	+Search bookmarks
 chrome	chrome.settings	1	open chrome settings	title:Settings
 chrome	chrome.performance	1	open chrome performance	
-chrome	chrome.site-settings	1	open the site settings	
