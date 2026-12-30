@@ -14,6 +14,12 @@ internal sealed class WavMic:IDisposable{
     internal static float Gain=1,Noise=.0006f;
     // Another voice, repeated without end, at this share of its own level.
     internal static float Behind;internal static float[] Video=[];static int videoAt;
+    static readonly List<string> took=new(),trouble=new();
+    internal static void Learned(string what){lock(took)trouble.Add("LEVEL "+what);}
+    internal static void Trouble(string what){lock(took)trouble.Add($"TROUBLE {DateTime.Now:HH:mm:ss} {what}");}
+    internal static string[] Troubles(){lock(took){var all=trouble.ToArray();trouble.Clear();return all;}}
+    internal static void Took(string words){lock(took)took.Add(words.Replace('\n',' '));}
+    internal static string[] TakeAll(){lock(took){var all=took.ToArray();took.Clear();return all;}}
     static readonly object gate=new();
     static float[] playing=[];static int at;static long ended;
     internal static void Play(float[] samples){lock(gate){playing=samples;at=0;ended=0;}}
@@ -31,10 +37,12 @@ internal sealed class WavMic:IDisposable{
         new Thread(()=>{
             var random=new Random(7);var clock=Stopwatch.StartNew();
             int up=WaveFormat.SampleRate/16000,channels=WaveFormat.Channels;float last=0;
+            var buffers=Enumerable.Range(0,Math.Max(2,NumberOfBuffers)).Select(_=>new byte[512*up*channels*2]).ToArray();
             for(long n=1;running;n++){
                 int wait=(int)(n*32-clock.ElapsedMilliseconds);
                 if(wait>0)Thread.Sleep(wait);else if(wait<-200)Late++;
-                var data=new byte[512*up*channels*2];int o=0;
+                // The same buffers go round, as with a real microphone.
+                var data=buffers[(int)((n-1)%buffers.Length)];int o=0;
                 for(int i=0;i<512;i++){
                     float v=0;
                     lock(gate)if(at<playing.Length){v=playing[at++]*Gain;if(at==playing.Length)ended=Environment.TickCount64;}
@@ -130,41 +138,57 @@ public partial class Popup{
         await Task.Delay(8000);
         Expect(Acts()=="open:Notepad" && !waiting.Any,"it runs once",$"[{Acts()}]");
     }
+    // Waits, and puts away any question that comes up meanwhile.
+    async Task Heard(int ms){
+        for(long end=Now+ms;Now<end;await Task.Delay(15)){
+            if(heardOpen!=null){WavMic.Took("(asks) "+PillText.Text);heardOpen=null;ClearCard();}
+            if(mode==4){EndTurn();State(1,"Listening");}
+        }
+    }
     bool SelectsEveryday(){brain.SetProfile("Balanced","8B");return brain.SelectSize("compare these in detail",false,true,true)=="4B";}
     async Task SpokenPhase(){
         var set=File.ReadAllText("../../settings.txt").Split(' ').Select(x=>float.Parse(x,CultureInfo.InvariantCulture)).ToArray();
-        WavMic.Gain=set[0];WavMic.Noise=set[1];WavMic.Behind=set[2];
+        WavMic.Gain=set[0];WavMic.Noise=set[1];WavMic.Behind=set[2];bool learn=set[3]>0;
         if(set[2]>0)WavMic.Video=Directory.GetFiles("../../video").SelectMany((_,k)=>Recording(k,"video").Concat(new float[6400])).ToArray();
         int from=int.Parse(File.ReadAllText("../../from.txt"));
         var lines=File.ReadAllLines("../../lines.txt").Where(x=>x.Length>0 && x[0]!='#').ToArray();
         await Until(()=>Apps.CatalogReady,20000);
         SetMini(true);FakeWindow.Start();
-        if(from==0 && lines[0].StartsWith("Open Notepad."))await StartCases();
+        if(from==0 && WavMic.Behind==0 && lines[0].StartsWith("Open Notepad."))await StartCases();
         if(lines[0].StartsWith("Leads.")){await Leads();FakeWindow.Stop();return;}
         if(lines[0].StartsWith("In one minute")){await Delayed();FakeWindow.Stop();return;}
+        float behind=WavMic.Behind;if(learn)WavMic.Behind=0;
+        void Sides(){foreach(string t in WavMic.Troubles())Note(t);}
         long start=Now;BeginLive();
         bool ready=await Until(()=>recognizer is {IsCompletedSuccessfully:true} r && r.Result.Health!=null,40000);
         Note($"listening after {Now-start} ms ready={ready}");
         await Task.Delay(1500);
+        if(learn){
+            // GODVIEW learns how loud the person is from requests that it understood well. Then the other voice starts.
+            for(int i=0;i<3;i++){var sound=Recording(i);WavMic.TakeAll();WavMic.Play(sound);await Heard(sound.Length/16+4200);Note("LEARN|"+string.Join("|",WavMic.TakeAll()));Sides();}
+            WavMic.Behind=behind;
+        }
         if(WavMic.Behind>0){
-            lock(Feature.Effects)Feature.Effects.Clear();
-            await Task.Delay(12000);
-            Expect(Acts()=="",$"a video in the background starts nothing (part {from})",$"[{Acts()}] {string.Join(" | ",turnLog.TakeLast(6))}");
+            lock(Feature.Effects)Feature.Effects.Clear();WavMic.TakeAll();
+            await Heard(25000);
+            var alone=WavMic.TakeAll();
+            Expect(alone.Length==0,$"a video in the background starts nothing (part {from})",$"[{Acts()}] {alone.Length} in 25 s");
+            Note("ALONE|"+string.Join("|",alone));Sides();
             await Until(()=>session==null,4000);
         }
-        for(int i=from;i<Math.Min(lines.Length,from+14);i++){
+        for(int i=from;i<Math.Min(lines.Length,from+(WavMic.Behind>0?10:14));i++){
             var part=lines[i].Split('|');string said=part[0].Trim(),want=part.Length>1?part[1].Trim():"";
             float[] sound=Recording(i);
             if(!Live){Note("live voice had ended; starting it again");BeginLive();await Until(()=>recognizer!.Result.Health!=null,20000);await Task.Delay(900);}
             FakeWindow.Reset();await Task.Delay(150);
             lock(Feature.Effects)Feature.Effects.Clear();
             lock(turnLog)turnLog.Clear();
-            Answer.Text="";Caption("");var captions=new List<string>();long first=0;
+            WavMic.TakeAll();Answer.Text="";Caption("");var captions=new List<string>();long first=0;
             int late=WavMic.Late;WavMic.Play(sound);
             for(long end=Now+sound.Length/16+4200;Now<end;await Task.Delay(15)){
                 string c=PillText.Text;if(captions.Count==0 || captions[^1]!=c)captions.Add(c);
                 if(first==0 && Acts()!="" && WavMic.Ended!=0)first=Now-WavMic.Ended;
-                if(heardOpen!=null){Feature.Act("asks");heardOpen=null;ClearCard();}
+                if(heardOpen!=null){WavMic.Took("(asks) "+PillText.Text);Feature.Act("asks");heardOpen=null;ClearCard();}
                 if(mode==4){Feature.Act("asks");captions.Add("[ASKS] "+c);EndTurn();State(1,"Listening");}
             }
             if(!Live)Feature.Act("mic off");
@@ -172,6 +196,8 @@ public partial class Popup{
             bool ok=want.Length==0?acts!="" || Answer.Text!="" || !Live || captions.Count>2:want.Split(" or ").Any(w=>acts.Contains(w,StringComparison.OrdinalIgnoreCase));
             Expect(ok,$"«{said}»",$"[{acts}] after {first} ms · answer «{Answer.Text}» · live={Live} late={WavMic.Late-late}");
             Note((ok?"ok   ":"LOST ")+said);
+            Sides();
+            if(WavMic.Behind>0)Note($"SAID|{(ok?1:0)}|{said}|{string.Join("|",WavMic.TakeAll())}");
             Note("    shown: "+string.Join(" | ",captions.TakeLast(7)));
             lock(turnLog)foreach(var line in turnLog.Where(x=>!x.Contains("interim") && !x.Contains("capture") && !x.Contains("window sample")))Note("    "+line);
         }

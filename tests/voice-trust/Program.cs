@@ -5,9 +5,8 @@ namespace DrewOrbit;
 partial class Popup{
     internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal string Third="";internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult(Third);internal Task<string> FirstReading(float[] pcm,CancellationToken t)=>Task.FromResult("");internal readonly Output OutputReference=new();}
     internal sealed class Output{internal long LastSound=long.MinValue/2;}
-    internal sealed class Meters{internal void Understood(float[] s){}internal void Save(){}}
-    internal sealed class Engine{internal Meters? Level=>null;}
-    readonly Task<Engine>? recognizer=null;readonly SemaphoreSlim decodeLock=new(1,1);
+    internal sealed class Engine{internal AutoLevel? Level;}
+    Task<Engine>? recognizer;readonly SemaphoreSlim decodeLock=new(1,1);
     internal sealed class Plans{internal void Reset(){}}
     readonly Ears voice=new();readonly Plans predictions=new();
     static readonly bool check=false;
@@ -77,6 +76,12 @@ partial class Popup{
     int? pointedAt;
     sealed class Page{internal bool IsVisible;internal string Password="";}
     readonly Page Options=new(),CloudKey=new();object? network;readonly bool fieldMode=false;bool saves=true;
+    sealed class Remote{internal string Secret="saved key";}
+    sealed class Brain{internal object Online=new Remote();}
+    readonly Brain brain=new();
+    sealed class Onset{internal void Known(){}}
+    readonly Onset onset=new();
+    static string? ScreenWords(string quick,bool final)=>quick;
     void CloseOptions(){CloudKey.Password="";if(saves)Options.IsVisible=false;}
     static void SetMini(bool small){}
     // One sentence that waited for the speech model.
@@ -94,8 +99,6 @@ partial class Popup{
     readonly dynamic ThreadPane=null!,Question=null!,Answer=null!;
     internal enum Visibility{Visible,Collapsed}
     static bool StraySpeech(string live,string decoded)=>false;
-    static string? ScreenWords(string quick,bool final)=>quick;
-    sealed class Remote{internal string? Secret;}sealed class Models{internal object? Online;}readonly Models brain=new();
     static string? SelectionConflict(string live,string decoded)=>null;
     static bool SuppressRepeat(string a,string b,long c,string d,string e,bool f,bool g)=>Repeats && RealRepeat(a,b,c,d,e,f,g);
     static bool Repeats;
@@ -162,8 +165,23 @@ partial class Popup{
             Is(p.ran.Count==0 && p.pendingTurns.Count==0,"older words are dropped, question="+question);
         }
     }
+    // A busy PC delivers words long after they were said.
+    static async Task WordsTooLate(){
+        foreach(var (waited,asked,off) in new[]{(400,1000,true),(8000,1000,false)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};
+            await p.Say("turn off Wi-Fi");Clock.Skip(asked);
+            await p.SayLate("yes",waited);await p.Settle(20);
+            Is(p.Done.Exists(x=>x.Contains("off",StringComparison.OrdinalIgnoreCase))==off,$"a yes from {waited} ms ago, asked {asked} ms ago: "+string.Join(",",p.Done));
+        }
+        foreach(var (words,waited,runs) in new[]{("close this tab",8000,false),("close this tab",2000,true),("open notepad",30000,true),("delete it",9000,false),("scroll down",9000,true)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};await p.SayLate(words,waited);await p.Settle(20);
+            Is((p.ran.Count>0)==runs,$"“{words}” {waited} ms late: ran={p.ran.Count}, {p.caption}");
+        }
+    }
     static async Task Main(){
-        await WordsDuringAChange();
+        await WordsDuringAChange();await WordsTooLate();
         // The question asked before Wi-Fi goes off.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
             string at=room+(trained?", trained voice":", no profile");bool blocked=room!=Room.Quiet && !trained;
@@ -326,12 +344,20 @@ partial class Popup{
     // Words that the live reader missed and only the full reading caught.
     static async Task OneReader(){
         async Task Once(Popup p,string words,string third=""){p.decoded=words;p.voice.Third=third;p.OnWords("",true,new float[16000],p.live!.Token);await p.Settle();}
+        // The learned loudness is written to a file, which must not be the one of this PC's own GODVIEW.
+        AppPaths.UseIsolatedLocalDataRoot(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"godview-voice-trust"));
+        Popup Known(){var p=Open();p.recognizer=Task.FromResult(new Engine{Level=new AutoLevel(.045f)});return p;}
+        async Task Loud(Popup p,string words,float level){p.decoded=words;p.voice.Third="";var sound=new float[16000];Array.Fill(sound,level);p.OnWords("",true,sound,p.live!.Token);await p.Settle();}
         foreach(var yes in new[]{"yes please","go ahead","yes, turn it off","sure, go ahead"})foreach(var room in Enum.GetValues<Room>()){
             Hear(room);var p=Open();await p.Say("turn off wi-fi");Hear(room);await Once(p,yes,yes);
             Is(p.Done.Contains("wifi off")==(room==Room.Quiet),$"a yes that one reader caught needs a click over other sound: {yes}, {room}");
         }
         foreach(var known in new[]{"pause","mute","new tab","minimize chrome"}){
-            Hear(Room.Quiet);var p=Open();await Once(p,known);Is(p.ran.Count==1,"runs in a quiet room: "+known);
+            Hear(Room.Quiet);var p=Open();await Once(p,known);Is(p.ran.Count==0,"a voice it doesn't know yet needs a second reader: "+known);
+            p=Open();await Once(p,known,known);Is(p.ran.Count==1,"and runs when that one agrees, in a quiet room: "+known);
+            p=Known();await Loud(p,known,.045f);Is(p.ran.Count==1,"a known voice runs in a quiet room: "+known);
+            p=Known();await Loud(p,known,.009f);Is(p.ran.Count==0,"a much softer voice doesn't: "+known);
+            Hear(Room.Playing);p=Known();await Loud(p,known,.045f);Is(p.ran.Count==0,"a known voice over other sound needs a second reader: "+known);
             Hear(Room.Playing);p=Open();await Once(p,known);Is(p.ran.Count==0,"over other sound it needs a second reader: "+known);
             Hear(Room.Playing);p=Open();await Once(p,known,known);Is(p.ran.Count==1,"and runs when that one agrees: "+known);
         }
@@ -351,7 +377,7 @@ partial class Popup{
         Point(3500);
         await p.SayLate("click this",1750);Is(p.pointedAt==100,"pointer from 1.75 s ago: "+p.pointedAt);
         await p.SayLate("click that one",1200);Is(p.pointedAt==900,"pointer from 1.2 s ago: "+p.pointedAt);
-        await p.SayLate("click here",60000);Is(p.pointedAt==3500,"places from another time do not count: "+p.pointedAt);
+        await p.SayLate("click here",60000);Is(p.pointedAt==900 && p.caption.Contains("too late"),"a minute late is skipped: "+p.pointedAt);
         await p.SayLate("click this now",0);Is(p.pointedAt==3500,"live words use the pointer of now: "+p.pointedAt);
         Desktop.Pointer=null;
         // The same words twice are two requests when they waited, and one double reading when they did not.

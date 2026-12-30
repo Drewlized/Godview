@@ -3,7 +3,7 @@
 # live words, full transcript and decisions. Windows' own voices make the recordings.
 # No microphone, speaker, program or AI model is used, and it stays on a private desktop.
 # -Models is a folder with GODVIEW's installed voice models. It is only read.
-param([Parameter(Mandatory)][string]$Models,[string]$Set='plain',[string]$Source,[double]$Gain=1,[double]$Noise=0.0006,[double]$Behind=0,[switch]$Trace)
+param([Parameter(Mandatory)][string]$Models,[string]$Set='plain',[string]$Source,[double]$Gain=1,[double]$Noise=0.0006,[double]$Behind=0,[switch]$Learn,[switch]$Trace)
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path "$PSScriptRoot/../..").Path
 if(!$Source){$Source=Join-Path $project 'src'}
@@ -65,7 +65,25 @@ try{
     Set-Once 'QuietInput.cs' 'internal static bool InputHeld()=>' 'internal static bool InputHeld()=>!Feature.On && '
     # A private desktop has no picture to compare just before the click.
     # Whether another app plays sound is set by the test, not by what this PC happens to play.
-    Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' 'static bool SoundWithin(float[] audio,int late=0)=>WavMic.Behind>0?true:!Feature.On && '
+    if(Test-Path "$work/VoiceTrust.cs"){Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' 'static bool SoundWithin(float[] audio,int late=0)=>WavMic.Behind>0?true:!Feature.On && '}
+    # An older version has no step log and no delayed actions. It is only compared with another voice in the room.
+    if(!(Test-Path "$work/StepLog.cs")){
+        $t=[IO.File]::ReadAllText("$work/SpokenRun.cs");$from=$t.IndexOf('    // The first recording is "Open Notepad."');$to=$t.IndexOf('    // Waits, and puts away any question')
+        $t=$t.Remove($from,$to-$from) -replace 'await (StartCases|Leads|Delayed)\(\);',''
+        [IO.File]::WriteAllText("$work/SpokenRun.cs",$t)
+    }
+    # Every time the microphone starts over, and every packet that took long to read.
+    if((Get-Content "$work/Live.cs" -Raw).Contains('Flow(phrase,"microphone reconnecting "+ex.GetType().Name);')){Set-Once 'Live.cs' 'Flow(phrase,"microphone reconnecting "+ex.GetType().Name);' 'WavMic.Trouble("microphone starts over: "+ex.Message);Flow(phrase,"microphone reconnecting "+ex.GetType().Name);'}
+    $new=(Get-Content "$work/Streaming.cs" -Raw).Contains('feed.Push(pcm);')
+    $push=$(if($new){'feed.Push(pcm);'}else{'feed.Push(chunk.pcm);'});$count=$(if($new){'queue.Waiting'}else{'queue.Reader.Count'})
+    Set-Once 'Streaming.cs' $push ('{long t0=Environment.TickCount64;'+$push+'t0=Environment.TickCount64-t0;if(t0>400)WavMic.Trouble($"reading took {t0} ms, {'+$count+'} packets wait");}')
+    # What it learned about how loud the person is.
+    if(Test-Path "$work/HeardOnce.cs"){
+        $learn=[regex]::Match((Get-Content "$work/HeardOnce.cs" -Raw),'level\.Understood\(samples[^;\r\n]*\);').Value
+        if($learn){Set-Once 'HeardOnce.cs' $learn ($learn+'WavMic.Learned($"{level.Loudness(samples):0.00000} usual {level.Usual:0.00000} sure {level.Sure}");')}
+    }
+    # What GODVIEW took as a request, in its own words.
+    Set-Once 'Popup.cs' 'TraceStep(fromMic?"speech dispatched":"request");' 'if(fromMic)WavMic.Took(text??"");TraceStep(fromMic?"speech dispatched":"request");'
     Set-Stub 'PageLinks.cs' 'int[] DispatchPixels()' 'return [0];'
     Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
     # Planning and effects.
@@ -108,8 +126,8 @@ try{
         if($Behind){powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/MakeSpeech.ps1" -Lines "$PSScriptRoot/video.txt" -Out (Join-Path $work 'video');if($LASTEXITCODE){throw 'No speech was made'}}
         $list=@(Get-Content "$PSScriptRoot/$Set.txt" -Encoding utf8 | Where-Object {$_ -and $_[0] -ne '#'})
         Copy-Item "$PSScriptRoot/$Set.txt" lines.txt
-        Set-Content settings.txt "$Gain $Noise $Behind" -NoNewline
-        $parts=for($i=0;$i -lt $list.Count;$i+=14){"$i"}
+        Set-Content settings.txt "$Gain $Noise $Behind $([int]$Learn.IsPresent)" -NoNewline
+        $step=$(if($Behind){10}else{14});$parts=for($i=0;$i -lt $list.Count;$i+=$step){"$i"}
         foreach($group in $parts){
             Set-Content only.txt 'spoken' -NoNewline;Set-Content from.txt $group -NoNewline
             $before=@(Get-ChildItem -Directory run-*).FullName
