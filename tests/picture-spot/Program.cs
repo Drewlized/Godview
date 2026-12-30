@@ -27,6 +27,12 @@ Check(PictureSpot.Label(words, new(230, 28)) == "", "an icon has no name");
 Check(PictureSpot.Nearby(words, new(200, 28)).Contains("now"), "words beside an icon are looked at");
 Check(PictureSpot.Nearby(words, new(700, 300)) == "", "words far away are not");
 
+(string, RectangleF)[] pair = [("Files", new(20, 20, 40, 16)), ("Merge", new(66, 20, 44, 16)), ("Watch", new(300, 20, 44, 16)), ("Bid", new(350, 20, 24, 16)), ("now", new(380, 20, 30, 16)), ("Rent", new(700, 20, 34, 16))];
+Check(PictureSpot.Phrases(pair, new(90, 28)).Contains("Merge"), "a risky word beside another word is looked at alone");
+Check(PictureSpot.Phrases(pair, new(362, 28)).Contains("Bid now"), "two words of a button are looked at without the word before them");
+Check(PictureSpot.Phrases(pair, new(440, 28)).Contains("Bid now"), "the wide edge of a button still finds its words");
+Check(!PictureSpot.Phrases(pair, new(90, 28)).Contains("Rent") && PictureSpot.Phrases(pair, new(500, 400)).Count == 0, "words far away stay out");
+
 foreach (var (origin, size) in new[] { (0, 1920), (-2560, 6400), (-1080, 5000), (0, 2560) })
     for (int p = origin; p < origin + size; p++)
         if ((int)((long)PictureSpot.Absolute(p, origin, size) * size / 65536) + origin != p) { Check(false, $"pixel {p} of {size}"); break; }
