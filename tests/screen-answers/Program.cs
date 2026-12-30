@@ -156,5 +156,18 @@ foreach(var (what,c,w,text) in new (string,ScreenNotes.Control[],ScreenNotes.Wor
     ("a number beside another word",[C("Text","Order",50,100),C("Text","4711",250,100,200)],[],"4711"),
     ("a small number after the word",[C("Text","Pin 3 notes",50,100,200)],[],"Pin 3 notes")})
     {string t=Seen(c,w);Is(t.Contains(text),"can be read: "+what+"\n"+t);}
+Is(Spot.Read("{\"point_2d\": [614, 57]}")==(614,57) && Spot.Read("none")==null && Spot.Read("{\"point_2d\": [1614, 57]}")==null && Spot.Read("3")==null,"only a real spot is taken");
+System.Drawing.Size seen=new(1920,1080),part=new(320,180);
+foreach(var at in new[]{(0,0),(1000,1000),(500,500),(12,980)}){
+    var near=Spot.Around(seen,at,part);
+    Is(near.Size==part && new System.Drawing.Rectangle(default,seen).Contains(near),"the enlarged part stays inside the window "+at);
+    // Seen again at the same place, the spot is the same one.
+    var again=((int)Math.Round((1919*at.Item1/1000d-near.X)*1000/320),(int)Math.Round((1079*at.Item2/1000d-near.Y)*1000/180));
+    var back=Spot.Whole(seen,near,again);Is(Math.Abs(back.X-at.Item1)<=1 && Math.Abs(back.Y-at.Item2)<=1,"and leads back to the same spot "+at);
+}
+foreach(var t in new[]{"trash can icon","Delete note","paper plane","Paper airplane icon","Shopping cart icon","X","Close button"})Is(Spot.Costly(t),"asks first: "+t);
+foreach(var t in new[]{"moon icon","Night mode icon","gear","Text Tool","Camera Icon","box","index"})Is(!Spot.Costly(t),"may click: "+t);
+Is(Spot.Unsure("bug icon","A beetle.")=="I can’t find the bug icon for sure, so I didn’t click. The nearest one looks like “beetle”." && Spot.Unsure("bug icon","")=="I can’t find the bug icon for sure, so I didn’t click.","an unsure spot is explained, not asked about");
+Is(Spot.Around(new(200,100),(900,900),part) is {X:0,Y:0,Width:200,Height:100},"a small window is seen whole");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
