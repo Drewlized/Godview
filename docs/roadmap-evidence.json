@@ -220,6 +220,10 @@
         ],
         "result": "One verified destination, five abstentions and zero wrong or unverified actions, including a stationary target with moving competitor. 225 offline checks passed.",
         "limitations": "Single hosted display, synthetic page and text. Physical mixed DPI, changing workloads and live speech latency pending."
+      },
+      {
+        "revision": "8dc8eab91539e7d1d9e791aeafa6ac63441d1b4f",
+        "evidence": "docs/verification/control-read-budget.md"
       }
     ]
   },
@@ -283,6 +287,16 @@
         ],
         "result": "Eight crop decisions, three cancellation boundaries and 625 synthetic cases passed. Windows missed the initial duration.",
         "limitations": "Fixed-size OCR regression unresolved at this revision. Chrome evidence is scoped to a separate earlier fixture."
+      },
+      {
+        "revision": "5aed554dca5efacb19bb304014e2a553e5aafdad",
+        "scope": "fixture",
+        "evidence": "docs/verification/visual-card-identity.md",
+        "checks": [
+          "Windows card verification #21"
+        ],
+        "result": "227 offline checks, 60/60 duration decisions and eight Chrome cases passed. One correct navigation and seven abstentions.",
+        "limitations": "Synthetic model responses and disposable Chrome. No live model or physical display acceptance."
       }
     ],
     "checks": [
