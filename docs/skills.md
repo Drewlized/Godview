@@ -56,7 +56,7 @@ It works only with `ORBIT_SKILLS=1`, with the local engine, and with the 8B mode
 - `go`: a page to open first. `needs`: what has to be there. `wrong`, `undo` and `asks` are information for the person.
 - `checked`: `page` when the maker's page names these keys or controls, `part` when it confirms the feature and a name or address comes from elsewhere, `other` when only someone else's page could be read.
 - The role of a control and the names in `see` are rarely on a help page. They come from general knowledge of the app, whatever `checked` says. A wrong one stops the step or sends it to the planner. It never presses something else.
-- `tested`: `none`, `github` or `pc`. It says where the steps really ran. Leave it out until they did.
+- `tested`: `none`, `github` or `pc`. It says where the steps really ran. Leave it out until they did. Steps that never ran are not carried out by themselves: the planner does them, looks before each one, and gets the steps as a hint. A skill that leaves every step to the person needs no proof.
 
 A microphone or camera goes by the name of its button and never by its shortcut, because the shortcut would switch a muted microphone on.
 
