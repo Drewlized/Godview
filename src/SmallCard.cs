@@ -1,0 +1,106 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+
+namespace DrewOrbit;
+
+// The full menu opens only when the person chooses it. Reviews, questions and
+// errors use a small card under the bar.
+public partial class Popup
+{
+    const double CardRoom=360;
+    readonly DispatcherTimer cardTimer=new();
+    bool cardNote,cardReview,cardReady;
+    Action? cardAction;
+    bool CardOpen=>mini && (cardNote || cardReview);
+    double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom:0);
+
+    void CardFor(string question,string answer){
+        cardAction=null;
+        cardReview=mode==4;
+        bool spoken=Speak.IsChecked==true;
+        cardNote=!cardReview && SmallBar.NeedsCard(answer,spoken);
+        if(cardReview || cardNote)FillCard(question,answer,SmallBar.Lifetime(answer,spoken));
+        SyncCard();
+    }
+    void FillCard(string title,string text,int lifetime){
+        CardTitle.Text=title;CardTitle.ToolTip=title;
+        CardText.Text=text.Trim();CardScroll.ScrollToTop();
+        CardAction.Visibility=Visibility.Collapsed;
+        if(!cardReady){cardReady=true;cardTimer.Tick+=(_,_)=>CardTick();Closed+=(_,_)=>cardTimer.Stop();}
+        cardTimer.Stop();
+        // A review has its own time limit.
+        if(!cardReview){cardTimer.Interval=TimeSpan.FromMilliseconds(lifetime);cardTimer.Start();}
+    }
+    void CardTick(){
+        if(cardNote && SmallCard.IsMouseOver){cardTimer.Interval=TimeSpan.FromSeconds(3);return;}
+        ClearCard();
+    }
+    // One message with one button, for a problem that needs a settings page.
+    void Notice(string title,string text,string button,Action action){
+        cardReview=false;cardNote=true;
+        FillCard(title,text,45000);
+        cardAction=action;CardAction.Content=button;CardAction.Visibility=Visibility.Visible;
+        Caption(text);SyncCard();
+    }
+    void ClearCard(){cardTimer.Stop();cardNote=false;cardAction=null;SyncCard();}
+    void CloseCard(object s,RoutedEventArgs e)=>ClearCard();
+    void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard();action?.Invoke();}
+    void CaptionClick(object s,MouseButtonEventArgs e){
+        if(mode==4 || PillText.ToolTip is not string {Length:>SmallBar.Caption} full)return;
+        cardReview=false;cardNote=true;
+        FillCard("",full,SmallBar.Lifetime(full,false));SyncCard();
+    }
+    void SyncCard(){
+        if(SmallCard==null)return;
+        if(mode!=4)cardReview=false;
+        bool open=CardOpen;
+        CardClose.Visibility=VisibleIf(!cardReview);
+        if(open)CaptionPill.Visibility=Visibility.Collapsed;
+        if(SmallCard.Visibility==VisibleIf(open))return;
+        SmallCard.Visibility=VisibleIf(open);
+        if(open)Fade(SmallCard);
+        if(mini){
+            Height=SmallHeight;
+            if(!check && !fieldMode)PollDock();
+        }
+    }
+    // The same buttons and picture serve the menu and the card, so there is
+    // only ever one Approve button.
+    void PlaceReview(bool small){
+        if(small==(ConfirmRow.Parent==CardStack))return;
+        if(small){
+            ThreadPane.Children.Remove(ConfirmRow);CardStack.Children.Add(ConfirmRow);
+            Art.Children.Remove(ReviewTarget);CardStack.Children.Insert(1,ReviewTarget);
+            ReviewTarget.MaxHeight=120;ReviewTarget.Margin=new(0,6,0,2);
+        }else{
+            CardStack.Children.Remove(ConfirmRow);ThreadPane.Children.Add(ConfirmRow);
+            CardStack.Children.Remove(ReviewTarget);Art.Children.Add(ReviewTarget);
+            ReviewTarget.MaxHeight=double.PositiveInfinity;ReviewTarget.Margin=new(16,0,16,0);
+        }
+    }
+    void ShowBar(){
+        if(modal)return;
+        previous=Desktop.Target(previous);
+        if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+        if(!IsVisible){
+            SetMini(true);
+            bool activate=ShowActivated;
+            try{ShowActivated=false;Show();}finally{ShowActivated=activate;}
+        }
+        if(!Live && session==null)Caption("Right-click for the menu and settings.");
+    }
+    void AskForVoiceSetup(){
+        if(!mini && IsVisible){ShowAudio(true);return;} // Pressed inside the open menu.
+        ShowBar();
+        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>ShowAudio(true));
+    }
+    // Going back to another app folds the menu away. Unsent text and open
+    // settings stay where they are.
+    void FoldMenu(){
+        if(mini || modal || check || fieldMode || !loaded || !IsVisible || IsActive || Options.IsVisible || Input.Text.Trim().Length>0)return;
+        SetMini(true);
+    }
+}

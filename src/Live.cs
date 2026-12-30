@@ -53,12 +53,13 @@ public partial class Popup
         if(modal)return;
         if(action=="--talk"){
             if(standby){Park(false);return;}
-            if(!Live){if(!IsVisible)Show();CloseOptions();BeginLive();}
+            if(!Live){CloseOptions();SetMini(true);if(!IsVisible)Show();BeginLive();}
             return;
         }
         if(action is "--hide" or "--stop")StopWatches();
         if(action=="--hide"){Dismiss(this,new());return;}
         if(action=="--stop"){Cancel(this,new());return;}
+        if(action=="--open"){Reveal(false);return;}
         if(action=="--settings")
         {
             Reveal(false);
@@ -69,7 +70,7 @@ public partial class Popup
     {
         var menu=Pill.ContextMenu=new System.Windows.Controls.ContextMenu();
         var list=new JumpList{ShowRecentCategory=false,ShowFrequentCategory=false};
-        foreach(var (cmd,title) in new[]{("--talk","Talk to Godview"),("--hide","Stop and hide Godview"),("--stop","Stop Godview"),("--settings","Settings…"),("--quit","Quit Godview")})
+        foreach(var (cmd,title) in new[]{("--talk","Talk to Godview"),("--open","Open menu"),("--hide","Stop and hide Godview"),("--stop","Stop Godview"),("--settings","Settings…"),("--quit","Quit Godview")})
         {
             var item=new System.Windows.Controls.MenuItem{Header=title};
             item.Click+=(_,_)=>TaskAction(cmd);
@@ -262,6 +263,7 @@ public partial class Popup
         }else if(mode==0)Status.Text="Mic off";
         if(!Live)Status.ToolTip="Tap the microphone to talk. Reading and acting do not turn it on.";
         CaptionPill.Visibility=VisibleIf(mini && (!Live || floatingWords==null || mode==4) && (heard!="" || mode!=0 || Now<quietUntil));
+        SyncCard();
     }
     void Caption(string text)
     {
@@ -285,7 +287,6 @@ public partial class Popup
         if(pressed && !moving)CoreClick(s,e);
         pressed=false;
     }
-    void ExpandClick(object s,MouseButtonEventArgs e){SetMini(false);Input.Focus();}
     void EndLive()
     {
         ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Dispose();floatingWords=null;
@@ -350,7 +351,9 @@ public partial class Popup
         catch(Exception ex)
         {
             if(live!=mic)return;
-            StopSession();SetMini(false);Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
+            StopSession();
+            Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
+            Notice("Voice unavailable",ex.Message,"Audio settings",()=>ShowAudio(false));
         }
         finally{if(live==mic)StopSession();}
     }

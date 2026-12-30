@@ -9,13 +9,18 @@ using Point=System.Drawing.Point;
 namespace DrewOrbit;
 
 internal readonly record struct DockArea(nint Monitor, Rectangle Bounds, Rectangle Work, double Scale){
-    internal (Rectangle Box,double Fit) Place(double width,double height){
+    internal (Rectangle Box,double Fit) Place(double width,double height,bool corner=false){
         var work=Rectangle.Intersect(Bounds,Work);
         if(work.IsEmpty || work.Width<=0 || work.Height<=0 || Scale<=0 || width<=0 || height<=0)
             throw new ArgumentOutOfRangeException(nameof(Work));
         var fit=Math.Min(1,Math.Min(work.Width/(width*Scale),work.Height/(height*Scale)));
         int w=Math.Clamp((int)Math.Round(width*Scale*fit),1,work.Width);
         int h=Math.Clamp((int)Math.Round(height*Scale*fit),1,work.Height);
+        if(corner){
+            // The menu opens beside the tray, in the lower right corner.
+            int gap=(int)Math.Round(12*Scale);
+            return(new Rectangle(work.Right-w-Math.Min(gap,work.Width-w),work.Bottom-h-Math.Min(gap,work.Height-h),w,h),fit);
+        }
         return(new Rectangle(work.Left+(work.Width-w)/2,work.Top+Math.Min(work.Height-h,(int)Math.Round(14*Scale)),w,h),fit);
     }
     [StructLayout(LayoutKind.Sequential)]struct Info{public int Size,L,T,R,B,X,Y,U,V,Flags;}
@@ -23,7 +28,9 @@ internal readonly record struct DockArea(nint Monitor, Rectangle Bounds, Rectang
     [DllImport("user32.dll",EntryPoint="GetMonitorInfoW")]static extern bool ReadMonitor(nint h,ref Info info);
     [DllImport("user32.dll")]internal static extern bool GetCursorPos(out Point cursor);
     internal static DockArea? At(Point p){
-        var h=MonitorFromPoint(p,0);
+        return Of(MonitorFromPoint(p,0));
+    }
+    internal static DockArea? Of(nint h){
         var info=new Info{Size=Marshal.SizeOf<Info>()};
         if(h==0 || !ReadMonitor(h,ref info))return null;
         var bounds=Rectangle.FromLTRB(info.L,info.T,info.R,info.B);
@@ -47,18 +54,21 @@ public partial class Popup{
         if((!initial && !IsVisible) || modal || WindowState!=WindowState.Normal || Mouse.Captured!=null ||
            Mouse.LeftButton==MouseButtonState.Pressed || Mouse.RightButton==MouseButtonState.Pressed ||
            Mouse.MiddleButton==MouseButtonState.Pressed || !DockArea.GetCursorPos(out var p))return;
-        if(DockArea.At(p) is {} area)ApplyDock(area);
+        // The small bar follows the pointer to another display. The open menu stays.
+        var here=!mini && dockLast is {} last?DockArea.Of(last.area.Monitor):null;
+        if((here??DockArea.At(p)) is {} area)ApplyDock(area);
     }
     double designWidth;
+    bool dockCorner;
     internal bool ApplyDock(DockArea area){
         // Native window resizes feed back into WPF Width and Height. Never reuse
         // those scaled values as the natural size on the next monitor.
         if(designWidth==0)designWidth=Width;
-        double designHeight=mini?(miniStyle==2?135:miniStyle==0?249:259):552;
-        if(dockLast==(area,designWidth,designHeight))return false;
+        double designHeight=mini?SmallHeight:552;
+        if(dockLast==(area,designWidth,designHeight) && dockCorner==!mini)return false;
         var h=new WindowInteropHelper(this).Handle;
         if(h==0)return false;
-        var (box,fit)=area.Place(designWidth,designHeight);
+        var (box,fit)=area.Place(designWidth,designHeight,!mini);dockCorner=!mini;
         MaxWidth=fit<1?designWidth*fit:double.PositiveInfinity;
         MaxHeight=fit<1?designHeight*fit:double.PositiveInfinity;
         Width=designWidth*fit;

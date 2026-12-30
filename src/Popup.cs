@@ -77,7 +77,7 @@ public partial class Popup : Window
         check=args.Contains("--verify");
         Directory.CreateDirectory(Folder);
         using var mutex=new Mutex(true,Unique+(check?".test":""),out bool first);
-        string operation=args.FirstOrDefault(a=>a is "--talk" or "--stop" or "--hide" or "--settings" or "--quit")??"show";
+        string operation=args.FirstOrDefault(a=>a is "--talk" or "--stop" or "--hide" or "--settings" or "--open" or "--quit")??"show";
         if(!first){ if(!check && EventWaitHandle.TryOpenExisting(Unique+"."+operation,out var e)) {e.Set();e.Dispose();} return; }
         if(operation is "--stop" or "--hide" or "--quit")return;
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
@@ -87,12 +87,13 @@ public partial class Popup : Window
             window.ShowActivated=false;
             window.Opacity=0;
         }
+        if(!check)window.Opacity=0; // Start shows it once it has its small size.
         if(!check)
         {
             wake=new(false,EventResetMode.AutoReset,Unique+".show");
-            ThreadPool.RegisterWaitForSingleObject(wake,(_,_)=>window.Dispatcher.BeginInvoke(()=>window.Reveal(false)),null,-1,false);
+            ThreadPool.RegisterWaitForSingleObject(wake,(_,_)=>window.Dispatcher.BeginInvoke(window.ShowBar),null,-1,false);
             window.CreateTasks();
-            if(operation is "--settings" or "--talk")window.Loaded+=(_,_)=>window.TaskAction(operation);
+            if(operation is "--settings" or "--talk" or "--open")window.Loaded+=(_,_)=>window.TaskAction(operation);
         }
         app.Run(window);
     }
@@ -134,7 +135,7 @@ public partial class Popup : Window
         IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;}}SyncEdges();};
         Loaded+=Start;
         Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose();};
-        Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);});
+        Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
         voice.Transcribing+=()=>Dispatcher.BeginInvoke(()=> {if(mode==1 && session!=null){Home("Transcribing…","Microphone off"); State(2,"Transcribing");}});
         clock.Tick+=(_,_)=>{
             if(!Live)CloseStaleNumbers();
@@ -168,7 +169,8 @@ public partial class Popup : Window
             var icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application;
             tray=new Forms.NotifyIcon{Icon=icon,Text=Edition.Name,Visible=true,ContextMenuStrip=new Forms.ContextMenuStrip()};
             tray.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Reveal(false);};
-            tray.ContextMenuStrip.Items.Add("Show "+Edition.Name,null,(_,_)=>Reveal(false));
+            tray.ContextMenuStrip.Items.Add("Open menu",null,(_,_)=>Reveal(false));
+            tray.ContextMenuStrip.Items.Add("Show small bar",null,(_,_)=>ShowBar());
             tray.ContextMenuStrip.Items.Add("Talk",null,(_,_)=>Reveal(true));
             tray.ContextMenuStrip.Items.Add("Stop",null,(_,_)=>TaskAction("--stop"));
             tray.ContextMenuStrip.Items.Add("Stop and hide",null,(_,_)=>TaskAction("--hide"));
@@ -190,6 +192,7 @@ public partial class Popup : Window
         RefreshSpeechStatus();
         SetMini(true);
         SetupDock();
+        if(!trayStartup)Opacity=1;
         if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
         if(trayStartup){
             hidden=DateTime.UtcNow;
@@ -227,15 +230,17 @@ public partial class Popup : Window
         if(modal) return;
         previous=Desktop.Target(previous);
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+        // Take the final size first, so the menu never flashes up before the bar.
+        SetMini(talk);
         if(!IsVisible) {Show(); Fade(PanelRoot);}
         Activate();
         if(talk) {CloseOptions();if(!Live)Run(null);}
-        else {SetMini(false);Input.Focus();}
+        else Input.Focus();
     }
     void Dismiss(object? s,RoutedEventArgs e)
     {
         StopSession();CloseOptions();Home();Input.Clear();
-        hidden=DateTime.UtcNow;Hide();
+        ClearCard();hidden=DateTime.UtcNow;Hide();SetMini(true);
     }
     void Drag(object s,MouseButtonEventArgs e)
     {
@@ -255,14 +260,14 @@ public partial class Popup : Window
     }
     void Mini(object? s,RoutedEventArgs e)
     {
-        if(mode==4)return;
         CloseOptions();SetMini(!mini);
     }
     void SetMini(bool on)
     {
         if(mini==on)return;
         mini=on;if(!on)floatingWords?.Hide();
-        Height=on?249:552;if(on)VisualOptions();
+        PlaceReview(on);
+        Height=on?SmallHeight:552;if(on)VisualOptions();
         if(!check && !fieldMode)PollDock();
         if(on){PanelRoot.Background=null;PanelRoot.BorderBrush=null;PanelRoot.BorderThickness=new(0);}
         else{PanelRoot.Background=Brush("#080D15");PanelRoot.BorderThickness=new(1.4);SetLook();}
@@ -270,7 +275,7 @@ public partial class Popup : Window
         Header.Visibility=MainPane.Visibility=Controls.Visibility=VisibleIf(!on);
         Pill.Visibility=VisibleIf(on);
         Compact.Content=on?"\uE740":"\uE73F";
-        Compact.ToolTip=on?"Expand Godview":"Switch to mini view";
+        Compact.ToolTip=on?"Open menu":"Switch to the small bar";
         RefreshPill();
         Fade(on?Pill:Art);
     }
@@ -298,7 +303,7 @@ public partial class Popup : Window
     }
     void Thread(string question,string answer)
     {
-        if(mode==4)SetMini(false);
+        CardFor(question,answer);
         Caption(answer.Replace("\n"," "));
         Welcome.Visibility=Visibility.Collapsed;
         CaptionRow.Height=new(229);
@@ -362,7 +367,7 @@ public partial class Popup : Window
         b.Background=selected?Brush("#17364B"):Brush("#00000000");
         b.Foreground=Brush(selected?"#83F6FF":"#A4B8CD");
     }
-    void Cancel(object? s,RoutedEventArgs e){StopSession();Home();}
+    void Cancel(object? s,RoutedEventArgs e){StopSession();ClearCard();Home();}
     void StopSession()
     {
         pendingChoice=null;
@@ -526,13 +531,13 @@ public partial class Popup : Window
         if(!loaded || modal || Options.IsVisible)return;
         if(text==null && !check && !fieldMode && MissingSpeech())
         {
-            ShowAudio(true);
+            AskForVoiceSetup();
             return;
         }
         if(text==null && Follow.IsChecked==true && !hold.Active){BeginLive();return;}
         var target=previous=Desktop.Target(previous);
         int request=attach;
-        EndTurn();Attach(request);
+        EndTurn();Attach(request);ClearCard();
         using var current=new CancellationTokenSource();
         session=current;
         var token=current.Token;

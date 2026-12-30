@@ -647,7 +647,7 @@ public partial class Popup
             MiniBar.BorderBrush=new System.Windows.Media.LinearGradientBrush(Brush("#FF5245").Color,Brush("#87041F").Color,32);
         }
         MiniBar.Effect=null;
-        if(mini)Height=dock?135:classic?249:259;
+        if(mini)Height=SmallHeight;
     }
     void SetLook()
     {

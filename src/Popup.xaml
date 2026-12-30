@@ -425,21 +425,33 @@
     </Grid>
    </Border>
    <Grid x:Name="Pill" Grid.RowSpan="3" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,0,0,0">
-    <Grid.RowDefinitions><RowDefinition Height="153"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="153"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Grid x:Name="MiniArt" Width="238" Height="153" Cursor="Hand" MouseLeftButtonDown="OrbDown" MouseLeftButtonUp="OrbUp" MouseMove="OrbMove" ToolTip="Click to talk · Drag to move · Right-click for options">
      <local:OrbitField x:Name="SmallOrb" Width="238" Height="153" />
     </Grid>
     <Border x:Name="MiniBar" Grid.Row="1" CornerRadius="18" Background="#F10C1422" BorderThickness="1" BorderBrush="#5053697E" Padding="6,0,3,0" Height="36" Margin="0,-8,0,0" HorizontalAlignment="Center">
      <StackPanel Orientation="Horizontal">
       <Ellipse x:Name="PillDot" Fill="#72E8F5" Width="6" Height="6" Margin="5,0,6,0"/>
-      <TextBlock x:Name="PillTitle" MaxWidth="155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="Godview" FontSize="13" Foreground="#ECF6FF" FontWeight="SemiBold" Margin="0,0,5,0" Cursor="Hand" MouseLeftButtonDown="ExpandClick" ToolTip="Open text and settings"/>
+      <TextBlock x:Name="PillTitle" MaxWidth="155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="Godview" FontSize="13" Foreground="#ECF6FF" FontWeight="SemiBold" Margin="0,0,5,0"/>
       <Button Name="GlowMini" Click="ToggleGlow" FontSize="11" Height="24" Width="63" Padding="2,0" Margin="0,0,4,0"/>
       <TextBlock x:Name="CaptureLabel" MaxWidth="96" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Margin="1,0,8,0" Foreground="#8BCCE1" FontSize="12" VerticalAlignment="Center"/><Button x:Name="PillMic" Content="&#xE720;" Style="{StaticResource Symbol}" FontSize="14" Background="#79EDF6" Foreground="#082334" Width="25" Height="25" Padding="0" Click="TalkClick" ToolTip="Start live voice"/>
-      <Button Style="{StaticResource Symbol}" Content="&#xE70D;" FontSize="11" Width="23" Height="26" Padding="0" ToolTip="Expand" Click="Mini"/>
+      <Button Style="{StaticResource Symbol}" Content="&#xE70D;" FontSize="11" Width="23" Height="26" Padding="0" ToolTip="Open menu" AutomationProperties.Name="Open menu" Click="Mini"/>
      </StackPanel>
     </Border>
     <Border Grid.Row="2" CornerRadius="14" Margin="0,5,0,0" Padding="13,6" HorizontalAlignment="Center" Background="#ED101A29" x:Name="CaptionPill" Visibility="Collapsed">
-     <TextBlock x:Name="PillText" FontSize="14" MaxWidth="374" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" Foreground="#E2EBFA" Cursor="Hand" MouseLeftButtonDown="ExpandClick"/>
+     <TextBlock x:Name="PillText" FontSize="14" MaxWidth="374" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" Foreground="#E2EBFA" Cursor="Hand" MouseLeftButtonDown="CaptionClick"/>
+    </Border>
+    <Border Grid.Row="3" x:Name="SmallCard" Visibility="Collapsed" Width="372" Margin="0,6,0,0" Padding="14,8,10,12" CornerRadius="16" Background="#F80C1422" BorderBrush="#5053697E" BorderThickness="1" HorizontalAlignment="Center">
+     <StackPanel x:Name="CardStack">
+      <DockPanel MinHeight="26">
+       <Button x:Name="CardClose" DockPanel.Dock="Right" Style="{StaticResource Symbol}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Padding="0" Focusable="False" ToolTip="Close" AutomationProperties.Name="Close" Click="CloseCard"/>
+       <TextBlock x:Name="CardTitle" FontSize="13" Foreground="#8DAAC0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      </DockPanel>
+      <ScrollViewer x:Name="CardScroll" MaxHeight="128" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+       <TextBlock x:Name="CardText" FontSize="15" Foreground="#E7F3FB" TextWrapping="Wrap" Margin="0,2,6,2" AutomationProperties.LiveSetting="Assertive"/>
+      </ScrollViewer>
+      <Button x:Name="CardAction" Visibility="Collapsed" HorizontalAlignment="Right" Background="#124359" Foreground="#92F5FF" Padding="12,6" Margin="0,8,4,0" Focusable="False" Click="CardActionClick"/>
+     </StackPanel>
     </Border>
    </Grid>
   </Grid>
