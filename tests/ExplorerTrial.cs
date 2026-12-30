@@ -114,6 +114,10 @@ public partial class Popup
             Fresh();await Pick("keep.txt");await Turn("Copy this to Old.");Is(Here("Old/keep.txt","keep.txt"),"copy");
             File.WriteAllText(At("Old/keep.txt"),"worked on since");await Turn("Undo the job.");await Turn("Yes.");Is(Here("Old/keep.txt") && File.ReadAllText(At("Old/keep.txt"))=="worked on since","undo leaves a changed copy alone");
 
+            Fresh();await Pick("report.pdf");await Turn("Rename this file to moved.pdf.");File.Delete(At("moved.pdf"));File.WriteAllText(At("moved.pdf"),"a new file, made at once");
+            await Turn("Undo the job.");await Turn("Yes.");Is(Here("moved.pdf") && !Here("report.pdf") && File.ReadAllText(At("moved.pdf")).StartsWith("a new"),"undo leaves a new file with the same name alone: "+Answer.Text);
+            File.Move(At("moved.pdf"),At("report.pdf"));
+
             // What it shows.
             Fresh();await Turn("Select all PDFs.");Is((await View())?.Selected.Select(Path.GetFileName).SequenceEqual(["report.pdf"])==true,"select all PDFs");
             Fresh();await Turn("Sort by name.");var order=await DirectTurns.Sta(()=>shell.Order(shell.Views().First(v=>v.Folder.Equals(root,StringComparison.OrdinalIgnoreCase))));
