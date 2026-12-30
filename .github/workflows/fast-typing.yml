@@ -1,0 +1,32 @@
+name: fast-typing
+on:
+  push:
+    branches: [windows-tests/fast-typing]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-fast-typing
+  cancel-in-progress: true
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          "Windows: $((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version)"
+          Get-AppxPackage *Notepad* | ForEach-Object { "Notepad package: $($_.Name) $($_.Version)" }
+          dotnet build tests/fast-typing -c Release -o typing-out -v q
+          if ($LASTEXITCODE) { exit 1 }
+          Set-Location typing-out
+          ./FastTyping.exe
