@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(Adapter)'!=''">net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF Condition="'$(Adapter)'!=''">true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableDefaultItems>false</EnableDefaultItems>
@@ -9,7 +11,7 @@
     <DefineConstants Condition="'$(Adapter)'!=''">$(DefineConstants);ADAPTER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Example.cs"/>
+    <Compile Include="Program.cs;Example.cs"/><Using Include="System.IO"/>
     <Compile Include="$(Adapter)" Condition="'$(Adapter)'!=''"/>
     <None Include="cases.txt" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>

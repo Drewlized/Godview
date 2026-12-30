@@ -226,6 +226,8 @@ internal static partial class SpokenRepair{
             if(before.Kind is Kind.Unclear)return before;
             if(before.Kind==Kind.Withdrawn)head="";else if(before.Kind==Kind.Rewritten)head=before.Text;
             tail=Trim(tail);
+            // "No. Yes, open Paint" takes the no back.
+            if(Regex.Match(tail,@"^(?:yes|yeah|yep)[,. ]+(?<rest>.+)$",Opt) is {Success:true} yes && Command(yes.Groups["rest"].Value))tail=yes.Groups["rest"].Value;
             if(tail.Length==0){
                 if(Is(mark,@"^actually$"))return new(Kind.Rewritten,Tidy(head));
                 return new(Kind.Withdrawn,"");
@@ -244,7 +246,7 @@ internal static partial class SpokenRepair{
         }
         string clean=Tidy(text);
         if(Regex.Match(clean,@"^(?<said>.+?)[,.;!?]\s*(?:and |but )?(?<back>[^,.;!?]+)[.!?]*$",Opt) is {Success:true} ending && Command(clean) &&
-           Is(ending.Groups["back"].Value,@"^(?:please )?(?:never ?mind|forget (?:it|that)|cancel that|don'?t(?: do (?:it|that))?)$"))return new(Kind.Withdrawn,"");
+           Is(ending.Groups["back"].Value,@"^(?:please )?(?:never ?mind|forget (?:it|that)|(?:cancel|stop)(?: (?:it|that))?|don'?t(?: do (?:it|that))?)$"))return new(Kind.Withdrawn,"");
         // "Open Notepad, not now" puts it off. Without a pause those words may end a title.
         if(Command(clean) && !lookup && Is(clean,"(?:[,.;!?]"+(Is(clean,"^"+Polite+Media+@"\b")?"":"|\\w")+@")\s+(?:but )?not "+Timing+"[.!?]*$"))return new(Kind.Withdrawn,"");
         // "The third, not the second" and "not the second, the third" name what is rejected.

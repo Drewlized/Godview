@@ -262,7 +262,7 @@ public partial class Popup{
             Note("said "+string.Join(" / ",partial)+" // "+final+" => ["+before+"] ["+Acts()+"] "+Answer.Text);
             return before+" > "+Acts();
         }
-        string r=await Say(["open","open notepad","open notepad and"],"open notepad");
+        string r=await Say(["OPEN","OPEN NOTE PAD","OPEN NOTE PAD AND"],"Open Notepad.");
         Expect(r=="open:Notepad > open:Notepad","opens at “and”, once",r);
         r=await Say(["open notepad"],"open notepad",850);
         Expect(r=="open:Notepad > open:Notepad","a steady name opens before the sentence ends, once",r);

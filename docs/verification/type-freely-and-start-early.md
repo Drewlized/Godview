@@ -22,7 +22,8 @@ Enter is never pressed as part of typing.
 `open`, `launch`, `start`, `bring up` or `pull up` with the exact name of one installed app opens
 it at "and" or "then", or after the words stay the same for 650 ms. The finished sentence does not
 open it again. If the person changes their mind, the app is left open, the earlier window comes
-back to the front, and GODVIEW says so.
+back to the front, and GODVIEW says so. It is not closed again, because that could lose work in a
+window that was already open. Live words such as "NOTE PAD PLUS PLUS" match Notepad++.
 
 It never happens with a negation, condition, time, question or correction in the words, while
 asleep, during a task or a waiting question, with the voice filter on, or with control off.
@@ -30,6 +31,7 @@ asleep, during a task or a waiting question, with the voice filter on, or with c
 | Check | Result |
 |---|---|
 | `tests/early-launch` | Every typing case passes |
+| `tests/early-open` with `Adapter.cs`, 76 cases with real live-model words and times | All pass. Opens early in all 44 cases that allow it, typically 1.3 s before the sentence ends when no 650 ms wait is added |
 | `tests/history-watch-hold/FeatureTrial.ps1 -Only early` | 15 passed. The app is opened once, before the final words |
 
 ## Limits

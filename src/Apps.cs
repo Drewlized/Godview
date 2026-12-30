@@ -175,10 +175,15 @@ public static class Apps
     internal static bool CatalogReady=>Cache.IsValueCreated && Cache.Value.IsCompletedSuccessfully;
     // Only an exact installed name that needs no question may open before the sentence ends.
     internal static string? EarlyName(string name){
-        var found=InstalledIcon(name);
-        return found!=null && (Known.Any(a=>a.Name.Equals(found,StringComparison.OrdinalIgnoreCase)) || NamedLaunch(found,name))?found:null;
+        string said=EarlyLaunch.Letters(name);
+        if(said.Length<2)return null;
+        var same=Installed.Where(a=>a.Names.Any(n=>EarlyLaunch.Letters(n)==said)).Take(2).ToArray();
+        var found=same.Length==1?InstalledIcon(same[0].Name):null;
+        return found!=null && (Known.Any(a=>a.Name.Equals(found,StringComparison.OrdinalIgnoreCase)) || NamedLaunch(found,found))?found:null;
     }
-    internal static bool LongerName(string name)=>Installed.Any(a=>a.Names.Any(n=>n.StartsWith(name+" ",StringComparison.OrdinalIgnoreCase)));
+    internal static bool LongerName(string name)=>EarlyLaunch.Letters(name) is var said &&
+        Installed.Any(a=>a.Names.Any(n=>EarlyLaunch.Letters(n) is var full && full.Length>said.Length && full.StartsWith(said,StringComparison.Ordinal)) &&
+            !a.Names.Any(n=>EarlyLaunch.Letters(n)==said));
     static readonly object launching=new();
     static (string Name,long At)? started;
     internal static void OpenEarly(string name){
