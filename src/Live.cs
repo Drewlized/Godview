@@ -261,7 +261,7 @@ public partial class Popup
                 PillTitle.Text=state+(brain.Online!=null?" · "+(brain.CloudNotice??brain.Online.Provider):"");
                 PillDot.Fill=Brush("#FFBD7A");
             }
-            Status.ToolTip=detail+"\n"+CaptureLabel.Text+" · "+Desktop.FrameStatus;
+            Status.ToolTip=detail+"\n"+CaptureLabel.Text;
             PillMic.ToolTip="End live voice · Esc\n"+detail;
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
@@ -319,7 +319,7 @@ public partial class Popup
         try
         {
             var engineLoad=StartRecognizer();
-            if(!check)_=ObservePanels(token);
+            if(!check)_=ObserveWindow(token);
             var engine=await engineLoad.WaitAsync(token);
             token.ThrowIfCancellationRequested();
             RefreshPill();CheckNumbers();
@@ -368,16 +368,11 @@ public partial class Popup
         }
         finally{if(live==mic)StopSession();}
     }
-    async Task ObservePanels(CancellationToken token){
+    async Task ObserveWindow(CancellationToken token){
         try{while(!token.IsCancellationRequested && live?.Token==token){
             long start=Now;
-            if(!standby){
-                CaptureLive();
-                try{Desktop.SamplePanels(token);}
-                catch(Exception ex)when(!token.IsCancellationRequested){
-                    Flow(phrase,"panel sample failed "+ex.GetType().Name);
-                }
-            }else windowStats.Reset();
+            if(!standby)CaptureLive();
+            else windowStats.Reset();
             await Task.Delay(LiveCapture.DelayMs(Desktop.FrameRate,Now-start),token);
         }}catch(OperationCanceledException)when(token.IsCancellationRequested){}
     }
