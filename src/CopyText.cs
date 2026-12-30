@@ -35,6 +35,15 @@ internal static class CopyText
         if(Regex.IsMatch(cmd,@"^copy (?:the |this |that )?(?:text|words|title|label|line|paragraph|what s) (?:right here|here|there|under (?:the |my )?(?:mouse|pointer|cursor)|i(?: am|'m|’m) pointing (?:at|to))$"))return "point";
         return null;
     }
+    // "Copy the email address" names something to find. It is never the text itself.
+    internal static bool NamesContent(string value)
+    {
+        const string thing=@"(?:url|link|address|file|folder|document|page|text|words?|sentence|paragraph|line|title|heading|name|number|code|password|email|message|reply|answer|response|quote|caption|comment|description|date|price|table|row|column|cell|list|item|image|picture|photo|video|screenshot|selection|section|block|part|thing|one|path|error)s?";
+        const string where=@"(?: (?:to|into|onto|from|on|in|at|under|above|below|here|there|over|and paste)\b.*)?";
+        return Regex.IsMatch(value.Trim(' ','.','!','?'),
+            @"(?i)^(?:(?:everything|(?:it )?all|all of (?:it|this|that|them)|it|this|that|these|those|them)"+where+
+            @"|(?:the|this|that|these|those|my|your|his|her|their|all the|all my) (?:[\w'’-]+ ){0,3}"+thing+where+@"|and paste\b.*)$");
+    }
     internal static bool Unspecified(string cmd)=>Regex.IsMatch(cmd,@"^copy (?:this text|what i say(?: next)?|what i(?:'m|’m| am) saying|the following(?: text)?|what i (?:just )?said|this (?:sentence|picture|photo|image|video)|that (?:picture|photo|image|video))[:.,]?$");
 }
 public static partial class Desktop
