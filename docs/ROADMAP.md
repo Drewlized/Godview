@@ -22,7 +22,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-14 · Takeover and recovery** — In progress · [Evidence](../docs/verification/input-takeover.md)
 - [ ] **P0-15 · Windows actions** — Open
 - [ ] **P0-16 · Load and response time** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md)
-- [ ] **P0-17 · Permissions and task continuation** — Open
+- [ ] **P0-17 · Permissions and task continuation** — In progress · [Evidence](../docs/verification/risky-labels.md)
 - [ ] **P0-18 · Voice and appearance settings** — In progress · [Evidence](../docs/verification/windows-motion.md)
 - [ ] **P0-20 · General visual understanding** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md)
 

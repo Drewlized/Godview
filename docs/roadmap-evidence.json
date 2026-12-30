@@ -802,6 +802,19 @@
         "result": "Request rules went from 30 failures to none. Saved data, engine job, inference and offline checks pass. Hosted browser and Explorer runs are recorded separately.",
         "limitations": "No real vertical tab strip, real model crash or real microphone disconnection was tested.",
         "evidence": "docs/verification/tabs-notes-and-lost-answers.md"
+      },
+      {
+        "scope": "Task history, screen watches and hold to talk",
+        "revision": "609538f",
+        "checks": [
+          "tests/history-watch-hold/FeatureTrial.ps1",
+          "tests/task-history",
+          "tests/screen-watch",
+          "tests/hold-to-talk"
+        ],
+        "result": "123 checks through the real window and 116 rule checks pass.",
+        "limitations": "No real microphone, shortcut, screen capture or notification was used.",
+        "evidence": "docs/verification/history-watch-hold.md"
       }
     ]
   },
@@ -836,6 +849,34 @@
         "result": "25 setup and start checks pass on synthetic files. 10 failed before, covering overwritten partial downloads, two copies installing at once and a taken engine port.",
         "limitations": "Loopback server and a stand-in engine. No real weights, hosts or GPU start.",
         "evidence": "docs/verification/local-model-setup.md"
+      }
+    ]
+  },
+  "P0-17": {
+    "status": "in-progress",
+    "revision": "e4eb56a",
+    "scope": "fixture",
+    "checks": [
+      "tests/skydive-behaviors",
+      "tests/Grounding.ps1"
+    ],
+    "result": "27 labels that were pressed without review now ask first. Plain titles are still pressed at once.",
+    "limitations": "Word lists were not checked by native speakers. Unaccented words outside the lists can still pass.",
+    "evidence": "docs/verification/risky-labels.md",
+    "additionalEvidence": [
+      {
+        "scope": "Windows settings, radios, brightness, media and problem help",
+        "revision": "5544d31",
+        "checks": [
+          "tests/windows-flow/WindowsFlow.ps1",
+          "tests/windows-settings",
+          "tests/windows-controls",
+          "tests/windows-problems",
+          "tests/window-reasons"
+        ],
+        "result": "68 conversations and 681 rule checks pass with stand-in hardware.",
+        "limitations": "No real radio, screen, player or Settings page was changed.",
+        "evidence": "docs/verification/windows-help.md"
       }
     ]
   }
