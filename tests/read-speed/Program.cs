@@ -37,16 +37,25 @@ static class Program
         for (int round = 0; round < 4; round++)
         {
             var clock = Stopwatch.StartNew();
-            try { (parts, named) = mode == "old" ? ReadOld(found) : ReadNew(found, mode == "both"); times.Add(clock.ElapsedMilliseconds.ToString()); }
+            try { (parts, named) = mode is "old" or "null" or "empty" ? ReadOld(found, mode) : ReadNew(found, mode == "both"); times.Add(clock.ElapsedMilliseconds.ToString()); }
             catch (Exception e) { times.Add($"{clock.ElapsedMilliseconds} ({e.GetType().Name})"); }
         }
         Console.WriteLine($"READ {process} [{Kind(found)}] {mode}: {string.Join(" / ", times)} ms, {parts} parts, {named} named");
+        if (mode is "old" or "null" or "empty") try { Detail(found, mode); } catch (Exception e) { Console.WriteLine($"  detail {mode}: {e.GetType().Name}"); }
         return 0;
     }
     // Each reader stays in its own method, so that "new" never loads the old library.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static (int, int) ReadOld(nint h)
+    static (int, int) ReadOld(nint h, string mode)
     {
+        if (!switched)
+        {
+            switched = true;
+            // The library registers its translators once, on its first use.
+            _ = Old.AutomationElement.RootElement.Current.ProcessId;
+            if (mode == "null") Console.WriteLine($"  register null: {Register(null)}");
+            if (mode == "empty") Console.WriteLine($"  register empty: {Register(keep = (_, _) => null)}");
+        }
         var want = new Old.CacheRequest();
         want.Add(Old.AutomationElement.NameProperty); want.Add(Old.AutomationElement.ControlTypeProperty); want.Add(Old.AutomationElement.BoundingRectangleProperty);
         using (want.Activate())
@@ -54,6 +63,26 @@ static class Program
             var all = Old.AutomationElement.FromHandle(h).FindAll(Old.TreeScope.Subtree, Old.Condition.TrueCondition);
             int named = 0; foreach (Old.AutomationElement x in all) if (!string.IsNullOrWhiteSpace(x.Cached.Name)) named++;
             return (all.Count, named);
+        }
+    }
+    static bool switched;
+    static Translate? keep;
+    [return: MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_UNKNOWN)]
+    delegate object[]? Translate(nint h, int kind);
+    [DllImport("UIAutomationCore.dll", EntryPoint = "UiaRegisterProviderCallback")] static extern int Register(Translate? translate);
+    // What can be done with the parts, and one line that shows whether two modes read the same.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Detail(nint h, string mode)
+    {
+        var want = new Old.CacheRequest();
+        var can = new[] { Old.AutomationElement.IsInvokePatternAvailableProperty, Old.AutomationElement.IsTogglePatternAvailableProperty, Old.AutomationElement.IsValuePatternAvailableProperty, Old.AutomationElement.IsExpandCollapsePatternAvailableProperty,
+            Old.AutomationElement.IsSelectionItemPatternAvailableProperty, Old.AutomationElement.IsTextPatternAvailableProperty, Old.AutomationElement.IsScrollPatternAvailableProperty };
+        foreach (var x in can.Append(Old.AutomationElement.NameProperty).Append(Old.AutomationElement.ControlTypeProperty)) want.Add(x);
+        using (want.Activate())
+        {
+            var all = Old.AutomationElement.FromHandle(h).FindAll(Old.TreeScope.Subtree, Old.Condition.TrueCondition).Cast<Old.AutomationElement>().ToArray();
+            Console.WriteLine($"  can {mode}: " + string.Join(" ", can.Select(x => x.ProgrammaticName.Split('.')[1].Replace("Is", "").Replace("PatternAvailableProperty", "") + "=" + all.Count(e => e.GetCachedPropertyValue(x) is true))));
+            Console.WriteLine($"  kinds {mode}: " + string.Join(" ", all.GroupBy(e => e.Cached.ControlType?.ProgrammaticName.Split('.')[1] ?? "none").OrderBy(g => g.Key).Select(g => $"{g.Key}={g.Count()}/{g.Count(e => !string.IsNullOrWhiteSpace(e.Cached.Name))}")));
         }
     }
     [MethodImpl(MethodImplOptions.NoInlining)] static void LoadOld(nint h) => _ = Old.AutomationElement.FromHandle(h).Current.Name;
