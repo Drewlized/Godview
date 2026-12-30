@@ -158,6 +158,10 @@
       {
         "revision": "6a822815a4c16d9b40a3dfe9e427772f73479533",
         "evidence": "docs/verification/display-publication.md"
+      },
+      {
+        "revision": "fe973753fe46f7a27a5e959ac183ab2faae94654",
+        "evidence": "docs/verification/live-window-handoff.md"
       }
     ]
   },

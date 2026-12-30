@@ -108,6 +108,9 @@ internal static class CardDrift
                   });
                 }
                 draw('3:15','7:42');
+                const pageScale=Number(new URLSearchParams(location.search).get('pageScale')||1);
+                document.body.style.transformOrigin='0 0';
+                document.body.style.transform='scale('+pageScale+')';
                 if(location.pathname.startsWith('/caption-')){
                   document.querySelector('a').setAttribute('aria-label','Alpine lake, 12K views');
                   const caption=document.createElement('a');
@@ -132,7 +135,7 @@ internal static class CardDrift
                     const targetY=a.getBoundingClientRect().top, peerY=other.getBoundingClientRect().top;
                     other.style.transform='translateY(40px)';
                     if(a.getBoundingClientRect().top!==targetY ||
-                       Math.abs(other.getBoundingClientRect().top-peerY-40)>0.05)return;
+                       Math.abs(other.getBoundingClientRect().top-peerY-40*pageScale)>0.05)return;
                   }
                   else if(location.pathname==='/symbol'){
                     // Same URL, geometry, visible pixels and word tokens.
@@ -201,6 +204,10 @@ internal static class CardDrift
         foreach (string mode in (scalePercent==100?modes:new[]{"stable","peer"}))
         {
             var area = screen.WorkingArea;
+            // On small hosted desktops a 2x Chrome window cannot always fit.
+            // Retain the whole-window safety check. Measure actual UIA pixels.
+            int browserScale=area.Width<1280 && scalePercent>100?125:scalePercent;
+            string pageScale=(scalePercent/(double)browserScale).ToString(System.Globalization.CultureInfo.InvariantCulture);
             void Cleanup(Process chrome, string profile){
                 if (!chrome.HasExited) chrome.Kill(true);
                 if(!chrome.WaitForExit(10000))throw new Exception("Fixture Chrome did not exit");
@@ -215,10 +222,10 @@ internal static class CardDrift
                     var start = new ProcessStartInfo(args[0]) { UseShellExecute=false, UserName=user, Domain=Environment.MachineName, PasswordInClearText=password, LoadUserProfile=true, WorkingDirectory=Path.GetDirectoryName(args[0])! };
                     foreach (var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
                         "--disable-background-networking","--site-per-process","--force-renderer-accessibility","--disable-features=Translate",
-                        $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode})
+                        $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode+"?pageScale="+pageScale})
                         start.ArgumentList.Add(arg);
-                    if(scalePercent!=100)
-                        start.ArgumentList.Insert(0,"--force-device-scale-factor="+(scalePercent/100.0).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    if(browserScale!=100)
+                        start.ArgumentList.Insert(0,"--force-device-scale-factor="+(browserScale/100.0).ToString(System.Globalization.CultureInfo.InvariantCulture));
                     mutate = applied = false;
                     Process? browser=null;
                     bool ready=false;
@@ -277,7 +284,7 @@ internal static class CardDrift
                     var view=Desktop.ObserveCards(h,timeout.Token,byTitle?-1:195);
                     if(scalePercent!=100){
                         double expected=240*scalePercent/100.0;
-                        Console.WriteLine($"SCALE requested={scalePercent} osDpi={GetDpiForWindow(h)} widths={string.Join(",",view.Boxes.Select(b=>b.Width))}");
+                        Console.WriteLine($"SCALE requested={scalePercent} browser={browserScale} page={pageScale} osDpi={GetDpiForWindow(h)} widths={string.Join(",",view.Boxes.Select(b=>b.Width))}");
                         if(view.Boxes.Length!=2 || view.Boxes.Any(b=>Math.Abs(b.Width-expected)>2))
                             throw new Exception("Chrome did not expose the requested physical scale");
                     }

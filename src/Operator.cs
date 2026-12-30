@@ -64,17 +64,21 @@ internal static class Operator
         if(!captured || Blank(b)){
             // Hardware-composited apps can return an empty PrintWindow frame.
             // Limit the fallback to the visible foreground client, inside this window.
-            if(GetForegroundWindow()!=h)throw new InvalidOperationException("Bring that window to the front so I can see it.");
             var region=Rectangle.Intersect(new Rectangle(r.L,r.T,w,ht),System.Windows.Forms.SystemInformation.VirtualScreen);
-            if(!Uncovered(h,region))throw new InvalidOperationException("Uncover the entire window before sharing.");
-            for(int i=1;i<6;i++)for(int j=1;j<5;j++)
-                if(GetAncestor(WindowFromPoint(new Point(region.Left+i*region.Width/6,region.Top+j*region.Height/5)),2)!=h)
-                    throw new InvalidOperationException("Uncover the window so I can read it.");
-            using(var g=Graphics.FromImage(b)){
-                g.Clear(Color.Black);
-                g.CopyFromScreen(region.Left,region.Top,region.Left-r.L,region.Top-r.T,region.Size);
+            bool OwnsPoints(){
+                for(int i=1;i<6;i++)for(int j=1;j<5;j++){
+                    var point=new Point(region.Left+i*region.Width/6,region.Top+j*region.Height/5);
+                    if(GetAncestor(WindowFromPoint(point),2)!=h)return false;
+                }
+                return true;
             }
-            if(GetForegroundWindow()!=h || !Uncovered(h,region) || Blank(b))throw new InvalidOperationException("That window returned an empty image.");
+            VisibleCapture.Copy(
+                ()=>GetWindowRect(h,out var bounds) && r.Equals(bounds) && Desktop.Viewable(h),
+                ()=>GetForegroundWindow()==h,()=>Uncovered(h,region),OwnsPoints,()=>{
+                    using var g=Graphics.FromImage(b);
+                    g.Clear(Color.Black);
+                    g.CopyFromScreen(region.Left,region.Top,region.Left-r.L,region.Top-r.T,region.Size);
+                },()=>Blank(b));
         }
         if(!GetWindowRect(h,out var after) || !r.Equals(after) || IsIconic(h))throw new InvalidOperationException("The window moved. Try again.");
         float scale=native?1:Math.Min(1,1920f/Math.Max(w,ht));

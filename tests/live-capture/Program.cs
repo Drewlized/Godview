@@ -40,6 +40,37 @@ foreach(string mode in new[]{"reset","timeout","cancel","fault"}){
     Check(SpinWait.SpinUntil(()=>!capture.Busy,limit) && await capture.Read(()=>"fresh",limit,default)=="fresh",mode+" recovery");
 }
 
+foreach(var reason in new[]{"timeout","reset","stop"}){
+    var queue=new PausedScheduler();
+    var capture=new LiveCapture(queue);
+    using var stop=new CancellationTokenSource();
+    int nativeCopies=0;
+    var pending=capture.Read(()=>{nativeCopies++;return "stale";},reason=="timeout"?TimeSpan.Zero:limit,stop.Token);
+    if(reason=="reset")capture.Invalidate();
+    if(reason=="stop")stop.Cancel();
+    if(reason!="timeout")queue.Drain();
+    try{
+        var result=await pending;
+        Check(reason=="reset" && result==null,"queued reset returns no frame");
+    }catch(TimeoutException)when(reason=="timeout"){}
+    catch(OperationCanceledException)when(reason=="stop"){}
+    queue.Drain();
+    Check(nativeCopies==0 && !capture.Busy,reason+" skips queued native capture");
+    var retry=capture.Read(()=>"new",limit,default);
+    queue.Drain();
+    Check(await retry=="new",reason+" queued recovery");
+}
+
+var frameArea=new Rectangle(-1280,10,1280,700);
+var capturedWindow=new Desktop.Snapshot(10,3,"Inbox",frameArea,5000,"fixture");
+bool Publish(int handle=10,uint pid=3,string title="Inbox",Rectangle? bounds=null,bool minimized=false,long now=5001)=>
+    capturedWindow.CanPublish(handle,pid,title,bounds??frameArea,minimized,now);
+Check(Publish(now:5000) && Publish(now:6999),"window capture within memory budget");
+Check(!Publish(now:7000) && !Publish(now:4999),"expired or future capture");
+Check(!Publish(handle:11) && !Publish(pid:4) && !Publish(pid:0),"changed handle or process");
+Check(!Publish(title:"Draft") && !Publish(minimized:true),"title change or minimization after capture");
+Check(!Publish(bounds:new(-1279,10,1280,700)) && !Publish(bounds:new(-1280,10,1279,700)),"moved or resized window");
+
 var cadence=new PanelCadence();
 for(int t=0;t<=5000;t+=200)cadence.Record(t);
 Check(cadence.Rate(5000)==5,"five-second half-open window");
@@ -174,3 +205,33 @@ Check(ScopeOf("find notes on screen 2 or 3").Length==0,"alternative requires cla
 Check(ScopeOf("find notes on screen 1 and 99").Last()=="display 99","missing peer not silently dropped");
 Check(ScopeOf("find notes on the primary screen").Single()=="primary screen","direction remains scoped");
 Check(ScreenLookup.Parse("search this page for monitors 1 and 2")==null,"explicit page literal");
+
+void WindowTrial(int reject,bool afterCopy,string reason){
+    int copies=0,blankTests=0;
+    bool Signal(int condition)=>reject!=condition || (afterCopy && copies==0);
+    string error="";
+    try{
+        VisibleCapture.Copy(()=>Signal(1),()=>Signal(2),()=>Signal(3),()=>Signal(4),
+            ()=>copies++,()=>{blankTests++;return reject==5;});
+    }catch(InvalidOperationException ex){error=ex.Message;}
+    Check(copies==(afterCopy || reject==0?1:0) && blankTests==(reject is 0 or 5?1:0) &&
+        (reject==0 ? error=="" : error.Contains(reason)), $"window condition {reject}, after copy={afterCopy}");
+}
+WindowTrial(0,false,"");
+foreach(bool after in new[]{false,true}){
+    WindowTrial(1,after,"moved");
+    WindowTrial(2,after,"front");
+    WindowTrial(3,after,"entire");
+    WindowTrial(4,after,"read");
+}
+WindowTrial(5,true,"empty");
+
+sealed class PausedScheduler:TaskScheduler{
+    readonly Queue<Task> tasks=new();
+    protected override IEnumerable<Task> GetScheduledTasks()=>tasks.ToArray();
+    protected override void QueueTask(Task task)=>tasks.Enqueue(task);
+    protected override bool TryExecuteTaskInline(Task task,bool previouslyQueued)=>false;
+    internal void Drain(){
+        while(tasks.TryDequeue(out var task))TryExecuteTask(task);
+    }
+}
