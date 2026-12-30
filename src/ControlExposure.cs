@@ -27,7 +27,7 @@ public static partial class Desktop {
         try{
             var item=ResolveItem(h,id,0,0,view);
             if(item==null || !Unchanged(item))return "";
-            var point=ActionPoint(item.Element);
+            var point=BesideBubble(h,item.Element,ActionPoint(item.Element));
             // The strict rule for a link under an empty layer runs only after every normal try was refused.
             if(!Settled(()=>Unchanged(item) && OwnsPoint(h,item,point) && Receives(item.Element,point)) &&
                !(Unchanged(item) && OwnsPoint(h,item,point) && LinkUnderLayer(h,item.Element,point,view.DialogVisible,default))){
