@@ -2,7 +2,21 @@
 
 ![GODVIEW animated blue vortex banner](docs/assets/vortex-animated.gif)
 
-GODVIEW is a Windows voice and text assistant with local inference, a floating overlay and on-device speech recognition.
+## What is GODVIEW?
+
+**GODVIEW is a local-first Windows assistant designed to help you work with your desktop through voice and text.** It combines on-device speech recognition, screen context and local AI inference in a floating overlay.
+
+![GODVIEW overview showing voice and text, screen context, and local intelligence](docs/assets/overview.svg)
+
+You can ask for help in natural language while keeping the assistant close at hand. Supported models and runtime assets are installed separately. The project tracks which desktop workflows have been verified and which still need testing.
+
+| Capability | What it provides |
+|---|---|
+| Voice and text | Speak or type requests through the assistant interface. |
+| Screen context | Use information from the current desktop to interpret a request. |
+| Local intelligence | Run supported models on the Windows machine. |
+
+For the intended experience and release criteria, see [Product goal](docs/GOAL.md). For measured results and limitations, see [Status](docs/STATUS.md).
 
 ## Explore the project
 

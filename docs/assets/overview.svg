@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="180" viewBox="0 0 960 180" role="img" aria-label="GODVIEW at a glance">
+ <title>GODVIEW at a glance</title>
+ <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0a1224"/><stop offset="1" stop-color="#11152c"/></linearGradient>
+ <linearGradient id="iconbg" x2="1" y2="1"><stop stop-color="#697cff" stop-opacity=".30"/><stop offset="1" stop-color="#48dce8" stop-opacity=".12"/></linearGradient></defs>
+ <rect width="960" height="180" rx="18" fill="url(#bg)"/>
+ <g font-family="Segoe UI,Arial,sans-serif"><g transform="translate(18 18)">
+   <rect width="292" height="144" rx="16" fill="#131d34" stroke="#33435e"/>
+   <rect x="16" y="16" width="48" height="48" rx="12" fill="url(#iconbg)"/>
+   <g transform="translate(23 23) scale(.81)" fill="none" stroke="#48dce8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="4" width="12" height="22" rx="6"/><path d="M9 19v3a12 12 0 0 0 24 0v-3M21 34v5M14 39h14"/></g>
+   <text x="268" y="34" text-anchor="end" fill="#48dce8" font-size="12" font-weight="600">01</text>
+   <text x="16" y="94" fill="#f0f5ff" font-size="22" font-weight="700">Voice &amp; text</text>
+   <text x="16" y="119" fill="#b8c6de" font-size="14">Ask for help in natural language.</text>
+  </g><g transform="translate(334 18)">
+   <rect width="292" height="144" rx="16" fill="#131d34" stroke="#33435e"/>
+   <rect x="16" y="16" width="48" height="48" rx="12" fill="url(#iconbg)"/>
+   <g transform="translate(23 23) scale(.81)" fill="none" stroke="#48dce8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="36" height="25" rx="4"/><path d="M21 31v7M12 38h18M9 13h9M9 18h15"/></g>
+   <text x="268" y="34" text-anchor="end" fill="#48dce8" font-size="12" font-weight="600">02</text>
+   <text x="16" y="94" fill="#f0f5ff" font-size="22" font-weight="700">Screen context</text>
+   <text x="16" y="119" fill="#b8c6de" font-size="14">Use the current desktop as context.</text>
+  </g><g transform="translate(650 18)">
+   <rect width="292" height="144" rx="16" fill="#131d34" stroke="#33435e"/>
+   <rect x="16" y="16" width="48" height="48" rx="12" fill="url(#iconbg)"/>
+   <g transform="translate(23 23) scale(.81)" fill="none" stroke="#48dce8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="24" height="24" rx="4"/><rect x="15" y="15" width="12" height="12" rx="2"/><path d="M15 3v6m6-6v6m6-6v6M15 33v6m6-6v6m6-6v6M3 15h6m-6 6h6m-6 6h6m24-12h6m-6 6h6m-6 6h6"/></g>
+   <text x="268" y="34" text-anchor="end" fill="#48dce8" font-size="12" font-weight="600">03</text>
+   <text x="16" y="94" fill="#f0f5ff" font-size="22" font-weight="700">Local intelligence</text>
+   <text x="16" y="119" fill="#b8c6de" font-size="14">Run supported models on Windows.</text>
+  </g></g></svg>
