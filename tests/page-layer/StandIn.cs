@@ -72,7 +72,7 @@ public static partial class Desktop{
     static Rectangle Bounds(nint h)=>new(0,0,1000,800);
     static nint TopAt(Point p)=>Foreign.Contains(p)?2:1;
     // Nothing on this page is a toolbar of File Explorer.
-    static string ProcessName(uint pid)=>"browser";static nint WindowFromPoint(Point p)=>TopAt(p);static void GetClassName(nint h,System.Text.StringBuilder name,int most){}
+    static string ProcessName(uint pid)=>"browser";static nint WindowFromPoint(Point p)=>TopAt(p);static void GetClassName(nint h,StringBuilder name,int most){}
 }
 // GODVIEW's own small bar never lies over this page.
 internal static class OwnBar{internal static nint Over(Point p)=>0;internal static bool StepAside(nint bar)=>false;}
