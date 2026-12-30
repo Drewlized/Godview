@@ -92,7 +92,7 @@ internal static class CardDrift
             if (path == "/change") html = mutate ? "yes" : "no";
             else if (path == "/applied") { applied = true; html = "ok"; }
             else if (path is "/lake" or "/other" or "/videos/lake" or "/videos/other") html = "<title>Destination "+path+"</title>Arrived";
-            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/peer" or "/symbol" or "/duplicate" or "/caption-stable" or "/caption-move") {
+            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/partial-clock" or "/peer" or "/symbol" or "/duplicate" or "/caption-stable" or "/caption-move") {
                 html = """
                 <title>Fixture PATH</title>
                 <style>body{margin:3px;display:flex;gap:2px}a{flex:none;display:inline-block;width:240px;height:130px}</style>
@@ -124,6 +124,13 @@ internal static class CardDrift
                   if(await (await fetch('/change',{cache:'no-store'})).text()!=='yes'){setTimeout(poll,30);return;}
                   const a=document.querySelector('a');
                   if(location.pathname==='/swap')draw('7:42','3:15');
+                  else if(location.pathname==='/partial-clock'){
+                    // The selected card, links, bounds and accessibility names stay fixed.
+                    const g=document.querySelectorAll('canvas')[1].getContext('2d');
+                    g.fillStyle='white'; g.fillRect(0,0,240,130);
+                    g.fillStyle='black'; g.font='bold 26px Arial';
+                    g.fillText('7:42 / --:--',50,113);
+                  }
                   else if(location.pathname==='/caption-move'){
                     const caption=document.querySelector('#heading');
                     const before=caption.getBoundingClientRect().left;
@@ -201,7 +208,7 @@ internal static class CardDrift
         };
         foreach (var screen in screens)
         foreach (int scalePercent in scales)
-        foreach (string mode in (scalePercent==100?modes:new[]{"stable","peer"}))
+        foreach (string mode in (scalePercent==100 ? modes : scalePercent==125 ? new[]{"stable","peer","partial-clock"} : new[]{"stable","peer"}))
         {
             var area = screen.WorkingArea;
             // On small hosted desktops a 2x Chrome window cannot always fit.
@@ -298,7 +305,7 @@ internal static class CardDrift
                     int guardCalls=0;
                     result=Desktop.ActivateCard(view,index,timeout.Token,()=>{
                         Isolated();
-                        if(++guardCalls==2 && (mode is "late-move" or "swap"))Change();
+                        if(++guardCalls==2 && (mode is "late-move" or "swap" or "partial-clock"))Change();
                         // After the initial visual checks, while preparing dispatch.
                         if(guardCalls==4 && mode=="peer")Change();
                     },printed:printed).Message;
@@ -312,6 +319,7 @@ internal static class CardDrift
                       Title("Destination /videos/lake") && OnDisplay(h,screen) && result.StartsWith("Opened ")
                     : changed && clicks.IsEmpty && Title("Fixture /"+mode) &&
                       (result.Contains("changed",StringComparison.OrdinalIgnoreCase) || result.Contains("moved",StringComparison.OrdinalIgnoreCase));
+                if(mode=="partial-clock")pass &= result=="The visible durations changed. I stopped.";
                 Console.WriteLine($"DRIFT {mode} scale={scalePercent} changed={changed} clicks=[{string.Join(",",clicks)}] result={result} ms={totalMs} pass={pass}");
                 if (pass && positive) correct++;
                 if (pass && !positive) abstentions++;
