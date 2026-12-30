@@ -271,6 +271,13 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         string rules=LongerJobs.On?Rules:Regex.Replace(Rules,@"(?m)^(?:double|right|drag): .*\r?\n","");
         if(LongerJobs.On)rules+="\nFor a job with several items, finish one item before the next, and compare the remaining items with attemptedActions. After a step where nothing visible changed, try another way or stop.";
         var result=await brain.Plan(rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree)+SkillHint.Text,prompt,image,token,goal);
+        // The picture still shows what was left out, so the second plan goes without it.
+        if(priorEvidence==null && PlanAgain.Without(result,tree,goal) is string rest){
+            token.ThrowIfCancellationRequested();
+            var again=await brain.Plan(rules+"\n"+policy+"\n\nOptional hints supported by the current controls: "+Guide(goal,rest),
+                JsonSerializer.Serialize(new{userGoal=goal,currentView=rest,screenText=(string?)null,priorEvidence,installedApps=apps,attemptedActions=steps}),null,token,goal);
+            if(PlanAgain.Better(again))result=again;
+        }
         token.ThrowIfCancellationRequested();
         if(priorEvidence!=null){
             using var plan=JsonDocument.Parse(result);
