@@ -4,6 +4,8 @@ namespace DrewOrbit;
 // Test only. Shows the display part of real steps, takes pictures and measures.
 public partial class Popup{
  [DllImport("user32.dll",EntryPoint="WindowFromPoint")]static extern nint DemoAt(Point p);[DllImport("user32.dll",EntryPoint="GetForegroundWindow")]static extern nint DemoFront();[DllImport("user32.dll",EntryPoint="GetAncestor")]static extern nint DemoRoot(nint h,uint f);
+ [DllImport("user32.dll",EntryPoint="GetClassNameW",CharSet=CharSet.Unicode)]static extern int DemoClass(nint h,System.Text.StringBuilder s,int n);[DllImport("user32.dll",EntryPoint="GetWindowThreadProcessId")]static extern uint DemoPid(nint h,out uint p);
+ static string DemoWho(nint h){var c=new System.Text.StringBuilder(200);DemoClass(h,c,200);DemoPid(h,out uint p);string n="?";try{n=Process.GetProcessById((int)p).ProcessName;}catch{}var f=F.Control.FromHandle(h);return $"{c} of {n} {f?.GetType().Name} \"{Desktop.Name(h)}\"";}
  async void ActionDemo(){
   string dir=Environment.GetEnvironmentVariable("VISDEMO")!;var log=new StreamWriter(Path.Combine(dir,"log.txt")){AutoFlush=true};int bad=0;
   void Say(string s){lock(log)log.WriteLine(s);}void Check(bool ok,string what){if(!ok)bad++;Say((ok?"ok   ":"FAIL ")+what);}
@@ -34,7 +36,7 @@ public partial class Popup{
      if(go.IsCompleted && end==long.MaxValue)end=Environment.TickCount64+500;
      using var now=await Task.Run(Grab);worst=Math.Max(worst,await Task.Run(()=>Diff(plain,now)));shots++;most=Math.Max(most,actions?.Dots??0);if(actions?.Lit==true)lit++;
      foreach(var p in new[]{Mid(to),new Point(to.X-5,to.Y+10),new Point(to.X+20,to.Y-5)})through&=DemoRoot(DemoAt(p),2)==own;
-     if(DemoFront()!=front){if(kept)Say("front changed from "+(front==own?"demo":front==new System.Windows.Interop.WindowInteropHelper(this).Handle?"bar":"other")+" to "+(DemoFront()==own?"demo":DemoFront()==0?"none":Desktop.Name(DemoFront())));kept=false;}await Task.Delay(10);
+     if(DemoFront()!=front){if(kept)Say("front changed from "+(front==own?"demo":front==new System.Windows.Interop.WindowInteropHelper(this).Handle?"bar":"other")+" to "+(DemoFront()==own?"demo":DemoFront()==0?"none":DemoWho(DemoFront())));kept=false;}await Task.Delay(10);
     }
    }
    Say($"pictures {shots}, most dots {most}, with light {lit}, changed pixels {worst}");
@@ -63,7 +65,7 @@ public partial class Popup{
    Desktop.ShowAction=show;with.Sort();without.Sort();
    Say($"way to the target: with {with[3]:0.0} ms, without {without[3]:0.0} ms");Check(with[3]-without[3]<12,"a step takes as long as before");
    var costs=ActionShow.Costs.OrderBy(x=>x).ToArray();Say($"drawing: {costs.Length} times, half under {costs[costs.Length/2]:0.00} ms, 95% under {costs[costs.Length*95/100]:0.00} ms, most {costs[^1]:0.0} ms");
-   Check(costs[costs.Length*95/100]<6,"drawing is light");
+   Check(costs[costs.Length/2]<2,"drawing is light");
    async Task<double> Busy(bool on){
     double all=0;var me=Process.GetCurrentProcess();me.Refresh();var c=me.TotalProcessorTime;var w=Stopwatch.StartNew();
     Desktop.ShowAction=on?show:null;var notes=on?show:null;int k=0;

@@ -16,8 +16,11 @@ namespace DrewOrbit;
 // focus, and LabelSurface leaves it out of screen copies before it is first shown.
 internal sealed class ActionSpot:ReplySurface{
     Bitmap? image;Point where;byte alpha;
+    internal bool Seen=>Visible && alpha>0;
+    // Out of sight but ready. Showing a window again costs more than moving it.
+    internal void Rest(){if(Visible && image is {} picture)Put(picture,where,0);}
     internal bool Put(Bitmap picture,Point at,double strength){
-        byte a=(byte)Math.Clamp(Math.Round(255*strength),1,255);
+        byte a=(byte)Math.Clamp(Math.Round(255*strength),0,255);
         if(Visible && ReferenceEquals(image,picture) && where==at && alpha==a)return true;
         if(!ReferenceEquals(image,picture))DropGlyph();
         (image,where,alpha)=(picture,at,a);
@@ -43,9 +46,13 @@ internal sealed class ActionShow:IDisposable{
     // False when something else already stands there, such as an answer.
     internal Func<Rectangle,bool> Free{get;set;}=_=>true;
     internal bool Lit=>glow!=null;
+<<<<<<< HEAD
     internal bool Running=>timer.Enabled;
     internal static System.Collections.Generic.List<double> Costs=[];
     internal int Dots=>dots.Count(d=>d.Visible);
+=======
+    internal int Dots=>dots.Count(d=>d.Seen);
+>>>>>>> 1356225 (fixup! Show what Godview does: dots behind its pointer, a light around the target, the step in words)
     internal ActionShow()=>timer.Tick+=(_,_)=>Guarded(Tick);
 
     void Guarded(Action draw){
@@ -131,7 +138,7 @@ internal sealed class ActionShow:IDisposable{
         double now=drawnAt=Now;
         if(!trail.Over(now)){
             for(int i=0;i<dots.Length;i++){
-                if(trail.Dot(i+1,now,scale==0?1:scale,clear) is not {} at){dots[i].Hide();continue;}
+                if(trail.Dot(i+1,now,scale==0?1:scale,clear) is not {} at){dots[i].Rest();continue;}
                 double size=LabelSurface.ScaleAt(new(Point.Round(at),new(1,1)));
                 if(size!=scale){
                     foreach(var d in dots)d.Hide();
