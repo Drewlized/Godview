@@ -33,6 +33,15 @@ public partial class Popup
                 windows.ShowDesktop(show);
                 return show?"Here’s the desktop. Say “bring everything back” to undo that.":"I brought the windows back.";
             },token);
+        if(BrowserCommand.Read(q) is {} command && await BrowserTurn(q,command,target,token) is string browsed)return browsed;
+        if(WindowsVersion.Asked(q) && WindowsVersion.Here() is string version)return version;
+        // Only inside Windows Settings. In an editor or on a page the same words mean its own text.
+        if(WindowsSettings.TextSize(q) && Desktop.InSettings(target) && WindowsSettings.Parse("open text size settings",false) is {} size){
+            await AllowWindowsStep(q,"Open "+size.Page.Title+" in Settings?","Open",token);
+            windows.OpenPage(size.Page.Uri);
+            return WindowsSettings.Opening(size with{Changes=true});
+        }
+        if(await ProgramTurn(q,target,token) is string inside)return inside;
         if(TypeRequest.Read(q) is {} typing && Navigate.IsChecked==true && await TypeTurn(q,typing,target,token) is string typed)return typed;
         return await CloseTurn(q,target,token) ?? await ProgramTurn(q,target,token);
     }
