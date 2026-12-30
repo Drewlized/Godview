@@ -21,6 +21,7 @@ public partial class Popup
         LivePlan? plan;
         Thinking(true);
         try{plan=LivePlan.Read(await brain.Shaped(LivePlan.Instructions,q,LivePlan.Format,token),q);}
+        catch(NotSupportedException e){return LivePlan.Asked(q)?e.Message:null;}
         finally{Thinking(false);}
         token.ThrowIfCancellationRequested();
         trace("live mode "+(plan?.Do??"none"));

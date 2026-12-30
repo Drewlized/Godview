@@ -91,10 +91,12 @@ internal sealed record LivePlan(string Do,string Start,string Press,string Me,st
     // The order has to be in the request as something that is said, such as "until she says stop".
     static bool Ordered(string said,string order)=>Regex.IsMatch(said,
         $@"\b(?:hear|hears|told|tells?|says?|said|calls?|asks?|orders?|voice)\b.{{0,40}}\b{(order=="go"?"(?:go|start|begin|continue|resume)":"(?:stop|halt|quit|pause|wait|enough)")}\b");
+    /// <summary>Whether the person named live mode itself.</summary>
+    internal static bool Asked(string request)=>Regex.IsMatch(SpokenOrder.Plain(request),@"\blive mode\b");
     /// <summary>Whether a request may be one for live mode at all. Only then is the model asked for a plan, so nothing else gets slower.</summary>
     internal static bool Likely(string request){
         string said=SpokenOrder.Plain(request);
-        if(Regex.IsMatch(said,@"\blive mode\b"))return true;
+        if(Asked(request))return true;
         if(!Regex.IsMatch(said,@"\b(?:click|clicking|press|pressing|tap|tapping|hit|hitting|pick|choose|select|find|play|point)\b"))return false;
         return Heard.IsMatch(said) && Regex.IsMatch(said,@"\b(?:until|till|when|whenever|once|while|as soon as|the moment|listen|afterwards|then)\b") ||
             Regex.IsMatch(said,@"\b(?:follow|track|keep (?:an eye|your eyes|watching)|watch|remember|memori[sz]e|match|matching|swap|swaps|swapped|shuffle|shuffles|shuffled|changes? places)\b") ||

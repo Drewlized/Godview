@@ -142,13 +142,15 @@ internal sealed partial class LiveLoop
         if(hold?.Invoke()==true)return false;
         Point origin=frame.Origin;var size=new Size(frame.Width,frame.Height);
         var at=new Point(origin.X+place.X+place.Width/2,origin.Y+place.Y+place.Height/2);
-        try{MouseGesture.Click(mouse,at,1,false,Ready,token);}
+        var wire=new Watched(mouse,pointer,lastInput,inputAt,actedAt);
+        try{MouseGesture.Click(wire,at,1,false,Ready,token);}
         catch(HeldBackException e){
             Acted();note?.Invoke("not clicked: "+e.Message);
             if(e.Silent && ++unanswered>=3)throw new InputTakeoverException("The window doesn’t say what is under the mouse, so I stopped.",StopReason.TargetChanged);
             return false;
         }
         Acted();presses++;useful=Now;unanswered=0;
+        if(wire.Ended is {} taken)throw taken;
         // The mouse is back where the person left it. If it isn't, the person moved it in that very moment.
         if(!MouseGesture.Near(mouse.Where(),pointer))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
         pointer=mouse.Where()??pointer;
@@ -178,6 +180,30 @@ internal sealed partial class LiveLoop
             }
         }
         bool Meant(IReadOnlyList<LiveControl> there)=>there.Any(c=>c.Pressable && c.Enabled && c.Name.Trim()==name.Trim());
+    }
+    /// <summary>
+    /// The mouse during one click. A movement of GODVIEW's own would cover up what the person did just before it, so this looks once more
+    /// directly before each one. A release is always sent, and the click ends live mode afterwards.
+    /// </summary>
+    sealed class Watched(IMouseWire inner,Point left,Func<uint>? lastInput,uint inputAt,long sentAt):IMouseWire
+    {
+        internal InputTakeoverException? Ended {get;private set;}
+        public bool Send(Point? to,bool? press,bool right){
+            var now=inner.Where();
+            if(!MouseGesture.Near(now,left))Ended??=new("You moved the mouse, so I stopped.",StopReason.YourInput);
+            else if(lastInput?.Invoke() is uint input && input!=inputAt && (int)(input-(uint)sentAt)>16 && now==left)
+                Ended??=new("You used the scroll wheel or a key, so I stopped.",StopReason.UnknownInput);
+            if(Ended!=null && press!=false)throw Ended;
+            bool sent=inner.Send(to,press,right);
+            left=to??now??left;sentAt=inner.Now;inputAt=lastInput?.Invoke()??0;
+            return sent;
+        }
+        public Point? Where()=>inner.Where();
+        public bool Down(bool right)=>inner.Down(right);
+        public bool Others(bool? holding)=>inner.Others(holding);
+        public nint Front()=>inner.Front();
+        public void Wait(int ms)=>inner.Wait(ms);
+        public long Now=>inner.Now;
     }
     sealed class HeldBackException(string why,bool silent=false):Exception(why){internal bool Silent=>silent;}
 

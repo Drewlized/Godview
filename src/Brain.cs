@@ -469,6 +469,8 @@ internal sealed class Brain : IDisposable
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
             if(Online==null)wanted=Suited(wanted);
+            // Live mode's plans were only tried with 8B.
+            if(shape!=null && Online==null && wanted is ("2B" or "4B"))throw new NotSupportedException("Live mode needs the 8B model or a larger one.");
             return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,shape);
         }finally{if(adaptive)switching.Release();}
     }

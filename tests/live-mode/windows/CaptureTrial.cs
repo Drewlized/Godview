@@ -123,7 +123,9 @@ static partial class LiveTrial
         AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
         Task.Run(()=>{
             SystemParametersInfo(0x2001,0,0,0);
-            Log($"SETUP {Environment.OSVersion.VersionString} · displays {string.Join(" ",Forms.Screen.AllScreens.Select(s=>s.Bounds))} · processors {Environment.ProcessorCount} · WGC supported {Windows.Graphics.Capture.GraphicsCaptureSession.IsSupported()}");
+            Log($"SETUP {Environment.OSVersion.VersionString} · displays {string.Join(" ",Forms.Screen.AllScreens.Select(s=>s.Bounds))} · processors {Environment.ProcessorCount}");
+            string missing="";try{if(!Windows.Graphics.Capture.GraphicsCaptureSession.IsSupported())missing="Windows says it isn’t supported";}catch(Exception e){missing=$"0x{e.HResult:x8}";}
+            if(missing.Length>0){skipped++;Log("NOT TESTED Windows.Graphics.Capture can’t be used by this account on this computer: "+missing);return;}
             void Part(string name,Action work){try{work();}catch(Exception e){Check(false,name,e.ToString().ReplaceLineEndings(" "));}}
             Part("Colors and rules",Rules);
             foreach(string size in new[]{"60 40 560 360","20 20 800 600","0 0 1024 740"})

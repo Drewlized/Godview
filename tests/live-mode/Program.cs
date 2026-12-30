@@ -255,6 +255,13 @@ foreach(var (what,act) in new(string,Action<World>)[]{("stop",w=>w.Stop!.Cancel(
     Check(n==1 && w.Downs==n && !w.IsDown,"matching ends on "+what);
 }
 {
+    var pushes=await Task.WhenAll(Enumerable.Range(20,40).Select(i=>Task.Run(async()=>{
+        long from=Environment.TickCount64;var (end,w)=await Play(deal,w=>w.Countdown=i,limit:3500);
+        return (More:w.Downs-w.DownsThen,Took:Environment.TickCount64-from,end.Text,w.IsDown);})));
+    Check(pushes.All(p=>p.Took<3400 && p.More==0 && !p.IsDown && p.Text.Contains("moved the mouse")),
+        $"one short push of the mouse ends it, whenever it comes: missed {pushes.Count(p=>p.Took>=3400)} of {pushes.Length}, pressed on {pushes.Count(p=>p.More>0)} times, "+string.Join(" / ",pushes.Select(p=>p.Text).Distinct()));
+}
+{
     // GODVIEW's own clicks hide a turn that comes just before or during them. Here it clicks nearly without a pause, which is the hardest case.
     var turns=await Task.WhenAll(Enumerable.Range(0,20).Select(i=>Task.Run(async()=>{
         int n=0;long from=0;
@@ -348,7 +355,9 @@ sealed class World:ILiveEyes,ILiveEars,IMouseWire,ILiveKeys
     public int Hear(float[] into,out long when){when=Now;return 0;}
     public Point? Where(){lock(Gate)return at;}
     public bool Down(bool right){lock(Gate)return IsDown && !right;}
-    public bool Others(bool? holding){lock(Gate)return Key || holding==null && IsDown;}
+    internal int Countdown=-1,DownsThen;
+    // One short push, right after the last look at the mouse and before GODVIEW's own next movement.
+    public bool Others(bool? holding){lock(Gate){bool held=Key || holding==null && IsDown;if(Countdown>0 && --Countdown==0){DownsThen=Downs;Nudge();}return held;}}
     public nint Front(){lock(Gate)return Window;}
     public bool Send(Point? to,bool? press,bool right){lock(Gate){
         if(to is {} p)at=p;
