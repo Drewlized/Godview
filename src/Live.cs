@@ -74,11 +74,7 @@ public partial class Popup
         if(action=="--hide"){Dismiss(this,new());return;}
         if(action=="--stop"){StopSaid("stop");return;}
         if(action=="--open"){Reveal(false);return;}
-        if(action=="--settings")
-        {
-            Reveal(false);
-            if(!Options.IsVisible)Settings(this,new());
-        }
+        if(action=="--settings")ShowPanel();
     }
     void CreateTasks()
     {
