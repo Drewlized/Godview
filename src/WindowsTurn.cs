@@ -49,12 +49,18 @@ public partial class Popup
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
         string cmd=Actions.CommandText(q);
+        // The one click rule. It runs before any question reads its answer, so a new
+        // kind of question is covered without doing anything.
+        if(open.Click && ClickFirst(open,cmd) is var (what,button)){
+            await Review(q,what,button,token,true);
+            open=open with{Click=false};
+        }
         if(open.Ask is {} pending){
             // "Okay" or "sure" may only mean that the question was heard. Ask it again.
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return pending.Warning;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
                 if(!agreed)return "Okay. Nothing was changed.";
-                await AllowWindowsStep(q,pending.Summary,pending.Button,token,open.Click);
+                await AllowWindowsStep(q,pending.Summary,pending.Button,token);
                 return await RunWindowsPlan(pending,open.Window,token);
             }
         }
@@ -62,7 +68,6 @@ public partial class Popup
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return named.Question;}
             if(WindowsControl.YesNo(cmd) is bool close){
                 if(!close)return "Okay. I left it open.";
-                if(open.Click)await Review(q,named.Question,"Continue",token,true);
                 return await RunNamedWindow(named,token);
             }
         }
@@ -70,12 +75,10 @@ public partial class Popup
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
                 if(!agreed)return "Okay. I left it alone.";
-                // With automatic actions off, the step has its own button.
-                if(open.Click && !each.OnlyWords && Navigate.IsChecked==true)await Review(q,each.Question,"Continue",token,true);
                 return await each.Run(token);
             }
         }
-        if(open.CloseWhat && await CloseReply(q,cmd,target,token) is string closing)return closing;
+        if(open.CloseWhat && await CloseReply(q,cmd,target,token,open.Click) is string closing)return closing;
         if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
         if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted)return await FilesTurn(q,wanted,token);
@@ -123,6 +126,17 @@ public partial class Popup
         if(WindowsPlan.Parse(cmd,browser,Actions.SpokenNumber) is not {} plan)return await NamedWindowTurn(q,target,token);
         if(plan.Changes && WindowsControl.OnlyAsks(q))return null;
         return await OfferWindowsPlan(q,plan,target,token);
+    }
+    // What a click must confirm before this reply may count, or null when the reply does nothing by itself.
+    // Files, CloseWhat and Fix know only later whether the reply was an answer, so they pass Click on.
+    // A kind of question that is not named here needs a click for everything except a plain no.
+    static (string What,string Button)? ClickFirst(WindowsOpen open,string cmd)
+    {
+        if(open==nothingOpen with{Click=true} || WindowsControl.YesNo(cmd)==false)return null;
+        if(open.Files!=null || open.CloseWhat || open.Fix || open.Pages!=null || open.Each is {OnlyWords:true})return null;
+        (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):null;
+        if(known==null)return ("Is this your answer? “"+cmd+"”","Continue");
+        return WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?known:null;
     }
     // The model named an entry and WindowsIntent checked it against the person's words.
     // From here it is the same plan, with the same questions, as a fixed phrase.
