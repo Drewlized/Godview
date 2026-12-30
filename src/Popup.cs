@@ -1257,6 +1257,7 @@ public partial class Popup : Window
         // After a question the task goes on where it was. Nothing that was already done is done again.
         if(done!=null)steps=done;
         if(before!=null)pressed=before; // The second check still knows what was pressed.
+        await Desktop.HandOver(h,token);
         var idle=await Desktop.ReadyForRequest(token);
         for(int i=steps.Count;i<=8;i++)
         {
@@ -1317,14 +1318,14 @@ public partial class Popup : Window
                 bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose),token);
                 await Review(goal,step+"\n\n"+desc+(ordinary?"\nIncludes verified navigation for this task.":""),ordinary?"Allow task":"Allow step",token);
                 if(ordinary)routineApproved=true;
-                idle=Desktop.Measure();
+                await Desktop.HandOver(h,token);idle=Desktop.Measure();
             }
             // Lets everything that came in first, such as a click on Stop or new words, be handled before the action.
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
             if(auto){
                 var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
                 if(objection!=null)return objection;
-                if(asked)idle=Desktop.Measure();
+                if(asked){await Desktop.HandOver(h,token);idle=Desktop.Measure();}
             }
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
