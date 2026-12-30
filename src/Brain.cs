@@ -205,10 +205,8 @@ internal sealed class Brain : IDisposable
             System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         return detailed?"27B":"4B";
     }
-    public Task Prepare(){
-        return GraphicsGuard.Started.IsCompleted?Ensure(null):Later();
-        async Task Later(){await GraphicsGuard.Started.ConfigureAwait(false);await Ensure(null).ConfigureAwait(false);}
-    }
+    public Task Prepare()=>GraphicsGuard.Started.IsCompleted?Ensure(null):PrepareLater();
+    async Task PrepareLater(){await GraphicsGuard.Started.ConfigureAwait(false);await Ensure(null).ConfigureAwait(false);}
     // Move a model to where it belongs now, between requests. The engine loads a resting
     // model again exactly as before, even if the card has filled up since. And a model
     // that a pause kept on the processor can return to the card.
