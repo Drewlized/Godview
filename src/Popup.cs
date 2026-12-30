@@ -380,7 +380,7 @@ public partial class Popup : Window
         pendingChoice=null;pick=null;
         SettleEarly(null);
         ForgetWindowsTurn();
-        lastSpoken=null;
+        lastSpoken=null;ForgetReplies();
         EndLive();
         EndTurn();
     }
@@ -614,6 +614,17 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
+            }
+            if(!check && !fieldMode && !conversationOnly && request!=1){
+                if(windowsAsked.Ask==null && ReplyAgain(q) is string again){
+                    predictions.Reset();TraceStep("reply goes on");
+                    ForgetReplies();Thread(q,again);
+                    if(Speak.IsChecked!=true)return;
+                    try{await ReadAloud(again,token);}
+                    catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";}
+                    return;
+                }
+                if(lastReply!=null)lastReply.Passed=true;
             }
             // Before the floating answer, but only for text that is selected or named: "make it bold", "delete the last sentence".
             if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
@@ -1172,11 +1183,8 @@ public partial class Popup : Window
             }
             else if(read && Speak.IsChecked==true && pendingTurns.Count==0 && speakerPending==0 && heard=="")
             {
-                State(3,"Speaking");FollowWords(answer);
-                echo=answer;echoEnd=Now+1300;
-                try{await voice.SpeakAsync(answer,v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token);}
+                try{await ReadAloud(answer,token);}
                 catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";return;}
-                finally{if(echo==answer)echoEnd=Now+1200;}
             }
         }
         catch(Exception) when(token.IsCancellationRequested){
