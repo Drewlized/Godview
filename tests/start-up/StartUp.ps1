@@ -40,20 +40,24 @@ function Start-One([string]$name,[string]$mode){
     if(!(Test-Path $file)){"$name`: nothing after $([int]$wait.Elapsed.TotalSeconds) s";return}
     $marks=[ordered]@{};foreach($line in Get-Content $file){$k,$v=$line.Split('=');$marks[$k]=[int]$v};,$marks
 }
+$code=1
 try{
+    New-Item -ItemType Directory $work | Out-Null
     New-Copy before $false $false $false;New-Copy beside $true $false $false;New-Copy once $true $true $false;New-Copy compiled $true $true $true
     $install=Start-Process "$work/before/DrewOrbit.exe" --install-speech -PassThru -Wait;"speech models: exit $($install.ExitCode)"
     $all=@{}
-    for($i=0;$i -le $Times;$i++)foreach($name in 'before','beside','once','compiled'){
+    for($i=0;$i -le $Times;$i++){foreach($name in 'before','beside','once','compiled'){
         $m=Start-One $name '--talk'
         if($m -is [string]){$m;continue}
         if($i -eq 0){"FIRST $name "+(($m.GetEnumerator() | ForEach-Object{"$($_.Key) $($_.Value)"}) -join ', ');continue}
         if(!$all[$name]){$all[$name]=[Collections.Generic.List[object]]::new()};$all[$name].Add($m)
-    }
+    }}
     foreach($name in 'before','beside','once','compiled'){
         if(!$all[$name]){continue}
         $line=foreach($k in $all[$name][0].Keys){$v=@($all[$name] | ForEach-Object{$_[$k]} | Sort-Object);"$k $($v[[int][math]::Floor($v.Count/2)]) ($($v[0])-$($v[-1]))"}
         "MIDDLE of $($all[$name].Count) $name`: "+($line -join ', ')
     }
-    'END OF START-UP'
-}finally{Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue}
+    'END OF START-UP';$code=0
+}catch{$_ | Out-String | Write-Output}
+finally{Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue}
+exit $code
