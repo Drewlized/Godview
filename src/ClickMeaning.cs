@@ -13,6 +13,10 @@ public static partial class Desktop{
     // start of a short label, so "Book review" and "Merge sort" stay ordinary.
     static readonly Regex Command=new(@"^(?:please )?(?:(?:book|reserve|order|rent|hire|bid|donate|renew|upgrade|vote|deploy|merge|rebase|rollback|roll back|revert|force push|wipe|revoke|withdraw|refund|charge|terminate|eject|unfollow|unfriend|kick|ban)(?: (?:now|it|all|this|selected|everything|to|and|anyway|instead|a|an|the|my|your|pull|branch|changes|commits?|plan|account|user|member|order|payment)\b.*)?"+
         @"|(?:complete|finish|place) (?:(?:the|my|your|an?) )?(?:order|purchase|payment|booking|bid|setup|transfer)|leave (?:the |this |my )?(?:group|meeting|server|chat|call|channel|team|organi[sz]ation)|(?:archive|report|move|rename|mark) (?:all|this|it|chat|conversation|selected|to|as|project|repository|user|spam|abuse)\b.*)$",Meaning);
+    // Commands on a disk, a connection or a running job. The object, or nothing, must end the label,
+    // so "Format painter", "Date format" and "Encrypted chats" stay ordinary.
+    const string Things=@"(?:(?:the|this|that|your|my|a|an|all|selected|entire|whole|usb|hard|hdd|ssd|sd|external|internal|local|flash|memory|system|boot|removable|virtual|storage|disk|network|bluetooth|paired|running|remote|wi-?fi) )*(?:drives?|disks?|volumes?|partitions?|usb|cards?|sticks?|storage|devices?|computer|pc|phone|headset|networks?|tasks?|process(?:es)?|programs?|jobs?|sessions?|servers?|calls?|instances?|queues?|cache|logs?|tables?|databases?|collections?|buckets?|files?|folders?|data|everything|it|all|[a-z]:?(?: drive)?)";
+    static readonly Regex Destructive=new(@"^(?:please )?(?:(?:quick|full|low[- ]level|fast|secure) format|(?:re)?format(?= "+Things+@"\b)|(?:re)?partition|initiali[sz]e|encrypt|decrypt|shrink|extend|unmount|dismount|detach|unpair|unlink|forget|purge|destroy|shred|flush|truncate|drop|kill|end|suspend|hibernate|flash|evict|expel|hang up|log off|sign off|power (?:off|down)|factory reset)(?: "+Things+@")?(?: (?:now|anyway|permanently))?(?: \([^)]*\))?$",Meaning);
     // Whole words in Latin, Greek and Cyrillic scripts. Words that are also common English are left out.
     static readonly Regex Verbs=new(@"(?<![\p{L}\p{M}])(?:"+
         // Spanish, Portuguese, Catalan
@@ -57,8 +61,12 @@ public static partial class Desktop{
     internal static bool LastingEffect(string label){
         string text=PlainLabel(label);
         if(label.Length>0 && text.Length==0)return true;
-        return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text);
+        return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Destructive.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text);
     }
+    // "Format" opens a menu in an editor, and erases a disk from its own button or a "Format..." entry.
+    static bool FormatsDisk(string kind,string label)=>
+        Regex.IsMatch(PlainLabel(label),@"^(?:re)?format$",Meaning) && (kind is "Button" or "Hyperlink" || Regex.IsMatch(label,@"(?:\u2026|\.{2,})\s*$"));
+
     // One short word in a script this file can't fully cover, or a word that mixes
     // scripts. Longer text is a title far more often than a command.
     internal static bool UnclearCommand(string kind,string label){
