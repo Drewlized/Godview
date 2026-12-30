@@ -27,7 +27,8 @@ internal static class OwnBar{
     static bool waiting;
     internal static void Set(Window w){lock(gate){window=w;handle=new WindowInteropHelper(w).Handle;}}
     // Windows looks through the bar's clear edges, so a click there reaches the app. UI Automation still
-    // answers with the bar, as if it covered the control.
+    // answers with the bar, as if it covered the control. Only for a check that asks UI Automation: hiding the
+    // bar because somebody merely looks at a point would make it blink.
     internal static nint Over(Point p){
         nint bar;lock(gate)bar=window==null?0:handle;
         return bar!=0 && IsWindowVisible(bar) && GetWindowRect(bar,out var r) && p.X>=r.L && p.X<r.R && p.Y>=r.T && p.Y<r.B?bar:0;
@@ -67,7 +68,7 @@ public static partial class Desktop{
     // The window that would receive a click at p, with Godview's own bar out of the way.
     internal static nint TopAt(Point p){
         var top=GetAncestor(WindowFromPoint(p),2);
-        return OwnBar.StepAside(OwnBar.Over(p) is not 0 and var bar?bar:top)?GetAncestor(WindowFromPoint(p),2):top;
+        return OwnBar.StepAside(top)?GetAncestor(WindowFromPoint(p),2):top;
     }
     // Browsers can answer a hit test from before the last change. Reading again is safe,
     // because every try repeats the whole check and nothing has been clicked yet.

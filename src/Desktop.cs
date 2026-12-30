@@ -791,7 +791,7 @@ public static partial class Desktop
     }
     internal static bool ReceivesNow(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
-        TopAt(p);
+        TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
@@ -822,12 +822,17 @@ public static partial class Desktop
         (x!=0 || y!=0 || width!=0 || height!=0) && Math.Abs(x)<=300 && Math.Abs(y)<=300 && Math.Abs(width)<=1 && Math.Abs(height)<=1;
     static bool SmallMove(System.Windows.Rect from,System.Windows.Rect to)=>!from.IsEmpty && !to.IsEmpty &&
         Nudged(to.Left-from.Left,to.Top-from.Top,to.Width-from.Width,to.Height-from.Height);
+    // A press that lasts, by the control's own name: Send, Delete, Buy or a password, a command
+    // that adds, books, prints or changes something, and a control without a name.
+    internal static bool PressLasts(string kind,string label)=>label.Length==0 || LastingEffect(label) || FormatsDisk(kind,label) || UnclearCommand(kind,label) ||
+        Regex.IsMatch(ControlName(label),@"\b(?:add|create|schedule|finish|complete|decline|leave|like|update|sync|import|export|print|sign|enroll|book|reserve|place|renew|change|retry|lock|pin|rename|move|archive|merge)\b",Meaning);
     // Only before anything is sent, and only the very same control. Everything else about
     // it must match, and the caller still checks the new place before the click. A choice
-    // made by position, nearby words or the pointer is never followed.
+    // made by position, nearby words or the pointer is never followed. Neither is a control
+    // whose press lasts: its press stops, so the next look finds it in its new place.
     static Item? Follow(View view,Item item){
         if(view.PointedAt!=null || view.Reference!=null || view.RankedPeers.Length>0 || view.TwinItems.Length>0 ||
-           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0)return null;
+           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0 || PressLasts(item.Kind,Named(item)))return null;
         try{
             var rect=item.Element.Current.BoundingRectangle;
             if(!SmallMove(item.Rect,rect) || !view.Bounds.Contains((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2)))return null;
@@ -1404,14 +1409,14 @@ public static partial class Desktop
                 if(!ReferenceEquals(view,RequireView(hwnd)) || focus.Current.Name!=label || !focus.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern) ||
                    ((ValuePattern)pattern).Current.Value!="")throw Error("Draft field changed before writing.");
                 token.ThrowIfCancellationRequested();
-                BeforeInput();Send(keys);
+                BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);
                 DraftEvidence.ReadBack(()=>{
                     RequireFocus(hwnd);
                     var current=AutomationElement.FocusedElement;
                     if(current==null||!Automation.Compare(current,focus)||current.Current.IsPassword||current.Current.Name!=label)return null;
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
-            }else {BeforeInput();Send(keys);}
+            }else {BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);}
             return;
         }
         var (vk,modifier)=value.ToLowerInvariant() switch

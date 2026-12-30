@@ -1122,7 +1122,8 @@ public partial class Popup
                         Flow(id,"confirmation disagreement");return;
                     }
                     // Only the quick reading was a yes. The careful one is a request of its own, which closes the question.
-                    if(Approves(pending,streaming) && !Approves(pending,refined)){heardOpen=null;ClearCard();ownRequest=true;}
+                    // One or two unrelated words are most often the yes itself, misheard. Then the question stays for the next yes.
+                    if(Approves(pending,streaming) && !Approves(pending,refined) && !StraySpeech(streaming,refined)){heardOpen=null;ClearCard();ownRequest=true;}
                 }
                 if(owner==null && StraySpeech(streaming,refined) && !SameYes(streaming,refined) && !await StrayCounts(streaming,refined,samples,token)){
                     if(!StillOwned(owner,epoch,token))return;
