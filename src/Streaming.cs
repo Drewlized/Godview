@@ -183,7 +183,7 @@ internal sealed class Streaming : IDisposable
         internal void Restart()
         {
             pause?.Invoke(null);owner.Exact.End();recorded.Clear();decoder.Reset(stream);
-            speech=false;checkedAt=0;pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;
+            speech=false;checkedAt=0;pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }
