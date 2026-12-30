@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        part: [trial, tests]
+        part: [trial, rest]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,8 +28,9 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained ${{ matrix.part == 'rest' }} -o artifacts/program
           if ($LASTEXITCODE) { throw 'Build failed' }
+          if ('${{ matrix.part }}' -eq 'rest') { git worktree add artifacts/base 16e18f7 }
           if ('${{ matrix.part }}' -eq 'trial') {
             # The build just before the six changes, for comparison.
             git worktree add ../before 16e18f7
