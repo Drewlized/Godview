@@ -7,6 +7,8 @@ namespace DrewOrbit;
 internal static class SkillReply
 {
     internal static string Suggest(Skill s,string app)=>$"Do you want me to {Lower(s.Do)} in {app}?";
+    /// <summary>The short question about a task that the model picked: "Keep the top row in view in Excel?"</summary>
+    internal static string Offer(Skill s,string app)=>$"{s.Do} in {app}?";
     internal static string Explain(Skill s,string app)
     {
         string text=$"In {app}: {s.How}";

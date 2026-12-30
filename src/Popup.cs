@@ -1215,7 +1215,11 @@ public partial class Popup : Window
     }
     async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null)
     {
-        if(intended==null && !SkillHint.Has)SkillHint.Near(await NearSkills(goal,h,token));
+        if(intended==null && !SkillHint.Has){
+            var picked=anchor==null?await PickSkill(goal,h,token,traceId):null;
+            if(picked is {Asks:true})return await OfferSkill(goal,picked,h,token,traceId);
+            SkillHint.Near(SkillPick.Hints(picked,await NearSkills(goal,h,token)));
+        }
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
             if(check || Navigate.IsChecked!=true || title=="" || !Desktop.Browser(h))

@@ -75,7 +75,8 @@ public partial class Popup
         if(open.Each is {} each){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
-                if(!agreed)return "Okay. I left it alone.";
+                // "No" means the wrong task was guessed. "Not now", "skip it" and "no thanks" mean that nothing should happen.
+                if(!agreed)return each.No!=null && WindowsSettings.Words(cmd) is "no" or "nope" or "nah"?await each.No(token):"Okay. I left it alone.";
                 return await each.Run(token);
             }
         }
