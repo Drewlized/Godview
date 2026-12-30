@@ -19,10 +19,10 @@ internal static class PersonalApps
     static string Last(string path)=>path[(path.LastIndexOf('\\')+1)..];
     static string Parent(string path)=>path.LastIndexOf('\\') is >0 and var at?path[..at]:"";
     static string Letters(string s)=>Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]","");
-    static readonly Regex risky=new(@"install|unins|setup|update|reset|powershell|terminal|cmd\.exe|bash|admin|helper|remove|repair|regedit|script|compiler|console|debug|system32|"+
+    static readonly Regex risky=new(@"install|unins|setup|update|reset|powershell|terminal|cmd\.exe|bash|admin|helper|remove|repair|regedit|(?<!de)script|compiler|console|debug|system32|"+
         @"(?:^|\\)(?:temp|tmp|cache|downloads?|packages|windowsapps|startup|inetcache|user data)(?:\\|$)|\\(?:python|node|electron|javaw?|ruby|perl|php|curl|ssh|pwsh)\w*\.exe$|"+
         // Words typed into these would run as commands.
-        @"\\(?:git(?:-\w+)?|deno|bun|hyper|wt|alacritty|wezterm(?:-gui)?|kitty|warp|tabby|conemu\w*|cmder|mintty|putty|nu)\.exe$",Loose);
+        @"\\(?:git(?:-\w+)?|deno|bun|hyper|wt|alacritty|wezterm(?:-gui)?|kitty|warp|tabby|conemu\w*|cmder|mintty|putty|nu|termius|windterm|mobaxterm|wave(?:term)?|ghostty|rio|contour)\.exe$",Loose);
 
     /// <summary>
     /// The program to start for a Start menu entry, or null. Homes: AppData\Local and AppData\Roaming.
