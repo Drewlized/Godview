@@ -35,6 +35,9 @@ Set-Content "$env:APPDATA/Code/User/settings.json" '{"workbench.startupEditor":"
 $edge='HKLM:\SOFTWARE\Policies\Microsoft\Edge';$null=New-Item -Force $edge;Set-ItemProperty $edge HideFirstRunExperience 1 -Type DWord
 $fox='HKLM:\SOFTWARE\Policies\Mozilla\Firefox';$null=New-Item -Force $fox;foreach($k in 'DontCheckDefaultBrowser','DisableTelemetry','SkipTermsOfUse'){Set-ItemProperty $fox $k 1 -Type DWord}
 Set-ItemProperty $fox OverrideFirstRunPage '';Set-ItemProperty $fox OverridePostUpdatePage ''
+# LibreOffice's welcome tour and daily tip.
+$lo="$env:APPDATA/LibreOffice/4/user";$null=New-Item -ItemType Directory -Force $lo
+Set-Content "$lo/registrymodifications.xcu" '<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item><item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="ShowTipOfTheDay" oor:op="fuse"><value>false</value></prop></item><item oor:path="/org.openoffice.Setup/Product"><prop oor:name="ooSetupLastVersion" oor:op="fuse"><value>26.8</value></prop></item></oor:items>'
 $out=(New-Item -ItemType Directory -Force "$root/artifacts/real-apps").FullName
 $env:REAL_FILES=$files;$env:REAL_APPS=$Apps;$env:REAL_REQUESTS="$PSScriptRoot/requests.txt"
 # Everything on a hosted computer runs as administrator, which GODVIEW refuses. Only that check is

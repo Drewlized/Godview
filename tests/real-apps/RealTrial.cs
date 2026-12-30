@@ -34,6 +34,12 @@ internal static class RealTrial
         try{
             AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
             SystemParametersInfo(0x2001,0,0,0); // Lets this test bring windows forward.
+            // The smallest model of the real program, from its own pinned download. Slow on a computer without a graphics card.
+            if(Environment.GetEnvironmentVariable("REAL_MODEL")=="2B"){
+                var clock=Stopwatch.StartNew();
+                ModelInstaller.InstallEngineRuntimeAsync(null,default).GetAwaiter().GetResult();ModelSafety.Install("-2B").GetAwaiter().GetResult();
+                Log($"MODEL 2B installed in {clock.ElapsedMilliseconds/1000} s");
+            }
             Popup.StartReal();
         }catch(Exception e){Log("FAIL harness "+e);}
         Log("END real programs");
@@ -46,7 +52,7 @@ internal static class RealTrial
         void Close(){if(app!="" && only.Contains(app))apps.Add((process,start,asks.ToArray()));asks.Clear();}
         foreach(string raw in File.ReadAllLines(Environment.GetEnvironmentVariable("REAL_REQUESTS")!)){
             if(raw.Trim()=="" || raw[0]=='#')continue;
-            var p=raw.Split('|').Select(x=>x.Trim()).ToArray();
+            var p=raw.Split(" | ").Select(x=>x.Trim()).ToArray();
             if(p[0]=="app"){Close();app=p[1];process=p[2];start=p[3];continue;}
             asks.Add(new(app,p[0],p[1],p.Length>2?p[2]:""));
         }
@@ -62,6 +68,8 @@ internal static class RealTrial
     // "applicationframehost:Settings" also names the title, because many programs share that process.
     internal static nint[] WindowsOf(string who){var p=who.Split(':');return Open(p[0]).Where(h=>p.Length<2 || Regex.IsMatch(Title(h),p[1])).ToArray();}
     internal static void Keys(params byte[] keys){foreach(var k in keys)keybd_event(k,0,0,0);foreach(var k in keys.Reverse())keybd_event(k,0,2,0);System.Threading.Thread.Sleep(250);}
+    [DllImport("user32.dll")] static extern bool PostMessage(nint h,uint message,nint w,nint l);
+    internal static void Ask2Close(nint h)=>PostMessage(h,0x10,0,0);
     internal static bool Front(string who){
         for(int i=0;i<8;i++){
             var all=WindowsOf(who);if(all.Length==0)return false;
@@ -140,7 +148,7 @@ internal static class RealTrial
     }
     internal static void Describe(string who){
         nint front=GetForegroundWindow();var all=Items(front);
-        Log("  names in front ("+all.Length+" parts): "+Cut(string.Join(", ",all.Where(i=>!i.Off && i.Name!="").Select(i=>i.Kind+" "+Cut(i.Name,28)+(i.Value==""?"":"="+Cut(i.Value,20))).Distinct()),900));
+        Log("  names in front ("+all.Length+" parts): "+Cut(string.Join(", ",all.Where(i=>!i.Off && i.Name!="").Select(i=>i.Kind+" "+Cut(i.Name,28)+(i.Value==""?"":"="+Cut(i.Value,20))).Distinct()),500));
     }
 }
 public static partial class Desktop{internal static void FrontForTrial(IntPtr h)=>Focus(h);}
@@ -163,10 +171,16 @@ public partial class Popup
     }
     async Task RunReal(){
         await Task.Delay(1500);
+        if(Environment.GetEnvironmentVariable("REAL_MODEL")=="2B"){
+            brain.SetProfile("Gaming","2B");
+            var clock=Stopwatch.StartNew();
+            try{RealTrial.Log($"MODEL says “{RealTrial.Cut(await brain.Ask("Say hello.",null,_=>{},default),60)}” after {clock.ElapsedMilliseconds} ms · {brain.Backend}");}
+            catch(Exception e){RealTrial.Log("MODEL failed: "+e.Message);}
+        }
         Speak.IsChecked=false;Follow.IsChecked=false;Navigate.IsChecked=true;ListenEdges.IsChecked=false;
         for(long end=Now+30000;!Apps.CatalogReady && Now<end;)await Task.Delay(100);
         RealTrial.Log("installed list ready: "+Apps.CatalogReady);
-        int passed=0,total=0;
+        int passed=0,total=0,unsure=0;
         foreach(var (who,start,asks) in RealTrial.Plan()){
             int own=0;
             foreach(var ask in asks){
@@ -179,6 +193,7 @@ public partial class Popup
                             case "run":RealTrial.Start(step[4..]);System.Threading.Thread.Sleep(5000);break;
                             case "keys":RealTrial.Front(who);RealTrial.Keys(step[5..].Split(' ').Select(byte.Parse).ToArray());break;
                             case "wait":System.Threading.Thread.Sleep(3000);break;
+                            case "shut":foreach(var h in RealTrial.WindowsOf(step[5..]))RealTrial.Ask2Close(h);System.Threading.Thread.Sleep(1200);break;
                         }
                     });
                     string help="";
@@ -195,36 +210,36 @@ public partial class Popup
                     string Said()=>Answer.Text;
                     async Task Give(string words){
                         ResetTurns();issuedAt=0;Run(words);await Task.Delay(30);
-                        for(long end=Now+45000;Now<end;await Task.Delay(40)){
+                        for(long end=Now+(brain.Ready?150000:45000);Now<end;await Task.Delay(40)){
                             if(session==null)return;
                             if(mode==4 && consent is {Task.IsCompleted:false} && ConfirmRow.Visibility==Visibility.Visible){
                                 questions.Add("card: "+RealTrial.Cut(Said(),160));await Task.Delay(300);Accept(this,new());await Task.Delay(200);
                             }
                         }
-                        StopSession();questions.Add("STOPPED after 45 s");await Task.Delay(300);
+                        StopSession();questions.Add("STOPPED after the limit");await Task.Delay(300);
                     }
                     await Give(ask.Words);
                     string first=Said();
-                    if(first.TrimEnd().EndsWith('?') && questions.Count==0){questions.Add("spoken: "+RealTrial.Cut(first,160));await Give("yes");}
+                    if(first.Contains('?') && WindowsQuestionOpen && questions.Count==0){questions.Add("spoken: "+RealTrial.Cut(first,160));await Give("yes");}
                     long took=clock.ElapsedMilliseconds;string answer=Said();
                     string clip="";
                     if(ask.Expect.Contains("clip:"))try{clip=Clipboard.GetText();}catch(Exception){}
                     bool ok=await Task.Run(()=>RealTrial.Reached(ask.Expect,who,()=>answer,()=>clip));
                     var change="unknown";
                     if(before!=null)try{change=(await Task.Run(()=>Desktop.SeeChange(front,before,-1000,-1000,default))).ToString();}catch(Exception){change="window gone";}
-                    if(ok){passed++;own++;}
+                    
                     string[] steps;lock(turnLog)steps=turnLog.ToArray();
-                    var now=RealTrial.GetForegroundWindow();
-                    RealTrial.Log($"{(ok?"PASS":ask.Expect=="look"?"LOOK":"FAIL")} [{ask.App}] “{ask.Words}”{help} · {took} ms · says “{RealTrial.Cut(answer,220)}”"+(questions.Count>0?" · ASKED "+string.Join(" + ",questions):"")+$" · screen {change}");
+                    var now=RealTrial.GetForegroundWindow();bool needsModel=answer.Contains("llama.cpp");if(needsModel)unsure++;else if(ok){passed++;own++;}
+                    RealTrial.Log($"{(needsModel?ok?"MODEL (already so)":"MODEL":ok?"PASS":ask.Expect=="look"?"LOOK":"FAIL")} [{ask.App}] “{ask.Words}”{help} · {took} ms · says “{RealTrial.Cut(answer,220)}”"+(questions.Count>0?" · ASKED "+string.Join(" + ",questions):"")+$" · screen {change}");
                     if(!ok){
                         RealTrial.Log($"  wanted {ask.Expect} · in front “{RealTrial.Cut(was,60)}” → {RealTrial.ProcessOf(now)} “{RealTrial.Cut(RealTrial.Title(now),60)}” · focus {await Task.Run(RealTrial.Focus)}");
-                        RealTrial.Log("  steps: "+RealTrial.Cut(string.Join(" > ",steps.Select(x=>Regex.Replace(x,@"^[\d:. ]+","").Trim())),420));
+                        RealTrial.Log("  steps: "+RealTrial.Cut(string.Join(" > ",steps.Select(x=>Regex.Replace(x,@"^\d+ms -?\d+ ","").Trim())),420));
                         await Task.Run(()=>RealTrial.Describe(who));
                     }
                 }catch(Exception e){RealTrial.Log($"FAIL [{ask.App}] “{ask.Words}” · harness {e.GetType().Name}: {e.Message}");}
             }
             RealTrial.Log($"SUM {asks.FirstOrDefault()?.App}: {own} of {asks.Length}");
         }
-        RealTrial.Log($"SUM all: {passed} of {total}");
+        RealTrial.Log($"SUM all: {passed} of {total}, {unsure} needed the AI model, which this run doesn't have");
     }
 }

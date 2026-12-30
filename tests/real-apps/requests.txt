@@ -1,4 +1,5 @@
 # app | name | process | how the test opens it when GODVIEW could not
+# Fields are divided by a bar with a space on each side.
 # request | what must be true afterwards | what the test does first
 # "look" is judged by reading the record. "none" leaves the desktop as it is.
 app | notepad | notepad | notepad.exe
@@ -56,7 +57,7 @@ open this folder's properties | see:(?i)Properties
 close this window | look | esc
 
 app | edge | msedge | msedge.exe :: http://127.0.0.1:8123/
-open microsoft edge | front:msedge | none
+open microsoft edge | front:msedge | none;shut applicationframehost
 click pancakes | title:(?i)Pancakes | run msedge.exe :: http://127.0.0.1:8123/
 go back | title:(?i)Kitchen
 open a new tab | title:(?i)New tab
@@ -85,9 +86,9 @@ open a private window | title:(?i)Private
 close firefox | closed:firefox or see:(?i)Close
 
 app | vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
-open VLC | front:vlc | none
+open VLC | front:vlc | none;shut firefox
 play the song file | title:(?i)song | run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
-pause | see:(?i)^Play
+pause | see:(?i)^Play( |$)
 play | see:(?i)^Pause
 turn the volume down | look
 mute it | look
@@ -120,7 +121,7 @@ type buy milk and eggs | title:^\*
 make a new tab | title:(?i)new 2
 close this tab | title:(?i)new 1
 click the search menu | see:(?i)^Find
-find milk | see:(?i)^Find | esc
+find milk | see:(?i)^Find( what|$) | esc
 select all the text | look | esc
 save it | see:(?i)File name or file:new 1 | esc
 turn on word wrap | look | esc
@@ -129,7 +130,7 @@ make the text bigger | look | esc
 close notepad plus plus | closed:notepad++ or see:(?i)Save | esc
 
 app | 7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
-open 7-zip | front:7zfm | none
+open 7-zip | front:7zfm | none;shut vlc
 click budget.csv | see:(?i)budget.*Selected | run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
 click add | see:(?i)Add to Archive|^Archive
 cancel | gone:(?i)^Archive
@@ -158,7 +159,7 @@ print it | see:(?i)Print | esc
 close libreoffice | closed:soffice.bin or see:(?i)Don.t Save|Save Document | esc
 
 app | obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
-open OBS | front:obs64 | none
+open OBS | front:obs64 | none;shut soffice.bin
 start recording | see:(?i)Stop Recording
 stop recording | see:(?i)^Start Recording
 click settings | see:(?i)^(Output|Stream|Hotkeys|Video) | esc
@@ -172,7 +173,7 @@ open the tools menu | see:(?i)Scripts|Auto-Configuration | esc
 close OBS | closed:obs64 | esc
 
 app | gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
-open GIMP | front:gimp-3 | none
+open GIMP | front:gimp-3 | none;shut obs64
 open the file menu | look | wait
 click the image menu | look | esc
 pick the paintbrush | look | esc
