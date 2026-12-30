@@ -56,7 +56,9 @@ def ready():
 assert until(ready,60),"the app did not start"
 time.sleep(2)
 import threading,tempfile
-D=pathlib.Path(tempfile.mkdtemp());shop=subprocess.Popen(["powershell","-NoProfile","-ExecutionPolicy","Bypass","-File",str(pathlib.Path(__file__).parent/"shop.ps1"),str(D)])
+D=pathlib.Path(tempfile.mkdtemp());here=pathlib.Path(__file__).parent;exe=D/"LakeShop.exe"
+subprocess.run(["powershell","-NoProfile","-Command",f"Add-Type -TypeDefinition (Get-Content -Raw '{here/'shop.cs'}') -ReferencedAssemblies System.Windows.Forms,System.Drawing -OutputAssembly '{exe}' -OutputType WindowsApplication"],check=True)
+shop=subprocess.Popen([str(exe),str(D)])
 h=until(lambda:[w for w,(n,t) in windows().items() if t=="Lake shop"],30)[0]
 def do(c):
     for f in("done.txt",):(D/f).unlink(missing_ok=True)
