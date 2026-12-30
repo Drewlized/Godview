@@ -1,1 +1,5 @@
-Astra P0 on work/astra/site-search-20261229 from 0dcfbf5ed4657e80f391b73afc970f2ae58d7055. Exclusive paths src/BrowserOps.cs, tests/site-search/**, .github/workflows/site-search.yml. Require stable tab, document, field and cancellation after callbacks. Reject ambiguous routing and false success. Verify GET count, exact value, no writes after cancellation and positive controls in Chrome. Handoff and verified head in task PR. Luna owns final integration.
+# Site Search verification
+
+Verify the selected tab, document and search field after callbacks. Check exact submitted text and no repeated submission.
+
+Track current acceptance in the [roadmap](../ROADMAP.md) and [backlog](../BACKLOG.md). [Earlier work record](https://github.com/Drewlized/Godview/blob/192f716e98888e9fde898e084543fb4989a25e37/docs/engineering/WORKSTREAMS-site-search.md) preserves the original checkpoint.

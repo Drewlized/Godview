@@ -16,7 +16,9 @@ public partial class Popup
     void ClearVideo(){
         videoTitleUntil=0;videoQueue=null;videoAt=0;videoWindow=0;
     }
-    bool VideoContext(IntPtr h)=>!check && (h!=0 && Desktop.VideoWindow(h) || videoAt>0 && Now-videoAt<45000 && (h==0 || h==videoWindow));
+    // A browser handle can survive navigation to an unrelated site.
+    // Only use video-specific routing for a currently verified YouTube window.
+    bool VideoContext(IntPtr h)=>!check && h!=0 && Desktop.VideoWindow(h);
     async Task<string> Playback(VideoGoal goal,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token)
     {
         predictions.Reset();

@@ -855,7 +855,7 @@ public partial class Popup : Window
                 State(2,"Acting");Thread(q,"Searching inside Wikipedia…");
                 answer=await Uncovered(target,token,()=>Desktop.SearchWiki(target,article,token));
             }
-            else if(!check && Navigate.IsChecked==true && Desktop.PageQuery(Actions.CommandText(q)) is string term && Desktop.Browser(target) && !VideoContext(target) && !Regex.IsMatch(cmd,@"^(?:look up|search github for|search the web|search google)") && Desktop.ScreenTerm(cmd)==null){
+            else if(!check && Navigate.IsChecked==true && Desktop.PageQuery(Actions.CommandText(q)) is string term && Desktop.Browser(target) && (!VideoContext(target) || Regex.IsMatch(Actions.CommandText(q),@"(?i)^(?:search|find|look for) (?:this|the current) (?:site|website|page|tab) (?:for |about )")) && !Regex.IsMatch(cmd,@"^(?:look up|search github for|search the web|search google)") && Desktop.ScreenTerm(cmd)==null){
                 State(2,"Acting");Thread(q,"Finding this page’s search field…");
                 answer=await Uncovered(target,token,()=>Desktop.InPage(target,term,token));
             }

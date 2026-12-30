@@ -64,6 +64,8 @@ public static class Apps
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"Downloads\GHelper.exe"),
         "G helper|Gee helper|Ye helper|Yee helper|Ji helper|G help her|G helper app|ASUS G helper");
     private static readonly Lazy<Task<App[]>> Cache = new(() => Task.Run(Discover));
+    // Discovery only reads the installed app catalog. It never launches an app.
+    internal static void WarmCatalog() => _ = Cache.Value;
     public static void WarmUp() => _ = Cache.Value;
     public static bool HelperRunning()
     {

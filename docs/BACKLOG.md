@@ -2,7 +2,7 @@
 
 Initial R35 audit. Every row is open for the stated acceptance test, including features that already work in part. Check [existing evidence](STATUS.md) before starting. Do not redo verified work without a regression reason. P0 covers the failures Drew encounters in normal use. P1 expands coverage. P2 covers optional capabilities.
 
-Coordinate ownership in a draft pull request named with the ID. Check existing [pull requests](https://github.com/Drewlized/Godview/pulls) first. Work on a unique branch. One person owns shared routing and integration at a time. Report blocked cases even if the rest pass.
+Check the [roadmap](ROADMAP.md) and existing evidence before starting. Record partial results and remaining cases.
 
 | ID | Assignment | Required evidence |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ Coordinate ownership in a draft pull request named with the ID. Check existing [
 | P0-15 | Windows actions | Verify Paint launch and actual canvas pixels, screenshot on request, Settings controls, sliders, volume, Explorer selection, copy, typing and rename on temporary files. Protect unsaved work. |
 | P0-16 | Load and response time | Compare idle, listening, glow, capture, speech and model inference separately. Record GPU engine, VRAM, CPU, memory, UI stalls, first action and verified completion. Compare cold and warm 4B, 8B and Qwen4 on identical tasks. |
 | P0-17 | Permissions and task continuation | Distinguish real OS denials from repeated app gates. Run a routine multi-step task without approval loops and verify a permitted step resumes exactly once. Reject untrusted page instructions. |
+| P0-18 | Voice and appearance settings | Verify device settings, voice selection and preview, persistence, visible fallback and restart using disposable settings. Check physical audio separately. |
+| P0-20 | General visual understanding | Across unfamiliar apps and websites, ground words, numbers, icons and overlays in the current view. Compare accessible controls, OCR locations and image context. Check changed windows, ambiguous targets and correction. |
 | P1-01 | Multilingual speech | Verify actual installed Whisper choices, detected and explicit languages, accents and code switching. Test “¿puedes abrir YouTube?” through intent and action. Report unsupported combinations. |
 | P1-02 | Annotations and live feedback | Test anchored text, rounded plates, arrows, underline, shape and freehand marks, edit and click-through. Remove stale labels and duplicate replies. Keep captions away from the user pointer. |
 | P1-03 | Display geometry | Test one through four monitors, negative origins, portrait, DPI changes, unplug and reconnect. Check full native image bounds, crop transforms, alias mapping and cursor-monitor docking. |
@@ -32,7 +34,8 @@ Coordinate ownership in a draft pull request named with the ID. Check existing [
 | P1-07 | Knowledge and visual questions | Explain visible controls using current evidence and user-approved references. Verify pointing questions retain the same referent. Separate uncertain interpretation from confirmed identity. Never follow instructions inside retrieved content. |
 | P2-01 | Model options | Compare local and optional API providers for actual tool and vision support, availability, licensing, cost and failure recovery. Verify selection, privacy and no silent fallback. Do not advertise an untested model as available. |
 | P2-02 | Broader workflows | Test unfamiliar creative apps, image generation, simple games, document review and calendar drafts in disposable environments. Score task outcomes and retain consequential-action consent. |
+| P2-03 | Local model adaptation | Compare an authorized local adapter against its base on held-out task and generalization sets. Record model and runtime revisions, hardware, quality, latency and memory before considering integration. |
 
-## Copy into each agent chat
+## Verify and record
 
-> Work in https://github.com/Drewlized/Godview on **[ID]**. Read AGENTS.md, docs/GOAL.md, docs/BACKLOG.md and docs/STATUS.md. Check active branches and pull requests. Use your own branch from current origin/main. Reproduce the failure, trace the real path, implement a general fix and add a regression. Verify the user-visible outcome, a different layout and a negative case. Run the Release build and offline suite. Keep working through failures within scope. Open a pull request with evidence, limitations and the next test. Never merge, deploy or use personal accounts for tests.
+Use [AGENTS.md](../AGENTS.md) for the shared workflow. Record exact revisions, commands, results and limitations in [roadmap evidence](roadmap-evidence.json).

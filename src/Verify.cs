@@ -23,7 +23,7 @@ public partial class Popup
             const string data="""
 data: {"choices":[{"delta":{"content":"test "}}]}
 
-data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
+data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timings":{"predicted_n":20,"predicted_ms":40}}
 
 """;
             return Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new System.Net.Http.StringContent(data)});
@@ -170,6 +170,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(Desktop.SelectMonitor("look at the middle monitor",screens,screens[1])==screens[0] && Desktop.SelectMonitor("What is on my laptop?",screens,screens[0])==screens[1] && Desktop.SelectMonitor("the portrait display",screens,screens[0])==screens[2],"Three physical display aliases");
             Assert(Desktop.FullQuestion("What do you see across all three monitors?") && !Desktop.FullQuestion("Click the play button on the left screen"),"Display questions separate from actions");
             Assert(Desktop.DirectLabel("Click filters on the right monitor")=="filters" && Operator.Guide("Show me the newest videos").Contains("Sort by"),"Local navigation guide and scoped control labels");
+            Assert(Operator.Guide("Show me the newest items","1 Button Save")=="" &&
+                Operator.Guide("Show me the newest items","2 Button Sort by").Contains("Sort by"),
+                "Navigation hints require current visible evidence");
+            Assert(LivePlanner.PrepareLaunch("Open Paint") && LivePlanner.PrepareIntent("Drag the panel") &&
+                !LivePlanner.PrepareLaunch("Don't open Paint") && !LivePlanner.PrepareIntent("How do I open Paint?"),
+                "Local preparation recognizes requests without treating discussion as action");
             Assert(screens.All(m=>Desktop.FitDisplay(m.Bounds.Size,m.Bounds.Width,m.Bounds.Height)==m.Bounds.Size) && Desktop.FitDisplay(screens[2].Bounds.Size,900,1440)==new System.Drawing.Size(603,1440),"Native panel sizes and uncropped portrait fit");
             Assert(Desktop.GuideLabel("where should i click to open settings")=="settings" && Desktop.GuideLabel("where is london")==null,"Guidance requests distinguished from questions");
             Assert(Desktop.TabGoal("bring my youtube tab to the front")=="youtube" && Desktop.TabGoal("switch to the next tab")==null,"Named tabs separate from relative navigation");
@@ -309,6 +315,17 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 SingleBrowserTurn("The second one. The second one.",true)=="The second one.","Only coalesce identical browser requests, never a correction or dictation");
             Assert(VideoGoal.Read("Open YouTube and then play the video called Solar Flares",false)==new VideoGoal("play","solar flares"),"Open and play with a spoken title");
             Assert(VideoGoal.Read("Play that one",false)==null && VideoGoal.Read("Don't play the second video.",true)==null && VideoGoal.Read("I was watching YouTube",true)==null,"No out-of-context or negated playback");
+            Assert(VideoGoal.Read("Search this site for lunar maps",true)==null &&
+                VideoGoal.Read("Search the current page for 42",true)==null &&
+                VideoGoal.Read("Play this video",true)?.Mode=="pointed","Explicit page search stays with the general browser path");
+            var sceneWords=System.Text.Json.JsonSerializer.Serialize(ScreenText.SceneWords(
+                new[]{new DetailReader.Word("42",new System.Drawing.RectangleF(100,50,50,25))},200,100));
+            using(var scene=System.Text.Json.JsonDocument.Parse(sceneWords)){
+                var word=scene.RootElement[0];
+                Assert(word.GetProperty("text").GetString()=="42" && word.GetProperty("left").GetInt32()==500 &&
+                    word.GetProperty("top").GetInt32()==500 && word.GetProperty("right").GetInt32()==750 &&
+                    word.GetProperty("bottom").GetInt32()==750,"Generic screen word coordinates preserve numbers and image geometry");
+            }
             Assert(Desktop.VideoId("https://www.youtube.com/watch?v=jNQXAC9IVRw&x=y")=="jNQXAC9IVRw" && Desktop.VideoId("https://www.youtube.com.other.example/watch?v=jNQXAC9IVRw")=="" && Desktop.VideoId("http://www.youtube.com/watch?v=jNQXAC9IVRw")=="","Video host and scheme checks");
             var vids=new System.Collections.Generic.List<Desktop.Clip>{new("a","Moon Landing",default,true,null),new("b","Moon Landing explained",default,true,null)};
             Assert(Desktop.MatchTitle(vids,"moon landing")?.Id=="a" && Desktop.MatchTitle(vids,"moon")==null && Desktop.MatchTitle(vids,"deep sea")==null,"Exact title beats a longer title, ambiguous and absent targets decline");
@@ -378,6 +395,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 !Desktop.MatchesMedia(new(Age:"10d"),"110 days ago"),"Posted time and unit checks");
             Assert(Desktop.PageIntent("Play the video with 1.4 million views or 7 million views")==null &&
                 Desktop.PageIntent("Don't open the video with 4 million views")==null,"Conflicting and negated metadata abstention");
+            using(var timingStub=new System.Net.Http.HttpClient(new ProviderStub()){BaseAddress=new Uri("https://test.invalid/")}){
+                Brain.CompletionTiming timing=default;
+                Assert(await Brain.Complete(timingStub,[],null,default,observe:t=>timing=t)=="test passed" &&
+                    timing.Decode is {Tokens:20,TokensPerSecond:500},"Decode rate uses server token count and duration");
+                using var invalid=System.Text.Json.JsonDocument.Parse("""{"timings":{"predicted_n":"20","predicted_ms":0}}""");
+                Assert(Brain.ReadDecodeTiming(invalid.RootElement)==null,"Malformed decode timings remain unavailable");
+            }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");

@@ -9,6 +9,16 @@ namespace DrewOrbit;
 // at any point. Only a matching final turn may take the result.
 internal sealed class LivePlanner
 {
+    internal static bool PrepareLaunch(string words){
+        if(Intent.IsDiscussion(words))return false;
+        return Regex.IsMatch(Actions.CommandText(words),
+            @"(?i)^(?:open|launch|start|show)\s+\S.{1,100}$");
+    }
+    internal static bool PrepareIntent(string words){
+        if(Intent.IsDiscussion(words))return false;
+        return Regex.IsMatch(Actions.CommandText(words),
+            @"(?i)^(?:open|launch|start|show|click|drag|type|find|search|scroll|switch|select|move|read|save)\s+\S.{1,100}$");
+    }
     sealed record Ticket(string Words,IntPtr Window,string History,CancellationTokenSource Cancel,Task<Intent?> Work,TaskCompletionSource Commit,CancellationToken Session);
     Ticket? pending;
     internal static string Key(string words)=>Regex.Replace(words.Trim().TrimEnd('?','!','.',','),@"\s+"," ").ToLowerInvariant().Replace('’','\'');
@@ -91,9 +101,11 @@ public partial class Popup
     void Predict(string words,CancellationToken token,bool pause=false)
     {
         words=AssistantAddress.Body(words);
-        // Do not wake a second model, share speculative speech, or run a large
-        // intent pass for every revision. Final transcripts still use the selected model.
-        if(!pause || brain.Online!=null || brain.ActiveModel is "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu || brain.Profile=="Gaming" ||
+        if(token.IsCancellationRequested || !Live){predictions.Reset();return;}
+        if(LivePlanner.PrepareLaunch(words))Apps.WarmCatalog();
+        // Prepare only a stable local interpretation. A changed final turn revokes
+        // it, and no desktop action is dispatched by this speculative path.
+        if((!pause && !LivePlanner.PrepareIntent(words)) || brain.Online!=null || brain.ActiveModel is "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu || brain.Profile=="Gaming" ||
            pendingChoice is {} choices && Desktop.AnswerChoice(words,choices)!=null || Desktop.ContinueOnTab(words)!=null || Desktop.VisualCardRequest(words) ||
            AssistantAddress.Discussion(words) || !brain.Ready || attach!=0 || !Live || token.IsCancellationRequested || session!=null ||
            Intent.MicCheck(words) || KnownAction(words) || Desktop.ToolbarIntent(words)!=null || Desktop.PageIntent(words)!=null ||

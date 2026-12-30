@@ -16,6 +16,7 @@ namespace DrewOrbit;
 
 // Everything stays in image pixels until the final match. Never infer a click from OCR here.
 internal static class DetailReader {
+    internal readonly record struct Word(string Text,RectangleF Bounds);
     internal readonly record struct Result(string Text,int X,int Y) {
         internal (string text,int x,int y) Normalized(Size s){
             if(X<0)return (Text,X,Y);
@@ -63,7 +64,7 @@ internal static class DetailReader {
         var overlap=RectangleF.Intersect(one,other);
         return overlap.Width*overlap.Height>.55f*Math.Max(one.Width*one.Height,other.Width*other.Height);
     }
-    internal static async Task<Result> Read(Bitmap input,string label,CancellationToken token,bool detail=false){
+    internal static async Task<Result> Read(Bitmap input,string label,CancellationToken token,bool detail=false,List<Word>? observations=null){
         await lanes.WaitAsync(token).ConfigureAwait(false);
         try{
             token.ThrowIfCancellationRequested();
@@ -96,6 +97,14 @@ internal static class DetailReader {
                         var boxes=words.Select(Map).ToArray();
                         if(!search || scale==1){
                             // Assign words to disjoint cores only for reading, never for matching.
+                            if(observations!=null && scale==1){
+                                for(int i=0;i<words.Length && observations.Count<300;i++){
+                                    var box=RectangleF.Intersect(boxes[i],new RectangleF(0,0,input.Width,input.Height));
+                                    if(!box.IsEmpty && core.Contains((int)(box.Left+box.Width/2),(int)(box.Top+box.Height/2)) &&
+                                       !string.IsNullOrWhiteSpace(words[i].Text))
+                                        observations.Add(new(words[i].Text,box));
+                                }
+                            }
                             var owned=words.Where((_,i)=>core.Contains((int)(boxes[i].Left+boxes[i].Width/2),
                                 (int)(boxes[i].Top+boxes[i].Height/2))).ToArray();
                             if(owned.Length>0)lines.Add(owned.Length==words.Length?line.Text:string.Join(" ",owned.Select(w=>w.Text)));

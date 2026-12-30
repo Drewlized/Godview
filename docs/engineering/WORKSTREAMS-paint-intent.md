@@ -1,1 +1,5 @@
-Astra on work/astra/paint-intent-20261229 from 891f4d30df01198ff995c2a65cba5cbddb1741d6. Reserve src/Apps.cs, tests/paint-intent/** and .github/workflows/paint-intent.yml. Separate Paint intent from installed launch eligibility. Require unchanged offline suite, absent-app refusal and adversarial parsing checks. Luna owns integration.
+# Paint Intent verification
+
+Separate interpretation of Paint requests from installed-app availability. Verify missing-app and ordinary request cases.
+
+Track current acceptance in the [roadmap](../ROADMAP.md) and [backlog](../BACKLOG.md). [Earlier work record](https://github.com/Drewlized/Godview/blob/192f716e98888e9fde898e084543fb4989a25e37/docs/engineering/WORKSTREAMS-paint-intent.md) preserves the original checkpoint.

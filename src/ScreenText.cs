@@ -4,6 +4,8 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.Text.Json;
 
 
 
@@ -12,6 +14,24 @@ namespace DrewOrbit;
 
 internal static class ScreenText
 {
+    // Word locations are evidence in the same image coordinate system as the planner.
+    internal static object[] SceneWords(IEnumerable<DetailReader.Word> words,int width,int height){
+        if(width<=0 || height<=0)return [];
+        int X(float x,int extent)=>Math.Clamp((int)Math.Round(1000d*x/extent),0,1000);
+        return words.Take(300).Select(w=>(object)new{
+            text=w.Text.Length>64?w.Text[..64]:w.Text,
+            left=X(w.Bounds.Left,width),top=X(w.Bounds.Top,height),
+            right=X(w.Bounds.Right,width),bottom=X(w.Bounds.Bottom,height)
+        }).ToArray();
+    }
+    internal static async Task<string> Observe(string encoded,CancellationToken token){
+        using var bytes=new MemoryStream(Convert.FromBase64String(encoded));
+        using var frame=new System.Drawing.Bitmap(bytes);
+        var words=new List<DetailReader.Word>();
+        await DetailReader.Read(frame,"",token,observations:words).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return JsonSerializer.Serialize(SceneWords(words,frame.Width,frame.Height));
+    }
     internal static async Task<(string text,int x,int y)> Read(string encoded,string label,CancellationToken token=default){
         token.ThrowIfCancellationRequested();
         using var bytes=new MemoryStream(Convert.FromBase64String(encoded));

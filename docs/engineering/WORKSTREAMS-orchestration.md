@@ -1,1 +1,5 @@
-Astra P0 on work/astra/orchestration-20261229 from 0dcfbf5ed4657e80f391b73afc970f2ae58d7055. Exclusive paths src/OrchestrationContracts.cs, src/OrchestrationJournal.cs, src/OrchestrationSnapshotStore.cs, src/TaskOrchestration.cs, tests/orchestration/**, .github/workflows/orchestration.yml. Recover W03, fail closed on speech revision conflicts and revocation during verification. Preserve one-shot durable admission. Run original and new fault-injection suites and combined Windows validation. Handoff and verified head in task PR. Luna owns final integration.
+# Orchestration verification
+
+Check task revision changes, cancellation during verification and single delivery of durable steps. Run the orchestration and integrated Windows checks.
+
+Track current acceptance in the [roadmap](../ROADMAP.md) and [backlog](../BACKLOG.md). [Earlier work record](https://github.com/Drewlized/Godview/blob/192f716e98888e9fde898e084543fb4989a25e37/docs/engineering/WORKSTREAMS-orchestration.md) preserves the original checkpoint.

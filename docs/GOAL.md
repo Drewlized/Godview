@@ -15,7 +15,7 @@
 
 Each task progresses through Open → Reproduced → Fixed in branch → Verified in isolation → Verified in integrated build. Mark Blocked with an exact reason at any stage. Track deployment separately. A partial improvement can merge with limitations recorded. It cannot close an unverified user outcome.
 
-The integrator runs the following on one identified Release build. Record the commit, Windows build, hardware, model, display layout, app versions, fixture and input method. For each P0 journey use at least three phrasings, one previously unseen layout and one negative case. Repeat latency-sensitive cases. Publish counts and median times, plus p95 for samples of at least 20. Label smaller samples individually. Compare with the same baseline. Investigate any regression before approval.
+Run the following on one identified Release build. Record the commit, Windows build, hardware, model, display layout, app versions, fixture and input method. For each P0 journey use at least three phrasings, one previously unseen layout and one negative case. Repeat latency-sensitive cases. Publish counts and median times, plus p95 for samples of at least 20. Label smaller samples individually. Compare with the same baseline. Investigate any regression before approval.
 
 | Journey | Observable result |
 | --- | --- |

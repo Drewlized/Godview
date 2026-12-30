@@ -1,40 +1,8 @@
-# GODVIEW expert escalation ledger
+# Engineering investigation record
 
-**Purpose:** Reserve specialist-model usage for genuinely difficult problems while the primary lead engineer completes routine and substantial engineering independently.
+Use this record for complex issues that need a reproducible investigation. Record the revision, affected behavior, attempts, evidence and next action. Verify any proposed correction in the application.
 
-**Canonical writer:** Primary lead engineer on `integration/lead-audio-baseline-20261229`. Specialist reviews are advisory; the lead integrates and verifies all changes.
-
-## Escalation entry template
-
-Copy this section for each issue that meets the escalation criteria in [AGENTS.md](../../AGENTS.md).
-
-### [ID] — [short title]
-
-- **Priority:** P0 / P1 / P2
-- **Status:** Investigating / Ready for specialist / Specialist review / Integrated / Verified / Closed
-- **Branch and exact SHA:**
-- **Affected files and methods:**
-- **User-visible impact:**
-- **Minimal reproduction:** exact commands, fixture and expected/actual behavior
-- **Evidence:** failing test names, relevant log excerpts, CI URL, artifact IDs and checksums
-- **Measurements:** baseline/candidate, workload, sample count, p50/p95/p99/max and resource metrics where relevant
-- **Attempts:** distinct approaches tried and why each failed
-- **Research:** authoritative documentation/upstream sources already reviewed
-- **Competing hypotheses:**
-- **Specific questions for specialist:**
-- **Proposed bounded correction:**
-- **Acceptance criteria:** positive controls, negative controls and exact verification commands
-- **Next executable action:**
-
-## Rules
-
-- Do not add routine bugs that the lead can reasonably fix.
-- Escalate after three substantive distinct failed approaches, or sooner for serious architectural, concurrency, native-lifetime, security or data-integrity uncertainty.
-- An escalation never suspends independent engineering.
-- Never include credentials, tokens, private user data or secrets.
-- Specialist output is not accepted until reviewed, integrated and tested by the lead.
-- Keep exact source revisions and artifact provenance so the specialist does not need to rediscover context.
-- Close entries only with reproducible evidence.
+## Historical investigations
 
 ### GV-P0-19-UPDATE-01 — Safe activation and recovery
 
@@ -51,7 +19,7 @@ Copy this section for each issue that meets the escalation criteria in [AGENTS.m
 - **Attempts:** The original integration code only checked release metadata and opened the official page; it did not download, install or recover. The owner’s prior checkpoint reports searching the mounted files, Library ZIP inventory, branches and nine pages of Actions artifacts for P0-19 R5–R9 without finding the R8/R9 source archive. Their exact filenames and checksums were not supplied. A first staging draft used automatic redirects and cleaned a random partial path without tracking ownership. Specialist review identified these risks; `cbf041f` now disables automatic redirects, allowlists the GitHub asset host, requires HTTP 200, scopes writers and response disposal before promotion, tracks partial-file ownership, reuses only size/hash-matching stage files and rejects app-tree/reparse paths.
 - **Research:** Specialist review cited [.NET 10 redirect handling](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/RedirectHandler.cs), [HttpResponseMessage disposal](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Net.Http/src/System/Net/Http/HttpResponseMessage.cs#L210), [GitHub immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), [WinVerifyTrust](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-wintrust), [GetFinalPathNameByHandleW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew) and [ReplaceFileW failure states](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew). The SHA-256 match authenticates the downloaded bytes against GitHub API metadata; it is not a publisher signature or release attestation.
 - **Competing hypotheses:** Activation could use a ZIP-based version directory plus a signed launcher and version pointer, or a signed MSIX/installer. The repository currently advertises ZIP, MSIX and EXE assets but has no recorded signer identity, immutable release attestation, canonical installation identity, updater journal or health contract. Existing `engine`, `voice` and Godview profile directories may be provisioned separately and must not be replaced.
-- **Specialist review:** An independent Astra review recommended a signed launcher, immutable version directories and a durable per-installation journal. It noted that the current `--quit` route forwards to a session-wide singleton and that a PID-scoped tray event does not prove the prior process retired. Activation must wait on the actual process handle, launch the candidate by absolute path, bind readiness to that process/version/transaction and require sustained health before committing. Rollback must reconcile journal, pointer and running process after restart.
+- **Review:** An independent review recommended a signed launcher, immutable version directories and a durable per-installation journal. It noted that the current `--quit` route forwards to a session-wide singleton and that a PID-scoped tray event does not prove the prior process retired. Activation must wait on the actual process handle, launch the candidate by absolute path, bind readiness to that process/version/transaction and require sustained health before committing. Rollback must reconcile journal, pointer and running process after restart.
 - **Proposed correction:** Keep staging non-installing. Before activation, establish package and publisher identity, canonical installation path, exact ownership of runtime/profile data, durable transaction phases and an isolated helper process. Do not replace the active image or record success from a quit request alone. Integrated source through `8b823f6` adds model setup, audio fixes and verified inference improvements without changing updater activation semantics.
 - **Acceptance criteria:** Real signed x64 package; wrong signer, architecture, version, dependency or hash refused; profile and separate runtime assets byte-identical; interrupted writer never deleted while owned; active process handle confirmed retired; activation journal survives forced termination after each phase; candidate health proven by its own process handle and transaction ID; failed health restores the previous working version; repeated update and rollback do not duplicate effects.
 - **Next executable action:** Obtain the P0-19 R8/R9 source archive by exact filename and checksum, plus the real release signer/attestation, canonical installation identity and data-ownership policy. Then implement separate-version activation, a durable recovery journal, process-bound health and restart/rollback fault injection. The available checkout, branch inventory, Library ZIP inventory, GitHub releases/tags and Actions artifacts did not contain the R8/R9 archive. Until those trust and layout inputs are available, activation would guess whether to overwrite executable, voice, engine or profile data.

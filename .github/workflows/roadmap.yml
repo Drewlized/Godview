@@ -1,0 +1,25 @@
+name: Roadmap consistency
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/BACKLOG.md'
+      - 'docs/ROADMAP.md'
+      - 'docs/roadmap-evidence.json'
+      - 'tools/roadmap.cjs'
+  pull_request:
+    paths:
+      - 'docs/BACKLOG.md'
+      - 'docs/ROADMAP.md'
+      - 'docs/roadmap-evidence.json'
+      - 'tools/roadmap.cjs'
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/roadmap.cjs --self-test
+      - run: node tools/roadmap.cjs --check

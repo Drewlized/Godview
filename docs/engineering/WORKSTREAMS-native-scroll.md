@@ -1,1 +1,5 @@
-Astra P0 on work/astra/native-scroll-20261229 from 0dcfbf5ed4657e80f391b73afc970f2ae58d7055. Exclusive paths src/Scroll.cs, tests/native-scroll/**, .github/workflows/native-scroll.yml. Recover PR 8 verified scrolling without wiring experimental authorization. Require exact tab/document identity, cancellation before native entry, no retry or stale repeat, Windows native and Chrome controls. Handoff and verified head in task PR. Luna owns final integration.
+# Native Scroll verification
+
+Verify the intended pane and tab before and after scrolling. Cover cancellation, boundaries, stale repeats and native and browser fixtures.
+
+Track current acceptance in the [roadmap](../ROADMAP.md) and [backlog](../BACKLOG.md). [Earlier work record](https://github.com/Drewlized/Godview/blob/192f716e98888e9fde898e084543fb4989a25e37/docs/engineering/WORKSTREAMS-native-scroll.md) preserves the original checkpoint.

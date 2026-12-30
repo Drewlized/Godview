@@ -1,16 +1,21 @@
 # Godview development
 
-Owner-directed transition: Astra is the sole lead engineer for GODVIEW, with application-wide engineering ownership. Previous AI-specific file reservations, claims, worker partitions and Luna-only integration requirements are superseded. Brain.cs and AdapterBudget.cs (if present, otherwise create only if justified), related production files and focused tests are approved for Astra's candidate work. Before editing, stop concurrent writers and reconcile existing candidate diffs, preserving all useful work and history. Astra may integrate reviewed candidates itself; retain normal build, regression, security, privacy, rollback and release safeguards. No force-push, blind overwrite, deployment or external audio configuration changes. Use current source and actual evidence; implement functionality, not merely tests. Historical comments remain evidence, not active ownership rules.
+These instructions apply to the entire repository. Work is organized by the product roadmap and evidence. Every contributor can use the same source, documentation and verification guidance.
 
-Read README.md, docs/GOAL.md, docs/BACKLOG.md and docs/STATUS.md. Use the knowledge repository to implement real functionality. Build Release and run tests/Offline.ps1; verify actual effects on isolated fixtures. Preserve technical IDs, local processing defaults, user privacy and existing safeguards. Record exact commits, before/after evidence and limitations. Continue feasible implementation work.
+## Start and finish each task
 
-## Research and optimization
-For uncertain APIs, architecture choices or difficult failures, consult official vendor documentation, upstream source, maintained open-source implementations and relevant papers. Record applicable version, source link and why it matters; validate alternatives against GODVIEW rather than copying blindly. Use profiling and controlled experiments to identify bottlenecks. Compare identical workloads for latency p50/p95/p99, accuracy, CPU/GPU, RAM/VRAM, startup and sustained resource use. Avoid regressions and needless complexity. Prioritize user-visible critical paths over isolated microbenchmarks.
+1. Read [the roadmap](docs/ROADMAP.md), [goal](docs/GOAL.md), [backlog](docs/BACKLOG.md) and [status](docs/STATUS.md). Check the relevant item against the current source and recorded evidence.
+2. Select the next useful open item. Trace its real application path and consult the linked GODVIEW Knowledge research when applicable.
+3. Implement the change, verify the affected behavior and run relevant regression checks. Use disposable fixtures and preserve existing settings and working behavior.
+4. Record the exact revision, commands, results, scope and limitations in the [roadmap evidence](docs/roadmap-evidence.json). Follow the [verification guide](docs/ROADMAP-GUIDE.md). Mark an item verified only after its full acceptance criteria are demonstrated in the integrated application.
+5. Regenerate the roadmap with `node tools/roadmap.cjs`. Run `node tools/roadmap.cjs --check` and continue with the next item.
 
-## Definition of done
-A fix requires actual source changes, meaningful regression and positive controls, Release build and relevant integrated acceptance. Run tests/Offline.ps1 and applicable Windows workflows; inspect actual resulting UI/device state where relevant using isolated test fixtures or private desktop. Verify uncertain matches do not click, cancellation and duplicate prevention work, and update recovery preserves user data. Distinguish synthetic tests from real hardware evidence. Never weaken tests or label a prototype, report, mock or successful compilation as production acceptance. Do not interact with live accounts during tests. No unrelated privacy features.
+## Verification
 
-Keep a concise prioritized backlog and exact revision evidence in PR #13. Publish useful code increments rather than repeated planning or status-only commits. Report changed files, commit/CI links, actual before/after results and remaining blockers. Stop only when the current deliverable is verified, a genuine external dependency prevents all useful authorized work, the user redirects, or execution allowance ends. On interruption preserve a reproducible checkpoint and next executable step. No guarantee of zero defects or unmeasured performance.
+Build the Windows Release application and run `pwsh -NoProfile -File tests/Offline.ps1` for relevant changes. Add focused tests for the changed path and meaningful failure cases. Distinguish synthetic checks from physical-device acceptance. Record remaining work when evidence is partial.
 
-## Mandatory research execution
-Use the [individual research execution ledger](https://github.com/Drewlized/GODVIEW-Knowledge/blob/research/phase-02-integration-20261229/engineering/RESEARCH-EXECUTION-LEDGER.md). Recover local workspace, builds and backups without overwriting; reconcile with remote history. Implement useful production improvements in dependency order and record every technique disposition individually in Knowledge. Use focused checks, then integrated regression at checkpoints. Never mark unverified work complete.
+## Research
+
+Use [GODVIEW Knowledge](https://github.com/Drewlized/GODVIEW-Knowledge) for original sources, alternatives and implementation guidance. Check compatibility against the current application. Keep local processing and user preferences intact. Measure performance and task success on comparable workloads.
+
+Work on `main` by default. Preserve existing changes and history. Record exact revisions and avoid deploying or changing personal settings during verification.

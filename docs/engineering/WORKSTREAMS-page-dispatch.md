@@ -1,1 +1,5 @@
-Astra P0 page dispatch, branch work/astra/page-dispatch-20261229 based on 03faf491acbbe41848830e36e5ed3c80893dc298. Reserved src/PageLinks.cs, tests/page-dispatch/**, .github/workflows/page-dispatch.yml. Reproduce late duplicate, revalidate identity and focus after external guard, prove one correct effect on stable links and none after mutation or cancellation. Handoff and exact evidence in task PR. Luna owns integration.
+# Page Dispatch verification
+
+Revalidate link identity and focus before dispatch. Check stable links, duplicates, changed pages and cancellation.
+
+Track current acceptance in the [roadmap](../ROADMAP.md) and [backlog](../BACKLOG.md). [Earlier work record](https://github.com/Drewlized/Godview/blob/192f716e98888e9fde898e084543fb4989a25e37/docs/engineering/WORKSTREAMS-page-dispatch.md) preserves the original checkpoint.

@@ -1,30 +1,57 @@
-# Godview for Windows
+# GODVIEW for Windows
 
-[Start here](START-HERE.md) · [Shared goal and release rules](docs/GOAL.md) · [Open work and acceptance tests](docs/BACKLOG.md)
+![GODVIEW animated blue vortex banner](docs/assets/vortex-animated.gif)
 
-Godview is a Windows 11 voice and text assistant with local inference, a floating overlay, UI Automation and on-device speech recognition. The app still uses the DrewOrbit assembly and the Drew Orbit data folder so existing settings remain compatible.
+## What is GODVIEW?
 
-## Build
+**GODVIEW is a local-first Windows assistant designed to help you work with your desktop through voice and text.** It combines on-device speech recognition, screen context and local AI inference in a floating overlay.
 
-On Windows x64 use a .NET SDK with Windows desktop targeting support for .NET 10 and access to NuGet on the first restore. Run from the repository root in PowerShell.
+![GODVIEW overview showing voice and text, screen context, and local intelligence](docs/assets/overview.svg)
 
-~~~powershell
+You can ask for help in natural language while keeping the assistant close at hand. Supported models and runtime assets are installed separately. The project tracks which desktop workflows have been verified and which still need testing.
+
+| Capability | What it provides |
+|---|---|
+| Voice and text | Speak or type requests through the assistant interface. |
+| Screen context | Use information from the current desktop to interpret a request. |
+| Local intelligence | Run supported models on the Windows machine. |
+
+For the intended experience and release criteria, see [Product goal](docs/GOAL.md). For measured results and limitations, see [Status](docs/STATUS.md).
+
+## Explore the project
+
+| I want to | Open |
+|---|---|
+| Set up and build GODVIEW | [Windows setup](docs/SETUP.md) |
+| Understand the product goals | [Goal and release rules](docs/GOAL.md) |
+| See current verification results | [Status](docs/STATUS.md) |
+| Find unfinished work | [Roadmap](docs/ROADMAP.md) · [Backlog](docs/BACKLOG.md) |
+| Contribute or work with an AI agent | [Engineering instructions](AGENTS.md) |
+| Find research and implementation goals | [Research and roadmap](docs/RESEARCH-AND-ROADMAP.md) |
+| See how perception and models connect | [Visual guides](docs/VISUAL-GUIDES.md) |
+
+## Build on Windows
+
+Install the .NET 10 SDK with Windows desktop support, then run from the repository root.
+
+```powershell
 dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
 pwsh -NoProfile -File tests/Offline.ps1
-~~~
+```
 
-The build produces `artifacts/program/DrewOrbit.exe`. The offline checks build a disposable copy, redirect local settings and run the first section of Verify.cs on a private Windows desktop. They stop before tests that need model files. A passing check does not establish live speech, browsing, or takeover behavior.
+The executable is written to `artifacts/program/DrewOrbit.exe`. Speech and inference models are provisioned separately. See [Windows setup](docs/SETUP.md) for first launch and model installation.
 
-## First launch and local models
+## Project layout
 
-The Windows x64 self-contained test package includes the .NET and native application runtimes. Speech and inference weights stay outside the package and Git. GODVIEW stores them under `%LOCALAPPDATA%\\Drew Orbit\\Models` and verifies HTTPS downloads against pinned sizes and SHA-256 values before installing them.
+| Location | Contents |
+|---|---|
+| [src](src/) | Windows application source and model manifests |
+| [tests](tests/) | Offline checks and focused test fixtures |
+| [docs](docs/) | Goals, setup, status and engineering guidance |
+| [packaging](packaging/) | Packaging material |
 
-Open **Settings → Audio devices** and choose **Install speech models** to provision the English streaming recognizer, Parakeet final decoder, Silero speech gate and compact Whisper model. Choose a Whisper option in the same screen to install its additional model. The verified picker offers Automatic, tiny.en, small.en and large-v3-turbo. **Install Kokoro voice pack** adds local voices; Windows System voice remains available without it.
+For the documentation map, open [Start here](START-HERE.md) or [Documentation map](docs/). The application retains the DrewOrbit assembly name and Drew Orbit data folder for compatibility with existing settings.
 
-Open **Settings → Models** and choose **Install Windows AI runtime**, then **Install or verify selected model**. This installs the pinned llama.cpp Windows Vulkan runtime and selected local vision model. Model weights can require 1.55–36.1 GB of free space. Existing development assets beside `DrewOrbit.exe` remain readable as a compatibility fallback.
+[Static banner](docs/assets/vortex-banner.png) · [GODVIEW mark](docs/assets/godview-mark.png)
 
-Use a separate Windows test account or disposable VM for interactive checks. The standard app uses the same single-instance ID and per-user settings as other Godview builds. See `src/strong-models.txt` and `src/speech-models.txt` for pinned model sources; check external licenses before redistribution.
-
-## Engineering workflow
-
-Astra is the single lead engineer. See [AGENTS.md](AGENTS.md) and [engineering workflow](docs/AGENT-COORDINATION.md).
+The [shared development guide](AGENTS.md) describes the verification workflow.

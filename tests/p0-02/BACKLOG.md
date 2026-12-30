@@ -1,6 +1,6 @@
 # P0-02 engineering backlog
 
-Owner: Worker 02. Existing reservation and PR #4. No changes to Streaming.cs or shared dependencies without coordinator approval.
+Use the [shared roadmap](../../docs/ROADMAP.md) and record verification evidence.
 
 | ID | Priority | Item | Evidence / acceptance |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Owner: Worker 02. Existing reservation and PR #4. No changes to Streaming.cs or 
 - Silero VAD: https://github.com/snakers4/silero-vad
 - OpenAI Skydive: public architecture reference only; do not assume access to proprietary implementation.
 
-Request coordinator approval for shared project dependency changes (src/DrewOrbit.csproj) needed for WASAPI prototype; P0-04 owns Streaming.cs and must implement any partial-transcript transport or action gating changes. P0-02 can prototype isolated recognition tests in tests/p0-02 without changing shared files.
+Evaluate the WASAPI prototype and any shared streaming changes against the current project. Record affected files and verify the recognition and action handoff together.
 
 ## Verification checkpoint
 
@@ -43,13 +43,13 @@ Raw Parakeet: clean WER 16.7%, noisy 29.2%, pause 4/8, unmute 4/8; noiseawb05 un
 PR mergeable=true at dc7cfbf, Windows job passed, speech jobs pending. 423afaa adds transcript-level correct/rejected/wrong counts and p99; actual action metrics require P0-04 disposable integration. e0fd7f4/e307c97/f8cb4ff isolated WASAPI probe, explicit endpoint only, enumeration default, no audio storage. Acceptance: compile on Windows, test native formats 44.1/48/96 kHz, PCM/float, capture callback p95/p99, no fallback on disconnect, compare expected frames vs received, 30-minute and 8-hour runs with memory/handle trends. Current probe measures max callback gap only, not packet loss or end-to-end latency. Model hashes must be independently verified before pinning. Correlated recognizer errors, corrections, rapid commands, Spanish and human accents remain outstanding.
 
 ## CI #35 combined regression
-Raw/combined clean WER 16.7/22.9%, noisy 29.2/32.3%, mute/unmute exact 10/16 -> 0/16, safety 1 -> 0. CPU 126414 -> 303327 ms, peak RSS 816652288 -> 1603723264 bytes. Do not accept zero recall. Independent small.en verifier mode 9ee6fc2/d0e09bf diagnoses acoustic vs context failures without weakening assertions. Observed hashes (not independently authenticated): Parakeet archive 32138e576b4f074155bb3c51f3a7c242c741948b5fce2c6e670cfbf43ccd4775; small.en c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d. Probe bd47fa5 supports explicit up to 8h and Ctrl+C, received frames and final resource snapshot; device position/flags and periodic trend still needed. CI #41 running at inspection. Coordinate intent corrections with Worker 03 and partial/action handoff with Worker 04; no shared file edits.
+Raw/combined clean WER 16.7/22.9%, noisy 29.2/32.3%, mute/unmute exact 10/16 -> 0/16, safety 1 -> 0. CPU 126414 -> 303327 ms, peak RSS 816652288 -> 1603723264 bytes. Do not accept zero recall. Independent small.en verifier mode 9ee6fc2/d0e09bf diagnoses acoustic vs context failures without weakening assertions. Observed hashes (not independently authenticated): Parakeet archive 32138e576b4f074155bb3c51f3a7c242c741948b5fce2c6e670cfbf43ccd4775; small.en c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d. Probe bd47fa5 supports explicit up to 8h and Ctrl+C, received frames and final resource snapshot; device position/flags and periodic trend still needed. CI #41 running at inspection. Verify intent corrections and the partial/action handoff together.
 
 ## Full-context and bounded buffering experiments
 fb6e842/a07a4fc compare production shortened small.en context with 1500 frames, same synthetic corpus/runner; no production change. Acceptance: report correct/rejected/wrong, WER, cold and warm median/p95/p99, CPU and peak memory; recover mute/unmute recall without new safety violations, independent holdout before adoption. 73d05ed/beab91d/7b222b7 isolated fixed-capacity frame ring and hardware-free CI self-test; verify concurrent stress, allocation counters and overflow accounting before capture integration. Native device positions, timestamp flags, resampling, actual clock drift still outstanding. CI #41 Windows passed; #45 pending at inspection. No hardware opened.
 
 ## CI #45/#50 diagnostic and concurrency checkpoint
-Coordinator CI #41 raw correct/rejected/wrong 43/20/1; combined 34/30/0, mute/unmute 0/16. CI #45 Windows and Whisper passed, recognition pending; #50 running. 1b539d4 synthetic-only PCM peak/frame, primary latency/transcript and polarity agreement traces; no production logging. baea2c1 concurrent 100000-frame ordering test, 127-frame capacity, 15s deadline; retry overflow count is not actual packet loss. Before capture integration require discontinuity epoch, invalidation of incomplete utterances, contention/allocation measurements. Worker 03 correction/negation lifecycle, Worker 04 stale partial/final dispatch and Worker 06 acceleration/model memory coordination requested; no shared edits. Holdout corpus, native position flags and independent model integrity remain outstanding.
+Coordinator CI #41 raw correct/rejected/wrong 43/20/1; combined 34/30/0, mute/unmute 0/16. CI #45 Windows and Whisper passed, recognition pending; #50 running. 1b539d4 synthetic-only PCM peak/frame, primary latency/transcript and polarity agreement traces; no production logging. baea2c1 concurrent 100000-frame ordering test, 127-frame capacity, 15s deadline; retry overflow count is not actual packet loss. Before capture integration require discontinuity epoch, invalidation of incomplete utterances, contention/allocation measurements. Verify correction and negation, stale partial/final dispatch, acceleration and model memory together. Holdout corpus, native position flags and independent model integrity remain outstanding.
 
 ## Continuity and research checkpoint
 f3c9596/60968f0 isolated generation and sequence validator, nonretryable loss fixture; native integration and action invalidation pending. RESEARCH.md documents Microsoft packet semantics, Moonshine licensing and Sherpa streaming candidates. holdout.json freezes independent English/Spanish text and intent expectations; audio generation and scoring pending. PR mergeable=true at 5dfb058; earlier conflict not reproducible. CI #45/#50 recognition jobs running at inspection.

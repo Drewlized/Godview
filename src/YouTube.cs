@@ -22,6 +22,8 @@ internal sealed record VideoGoal(string Mode,string Terms="",int Index=0)
     }
     public static VideoGoal? Read(string speech,bool active)
     {
+        // Explicit page-wide search belongs to the general browser path.
+        if(Regex.IsMatch(Actions.CommandText(speech),@"(?i)^(?:search|find|look for) (?:this|the current) (?:site|website|page|tab) (?:for |about )"))return null;
         // A correction can begin with a rejected reference. Only discard the
         // rejection if a concrete replacement follows in the same utterance.
         if(active)speech=Regex.Replace(speech,@"(?i)^(?:no[, ]+)?not (?:this|that)(?: one| video)?[, .]+(?=(?:play |choose |switch to |i meant |the )?(?:the )?(?:other|first|second|third|next|previous)\b)","");

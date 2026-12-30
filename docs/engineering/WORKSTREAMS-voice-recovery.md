@@ -1,1 +1,5 @@
-Astra on work/astra/voice-recovery-20261229 from 891f4d30df01198ff995c2a65cba5cbddb1741d6. Owner P0 voice recovery. Astra integrates src/Preferences.cs, Popup.cs, Popup.xaml, Voice.cs, tests/live-models/**, .github/workflows/live-models.yml. LUNA-02 UI scope AudioSetup.cs and ModelDownloads.cs, LUNA-03 installer scope ModelInstaller.cs, ModelStore.cs and speech-models.txt. Real HTTPS and native Windows gates before preview packaging. Luna owns integration.
+# Voice Recovery verification
+
+Verify device selection, voice preview, model installation and recovery on Windows. Record physical-device checks separately.
+
+Track current acceptance in the [roadmap](../ROADMAP.md) and [backlog](../BACKLOG.md). [Earlier work record](https://github.com/Drewlized/Godview/blob/192f716e98888e9fde898e084543fb4989a25e37/docs/engineering/WORKSTREAMS-voice-recovery.md) preserves the original checkpoint.

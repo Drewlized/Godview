@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 namespace DrewOrbit;
 
 internal sealed record BrainStartupTiming(string Model,string EngineVersion,string Outcome,double DiscoveryMs,double? VerificationMs,double? HardwareDiscoveryMs,double? EngineReadyMs,long? ReadyWorkingSetBytes);
-internal sealed record BrainInferenceTiming(string Model,double PayloadBuildMs,double? TimeToFirstContentMs,double StreamMs,double TotalMs,int ContentChunks,int OutputCharacters,string Outcome,long? CpuMs,long? WorkingSetBeforeBytes,long? WorkingSetAfterBytes);
+internal sealed record BrainInferenceTiming(string Model,double PayloadBuildMs,double? TimeToFirstContentMs,double StreamMs,double TotalMs,int ContentChunks,int OutputCharacters,string Outcome,long? CpuMs,long? WorkingSetBeforeBytes,long? WorkingSetAfterBytes,Brain.DecodeTiming? Decode=null);
 
 // One local server, two independent slots: planning and conversation keep
 // separate prompt caches while sharing the same weights and total context.
@@ -132,6 +132,7 @@ internal sealed class Brain : IDisposable
                 (summary.P99Ms is double p99?$" · p99 {p99:F0} ms":" · p99 after 100 samples");
         }
         if(inference!=null)measurements+=$"\nLast local response ({inference.Model}, {inference.Outcome}): payload {inference.PayloadBuildMs:F0} ms · first content {inference.TimeToFirstContentMs?.ToString("F0")??"—"} ms · stream {inference.StreamMs:F0} ms · total {inference.TotalMs:F0} ms · {inference.OutputCharacters} chars/{inference.ContentChunks} chunks"+
+            (inference.Decode is { } decode?$" · decode {decode.TokensPerSecond:F1} tok/s ({decode.Tokens} tokens)":" · decode rate unavailable")+
             (inference.CpuMs is long cpu?$" · server CPU {cpu} ms":"")+
             (inference.WorkingSetBeforeBytes is long before && inference.WorkingSetAfterBytes is long after?$" · working set {before/1073741824d:F2}→{after/1073741824d:F2} GiB":"");
         if(inference!=null && completedRequests.TryGetValue(inference.Model,out var window)){
@@ -507,7 +508,7 @@ internal sealed class Brain : IDisposable
             TimeSpan? cpuAfter=ReadCpu(measured);
             long? workingSetAfter=ReadWorkingSet(measured);
             long? cpuMs=cpuBefore is TimeSpan beforeCpu && cpuAfter is TimeSpan afterCpu?Math.Max(0,(long)(afterCpu-beforeCpu).TotalMilliseconds):null;
-            var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter);
+            var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter,timing.Decode);
             Volatile.Write(ref latestInference,sample);
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
         },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):null,requestContext:()=>RequestContext(requestGeneration,measured));
@@ -528,7 +529,16 @@ internal sealed class Brain : IDisposable
         void Report(string text)=>progress.Report(text);
     }
 
-    internal readonly record struct CompletionTiming(double? TimeToFirstContentMs,double StreamMs,double TotalMs,int ContentChunks,int OutputCharacters,string Outcome);
+    internal readonly record struct DecodeTiming(int Tokens,double Milliseconds){
+        internal double TokensPerSecond=>Tokens*1000d/Milliseconds;
+    }
+    internal readonly record struct CompletionTiming(double? TimeToFirstContentMs,double StreamMs,double TotalMs,int ContentChunks,int OutputCharacters,string Outcome,DecodeTiming? Decode=null);
+    internal static DecodeTiming? ReadDecodeTiming(JsonElement root){
+        if(root.ValueKind!=JsonValueKind.Object || !root.TryGetProperty("timings",out var t) || t.ValueKind!=JsonValueKind.Object ||
+            !t.TryGetProperty("predicted_n",out var n) || n.ValueKind!=JsonValueKind.Number || !n.TryGetInt32(out int tokens) || tokens<=0 ||
+            !t.TryGetProperty("predicted_ms",out var ms) || ms.ValueKind!=JsonValueKind.Number || !ms.TryGetDouble(out double elapsed) || !double.IsFinite(elapsed) || elapsed<=0)return null;
+        return new(tokens,elapsed);
+    }
     static TimeSpan? ReadCpu(Process? p){try{return p is {HasExited:false}?p.TotalProcessorTime:null;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}}
     static long? ReadWorkingSet(Process? p){try{if(p is not {HasExited:false})return null;p.Refresh();return p.WorkingSet64;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}}
 
@@ -546,6 +556,7 @@ internal sealed class Brain : IDisposable
     {
         var total=Stopwatch.StartNew();
         double? firstContentMs=null;
+        DecodeTiming? decode=null;
         int contentChunks=0,outputCharacters=0;
         string outcome="failed";
         using var deadline = new CancellationTokenSource(timeout??TimeSpan.FromSeconds(100),timeProvider??TimeProvider.System);
@@ -568,6 +579,7 @@ internal sealed class Brain : IDisposable
             if(!line.StartsWith("data: ")) continue;
             if(line.Trim()=="data: [DONE]"){complete=true;break;}
             using var data=JsonDocument.Parse(line.AsMemory(6));
+            decode=ReadDecodeTiming(data.RootElement)??decode;
             var choices=data.RootElement.GetProperty("choices");
             if(choices.GetArrayLength()>0 && choices[0].TryGetProperty("finish_reason",out var finish) && finish.ToString()=="stop")complete=true;
             if(choices.GetArrayLength()>0 && choices[0].GetProperty("delta").TryGetProperty("content",out var part))
@@ -597,7 +609,7 @@ internal sealed class Brain : IDisposable
         return response;
         }catch(OperationCanceledException e){outcome=CancellationOutcome(e,token.IsCancellationRequested,deadline.IsCancellationRequested,requestContext?.Invoke());throw;}catch{outcome=requestContext?.Invoke()??"failed";throw;}
         finally{
-            var timing=new CompletionTiming(firstContentMs,firstContentMs is double first?Math.Max(0,total.Elapsed.TotalMilliseconds-first):0,total.Elapsed.TotalMilliseconds,contentChunks,outputCharacters,outcome);
+            var timing=new CompletionTiming(firstContentMs,firstContentMs is double first?Math.Max(0,total.Elapsed.TotalMilliseconds-first):0,total.Elapsed.TotalMilliseconds,contentChunks,outputCharacters,outcome,decode);
             try{observe?.Invoke(timing);}catch{}
         }
     }

@@ -1,5 +1,3 @@
-# Single-lead engineering workflow
+# Development guide
 
-Owner-directed transition: Astra is the sole lead engineer for GODVIEW, with application-wide engineering ownership. Previous AI-specific file reservations, claims, worker partitions and Luna-only integration requirements are superseded. Brain.cs and AdapterBudget.cs (if present, otherwise create only if justified), related production files and focused tests are approved for Astra's candidate work. Before editing, stop concurrent writers and reconcile existing candidate diffs, preserving all useful work and history. Astra may integrate reviewed candidates itself; retain normal build, regression, security, privacy, rollback and release safeguards. No force-push, blind overwrite, deployment or external audio configuration changes. Use current source and actual evidence; implement functionality, not merely tests. Historical comments remain evidence, not active ownership rules.
-
-Use a candidate branch, reconcile current integration and prior changes, build and verify, then integrate reviewed changes. Preserve prior history. No separate AI ownership or reservation approval is required.
+Start with [AGENTS.md](../AGENTS.md), the [product goal](GOAL.md) and the [roadmap](ROADMAP.md). The roadmap links each item to its acceptance criteria and evidence.

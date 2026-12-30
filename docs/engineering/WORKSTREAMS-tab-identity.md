@@ -1,2 +1,5 @@
-Astra P0 on work/astra/tab-identity-20261229 from 0dcfbf5ed4657e80f391b73afc970f2ae58d7055. Exclusive paths src/OrdinalTabs.cs, src/TabWork.cs, src/TabContinuation.cs, tests/tab-identity/**, .github/workflows/tab-identity.yml. Restore PR 12 tab routing, reject signed and contradictory directions, verify selected tab and document before dispatch and continuation, real Chrome controls. Handoff and verified head in task PR. Luna owns final integration.
-Additional reservation src/Recovery.cs for preserving signed selectors before normalization.
+# Tab Identity verification
+
+Verify named and numbered tabs, signed selectors, changed focus and continuation against the current document.
+
+Track current acceptance in the [roadmap](../ROADMAP.md) and [backlog](../BACKLOG.md). [Earlier work record](https://github.com/Drewlized/Godview/blob/192f716e98888e9fde898e084543fb4989a25e37/docs/engineering/WORKSTREAMS-tab-identity.md) preserves the original checkpoint.

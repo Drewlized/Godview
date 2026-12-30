@@ -1,1 +1,5 @@
-Astra P0 on work/astra/browser-matrix-20261229 from 0dcfbf5ed4657e80f391b73afc970f2ae58d7055. Exclusive paths tests/browser-matrix/**, tests/browser-matrix/**, .github/workflows/browser-matrix.yml. Pin #13–18, apply only disjoint production and fixture diffs, run Release, offline and all five Chrome suites in disposable Windows CI. Handoff and verified head in task PR. Luna owns final integration.
+# Browser Matrix verification
+
+Compare browser behavior across layouts, including duplicate labels, navigation and cancellation. Run the Chrome fixtures and Windows Release checks.
+
+Track current acceptance in the [roadmap](../ROADMAP.md) and [backlog](../BACKLOG.md). [Earlier work record](https://github.com/Drewlized/Godview/blob/192f716e98888e9fde898e084543fb4989a25e37/docs/engineering/WORKSTREAMS-browser-matrix.md) preserves the original checkpoint.

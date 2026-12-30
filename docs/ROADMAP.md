@@ -1,0 +1,43 @@
+# Godview roadmap
+
+[Acceptance criteria](BACKLOG.md) · [Existing results](STATUS.md) · [Evidence records](roadmap-evidence.json)
+
+Check this page before work. Update the evidence record after verification and regenerate with `node tools/roadmap.cjs`. A checked item requires evidence of the full integrated acceptance criteria. Partial and fixture results stay open or in progress.
+
+## P0
+
+- [ ] **P0-01 · Trace silent failures** — Open
+- [ ] **P0-02 · Microphone and English recognition** — Open
+- [ ] **P0-03 · Noise, echo and speaker filtering** — Open
+- [ ] **P0-04 · Turn boundaries and concurrent tasks** — Open
+- [ ] **P0-05 · Conversational intent** — Open
+- [ ] **P0-06 · Screen freshness and coverage** — Open
+- [ ] **P0-07 · Accurate targeting** — Open
+- [ ] **P0-08 · Video and content cards** — Open
+- [ ] **P0-09 · Browser scope** — Open
+- [ ] **P0-10 · Browser history and tabs** — Open
+- [ ] **P0-11 · Smooth scrolling** — Open
+- [ ] **P0-12 · Launching and window placement** — Open
+- [ ] **P0-13 · Independent pointer** — Open
+- [ ] **P0-14 · Takeover and recovery** — Open
+- [ ] **P0-15 · Windows actions** — Open
+- [ ] **P0-16 · Load and response time** — Open
+- [ ] **P0-17 · Permissions and task continuation** — Open
+- [ ] **P0-18 · Voice and appearance settings** — Open
+- [ ] **P0-20 · General visual understanding** — Open
+
+## P1
+
+- [ ] **P1-01 · Multilingual speech** — Open
+- [ ] **P1-02 · Annotations and live feedback** — Open
+- [ ] **P1-03 · Display geometry** — Open
+- [ ] **P1-04 · Camera control** — Open
+- [ ] **P1-05 · Grounded planning and adaptation** — Open
+- [ ] **P1-06 · Voice and appearance settings** — Open
+- [ ] **P1-07 · Knowledge and visual questions** — Open
+
+## P2
+
+- [ ] **P2-01 · Model options** — Open
+- [ ] **P2-02 · Broader workflows** — Open
+- [ ] **P2-03 · Local model adaptation** — Open
