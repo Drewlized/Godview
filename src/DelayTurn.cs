@@ -273,6 +273,7 @@ public partial class Popup
             note=(gone.Length>0?"Stopped "+string.Join(", ",gone.Select(i=>$"“{i.Title}”"))+". ":"")+
                 (waiting.Any?"Still waiting: "+string.Join(", ",waiting.Items.Select(i=>$"“{i.Title}”"))+". Name one to cancel it, or press its cross.":"");
         }
+        if(!other && StopWatchForWords(words) is string ended)note=(note is null or ""?"":note.Trim()+" ")+ended;
         Cancel(this,new());
         if(note!=null)Thread(words,note.Trim());
     }

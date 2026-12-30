@@ -180,7 +180,8 @@ public static partial class Desktop{
                 var c=((RangeValuePattern)p).Current;
                 if(c.Maximum>c.Minimum && double.IsFinite(c.Value))value=(c.Value-c.Minimum)*100/(c.Maximum-c.Minimum);
             }
-            return sight with{Readable=true,Bar=value,Bars=bars.Length,DoneWord=all.Any(e=>e.Cached.ControlType==ControlType.Text && WatchTitle.Done(e.Cached.Name??""))};
+            return sight with{Readable=true,Bar=value,Bars=bars.Length,DoneWord=all.Any(e=>e.Cached.ControlType==ControlType.Text && WatchTitle.Done(e.Cached.Name??"")),
+                More=all.Any(e=>e.Cached.ControlType==ControlType.Text && WatchTitle.MoreToCome(e.Cached.Name??""))};
         }
     }
 }

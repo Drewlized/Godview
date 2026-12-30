@@ -77,7 +77,7 @@ public static partial class Desktop{
             var top=GetAncestor(h,2);
             if(kind==3){tell(new(FastSignal.Foreground,default));return;}
             // The same app can have other windows. Its menus and dialogs count.
-            if(top!=window && GetAncestor(h,3)!=window)return;
+            if(top!=window && FastDesk.OwnerOf(top)!=window)return;
             bool whole=item==0 && child==0 && h==top && top!=window;
             tell(new(whole && kind==0x8002?FastSignal.Opened:whole && kind==0x8003?FastSignal.Closed:FastSignal.Content,default));
         }

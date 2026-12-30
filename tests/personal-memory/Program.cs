@@ -136,7 +136,7 @@ try
     string desk = Path.Combine(root, "Desk"), docs = Path.Combine(root, "Docs");
     foreach (string d in new[] { "Desk/GODVIEW-Workspace", "Desk/Both", "Docs/Both", "Docs/Tax folder" }) Directory.CreateDirectory(Path.Combine(root, d));
     var places = new Dictionary<string, string> { ["desktop"] = desk, ["documents"] = docs };
-    string? Find(string v) => PersonalMemory.FindFolder(v, places) is string p ? Path.GetRelativePath(root, p) : null;
+    string? Find(string v) => PersonalMemory.FindFolder(v, places) is string p ? Path.GetRelativePath(root, p).Replace('\\', '/') : null;
     Same(Find("GODVIEW-Workspace"), "Desk/GODVIEW-Workspace", "exact name");
     Same(Find("the godview workspace folder on my desktop"), "Desk/GODVIEW-Workspace", "spoken name and place");
     Same(Find("on my desktop called Godview Workspace"), "Desk/GODVIEW-Workspace", "place first");

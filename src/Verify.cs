@@ -667,7 +667,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(chooser.SelectSize("Open it",true,false,false)==ModelSafety.Qwen4 &&
                     chooser.SelectSize("Compare",false,true,true)==ModelSafety.Qwen4 && M4Q.Tag.ToString()==ModelSafety.Qwen4,"Qwen4 selection for routing and screen understanding");
                 chooser.SetProfile("Balanced",ModelSafety.Qwen4);
-                Assert(chooser.SelectSize("Open it",true,false,false)=="4B" && chooser.SelectSize("Compare",false,true,true)=="4B","Balanced stays on the everyday model, independent from manual Qwen4");
+                Assert(chooser.SelectSize("Open it",true,false,false)=="4B" && chooser.SelectSize("Compare",false,true,true)=="27B","Adaptive profile independent from manual Qwen4");
                 Assert(chooser.Available("27B",x=>x=="4B")=="4B" && chooser.Available("27B",x=>true)=="27B" && chooser.Available("27B",x=>false)=="27B","Balanced answers with the everyday model when the large one is not installed");
             }
             Assert(ModelSafety.Required(ModelSafety.Q4Suffix).Length==3 && ModelSafety.Required("-other").Length==0 &&
@@ -677,10 +677,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             try{
                 brain.SetProfile("Balanced","8B");
                 ModelInfo();
-                Assert(LocalPlan.Text.Contains("Windows runtime + 4B with") && !LocalPlan.Text.Contains("27B") &&
+                Assert(LocalPlan.Text.Contains("Windows runtime + 4B + 27B") &&
                     SetUpLocal.Content.ToString()=="Set up and start Balanced" &&
                     InstallLocalModel.Content.ToString()=="Install or verify 4B only",
-                    "Balanced setup needs only the everyday model and distinguishes a partial repair");
+                    "Balanced setup exposes both models and distinguishes a partial repair");
                 using var fakeInstall=new CancellationTokenSource();
                 aiModelInstall=fakeInstall;
                 SetInstallationControls(SetUpLocal);

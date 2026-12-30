@@ -81,6 +81,9 @@ static class Conversation
             await p.Say("Okay.");check(p.Asking && File.Exists(Down("a.pdf")),"okay asks again");await p.Say("Yes.");check(!File.Exists(Down("a.pdf")) && !p.Asking && p.Said.StartsWith("Moved"),"yes deletes: "+p.Said);
             Fresh();await p.Say("Delete these files.");check(p.YesNo==true,"a yes or no question");await p.Say("Make a new folder.");check(p.YesNo==false,"a name is no yes or no");
             Fresh();await p.Say("Delete these files.");await p.Say("No.");await p.Say("Yes.");check(File.Exists(Down("a.pdf")),"no, then yes: nothing");
+            Fresh();string before=Tree();await p.Say("Make a folder called Taxes tomorrow.");string asked=p.Said;check(p.Asking && Tree()==before,"a time in a name asks");
+            await p.Say("Yes, make it tomorrow.");check(p.Asking && p.Said==asked && Tree()==before,"a yes with a time asks again: "+p.Said);
+            Fresh();await p.Say("Delete everything except c.pdf.");await p.Say("Yes, delete c.pdf.");check(p.Asking && File.Exists(Down("a.pdf")) && File.Exists(Down("c.pdf")),"a yes that names a file deletes nothing: "+p.Said);
             Fresh();await p.Say("Delete these files.");await p.Say("What time is it?");await p.Say("Yes.");check(File.Exists(Down("a.pdf")),"yes counts only for the next turn");
             Fresh();await p.Say("Delete these files.");await p.Say("Sort by name.");check(pc.Did.SequenceEqual(["sort:name:up"]) && File.Exists(Down("a.pdf")),"another request replaces the question");
             Fresh(false);await p.Say("Delete these files.");check(p.Buttons.SequenceEqual(["Move to Recycle Bin"]) && !p.Asking && !File.Exists(Down("a.pdf")),"automatic actions off: one button, no second question");

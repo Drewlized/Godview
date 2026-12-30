@@ -155,16 +155,24 @@ Is(WatchTitle.Lasting("Hello 10:31 Sent"),WatchTitle.Lasting("Hello 10:31 Delive
 // --- A progress bar
 WindowSight Bar(double? v,int bars=1,bool word=false,string title="Practice render")=>new(true,true,title,Bar:v,Bars:bars,DoneWord:word);
 {
-    var w=new ProgressWatch("the render");Is(w.Look(Bar(10)),null,"10");Is(w.Look(Bar(99)),null,"99");Is(w.Look(Bar(100)),null,"100 once");var r=w.Look(Bar(100));Check(r is {End:WatchEnd.Done,Text:"The render is done."},"done: "+r);
-    w=new("the render");w.Look(Bar(10));w.Look(Bar(100));Is(w.Look(Bar(0)),null,"a second part");Is(w.Look(Bar(50)),null,"goes on");w.Look(Bar(100));Check(w.Look(Bar(100))?.End==WatchEnd.Done,"at last");
+    var w=new ProgressWatch("the render");Is(w.Look(Bar(10)),null,"10");Is(w.Look(Bar(99)),null,"99");Is(w.Look(Bar(100)),null,"100 once");Is(w.Look(Bar(100)),null,"twice");var r=w.Look(Bar(100));Check(r is {End:WatchEnd.Done,Text:"The render is done."},"done: "+r);
+    w=new("the render");w.Look(Bar(10));w.Look(Bar(100));Is(w.Look(Bar(0)),null,"a second part");Is(w.Look(Bar(50)),null,"goes on");w.Look(Bar(100));w.Look(Bar(100));Check(w.Look(Bar(100))?.End==WatchEnd.Done,"at last");
     w=new("the render");w.Look(Bar(10));w.Look(Bar(60));Is(w.Look(Bar(null,0)),null,"gone 1");Is(w.Look(Bar(null,0)),null,"gone 2");r=w.Look(Bar(null,0));Check(r is {End:WatchEnd.Unclear,Sure:false},"a bar that is gone is unclear: "+r);
     w=new("the render");w.Look(Bar(10));w.Look(Bar(98));Check(w.Look(Bar(null,0,true))?.End==WatchEnd.Done,"gone, and it says finished");
     w=new("the render");w.Look(Bar(10,1,true));Is(w.Look(Bar(50,1,true)),null,"a word that was there before");w.Look(Bar(null,0,true));w.Look(Bar(null,0,true));Check(w.Look(Bar(null,0,true))?.End==WatchEnd.Unclear,"is no proof");
-    w=new("the render");for(int i=0;i<5;i++)Is(w.Look(Bar(100)),null,"an old full bar");Is(w.Look(Bar(5)),null,"now it runs");w.Look(Bar(100));Check(w.Look(Bar(100))?.End==WatchEnd.Done,"and ends");
-    w=new("the render");w.Look(Bar(10));for(int i=0;i<9;i++)Is(w.Look(new(true,false,"Practice render")),null,"minimized");Check(w.Began,"still");w.Look(Bar(100));Check(w.Look(Bar(100))!=null,"seen again");
-    w=new("the render");w.Look(new(true,false,"12% - Practice"));w.Look(new(true,false,"99% - Practice"));w.Look(new(true,false,"100% - Practice"));Check(w.Look(new(true,false,"100% - Practice"))?.End==WatchEnd.Done,"the title counts");
+    w=new("the render");for(int i=0;i<5;i++)Is(w.Look(Bar(100)),null,"an old full bar");Is(w.Look(Bar(5)),null,"now it runs");w.Look(Bar(100));w.Look(Bar(100));Check(w.Look(Bar(100))?.End==WatchEnd.Done,"and ends");
+    w=new("the render");w.Look(Bar(10));for(int i=0;i<9;i++)Is(w.Look(new(true,false,"Practice render")),null,"minimized");Check(w.Began,"still");w.Look(Bar(100));w.Look(Bar(100));Check(w.Look(Bar(100))!=null,"seen again");
+    w=new("the render");w.Look(new(true,false,"12% - Practice"));w.Look(new(true,false,"99% - Practice"));w.Look(new(true,false,"100% - Practice"));w.Look(new(true,false,"100% - Practice"));Check(w.Look(new(true,false,"100% - Practice"))?.End==WatchEnd.Done,"the title counts");
     w=new("the render");w.Look(Bar(10));w.Look(new(false,false));r=w.Look(new(false,false));Check(r is {End:WatchEnd.Unclear} && r.Text.Contains("didn’t see it finish"),"closed: "+r);
     w=new("the render");for(int i=0;i<9;i++)Is(w.Look(Bar(null,0)),null,"nothing began");Check(!w.Began,"not begun");
+}
+foreach(string s in new[]{"File 1 of 3","part 2/5","Rendering clip 1 of 2","1 of 4 files","Pass 1 of 2: analysing"})Check(WatchTitle.MoreToCome(s),"more to come: "+s);
+foreach(string s in new[]{"File 3 of 3","12/30/2030","page 1 of 9","1 of us files","100 of 250 frames","Step by step"})Check(!WatchTitle.MoreToCome(s),"nothing about parts: "+s);
+{
+    WindowSight B(double? v,bool more=false,bool word=false)=>new(true,true,"Practice render",Bar:v,Bars:v==null?0:1,More:more,DoneWord:word);
+    var w=new ProgressWatch("the render");w.Look(B(10,true));for(int i=0;i<9;i++)Is(w.Look(B(100,true)),null,"file 1 of 3 is full");w.Look(B(5));for(int i=0;i<2;i++)Is(w.Look(B(100)),null,"the last one");Check(w.Look(B(100))?.End==WatchEnd.Done,"all parts");
+    w=new("the render");w.Look(B(10));w.Look(B(100));Is(w.Look(B(null)),null,"gone for one look");Is(w.Look(B(3)),null,"the next part");w.Look(B(100));w.Look(B(null));Check(w.Look(B(null))?.End==WatchEnd.Done,"gone after its end");
+    w=new("the render");w.Look(B(10));w.Look(B(60));w.Look(B(null));w.Look(B(null));Check(w.Look(B(null))?.End==WatchEnd.Unclear,"gone before its end");
 }
 foreach(string s in new[]{"Render complete","Finished","Done!","Export finished","Completed successfully","100%"})Check(WatchTitle.Done(s),"over: "+s);
 foreach(string s in new[]{"Not finished","Rendering","I am done with this","Show finished files","Undone","50%","Complete your profile"})Check(!WatchTitle.Done(s),"not over: "+s);

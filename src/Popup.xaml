@@ -255,8 +255,8 @@
      <ScrollViewer Grid.Row="1" x:Name="ModelsPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <UniformGrid Columns="3" Margin="0,6,0,2" Name="ProfileGrid">
        <Button Content="Gaming" Tag="Gaming" Click="ChooseProfile" ToolTip="2B on CPU • keeps GPU space available for games" Padding="3,6"/>
-       <Button Content="Balanced" Tag="Balanced" Click="ChooseProfile" ToolTip="4B for everything. No large download" Margin="3,0" Padding="3,6"/>
-       <Button Content="Maximum" Tag="Maximum" Click="ChooseProfile" ToolTip="Optional. Qwen3.8 27B for every AI request, a 14 GB download" Padding="3,6"/>
+       <Button Content="Balanced" Tag="Balanced" Click="ChooseProfile" ToolTip="4B for everyday use • 27B for detailed analysis" Margin="3,0" Padding="3,6"/>
+       <Button Content="Maximum" Tag="Maximum" Click="ChooseProfile" ToolTip="Use Qwen3.8 27B for every AI request" Padding="3,6"/>
       </UniformGrid>
       <TextBlock Name="ProfileHint" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,3"/>
       <Border Padding="10" Background="#0E2537" BorderBrush="#275368" BorderThickness="1" CornerRadius="8" Margin="2,4,2,6">
@@ -446,13 +446,7 @@
     <Border x:Name="MiniBar" Grid.Row="1" CornerRadius="18" Background="#F10C1422" BorderThickness="1" BorderBrush="#5053697E" Padding="6,0,3,0" Height="36" Margin="0,-8,0,0" HorizontalAlignment="Center">
      <StackPanel Orientation="Horizontal">
       <Ellipse x:Name="PillDot" Fill="#72E8F5" Width="6" Height="6" Margin="5,0,6,0"/>
-      <TextBlock x:Name="PillTitle" MaxWidth="155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="Godview" FontSize="13" Foreground="#ECF6FF" FontWeight="SemiBold" Margin="0,0,5,0" AutomationProperties.LiveSetting="Polite"/>
-      <StackPanel x:Name="HearLevel" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center" Margin="2,0,8,0" IsHitTestVisible="False">
-       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" Margin="0,0,2,0" RenderTransformOrigin="0.5,0.5"/>
-       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" Margin="0,0,2,0" RenderTransformOrigin="0.5,0.5"/>
-       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" Margin="0,0,2,0" RenderTransformOrigin="0.5,0.5"/>
-       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" RenderTransformOrigin="0.5,0.5"/>
-      </StackPanel>
+      <TextBlock x:Name="PillTitle" MaxWidth="155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="Godview" FontSize="13" Foreground="#ECF6FF" FontWeight="SemiBold" Margin="0,0,5,0"/>
       <Button Name="GlowMini" Click="ToggleGlow" FontSize="11" Height="24" Width="63" Padding="2,0" Margin="0,0,4,0"/>
       <TextBlock x:Name="CaptureLabel" MaxWidth="96" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Margin="1,0,8,0" Foreground="#8BCCE1" FontSize="12" VerticalAlignment="Center"/><Button x:Name="PillMic" Content="&#xE720;" Style="{StaticResource Symbol}" FontSize="14" Background="#79EDF6" Foreground="#082334" Width="25" Height="25" Padding="0" Click="TalkClick" ToolTip="Start live voice"/>
       <Button x:Name="BarSettings" Style="{StaticResource Symbol}" Content="&#xE713;" FontSize="13" Width="26" Height="26" Padding="0" ToolTip="Settings" AutomationProperties.Name="Settings" Click="TogglePanel"/>

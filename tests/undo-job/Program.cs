@@ -5,10 +5,10 @@ int passed=0;
 void Check(bool ok,string name){if(!ok)throw new Exception(name);passed++;Console.WriteLine("PASS "+name);}
 
 // .NET guesses a creation time on Linux, so the test asks the file system.
-if(!OperatingSystem.IsWindows())UndoFiles.Born=path=>{
+if(!OperatingSystem.IsWindows())UndoFiles.Identity=path=>{
     using var p=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("stat",["-c","%i %.W",path]){RedirectStandardOutput=true})!;
     string text=p.StandardOutput.ReadToEnd();p.WaitForExit();
-    return text.Trim().Aggregate(17L,(h,c)=>unchecked(h*31+c));
+    return "n"+text.Trim().Replace(' ','-');
 };
 
 // Words.
@@ -64,6 +64,8 @@ File.Delete(P("a.txt"));Check((await Undo()).Done.Count==1 && File.ReadAllText(P
 Fresh();UndoLog.Begin("x");Directory.CreateDirectory(P("X"));Move(P("a.txt"),P("X","a.txt"));
 File.Delete(P("X","a.txt"));Thread.Sleep(20);File.WriteAllText(P("X","a.txt"),"another");
 r=await Undo();Check(r.Left.Single().Why=="something else is there now" && File.ReadAllText(P("X","a.txt"))=="another","a different file in its place stays");
+Fresh();UndoLog.Begin("x");Folder(P("New"));Directory.Delete(P("New"));Directory.CreateDirectory(P("New"));
+r=await Undo();Check(r.Left.Single().Why=="something else is there now" && Directory.Exists(P("New")),"a different folder in its place stays");
 Fresh();UndoLog.Begin("x");Directory.CreateDirectory(P("X"));Move(P("a.txt"),P("X","a.txt"));File.Move(P("X","a.txt"),P("elsewhere.txt"));
 Check((await Undo()).Left.Single().Why.Contains("isn’t where I put it"),"a file moved on since is left there");
 Fresh();Directory.CreateDirectory(P("Old"));File.Move(P("a.txt"),P("Old","a.txt"));UndoLog.Begin("x");Move(P("Old","a.txt"),P("a.txt"));Directory.Delete(P("Old"));
@@ -81,10 +83,18 @@ Fresh();UndoLog.Begin("x");Copy(P("a.txt"),P("copy.txt"));var send=UndoFiles.Rec
 Check((await Undo()).Left.Single().Why=="the Recycle Bin didn’t take it" && File.Exists(P("copy.txt")),"a copy that the bin refuses stays");UndoFiles.Recycle=send;
 Check(RecycleOnly.Allowed(0x80|0x2) && !RecycleOnly.Allowed(0x2) && !RecycleOnly.Allowed(0),"Windows is stopped before it erases for good");
 {
-    var born=UndoFiles.Born;UndoFiles.Born=_=>0;
+    var identity=UndoFiles.Identity;UndoFiles.Identity=_=>"0";
     Fresh();UndoLog.Begin("x");Directory.CreateDirectory(P("X"));Move(P("a.txt"),P("X","a.txt"));Copy(P("b.txt"),P("b2.txt"));Folder(P("New"));
     r=await Undo();Check(r.Left.Count==3 && File.Exists(P("X","a.txt")) && Directory.Exists(P("New")) && bin.Count==0,"on a drive without creation times everything is left alone: "+r.Left[^1].Why);
-    UndoFiles.Born=born;
+    // A drive without lasting numbers, where the new file even has the old one's time.
+    UndoFiles.Identity=_=>"t5";
+    Fresh();UndoLog.Begin("x");Directory.CreateDirectory(P("X"));Move(P("a.txt"),P("X","a.txt"));File.Delete(P("X","a.txt"));File.WriteAllText(P("X","a.txt"),"another");
+    r=await Undo();Check(r.Left.Single().Why=="I can’t tell if it is still the same one" && File.ReadAllText(P("X","a.txt"))=="another","there a different file with the same time stays");
+    Fresh();UndoLog.Begin("x");Folder(P("New"));Move(P("a.txt"),P("New","a.txt"));Move(P("New"),P("Newer"));
+    r=await Undo();Check(r.Done.Count==3 && Tree()=="a.txt b.txt c.txt","and untouched ones still go back");
+    Fresh();UndoLog.Begin("x");Folder(P("New"));Move(P("New"),P("Newer"));File.WriteAllText(P("Newer","mine.txt"),"");
+    r=await Undo();Check(File.Exists(P("Newer","mine.txt")) && r.Left.Count>0,"but not a folder that was used since");
+    UndoFiles.Identity=identity;
 }
 Fresh();UndoLog.Begin("x");Copy(P("a.txt"),P("a2.txt"));
 {

@@ -287,9 +287,6 @@ internal static class ModelInstaller
             // A legacy installation stays available until a verified replacement is staged.
             if(await InstalledMatches(target,asset,extracts,report,ct).ConfigureAwait(false))return;
             Directory.CreateDirectory(stage);
-            if(!await ReuseFolder(target,stage,asset,extracts,report,ct).ConfigureAwait(false))
-            {
-            Directory.CreateDirectory(stage);
             await Download(asset,cache,report,ct).ConfigureAwait(false);
             // Hold the exact verified bytes through extraction. A concurrent cache
             // replacement between download and open cannot change what we install.
@@ -301,7 +298,6 @@ internal static class ModelInstaller
                     throw new InvalidDataException(asset.File+" changed before extraction. Retry installation.");
                 source.Position=0;
                 await ExtractSpeech(asset,source,stage,extracts,report,ct).ConfigureAwait(false);
-            }
             }
             ct.ThrowIfCancellationRequested();
             report?.Invoke(new(id,0,1,"Installing"));
@@ -570,29 +566,6 @@ internal static class ModelInstaller
         using var target=new FileStream(to,FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.Asynchronous|FileOptions.SequentialScan);
         await source.CopyToAsync(target,1024*1024,ct).ConfigureAwait(false);
     }
-    // A finished speech folder is taken over only when it matches its own receipt, both there and here.
-    static async Task<bool> ReuseFolder(string target,string stage,Asset asset,IReadOnlyList<Extract> extracts,Action<Progress>? report,CancellationToken ct)
-    {
-        foreach(string found in ModelsElsewhere.Copies(target))
-        {
-            if(!await InstalledMatches(found,asset,extracts,report,ct).ConfigureAwait(false))continue;
-            try
-            {
-                foreach(string file in Directory.EnumerateFiles(found,"*",SearchOption.AllDirectories))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    string to=Path.Combine(stage,Path.GetRelativePath(found,file));
-                    Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                    await Borrow(file,to,ct).ConfigureAwait(false);
-                }
-                if(await InstalledMatches(stage,asset,extracts,report,ct).ConfigureAwait(false))return true;
-            }
-            catch(Exception e) when(e is IOException or UnauthorizedAccessException){} // Download it instead.
-            Directory.Delete(stage,true);
-        }
-        return false;
-    }
-
     static async Task Transfer(Asset asset,string part,long offset,Action<Progress>? report,CancellationToken ct)
     {
         report?.Invoke(new(asset.Id,offset,asset.Bytes,"Connecting"));

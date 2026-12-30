@@ -39,6 +39,7 @@ public partial class Popup
     sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,string Before)
     {
         internal bool YesNo=>Step.Choices==null && Step.Named==null;
+        internal string Button=>Step.Button;
     }
     IExplorer explorer=new ExplorerShell();
     ISheets sheets=new ExcelApp();
@@ -69,6 +70,8 @@ public partial class Popup
                     var step=ask.Step;
                     return await DirectRun(q,ask with{Before=""},step.Yes??(()=>step with{Question=null}),token);
                 }
+                // "Yes, make it tomorrow" or "yes, but only one": more than a yes and no request of its own.
+                if(DirectYes.AndMore(cmd) && DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)==null)return DirectQuestion(ask with{Before=""});
             }
         }
         if(Intent.IsDiscussion(q))return null;

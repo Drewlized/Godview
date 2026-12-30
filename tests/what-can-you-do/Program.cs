@@ -18,6 +18,12 @@ var all = ((Array)T("Abilities").GetField("All", Any)!.GetValue(null)!).Cast<obj
 string Say(object a) => (string)Part(a, "Say")!;
 var works = T("Ability").GetMethod("Works", Own)!;
 
+// New parts are off until the person turns them on, and then their examples are not offered.
+var newWatch = T("NewParts").GetField("Watch", Any)!;
+object watchExample = all.Single(a => Say(a) == "tell me when the download is done");
+Check(works.Invoke(watchExample, null) is false, "Watching is not offered while it is off");
+newWatch.SetValue(null, true);
+
 // Every example must be accepted by the rule that will handle it.
 var elsewhere = new HashSet<string>();
 foreach (var a in all)

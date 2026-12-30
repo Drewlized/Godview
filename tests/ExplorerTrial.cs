@@ -11,6 +11,7 @@ namespace DrewOrbit;
 internal static class ExplorerProbe
 {
     internal static IntPtr Window;
+    internal static bool Sound; // Another app is playing.
     internal static Process NoStart(object info)=>throw new InvalidOperationException("The trial never starts a program: "+info);
 }
 
@@ -41,7 +42,7 @@ public partial class Popup
             StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();
             mic.Cancel();mic=new();live=mic;previous=ExplorerProbe.Window;
             recent=lastLive=earlyDone=echo="";issuedAt=echoEnd=0;negativeUntil=0;pendingChoice=null;lastSpoken=null;standby=false;
-            Navigate.IsChecked=automatic;reports.Clear();
+            Navigate.IsChecked=automatic;reports.Clear();ExplorerProbe.Sound=false;
         }
         Task<ExplorerView[]> Views()=>DirectTurns.Sta(shell.Views);
         async Task<ExplorerView?> View()=>(await Views()).FirstOrDefault(v=>v.Folder.Equals(root,StringComparison.OrdinalIgnoreCase));
@@ -74,7 +75,10 @@ public partial class Popup
             // A delete that nobody agreed to.
             async Task Asked(string what){
                 await Pick("one.txt","two.txt");await Turn("Delete these files.");
-                Is(Answer.Text.Contains("to the Recycle Bin") && Answer.Text.EndsWith('?') && Answer.Text.Contains("one.txt") && Answer.Text.Contains("two.txt") && Tree()==start,what+": it asks first and names both files");
+                bool asks=Answer.Text.Contains("to the Recycle Bin") && Answer.Text.EndsWith('?') && Answer.Text.Contains("one.txt") && Answer.Text.Contains("two.txt") && WindowsQuestionOpen;
+                Is(asks && Tree()==start,what+": it asks first and names both files");
+                // Without the question, "nothing is deleted" would prove nothing.
+                if(!asks)throw new InvalidOperationException("The question did not open, so the rest can’t be judged.");
             }
             Fresh();await Asked("no answer");await Task.Delay(3000);Is(Tree()==start,"no answer: nothing is deleted");
             windowsOpenUntil=Now-1;await Turn("Yes.");Is(Tree()==start,"a yes after the question has expired: nothing is deleted");
@@ -87,6 +91,8 @@ public partial class Popup
             }
             Fresh();await Asked("okay");await Turn("Okay.");Is(Tree()==start && Answer.Text.EndsWith('?'),"okay only asks again");await Turn("No.");Is(Tree()==start,"and no still counts");
             Fresh();await Asked("stop");Say("Stop.");await Idle();Reply();await Turn("Yes.");Is(Tree()==start,"stop, then yes: nothing is deleted");
+            Fresh();await Asked("other sound");ExplorerProbe.Sound=true;Say("Yes.");Is(await Until(()=>mode==4) && Tree()==start,"a yes while another app plays sound: a button, and nothing is deleted");
+            await Task.Delay(500);StopSession();await Idle();Is(Tree()==start,"cancel at that button: nothing is deleted");ExplorerProbe.Sound=false;
             Fresh(false);await Pick("one.txt","two.txt");Say("Delete these files.");Is(await Until(()=>mode==4) && Tree()==start,"automatic actions off: a button, and nothing is deleted");
             Say("Yes.");await Task.Delay(500);Is(Tree()==start,"a spoken yes doesn’t press the button");
             StopSession();await Idle();Is(Tree()==start,"cancel at the button: nothing is deleted");
@@ -113,6 +119,10 @@ public partial class Popup
             await Turn("No.");Is(File.ReadAllText(At("Papers/keep.txt"))=="another file" && Here("keep.txt"),"no leaves both");
             Fresh();await Pick("keep.txt");await Turn("Copy this to Old.");Is(Here("Old/keep.txt","keep.txt"),"copy");
             File.WriteAllText(At("Old/keep.txt"),"worked on since");await Turn("Undo the job.");await Turn("Yes.");Is(Here("Old/keep.txt") && File.ReadAllText(At("Old/keep.txt"))=="worked on since","undo leaves a changed copy alone");
+
+            Fresh();await Pick("report.pdf");await Turn("Rename this file to moved.pdf.");File.Delete(At("moved.pdf"));File.WriteAllText(At("moved.pdf"),"a new file, made at once");
+            await Turn("Undo the job.");await Turn("Yes.");Is(Here("moved.pdf") && !Here("report.pdf") && File.ReadAllText(At("moved.pdf")).StartsWith("a new"),"undo leaves a new file with the same name alone: "+Answer.Text);
+            File.Move(At("moved.pdf"),At("report.pdf"));
 
             // What it shows.
             Fresh();await Turn("Select all PDFs.");Is((await View())?.Selected.Select(Path.GetFileName).SequenceEqual(["report.pdf"])==true,"select all PDFs");

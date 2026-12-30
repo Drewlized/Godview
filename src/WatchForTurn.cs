@@ -36,13 +36,18 @@ public partial class Popup{
     bool WatchSignInSight=>waitBoard?.IsVisible==true;
 
     // Null means "not about a watch".
-    async Task<string?> WatchForTurn(string q,IntPtr target,CancellationToken token){
+    async Task<string?> WatchForTurn(string q,IntPtr target,WindowsOpen asked,CancellationToken token){
         // The words of an action that is due now are no new request.
         if(dueAct!=null)return null;
         string text=Actions.CommandText(q);
-        if(WatchCommand.Read(text) is {} command)return WatchForCommand(command);
+        // Switched off, only a clear request gets an answer. Everything else goes on as if this didn’t exist.
+        if(!NewParts.Watch)return !Intent.IsDiscussion(q) && ScreenWatchRequest.Parse(q).Request==null && WatchAsk.Read(text).Ask!=null?WatchForOff:null;
+        // "Never mind" is the answer to an open question first.
+        if(WatchCommand.Read(text) is {} command && !(WatchCommand.Halts(text) && asked with{Click=false}!=nothingOpen))return WatchForCommand(command);
         var (ask,problem)=WatchAsk.Read(text);
         if(ask==null || Intent.IsDiscussion(q))return Intent.IsDiscussion(q)?null:problem;
+        // A video or another voice in the room can say such words. While something else plays, it begins with a click.
+        if(asked.Click)await Review(q,$"Watch for {ask.Thing} and {ask.Promise}?","Start watching",token,true);
         // Asked for again, such as with another ending: the new one counts.
         var same=watchFor.FirstOrDefault(w=>w.Ask.Kind==ask.Kind && w.Ask.Who==ask.Who && w.Ask.App==ask.App && w.Ask.What==ask.What);
         if(watchFor.Count-(same==null?0:1)>=WatchForMost)return "I’m already watching for five things. Say “stop watching” first.";
@@ -95,6 +100,7 @@ public partial class Popup{
         return $"I’m watching for {ask.Thing} and will {ask.Promise}. I look only at {where}, for up to {WatchAsk.Long(ask.For)}{(ask.Shortened?", which is the most I do":"")}.{note}"+
             (Navigate.IsChecked!=true && ask.Then!=WatchThen.Tell?" I’ll ask you before I do it.":"")+" Say “stop watching” or press its cross to end it.";
     }
+    const string WatchForOff="I can do that once “Watch for something” is on. It is in Settings, under More.";
     static WaitingItem WatchRow(string text,DateTimeOffset now,DateTimeOffset until)=>new(Guid.NewGuid(),DelayKind.Action,text,now,until);
 
     string? WatchForCommand(WatchCommand command){
@@ -113,6 +119,11 @@ public partial class Popup{
     }
     void WatchForChanged(){if(watchFor.Count==0)watchForClock?.Stop();ShowWaiting();}
     void StopWatchFor(){if(watchFor.Count==0)return;watchFor.Clear();WatchForChanged();}
+    // A plain "stop" or "never mind", when nothing else is running or waiting for it.
+    string? StopWatchForWords(string words){
+        if(watchFor.Count==0 || !(StopRequest.Is(words) || WatchCommand.Halts(words)))return null;
+        return WatchForCommand(new("stop"));
+    }
     // The cross on its row.
     bool DropWatchFor(WaitingItem item){
         if(watchFor.FirstOrDefault(w=>w.Row.Id==item.Id) is not {} run)return false;
@@ -194,6 +205,7 @@ public partial class Popup{
     }
     // Off the window's own thread.
     string WatchForOpen(WatchRun run,WatchNews news,CancellationToken token){
+        // The window that was watched, and never another one that has its number now.
         if(run.Ask.Then==WatchThen.Show && run.Place is {} place)return watchEyes.Show(place)?"Here it is.":"That window isn’t there any more.";
         string? file;
         if(run.Ask.Kind==WatchKind.Download)file=news.Path.Length==0?null:Path.IsPathFullyQualified(news.Path)?news.Path:Path.Combine(watchEyes.DownloadsFolder,news.Path);

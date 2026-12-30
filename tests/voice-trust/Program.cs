@@ -25,8 +25,6 @@ internal sealed class Plans{internal void Reset(){}}
     void CutReply(){}object? windowPick;
     void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
-    void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
-    bool BarShowsWords=>false;void BarHears(string words){}
     void Home(string? a=null,string? b=null)=>caption=a??"";
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
@@ -67,11 +65,13 @@ internal sealed class Plans{internal void Reset(){}}
     }
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     // A question about files or cells. The real ones are tried in tests/direct-apps.
-    sealed record DirectAsk(string Question,bool YesNo=true);
+    sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin");
     static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
     Task<string?> DirectTurn(string q,string cmd,IntPtr target,WindowsOpen open,CancellationToken token){
-        if(q=="delete these files"){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?")),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
+        if(q.StartsWith("delete these files") || q.StartsWith("delete everything except") || q.StartsWith("make a folder called")){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?")),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
+        // A second question, as after a name that is already there.
+        if(open.Direct is {Button:"Twice"} && WindowsControl.YesNo(cmd)==true){Ask(new(null,0,null,false,Direct:new("Keep both?",Button:"Keep both")),45);return Task.FromResult<string?>("Keep both?");}
         if(open.Direct==null || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
         Did("recycled");return Task.FromResult<string?>("Moved.");
     }
@@ -203,6 +203,17 @@ internal sealed class Plans{internal void Reset(){}}
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, delete them");
             Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"yes, delete them: "+at);
             if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("recycled"),"yes, delete them, by click: "+at);}
+            // A reply that names something, or another step, is no yes to the whole question.
+            foreach(var (request,reply) in new[]{("delete everything except report.pdf","yes, delete report.pdf"),("delete these files","delete it"),("delete these files","delete them"),("make a folder called Taxes tomorrow","yes, make it tomorrow"),
+                ("delete these files","yes, move them"),("delete these files","yes, but not the first one"),("delete these files","sure, what time is it"),("make a folder called delete","yes, delete it")}){
+                Hear(room);p=Open();await p.Say(request);Hear(room);await p.Say(reply);
+                Is(!p.Done.Contains("recycled"),$"{reply} after {request}: {at}");
+            }
+            foreach(string reply in new[]{"yes, keep both","yes, delete them"}){
+                Hear(room);p=Open();await p.Say("delete these files");p.Ask(new(null,0,null,false,Direct:new("Move?",Button:"Twice")),45);
+                Hear(Room.Quiet);await p.Say("yes");Hear(room);await p.Say(reply);
+                Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"after a second question, "+reply+": "+at);
+            }
             // The words of a file name are no answer.
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("close word");
             Is(!p.Done.Contains("recycled"),"a file name can't be said back as a yes: "+at);
@@ -368,7 +379,7 @@ static class Intent{internal static bool IsDiscussion(string q)=>false;internal 
 static class RequestForm{internal static string Normalize(string q)=>q;}
 static class ScreenLookup{internal static object? Parse(string q)=>null;}
 static class VisualMemory{internal static bool Reference(string q)=>false;}
-sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null; internal static string Clean(string text)=>text.Trim();}
+sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null;}
 static class AppKnowledge{internal static string SpeechName(string q)=>q;}
 public static partial class Desktop{
     internal static string CloseRequested(IntPtr h,string what,CancellationToken t){Popup.Closing?.Invoke();return "Closed.";}

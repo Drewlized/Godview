@@ -34,11 +34,11 @@ SeenFile F(string n,long s)=>new(n,s,"7");
 }
 { // a render
     var p=Popup.Make();var e=WatchEyes.Last;e.Sight=new(true,true,"Practice render",Bar:10,Bars:1);await p.Say("when the render finishes, open the folder");
-    e.New="/made-up/Videos/out/film.mp4";e.Sight=e.Sight with{Bar=100};await p.Pass(6);Check(p.Told is ["The render is done."] && e.Did is ["folder /made-up/Videos/out"],"the folder with the new file: "+string.Join("|",e.Did));
-    p=Popup.Make();e=WatchEyes.Last;e.Sight=new(true,true,"Practice render",Bar:10,Bars:1);await p.Say("when the render finishes, open the folder");e.Sight=e.Sight with{Bar=100};await p.Pass(6);Has(p.Reply,"I don’t know where it was saved","no new file");Check(e.Did.Count==0,"no guess");
+    e.New="/made-up/Videos/out/film.mp4";e.Sight=e.Sight with{Bar=100};await p.Pass(9);Check(p.Told is ["The render is done."] && e.Did is ["folder /made-up/Videos/out"],"the folder with the new file: "+string.Join("|",e.Did));
+    p=Popup.Make();e=WatchEyes.Last;e.Sight=new(true,true,"Practice render",Bar:10,Bars:1);await p.Say("when the render finishes, open the folder");e.Sight=e.Sight with{Bar=100};await p.Pass(9);Has(p.Reply,"I don’t know where it was saved","no new file");Check(e.Did.Count==0,"no guess");
     p=Popup.Make();e=WatchEyes.Last;e.Sight=new(true,true,"Practice render",Bar:10,Bars:1);await p.Say("when the render finishes, open Spotify");e.Sight=e.Sight with{Bar=null,Bars=0};await p.Pass(12);Check(p.Told.Count==1 && p.Told[0].Contains("Have a look") && p.Ran.Count==0,"a bar that is gone opens nothing");
     p=Popup.Make();e=WatchEyes.Last;e.Sight=new(true,true,"Practice render",Bar:100,Bars:1);Has(await p.Say("tell me when the render is done"),"already at its end","over already");Check(p.Watching==0,"no watch");
-    p=Popup.Make();e=WatchEyes.Last;e.Sight=new(true,true,"Practice render",Bar:10,Bars:1);await p.Say("when the render finishes, open Spotify");e.Sight=e.Sight with{Bar=100};await p.Pass(6);Check(p.Ran is ["open Spotify"],"an app goes the normal way");
+    p=Popup.Make();e=WatchEyes.Last;e.Sight=new(true,true,"Practice render",Bar:10,Bars:1);await p.Say("when the render finishes, open Spotify");e.Sight=e.Sight with{Bar=100};await p.Pass(9);Check(p.Ran is ["open Spotify"],"an app goes the normal way");
 }
 { // no sign, no watch
     var p=Popup.Make();p.SignBroken=true;WatchEyes.Last.Files=[F("a.crdownload",5)];Has(await p.Say("tell me when the download is done"),"I’m not watching","no sign");Check(p.Watching==0,"no watch without it");
@@ -70,9 +70,30 @@ SeenFile F(string n,long s)=>new(n,s,"7");
     Check(e.Did.Count==0 && p.Open?.Each?.Question.Contains("Should I show it?")==true,"it asks, where the click rule sees it");Check(await p.Open!.Each!.Run(default)=="Here it is." && p.Ran is ["review"] && e.Did is ["show"],"after a yes");
     p=Popup.Make();p.Navigate.IsChecked=false;e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];await p.Say("tell me when the download is done");e.Files=[F("a.zip",5)];await p.Pass(8);Check(p.Open==null && p.Told.Count==1,"telling needs no question");
 }
+{ // switched off
+    var p=Popup.Make();NewParts.Watch=false;WatchEyes.Last.Files=[F("a.crdownload",5)];
+    Has(await p.Say("tell me when the download is done"),"under More","it says where the switch is");Check(p.Watching==0 && WatchEyes.Last.Looks==0,"and looks at nothing");
+    foreach(string s in new[]{"stop watching","wait","what are you watching?","when he answers, delete it","tell me when Done appears","open Notepad"})Check(await p.Say(s)==null,"off, not mine: "+s);NewParts.Watch=true;
+}
+{ // another app plays sound
+    var p=Popup.Make();WatchEyes.Last.Files=[F("a.crdownload",5)];p.Allow=false;Check(await p.Say("when the download is done, open the folder",true)==null && p.Watching==0 && p.Reviews.Count==1 && WatchEyes.Last.Looks==0,"no click, no watch, no look");
+    p.Allow=true;await p.Say("tell me when the download is done for 1 minute",true);Check(p.Watching==1 && p.Reviews.Count==2,"after a click");
+    p.Allow=false;await p.Say("tell me when the download is done for 4 hours",true);await p.Pass(62);Check(p.Watching==0,"another voice can’t make it longer");
+    p.Allow=true;await p.Say("tell me when the download is done",true);await p.Say("stop watching",true);Check(p.Watching==0,"ending needs no click");
+}
+{ // every way to end it
+    foreach(string s in new[]{"wait","stop watching","stop watching please","stop watching for it","you can stop watching now","quit watching","no more watching","don't watch any more","do not keep watching","forget the watch","hold on","not now","never mind","stop watching anything"}){
+        var p=Popup.Make();WatchEyes.Last.Files=[F("a.crdownload",5)];await p.Say("tell me when the download is done");Has(await p.Say(s),"I stopped watching",s);Check(p.Watching==0,"ended by "+s);}
+    foreach(string s in new[]{"stop","stop it","okay stop","cancel","never mind"}){var p=Popup.Make();await p.Say("tell me when the download is done");Has(p.StopWord(s),"I stopped watching","plain "+s);Check(p.Watching==0 && p.StopWord(s)==null,"over");}
+    {var p=Popup.Make();await p.Say("tell me when the download is done");Check(p.StopWord("stop the music")==null && await p.Say("wait for me")==null && p.Watching==1,"other words don’t");
+     Check(await p.Say("never mind",false,new(null,0,null,false,new("Close it?",_=>Task.FromResult(""))))==null && p.Watching==1,"“never mind” answers an open question first");}
+    // While it waits for a pause.
+    {var p=Popup.Make();var e=WatchEyes.Last;await p.Say("when he answers, show me");e.Sight=new(true,true,"Practice chat",[new(1),new(2),new(3)]);Desktop.Still=100;await p.Pass(6);await p.Say("wait");Desktop.Still=9000;await p.Pass(9);Check(e.Did.Count==0,"“wait” before it shows it");}
+}
 { // The app calls it
+    Check(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"../../../../../src/DelayTurn.cs")).Contains("if(!other && StopWatchForWords(words) is string ended)"),"a plain “stop” reaches it");
     string src=Path.Combine(AppContext.BaseDirectory,"../../../../../src");string popup=File.ReadAllText(Path.Combine(src,"Popup.cs")),delay=File.ReadAllText(Path.Combine(src,"DelayTurn.cs")),live=File.ReadAllText(Path.Combine(src,"Live.cs"));
-    Check(popup.IndexOf("await WatchForTurn(q,target,token)") is >0 and int at && at<popup.IndexOf("&& WatchTurn(q)") && at<popup.IndexOf("await DelayTurn(q"),"Run asks it before the screen watch and the timers");
+    Check(popup.IndexOf("await WatchForTurn(q,target,windowsAsked,token)") is >0 and int at && at<popup.IndexOf("&& WatchTurn(q)") && at<popup.IndexOf("await DelayTurn(q"),"Run asks it before the screen watch and the timers");
     Check(delay.Contains("waitBoard.Update(WaitingRows,") && delay.Contains("WaitingRows is {Count:0}") && delay.Contains("DropWatchFor(item)"),"the small list shows it, and its cross works");Check(live.Contains("StopWatches();StopWatchFor();"),"hiding and stopping end it");
     // Nothing that was seen is kept or logged.
     string turn=File.ReadAllText(Path.Combine(src,"WatchForTurn.cs")),eyes=File.ReadAllText(Path.Combine(src,"WatchForEyes.cs"));

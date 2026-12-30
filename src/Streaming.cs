@@ -132,12 +132,7 @@ internal sealed class Streaming : IDisposable
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }
-    public Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)=>
-        Listen(Task.FromResult(this),voice,callback,meter,token,pause);
-    // The microphone opens while the speech model is still loading. What is said meanwhile waits
-    // in the queue and is read as soon as the model is ready.
-    const int Waiting=512,Behind=64;
-    internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
+    public async Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)
     {
         var route=voice.CaptureRoute();
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(token,route.Token);
@@ -163,12 +158,10 @@ internal sealed class Streaming : IDisposable
             var converter=stereo?new Input48():null;
             string deviceName="Windows default";
             if(index>=0){try{deviceName=WaveInEvent.GetCapabilities(index).ProductName;}catch(NAudio.MmException){deviceName="Selected microphone";}}
-            var engine=load.IsCompletedSuccessfully?load.Result:null;
-            bool level=engine!=null; // True once the queue has caught up with the microphone.
-            var health=new MicHealth(deviceName,stereo?48000:16000,engine?.Dropped??0);
+            var health=new MicHealth(deviceName,stereo?48000:16000,Dropped);
             using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=32,NumberOfBuffers=5};
             // A missing packet invalidates this utterance; never concatenate audio across a gap.
-            var queue=Channel.CreateBounded<(float[] pcm,long at)>(new BoundedChannelOptions(Waiting){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
+            var queue=Channel.CreateBounded<(float[] pcm,long at)>(new BoundedChannelOptions(64){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
             var clean=new MicrophoneFilter(voice.OutputReference);
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var callbacks=new object();
@@ -212,11 +205,10 @@ internal sealed class Streaming : IDisposable
                         if(block.Length==0)return;
                         if(!health.Observe(block,Environment.TickCount64))
                             throw new IOException("Microphone audio was interrupted. Please try again.");
-                        var current=Volatile.Read(ref engine);
-                        current?.Observe?.Invoke(block);
-                        if(Volatile.Read(ref level) && queue.Reader.Count>=Behind || !queue.Writer.TryWrite((block,voice.OutputReference.Position)))
+                        Observe?.Invoke(block);
+                        if(!queue.Writer.TryWrite((block,voice.OutputReference.Position)))
                         {
-                            if(current!=null)Interlocked.Increment(ref current.Dropped);
+                            Interlocked.Increment(ref Dropped);
                             Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
                         }
                     }
@@ -231,6 +223,14 @@ internal sealed class Streaming : IDisposable
                     stopped.TrySetResult(e.Exception);
                 }
             };
+            using var feed=new Feed(this,(words,final,samples)=>{
+                RequireCurrent();
+                if(final)CheckDevice();
+                callback(words,final,samples);
+            },pause==null?null:samples=>{
+                RequireCurrent();
+                pause(samples);
+            });
             long startTime=Environment.TickCount64, nextCheck=startTime;
             using var watchdog=new Timer(_=>{
                 if(ct.IsCancellationRequested)return;
@@ -244,18 +244,7 @@ internal sealed class Streaming : IDisposable
                 health.Start(Environment.TickCount64);
                 mic.StartRecording();started=opened=true;
                 CheckDevice();
-                var reader=await load.WaitAsync(ct).ConfigureAwait(false);
-                Volatile.Write(ref engine,reader);
-                using var feed=new Feed(reader,(words,final,samples)=>{
-                    RequireCurrent();
-                    if(final)CheckDevice();
-                    callback(words,final,samples);
-                },pause==null?null:samples=>{
-                    RequireCurrent();
-                    pause(samples);
-                });
-                reader.Health=health;reader.CaptureRate=mic.WaveFormat.SampleRate;
-                ready?.Invoke();
+                Health=health;CaptureRate=mic.WaveFormat.SampleRate;
                 await foreach(var chunk in queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
                 {
                     RequireCurrent();
@@ -265,7 +254,6 @@ internal sealed class Streaming : IDisposable
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();
                     feed.Push(chunk.pcm);
-                    if(!level && queue.Reader.Count<8)Volatile.Write(ref level,true);
                 }
                 RequireCurrent();
                 throw new IOException("Microphone disconnected. Check Audio devices.");
@@ -273,7 +261,7 @@ internal sealed class Streaming : IDisposable
             finally
             {
                 lock(callbacks)retired=true;
-                if(Volatile.Read(ref engine) is {} used)used.Health=null;
+                Health=null;
                 try
                 {
                     if(started)

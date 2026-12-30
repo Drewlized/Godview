@@ -64,7 +64,7 @@ public partial class Popup{
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
             if(ex is not OperationCanceledException)
-                NotHeard(ex is TimeoutException?HearReason.ComputerBusy:HearReason.CheckFailed);
+                Caption(ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.");
             return;
         }
         if(session!=owner)return;
@@ -87,7 +87,7 @@ public partial class Popup{
         if(!expired)return false;
         // Later steps may depend on the expired one. Keep the sequence together.
         ClearQueuedSpeech();
-        NotHeard(HearReason.QueueExpired);
+        Caption("Queued requests expired. Please repeat the sequence.");
         return true;
     }
     // The last spoken request. A correction may name only the part that changes.
@@ -127,7 +127,7 @@ public partial class Popup{
                 Flow(id,turn.Kind==SpokenRepair.Kind.Withdrawn?"correction without replacement":"correction unclear");
                 if(Live)State(1,"Listening");
                 Caption(turn.Kind==SpokenRepair.Kind.Withdrawn?"Request cleared. What should I do next?":
-                    "I wasn’t sure what to change, so I stopped.");
+                    "I’m not sure what to change, so I stopped. Please say the whole request.");
                 return;
             case SpokenRepair.Kind.Unfinished:
                 DropWindowsQuestion();
@@ -161,7 +161,7 @@ public partial class Popup{
         }
         if(pendingTurns.Count>=3){
             Flow(id,"follow-up declined at capacity");
-            NotHeard(HearReason.QueueFull,words);
+            Caption("Three tasks queued. I didn’t add that request. Please repeat it later.");
             return;
         }
         if(point!=null && Desktop.NeedsControlIdentity(words))
@@ -189,7 +189,7 @@ public partial class Popup{
             lastLive="";
             issuedAt=0;
             Flow(next.id,"queued pointer unavailable or changed");
-            NotHeard(HearReason.PointerMoved,next.words);
+            Caption("The pointer or window changed. Please point again and repeat the request.");
             return;
         }
         DropLateWindowsAnswer(next.at);

@@ -41,7 +41,6 @@ public partial class Popup{
     object? numberBoard=null,pendingChoice=null,session=null;
     int mode=0,attach=0,phrase=0;
     IntPtr previous=0;
-    bool BarShowsWords=>false;void BarHears(string words){}
     string recent="",heard="",earlyDone="";
     readonly Brain brain=new();
     CancellationTokenSource? live=new();

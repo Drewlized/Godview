@@ -31,10 +31,13 @@ namespace DrewOrbit{
         public string? OpenFolder(string f){Did.Add("folder "+f);return null;}
         public string? OpenFile(string f){Did.Add("file "+f);return f.EndsWith(".exe")?"I only open documents, pictures, sound and video that are on this PC.":null;}
     }
+    static class NewParts{internal static bool Watch=true;}
     public partial class Popup{
         internal sealed record DelayedAct(string? Question,Func<string,IntPtr,CancellationToken,Task<string>>? Do);
         internal sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run);
-        internal sealed record WindowsOpen(object? Ask,IntPtr Window,object? Pages,bool Fix,EverydayAsk? Each=null);
+        internal sealed record WindowsOpen(object? Ask,IntPtr Window,object? Pages,bool Fix,EverydayAsk? Each=null,bool Click=false);internal static readonly WindowsOpen nothingOpen=new(null,0,null,false);internal readonly List<string> Reviews=[];internal bool Allow=true;
+        Task Review(string q,string text,string b,CancellationToken t,bool click){Reviews.Add(text);return Allow?Task.CompletedTask:throw new OperationCanceledException();}
+        internal string? StopWord(string s)=>StopWatchForWords(s);
         internal readonly WaitingList waiting=new();internal Board? waitBoard=new();internal (string,DelayedAct)? dueAct;internal Dictionary<ScreenWatch,int> watches=new();
         internal CancellationTokenSource? session;internal bool Free=true,IsVisible=true,SignBroken,ScreenStopped;internal Box Navigate=new();internal IntPtr previous=5;
         internal static long Clock;static long Now=>Clock;
@@ -50,7 +53,7 @@ namespace DrewOrbit{
         Task RunAfterThisTurn(string s){Ran.Add(s);return Task.CompletedTask;}
         void RunWaiting(string s,DelayedAct a){Ran.Add(s);if(a.Do!=null)Reply=a.Do(s,5,CancellationToken.None).GetAwaiter().GetResult();}
         async Task<DelayedAct?> ReadDelayed(string s,CancellationToken t)=>s=="open Spotify"?new(null,null):s=="open Risky"?new("Sure?",null):null;
-        internal async Task<string?> Say(string q)=>await WatchForTurn(q,5,CancellationToken.None);
+        internal async Task<string?> Say(string q,bool sound=false,WindowsOpen? asked=null){try{return await WatchForTurn(q,5,(asked??nothingOpen) with{Click=sound},CancellationToken.None);}catch(OperationCanceledException){return null;}}
         internal async Task Pass(int seconds){for(int i=0;i<seconds;i++){Clock+=1000;At+=TimeSpan.FromSeconds(1);await WatchForTick();}}
         internal static DateTimeOffset At=new(2030,1,1,9,0,0,TimeSpan.Zero);
         internal int Watching=>watchFor.Count;internal bool ClockRuns=>watchForClock?.On==true;

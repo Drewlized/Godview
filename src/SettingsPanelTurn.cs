@@ -51,7 +51,10 @@ public partial class Popup
         opened.Fresh+=()=>panelTrouble="";
         opened.SourceInitialized+=(_,_)=>PlacePanel(opened);
         opened.DpiChanged+=(_,_)=>Dispatcher.BeginInvoke(()=>PlacePanel(opened));
-        opened.Deactivated+=(_,_)=>{if(!opened.Dropped)opened.Leave();};
+        // While it listens, Godview's own overlays can take the focus right after a voice opened the
+        // panel. That is not a click elsewhere. WatchPanel still closes it on the next real one.
+        long openedAt=Now;
+        opened.Deactivated+=(_,_)=>{if(!opened.Dropped && Now-openedAt>1000)opened.Leave();};
         opened.Closed+=(_,_)=>{
             if(panel==opened){panel=null;panelWatch.Stop();}
         };
@@ -137,6 +140,7 @@ public partial class Popup
                 new KeysRow("Shortcut to talk",()=>hot?combo:"Not set",ChooseShortcut,()=>panelTrouble="Those keys never reached me, so another program probably uses them. "+StillOpens+" Try others.","Works from any app"),
                 new SwitchRow("Act without asking each time",()=>Navigate.IsChecked==true,v=>{Navigate.IsChecked=v;Keep();},"Risky steps still ask"),
                 new SwitchRow("Keep timers after a restart",()=>ComingSettings.KeepTimers!.Get(),v=>ComingSettings.KeepTimers!.Set(v)){Show=()=>ComingSettings.KeepTimers!=null},
+                ..NewPartRows(),
                 new ButtonRow("Hand tracking",()=>"Open",()=>Camera(this,new()),"Uses the camera",true),
                 new ButtonRow("AI model",()=>"Open",()=>FullMenu(3),brain.Profile=="Manual"?brain.Model:brain.Profile,true),
                 new ButtonRow("Updates",()=>"Check",()=>{Caption("Checking for Godview updates…");CheckGodviewUpdates(new System.Windows.Controls.Button(),new());},Leaves:true),

@@ -141,9 +141,10 @@ internal sealed record WatchCommand(string Action,WatchKind? Kind=null,string Wh
         string q=Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace("’","'"),@"[^\p{L}\p{N}']+"," ").Trim(),"^(?:(?:please|ok|okay|now|hey|can you|could you|you can) )+| (?:please|now|for me)$","");
         if(q.Length>80)return null;
         if(Regex.IsMatch(q,"^(?:what(?:'s| is| are) (?:you |still )*(?:watching|being watched)(?: for)?|are you (?:still )?watching(?: (?:anything|something))?|(?:show|list)(?: me)? (?:the |my |your |all )*watches)$",Options))return new("list");
+        if(Halts(text))return new("stop");
         // The screen watch keeps its own words.
         if(Regex.IsMatch(q,@"\bscreens?\b",Options))return null;
-        if(Regex.IsMatch(q,"^(?:stop|cancel|end) (?:all )?(?:watching(?: (?:everything|it|that|all of (?:it|them)))?|(?:the |my |all |your |every )*watch(?:es)?)$|^(?:don't|do not) watch(?: (?:it|that|anything))?(?: any ?more)?$",Options))return new("stop");
+        if(Regex.IsMatch(q,"^(?:stop|cancel|end|quit|forget|drop) (?:all )?(?:(?:the |my |your )?watching(?: (?:everything|anything|it|that|this|there|for (?:it|that|this|anything|everything|me)|all of (?:it|them)))?|(?:about )?(?:the |my |all |your |every |that |this )*watch(?:es)?)(?: (?:any ?more|already|again|right now))*$|^(?:don't|do not) (?:keep )?watch(?:ing)?(?: (?:it|that|anything|for (?:it|that|anything)))?(?: any ?more)?$|^(?:no more watching|(?:that's |that is )?enough watching|(?:i )?(?:don't|do not) (?:need|want) (?:you to )?(?:watch|(?:the |that )?watch)(?: (?:it|that|any ?more))*)$",Options))return new("stop");
         var m=Regex.Match(q,"^(?:(?:stop|cancel|end|quit) (?:watching|waiting)(?: (?:for|on))?|stop the watch (?:for|on)|(?:don't|do not) (?:watch|wait for)) (?<what>.+?)(?: any ?more)?$",Options);
         if(!m.Success)return null;
         string what=m.Groups["what"].Value;
@@ -153,6 +154,8 @@ internal sealed record WatchCommand(string Action,WatchKind? Kind=null,string Wh
         if(from.Success)return new("stop",WatchKind.Reply,Regex.IsMatch(from.Groups["who"].Value,"^(?:him|her|them|he|she|they|someone)?$",Options)?"":from.Groups["who"].Value);
         return new("stop",WatchKind.Reply,what); // "Stop watching Smith". Only when such a watch runs.
     }
+    // Said alone, these end every watch. Better one watch too few than one that nobody wants any more.
+    internal static bool Halts(string text)=>Regex.IsMatch(Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim(),"^(?:(?:no|oh|please|okay|ok) )*(?:wait|wait a (?:second|minute|moment|sec)|hold on|hang on|not now|never ?mind|forget it|cancel(?: (?:it|that))?)(?: (?:please|now))?$",Options);
     internal bool Means(WatchAsk ask)=>(Kind==null || Kind==ask.Kind) && (Who=="" || ask.Who.Equals(Who,StringComparison.OrdinalIgnoreCase));
 }
 
@@ -227,7 +230,7 @@ internal sealed class DownloadWatch{
 /// <summary>A row of a chat. Key is a number made from its words, never the words. Own is null when nobody can tell.</summary>
 internal sealed record SeenRow(ulong Key,bool? Own=null);
 /// <summary>One look at the watched window. Readable is false while it is minimized, on another page or busy.</summary>
-internal sealed record WindowSight(bool Open,bool Readable,string Title="",IReadOnlyList<SeenRow>? Rows=null,double? Bar=null,int Bars=0,bool DoneWord=false,bool PersonThere=false);
+internal sealed record WindowSight(bool Open,bool Readable,string Title="",IReadOnlyList<SeenRow>? Rows=null,double? Bar=null,int Bars=0,bool DoneWord=false,bool PersonThere=false,bool More=false);
 
 internal static class WatchTitle{
     // "(3) Chat", "Chat (3)", "Inbox (3) - Mail". A year or a long number is no count.
@@ -239,6 +242,9 @@ internal static class WatchTitle{
     static readonly Regex done=new(@"^(?:(?:render(?:ing)?|export(?:ing)?|upload(?:ing)?|encod(?:e|ing)|conver(?:sion|ting)|install(?:ation|ing)?|update|copy(?:ing)?|transfer|build|backup|scan|compression|extraction|processing|media|file|video) )?(?:is |has |was |successfully )*(?:done|finished|completed?|succeeded|100 ?%)(?: successfully)?[.!]?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     /// <summary>A short label that says the work is over. A sentence with the word in it is not proof.</summary>
     internal static bool Done(string label)=>label.Length<=60 && done.IsMatch(label.Trim());
+    // "File 1 of 3": the bar can be at its end and the work not.
+    static readonly Regex part=new(@"\b(?:steps?|parts?|pass(?:es)?|files?|items?|stages?|phases?|jobs?|clips?|videos?|images?|tracks?|scenes?|tasks?|disks?) ?#?(?<n>\d{1,5}) ?(?:of|/) ?(?<m>\d{1,5})\b|(?<![\d/:.])(?<n>\d{1,5}) of (?<m>\d{1,5}) (?:steps|parts|passes|files|items|stages|phases|jobs|clips|videos|images|tracks|scenes|tasks)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static bool MoreToCome(string label)=>label.Length<=120 && part.Match(label) is {Success:true} m && int.Parse(m.Groups["n"].Value)<int.Parse(m.Groups["m"].Value);
     static readonly Regex own=new(@"^(?:you|me)(?: (?:said|sent|wrote|replied)\b| ?[:,\n])|\b(?:sent by you|message sent|your message)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // Only behind a time or a comma. "Which one did you read" is a message.
     static readonly Regex delivered=new(@"(?:\d(?: ?[ap]\.?m\.?)?|,) ?(?:delivered|read|seen|sent)[.]?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
@@ -311,15 +317,19 @@ internal sealed class ProgressWatch(string thing){
             if(value>=99.95 && !began)return null;
             began=true;
             if(value!=null)high=Math.Max(high??0,value.Value);
-            // Twice, because a bar can touch its end between two parts of the work.
-            full=value>=99.95?full+1:0;
-            return full>=2 || word && !wordBefore?Finished():null;
+            // Three looks, because a bar can rest at its end between two parts of the work.
+            // While the window says that more parts follow, the bar proves nothing.
+            bool more=now.Readable && now.More || WatchTitle.MoreToCome(now.Title);
+            full=value>=99.95 && !more?full+1:0;
+            return full>=3 || word && !wordBefore?Finished():null;
         }
         if(!began)return word && !wordBefore && !first && now.Readable?Finished():null;
         // The bar is gone. Only words that weren't there before prove how it ended.
-        if(word && !wordBefore || full>0)return Finished();
+        if(word && !wordBefore)return Finished();
         if(!now.Readable)return null;
-        return ++lost<3?null:new(WatchEnd.Unclear,$"I can’t see {thing} any more, and I didn’t see it reach the end. Have a look.");
+        // It was at its end and didn't come back for another part.
+        if(++lost>=2 && full>0)return Finished();
+        return lost<3?null:new(WatchEnd.Unclear,$"I can’t see {thing} any more, and I didn’t see it reach the end. Have a look.");
     }
     WatchNews Finished()=>new(WatchEnd.Done,char.ToUpperInvariant(thing[0])+thing[1..]+" is done.");
 }

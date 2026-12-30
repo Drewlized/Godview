@@ -1,0 +1,55 @@
+# App skills
+
+A skill says how to do one real task in one app: how people ask for it, which controls or keys do it, how each step is checked, what can go wrong, and where that was read. Skills are data in `src/skills/`, one file per app. They work only with `ORBIT_SKILLS=1`.
+
+## What a skill can never do
+
+- It has no field for a permission, a program, a command or a screen position. Unknown fields are an error, and that skill is left out.
+- It can't skip a question. The app decides at every step, from the control's own label, exactly as it does without skills.
+- It can only open a page that is on the list in `src/SkillApps.cs`. That list is code: settings pages, and pages of YouTube, Gmail, Google Docs and Steam that only show something. Words from the request become one encoded value.
+- It can only act in an app or website from the same list. The website is checked by its address, not by its title.
+- Keys that close, print, erase or leave the app are refused by the step format.
+
+## How a request finds a skill
+
+`SkillFinder` only reads words, without a model, the screen or the network.
+
+1. An app that is named wins: "In Excel, freeze the top row".
+2. Then the app in front, with the website before the browser.
+3. Then the Windows settings, which can be asked for from anywhere: "my screen is too yellow".
+
+The whole request has to fit one phrase. One more word such as "and then" or "Google for" means another request, and the skill stays out. The same words in another order only lead to a question. "How do I ..." is explained and nothing is touched.
+
+A request in unusual words may find nothing. Then up to two skills that are about the same words go to the planner as a hint, marked as something to ignore when it is another task. The planner looks at the screen and asks what it asks today.
+
+## A skill
+
+```json
+{
+  "id": "excel.freeze-top-row",
+  "do": "Keep the top row in view",
+  "say": ["(freeze|lock|pin) [the] (top|first|header) row"],
+  "steps": [
+    {"do": "press", "name": ["View"], "role": "TabItem"},
+    {"do": "press", "name": ["Freeze Panes"], "role": "MenuItem"},
+    {"do": "press", "name": ["Freeze Top Row"], "role": "MenuItem", "then": {"unsure": true}}
+  ],
+  "how": "On the View tab, choose Freeze Panes, then Freeze Top Row.",
+  "source": "freeze", "checked": "page", "undo": "Freeze Panes, then Unfreeze Panes."
+}
+```
+
+- `say`: `[may be left out]`, `(one|of|these)`, `{slot}`. `+on(captions)` stands for every ordinary way to say "turn on captions". There are also `+off`, `+show`, `+hide`, `+open`, `+make`, `+start`, `+stop` and `+change`. A leading `!` allows a single word.
+- `steps`: see `src/KnownStep.cs`. Controls go by name and role. Steps may be empty when `go` opens the page that does it.
+- `go`: a page to open first. `needs`: what has to be there. `wrong`, `undo` and `asks` are information for the person.
+- `checked`: `page` when the maker's page names these keys or controls, `part` when it confirms the feature and a name or address comes from elsewhere, `other` when only someone else's page could be read.
+- The role of a control and the names in `see` are rarely on a help page. They come from general knowledge of the app, whatever `checked` says. A wrong one stops the step or sends it to the planner. It never presses something else.
+- `tested`: `none`, `github` or `pc`. It says where the steps really ran. Leave it out until they did.
+
+A microphone or camera goes by the name of its button and never by its shortcut, because the shortcut would switch a muted microphone on.
+
+## Checking
+
+`dotnet run -c Release --project tests/skills -- .` needs no Windows and about 20 seconds.
+
+`requests.tsv` holds 378 requests in ordinary words. Two sets of 50 in it were first run before any phrase was changed for them: 30 and 29 found the right skill and none found a wrong one. Of the 21 that the second set missed, 16 had the right skill among the two hints. These are the honest numbers for new wording. The 378 of 378 after that only guards what works.

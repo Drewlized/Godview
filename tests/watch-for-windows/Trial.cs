@@ -113,6 +113,9 @@ public partial class Popup{
         }
         try{
             Speak.IsChecked=false;Navigate.IsChecked=true;
+            part="0 Switched off";NewParts.Watch=false;
+            string off=await Say("tell me when the download is done");Check(off.Contains("under More") && watchFor.Count==0,"it only says where the switch is",off);
+            NewParts.Watch=true;
             person=Process.Start(new ProcessStartInfo(Environment.ProcessPath!){ArgumentList={"--watch-for-person"},UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true,StandardInputEncoding=new UTF8Encoding(false),StandardOutputEncoding=new UTF8Encoding(false)})!;
             Log("desktop ready "+await Person("ready","15000"));
             Log("screen "+await Person("screen")+" · "+Environment.OSVersion.Version);

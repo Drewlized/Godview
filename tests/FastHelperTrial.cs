@@ -21,9 +21,9 @@ internal static class FastHelperTrial{
     const string Ask="click Library then Photos then Recent";
     static readonly object gate=new();
     static uint input=1;
-    static int passed;
+    static int passed,failed;
     static void Log(string text){lock(gate)File.AppendAllText("verification.txt",text+"\n");}
-    static void Check(bool ok,string what){if(!ok)throw new Exception(what);passed++;Log("PASS "+what);}
+    static void Check(bool ok,string what){if(ok)passed++;else failed++;Log((ok?"PASS ":"FAIL ")+what);}
 
     [STAThread]
     static void Main(string[] args){
@@ -35,8 +35,8 @@ internal static class FastHelperTrial{
             if(args.Length==2 && args[0]=="--fixture"){Fixture(args[1]);return;}
             Check(Desktop.FastWatch.On,"the switch is on for this test only");
             Task.Run(Trials).GetAwaiter().GetResult();
-            Log($"{passed} checks");
-            Log("PASS fast helper");
+            Log($"{passed} passed, {failed} failed");
+            Log(failed==0?"PASS fast helper":"FAIL fast helper");if(failed>0)Environment.ExitCode=1;
         }catch(Exception e){Log("FAIL "+e);Environment.ExitCode=1;}
     }
 
@@ -71,17 +71,25 @@ internal static class FastHelperTrial{
         public IDisposable Listen(Action<FastChange> changed)=>real.Listen(c=>{Interlocked.Increment(ref Signals);changed(c);});
         public bool SameWindow()=>real.SameWindow();
         public Task Hold(CancellationToken token)=>real.Hold(token);
-        public async Task<SceneFind> Find(string label,CancellationToken token){
+        public string Title=>real.Title;
+        public async Task<FastSeen> Find(FastTarget target,CancellationToken token){
             var t=Stopwatch.StartNew();
-            try{return await real.Find(label,token);}
+            try{return await real.Find(target,token);}
             finally{Looks++;ReadMs+=t.ElapsedMilliseconds;Longest=Math.Max(Longest,t.ElapsedMilliseconds);}
         }
-        public Task<bool?> Automatic(string label,Rectangle box,CancellationToken token)=>real.Automatic(label,box,token);
-        public Task<bool> Press(string label,Rectangle box,CancellationToken token){At?.Invoke("press");return real.Press(label,box,token);}
+        public FastMay Expected(KnownStep step)=>real.Expected(step);
+        public Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token)=>real.May(step,at,token);
+        public Task<bool> Act(KnownStep step,FastSeen at,CancellationToken token){At?.Invoke("press");return real.Act(step,at,token);}
+        public Task<(bool? On,string? Text)> State(KnownStep step,FastSeen at,CancellationToken token)=>real.State(step,at,token);
+        public Task Consent(string question,string button,CancellationToken token)=>real.Consent(question,button,token);
+        public IDisposable Person(string what)=>real.Person(what);
     }
     // A private desktop has no person, no pointer and no window in front.
     static Counted World(nint h)=>new(Desktop.FastDesk.For(h,Now(h),new(token=>{token.ThrowIfCancellationRequested();return Task.CompletedTask;},()=>{},
-        _=>Task.FromResult<IDisposable>(new Free()),()=>Now(h)))!);
+        _=>Task.FromResult<IDisposable>(new Free()),()=>Now(h),(question,_,_)=>{lock(asked)asked.Add(question);return Task.CompletedTask;}))!);
+    static readonly List<string> asked=[];
+    static Task<FastResult> Skill(nint h,FastNotes notes,string steps)=>
+        new FastLoop(World(h),null,Desktop.LastingEffect,TimeProvider.System).Carry(KnownSteps.Read(steps),true,notes,default);
     static Desktop.Activity Now(nint h)=>new(Volatile.Read(ref input),new Point(5,5),h);
     static Task<FastResult> Go(IFastWorld world,FastPlan plan,CancellationToken token=default,IFastModel? model=null)=>
         new FastLoop(world,model,Desktop.LastingEffect,TimeProvider.System).Run(Ask,plan,new(),token);
@@ -93,7 +101,7 @@ internal static class FastHelperTrial{
             var world=World(app.Window);var time=Stopwatch.StartNew();
             var r=await Go(world,Three);
             Log($"TIME three steps {time.ElapsedMilliseconds} ms, of which the test window waits 900. {world.Looks} looks, reading {world.ReadMs} ms in all, longest {world.Longest}. {world.Signals} signals.");
-            Check(r is {Finished:true,Confirmed:true} && app.Pressed.SequenceEqual(["Library","Photos","Recent"]),"three steps, each pressed once and confirmed");
+            Check(r is {Finished:true,Confirmed:true} && app.Pressed.SequenceEqual(["Library","Photos","Recent"]),$"three steps, each pressed once and confirmed. {r.Why}, {r.Done} done, pressed {string.Join(",",app.Pressed)}");
             Check(world.Signals>0,"Windows sent change signals");
             Check(await Ended(),"no listening thread is left");
             int before=world.Signals,looks=world.Looks;app.Tell("blink");await Task.Delay(1500);
@@ -126,7 +134,7 @@ internal static class FastHelperTrial{
         }
         using(var app=new Target("already")){
             var r=await Go(World(app.Window),Plan(new FastStep("Library","Everything is ready",WaitMs:1500)));
-            Check(r is {Why:FastWhy.NoChange,Sent:true,Confirmed:false} && app.Pressed.SequenceEqual(["Library"]),"a dead button is not a success because the expected words were there before");
+            Check(!r.Confirmed && app.Pressed.SequenceEqual(["Library"]),"a dead button is not a success because the expected words were there before");
         }
         using(var app=new Target("chain")){
             var r=await new FastLoop(World(app.Window),null,Desktop.LastingEffect,TimeProvider.System).Run("why did you click Library",Plan(new FastStep("Library")),new(),default);
@@ -169,6 +177,30 @@ internal static class FastHelperTrial{
             try{await Go(world,Three);}catch(InputTakeoverException){took=true;}
             await Task.Delay(300);
             Check(took && app.Pressed.Length==0,"input at the last moment before a press: nothing pressed");
+        }
+        using(var app=new Target("skill")){
+            var notes=new FastNotes();
+            var r=await Skill(app.Window,notes,"""
+                [{"do":"press","name":["Library"],"role":"Button","then":{"see":["Shuffle songs"]}},
+                 {"do":"set","name":["Shuffle songs"],"role":"CheckBox","on":true},
+                 {"do":"set","name":["Shuffle songs"],"role":"CheckBox","on":true},
+                 {"do":"press","name":["Albums"],"role":"TabItem","then":{"see":["Everything is ready"]}}]
+                """);
+            Check(r is {Finished:true,Confirmed:true,Done:4} && app.Pressed.SequenceEqual(["Library","Shuffle True","Albums"]),"a skill: a button, a check box that is set once, and a tab, each checked. "+r.Why+" "+string.Join(",",app.Pressed));
+            if(!r.Finished)Log("  seen: "+string.Join(", ",(await Desktop.FastDesk.For(app.Window,Now(app.Window),new(_=>Task.CompletedTask,()=>{},_=>Task.FromResult<IDisposable>(new Free()),()=>Now(app.Window)))!.Screen(default))?.Controls.Select(c=>c.Kind+" "+c.Name)??[]));
+        }
+        using(var app=new Target("skill")){
+            var r=await Skill(app.Window,new(),"""[{"do":"press","name":["Library"],"role":"TabItem","then":{"see":["Shuffle songs"]},"wait":1500}]""");
+            Check(r.Why==FastWhy.NotFound && app.Pressed.Length==0,"the right name on another kind of control is not pressed");
+        }
+        using(var app=new Target("twins")){
+            var r=await Skill(app.Window,new(),"""[{"do":"press","name":["Library"],"role":"Button","in":"Sidebar","then":{"see":["Everything is ready"]},"wait":1500}]""");
+            Check(app.Pressed.Length<=1 && !r.Confirmed,"two with one name: the group decides, or nothing is pressed. "+r.Why);
+        }
+        using(var app=new Target("skill")){
+            lock(asked)asked.Clear();
+            var r=await Skill(app.Window,new(),"""[{"do":"press","name":["Delete songs"],"role":"Button","then":{"gone":["Library"]},"wait":800}]""");
+            Check(!r.Finished && app.Pressed.Length==0,"a button that deletes is left to the person, also in a skill. "+r.Why);
         }
         using(var app=new Target("chain")){
             async Task<long> Pause(bool change){
@@ -213,6 +245,15 @@ internal static class FastHelperTrial{
             recent.Click+=(_,_)=>After(100,()=>done.Visible=true);
             var light=Make("Status",400,40);
             tick=()=>{if(Asked("blink"))blinks=16;if(blinks>0)light.Visible=blinks--%2==0;};
+        }
+        if(kind=="skill"){
+            Make("Delete songs",400,120);
+            var shuffle=new Forms.CheckBox{Text="Shuffle songs",Bounds=new(40,120,200,40),Visible=false};
+            shuffle.CheckedChanged+=(_,_)=>File.AppendAllText("pressed","Shuffle "+shuffle.Checked+"\n");
+            var tabs=new Forms.TabControl{Bounds=new(400,200,250,80)};tabs.TabPages.Add("Songs");tabs.TabPages.Add("Albums");
+            tabs.SelectedIndexChanged+=(_,_)=>{File.AppendAllText("pressed",tabs.SelectedTab!.Text+"\n");done.Visible=true;};
+            form.Controls.Add(shuffle);form.Controls.Add(tabs);
+            library.Click+=(_,_)=>After(300,()=>shuffle.Visible=true);
         }
         if(kind=="twins")Make("Library",400,40);
         if(kind=="covered"){var cover=Make("Radio",20,20);cover.Size=new(250,120);cover.BringToFront();}

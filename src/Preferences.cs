@@ -259,7 +259,7 @@ public partial class Popup
         foreach(Button b in ProfileGrid.Children)Mark(b,(string)b.Tag==brain.Profile);
         ProfileHint.Text=brain.Profile switch{
             "Gaming"=>"2B on CPU  ·  Leaves GPU space for games",
-            "Balanced"=>"4B for everything  ·  Choose Maximum for the large 27B",
+            "Balanced"=>"4B everyday  ·  27B for detail and multi-screen vision",
             "Maximum"=>"Fixed 27B  ·  Qwen3.8 for every AI request",
             _ when brain.Model==ModelSafety.Qwen4=>"Qwen4 shares work between RAM and GPU. Images may take 10–25 seconds.",
             _ when brain.Model==ModelSafety.Qwen4Cpu=>"Uses system memory for inference. Expect slower image responses.",
@@ -326,13 +326,12 @@ public partial class Popup
         LocalProgress.Text="";
         status.ToolTip=null;
         status.Text="Checking "+plan.Contents+"…";
-        bool installed=false,canceled=false;
-        if(complete)SetupBegins(plan);
+        bool installed=false;
         try
         {
             var token=cancellation.Token;
             await Task.Run(()=>plan.Install(message=>Dispatcher.BeginInvoke(()=>{
-                if(aiModelInstall==cancellation && !token.IsCancellationRequested){status.Text=message;if(complete)SetupSays(message);}
+                if(aiModelInstall==cancellation && !token.IsCancellationRequested)status.Text=message;
             }),token),token);
             token.ThrowIfCancellationRequested();
             installed=true;
@@ -340,7 +339,7 @@ public partial class Popup
         }
         catch(OperationCanceledException) when(cancellation.IsCancellationRequested)
         {
-            canceled=true;status.Text="Setup cancelled. Retry to resume. Verified files remain installed.";
+            status.Text="Setup cancelled. Retry to resume. Verified files remain installed.";
         }
         catch(Exception error)
         {
@@ -357,7 +356,6 @@ public partial class Popup
             button.Content=original;
             SetInstallationControls(null);
             UpdateModelStatus();
-            if(complete)SetupEnds(installed,canceled,status.Text);
         }
         if(!installed)return;
         ModelInfo();

@@ -22,6 +22,9 @@ if($Stop){
 $work=New-Item -ItemType Directory -Path (Join-Path $root ('artifacts/fast-helper-'+[guid]::NewGuid().ToString('N').Substring(0,10)))
 Get-ChildItem (Join-Path $root 'src') -File | Copy-Item -Destination $work
 Copy-Item "$PSScriptRoot/PrivateDesktop.ps1","$PSScriptRoot/FastHelperTrial.cs" $work
+# Every program on GitHub's computers runs as administrator, and GODVIEW rightly refuses those.
+# Only this throwaway copy leaves that check out, and only there. The source is not changed.
+if($env:RUNNER_ENVIRONMENT -eq 'github-hosted'){& "$PSScriptRoot/LeaveOutAdminCheck.ps1" $work}
 $before=$env:ORBIT_FAST_HELPER
 Push-Location $work
 try{

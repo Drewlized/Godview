@@ -8,7 +8,8 @@ namespace DrewOrbit;
 
 // Finds a model that is already on this PC: from another Godview copy, LM Studio or
 // a Hugging Face download. Only known places are looked at, and other programs' files
-// are never changed. A name or a size proves nothing, so the caller checks the SHA-256.
+// are never changed. Only single files with a pinned SHA-256 are taken. A speech folder has no
+// pinned contents, so it always comes from its checked archive. A name or a size proves nothing, so the caller checks the SHA-256.
 internal static class ModelsElsewhere
 {
     // Set by checks. Otherwise the folders come from this PC.
@@ -64,13 +65,6 @@ internal static class ModelsElsewhere
             all.Add(Path.Combine(places.User,".cache","lm-studio","models",owner,name,file));
         }
         foreach(string path in all)if(!Same(path,destination) && Fits(path,bytes))yield return path;
-    }
-    // Finished folders of the same kind, such as voice/parakeet.
-    internal static IEnumerable<string> Copies(string folder){
-        if(Now() is not {} places)yield break;
-        string relative=Path.GetRelativePath(ModelStore.Root,folder);
-        foreach(string g in places.Godviews)
-            if(Path.Combine(g,relative) is var path && !Same(path,folder) && Directory.Exists(path))yield return path;
     }
     static bool Fits(string path,long bytes){
         try{return new FileInfo(path) is {Exists:true} f && (f.Attributes&FileAttributes.ReparsePoint)==0 && f.Length==bytes;}

@@ -19,23 +19,28 @@ internal static class UndoFiles
     internal static Func<string,bool> HasBin=path=>!path.StartsWith(@"\\",StringComparison.Ordinal) &&
         Path.GetPathRoot(path) is {Length:>0} root && new DriveInfo(root).DriveType==DriveType.Fixed;
 
-    // When it was made. It stays the same when a file is moved or edited. 0 when the drive doesn't keep it.
-    internal static Func<string,long> Born=path=>File.GetCreationTimeUtc(path) is {Year:>=1980} made?made.Ticks:0;
+    /// <summary>
+    /// Which file or folder this is, as one word. It stays the same when it is moved or edited in place. The time it was made
+    /// is not enough: Windows gives a new file the time of a deleted one that had its name a moment before.
+    /// A word that starts with "t" is only a time, from a drive that gives files no lasting number. "0" is nothing at all.
+    /// </summary>
+    internal static Func<string,string> Identity=path=>OperatingSystem.IsWindows() && FileNumber.Of(path) is string number?number:
+        File.GetCreationTimeUtc(path) is {Year:>=1980} made?"t"+made.Ticks:"0";
 
     static bool Exists(string path)=>File.Exists(path) || Directory.Exists(path);
-    /// <summary>When it was made, then what is in it: size and last change, or every name in a folder with both. Null when it can't be read.</summary>
+    /// <summary>Which one it is, then what is in it: size and last change, or every name in a folder with both. Null when it can't be read.</summary>
     internal static string? Stamp(string path){
         try{
-            if(File.Exists(path)){var f=new FileInfo(path);return $"file {Born(path)} {f.Length} {f.LastWriteTimeUtc.Ticks}";}
+            if(File.Exists(path)){var f=new FileInfo(path);return $"file {Identity(path)} {f.Length} {f.LastWriteTimeUtc.Ticks}";}
             if(!Directory.Exists(path))return null;
             var inside=new List<string>();
             foreach(var entry in new DirectoryInfo(path).EnumerateFileSystemInfos("*",new EnumerationOptions{RecurseSubdirectories=true,AttributesToSkip=0,IgnoreInaccessible=false})){
-                if(inside.Count==MostFiles)return $"folder {Born(path)} large";
+                if(inside.Count==MostFiles)return $"folder {Identity(path)} large";
                 string name=Path.GetRelativePath(path,entry.FullName);
                 inside.Add(entry is FileInfo f?$"{name}\n{f.Length} {f.LastWriteTimeUtc.Ticks}":name+"\nfolder");
             }
             inside.Sort(StringComparer.Ordinal);
-            return $"folder {Born(path)} {Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",inside))))}";
+            return $"folder {Identity(path)} {Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",inside))))}";
         }catch(Exception e)when(e is IOException or UnauthorizedAccessException){return null;}
     }
     // The same file or folder, whatever was written in it since.
@@ -43,10 +48,11 @@ internal static class UndoFiles
         if(stamp==null)return false;
         string[] then=stamp.Split(' ');
         bool folder=Directory.Exists(path);
-        // Without a time it could be a different file with the same name.
-        return then[0]==(folder?"folder":"file") && then[1]!="0" && then[1]==Born(path).ToString();
+        if(then[0]!=(folder?"folder":"file") || then[1]=="0")return false;
+        // A time alone could be that of a different file with the same name. Then nothing in it may have changed either.
+        return then[1][0]=='t'?!stamp.EndsWith("large",StringComparison.Ordinal) && Stamp(path)==stamp:then[1]==Identity(path);
     }
-    static string Other(string? stamp)=>stamp==null || stamp.Split(' ')[1]=="0"?"I can’t tell if it is still the same one":"something else is there now";
+    static string Other(string? stamp)=>stamp==null || stamp.Split(' ')[1][0] is '0' or 't'?"I can’t tell if it is still the same one":"something else is there now";
     static Task<string?> Try(Func<string?> work,CancellationToken token)=>Task.Run(()=>{
         try{return work();}
         catch(UnauthorizedAccessException){return "Windows didn’t allow it";}
