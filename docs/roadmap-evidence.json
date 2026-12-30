@@ -389,5 +389,17 @@
         "evidence": "docs/verification/display-search-routing.md"
       }
     ]
+  },
+  "P0-18": {
+    "status": "in-progress",
+    "revision": "9588045d451a780f6d56f60f5a151d7002e10a73",
+    "scope": "fixture",
+    "checks": [
+      "pwsh -NoProfile -File tests/Offline.ps1",
+      "dotnet run --project tests/system-quality/p018-production-path/preferences-ui-acceptance/PreferencesUiAcceptance.csproj -c Release -- <published-app-directory>"
+    ],
+    "result": "243 Windows offline checks passed. The published WPF settings test passed checkbox persistence and restart.",
+    "limitations": "Live Windows animation-setting changes and physical rendering remain unverified.",
+    "evidence": "docs/verification/windows-motion.md"
   }
 }
