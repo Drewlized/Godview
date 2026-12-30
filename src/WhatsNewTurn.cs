@@ -19,6 +19,7 @@ public partial class Popup{
     partial void NewsPage(ref Action? open);
 
     void BeginNews(){
+        WhatsNew.AbilityOn??=name=>NewAbilities.All.Any(a=>a.Name==name && a.Get());
         if(newsReady || check || fieldMode)return;
         newsReady=true;
         string? seen=null;
