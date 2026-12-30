@@ -16,7 +16,7 @@ internal static class OwnOverlay{
         GetWindowThreadProcessId(h,out uint process)!=0 && process==(uint)Environment.ProcessId &&
         GetWindowDisplayAffinity(h,out uint affinity) && SeeThrough(affinity,WindowStyle(h,-20));
     // Excluded from capture, click-through and layered. Nothing else qualifies.
-    internal static bool SeeThrough(uint affinity,int style)=>affinity==0x11 && (style&0x20)!=0 && (style&0x80000)!=0;
+    internal static bool SeeThrough(uint affinity,int style)=>affinity==LabelSurface.Hide17 && (style&0x20)!=0 && (style&0x80000)!=0;
 
     // Arrows and numbers stay visible in the person's own screenshots and recordings.
     // They are left out only while Godview itself copies the screen.
