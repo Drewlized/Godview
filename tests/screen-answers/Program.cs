@@ -165,8 +165,12 @@ foreach(var at in new[]{(0,0),(1000,1000),(500,500),(12,980)}){
     var again=((int)Math.Round((1919*at.Item1/1000d-near.X)*1000/320),(int)Math.Round((1079*at.Item2/1000d-near.Y)*1000/180));
     var back=Spot.Whole(seen,near,again);Is(Math.Abs(back.X-at.Item1)<=1 && Math.Abs(back.Y-at.Item2)<=1,"and leads back to the same spot "+at);
 }
-foreach(var t in new[]{"trash can icon","Delete note","paper plane","Paper airplane icon","Shopping cart icon","X","Close button"})Is(Spot.Costly(t),"asks first: "+t);
-foreach(var t in new[]{"moon icon","Night mode icon","gear","Text Tool","Camera Icon","box","index"})Is(!Spot.Costly(t),"may click: "+t);
+foreach(var t in new[]{"trash can icon","Delete note","paper plane","Paper airplane icon","Shopping cart icon","X","Close button","Check mark icon","Tick"})Is(Spot.Costly(t),"asks first: "+t);
+foreach(var t in new[]{"moon icon","Night mode icon","gear","Text Tool","Camera Icon","box","index","Checklist"})Is(!Spot.Costly(t),"may click: "+t);
+foreach(var (what,shows,same) in new[]{("left arrow","Arrow icon",false),("left arrow","Right arrow",false),("left arrow","Left Arrow Icon",true),("red flag","Flag",false),("zoom in icon","Magnifying glass",false),("second star","Star",false),("2 icon","Number 2",true),("moon icon","Night mode icon",true),("inbox icon","Tray",true)})
+    Is(Spot.SameDetail(what,shows)==same,$"{what} seen as {shows}: {(same?"may click":"asks")}");
+foreach(var (t,rings) in new[]{("ooo",true),("OO",true),("o O o",true),("",false),("O",false),("OK",false),("Go",false),("100",false),("Room",false)})Is(Spot.Rings(t)==rings,"round icons read as letters: "+t);
+Is(Spot.Bare("An Accept Icon.")=="Accept" && Spot.Bare("Download symbol icon")=="Download" && Spot.Bare("Moon")=="Moon","the word without icon");
 Is(Spot.Unsure("bug icon","A beetle.")=="I can’t find the bug icon for sure, so I didn’t click. The nearest one looks like “beetle”." && Spot.Unsure("bug icon","")=="I can’t find the bug icon for sure, so I didn’t click.","an unsure spot is explained, not asked about");
 Is(Spot.Around(new(200,100),(900,900),part) is {X:0,Y:0,Width:200,Height:100},"a small window is seen whole");
 Console.WriteLine($"{passed} passed, {failed} failed");

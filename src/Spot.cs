@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
@@ -19,11 +20,20 @@ internal static partial class Spot{
     internal const string YesNo="root ::= \"yes\" | \"no\"";
     internal static string Same(string shows,string what)=>$"An icon looks like: {shows}. Could someone call it the {what}? Answer yes or no.";
     // A wrong or early click on one of these costs more than a question.
-    internal static bool Costly(string text)=>Regex.IsMatch(text,@"(?i)\b(?:trash|bin|delet\w*|remov\w*|eras\w*|clear|send|sent|paper ?(?:air)?plane|envelope|cart|basket|buy|pay\w*|card|power|shut\w*|record\w*|call|phone|close|cross|x|exit|log ?out|sign ?out|reset|publish|post|share|submit|save|floppy)\b");
+    internal static bool Costly(string text)=>Regex.IsMatch(text,@"(?i)\b(?:trash|bin|delet\w*|remov\w*|eras\w*|clear|send|sent|paper ?(?:air)?plane|envelope|cart|basket|buy|pay\w*|card|power|shut\w*|record\w*|call|phone|close|cross|x|exit|log ?out|sign ?out|reset|publish|post|share|submit|save|floppy|check(?: ?mark)?|tick)\b");
+    // "Arrow" fits a left arrow and a right one. What was asked for in one word like these must be seen in the same word.
+    static readonly Regex Exact=new(@"(?i)\b(?:\d+|left|right|up|down|upwards?|downwards?|back|backwards?|forwards?|next|previous|prev|undo|redo|in|out|on|off|top|bottom|upper|lower|middle|corner|beside|above|below|under|open|closed|full|empty|half|big|bigger|small|smaller|large|other|first|second|third|fourth|fifth|last|one|two|three|four|five|double|"+
+        "red|green|blue|yellow|orange|purple|violet|pink|brown|black|white|gr[ae]y|gold|silver|dark|light)\\b");
+    internal static bool SameDetail(string named,string shows)=>
+        Exact.Matches(named).All(m=>Regex.IsMatch(shows,@"(?i)\b"+Regex.Escape(m.Value)+@"\b"));
+    // "Accept icon" is the word accept.
+    internal static string Bare(string shows)=>Regex.Replace(shows.Trim(),@"(?i)^(?:an?|the) |(?: (?:icon|symbol|button|sign|logo))+[.]?$","").Trim();
     internal static string Unsure(string named,string shows){
         shows=Regex.Replace(shows.Trim().TrimEnd('.'),@"(?i)^(?:an?|the) ","").Trim();
         return $"I can’t find the {named} for sure, so I didn’t click."+(shows.Length is >0 and <=40?$" The nearest one looks like “{shows}”.":"");
     }
+    // Windows reads round icons standing in a row as "ooo". That is no name for the spot.
+    internal static bool Rings(string label)=>Regex.IsMatch(label,@"^[oO0°•\s]{2,}$");
     internal static string Question(string what,bool named)=>named?$"Do you mean “{what}”?":$"I think this is the {what}, but the app doesn’t name it. Should I click where the ring is?";
     internal static (int X,int Y)? Read(string reply){
         var m=Regex.Match(reply.Trim(),@"^\{""point_2d"": \[(\d{1,4}), (\d{1,4})\]\}$");
