@@ -103,7 +103,9 @@ public static partial class Desktop
         double.IsFinite(box.Right) && double.IsFinite(box.Bottom) &&
         box.Width>=50 && box.Height>=minHeight && box.Left>=area.Left && box.Top>=area.Top &&
         box.Right<=area.Right && box.Bottom<=area.Bottom;
-    internal static async Task<int[]> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct){
+    internal static Task<int[]> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct) =>
+        ReadDurationBatch(encoded,area,boxes,labels,length,ct,overlap:true);
+    internal static async Task<int[]> ReadDurationBatch(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct,bool overlap){
         ct.ThrowIfCancellationRequested();
         if(length<=0 || boxes.Length is 0 or >12 || labels.Length!=boxes.Length)return [];
         // One unusable competitor invalidates the entire duration decision.
@@ -140,7 +142,7 @@ public static partial class Desktop
         for(int i=0;i<boxes.Length;){
             ct.ThrowIfCancellationRequested();
             int stop=i+1;
-            if(stop<boxes.Length && Small(i) && Small(stop))stop++;
+            if(overlap && stop<boxes.Length && Small(i) && Small(stop))stop++;
             try{
                 if(stop==i+1)await ReadCard(i).ConfigureAwait(false);
                 else await Task.WhenAll(ReadCard(i),ReadCard(i+1)).ConfigureAwait(false);
