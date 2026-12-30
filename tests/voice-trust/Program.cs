@@ -7,6 +7,7 @@ partial class Popup{
     static class PhraseGuard{internal static bool Lasting(string s)=>false;} // Has its own test.
 internal sealed class Plans{internal void Reset(){}}
     readonly Ears voice=new();readonly Plans predictions=new();
+    void KeepEarlyAnswer(string words){} void ObserveScreen(string words){} // Reading ahead for questions about the screen.
     static readonly bool check=false;
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;

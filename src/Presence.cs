@@ -129,6 +129,12 @@ public static partial class Desktop
         if(GetWindowThreadProcessId(h,out uint pid)==0 || pid==0)return null;
         return new(h,p,Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom),Environment.TickCount64,pid,Name(h));
     }
+    // A place in a window that an answer is about, as if the person had pointed at it.
+    internal static Pointing? PointAt(IntPtr h,Point p){
+        if(!Viewable(h) || !GetWindowRect(h,out var r) || !(Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom) is var area && area.Contains(p)))return null;
+        if(GetWindowThreadProcessId(h,out uint pid)==0 || pid==0)return null;
+        return new(h,p,area,Environment.TickCount64,pid,Name(h));
+    }
     internal static Snapshot CaptureMoment(IntPtr window,bool native=false)
     {
         var process=Check(window,true);
