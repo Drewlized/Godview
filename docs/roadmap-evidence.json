@@ -13,9 +13,15 @@
   },
   "P0-04": {
     "status": "in-progress",
-    "revision": "711bafbf35d58fc83bec6c78f970562df920cbf0",
+    "revision": "8966c4070d1c84090f347937e764fec6b687177b",
     "scope": "fixture",
-    "evidence": "docs/verification/visual-context-and-timing.md"
+    "evidence": "docs/verification/speech-and-direction.md",
+    "additionalEvidence": [
+      {
+        "revision": "711bafbf35d58fc83bec6c78f970562df920cbf0",
+        "evidence": "docs/verification/visual-context-and-timing.md"
+      }
+    ]
   },
   "P0-05": {
     "status": "in-progress",
@@ -32,7 +38,13 @@
     ],
     "result": "Six guide decisions passed. Four additional inspection binding cases passed.",
     "limitations": "Substitute scorer, no physical targeting checks",
-    "evidence": "docs/verification/inspection-and-toggle.md"
+    "evidence": "docs/verification/inspection-and-toggle.md",
+    "additionalEvidence": [
+      {
+        "revision": "61bf56d4ed7d1febc0de47d1644bd2423afe69ed",
+        "evidence": "docs/verification/speech-and-direction.md"
+      }
+    ]
   },
   "P0-16": {
     "status": "in-progress",
