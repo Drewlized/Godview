@@ -31,15 +31,30 @@ internal static class Operator
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window,uint flag);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h,uint relation);
-    internal static bool Uncovered(IntPtr h,Rectangle region){
-        if(region.Width<=0 || region.Height<=0 || !IsWindowVisible(h) || IsIconic(h))return false;
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int attribute,out int value,int length);
+    internal static bool Uncovered(IntPtr h,Rectangle region)=>Covers(h,region) is {Length:0};
+    // The parts of region behind other windows, or null when that is unknown.
+    internal static Rectangle[]? Covers(IntPtr h,Rectangle region){
+        if(region.Width<=0 || region.Height<=0 || !IsWindowVisible(h) || IsIconic(h))return null;
         var seen=new HashSet<IntPtr>{h};
+        var covers=new List<Rectangle>();
         for(var p=GetWindow(h,3);p!=IntPtr.Zero;p=GetWindow(p,3)){
-            if(seen.Count>1024 || !seen.Add(p))return false;
+            if(seen.Count>1024 || !seen.Add(p))return null;
             if(!IsWindowVisible(p) || IsIconic(p))continue;
-            if(!GetWindowRect(p,out var r) || region.IntersectsWith(Rectangle.FromLTRB(r.L,r.T,r.R,r.B)))return false;
+            if(DwmGetWindowAttribute(p,14,out int cloaked,4)==0 && cloaked!=0)continue; // Visible by flag, but not drawn.
+            if(!GetWindowRect(p,out var r))return null;
+            var part=Rectangle.Intersect(region,Rectangle.FromLTRB(r.L,r.T,r.R,r.B));
+            if(part.Width>0 && part.Height>0)covers.Add(part);
         }
-        return true;
+        return covers.ToArray();
+    }
+    // A taskbar edge or a notice should not cost the whole picture. Overlapping
+    // covers count twice, which only makes this stricter.
+    internal static bool MostlyVisible(Rectangle region,Rectangle[] covers)=>
+        covers.Sum(c=>(long)c.Width*c.Height)*4<=(long)region.Width*region.Height;
+    // Another window's pixels must never be part of the shared picture.
+    internal static void Hide(Graphics g,Point origin,Rectangle[] covers){
+        foreach(var c in covers)g.FillRectangle(Brushes.Black,c.Left-origin.X,c.Top-origin.Y,c.Width,c.Height);
     }
     static bool Blank(Bitmap image)
     {
@@ -67,19 +82,27 @@ internal static class Operator
             // Hardware-composited apps can return an empty PrintWindow frame.
             // Limit the fallback to the visible foreground client, inside this window.
             var region=Rectangle.Intersect(new Rectangle(r.L,r.T,w,ht),System.Windows.Forms.SystemInformation.VirtualScreen);
+            Rectangle[]? covers=null;
+            bool Shareable(){
+                var now=Covers(h,region);
+                if(now==null || !MostlyVisible(region,now))return false;
+                covers??=now;
+                return covers.SequenceEqual(now); // Nothing in front may move during the copy.
+            }
             bool OwnsPoints(){
                 for(int i=1;i<6;i++)for(int j=1;j<5;j++){
                     var point=new Point(region.Left+i*region.Width/6,region.Top+j*region.Height/5);
-                    if(GetAncestor(WindowFromPoint(point),2)!=h)return false;
+                    if(GetAncestor(WindowFromPoint(point),2)!=h && !covers!.Any(c=>c.Contains(point)))return false;
                 }
                 return true;
             }
             VisibleCapture.Copy(
                 ()=>GetWindowRect(h,out var bounds) && r.Equals(bounds) && Desktop.Viewable(h),
-                ()=>GetForegroundWindow()==h,()=>Uncovered(h,region),OwnsPoints,()=>{
+                ()=>GetForegroundWindow()==h,Shareable,OwnsPoints,()=>{
                     using var g=Graphics.FromImage(b);
                     g.Clear(Color.Black);
                     g.CopyFromScreen(region.Left,region.Top,region.Left-r.L,region.Top-r.T,region.Size);
+                    Hide(g,new Point(r.L,r.T),covers!);
                 },()=>Blank(b));
         }
         if(!GetWindowRect(h,out var after) || !r.Equals(after) || IsIconic(h))throw new InvalidOperationException("The window moved. Try again.");
