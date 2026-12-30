@@ -63,7 +63,9 @@ public partial class Popup{
         talkedAt=Now;
         if(films.Now.Length>0)KeepOffFilms();
     }
-    bool TalksToGodview=>FullScreen.Talking(talkedAt<0?-1:Now-talkedAt,mode is 2 or 3 or 4 || floating?.Visible==true) || IsActive;
+    bool TalksToGodview=>FullScreen.Talking(talkedAt<0?-1:Now-talkedAt,mode is 2 or 3 or 4 || floating?.Visible==true,AsksNow) || IsActive;
+    // A spoken "yes" would count now.
+    bool AsksNow=>QuestionOpen || PickOpen || heardOpen is {} heard && Now-heard.Asked<=HeardMs;
 
     async void WatchFilms(){
         if(filmsWatched || check || fieldMode)return;
@@ -77,7 +79,7 @@ public partial class Popup{
                 if(began.Length>0 && !TalksToGodview)ClearFor(began);
                 if(films.Now.Length>0 || quietDisplays.Length>0 || putAway.Count>0)KeepOffFilms();
             }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){Trace.WriteLine("Full-screen check: "+e.GetType().Name);}
-            await Task.Delay(400);
+            await Task.Delay(films.Now.Length>0 || quietDisplays.Length>0 || putAway.Count>0?400:1000);
         }
     }
     // What was already there when the game or film began goes for good. It belonged to an earlier moment.

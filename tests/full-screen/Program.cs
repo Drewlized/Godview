@@ -25,6 +25,7 @@ Is(Same(On(three,[new(new(5000,5000,10,10),Fills:true)])),"a window outside ever
 
 Is(Hidden(new(1900,10,40,10),[b]) && !Hidden(new(100,10,40,10),[b]) && !Hidden(a,[]),"what lies on it");
 Is(!Talking(-1,true) && Talking(0,false) && Talking(7999,false) && !Talking(8000,false),"a moment after talking");
+Is(Talking(-1,false,true) && Talking(170000,false,true) && !Talking(170000,true),"an open question stays in sight until it is closed");
 Is(Talking(8000,true) && Talking(59999,true) && !Talking(60000,true),"a minute for what comes of it");
 Is(Home(0,0,three,[b])==0,"the bar stays with the pointer");
 Is(Home(1,0,three,[b])==0,"the pointer enters the film: the bar stays where it was");
