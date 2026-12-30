@@ -21,22 +21,41 @@ public static partial class Desktop {
         if(!info.Exists || info.Parent==null || (info.Attributes & (FileAttributes.System|FileAttributes.ReparsePoint|FileAttributes.Hidden))!=0)
             throw Error("Choose a regular folder.");
         var dest=Path.Combine(info.Parent.FullName,name);
-        if(File.Exists(dest)||Directory.Exists(dest))throw Error("That name is already in use. I left the folder unchanged.");
+        // Windows finds the folder itself when only the capitalization changes.
+        bool caseOnly=info.Name!=name && info.Name.Equals(name,StringComparison.OrdinalIgnoreCase);
+        if(!caseOnly && (File.Exists(dest)||Directory.Exists(dest)))throw Error("That name is already in use. I left the folder unchanged.");
         Directory.Move(info.FullName,dest);
         return Directory.Exists(dest)?"Renamed "+info.Name+" to "+name+".":"I couldn't verify the new name.";
+    }
+    // Explorer tabs share one window handle. The window title starts with the visible tab's folder.
+    internal static int VisibleExplorerTab(string title,(string Name,string Path)[] tabs){
+        if(tabs.Length==1)return 0;
+        int Match((string Name,string Path) tab)=>new[]{tab.Name,tab.Path}.Where(s=>!string.IsNullOrEmpty(s) &&
+            title.StartsWith(s,StringComparison.OrdinalIgnoreCase) && (title.Length==s.Length || !char.IsLetterOrDigit(title[s.Length])))
+            .Select(s=>s.Length).DefaultIfEmpty(0).Max();
+        var lengths=tabs.Select(Match).ToArray();
+        int best=lengths.DefaultIfEmpty(0).Max();
+        return best>0 && lengths.Count(n=>n==best)==1?Array.IndexOf(lengths,best):-1;
     }
     internal static string SelectedFolder(IntPtr h){
         if(Target(h)!=h || ProcessName(Check(h))!="explorer")throw Error("Select one folder in File Explorer first.");
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
         string? found=null;
+        var documents=new System.Collections.Generic.List<object>();
+        var tabs=new System.Collections.Generic.List<(string,string)>();
         foreach(dynamic window in shell.Windows()){
             if((long)window.HWND!=h.ToInt64())continue;
-            dynamic doc=window.Document;
+            dynamic view=window.Document;
+            documents.Add((object)view);tabs.Add(((string)view.Folder.Title,(string)view.Folder.Self.Path));
+        }
+        if(documents.Count>0){
+            int visible=VisibleExplorerTab(Name(h),tabs.ToArray());
+            if(visible<0)throw Error("I couldn't tell which Explorer tab is in view. Open that folder in its own window first.");
+            dynamic doc=documents[visible];
             dynamic selection=doc.SelectedItems();
-            if(selection.Count!=1 || !selection.Item(0).IsFolder || !selection.Item(0).IsFileSystem)continue;
+            if(selection.Count!=1 || !selection.Item(0).IsFolder || !selection.Item(0).IsFileSystem)throw Error("Select one folder in File Explorer first.");
             string path=selection.Item(0).Path;
-            if(!Path.IsPathFullyQualified(path)||path.StartsWith(@"\\")||!Directory.Exists(path))continue;
-            if(found!=null)throw Error("There are multiple selected Explorer tabs. Select one folder only.");
+            if(!Path.IsPathFullyQualified(path)||path.StartsWith(@"\\")||!Directory.Exists(path))throw Error("Select one folder in File Explorer first.");
             var root=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)+Path.DirectorySeparatorChar;
             var dir=new DirectoryInfo(path);
             if(!dir.FullName.StartsWith(root,StringComparison.OrdinalIgnoreCase) || dir.Parent==null ||
