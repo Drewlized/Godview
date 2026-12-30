@@ -205,7 +205,8 @@
       ],
       "how": "Choose the three dots, then Settings.",
       "source": "performance",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "edge.performance",

@@ -823,7 +823,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:easeofaccess-colorfilter",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.contrast",
@@ -1173,7 +1174,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:easeofaccess-colorfilter",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.color-filters-off",
@@ -1189,7 +1191,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:easeofaccess-colorfilter",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.sticky-on",
@@ -1205,7 +1208,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:easeofaccess-keyboard",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.sticky-off",
@@ -1221,7 +1225,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:easeofaccess-keyboard",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.filter-keys-on",
@@ -1237,7 +1242,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:easeofaccess-keyboard",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.filter-keys-off",
@@ -1253,7 +1259,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:easeofaccess-keyboard",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.toggle-keys-on",

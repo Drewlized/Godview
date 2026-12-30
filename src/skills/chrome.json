@@ -424,7 +424,8 @@
       ],
       "how": "Choose the three dots, More tools, then Performance.",
       "source": "strings",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "chrome.site-settings",
