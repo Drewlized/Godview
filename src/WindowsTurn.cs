@@ -36,6 +36,7 @@ public partial class Popup
         if(spokenAt<=heardOpen?.Asked)heardOpen=null;
     }
     partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;}
+    bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     void Ask(WindowsOpen open,int seconds){windowsOpen=open;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
     WindowsOpen TakeWindowsTurn()
     {

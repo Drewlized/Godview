@@ -857,6 +857,25 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             await FinalizeWords("don't close this",new float[4799],phrase,default,null,speechEpoch);
             Assert(refusedAction==(issuedAt,lastLive,pendingTurns.Count) && heardOpen==null && session==sessionBefore,"A refused close does nothing");
             Assert(ConflictingPolarity("don't close this","close this") && HeardRequest.Negative("Don't close this."),"A refusal heard in only one reading is caught either way");
+            Assert(new[]{"don't close it","No no, don’t close it","wait, do not delete that","I said don't close Chrome","never remove this","please don't you dare close it"}.All(HeardRequest.Refuses) &&
+                !new[]{"close it","why don't you close it","don't forget to close it","type don't close it","close this tab, I don't need it","close Chrome, not Edge","open Notepad and don't close it"}.Any(HeardRequest.Refuses),
+                "A refused close is told apart from a request that contains the same words");
+            foreach(var (early,late,running) in new[]{("don't close it","don't close it","close this tab"),("no no don't close it","No no, don't close it.","close this tab"),
+                ("don't close it","close it","close this tab"),("close it","don't close it","close this tab"),("don't close spotify","Don't close Spotify.","close Spotify"),
+                ("don't close spotify","Don't close Spotify.","open Paint")}){
+                negativeUntil=0;ResetTurns();
+                using var closing=new CancellationTokenSource();session=closing;State(2,"Acting");priorSpeech=running;
+                bool stops=running!="open Paint";
+                bool ended=TakenBack(late,early,late,phrase);
+                Assert(ended==stops && closing.IsCancellationRequested==stops && (session==null)==stops && pendingTurns.Count==0,"A close under way ends for: "+early+" / "+late);
+                session=null;State(0,"Ready");ResetTurns();
+            }
+            AskHeard("close Chrome",null,phrase);
+            await FinalizeWords("no don't close it",new float[4799],phrase,default,null,speechEpoch);
+            Assert(heardOpen==null && pendingTurns.Count==0,"A longer no ends the question");
+            await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
+            Assert(!pendingTurns.Any(t=>t.Item1.Contains("close",StringComparison.OrdinalIgnoreCase)),"A later yes closes nothing");
+            ResetTurns();ClearCard();
             negativeUntil=0;
             await FinalizeWords("don't close",new float[4799],phrase,default,null,speechEpoch);
             Assert(HoldNegatedSpeech("this tab",true),"A withheld negative fragment still protects the following target");
