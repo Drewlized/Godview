@@ -91,10 +91,10 @@ try:
     if "Listening" not in bar():
         dump();sys.exit("Without a working microphone the rest says nothing.")
     print("== questions that need a click")
-    speak("micloud");check(near(level.read(),first,.5) and bool(named("Set it","ButtonControl",2)),"an unknown voice gets a question about the microphone level")
-    speak("yes",4);check(near(level.read(),first,.5),"a spoken yes changes nothing")
-    click(named("Set it","ButtonControl",2),"Set it",2);check(level.read()<first-20,f"the click does: {level.read():.1f}%")
-    speak("back");check(near(level.read(),first,.2),f"spoken: put it back, {level.read():.1f}%")
+    speak("micloud");check(level.read()<first-20,f"spoken: my microphone is too loud, {level.read():.1f}%")
+    speak("back");check(level.read()<first-20 and bool(named("Put it back","ButtonControl",2)),"an unknown voice making it louder gets a question")
+    speak("yes",4);check(level.read()<first-20,"a spoken yes changes nothing")
+    click(named("Put it back","ButtonControl",2),"Put it back",2);check(near(level.read(),first,.2),f"the click does: {level.read():.1f}%")
     speak("memoff");check(saved("MemoryOff")==True,"spoken: turn off your memory")
     speak("back",4);check(saved("MemoryOff")==True,"turning it on again needs a click");click(named("Turn on","ButtonControl",3),"Turn on",2);check(saved("MemoryOff")==False,"and the click does it")
 
@@ -103,7 +103,7 @@ try:
     loud=until(lambda:"too loud" in words("CardText"),60);check(loud,"it says so: "+words("CardText"))
     if loud:
         check(near(level.read(),first,.5),"and changes nothing by itself");click(find("CardAction"),"Turn it down",2);check(level.read()<first-20,f"the click turns it down: {level.read():.1f}%")
-        speak("back");check(near(level.read(),first,.2),f"spoken: put it back, {level.read():.1f}%")
+        speak("back");click(named("Put it back","ButtonControl",2),"Put it back",2);check(near(level.read(),first,.2),f"and back again: {level.read():.1f}%")
 
     print("== Esc with the microphone off")
     click(find("PillMic"),"the microphone",3);print("bar",bar());click(find("BarSettings"),"the settings button",2);check(bool(panel()),"the panel opens")
@@ -121,9 +121,12 @@ try:
     print("== another AI than the one in use")
     say("use the small AI");card=named("Get it","ButtonControl",3);check(saved("Profile")=="Balanced" and bool(card),"the small AI is offered, and the everyday one stays")
     if card:
-        click(card,"Get it",2);ask();began=time.time();kept=True
+        click(card,"Get it",2);ask();began=time.time();kept=True;seen=""
         while time.time()-began<240 and saved("Profile")!="Gaming":
-            kept=kept and (saved("Profile")=="Balanced");time.sleep(1)
+            kept=kept and (saved("Profile")=="Balanced");b=f"{bar()} | {words('PillText')} | {words('CardText')}"
+            if b.split(":")[0]!=seen.split(":")[0]:print(f"  {time.time()-began:.0f} s: {b}")
+            seen=b;time.sleep(1)
+        print("  last:",seen,"|",files(),[(p.name,p.stat().st_size) for p in models.rglob("*.partial")]);dump() if saved("Profile")!="Gaming" else None
         check(kept and saved("Profile")=="Gaming" and any(n=="model-2B.gguf" for n,_ in files()),f"it changes when the download is done, after {time.time()-began:.0f} s")
         time.sleep(3);print("bar",bar());say("put it back");until(lambda:saved("Profile")=="Balanced",15);check(saved("Profile")=="Balanced","put it back: the everyday AI again")
     print("== the everyday AI");say("why is the sky blue");until(lambda:len(words("Answer"))>40,150);print("answer after up to 150 s:",repr(words("Answer")[:200]))

@@ -45,10 +45,12 @@ jobs:
         run: |
           dotnet run --project tests/settings-panel -c Release; $good=$LASTEXITCODE
           $f='src/SettingsPanel.xaml.cs';$t=Get-Content -Raw $f
-          Set-Content -NoNewline $f $t.Replace('if(ending || closed)return;','if(closed)return;')
+          $without=$t.Replace('if(ending || closed)return;','if(closed)return;')
+          Set-Content -NoNewline -Path $f -Value $without
           'Without the repair:'; dotnet run --project tests/settings-panel -c Release
-          Set-Content -NoNewline $f $t; exit $good
+          Set-Content -NoNewline -Path $f -Value $t; exit $good
       - name: The app's own code, down and back
+        if: always()
         shell: pwsh
         run: dotnet run --project tests/own-settings -c Release -- program --microphone
       - name: The 300 rules

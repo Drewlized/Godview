@@ -93,6 +93,8 @@ static class Program{
     [STAThread] static int Main(string[] args){
         string? folder=args.Length>0?Path.GetFullPath(args[0]):null;if(folder!=null)Directory.CreateDirectory(folder);
         Words();Keys();
+        // As in the app: what waits goes on in this thread.
+        System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         bool aloud=true,timers=false;string voice="b",pace="Normal",answer="",trouble="";string keys="Ctrl + Alt + O";double speed=1,half=0;int saves=0,ran=0;
         Setting<bool>? later=null;
