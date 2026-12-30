@@ -137,6 +137,10 @@
         "result": "DetailReader.ReadDisplay acquires one of two OcrSlots before allocating a full display bitmap. Other DetailReader calls share the same capacity. Four new assertions simulated eight requests, two admitted captures, six cancellations before entry, a stalled decoder, a fresh request and fault recovery. All 29 live-capture checks passed. The card-consensus suite also passed 625 synthetic combinations plus eight crop and three cancellation cases.",
         "limitations": "The limit applies to full display search buffers, not all application memory. No measured RAM or latency gain. Next measure peak private bytes and frame age on three physical displays with cancellation and hotplug.",
         "evidence": "docs/verification/live-capture.md"
+      },
+      {
+        "revision": "73c073bd73a8f835d69f5e96c3f8cb66036712e3",
+        "evidence": "docs/verification/ocr-guide-handoff.md"
       }
     ]
   },
@@ -224,6 +228,10 @@
       {
         "revision": "8dc8eab91539e7d1d9e791aeafa6ac63441d1b4f",
         "evidence": "docs/verification/control-read-budget.md"
+      },
+      {
+        "revision": "73c073bd73a8f835d69f5e96c3f8cb66036712e3",
+        "evidence": "docs/verification/ocr-guide-handoff.md"
       }
     ]
   },
