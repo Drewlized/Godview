@@ -11,13 +11,17 @@ internal static class CardDurationEvidence
     static readonly Regex Marker = new(@"(?<![\d:])(?:[0-9]+\s*:\s*)+[0-9]+(?![\d:])");
     static readonly Regex Valid = new(@"^(?:([0-9]{1,2}):)?([0-9]{1,2}):([0-5][0-9])$");
 
+    // Never truncate fractional times or ignore a second, malformed clock.
+    static readonly Regex UnsupportedClock = new(@"\d\s*[：∶]\s*\d|\d\s*:\s*:\s*\d|\d\s*:\s*\d+[.,]\d|\d[.,]\d+\s*:\s*\d");
+
     // A time mixed with another constraint, or an invalid time, is not a
     // visual-only request. Never let a model guess which duration was meant.
     internal static bool NeedsClarification(string goal, int requested) =>
-        requested <= 0 && Regex.IsMatch(goal, @"\d\s*:\s*\d");
+        UnsupportedClock.IsMatch(goal) || requested <= 0 && Regex.IsMatch(goal, @"\d\s*:\s*\d");
 
     internal static int Read(string text)
     {
+        if (UnsupportedClock.IsMatch(text)) return Conflict;
         var marker = Marker.Match(text);
         if (!marker.Success) return Missing;
         if (marker.NextMatch().Success) return Conflict;
