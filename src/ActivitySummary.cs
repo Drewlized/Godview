@@ -5,6 +5,8 @@ internal static class ActivitySummary{
         var s when s.StartsWith("stopped · ")=>"Stopped: "+s[10..].Replace(" · ",", "),
         "click proposed"=>"Found a possible click target",
         "click deferred to guide"=>"Switched to guidance instead of clicking",
+        "picture spot reading"=>"Reading the spot in the picture",
+        "picture spot clicked"=>"Clicked the spot in the picture",
         "click validating"=>"Checking the click target",
         "click input returned"=>"Click sent, result still unverified",
         "click checking destination"=>"Checking where the link opened",

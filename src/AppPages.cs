@@ -22,11 +22,14 @@ public static partial class Desktop
     static string ClassOf(IntPtr h){var name=new StringBuilder(200);GetClassName(h,name,name.Capacity);return name.ToString();}
     // A window can hold several pages, such as a side bar and a chat. A browser shows one.
     static AutomationElement[] ShownPages(AutomationElement root,bool browser){
-        bool whole=browser || PageWindowClass(root.Current.ClassName??"");
+        // The search stops at the page that shows. Reading all of a long page only to find it costs time on every look.
+        if(browser)return root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),
+            new PropertyCondition(AutomationElement.IsOffscreenProperty,false))) is {} page?[page]:[];
+        bool whole=PageWindowClass(root.Current.ClassName??"");
         int host=root.Current.ProcessId;
         return root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))
             .Cast<AutomationElement>().Where(d=>!d.Current.IsOffscreen && WebPart(whole,d.Current.ProcessId!=host,d.Current.FrameworkId))
-            .Take(browser?1:4).ToArray();
+            .Take(4).ToArray();
     }
     // Word can show a web side bar next to its own document, which is not a web page.
     internal static bool WebPart(bool whole,bool otherProcess,string? framework)=>whole || otherProcess || framework=="Chrome";

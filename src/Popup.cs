@@ -1027,8 +1027,8 @@ public partial class Popup : Window
             else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string literal && await Desktop.InsertChecked(target,literal,token) is string typed){
                 answer=typed;read=false;
             }
-            else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string drawn && await Task.Run(()=>Desktop.TypeHidden(target,drawn,token,RequireReadyToDispatch),token) is string shown){
-                answer=shown;read=false;
+            else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string drawn && await Task.Run(()=>Desktop.TypeHidden(target,drawn,token,RequireReadyToDispatch),token) is string drawnText){
+                answer=drawnText;read=false;
             }
             else if(!check && Navigate.IsChecked==true && FieldEntry.Read(q) is {} blank && await TypeNamedField(blank,target,token) is string filled){
                 answer=filled;read=false;
