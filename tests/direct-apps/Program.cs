@@ -1,7 +1,7 @@
 using DrewOrbit;
 
-// Requests, plans and results for File Explorer. Files are real, in a temporary folder that is removed
-// at the end. The folder windows, and the Recycle Bin are stand-ins, so this says nothing about Windows itself.
+// Requests, plans and results for File Explorer and Excel. Files are real, in a temporary folder that is removed
+// at the end. The folder windows, the Recycle Bin and Excel are stand-ins, so this says nothing about Windows itself.
 int failed=0,passed=0;
 void Check(bool ok,string name){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+name);}}
 void Same(string? got,string want,string name)=>Check(got==want,$"{name}\n   got  {got}\n   want {want}");
@@ -11,16 +11,17 @@ if(args is ["--phrases",..]){
     // Lists which lines of other test files these readers would take.
     foreach(string line in args.Skip(1).SelectMany(File.ReadLines).SelectMany(l=>l.Split('\t').SelectMany(p=>p.Split("||"))).Select(l=>l.Trim().TrimEnd('.')).Where(l=>l.Contains(' ')).Distinct())
         foreach(var front in Enum.GetValues<FrontApp>())
-            if(DirectRequest.Read(line,front,now) is {} r)Console.WriteLine($"{front}\t{line}\t{string.Join("+",r.Files.Select(f=>f.Verb.ToString()))}");
+            if(DirectRequest.Read(line,front,now) is {} r)Console.WriteLine($"{front}\t{line}\t{string.Join("+",r.Files.Select(f=>f.Verb.ToString()).Concat(r.Sheets.Select(s=>s.Verb.ToString())))}");
     return 0;
 }
 string Said(string text,FrontApp front=FrontApp.Explorer)
 {
     if(DirectRequest.Read(text,front,now) is not {} r)return "none";
-    return string.Join(" + ",r.Files.Select(f=>f.Verb+(f.Items is {} i?" "+Set(i):"")+(f.Names.Length>0?" ["+string.Join("|",f.Names)+"]":"")+(f.By!=""?" by "+f.By+(f.Down?" down":""):"")+(f.Dest!=""?" to "+f.Dest:"")+(f.Place!=""?" in "+f.Place:"")));
+    return string.Join(" + ",r.Files.Select(f=>f.Verb+(f.Items is {} i?" "+Set(i):"")+(f.Names.Length>0?" ["+string.Join("|",f.Names)+"]":"")+(f.By!=""?" by "+f.By+(f.Down?" down":""):"")+(f.Dest!=""?" to "+f.Dest:"")+(f.Place!=""?" in "+f.Place:"")).Concat(r.Sheets.Select(Sheet)));
 }
 string Set(FileSet i)=>i.Which+(i.Name!=""?" "+i.Name:"")+(i.Kind!=""?" "+i.Kind:"")+(i.Terms.Length>0?" ~"+string.Join(",",i.Terms):"")+(i.Prefix!=""?" ^"+i.Prefix:"")+(i.From!=null?" from "+i.From?.ToString("yyyy-MM-dd"):"")+(i.To!=null?" to "+i.To?.ToString("yyyy-MM-dd"):"")+
     (i.Over!=null?" >"+i.Over:"")+(i.Under!=null?" <"+i.Under:"")+(i.Order!=""?$" {i.Order} {i.Take}":"")+(i.One?" one":"")+(i.Except!=null?" except("+Set(i.Except)+")":"")+(i.Place!=""?" @"+i.Place:"");
+string Sheet(SheetJob j)=>j.Verb+(j.At is {} a?" "+(a.Kind=="cells"?a.Area.ToString():a.Kind+(a.Name!=""?":"+a.Name:"")):"")+(j.Values.Length>0?" ["+string.Join("|",j.Values)+"]":"")+(j.Text!=""?" "+j.Text:"")+(j.Sum is {} s?" ="+(s.Literal??string.Concat(s.Parts.Select(p=>p.Kind=="cells"?"{"+p.Text+"}":p.Text))):"")+(j.Verb==SheetVerb.Filter?" "+j.Test:"")+(j.Down is {} d?d?" down":" up":"")+(j.End>0?" end "+j.End:"");
 
 // ---- File Explorer: what the words mean
 foreach(var (text,want) in new[]{
@@ -143,6 +144,70 @@ try{
     Check(ExplorerJobs.Barred(@"C:\Windows\System32")!=null,"Windows folder");
     Check(DirectStep.Pick("the second one",["A","B"])==1 && DirectStep.Pick("budget",["Budget 2026","Taxes"])==0 && DirectStep.Pick("open chrome",["A","B"])==null && DirectStep.Pick("3",["A","B"])==null,"answers to a choice");
 }finally{if(Directory.Exists(root))Directory.Delete(root,true);}
+
+// ---- Excel: what the words mean
+foreach(var (text,want) in new[]{
+    ("what's in B5","Read B5"),("what is in cell b five","Read B5"),("read A1 to C3","Read A1:C3"),("what's in the selected cells","Read selection"),("what's the formula in C2","Formula C2"),
+    ("what's the total of column B","Stat column:B SUM"),("sum of the Price column","Stat header:Price SUM"),("average of B2 to B9","Stat B2:B9 AVERAGE"),("what is the highest value in the Price column","Stat header:Price MAX"),
+    ("put 25 in C3","Write C3 [25]"),("set C3 to 1,200","Write C3 [1,200]"),("in cell C3 put hello world","Write C3 [hello world]"),("type January, February and March in A1 to C1","Write A1:C1 [January|February|March]"),
+    ("put today's date in A1","Write A1 [@today]"),("set it to 5","none"),("put the sum of B2 to B9 in B10","Write B10 =SUM({B2 to B9})"),("put B2 times 1.2 in C2","Write C2 ={B2}*1.2"),("put =B2*C2 in D2","Write D2 ==B2*C2"),
+    ("put 555-1234 in A2","Write A2 [555-1234]"),("put 5/3 in A2","Write A2 [5/3]"),("put salt and pepper in A2","Write A2 [salt and pepper]"),("put zero in the selected cells","Write selection [zero]"),
+    ("fill column D with B times C","Column column:D ={column B}*{column C}"),("set the Total column to Price times Quantity","Column header:Total ={Price}*{Quantity}"),
+    ("fill C2 down","FillDown C2"),("fill down to row 20","FillDown selection end 20"),("copy the formula in C2 down","FillDown C2"),
+    ("add a column called Total","AddColumn Total"),("add a column called Total that is Price times Quantity","AddColumn Total ={Price}*{Quantity}"),("add a row with Rent, 1,200 and monthly","AddRow [Rent|1,200|monthly]"),
+    ("make this a table","Table selection"),("turn A1 to C9 into a table","Table A1:C9"),("sort by Price highest first","Sort header:Price down"),("sort the table by column B","Sort column:B"),("sort by name a to z","Sort header:name up"),
+    ("show only rows where Category is Food","Filter header:Category Food ="),("filter Price over 100","Filter header:Price 100 >"),("clear the filter","Unfilter"),
+    ("clear B2 to B9","Clear B2:B9"),("clear the selected cells","Clear selection"),("delete column B","none"),("clear column B","Clear column:B"),("go to C10","Go C10"),("save this workbook","Save"),
+    ("what sheets are in this workbook","Sheets"),("go to the Summary sheet","Sheets Summary"),("how many rows are there","Size"),("make a new workbook","New"),
+    ("add a column called Tax and then sort by Tax","AddColumn Tax + Sort header:Tax"),
+    ("put a chart in B2","none"),("put 5 in C3 tomorrow","none"),("don't clear B2","none"),("open the second tab","none"),("what is this","none"),("put this in A1","none"),("close it","none"),("put 5 in C3 if B2 is empty","none")})Same(Said(text,FrontApp.Excel),want,text);
+foreach(string text in new[]{"put 25 in C3","what's in B5","sort by Price","clear the filter","save it"})Same(Said(text,FrontApp.Browser),"none","in a browser: "+text);
+Same(Said("put 25 in C3 in Excel",FrontApp.Browser),"Write C3 [25]","Excel by name");Same(Said("put 25 in C3 in my spreadsheet",FrontApp.Browser),"none","a spreadsheet can be a web page");Same(Said("put 25 in C3 in my spreadsheet",FrontApp.Other),"Write C3 [25]","a spreadsheet from another app");
+Check(ExcelRequest.Range("AA ten to AB 12")==new Area(10,27,12,28) && ExcelRequest.Range("XFE1")==null && ExcelRequest.Range("B0")==null && ExcelRequest.Range("B1048577")==null,"cell addresses");
+foreach(var (formula,ok) in new[]{("=SUM(B2:B9)*1.2",true),("=IF(A1=\"[x]\",1,0)",true),("=Sheet2!B2",true),("=WEBSERVICE(\"http://x\")",false),("=HYPERLINK(\"x\")",false),("=[Other.xlsx]Sheet1!A1",false),("=cmd|'/c calc'!A1",false),("='C:\\x\\[b.xlsx]S'!A1",false),("=SUM(B2",false),("=CALL(\"a\")",false)})Check(SpokenFormula.Refuse(formula)==null==ok,"formula "+formula);
+foreach(var (value,want) in new[]{("25","number:25"),("1,200.50","number:1200.50"),("twenty five","number:25"),("minus 5","number:-5"),("25 percent","typed:25%"),("007","text:007"),("=1+1","text:=1+1"),("+44 20","text:+44 20"),("@x","text:@x"),("March 5","typed:March 5"),("-","text:-")})Same(ExcelJobs.Value(value) is var e?e.Kind+":"+e.Text:"",want,"value "+value);
+Same(ExcelJobs.Stored("=x","=x",false)+ExcelJobs.Stored("007","007",false)+ExcelJobs.Stored("Rent","Rent",false)+ExcelJobs.Stored(5d,"5",false)+ExcelJobs.Stored(5d,"=B1",true),"'=x'007Rent5=B1","text comes back as text");
+Same(ExcelJobs.Shift("=B2*$C$1+SUM(B$2:B2)&\"B2\"",3),"=B5*$C$1+SUM(B$2:B5)&\"B2\"","moved formula");
+
+// ---- Excel jobs on a sheet in memory
+FakeSheets xl=new();
+void Book(){xl=new();xl.Fill("Item|Price|Quantity","Pen|2|10","Desk|150|1","Lamp|30|2");}
+DirectStep Ask(string text,nint front=1)=>new ExcelJobs(xl,front).Prepare(DirectRequest.Read(text,FrontApp.Excel,now)!.Sheets[0]);
+Book();Same(Ask("what's in B3").Reply,"B3 is “150”.","read a cell");Same(Ask("what's in D9").Reply,"D9 is empty.","empty cell");Same(Ask("what's the total of the Price column").Reply,"The sum of “Price” (B2:B4) is 182.","total by header");
+Same(Ask("how many rows are there").Reply,"This data is A1:C4: 3 rows below the headers and 3 columns. The columns are “Item”, “Price”, “Quantity”.","size");
+Check(xl.Writes==0,"reading writes nothing");
+var job=Ask("put 25 in E1");Check(job.Question==null,"an empty cell needs no question");var result=Go(job);Same(result.Text,"E1 is now “25”.","written");Check(result.Changes.Single() is{Kind:"cells",To:"Sheet1!E1"} w && w.Before![0][0]=="" && w.After![0][0]=="25" && w.From==xl.Where,"recorded");
+Book();job=Ask("put 25 in B3");Same(job.Question,"B3 already has “150”. Put “25” in B3?","replacing asks");Check(xl.At[(3,2)]=="150","and waits");
+xl.At[(3,2)]="999";result=Go(job);Check(result.Skipped==1 && xl.At[(3,2)]=="999","the yes was for the old content");
+Book();result=Go(Ask("put 25 in B3"));Check(xl.At[(3,2)]=="25" && ExcelJobs.PutBack(xl,result.Changes[0])==null && xl.At[(3,2)]=="150","and can be put back");
+Go(Ask("put 25 in B3"));xl.At[(3,2)]="7";Same(ExcelJobs.PutBack(xl,result.Changes[0]),"the cells changed since then","not over later work");Check(xl.At[(3,2)]=="7","later work stays");
+Book();result=Go(Ask("put the sum of the Price column in B6"));Same(xl.At[(6,2)],"=SUM(B2:B4)","sum of a header");
+Check(Ask("put the sum of B2 to B9 in B5").Reply!.Contains("count itself"),"no circular formula");
+Check(Ask("put =WEBSERVICE(A1) in E1").Reply!.Contains("WEBSERVICE"),"no formula that reaches outside");
+Book();xl.At[(1,2)]="Price";xl.At[(2,1)]="=HYPERLINK(\"x\")";Same(Ask("what's in A2").Reply,"A2 is “=HYPERLINK('x')”.","cell text is only shown");
+Book();xl.TextCells=true;result=Go(Ask("put B2 times 2 in E1"));Check(result.Failed==1 && !xl.At.ContainsKey((1,5)),"a text cell is put back");
+Book();xl.Rule="25";result=Go(Ask("put 25 in B3"));Check(result.Failed==1 && xl.At[(3,2)]=="150","a rule on the cell counts");
+Book();xl.Block="This sheet is protected, so I left the cells alone.";Same(Ask("put 25 in E1").Reply,xl.Block,"protected");
+Book();result=Go(Ask("type Total, 5 and 6 in A6 to C6"));Check(xl.At[(6,1)]=="Total" && xl.At[(6,3)]=="6" && result.Done==3,"a row of values");Check(Ask("type 1, 2 and 3 in A7 to B7").Reply!.Contains("3 values for 2 cells"),"wrong count");
+Book();result=Go(Ask("type Total, 5 and 6 in A6 to C6"),1);Check(result is{Stopped:true,Done:1,Skipped:2} && !xl.At.ContainsKey((6,2)),"stop between cells");
+Book();result=Go(Ask("add a column called Total that is Price times Quantity"));Check(xl.At[(1,4)]=="Total" && xl.At[(2,4)]=="=B2*C2" && xl.At[(4,4)]=="=B4*C4" && result.Changes.Length==2,"new column with a formula: "+result.Text);
+Check(Ask("add a column called price").Reply!.StartsWith("There is already"),"same name twice");
+Book();xl.At[(1,5)]="x";xl.At[(2,4)]="note";Check(Ask("add a column called Total").Reply!.Contains("isn’t empty"),"not over a note beside the data");
+Book();xl.IsTable=true;result=Go(Ask("add a column called Total that is Price times 1.2"));Check(result.Changes[0].Kind=="table-column" && xl.At[(3,4)]=="=B3*1.2","in a real table");
+Book();result=Go(Ask("add a row with Chair, 80 and 4"));Same(result.Text,"Added row 5: “Chair”, “80”, “4”.","new row");Check(Ask("add a row with 1, 2, 3 and 4").Reply!.Contains("4 values"),"too many values");
+Book();xl.At[(2,4)]="=B2*C2";xl.At[(1,4)]="Sum";result=Go(Ask("fill D2 down"));Check(xl.At[(4,4)]=="=B4*C4" && !xl.At.ContainsKey((5,4)),"fill down to the end of the data: "+result.Text);
+Book();xl.Hidden=true;Check(Ask("fill B2 down").Reply!.Contains("filter"),"not through a filter");
+Book();result=Go(Ask("sort by Price highest first"));Check(xl.At[(2,1)]=="Desk" && xl.At[(4,1)]=="Pen" && xl.At[(1,1)]=="Item","rows stay together and headers on top");Check(ExcelJobs.PutBack(xl,result.Changes[0])==null && xl.At[(2,1)]=="Pen","the old order can come back");
+Check(Ask("sort by colour").Reply!.Contains("no column called “colour”"),"unknown column");
+Book();result=Go(Ask("show only rows where Item contains a*"));Same(xl.Criterion,"=*a~**","a star in a value is only a star");Check(Ask("show only rows where planet is Mars").NotMine,"words that name no column go to another route");
+Book();job=Ask("clear column B");Check(job.Question!.Contains("The header stays"),"clearing asks");result=Go(job);Check(xl.At[(1,2)]=="Price" && !xl.At.ContainsKey((3,2)) && xl.At[(3,1)]=="Desk","only that column");
+Check(xl.Saves==0,"nothing was saved");Go(Ask("save this workbook"));Check(xl.Saves==1,"saved when asked");
+xl.Where="";Check(Ask("save this workbook").Reply!.Contains("never been saved") && xl.Saves==1,"a new workbook needs a name");xl.Where="x";xl.ReadOnly=true;Check(Ask("save this workbook").Reply!.Contains("read-only"),"read-only");
+Book();xl.Chosen=null;Check(Ask("clear the selected cells").Reply!.StartsWith("Several separate blocks"),"several blocks");
+Book();xl.Others.Add(new(2,"Taxes.xlsx","T","Sheet1",new(1,1,1,1),new(1,1,1,1),new(1,1,1,1),false,[],new(1,1,1,1)));job=Ask("what's in B3",99);Same(job.Question,"Which workbook do you mean: 1. “Budget.xlsx”, 2. “Taxes.xlsx”?","two workbooks");Same(job.Choices![0].Next().Reply,"B3 is “150”.","then goes on");
+Same(Ask("what's in B3").Reply,"B3 is “150”.","the one in front needs no question");
+Book();xl.None="Excel isn’t installed on this PC, so I can’t do that directly.";Check(Ask("put 5 in A1").Reply==xl.None && Ask("make a new workbook").Reply==xl.None,"no Excel is said plainly");
+xl.None="Excel isn’t open. Open the workbook first, then ask again.";Check(Ask("make a new workbook").Run!=null,"a new workbook needs no open one");xl.None=null;xl.Shut=true;Check(Ask("what's in B3").Reply!.Contains("Protected View"),"no reachable workbook");
 
 // ---- The conversation, with the shipped DirectTurn.cs in a stand-in window
 await Conversation.Run(Check,()=>{string dir=Path.Combine(Path.GetTempPath(),"direct-talk-"+Guid.NewGuid().ToString("N"));foreach(string d in new[]{"Downloads","Documents","Desktop"})Directory.CreateDirectory(Path.Combine(dir,d));return dir;});
