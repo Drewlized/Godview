@@ -106,7 +106,7 @@ public static partial class Desktop
             if(verb!="reload")throw Error("I couldn’t find the browser’s Forward control.");
             if(!before.Current.IsEnabled || IsIconic(h))throw Error("This tab isn’t ready to refresh.");
             CheckTab();
-            if(GetForegroundWindow()!=h || InputHeld())throw Error("Browser focus changed. I stopped before reloading.");
+            if(GetForegroundWindow()!=h || InputHeld())throw new InputTakeoverException("Browser focus changed. I stopped before reloading.");
             guard();ct.ThrowIfCancellationRequested();
             try{Send(Key(0x74),Key(0x74,2));}
             catch{Send(Key(0x74,2));throw;}

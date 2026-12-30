@@ -145,7 +145,7 @@ public partial class Popup
             }
             token.ThrowIfCancellationRequested();
             if(NeedsFreshTarget(observed.Kind,window,Desktop.Target(previous)))
-                throw new InvalidOperationException("The active window changed. Which window should I use?");
+                throw new InputTakeoverException("The active window changed. Which window should I use?");
             return observed;
         }
         return await Intent.Resolve(brain,text,recent,Live?Desktop.Name(window):"",token);

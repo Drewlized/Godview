@@ -47,6 +47,7 @@ internal static class ActivitySummary{
         "launch dispatch"=>"Asking Windows to open the target",
         "launch returned"=>"Windows call returned",
         "cancelled"=>"Interrupted",
+        "input takeover"=>"Stopped the task and any queued steps after an input or focus change",
         "negative instruction held"=>"Held a possible negative instruction",
         "end"=>"Turn ended",
         var s when s.StartsWith("endpoint samples=")=>"Speech segment received",

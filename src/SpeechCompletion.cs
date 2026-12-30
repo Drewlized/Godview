@@ -6,6 +6,15 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 public partial class Popup{
+    // Already accepted follow-ups may depend on the interrupted action.
+    // Invalidate in-flight decoders too, without stopping the microphone.
+    bool EndForTakeover(CancellationTokenSource owner){
+        if(session!=owner)return false;
+        ResetTurns();
+        EndTurn();
+        return true;
+    }
+
     // Dispatcher-owned. Keep the task alive until a spoken pause is resolved.
     // Ending the turn cancels its pause gate and would otherwise run the queue.
     async Task FinishWithSpeech(CancellationTokenSource owner){

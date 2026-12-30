@@ -824,6 +824,57 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     session==null && possibleStop==null && lastDelivery==finalDelivery.Sequence,
                     "Stamped final cancels before queue advancement: "+interruption);
             }
+            foreach(string changed in new[]{"focus","held","before","during","pointer"}){
+                using var takingOver=new CancellationTokenSource();
+                session=takingOver;State(2,"Acting");
+                bool revoked=false;
+                using var cancellationProbe=takingOver.Token.Register(()=>revoked=session!=takingOver);
+                QueueSpeech("synthetic follow-up",null,phrase);
+                var late=StampDelivery();
+                int activations=0,reads=0;
+                long fakeClock=1000;
+                try{
+                    if(changed is "focus" or "held"){
+                        await Desktop.AwaitQuiet(
+                            ()=>changed=="focus" && ++reads>1?activity with{Window=9}:activity,
+                            ()=>changed=="held",()=>fakeClock+=325,takingOver.Token);
+                    }
+                    ControlTransition.Select(()=>true,()=>{
+                        if(changed=="before")activity.RequireInput(activity with{At=301},false);
+                        if(changed=="pointer")InspectionGuard.RequirePointer(activity.Cursor,new System.Drawing.Point(22,42));
+                    },()=>activations++,()=>{
+                        if(changed=="during")activity.RequireInput(activity with{At=299},true);
+                    },takingOver.Token);
+                    throw new Exception("Missed competing input: "+changed);
+                }catch(InputTakeoverException ex){
+                    Assert(EndForTakeover(takingOver) && takingOver.IsCancellationRequested && revoked &&
+                        (changed!="during" || ex.Message.Contains("may have completed")),
+                        "Takeover ends only its task: "+changed);
+                }
+                await FinishWithSpeech(takingOver);
+                Assert(session==null && pendingTurns.Count==0 && !AcceptDelivery(late,default) &&
+                    activations==(changed=="during"?1:0),"No queued input or retry after takeover: "+changed);
+            }
+            Assert(!typeof(InvalidOperationException).IsAssignableFrom(typeof(InputTakeoverException)),
+                "Loops that retry transient reads cannot swallow a takeover");
+            // Drive the real request loop. Pointer state is unreadable on a private
+            // desktop, so the real input guard fails closed on the begun request.
+            // Compare it with an ordinary failure, which keeps its follow-up.
+            foreach(bool takeover in new[]{true,false}){
+                using var hearing=new CancellationTokenSource();
+                live=hearing;
+                int begun=takeover?910001:910003,queuedId=begun+1;
+                bool Reached(int id,string stage){lock(turnLog)return turnLog.Any(x=>x.EndsWith("ms "+id+" "+stage,StringComparison.Ordinal));}
+                pendingTurns.Enqueue(("what can you do",null,Now,queuedId));
+                if(takeover)Attach(2);
+                Run(takeover?"click Forecast":new string('a',2001),fromMic:true,turn:begun);
+                for(long until=Now+8000;Now<until && (session!=null || !takeover && !Reached(queuedId,"end"));)await Task.Delay(20);
+                bool ranNext=Reached(queuedId,"speech dispatched");
+                string shown=Answer.Text;
+                live=null;ResetTurns();EndTurn();
+                Assert(Reached(begun,"speech dispatched") && ranNext!=takeover,
+                    takeover?"A takeover never starts the queued follow-up ("+shown+")":"An ordinary failure still runs the queued follow-up");
+            }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");

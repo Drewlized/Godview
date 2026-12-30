@@ -466,7 +466,7 @@ public static partial class Desktop
         token.ThrowIfCancellationRequested();
     }
     internal static void RequirePointerIdle(bool held){
-        if(held)throw Error("You took over the controls. I stopped.");
+        if(held)throw new InputTakeoverException("You took over the controls. I stopped.");
     }
     static readonly object pointerLock=new();
     static Point? lastPointer;
@@ -992,9 +992,9 @@ public static partial class Desktop
 
     static void RequireFocus(IntPtr hwnd)
     {
-        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw Error("The active window changed. Action stopped.");
+        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw new InputTakeoverException("The active window changed. Action stopped.");
         foreach(int k in new[]{16,17,18,91,92})
-            if(GetAsyncKeyState(k)<0) throw Error("Release modifier keys first.");
+            if(GetAsyncKeyState(k)<0) throw new InputTakeoverException("Release modifier keys first.");
     }
 
     public static void Execute(IntPtr hwnd,string action,string value,int x,int y,CancellationToken token=default,bool showPointer=false,object? draftOwner=null,Action<bool>? checkInput=null,object? expectedView=null)
@@ -1112,7 +1112,7 @@ public static partial class Desktop
                 if(showPointer)
                 {
                     if(view.PointedAt is Point old && (!GetCursorPos(out var now) || Math.Abs(now.X-old.X)>5 || Math.Abs(now.Y-old.Y)>5))
-                        throw Error("You moved the pointer. I stopped.");
+                        throw new InputTakeoverException("You moved the pointer. I stopped.");
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
                     if(GetAncestor(WindowFromPoint(point),2)!=hwnd)throw Error("The control is covered. Bring the app forward and try again.");
@@ -1121,9 +1121,10 @@ public static partial class Desktop
                     token.ThrowIfCancellationRequested();
                     RequireFocus(hwnd);
                     if(!ReferenceEquals(view,RequireView(hwnd)) || !ReferenceStable(view,item) || !Unchanged(item) ||
-                        (view.PointedAt!=null && (!GetCursorPos(out var actual) || actual!=point)) || GetAncestor(WindowFromPoint(point),2)!=hwnd || !Receives(a,point))
+                        GetAncestor(WindowFromPoint(point),2)!=hwnd || !Receives(a,point))
                         throw Error("The target or pointer moved. I stopped.");
                     if(view.PointedAt!=null){
+                        InspectionGuard.RequirePointer(point,GetCursorPos(out var actual)?actual:null);
                         if(ItemAt(view,point)!=value)throw Error("The control under the pointer changed.");
                         token.ThrowIfCancellationRequested();
                         // Continue to the accessible action below.

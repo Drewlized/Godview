@@ -32,7 +32,7 @@ foreach(var observed in new System.Drawing.Point?[]{null,new(-209,68),new(-210,6
     try{
         InspectionGuard.RequirePointer(announcedPoint,observed);
         throw new Exception("Accepted missing or moved pointer");
-    }catch(InvalidOperationException){}
+    }catch(InputTakeoverException){}
 }
 Console.WriteLine("PASS stationary, unavailable, horizontal and vertical pointer checks");
 

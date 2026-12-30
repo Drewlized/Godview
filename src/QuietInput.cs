@@ -28,8 +28,8 @@ public static partial class Desktop {
             bool busy=held();
             long now=clock();
             if(next.Window!=current.Window || next.Window==0)
-                throw Error("The active window changed. Ask again in the intended window.");
-            if(now-start>=limit)throw Error("You’re still using the controls. Ask again when ready.");
+                throw new InputTakeoverException("The active window changed. Ask again in the intended window.");
+            if(now-start>=limit)throw new InputTakeoverException("You’re still using the controls. Ask again when ready.");
             if(busy || previouslyHeld || next!=current)since=now;
             previouslyHeld=busy;
             if(!busy && now-since>=settle){

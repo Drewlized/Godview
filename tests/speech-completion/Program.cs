@@ -27,8 +27,9 @@ public partial class Popup{
     void State(int value,string label)=>mode=value;
     void EndTurn(){
         ends++;
-        session?.Cancel();
+        var ending=session;
         session=null;
+        ending?.Cancel();
         pausedTask?.TrySetCanceled();
         pausedTask=null;
     }
@@ -201,6 +202,23 @@ public partial class Popup{
             if(action=="replace")p.session!.Dispose();
         }
 
+        foreach(bool replace in new[]{false,true}){
+            var p=new Popup();
+            using var owner=p.session!;
+            using var replacement=new CancellationTokenSource();
+            var delayed=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            p.speakerTail=delayed.Task;
+            p.QueueSpeech("next",null,5);
+            var done=p.FinishWithSpeech(owner);
+            if(replace)p.session=replacement;
+            Check(p.EndForTakeover(owner)==!replace && p.Live && p.pendingTurns.Count==(replace?1:0),
+                "input takeover applies only to its own task, replace="+replace);
+            delayed.SetResult();
+            await done.WaitAsync(TimeSpan.FromSeconds(2));
+            Check(p.dispatches==0 && owner.IsCancellationRequested!=replace && p.ends==(replace?0:1) &&
+                (!replace || p.session==replacement && !replacement.IsCancellationRequested),
+                $"delayed takeover replace={replace} ended={p.ends} dispatched={p.dispatches} cancelled={owner.IsCancellationRequested}");
+        }
         foreach(string outcome in new[]{"stop","release","another hold","new final","replace","expire"}){
             var p=new Popup();
             using var owner=p.session!;

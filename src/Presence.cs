@@ -32,7 +32,7 @@ public static partial class Desktop
         start.At!=now.At && !area.Contains(now.Cursor) && !area.IsEmpty;
     static void GuardLinkInput(Activity start,Rectangle bounds,bool independent,bool dispatched){
         var now=Measure();
-        if(now.Window!=start.Window)throw Error("The active window changed. I stopped.");
+        if(now.Window!=start.Window)throw new InputTakeoverException("The active window changed. I stopped.");
         if(independent && !start.SameInput(now) && SeparateMotion(start,now,bounds,InputHeld(),MovementAt(now))){
             // Motion alone away from this browser cannot select a new target. A press,
             // wheel, unverified timestamp or different foreground window takes over.
@@ -52,21 +52,21 @@ public static partial class Desktop
         }
         internal bool Same(Activity next)=>SameInput(next) && Window==next.Window;
         internal void RequireInput(Activity next,bool dispatched){
-            if(InputHeld() || !SameInput(next))throw Error(dispatched
+            if(InputHeld() || !SameInput(next))throw new InputTakeoverException(dispatched
                 ?"Input changed during the action. It may have completed. I stopped before the next step."
-                :"New input paused the task before activation.");
+                :"New input stopped the task before activation.");
         }
         internal void RequireUnchanged()
         {
             var next=Measure();
-            if(Window!=next.Window)throw Error("The active window changed. I stopped.");
-            if(InputHeld() || !SameInput(next))throw Error(Cursor==next.Cursor?"New keyboard or mouse input paused the task.":"The pointer moved away. I stopped.");
+            if(Window!=next.Window)throw new InputTakeoverException("The active window changed. I stopped.");
+            if(InputHeld() || !SameInput(next))throw new InputTakeoverException(Cursor==next.Cursor?"New keyboard or mouse input stopped the task.":"The pointer moved away. I stopped.");
         }
     }
     internal static Activity Measure()
     {
         var sample=new LastInput{Size=(uint)Marshal.SizeOf<LastInput>()};
-        if(!GetLastInputInfo(ref sample)||!GetCursorPos(out var pt))throw Error("I couldn’t check for a takeover. I stopped.");
+        if(!GetLastInputInfo(ref sample)||!GetCursorPos(out var pt))throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         return new(sample.Time,pt,GetForegroundWindow());
     }
     // Target selection already checked availability. Re-read the identity after
@@ -78,7 +78,7 @@ public static partial class Desktop
     internal sealed partial record Pointing{
         internal void CheckClick(IntPtr window){
             if(window!=Window || !Matches(PointNow()))
-                throw Error("The window or pointer changed. I stopped before clicking.");
+                throw new InputTakeoverException("The window or pointer changed. I stopped before clicking.");
         }
     }
     internal static bool RequiresQueuePoint(string words){

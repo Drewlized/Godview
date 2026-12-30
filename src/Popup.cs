@@ -370,7 +370,12 @@ public partial class Popup : Window
     }
     void EndTurn()
     {
-        session?.Cancel();checkingBlank=null;pausedTask?.TrySetCanceled();pausedTask=null;session=null;consent=null;reviewCode=0;CodeHint.Text="";
+        // Cancellation can resume a waiting completion inline. Revoke its
+        // ownership first so it cannot enter EndTurn a second time.
+        var ending=session;
+        session=null;
+        ending?.Cancel();
+        checkingBlank=null;pausedTask?.TrySetCanceled();pausedTask=null;consent=null;reviewCode=0;CodeHint.Text="";
         if(cancelKey && !Live){UnregisterHotKey(handle,2);cancelKey=false;}
         ConfirmRow.Visibility=Visibility.Collapsed;
         ClearTarget();
@@ -1026,6 +1031,15 @@ public partial class Popup : Window
             }
         }
         catch(Exception) when(token.IsCancellationRequested){TraceStep("cancelled");}
+        catch(InputTakeoverException ex)
+        {
+            bool queued=pendingTurns.Count>0;
+            if(!EndForTakeover(current))return;
+            TraceStep("input takeover");
+            string message=ex.Message+(queued?" I cleared queued requests.":"");
+            Thread(text??"Voice input",message);
+            if(Live)Caption(message);
+        }
         catch(Exception ex)
         {
             TraceStep("error "+ex.GetType().Name);
@@ -1211,7 +1225,7 @@ public partial class Popup : Window
                     if(Desktop.Target(next)!=next || Desktop.Name(next)!=approvedTitle)return "The window changed during review.";
                     idle=Desktop.Measure();
                 }
-                if(!idle.SameInput(Desktop.Measure()))return "You took over. I stopped.";
+                idle.RequireInput(Desktop.Measure(),true);
                 h=previous=next;
                 idle=Desktop.Measure();
             }
