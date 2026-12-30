@@ -10,9 +10,9 @@ namespace DrewOrbit;
 // talks. This only shows words. It never starts, stops or approves anything.
 internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float[] Times)> read)
 {
-    const int Step=4800,Shortest=6400,Longest=16000*20;
+    static int Step=int.Parse(Environment.GetEnvironmentVariable("XSTEP")??"4800");static double Hold=double.Parse(Environment.GetEnvironmentVariable("XHOLD")??"0.32",System.Globalization.CultureInfo.InvariantCulture);const int Shortest=6400,Longest=16000*20;
     // At most a third of the time goes to this, so a busy PC gets fewer updates and not a slower answer.
-    const int Rest=2;
+    static double Rest=double.Parse(Environment.GetEnvironmentVariable("XREST")??"2",System.Globalization.CultureInfo.InvariantCulture);
     internal static Func<long> Clock=()=>Environment.TickCount64;
     readonly object gate=new();
     int sentence,readAt;bool busy;long next;
@@ -36,7 +36,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
             try{if(sound.Length>=Shortest){var r=read(sound);words=Settled(r.Text,r.Tokens,r.Times,sound.Length/16000f);}}
             catch(Exception){} // The full reading reports a broken model.
             lock(gate){
-                busy=false;next=Clock()+(Clock()-began)*Rest;
+                busy=false;next=Clock()+(long)((Clock()-began)*Rest);
                 if(mine==sentence && words!="")Shown?.Invoke(words);
             }
         });
@@ -48,7 +48,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
     internal static string Settled(string text,string[] tokens,float[] times,float length){
         if(tokens.Length==0 || tokens.Length!=times.Length)return text.Trim();
         int keep=tokens.Length;
-        for(int i=0;i<tokens.Length;i++)if(times[i]>length-.32f){
+        for(int i=0;i<tokens.Length;i++)if(times[i]>length-Hold){
             for(keep=i;keep>0 && !Starts(tokens[keep]);)keep--;
             break;
         }

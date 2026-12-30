@@ -1,0 +1,23 @@
+name: feel-instant
+on:
+  push:
+    branches: [windows-tests/feel-instant]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-feel-instant
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: (New-Object -ComObject Shell.Application).MinimizeAll()
+        shell: pwsh
+      - run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/speed/Speed.ps1 -Minutes 22

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Needs the built app folder with InternalsVisibleTo("word-speed"), and the speech models: see Program.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <App Condition="'$(App)'==''">/tmp/appdll</App>
+    <NoWarn>CA1416;MSB3277;MSB3270;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(App)/DrewOrbit.dll"/>
+    <Reference Include="$(App)/NAudio.Core.dll"/><Reference Include="$(App)/NAudio.WinMM.dll"/>
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0"/>
+    <PackageReference Include="Whisper.net" Version="1.9.6"/>
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.6"/>
+    <None Include="$(App)/smart-turn-v3.2-cpu.onnx;$(App)/catalog.tsv;$(App)/symbols.dat" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>
