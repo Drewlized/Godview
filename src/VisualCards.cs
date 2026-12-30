@@ -127,16 +127,8 @@ public static partial class Desktop
                 }
                 return await PanelReader.Read(enlarged,ct).ConfigureAwait(false);
             }
-            string caption;
-            try{
-                caption=await ReadAtScale(zoom).ConfigureAwait(false);
-                // Large glyphs can disappear at 3x. Retry only a blank crop on
-                // the same frame, never replace a malformed or competing label.
-                if(zoom==3 && string.IsNullOrWhiteSpace(caption))
-                    caption=await ReadAtScale(2).ConfigureAwait(false);
-            }catch(InvalidOperationException){return [];}
-            ct.ThrowIfCancellationRequested();
-            printed[i]=CardDurationEvidence.Read(caption);
+            try{printed[i]=await CardDurationEvidence.ReadCrop(zoom,ReadAtScale,ct).ConfigureAwait(false);}
+            catch(InvalidOperationException){return [];}
             if(printed[i]<=0 || (labels[i]!=-1 && labels[i]!=printed[i]))return [];
         }
         return printed;

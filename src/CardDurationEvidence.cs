@@ -1,6 +1,7 @@
 using System;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
@@ -18,6 +19,21 @@ internal static class CardDurationEvidence
     // visual-only request. Never let a model guess which duration was meant.
     internal static bool NeedsClarification(string goal, int requested) =>
         UnsupportedClock.IsMatch(goal) || requested <= 0 && Regex.IsMatch(goal, @"\d\s*:\s*\d");
+
+    // Retry only a completely blank crop. A malformed or competing label
+    // is evidence, even when another scale might return a usable time.
+    internal static async Task<int> ReadCrop(int scale,
+        Func<int,Task<string>> read,CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        string caption=await read(scale).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        if(scale==3 && string.IsNullOrWhiteSpace(caption)){
+            caption=await read(2).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+        }
+        return Read(caption);
+    }
 
     internal static int Read(string text)
     {

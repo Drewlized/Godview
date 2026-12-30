@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Threading;
+using System.Threading.Tasks;
 using DrewOrbit;
 using static DrewOrbit.CardDurationEvidence;
 
@@ -57,3 +58,33 @@ for(int i=0;i<times.Length;i++){
 Assert(reads==500);
 Array.Sort(times);
 Console.WriteLine($"Synthetic 256 KiB frame comparison p50/p95/p99 (100ns ticks) {times[499]}/{times[949]}/{times[989]}, OCR requests 1000 -> {reads}");
+
+async Task Crop(string first,int expected,int calls,int scale=3,string second="7:12"){
+    int readsAtScale=0;
+    var observed=await ReadCrop(scale,zoom=>{
+        Assert(zoom==(readsAtScale==0?scale:2));
+        return Task.FromResult(readsAtScale++==0?first:second);
+    },default);
+    Assert(observed==expected && readsAtScale==calls);
+}
+await Crop("  ",432,2);
+await Crop("",Missing,1,2);
+await Crop("",Missing,2,second:"");
+await Crop("",Conflict,2,second:"7:12 or 8:35");
+await Crop("7:12.5",Conflict,1);
+await Crop("8:35",515,1);
+await Crop("7:12 or 8:35",Conflict,1);
+await Crop("not a clock",Missing,1);
+foreach(int cancelAt in new[]{0,1,2}){
+    using var source=new CancellationTokenSource();
+    int calls=0;
+    if(cancelAt==0)source.Cancel();
+    try{
+        await ReadCrop(3,_=>{
+            if(++calls==cancelAt)source.Cancel();
+            return Task.FromResult(calls==1?"":"7:12");
+        },source.Token);
+        throw new Exception("Cancelled OCR published a result");
+    }catch(OperationCanceledException){Assert(calls==cancelAt);}
+}
+Console.WriteLine("PASS 8 crop decisions and 3 cancellation boundaries");
