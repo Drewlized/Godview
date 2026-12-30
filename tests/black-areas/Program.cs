@@ -76,6 +76,8 @@ foreach(var (name,set) in new (string,Action<Scene>)[]{("layered",s=>s.Style=0x8
     threw=false;try{Seen(300,200);}catch(InvalidOperationException){threw=true;}
     Check(threw && Scene.Now.Copies==0 && Scene.Now.Saved==null,$"blank window, {name}: what is behind is never copied");
 }
+Start().Style=0x80000;Scene.Now.Draw=(x,y)=>x is >51 and <97 && y is >39 and <52?(byte)30:(byte)255;
+Check(Seen(60,45)==30 && Scene.Now.Copies==0,"a white page with a few words is not empty");
 var big=new byte[3840*3*2160];var other=new byte[big.Length];Array.Fill(other,(byte)5);
 BlackAreas.Fill(new byte[big.Length],other,3840*3,0,0,3840,2160,[]);
 var clock=Stopwatch.StartNew();BlackAreas.Fill(big,other,3840*3,0,0,3840,2160,[]);
