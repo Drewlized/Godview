@@ -103,11 +103,17 @@ public static partial class Desktop
         if(link.Node==null || link.Id=="thumbnail" || link.Box.Height>card.Box.Height/2 ||
            link.Box.Width<2.5*link.Box.Height || link.Box.Left<card.Box.Left-1 ||
            link.Box.Right>card.Box.Right+1)return false;
+        // Browsers keep text inside a link out of the control view because the
+        // link already carries its name. Only the raw view shows it was painted.
+        var texts=new CacheRequest{TreeFilter=Automation.RawViewCondition,TreeScope=TreeScope.Element};
+        AutomationElementCollection children;
+        using(texts.Activate())children=link.Node.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text));
         var words=new List<string>();
-        foreach(var child in Controls(link.Node,ControlType.Text)){
+        foreach(AutomationElement child in children){
             var text=child.Current;
+            if(string.IsNullOrWhiteSpace(text.Name))continue; // A line break has no box of its own.
             if(text.IsOffscreen || text.BoundingRectangle.IsEmpty || !link.Box.Contains(text.BoundingRectangle))return false;
-            if(!string.IsNullOrWhiteSpace(text.Name))words.Add(text.Name);
+            words.Add(text.Name);
         }
         return words.Count>0 && CardTitleKey(string.Join(" ",words))==title;
     }
