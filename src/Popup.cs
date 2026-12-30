@@ -627,6 +627,9 @@ public partial class Popup : Window
                 };
                 recentPage=priorPage;restoredLinks=contextLinks;
                 TraceStep("local appearance");
+            }
+            else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,token) is string windowsAnswer){
+                answer=windowsAnswer;TraceStep("windows request");
             }else{
             var explicitControl=Regex.Match(q,@"^(?:orbit[ ,]+)?(?:control (?:the )?(?:desktop|computer)|desktop control)[, :]+(.+)",RegexOptions.IgnoreCase);
             if(explicitControl.Success){request=2;q=explicitControl.Groups[1].Value;}

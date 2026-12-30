@@ -18,6 +18,7 @@
     <Content Include="catalog.tsv;symbols.dat;mdi-license.txt;apache-2.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Page Include="Popup.xaml"/>
     <EmbeddedResource Include="free-models.txt" LogicalName="free-models.txt"/>
+    <EmbeddedResource Include="settings.tsv" LogicalName="settings.tsv"/>
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3"/>
     <EmbeddedResource Include="Field.hlsl" LogicalName="Field.hlsl"/>
     <EmbeddedResource Include="strong-models.txt" LogicalName="models.sha256"/>

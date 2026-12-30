@@ -1,0 +1,98 @@
+uri	title	phrases	needs
+ms-settings:display	Display	display settings|screen resolution|change resolution|resolution|screen scaling|make text and apps bigger|scale|monitor settings|rotate screen|screen orientation	
+ms-settings:display-advanced	Advanced display	refresh rate|hertz|advanced display	Display that supports advanced options
+ms-settings:display-advancedgraphics	Graphics	graphics settings|gpu preference|which gpu|hardware accelerated gpu scheduling	Supported graphics hardware
+ms-settings:nightlight	Night light	night light|blue light|warmer screen	
+ms-settings:sound	Sound	sound settings|audio settings|speaker settings|output device|change speakers|switch to headphones|sound output	
+ms-settings:sound-devices	All sound devices	all sound devices|disabled sound devices|manage sound devices	
+ms-settings:sound-defaultinputproperties	Default microphone	microphone volume|default microphone|mic level|test microphone|test my mic|microphone settings|mic settings	
+ms-settings:sound-defaultoutputproperties	Default speaker	audio enhancements|spatial sound|speaker balance	
+ms-settings:apps-volume	Volume mixer	volume mixer|app volume|per app volume	
+ms-settings:notifications	Notifications	notifications|notification settings|turn off notifications|do not disturb	
+ms-settings:quiethours	Focus	focus assist|focus settings	
+ms-settings:powersleep	Power	power settings|sleep settings|screen timeout|turn off screen after|power mode|stop my pc sleeping	
+ms-settings:batterysaver	Battery	battery|battery saver|energy saver|battery life	Battery
+ms-settings:storagesense	Storage	storage|disk space|free up space|storage settings	
+ms-settings:storagerecommendations	Cleanup recommendations	cleanup recommendations|clean up files|what can i delete	
+ms-settings:storagepolicies	Storage Sense	storage sense|automatic cleanup	
+ms-settings:savelocations	Where new content is saved	where new content is saved|default save location|save to another drive	
+ms-settings:disksandvolumes	Disks and volumes	disks and volumes|partitions	
+ms-settings:multitasking	Multitasking	multitasking|snap windows|snap settings|virtual desktop settings	
+ms-settings:clipboard	Clipboard	clipboard history|clipboard settings|sync clipboard	
+ms-settings:project	Projecting to this PC	project to this pc|projecting to this pc	
+ms-settings:remotedesktop	Remote Desktop	remote desktop	Windows edition that can host it
+ms-settings:about	About	pc specs|about my pc|rename my pc|rename this pc|computer name|windows version|system information	
+ms-settings:troubleshoot	Troubleshoot	troubleshoot|troubleshooter|troubleshooters	
+ms-settings:recovery	Recovery	reset this pc|recovery|advanced startup|go back to previous version	
+ms-settings:activation	Activation	activation|activate windows|product key	
+ms-settings:windowsupdate	Windows Update	windows update|check for updates|update windows|update my pc	
+ms-settings:windowsupdate-history	Update history	update history|uninstall an update|uninstall update	
+ms-settings:windowsupdate-optionalupdates	Optional updates	optional updates|driver updates	
+ms-settings:windowsupdate-activehours	Active hours	active hours	
+ms-settings:bluetooth	Bluetooth and devices	bluetooth|bluetooth settings|pair my headphones|pair a device|add a device	
+ms-settings:connecteddevices	Devices	connected devices|all devices	
+ms-settings:printers	Printers and scanners	printer|printers|scanner|add a printer|print queue|printer settings	
+ms-settings:mousetouchpad	Mouse	mouse settings|mouse speed|pointer speed|scroll speed|scroll direction|primary mouse button	
+ms-settings:devices-touchpad	Touchpad	touchpad|touchpad gestures|tap to click	Touchpad
+ms-settings:camera	Cameras	camera settings|webcam settings	
+ms-settings:typing	Typing	typing settings|autocorrect|spell check|keyboard settings	
+ms-settings:usb	USB	usb settings	
+ms-settings:autoplay	AutoPlay	autoplay|auto play	
+ms-settings:mobile-devices	Phone Link	phone link|link my phone|connect my phone	
+ms-settings:network-status	Network and internet	network settings|internet settings|network status|network and internet	
+ms-settings:network-wifi	Wi-Fi	wifi|wifi settings|wireless settings	Wi-Fi adapter
+ms-settings:network-wifisettings	Manage known networks	known networks|forget network|forget a network|saved networks	
+ms-settings:network-ethernet	Ethernet	ethernet|wired connection	
+ms-settings:network-vpn	VPN	vpn|vpn settings	
+ms-settings:network-proxy	Proxy	proxy	
+ms-settings:network-mobilehotspot	Mobile hotspot	hotspot|mobile hotspot|share my internet	
+ms-settings:network-airplanemode	Airplane mode	airplane mode|flight mode	
+ms-settings:network-advancedsettings	Advanced network settings	network reset|advanced network|network adapters	
+ms-settings:personalization	Personalization	personalization|personalize	
+ms-settings:personalization-background	Background	wallpaper|desktop background|background picture|background	
+ms-settings:personalization-colors	Colors	dark mode|light mode|accent color|transparency effects|colors	
+ms-settings:themes	Themes	themes|desktop icon settings	
+ms-settings:lockscreen	Lock screen	lock screen|screen saver	
+ms-settings:personalization-start	Start	start menu settings|start menu	
+ms-settings:taskbar	Taskbar	taskbar|taskbar settings|hide the taskbar|taskbar alignment	
+ms-settings:fonts	Fonts	fonts|install a font	
+ms-settings:personalization-lighting	Dynamic Lighting	dynamic lighting|rgb lighting	
+ms-settings:appsfeatures	Installed apps	installed apps|uninstall|uninstall an app|remove an app|remove a program|repair an app|reset an app	
+ms-settings:defaultapps	Default apps	default apps|default browser|open links with|file associations|change what opens	
+ms-settings:startupapps	Startup apps	startup apps|startup programs|apps that open at startup|stop apps opening at startup	
+ms-settings:optionalfeatures	Optional features	optional features	
+ms-settings:yourinfo	Your info	account picture|my account|your info|account settings	
+ms-settings:signinoptions	Sign-in options	sign in options|change my pin|windows hello|fingerprint|face sign in|change my password	
+ms-settings:otherusers	Other users	add a user|other users|family|family settings	
+ms-settings:sync	Windows backup	sync settings|windows backup	
+ms-settings:workplace	Access work or school	work or school account|work account|school account	
+ms-settings:dateandtime	Date and time	time zone|date and time|set the clock|wrong time|date settings|time settings|clock settings	
+ms-settings:regionlanguage	Language and region	language|add a language|keyboard language|windows language	
+ms-settings:regionformatting	Region	region|date format|regional format	
+ms-settings:speech	Speech	speech settings|speech language	
+ms-settings:gaming-gamebar	Game Bar	game bar	
+ms-settings:gaming-gamedvr	Captures	captures|game recording settings|record what happened	
+ms-settings:gaming-gamemode	Game Mode	game mode	
+ms-settings:easeofaccess-display	Text size	text size|bigger text|make text bigger	
+ms-settings:easeofaccess-visualeffects	Visual effects	visual effects|animation effects|turn off animations|always show scrollbars	
+ms-settings:easeofaccess-mousepointer	Mouse pointer and touch	pointer size|bigger cursor|cursor color|mouse pointer	
+ms-settings:easeofaccess-cursor	Text cursor	text cursor	
+ms-settings:easeofaccess-magnifier	Magnifier	magnifier	
+ms-settings:easeofaccess-colorfilter	Color filters	color filters|color blind|grayscale	
+ms-settings:easeofaccess-highcontrast	Contrast themes	contrast themes|high contrast	
+ms-settings:easeofaccess-narrator	Narrator	narrator|screen reader	
+ms-settings:easeofaccess-audio	Accessibility audio	mono audio|flash screen for sounds	
+ms-settings:easeofaccess-closedcaptioning	Captions	live captions|caption style|captions	
+ms-settings:easeofaccess-speechrecognition	Accessibility speech	voice access|voice typing settings	
+ms-settings:easeofaccess-keyboard	Accessibility keyboard	sticky keys|filter keys|on screen keyboard|print screen key	
+ms-settings:privacy	Privacy and security	privacy settings|privacy and security	
+ms-settings:privacy-microphone	Microphone privacy	microphone access|microphone permission|let apps use my microphone	
+ms-settings:privacy-webcam	Camera privacy	camera access|camera permission|let apps use my camera	
+ms-settings:privacy-location	Location	location|location services	
+ms-settings:privacy-radios	Radio privacy	radio permission|radios	
+ms-settings:privacy-notifications	Notification access	notification access	
+ms-settings:privacy-graphicscaptureprogrammatic	Screenshot access	screenshot permission|screen capture permission	
+ms-settings:windowsdefender	Windows Security	windows security|virus protection|antivirus|windows defender|firewall	
+ms-settings:findmydevice	Find my device	find my device|find my laptop	
+ms-settings:deviceencryption	Device encryption	device encryption|bitlocker	Supported hardware
+ms-settings:developers	For developers	developer mode|for developers	
