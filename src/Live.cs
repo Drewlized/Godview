@@ -617,7 +617,7 @@ public partial class Popup
             return;
         }
         // Pending input waits while a correction is still being spoken or decoded.
-        bool repairing=mode==2 && session!=null && SpokenRepair.Interrupts(words);
+        bool repairing=mode==2 && session!=null && (SpokenRepair.Interrupts(words) || HeardRequest.Refuses(words));
         if(!StrongHold && !repairing && !string.IsNullOrWhiteSpace(words))ReleaseStopHold();
         if(repairing && possibleStop==null){
             holdOwner=session;stopPrefix="";holdStarted=Now;
@@ -954,6 +954,7 @@ public partial class Popup
                 if(!string.IsNullOrWhiteSpace(refined) && IsEcho(refined) && !Intent.MicCheck(refined)){Flow(id,"offline echo rejected");return;}
                 if(owner==null && StraySpeech(streaming,refined)){Flow(id,"unconfirmed speech skipped");predictions.Reset();return;}
                 if(!string.IsNullOrWhiteSpace(refined) && !IsEcho(refined)){
+                    if(TakenBack(words,streaming,refined,id))return;
                     if(ConflictingPolarity(words,refined)){
                         HoldNegatedSpeech(streaming,true);
                         Flow(id,"negation disagreement");AskHeard(refined,reference,id);return;
@@ -1004,8 +1005,8 @@ public partial class Popup
                 Caption("I missed that. Please repeat.");return;
             }
             if(StopWords(words)){StopSaid(words);return;}
-            if(AnswerHeard(words,id))return;
-            if(NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){
+            if(TakenBack(words,streaming,decoded,id) || AnswerHeard(words,id))return;
+            if(HeardRequest.Refuses(words) || NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){
                 HoldNegatedSpeech(words,true,streaming);
                 predictions.Reset();Flow(id,"negative instruction held");Caption("No action taken.");return;
             }
