@@ -52,6 +52,7 @@ if($env:REAL_DIAG -eq "1"){
   foreach($r in @("Desktop.cs","throw Error(Covering(hwnd,point))","throw Error(Trial(hwnd,item,point)+Covering(hwnd,point))",2),@("Desktop.cs","Covering(hwnd,p):","Trial(hwnd,item,p)+Covering(hwnd,p):",1),@("ControlExposure.cs",":Covering(h,point)",":Trial(h,item,point)+Covering(h,point)",1)){
     $t=Get-Content -Raw "$work/$($r[0])";if(($t -split [regex]::Escape($r[1])).Count -ne $r[3]+1){throw "Moved: $($r[1])"}
     $t.Replace($r[1],$r[2])|Set-Content -NoNewline "$work/$($r[0])"}
+  if($env:REAL_QUICK -ne "1"){$t=Get-Content -Raw "$work/RealTrial.cs";$t.Replace("QuickReading.Start().Wait();","")|Set-Content -NoNewline "$work/RealTrial.cs"}
   if($env:REAL_BEFORE -eq "1"){$t=Get-Content -Raw "$work/ProgramWork.cs";$t.Replace("found.Length==0 && view.Cut","false")|Set-Content -NoNewline "$work/ProgramWork.cs";$t=Get-Content -Raw "$work/InFront.cs";$t.Replace("OwnBar.Over(p) is not 0 and var bar?bar:top","top")|Set-Content -NoNewline "$work/InFront.cs"}
 }
 dotnet publish "$work/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.RealTrial -o "$work/app" | Select-String 'error|DrewOrbit ->'

@@ -14,6 +14,8 @@ jobs:
       matrix:
         include:
           - {app: libreoffice, before: '0', n: 1}
+          - {app: libreoffice, before: '0', n: 2, quick: '1'}
+          - {app: libreoffice, before: '1', n: 3, quick: '1'}
           - {app: obs, before: '0', n: 1}
           - {app: obs, before: '0', n: 2}
           - {app: obs, before: '0', n: 3}
@@ -26,6 +28,7 @@ jobs:
       REAL_DIAG: '1'
       REAL_LIST: tests/two-lost/requests.txt
       REAL_BUSY: '0'
+      REAL_QUICK: ${{ matrix.quick || '0' }}
       REAL_BEFORE: ${{ matrix.before }}
     steps:
       - uses: actions/checkout@v4
