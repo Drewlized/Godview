@@ -336,6 +336,7 @@ public static partial class Desktop
         if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t)\b"))return false;
         if(kind=="Button" && Words(label) is ("captions" or "subtitles" or "theater mode" or "sidebar") && Mentions(goal,label))return true;
         if(kind=="Button" && PlaybackLabel(label) is {Length:>0} media && (pointed || PlaybackRequest(goal)==media))return true;
+        if(FormatsDisk(kind,label))return false;
         if(label.Length>70 || LastingEffect(label) || UnclearCommand(kind,label))return false;
         string name=ControlName(label);
         bool named=DirectLabel(goal)==name || Mentions(goal,name);
