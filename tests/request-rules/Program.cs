@@ -51,6 +51,12 @@ foreach (var (q, named) in new[] { ("open the second link on my left monitor", t
     Check((Call("Desktop", "RequestedMonitor", q) != null) == named, $"“{q}” {(named ? "names" : "does not name")} a display");
 
 object? Tab(string title, params (string, string)[] tabs) => Call("Desktop", "VisibleExplorerTab", title, tabs);
+foreach (var (x, y, w, h, ok, what) in new[] {
+    (0.0, 40.0, 0.0, 0.0, true, "A control pushed down by an ad is followed"), (0.0, 0.5, 0.0, 0.0, true, "Half a pixel is followed"),
+    (0.0, 0.0, 0.0, 0.0, false, "A control that stayed needs no change"), (0.0, 301.0, 0.0, 0.0, false, "A far jump is not followed"),
+    (-301.0, 0.0, 0.0, 0.0, false, "A far sideways jump is not followed"), (0.0, 40.0, 40.0, 0.0, false, "A control that changed size is not followed") })
+    Check(Equals(Call("Desktop", "Nudged", x, y, w, h), ok), what);
+
 (string, string) docs = ("Documents", @"C:\Users\a\Documents"), work = ("Documents 2024", @"D:\Documents 2024"), pics = ("Pictures", @"C:\Users\a\Pictures");
 Check(Equals(Tab("Pictures and 1 more tab - File Explorer", docs, pics), 1), "The visible Explorer tab is found");
 Check(Equals(Tab("Documents 2024 and 1 more tab - File Explorer", docs, work), 1), "A longer folder name is not mistaken for a shorter one");
