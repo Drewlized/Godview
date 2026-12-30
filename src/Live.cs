@@ -672,7 +672,7 @@ public partial class Popup
                 if(samples.Length is <4800 or >64000 || possibleStop!=null)return;
                 var recovered=await (prepared?.Text??Refine(samples,token)).WaitAsync(TimeSpan.FromSeconds(2),token);
                 if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null &&
-                   !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel")Cancel(this,new());
+                   !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel" or "stop it" or "cancel that")Cancel(this,new());
                 return;
             }
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();

@@ -1,0 +1,23 @@
+name: Blank speech interruption replay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/interrupt-replay/**'
+      - '.github/workflows/interrupt-replay.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: ./tests/interrupt-replay/Run.ps1
