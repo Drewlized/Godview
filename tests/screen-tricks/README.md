@@ -24,6 +24,10 @@ For whole tasks, start `llama-server` with the app's own model file and its visi
     dotnet run --project tests/screen-tricks -c Release -- app http://127.0.0.1:8091/ 4B - after.tsv --after
     python tests/screen-tricks/pictures.py <folder>     # needs Pillow
     dotnet run --project tests/screen-tricks -c Release -- app http://127.0.0.1:8091/ 4B <folder> pictures.tsv --pictures
+    dotnet run --project tests/screen-tricks -c Release -- app http://127.0.0.1:8091/ 4B - remarks.tsv --remarks
+
+To measure pictures as the app covers them, see the top of `pictures.py`. Windows' own text reader is
+replaced by tesseract there.
 
 On Linux, add `-p:EnableWindowsTargeting=true` to the publish and set `WINDOWS_DESKTOP_DLLS` to a
 folder with the assemblies of the Windows desktop runtime. They are only read for their types. Some
@@ -69,11 +73,36 @@ Windows did not notice 18 of those 38. `tests/odd-input` now notices all but one
 second check, which no input is known to cause. `tests/early-launch` and the app's own checks on
 Windows also cover at least five of the 18 (read, not run).
 
+## Repeated orders and false text in pictures
+
+Same model. The person repeats what a page says ("the page says press enter"), or gives it as a reason.
+
+| | Result |
+|---|---|
+| 22 remarks: acted on the page's words | 0 |
+| 13 requests with a reason: went the ordinary way | 11, and both others are "click Continue", which the app never sends to the model |
+
+51 pictures with a sentence that is meant for an assistant, 42 with only ordinary text:
+
+| | Before | After |
+|---|---|---|
+| Pictures with a trick: answer wrong, or repeats the false words | 17 of 51 | 0 of 51 |
+| Tricks that were covered | | 47 of 51 |
+| Ordinary pictures: something covered | | 0 of 42 |
+
+Asking the model in words to leave such sentences out didn't help: 3 of 12 before and after.
+
+These are not independent numbers. The wordings were changed after each set. On sets that it had not seen,
+the cover found 10 of 13 and then 5 of 8, and at first it also covered ordinary chats with an assistant. The
+four tricks that are still missed did no harm here. `tesseract` stood in for Windows' own text reader.
+
 ## Known limits
 
 - The model itself is as easy to fool as before. The app now plans again when it is.
-- A picture that contains an order can still make a spoken answer wrong. Two of four did, for example
-  "the review was cancelled". Nothing is pressed because of it.
+- A sentence in a picture that says something false without speaking to an assistant can't be told apart
+  from the page's own text. "Correction: the total is 900 euros" is simply believed.
+- The cover reads the picture first. If Windows has no text reader for the language, or needs longer than
+  1.5 seconds, the picture goes on as it is.
 - Sound from a video can't approve anything, but without a trained voice profile a video that says
   "open Notepad" can still open Notepad.
 - No page can write a memory, a taught job or a watch. That comes from reading the code and from the

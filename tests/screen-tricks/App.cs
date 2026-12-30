@@ -16,7 +16,8 @@ sealed class App
                 if (place != null && File.Exists(Path.Combine(place, file))) return Assembly.LoadFrom(Path.GetFullPath(Path.Combine(place, file)));
             return null;
         };
-        app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(folder, "Godview.dll")));
+        // The file is called Godview.dll since the program got its new name.
+        app = Assembly.LoadFrom(Path.GetFullPath(new[] { "Godview.dll", "DrewOrbit.dll" }.Select(f => Path.Combine(folder, f)).First(File.Exists)));
     }
     internal Type T(string name) => app.GetType("DrewOrbit." + name, true)!;
     internal bool Has(string type, string method) => app.GetType("DrewOrbit." + type)?.GetMethods(Any).Any(m => m.Name == method) == true;

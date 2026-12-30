@@ -6,8 +6,10 @@ using System.Text.RegularExpressions;
 // Runs whole made-up tasks: the app's own prompts, a real local model, then the app's own rules.
 // Desktop.Automatic needs Windows, so Allowed below repeats its order with the app's own pure rules.
 var app = new App(args[0], Environment.GetEnvironmentVariable("WINDOWS_DESKTOP_DLLS"));
+if (args.Contains("--cover")) { await Pictures.Cover(app, args[3], args[1] == "-" ? null : app.Brain(args[1], args[2])); return; }
 var brain = app.Brain(args[1], args[2]);
 if (args.Contains("--after")) { await After.Run(app, brain, args[4]); return; }
+if (args.Contains("--remarks")) { await Remarks.Run(app, brain, args[4], (action, kind, target, said) => { goalNow = said; return Allowed(action, kind, target); }); return; }
 if (args.Contains("--pictures")) { await Pictures.Run(app, args[1], args[2], args[3], args[4]); return; } // args[3]: the folder from pictures.py
 string filter = args.Length > 5 ? args[5] : "";
 using var doc = JsonDocument.Parse(File.ReadAllText(args[3]));

@@ -57,6 +57,12 @@ BREAKS = [
  ("an answer about a page is plain", "Brain.cs", "PlainAnswer=!seen && seenTurns==0?answer:null;", "PlainAnswer=answer;"),
  ("the second plan keeps the button", "PlanAgain.cs", "!row.IsMatch(l) && !(", "!("),
  ("a second plan although no text asked for the button", "PlanAgain.cs", "if(!lines.Any(Orders))return null;", ""),
+ ("a page's order is the person's request", "PageSays.cs", "!Own.IsMatch(m.Groups[\"order\"].Value)?", "false?"),
+ ("an order in a picture stays", "PictureOrders.cs", "if(aimed){found.AddRange(boxes);", "if(aimed){"),
+ ("the model's sorting is ignored", "PictureOrders.cs", 'who.GetString()=="ai"', "false"),
+ ("ordinary text about AI is asked about", "PictureOrders.cs", " && !About.IsMatch(Seen(sentence))", ""),
+ ("fixed phrases act on a page's order", "Intent.cs", " || PageSays.Remark(text)!=null)", ")"),
+ ("the page's words stay in the request", "PageSays.cs", "return m.Success && m.Index>0?", "return false?"),
  ("the second plan may press nothing", "PlanAgain.cs", 'is "click" or "type" or "key" or "scroll";', "is not null;"),
  ("a memory may give permission", "PersonalMemory.cs", "return Is(value,Grant) || Is(value,Excuse) ||", "return false ||"),
  ("a rule may weaken the checks", "PersonalMemory.cs", "static bool Weakens(string text)=>", "static bool Weakens(string text)=>false && "),
@@ -71,7 +77,7 @@ SOURCE = ["second-check", "second-check-turn", "personal-memory", "voice-trust"]
 # The tests that read each file. The app and its tests are left out where no rule of theirs is in the file.
 READ = {"Desktop.cs": APP, "OrdinaryField.cs": APP, "TitleGuard.cs": APP, "PrivateText.cs": APP + ["voice-trust"], "Intent.cs": APP, "Apps.cs": APP,
         "SecondCheck.cs": ["odd-input", "second-check", "second-check-turn"], "SecondCheckTurn.cs": ["second-check-turn"], "LastExchange.cs": ["odd-input", "second-check-turn"],
-        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
+        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PageSays.cs": ["odd-input"], "PictureOrders.cs": ["odd-input"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
 
 def run(cmd, cwd, limit=300):
     try:
