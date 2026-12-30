@@ -53,7 +53,7 @@ Same(Said("sort by date in File Explorer",FrontApp.Browser),"Sort by date down",
 Check(ExplorerRequest.BadName("a/b")!=null && ExplorerRequest.BadName("con")!=null && ExplorerRequest.BadName("..")!=null && ExplorerRequest.BadName("Taxes 2026")==null && ExplorerRequest.BadName("x\u202Etxt")!=null,"names that Windows can't use");
 
 // ---- File jobs on real files
-string root=Path.Combine(Path.GetTempPath(),"direct-apps-"+Guid.NewGuid().ToString("N"));
+string root=Path.Combine(AppContext.BaseDirectory,"direct-apps-"+Guid.NewGuid().ToString("N"));
 string down=Path.Combine(root,"Downloads"),docs=Path.Combine(root,"Documents"),desk=Path.Combine(root,"Desktop");
 string F(params string[] parts){string p=Path.Combine([root,..parts]);Directory.CreateDirectory(Path.GetDirectoryName(p)!);File.WriteAllText(p,string.Join("/",parts));return p;}
 FakeExplorer pc=new(root);
@@ -210,7 +210,7 @@ Book();xl.None="Excel isn’t installed on this PC, so I can’t do that directl
 xl.None="Excel isn’t open. Open the workbook first, then ask again.";Check(Ask("make a new workbook").Run!=null,"a new workbook needs no open one");xl.None=null;xl.Shut=true;Check(Ask("what's in B3").Reply!.Contains("Protected View"),"no reachable workbook");
 
 // ---- The conversation, with the shipped DirectTurn.cs in a stand-in window
-await Conversation.Run(Check,()=>{string dir=Path.Combine(Path.GetTempPath(),"direct-talk-"+Guid.NewGuid().ToString("N"));foreach(string d in new[]{"Downloads","Documents","Desktop"})Directory.CreateDirectory(Path.Combine(dir,d));return dir;});
+await Conversation.Run(Check,()=>{string dir=Path.Combine(AppContext.BaseDirectory,"direct-talk-"+Guid.NewGuid().ToString("N"));foreach(string d in new[]{"Downloads","Documents","Desktop"})Directory.CreateDirectory(Path.Combine(dir,d));return dir;});
 
 Console.WriteLine($"{passed} checks passed, {failed} failed.");
 return failed==0?0:1;

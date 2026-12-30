@@ -58,6 +58,7 @@ internal static class SkillTrial{
         foreach(string line in File.ReadAllLines(Plan)){
             if(line.Trim()=="" || line[0]=='#')continue;
             var c=line.Split('\t');
+            if(c[0]=="probe"){try{Probe(c[1]);}catch(Exception e){Log($"  harness {e.GetType().Name}: {Cut(e.Message,300)}");}continue;}
             var row=new Row(c[0],c[1],c[2],c[3],c.Length>4?c[4].Split(" ; ",StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries):[]);
             string result;
             try{result=await One(row);}catch(Exception e){result="WRONG";Log($"  harness {e.GetType().Name}: {Cut(e.Message,300)}");}
@@ -229,6 +230,42 @@ internal static class SkillTrial{
         foreach(string key in row.Setup.Split(' ').Skip(1)){if(key[0]=='"')Type(key.Trim('"').Replace('_',' '));else if(key[0]=='~')Thread.Sleep(int.Parse(key[1..]));else Press(key);}
         Thread.Sleep(500);
         return GetForegroundWindow();
+    }
+
+    // Watches a menu inside a menu of File Explorer after it is opened in one of four ways.
+    static void Probe(string way){
+        Log("--- probe "+way);
+        nint h=Open(new("explorer","probe","-","",[]));
+        SetCursorPos(1000,745);
+        var top=AutomationElement.FromHandle(h);
+        AutomationElement? By(string name,ControlType kind){
+            var c=new AndCondition(new PropertyCondition(AutomationElement.NameProperty,name),new PropertyCondition(AutomationElement.ControlTypeProperty,kind));
+            foreach(nint w in Small().Prepend(h))try{if(AutomationElement.FromHandle(w).FindFirst(TreeScope.Descendants,c) is {} a)return a;}catch(ElementNotAvailableException){}
+            return null;
+        }
+        nint[] Small(){var found=new List<nint>();EnumWindows((w,_)=>{var c=new StringBuilder(120);GetClassName(w,c,120);if(IsWindowVisible(w) && c.ToString().Contains("PopupWindowSiteBridge"))found.Add(w);return true;},0);return found.ToArray();}
+        var view=By("View",ControlType.Button);
+        if(view==null){Log("  no View button");return;}
+        ((InvokePattern)view.GetCurrentPattern(InvokePattern.Pattern)).Invoke();Thread.Sleep(900);
+        var show=By("Show",ControlType.MenuItem);
+        if(show==null){Log("  no Show");return;}
+        Log("  Show can: "+string.Join(", ",show.GetSupportedPatterns().Select(p=>p.ProgrammaticName)));
+        var r=show.Current.BoundingRectangle;
+        if(way=="expand")((ExpandCollapsePattern)show.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+        else if(way=="focus"){show.SetFocus();Thread.Sleep(150);((ExpandCollapsePattern)show.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();}
+        else if(way=="keys"){show.SetFocus();Thread.Sleep(150);Press("Right");}
+        else if(way=="hover")SetCursorPos((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));
+        var time=Stopwatch.StartNew();string last="";
+        while(time.ElapsedMilliseconds<3000){
+            string now="";
+            try{
+                now=$"front {GetForegroundWindow():X}, Show {((ExpandCollapsePattern)show.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Current.ExpandCollapseState}, focus {Focus()}";
+            }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException){now="Show is gone, focus "+Focus();}
+            foreach(nint w in Small()){GetWindowRect(w,out var b);now+=$"; {w:X} {b.L},{b.T},{b.R},{b.B}: "+string.Join("/",Items(w).Where(i=>i.Kind is "MenuItem" or "ToolTip").Select(i=>i.Name));}
+            if(now!=last)Log($"  {time.ElapsedMilliseconds} ms {now}");
+            last=now;Thread.Sleep(60);
+        }
+        for(int i=0;i<3;i++)Press("Esc");
     }
 
     sealed class Free:IDisposable{public void Dispose(){}}

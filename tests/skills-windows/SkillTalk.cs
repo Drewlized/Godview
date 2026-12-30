@@ -63,10 +63,12 @@ public partial class Popup
                 StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();
                 mic.Cancel();mic=new();live=mic;previous=TalkProbe.Window;Answer.Text="";question="";asked=0;TalkProbe.Skill="";
                 recent=lastLive=earlyDone=echo="";issuedAt=echoEnd=0;negativeUntil=0;pendingChoice=null;lastSpoken=null;standby=false;Navigate.IsChecked=true;
-                var clock=Stopwatch.StartNew();Say(words);await Idle();double took=clock.Elapsed.TotalSeconds;
+                lock(turnLog)turnLog.Clear();var clock=Stopwatch.StartNew();Say(words);await Idle();double took=clock.Elapsed.TotalSeconds;
                 bool ok=false;for(int i=0;i<12 && !(ok=await right());i++)await Task.Delay(400);
                 ok&=skill=="*" || TalkProbe.Skill==skill;
                 log.WriteLine((ok?"PASS ":"FAIL ")+$"“{words}” in {took:0.0} s, skill {(TalkProbe.Skill==""?"none":TalkProbe.Skill)}, questions {asked}{(asked>0?" “"+question+"”":"")}, title “{Title()}” · “{Answer.Text}”");
+                // Where the time went, without words from the screen.
+                if(took>2)lock(turnLog)foreach(string line in turnLog.TakeLast(14))log.WriteLine("    "+line);
                 if(ok)passed++;else failed++;
             }catch(Exception e){failed++;log.WriteLine($"FAIL “{words}” {e.GetType().Name} {e.Message}");}
         }

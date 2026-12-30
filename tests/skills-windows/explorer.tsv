@@ -1,4 +1,8 @@
 # app	skill	start	words	expect
+probe	expand
+probe	focus
+probe	keys
+probe	hover
 explorer	explorer.extensions-on	-	show file extensions	+notes.txt
 explorer	explorer.extensions-off	-	hide file extensions	+notes ; -notes.txt
 explorer	explorer.hidden-on	-	show hidden files	+secret*

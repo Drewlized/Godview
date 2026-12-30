@@ -24,11 +24,11 @@ public static partial class Desktop
     internal static bool Wallpaper(nint h)=>h!=0 && AutomationClass(h) is "Progman" or "WorkerW" && IconHost(h);
     /// <summary>A file or folder on the desktop or in a File Explorer window.</summary>
     internal static bool OnFile(Point p,nint window)=>(Wallpaper(window) || window!=0 && AutomationClass(window)=="CabinetWClass") && ItemAt(p,window)!=null;
-    /// <summary>The name of the file, folder or tree entry at this spot. Null when it is empty there.</summary>
+    /// <summary>The name of the file, folder or tree entry at this spot. Null when it is empty there, no name when it can't be seen.</summary>
     internal static (string Name,bool Tree)? ItemAt(Point p,nint window)
     {
         try{
-            if(TopAt(p)!=window)return null;
+            if(TopAt(p)!=window)return ("",false);
             var walker=TreeWalker.ControlViewWalker;
             var e=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
             for(int i=0;e!=null && i<5;i++){
@@ -37,7 +37,7 @@ public static partial class Desktop
                 if(type==ControlType.List || type==ControlType.DataGrid || type==ControlType.Tree || type==ControlType.Window)return null;
                 e=walker.GetParent(e);
             }
-        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException){}
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException){return ("",false);}
         return null;
     }
 }
@@ -45,9 +45,10 @@ public partial class Popup
 {
     readonly PointTrail trail=new();
     // When each of the last sentences was said. The sound itself is not kept.
-    readonly List<(int Id,long Start,long End,(int From,int To)[] Voiced,WordTime[]? Words)> phrases=[];
-    /// <summary>For the listening code: when the first sample was taken, in TickCount64 milliseconds. Not known yet when 0.</summary>
-    partial void HeardFrom(float[] samples,ref long start);
+    readonly List<(int Id,long Start,long End,(int From,int To)[] Voiced,WordTime[]? Words,bool Guessed)> phrases=[];
+    // When the last sample of a sentence came from the microphone. Reading the sentence takes time, so "now" is too late.
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<float[],object> came=new();
+    partial void SoundCame(float[] samples,long at)=>came.AddOrUpdate(samples,at);
     /// <summary>For the listening code: the words of its best reader with their times. Null means they are worked out from the sound.</summary>
     partial void HeardWords(float[] samples,ref WordTime[]? words);
 
@@ -61,7 +62,7 @@ public partial class Popup
                     long now=Now;
                     if(Desktop.CursorAt(out var p)){
                         if(p!=last){last=p;still=now;}
-                        trail.Add(now,p,()=>{try{return Desktop.PointNow();}catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return null;}});
+                        trail.Add(now,p,()=>{try{return Desktop.PointNow() is {} seen?seen with{Title=""}:null;}catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return null;}});
                     }
                     // A resting mouse needs few looks.
                     await Task.Delay(now-still>3000?70:30,token).ConfigureAwait(false);
@@ -73,14 +74,22 @@ public partial class Popup
     partial void NotePhrase(int id,float[] samples)
     {
         long end=Now,start=0;WordTime[]? words=null;
-        HeardFrom(samples,ref start);HeardWords(samples,ref words);
+        if(came.TryGetValue(samples,out var at))start=(long)at-samples.Length/16;
+        HeardWords(samples,ref words);bool guessed=words==null && start<=0;
         if(words is {Length:>0})start=words[0].From;else if(start<=0)start=end-samples.Length/16;
         phrases.RemoveAll(p=>p.Id<=id-8);
-        phrases.Add((id,start,end,words==null?PointedWords.Voiced(samples):[],words));
+        phrases.Add((id,start,end,words==null?PointedWords.Voiced(samples):[],words,guessed));
     }
 
     /// <summary>"Move this over there" with two places the mouse rested at while it was said.</summary>
     async Task<Conversation.Follow?> PointTurn(string q,nint target,int turn,CancellationToken token)
+    {
+        if(Pointed(q,turn) is not var (move,places,start))return null;
+        return await Task.Run(()=>PointedAt(q,move,places,start,LookAround(target),token),token).WaitAsync(TimeSpan.FromSeconds(6),token);
+    }
+    // The mouse rested on one thing at "this" and somewhere else at "there".
+    bool TwoPlaces(string q,int turn)=>Pointed(q,turn) is {Move.This:not "",Places:{This:not null,There:not null}};
+    (PointedWords.Move Move,PointedWords.Places Places,long Start)? Pointed(string q,int turn)
     {
         if(PointedWords.Read(q) is not {} move || !phrases.Any(p=>p.Id==turn))return null;
         var phrase=phrases.Last(p=>p.Id==turn);
@@ -89,7 +98,9 @@ public partial class Popup
         var times=phrase.Words??PointedWords.Guess(whole,phrase.Voiced,phrase.Start);
         if(PointedWords.Find(times,move) is not {} said)return null;
         var places=PointedWords.Match(trail.Since(phrase.Start-1500),said.This,said.There,phrase.Start,Now);
-        return await Task.Run(()=>PointedAt(q,move,places,phrase.Start,LookAround(target),token),token).WaitAsync(TimeSpan.FromSeconds(6),token);
+        // The words may have been said earlier than it looks, so the places are a guess too.
+        if(phrase.Guessed)places=places with{Sure=false,Exact=false};
+        return (move,places,phrase.Start);
     }
     async Task<Conversation.Follow?> PointedAt(string q,PointedWords.Move move,PointedWords.Places places,long start,Conversation.Pc pc,CancellationToken token)
     {
@@ -115,6 +126,7 @@ public partial class Popup
             window=Desktop.ReadWindow(first.Window);
             if(window==null || window.Process!=first.Process)return Say(Desktop.Wallpaper(first.Window)?"I don’t see a window where you pointed first.":"The window you pointed at first isn’t there anymore.");
         }
+        if(places.This is {} left && !PointedWords.Apart(left,there,PointedWords.Near))return Say("I saw only one place. Rest the mouse on it while you say “"+move.This+"”, and on the new place while you say “"+move.There+"”.");
         if(move.Copy)return Say("I can’t copy anything by pointing yet.");
         int to=Desktop.ScreenAt(there.Spot);
         if(to==0)return null;

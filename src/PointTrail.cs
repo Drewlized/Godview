@@ -9,18 +9,19 @@ namespace DrewOrbit;
 /// <summary>Where the mouse rested in the last seconds, and what was under it then. In memory only, while the live mic is on.</summary>
 internal sealed class PointTrail
 {
-    /// <summary>The mouse stayed about here. Spot is where it was last. The window is the one of that moment.</summary>
+    /// <summary>The mouse stayed about here. Spot is the middle of where it stayed, not where it left. In a list of files the next row is only 20 pixels away.</summary>
     internal sealed class Rest{
-        internal long From,To;internal Point Spot;internal Desktop.Pointing? Under;
+        internal long From,To;internal Point Spot;internal long X,Y;internal int Looks;internal Desktop.Pointing? Under;
         public override string ToString()=>$"{Spot.X},{Spot.Y} {From}-{To}";
     }
     internal const int Keeps=20_000;
     const int Look=100;    // A rest is this long at least.
-    const int Slow=26;     // Pixels in that time. More is a move from one place to the next.
+    const int Slow=9;      // Pixels in that time. More is a move from one place to the next.
+    const int Steady=10;   // Pixels around the middle. Further away is another place.
     readonly List<Rest> rests=[];
     readonly Queue<(long At,Point P)> path=new();
     readonly System.Threading.Lock gate=new();
-    Rest? open;Point looked;
+    Rest? open;long lookedAt;
 
     static long Far(Point a,Point b)=>Math.Max(Math.Abs((long)a.X-b.X),Math.Abs((long)a.Y-b.Y));
     /// <summary>Called about 30 times a second. Windows is asked what is under the mouse only when it came to rest somewhere else.</summary>
@@ -34,11 +35,13 @@ internal sealed class PointTrail
             // A gap, for example after the PC slept, is neither a rest nor a move.
             if(now-since>Look*5){path.Clear();path.Enqueue((now,p));open=null;return;}
             if(Far(start,p)>Slow){open=null;return;}
-            if(open!=null && Far(looked,p)<=8){open.To=now;open.Spot=p;return;}
-            var found=under();looked=p;
-            if(open!=null && open.Under?.Window==found?.Window && Far(open.Spot,p)<=160){open.To=now;open.Spot=p;open.Under=found;return;}
+            bool here=open!=null && Far(open.Spot,p)<=Steady;
+            if(here && now-lookedAt<300){Stay(open!);return;}
+            var found=under();lookedAt=now;
+            if(here && open!.Under?.Window==found?.Window){open.Under=found;Stay(open);return;}
             rests.RemoveAll(r=>now-r.To>Keeps);
-            rests.Add(open=new(){From=since,To=now,Spot=p,Under=found});
+            rests.Add(open=new(){From=since,Under=found});Stay(open);
+            void Stay(Rest r){r.To=now;r.X+=p.X;r.Y+=p.Y;r.Looks++;r.Spot=new((int)(r.X/r.Looks),(int)(r.Y/r.Looks));}
         }
     }
     internal Rest[] Since(long from){lock(gate)return [..rests.Where(r=>r.To>=from).Select(r=>new Rest{From=r.From,To=r.To,Spot=r.Spot,Under=r.Under})];}
@@ -154,8 +157,11 @@ internal static class PointedWords
     }
 
     /// <param name="Sure">False when another place fits nearly as well, so the person is asked.</param>
-    internal sealed record Places(PointTrail.Rest? This,PointTrail.Rest? There,bool Sure);
-    static bool Apart(PointTrail.Rest a,PointTrail.Rest b,int pixels)=>Math.Max(Math.Abs(a.Spot.X-b.Spot.X),Math.Abs(a.Spot.Y-b.Spot.Y))>pixels;
+    /// <param name="Exact">Also true for something small, such as one row in a list of files.</param>
+    internal sealed record Places(PointTrail.Rest? This,PointTrail.Rest? There,bool Sure,bool Exact=false);
+    internal const int NextRow=15;    // A row in a list of files is about 20 pixels high.
+    internal const int Near=40;       // Closer than this is no new place for a window, and worth a question for a file.
+    internal static bool Apart(PointTrail.Rest a,PointTrail.Rest b,int pixels)=>Math.Max(Math.Abs(a.Spot.X-b.Spot.X),Math.Abs(a.Spot.Y-b.Spot.Y))>pixels;
     static double Fit(PointTrail.Rest r,long from,long to,int before,int after)
     {
         double core=Math.Min(r.To,to)-Math.Max(r.From,from);
@@ -170,8 +176,9 @@ internal static class PointedWords
     {
         // The mouse often leaves the first place while "this" is said, and gets to the second just after "there".
         var seen=rests.Where(r=>r.To>=phrase-400 && r.From<=now).ToList();
-        for(int i=seen.Count-1;i>0;i--)if(!Apart(seen[i],seen[i-1],24) && seen[i].Under?.Window==seen[i-1].Under?.Window){
-            seen[i-1]=new(){From=seen[i-1].From,To=seen[i].To,Spot=seen[i].Spot,Under=seen[i].Under};seen.RemoveAt(i);
+        for(int i=seen.Count-1;i>0;i--)if(!Apart(seen[i],seen[i-1],NextRow) && seen[i].Under?.Window==seen[i-1].Under?.Window){
+            var stay=seen[i].To-seen[i].From>seen[i-1].To-seen[i-1].From?seen[i]:seen[i-1];
+            seen[i-1]=new(){From=seen[i-1].From,To=seen[i].To,Spot=stay.Spot,Under=stay.Under};seen.RemoveAt(i);
         }
         if(seen.Count==0)return new(null,null,false);
         double[] a=@this==null?[]:[..seen.Select(r=>Fit(r,@this.From,@this.To,@this.Loose+150,@this.Loose))];
@@ -182,9 +189,9 @@ internal static class PointedWords
             return new(null,seen[at],!b.Where((x,i)=>i!=at && x>b[at]*.7 && Apart(seen[i],seen[at],250)).Any());
         }
         // Both together: the second place comes after the first.
-        double best=0,next=0;int one=-1,two=-1;
+        double best=0,next=0,near=0;int one=-1,two=-1;
         for(int i=0;i<seen.Count;i++)for(int k=i+1;k<seen.Count;k++){
-            if(a[i]<=0 || b[k]<=0 || !Apart(seen[i],seen[k],40))continue;
+            if(a[i]<=0 || b[k]<=0 || !Apart(seen[i],seen[k],NextRow))continue;
             if(a[i]+b[k]>best){best=a[i]+b[k];one=i;two=k;}
         }
         if(one<0){
@@ -192,7 +199,8 @@ internal static class PointedWords
             return new(a[only]>0?seen[only]:null,null,false);
         }
         for(int i=0;i<seen.Count;i++)for(int k=i+1;k<seen.Count;k++){
-            if((i,k)==(one,two) || a[i]<=0 || b[k]<=0 || !Apart(seen[i],seen[k],40))continue;
+            if((i,k)==(one,two) || a[i]<=0 || b[k]<=0 || !Apart(seen[i],seen[k],NextRow))continue;
+            if(Apart(seen[i],seen[one],12) || Apart(seen[k],seen[two],12))near=Math.Max(near,a[i]+b[k]);
             // The same window and nearly the same goal is no other answer.
             if((i==one || seen[i].Under?.Window==seen[one].Under?.Window && seen[i].Under!=null) && !Apart(seen[k],seen[two],250))continue;
             next=Math.Max(next,a[i]+b[k]);
@@ -200,7 +208,8 @@ internal static class PointedWords
         // Another stop close to "there": the person was still on the way, or already moved on.
         bool stops=b.Where((x,k)=>k>one && k!=two && Apart(seen[k],seen[two],250) && x>.2).Any();
         // It got there long after the word, so it may belong to something else.
-        bool late=seen[two].From>there.To+there.Loose/2+380;
-        return new(seen[one],seen[two],next<best*.78 && best>.9 && !stops && !late);
+        bool late=seen[two].From>there.To+there.Loose/2+440;
+        bool sure=next<best*.78 && best>.9 && !stops && !late;
+        return new(seen[one],seen[two],sure,sure && near<best*.78);
     }
 }

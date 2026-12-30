@@ -175,12 +175,12 @@ public static partial class Desktop
         }
         return [];
     }
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<View,string> explorerFolders=new();
+    static class Memo{internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<View,string> explorerFolders=new();}
     /// <summary>The full path of an item in the folder that File Explorer shows. Null in a search, for This PC, and when more than one file fits.</summary>
     static string? ExplorerEntry(View view,Item item){
         if(item.Kind is not ("ListItem" or "DataItem"))return null;
         try{
-            string folder=explorerFolders.GetValue(view,v=>ExplorerFolder(v.Window)??"");
+            string folder=Memo.explorerFolders.GetValue(view,v=>ExplorerFolder(v.Window)??"");
             string name=Named(item).Trim();
             if(folder=="" || name=="" || name.IndexOfAny(Path.GetInvalidFileNameChars())>=0)return null;
             // Hidden files are included, so two files that look alike are never taken for one.
