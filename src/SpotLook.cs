@@ -26,7 +26,7 @@ internal static partial class Spot{
         if(named=="" || brain.Online!=null)return null;
         try{
             using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);limit.CancelAfter(TimeSpan.FromSeconds(45));
-            if(Placed(goal) is {} said)return Meant(said,h,Environment.TickCount64) is {} place?await Beside(brain,h,place,limit.Token):
+            if(Placed(goal) is {} said)return Meant(said,h,Environment.TickCount64) is {} place?await Beside(brain,h,place,picture,limit.Token):
                 new("stop",$"Which icon do you mean {said.Where} {said.Words}? Say what it shows, such as “the star {said.Where} {said.Words}”.",0,0);
             // Icons need a picture. Everything with a name is settled without one, in a fraction of the time.
             var list=seen.Items.Where(c=>c.Kind!="Text" && c.Name.Trim().Length>0).ToArray();
@@ -53,9 +53,9 @@ internal static partial class Spot{
                 if(await Look(brain,close,named,limit.Token) is not {} closer)continue;
                 at=Whole(size,near,closer);
                 // Where the two names didn't fit, the spot was wrong 35 of 40 times in the tests. A question about it would only waste a moment.
-                var (shows,fits)=await Fits(brain,full,at,named,limit.Token);
+                var (shows,fits,middle)=await Fits(brain,full,at,named,limit.Token);
                 if(!fits){if(unsure=="")unsure=Unsure(named,shows);continue;}
-                found=at;sure=Harmless(named,shows);
+                found=at=middle;sure=Harmless(named,shows);
                 // The same drawing elsewhere, such as on every row.
                 if(await Twins(brain,full,at,named,limit.Token) is {Count:>0}){several=true;sure=false;}
                 if(!sure)break;
@@ -88,6 +88,8 @@ internal static partial class Spot{
         }
         return same;
     }
+    static Point Middle(Size window,(int X,int Y) at)=>new((int)((window.Width-1)*at.X/1000d),(int)((window.Height-1)*at.Y/1000d));
+    static Rectangle Small(Size window,(int X,int Y) at){var p=Middle(window,at);return new(p.X-8,p.Y-8,16,16);}
     static (int X,int Y) Thousandths(Size window,Rectangle box)=>
         ((int)Math.Round((box.X+box.Width/2d)*1000/Math.Max(1,window.Width-1)),(int)Math.Round((box.Y+box.Height/2d)*1000/Math.Max(1,window.Height-1)));
     static Pixels Points(Bitmap picture){
@@ -99,7 +101,7 @@ internal static partial class Spot{
         }finally{picture.UnlockBits(data);}
     }
     // The person said what it stands beside. The words are read, and only the strip beside them is looked at.
-    static async Task<Proposal?> Beside(Brain brain,IntPtr h,Place place,CancellationToken token){
+    static async Task<Proposal?> Beside(Brain brain,IntPtr h,Place place,string shown,CancellationToken token){
         string full=await Task.Run(()=>Operator.Capture(h,true),token);
         var words=new List<DetailReader.Word>();Size window;
         using(var bytes=new MemoryStream(Convert.FromBase64String(full)))using(var picture=new Bitmap(bytes)){
@@ -109,19 +111,38 @@ internal static partial class Spot{
         if(anchors.Count!=1)return new("stop",anchors.Count==0?$"I can’t see “{place.Words}” in this window.":$"I see “{place.Words}” in more than one place. Point at the one you want and say “click this”.",0,0);
         var strip=Strip(window,anchors[0],place.Where);
         var none=new Proposal("stop",$"I can’t find the {place} for sure, so I didn’t click.",0,0);
-        if(strip.Width<12 || strip.Height<12 || await Look(brain,await Task.Run(()=>Enlarge(full,strip),token),place.What,token) is not {} seen)return none;
-        var at=Whole(window,strip,seen);
-        var (shows,fits)=await Fits(brain,full,at,place.What,token);
-        if(!fits)return none;
-        var twins=await Twins(brain,full,at,place.What,token,strip);
-        var here=new Rectangle((int)((window.Width-1)*at.X/1000d)-8,(int)((window.Height-1)*at.Y/1000d)-8,16,16);
-        var (box,clear)=Nearest(anchors[0],[here,..twins]);
-        if(box!=here)at=Thousandths(window,box);
+        if(strip.Width<12 || strip.Height<12)return none;
+        // One that looks like it is found best in the whole window. Its copies are compared point by point, and only those in the strip count.
+        string shows="";var boxes=new List<Rectangle>();
+        var (_,views)=await Task.Run(()=>Views(full,shown),token);
+        foreach(var (part,picture) in views){
+            if(await Look(brain,picture,place.What,token) is not {} far)continue;
+            var (near,close,_)=await Task.Run(()=>Enlarge(full,SpotFinder.Whole(window,part,far),Part,2),token);
+            if(await Look(brain,close,place.What,token) is not {} closer)continue;
+            var (named,fits,middle)=await Fits(brain,full,Whole(window,near,closer),place.What,token);
+            if(!fits)continue;
+            shows=named;
+            if(strip.Contains(Middle(window,middle)))boxes.Add(Small(window,middle));
+            boxes.AddRange(await Twins(brain,full,middle,place.What,token,strip));
+            if(boxes.Count>0)break;
+        }
+        // Otherwise the strip alone, enlarged.
+        if(boxes.Count==0){
+            if(await Look(brain,await Task.Run(()=>Enlarge(full,strip),token),place.What,token) is not {} seen)return none;
+            (shows,bool fits,var middle)=await Fits(brain,full,Whole(window,strip,seen),place.What,token);
+            if(!fits || !strip.Contains(Middle(window,middle)))return none;
+            boxes.Add(Small(window,middle));
+            boxes.AddRange(await Twins(brain,full,middle,place.What,token,strip));
+        }
+        var (box,clear)=Nearest(anchors[0],boxes);
+        var at=Thousandths(window,box);
         return new Proposal("click","",at.X,at.Y){Image=full,Seen=place.ToString(),Sure=clear && Harmless(place.What,shows),Several=!clear};
     }
     static string Enlarge(string picture,Rectangle part){
         using var bytes=new MemoryStream(Convert.FromBase64String(picture));using var all=new Bitmap(bytes);
-        int times=Math.Clamp(1280/part.Width,1,3);
+        return Enlarge(all,part,Math.Clamp(1280/part.Width,1,3));
+    }
+    static string Enlarge(Bitmap all,Rectangle part,int times){
         using var big=new Bitmap(part.Width*times,part.Height*times,PixelFormat.Format24bppRgb);
         using(var g=Graphics.FromImage(big)){
             g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.Half;
@@ -134,10 +155,18 @@ internal static partial class Spot{
     internal static async Task<(int X,int Y)?> Look(Brain brain,string picture,string named,CancellationToken token)=>
         Read(await brain.Short(Ask(named),picture,Grammar,40,token));
     // The icon alone is named without saying what was asked for. Only then are the two names compared.
-    static async Task<(string Shows,bool Fits)> Fits(Brain brain,string full,(int X,int Y) at,string named,CancellationToken token){
-        var (_,icon,_)=await Task.Run(()=>Enlarge(full,at,Icon,8),token);
+    // The model points a few pixels off now and then, so the middle of what is drawn there counts.
+    static async Task<(string Shows,bool Fits,(int X,int Y) At)> Fits(Brain brain,string full,(int X,int Y) at,string named,CancellationToken token){
+        var (icon,middle)=await Task.Run(()=>Alone(full,at),token);
         string shows=(await brain.Short(Shows,icon,"",12,token)).Trim();
-        return (shows,shows.Length>0 && await brain.Short(Same(shows,named),null,YesNo,2,token)=="yes");
+        return (shows,shows.Length>0 && await brain.Short(Same(shows,named),null,YesNo,2,token)=="yes",middle);
+    }
+    static (string Picture,(int X,int Y) At) Alone(string full,(int X,int Y) at){
+        using var bytes=new MemoryStream(Convert.FromBase64String(full));using var all=new Bitmap(bytes);
+        var box=Drawn(Points(all),new((int)((all.Width-1)*at.X/1000d),(int)((all.Height-1)*at.Y/1000d)));
+        if(!box.IsEmpty)at=Thousandths(all.Size,box);
+        int side=box.IsEmpty?Icon.Width:Math.Max(24,Math.Max(box.Width,box.Height)+8);
+        return (Enlarge(all,Around(all.Size,at,new(side,side)),256/side),at);
     }
     // A window up to one picture wide is shown whole, as captured for the planner. A wider one is shown in parts at full size.
     static (Size Window,(Rectangle Part,string Picture)[]) Views(string full,string picture){
@@ -160,15 +189,8 @@ internal static partial class Spot{
         return Convert.ToBase64String(stream.GetBuffer(),0,checked((int)stream.Length));
     }
     static (Rectangle Part,string Picture,Size Window) Enlarge(string picture,(int X,int Y) at,Size around,int times){
-        using var bytes=new MemoryStream(Convert.FromBase64String(picture));
-        using var all=new Bitmap(bytes);
+        using var bytes=new MemoryStream(Convert.FromBase64String(picture));using var all=new Bitmap(bytes);
         var part=Around(all.Size,at,around);
-        using var big=new Bitmap(part.Width*times,part.Height*times,PixelFormat.Format24bppRgb);
-        using(var g=Graphics.FromImage(big)){
-            g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.Half;
-            g.DrawImage(all,new Rectangle(Point.Empty,big.Size),part,GraphicsUnit.Pixel);
-        }
-        using var stream=new MemoryStream();big.Save(stream,ImageFormat.Jpeg);
-        return (part,Convert.ToBase64String(stream.GetBuffer(),0,checked((int)stream.Length)),all.Size);
+        return (part,Enlarge(all,part,times),all.Size);
     }
 }
