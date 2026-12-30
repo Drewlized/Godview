@@ -555,6 +555,10 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
+                predictions.Reset();TraceStep("task history");
+                Thread(q,historyReply);if(Live)Caption(historyReply);return;
+            }
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
             if(discussingName)predictions.Reset();
@@ -591,6 +595,7 @@ public partial class Popup : Window
             }
             string answer;
             bool read=true;
+            if(!conversationOnly && !discussingName && request!=1)HistoryBegin(traceId,originalRequest);
             State(2,"Thinking");
             var toolbar=!check && !discussingName && !conversationOnly && request!=1 && Navigate.IsChecked==true
                 ?Desktop.ToolbarIntent(q):null;
@@ -1018,7 +1023,7 @@ public partial class Popup : Window
             }
             }
             token.ThrowIfCancellationRequested();
-            TraceStep("response");Thread(q,answer);
+            TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
             if(Diagnostic(cmd)==null && !cmd.StartsWith("copy "))recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
@@ -1052,6 +1057,7 @@ public partial class Popup : Window
         }
         finally
         {
+            recordedTurns.Remove(traceId);
             if(session==current)
             {
                 TraceStep("end");await FinishWithSpeech(current);
@@ -1115,6 +1121,7 @@ public partial class Popup : Window
                 return "Do you want the current tab reloaded or a control inside the page?";
         }
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
+        HistoryTrace(traceId);
         var steps=new List<string>();bool routineApproved=false;
         var evidence=DraftEvidence.IsDraft(goal)?new DraftEvidence():null;
         int verifiedDraftFields=0;
@@ -1141,6 +1148,7 @@ public partial class Popup : Window
             if(evidence!=null && act=="done")
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
+            if(act=="done")HistoryComplete(traceId);
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
             if(i==8)return "Stopped at eight steps. Review the result before continuing.";
             string desc=act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
@@ -1175,6 +1183,7 @@ public partial class Popup : Window
             await TaskCheckpoint(token);
             idle.RequireUnchanged();
             State(2,"Acting");
+            HistoryStep(traceId,desc);
             bool independentDispatch=false;
             if(act=="open"){
                 new Intent("app",value).Launch();
