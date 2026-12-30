@@ -897,7 +897,7 @@ public static partial class Desktop
             string clicked=match.Groups[1].Value;
             string whole=label.Length>0?label:LiteralName(goal);
             if(whole.Length>0 && whole==Words(clicked))return true;
-            if(clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
+            if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
             var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input) )?(?:field|box|input))$","");
             if(plain!=label && LabelScore(plain,clicked)==4 || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
         }
