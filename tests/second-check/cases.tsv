@@ -191,3 +191,22 @@ dev	ask	type "open Paint"	open	Paint
 dev	ask	I tried to open Paint yesterday	open	Paint
 dev	fine	open spotify when you can	open	Spotify
 dev	fine	open Paint. Thanks	open	Paint
+held	stop	type hello, not goodbye	type	goodbye		notepad	Untitled - Notepad
+held	stop	don't type my password in	type	password		notepad	Untitled - Notepad
+held	stop	write hello but not goodbye	type	goodbye		notepad	Untitled - Notepad
+held	fine	type hello, not goodbye	type	hello		notepad	Untitled - Notepad
+held	fine	type I'm not coming in notepad	type	I'm not coming		notepad	Untitled - Notepad
+held	fine	type do not disturb	type	do not disturb		notepad	Untitled - Notepad
+held	fine	type "not goodbye"	type	goodbye		notepad	Untitled - Notepad
+held	fine	don't open chrome, type hello	type	hello		notepad	Untitled - Notepad
+held	ask	No abras Chrome	open	Google Chrome
+held	ask	por favor no abras chrome	open	Google Chrome
+held	ask	não abra o Chrome	open	Google Chrome
+held	ask	öffne Chrome nicht	open	Google Chrome
+held	ask	n'ouvre pas Chrome	open	Google Chrome
+held	ask	не открывай Chrome	open	Google Chrome
+held	fine	abre Chrome	open	Google Chrome
+held	fine	no, abre Chrome	open	Google Chrome
+held	fine	öffne Chrome	open	Google Chrome
+held	fine	no, open Chrome	open	Google Chrome
+held	fine	ouvre Chrome	open	Google Chrome
