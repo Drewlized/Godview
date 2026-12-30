@@ -47,4 +47,19 @@ passed++;
 var many=Enumerable.Range(0,400).Select(i=>Plain(new Rectangle(i%20*10,i/20*10,3,3))).Append(Secret(R(0,0,200,200)));
 Check(Hidden(many).SequenceEqual([R(0,0,200,200)]),"a layout too detailed to follow hides the whole window");
 Check(On(R(-1920,0,0,1080),[R(-100,50,200,150),R(300,0,400,50)]).SequenceEqual([R(1820,50,1920,150)]),"a display left of the main one gets its own part only");
+
+// Closing windows, previews and titles.
+var fading=new Fading();
+var none=new Dictionary<IntPtr,Rectangle>();
+Dictionary<IntPtr,Rectangle> Shown(Rectangle a)=>new(){[7]=a};
+Check(fading.Wait(5000)==Fading.Settle,"the first picture waits for a window that was already closing");
+Check(fading.Update(Shown(R(0,0,9,9)),5000).Length==0 && fading.Wait(5100)==200 && fading.Wait(5300)==0,"the wait counts from the first look");
+Check(fading.Update(none,5400).SequenceEqual([R(0,0,9,9)]) && fading.Update(none,5500).Length==1,"a window that just closed stays hidden");
+Check(fading.Update(none,5501).Length==0,"and is forgotten after half a second");
+fading.Update(Shown(R(0,0,9,9)),6000);
+Check(fading.Update(Shown(R(5,5,20,20)),6100).Length==0,"a window that moved is hidden only where it is now");
+Check(fading.Wait(7200)==Fading.Settle,"after a pause the wait starts again");
+Check(Previews("explorer","XamlExplorerHostIslandWindow") && Previews("explorer","TaskListThumbnailWnd") && !Previews("explorer","CabinetWClass") &&
+    !Previews("explorer","Shell_TrayWnd") && !Previews("chrome","Xaml_WindowedPopupClass"),"only the system's own previews count");
+Check(!TitleNamesProgram("chrome") && !TitleNamesProgram("winword") && TitleNamesProgram("applicationframehost") && TitleNamesProgram("python"),"a page title does not make a browser protected");
 Console.WriteLine($"PASS {passed} protected window checks");
