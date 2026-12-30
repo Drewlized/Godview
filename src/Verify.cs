@@ -281,6 +281,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 && !HoldNegatedSpeech("open YouTube",true),"Spoken negation holds a split target once");
             Assert(HoldNegatedSpeech("don't mute",true) && !HoldNegatedSpeech("open Paint",true)
                 && !HoldNegatedSpeech("copy don't mute",false),"Fresh commands and literal content remain eligible");
+            foreach(var mixed in new[]{"mute and turn sound on","turn audio off then turn sound back on","unmute and increase volume","silence it and turn it up"})
+                Assert(new[]{"mute","unmute","volume up","volume down"}.All(op=>!Intent.SupportsAudio(mixed,op)),
+                    "Conflicting audio adjustments rejected: "+mixed);
+            Assert(Intent.IsDiscussion("please don t open YouTube") && Intent.SupportsAudio("turn sound back on","unmute")
+                && Intent.SupportsAudio("turn audio off","mute"),"Split negation and unambiguous audio aliases");
             Assert(new[]{"No abras YouTube","Por favor, no me abras YouTube","No quiero que abras YouTube","No busques YouTube"}.All(Intent.IsDiscussion),"Spanish negation never enters model routing");
             Assert(new[]{"Me gustaría que me llevaras a YouTube","puedes abrir YouTube","¿puedes abrir YouTube?","Abre YouTube, por favor.","¿Podrías abrirme You Tube para mí?","Ouvre YouTube","Öffne YouTube","打开YouTube","Apri YouTube","Abra YouTube"}.All(q=>Desktop.Destination(SpokenSites.Normalize(q))=="YouTube"),"Multilingual requests reach the YouTube launch route");
             Assert(new[]{"No abras YouTube","Me dijo abre YouTube","¿Cómo abrir YouTube?","abre YouTube y envía algo"}.All(q=>SpokenSites.Normalize(q)==q),"Reject negated, quoted and compound site shortcuts");

@@ -36,11 +36,15 @@ internal sealed record Intent(string Kind,string Value="")
         bool audio=Has("volume|audio|sound|music|song|speakers?|headphones?|video|movie|playback");
         bool up=Has("louder|louden|too quiet|too soft") || audio && Has("up|raise|increase|boost|higher|more") || Has("turn (?:it|this|that) up|crank it up");
         bool down=Has("quieter|softer|too loud") || audio && Has("down|lower|decrease|reduce|less|quieten") || Has("turn (?:it|this|that) down|keep it down");
+        bool mute=Has("mute|silence (?:it|the audio)|turn (?:the )?(?:sound|audio) off");
+        bool unmute=Has("unmute|turn (?:the )?(?:sound|audio) (?:back )?on");
+        // One model-selected adjustment must explain the whole request.
+        if((up?1:0)+(down?1:0)+(mute?1:0)+(unmute?1:0)!=1)return false;
         return operation switch{
-            "volume up"=>up && !down && !Has("mute|unmute"),
-            "volume down"=>down && !up && !Has("mute|unmute"),
-            "mute"=>Has("mute|silence (?:it|the audio)|turn (?:the )?(?:sound|audio) off") && !Has("unmute"),
-            "unmute"=>Has("unmute|turn (?:the )?(?:sound|audio) (?:back )?on") && !Has("mute"),
+            "volume up"=>up,
+            "volume down"=>down,
+            "mute"=>mute,
+            "unmute"=>unmute,
             _=>false
         };
     }
@@ -139,7 +143,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
     internal static bool IsDiscussion(string text)=>
         Regex.IsMatch(text,@"(?i)^\s*(?:(?:well|hey|um+|so|god ?view|orbit|okay|actually)[\s,.!?]+)*(?:(?:should|must|may) (?:i|we)\b|do you (?:think|recommend|suggest)\b|would (?:it be (?:wise|safe|a good idea)|you recommend)\b)") ||
         Regex.IsMatch(text,
-        @"(?i)\b(no (?:me |quiero que |vayas a )?(?:abras|abra|abrir|busques|busque|entres|hagas clic|reproduzcas)|cómo (?:puedo )?abrir|i (?:enjoy|love|like|hate|dislike) (?:using |playing )?(?!to |it when )[^,?!]+$|how (could|can|would|do|did|should) (i|one|we|someone)|how to|explain how|don['’]?t|do not|doesn['’]?t|shouldn['’]?t|never (open|start|launch|click|press)|would happen if|instead of|not to|didn['’]?t want|stop opening|example of|if i (say|ask|said)|when i (say|ask|said))\b");
+        @"(?i)\b(no (?:me |quiero que |vayas a )?(?:abras|abra|abrir|busques|busque|entres|hagas clic|reproduzcas)|cómo (?:puedo )?abrir|i (?:enjoy|love|like|hate|dislike) (?:using |playing )?(?!to |it when )[^,?!]+$|how (could|can|would|do|did|should) (i|one|we|someone)|how to|explain how|don(?:['’]|\s+)?t|do\s+not|doesn['’]?t|shouldn['’]?t|never (open|start|launch|click|press)|would happen if|instead of|not to|didn['’]?t want|stop opening|example of|if i (say|ask|said)|when i (say|ask|said))\b");
     public static bool DirectApp(string name)=>BuiltIns.Contains(name,StringComparer.OrdinalIgnoreCase);
     public static bool EarlyApp(string name)=>name is "Google Chrome" or "Microsoft Edge" or "Notepad" or "Calculator" or "Paint" or "File Explorer" or "Settings" or "Downloads" or "Documents";
     public string Launch(string utterance="")
