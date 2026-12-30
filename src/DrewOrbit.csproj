@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- What Windows shows for the file: Properties, Task Manager, "Open with". -->
+    <Product>Godview</Product>
+    <AssemblyTitle>Godview</AssemblyTitle>
+    <Company>Godview</Company>
+    <Description>Godview</Description>
     <Version>0.36.0-preview.1</Version>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
