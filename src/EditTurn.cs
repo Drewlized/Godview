@@ -55,7 +55,8 @@ public partial class Popup
                 if(done==Desktop.TextMoved && !again && plan.Question==null && await Look(at.Window) is {Refuse:null} fresh && await Work(fresh) is {Refuse:null,Question:null} next &&
                     // It must still be the same part. A sentence that they just wrote is not "the last sentence" that they meant.
                     next.Before.Substring(next.Start,next.Length)==now.Before.Substring(now.Start,now.Length)){spot=fresh;plan=next;continue;}
-                return done;
+                // Only when all of it was done.
+                return done==now.Done && ask.Act is not (EditAct.Style or EditAct.Select)?done+BeforeAfter.Of(now.Before,now.Changes):done;
             }
         }
         if(ask.Act==EditAct.Select)return await Run(token);
