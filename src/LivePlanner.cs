@@ -123,13 +123,14 @@ public partial class Popup
         words=AssistantAddress.Body(words);
         if(token.IsCancellationRequested || !Live){predictions.Reset();return;}
         if(LivePlanner.PrepareLaunch(words))Apps.WarmCatalog();
+        bool quick=false;IsQuickQuestion(words,ref quick);
         // Prepare only a stable local interpretation. A changed final turn revokes
         // it, and no desktop action is dispatched by this speculative path.
         if(SkipForecast || (!pause && !LivePlanner.PrepareIntent(words)) || brain.Online!=null || brain.ActiveModel is "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu || brain.Profile=="Gaming" ||
            pendingChoice is {} choices && Desktop.AnswerChoice(words,choices)!=null || Desktop.ContinueOnTab(words)!=null || Desktop.VisualCardRequest(words) ||
            AssistantAddress.Discussion(words) || !brain.Ready || attach!=0 || !Live || token.IsCancellationRequested || session!=null ||
            Intent.MicCheck(words) || KnownAction(words) || Desktop.ToolbarIntent(words)!=null || Desktop.PageIntent(words)!=null ||
-           Desktop.AtPointer(words) || Desktop.DirectLabel(words)!="" || Intent.IsDiscussion(words)){
+           Desktop.AtPointer(words) || Desktop.DirectLabel(words)!="" || Intent.IsDiscussion(words) || quick){
             predictions.Reset();return;
         }
         var target=check?IntPtr.Zero:Desktop.Target(previous);
@@ -185,12 +186,15 @@ public partial class Popup
         }
         return await Intent.Resolve(brain,text,LastFor(text),running!=token || Live?Desktop.Name(window):"",running);
     }
+    partial void PrepareQuickAnswer(string words);
+    partial void IsQuickQuestion(string words,ref bool quick);
     async Task PreviewTranscript(SpeechDraft work,int id,CancellationToken token)
     {
         string refined=await work.Text;
         if(token.IsCancellationRequested || id!=phrase || !ReferenceEquals(work,draft) ||
            string.IsNullOrWhiteSpace(refined) || IsEcho(refined) || session!=null || earlyDone!="")return;
         if(Intent.IsDiscussion(heard) && !Intent.IsDiscussion(refined))return;
+        PrepareQuickAnswer(refined);
         BarHears(refined,careful:true,whole:true);bool hide=ScreenHides(refined);if(!BarShowsWords && !hide)Caption(refined);
         if(!mini && !hide)Answer.Text=refined;
         if(AnswerEarly(refined,token) && (await EarlyAnswerHolds() || token.IsCancellationRequested || id!=phrase ||
