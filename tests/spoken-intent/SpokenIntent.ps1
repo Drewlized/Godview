@@ -46,6 +46,11 @@ try{
         Copy-Item "$PSScriptRoot/WindowsStub.cs" $work
         Set-Once 'WindowsTurn.cs' 'IWindowsHardware windows=new WindowsHardware();' 'IWindowsHardware windows=new SpokenWindows();'
     }
+    # File search reads and opens nothing real.
+    if(Test-Path "$work/FileFinder.cs"){
+        Copy-Item "$PSScriptRoot/FilesStub.cs" $work
+        Set-Once 'FilesTurn.cs' 'IFiles files=new PcFiles();' 'IFiles files=new SpokenFiles();'
+    }
     # History and watch phrases are skipped in this field mode. Let them compete for every request here.
     if((Get-Code 'Popup.cs').Contains('HistoryTurn(ref q)')){
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && request!=1 && HistoryTurn' '!conversationOnly && request!=1 && HistoryTurn'
@@ -108,7 +113,7 @@ try{
     Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name
-        if($file.Name -notin 'Harness.cs','WindowsStub.cs','Flow.cs'){
+        if($file.Name -notin 'Harness.cs','WindowsStub.cs','FilesStub.cs','Flow.cs'){
             $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
             $s=[regex]::Replace($s,'(?<![\w.])(?:System\.Diagnostics\.)?Process\.Start\(','SpokenProbe.NoStart(')
         }
