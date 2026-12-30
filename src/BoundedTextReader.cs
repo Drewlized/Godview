@@ -4,20 +4,23 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
-// UIA providers can outlive cancellation. Only the actual worker releases admission.
-internal sealed class SelectionReader
+// UIA and OCR providers can outlive cancellation. Only the actual worker releases admission.
+internal sealed class BoundedTextReader
 {
     int busy;
-    internal async Task<string?> TryRead(Func<CancellationToken,string> read,TimeSpan budget,CancellationToken token){
+    internal Task<string?> TryRead(Func<CancellationToken,string> read,TimeSpan budget,CancellationToken token)=>
+        TryReadAsync(ct=>Task.FromResult(read(ct)),budget,token);
+
+    internal async Task<string?> TryReadAsync(Func<CancellationToken,Task<string>> read,TimeSpan budget,CancellationToken token){
         token.ThrowIfCancellationRequested();
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(budget);
         var stop=deadline.Token;
         if(Interlocked.CompareExchange(ref busy,1,0)!=0)return null;
-        var work=Task.Run(()=>{
+        var work=Task.Run(async ()=>{
             try{
                 stop.ThrowIfCancellationRequested();
-                return read(stop);
+                return await read(stop).ConfigureAwait(false);
             }finally{Volatile.Write(ref busy,0);}
         });
         _=work.ContinueWith(t=>{_=t.Exception;},CancellationToken.None,

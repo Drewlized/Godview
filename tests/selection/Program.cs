@@ -1,7 +1,7 @@
 using DrewOrbit;
 using System.Diagnostics;
 
-var reader=new SelectionReader();
+var reader=new BoundedTextReader();
 var limit=TimeSpan.FromSeconds(2);
 foreach(bool cancel in new[]{true,false}){
     using var source=new CancellationTokenSource();
@@ -31,3 +31,18 @@ foreach(bool cancel in new[]{true,false}){
         await Task.Delay(5,recovery.Token);
 }
 Console.WriteLine("64 overlaps rejected, both recoveries passed");
+var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var stopped=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+using var caller=new CancellationTokenSource();
+var ocr=reader.TryReadAsync(async ct=>{
+    started.SetResult();
+    try{await Task.Delay(Timeout.Infinite,ct);}
+    finally{stopped.SetResult();}
+    return "stale";
+},limit,caller.Token);
+await started.Task.WaitAsync(limit);
+caller.Cancel();
+try{await ocr;throw new Exception("OCR escaped cancellation");}
+catch(OperationCanceledException)when(caller.IsCancellationRequested){}
+await stopped.Task.WaitAsync(limit);
+Console.WriteLine("async OCR stub observed cancellation");
