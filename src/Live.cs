@@ -922,7 +922,7 @@ public partial class Popup
     async Task<bool> ReadOnceCounts(string text,float[] samples,CancellationToken token){
         string said=VideoGoal.Clean(text);bool request=ShortRequest(said);
         // One or two words that ask for nothing are most often a voice from somewhere else.
-        if(FarVoice(samples) || !request && said.Split(' ').Length<=2)return false;
+        if(FarVoice(samples) || !request && said.Split(' ').Length<=2 && heardOpen==null && !WindowsQuestionOpen)return false;
         return request && KnowsVoice && (!OtherSoundDuring(samples) || NearVoice.StoodOut(samples)) || await Witness(samples,text,token);
     }
     // The live reader often misspells a short request ("Mewe" for "Mute"), and changes its mind with every small
