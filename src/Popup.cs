@@ -570,6 +570,18 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
             }
+            // Only for text that is selected or named: "make it bold", "delete the last sentence".
+            if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
+                if(await EditTurn(q,fromMic || spoken,target,token) is string editReply){
+                    predictions.Reset();TraceStep("text edit");
+                    Thread(q,editReply);if(Live)Caption(editReply);return;
+                }
+                if(await UndoTurn(q,token) is string undoReply){
+                    predictions.Reset();TraceStep("undo text edit");
+                    Thread(q,undoReply);if(Live)Caption(undoReply);return;
+                }
+                UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
+            }
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
             if(discussingName)predictions.Reset();
