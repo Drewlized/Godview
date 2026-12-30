@@ -39,7 +39,7 @@ internal sealed class WatchEyes:IWatchEyes{
     public WindowSight Look(WatchPlace place,WatchAsk ask,CancellationToken token)=>Desktop.WatchLook(place,ask,token);
     public bool Show(WatchPlace place){
         if(!Desktop.WatchThere(place) || !Desktop.JobAllowed(place.Window))return false;
-        Desktop.Focus(place.Window);return true;
+        return Desktop.WatchShow(place.Window);
     }
 
     static readonly string[] media=[..FileRequest.Kinds.Where(k=>k.Kind is "video" or "picture" or "audio file").SelectMany(k=>k.Files.Split(' '))];
@@ -56,7 +56,14 @@ internal sealed class WatchEyes:IWatchEyes{
         var explorer=new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe")){UseShellExecute=false};
         explorer.ArgumentList.Add(folder);
         using(Process.Start(explorer)){}
-        return null;
+        // Only what can be seen is said to be there.
+        for(long end=Environment.TickCount64+4500;Environment.TickCount64<end;System.Threading.Tasks.Task.Delay(200).Wait()){
+            nint window=0;
+            try{window=DirectTurns.Sta(()=>new ExplorerShell().Views().FirstOrDefault(v=>v.Folder.TrimEnd('\\').Equals(folder.TrimEnd('\\'),StringComparison.OrdinalIgnoreCase))?.Window??0).WaitAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();}
+            catch(Exception){} // A window that is still being made can't answer yet.
+            if(window!=0)return Desktop.WatchShow(window)?null:"The folder is open, behind your other windows.";
+        }
+        return "I asked Windows to open the folder, but I can’t see it yet.";
     }
     public string? OpenFile(string path){
         if(!File.Exists(path))return "That file isn’t there any more.";
@@ -69,6 +76,20 @@ public static partial class Desktop{
     static uint WatchOwner(IntPtr h){GetWindowThreadProcessId(h,out uint pid);return pid;}
     // Windows can give the number of a closed window to another one.
     internal static bool WatchThere(WatchPlace place)=>IsWindowVisible(place.Window) && WatchOwner(place.Window)==place.Process;
+
+    [DllImport("user32.dll",EntryPoint="SetWindowPos")] static extern bool WatchStack(IntPtr h,IntPtr after,int x,int y,int w,int high,uint flags);
+    [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int WatchStyle(IntPtr h,int which);
+    // Windows doesn't let a program that the person isn't using take the keyboard. That is right here too: the window
+    // then comes into sight above the others, and what the person types stays where it was.
+    internal static bool WatchShow(IntPtr h){
+        try{Focus(h);return true;}
+        catch(Exception e) when(e is not OperationCanceledException && IsWindowVisible(h) && JobAllowed(h)){
+            if(IsIconic(h))ShowWindowAsync(h,4);
+            const uint still=0x0001|0x0002|0x0010|0x4000; // Same place, same size, not made active, not waited for.
+            if((WatchStyle(h,-20)&8)!=0)return WatchStack(h,-1,0,0,0,0,still);
+            return WatchStack(h,-1,0,0,0,0,still) && WatchStack(h,-2,0,0,0,0,still);
+        }
+    }
 
     // Null when this window may be read. The same guards as for everything else that looks at a window.
     static string? WatchRefusal(IntPtr h,CancellationToken token){

@@ -24,6 +24,8 @@ Update-Source Popup.cs '        clock.Start();
         GetReadyToHear();' '        clock.Start();
         GetReadyToHear();
         if(Environment.GetCommandLineArgs().Contains("--watch-for-trial"))_=RunWatchTrial();'
+Update-Source Person.cs '    static IntPtr Window(string title)' '    internal static IntPtr Window(string title)'
+Update-Source Person.cs '    static string Title(IntPtr h)' '    internal static string Title(IntPtr h)'
 Update-Source Person.cs 'throw new Exception("unknown "+a[0]);' 'return TrialPractice.Act(a);'
 Update-Source DelayTurn.cs '        if(IsVisible && session==null && !modal)Caption(message);' '        told.Add(message);
         if(IsVisible && session==null && !modal)Caption(message);'

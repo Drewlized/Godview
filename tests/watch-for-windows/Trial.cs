@@ -64,7 +64,16 @@ public partial class Popup{
             if(reply[0]=='-')throw new Exception(string.Join(" ",a.Take(4))+": "+reply[1..]);
             return reply[1..];
         }
-        async Task<bool> Until(Func<bool> done,int ms){for(long end=Now+ms;Now<end;await Task.Delay(20))if(done())return true;return done();}
+        long gap=0;
+        async Task<bool> Until(Func<bool> done,int ms){long last=Now;for(long end=Now+ms;Now<end;await Task.Delay(20)){gap=Math.Max(gap,Now-last);last=Now;if(done())return true;}gap=Math.Max(gap,Now-last);return done();}
+        // Another clock of the usual kind, to compare: how often it came, and when it came last.
+        int usual=0;long came=0;var probe=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};probe.Tick+=(_,_)=>{usual++;came=Now;};probe.Start();
+        // In sight above the other windows. Windows decides whether it also gets the keyboard.
+        async Task<string> Sight(string title,int ms){
+            string seen="";
+            for(long end=Now+ms;Now<end;await Task.Delay(150))if((seen=await Person("sight",title))=="all of it")break;
+            return seen;
+        }
         async Task<string> Say(string words){
             Answer.Text="";long from=Now;
             Run(words);
@@ -107,7 +116,7 @@ public partial class Popup{
         async Task Part(string name,Func<Task> run){
             if(only.Length>0 && !only.Contains(name.Split(' ')[0]))return;
             part=name;Log("== "+name);told.Clear();
-            long count=Now;var wall=DateTimeOffset.UtcNow;int before=failed;
+            long count=Now;gap=0;usual=0;var wall=DateTimeOffset.UtcNow;int before=failed;
             try{await run();}
             catch(Exception e){
                 Check(false,"it can be tried",e.GetType()==typeof(Exception) || e is InvalidOperationException?e.Message:e.ToString());
@@ -115,7 +124,8 @@ public partial class Popup{
             }finally{
                 double moved=(DateTimeOffset.UtcNow-wall).TotalMilliseconds-(Now-count);
                 if(Math.Abs(moved)>500)Log($"  the time of day moved by {moved:0} ms against the computer’s own count");
-                if(failed>before)try{Log($"  after a failure: watches {watchFor.Count}, clock {watchForClock?.IsEnabled}, looking {watchForBusy}, free {FreeForWaiting}, hands still {WatchHandsStill}, sign {WatchSignInSight}, told “{string.Join(" | ",told)}”, answer “{Answer.Text}”, screen {await Person("titles")}");}catch(Exception e){Log("  "+e.Message);}
+                Log($"  {Now-count} ms · the window’s thread was away for {gap} ms at most · the usual clock came {usual} times, last {Now-came} ms ago");
+                if(failed>before)try{Log($"  after a failure: watches {watchFor.Count}, clock {watchForClock?.On}, looking {watchForBusy}, free {FreeForWaiting}, hands still {WatchHandsStill}, sign {WatchSignInSight}, told “{string.Join(" | ",told)}”, answer “{Answer.Text}”, screen {await Person("titles")}");}catch(Exception e){Log("  "+e.Message);}
                 StopWatchFor();Cancel(this,new());DropWindowsQuestion();try{await Person("shut");}catch{}await Task.Delay(300);}
         }
         try{
@@ -158,15 +168,17 @@ public partial class Popup{
                 await Quiet(5000);
                 Write("You: Noon works");
                 await Quiet(6000);
+                await Person("place","Practice chat","0","0","900","660");
                 await Person("render");await Person("window","Practice render","8000");
                 Write("Smith: Perfect, see you then");
                 // While the person is busy nothing comes to the front.
                 long busy=Now+7000;bool moved=false;
-                while(Now<busy){await Person("wiggle","6");moved|=!(await Person("front")).Contains("Practice render");await Task.Delay(350);}
+                while(Now<busy){await Person("wiggle","6");moved|=!(await Person("front")).Contains("Practice render") || await Person("sight","Practice chat")=="all of it";await Task.Delay(350);}
                 Check(told.Count>0,"it tells while the person is busy",string.Join(" ",told));
                 Check(!moved,"it doesn’t show it while the mouse moves");
                 Check(told.Count>0 && told[0]=="Smith answered.","it says who, and none of the message",string.Join(" ",told));
-                Check(await Front("Practice chat",12000),"it shows the chat after a pause",await Person("front"));
+                string shown=await Sight("Practice chat",12000);
+                Check(shown=="all of it","it shows the chat after a pause",$"{shown} · {Answer.Text} · keyboard: {await Person("front")}");
             });
             await Part("5 A chat that another window covers",async()=>{
                 await Chat();
@@ -187,7 +199,8 @@ public partial class Popup{
                 await Person("file",Path.Combine(videos,"practice-render.mp4"),"9000");
                 await Person("bar","100");
                 await Tells("^The render is done\\.$");
-                Check(await Front("Videos",15000),"the folder with the new video opens",await Person("front")+" · "+Answer.Text);
+                string shown=await Sight("Videos",15000);
+                Check(shown=="all of it","the folder with the new video opens",$"{shown} · {Answer.Text} · keyboard: {await Person("front")}");
                 await Person("close","Videos");await Person("delete",Path.Combine(videos,"practice-render.mp4"));
             });
             await Part("7 A bar that is gone before its end",async()=>{

@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Threading;
 
 namespace DrewOrbit;
 
@@ -28,7 +27,7 @@ public partial class Popup{
     readonly List<WatchRun> watchFor=new();
     readonly BoundedReader watchForReader=new();
     IWatchEyes watchEyes=new WatchEyes();
-    DispatcherTimer? watchForClock;
+    SteadyClock? watchForClock;
     bool watchForBusy;
 
     // What the small list shows. Watches come after what waits for a time.
@@ -91,8 +90,7 @@ public partial class Popup{
             return "I can’t show the sign that says I’m watching, so I’m not watching.";
         }
         if(watchForClock==null){
-            watchForClock=new(DispatcherPriority.Normal){Interval=TimeSpan.FromSeconds(1)};
-            watchForClock.Tick+=async(_,_)=>await WatchForTick();
+            watchForClock=new(async()=>await WatchForTick());
             Closed+=(_,_)=>StopWatchFor();
         }
         watchForClock.Start();

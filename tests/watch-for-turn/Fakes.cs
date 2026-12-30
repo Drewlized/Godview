@@ -1,13 +1,10 @@
 // Stand-ins for the parts of the app around WatchForTurn.cs. WatchForTurn.cs itself is the real file.
 #pragma warning disable CS0649,CS0169,CS0414,CS1998
 using DrewOrbit;
-namespace System.Windows.Threading{
-    public enum DispatcherPriority{Normal}
-    public sealed class DispatcherTimer{public DispatcherTimer(DispatcherPriority p){}public TimeSpan Interval;public event EventHandler? Tick;public bool On;public void Start()=>On=true;public void Stop()=>On=false;}
-}
 namespace System.Media{static class SystemSounds{internal static class Asterisk{internal static int Played;internal static void Play()=>Played++;}}}
 namespace DrewOrbit{
     sealed class InputTakeoverException:Exception;
+    sealed class SteadyClock(Action tick){internal readonly Action Tick=tick;internal bool On;internal void Start()=>On=true;internal void Stop()=>On=false;}
     static class Actions{internal static string CommandText(string t)=>System.Text.RegularExpressions.Regex.Replace(t.Trim(),@"(?i)^(?:please|okay,?) (?=.)","");}
     static class Intent{internal static bool IsDiscussion(string q)=>System.Text.RegularExpressions.Regex.IsMatch(q,@"(?i)\b(?:don't|do not|how to)\b");}
     static class Desktop{
