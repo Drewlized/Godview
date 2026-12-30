@@ -1,0 +1,23 @@
+name: Apps built from web pages on real windows
+on:
+  push:
+    branches: [windows-tests/app-pages]
+permissions:
+  contents: read
+jobs:
+  apps:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/app-pages/AppPagesTrial.ps1 -DisposableSession
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: app-pages-windows
+          path: artifacts/app-pages
