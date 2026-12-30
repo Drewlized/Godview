@@ -69,7 +69,7 @@ List(true);Check(!Desktop.Receives(link,new(250,115)) && Ask(),"allowed: a layer
 List(true,At(200,100,60,20,8,"Close",ControlType.Button));Check(!Ask(),"refused: a button on top of that card");
 List(false,Gone(Clear()),At(300,300,300,250,6,"",ControlType.Group).Add(At(320,320,80,20,7,"Accept",ControlType.Button)).Add(At(320,360,80,20,7,"Policy",ControlType.Hyperlink)).Add(At(420,360,80,20,7,"Partners",ControlType.Hyperlink)));
 Check(!Ask(),"refused: a cookie box over a list");
-List(false,Gone(Box(80,80,900,300,5)));Check(Ask(),"allowed: a layer over a few cards of a longer list");
+List(false,Gone(Box(80,80,900,300,5)));Check(!Ask(),"refused: a layer that also covers the next card");
 List(false,Gone(Box(80,80,900,300,5)),At(410,280,60,20,8,"Accept",ControlType.Button));Check(!Ask(),"refused: a box above those cards");
 List(false,Gone(Box(80,80,900,700,5)),At(300,300,300,250,6,"",ControlType.Group).Add(At(320,320,80,20,7,"Accept",ControlType.Button)));Check(!Ask(),"refused: a layer over the whole list with a box above it");
 
@@ -101,12 +101,29 @@ Scene(Clear());link.NoInvoke=true;Check(!Ask(),"refused: a link that only a mous
     Scene(Clear());using var stop=new CancellationTokenSource();Desktop.OnAsk=n=>{if(n==20)stop.Cancel();};
     bool ended=false;try{Desktop.LinkUnderLayer(1,link,new(250,115),false,stop.Token);}catch(OperationCanceledException){ended=true;}Check(ended,"stop ends the check at once");
 }
+// From the review: a cookie bar must never count as harmless.
+AutomationElement Bar(int y,int h){var b=At(0,y,1000,h,6,"",ControlType.Group);b.Add(At(600,y+10,80,h-20,7,"Accept",ControlType.Button)).Add(At(700,y+10,80,h-20,7,"Reject",ControlType.Button)).Add(At(800,y+10,80,h-20,7,"Settings",ControlType.Button));return b;}
+{Scene();var main=At(0,0,1000,800,0,"",ControlType.Pane);Desktop.Page.Kids.Clear();Desktop.Page.Add(main);main.Add(link);
+main.Add(At(100,150,300,30,1,"Second",ControlType.Hyperlink)).Add(At(100,200,300,30,1,"Third",ControlType.Hyperlink)).Add(Gone(Clear())).Add(Bar(650,120));Check(!Ask(),"refused: a cookie bar inside the same part of the page");}
+{Scene();Desktop.Page.Kids.Insert(0,At(20,20,80,30,8,"Home",ControlType.Button));Desktop.Page.Add(Gone(Clear())).Add(Bar(650,120));Check(!Ask(),"refused: a fixed header and a cookie bar next to the only link");}
+{Scene();Desktop.Page.Kids.Insert(0,At(20,20,80,30,8,"Home",ControlType.Hyperlink));var bar=Bar(650,120);bar.Add(At(20,690,200,30,7,"Privacy policy",ControlType.Hyperlink));Desktop.Page.Add(Gone(Clear())).Add(bar);Check(!Ask(),"refused: links in the header and the bar are not the same list");}
+{Scene();Desktop.Page.Add(Gone(Clear())).Add(At(100,700,200,30,7,"Privacy policy",ControlType.Hyperlink));Check(!Ask(),"refused: a far link in line with this one is not the next of the list");}
+{Scene();for(int i=0;i<5;i++)Desktop.Page.Add(At(100,150+i*40,300,30,1,"Story "+i,ControlType.Hyperlink));
+Desktop.Page.Add(Gone(Clear())).Add(Bar(745,50));for(int i=0;i<9;i++)Desktop.Page.Add(At(10+i*60,700,50,20,1,"Foot "+i,ControlType.Hyperlink));Check(!Ask(),"refused: a low bar with many links after it");}
+Refused("a low bar with words only",Gone(Clear()),At(300,745,400,50,7,"Save changes before leaving?",ControlType.Text));
+Refused("a low bar without words or buttons",Gone(Clear()),At(0,750,1000,50,7,"",ControlType.Image));
+{Scene(Gone(Clear()));Check(Ask(),"allowed before a bar arrives");Desktop.Page.Add(Bar(650,120));Check(!Ask(),"refused: a bar that arrives after one pass");}
+{Scene(Gone(Clear()));for(int i=0;i<12;i++)Desktop.Page.Add(At(100,150+i*40,300,30,1,"Story "+i,ControlType.Hyperlink));Desktop.OnAsk=n=>{if(n==20){Desktop.OnAsk=null;Desktop.Page.Add(Bar(650,120));}};Check(!Ask(),"refused: a bar that arrives during the look around");}
+{Scene();Desktop.Page.Add(Gone(Clear())).Add(At(80,300,500,60,6,"",ControlType.Group).Add(At(100,310,200,30,7,"Privacy policy",ControlType.Hyperlink)));Check(!Ask(),"refused: a link in a near box is not the next of the list");}
+{Scene(Gone(Clear()));for(int i=0;i<12;i++)Desktop.Page.Add(At(100,150+i*40,300,30,1,"Story "+i,ControlType.Hyperlink));Desktop.OnAsk=n=>{if(n==20){Desktop.OnAsk=null;Desktop.Page.Add(At(205,165,60,30,7,"OK",ControlType.Button));}};Check(!Ask(),"refused: a small box that arrives during the look around");}
+List(true,At(105,102,40,20,8,"Close",ControlType.Button));Check(!Ask(),"refused: a button elsewhere on top of the link");
+{Scene(Gone(Clear()));for(int i=0;i<60;i++)Desktop.Page.Add(At(420+i%10*50,150+i/10*60,40,20,1,"Story "+i,ControlType.Hyperlink));Check(!Ask(),"refused: more items than can be asked");}
 Check(LayerRule.WordsShown("Read the full story","Read the fu11 story") && LayerRule.WordsShown("Weather forecast for Rome","Weather\nforccast for Rome"),"misread letters");
 Check(!LayerRule.WordsShown("Read the full story","Sign up now") && !LayerRule.WordsShown("Weather forecast","Weather") && !LayerRule.WordsShown("","anything") && !LayerRule.WordsShown("▶","▶"),"missing words");
 Check(LayerRule.WordsShown("How to bake bread at home by Good Food 1.2M views 3 days ago 12 minutes","How to bake bread at home"),"a video title without its extra details");
 Check(!LayerRule.WordsShown("How to bake bread at home by Good Food 1.2M views 3 days ago 12 minutes","Accept cookies to bake how we like it"),"other words over a video");
 Check(LayerRule.WordsShown("Go","Go") && !LayerRule.WordsShown("news news news news","news"),"short and repeated words");
 Check(LayerRule.Spots(new(0,0,1000,800)).Count()==LayerRule.SpotCount && LayerRule.Spots(new(-1920,0,1000,800)).All(p=>new Rectangle(-1920,0,1000,800).Contains(p)),"spots stay on the page, left display too");
-Check(!LayerRule.Allow(new(true,false,true,false,true,double.NaN,false,0)) && !LayerRule.Allow(new(true,false,true,false,true,.6,false,24)) && LayerRule.Allow(new(true,false,true,false,true,.6,false,25)),"one missing spot is enough to refuse");
+Check(!LayerRule.Allow(new(true,false,true,false,true,double.NaN,false,0)) && !LayerRule.Allow(new(true,false,true,false,true,.6,false,LayerRule.SpotCount-1)) && LayerRule.Allow(new(true,false,true,false,true,.6,false,LayerRule.SpotCount)),"one missing spot is enough to refuse");
 Check(Bitmap.Open==0,"every picture is released");
 Console.WriteLine($"PASS {passed} page layer checks");
