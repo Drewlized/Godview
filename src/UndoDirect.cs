@@ -21,6 +21,7 @@ internal static class UndoDirect
             // The original is in the Recycle Bin. Taking this copy away as well would leave neither.
             case "move-drive":return new("none",$"moved {to} to another drive",Why:"the original is in the Recycle Bin, so I left the copy alone");
             case "copy":return new("copy","copied "+from,c.From,c.To,After:c.Stamp);
+            case "made":return new("copy","saved "+to,c.From,c.To,After:c.Stamp);
             case "create-folder":return new("folder","made the folder "+to,To:c.To,After:c.Stamp);
             case "recycle":return new("none",$"deleted {from}",Why:"it is in the Recycle Bin");
             case "cells" or "clear" or "sort":

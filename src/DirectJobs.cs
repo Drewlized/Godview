@@ -22,6 +22,7 @@ internal sealed record OfficeUndo(string Did,Func<string?>? Back=null,string Why
 /// Before and After hold the cell formulas, row by row, so the old cells can be written back. After is null when Excel
 /// made the change and then didn't let it be read. Stamp is what the
 /// undo code noted about a file right after the change, so it can tell whether someone changed it later.
+/// "made" is a new file, To, that was made from the document From.
 /// "office" is a change in Word or PowerPoint, and Undo says how it goes back.
 /// </summary>
 internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null){internal OfficeUndo? Undo{get;init;}}
@@ -70,7 +71,7 @@ internal sealed class JobRun(string asked,Action gate)
         items.Add(new(name,JobState.Done));
         if(change==null)return;
         // At once and not at the end of the job, or a person's edit in between would look like ours.
-        if(change.Kind is "move" or "rename" or "copy" or "create-folder")
+        if(change.Kind is "move" or "rename" or "copy" or "create-folder" or "made")
             try{change=change with{Stamp=DirectTurns.StampOf?.Invoke(change.To)};}catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){}
         changes.Add(change);
     }
