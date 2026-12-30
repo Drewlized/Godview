@@ -64,6 +64,9 @@ public static partial class Desktop{
     static AutomationElement? JobControl(AutomationElement? node){
         for(int i=0;i<12 && node!=null;i++,node=TreeWalker.RawViewWalker.GetParent(node)){
             string role=JobRole(node);
+            // In a list with columns, the name in a row is a field of its own. The row is what was pressed,
+            // unless that name is being changed.
+            if(role=="Edit" && !node.Current.HasKeyboardFocus && TreeWalker.RawViewWalker.GetParent(node) is {} row && JobRole(row) is "ListItem" or "DataItem")continue;
             if(jobRoles.Contains(role) || role is "Custom" or "Image" && node.TryGetCurrentPattern(InvokePattern.Pattern,out _))return node;
             if(role=="Window")return null;
         }

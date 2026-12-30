@@ -33,6 +33,8 @@ if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Only for a disposable hos
 
 $result=(New-Item -ItemType Directory -Force (Join-Path $Out 'result')).FullName
 $text=Join-Path $result 'verification.txt'
+# Empty, or the numbers of the parts to run. After a full run only what failed needs another one.
+Copy-Item "$PSScriptRoot/parts.txt" $result
 function Wait-Trial([int]$minutes,[int]$first,[scriptblock]$alive){
     $begin=Get-Date
     while(((Get-Date)-$begin).TotalMinutes -lt $minutes){

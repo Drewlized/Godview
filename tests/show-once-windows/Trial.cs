@@ -55,6 +55,7 @@ public partial class Popup{
 
     async Task RunJobTrial(){
         int passed=0,failed=0,skipped=0;
+        string[] only=File.Exists("parts.txt")?File.ReadAllText("parts.txt").Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries):[];
         string part="start",work=Path.GetFullPath("made-up folder");
         var quoted=new object();
         void Log(string text){lock(quoted)File.AppendAllText("verification.txt",Regex.Replace(text.Replace(work,"<folder>"),@"[\r\n]+"," / ").Replace(Environment.UserName,"<user>")+"\n");}
@@ -65,6 +66,8 @@ public partial class Popup{
         string looking="";
         async Task<string> Person(params string[] a){
             if(a[0] is "click" or "double" or "window")looking=a[1];
+            // The bar can lie over what the person needs next. They would put it away too.
+            if(a[0] is "click" or "also" or "drag" or "double" && jobWatch==null && IsVisible){Hide();await Task.Delay(150);}
             person!.StandardInput.WriteLine(JsonSerializer.Serialize(a));person.StandardInput.Flush();
             string? line=await person.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60));
             string reply=JsonSerializer.Deserialize<string>(line??throw new Exception("the person stopped"))!;
@@ -121,6 +124,7 @@ public partial class Popup{
             await Person("window","Practice "+path,"25000");await Task.Delay(900);
         }
         async Task Part(string name,Func<Task> run){
+            if(only.Length>0 && !only.Contains(name.Split(' ')[0]))return;
             part=name;Log("== "+name);
             // A menu that the part before left open would take the first click.
             if(person!=null){await Person("key","Esc");await Person("key","Esc");}
@@ -213,13 +217,14 @@ public partial class Popup{
             });
             await Part("7 File Explorer view",async()=>{
                 await Explorer();
-                Log("  view "+await Person("view","made-up folder","List",""));
-                await Teach("big icons",async()=>{await Person("click","made-up folder","Button|MenuItem|SplitButton","View*");await Person("click","made-up folder","MenuItem|ListItem|RadioButton|Button","Large icons");},"Press View.* > (?:Press|Set) Large icons.*");
-                string big=await Person("view","made-up folder","List","");
-                await Person("click","made-up folder","Button|MenuItem|SplitButton","View*");await Person("click","made-up folder","MenuItem|ListItem|RadioButton|Button","Details");
-                string details=await Person("view","made-up folder","List","");
+                // Two small buttons at the bottom right.
+                async Task<string> View()=>await Person("on","made-up folder","RadioButton","Large Icons");
+                await Person("click","made-up folder","RadioButton","Details");
+                await Teach("big icons",async()=>await Person("click","made-up folder","RadioButton","Large Icons"),"Press Large Icons");
+                string big=await View();
+                await Person("click","made-up folder","RadioButton","Details");string details=await View();
                 Finished(await Do("big icons"));
-                string after=await Person("view","made-up folder","List","");
+                string after=await View();
                 Check(big!=details && after==big,"large icons are back",$"{big}, {details}, {after}");
             });
 
@@ -335,9 +340,14 @@ public partial class Popup{
             async Task Select(params string[] names){for(int i=0;i<names.Length;i++)await Person(i==0?"click":"also","Scans","ListItem",names[i]+"*");}
             await Part("17 Rename a file and move it, then the same for others",async()=>{
                 await Files("scan_smith","scan_jones","scan_lee","scan_kim","scan_ana","scan_bo","scan_mo");
+                await Select("scan_smith");
+                try{
+                    var views=await DirectTurns.Sta(explorer.Views);var sight=new WindowsFiles();
+                    foreach(var v in views)Log($"  window {v.Folder} chosen {string.Join(", ",v.Selected)} number {(v.Selected.Length>0?sight.Id(v.Selected[0])+" at "+(sight.Id(v.Selected[0]) is {} n?sight.Where(n):""):"")}");
+                }catch(Exception e){Log("  File Explorer can’t be read: "+e.GetType().Name+" "+e.Message);}
                 await Teach("invoice",async()=>{
                     await Select("scan_smith");await Person("key","F2");await Person("key","Ctrl+A");await Person("type","Smith invoice");await Person("key","Enter");
-                    await Select("Smith invoice");await Person("key","Ctrl+X");await Person("start",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),invoices);
+                    await Person("key","Ctrl+X");await Person("start",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),invoices);
                     await Person("window","Invoices","15000");await Person("key","Ctrl+V");await Task.Delay(1000);
                 },"File rename 1  scan \\{1\\}>\\{1\\^\\} invoice > File move 1 Invoices >");
                 Check(There(invoices)=="Smith invoice","showing it moved the file",There(invoices));

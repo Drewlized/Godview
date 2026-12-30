@@ -23,6 +23,7 @@ public static partial class Desktop{
         InspectFor(h,"",out _);
         token.ThrowIfCancellationRequested();
         var view=RequireView(h);
+        if(step.Role=="MenuItem")JobOpenMenu(h,view);
         // The id is asked only for controls that could be the one.
         var items=view.Items.Where(i=>i.Kind==step.Role && (Named(i).Trim()==step.Name.Trim() || JobRules.Plain(Named(i))==JobRules.Plain(step.Name) || JobRules.Uncounted(Named(i))==JobRules.Uncounted(step.Name))).Take(40).ToArray();
         int at=JobRules.Pick(step,items.Select(i=>(i.Kind,Named(i),i.Element.Current.AutomationId??"")).ToArray(),i=>JobAround(h,items[i].Element,Named(items[i])).Near);
@@ -36,6 +37,24 @@ public static partial class Desktop{
         string? text=item.Kind is "Edit" or "ComboBox" && !item.Element.Current.IsPassword?JobText(item.Element,JobRules.MaxWords+1):null;
         string near=step.Place.Length==0 || step.Do==JobDo.Key?"":JobAround(h,item.Element,Named(item)).Near;
         return new(JobSight.One,Named(item),JobOn(item.Element),text,new JobTarget(view,item),step.Place.Length==0 || JobRules.SamePlace(step.Place,near)?null:near);
+    }
+    // An old kind of menu is a window of its own. Windows can call it hidden when it is read through the app.
+    static void JobOpenMenu(IntPtr h,View view){
+        foreach(var menu in JobMenus(h)){
+            var cache=new CacheRequest();
+            foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.IsOffscreenProperty,AutomationElement.IsEnabledProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.ControlTypeProperty})cache.Add(p);
+            using(cache.Activate())foreach(AutomationElement a in AutomationElement.FromHandle(menu).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem))){
+                var c=a.Cached;string label=Clean(c.Name??"",72);
+                if(label.Length==0 || c.IsOffscreen || c.BoundingRectangle.IsEmpty || view.Items.Any(i=>i.Kind=="MenuItem" && i.Rect==c.BoundingRectangle))continue;
+                if(!c.IsEnabled){view.Unusable.Add((Clean(c.Name??"",300),true));continue;}
+                view.Items.Add(new(a,"MenuItem",label,c.BoundingRectangle){Full=label.EndsWith('…')?Clean(c.Name??"",300):""});
+            }
+        }
+    }
+    static List<IntPtr> JobMenus(IntPtr h){
+        var open=new List<IntPtr>();
+        EnumWindows((w,_)=>{if(IsWindowVisible(w) && AutomationClass(w)=="#32768" && PopupOf(h,w))open.Add(w);return true;},IntPtr.Zero);
+        return open;
     }
     // Scrolls to a control that exists further down. Scrolling changes nothing else.
     static void JobReveal(IntPtr h,JobStep step){
@@ -76,14 +95,21 @@ public static partial class Desktop{
     }
     // Right before keys are sent. The keyboard must be in the field that was found, or in a part of it.
     internal static void JobInField(JobFound found){
-        var node=AutomationElement.FocusedElement;
-        for(int i=0;i<5 && node!=null;i++,node=TreeWalker.RawViewWalker.GetParent(node))if(Automation.Compare(node,((JobTarget)found.Handle!).Item.Element))return;
-        throw Error("The keyboard isn’t in that field.");
+        var field=((JobTarget)found.Handle!).Item.Element;
+        // A browser needs a moment before it says where the keyboard is.
+        for(int wait=0;;wait++){
+            var node=AutomationElement.FocusedElement;
+            for(int i=0;i<5 && node!=null;i++,node=TreeWalker.RawViewWalker.GetParent(node))if(Automation.Compare(node,field))return;
+            if(wait==25)throw Error("The keyboard isn’t in that field.");
+            Thread.Sleep(50);
+        }
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern uint GetClipboardSequenceNumber();
-    internal static void JobType(IntPtr h,string words,CancellationToken token,Action<bool> input)=>Execute(h,"type",words,0,0,token,true,null,input);
+    // Execute compares with the last look at the window. A key without a control had none yet.
+    static void JobLook(IntPtr h){try{RequireView(h);}catch(InvalidOperationException){InspectFor(h,"",out _);}}
+    internal static void JobType(IntPtr h,string words,CancellationToken token,Action<bool> input){JobLook(h);Execute(h,"type",words,0,0,token,true,null,input);}
     internal static void JobKey(IntPtr h,string key,CancellationToken token,Action<bool> input){
-        if(key is "Enter" or "Ctrl+A" or "Ctrl+F"){Execute(h,"key",key,0,0,token,true,null,input);return;}
+        if(key is "Enter" or "Ctrl+A" or "Ctrl+F"){JobLook(h);Execute(h,"key",key,0,0,token,true,null,input);return;}
         uint pid=Check(h);
         if(ProcessName(pid) is "explorer" || JobShell(ProcessName(pid)))throw Error("I don’t press keys in File Explorer.");
         Focus(h);RequireFocus(h);

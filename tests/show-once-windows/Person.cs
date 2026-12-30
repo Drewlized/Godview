@@ -89,7 +89,7 @@ static class TrialPerson{
                 if(h!=0)foreach(var place in Places(h)){
                     Condition what=name.EndsWith('*') || name==""?Condition.TrueCondition:new PropertyCondition(AutomationElement.NameProperty,name);
                     foreach(AutomationElement e in AutomationElement.FromHandle(place).FindAll(TreeScope.Descendants,what)){
-                        if(role!="" && !role.Split('|').Contains(Role(e)) || name.EndsWith('*') && !e.Current.Name.StartsWith(name[..^1],StringComparison.OrdinalIgnoreCase))continue;
+                        if(role!="" && !role.Split('|').Contains(Role(e)) || name.EndsWith('*') && !(e.Current.Name??"").StartsWith(name[..^1],StringComparison.OrdinalIgnoreCase))continue;
                         var r=e.Current.BoundingRectangle;
                         if(!e.Current.IsOffscreen && !r.IsEmpty && r.Width>1 && r.Height>1)return e;
                         if(scroll && e.TryGetCurrentPattern(ScrollItemPattern.Pattern,out var s))((ScrollItemPattern)s).ScrollIntoView();
@@ -155,8 +155,9 @@ static class TrialPerson{
             // Only made-up windows are looked at, and only when something went wrong.
             case "dump":{
                 var h=Window(a[1]);if(h==0)return "no window; "+Act(["titles"]);
-                return string.Join("; ",Places(h).SelectMany(p=>AutomationElement.FromHandle(p).FindAll(TreeScope.Descendants,Condition.TrueCondition).Cast<AutomationElement>())
-                    .Where(e=>!e.Current.IsOffscreen && e.Current.Name.Length is >0 and <60).Take(70).Select(e=>Role(e)+" “"+e.Current.Name+"”"));}
+                var focus=AutomationElement.FocusedElement;
+                return "keyboard in "+(focus==null?"nothing":Role(focus)+" “"+focus.Current.Name+"”")+"; "+string.Join("; ",Places(h).SelectMany(p=>AutomationElement.FromHandle(p).FindAll(TreeScope.Descendants,Condition.TrueCondition).Cast<AutomationElement>())
+                    .Where(e=>!e.Current.IsOffscreen && e.Current.Name?.Length is >0 and <60).Take(70).Select(e=>Role(e)+" “"+e.Current.Name+"”"));}
         }
         throw new Exception("unknown "+a[0]);
     }
