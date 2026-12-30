@@ -1,0 +1,162 @@
+# app in front	request	skill id or none
+discord	kill my mic real quick	discord.mute
+discord	drop out of this voice chat	discord.leave
+discord	who pinged me while I was gone	discord.mentions
+discord	look for that link somebody posted in here	discord.search-here
+discord	only send my voice when I hold a key	discord.push-to-talk
+discord	pull up the stuff people pinned	discord.pins
+discord	letters are way too tiny	discord.text-size
+discord	my stream looks blurry, bump the quality	discord.stream-quality
+discord	play a funny sound for everybody	discord.soundboard
+discord	make all this unread stuff go away on this server	discord.server-read
+discord	call my brother	none
+discord	leave the gaming server for good	none
+discord	delete what I just wrote	none
+discord	ban that guy	none
+spotify	I love this one, keep it	spotify.like
+spotify	what's coming after this	spotify.open-queue
+spotify	mix up the order	spotify.shuffle
+spotify	keep playing this same song forever	spotify.repeat
+spotify	don't let my friends see what I play	spotify.private
+spotify	take me to the songs I hearted	spotify.open-liked
+spotify	I need more bass	spotify.equalizer
+spotify	no gaps between songs, blend them	spotify.crossfade
+spotify	it sounds kinda low quality	spotify.quality
+spotify	where's all my saved stuff	spotify.open-library
+spotify	shut up that right side thing	spotify.now-playing-panel
+spotify	find that song in here	spotify.filter
+spotify	cancel premium	none
+spotify	delete my gym playlist	none
+spotify	send this song to Mike	none
+spotify	log me out	none
+steam	how's my download going	steam.downloads
+steam	who's on right now	steam.friends
+steam	what do I own	steam.library
+steam	games are eating my internet, slow the downloads down	steam.settings-downloads
+steam	quit popping up every time my pc boots	steam.settings-interface
+steam	show my fps while I play	steam.settings-ingame
+steam	couch mode	steam.big-picture
+steam	pics I took in game	steam.screenshots
+steam	I got a game code to put in	steam.activate
+steam	where did the games I hid go	steam.hidden
+steam	put my epic game in here too	steam.add-game
+steam	make steam tiny	steam.small-mode
+steam	refund this game	none
+steam	get rid of this game	none
+steam	add Mike as a friend	none
+steam	launch Portal 2	none
+zoom	kill my mic	zoom.mute
+zoom	I want to say something, hand up	zoom.hand
+zoom	let me see all the faces	zoom.gallery
+zoom	get me out of here	zoom.leave
+zoom	I don't want them to see my messy room	zoom.blur-meeting
+zoom	those buttons at the bottom keep vanishing	zoom.keep-controls
+zoom	put the words on screen as they talk	zoom.captions
+zoom	what's the id of this meeting	zoom.meeting-info
+zoom	who else is in here	zoom.participants
+zoom	stop dinging every time	zoom.settings-notifications
+zoom	make zoom dark	zoom.settings-general
+zoom	next page of people	zoom.people-next
+zoom	record this for me	none
+zoom	kick Bob out	none
+zoom	end it for everyone	none
+zoom	send Bob a thumbs up	none
+teams	kill my mic	teams.mute
+teams	hide my face	teams.camera-off
+teams	can't read the slides, blow them up	teams.share-bigger
+teams	everything in teams is too tiny	teams.zoom-in
+teams	take me back where I was	teams.back
+teams	only show me the unread ones	teams.filter
+teams	flip to next month	teams.month-next
+teams	I want to talk, hand up	teams.hand
+teams	drop out of this call	teams.leave
+teams	find that word in here	teams.find-here
+teams	put a beach behind me	teams.blur
+teams	what's on my schedule	teams.calendar
+teams	ring Anna	none
+teams	decline that meeting	none
+teams	delete this chat	none
+teams	let everybody in	none
+whatsapp	shush this group	whatsapp.mute
+whatsapp	remind me I haven't answered this	whatsapp.unread
+whatsapp	where did he say the address in this chat	whatsapp.search-here
+whatsapp	write to somebody new	whatsapp.new-chat
+whatsapp	pull up my talk with Anna	whatsapp.search-for
+whatsapp	this group is so noisy	whatsapp.mute
+whatsapp	go through my messages for something	whatsapp.search
+whatsapp	stick this chat up top	whatsapp.pin
+whatsapp	make it look like I didn't read this	whatsapp.unread
+whatsapp	get me to the options	whatsapp.settings
+whatsapp	look for a word in this chat	whatsapp.search-here
+whatsapp	ring mom	none
+whatsapp	block this person	none
+whatsapp	leave this group	none
+whatsapp	erase everything in this chat	none
+discord	get me outta this call	discord.leave
+discord	turn my webcam on so they can see me	discord.camera-on
+discord	where are the pins	discord.pins
+discord	jump back to where I left off	discord.oldest-unread
+discord	mark all of this as read	discord.server-read
+discord	set up push to talk	discord.push-to-talk
+discord	the text is too small	discord.text-size
+discord	find an old message in this channel	discord.search-here
+discord	nobody can hear me	discord.input
+discord	stop streaming	discord.stop-stream
+discord	throw in a gif	discord.gif
+discord	mute the server	none
+discord	turn her volume down	none
+discord	invite Mike to this server	none
+discord	pin this channel	none
+spotify	show me my library	spotify.open-library
+spotify	crank up the bass	spotify.equalizer
+spotify	turn on crossfade	spotify.crossfade
+spotify	play it on repeat	spotify.repeat
+spotify	save this tune	spotify.like
+spotify	what's the next song	spotify.open-queue
+spotify	open the search page	spotify.open-search
+spotify	I want better sound quality	spotify.quality
+spotify	hide that sidebar on the right	spotify.now-playing-panel
+spotify	select every song	spotify.select-all
+spotify	new playlist please	spotify.new-playlist
+spotify	go incognito	spotify.private
+spotify	skip this ad	none
+spotify	remove this song from the playlist	none
+spotify	turn it up	none
+spotify	follow this artist	none
+steam	is my game ready yet	steam.downloads
+steam	redeem a key	steam.activate
+steam	show hidden games	steam.hidden
+steam	steam is hogging my wifi	steam.settings-downloads
+steam	pause the download	none
+steam	move this game to my other drive	none
+steam	change my password	none
+steam	accept the friend request	none
+zoom	what's the meeting id	zoom.meeting-info
+zoom	change my display name	zoom.rename
+zoom	what did she just say	zoom.transcript
+zoom	turn on dark mode	zoom.settings-general
+zoom	the chat is too small	zoom.chat-bigger
+zoom	turn off notifications	zoom.settings-notifications
+zoom	rename Bob	none
+zoom	mute Bob	none
+zoom	delete the recording	none
+zoom	schedule a meeting with Bob	none
+teams	show me my calendar	teams.calendar
+teams	go back	teams.back
+teams	show only unread chats	teams.filter
+teams	make everything bigger	teams.zoom-in
+teams	mute the speakers	teams.speaker
+teams	mark everything as read	teams.all-read
+teams	mute Anna	none
+teams	cancel the meeting	none
+teams	delete this message	none
+teams	join the meeting	none
+whatsapp	silence this chat	whatsapp.mute
+whatsapp	keep this chat up top	whatsapp.pin
+whatsapp	mark as unread	whatsapp.unread
+whatsapp	text someone new	whatsapp.new-chat
+whatsapp	open my messages with Anna	whatsapp.search-for
+whatsapp	delete my account	none
+whatsapp	archive this chat	none
+whatsapp	forward this to mom	none
+whatsapp	turn off read receipts	none
