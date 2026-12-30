@@ -32,3 +32,7 @@ jobs:
         with:
           name: show-once-${{ matrix.how }}
           path: C:\Users\Public\show-once\result\*.txt
+      # Downloads are blocked for some readers of this run, so the text is in the log too.
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: Get-ChildItem C:\Users\Public\show-once\result\*.txt | ForEach-Object { "==== $($_.Name)"; Get-Content $_ -Encoding utf8; "==== end" }
