@@ -73,12 +73,14 @@ static class Program
     [DllImport("user32.dll")] static extern int GetMessageW(out Msg m, nint h, uint a, uint b);
     [DllImport("user32.dll")] static extern bool TranslateMessage(ref Msg m);
     [DllImport("user32.dll")] static extern nint DispatchMessageW(ref Msg m);
+    [DllImport("user32.dll")] static extern nint SendMessageW(nint h, uint m, nint w, nint l);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] static extern nint Ask(nint h, uint m, out int from, out int to, uint how, uint limit, out nint result);
     static void Boxes()
     {
         LoadLibraryW("msftedit.dll");
         nint top = CreateWindowExW(0, "STATIC", "Text boxes", 0x10CF0000, 50, 50, 500, 400, 0, 0, 0, 0); int y = 10;
         foreach (var (kind, text, style) in new[] { ("EDIT", "plain", 0u), ("EDIT", "private", 0x20u), ("EDIT", "readonly", 0x800u), ("RICHEDIT50W", "richplain", 0u), ("RICHEDIT50W", "richprivate", 0x20u) })
-        { CreateWindowExW(0, "STATIC", text + " label", 0x50000000, 10, y, 200, 20, top, 0, 0, 0); CreateWindowExW(0, kind, text, 0x50810000 | style, 220, y, 200, 24, top, 0, 0, 0); y += 40; }
+        { CreateWindowExW(0, "STATIC", text + " label", 0x50000000, 10, y, 200, 20, top, 0, 0, 0); nint box = CreateWindowExW(0, kind, text, 0x50810000 | style, 220, y, 200, 24, top, 0, 0, 0); if (text != "readonly") SendMessageW(box, 0xB1, 1, 4); y += 40; }
         while (GetMessageW(out var m, 0, 0, 0) > 0) { TranslateMessage(ref m); DispatchMessageW(ref m); }
     }
     static string Try(Func<string> read) { try { return read(); } catch (Exception e) { return e.GetType().Name; } }
@@ -98,7 +100,7 @@ static class Program
         using (want.Activate())
         {
             var all = Old.AutomationElement.FromHandle(h).FindAll(Old.TreeScope.Subtree, Old.Condition.TrueCondition).Cast<Old.AutomationElement>().ToArray();
-            if (Kind(h) == "Static") foreach (var x in all) Console.WriteLine($"  box {mode}: {x.Current.ClassName} {x.Current.ControlType.ProgrammaticName} \"{x.Current.Name}\" private={x.Current.IsPassword} value={(x.TryGetCurrentPattern(Old.ValuePattern.Pattern, out var v) ? Try(() => ((Old.ValuePattern)v).Current.Value + " readonly=" + ((Old.ValuePattern)v).Current.IsReadOnly) : "none")} text={(x.TryGetCurrentPattern(Old.TextPattern.Pattern, out var t) ? Try(() => ((Old.TextPattern)t).DocumentRange.GetText(50)) : "none")}");
+            if (Kind(h) == "Static") foreach (var x in all) Console.WriteLine($"  box {mode}: marked={(x.Current.NativeWindowHandle == 0 ? "" : Ask(x.Current.NativeWindowHandle, 0xB0, out int from, out int to, 2, 300, out _) + ":" + from + "-" + to)} {x.Current.ClassName} {x.Current.ControlType.ProgrammaticName} \"{x.Current.Name}\" private={x.Current.IsPassword} value={(x.TryGetCurrentPattern(Old.ValuePattern.Pattern, out var v) ? Try(() => ((Old.ValuePattern)v).Current.Value + " readonly=" + ((Old.ValuePattern)v).Current.IsReadOnly) : "none")} text={(x.TryGetCurrentPattern(Old.TextPattern.Pattern, out var t) ? Try(() => ((Old.TextPattern)t).DocumentRange.GetText(50)) : "none")}");
             Console.WriteLine($"  can {mode}: " + string.Join(" ", can.Select(x => x.ProgrammaticName.Split('.')[1].Replace("Is", "").Replace("PatternAvailableProperty", "") + "=" + all.Count(e => e.GetCachedPropertyValue(x) is true))));
             Console.WriteLine($"  kinds {mode}: " + string.Join(" ", all.GroupBy(e => e.Cached.ControlType?.ProgrammaticName.Split('.')[1] ?? "none").OrderBy(g => g.Key).Select(g => $"{g.Key}={g.Count()}/{g.Count(e => !string.IsNullOrWhiteSpace(e.Cached.Name))}")));
         }
