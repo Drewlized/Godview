@@ -31,7 +31,7 @@ public partial class Popup{
     static readonly WindowCard[] all=[mail,mail2,chrome,word,excel,notes,store,hostile];
 
     static async Task Main(){
-        Identity();Matching();Answers();await Picking();
+        Identity();Matching();Vaults();Answers();await Picking();
         Console.WriteLine($"PASS {passed} window card checks");
     }
     static void Identity(){
@@ -39,6 +39,9 @@ public partial class Popup{
         // L3: Windows reuses handles and process IDs.
         Check(!mail.Same(mail with{Started=5}) && !mail.Same(mail with{Pid=9}) && !mail.Same(mail with{Class="Other"}) && !mail.Same(mail with{Process="chrome"}) && !mail.Same(null),"a reused handle is another window");
         Check(!(mail with{Started=0}).Same(mail with{Started=0}),"an unknown start time never counts as the same");
+        WindowCard inbox=Card(1,"chrome","Inbox (3) - a@example.com - Gmail - Google Chrome");
+        Check(inbox.Unchanged(inbox with{Title=inbox.Title.Replace("(3)","(4)")}) && chrome.Unchanged(chrome with{Title="Inbox (12) - Gmail - Google Chrome"}) && Card(1,"chrome","(3) Chat").Unchanged(Card(1,"chrome","(4) Chat")) && Card(1,"notepad","*a.txt - Notepad").Unchanged(Card(1,"notepad","a.txt - Notepad")),"a counter changes nothing");
+        Check(!Card(1,"winword","Report (3) - Word").Unchanged(Card(1,"winword","Report (4) - Word")) && !inbox.Unchanged(inbox with{Title="Inbox (3) - b@example.com - Gmail - Google Chrome"}) && !Card(1,"acrobat","Bill (3).pdf - Acrobat").Unchanged(Card(1,"acrobat","Bill (4).pdf - Acrobat")),"another file or account is another content");
         var odd=Card(1,"notepad","a\r\nb“\u202Ec” "+new string('x',90));
         Check(!odd.Label.Any(char.IsControl) && !odd.Label.Contains('\u202E') && odd.Label.Length<100 && odd.Label.Count(c=>c=='“')==1,"titles are one short quoted line: "+odd.Label);
         Check(mail.ToString()=="window olk" && !$"{mail}".Contains("Dentist"),"a title never reaches a log by accident");
@@ -86,6 +89,11 @@ public partial class Popup{
         foreach(string named in new[]{"Outlook","the Outlook email","my calendar","the trip window","Chrome"})Check(WindowChoice.Names(named),"names a window: "+named);
         foreach(string other in new[]{"Spain","the kitchen","2027","history","my head"})Check(!WindowChoice.Names(other),"names no window: "+other);
     }
+    static void Vaults(){
+        foreach(var (process,title) in new[]{("keepassxc","Passwords.kdbx - KeePassXC"),("dashlane","x"),("1password","x"),("chrome","Vaults - Bitwarden - Google Chrome"),("chrome","Web vault | Bitwarden Web vault - Google Chrome"),("chrome","Password Manager - Google Chrome"),("msedge","Passwords - Personal - Microsoft Edge")})
+            Check(SecretWords.Vault(process,title),"stays closed: "+process+" "+title);
+        foreach(var (process,title) in new[]{("chrome","How to pick a password manager - Google Chrome"),("winword","Trip.docx - Word"),("chrome","Exodus - Wikipedia - Google Chrome")})Check(!SecretWords.Vault(process,title),"can be read: "+title);
+    }
     static void Answers(){
         WindowCard[] three=[mail,mail2,chrome];
         int? A(string text,int? display=null)=>WindowChoice.Answer(text,three,display);
@@ -94,6 +102,9 @@ public partial class Popup{
         Check(A("the one on display 2",2)==1,"an answer by display");
         foreach(string other in new[]{"four","open Paint","two plus two","the Outlook one","open the second tab","what time is it","second","play the last one by Adele","the one ring","yes"})
             Check(A(other)==(other=="second"?1:null),"not an answer: "+other);
+        foreach(var (text,index) in new[]{("to",1),("too",1),("the bottom one",2),("the top one",0),("cancel",-1),("never mind",-1),("both",WindowChoice.Everything),("all of them",WindowChoice.Everything),("the dentist email",0),("the Gmail page",2),("the right one",1)})
+            Check(A(text)==index,$"answer “{text}”: {A(text)}");
+        Check(A("the left one")==null && A("open the Gmail page")==null,"two on the left, or a new request");
         var many=Enumerable.Range(1,9).Select(i=>Card(i,"notepad","note "+i)).ToArray();
         string question=WindowChoice.Question(many);
         Check(question.StartsWith("9 windows fit") && question.Contains("\n6. ") && !question.Contains("\n7. ") && WindowChoice.Answer("seven",many)==null && WindowChoice.Answer("7",many)==null,"only the windows on the list can be chosen");
@@ -115,6 +126,8 @@ public partial class Popup{
         Check(stopped && Desktop.Focused==0,"checked again right before the switch");
         p=Asked();p.Navigate.IsChecked=false;p.approve=false;stopped=false;try{await Say(p,"two");}catch(OperationCanceledException){stopped=true;}
         Check(stopped && p.reviews==1 && Desktop.Focused==0,"without automatic mode it asks first, as before");
+        p=Asked();Check((await Say(p,"both"))!.Contains("only take one") && (await Say(p,"two"))!.StartsWith("Switched"),"both asks again and keeps the list");
+        p=Asked();Desktop.Open[1]=mail2 with{Started=0,Readable=false,Why="It runs as administrator."};Check((await Say(p,"two"))!.Contains("runs as administrator"),"the real reason");
         p=new Popup();p.KeepWindowChoice(new InvalidOperationException("x"),request);Check(p.TakeWindowPick()==null,"other failures ask nothing");
     }
 }
