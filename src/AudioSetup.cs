@@ -363,6 +363,8 @@ public sealed partial class AudioSetup : Window
     readonly TextBlock installHint=Text("",12,dim);
     readonly Button installSpeech=Button("Install speech models",true),installVoice=Button("Install Kokoro voice pack"),openModels=Button("Open model folder");
     readonly DispatcherTimer downloadClock=new(){Interval=TimeSpan.FromMilliseconds(250)};
+    readonly EndpointRefreshQueue endpointChanges=new();
+    DispatcherTimer? endpointRefresh;
     readonly Dictionary<string,(TextBlock Detail,ProgressBar Bar,Button Action)> downloadRows=new();
     readonly TextBlock readiness=Text("",13,cyan,true);
     readonly TextBlock downloadSummary=Text("",12,dim);
@@ -555,7 +557,7 @@ public sealed partial class AudioSetup : Window
         clock.Tick+=(_,_)=>StopMic(true);
         // WinMM indexes can move during a hot-plug. Re-enumerate after the
         // device-change burst without polling or changing either selection.
-        var devices=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
+        var devices=endpointRefresh=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
         devices.Tick+=(_,_)=>{
             devices.Stop();
             if(closed || processing || speaking!=null)return;
@@ -564,12 +566,13 @@ public sealed partial class AudioSetup : Window
                 StopMic(false);
             }
             if(choices!=null)choices.IsOpen=false;
-            RefreshEndpoints(mic.Id,speakers.Id);
+            if(endpointChanges.TakeWhenIdle(processing || speaking!=null || capture!=null))
+                RefreshEndpoints(mic.Id,speakers.Id);
         };
         System.Windows.Interop.HwndSource? window=null;
         nint OnDeviceChange(nint hwnd,int message,nint wParam,nint lParam,ref bool handled){
             const int DeviceChange=0x0219;
-            if(message==DeviceChange){StopHardwareCheck("Device change detected. Check both selections and retry.");devices.Stop();devices.Start();}
+            if(message==DeviceChange){endpointChanges.Changed();StopHardwareCheck("Device change detected. Check both selections and retry.");devices.Stop();devices.Start();}
             return 0;
         }
         SourceInitialized+=(_,_)=>{
@@ -700,6 +703,7 @@ public sealed partial class AudioSetup : Window
     void State()
     {
         bool idle=capture==null && speaking==null && !processing;
+        if(idle && endpointChanges.Pending)endpointRefresh?.Start();
         runHardware.IsEnabled=idle||hardwareRun!=null;
         gain.IsEnabled=idle;
         compare.IsEnabled=idle;
