@@ -59,6 +59,10 @@ gate.Show(true);gate.Begin();gate.Rest();gate.Wake();Pump();
 Check(gate.Running,"works again after being shown");
 gate.Fail();gate.Wake();Pump();gate.Show(false);gate.Show(true);
 Check(!gate.Running && joined==left,"a failed renderer stays off");
+gate.Retry();
+Check(gate.Running && !gate.Failed && joined==left+1,"another orb gets a new chance after a failed one");
+gate.Retry();
+Check(gate.Running && joined==left+1,"and only then");
 
 // Sound levels come from another thread. The last one must always be drawn.
 for(int round=0;round<3000;round++){
