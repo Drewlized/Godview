@@ -114,6 +114,7 @@ public partial class Popup{
             case SpokenRepair.Kind.Withdrawn:
             case SpokenRepair.Kind.Unclear:
                 TakeBackSpeech();
+                SettleEarly(null);
                 Flow(id,turn.Kind==SpokenRepair.Kind.Withdrawn?"correction without replacement":"correction unclear");
                 if(Live)State(1,"Listening");
                 Caption(turn.Kind==SpokenRepair.Kind.Withdrawn?"Request cleared. What should I do next?":
@@ -135,6 +136,7 @@ public partial class Popup{
             Flow(id,turn.Kind==SpokenRepair.Kind.Replace?"earlier request replaced":"self-repair applied");
         }
         priorSpeech=words;priorAt=Now;
+        SettleEarly(words);
         if(session!=null && mode==2){
             QueueSpeech(words,point,id);
             return;

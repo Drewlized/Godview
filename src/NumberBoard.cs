@@ -72,6 +72,9 @@ internal sealed class NumberBoard:Forms.Form
     protected override Forms.CreateParams CreateParams{
         get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80|0x20|0x80000;return p;}
     }
+    // Left out while Godview copies the screen, so the numbers never cover the page being read.
+    protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);OwnOverlay.Add(Handle);}
+    protected override void OnHandleDestroyed(EventArgs e){OwnOverlay.Remove(Handle);base.OnHandleDestroyed(e);}
     public NumberBoard(Desktop.Board board,int page){
         items=board.Page(page);area=board.Area;
         FormBorderStyle=Forms.FormBorderStyle.None;ShowInTaskbar=false;

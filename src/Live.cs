@@ -297,6 +297,7 @@ public partial class Popup
     async void BeginLive()
     {
         if(Live)return;
+        if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);return;}
         _=Prepare();
         int selection=attach;
         StopSession();Attach(selection);
@@ -772,6 +773,7 @@ public partial class Popup
         }
         if(!final)
         {
+            ConsiderEarly(words,token);
             if(numberBoard!=null || NumberRequest(cmd) || !check && VideoGoal.Read(words,Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase))!=null)return;
             Predict(words,token);
             return;

@@ -442,7 +442,7 @@ public static partial class Desktop
                 if(value.Length is <1 or >180 || !goal.Contains(value,StringComparison.OrdinalIgnoreCase) || !Regex.IsMatch(goal,@"(?i)\b(type|write|enter|fill|search|find|put|look up|look for|filter)\b"))return false;
                 var f=AutomationElement.FocusedElement;
                 if(f==null || f.Current.IsPassword || !InWindow(h,f) || f.Current.IsOffscreen || !f.Current.IsEnabled)return false;
-                if(ProcessName(view.Pid)!="notepad" && !SearchField(f.Current.Name??"") && !Regex.IsMatch(f.Current.Name??"",@"(?i)^notes(?: box| field)?$"))return false;
+                if(ProcessName(view.Pid)!="notepad" && !SearchField(f.Current.Name??"") && !(SaidWhole(goal,value) && OrdinaryField(view.Pid,f,value)))return false;
                 if(SearchField(f.Current.Name??"") && !SearchRequested(f.Current.Name??"",value,goal))return false;
                 view.ApprovedField=f;
                 return true;

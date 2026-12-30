@@ -121,7 +121,7 @@ internal static class Feature{
         foreach(var (phase,folder,abrupt) in new[]{
             ("history-first","history",true),("history-second","history",true),("history-third","history",true),("history-fourth","history",false),("history-outcomes","outcomes",false),
             ("watch","watch",false),("watch-close","watch",false),
-            ("hold","hold",false),("hold-fallback","hold",false),("hold-close","hold",false)}){
+            ("hold","hold",false),("hold-fallback","hold",false),("hold-close","hold",false),("early","early",false)}){
             if(!phase.StartsWith(only))continue;
             bool kill=abrupt;
             Directory.CreateDirectory(folder);
@@ -239,10 +239,48 @@ public partial class Popup{
                 case "hold":await HoldPhase();break;
                 case "hold-fallback":await HoldFallback();break;
                 case "hold-close":await HoldClose();break;
+                case "early":await EarlyPhase();break;
             }
         }catch(Exception e){Expect(false,"harness",e);}
         lock(turnLog)foreach(var line in turnLog.TakeLast(60))Note("    "+line);
         Close();
+    }
+
+    // Opening an app before the sentence ends. Speech arrives through the real live handler.
+    async Task EarlyPhase(){
+        await Until(()=>Apps.CatalogReady,20000);
+        Expect(Apps.EarlyName("notepad")=="Notepad","Notepad is installed on this PC",Apps.EarlyName("notepad"));
+        voice.Language="en";
+        using var source=new CancellationTokenSource();live=source;mode=1;
+        async Task<string> Say(string[] partial,string? final,int gap=60,int settle=900){
+            await Until(()=>session==null);early=null;Apps.TakeEarly("");heard="";priorSpeech="";mode=1;
+            lock(Feature.Effects)Feature.Effects.Clear();
+            foreach(string words in partial){OnWords(words,false,[],source.Token);await Task.Delay(gap);}
+            string before=Acts();
+            if(final!=null)OnWords(final,true,[],source.Token);
+            await Task.Delay(settle);await Until(()=>session==null);
+            Note("said "+string.Join(" / ",partial)+" // "+final+" => ["+before+"] ["+Acts()+"] "+Answer.Text);
+            return before+" > "+Acts();
+        }
+        string r=await Say(["open","open notepad","open notepad and"],"open notepad");
+        Expect(r=="open:Notepad > open:Notepad","opens at “and”, once",r);
+        r=await Say(["open notepad"],"open notepad",850);
+        Expect(r=="open:Notepad > open:Notepad","a steady name opens before the sentence ends, once",r);
+        r=await Say(["open notepad"],"open notepad",60);
+        Expect(r==" > open:Notepad","a name still being spoken waits",r);
+        r=await Say(["open notepad and","open notepad and actually"],"open notepad, actually open calculator");
+        Expect(r=="open:Notepad > open:Notepad + return + open:Calculator","a changed mind opens the right app and gives the window back",r);
+        r=await Say(["open notepad and"],"open notepad, never mind");
+        Expect(r.StartsWith("open:Notepad > open:Notepad + return") && !r.Contains("Calculator"),"a withdrawn request does nothing more",r);
+        foreach(string words in new[]{"don't open notepad and","how do i open notepad and","if i say open notepad and","open the notepad file and","close notepad and","open notepad or","open notepad at five and"}){
+            r=await Say([words],null,850,100);
+            Expect(r==" > ","not early: "+words,r);
+        }
+        Navigate.IsChecked=false;r=await Say(["open notepad and"],null,850,100);Navigate.IsChecked=true;
+        Expect(r==" > ","not early without control",r);
+        standby=true;r=await Say(["open notepad and"],null,850,100);standby=false;
+        Expect(r==" > ","not early while asleep",r);
+        live=null;
     }
 
     // Task history.

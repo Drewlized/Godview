@@ -15,6 +15,9 @@ internal sealed class GuideOverlay:Forms.Form{
     protected override Forms.CreateParams CreateParams{
         get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80|0x20|0x80000;return p;}
     }
+    // Left out while Godview copies the screen, so the arrow is never read back as part of the page.
+    protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);OwnOverlay.Add(Handle);}
+    protected override void OnHandleDestroyed(EventArgs e){OwnOverlay.Remove(Handle);base.OnHandleDestroyed(e);}
     internal static GuideOverlay? Create(Rectangle r,string label){
         var p=new Point(r.Left+r.Width/2,r.Top+r.Height/2);
         var screen=Forms.Screen.FromPoint(p);

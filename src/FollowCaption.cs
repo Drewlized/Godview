@@ -29,13 +29,28 @@ internal sealed class FollowCaption:LabelSurface{
 }
 public partial class Popup{
     FollowCaption? floatingWords;
-    long lastWords;
+    readonly CaptionPacer captionPace=new();
+    System.Windows.Threading.DispatcherTimer? captionTimer;
     void FollowWords(string text){
-        if(!mini || !Live || check || standby || mode==4 || !IsVisible || modal || text.Length==0)return;
-        if(Now-lastWords<80 && text.Length>45)return;
-        lastWords=Now;
+        if(text.Length==0)return;
+        if(!CaptionsAllowed){captionPace.Clear();return;}
+        int wait=captionPace.Offer(text,mode,Now);
+        if(wait==0){ShowWords(text,mode);return;}
+        if(captionTimer==null){
+            captionTimer=new(System.Windows.Threading.DispatcherPriority.Normal);
+            captionTimer.Tick+=(_,_)=>{
+                captionTimer.Stop();
+                if(!CaptionsAllowed){captionPace.Clear();return;}
+                // Keep the state from when the words arrived. It decides which end is cut.
+                if(captionPace.Due(Now) is {} next)ShowWords(next.Text,next.State);
+            };
+        }
+        if(!captionTimer.IsEnabled){captionTimer.Interval=TimeSpan.FromMilliseconds(wait+10);captionTimer.Start();}
+    }
+    bool CaptionsAllowed=>mini && Live && !check && !standby && mode!=4 && IsVisible && !modal;
+    void ShowWords(string text,int state){
         
-        try{(floatingWords??=new FollowCaption()).Present(text,mode);}
+        try{(floatingWords??=new FollowCaption()).Present(text,state);}
         catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException){
             floatingWords?.Dispose();floatingWords=null;Flow(phrase,"floating caption unavailable");
         }

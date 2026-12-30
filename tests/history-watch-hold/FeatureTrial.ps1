@@ -3,7 +3,7 @@
 # startup and its real window procedure, on a private desktop with a temporary profile.
 # No microphone, speaker, screen capture, model, program, tray icon or shortcut is used:
 # those calls are replaced by recorders. Windows encryption and window affinity are real.
-param([ValidateSet('All','history','watch','hold')][string]$Only='All',[string]$Source,[switch]$Trace)
+param([ValidateSet('All','history','watch','hold','early')][string]$Only='All',[string]$Source,[switch]$Trace)
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path "$PSScriptRoot/../..").Path
 if(!$Source){$Source=Join-Path $project 'src'}
@@ -36,7 +36,7 @@ try{
     # Shortcuts, tray, notifications and the talk key.
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint code);' 'static bool RegisterHotKey(IntPtr h,int id,uint mods,uint code)=>Feature.Register(id,mods,code);'
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);' 'static bool UnregisterHotKey(IntPtr h,int id)=>Feature.Unregister(id);'
-    Set-Once 'Popup.cs' 'Text="Godview",Visible=true' 'Text="Godview",Visible=false'
+    Set-Once 'Popup.cs' 'Text=Edition.Name,Visible=true' 'Text="Godview",Visible=false'
     Set-Once 'HoldToTalkTurn.cs' '[DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);' 'static short GetAsyncKeyState(int key)=>Feature.Key(key);'
     Set-Once 'ScreenWatchTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'
     # Watch: the reader is supplied by the trial, and waiting runs a hundred times faster.
@@ -70,8 +70,9 @@ try{
     Set-Stub 'Desktop.cs' 'public static string Describe(IntPtr hwnd' 'return Feature.Describe(action,value);'
     Set-Stub 'Desktop.cs' 'public static void Execute(IntPtr hwnd' 'token.ThrowIfCancellationRequested();checkInput?.Invoke(false);Feature.Act(action+":"+value);return;'
     Set-Stub 'Desktop.cs' 'internal static string? LinkDestination(IntPtr h,string value)' 'return Feature.Link;'
-    Set-Stub 'Intent.cs' 'public string Launch(string utterance="")' 'Feature.Act("open:"+Value);return "Opening.";'
-    Set-Stub 'Apps.cs' 'public static void Open(string exactName)' 'Feature.Act("open:"+exactName);return;'
+    Set-Stub 'Intent.cs' 'public string Launch(string utterance="")' 'if(!Apps.TakeEarly(Value))Feature.Act("open:"+Value);return "Opening.";'
+    Set-Stub 'Apps.cs' 'static void Launch(string exactName)' 'Feature.Act("open:"+exactName);return;'
+    Set-Stub 'EarlyLaunchTurn.cs' 'internal static bool ReturnTo(IntPtr h)' 'Feature.Act("return");return true;'
     Set-Stub 'Actions.cs' 'private static void Open(string path)' 'Feature.Act("path:"+path);return;'
     Set-Stub 'WorkDisplay.cs' 'internal static async Task<string> PositionLaunch(' 'await Task.CompletedTask;return "";'
     Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();Feature.Act(value);return "Scrolled.";'
@@ -93,7 +94,7 @@ try{
         $build=dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app
         if($LASTEXITCODE){$build | Select-String 'error' | Select-Object -First 20 | Out-Host;throw 'Build failed'}
         $log=@()
-        foreach($group in $(if($Only -eq 'All'){'history','watch','hold'}else{$Only})){
+        foreach($group in $(if($Only -eq 'All'){'history','watch','hold','early'}else{$Only})){
             Set-Content only.txt $group -NoNewline
             $before=@(Get-ChildItem -Directory run-*).FullName
             powershell.exe -NoProfile -File ./PrivateDesktop.ps1 | Out-Null

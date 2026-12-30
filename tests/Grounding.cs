@@ -146,6 +146,9 @@ internal static partial class Grounding {
         bool ok=Check(Shared("noted",1),"a small window over one corner does not block a picture");
         ok&=Check(!Shared("noted-big",1),"a window over most of the area does");
         ok&=Check(Shared("noted-cloaked",0),"a window that Windows is not drawing is not a cover");
+        const int layered=0x80000,through=0x20;
+        ok&=Check(OwnOverlay.SeeThrough(0x11,layered|through|8) && !OwnOverlay.SeeThrough(1,layered|through) && !OwnOverlay.SeeThrough(0,layered|through) &&
+            !OwnOverlay.SeeThrough(0x11,layered) && !OwnOverlay.SeeThrough(0x11,through),"only a click-through window left out of screen copies is seen through");
         using var image=new System.Drawing.Bitmap(100,60);
         using(var g=System.Drawing.Graphics.FromImage(image)){
             g.Clear(System.Drawing.Color.White);

@@ -366,6 +366,7 @@ public partial class Popup : Window
     void StopSession()
     {
         pendingChoice=null;
+        SettleEarly(null);
         ForgetWindowsTurn();
         lastSpoken=null;
         EndLive();
@@ -545,6 +546,7 @@ public partial class Popup : Window
         {
             if(spoken)
             {
+                if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);return;}
                 Home("Listening…","Pause to send or tap the orb");
                 State(1,"Mic on");
                 text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token);

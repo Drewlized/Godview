@@ -189,6 +189,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         if(Kind=="app")
         {
             if(Value=="Paint" && Apps.Has("Paint")){Apps.Open("Paint");return "Opening Paint.";}
+            if(Apps.TakeEarly(Value))return "Opening "+Value+".";
             if(DirectApp(Value))return Actions.Match("open "+Value,0)?.Text??"I couldn't open that app.";
             Apps.Open(Value);
             return $"Opening {Value}.";

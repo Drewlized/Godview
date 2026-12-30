@@ -172,7 +172,32 @@ public static class Apps
         return new(prompt, () => Open(app.Name), NeedsReview(app.Name) && !NamedLaunch(app.Name,text)?"Launch app":"Open");
     }
 
-    public static void Open(string exactName)
+    internal static bool CatalogReady=>Cache.IsValueCreated && Cache.Value.IsCompletedSuccessfully;
+    // Only an exact installed name that needs no question may open before the sentence ends.
+    internal static string? EarlyName(string name){
+        var found=InstalledIcon(name);
+        return found!=null && (Known.Any(a=>a.Name.Equals(found,StringComparison.OrdinalIgnoreCase)) || NamedLaunch(found,name))?found:null;
+    }
+    internal static bool LongerName(string name)=>Installed.Any(a=>a.Names.Any(n=>n.StartsWith(name+" ",StringComparison.OrdinalIgnoreCase)));
+    static readonly object launching=new();
+    static (string Name,long At)? started;
+    internal static void OpenEarly(string name){
+        lock(launching){
+            started=(name,Environment.TickCount64);
+            // The finished sentence tries again and reports the problem.
+            try{Launch(name);}catch(Exception){started=null;}
+        }
+    }
+    internal static void ForgetEarly()=>_=Task.Run(()=>{lock(launching)started=null;});
+    // An app opened from the start of this sentence is not opened twice.
+    internal static bool TakeEarly(string exactName){
+        lock(launching){
+            var early=started;started=null;
+            return early is {} e && e.Name.Equals(exactName,StringComparison.OrdinalIgnoreCase) && Environment.TickCount64-e.At<20000;
+        }
+    }
+    public static void Open(string exactName){if(!TakeEarly(exactName))Launch(exactName);}
+    static void Launch(string exactName)
     {
         var app = Installed.FirstOrDefault(x => string.Equals(x.Name, exactName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException("That app isn’t in Orbit’s local app list.");

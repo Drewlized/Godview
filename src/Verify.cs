@@ -1405,7 +1405,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 await Task.Delay(Math.Max(0,update.ms-(int)timer.ElapsedMilliseconds));
                 OnWords(update.text,update.final,update.data,simulated.Token);
             }
-            Assert(earlyDone=="","Interim speech never launches an application");
+            Assert(earlyDone=="","Interim speech never starts a request");
             EndTurn();ResetTurns();
             foreach(var phraseTest in new[]{"Open this","Can you please open this?","Could you bring that up for me?","Let's take a look at this"})Assert(Desktop.AtPointer(phraseTest),"Reference · "+phraseTest);
             using(var acting=new CancellationTokenSource()){

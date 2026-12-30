@@ -44,7 +44,7 @@ internal static class Operator
             if(DwmGetWindowAttribute(p,14,out int cloaked,4)==0 && cloaked!=0)continue; // Visible by flag, but not drawn.
             if(!GetWindowRect(p,out var r))return null;
             var part=Rectangle.Intersect(region,Rectangle.FromLTRB(r.L,r.T,r.R,r.B));
-            if(part.Width>0 && part.Height>0)covers.Add(part);
+            if(part.Width>0 && part.Height>0 && !OwnOverlay.SeeThrough(p))covers.Add(part);
         }
         return covers.ToArray();
     }
@@ -80,6 +80,7 @@ internal static class Operator
         }
         if(!captured || Blank(b)){
             // Hardware-composited apps can return an empty PrintWindow frame.
+            using var own=OwnOverlay.LeaveOut();
             // Limit the fallback to the visible foreground client, inside this window.
             var region=Rectangle.Intersect(new Rectangle(r.L,r.T,w,ht),System.Windows.Forms.SystemInformation.VirtualScreen);
             Rectangle[]? covers=null;
