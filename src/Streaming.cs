@@ -304,13 +304,22 @@ internal sealed class MicrophoneFilter(PlaybackReference source)
     int Match(float[] mic,float power,int begin,int end,float threshold)
     {
         float best=power*threshold*threshold;
-        int selected=-1;
-        for(int j=Math.Max(0,begin);j<=Math.Min(reference.Length-mic.Length,end);j++){
-            float norm=energy[j+mic.Length]-energy[j];
-            if(norm<.000005f*mic.Length)continue;
-            float corr=Dot(mic,reference,j);
-            if(corr*corr<=norm*best)continue;
-            best=corr*corr/norm;selected=j;
+        int low=Math.Max(0,begin),high=Math.Min(reference.Length-mic.Length,end);
+        int? fast=WideCorrelation.Find(mic,reference,energy,power,low,high,threshold);
+        int selected=fast??-1;
+        if(fast is int candidate && candidate>=0){
+            float corr=Dot(mic,reference,candidate);
+            if(corr*corr<=(energy[candidate+mic.Length]-energy[candidate])*best)fast=null;
+        }
+        if(fast==null){
+            selected=-1;
+            for(int j=low;j<=high;j++){
+                float norm=energy[j+mic.Length]-energy[j];
+                if(norm<.000005f*mic.Length)continue;
+                float corr=Dot(mic,reference,j);
+                if(corr*corr<=norm*best)continue;
+                best=corr*corr/norm;selected=j;
+            }
         }
         if(selected<0)return -1;
         float gain=Math.Clamp(Dot(mic,reference,selected)/Math.Max(1e-9f,energy[selected+mic.Length]-energy[selected]),-4f,4f);
