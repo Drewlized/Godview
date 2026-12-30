@@ -43,9 +43,18 @@ public static partial class Desktop{
 
         public async Task<SceneFind> Find(string label,CancellationToken token){
             SceneIndex? seen=null;
-            try{seen=await reader.TryRead(Read,TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
+            try{seen=await reader.TryRead(stop=>Read(stop,null),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
             catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){}
             return seen==null?new(SceneMatch.Stale,Rectangle.Empty,SceneRead.None,0,false):seen.Find(Words(label),Bounds(window),Mine);
+        }
+        // For the planner: the controls that are there now. Null when they could not be read.
+        internal async Task<FastScreen?> Screen(CancellationToken token){
+            if(!SameWindow())return null;
+            var found=new List<FastControl>();
+            try{if(await reader.TryRead(stop=>Read(stop,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;}
+            catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){return null;}
+            GetWindowThreadProcessId(window,out uint pid);
+            return new(ProcessName(pid),Name(window),found);
         }
         // A control can vanish while it is read.
         static bool Passing(Exception e)=>e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException;
@@ -56,7 +65,7 @@ public static partial class Desktop{
             GetWindowThreadProcessId(top,out uint pid);
             return pid==Environment.ProcessId;
         }
-        SceneIndex Read(CancellationToken stop){
+        SceneIndex Read(CancellationToken stop,List<FastControl>? list){
             if(!Viewable(window))throw Error("The window is not available.");
             var area=Bounds(window);
             var cache=new CacheRequest{AutomationElementMode=AutomationElementMode.None};
@@ -74,7 +83,10 @@ public static partial class Desktop{
                     string name=Clean(c.Name,300);
                     var box=Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom));
                     if(c.ControlType==ControlType.Text)text.Add(name.Split(' ').Select(w=>new SceneWord(w,box)).ToArray());
-                    else controls.Add((name,c.ControlType.ProgrammaticName.Replace("ControlType.",""),box));
+                    else{
+                        string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
+                        controls.Add((name,kind,box));list?.Add(new(name,kind));
+                    }
                 }
             if(Bounds(window)!=area)throw Error("The window moved.");
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);

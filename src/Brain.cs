@@ -439,6 +439,10 @@ internal sealed class Brain : IDisposable
     internal Task<string> LocalCards(string instructions,string prompt,string picture,CancellationToken token)
         => Generate(prompt,picture,_=>{},token,instructions,goal:prompt,offlineOnly:true);
 
+    // Only for the engine on this PC: other providers don't read llama.cpp grammars.
+    internal Task<string> FastPick(string instructions,string prompt,string grammar,CancellationToken token)
+        => Generate(prompt,null,_=>{},token,instructions,goal:prompt,offlineOnly:true,grammar:grammar);
+
     // Constrain the small models at generation time. In particular, chat and
     // screen questions must end immediately without inventing argument text.
     static readonly object RouteFormat = new {
@@ -456,7 +460,7 @@ internal sealed class Brain : IDisposable
     public Task<string> Route(string instructions, string prompt, CancellationToken token)
         => Generate(prompt,null,_=>{},token,instructions,true);
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false)
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,string grammar="")
     {
         bool adaptive=Online==null && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
@@ -466,7 +470,9 @@ internal sealed class Brain : IDisposable
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
             if(Online==null)wanted=Suited(wanted);
-            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly);
+            // Tried on 2026-12-30: 4B says yes to any name that shares a word. See fast-planner.md.
+            if(grammar.Length>0 && wanted is ("2B" or "4B"))throw new IOException("This choice needs the 8B model or a larger one.");
+            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,grammar);
         }finally{if(adaptive)switching.Release();}
     }
 
@@ -526,13 +532,13 @@ internal sealed class Brain : IDisposable
             writer.WriteStringValueSegment(remaining,true);
         }
     }
-    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false)
+    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,string grammar="")
     {
         var remote=Online;
         if(offlineOnly && remote!=null)throw new OperationCanceledException("Local vision is no longer selected.");
         var context=SynchronizationContext.Current;
         bool send=remote!=null;
-        string preferences=Preferences==null?"":await Preferences.Read(send,planner!=null,localFrame||picture!=null,token);
+        string preferences=Preferences==null || grammar.Length>0?"":await Preferences.Read(send,planner!=null,localFrame||picture!=null,token);
         token.ThrowIfCancellationRequested();
         if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
@@ -598,6 +604,8 @@ internal sealed class Brain : IDisposable
         // parsing off the render thread, and coalesce bursts of decoded tokens.
         byte[] Serialize(){
             messages.Add(BuildUserMessage(prompt,preferences,picture));
+            // Never together with response_format, which would replace the grammar.
+            if(grammar.Length>0)return JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=0,temperature=0.0,max_tokens=FastPlanning.ModelTokens,stream=true,grammar});
             return planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=1,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
                 JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=0,temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
         }

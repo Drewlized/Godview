@@ -41,7 +41,7 @@ internal static class FastScope{
         if(plan.Steps.Any(s=>Answers.IsMatch(Words(s.Label)) || lasting(s.Label)))return FastWhy.Approval;
         string[] all=[..pressed,..plan.Steps.Select(s=>s.Label)];
         var parts=FastAsked.Read(request,all);
-        return parts!=null && parts.Take(all.Length).SequenceEqual(all.Select(Words))?FastWhy.None:FastWhy.NotAsked;
+        return parts!=null && FastAsked.Follows(parts,all)?FastWhy.None:FastWhy.NotAsked;
     }
 }
 
@@ -61,7 +61,7 @@ internal static class FastAsked{
     static readonly Regex Ends=new("^"+Tail+"(?:$|(?="+Join+" ))",Plain);
     static readonly Regex Object=new("^(.+? )"+Tail+"(?:$|(?="+Join+" ))",Plain);
     // Only for a part that is not the name of a known control.
-    static readonly Regex Doubt=new(@"\b(?:don|dont|not|never|without|except|unless|if|avoid|instead|rather|but|skip|no|nope|only|until|till|when|once|before|after|later|tomorrow|tonight|today|again|twice|times|or|maybe|wait|stop|cancel|forget|leave|actually|sorry|mean|said|says|told|let me|ask me|with me)\b|^(?:play|pause|type|write|enter|search|find|look|scroll|close|quit|exit|delete|remove|clear|turn|set|make|mute|unmute|go|tell|show|read|send|say|drag|move|copy|paste|rename|save|start|run|do|put|add|buy|call|check|see|i|you|it|he|she|they|we|that|this)\b",Plain);
+    static readonly Regex Doubt=new(@"\b(?:don|dont|not|never|without|except|unless|if|avoid|instead|rather|but|skip|no|nope|only|until|till|when|once|before|after|later|tomorrow|tonight|today|again|twice|times|or|maybe|wait|stop|cancel|forget|leave|scratch|nevermind|undo|ignore|besides|everything|anything|nothing|kidding|joking|oops|hold on|hang on|actually|sorry|mean|said|says|told|let me|ask me|with me)\b|^(?:play|pause|type|write|enter|search|find|look|scroll|close|quit|exit|delete|remove|clear|turn|set|make|mute|unmute|go|tell|show|read|send|say|drag|move|copy|paste|rename|save|start|run|do|put|add|buy|call|check|see|i|you|it|he|she|they|we|that|this)\b",Plain);
 
     // The names in the order they were asked for. A control's own name may hold "and" or a comma,
     // so names that are known are read first.
@@ -97,7 +97,45 @@ internal static class FastAsked{
         }
         return parts.Count==0?null:parts.ToArray();
     }
-    internal static bool Finished(string request,IReadOnlyList<string> pressed)=>Read(request,pressed)?.SequenceEqual(pressed.Select(FastScope.Words))==true;
+    // A quick look at the first words, before anything is read from the screen.
+    internal static bool Possible(string request){
+        string said=FastScope.Words(request)+" ";
+        return request.Length<=400 && Verb.IsMatch(said[Lead.Match(said).Length..]);
+    }
+    internal static bool Finished(string request,IReadOnlyList<string> pressed)=>Read(request,pressed) is {} parts && parts.Length==pressed.Count && Follows(parts,pressed);
+    // The labels are the first parts of the request, in order.
+    internal static bool Follows(string[] parts,IReadOnlyList<string> labels)=>
+        labels.Count<=parts.Length && labels.Select((l,i)=>parts[i]==FastScope.Words(l) || Near(parts[i],l)).All(x=>x);
+
+    static readonly HashSet<string> glue=[.."the my your our a an and more of in to all for".Split(' ')];
+    // An extra word like these makes it another action: "Clear recent" is not "recent".
+    static readonly Regex Acts=new(@"^(?:un.+|dis.+|clear.*|clos.*|delet.*|remov.*|eras.*|empt.*|reset.*|forget.*|hid.*|leav.*|end|quit|exit|cancel.*|stop.*|buy|pay|order.*|purchas.*|send.*|shar.*|post.*|publish.*|report.*|block.*|add|creat.*|new|edit.*|renam.*|mov.*|sync.*|download.*|upload.*|import.*|export.*|record.*|call.*|join.*|sign|log|manag.*|turn|enabl.*|allow.*|install.*|updat.*|restor.*|mark.*|no|not|without|except|private|incognito)$",Plain);
+    // Nearly the same name: every word that was said is in it, give or take one letter in a long
+    // word, and it has at most two more words.
+    internal static bool Near(string part,string label)=>Extra(part,label) is >=0 and <=2;
+    // How many words the name has that were not said. 0 is only another spelling, an ending or a
+    // small word: "picture" and "Pictures". -1 is another name.
+    internal static int Extra(string part,string label){
+        static string[] Main(string text)=>FastScope.Words(text).Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(w=>!glue.Contains(w)).ToArray();
+        // "Inbox (3)" and "Library (Ctrl+L)"
+        var said=Main(part);var has=Main(Regex.Replace(label,@"\([^()]*\)\s*$","")).ToList();
+        if(said.Length==0)return -1;
+        foreach(string w in said){
+            int at=has.FindIndex(h=>h==w);
+            if(at<0)at=has.FindIndex(h=>Alike(h,w));
+            if(at<0)return -1;
+            has.RemoveAt(at);
+        }
+        return has.Any(Acts.IsMatch)?-1:has.Count;
+    }
+    static bool Alike(string a,string b){
+        if(a+"s"==b || b+"s"==a)return true;
+        if(Math.Min(a.Length,b.Length)<5 || Math.Abs(a.Length-b.Length)>1 || a[0]!=b[0] || a.Any(char.IsDigit) || b.Any(char.IsDigit))return false;
+        int from=0,end=0,most=Math.Min(a.Length,b.Length);
+        while(from<most && a[from]==b[from])from++;
+        while(end<most-from && a[^(end+1)]==b[^(end+1)])end++;
+        return Math.Max(a.Length,b.Length)-from-end<=1;
+    }
 }
 
 internal enum FastEvent{Planned,Pressed,Confirmed,Changed,HandedBack}
