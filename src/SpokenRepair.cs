@@ -364,8 +364,14 @@ internal static partial class SpokenRepair{
     }
     // Remove hesitation and restarted words. A search or a name can repeat a word on purpose,
     // so only words that carry structure are collapsed.
+    static readonly Regex OwnText=new(@"^(?<head>.+?(?:[,;.]|\b(?:and|then))\s+(?:(?:"+Pausing+@"|like|also|then|please)[\s,]+)*)(?<own>(?:type|dictate|remind me)\s+\S.*)$",Opt);
     static string Tidy(string text){
         string original=text;
+        // "Open Notepad and type um hello": what a later request types or remembers is the person's own text.
+        if(OwnText.Match(text) is {Success:true} own && !Is(text,"^"+Polite+Dictation+@"\b") && !Is(text,"^"+Polite+Lookup+@"\b")){
+            string tidy=Tidy(own.Groups["head"].Value).TrimEnd()+" "+own.Groups["own"].Value;
+            return tidy==original?original:tidy;
+        }
         text=Swap(text,@"(?<=\w)\s*(?:\.{2,}|\u2026)\s*(?="+Correcting+@"\b)",", ");
         text=Swap(text,@"(?<=\w)\s*(?:\.{2,}|\u2026)\s*(?=\w)"," ");
         text=Lead(text);

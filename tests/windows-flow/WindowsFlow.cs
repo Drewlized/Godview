@@ -149,6 +149,32 @@ public partial class Popup
             await Turn("Yes.");Is(Effects=="unmute" && Answer.Text.Contains("Does it work now?"),"then it unmutes");
             await Turn("Yes.");Is(Effects=="unmute" && windowsFix==null,"yes to “does it work now” only closes the list");
             Fresh();await Turn("My PC is slow.");await Turn("Next.");await Turn("Next.");Is(!Effects.Contains("radio") && !Effects.Contains("close"),"slow PC steps close nothing");
+            // Several things in one sentence.
+            async Task Parts(string words){Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));await Turn(words);await Until(()=>parts==null || parts.Waiting);await Idle(mic);}
+            await Parts("Pause the music, then minimize everything.");Is(Effects=="media:pause:Spotify desktop:show" && parts==null,"two parts run in order");
+            await Parts("Turn off Wi-Fi and minimize everything.");Is(Effects=="" && Answer.Text.Contains("After that comes “minimize everything”"),"a part that asks holds the rest back");
+            await Turn("Yes.");await Until(()=>parts==null);await Idle(mic);Is(Effects=="radio:wifi:off desktop:show","yes does it and goes on");
+            await Parts("Turn off Wi-Fi and minimize everything.");await Turn("No.");Is(Effects=="" && parts==null && Answer.Text.Contains("didn’t do “minimize everything”"),"no ends the rest and says so");
+            await Parts("Turn off Wi-Fi and minimize everything.");await Turn("What time is it?");await Turn("Yes.");Is(Effects=="" && parts==null,"another request ends the sentence");
+            await Parts("Turn off Wi-Fi and minimize everything.");Say("Stop.");await Idle(mic);live=mic=new();await Turn("Yes.");Is(Effects=="" && parts==null,"stop ends all parts");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"A"){Follows=false});await Turn("Pause the music, then minimize everything.");await Until(()=>parts==null);await Idle(mic);
+            Is(Effects=="media:pause:Spotify" && Answer.Text.Contains("didn’t do “minimize everything”"),"a part that isn’t confirmed stops the rest");
+            await Parts("Turn off Wi-Fi and turn off Bluetooth, then minimize everything.");Is(Effects=="","each risky part waits for its own yes");
+            // Only the answer to its own question lets a sentence go on.
+            const string offBoth="Turn off Wi-Fi and minimize everything.";
+            await Parts(offBoth);windowsOpenUntil=Now-1;earlierSound=true;Say("Yes.");earlierSound=false;await Idle(mic);Is(Effects=="" && parts==null,"a late yes over other sound starts nothing");
+            await Parts(offBoth);Ask(new(null,0,null,false,Each:new("Mute now?",_=>Task.FromResult(SpokenProbe.Act("other","Done.")))),45);await Turn("Yes.");Is(Effects=="other" && parts==null,"yes to another question doesn’t go on with the sentence");
+            await Parts(offBoth);Run("yes");await Until(()=>parts==null);await Idle(mic);Is(Effects=="radio:wifi:off desktop:show","a typed yes does it and goes on");
+            Fresh();earlierSound=true;Say(offBoth);earlierSound=false;await Until(()=>parts?.Waiting==true);await Idle(mic);issuedAt=0;Say("Yes.");await Until(()=>mode==4);
+            Is(mode==4 && Effects=="","a sentence over other sound needs the button, also for a later yes");Accept(this,new());await Until(()=>parts==null);await Idle(mic);Is(Effects=="radio:wifi:off desktop:show","and the button goes on with it");
+            await Parts(offBoth);Say("Stop.");await Idle(mic);Is(PillText.ToolTip as string=="Stopped. I didn’t do “Turn off Wi-Fi” and “minimize everything”.","stop at a question says what wasn’t done");live=mic=new();
+            // A part that is done must not start one that was taken back.
+            Fresh();parts=new([new("minimize everything",PartKind.Windows),new("close Word",PartKind.Named,"word")],true,1,false);parts.After("Here’s the desktop.",false,false,out _);
+            bool taken=false;TakePartBack("don't close Word",1,ref taken);ContinueSpeech();await Idle(mic);Is(taken && parts==null && Effects=="" && !WindowsQuestionOpen,"a part taken back between two parts never starts");
+            parts=new([new("close Chrome",PartKind.Named,"chrome"),new("minimize Chrome",PartKind.Named,"chrome")],true,1,false);parts.After("Close Chrome?",true,false,out _);
+            taken=false;TakePartBack("don't close Chrome",1,ref taken);Is(!taken,"“don’t” to the open question isn’t taken for a later part");
+            parts=new([new("open Chrome",PartKind.App,"Google Chrome"),new("close Chrome",PartKind.Named,"chrome")],true,1,false);
+            taken=false;TakePartBack("don't close Chrome",1,ref taken);Is(taken && !parts.Rest.Any(),"“don’t close Chrome” while it opens takes off the closing");parts=null;
             // One best guess and a yes or no, instead of numbers.
             Candidate[] saves=[new("Save","Button",default,Group:"toolbar"),new("Save","Button",default,Group:"Profile"),new("Save","Button",default,Group:"Notes")];
             void Guess(){Fresh();Answer.Text=AskPick(saves,[0,1,2],0,new("click save",null,null,default),(n,_,_)=>Task.FromResult(SpokenProbe.Act("picked:"+n,"Done.")));}
