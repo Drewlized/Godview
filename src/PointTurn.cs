@@ -84,6 +84,13 @@ public partial class Popup
     /// <summary>"Move this over there" with two places the mouse rested at while it was said.</summary>
     async Task<Conversation.Follow?> PointTurn(string q,nint target,int turn,CancellationToken token)
     {
+        if(Pointed(q,turn) is not var (move,places,start))return null;
+        return await Task.Run(()=>PointedAt(q,move,places,start,LookAround(target),token),token).WaitAsync(TimeSpan.FromSeconds(6),token);
+    }
+    // The mouse rested on one thing at "this" and somewhere else at "there".
+    bool TwoPlaces(string q,int turn)=>Pointed(q,turn) is {Move.This:not "",Places:{This:not null,There:not null}};
+    (PointedWords.Move Move,PointedWords.Places Places,long Start)? Pointed(string q,int turn)
+    {
         if(PointedWords.Read(q) is not {} move || !phrases.Any(p=>p.Id==turn))return null;
         var phrase=phrases.Last(p=>p.Id==turn);
         // The name in front of a request takes time too, so the words are spread as they were said.
@@ -93,7 +100,7 @@ public partial class Popup
         var places=PointedWords.Match(trail.Since(phrase.Start-1500),said.This,said.There,phrase.Start,Now);
         // The words may have been said earlier than it looks, so the places are a guess too.
         if(phrase.Guessed)places=places with{Sure=false,Exact=false};
-        return await Task.Run(()=>PointedAt(q,move,places,phrase.Start,LookAround(target),token),token).WaitAsync(TimeSpan.FromSeconds(6),token);
+        return (move,places,phrase.Start);
     }
     async Task<Conversation.Follow?> PointedAt(string q,PointedWords.Move move,PointedWords.Places places,long start,Conversation.Pc pc,CancellationToken token)
     {
