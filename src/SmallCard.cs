@@ -14,7 +14,7 @@ public partial class Popup
     readonly DispatcherTimer cardTimer=new();
     bool cardNote,cardReview,cardReady,boxPlaced;
     Action? cardAction;
-    bool CardOpen=>mini && (cardNote || cardReview || boxOpen);
+    bool CardOpen=>mini && (cardNote || cardReview || boxOpen || newsOpen);
     double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
 
     // A running task reports its steps. They never take away a question that still waits for yes or no.
@@ -33,6 +33,7 @@ public partial class Popup
     }
     void FillCard(string title,string text,int lifetime){
         heardOpen=null;cardAction=null; // Another card ends the question.
+        CloseNews();
         CardTitle.Text=title;CardTitle.ToolTip=title;
         CardText.Text=text.Trim();CardScroll.ScrollToTop();
         CardAction.Visibility=Visibility.Collapsed;
@@ -55,6 +56,7 @@ public partial class Popup
     }
     void ClearCard(bool invoking=false){if(!invoking)heardOpen=null;cardTimer.Stop();cardNote=false;cardAction=null;SyncCard();}
     void CloseCard(object s,RoutedEventArgs e){
+        if(newsOpen){CloseNews();return;}
         if(cardNote || !boxOpen){DropWindowsQuestion();ClearCard();return;} // Closing the card is a no.
         Input.Clear();
         if(Desktop.Typing.Open)_=FinishTyping();else ShowBox(false);
@@ -73,12 +75,13 @@ public partial class Popup
         bool open=CardOpen;
         CardClose.Visibility=VisibleIf(!cardReview);
         CardScroll.Visibility=VisibleIf(cardNote || cardReview);
+        if(newsPane!=null)newsPane.Visibility=VisibleIf(newsOpen);
         // With only the text box open, the title line carries the caption.
-        if(boxOpen && !cardNote && !cardReview){
+        if(boxOpen && !cardNote && !cardReview && !newsOpen){
             CardAction.Visibility=Visibility.Collapsed;
             CardTitle.Text=Now<quietUntil?PillText.Text:"Type to Godview";
         }
-        if(open)CaptionPill.Visibility=Visibility.Collapsed;
+        if(open){CaptionPill.Visibility=Visibility.Collapsed;ShowNewsLine(false);}
         bool shown=SmallCard.Visibility==VisibleIf(open);
         if(shown && boxPlaced==boxOpen)return;
         boxPlaced=boxOpen;

@@ -153,6 +153,7 @@ public partial class Popup : Window
             }
             if(mode==0 && !Live && (Status.Text!="Mic off" || CaptionPill.IsVisible || PillTitle.Text!="Godview"))UpdateIdle();
             if(ModelsPane.IsVisible)UpdateModelStatus();
+            BeginNews();PollNews();
             SyncEdges();
             if(Live && !check){RefreshPill();CheckNumbers();}
         };
@@ -647,6 +648,10 @@ public partial class Popup : Window
                 SameWindow(partList!,target);
             }
             BarBegins(q);
+            if(!check && !fieldMode && !conversationOnly && request!=1 && NewsRequest(q) is string newsReply){
+                predictions.Reset();TraceStep("what is new");
+                Thread(q,newsReply);if(Live)Caption(newsReply);return;
+            }
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
