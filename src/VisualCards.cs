@@ -61,7 +61,14 @@ public static partial class Desktop
         return labels;
     }
     internal sealed record CardView(nint Window,string Tab,string Url,int[] Document,Snapshot Frame,
-        string[] Keys,string[] Titles,System.Windows.Rect[] Boxes,Activity Idle,int Length,int[] Labels);
+        string[] Keys,string[] Titles,System.Windows.Rect[] Boxes,Activity Idle,int Length,int[] Labels){
+        internal System.Windows.Rect[] LinkBoxes {get;init;}=[];
+    }
+    internal static bool SameCardLayout(WebLink[] cards,WebLink[] videos,string[] titles,
+        System.Windows.Rect[] boxes,System.Windows.Rect[] linkBoxes) =>
+        cards.Select(c=>c.Box).SequenceEqual(linkBoxes) &&
+        cards.Select(c=>Words(c.Title)).SequenceEqual(titles) &&
+        CardBoxes(cards,videos).SequenceEqual(boxes);
     static System.Windows.Rect[] CardBoxes(WebLink[] cards,IEnumerable<WebLink> links) =>
         cards.Select(c=>links.Where(l=>SameVideo(c.Url,l.Url) && l.Thumbnail)
             .OrderByDescending(l=>l.Box.Width*l.Box.Height).FirstOrDefault()?.Box??c.Box).ToArray();
@@ -80,7 +87,7 @@ public static partial class Desktop
         var boxes=CardBoxes(cards,links);
         idle.RequireUnchanged();ct.ThrowIfCancellationRequested();
         if(!Current(frame) || CurrentTabKey(h,page)!=tab || Val(page)!=url)throw Error("The page changed while I was looking.");
-        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>Words(c.Title)).ToArray(),boxes,idle,length,labels);
+        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>Words(c.Title)).ToArray(),boxes,idle,length,labels){LinkBoxes=cards.Select(c=>c.Box).ToArray()};
     }
     // Chrome can expose only the link's aria-label and omit the visible caption.
     // Read each bounded card at native resolution, never treating OCR as a click location.
@@ -169,6 +176,7 @@ public static partial class Desktop
             var fresh=ObserveCards(h,ct,original.Length);
             if(fresh.Frame.Area!=original.Frame.Area || fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
                !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes) ||
+               !fresh.LinkBoxes.SequenceEqual(original.LinkBoxes) ||
                !fresh.Titles.SequenceEqual(original.Titles) || !fresh.Labels.SequenceEqual(original.Labels))
                 throw Error("The video choices changed. I stopped before clicking.");
             // Only identical encoded frames at the same origin with identical
@@ -190,8 +198,7 @@ public static partial class Desktop
             var ordered=OrderedLinks(videos);
             if(Val(doc)!=original.Url || !doc.GetRuntimeId().SequenceEqual(original.Document) || CurrentTabKey(h,doc)!=original.Tab ||
                !ChoiceKeys(ordered).SequenceEqual(original.Keys) ||
-               !ordered.Select(c=>Words(c.Title)).SequenceEqual(original.Titles) ||
-               !CardBoxes(ordered,videos).SequenceEqual(original.Boxes) ||
+               !SameCardLayout(ordered,videos,original.Titles,original.Boxes,original.LinkBoxes) ||
                original.Length>0 && !CardLabels(ordered,links,ct).SequenceEqual(original.Labels))
                 throw Error("The selected video changed.");
             Check();
