@@ -106,3 +106,15 @@ var pair=Enumerable.Range(0,2).Select(_=>slots.Run(()=>{starts++;return gate.Tas
 Check(starts==2,"both slots reusable after capture fault");
 gate.SetResult(1);
 await Task.WhenAll(pair).WaitAsync(limit);
+
+Desktop.Monitor left=new(1,"DISPLAY1",new(-1920,0,1920,1080),false);
+Desktop.Monitor mainPanel=new(2,"DISPLAY2",new(0,0,1920,1080),true);
+Desktop.Monitor[] displays=[left,mainPanel];
+Check(Desktop.CanReusePanels(displays,[left with {},mainPanel with {}],374),"equivalent offset display layout");
+Check(!Desktop.CanReusePanels(displays,[left with {Device="DISPLAY3"},mainPanel],0),"same bounds different device");
+Check(!Desktop.CanReusePanels(displays,[left,mainPanel with {Primary=false}],0),"primary changed");
+Check(!Desktop.CanReusePanels(displays,[left with {Number=3},mainPanel],1),"number changed");
+Check(!Desktop.CanReusePanels(displays,[left,mainPanel with {Bounds=new(0,0,1080,1920)}],1),"other display rotated");
+Check(!Desktop.CanReusePanels(displays,[mainPanel],1),"monitor disconnected");
+Check(!Desktop.CanReusePanels(displays,displays,375) && !Desktop.CanReusePanels(displays,displays,-1),"expired or future image");
+Check(!Desktop.CanReusePanels([],[],0),"empty snapshot");

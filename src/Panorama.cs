@@ -10,6 +10,7 @@ public static partial class Desktop{
     static readonly object frameGate=new();
     static Dictionary<Rectangle,Bitmap> panels=new();
     static Dictionary<Rectangle,Bitmap> spare=new();
+    static Monitor[] sampledLayout=[];
     static long sampled;
     static int sampling,epoch,skipped,frames;
     internal static int FrameRate=6;
@@ -28,7 +29,7 @@ public static partial class Desktop{
     }
     static void ClearFrames(){
         foreach(var b in panels.Values)b.Dispose();panels.Clear();
-        foreach(var b in spare.Values)b.Dispose();spare.Clear();sampled=0;cadence.Reset();
+        foreach(var b in spare.Values)b.Dispose();spare.Clear();sampledLayout=[];sampled=0;cadence.Reset();
     }
     internal static void DropPanels(){
         PanelReader.Clear();
@@ -41,7 +42,8 @@ public static partial class Desktop{
         _=Task.Run(()=>{
             var fresh=new Dictionary<Rectangle,Bitmap>();
             try{
-                foreach(var display in Monitors()){
+                var layout=Monitors();
+                foreach(var display in layout){
                     if(ct.IsCancellationRequested || version!=Volatile.Read(ref epoch))return;
                     var a=display.Bounds;
                     if(fresh.ContainsKey(a))continue;
@@ -51,11 +53,17 @@ public static partial class Desktop{
                     using var g=Graphics.FromImage(b);
                     g.CopyFromScreen(a.Location,Point.Empty,a.Size);
                 }
+                bool sameLayout=layout.SequenceEqual(Monitors());
                 lock(frameGate){
                     if(ct.IsCancellationRequested || version!=epoch)return;
+                    if(!sameLayout){
+                        skipped++;timings.SkipExpired();
+                        ClearFrames();
+                        return;
+                    }
                     long elapsed=Environment.TickCount64-started;
                     if(fresh.Count==0 || elapsed>450 || started<=sampled){skipped++;timings.SkipExpired();return;}
-                    (spare,panels,fresh)=(panels,fresh,spare);sampled=started;frames++;
+                    (spare,panels,fresh)=(panels,fresh,spare);sampledLayout=layout;sampled=started;frames++;
                     timings.Record(elapsed);
                     cadence.Record(Environment.TickCount64);
                 }
@@ -63,9 +71,9 @@ public static partial class Desktop{
             finally{foreach(var b in fresh.Values)b.Dispose();Volatile.Write(ref sampling,0);}
         });
     }
-    static void Latest(Graphics dc,Rectangle area){
+    static void Latest(Graphics dc,Rectangle area,Monitor[] layout){
         lock(frameGate){
-            if(Environment.TickCount64-sampled<375 && panels.TryGetValue(area,out var frame)){
+            if(CanReusePanels(sampledLayout,layout,Environment.TickCount64-sampled) && panels.TryGetValue(area,out var frame)){
                 dc.DrawImageUnscaled(frame,0,0);return;
             }
         }
