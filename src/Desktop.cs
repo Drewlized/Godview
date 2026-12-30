@@ -26,6 +26,7 @@ public static partial class Desktop
         public List<Item> Captions=new();
         public PageMark? Page; // The website the controls came from.
         public bool DialogVisible;
+        public bool Cut; // Time or the count ran out before the whole window was read.
         public int DialogProbes;
         public Item? Reference;
         public (Item Link,string Url)? BoundLink;
@@ -727,6 +728,7 @@ public static partial class Desktop
 
                 }
             }
+            view.Cut=pending.Count>0 || visited>=1200 || timer.ElapsedMilliseconds>=(preview?550:1600);
             foreach(var a in ClassicMenuItems(hwnd,cache)){
                 ct.ThrowIfCancellationRequested();
                 string label=Clean(a.Cached.Name??"",72);var rect=a.Cached.BoundingRectangle;
