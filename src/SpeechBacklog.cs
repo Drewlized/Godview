@@ -7,7 +7,8 @@ namespace DrewOrbit;
 
 /// <summary>
 /// Microphone sound that still has to be read. When the PC is busy, reading falls behind. The sound waits
-/// here in order and reading catches up, so no sentence is lost.
+/// here in order and reading catches up, so no sentence is lost. After a start on a busy PC reading may not
+/// catch up at all. Then the oldest sound goes, because what is said now matters more than what is long past.
 /// </summary>
 internal sealed class SpeechBacklog
 {
@@ -21,13 +22,55 @@ internal sealed class SpeechBacklog
     internal int Waiting{get{lock(queue)return queue.Count;}}
     /// <summary>Extra work has to wait until reading has caught up.</summary>
     internal bool Behind=>Waiting>12;
+    /// <summary>False only when it has ended. A full queue makes room by dropping its oldest sound.</summary>
     internal bool Add(float[] pcm,long at)
     {
         lock(queue){
-            if(ended || queue.Count>=Most)return false;
+            if(ended)return false;
+            if(queue.Count>=Most)Keep(Recent);
             queue.Enqueue((pcm,at));
             Monitor.Pulse(queue);
             return true;
+        }
+    }
+    const int Recent=5000/PacketMs,Fresh=2500/PacketMs,CaughtUp=1000/PacketMs;
+    int dropped;
+    /// <summary>Packets that were dropped since the last call. The sentence before that gap can't be finished.</summary>
+    internal int TakeDropped(){lock(queue){int n=dropped;dropped=0;return n;}}
+    void Keep(int packets)
+    {
+        int most=queue.Count-packets;if(most<=0)return;
+        // Begin in the quietest place of that second, so the first sentence isn't cut in the middle.
+        int from=Math.Max(0,most-1000/PacketMs),best=most,i=0;double least=double.MaxValue;
+        foreach(var (pcm,_) in queue){
+            if(i>most)break;
+            if(i>=from){double e=0;foreach(float v in pcm)e+=v*v;if(e<=least){least=e;best=i;}}
+            i++;
+        }
+        for(i=0;i<best;i++)queue.Dequeue();
+        dropped+=best;
+    }
+    const int StartMs=60000;
+    bool started;long first,since,last;int read,stalls;
+    /// <summary>
+    /// Call before each packet is read. In the first minute, and after that until reading has caught up once, it
+    /// measures its own speed. When it would need more than three seconds to catch up, only the last seconds stay.
+    /// </summary>
+    internal void Pace(long now)
+    {
+        lock(queue){
+            if(started)return;
+            if(first==0)first=since=last=now;
+            // One long hold-up says nothing about how fast it goes on after that. Several in a row do.
+            if(now-last>500 && ++stalls<4){since=now;read=0;}
+            else if(now-last<=500)stalls=0;
+            last=now;read++;
+            if(queue.Count<=CaughtUp){since=now;read=0;started=now-first>=StartMs;return;}
+            long took=now-since;if(took<700)return;
+            double speed=read*(double)PacketMs/took;
+            // Reading at the pace of the sound never catches up. That is fine for the few seconds that stay.
+            if((speed<=1.02 || queue.Count*PacketMs/(speed-1)>3000) && queue.Count>Fresh+1000/PacketMs)Keep(Fresh);
+            if(took>1500){since=now;read=0;}
         }
     }
     internal void End(Exception? error)
@@ -51,7 +94,7 @@ internal sealed class SpeechBacklog
         thread.Start();
         return done.Task;
     }
-    (float[],long)? Next(CancellationToken token)
+    internal (float[],long)? Next(CancellationToken token)
     {
         lock(queue)
             while(true){

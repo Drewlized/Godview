@@ -332,6 +332,7 @@ public partial class Popup
                 if(engineLoad.IsCompletedSuccessfully){
                     // These run on the reading thread.
                     engineLoad.Result.TooLoud=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic){Flow(phrase,"microphone too loud");MicrophoneTooLoud();}});
+                    engineLoad.Result.Lag=(waiting,gone)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)Lagging(waiting,gone);});
                     ExactWords.Wanted=()=>ExactOn && session==null && !standby;
                     engineLoad.Result.Exact.Shown=words=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)ShowExact(words);});
                     engineLoad.Result.Lost=(why,words)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !standby && session==null && heard=="")NotHeard(why,words);});
@@ -468,6 +469,18 @@ public partial class Popup
         return await full().WaitAsync(token);
     }
     // A waking PC or a Bluetooth headset can take several seconds to offer its microphone again.
+    // A busy PC reads slowly. Say so quietly, and say again that it listens once it has caught up.
+    const string CatchingUp="Catching up";
+    void Lagging(int waiting,int gone){
+        if(gone>0){
+            Flow(phrase,$"speech behind, left out {gone}ms, {waiting}ms waiting");
+            // The end of this sentence will never come.
+            if(session==null){heard="";DropDraft();partialAt=-1;}
+        }else Flow(phrase,waiting>1000?$"speech behind {waiting}ms":$"speech caught up {waiting}ms");
+        if(standby || session!=null || mode!=1)return;
+        if(gone>0 || waiting>1000)Caption(CatchingUp);
+        else if(PillText.Text==CatchingUp)Caption("Live mic and all displays  ·  Esc stops");
+    }
     static readonly int[] MicRetries=[360,360,700,1300,2500,4000,6000];
     bool IsEcho(string words)
     {

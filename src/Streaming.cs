@@ -17,6 +17,8 @@ internal sealed class Streaming : IDisposable
     /// <summary>The microphone is set so high that the tops of the sound are cut off. At most once in ten minutes.</summary>
     internal readonly ExactWords Exact=new(Voice.ReadSoFar);
     internal Action? TooLoud;
+    /// <summary>Reading is more than three seconds behind, had to leave sound out, or has caught up again. Milliseconds waiting and left out. Runs on the reading thread.</summary>
+    internal Action<int,int>? Lag;
     internal AutoLevel? Level;
     /// <summary>Says why a sound was dropped before it became a request, with any words read from it. Runs on the reading thread.</summary>
     internal Action<HearReason,string>? Lost;
@@ -161,6 +163,12 @@ internal sealed class Streaming : IDisposable
             speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=0;
 
         }
+        /// <summary>Sound is missing from here. The unfinished sentence goes, so two halves never become one.</summary>
+        internal void Restart()
+        {
+            pause?.Invoke(null);owner.Exact.End();recorded.Clear();decoder.Reset(stream);
+            speech=false;checkedAt=0;pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;
+        }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }
     public Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)=>
@@ -200,7 +208,8 @@ internal sealed class Streaming : IDisposable
             using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=SpeechBacklog.PacketMs,
                 // Windows keeps recording into these when a busy PC delays the callback. Five held only 160 ms.
                 NumberOfBuffers=32};
-            // A missing packet invalidates this utterance; never concatenate audio across a gap.
+            // A missing packet invalidates this utterance; never concatenate audio across a gap. After dropped
+            // sound the feed begins a new sentence.
             var queue=new SpeechBacklog();
             var order=new PacketOrder(mic.NumberOfBuffers);
             var clean=new MicrophoneFilter(voice.OutputReference);
@@ -256,11 +265,7 @@ internal sealed class Streaming : IDisposable
                     throw new IOException("Microphone audio was interrupted.");
                 var current=Volatile.Read(ref engine);
                 current?.Observe?.Invoke(block);
-                if(!queue.Add(block,voice.OutputReference.Position))
-                {
-                    if(current!=null)Interlocked.Increment(ref current.Dropped);
-                    Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
-                }
+                queue.Add(block,voice.OutputReference.Position);
             }
             mic.RecordingStopped+=(_,e)=>{
                 lock(callbacks)
@@ -295,10 +300,20 @@ internal sealed class Streaming : IDisposable
                 });
                 reader.Level=loudness;reader.Health=health;reader.CaptureRate=mic.WaveFormat.SampleRate;
                 ready?.Invoke();
+                bool behind=false;
                 await queue.Read((pcm,at)=>
                 {
                     RequireCurrent();
                     long now=Environment.TickCount64;
+                    queue.Pace(now);
+                    int waiting=queue.Waiting*SpeechBacklog.PacketMs,gone=queue.TakeDropped()*SpeechBacklog.PacketMs;
+                    if(gone>0){
+                        // The packet in hand is from before the gap too.
+                        Interlocked.Increment(ref reader.Dropped);feed.Restart();
+                        behind=true;reader.Lag?.Invoke(waiting,gone);return;
+                    }
+                    if(!behind && waiting>3000){behind=true;reader.Lag?.Invoke(waiting,0);}
+                    else if(behind && waiting<1000){behind=false;reader.Lag?.Invoke(waiting,0);}
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
                     loudness.Apply(pcm,at!=0);
                     var rms=clean.Process(pcm,at);
