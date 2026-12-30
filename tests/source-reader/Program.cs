@@ -7,13 +7,14 @@ public static partial class Desktop{
     internal static List<string> Did=[];
     internal static Action? During;
     internal static nint Focused;
-    internal static WindowCard[] WindowCards()=>[..Open];
+    internal static bool Slow;
+    internal static WindowCard[] WindowCards()=>Slow?throw new TimeoutException():[..Open];
     internal static WindowCard? WindowCardOf(nint h)=>Open.FirstOrDefault(c=>c.Handle==h);
     internal static int? ChosenDisplay(string words,nint near)=>words.Contains("left")?1:words.Contains("right")?2:null;
     internal static void Focus(nint h){Focused=h;Did.Add("focus");}
     internal static readonly SourceReader.Eyes SourceEyes=new(WindowCardOf,
         (c,_)=>{Did.Add("text "+c.Handle);During?.Invoke();return Task.FromResult(new SourceReader.Seen(Shows[c.Handle].Text,Side));},
-        (h,_)=>{Did.Add("picture "+h);return Shows[h].Picture=="!"?throw new InvalidOperationException("Focus the app"):Task.FromResult(Shows[h].Picture);},
+        (h,_)=>{Did.Add("picture "+h);return Shows[h].Picture=="slow"?throw new TimeoutException():Shows[h].Picture=="!"?throw new InvalidOperationException("Focus the app"):Task.FromResult(Shows[h].Picture);},
         (c,_)=>Task.FromResult(PrivateWindow.Applies(c.Process,c.Class)?PrivateWindow.Judge(c.Process,c.Title,Signs??PrivateWindow.None):PrivateWindow.Answer.Normal));
     internal static PrivateWindow.Signs? Signs;
     internal static string Side="";
@@ -96,6 +97,31 @@ public partial class Popup{
         Check(answer!.Contains("(read as January 12)"),"says how it read the date: "+answer);
         Check(SourceReader.MonthFirst(new("en-US"))==true && SourceReader.MonthFirst(new("de-DE"))==false && SourceReader.MonthFirst(new("en-GB"))==false && SourceReader.MonthFirst(new("sv-SE"))==null,"the way each region writes dates");
         Check(SourceReader.Without("Anna\nLunch\nYour visit\nYour visit\nHello",["Anna","Lunch\nYour visit"])=="Your visit\nHello" && SourceReader.Without("a\nb",[])=="a\nb","the list is taken out once");
+        // The question about two values takes an answer.
+        const string both="Your visit is on January 12.\nJanuary 14 is free too.";
+        foreach(var (said,expected) in new[]{("two","January 14"),("the first one","January 12"),("the 14th","January 14"),("I mean January 12","January 12"),("to","January 14")}){
+            Reset(both);popup=new();await Turn(p:popup);Desktop.Did=[];
+            answer=await popup.WindowPicked(said,popup.TakeWindowPick()!,3,default);
+            Check(answer!.StartsWith("Date: "+expected) && answer.Contains("From Outlook") && Desktop.Did.Count==0 && popup.TakeWindowPick()==null,"“"+said+"” takes "+expected+": "+answer);
+        }
+        Reset(both);popup=new();await Turn(p:popup);
+        Check(await popup.WindowPicked("open Paint",popup.TakeWindowPick()!,3,default)==null && popup.TakeWindowPick()==null,"another request drops the values");
+        await Turn(p:popup);Check((await popup.WindowPicked("both",popup.TakeWindowPick()!,3,default))!.Contains("only take one") && popup.TakeWindowPick()!=null,"both asks again");
+        Reset(both);popup=new();answer=await Turn("what is the date in the Outlook email",1,popup);Check(answer==null && popup.TakeWindowPick()==null,"nothing is kept for the window in front");
+        Reset("January 12 at 3:00 PM\nJanuary 14 at 4:00 PM");popup=new();answer=await Turn("tell me the date and time in the Outlook email",p:popup);
+        Check(answer!.Contains("2 different ones for the date") && !answer.Contains("Which one") && popup.TakeWindowPick()==null,"two lists ask nothing: "+answer);
+        // Questions that need more than a value, and secrets in the window in front.
+        Reset();Check((await Turn("who sent the Outlook email"))!.Contains("Bring Outlook to the front") && Desktop.Did.Count==0,"says what it can't do");
+        Reset();Check(await Turn("who sent the Outlook email",1)==null && await Turn("who is in the Teams message")==null,"but not for the one in front, or one that isn't open");
+        Reset();Check(await Turn("what's the code in the Outlook email",1)==null && (await Turn("what's the code in the Outlook email",3))!.Contains("other windows"),"the window in front keeps its own rule");
+        Reset();Check(await Turn("what's the due date in the invoice")==null,"an invoice that no title names");
+        Reset();Desktop.Open.Add(Card(4,"acrobat","Invoice2041.pdf - Adobe Acrobat"));Desktop.Open.Remove(word);Desktop.Shows[4]=("Due date: January 25","Due date: January 25");Check((await Turn("what's the due date in the invoice"))!.StartsWith("Date: January 25"),"and one that a title names");
+        // The real reasons.
+        Reset();Desktop.Open[0]=mail with{Started=0,Readable=false,Why="It runs as administrator."};Check((await Turn())!.Contains("runs as administrator"),"an administrator app has not “changed”");
+        Reset();Desktop.Open[0]=mail with{Readable=false,Why="It is waiting for an answer in another window."};Check((await Turn())!.Contains("waiting for an answer"),"an open dialog");
+        Reset(picture:"slow");Check((await Turn())!.Contains("took too long"),"a slow picture");
+        Reset();Desktop.Slow=true;answer=await Turn();Desktop.Slow=false;Check(answer!.Contains("too long to list"),"a slow list of windows");
+        Reset();Desktop.Open[0]=mail with{Process="keepassxc",Title="Email.kdbx - KeePassXC"};Check((await Turn("what is the name in the KeePassXC window"))!.Contains("can show passwords") && Desktop.Did.Count==0,"password apps stay closed");
         // L7, L11, L12
         Reset("Your visit is on January 12.\nJanuary 14 is free too.");answer=await Turn();
         Check(answer!.Contains("Which one") && answer.Contains("1. January 12") && answer.Contains("2. January 14"),"two dates: "+answer);

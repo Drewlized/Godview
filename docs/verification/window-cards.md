@@ -23,12 +23,17 @@ is all that fits, it asks “Do you mean this one?”, and “yes” answers.
 **Codes in titles.** “482913 is your code” is often the title of an email. The digits
 are left out of every list and answer (`SecretWords`).
 
+**Answers.** A misheard “to” counts as two. “The bottom one”, “the left one” and “the
+Gmail page” work too. “Both” asks for one number and keeps the list.
+
+**A new unread count** doesn't make it another window. A number in a file name does.
+
 **Titles are untrusted.** They are compared with the person's words, shown on one
 line in quotes, and kept out of the next model request. The model never picks.
 
 ## Checks
 
-- `dotnet run --project tests/window-cards`: 81 checks with stand-in windows.
+- `dotnet run --project tests/window-cards`: 107 checks with stand-in windows.
 - `dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true`
 
 ## Not checked

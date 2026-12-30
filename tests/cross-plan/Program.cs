@@ -54,6 +54,15 @@ foreach(string secret in new[]{"what is the password in the Notepad window","wha
     "what is the card number in the Notepad window","what is the one-time code in my email","copy the date and the password from the Notepad window to the Word document",
     "what is the account number in the Outlook email","what is the routing number in my email","what is the passport number in the Word document"})Same(secret,"Secret");
 
+foreach(string plain in new[]{"what is the flight confirmation code in the Outlook email","what is the booking confirmation code in my email"})Check(Show(plain).StartsWith("Number"),"a booking is no secret: "+Show(plain));
+Check(Show("how much is the pin badge on the eBay page").StartsWith("Amount") && Show("what is the pin in the Word document")=="Secret" && Show("what is the confirmation code in the Outlook email")=="Secret","badges and PINs");
+CrossPlan.Read("what's the code in the Chrome window",out var kept);
+Check(kept is {Source:"the Chrome window",Blanks.Length:0},"a refused question still knows its window");
+Same("what's the due date in the invoice","Date:due @ the invoice");
+Same("what is the total on my electricity bill","Amount:total @ my electricity bill");
+foreach(string other in new[]{"who sent the Outlook email","what's my next meeting in my calendar","what does it say in the Word document","who is in the Teams message","how many people are in the Excel sheet"})Same(other,"Other");
+foreach(string none in new[]{"what's new in Chrome","what font should I use in my document","what is the capital in the story","summarize the Outlook email","where is the nearest bank in the city"})Same(none,"None");
+
 // L4 and L5: ten source texts, ten identical plans. The plan has no way in for them.
 var read=typeof(CrossPlan).GetMethod(nameof(CrossPlan.Read),BindingFlags.Static|BindingFlags.NonPublic)!;
 Check(read.GetParameters().Count(p=>!p.IsOut)==1 && read.GetParameters()[0].ParameterType==typeof(string),"the request is the only input");

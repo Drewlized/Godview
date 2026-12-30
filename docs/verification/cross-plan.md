@@ -22,8 +22,12 @@ as secret. A postal, tracking or product code does not.
 
 Only English requests are understood.
 
+A flight, hotel or order “confirmation code” is a booking number, so it gets a plan. A
+question about a named window that no plan covers, such as “who sent the Outlook
+email”, is marked, so that the window in front isn't asked instead.
+
 ## Checks
 
-- `dotnet run --project tests/cross-plan`: 85 checks, including test cases L4, L5
+- `dotnet run --project tests/cross-plan`: 101 checks, including test cases L4, L5
   and L6 of the design.
 - `dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true`
