@@ -143,11 +143,32 @@ public static partial class Desktop{
             if(target is {In.Length:>0})
                 roots=roots[0].FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,target.In,PropertyConditionFlags.IgnoreCase),
                     new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().ToList();
+            // Some tab strips give a search only their first tab. The rest is read from the end.
+            var strips=new List<AutomationElement>();
+            if(target==null || target.Role is "" or "TabItem"){
+                var strip=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Tab);
+                foreach(var root in roots)strips.AddRange(root.FindAll(TreeScope.Descendants,strip).Cast<AutomationElement>().Take(10));
+            }
             using(cache.Activate())
-                foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>())){
+                foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
+            if(strips.Count>0){
+                var each=new CacheRequest();
+                foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty})each.Add(p);
+                var walker=TreeWalker.ControlViewWalker;
+                foreach(var strip in strips){
+                    int n=0;
+                    for(var a=walker.GetLastChild(strip,each);a!=null && n++<60 && a.Cached.ControlType==ControlType.TabItem;a=walker.GetPreviousSibling(a,each)){
+                        var r=a.Cached.BoundingRectangle;
+                        // The first one that the search gave already: so it gave the others too.
+                        if(controls.Any(c=>c.Item2=="TabItem" && c.Item1==Clean(a.Cached.Name??"",300) && c.Item3.Contains((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2))))break;
+                        if(a.Cached.IsEnabled && !a.Cached.IsOffscreen)Take(a);
+                    }
+                }
+            }
+            void Take(AutomationElement a){
                     stop.ThrowIfCancellationRequested();
                     var c=a.Cached;var r=c.BoundingRectangle;
-                    if(string.IsNullOrWhiteSpace(c.Name) || r.IsEmpty || r.Width<2 || r.Height<2)continue;
+                    if(string.IsNullOrWhiteSpace(c.Name) || r.IsEmpty || r.Width<2 || r.Height<2)return;
                     string name=Clean(c.Name,300);
                     var box=Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom));
                     if(c.ControlType==ControlType.Text && target?.Role!="Text")text.Add(name.Split(' ').Select(w=>new SceneWord(w,box)).ToArray());
