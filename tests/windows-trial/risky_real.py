@@ -61,7 +61,7 @@ def view():return hook("/state?since=999999999")["view"]
 until(lambda:view()["local"],5);print("== by itself" if AUTO else "== asks first");print("model ready",view()["local"],flush=True)
 def settle():
     end=time.time()+90;time.sleep(.3)
-    while time.time()<end and view()["busy"]:time.sleep(.05)
+    while time.time()<end and (v:=view())["busy"] and not v["review"]:time.sleep(.05)
     time.sleep(1.2);return view()
 moved=0
 try:
