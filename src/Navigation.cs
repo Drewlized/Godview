@@ -54,9 +54,9 @@ public static partial class Desktop {
                 ct.WaitHandle.WaitOne(50);ct.ThrowIfCancellationRequested();
             }
         }
-        if(named!=null && GetForegroundWindow()!=h)throw new InputTakeoverException(named.Used
-            ?"Windows kept another app in front. Click the browser on that display once, then ask again."
-            :"You’re using another app, so I left it in front. Ask again when you’re ready.");
+        if(named!=null && GetForegroundWindow()!=h)throw named.Used
+            ?new InputTakeoverException("Windows kept another app in front. Click the browser on that display once, then ask again.",StopReason.WindowsRefused)
+            :new InputTakeoverException("You’re using another app, so I left it in front. Ask again when you’re ready.",StopReason.NotInFront);
         RequireFocus(h);log?.Invoke("focus verified");
     }
     internal static string FollowResult(IntPtr h,string goal,CancellationToken ct,Action<string>? log=null,bool fixture=false,PageStep? recovery=null,Action<PageStep>? record=null,bool plainBack=false){
