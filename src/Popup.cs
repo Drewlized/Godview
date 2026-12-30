@@ -28,8 +28,9 @@ public partial class Popup : Window
 #else
     const string Unique=Edition.Installed;
 #endif
-    static readonly string Folder=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit");
-    static readonly string PrefFile=Path.Combine(Folder,"preferences.json");
+    static string Folder=>AppPaths.Home.Folder;
+    static string PrefFile=>Path.Combine(Folder,"preferences.json");
+    static Exception? carryTrouble;
     static bool check;
     static EventWaitHandle? wake;
     static readonly List<EventWaitHandle> messages=new();
@@ -75,13 +76,16 @@ public partial class Popup : Window
         if(args.Contains("--speech-audit")){SpeechAudit.Listen().GetAwaiter().GetResult();return;}
         if(args.Contains("--verify-displays") || args.Contains("--verify-grounding")){Desktop.Probe(args.Contains("--verify-grounding"));return;}
         check=args.Contains("--verify");
-        Directory.CreateDirectory(Folder);
         using var mutex=new Mutex(true,Unique+(check?".test":""),out bool first);
         string operation=args.FirstOrDefault(a=>a is "--talk" or "--stop" or "--hide" or "--settings" or "--open" or "--quit")??"show";
         if(!first){ if(!check && EventWaitHandle.TryOpenExisting(Unique+"."+operation,out var e)) {e.Set();e.Dispose();} return; }
         if(operation is "--stop" or "--hide" or "--quit")return;
+        // The old version has the same lock, so nobody else writes these files now.
+        if(!check){carryTrouble=AppPaths.Home.CarryOver();OldShortcuts.Replace();}
+        Directory.CreateDirectory(Folder);
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
         var window=new Popup();
+        if(carryTrouble!=null)window.Flow(0,"still in the old folder · "+carryTrouble.GetType().Name);
         if(!check && operation=="show" && args.Contains("--tray")){
             window.trayStartup=true;
             window.ShowActivated=false;
