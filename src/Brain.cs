@@ -93,6 +93,7 @@ internal sealed class Brain : IDisposable
     Process? process;
     HttpClient? client;
     VerifiedModelFiles? verifiedFiles;
+    (long Bytes,string? Card) placed;
     Task retirement=Task.CompletedTask;
     Task? startup;
     CancellationTokenSource? starting;
@@ -191,6 +192,16 @@ internal sealed class Brain : IDisposable
         return detailed?"27B":"4B";
     }
     public Task Prepare()=>Ensure(null);
+    // For the moment that a microphone starts. Never starts or swaps a model.
+    internal Task<bool> WakeIfResting(){
+        lock(lifecycle){
+            // Balanced routes every spoken request with 4B, so waking 27B would only delay it.
+            if(Online!=null || !Ready || client is not {} http || Profile=="Balanced" && ActiveModel!="4B")return Task.FromResult(false);
+            var (bytes,card)=placed;
+            var room=()=>EngineRest.Room(bytes,card!=null,()=>AdapterBudget.HeadroomMiB(card??""),EngineRest.FreeMemoryMiB);
+            return Task.Run(()=>EngineRest.Wake(http,room,CancellationToken.None));
+        }
+    }
     Task Ensure(string? wanted)
     {
         lock(lifecycle)
@@ -325,6 +336,7 @@ internal sealed class Brain : IDisposable
             // Verification can outlive a change of model, a reset or closing Orbit.
             if(request!=generation) throw new OperationCanceledException();
             worker = process = Process.Start(info) ?? throw new IOException("Could not start the local engine.");
+            placed=(modelPin.TotalBytes,device=="none"?null:adapter);
             verifiedFiles=modelPin.Transfer();
             workerId=worker.Id;
             EngineJob.Bind(worker);
