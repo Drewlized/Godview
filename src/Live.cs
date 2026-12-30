@@ -810,10 +810,18 @@ public partial class Popup
             return "I heard different audio adjustments. Which one did you mean?";
         if(Desktop.ScrollRequest(streaming) is {} direction && Desktop.ScrollRequest(decoded) is {} otherDirection &&
            direction!=otherDirection)return "I heard two directions. Should I scroll up or down?";
+        if(streaming.Contains(':') && decoded.Contains(':')){
+            int earlier=Desktop.RequestedLength(streaming);
+            int later=Desktop.RequestedLength(decoded);
+            if(earlier>0 && later>0 && earlier!=later)
+                return "I heard two video lengths. Which duration did you mean?";
+        }
         if(!Regex.IsMatch(decoded,@"(?i)\b(video|clip|one|thumbnail|link|article|result)s?\b"))return null;
         var first=Desktop.PageIntent(streaming);
         var second=Desktop.PageIntent(decoded);
         if(first==null || second==null || first.Operation!=second.Operation || first.Kind!=second.Kind)return null;
+        if(first.Detail?.Channel is {Length:>0} channel && second.Detail?.Channel is {Length:>0} otherChannel && channel!=otherChannel)
+            return "I heard two channel names. Which one did you mean?";
         if(first.Detail?.Views is {} a && second.Detail?.Views is {} b && a!=b)
             return "I heard two view counts. Which one did you mean?";
         if(first.Detail?.Age is {Length:>0} age && second.Detail?.Age is {Length:>0} nextAge && age!=nextAge)

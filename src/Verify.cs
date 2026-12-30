@@ -336,6 +336,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             foreach(var verb in new[]{"scroll down","mute","pause","lower volume","open Paint","cancel"})
                 Assert(ConflictingPolarity("please don t "+verb,verb) && !ConflictingPolarity(verb,verb)
                     && !ConflictingPolarity("never "+verb,"do not "+verb),"Refinement must preserve negation: "+verb);
+            Assert(SelectionConflict("play the 7:12 video","play the 7:21 video")!=null &&
+                SelectionConflict("play the 7:12 video","show me the 07:12 clip")==null &&
+                SelectionConflict("skip to 7:12","skip to 7:21")==null,
+                "Compare video duration selectors in seconds without treating seek commands as cards");
+            Assert(SelectionConflict("play the video by North Studio","play the video by South Studio")!=null &&
+                SelectionConflict("play the video by North Studio","open the clip from North Studio")==null &&
+                SelectionConflict("play the video by North Studio","stop")==null,
+                "Compare normalized channel selectors and preserve Stop priority");
             Assert(SelectionConflict("mute","unmute")!=null && SelectionConflict("volume up","lower volume")!=null
                 && SelectionConflict("turn sound off","mute")==null && SelectionConflict("mute","stop")==null,
                 "Audio disagreement holds while equivalents and stop remain eligible");
