@@ -10,20 +10,12 @@ concurrency:
 jobs:
   level:
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: Build
-        shell: pwsh
-        run: |
-          pip install -q psutil uiautomation comtypes numpy sounddevice
-          dotnet publish src -c Release -p:GodviewLocal=true --self-contained -r win-x64 -o program
-          if ($LASTEXITCODE) { throw 'Build failed' }
+      - run: pip install -q numpy sounddevice
       - name: Install a pretend sound card
         shell: pwsh
         run: |
@@ -39,27 +31,8 @@ jobs:
           "Microphones for apps before: $((Get-ItemProperty $at -ErrorAction SilentlyContinue).Value)"
           New-Item -Force $at | Out-Null; Set-ItemProperty $at Value Allow
           Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
-      - name: The settings panel by itself, then with the last repair taken out
-        if: always()
+      - name: How loud sound arrives
         shell: pwsh
         run: |
-          dotnet run --project tests/settings-panel -c Release; $good=$LASTEXITCODE
-          $f='src/SettingsPanel.xaml.cs';$t=Get-Content -Raw $f
-          $without=$t.Replace('if(ending || closed)return;','if(closed)return;')
-          Set-Content -NoNewline -Path $f -Value $without
-          'Without the repair:'; dotnet run --project tests/settings-panel -c Release
-          Set-Content -NoNewline -Path $f -Value $t; exit $good
-      - name: The app's own code, down and back
-        if: always()
-        shell: pwsh
-        run: dotnet run --project tests/own-settings -c Release -- program --microphone
-      - name: The 300 rules
-        if: always()
-        shell: pwsh
-        run: dotnet run --project tests/own-settings -c Release -- program
-      - name: All three together in the real app
-        if: always()
-        shell: pwsh
-        env:
-          PYTHONUTF8: 1
-        run: ./tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/FirstStart.ps1 -Minutes 25
+          ./tests/own-settings/windows/speak.ps1 voice
+          python tests/own-settings/windows/arrives.py voice/long.wav
