@@ -19,7 +19,14 @@ public sealed class OrbitField : Image
     // Sound levels arrive from the audio thread.
     public float Input {get=>input;set=>Set(ref input,value);}
     public int Theme {get=>theme;set=>Set(ref theme,value);}
-    public int Design {get=>design;set=>Set(ref design,value);}
+    public int Design {get=>design;set{
+        if(design==value)return;
+        Set(ref design,value);
+        if(broken!=null || gate.Failed){broken=null;software=false;gate.Retry();}
+    }}
+    // An orb that can't be drawn here. Original stands in for it, and the choice stays saved.
+    int? broken;
+    int Drawn=>broken==design?0:design;
     internal long Frames;
     internal double RenderMs;
     internal string Driver=>software?"software":"D3D11";
@@ -68,7 +75,7 @@ public sealed class OrbitField : Image
     }
     // The eye still looks at the mouse and blinks while the orb rests. Asking is cheap, and
     // pictures are only drawn when there is something to see.
-    bool Watches=>Design==OrbLooks.Eye && !Still && !Reduced && !Parked && !Tile;
+    bool Watches=>Drawn==OrbLooks.Eye && !Still && !Reduced && !Parked && !Tile;
     void Watch(){
         if(!IsVisible || !Watches){watching?.Stop();return;}
         if(watching==null){
@@ -94,11 +101,14 @@ public sealed class OrbitField : Image
         gate.Pause(paused);
     }
     protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
+    // The new orbs calculate more for each point. While the AI works on the same card, and for the
+    // eye's looks at rest, half as many pictures are enough.
+    double Pause=>Reduced?.041:software?.033:!OrbLooks.Own(Drawn)?.005:Mode==2 || !OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked)?.031:.0125;
     void Tick(object? sender,EventArgs e){
         double now=clock.Elapsed.TotalSeconds;
-        if(!IsVisible || ActualWidth<2 || ActualHeight<2 || now-last<(Reduced?.041:software?.033:OrbLooks.Own(Design)?.0125:.005))return;
+        if(!IsVisible || ActualWidth<2 || ActualHeight<2 || now-last<Pause)return;
         // Reading a new orb's program takes a moment, so that happens beside the window.
-        if(OrbLooks.Own(Design) && !Gpu.Ready(Design,gate.Wake)){gate.Begin();if(!Gpu.Ready(Design,gate.Wake))gate.Rest();return;}
+        if(OrbLooks.Own(Drawn) && !Gpu.Ready(Drawn,gate.Wake)){gate.Begin();if(!Gpu.Ready(Drawn,gate.Wake))gate.Rest();return;}
         Watch();
         float dt=(float)Math.Min(.055,now-last);
         last=now;
@@ -137,7 +147,7 @@ public sealed class OrbitField : Image
         if(!Still)phase+=rest.Drive*dt*(Reduced?.22f:.72f+.21f*listening+.48f*level+.85f*thinking+.28f*speaking);
         int w=Math.Clamp((int)Math.Round(Math.Min(ActualWidth,ActualHeight*14/9)*Math.Max(2,dpi.DpiScaleX)),100,1400);
         // The star cloud is soft, so it needs fewer points. Without a graphics card every orb of this kind does.
-        if(OrbLooks.Own(Design))w=Math.Min(w,software?300:Design==OrbLooks.StarCloud?720:1400);
+        if(OrbLooks.Own(Drawn))w=Math.Min(w,software?300:Drawn==OrbLooks.StarCloud?720:1400);
         int h=(int)Math.Round(w*9.0/14);
         try{
             if(renderer==null || surface==null || w!=surface.PixelWidth || h!=surface.PixelHeight){
@@ -146,7 +156,7 @@ public sealed class OrbitField : Image
                 Source=surface=new WriteableBitmap(w,h,96*Math.Max(2,dpi.DpiScaleX),96*Math.Max(2,dpi.DpiScaleY),PixelFormats.Pbgra32,null);
             }
             long timestamp=Stopwatch.GetTimestamp();
-            renderer.Render(surface,stackalloc float[]{phase,level,listening,thinking,speaking,review,(Acting?15:Theme)+16*Design,Floating?1:TransparentPanel?-1:0,w,h,Halo?1:0,1,lift,driftX,driftY,heat,
+            renderer.Render(surface,stackalloc float[]{phase,level,listening,thinking,speaking,review,(Acting?15:Theme)+16*Drawn,Floating?1:TransparentPanel?-1:0,w,h,Halo?1:0,1,lift,driftX,driftY,heat,
                 Watches?glance.X:0,Watches?glance.Y:0,Watches?glance.Blink:0,asleep});
             if(Still)renderedStill=stillFrame;
             if(Still && Tile){renderer.Dispose();renderer=null;}
@@ -158,8 +168,9 @@ public sealed class OrbitField : Image
             Debug.WriteLine(ex);
             renderer?.Dispose();renderer=null;
             if(GraphicsGuard.Lost(ex)){FollowGraphics();return;}
-            if(software)gate.Fail();
-            software=true;
+            if(!software)software=true;
+            else if(OrbLooks.Own(Drawn)){broken=design;software=false;}
+            else gate.Fail();
         }
     }
 }
