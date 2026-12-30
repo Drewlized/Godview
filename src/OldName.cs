@@ -10,6 +10,8 @@ namespace DrewOrbit;
 internal sealed class OldName(string root,Action<string,string>? link=null)
 {
     const string Marker="About this folder.txt";
+    // While files are carried over, this lists what was put into the new folder. It is gone when everything is here.
+    const string Begun="Carrying over.txt";
     // Files this large are models. They get a second name on the disk instead of a second copy.
     internal const long Large=1<<20;
     readonly Action<string,string> link=link??SecondName;
@@ -30,18 +32,22 @@ internal sealed class OldName(string root,Action<string,string>? link=null)
         Exception? models=null;
         try{
             Directory.CreateDirectory(New);
+            bool first=!Moved;
+            if(first)BeginAgain();
+            if(first && !Directory.Exists(Path.Combine(New,"Models")))Note("Models");
             try{CarryModels();}catch(Exception e) when(Expected(e)){models=e;}
-            if(!Moved){
+            if(first){
                 if(Directory.Exists(Old)){
                     // Settings, memory, voice, words, history. Copies from updates and backups stay where they are.
-                    CopyFiles(Old,New);
-                    string references=Path.Combine(Old,"References");
-                    if(Directory.Exists(references))CopyFiles(references,Path.Combine(New,"References"));
+                    CopyFiles("");
+                    if(Directory.Exists(Path.Combine(Old,"References")))CopyFiles("References");
                 }
-                if(File.Exists(OldAudio))Copy(OldAudio,Path.Combine(New,"audio.json"));
+                if(File.Exists(OldAudio))Copy(OldAudio,"audio.json");
             }
             // On a new PC too: an old version that is started later must not take over.
             Describe();
+            // Only now: from here on the new folder has the newer files, and they must never be taken for copies.
+            File.Delete(Path.Combine(New,Begun));
             return models;
         }catch(Exception e) when(Expected(e)){return e;}
     }
@@ -57,14 +63,38 @@ internal sealed class OldName(string root,Action<string,string>? link=null)
         if(File.Exists(file) && File.ReadAllText(file)==text)return;
         File.WriteAllText(part,text);File.Move(part,file,true);
     }
-    static void CopyFiles(string from,string to){
-        Directory.CreateDirectory(to);
-        foreach(string file in Directory.EnumerateFiles(from))if(!Unfinished(file))Copy(file,Path.Combine(to,Path.GetFileName(file)));
+    // A start that was cut off left copies here. Since then the old folder was used, so its files are the right ones:
+    // settings may have changed there, and something may have been forgotten on purpose. Only what is on the list goes.
+    void BeginAgain(){
+        string list=Path.Combine(New,Begun);
+        if(File.Exists(list))foreach(string line in File.ReadAllLines(list)){
+            if(line=="Models"){
+                // Second names and small copies. The files of the old folder stay.
+                string models=Path.Combine(New,"Models");
+                if(Directory.Exists(models))Directory.Delete(models,true);
+                continue;
+            }
+            string name=Path.GetFileName(line);
+            if(name=="" || name!=line && line!=Path.Combine("References",name))continue;
+            File.Delete(Path.Combine(New,line));File.Delete(Path.Combine(New,line)+".part");
+        }
+        File.WriteAllText(list,"");
+    }
+    // Before the copy, so that no copy is ever missing on the list.
+    void Note(string name){
+        using var list=new FileStream(Path.Combine(New,Begun),FileMode.Append,FileAccess.Write,FileShare.None);
+        list.Write(System.Text.Encoding.UTF8.GetBytes(name+"\n"));list.Flush(true);
+    }
+    void CopyFiles(string folder){
+        Directory.CreateDirectory(Path.Combine(New,folder));
+        foreach(string file in Directory.EnumerateFiles(Path.Combine(Old,folder)))if(!Unfinished(file))Copy(file,Path.Combine(folder,Path.GetFileName(file)));
     }
     static bool Unfinished(string file)=>Path.GetExtension(file).ToLowerInvariant() is ".tmp" or ".part" or ".partial";
     // What is already in the new folder is newer, so it stays.
-    static void Copy(string from,string to){
+    void Copy(string from,string name){
+        string to=Path.Combine(New,name);
         if(File.Exists(to))return;
+        Note(name);
         string part=to+".part";
         File.Copy(from,part,true);File.Move(part,to,false);
     }
