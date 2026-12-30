@@ -197,7 +197,7 @@ public partial class Popup : Window
         if(!check && !fieldMode)GuardWindow();
         WatchDelays();
         if(!check && !fieldMode)SetupWaiting();
-        if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
+        if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);ReadyMemory();}
         Operator.Locate=ScreenText.Locate;
         Restore();
         HistoryPrune();
@@ -694,6 +694,11 @@ public partial class Popup : Window
                 Thread(q,whyReply);if(Live)Caption(whyReply);return;
             }
             BeginWhy();
+            // Before task history, so a resumed request can never be taken as "remember that".
+            if(!check && !fieldMode && !conversationOnly && request!=1 && MemoryTurn(ref q,spoken || fromMic,ref windowsAsked) is string memoryReply){
+                predictions.Reset();TraceStep("memory");
+                Thread(q,memoryReply);if(Live)Caption(memoryReply);return;
+            }
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
@@ -771,6 +776,7 @@ public partial class Popup : Window
             }
             if(continued!=null){q=continued.Goal;TraceStep("continued after takeover");}
             string originalRequest=q;
+            if(!check && !fieldMode && !conversationOnly && request!=1)q=KnownName(q);
             bool discussingName=AssistantAddress.Discussion(q);
             // A typed answer to "The Save in the toolbar?" is read like a spoken one.
             pick=guess??pick;
@@ -849,6 +855,10 @@ public partial class Popup : Window
             if(!copyPrevious && (fromMic || spoken) && !conversationOnly && !discussingName && !check){
                 lastSpoken=Sensitive(q) || cmd.StartsWith("copy ")?null:(live,Now,q);
                 if(lastSpoken is {} remembered)_=ForgetSpoken(remembered.Time);
+            }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await OpenKnownFolder(q,token) is string folderReply){
+                TraceStep("saved folder");
+                Thread(q,folderReply);if(Live)Caption(folderReply);return;
             }
             string answer;
             bool read=true;
