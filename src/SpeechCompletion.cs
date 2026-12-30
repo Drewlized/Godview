@@ -124,7 +124,8 @@ public partial class Popup{
         replacementExpected=false;
         // "No, the second monitor" is clear when it is known what was just opened.
         // After "open Notepad" it is about the window. "Open the second monitor" is never meant.
-        bool known=false;Remembered(words,ref known);
+        // Asked only when it matters, because it looks at the open windows.
+        bool known=false;if(turn.Kind!=SpokenRepair.Kind.Same || !answering && PlainSpeech.Read(words,PlainName) is {Length:>0})Remembered(words,ref known);
         if(known && !active && (turn.Kind==SpokenRepair.Kind.Unclear || turn.Kind==SpokenRepair.Kind.Replace && NewScreen(words,prior)))turn=new(SpokenRepair.Kind.Same,words);
         switch(turn.Kind){
             // A retraction without a replacement must never become a new request.

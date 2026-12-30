@@ -377,7 +377,7 @@ public partial class Popup : Window
     void Cancel(object? s,RoutedEventArgs e){StopSession();ShowBox(false);ClearCard();Home();}
     void StopSession()
     {
-        pendingChoice=null;pick=null;
+        pendingChoice=null;pick=null;conversation.DropChoice();
         SettleEarly(null);
         ForgetWindowsTurn();
         lastSpoken=null;

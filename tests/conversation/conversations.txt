@@ -344,9 +344,34 @@ open Notepad > app:Notepad | close it > close:Notepad | make it bigger > ?I clos
 open Notepad > app:Notepad | close it > close:Notepad | bring it back > app:Notepad
 open Notepad > app:Notepad | open Word > app:Word | close it > close:Word | the other one > ?Close Notepad | no > -
 open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | close the other one > ?Which one | Notepad > close:Notepad
-open Notepad > app:Notepad | undo that > close:Notepad
+open Notepad > app:Notepad | undo that > ?Close Notepad | yes > close:Notepad
 open Notepad > app:Notepad | !front Spotify | close it > ?Close Spotify | no > -
 open Paint > app:Paint | !front Notepad | close it > ?Close Notepad | yes > close:Notepad
 open Chrome > app:Google Chrome | close it > ?All tabs in that window will close | yes > close:Chrome
 open Notepad > app:Notepad | !wait 200 | !front Word | close it > ?Close Word | no > -
 open Notepad > app:Notepad | don't close it > -
+[reviewed]
+# Found by a reviewer. After a search, a new request or talk in the room must never be searched for.
+search Google for cats > search:Google:cats | now lower the volume > -/volume:down
+search Google for cats > search:Google:cats | then refresh the page > page:reload
+search Google for cats > search:Google:cats | and dim the screen > -/brightness:down
+search Google for cats > search:Google:cats | also compose an email > -
+search Google for cats > search:Google:cats | now log out of gmail > -
+search Google for cats > search:Google:cats | and then dinner tonight > -
+search Google for cats > search:Google:cats | what about dinner tonight > -
+search Google for cats > search:Google:cats | how about my email > -
+search Google for cats > search:Google:cats | no, dogs > search:Google:dogs
+search Google for cats > search:Google:cats | dogs instead > search:Google:dogs
+search Google for cats > search:Google:cats | and the big dogs > -
+search Google for cats > search:Google:cats | then some music > -
+search Google for red shoes > search:Google:red shoes | and also lower the shoes > -
+open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | minimize the other one > ?Which one | no > - | Chrome > -/app:Google Chrome
+open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | minimize the other one > ?Which one | stop > - | Notepad > -/app:Notepad
+open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | minimize the other one > ?Which one | Chrome > -/app:Google Chrome
+open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | minimize the other one > ?Which one | the Notepad > minimize:Notepad
+go to YouTube > site:YouTube | close this tab > tab:close | do it > -
+go to YouTube > site:YouTube | close this tab > tab:close | another one > -/video:next
+go to YouTube > site:YouTube | close this tab > tab:close | again > tab:close
+open Notepad > app:Notepad | search Google for cats > * | show me the first one > -/link:1
+close Word > ?Close Word | yes > close:Word | now Spotify > -/app:Spotify
+open Word > app:Word | undo > -/key:Ctrl+Z/undo
