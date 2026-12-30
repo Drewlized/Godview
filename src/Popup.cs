@@ -333,7 +333,7 @@ public partial class Popup : Window
         Typing(null,null);
         RefreshPill();
     }
-    void UpdateIdle(){Status.Text=Live?"Live mic":brain.Online!=null?brain.CloudNotice??brain.Online.Provider:brain.Ready||check?"Local AI":brain.Failed?"AI offline":"Loading AI";RefreshPill();}
+    void UpdateIdle(){Status.Text=Live?"Live mic":brain.Online!=null?brain.CloudNotice??brain.Online.Provider:GraphicsGuard.Paused?"AI on processor":brain.Ready||check?"Local AI":brain.Failed?"AI offline":"Loading AI";RefreshPill();}
     void Typing(object? s,RoutedEventArgs? e)
     {
         if(MicIcon==null)return;
@@ -479,10 +479,10 @@ public partial class Popup : Window
         if(!DrewOrbit.Art.Available)throw new IOException("The image model is missing.");
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         State(2,"Drawing");Thread(question,"Creating an image on this PC…");
-        brain.Release();
+        async Task MakeRoom(){brain.Release();await brain.Retired.WaitAsync(TimeSpan.FromSeconds(10),token);}
         try
         {
-            var path=await DrewOrbit.Art.Generate(prompt,token);
+            var path=await DrewOrbit.Art.Generate(prompt,token,MakeRoom);
             token.ThrowIfCancellationRequested();
             if(!check)using(Process.Start(new ProcessStartInfo(path){UseShellExecute=true})){}
             return "Saved your image to Pictures, in the Drew Orbit folder.";

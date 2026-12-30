@@ -26,23 +26,29 @@ internal static class EngineRest{
         return GlobalMemoryStatusEx(ref memory)?(int)Math.Min(int.MaxValue,memory.Free>>20):null;
     }
 
-    // True when a resting model was asked to wake and answered. Reading /props
-    // neither wakes the model nor keeps it awake, so an active one is left alone.
-    internal static async Task<bool> Wake(HttpClient http,Func<bool> room,CancellationToken token){
+    // Reading /props neither wakes the model nor keeps it awake.
+    internal static async Task<bool> Resting(HttpClient http,CancellationToken token){
         try{
-            using(var quick=CancellationTokenSource.CreateLinkedTokenSource(token)){
-                quick.CancelAfter(TimeSpan.FromSeconds(2));
-                using var reply=await http.GetAsync("props",quick.Token).ConfigureAwait(false);
-                if(!reply.IsSuccessStatusCode)return false;
-                using var props=JsonDocument.Parse(await reply.Content.ReadAsStringAsync(quick.Token).ConfigureAwait(false));
-                if(!props.RootElement.TryGetProperty("is_sleeping",out var resting) || resting.ValueKind!=JsonValueKind.True)return false;
-            }
+            using var quick=CancellationTokenSource.CreateLinkedTokenSource(token);
+            quick.CancelAfter(TimeSpan.FromSeconds(2));
+            using var reply=await http.GetAsync("props",quick.Token).ConfigureAwait(false);
+            if(!reply.IsSuccessStatusCode)return false;
+            using var props=JsonDocument.Parse(await reply.Content.ReadAsStringAsync(quick.Token).ConfigureAwait(false));
+            return props.RootElement.TryGetProperty("is_sleeping",out var resting) && resting.ValueKind==JsonValueKind.True;
+        }catch(Exception e)when(Expected(e)){return false;}
+    }
+    static bool Expected(Exception e)=>e is HttpRequestException or IOException or OperationCanceledException or JsonException or ObjectDisposedException or InvalidOperationException;
+
+    // True when a resting model was asked to wake and answered. An active one is left alone.
+    internal static async Task<bool> Wake(HttpClient http,Func<bool> room,CancellationToken token){
+        if(!await Resting(http,token).ConfigureAwait(false))return false;
+        try{
             if(!room())return false;
             // Splitting one word needs the model but runs nothing on it.
             using var word=new StringContent("{\"content\":\"hi\"}",Encoding.UTF8,"application/json");
             using var awake=await http.PostAsync("tokenize",word,token).ConfigureAwait(false);
             return awake.IsSuccessStatusCode;
-        }catch(Exception e)when(e is HttpRequestException or IOException or OperationCanceledException or JsonException or ObjectDisposedException or InvalidOperationException){
+        }catch(Exception e)when(Expected(e)){
             return false; // The next request reports a real problem.
         }
     }
