@@ -150,6 +150,7 @@ internal static class Operator
                 return true;
             }
             var behind=partial?Behind(h):null;
+            HiddenCover.Settle();
             VisibleCapture.Copy(
                 ()=>GetWindowRect(h,out var bounds) && r.Equals(bounds) && Desktop.Viewable(h),
                 ()=>GetForegroundWindow()==h,Shareable,OwnsPoints,()=>{

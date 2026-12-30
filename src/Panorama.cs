@@ -103,6 +103,7 @@ public static partial class Desktop{
                 dc.DrawImageUnscaled(frame,0,0);return partlyHidden.Contains(area);
             }
         }
+        HiddenCover.Settle();
         var before=SettledAreas();
         dc.CopyFromScreen(area.Location,Point.Empty,area.Size);
         var parts=ScreenMask.On(area,before.Concat(ProtectedAreas()));
