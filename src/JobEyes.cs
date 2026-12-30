@@ -99,9 +99,11 @@ public static partial class Desktop{
     internal static (SeenPress? Seen,Func<bool?>? On) JobPress(IntPtr h,Point p,(string,string) app){
         var node=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         var seen=JobSee(h,node,app);
-        if(seen is not {Role:"CheckBox"})return (seen,null);
+        if(seen is not {Role:"CheckBox" or "Button"})return (seen,null);
         var box=JobControl(node)!;
-        return (seen,()=>{try{return JobOn(box);}catch(Exception e) when(JobGone(e)){return null;}});
+        // A switch in Settings is a button that can be on or off. One whose name changes with it, such as "Mute", stays a press.
+        if(JobOn(box)==null)return (seen,null);
+        return (seen,()=>{try{return Clean(box.Current.Name??"",300)==seen.Name?JobOn(box):null;}catch(Exception e) when(JobGone(e)){return null;}});
     }
     internal static bool JobGone(Exception e)=>e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException or System.ComponentModel.Win32Exception;
     // The label of an icon on the desktop, so the person can be told which file to open.

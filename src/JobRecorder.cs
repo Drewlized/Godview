@@ -110,7 +110,7 @@ internal sealed class JobRecorder{
         if(c.Role is "Slider" or "Spinner"){Yours("set "+Short(c.Name),c.App,c.AppName);return;}
         if(JobRules.Pays(c.Name)){Yours("press "+Short(c.Name)+", because I never pay",c.App,c.AppName);return;}
         pressed=at;
-        var step=new JobStep(c.Role=="CheckBox" && c.On!=null?JobDo.Set:JobDo.Press,c.App,c.AppName,c.Role,c.Name,c.Id,Near(c.Near),On:c.Role=="CheckBox"?c.On:null,Site:On(c.App,c.Browser && c.Page));
+        var step=new JobStep(c.On!=null?JobDo.Set:JobDo.Press,c.App,c.AppName,c.Role,c.Name,c.Id,Near(c.Near),On:c.On,Site:On(c.App,c.Browser && c.Page));
         // The first press of a double click was already noted.
         if(kind==PressKind.Double){
             if(steps.LastOrDefault() is {} prior && prior with{Do=JobDo.Open,On=null}==step with{Do=JobDo.Open,On=null}){

@@ -96,6 +96,7 @@ draft=rec.Finish();Check(draft.Steps.Count==2 && draft.Words.Count==0,"typing af
 
 rec=New();var row=X("ListItem","March");rec.Press(row,PressKind.Left,1);rec.Press(row,PressKind.Double,2);Is(Steps(rec.Finish()),"Open “March”","a double click opens");
 rec=New();rec.Press(X("CheckBox","Totals",on:true),PressKind.Left,1);rec.Press(X("CheckBox","Totals",on:false),PressKind.Left,900);Is(Steps(rec.Finish()),"Turn off “Totals”","a box is left as it was at the end");
+rec=New();rec.Press(X("Button","Transparency effects",on:true),PressKind.Left,1);Is(Steps(rec.Finish()),"Turn on “Transparency effects”","a switch that is a button is left on, not pressed again");
 rec=New();rec.Press(null,PressKind.Left,1);rec.Press(X("Button",""),PressKind.Left,2);rec.Press(X("Button","Total"),PressKind.Right,3);rec.Press(X("Button","Buy now"),PressKind.Left,4);
 draft=rec.Finish();Check(draft.LeftOut==1 && draft.Steps.All(s=>s.Do==JobDo.Yours) && draft.Steps.Count==3,"what can't be repeated is handed over: "+Steps(draft));
 

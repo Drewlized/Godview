@@ -125,7 +125,7 @@ internal sealed class JobWatch:IDisposable{
                         d.Down.Time-last.Time<=GetDoubleClickTime() && Near(d.Down.At,last.At)?PressKind.Double:PressKind.Left;
                     last=kind==PressKind.Left?(d.Down.At,d.Down.Time):(default,long.MinValue/2);
                     var press=d.Seen;
-                    if(press is {Role:"CheckBox"} && d.On!=null){stop.Token.WaitHandle.WaitOne(200);press=press with{On=d.On()};}
+                    if(press is {Role:"CheckBox" or "Button"} && d.On!=null){stop.Token.WaitHandle.WaitOne(200);press=press with{On=d.On()};}
                     Tell(e.Turn,r=>r.Press(press,kind,d.Down.Time));changed();
                     page=default; // It may have led to another page.
                 }catch(Exception ex) when(Desktop.JobGone(ex)){}
