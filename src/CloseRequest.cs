@@ -52,16 +52,17 @@ public partial class Popup
         return await RunNamedWindow(ask,token);
     }
     // The reply to "what should I close?" names one app or this window. Anything else is a new request.
-    async Task<string?> CloseReply(string q,string cmd,IntPtr target,CancellationToken token)
+    async Task<string?> CloseReply(string q,string cmd,IntPtr target,CancellationToken token,bool click)
     {
         if(WindowsControl.YesNo(cmd)==false)return "Okay. I closed nothing.";
         if(WindowsControl.Unclear(cmd) || WindowsControl.YesNo(cmd)==true){Ask(new(null,0,null,false,CloseWhat:true),45);return CloseRequest.What;}
         if(CloseRequest.Answer(q) is not {} name)return null;
         if(name is "this" or "this window" or "the window" or "this app" or "the app"){
+            if(click)await Review(q,"Close this window?","Close",token,true);
             if(await CloseTurn("close this window",target,token) is string asked)return asked;
             await TaskCheckpoint(token);State(2,"Acting");
             return await Task.Run(()=>Desktop.CloseRequested(target,"window",token),token);
         }
-        return await NamedWindowTurn("close "+name,target,token);
+        return await NamedWindowTurn("close "+name,target,token,click);
     }
 }
