@@ -28,6 +28,9 @@ internal static class UndoRequest
         return UndoAsk.No;
     }
 
+    /// <summary>An answer to the undo question: "yes", "no" or the words themselves.</summary>
+    internal static string Reply(string cmd)=>DirectYes.Refuses(cmd)?"no":Read(cmd) is UndoAsk.That or UndoAsk.Job || DirectYes.Agrees(cmd,"undo my last job","Undo")?"yes":cmd;
+
     /// <summary>"Undo that" is a job only straight after one. Otherwise the app or page in front may be meant.</summary>
     internal static UndoChoice Choose(UndoAsk ask,bool job,bool last,TimeSpan age,bool page,bool named=false)=>ask switch{
         UndoAsk.Job when !job=>UndoChoice.Nothing,
