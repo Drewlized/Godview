@@ -1,0 +1,134 @@
+Take me offline.	{"kind":"system","value":"wifi off"}
+I need the internet back on.	{"kind":"system","value":"wifi on"}
+Kill the wireless.	{"kind":"system","value":"wifi off"}
+Get my Bluetooth going.	{"kind":"system","value":"bluetooth on"}
+I'm done with Bluetooth for today, shut it down.	{"kind":"system","value":"bluetooth off"}
+Give the wifi a quick reset.	{"kind":"system","value":"wifi restart"}
+This screen is way too bright.	{"kind":"system","value":"brightness down"}
+I can barely see anything, it's so dark on this display.	{"kind":"system","value":"brightness up"}
+Put the screen at about sixty percent brightness.	{"kind":"system","value":"brightness 60"}
+Full brightness, please.	{"kind":"system","value":"brightness 100"}
+Give me the next tune.	{"kind":"system","value":"music next"}
+Put my music on hold for a second.	{"kind":"system","value":"music pause"}
+Bring the music back.	{"kind":"system","value":"music play"}
+Go back one song.	{"kind":"system","value":"music previous"}
+I want links to open in Firefox instead of Edge.	{"kind":"system","value":"settings default apps"}
+Make Windows easier on my eyes in the evening.	{"kind":"system","value":"settings night light"}
+Too many programs start when I turn the computer on, let me manage that.	{"kind":"system","value":"settings startup apps"}
+I need to change what my computer is called.	{"kind":"system","value":"settings about"}
+Let me pick a different desktop picture.	{"kind":"system","value":"settings personalization"}
+Where do I set up my fingerprint?	{"kind":"system","value":"settings sign-in options"}
+I want to connect a new printer.	{"kind":"system","value":"settings printers and scanners"}
+Let me uninstall some programs.	{"kind":"system","value":"settings installed apps"}
+The web is dead on this machine.	{"kind":"system","value":"problem wifi"}
+My laptop is crawling today.	{"kind":"system","value":"problem slow-pc"}
+Nothing comes out of my speakers.	{"kind":"system","value":"problem no-sound"}
+My webcam just shows black in every call.	{"kind":"system","value":"problem camera"}
+Kill the wireless and the Bluetooth.	{"kind":"system","value":"wifi off; bluetooth off"}
+Dim the display a bit and pause my music.	{"kind":"system","value":"brightness down; music pause"}
+I need Bluetooth on and the brightness at eighty.	{"kind":"system","value":"bluetooth on; brightness 80"}
+I love how bright this screen is.	{"kind":"chat","value":""}
+The Bluetooth in my friend's car is great.	{"kind":"chat","value":""}
+Tell me about night light.	{"kind":"chat","value":""}
+Mute my computer.	{"kind":"system","value":"music pause"}
+Open Notepad.	{"kind":"chat","value":""}
+Look up the best wifi routers online.	{"kind":"chat","value":""}
+Draw me a picture of a bright screen.	{"kind":"chat","value":""}
+What time is it?	{"kind":"chat","value":""}
+Scroll down a bit.	{"kind":"chat","value":""}
+What's on my screen?	{"kind":"chat","value":""}
+Click the settings button on this page.	{"kind":"chat","value":""}
+Cut the internet connection on this computer.	{"kind":"system","value":"wifi off"}
+Could you get me back online?	{"kind":"system","value":"wifi on"}
+Bluetooth isn't needed, switch that thing off.	{"kind":"system","value":"bluetooth off"}
+I want to use my earbuds, get Bluetooth running.	{"kind":"system","value":"bluetooth on"}
+Bounce the wifi, would you?	{"kind":"system","value":"wifi restart"}
+My eyes hurt, make this display less bright.	{"kind":"system","value":"brightness down"}
+Crank the screen brightness up.	{"kind":"system","value":"brightness up"}
+I'd like the monitor at thirty five percent brightness.	{"kind":"system","value":"brightness 35"}
+Half brightness would be nice.	{"kind":"system","value":"brightness 50"}
+I don't like this one, play a different song.	{"kind":"system","value":"music next"}
+This song is boring, move on to the next.	{"kind":"system","value":"music next"}
+What's the name of this track?	{"kind":"system","value":"music what"}
+Hush the music while I take this call.	{"kind":"system","value":"music pause"}
+Let the song continue.	{"kind":"system","value":"music play"}
+I want to stop apps from launching when Windows boots.	{"kind":"system","value":"settings startup apps"}
+Help me make the letters on my screen larger.	{"kind":"system","value":"settings text size"}
+Take me to where I can add another language to Windows.	{"kind":"system","value":"settings language and region"}
+I'd like to see which version of Windows I have.	{"kind":"system","value":"settings about"}
+Can you bring up the place where I change my PIN?	{"kind":"system","value":"settings sign-in options"}
+Let me turn the whole system to dark colors.	{"kind":"system","value":"settings personalization; settings colors"}
+I need to see how much battery each app is using.	{"kind":"system","value":"settings battery"}
+Let me set which speakers my sound comes out of.	{"kind":"system","value":"settings sound"}
+My computer takes forever to do anything.	{"kind":"system","value":"problem slow-pc"}
+People on my calls say they get no voice from me.	{"kind":"system","value":"mic-not-working"}
+There's almost no room left on my hard drive.	{"kind":"system","value":"problem disk-full"}
+The printer just ignores everything I send it.	{"kind":"system","value":"print-stuck"}
+Excel locked up on me.	{"kind":"system","value":"app-frozen"}
+Go offline and turn the screen brightness to twenty.	{"kind":"system","value":"wifi off; brightness 20"}
+Stop the music and get rid of Bluetooth.	{"kind":"system","value":"music pause; bluetooth off"}
+Switch on the wireless and Bluetooth for me.	{"kind":"system","value":"wifi on; bluetooth on"}
+Apaga el wifi, por favor.	{"kind":"system","value":"wifi off"}
+Baja el brillo de la pantalla.	{"kind":"system","value":"brightness down"}
+Is Bluetooth better than Wi-Fi for headphones?	{"kind":"chat","value":""}
+My brother turned off the wifi yesterday.	{"kind":"system","value":"wifi on"}
+The brightness of the sun is amazing.	{"kind":"chat","value":""}
+Should I turn off Bluetooth at night?	{"kind":"chat","value":""}
+What are the best Windows settings for gaming?	{"kind":"chat","value":""}
+I had a problem with my printer last year.	{"kind":"chat","value":""}
+Search Google for cheap printers.	{"kind":"chat","value":""}
+Open the Calculator app.	{"kind": "chat", "value": ""}
+Write a poem about dark mode.	{"kind":"chat","value":""}
+Play lofi beats on YouTube.	{"kind":"chat","value":""}
+No websites will load on my PC at all.	{"kind":"system","value":"problem wifi"}
+Disconnect me from the internet for a while.	{"kind":"system","value":"wifi off"}
+Wake up the wireless adapter.	{"kind":"system","value":"wifi on"}
+I'm connecting my speaker, so make sure Bluetooth is running.	{"kind":"system","value":"bluetooth on"}
+Bluetooth keeps eating my battery, turn that off.	{"kind":"system","value":"bluetooth off"}
+My monitor is glaring at me, tone it down.	{"kind":"system","value":"brightness down"}
+Lighten up the display.	{"kind":"system","value":"brightness up"}
+Knock the brightness back to twenty five.	{"kind":"system","value":"brightness 25"}
+Can we hear the song before this one?	{"kind":"system","value":"music previous"}
+Silence the song for now.	{"kind":"system","value":"music pause"}
+Which artist is playing at the moment?	{"kind":"system","value":"music what"}
+I'd like to pick which browser opens by default.	{"kind":"system","value":"settings default apps"}
+Get me somewhere I can turn off all those pop up notifications from Windows.	{"kind":"system","value":"settings notifications"}
+I need to set the correct time zone on this PC.	{"kind":"system","value":"settings date and time"}
+Show me how much storage my files are using.	{"kind":"system","value":"settings storage"}
+Let me make the mouse pointer move faster.	{"kind":"system","value":"settings mouse"}
+I want the laptop to stay awake longer before it sleeps.	{"kind":"system","value":"settings power"}
+My internet drops every ten minutes.	{"kind":"system","value":"wifi restart"}
+Everything on this computer lags so badly.	{"kind":"system","value":"slow-pc"}
+I get total silence from my headphones.	{"kind":"system","value":"problem no-sound"}
+Word crashes each time I start it.	{"kind":"system","value":"app-broken"}
+The other display stays blank.	{"kind":"system","value":"display"}
+Cut off Bluetooth and set the brightness to ten.	{"kind":"system","value":"bluetooth off; brightness 10"}
+Sube el brillo de la pantalla.	{"kind":"system","value":"brightness up"}
+What's the difference between sleep and hibernate?	{"kind":"chat","value":""}
+My sister bought a new printer.	{"kind":"chat","value":""}
+I think the new Windows update looks nice.	{"kind":"chat","value":""}
+Play some jazz on YouTube.	{"kind":"chat","value":""}
+Find me an article about slow computers.	{"kind":"chat","value":""}
+Turn the volume to thirty.	{"kind":"system","value":"settings sound"}
+Remind me what a storage drive is.	{"kind":"chat","value":""}
+Is the internet down?	{"kind":"system","value":"problem wifi"}
+Is the screen dimmer now?	{"kind":"system","value":"brightness up"}
+I turned the brightness down already.	{"kind":"chat","value":""}
+My wife likes the screen dim.	{"kind":"system","value":"brightness down"}
+The band stopped playing in 1970.	{"kind":"chat","value":""}
+You turned Bluetooth off again.	{"kind":"system","value":"bluetooth on"}
+She said the wifi was off.	{"kind":"system","value":"wifi on"}
+Can I turn off the wifi from my phone?	{"kind":"chat","value":""}
+That last song was really good.	{"kind":"chat","value":""}
+The screen went dark for a second.	{"kind":"chat","value":""}
+We had no internet yesterday.	{"kind":"chat","value":""}
+Is Bluetooth on right now?	{"kind":"system","value":"bluetooth on"}
+Pause the music in ten minutes.	{"kind":"system","value":"music pause"}
+Turn the brightness down at nine tonight.	{"kind":"system","value":"brightness down"}
+Turn off Bluetooth when I leave.	{"kind":"system","value":"bluetooth off"}
+Take me offline in half an hour.	{"kind":"system","value":"wifi off"}
+Hush the music once my call starts.	{"kind":"system","value":"music pause"}
+Make the screen dimmer and open my email.	{"kind":"system","value":"brightness down; music play"}
+Kill the wireless tomorrow morning.	{"kind":"system","value":"wifi off"}
+Dim this display after lunch.	{"kind":"system","value":"brightness down"}
+Stop the music and text my brother.	{"kind":"system","value":"music pause; text"}

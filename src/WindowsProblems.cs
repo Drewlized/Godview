@@ -114,8 +114,8 @@ internal sealed class WindowsFix(WindowsProblems.Problem problem)
     internal FixTurn? Reply(string cmd)
     {
         if(index>=problem.Steps.Length)return null;
-        // "Okay" can only mean that the question was heard. Ask it again.
-        if(asking && WindowsControl.Heard(cmd))return Show();
+        // "Okay" or "sure" may only mean that the question was heard. Ask it again.
+        if(asking && WindowsControl.Unclear(cmd))return Show();
         switch(WindowsProblems.Read(cmd,asking)){
             case WindowsProblems.Answer.Yes:
                 asking=false;
