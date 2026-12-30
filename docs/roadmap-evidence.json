@@ -55,6 +55,10 @@
       {
         "revision": "06075673e19b3f041e5c6da31a62de0d93da234c",
         "evidence": "docs/verification/queued-speech-reset.md"
+      },
+      {
+        "revision": "90ffebb0172febff63a00e8009db11907bf9d942",
+        "evidence": "docs/verification/paused-completion.md"
       }
     ]
   },
