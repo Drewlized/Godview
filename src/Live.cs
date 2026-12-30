@@ -219,8 +219,8 @@ public partial class Popup
         if(!Live || standby || !ReferenceEquals(provider,brain.Online) || provider!=null && !brain.OnlineVision ||
             !moments.Retains(frame,point,Now) || !Desktop.Current(frame))return missed;
         Thread(q,provider==null?"Reading the marked window locally…":"Sharing the marked window with "+provider.Model+"…");
-        return await brain.Ask(q+"\n"+marked.Hint+details,marked.Image,
-            s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
+        return await brain.AskPointer(q,marked.Hint+details,marked.Image,
+            s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token,provider==null);
     }
     // Begin speaking a stable first sentence while the rest of the reply
     // is still streaming. Keep one playback device and one audio buffer.

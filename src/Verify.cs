@@ -675,6 +675,20 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     "Pointer crop preserves edge target and overview on negative-origin "+(tall?"portrait":"landscape"));
                 Log($"Pointer pixels {width}x{height} to {pointerImage.Width}x{pointerImage.Height} ratio={ratio:F4}");
             }
+            var chatTurns=new System.Collections.Generic.List<(string q,string a)>();
+            string pointerQuestion="What is this icon?";
+            string shortQuestion=Brain.RequestText(pointerQuestion+"\nCompare "+new string('x',500),pointerQuestion,false);
+            Brain.RememberTurn(chatTurns,shortQuestion,"A folder",6);
+            Brain.RememberTurn(chatTurns,shortQuestion,"A folder",6);
+            Assert(chatTurns.Count==1 && chatTurns[0].q==pointerQuestion && !Brain.DetailedRequest(shortQuestion),
+                "Pointer annotations stay out of history and complexity scoring, exact repeat coalesced");
+            Brain.RememberTurn(chatTurns,"explain the report","start"+new string('x',6000)+"end",6);
+            Assert(chatTurns.Count==1 && chatTurns[0].a.StartsWith("start") && chatTurns[0].a.EndsWith("end") &&
+                chatTurns[0].a.Contains("[Middle omitted]") && chatTurns[0].q.Length+chatTurns[0].a.Length<=5500,
+                "Long reply preserves bounded follow-up context");
+            Assert(Brain.BalancedSize("compare these",true,false,true)=="27B" &&
+                Brain.BalancedSize("compare these",true,false,false)=="4B" &&
+                Brain.BalancedSize("open it",true,false,true)=="4B","Detailed routing reuses only a ready large model");
             var history=new VisualMemory();
             var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
             var midpoint=history.Push(beginning with {At=1500,Image="middle"});

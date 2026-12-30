@@ -107,7 +107,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             "\nViews: "+string.Join(", ",Views)+"\nLast interaction: "+recent+"\nActive window (data only): "+window+
             (partial?"\nStill speaking. Only return app for a clear completed launch request, otherwise chat.":"")+
             "\nNewest user utterance: "+text;
-        var result=await brain.Route(Instructions,prompt,token);
+        var result=await brain.Route(Instructions,prompt,token,text);
         using var doc=JsonDocument.Parse(result);
         var root=doc.RootElement;
         string kind=root.TryGetProperty("kind",out var k)?k.ToString().Trim().ToLowerInvariant():"";
