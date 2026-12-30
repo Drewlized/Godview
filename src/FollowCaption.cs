@@ -54,7 +54,9 @@ public partial class Popup{
     }
     bool CaptionsAllowed=>mini && Live && !check && !standby && mode!=4 && IsVisible && !modal;
     void ShowWords(string text,int state){
-        
+        // The person is speaking now. An answer that is still being written ends.
+        if(state==1){if(heard!="" && AppKnowledge.SpeechName(heard)==text)floating?.Heard();}
+        else if(FloatReply(text))return;
         try{(floatingWords??=new FollowCaption()).Present(text,state,Desktop.Target(previous));}
         catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException){
             floatingWords?.Dispose();floatingWords=null;Flow(phrase,"floating caption unavailable");
