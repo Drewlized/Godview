@@ -18,6 +18,13 @@ internal class LabelSurface:F.Form {
     [DllImport("gdi32.dll")]static extern bool DeleteDC(nint dc);
     protected override bool ShowWithoutActivation=>true;
     protected override F.CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x080800A0;return c;}}
+    // WinForms can bring a top-most form to the front when it is shown. Nothing drawn here may take
+    // the keyboard away from the program the person works in: 0x46 is WM_WINDOWPOSCHANGING, 0x21 WM_MOUSEACTIVATE.
+    protected override void WndProc(ref F.Message m){
+        if(m.Msg==0x46 && m.LParam!=0){int at=nint.Size*2+16;Marshal.WriteInt32(m.LParam,at,Marshal.ReadInt32(m.LParam,at)|0x10);}
+        if(m.Msg==0x21){m.Result=3;return;}
+        base.WndProc(ref m);
+    }
     internal static bool Reduced;internal static uint Hide17=17;
     readonly F.Timer pulse=new(){Interval=15};
     nint dc,bits,prior;
