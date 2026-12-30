@@ -96,15 +96,20 @@ namespace DrewOrbit{
         internal static readonly List<Size> Seen=new();
         internal static Task<(int X,int Y)?> Look(Brain brain,string picture,string named,CancellationToken token){
             using var stream=new MemoryStream(Convert.FromBase64String(picture));
-            using var b=new Bitmap(stream);
+            using var loaded=new Bitmap(stream);
+            using var b=loaded.Clone(new Rectangle(0,0,loaded.Width,loaded.Height),System.Drawing.Imaging.PixelFormat.Format24bppRgb);
             Seen.Add(b.Size);
+            var data=b.LockBits(new Rectangle(0,0,b.Width,b.Height),System.Drawing.Imaging.ImageLockMode.ReadOnly,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+            var bytes=new byte[data.Stride*b.Height];
+            System.Runtime.InteropServices.Marshal.Copy(data.Scan0,bytes,0,bytes.Length);
+            b.UnlockBits(data);
             long sumX=0,sumY=0,n=0;
             for(int y=0;y<b.Height;y++)for(int x=0;x<b.Width;x++){
-                var c=b.GetPixel(x,y);
-                if(c.R>180 && c.G<90 && c.B<90){sumX+=x;sumY+=y;n++;}
+                int i=y*data.Stride+x*3; // Blue, green, red.
+                if(bytes[i+2]>150 && bytes[i+1]<110 && bytes[i]<110){sumX+=x;sumY+=y;n++;}
             }
-            // A square cut by the edge of a part is not a whole control.
-            if(n<200)return Task.FromResult<(int X,int Y)?>(null);
+            // Less than a quarter of the square is no control to press.
+            if(n<64)return Task.FromResult<(int X,int Y)?>(null);
             return Task.FromResult<(int X,int Y)?>(((int)Math.Round(sumX*1000d/n/(b.Width-1)),(int)Math.Round(sumY*1000d/n/(b.Height-1))));
         }
     }
