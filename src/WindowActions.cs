@@ -10,6 +10,8 @@ public static partial class Desktop{
         var m=Regex.Match(Words(cmd),@"^(?:(?:please|just|now|okay|ok|so|can you|could you|would you|go ahead and|orbit) )*(?:close|dismiss|exit|shut) (?:out of )?(?:(?:the|this|that|my|current|active|windows) )*(settings(?: app| window)?|it|window|app|this|that|tab|browser tab|folder tab|calculator|paint|notepad|file explorer)(?: down| please| for me| now)?$");
         return !m.Success?null:m.Groups[1].Value;
     }
+    // In a tabbed app "close it" means the tab in view, not every other open tab.
+    internal static bool ClosesTab(string goal,bool tabbed)=>goal.EndsWith("tab") || tabbed && goal is "it" or "this" or "that";
     internal static bool IsSettings(string proc,string title)=>proc=="systemsettings" || proc=="applicationframehost" && title.Equals("Settings",StringComparison.OrdinalIgnoreCase);
     internal static string CloseRequested(IntPtr target,string goal,CancellationToken ct){
         if(goal.StartsWith("settings")){
@@ -32,7 +34,7 @@ public static partial class Desktop{
         if(!match)return "I couldn’t verify that window. I left it open.";
         if(!goal.StartsWith("settings") && Target(target)!=target)return "The active app changed.";
         ct.ThrowIfCancellationRequested();
-        if(goal.EndsWith("tab")){
+        if(ClosesTab(goal,browser || explorer)){
             Focus(target);RequireFocus(target);ct.ThrowIfCancellationRequested();
             if(Name(target)!=title || Check(target)!=pid)return "The tab changed.";
             Send(Key(17,0),Key(87,0),Key(87,2),Key(17,2));
