@@ -2,8 +2,8 @@ using DrewOrbit;
 // "score <file> [both|task|stopped|passed]" counts how many lines of a file pass; without arguments the checks run.
 if(args.Length>1 && args[0]=="score"){
     if(args.Skip(2).Select(a=>double.TryParse(a,out var v)?v:(double?)null).FirstOrDefault(v=>v!=null) is double least)MeantForMe.Short=least;
-    var lines=Read(args[1]);bool both=args.Contains("both"),task=args.Contains("task");
-    var stopped=lines.Where(l=>!MeantForMe.Decide(l,false,false,true,both,task)).ToArray();
+    var lines=Read(args[1]);bool both=args.Contains("both"),task=args.Contains("task"),soon=args.Contains("soon");
+    var stopped=lines.Where(l=>!MeantForMe.Decide(l,false,false,true,both,task,soon)).ToArray();
     Console.WriteLine($"{lines.Length} lines, {lines.Length-stopped.Length} pass, {stopped.Length} stopped");
     if(args.Contains("stopped"))foreach(var l in stopped)Console.WriteLine("  - "+l);
     if(args.Contains("passed"))foreach(var l in lines.Except(stopped))Console.WriteLine("  + "+(MeantForMe.Known(MeantForMe.Plain(l))?"[known] ":"")+l);
@@ -27,6 +27,10 @@ foreach(string q in new[]{"no","that's enough","wait","hold on","not that one"})
 foreach(string q in new[]{"The regent's lady ordered one of her servants to give the eighty crowns.","Not a chance.","What a save!","He's gone.","Don't cry, don't cry, he whispered.","And that's why she never came back to the village.","Subscribe for more.","Thank you all for watching and I'll see you in the next one."})Check(!Tv(q),$"“{q}” is not for GODVIEW");
 Check(Tv("Abre la configuración de sonido, por favor, y sube el volumen") is var _ && Tv("открой браузер") && Tv("ブラウザを開いて") && Tv("..."),"Words it can't judge pass");
 Check(MeantForMe.Score("open the browser")>0 && MeantForMe.Score("he said she was gone")<-2,"The learned lean is read");
+foreach(string q in new[]{"the other one","No, not that one, the one below it","a bit more","same thing for the next folder","you opened the wrong one","do that again","that's not what I meant"})
+    Check(MeantForMe.Decide(q,false,false,true,false,false,true),$"“{q}” passes right after a request");
+foreach(string q in new[]{"And that's why she never came back to the village.","He glared at me as if he didn't know who I was.","Welcome back to the channel, everybody."})
+    Check(!MeantForMe.Decide(q,false,false,true,false,false,true),$"“{q}” from a video that was just started stays out");
 // Lines written by someone who had not seen the rules. First measurement: 286 of 300 requests passed and 232 of 300 talk lines were stopped.
 int requests=Read(Lines("unseen-requests.txt")).Count(l=>Tv(l)),talk=Read(Lines("unseen-talk.txt")).Count(l=>!Tv(l));
 Console.WriteLine($"Unseen lines over another app's sound: {requests} of 300 requests pass, {talk} of 300 talk lines are stopped.");

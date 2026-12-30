@@ -13,13 +13,13 @@ namespace DrewOrbit;
 internal static class MeantForMe
 {
     const RegexOptions Options=RegexOptions.CultureInvariant;
-    internal static bool Decide(string words,bool answersAQuestion,bool namedGodview,bool otherAppPlays,bool softerThanUsual,bool taskRunning)
+    internal static bool Decide(string words,bool answersAQuestion,bool namedGodview,bool otherAppPlays,bool softerThanUsual,bool taskRunning,bool soonAfter=false)
     {
         if(!otherAppPlays && !softerThanUsual || answersAQuestion || namedGodview)return true;
         string said=Plain(words);
         // Another language or a sound without letters: this file knows only English, so it doesn't judge.
         if(said.Length==0 || words.Count(c=>char.IsLetter(c) && c>0x7f)>words.Count(char.IsLetter)/4)return true;
-        if(Known(said) || taskRunning && Halt.IsMatch(said))return true;
+        if(Known(said) || taskRunning && Halt.IsMatch(said) || soonAfter && Again.IsMatch(said))return true;
         double least=otherAppPlays && softerThanUsual?-.6:-1.4;
         // During a task a person also says short things about it: "no, the blue one".
         if(taskRunning && said.Split(' ').Length<=6 && !(otherAppPlays && softerThanUsual))least-=.75;
@@ -41,6 +41,8 @@ internal static class MeantForMe
     static readonly Regex Computer=new(Start+Verb+@"\b(?: \w+){0,8}? "+Place+@"\b",Options);
     static readonly Regex Named=new(Start+@"(?:"+Verb+@"\b(?: \w+){0,8}? )?"+Name+@"(?: (?:window|app|tab))?(?:"+Polite.TrimEnd('$')+@"$| (?:and|on|to|for|in|from|with|then)\b)",Options);
     static readonly Regex Halt=new(Start+@"(?:no|nope|yes|yeah|yep|okay|enough|thats enough|wait|hold on|hang on|quiet|be quiet|shut up|not (?:that|this)(?: one)?|dont|stop .{0,40}|cancel .{0,40}|never ?mind)$",Options);
+    // Said about what GODVIEW just did: "the other one", "not that, the one below", "same for the next folder", "a bit more".
+    static readonly Regex Again=new(Start+@"(?:(?:the|that|this) (?:other|first|second|third|fourth|last|next|previous|left|right|top|bottom|big|bigger|small|smaller|newest|oldest|one|ones)(?: one| ones)?(?: .{0,40})?|not (?:that|this|the)\b.{0,60}|(?:i|no i) (?:meant|said|want(?:ed)?)\b.{0,60}|(?:(?:a )?(?:little|tiny|bit|lot|little bit) )?(?:more|less|further|higher|lower|bigger|smaller|faster|slower|closer|brighter|darker)(?: .{0,20})?|(?:do|try|run|say|read|play) (?:it|that|this) (?:again|once more|one more time)|again|once more|one more time|try (?:again|that one)|same (?:thing|again|for|but|with)\b.{0,60}|(?:do|now do) the same\b.{0,60}|(?:thats|that was|its) (?:wrong|not (?:it|right|the|what)|the wrong)\b.{0,60}|you (?:opened|closed|picked|clicked|played|did|missed|forgot|got)\b.{0,60}|(?:put|change|turn|bring|take) (?:it|that) back(?: .{0,30})?|what about (?:the|that|this)\b.{0,40}|and (?:the|that|this) (?:other|next|second|last)\b.{0,40}|(?:did|does) (?:it|that|you) (?:work|save|send|finish|do it)\b.{0,20})$",Options);
     static readonly Regex Keys=new(Start+@"(?:scroll|minimi[sz]e|maximi[sz]e|unmute|screenshot|double click|right click|un ?install|re ?name|un ?zip|bookmark|type|google|search (?:for|on|up)|look up|(?:drag|move|slide) (?:it|this|that) (?:to|over|up|down|left|right)|copy and paste|copy (?:the|that|this|my)|paste|ctrl|control [a-z]|alt|press (?:enter|escape|space|tab|delete|control|ctrl|alt))\b",Options);
     static readonly Regex Trouble=new(@"^(?:my|the|this|why (?:is|does|wont|isnt|cant)|how (?:do|can) i|what(?:s| is)|is|theres no|there is no|i cant|it wont)\b(?: \w+){0,5}? (?:pc|computer|laptop|wi ?fi|hard drive|blue ?tooth|browser|taskbar|desktop|screen|monitor|mouse|keyboard|webcam|printer|sound|tab|page|window|app|file|folder|download|error)\b",Options);
     // Said on television about other people or to the viewer, whatever the verb is.
