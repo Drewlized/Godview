@@ -71,10 +71,14 @@ public partial class Popup
     // With a video playing, or a voice from across the room, only words that make sense for an assistant count.
     bool ForMe(string words,float[] samples){
         bool playing=OtherSoundDuring(samples),far=FarVoice(samples);
-        // A follow-up such as "the other one" counts for a while, but only in the person's own voice.
-        bool answers=heardOpen!=null || WindowsQuestionOpen || Now-issuedAt<20000 && KnowsVoice && !far;
-        return MeantForMe.Decide(words,answers,Regex.IsMatch(words,@"(?i)\bgod\s*view\b"),playing,far,session!=null);
+        bool answers=heardOpen!=null || WindowsQuestionOpen,named=AssistantAddress.SaysName(words);
+        if(MeantForMe.Decide(words,answers,named,playing,far,session!=null)){meantAt=Now;return true;}
+        // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
+        // that GODVIEW just started talks in the same seconds. What gets in here never makes the while longer.
+        return meantAt>0 && !far && Now-Math.Max(meantAt,voice.OutputReference.LastSound)<20000 &&
+            MeantForMe.Decide(words,answers,named,playing,far,session!=null,soonAfter:true);
     }
+    long meantAt;
     // Half a sentence from a video or from across the room needs no message.
     void HalfHeard(HearReason why,string words,float[] samples){
         if(OtherSoundDuring(samples) || FarVoice(samples)){Flow(phrase,"half heard, not shown");return;}
