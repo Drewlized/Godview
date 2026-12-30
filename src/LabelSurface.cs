@@ -26,6 +26,7 @@ internal class LabelSurface:F.Form {
     long start,expires;
     bool transient;
     internal LabelSurface(){
+        Text="Godview words"; // Never shown. Always left out of captures.
         AutoScaleMode=F.AutoScaleMode.None;FormBorderStyle=F.FormBorderStyle.None;
         ShowInTaskbar=false;TopMost=true;StartPosition=F.FormStartPosition.Manual;
         pulse.Tick+=(_,_)=>{if(!PaintLayer())Hide();};
