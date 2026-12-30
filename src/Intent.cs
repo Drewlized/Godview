@@ -143,6 +143,17 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         Regex.IsMatch(text,
         @"(?i)\b(no (?:me |quiero que |vayas a )?(?:abras|abra|abrir|busques|busque|entres|hagas clic|reproduzcas)|cómo (?:puedo )?abrir|i (?:enjoy|love|like|hate|dislike) (?:using |playing )?(?!to |it when )[^,?!]+$|how (could|can|would|do|did|should) (i|one|we|someone)|how to|explain how|don(?:['’]|\s+)?t|do\s+not|doesn['’]?t|shouldn['’]?t|never (open|start|launch|click|press)|would happen if|instead of|not to|didn['’]?t want|stop opening|example of|if i (say|ask|said)|when i (say|ask|said))\b");
     public static bool DirectApp(string name)=>BuiltIns.Contains(name,StringComparer.OrdinalIgnoreCase);
+    internal static string? CanonicalApp(string name){
+        string key=Regex.Replace(name.Trim(),@"\s+"," ").ToLowerInvariant();
+        string? localized=key switch{
+            "calculadora" or "calculatrice" or "rechner" or "calcolatrice"=>"Calculator",
+            "bloc de notas" or "bloc-notes" or "editor de texto"=>"Notepad",
+            "explorador de archivos" or "explorador de ficheros"=>"File Explorer",
+            "configuración" or "configuracion" or "ajustes"=>"Settings",
+            "fotos" or "fotografías"=>"Photos",_=>null
+        };
+        return localized ?? BuiltIns.FirstOrDefault(a=>a.Equals(key,StringComparison.OrdinalIgnoreCase)) ?? Apps.CanonicalName(name);
+    }
     public static bool EarlyApp(string name)=>name is "Google Chrome" or "Microsoft Edge" or "Notepad" or "Calculator" or "Paint" or "File Explorer" or "Settings" or "Downloads" or "Documents";
     public string Launch(string utterance="")
     {
