@@ -573,8 +573,10 @@ public partial class Popup{
         Script("wait");Run(SafeTask);await Until(()=>Feature.Plan.Count==0);var running=session;
         await Refused("a task is running","Finish or stop the current task first.");
         Expect(session==running && running!=null,"the task keeps running");EndTurn();await Task.Delay(50);
-        Options.Visibility=Visibility.Visible;await Refused("options are open","");Options.Visibility=Visibility.Collapsed;
-        modal=true;await Refused("a dialog is open","");modal=false;
+        Options.Visibility=Visibility.Visible;FakeMic.Starts=0;PressKey();await Until(()=>FakeMic.Open==1);
+        Expect(FakeMic.Starts==1 && hold.Active,"open settings do not block the key",PillText.Text);
+        Feature.Held=false;await Quiet("release with settings open");Options.Visibility=Visibility.Collapsed;
+        modal=true;await Refused("a dialog is open","Close the open GODVIEW window first.");modal=false;
 
         // Live voice is the usual choice: holding must not turn it on.
         Follow.IsChecked=true;FakeMic.Starts=0;PressKey();await Until(()=>FakeMic.Open==1);
