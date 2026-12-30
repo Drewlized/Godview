@@ -20,10 +20,10 @@ public static partial class Desktop{
             term=current.Groups[1].Value;
         }
         if(!photos && !q.Contains("google"))return null;
-        return(term,photos);
+        return(Actions.WithoutPlease(term),photos);
     }
     internal static string GoogleInTab(IntPtr h,string text,bool photos,CancellationToken ct,Action<string> log){
-        ct.ThrowIfCancellationRequested();var page=WebPage(h);var original=Val(page);
+        ct.ThrowIfCancellationRequested();var page=FirstPage(h,ct,WebPage);var original=Val(page);
         var url="https://www.google.com/search?"+(photos?"udm=2&":"")+"q="+Uri.EscapeDataString(text);
         BrowserFocus(h,ct,log);ct.ThrowIfCancellationRequested();
         Send(Key(17),Key(76),Key(76,2),Key(17,2));

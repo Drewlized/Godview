@@ -18,11 +18,23 @@ internal static class CopyText
         if(Regex.IsMatch(text,@"(?i)^(?:on|in|under|from) (?:the|this|my) (?:screen|window|page|cursor|pointer|mouse)\b"))return null;
         return text;
     }
+    // Windows keeps content with this format out of clipboard history and sync.
+    // Pasting works as usual.
+    internal const string Excluded="ExcludeClipboardContentFromMonitorProcessing";
+    internal static System.Windows.DataObject Package(string text)
+    {
+        var data=new System.Windows.DataObject();
+        data.SetText(text);
+        if(PrivateText.KeepOffClipboardHistory(text))data.SetData(Excluded,new System.IO.MemoryStream(new byte[4]));
+        return data;
+    }
+    // Copy, so the text stays after Godview closes.
+    internal static void Put(string text)=>System.Windows.Clipboard.SetDataObject(Package(text),true);
     internal static string Commit(string text,string message)
     {
         if(string.IsNullOrWhiteSpace(text)||text.IndexOf('\0')>=0)return "I didn’t find any text to copy.";
         try{
-            System.Windows.Clipboard.SetText(text);
+            Put(text);
             return System.Windows.Clipboard.GetText()==text?message:"I couldn’t verify the clipboard.";
         }catch(System.Runtime.InteropServices.ExternalException){return "The clipboard is busy. I couldn’t verify the copy.";}
     }
@@ -34,6 +46,15 @@ internal static class CopyText
            Regex.IsMatch(cmd,@"^copy (?:the |all the |all )?(?:visible|screen|on screen) text$"))return "copy visible text";
         if(Regex.IsMatch(cmd,@"^copy (?:the |this |that )?(?:text|words|title|label|line|paragraph|what s) (?:right here|here|there|under (?:the |my )?(?:mouse|pointer|cursor)|i(?: am|'m|’m) pointing (?:at|to))$"))return "point";
         return null;
+    }
+    // "Copy the email address" names something to find. It is never the text itself.
+    internal static bool NamesContent(string value)
+    {
+        const string thing=@"(?:url|link|address|file|folder|document|page|text|words?|sentence|paragraph|line|title|heading|name|number|code|password|email|message|reply|answer|response|quote|caption|comment|description|date|price|table|row|column|cell|list|item|image|picture|photo|video|screenshot|selection|section|block|part|thing|one|path|error)s?";
+        const string where=@"(?: (?:to|into|onto|from|on|in|at|under|above|below|here|there|over|and paste)\b.*)?";
+        return Regex.IsMatch(value.Trim(' ','.','!','?'),
+            @"(?i)^(?:(?:everything|(?:it )?all|all of (?:it|this|that|them)|it|this|that|these|those|them)"+where+
+            @"|(?:the|this|that|these|those|my|your|his|her|their|all the|all my) (?:[\w'’-]+ ){0,3}"+thing+where+@"|and paste\b.*)$");
     }
     internal static bool Unspecified(string cmd)=>Regex.IsMatch(cmd,@"^copy (?:this text|what i say(?: next)?|what i(?:'m|’m| am) saying|the following(?: text)?|what i (?:just )?said|this (?:sentence|picture|photo|image|video)|that (?:picture|photo|image|video))[:.,]?$");
 }

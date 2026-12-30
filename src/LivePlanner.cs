@@ -130,7 +130,8 @@ public partial class Popup
         prior!=IntPtr.Zero && prior!=active && kind is ("navigation" or "control" or "view" or "see" or "youtube");
     async Task<Intent> RouteSpoken(string text,IntPtr window,CancellationToken token)
     {
-        if(live is {} owner){
+        var running=token;
+        if(live is {} owner)try{
             using var route=CancellationTokenSource.CreateLinkedTokenSource(token,owner.Token);
             token=route.Token;
             token.ThrowIfCancellationRequested();
@@ -145,10 +146,12 @@ public partial class Popup
             }
             token.ThrowIfCancellationRequested();
             if(NeedsFreshTarget(observed.Kind,window,Desktop.Target(previous)))
-                throw new InputTakeoverException("The active window changed. Which window should I use?");
+                throw new InputTakeoverException("The active window changed. Which window should I use?",StopReason.NotInFront);
             return observed;
+        }catch(OperationCanceledException) when(owner.IsCancellationRequested && !running.IsCancellationRequested){
+            // Only the microphone was switched off. The request still stands.
         }
-        return await Intent.Resolve(brain,text,recent,Live?Desktop.Name(window):"",token);
+        return await Intent.Resolve(brain,text,recent,running!=token || Live?Desktop.Name(window):"",running);
     }
     async Task PreviewTranscript(SpeechDraft work,int id,CancellationToken token)
     {
