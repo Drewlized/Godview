@@ -20,7 +20,8 @@ public partial class Popup
     void CardFor(string question,string answer){
         cardAction=null;
         cardReview=mode==4;
-        bool spoken=Speak.IsChecked==true;
+        bool spoken=Speak.IsChecked==true && !Quiet;
+        shown=(question,answer,spoken);
         cardNote=!cardReview && SmallBar.NeedsCard(answer,spoken);
         // The answer floats. A question keeps its card, so that it can be read in peace.
         if(cardNote && !SmallBar.Asks(answer) && FloatReply(answer))cardNote=false;

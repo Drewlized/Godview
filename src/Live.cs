@@ -236,7 +236,7 @@ public partial class Popup
         public void Push(string text)
         {
             if(reply!=null && !token.IsCancellationRequested)reply.Text=text;
-            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
+            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || popup.Quiet || text.Length<=sent || text.Contains('`'))return;
             var next=text[sent..];
             int n=Boundary(next);
             if(n==0)return;
@@ -258,13 +258,13 @@ public partial class Popup
             popup.echo=text;reply!.Text=text;reply.Whole=true;
             if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
             chunks.Writer.TryComplete();
-            try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
+            try{await playback;}finally{if(popup.echo==text)popup.echoEnd=popup.Quiet?0:Now+1200;}
         }
         // Also notes the end when the answer is cut off before Finish.
         async Task Play(string part,SpokenReply told)
         {
             bool done=false;
-            try{await popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader,told);done=true;}
+            try{done=await popup.SayAloud(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader,true,told);}
             finally{told.Over(done,Now);}
         }
     }
