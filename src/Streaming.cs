@@ -132,6 +132,8 @@ internal sealed class Streaming : IDisposable
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }
+    /// <summary>When the sound that is being read now came from the microphone. For use inside the callbacks of Listen.</summary>
+    internal long PacketAt;
     public async Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)
     {
         var route=voice.CaptureRoute();
@@ -161,7 +163,7 @@ internal sealed class Streaming : IDisposable
             var health=new MicHealth(deviceName,stereo?48000:16000,Dropped);
             using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=32,NumberOfBuffers=5};
             // A missing packet invalidates this utterance; never concatenate audio across a gap.
-            var queue=Channel.CreateBounded<(float[] pcm,long at)>(new BoundedChannelOptions(64){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
+            var queue=Channel.CreateBounded<(float[] pcm,long at,long came)>(new BoundedChannelOptions(64){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
             var clean=new MicrophoneFilter(voice.OutputReference);
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var callbacks=new object();
@@ -206,7 +208,7 @@ internal sealed class Streaming : IDisposable
                         if(!health.Observe(block,Environment.TickCount64))
                             throw new IOException("Microphone audio was interrupted. Please try again.");
                         Observe?.Invoke(block);
-                        if(!queue.Writer.TryWrite((block,voice.OutputReference.Position)))
+                        if(!queue.Writer.TryWrite((block,voice.OutputReference.Position,Environment.TickCount64)))
                         {
                             Interlocked.Increment(ref Dropped);
                             Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
@@ -253,6 +255,7 @@ internal sealed class Streaming : IDisposable
                     var rms=clean.Process(chunk.pcm,chunk.at);
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();
+                    PacketAt=chunk.came;
                     feed.Push(chunk.pcm);
                 }
                 RequireCurrent();

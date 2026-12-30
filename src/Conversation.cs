@@ -24,7 +24,7 @@ internal sealed class Conversation
     /// <param name="Way">The direction or state: down, up, on, off and so on.</param>
     /// <param name="Done">False while a question waits, and when the answer was no.</param>
     internal sealed record Step(string Kind,string Request,long Time,Thing? Thing=null,string Way="",bool Done=true,
-        int From=0,int To=0,bool WasMin=false,bool WasMax=false,int? Level=null,string Term="",string Where="");
+        int From=0,int To=0,bool WasMin=false,bool WasMax=false,int? Level=null,string Term="",string Where="",System.Drawing.Rectangle Was=default);
     /// <summary>The PC as it is now. Tests hand in a pretend one.</summary>
     internal sealed record Pc(long Now,Desktop.WindowFact? Front,Func<nint,Desktop.WindowFact?> Read,Func<string,Desktop.WindowFact?> Find,
         Func<string,string?> App,Func<string,string?> Site,Func<string,bool> Screen,int Screens);
@@ -343,6 +343,7 @@ internal sealed class Conversation
             return last.Kind switch{
                 "minimize"=>Change("restore",f,pc),"maximize"=>last.WasMin?Change("minimize",f,pc):Change("restore",f,pc),
                 "restore"=>Change(last.WasMin?"minimize":"maximize",f,pc),
+                "move" when !last.Was.IsEmpty && last.From>0 && last.From<=pc.Screens=>Back(f,last,pc),
                 "move"=>last.From>0 && last.From<=pc.Screens?Change("move",f,pc,"display "+last.From):new(s,Reply:"The screen it was on isn’t connected now."),
                 _=>null};
         }
@@ -352,6 +353,14 @@ internal sealed class Conversation
         return new(Turn(last.Kind,Against(last.Way)));
     }
 
+    // Back to the exact place it was dragged away from.
+    Follow Back(Desktop.WindowFact f,Step x,Pc pc)
+    {
+        var back=Change("move",f,pc,"display "+x.From);
+        return back with{Windows=[back.Windows![0] with{At=new(x.Was.X+x.Was.Width/2,x.Was.Y+x.Was.Height/2)}]};
+    }
+    /// <summary>The window "it" stands for now.</summary>
+    internal Desktop.WindowFact? Current(Pc pc){lock(gate){Fade(pc.Now);return Subject(pc)?.Now;}}
     // "Bring Spotify back" depends on what happened to Spotify.
     Follow? Back(string app,Pc pc)
     {
