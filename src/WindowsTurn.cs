@@ -60,6 +60,8 @@ public partial class Popup
         string cmd=ReplyTo(open,Actions.CommandText(q));
         // "Okay" only repeats the question. It is still about the same request.
         windowsRequest=open!=nothingOpen && WindowsControl.Unclear(cmd)?askedAbout:q;
+        // "That's enough" ends an open question. It is no remark for the AI model.
+        if(open!=nothingOpen && StopRequest.Enough(cmd)){windowsFix=null;return "Okay. Nothing was changed.";}
         // The one click rule. It runs before any question reads its answer, so a new
         // kind of question is covered without doing anything.
         if(open.Click && ClickFirst(open,cmd) is var (what,button)){
