@@ -18,6 +18,8 @@ $scripts=@{
 1..5 | ForEach-Object {$scripts["SpokenIntent-$_"]=$scripts.SpokenIntent}
 $groups=@{
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
+  grounding=@('Grounding')
+  trial=@('FeatureTrial')
   flow=@('Offline','WindowsFlow','SpokenIntent');windows=@('Obstruction','HitTest','StalledControls','TabStep','WindowReasons','VerticalTabs')
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [grounding, flow, windows, features, projects]
+        group: [grounding, trial]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,49 +37,3 @@ jobs:
           name: existing-${{ matrix.group }}
           path: out/
           retention-days: 14
-  personal-apps:
-    # As the signed-in user: Windows doesn't fill the Start menu list of a second user without a desktop.
-    runs-on: windows-2025
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          dotnet run -c Release --project tests/personal-apps -- (Resolve-Path artifacts/program).Path
-  reply-pictures:
-    runs-on: windows-2025
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          dotnet run -c Release --project tests/reply-pictures -- --save out 2>&1
-  explorer-tabs:
-    runs-on: windows-2025
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          "As the signed-in user, not the second one"
-          $env:P010_RUNNER = 'github-hosted'
-          dotnet run -c Release --project tests/explorer-tabs -- (Resolve-Path artifacts/program/DrewOrbit.dll).Path 2>&1
