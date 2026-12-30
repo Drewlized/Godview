@@ -19,3 +19,15 @@ Next, use a disposable Windows checkbox that ignores Toggle, then one with a del
 ## Combined build
 
 At 3909de8c5e91ff14489c10e7d20bf1ebc0f8ea20 the Linux cross-build passed with zero warnings and errors using .NET 10.0.405 and `dotnet build src/DrewOrbit.csproj --no-restore -c Release -p:EnableWindowsTargeting=true -p:RunAnalyzers=false` after restore. Analyzers were disabled for this combined build. Offline.ps1 and physical Windows acceptance remain pending.
+
+## P0-01 follow-up
+
+At e39a13ce8fcfc5515095cf9e01020b32e6a79a21, Desktop.Execute routes all four SelectionItemPattern paths through ControlTransition.Select. The [UI Automation selection operation](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.selectionitempattern.select) is followed by a read of IsSelected. An already selected item satisfies the observed state. No transition or application-level completion is inferred. The shared DispatchAndVerify loop repeats reads only.
+
+`dotnet run --project tests/control-transition` passed the seven toggle regressions and five selection cases. Immediate and delayed confirmation passed, cancellation before dispatch sent no command, cancellation during a positive read prevented success, and an ignored selection stopped after one dispatch and 26 reads. Tests use synthetic providers. Slow synchronous UI Automation calls can extend elapsed time beyond the wait budget.
+
+At 500e74566d622da5ccb9cf117d85fa7e37fc08db, Popup.Run and Understand pass their own trace ID to Operate, including nested page and toolbar actions. Code inspection found five callers, no remaining activeTrace field and fixed stage names for proposal, validation, before input, input return, execution return, destination check and both destination outcomes. A guide fallback also records its own stage. The callbacks report where the operation reached. Only a successful Arrived check emits destination verification.
+
+Next, run overlapping typed and spoken requests on a disposable Windows profile. In “show task log”, check that cancellation and late callbacks stay with their initiating ID. Exercise a covered target, an ignored list selection and a link whose page never changes. Confirm the failure message and no subsequent action for each. Direct handlers outside Operate still need separate trace coverage.
+
+The combined Linux cross-build at 500e74566d622da5ccb9cf117d85fa7e37fc08db passed with zero warnings and errors using the same command and analyzer setting above.

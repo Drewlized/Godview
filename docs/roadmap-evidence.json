@@ -1,13 +1,14 @@
 {
   "P0-01": {
     "status": "in-progress",
-    "revision": "3909de8c5e91ff14489c10e7d20bf1ebc0f8ea20",
+    "revision": "500e74566d622da5ccb9cf117d85fa7e37fc08db",
     "scope": "fixture",
     "checks": [
       "dotnet run --project tests/site-launch",
-      "dotnet run --project tests/control-transition"
+      "dotnet run --project tests/control-transition",
+      "Inspect all five Operate calls for explicit turn IDs and review click stage labels"
     ],
-    "result": "Five timeout categories and bounded stage logging passed. Seven toggle cases passed.",
+    "result": "Five timeout categories and bounded stage logging passed. Seven toggle cases passed. Five selection cases passed. Planner trace routing checked in source.",
     "limitations": "Typed and live Windows navigation and failed click pending",
     "evidence": "docs/verification/inspection-and-toggle.md"
   },
