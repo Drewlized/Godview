@@ -60,7 +60,8 @@ public partial class Popup
         string[] front;
         try{front=await Task.Run(()=>Desktop.SkillPlace(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
         catch(TimeoutException){return null;}
-        if(SkillFinder.Find(q,front) is not {} found)return null;
+        // Looked for among all of them, so that a request for an unproven one is not taken for its neighbour.
+        if(SkillFinder.Find(q,front) is not {} found || !SkillBook.Ready(found.Skill,found.Mode))return null;
         var skill=found.Skill;
         string app=SkillApps.Find(found.App)!.Name;
         Flow(traceId,"skill "+skill.Id);
@@ -116,7 +117,7 @@ public partial class Popup
     /// </summary>
     async Task<SkillPicked?> PickSkill(string goal,IntPtr h,CancellationToken token,int traceId)
     {
-        if(!Desktop.FastDesk.SkillsOn || check || brain.Online!=null || !SkillPick.Possible(goal))return null;
+        if(!Desktop.FastDesk.SkillsOn || !SkillBook.Everything || check || brain.Online!=null || !SkillPick.Possible(goal))return null;
         // The words already say what to press, draw, fill in or do in turn. The planner needs no skill for that.
         if(Desktop.AtPointer(goal) || Desktop.DirectLabel(goal)!="" || DraftEvidence.IsDraft(goal) || Operator.Sequence(goal) || Intent.IsDiscussion(goal))return null;
         string[] front;
@@ -156,7 +157,7 @@ public partial class Popup
     // A request in unusual words finds no skill. The planner still learns how such things are done here.
     static async Task<Skill[]> NearSkills(string goal,IntPtr h,CancellationToken token)
     {
-        if(!Desktop.FastDesk.SkillsOn)return [];
+        if(!SkillBook.Everything)return [];
         try{return await Task.Run(()=>SkillFinder.Likely(goal,Desktop.SkillPlace(h)),token).WaitAsync(TimeSpan.FromSeconds(2),token);}
         catch(TimeoutException){return [];}
     }
