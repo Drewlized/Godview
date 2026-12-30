@@ -28,3 +28,23 @@ Next, point at a transient overlay on a left-hand display and replace the overla
 At 6a470d0e35c37871843f23e8697988f90930966a, PanelTimings retains up to 60 published capture durations. FrameStatus reports their nearest-rank p95 and separates busy, expired and failed sampling attempts. A capture exception invalidates the current frames only if its generation still owns them. DropPanels resets the timing window and per-session reason counters. Existing cadence and lifetime totals remain available.
 
 `dotnet run --project tests/live-capture -c Release` passed the existing checks and four timing assertions, including bounded history and reset. `pwsh -NoProfile -File tests/Offline.ps1` built the Windows Release application and passed 222 offline checks on this machine. These checks do not measure actual display throughput, CPU or memory under load. Next, compare the tooltip against a physical multi-display capture and measure resource use during hotplug and standby.
+
+## Fresh OCR matches • 69a3a2221af3fe94c2ce2a603ced0db98ceae790
+
+Desktop.LocateScreen uses DetailReader.Result.MatchBounds and DisplayPatch.Rows to compare the visible BGR bytes of the unique phrase after all monitors finish. The Windows test found a stable corner label and suppressed an arrow for a disappearing label. 223 offline checks passed in [Windows validation](https://github.com/Drewlized/Godview/actions/runs/52744560722/job/163245920086). The separate [card job](https://github.com/Drewlized/Godview/actions/runs/52744560680/job/163245920151) failed the first duration decision after both display tests passed.
+
+Exact comparisons may reject animated backgrounds. They cannot detect a new competitor elsewhere or movement after capture. Next scroll or replace a label while another physical display is still processing.
+
+## Display search deadline • ca36e2a4d6c15091d635f1ea3fd07437974be46c
+
+Popup.RunDisplaySearch now bounds the asynchronous UI wait at eight seconds, covering the 80 ms hide delay, queued displays and decoding. This replaces the 7.8 s per-display cooperative timer. On expiry the owner requests cancellation, restores opacity and abandons the result. RetireDisplaySearch observes late completion. [Windows validation](https://github.com/Drewlized/Godview/actions/runs/52744922335/job/163247140937) passed 225 offline checks including a zero-timeout stalled worker and successful retry. [Card timing](https://github.com/Drewlized/Godview/actions/runs/52744922345/job/163247140958) still failed on the initial clock. The 3x probe returned empty text for 7:12 at 32 px.
+
+A dispatcher stall can delay recovery. This is a UI wait limit, not a guarantee of provider shutdown. Next time a real stall and cancellation with multiple monitors.
+
+## Bounded display capture • 29c3261343674a464292d547dd8bf38ec790ef17
+
+DetailReader.ReadDisplay acquires one of two OcrSlots before allocating a full display bitmap. Other DetailReader calls share the same capacity. Four new assertions simulated eight requests, two admitted captures, six cancellations before entry, a stalled decoder, a fresh request and fault recovery. All 29 live-capture checks passed. The card-consensus suite also passed 625 synthetic combinations plus eight crop and three cancellation cases.
+
+The limit applies to full display search buffers, not all application memory. No measured RAM or latency gain. Next measure peak private bytes and frame age on three physical displays with cancellation and hotplug.
+
+Windows Release cross-builds used .NET 10 on Linux. See roadmap-evidence.json for commands. The fresh crop uses the existing [bitmap lock](https://learn.microsoft.com/windows/win32/api/gdiplusheaders/nf-gdiplusheaders-bitmap-lockbits) and capture path. It requires no new capture session. [Task.WaitAsync](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.waitasync?view=net-10.0) bounds waiting independently of OCR provider cancellation.
