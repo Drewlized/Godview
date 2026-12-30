@@ -471,6 +471,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(cardRequest is {Kind:"video",Point:true,Operation:"open"},"Play that video uses the pointed page card");
             var cardA=new Desktop.WebLink(null!,"Preview","https://example.org/videos/a",new(-500,150,260,130),"thumbnail");
             var textA=cardA with{Title="Lake view",Box=new(-458,314,190,26),Id=""};
+            bool StableVideoLayout(Desktop.WebLink captionLink,Desktop.WebLink previewLink) =>
+                Desktop.SameCardLayout([captionLink],[previewLink,captionLink],["lake view"],[cardA.Box],[textA.Box]);
+            Assert(StableVideoLayout(textA,cardA),"Stable left display video retains caption and thumbnail");
+            Assert(!StableVideoLayout(textA with{Box=new(-457,314,190,26)},cardA),"One pixel caption shift invalidates card");
+            Assert(!StableVideoLayout(textA,cardA with{Box=new(-500,151,260,130)}),"One pixel thumbnail shift invalidates card");
+            Assert(!StableVideoLayout(textA with{Title="River view"},cardA),"Renamed caption invalidates card");
+            Assert(!StableVideoLayout(textA,cardA with{Url="https://example.org/videos/b"}),"Detached thumbnail invalidates card");
             var strip=new System.Drawing.Point(-282,295);
             Assert(Desktop.ChoosePageLink([cardA,textA],cardRequest!,strip,out _)==textA,"Card padding resolves to matching title on a left display");
             Assert(Desktop.ChoosePageLink([cardA,textA with{Url="https://example.org/videos/b"}],cardRequest!,strip,out _)==null,"Separate URLs cannot form a card");
