@@ -52,6 +52,7 @@ public static partial class Desktop {
             using(image){
                 try{
                     var text=await PanelReader.Read(image,deadline.Token).ConfigureAwait(false);
+                    if(!PictureOrders.AskedAbout(q))text=PictureOrders.Without(text);
                     var lines=text.Split('\n').OrderByDescending(x=>keys.Count(k=>x.Contains(k,StringComparison.OrdinalIgnoreCase)));
                     var extract=string.Join(" ",lines);
                     return extract[..Math.Min(extract.Length,2400/selected.Length)];

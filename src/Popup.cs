@@ -199,6 +199,7 @@ public partial class Popup : Window
         if(!check && !fieldMode)SetupWaiting();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
+        if(!check)Brain.CleanPicture=PictureCover.Clean;
         Restore();
         HistoryPrune();
         loaded=true;

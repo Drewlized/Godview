@@ -213,6 +213,8 @@ internal sealed class Brain : IDisposable
     int generation;
     string releaseReason="worker released";
     internal static Func<string,string>? Vocabulary;
+    // Covers sentences in a picture that are meant for the model, not for the person. Receives the picture, the request and a way to ask this model in text.
+    internal static Func<string,string,Func<string,string,CancellationToken,Task<string>>,CancellationToken,Task<string>>? CleanPicture;
     internal string Backend {get;private set;}="Detecting";
     public string Model { get; set; } = "8B";
     internal string UsageHint(){
@@ -695,6 +697,8 @@ internal sealed class Brain : IDisposable
         if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
             throw new IOException("Use a local model or enable vision and desktop context for this provider.");
+        if(picture!=null && planner==null && CleanPicture is {} clean)
+            picture=await clean(picture,UserWords(prompt,true),(rules,text,ct)=>GenerateCore(text,null,_=>{},ct,rules,false,false,wanted,offlineOnly),token);
         int requestGeneration=0;
         var loading=new Stopwatch();
         if(!send){
