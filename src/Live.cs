@@ -297,22 +297,25 @@ public partial class Popup
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
-        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;
+        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
     }
-    async void BeginLive()
+    async void BeginLive(bool keepTask=false)
     {
         if(Live)return;
         if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);return;}
         _=Prepare();
-        int selection=attach;
-        StopSession();Attach(selection);
+        keepTask&=session!=null;
+        if(!keepTask){int selection=attach;StopSession();Attach(selection);}
         using var mic=new CancellationTokenSource();
-        live=mic;
+        live=mic;micMuted=false;
         var token=mic.Token;
-        cancelKey=RegisterHotKey(handle,2,0x4000,27);
+        cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
+        if(keepTask)KeepTaskWithMic();
+        else{
         Home("Listening…","Live mic and all displays · Esc stops");
         State(1,"Live mic");
         Caption("Live mic and all displays  ·  Esc stops");
+        }
         try
         {
             var engineLoad=StartRecognizer();
@@ -358,6 +361,7 @@ public partial class Popup
         catch(Exception ex)
         {
             if(live!=mic)return;
+            if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+ex.Message);return;}
             StopSession();
             Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
             Notice("Voice unavailable",ex.Message,"Audio settings",()=>ShowAudio(false));
@@ -518,10 +522,12 @@ public partial class Popup
     void RequireReadyToDispatch(){
         if(checkingEndpoint is { IsCompleted:false } || Volatile.Read(ref possibleStop)!=null || Volatile.Read(ref pausedTask)!=null)
             throw new InvalidOperationException("I stopped before sending input while checking your interruption.");
+        Desktop.Typing.RequireReady();
     }
     async Task TaskCheckpoint(CancellationToken ct){
         ct.ThrowIfCancellationRequested();
-        while(pausedTask!=null || possibleStop!=null || checkingEndpoint is { IsCompleted:false }){
+        while(Desktop.Typing.Holding || pausedTask!=null || possibleStop!=null || checkingEndpoint is { IsCompleted:false }){
+            if(Desktop.Typing.Holding){OpenTyping();await Desktop.Typing.Wait(ct);continue;}
             if(checkingEndpoint is { IsCompleted:false } pending){
                 await pending.WaitAsync(TimeSpan.FromSeconds(3),ct);
                 ct.ThrowIfCancellationRequested();
@@ -580,6 +586,7 @@ public partial class Popup
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length:"interim characters="+words.Length);
+        Hearing(words,final);
         if(draft!=null && !draft.Matches(LivePlanner.Key(words))){
             DropDraft();
             Flow(phrase,"revised transcript discarded provisional decode");
@@ -752,6 +759,7 @@ public partial class Popup
         }
         if(ReviewWords(words,final))return;
         if(final && SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
+        if(final && Steering.MicrophoneOff(Actions.CommandText(words))){if(!MuteMic(true))Cancel(this,new());return;}
         if(final && string.IsNullOrWhiteSpace(words)){
             if(samples.Length>0 && mode!=3 && session==null && heard=="")_=RecoverMissed(Refine(samples,token),++phrase,token);
             return;
@@ -998,6 +1006,7 @@ public partial class Popup
             }
             if(UnconfirmedAction(words,streaming,decoded)){AskHeard(words,reference,id);return;}
             if(SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
+            if(Steering.MicrophoneOff(Actions.CommandText(words))){if(!MuteMic(true))Cancel(this,new());return;}
             if(SuppressRepeat(lastLive,words,Now-issuedAt,streaming,decoded,
                 token.CanBeCanceled && samples.Length>=4800 && !check,voice.RecentOutput || mode==3)){
                 Flow(id,"repeat suppressed");return;
