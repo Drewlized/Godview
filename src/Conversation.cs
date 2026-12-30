@@ -360,7 +360,8 @@ internal sealed class Conversation
         return back with{Windows=[back.Windows![0] with{At=new(x.Was.X+x.Was.Width/2,x.Was.Y+x.Was.Height/2)}]};
     }
     /// <summary>The window "it" stands for now.</summary>
-    internal Desktop.WindowFact? Current(Pc pc){lock(gate){Fade(pc.Now);return Subject(pc)?.Now;}}
+    /// <param name="mine">Only a window from the last requests, not just the one in front.</param>
+    internal Desktop.WindowFact? Current(Pc pc,bool mine=false){lock(gate){Fade(pc.Now);return mine && things.Count==0?null:Subject(pc)?.Now;}}
     // "Bring Spotify back" depends on what happened to Spotify.
     Follow? Back(string app,Pc pc)
     {
