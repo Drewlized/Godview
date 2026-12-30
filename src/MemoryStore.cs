@@ -45,7 +45,7 @@ sealed class MemoryStore
             var file = JsonSerializer.Deserialize<MemoryFile>(plain);
             if (file?.Version != 2 || file.Items == null || file.Items.Count > 500 ||
                 file.Items.Any(x => x == null || x.Id == Guid.Empty || string.IsNullOrWhiteSpace(x.Text) ||
-                    x.Text.Length > 500 || x.UpdatedAt < x.CreatedAt || x.Source != "user-explicit") ||
+                    x.Text.Length > 500 || x.Source != "user-explicit") ||
                 file.Items.Select(x => x.Id).Distinct().Count() != file.Items.Count)
                 throw new InvalidDataException("Invalid memory.");
             return file.Items;
@@ -114,7 +114,9 @@ sealed class MemoryStore
         var items = Load();
         int i = items.FindIndex(x => x.Id == id);
         if (i < 0 || (expected != null && items[i] != expected)) return false;
-        items[i] = items[i] with { Text = text, LocalReply = localReply, UpdatedAt = DateTimeOffset.UtcNow };
+        // The PC clock can move backwards between saving and editing an entry.
+        var now = DateTimeOffset.UtcNow;
+        items[i] = items[i] with { Text = text, LocalReply = localReply, UpdatedAt = now < items[i].CreatedAt ? items[i].CreatedAt : now };
         Save(items);
         return true;
     }
