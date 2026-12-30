@@ -164,6 +164,18 @@ foreach (string label in new[] { "Bold", "Bold (Ctrl+B)", "Italic", "Sort by dat
 foreach (string label in new[] { "Mute", "Close", "Close tab", "Close all", "Close dialog", "Copy", "Copy password", "Copy link and share", "Save view", "Delete view", "Bold move, pay now", "Clear formatting", "Sort and delete", "Send in new tab", "Reset", "Bоld" })
     Check(!Pressed("Button", label), $"“{label}” still asks");
 Check(!Pressed("CheckBox", "Calendar"), "A check box named Calendar still asks");
+(string, int, int) First(string[] answers, int patience)
+{
+    int reads = 0, waits = 0;
+    Func<string> read = () => { var a = answers[Math.Min(reads++, answers.Length - 1)]; return a == "!" ? throw new InvalidOperationException("not ready") : a; };
+    if (Method("Desktop", "FirstRead") is not { } m) return ("missing", 0, 0);
+    try { return ((string)m.MakeGenericMethod(typeof(string)).Invoke(null, new object[] { read, (Func<string, bool>)(s => s != ""), (Func<bool>)(() => ++waits <= patience) })!, reads, waits); }
+    catch (TargetInvocationException e) { return (e.InnerException!.Message, reads, waits); }
+}
+Check(First(["page"], 9) == ("page", 1, 0), "A page that is ready is read once, with no wait");
+Check(First(["!", "", "page"], 9) == ("page", 3, 2), "A page that Chrome is still preparing gets a short wait");
+Check(First(["!"], 9) == ("not ready", 5, 4), "The wait is limited, then the original reason is shown");
+Check(First(["!"], 0) == ("not ready", 2, 1), "The wait ends when the person does something");
 
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
