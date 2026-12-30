@@ -35,7 +35,7 @@ public static partial class Desktop{
         return false;
     }
     internal static bool KeyDown(params int[] keys)=>Array.Exists(keys,k=>GetAsyncKeyState(k)<0);
-    internal static async Task<bool> ReturnTo(IntPtr window){
+    internal static async Task<bool> ComeBack(IntPtr window){
         if(GetForegroundWindow()!=window && !SetForegroundWindow(window))return false;
         for(int i=0;i<25 && GetForegroundWindow()!=window;i++)await Task.Delay(20);
         return GetForegroundWindow()==window;
@@ -190,7 +190,7 @@ public partial class Popup{
             await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
             if(!hold.Open || owner!=session)return;
             if(wasMini)ShowBox(false);
-            if(hold.Home!=handle && !await Desktop.ReturnTo(hold.Home)){
+            if(hold.Home!=handle && !await Desktop.ComeBack(hold.Home)){
                 Caption(hold.Stop("I couldn’t return to the window I was working in, so I stopped."));return;
             }
             if(owner==session && !hold.Release(Desktop.LastInputAt(),System.Windows.Forms.Cursor.Position.X,System.Windows.Forms.Cursor.Position.Y) && hold.Holding)

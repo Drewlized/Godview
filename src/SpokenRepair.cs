@@ -128,7 +128,7 @@ internal static partial class SpokenRepair{
             rest=Swap(rest,@"^(?:[.!?;\u2026\u2014\u2013]+\s+)+","");
             // "No problem" is not a correction, and "no refresh" means do not refresh.
             if(!stated && Is(edit,@"^no+$") && !Is(text,@"^no+\s*[,.;:!?\u2026\u2014\u2013]|^no+ (?:the|not|don't|do not)\b"))return same;
-            if(TakesBack.IsMatch(Trim(rest)))return TakeBack(rest);
+            if(TakesBack.IsMatch(Trim(rest)) || StopRequest.Enough(rest))return TakeBack(rest);
             if(Remark.IsMatch(rest))return same;
             if(Pause(edit,rest,prior))return active?new(Kind.Withdrawn,""):same;
             if(Is(rest,@"^(?:also|and)\b"))return Done(Kind.Rewritten,Swap(rest,@"^(?:also|and(?: also)?)[, ]+",""));
@@ -146,7 +146,7 @@ internal static partial class SpokenRepair{
             return stated || Negative(body) && Is(body,@"\b"+Verb+@"\b")?Done(Kind.Replace,body):same;
         }
 
-        if(active && TakesBack.IsMatch(Trim(text)))return TakeBack(text);
+        if(active && (TakesBack.IsMatch(Trim(text)) || StopRequest.Enough(text)))return TakeBack(text);
         var resolved=Within(text);
         if(resolved.Kind is Kind.Withdrawn or Kind.Unclear)return resolved;
         string request=resolved.Kind==Kind.Rewritten?resolved.Text:text;
@@ -180,7 +180,7 @@ internal static partial class SpokenRepair{
     // "Don't" and "don't open" may still be followed by the rest. Pass them on so that is held too.
     static Turn TakeBack(string text)=>Is(Trim(text),@"^(?:please )?(?:don'?t|do not|never(?! ?mind))(?! (?:do|bother)\b)\b")?new(Kind.Replace,Trim(text)):new(Kind.Withdrawn,"");
     // Speech that begins like a correction. Pending input waits until the rest is understood.
-    internal static bool Interrupts(string words)=>Leading.Match(words.TrimStart()) is {Success:true} m && Is(m.Groups["edit"].Value,@"\b"+Correcting+@"\b");
+    internal static bool Interrupts(string words)=>StopRequest.Enough(words) || Leading.Match(words.TrimStart()) is {Success:true} m && Is(m.Groups["edit"].Value,@"\b"+Correcting+@"\b");
 
     static bool Negative(string text)=>Is(text,@"^(?:please |just )*(?:don'?t|do not|never|not)\b");
 
