@@ -196,9 +196,10 @@ public partial class Popup : Window
         Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
         RefreshSpeechStatus();
         SetMini(true);
-        SetupDock();
+        SetupDock();if(!check && !fieldMode)SetupPanel();SetupLooks();
         if(!trayStartup)Opacity=1;
-        if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
+        if(shortcutNotice!=null&&!trayStartup)Caption(shortcutNotice);
+        else if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
         if(trayStartup){
             hidden=DateTime.UtcNow;
             Hide();
@@ -223,6 +224,7 @@ public partial class Popup : Window
         if(message==0x312 && !modal)
         {
             handled=true;
+            if(PanelOpen && panel!.WaitsForKeys){panel.StopKeys();return IntPtr.Zero;} // The keys it already has.
             if(Live || w==2 || (session!=null && mode is 2 or 4)) Cancel(this,new());
             else if(mode==1) voice.Finish();
             else Reveal(true);
@@ -583,7 +585,7 @@ public partial class Popup : Window
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
-        TraceStep(fromMic?"speech dispatched":"request");
+        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;
         bool spoken=text==null,recalling=false;
         var speechTurn=new SpeechTurn(this,token);
         PartList? partList=null;
@@ -651,6 +653,10 @@ public partial class Popup : Window
                     Thread(q,editReply);if(Live)Caption(editReply);return;
                 }
             }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && await SettingBack(q) is string restoredSetting){
+                predictions.Reset();TraceStep("setting put back");
+                Thread(q,restoredSetting);if(Live)Caption(restoredSetting);return;
+            }
             if(!check && !fieldMode){
                 if(!conversationOnly && request!=1 && ReplyChangeTurn(q,turn) is string changed){
                     predictions.Reset();TraceStep("floating answer changed");
@@ -658,6 +664,19 @@ public partial class Popup : Window
                     return;
                 }
                 NewReplyTurn();
+            }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && PanelTurn(text!,q) is string panelReply){
+                predictions.Reset();TraceStep("settings panel");
+                Thread(q,panelReply);if(Live)Caption(panelReply);return;
+            }
+            if(!check && !fieldMode && !conversationOnly && request!=1){
+                if(await OwnTurn(q,windowsAsked) is string own){
+                    predictions.Reset();TraceStep("own setting");
+                    if(own!=""){Thread(q,own);if(Live)Caption(own);}
+                    return;
+                }
+                // Another request closes that question.
+                if(windowsAsked.Own!=null)windowsAsked=windowsAsked with{Own=null};
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
                 // Only right after a change of GODVIEW's own. Otherwise "what changed?" is about something else.
