@@ -63,7 +63,7 @@ public partial class Popup{
         talkedAt=Now;
         if(films.Now.Length>0)KeepOffFilms();
     }
-    bool TalksToGodview=>FullScreen.Talking(talkedAt<0?-1:Now-talkedAt,mode is 2 or 3 or 4) || IsActive;
+    bool TalksToGodview=>FullScreen.Talking(talkedAt<0?-1:Now-talkedAt,mode is 2 or 3 or 4 || floating?.Visible==true) || IsActive;
 
     async void WatchFilms(){
         if(filmsWatched || check || fieldMode)return;
@@ -89,6 +89,7 @@ public partial class Popup{
     }
     void KeepOffFilms(){
         var quiet=TalksToGodview?[]:films.Now;
+        if(quiet.Length>0 && floating?.Where is {} late && FullScreen.Hidden(late,quiet))floating.Drop();
         if(!quiet.SequenceEqual(quietDisplays)){
             quietDisplays=quiet;LabelSurface.Quiet=quiet;
             SyncEdges();dockLast=null;PollDock();
