@@ -104,12 +104,14 @@ public partial class Popup
     }
     void ShowBar(){
         if(modal)return;
+        EndOpening();
         previous=Desktop.Target(previous);
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         if(!IsVisible){
             SetMini(true);
             bool activate=ShowActivated;
             try{ShowActivated=false;Show();}finally{ShowActivated=activate;}
+            MenuArrives(OpeningScore.MenuMoment.Show);
         }
         if(!Live && session==null)Caption("Right-click for settings.");
     }

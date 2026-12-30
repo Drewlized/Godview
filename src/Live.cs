@@ -66,9 +66,10 @@ public partial class Popup
     {
         if(action=="--quit"){Close();return;}
         if(modal)return;
+        EndOpening();
         if(action=="--talk"){
             if(standby){Park(false);return;}
-            if(!Live){CloseOptions();SetMini(true);if(!IsVisible)Show();BeginLive();}
+            if(!Live){CloseOptions();SetMini(true);if(!IsVisible){Show();MenuArrives(OpeningScore.MenuMoment.Show,true);}BeginLive();}
             return;
         }
         if(action is "--hide" or "--stop"){StopWatches();StopWatchFor();}
@@ -663,7 +664,7 @@ public partial class Popup
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
-        Hearing(words,final);
+        Hearing(words,final);WordDuringOpening(words);
         if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
             Flow(phrase,heardOpen!=null?"confirmation discarded provisional decode":"revised transcript discarded provisional decode");
