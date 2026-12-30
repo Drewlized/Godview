@@ -5,13 +5,53 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Forms = System.Windows.Forms;
+using Controls = System.Windows.Controls;
+using Wpf = System.Windows;
 
 namespace DrewOrbit;
 
 internal static class VirtualPointerTest
 {
+    static bool WpfFixture=>Array.IndexOf(Environment.GetCommandLineArgs(),"--wpf-fixture")>=0;
+
+    static void WpfTarget()
+    {
+        var panel=new Controls.Canvas { Width=400, Height=150 };
+        var window=new Wpf.Window { Title="Orbit WPF pointer test", Content=panel, Topmost=true,
+            WindowStartupLocation=Wpf.WindowStartupLocation.CenterScreen, SizeToContent=Wpf.SizeToContent.WidthAndHeight };
+        var button=new Controls.Button { Content="Activate test", Width=180, Height=45 };
+        var decoy=new Controls.Button { Content="Other action", Width=180, Height=45, Visibility=Wpf.Visibility.Hidden };
+        var toggle=new Controls.CheckBox { Content="Toggle test", Width=180, Height=35 };
+        foreach(var control in new Controls.Control[]{button,decoy,toggle}){
+            Controls.Canvas.SetLeft(control,30);
+            Controls.Canvas.SetTop(control,control==toggle?90:30);
+            panel.Children.Add(control);
+        }
+        button.Click+=(_,_)=>File.AppendAllText("virtual-pointer-clicked.txt","clicked");
+        decoy.Click+=(_,_)=>File.WriteAllText("virtual-pointer-decoy.txt","clicked");
+        toggle.Checked+=(_,_)=>File.AppendAllText("virtual-pointer-toggled.txt","on");
+        toggle.Unchecked+=(_,_)=>File.AppendAllText("virtual-pointer-toggled.txt","off");
+        int step=0;
+        var pump=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(15) };
+        pump.Tick+=(_,_)=>{
+            if(!File.Exists($"pointer-request-{step}"))return;
+            Controls.Canvas.SetLeft(button,step==0?66:30);
+            decoy.Visibility=step==2?Wpf.Visibility.Visible:Wpf.Visibility.Hidden;
+            panel.UpdateLayout();
+            var expected=step==2?decoy:button;
+            if(panel.InputHitTest(new Wpf.Point(120,52)) is not Wpf.DependencyObject hit ||
+               (hit!=expected && !expected.IsAncestorOf(hit)))return;
+            if(button.TranslatePoint(new Wpf.Point(),panel).X!=(step==0?66:30))return;
+            File.WriteAllText($"pointer-ready-{step}","ready");
+            if(++step==4)pump.Stop();
+        };
+        pump.Start();
+        new Wpf.Application().Run(window);
+    }
+
     internal static void Target()
     {
+        if(WpfFixture){WpfTarget();return;}
 
         using var form = new Forms.Form { Text = "Orbit pointer test target", StartPosition = Forms.FormStartPosition.CenterScreen, ClientSize = new Size(400, 150), TopMost = true };
         var button = new Forms.Button { Text = "Activate test", Location = new Point(30, 30), Size = new Size(180, 45) };
@@ -53,7 +93,7 @@ internal static class VirtualPointerTest
         {
             Environment.SetEnvironmentVariable("ORBIT_TEST_NO_CURSOR", "1");
             string decoy=Path.Combine(fixture,"virtual-pointer-decoy.txt");
-            target = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--virtual-pointer-target") { UseShellExecute = false, WorkingDirectory=fixture }) ?? throw new Exception("Target failed to start");
+            target = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, WpfFixture?"--virtual-pointer-target --wpf-fixture":"--virtual-pointer-target") { UseShellExecute = false, WorkingDirectory=fixture }) ?? throw new Exception("Target failed to start");
             IntPtr handle = IntPtr.Zero;
             for (int i = 0; i < 100 && handle == IntPtr.Zero; i++)
             {

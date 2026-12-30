@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Change a disposable WinForms target on pointer arrival
+      - name: Change disposable WinForms and WPF targets on pointer arrival
         shell: pwsh
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -46,11 +46,16 @@ jobs:
             $start.PasswordInClearText = $password
             $start.WorkingDirectory = $out.FullName
             $start.ArgumentList.Add('--verify-virtual-pointer')
-            $p = [Diagnostics.Process]::Start($start)
-            if (!$p.WaitForExit(90000)) { $p.Kill($true); throw 'Pointer fixture timed out' }
-            $result = Get-Content -Raw "$out/virtual-pointer-test.txt"
-            Write-Host $result
-            if ($p.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Pointer trial failed' }
+            foreach ($kind in 'WinForms','WPF') {
+              Write-Host "POINTER_TARGET $kind"
+              if ($kind -eq 'WPF') { $start.ArgumentList.Add('--wpf-fixture') }
+              Remove-Item -LiteralPath "$out/virtual-pointer-test.txt" -ErrorAction SilentlyContinue
+              $p = [Diagnostics.Process]::Start($start)
+              if (!$p.WaitForExit(90000)) { $p.Kill($true); throw 'Pointer fixture timed out' }
+              $result = Get-Content -Raw "$out/virtual-pointer-test.txt"
+              Write-Host $result
+              if ($p.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Pointer trial failed' }
+            }
           } finally {
             Remove-LocalUser -SID $account.SID
             $tempProfile = Get-CimInstance Win32_UserProfile -Filter "SID='$($account.SID.Value)'"
