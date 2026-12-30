@@ -206,6 +206,26 @@ Check(ScopeOf("find notes on screen 1 and 99").Last()=="display 99","missing pee
 Check(ScopeOf("find notes on the primary screen").Single()=="primary screen","direction remains scoped");
 Check(ScreenLookup.Parse("search this page for monitors 1 and 2")==null,"explicit page literal");
 
+void WindowTrial(int reject,bool afterCopy,string reason){
+    int copies=0,blankTests=0;
+    bool Signal(int condition)=>reject!=condition || (afterCopy && copies==0);
+    string error="";
+    try{
+        VisibleCapture.Copy(()=>Signal(1),()=>Signal(2),()=>Signal(3),()=>Signal(4),
+            ()=>copies++,()=>{blankTests++;return reject==5;});
+    }catch(InvalidOperationException ex){error=ex.Message;}
+    Check(copies==(afterCopy || reject==0?1:0) && blankTests==(reject is 0 or 5?1:0) &&
+        (reject==0 ? error=="" : error.Contains(reason)), $"window condition {reject}, after copy={afterCopy}");
+}
+WindowTrial(0,false,"");
+foreach(bool after in new[]{false,true}){
+    WindowTrial(1,after,"moved");
+    WindowTrial(2,after,"front");
+    WindowTrial(3,after,"entire");
+    WindowTrial(4,after,"read");
+}
+WindowTrial(5,true,"empty");
+
 sealed class PausedScheduler:TaskScheduler{
     readonly Queue<Task> tasks=new();
     protected override IEnumerable<Task> GetScheduledTasks()=>tasks.ToArray();
