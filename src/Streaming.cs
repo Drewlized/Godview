@@ -71,6 +71,7 @@ internal sealed class Streaming : IDisposable
         }
         // Start the second pass only during a real pause. Any renewed audio
         // invalidates the partial transcription, including a soft final word.
+        internal static Action<int,int>? Watched;
         readonly NearVoice near=new();
         // Says whether this block can belong to the person, and not to a softer voice behind them.
         bool WatchPause(float[] block)
@@ -92,6 +93,7 @@ internal sealed class Streaming : IDisposable
                     if(buffer.Length>=6400){probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
                 }
             }
+            Watched?.Invoke(voiced,quiet);
             return mine;
         }
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
