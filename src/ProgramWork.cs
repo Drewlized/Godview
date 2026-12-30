@@ -120,12 +120,35 @@ public static partial class Desktop
         try{InspectFor(way.Handle,"click "+names[0],out _);view=RequireView(way.Handle);}
         catch(Exception e)when((e is InvalidOperationException or ElementNotAvailableException) && e is not InputTakeoverException){return null;}
         var found=view.Items.Where(i=>i.Kind is "Button" or "SplitButton" or "CheckBox" or "RadioButton" or "MenuItem" && names.Contains(ProgramCommand.Label(Named(i)))).ToArray();
+        // LibreOffice answers so slowly that the time for reading runs out before its last toolbar.
+        if(found.Length==0 && view.Cut)found=LateButtons(way.Handle,view,names);
         if(ProgramCommand.Switches(way.Command.Act) && found.Length>0){
             var on=found.Select(i=>SwitchedOn(i.Element)).ToArray();
             // Pressing it again would turn it off.
             if(on.Contains(true) && !on.Contains(false))return way with{Refusal="It already is."};
         }
         return found.Length==1?way with{Button=(view.Items.IndexOf(found[0])+1).ToString(),View=view}:null;
+    }
+    // One question for all buttons at once instead of one for each part of the window.
+    static Item[] LateButtons(nint h,View view,string[] names)
+    {
+        var cache=new CacheRequest();
+        foreach(var property in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,SelectionItemPattern.IsSelectedProperty})cache.Add(property);
+        var kinds=new[]{ControlType.Button,ControlType.SplitButton,ControlType.CheckBox,ControlType.RadioButton,ControlType.MenuItem}.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray();
+        var late=new List<Item>();
+        try{
+            using(cache.Activate())
+                foreach(AutomationElement a in AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new OrCondition(kinds),
+                    new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new PropertyCondition(AutomationElement.IsEnabledProperty,true)))){
+                    var c=a.Cached;string label=Clean(c.Name??"",72);
+                    if(c.BoundingRectangle.IsEmpty || !names.Contains(ProgramCommand.Label(label)))continue;
+                    late.Add(new(a,c.ControlType.ProgrammaticName.Replace("ControlType.",""),label,c.BoundingRectangle){ObservedName=c.Name??""});
+                }
+            // The same window as before, or there is nothing to offer.
+            if(!ReferenceEquals(view,RequireView(h)))return [];
+        }catch(Exception e)when((e is InvalidOperationException or ElementNotAvailableException or COMException) && e is not InputTakeoverException){return [];}
+        view.Items.AddRange(late);
+        return late.ToArray();
     }
     static bool? SwitchedOn(AutomationElement a)
     {
