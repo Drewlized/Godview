@@ -46,12 +46,14 @@ internal sealed class ActionShow:IDisposable{
     // False when something else already stands there, such as an answer.
     internal Func<Rectangle,bool> Free{get;set;}=_=>true;
     internal bool Lit=>glow!=null;
+    internal bool Running=>timer.Enabled;
+    internal static System.Collections.Generic.List<double> Costs=[];
     internal int Dots=>dots.Count(d=>d.Seen);
     internal ActionShow()=>timer.Tick+=(_,_)=>Guarded(Tick);
 
     void Guarded(Action draw){
         // This has no caller that could handle an error. The step itself goes on.
-        try{draw();}
+        try{long t0=Stopwatch.GetTimestamp();draw();Costs.Add(Stopwatch.GetElapsedTime(t0).TotalMilliseconds);}
         catch(Exception e) when(e is Win32Exception or ExternalException or InvalidOperationException or ArgumentException){
             Trace.WriteLine("Action display ended: "+e.GetType().Name);
             try{End();}catch(Exception x) when(x is InvalidOperationException or ExternalException){}
