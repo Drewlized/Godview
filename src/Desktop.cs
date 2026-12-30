@@ -296,7 +296,10 @@ public static partial class Desktop
     static bool Mentions(string goal,string name)
     {
         string phrase=Words(name);
-        return phrase.Length>=2 && (" "+Words(goal)+" ").Contains(" "+phrase+" ",StringComparison.Ordinal);
+        string said=" "+Words(goal)+" ";
+        // Speech says "and" where the screen prints "&".
+        return phrase.Length>=2 && (said.Contains(" "+phrase+" ",StringComparison.Ordinal) ||
+            name.Contains('&') && said.Contains(" "+Words(name.Replace("&"," and "))+" ",StringComparison.Ordinal));
     }
     internal static bool AtPointer(string q)=>Regex.IsMatch(Words(q),@"^(?:(?:would|could|can|will) you |please |let s |just |okay |so )*(?:bring (?:this|that)(?: one)? up|(?:take|have) a look at (?:this|that)(?: one)?|pull (?:this|that) up|show me (?:this|that) one)(?: for me| please)?$") || Regex.IsMatch(Words(q),
         @"^(?:(?:hey |drew )?orbit |so |okay |please |just |go ahead and |i want you to |(?:could|can|would|will) you )*(?:click|tap|press|select|open|launch|start|hit|choose)(?: on)? (?:right )?(?:here|there|this|that|this one|that one|(?:this|that) (?:app|program|icon|application)|this button|that button|this link|that link|where i (?:am|m) (?:pointing|hovering)|(?:the (?:app|program|icon|application|button|one|link) )?under (?:the |my )?(?:mouse|cursor|pointer)|where (?:my|the) (?:mouse|cursor|pointer) is)(?: please| for me| right there| right here)?$");
@@ -333,12 +336,15 @@ public static partial class Desktop
     }
     internal static bool OrdinaryClick(string kind,string label,string goal,bool pointed=false,bool toggle=false)
     {
-        if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t)\b"))return false;
+        if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t|dont)\b"))return false;
         if(kind=="Button" && Words(label) is ("captions" or "subtitles" or "theater mode" or "sidebar") && Mentions(goal,label))return true;
         if(kind=="Button" && PlaybackLabel(label) is {Length:>0} media && (pointed || PlaybackRequest(goal)==media))return true;
-        if(label.Length>70 || LastingEffect(label) || UnclearCommand(kind,label))return false;
+        // A risky name can be one word on screen, such as "PayNow". The spoken words still say what it does.
+        string spoken=DirectLabel(goal);
+        if(spoken.Length==0)spoken=LiteralName(goal);
+        if(label.Length>70 || LastingEffect(label) || LastingEffect(spoken) || UnclearCommand(kind,label))return false;
         string name=ControlName(label);
-        bool named=DirectLabel(goal)==name || Mentions(goal,name);
+        bool named=DirectLabel(goal)==name || Mentions(goal,name) || SaidName(goal,label);
         if(toggle || kind=="CheckBox")return (pointed || named) && Regex.IsMatch(name,@"^(?:show |hide )?(?:captions|subtitles|sidebar|toolbar|tool bar|bookmarks bar|status bar|navigation pane|details pane|preview pane|ruler|line numbers|grid|gridlines|grid lines|word wrap|full screen|dark mode|light mode|theater mode|theatre mode)$");
         if(label.Contains('…') && !Regex.IsMatch(name,@"^(?:settings|options|preferences|find|search|more|filters)$"))return false;
         if(kind is "Edit" or "Document")
@@ -923,7 +929,7 @@ public static partial class Desktop
         if(match.Success){
             string clicked=match.Groups[1].Value;
             string whole=label.Length>0?label:LiteralName(goal);
-            if(whole.Length>0 && whole==Words(clicked))return true;
+            if(whole.Length>0 && (whole==Words(clicked) || ExactName(whole,clicked)))return true;
             if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
             var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input) )?(?:field|box|input))$","");
             if(plain!=label && LabelScore(plain,clicked)==4 || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
@@ -1042,6 +1048,8 @@ public static partial class Desktop
             matches=fitting;
         }
         if(high==4)matches=Innermost(matches);
+        // "Checkout" beside "Check out": take the one written the way the request was heard.
+        if(high==4 && matches.Length>1 && matches.Where(i=>Spelled(label,Named(i))).ToArray() is {Length:>0} spelled)matches=spelled;
         bool spatial=direction is "leftmost" or "rightmost" or "left" or "right" or "top" or "bottom";
         var ordered=spatial?matches:matches.OrderBy(i=>Math.Round(i.Rect.Top/12)).ThenBy(i=>i.Rect.Left).ToArray();
         int index=spatial?DirectionalIndex(matches.Select(i=>i.Rect).ToArray(),direction):
