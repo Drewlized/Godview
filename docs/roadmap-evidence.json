@@ -320,6 +320,10 @@
       {
         "revision": "464867c74a1e61cfb52f374bc9071af12466725d",
         "evidence": "docs/verification/queued-control-identity.md"
+      },
+      {
+        "revision": "38ef3e5e858b48e22ce539eb630597cf1ddaee5e",
+        "evidence": "docs/verification/display-symbols.md"
       }
     ]
   },
