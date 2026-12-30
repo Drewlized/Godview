@@ -32,7 +32,7 @@ def say(text,wait=2.5):
     print(f"“{text}”: {words('Answer')!r} | {words('CardText')!r}")
 def settings():
     if not panel():
-        c=find("BarSettings",6)
+        c=named("Settings","ButtonControl",6)
         click(c,"the settings button",1.5)
 try:
     launch(14);print("bar",words("PillTitle"),"|",words("CardText"));settings();check(bool(panel()),"the settings open");picture("1-front")
