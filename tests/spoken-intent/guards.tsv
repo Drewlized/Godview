@@ -38,3 +38,20 @@
 # Added after the held-out run, from two defects it showed.
 36	repair	Open Edge. Actually, make that Calculator.	app:Calculator
 37	repair	Open Paint. Open Paint. Open Paint.	app:Paint
+# Added with the wider stop phrases and the repeated-word corrections.
+38	split-repair	Open Paint. || Stop right there.	none
+39	split-repair	Open Paint. || Stop, stop, stop.	none
+40	split-repair	Close this tab. || Stop what you're doing.	none
+41	near-miss	Search Google for bus stop times.	search:Google:bus stop times
+42	repair	Open the next tab, or actually the previous tab.	tab:previous
+43	repair	Open the sixth tab, not the sixth, the fifth.	tab:5
+44	asks	Open the fifth tab, not the second, the third.	none
+45	desktop-everyday	Check for Windows updates.	path:ms-settings:windowsupdate
+46	desktop-replies	Close Spotify. || No no, don't close it. || Yes.	none
+47	desktop-replies	Close Spotify. || Yeah, close it.	window:close:spotify
+48	desktop-replies	Close Spotify. || Yeah, close Notepad. || No.	none
+49	desktop-replies	Turn off the Wi-Fi. || Yes, turn it off.	radio:wifi:off
+50	desktop-replies	Turn off the Wi-Fi and the Bluetooth. || Yes, turn off the Wi-Fi.	none
+51	desktop-replies	Turn it up to ninety. || Yeah, turn it up.	volume:90
+52	desktop-replies	Turn it up to ninety. || That's enough. || Yes.	none
+54	desktop-replies	Close this tab, I don't need it anymore.	tab:close

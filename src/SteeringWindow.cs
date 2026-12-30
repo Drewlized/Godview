@@ -1,0 +1,201 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+
+namespace DrewOrbit;
+
+public static partial class Desktop{
+    internal static readonly TypingHold Typing=new();
+    internal static uint LastInputAt(){
+        var sample=new LastInput{Size=(uint)Marshal.SizeOf<LastInput>()};
+        return GetLastInputInfo(ref sample)?sample.Time:throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
+    }
+    internal static IntPtr Front()=>GetForegroundWindow();
+    internal static bool PointerOver(IntPtr window)=>GetCursorPos(out var p) && GetAncestor(WindowFromPoint(p),2)==window;
+    [DllImport("user32.dll")] static extern int GetKeyboardLayoutList(int count,[Out] IntPtr[]? list);
+    [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code,uint kind,IntPtr layout);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int ToUnicodeEx(uint key,uint scan,byte[] state,[Out] char[] text,int size,uint flags,IntPtr layout);
+    // AltGr arrives as Ctrl + Alt. A shortcut on a key that writes a letter with
+    // AltGr would take that letter away in every app.
+    internal static bool WritesWithAltGr(char key){
+        int count=GetKeyboardLayoutList(0,null);
+        var layouts=new IntPtr[Math.Max(count,0)];
+        if(count<=0 || GetKeyboardLayoutList(count,layouts)<=0)return false;
+        var state=new byte[256];
+        state[0x11]=state[0xA2]=state[0x12]=state[0xA5]=0x80;
+        foreach(var layout in layouts){
+            uint scan=MapVirtualKeyEx(key,0,layout);
+            // 4: leave the keyboard's own state alone. Below zero means an accent key.
+            if(ToUnicodeEx(key,scan,state,new char[8],8,4,layout) is var n && n!=0)return true;
+        }
+        return false;
+    }
+    internal static bool KeyDown(params int[] keys)=>Array.Exists(keys,k=>GetAsyncKeyState(k)<0);
+    internal static async Task<bool> ComeBack(IntPtr window){
+        if(GetForegroundWindow()!=window && !SetForegroundWindow(window))return false;
+        for(int i=0;i<25 && GetForegroundWindow()!=window;i++)await Task.Delay(20);
+        return GetForegroundWindow()==window;
+    }
+}
+
+// The shortcuts, the text box and the timer behind steering a running task.
+public partial class Popup{
+    const int TypeKeyId=4,MicKeyId=5;
+    readonly DispatcherTimer steerTimer=new(DispatcherPriority.Input){Interval=TimeSpan.FromMilliseconds(40)};
+    string stage="",typeCombo="",micCombo="",workingText="";
+    bool thinking,returning,reachedBox,wasMini;
+    long typeAsked;
+    int typeKey;
+    bool boxOpen;
+    CancellationTokenSource? typingFor;
+
+    void SetupSteering(){
+        if(check || fieldMode)return;
+        string Claim(int id,params char[] keys){
+            foreach(char key in Steering.FreeKeys(keys,Desktop.WritesWithAltGr))
+                if(RegisterHotKey(handle,id,0x4003,key)){if(id==TypeKeyId)typeKey=key;return "Ctrl + Alt + "+key;}
+            return "";
+        }
+        typeCombo=Claim(TypeKeyId,'I','N','K','B');
+        micCombo=Claim(MicKeyId,'M','U','G','V');
+        HwndSource.FromHwnd(handle)?.AddHook(SteerMessage);
+        steerTimer.Tick+=(_,_)=>WatchTyping();
+        Input.PreviewKeyDown+=TypingKey;
+        PreviewKeyDown+=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
+        PreviewKeyUp+=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
+        // The send button and the box may be used with the mouse as well.
+        MouseButtonEventHandler clicked=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
+        PreviewMouseDown+=clicked;PreviewMouseUp+=clicked;
+        PreviewMouseWheel+=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
+        Closed+=(_,_)=>{steerTimer.Stop();UnregisterHotKey(handle,TypeKeyId);UnregisterHotKey(handle,MicKeyId);};
+        var menu=tray?.ContextMenuStrip?.Items;
+        if(typeCombo!="")menu?.Insert(0,new System.Windows.Forms.ToolStripMenuItem(typeCombo+" to type during a task"){Enabled=false});
+        if(micCombo!="")menu?.Insert(0,new System.Windows.Forms.ToolStripMenuItem(micCombo+" to switch the microphone"){Enabled=false});
+    }
+    IntPtr SteerMessage(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled){
+        if(message!=0x312 || w!=TypeKeyId && w!=MicKeyId)return IntPtr.Zero;
+        handled=true;
+        if(modal || !loaded || Options.IsVisible)return IntPtr.Zero;
+        if(w==TypeKeyId)AskToType();
+        else if(Live){if(!MuteMic())Cancel(this,new());}
+        else if(!UnmuteMic() && session==null)TaskAction("--talk");
+        return IntPtr.Zero;
+    }
+
+    // Run calls this for every task. Nothing from an earlier task is kept.
+    void SteerableTask(string? text){
+        Desktop.Typing.Clear();typingFor=null;thinking=false;workingText=text??"";
+        if(!check && !fieldMode)steerTimer.Start();
+    }
+    void AskToType(){
+        // A review waits for an answer anyway and checks the input again after it.
+        if(session==null || mode!=2){OpenBox();return;}
+        // Pressed again, it closes the box and the task goes on.
+        if(Desktop.Typing.Open){_=FinishTyping();return;}
+        if(!Desktop.Typing.Request(Desktop.Front(),Desktop.LastInputAt()))return;
+        typingFor=session;typeAsked=Now;
+        Caption("Holding the task so you can type…");
+        if(thinking)OpenTyping();
+    }
+    // A small text box under the bar. The full menu keeps its own place.
+    void ShowBox(bool on){
+        if(on==boxOpen)return;
+        boxOpen=on;
+        if(on){
+            Controls.Children.Remove(Composer);CardStack.Children.Add(Composer);
+            Composer.Height=52;Composer.Margin=new(0,8,4,0);
+        }else{
+            CardStack.Children.Remove(Composer);Controls.Children.Insert(0,Composer);
+            Composer.Height=double.NaN;Composer.Margin=new(0);
+        }
+        SyncCard();
+    }
+    void OpenBox(){
+        if(modal)return;
+        previous=Desktop.Target(previous);
+        if(mini)ShowBox(true);
+        if(!IsVisible)Show();
+        Activate();Input.Focus();
+    }
+    // Between a check and the click or key it allows, the box must stay closed.
+    // A checkpoint, a planning model or a stage without desktop input is safe.
+    void OpenTyping(){
+        if(!Desktop.Typing.Requested || typingFor!=session)return;
+        wasMini=mini;reachedBox=returning=false;
+        if(!Desktop.Typing.Begin(System.Windows.Forms.Cursor.Position.X,System.Windows.Forms.Cursor.Position.Y,Desktop.LastInputAt()))return;
+        if(mini)ShowBox(true);
+        if(!IsVisible)Show();
+        Activate();Input.Focus();
+        typeAsked=Now;
+        Caption("Holding the task · Enter adds what you type · Esc stops");
+    }
+    void Thinking(bool on){thinking=on;if(on)OpenTyping();}
+    void TypingKey(object sender,KeyEventArgs e){
+        if(session==null || mode!=2)return;
+        var hold=Desktop.Typing;
+        if(e.Key==Key.Enter){
+            if(hold.Open && Input.Text.Trim().Length==0){e.Handled=true;_=FinishTyping();}
+            return;
+        }
+        if(e.Key is Key.Escape or Key.System || hold.Holding)return;
+        // The box already had the keyboard, for example right after a typed request.
+        if(!hold.Request(handle,unchecked((uint)e.Timestamp)))return;
+        typingFor=session;hold.Begin(System.Windows.Forms.Cursor.Position.X,System.Windows.Forms.Cursor.Position.Y,unchecked((uint)e.Timestamp));
+        wasMini=returning=false;reachedBox=true;typeAsked=Now;
+        Caption("Holding the task · Enter adds what you type · Esc stops");
+    }
+    void WatchTyping(){
+        var hold=Desktop.Typing;
+        if(session==null){
+            bool asked=hold.Requested;
+            hold.Clear();typingFor=null;steerTimer.Stop();
+            if(asked)OpenBox();
+            return;
+        }
+        try{
+            uint at=Desktop.LastInputAt();
+            if(mode==4 && (hold.Requested || hold.Open)){hold.Clear();return;}
+            if(!hold.Requested && !hold.Open){hold.Quiet(at,Desktop.InputHeld());return;}
+            bool ours=Desktop.Front()==handle;
+            reachedBox|=ours;
+            // Only stages that send nothing to the desktop may open the box early.
+            bool waits=stage is "Thinking" or "Understanding appearance" && Now-typeAsked>1200 || pausedTask!=null;
+            var cursor=System.Windows.Forms.Cursor.Position;
+            if(hold.Open && !reachedBox && Now-typeAsked>600){
+                hold.Stop("I couldn’t open the text box, so I stopped.");
+                Caption("I couldn’t open the text box, so I stopped.");return;
+            }
+            string? stopped=hold.Watch(at,cursor.X,cursor.Y,Desktop.KeyDown(1,2,4,5,6),Desktop.PointerOver(handle),Desktop.KeyDown(16,17,18,typeKey),
+                ours || !reachedBox || returning,!waits && !thinking,Now);
+            if(stopped!=null){Caption(stopped);return;}
+            if(hold.Requested && (waits || thinking))OpenTyping();
+            // An emptied box that was not opened on purpose lets the task go on.
+            else if(hold.Open && !returning && hold.Home==handle && Input.Text.Length==0 && Now-typeAsked>600)_=FinishTyping();
+        }catch(InputTakeoverException ex){Caption(hold.Stop(ex.Message));}
+    }
+    // Wait for the keys to come up, give the app its window back, then go on.
+    async Task FinishTyping(){
+        var hold=Desktop.Typing;var owner=typingFor;
+        if(!hold.Open || returning)return;
+        returning=true;
+        try{
+            for(long limit=Now+2000;Desktop.InputHeld() && Now<limit;)await Task.Delay(20);
+            if(!hold.Open || owner!=session)return;
+            if(Desktop.InputHeld()){Caption(hold.Stop("A key stayed down, so I stopped."));return;}
+            // Let the last key reach this window before it is counted.
+            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+            if(!hold.Open || owner!=session)return;
+            if(wasMini)ShowBox(false);
+            if(hold.Home!=handle && !await Desktop.ComeBack(hold.Home)){
+                Caption(hold.Stop("I couldn’t return to the window I was working in, so I stopped."));return;
+            }
+            if(owner==session && !hold.Release(Desktop.LastInputAt(),System.Windows.Forms.Cursor.Position.X,System.Windows.Forms.Cursor.Position.Y) && hold.Holding)
+                Caption(hold.Stop("New input stopped the task."));
+        }catch(InputTakeoverException ex){Caption(hold.Stop(ex.Message));}
+        finally{returning=false;}
+    }
+}
