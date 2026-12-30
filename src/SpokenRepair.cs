@@ -21,7 +21,7 @@ internal static partial class SpokenRepair{
     internal readonly record struct Turn(Kind Kind,string Text);
 
     const RegexOptions Opt=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    const string Verb=@"(?:(?!(?:play store|start menu|search bar|focus assist|google (?:chrome|maps|drive|docs|play|photos|calendar))\b)(?:open|launch|start|show|close|exit|quit|switch|go|scroll|click|press|tap|select|choose|pick|play|pause|resume|stop|skip|mute|unmute|turn|set|raise|lower|increase|decrease|adjust|change|search|google|look|find|type|write|dictate|insert|enter|copy|paste|move|drag|drop|minimi[sz]e|maximi[sz]e|restore|reload|refresh|zoom|bring|pull|take|visit|rename|save|delete|remove|send|create|make|draw|read|undo|hide|run|reopen|navigate|jump|head|put|swap|flip|focus|use|cancel|download|upload|install|enable|disable|volume(?= (?:up|down|to|at|\d))))";
+    const string Verb=@"(?:(?!(?:play store|start menu|search bar|focus assist|google (?:chrome|maps|drive|docs|play|photos|calendar))\b)(?:open|launch|start|show|close|exit|quit|switch|go|scroll|click|press|tap|select|choose|pick|play|pause|resume|stop|skip|mute|unmute|turn|set|raise|lower|increase|decrease|adjust|change|search|google|look|find|type|write|dictate|insert|enter|copy|paste|move|drag|drop|minimi[sz]e|maximi[sz]e|restore|reload|refresh|zoom|bring|pull|take|visit|rename|save|delete|remove|send|create|make|draw|read|undo|redo|hide|run|reopen|navigate|jump|head|put|swap|flip|focus|use|cancel|download|upload|install|enable|disable|volume(?= (?:up|down|to|at|\d))))";
     const string Dictation=@"(?:type|dictate|insert|write|enter|copy|paste|rename|say|send)";
     const string Lookup=@"(?:search|google|look (?:up|for)|find)";
     const string Polite=@"(?:please |just |kindly |go ahead and |(?:can|could|would|will) you (?:please |just )?|i (?:want|need|would like) (?:you )?to |i'd like (?:you )?to |let's |first,? )*";
@@ -44,7 +44,7 @@ internal static partial class SpokenRepair{
     // Values that can only stand for another value of the same kind.
     static readonly string[] Slots=[
         @"(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|next|previous|other|\d{1,2}(?:st|nd|rd|th))",
-        Number,@"(?:up|down)",@"(?:back|forward|forwards)",@"(?:left|right)",@"(?:top|bottom)",@"(?:in|out)(?=$| a (?:bit|little))"];
+        Number,@"(?:up|down)",@"(?:faster|slower)",@"(?:back|forward|forwards)",@"(?:left|right)",@"(?:top|bottom)",@"(?:in|out)(?=$| a (?:bit|little))"];
 
     // Questions about what happened, and reports of it, are conversation. They may contain
     // a complete command. Polite requests ("can you", "is there a way") are not included.
@@ -383,6 +383,8 @@ internal static partial class SpokenRepair{
         string structure=@"and"+(lookup || media?"":@"|(?:can|could|would|will) you|i want to|go to|switch to|on|in|this|that|then|up|down|left|right|back|tabs?|window|page|please|"+Slots[0]+"|"+Verb);
         text=Swap(text,@"(?<![\w'])("+structure+@")(?:\s+\1(?![\w']))+","$1");
         if(!lookup)text=Swap(text,@",\s*(?:you know|i guess|i think|or something|or whatever)[.!?]*$","");
+        // The reason for closing or deleting something is not part of the request.
+        text=Swap(text,"^("+Polite+@"(?:close|exit|quit|delete|remove)\b[^,.;!?]+)[,.;]\s*(?:because |'?cause |since )?(?:i|we) (?:don'?t|do not) (?:need|want|use) (?:it|this|that|them)(?: (?:anymore|any more|any longer|now|right now))?[.!]*$","$1");
         return text==original?original:text.Trim();
     }
 }
