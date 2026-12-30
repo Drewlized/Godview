@@ -5,6 +5,7 @@ namespace DrewOrbit;
 public partial class Popup{
  [DllImport("user32.dll",EntryPoint="WindowFromPoint")]static extern nint DemoAt(Point p);[DllImport("user32.dll",EntryPoint="GetForegroundWindow")]static extern nint DemoFront();[DllImport("user32.dll",EntryPoint="GetAncestor")]static extern nint DemoRoot(nint h,uint f);
  [DllImport("user32.dll",EntryPoint="GetClassNameW",CharSet=CharSet.Unicode)]static extern int DemoClass(nint h,System.Text.StringBuilder s,int n);[DllImport("user32.dll",EntryPoint="GetWindowThreadProcessId")]static extern uint DemoPid(nint h,out uint p);
+ delegate bool DemoEach(nint h,nint l);[DllImport("user32.dll",EntryPoint="EnumWindows")]static extern bool DemoEnum(DemoEach f,nint l);[DllImport("user32.dll",EntryPoint="IsWindowVisible")]static extern bool DemoVisible(nint h);[DllImport("user32.dll",EntryPoint="ShowWindow")]static extern bool DemoShow(nint h,int n);static string DemoClass2(nint h){var c=new System.Text.StringBuilder(200);DemoClass(h,c,200);return c.ToString();}
  static string DemoWho(nint h){var c=new System.Text.StringBuilder(200);DemoClass(h,c,200);DemoPid(h,out uint p);string n="?";try{n=Process.GetProcessById((int)p).ProcessName;}catch{}var f=F.Control.FromHandle(h);return $"{c} of {n} {f?.GetType().Name} \"{Desktop.Name(h)}\"";}
  async void ActionDemo(){
   string dir=Environment.GetEnvironmentVariable("VISDEMO")!;var log=new StreamWriter(Path.Combine(dir,"log.txt")){AutoFlush=true};int bad=0;
@@ -81,16 +82,20 @@ public partial class Popup{
    // Words beside the bar.
    LabelSurface.Hide17=0;var bar=Desktop.ReplyBoxOf(new System.Windows.Interop.WindowInteropHelper(this).Handle)??default;if(MiniBar.IsVisible){var u=MiniBar.PointToScreen(new(0,0));var v=MiniBar.PointToScreen(new(MiniBar.ActualWidth,MiniBar.ActualHeight));bar=Rectangle.FromLTRB((int)u.X,(int)u.Y,(int)v.X,(int)v.Y);}Say("bar "+bar);
    var wide=Rectangle.Intersect(Rectangle.Inflate(bar,300,60),F.Screen.PrimaryScreen!.Bounds);int word=0;
+   foreach(var c in Desktop.ReplyCovers())Say($"  other window {c.Bounds} avoid {c.Avoid}");
+   DemoEnum((h,_)=>{DemoPid(h,out uint p);if(p!=Environment.ProcessId && DemoVisible(h) && Desktop.Name(h)!="" && DemoClass2(h) is not ("Progman" or "WorkerW" or "Shell_TrayWnd")){Say("  put away: "+DemoWho(h).Split('"')[0]);DemoShow(h,7);}return true;},0);await Task.Delay(700);Say("left to avoid: "+Desktop.ReplyCovers().Count(c=>c.Avoid));
    foreach(string look in new[]{"Trail","Ink"}){
     replyChoice=replyChoice with{Look=look};
     foreach(var (act,value,desc) in new[]{("click","1","Click Button “Export” in Demo"),("type","private words","Type “private words” in Demo"),("scroll","down","Scroll down in Demo")}){
      ShowStep(act,value,desc);
      for(int i=0;i<4;i++){await Task.Delay(i==0?250:330);using var b=new Bitmap(wide.Width,wide.Height,PixelFormat.Format32bppRgb);using(var g=Graphics.FromImage(b))g.CopyFromScreen(wide.Location,Point.Empty,wide.Size);b.Save(Path.Combine(dir,$"word{word++:000}-{look}-{act}.png"));}
      if(stepWords?.Visible!=true)Say($"allowed {FloatAllowed} mini {mini} standby {standby} mode {mode} modal {modal} review {cardReview} avoid {Desktop.ReplyCovers().Count(c=>c.Avoid)}");
-     Check(stepWords?.Visible==true && stepWords.Where is {} place && !place.IntersectsWith(bar) && !stepWords.Text.Contains("private"),$"{look} {stepWords?.Text}: beside the bar at {stepWords?.Where}");
+     Check(stepWords?.Visible==true && stepWords.Where is {} place && !place.IntersectsWith(bar) && Rectangle.Inflate(bar,40,40).IntersectsWith(place) && !stepWords.Text.Contains("private"),$"{look} {stepWords?.Text}: beside the bar at {stepWords?.Where}");
     }
     await Task.Delay(4500);Check(stepWords?.Visible==false,"the words fade by themselves");
    }
+   ShowStep("click","1","Click Button “Export” in Demo",true);await Task.Delay(700);Check(stepWords?.Visible==true && !stepWords.Text.Contains("Export"),"no button name from a private window: "+stepWords?.Text);stepWords?.Clear();await Task.Delay(500);
+   {var to=On(other);var go=Go(to);for(int i=0;i<80 && actions?.Lit!=true;i++)await Task.Delay(15);await go;bool shone=actions?.Lit==true;CutReply();Check(shone && actions?.Lit==false && actions.Dots==0 && !actions.Running,"stop clears the light and the dots at once, lit before "+shone);}
    ShowStep("click","1","Click Button “Export” in Demo");await Task.Delay(900);
    if(stepWords?.Where is {} at){Desktop.ShowAction!(new(ActionKind.Glide,Mid(at),at));await Task.Delay(500);Check(stepWords.Visible==false,"words leave when the target is under them");}
    LabelSurface.Hide17=hide;back.Hide();wall.Hide();
