@@ -11,7 +11,7 @@ partial class Popup{
     CancellationTokenSource? session,live,holdOwner;
     bool standby,decodeFailed;
     int mode,phrase,matching,speakerPending,speechEpoch,reviewCode;
-    string heard="",echo="",earlyDone="",lastLive="",stopPrefix="",caption="",decoded="";
+    string heard="",echo="",earlyDone="",lastLive="",stopPrefix="",caption="",decoded="",workingText="";
     long echoEnd,issuedAt,holdStarted;
     Desktop.Pointing? spokenPoint;SpeechDraft? draft;
     TaskCompletionSource? pausedTask,possibleStop;Task? checkingEndpoint;long negativeUntil;bool negativeNeedsVerb;CancellationTokenSource? negativeSession;Task speakerTail=Task.CompletedTask;
@@ -212,6 +212,18 @@ partial class Popup{
             h=await Heard();await h.Say("no");Is(h.ran.Count==0 && h.heardOpen==null,"no to an unsure close: "+at);
         }
         SpeakerFilter.Enabled=false;
+
+        // A refused close or delete that still waits behind another task. Only it and what follows it go.
+        foreach(var (working,waiting,said,left,runs) in new[]{
+            ("open paint","delete the note|play music","don't delete the note","",true),("open paint","play music|delete the note","no, don't delete the note","play music",true),
+            ("open paint","delete the note","don't delete the note","",true),("open paint","delete the note|play music","don't delete it","",false),
+            ("close notepad","close notepad|play music","don't close notepad","",false),("open paint","play music|open word","don't delete the note","play music|open word",true)}){
+            SpeakerFilter.Enabled=false;Hear(Room.Quiet);var p=Open();var task=p.session=new();p.mode=2;p.workingText=working;p.priorSpeech=working;
+            int n=5;foreach(var next in waiting.Split('|')){p.QueueSpeech(next,null,n++);p.priorSpeech=next;}
+            await p.Say(said);
+            string rest=string.Join('|',p.pendingTurns.Select(t=>t.words));
+            Is(rest==left && task.IsCancellationRequested!=runs && p.ran.Count==0,$"“{said}” during “{working}” with “{waiting}” waiting: left “{rest}”, task {(task.IsCancellationRequested?"stopped":"goes on")}");
+        }
 
         // Push to talk. Readings stop while the words are decoded.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both)foreach(int decoding in new[]{0,50,250,600,3000}){
