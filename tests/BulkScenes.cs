@@ -26,14 +26,24 @@ internal static class BulkScenes {
 
     static void Ready(nint h){File.WriteAllText("ready.tmp",h.ToString());File.Move("ready.tmp","ready",true);}
     // Clicking tests need one of each control, not many, to stay inside the read limit on a busy PC.
-    static readonly bool few=Environment.GetEnvironmentVariable("GODVIEW_BULK_SCENE")?.StartsWith("act-",StringComparison.Ordinal)==true;
+    static readonly bool few=Environment.GetEnvironmentVariable("GODVIEW_BULK_SCENE") is {} s && (s.StartsWith("act-",StringComparison.Ordinal) || s.StartsWith("stop-",StringComparison.Ordinal));
     internal static void Serve(string kind){
         if(kind.StartsWith("forms",StringComparison.Ordinal) || kind=="win32")Native(kind);
         else Presentation(kind);
     }
 
+    // WinForms keeps its own copy of a control's words and state, so the program itself has to change them.
+    sealed class OwnForm:Forms.Form{
+        protected override void WndProc(ref Forms.Message m){
+            if(m.Msg!=Change){base.WndProc(ref m);return;}
+            string name=m.LParam==0?"Press me":"Choice";var c=Controls.Cast<Forms.Control>().First(c=>c.Text==name);
+            int what=(int)m.WParam;
+            if(what==1)c.Text="Delete all";else if(what==2)c.Location=new(600,300);else if(what==3)c.Enabled=false;else c.Visible=false;
+            m.Result=1;
+        }
+    }
     static void Native(string kind){
-        using var form=new Forms.Form{Text="Bulk "+kind,Location=new(40,40),ClientSize=new(1000,700),StartPosition=Forms.FormStartPosition.Manual};
+        using var form=new OwnForm{Text="Bulk "+kind,Location=new(40,40),ClientSize=new(1000,700),StartPosition=Forms.FormStartPosition.Manual};
         if(kind=="win32")Common(form);
         else if(kind=="forms-list"){
             var list=new Forms.ListView{Bounds=new(10,10,600,600),View=Forms.View.Details,VirtualMode=true,VirtualListSize=5000};
@@ -106,6 +116,7 @@ internal static class BulkScenes {
             protected override string GetNameCore()=>owner.Reading?.Invoke(base.GetNameCore())??base.GetNameCore();
         }
     }
+    internal const int Change=0x8001;
     static void Presentation(string kind){
         var app=new Application();
         if(kind=="wpf-throw")app.DispatcherUnhandledException+=(_,e)=>e.Handled=true; // The app itself lives on.
@@ -122,7 +133,15 @@ internal static class BulkScenes {
                 3=>new TextBox{Text="Value "+i,IsEnabled=i%10!=3},_=>new RadioButton{Content="Pick "+i,GroupName="g"+i/5}},8+i%10*66,30+i/10*20,62,18);
             if(few){
                 var press=Put(new Button{Content="Press me"},10,40,120,40);press.Click+=(_,_)=>File.WriteAllText("pressed","");
-                Put(new CheckBox{Content="Choice"},150,40,120,30);
+                var choice=Put(new CheckBox{Content="Choice"},150,40,120,30);
+                window.SourceInitialized+=(_,_)=>System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).Handle)!
+                    .AddHook((nint _,int m,nint what,nint which,ref bool handled)=>{
+                        if(m!=Change)return 0;
+                        handled=true;ContentControl c=which==0?press:choice;
+                        if(what==1)c.Content="Delete all";else if(what==2)Canvas.SetTop(c,300);
+                        else if(what==3)c.IsEnabled=false;else c.Visibility=Visibility.Hidden;
+                        window.UpdateLayout();return 1;
+                    });
                 Put(new RadioButton{Content="Pick one",GroupName="g",IsChecked=true},290,40,120,30);Put(new RadioButton{Content="Pick two",GroupName="g"},430,40,120,30);
                 Put(new ComboBox{ItemsSource=new[]{"One","Two"}},10,110,200,30);
             }

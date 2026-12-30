@@ -79,6 +79,31 @@ Classic radio buttons are chosen by the focus itself. The first version skipped 
 
 The first version also made a stopped window look like one with no controls, because the newer client waits only two seconds for a connection. `tests/StalledControls.ps1` caught it. The client now waits longer than the reader’s own five-second limit.
 
+## On the second series
+
+Moved onto the second series (657184a). One conflict, in the search for the visible page: it now ends at the first visible document and keeps the series' wait for a page that is still loading.
+
+Run again on a hosted computer with Windows Server 2025 and no graphics card, clicking the way the app does, with its visible pointer.
+
+| Whole click, one for each kind of control | Time |
+|---|---|
+| Window in front: tab, tree row, list row, option button, check box, button, list box and menu, in WPF and in WinForms | 24 to 72 ms, all took effect |
+| Window behind: button, check box and tab | 21 to 88 ms |
+| Window behind: option button | About 2,020 ms, on purpose, because the focus itself chooses it |
+| Chrome 159, button, check box and link | 12 to 165 ms |
+
+Rows, menus and list boxes bring their window to the front first. In a window that can't come to the front, on a private desktop, the action alone took 18 to 56 ms. A WinForms option button did not take effect there with the pointer. It did on the ordinary desktop, 4 of 4. The WPF menu and the plain Win32 option button and check box did not take effect there either, as on the PC.
+
+When the fast way finds nothing to act on, the ordinary way runs and can still wait its two seconds.
+
+**A changed control still stops the click.** The control is looked up before the last live check, so the test changes something in between: `-Scenes stop-wpf,stop-forms,chrome-stop`.
+
+- WPF and WinForms, button and check box: the window moved, was hidden, was renamed or was blocked by a message box, or the control was renamed, moved, turned off or hidden. 32 of 32 stopped.
+- A web page in Chrome, two buttons, a check box and a link: renamed, moved, turned off, hidden or covered, and another mail under the same title for Delete. All stopped once Chrome reported the change. Chrome's first answer about a place can be up to about 150 ms older than the page. In one run a link that had just been covered, and a check box that had just been renamed, were still clicked for that reason. GODVIEW had the same gap before.
+- A page's title and, except for names such as Delete, its address may change without stopping the click. Pages do that all the time.
+
+Not tested: a program that hangs at that moment, two steps in a slow program, a click followed by a key press in the front window, and tabs, lists and menus that change at the last moment.
+
 ## Checks
 
 Run on the final code, one at a time.
