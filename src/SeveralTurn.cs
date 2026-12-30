@@ -128,10 +128,24 @@ public partial class Popup
         try{found=await Task.Run(()=>SeveralThings.Read(q,PartApp),token).WaitAsync(TimeSpan.FromSeconds(3),token);}
         catch(TimeoutException){return null;}
         token.ThrowIfCancellationRequested();
+        if(found==null)found=await CutRequest(q,token);
         if(found==null)return null;
         parts=new(found,fromMic,turn,click);
         StartPart(parts);
         return found[0].Text;
+    }
+    // The rules know only some requests. For a rambling sentence with others in it, the model on this PC says where to cut.
+    // It is asked only when it's running already, and it gets little time: without an answer the sentence goes on whole.
+    async Task<SentencePart[]?> CutRequest(string q,CancellationToken token)
+    {
+        if(brain.Online!=null || !brain.Ready || Navigate.IsChecked!=true || !CutThings.May(q))return null;
+        using var hurry=CancellationTokenSource.CreateLinkedTokenSource(token);
+        hurry.CancelAfter(1500);
+        try{
+            string answer=await brain.Short("Sentence: "+q,null,CutThings.Grammar,CutThings.Tokens,hurry.Token,CutThings.Rules).WaitAsync(hurry.Token);
+            return await Task.Run(()=>CutThings.Read(q,answer,PartApp),token);
+        }
+        catch(Exception e)when(!token.IsCancellationRequested && e is OperationCanceledException or System.IO.IOException or InvalidOperationException or System.Net.Http.HttpRequestException){return null;}
     }
     static string? PartApp(string cmd)=>Apps.AppRequest(cmd) is {} name && name!="G-Helper" && (!Apps.NeedsReview(name) || Apps.NamedLaunch(name,cmd) || name=="Adobe Photoshop")?name:null;
     void StartPart(PartList list)
