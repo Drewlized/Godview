@@ -187,7 +187,26 @@ public partial class Popup
             await Turn("No.");Is(Effects=="type:hello there","no leaves it unsent");
             Fresh();await Turn("Type hello there and press enter.");await Turn("Yes.");Is(Effects=="type:hello there key:Enter","yes presses Enter once");
             Fresh();await Turn("Minimize everything.");Is(Effects=="desktop:show","minimize everything shows the desktop");await Turn("Bring everything back.");Is(Effects=="desktop:show desktop:back","and back again");
-            log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
+            // Timers, reminders and actions that wait.
+            void Quiet(){Fresh();foreach(var old in waiting.Items)waiting.Remove(old);}
+            SpokenWindows.Player song=new("Spotify",PlayerState.Playing);
+            // Moves the only item to its time, then ticks until the app is free.
+            async Task Arrive(){var old=waiting.Items[0];waiting.Remove(old);waiting.Load([old with{Made=DateTimeOffset.UtcNow.AddMinutes(-10),Due=DateTimeOffset.UtcNow.AddSeconds(-1)}]);
+                for(int i=0;i<200 && waiting.Items.Any(x=>x.State==WaitingState.Waiting);i++){WaitTick();await Task.Delay(50);}await Idle(mic);}
+            Quiet();pc.Media.Add(song);await Turn("Pause the music in ten minutes.");Is(Effects=="" && waiting.Items.Count==1 && Answer.Text.Contains("10 minutes from now"),"a delayed action only waits");
+            await Arrive();Is(Effects=="media:pause:Spotify" && !waiting.Any,"it runs once at its time");
+            Quiet();await Turn("Pause the music in ten minutes.");await Turn("What are you waiting for?");Is(Answer.Text.Contains("Pause the music"),"the list names it");
+            await Turn("Cancel that.");if(live==null)live=mic=new();Is(!waiting.Any && Effects=="","cancel that drops it");
+            Quiet();await Turn("Open YouTube in ten minutes.");await Turn("Stop.");if(live==null)live=mic=new();Is(!waiting.Any,"stop drops a waiting action");
+            Quiet();await Turn("Turn off Wi-Fi in ten minutes.");Is(Effects=="" && Answer.Text.Contains("I’ll ask you"),"a risky one says that it will ask");
+            await Arrive();Is(Effects=="" && waiting.Items is [{State:WaitingState.Asking}],"at its time it asks and does nothing");
+            await Turn("Yes.");Is(Effects=="radio:wifi:off" && !waiting.Any,"yes runs it once");
+            Quiet();await Turn("Turn off Wi-Fi in ten minutes.");await Arrive();await Turn("No.");await Turn("Yes.");Is(Effects=="" && !waiting.Any,"no ends it");
+            Quiet();await Turn("Turn off Wi-Fi in ten minutes.");await Arrive();await Turn("What time is it?");await Turn("Yes.");Is(Effects=="","a later yes is not its answer");
+            Quiet();await Turn("Close Chrome in ten minutes.");Is(Effects=="" && !waiting.Any && Answer.Text.Contains("changed nothing"),"closing an app is not left waiting");
+            Quiet();await Turn("Set a timer for ten minutes.");await Turn("Turn off Bluetooth.");await Turn("Cancel.");if(live==null)live=mic=new();Is(waiting.Items.Count==1 && Effects=="","cancel answers the open question and keeps the timer");
+            await Arrive();Is(waiting.Items is [{State:WaitingState.Ringing}],"the timer rings");await Turn("Stop.");if(live==null)live=mic=new();Is(!waiting.Any,"stop silences it");
+            Quiet();log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
         }catch(Exception e){log.WriteLine("FAIL harness "+e);Environment.ExitCode=1;}
     }
 }
