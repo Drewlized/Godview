@@ -7,6 +7,7 @@ partial class Popup{
     static class PhraseGuard{internal static bool Lasting(string s)=>false;} // Has its own test.
 internal sealed class Plans{internal void Reset(){}}
     readonly Ears voice=new();readonly Plans predictions=new();
+    void KeepEarlyAnswer(string words){} void ObserveScreen(string words){} // Reading ahead for questions about the screen.
     static readonly bool check=false;
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;
@@ -22,6 +23,7 @@ internal sealed class Plans{internal void Reset(){}}
     readonly List<string> ran=new();
     async Task<string> Refine(float[] s,CancellationToken t){await Task.Delay(5,t);return decoded;}
     void Flow(int id,string stage){}
+    void CutReply(){}void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
     void Home(string? a=null,string? b=null)=>caption=a??"";
     void State(int next,string? label=null)=>mode=next;
@@ -169,6 +171,10 @@ internal sealed class Plans{internal void Reset(){}}
                 Hear(room);p=Open();p.Ask(ask(p),45);await p.Say("no");
                 Is(p.Done.Count==0 && !p.Card,what+" refused: "+at);
             }
+            // Saying the request back is a yes, with the same need for a click.
+            Hear(room);p=Open();await p.Say("turn off wi-fi");Hear(room);await p.Say("yeah, turn it off");
+            Is(p.Done.Contains("wifi off")!=blocked && p.Card==blocked,"request said back: "+at);
+            if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("wifi off"),"request said back, by click: "+at);}
             // A suggestion only repeats words, so it needs no card.
             Hear(room);p=Open();p.Ask(new(null,0,null,false,Each:new("The closest thing is “mute”.",_=>Task.FromResult("I only suggested it."),OnlyWords:true)),45);await p.Say("yes");
             Is(!p.Card && p.answer.StartsWith("I only"),"a suggestion has no card: "+at);
@@ -239,7 +245,7 @@ internal sealed class Plans{internal void Reset(){}}
             if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("wifi off"),"push to talk click: "+at);}
         }
         // Every way of saying no closes a question, in any room and from any voice.
-        string[] refusals=["no","No.","nope","nah","no thanks","no, don't","no way","don't","Don't do it","don’t do that","please don't","do not do it","do not approve this step","don't approve it","never","not now","not yet",
+        string[] refusals=["call it off","call that off","kill it","end it","scrap that","that's enough","enough","no","No.","nope","nah","no thanks","no, don't","no way","don't","Don't do it","don’t do that","please don't","do not do it","do not approve this step","don't approve it","never","not now","not yet",
             "forget it","forget about it","never mind","nevermind","leave it","leave it alone","skip","skip it","abort","reject it","decline","deny","dismiss","I don't want that","I don't want to","I'd rather not","I changed my mind",
             "absolutely not","of course not","better not","no no no","uh, no","okay, forget it","actually don't do it","no wait","close it","go back","drop it","cancel","cancel it","cancel that","stop","stop it","I said no","no thank you","please no","sorry, no","I do not agree"];
         foreach(var room in Enum.GetValues<Room>())foreach(int who in new[]{0,1,2})foreach(bool click in Both)foreach(var no in refusals){

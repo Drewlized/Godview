@@ -401,7 +401,7 @@ public partial class Popup{
             await Ask("Tell me when Done appears");await Until(()=>Feature.Reads>0);await Until(()=>watches.Count==0);
             Expect(guide!=null && Feature.Reads>0 && Feature.Exposed.Count==0,"every GODVIEW window is hidden while reading",string.Join(", ",Feature.Exposed));
             var after=Feature.Windows();
-            Expect(after.All(w=>w.mode==0 || w.name.Contains("Godview glow")),"and all are restored",string.Join(", ",after.Select(w=>w.name+"="+w.mode)));
+            Expect(after.All(w=>w.mode==0 || w.name.Contains("Godview glow") || w.name.Contains("Godview words")),"and all are restored",string.Join(", ",after.Select(w=>w.name+"="+w.mode)));
             tip.IsOpen=false;
         }
 

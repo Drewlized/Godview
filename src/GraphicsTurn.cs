@@ -13,16 +13,20 @@ internal sealed class GraphicsTurn:IDisposable{
     FileStream? file;
     int done;
     GraphicsTurn(FileStream? file)=>this.file=file;
-    internal static async Task<GraphicsTurn> Take(CancellationToken token,TimeSpan? patience=null,string? path=null){
+    internal static async Task<GraphicsTurn> Take(CancellationToken token,TimeSpan? patience=null,string? path=null,TimeSpan? others=null){
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(patience??TimeSpan.FromMinutes(4));
         bool entered=false;
         try{
             await here.WaitAsync(limit.Token).ConfigureAwait(false);entered=true;
+            // Another copy may be stuck and never finish, so it gets less time.
+            if(others is TimeSpan most)limit.CancelAfter(most);
             while(true){
                 try{return new(new FileStream(path??Shared,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None));}
                 catch(DirectoryNotFoundException){return new(null);}
                 catch(UnauthorizedAccessException){return new(null);}
+                // Only "in use" is worth waiting for. Any other trouble with the file must not stop loading.
+                catch(IOException e)when(OperatingSystem.IsWindows() && (e.HResult&0xFFFF) is not (32 or 33)){return new(null);}
                 catch(IOException){await Task.Delay(100,limit.Token).ConfigureAwait(false);}
             }
         }catch(OperationCanceledException){

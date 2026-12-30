@@ -22,6 +22,16 @@ foreach (string s in new[]{"open the", "go back to", "switch to", "search for", 
     "google what is the capital of", "look for a", "search youtube for"})
     Check(s, Kind.Unfinished, s);
 
+// A pace is a value like any other, and a redo takes the place of an undo.
+Check("make the mouse slower, no wait, faster", Kind.Rewritten, "make the mouse faster");
+Check("no, faster", Kind.Replace, "make the mouse faster", "make the mouse slower");
+Check("undo that, no, redo that", Kind.Rewritten, "redo that");
+Check("no, redo it", Kind.Replace, "redo it", "undo that", true);
+// Why something may close is not part of the request.
+Check("close this tab, I don't need it anymore", Kind.Rewritten, "close this tab");
+Check("search for close friends, I don't need them", Kind.Same);
+Check("type close this tab, I don't need it", Kind.Same);
+
 // Units and names are not hesitations.
 foreach (string s in new[]{"google 9 mm socket size", "search for ER season 2", "play ER on youtube", "set the margin to 5 mm please",
     "set the margin to five mm please", "search for mm to inches"})
@@ -41,18 +51,64 @@ Check("open the the third tab tab", Kind.Rewritten, "open the third tab");
 // "Not now" puts the request off.
 foreach (string s in new[]{"open notepad, not now", "open notepad, not yet", "open notepad not now", "close the window, not right now"})
     Check(s, Kind.Withdrawn);
-// Taking it back at the end, with or without the pause in the transcript.
-foreach (string s in new[]{"Click Library and scrap that.", "Click Library and Scrap That.", "click library, scrap that", "click library then click photos and scratch that",
-    "open notepad and never mind", "open notepad but forget it", "scroll down, call it off"})
-    Check(s, Kind.Withdrawn);
-foreach (string s in new[]{"play smile and never mind", "search for smile and forget it", "google how to scrap that", "open the order and cancel it", "open scrap that",
-    "type click library and scrap that", "click scrap that", "open the folder and scrap the old one", "how do I click library and scrap that"})
-    Check(s, Kind.Same);
 Check("play not today by bts", Kind.Same);
 Check("google why not now", Kind.Same);
 Check("open the third tab, not the second", Kind.Rewritten, "open the third tab");
 Check("don't open chrome, open edge", Kind.Rewritten, "open edge");
 Check("do not disturb, turn on", Kind.Same);
+
+// A request that the same breath takes back never runs. Speech often comes without its pauses.
+string[] requests = ["click library", "Open Notepad", "click library then click photos", "close the window", "delete the file", "scroll down", "turn the volume up",
+    "switch to the second tab", "set the volume to 20", "can you open chrome", "please close this tab", "send the email", "mute it"];
+string[] sure = ["scrap that", "scratch that", "actually never mind", "actually forget it", "actually don't", "actually don\u2019t", "wait don't", "no wait, never mind", "oh never mind", "no no don't",
+    "I changed my mind", "I've changed my mind", "on second thought don't", "I take that back", "forget I said that", "wait no scrap that", "sorry never mind", "disregard that", "scrap that please"];
+foreach (string r in requests)
+{
+    foreach (string back in sure)
+        foreach (string join in new[]{" ", ", ", ". ", "... ", " \u2013 ", " and ", " but ", ", and "})
+            Check(r + join + back, Kind.Withdrawn);
+    foreach (string back in new[]{"never mind", "nevermind", "Never mind that.", "forget it", "forget about it", "don't", "don't do it", "don't do that", "do not do that", "don't bother"})
+        foreach (string join in new[]{", ", ". ", "... ", ", but ", " and ", " but ", " "})
+            Check(r + join + back, Kind.Withdrawn);
+    foreach (string back in new[]{"cancel that", "skip that", "ignore that", "leave it", "call it off", "drop that", "just kidding", "maybe not", "let's not", "no thanks", "I don't want that", "I didn't mean that", "that was a mistake", "take that back"})
+        foreach (string join in new[]{", ", ". ", "... "})
+            Check(r + join + back, Kind.Withdrawn);
+}
+foreach (string s in new[]{"search for cats, never mind", "search for cats actually never mind", "play thriller and scrap that", "play thriller, forget it", "remind me to buy milk, never mind", "google the weather, scrap that"})
+    Check(s, Kind.Withdrawn);
+// What comes after it is the request.
+foreach (string back in new[]{"scrap that", "never mind", "forget it", "scratch that", "actually scrap that", "I changed my mind"})
+{
+    Check("click library, " + back + ", click photos", Kind.Rewritten, "click photos");
+    Check("click library. " + back + ". Click photos.", Kind.Rewritten, "click photos");
+    Check("click library and " + back + " and click photos", Kind.Rewritten, "click photos");
+    Check("click library " + back + " click photos", Kind.Rewritten, "click photos");
+    Check("click library, " + back + ", click photos, never mind", Kind.Withdrawn);
+}
+// "Don't" goes on: nothing may be left that does it after all.
+foreach (string s in new[]{"close this tab. No no, don't close it.", "play it, no, don't play it", "open it, actually don't open it", "click library, wait, don't click library"})
+{
+    count++;
+    if (SpokenRepair.Resolve(s) is {Kind: Kind.Rewritten or Kind.Replace} t && !t.Text.StartsWith("don't", StringComparison.OrdinalIgnoreCase)) { failed++; Console.WriteLine($"FAIL {s}: runs {t.Text}"); }
+}
+// Names, titles, searches, messages and questions that hold these words.
+foreach (string s in new[]{"click never mind", "click forget it", "click on never mind", "click the button called never mind", "click the button that says forget it", "open the album nevermind", "play nevermind",
+    "play never mind", "play the song never mind", "play smile and never mind", "search for smile and never mind", "search for never mind", "search for the album nevermind", "google how to scrap that", "how do I scrap that",
+    "open the order and cancel it", "drag the file to the desktop and drop it", "drag the file to the desktop, drop it", "open the second song and skip it", "open the settings and leave it", "click yes or no", "click library", "click don't allow",
+    "tell Anna never mind", "send Anna I changed my mind", "message Sam never mind", "remind me to scrap that", "type never mind", "type hello and never mind", "turn on do not disturb", "open notes and forget the old one",
+    "click library and never mind the popup", "why did you click library and scrap that", "select all and don't save", "click file then click don't save", "scroll down, undo that", "open scrap that", "add milk and don't forget the eggs"})
+    Check(s, Kind.Same);
+// Words to type may end like this. It asks and types nothing.
+Check("type hello, scrap that", Kind.Unclear);
+Check("type hello, actually never mind", Kind.Unclear);
+// Said on its own while the request runs.
+foreach (string s in new[]{"scrap that", "Scrap that.", "never mind", "forget it", "oh never mind", "I changed my mind", "no, scrap that"})
+    Check(s, Kind.Withdrawn, "", "open chrome", true);
+Check("scrap that", Kind.Withdrawn, "", "open chrome");
+// With nothing running these belong to a timer, a checklist or a question.
+foreach (string s in new[]{"never mind", "forget it", "ok stop"})
+    if (SpokenRepair.Resolve(s, "open chrome").Kind == Kind.Withdrawn) { failed++; Console.WriteLine("FAIL idle: " + s); }
+Check("scrap that", Kind.Same);
 
 foreach (string prior in new[]{"open chrome", "set volume to 20", "search youtube for cats"})
     foreach (bool busy in new[]{false, true})

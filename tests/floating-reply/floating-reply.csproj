@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/ReplyStyle.cs" />
+    <Compile Include="../../src/ReplyText.cs" />
+    <Compile Include="../../src/ReplyMotion.cs" />
+    <Compile Include="../../src/ReplyPlace.cs" />
+    <Compile Include="../../src/ReplyDisplay.cs" />
+    <Compile Include="../../src/ReplyHome.cs" />
+    <Compile Include="../../src/ReplyTrip.cs" />
+    <Compile Include="../../src/ReplyChoice.cs" />
+    <Compile Include="../../src/ReplyChange.cs" />
+  </ItemGroup>
+</Project>

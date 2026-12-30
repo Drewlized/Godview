@@ -60,7 +60,8 @@ public partial class Popup{
 
     // Only a list of at least two presses. One press has its own quick way already.
     bool WordPlan(string goal,IntPtr h)=>Desktop.FastDesk.PressesOn && !check && h!=0 && Navigate.IsChecked==true && FastAsked.Possible(goal) &&
-        !Desktop.AtPointer(goal) && !DraftEvidence.IsDraft(goal) && !Intent.IsDiscussion(goal) && MouseWords.Read(Actions.CommandText(goal))==null;
+        !Desktop.AtPointer(goal) && !DraftEvidence.IsDraft(goal) && !Intent.IsDiscussion(goal) &&
+        !System.Text.RegularExpressions.Regex.IsMatch(goal,@"(?i)\b(?:double|triple|right|middle|left)[- ]?click|\b(?:drag|drop)\b");
     static FastPlanner WordPlanner(Desktop.FastDesk desk)=>new(desk.Screen,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);
     // One press is enough when its button has to be looked for.
     static bool Several(FastPlanner planner,FastPlan? plan)=>plan is {Steps.Count:>1} || plan!=null && planner.Hidden;

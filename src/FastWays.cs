@@ -242,6 +242,13 @@ public static partial class Desktop{
             host.Did?.Invoke("look",c.Name,text);
             return true;
         }
+        // An open menu of this program is a small window of its own.
+        bool MenuInFront(){
+            var w=GetForegroundWindow();
+            if(!PopupOf(active,w))return false;
+            var name=new System.Text.StringBuilder(120);GetClassName(w,name,name.Capacity);
+            return System.Text.RegularExpressions.Regex.IsMatch(name.ToString(),"^#32768$|PopupWindowSiteBridge|Xaml_WindowedPopup|DropDown|Menu",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
         // One that vanished when it opened, as some menus do, is not folded.
         Task<bool> Folded(AutomationElement a,CancellationToken token)=>Task.Run(()=>{
             try{return a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p) && ((ExpandCollapsePattern)p).Current.ExpandCollapseState==ExpandCollapseState.Collapsed;}
@@ -261,7 +268,7 @@ public static partial class Desktop{
                 }
                 for(int i=0;i<10 && c.Kind=="MenuItem" && Popups().Length>0;i++)Thread.Sleep(20);
                 // Only while a menu of this program is really open. Esc would otherwise close a dialog.
-                if(c.Kind=="MenuItem" && Popups().Length>0 && FrontIsMenuOf(active)){
+                if(c.Kind=="MenuItem" && Popups().Length>0 && MenuInFront()){
                     Send([Key(27,0),Key(27,2)]);Typed();
                 }
                 return true;

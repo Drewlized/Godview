@@ -35,7 +35,6 @@ public static partial class Desktop{
     internal static void DropPanels(){
         PanelReader.Clear();
         lock(frameGate){epoch++;ClearFrames();timings.Reset();}
-        shadow?.Clear();
     }
     internal static void SamplePanels(CancellationToken ct){
         if(ct.IsCancellationRequested)return;
@@ -47,7 +46,6 @@ public static partial class Desktop{
             try{
                 var layout=Monitors();
                 var before=ProtectedAreas();
-                var unread=shadow?.Unread()??[];
                 foreach(var display in layout){
                     if(ct.IsCancellationRequested || version!=Volatile.Read(ref epoch))return;
                     var a=display.Bounds;
@@ -67,7 +65,6 @@ public static partial class Desktop{
                 }
                 // Black out protected windows before anything can use these pictures.
                 var hidden=before.Concat(ProtectedAreas()).ToArray();
-                unread=[..unread,..shadow?.Unread()??[]];
                 var touched=new HashSet<Rectangle>();
                 foreach(var (area,picture) in fresh){
                     var parts=ScreenMask.On(area,hidden);
@@ -89,7 +86,6 @@ public static partial class Desktop{
                     (spare,panels,fresh)=(panels,fresh,spare);sampledLayout=layout;sampled=started;partlyHidden=touched;
                     cadence.Record(completed);
                 }
-                shadow?.Observe(layout,version,unread);
             }catch(Exception){lock(frameGate){if(version==epoch){epoch++;ClearFrames();timings.Fail();}}}
             finally{foreach(var b in fresh.Values)b.Dispose();Volatile.Write(ref sampling,0);}
         });
@@ -102,6 +98,7 @@ public static partial class Desktop{
             }
         }
         var before=ProtectedAreas();
+        HiddenCover.Settle();
         dc.CopyFromScreen(area.Location,Point.Empty,area.Size);
         var parts=ScreenMask.On(area,before.Concat(ProtectedAreas()));
         Blacken(dc,parts);

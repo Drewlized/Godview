@@ -63,8 +63,9 @@ public partial class Popup{
             ClearQueuedSpeech();
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
-            if(ex is not OperationCanceledException)
-                Caption(ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.");
+            string said=ex is OperationCanceledException?"":ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.";
+            PartsCutOff(ref said);
+            if(said.Length>0)Caption(said.TrimStart());
             return;
         }
         if(session!=owner)return;
@@ -95,12 +96,15 @@ public partial class Popup{
     long priorAt;
     bool replacementExpected,micMuted;
     partial void DropWindowsQuestion();
+    partial void StartNextPart(ref bool started);
+    partial void PartsCutOff(ref string message);
     partial void SettleEarly(string? finished);
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
     // Stop everything pending, but remember what a bare target would replace.
     void TakeBackSpeech(){
         string prior=priorSpeech;
+        CutReply();
         ResetTurns();
         EndTurn();
         priorSpeech=prior;priorAt=Now;replacementExpected=prior.Length>0;
@@ -172,6 +176,9 @@ public partial class Popup{
     }
     void ContinueSpeech(){
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
+        // The next part of the last sentence comes before anything that was said later.
+        bool part=false;StartNextPart(ref part);
+        if(part)return;
         // Accepted requests still run after the microphone was switched off.
         bool mayRun=Live || micMuted || pendingTurns.TryPeek(out var first) && first.id<0;
         if(!mayRun || standby || session!=null || ExpireQueuedSpeech(Now) || !pendingTurns.TryDequeue(out var next))return;

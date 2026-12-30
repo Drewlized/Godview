@@ -235,12 +235,8 @@ public static partial class Desktop{
                     if(!int.TryParse(id,out int number) || current is not {} view || view.Window!=target || number<1 || number>view.Items.Count)return FastMay.Lost;
                     var item=view.Items[number-1];
                     if(!item.Rect.Contains(at.Box.Left+at.Box.Width/2,at.Box.Top+at.Box.Height/2))return FastMay.Lost;
-                    if(step.Do is KnownDo.Double or KnownDo.Right){
-                        string act=step.Do==KnownDo.Double?"double":"right",goal=(act=="double"?"double-click ":"right-click ")+at.Label;
-                        var verdict=JudgeMouse(target,act,id,"",goal,MouseWords.Read(goal));
-                        ready=new(step,at,id,seen.View,target,DescribeMouse(target,act,id,""));
-                        return Both(verdict.Refuse!=null?FastMay.Person:verdict.Auto?FastMay.Go:FastMay.Ask,Facts(target,act,id));
-                    }
+                    // The real mouse for these comes with the update for dragging.
+                    if(step.Do is KnownDo.Double or KnownDo.Right)return FastMay.Person;
                     ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0),item.Kind=="MenuItem");
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
                     string label=Shown(item);
@@ -308,7 +304,6 @@ public static partial class Desktop{
                         Gate(false);token.ThrowIfCancellationRequested();
                         Choose(still);Gate(true);
                     }
-                    else if(step.Do is KnownDo.Double or KnownDo.Right)MouseAct(target.Window,act,target.Id,"",token,Gate,target.View,host.RequireReady);
                     else{
                         Execute(target.Window,"click",target.Id,0,0,token,true,null,Gate,target.View);
                         if(step.Do==KnownDo.Fill)Write(target.Window,at,step.Text,Gate,token);

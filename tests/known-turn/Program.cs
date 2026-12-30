@@ -102,7 +102,7 @@ namespace DrewOrbit{
         static bool Did(params string[] what)=>Desktop.Did.SequenceEqual(what);
         internal static async Task Trials(Action<bool,string> Check){
             const string ask="click Library, then click Photos and then open Recent";
-            List<string> steps=[],pressed=[];LongTask job=new();
+            List<string> steps=[],pressed=[];LongTask job=new(null,true);
             Task<KnownAnswer> Go(Popup p,string q,CancellationToken t=default){steps=[];pressed=[];job=new();return p.KnownPart(q,7,new(1,7),steps,pressed,job,t,1);}
             static KnownStep Press(string name,string? see=null)=>new(KnownDo.Press,[name],"Button",Then:see==null?null:new(See:[see]),Wait:800);
 
@@ -134,7 +134,7 @@ namespace DrewOrbit{
             Check(KnownWords.Presses(new(FastWhy.WindowChanged,1,false,false),["Library"])=="Another window came in front, so I stopped. Before that I clicked “Library”.","a window that came in front between two presses ends it too");
             p=Fresh("Library","Photos");
             // Two looks alike in a row, and the job's own limits.
-            job=new();steps=[];pressed=[];for(int i=0;i<LongTask.Most;i++){job.Saw("v"+i);job.Did("click","x"+i);}
+            job=new(null,true);steps=[];pressed=[];for(int i=0;i<LongTask.Most;i++){job.Saw("v"+i);job.Did("click","x"+i);}
             a=await p.KnownPart("click Library then click Photos",7,new(1,7),steps,pressed,job,default,1);
             Check(a.Answer?.Contains("the most I do for one job")==true && Did(),"the limit of the whole job counts here too");
             p=Fresh("Library");using(var stop=new CancellationTokenSource()){Desktop.On["Library"]=stop.Cancel;bool ended=false;

@@ -45,7 +45,7 @@ namespace DrewOrbit
         internal int questionsDropped; void DropWindowsQuestion() => questionsDropped++;
         string priorSpeech = ""; readonly Queue<(string words, int id)> pendingTurns = new();
         void ResetTurns() { pendingTurns.Clear(); priorSpeech = ""; DropWindowsQuestion(); }
-        void DropDraft() { } void Flow(int id, string s) { } void Caption(string s) => caption = s; void Thread(string q, string t) => shown = t;
+        void DropDraft() { } void Flow(int id, string s) { } void CutReply() { } void Caption(string s) => caption = s; void Thread(string q, string t) => shown = t;
         void State(int m, string s = "") => mode = m;
         bool StillOwned(object? o, int epoch, CancellationToken t) => owned;
         void EndTurn() { session.Cancel(); consent = null; reviewCode = 0; mode = 0; }

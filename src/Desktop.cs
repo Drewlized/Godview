@@ -301,11 +301,14 @@ public static partial class Desktop
 
     // Vowel signs in scripts such as Devanagari are marks. Without them different
     // words look equal. Emoji variation selectors are marks too, but carry no text.
-    static string Words(string s)=>Regex.Replace(Composed(s).ToLowerInvariant(),@"(?:[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\uFE00-\uFE0F])+"," ").Trim();
+    internal static string Words(string s)=>Regex.Replace(Composed(s).ToLowerInvariant(),@"(?:[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\uFE00-\uFE0F])+"," ").Trim();
     static bool Mentions(string goal,string name)
     {
         string phrase=Words(name);
-        return phrase.Length>=2 && (" "+Words(goal)+" ").Contains(" "+phrase+" ",StringComparison.Ordinal);
+        string said=" "+Words(goal)+" ";
+        // Speech says "and" where the screen prints "&".
+        return phrase.Length>=2 && (said.Contains(" "+phrase+" ",StringComparison.Ordinal) ||
+            name.Contains('&') && said.Contains(" "+Words(name.Replace("&"," and "))+" ",StringComparison.Ordinal));
     }
     internal static bool AtPointer(string q)=>Regex.IsMatch(Words(q),@"^(?:(?:would|could|can|will) you |please |let s |just |okay |so )*(?:bring (?:this|that)(?: one)? up|(?:take|have) a look at (?:this|that)(?: one)?|pull (?:this|that) up|show me (?:this|that) one)(?: for me| please)?$") || Regex.IsMatch(Words(q),
         @"^(?:(?:hey |drew )?orbit |so |okay |please |just |go ahead and |i want you to |(?:could|can|would|will) you )*(?:click|tap|press|select|open|launch|start|hit|choose)(?: on)? (?:right )?(?:here|there|this|that|this one|that one|(?:this|that) (?:app|program|icon|application)|this button|that button|this link|that link|where i (?:am|m) (?:pointing|hovering)|(?:the (?:app|program|icon|application|button|one|link) )?under (?:the |my )?(?:mouse|cursor|pointer)|where (?:my|the) (?:mouse|cursor|pointer) is)(?: please| for me| right there| right here)?$");
@@ -349,7 +352,7 @@ public static partial class Desktop
         if(FormatsDisk(kind,label))return false;
         if(label.Length>70 || LastingEffect(label) || UnclearCommand(kind,label))return false;
         string name=ControlName(label);
-        bool named=DirectLabel(goal)==name || Mentions(goal,name);
+        bool named=DirectLabel(goal)==name || Mentions(goal,name) || SaidName(goal,label);
         if(toggle || kind=="CheckBox")return (pointed || named) && Regex.IsMatch(name,@"^(?:show |hide )?(?:captions|subtitles|sidebar|toolbar|tool bar|bookmarks bar|status bar|navigation pane|details pane|preview pane|ruler|line numbers|grid|gridlines|grid lines|word wrap|full screen|dark mode|light mode|theater mode|theatre mode)$");
         if(label.Contains('…') && !Regex.IsMatch(name,@"^(?:settings|options|preferences|find|search|more|filters)$"))return false;
         if(kind is "Edit" or "Document")
@@ -432,7 +435,7 @@ public static partial class Desktop
             if(action=="open")return OrdinaryOpen(value,goal);
             if(action=="switch")return value.Length>=3 && Mentions(goal,value);
             var view=RequireView(h);
-            if(Target(h)!=h && !FrontIsMenuOf(h) && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
+            if(Target(h)!=h && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
             if(action=="scroll")return value is "up" or "down";
             if(action=="key" && !value.Equals("enter",StringComparison.OrdinalIgnoreCase))
                 return value.ToLowerInvariant() is "pageup" or "pagedown" or "ctrl+f" or "tab" or "shift+tab" or "up" or "left" or "down" or "right" or "home" or "end" ||
@@ -568,7 +571,6 @@ public static partial class Desktop
     public static void Focus(IntPtr hwnd)
     {
         Check(hwnd);
-        if(FrontIsMenuOf(hwnd))return;
         if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
         if(GetForegroundWindow()!=hwnd) SetForegroundWindow(hwnd);
         if(!SpinWait.SpinUntil(()=>GetForegroundWindow()==hwnd && !IsIconic(hwnd),500))
@@ -661,20 +663,14 @@ public static partial class Desktop
                 }
             }
             var pending=new Queue<AutomationElement>();
-            // An open menu is what the next step is about, so read it first and only once.
-            var menus=preview?[]:OpenMenus(hwnd);
-            foreach(var menu in menus)
-                try{pending.Enqueue(AutomationElement.FromHandle(menu));}catch(ElementNotAvailableException){}
-            pending.Enqueue(root);
-            int roots=pending.Count; // These have no cached properties.
+            pending.Enqueue(AutomationElement.FromHandle(hwnd));
             int visited=0;
             while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
             {
                 var parent=pending.Dequeue();
-                foreach(var a in Children(walker,parent,roots-- <=0 && parent.Cached.ControlType==ControlType.Tab,cache))
+                foreach(var a in Children(walker,parent,visited>0 && parent.Cached.ControlType==ControlType.Tab,cache))
                 {
                     ct.ThrowIfCancellationRequested();
-                    if(menus.Length>0 && a.Cached.NativeWindowHandle is var own && own!=0 && menus.Contains((IntPtr)own))continue;
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
                     if(c.IsPassword) continue;
@@ -988,7 +984,7 @@ public static partial class Desktop
         if(match.Success){
             string clicked=match.Groups[1].Value;
             string whole=label.Length>0?label:LiteralName(goal);
-            if(whole.Length>0 && whole==Words(clicked))return true;
+            if(whole.Length>0 && (whole==Words(clicked) || ExactName(whole,clicked)))return true;
             if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
             var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input) )?(?:field|box|input))$","");
             if(plain!=label && LabelScore(plain,clicked)==4 || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
@@ -1039,7 +1035,9 @@ public static partial class Desktop
             var images=RequireView(h).Items.Where(i=>i.Kind=="Image").OrderByDescending(i=>i.Rect.Width*i.Rect.Height).ToArray();
             if(images.Length==0){clarification="I couldn’t find an accessible image on this part of the page.";return "";}
             if(images.Length>1 && images[0].Rect.Width*images[0].Rect.Height<images[1].Rect.Width*images[1].Rect.Height*2){
-                clarification="There are multiple pictures. Say show numbers to choose one.";return "";
+                var biggest=images.Where(i=>i.Rect.Width*i.Rect.Height*2>=images[0].Rect.Width*images[0].Rect.Height).ToArray();
+                if(Settle(RequireView(h),goal,biggest,out clarification) is not {} chosen)return "";
+                images[0]=chosen;
             }
             var v=RequireView(h);v.Named=images[0];v.NamedGoal=goal;
             return (v.Items.IndexOf(images[0])+1).ToString();
@@ -1049,7 +1047,8 @@ public static partial class Desktop
         var namedLink=NamedLink(goal);
         if(namedLink.Length>0){
             var links=view.Items.Where(i=>i.Kind=="Hyperlink" && Words(i.Label)==namedLink).ToArray();
-            if(links.Length!=1){clarification=links.Length==0?"I could not verify a visible link with that title.":"Multiple links have that title. Which one?";return "";}
+            if(links.Length==0){clarification="I could not verify a visible link with that title.";return "";}
+            if(links.Length>1){if(Settle(view,goal,links,out clarification) is not {} chosen)return "";links=[chosen];}
             if(!Unchanged(links[0])){clarification="The link changed. Please choose again.";return "";}
             view.Named=links[0];view.NamedGoal=goal;
             return (view.Items.IndexOf(links[0])+1).ToString();
@@ -1086,8 +1085,8 @@ public static partial class Desktop
             }
             var signed=ranked.Where(p=>SameMarks(goal,Named(p.i))).ToArray();
             if(ranked.Length>0 && signed.Length==0){
-                clarification="I see a similar control, but its symbol is different. Which one do you want?";
-                return "";
+                if(Settle(view,goal,ranked.OrderByDescending(p=>p.score).Select(p=>p.i).ToArray(),out clarification,3,ask:true) is not {} chosen)return "";
+                signed=ranked.Where(p=>ReferenceEquals(p.i,chosen)).ToArray();
             }
             ranked=signed;
             if(ranked.Length>0)high=ranked.Max(p=>p.score);
@@ -1098,20 +1097,21 @@ public static partial class Desktop
         else if(media.Length==0){
             var fitting=matches.Where(i=>RoleFits(i,goal,label)).ToArray();
             if(fitting.Length==0){
-                clarification="I see something with that name, but it is a different kind of control. Should I use it?";
-                return "";
+                if(Settle(view,goal,matches,out clarification,high,ask:true) is not {} chosen)return "";
+                fitting=[chosen];
             }
             matches=fitting;
         }
         if(high==4)matches=Innermost(matches);
+        // "Checkout" beside "Check out": take the one written the way the request was heard.
+        if(high==4 && matches.Length>1 && matches.Where(i=>Spelled(label,Named(i))).ToArray() is {Length:>0} spelled)matches=spelled;
         bool spatial=direction is "leftmost" or "rightmost" or "left" or "right" or "top" or "bottom";
         var ordered=spatial?matches:matches.OrderBy(i=>Math.Round(i.Rect.Top/12)).ThenBy(i=>i.Rect.Left).ToArray();
         int index=spatial?DirectionalIndex(matches.Select(i=>i.Rect).ToArray(),direction):
             direction switch{"second"=>1,"third"=>2,"fourth"=>3,"last"=>ordered.Length-1,_=>0};
         if(index<0 || index>=matches.Length || matches.Length>1 && (direction.Length==0 || high<4 && matches.Select(i=>ControlName(i.Label)).Distinct().Count()>1)){
-            var options=matches.Select(i=>i.Label).Distinct().Take(3).ToArray();
-            clarification=options.Length>1?"Which control? "+string.Join(" or ",options)+"? Say “show numbers” to choose.":"I see "+matches.Length+" matches. Say “show numbers” to choose.";
-            return "";
+            if(Settle(view,goal,matches,out clarification,high) is not {} chosen)return "";
+            matches=ordered=[chosen];index=0;
         }
         var item=ordered[index];
         if(!Unchanged(item)){clarification="That control changed before I could use it.";return "";}
@@ -1164,7 +1164,7 @@ public static partial class Desktop
 
     static void RequireFocus(IntPtr hwnd)
     {
-        if(GetForegroundWindow()!=hwnd && !FrontIsMenuOf(hwnd) || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
+        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
         foreach(int k in new[]{16,17,18,91,92})
             if(GetAsyncKeyState(k)<0) throw new InputTakeoverException(StopReasons.Held(k),StopReason.HeldKey);
     }
@@ -1434,8 +1434,6 @@ public static partial class Desktop
     {
         [FieldOffset(0)] public int Type;
         [FieldOffset(8)] public ushort Vk;
-        [FieldOffset(8)] public int MouseX;
-        [FieldOffset(12)] public int MouseY;
         [FieldOffset(10)] public ushort Scan;
         [FieldOffset(12)] public int KeyFlags;
         [FieldOffset(16)] public int Wheel;
