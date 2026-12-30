@@ -278,8 +278,10 @@ public static partial class Desktop {
 
     // An open menu is a separate, captionless window. UI Automation lists it under
     // the app window that owns it, but the window at that point is the menu.
+    // Qt programs such as OBS open a menu without saying whose it is. The process is compared below.
+    static bool LooseMenu(IntPtr h,IntPtr top)=>GetAncestor(top,3)==top && AutomationClass(top).Contains("QWindowPopup",StringComparison.Ordinal) && GetForegroundWindow() is var front && (front==h || front==top);
     static bool PopupOf(IntPtr h,IntPtr top){
-        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
+        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || (GetAncestor(top,3)!=h && !LooseMenu(h,top)) || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
         GetWindowThreadProcessId(h,out uint owner);
         GetWindowThreadProcessId(top,out uint pid);
         return pid==owner;

@@ -92,7 +92,7 @@ pause | playback:^Play\b
 play | playback:^Pause\b
 turn the volume down | look
 mute it | look
-go full screen | look
+go full screen | answer:is full screen
 exit full screen | see:^Media
 open the playlist | answer:playlist is open
 click the media menu | see:(?i)Open File
@@ -187,4 +187,4 @@ make it black and white | title:(?i)\(gr[ae]y
 undo that | look
 flip the picture | title:^\*
 export it | title:(?i)Export | esc
-close GIMP | closed:gimp-3 or title:(?i)Quit | esc
+close GIMP | answer:^Closed or closed:gimp-3 or title:(?i)Quit | esc
