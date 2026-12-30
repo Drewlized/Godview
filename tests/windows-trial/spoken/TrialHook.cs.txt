@@ -137,6 +137,7 @@ internal static class TrialHook
             case "/listen":OnUi(p=>{p.TrialListen();return 0;});return new{ok=true};
             case "/reset":clips.Clear();OnUi(p=>{p.TrialReset();return 0;});return new{ok=true};
             case "/type":OnUi(p=>{p.TrialType(System.Text.Encoding.UTF8.GetString(body));return 0;});return new{ok=true};
+            case "/approve":OnUi(p=>{p.TrialApprove();return 0;});return new{ok=true};
             case "/settings":OnUi(p=>{p.TrialSettings();return 0;});return new{ok=true};
             case "/quit":Application.Current?.Dispatcher.BeginInvoke(()=>Application.Current.MainWindow?.Close());return new{ok=true};
             case "/noise":Noise=double.Parse(q["v"]!,System.Globalization.CultureInfo.InvariantCulture);return new{ok=true};
@@ -154,6 +155,8 @@ public partial class Popup
     internal void TrialReset(){StopSession();ClearCard();Home();Thread("","");}
     // Opening Settings ends listening, so start it again behind the open page, as a person with Settings open does.
     internal void TrialSettings(){TaskAction("--settings");if(!Live)BeginLive();}
+    // A press on the card's own Allow button. Typing "yes" does not count there.
+    internal void TrialApprove(){if(ConfirmRow.Visibility==System.Windows.Visibility.Visible)Approve.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));}
     internal void TrialType(string text)=>Run(text);
     // How loud GODVIEW thinks the person is, and whether it is sure. Versions without this say nothing.
     object? Known(string what){
