@@ -6,33 +6,53 @@
   "version": "Gmail on a computer, 2026",
   "language": "en-US",
   "sources": {
-    "schedule": {
-      "url": "https://support.google.com/mail/answer/9214606",
-      "read": "2026-12-12"
-    },
     "reader": {
       "url": "https://support.google.com/mail/answer/90559",
-      "read": "2026-10-05"
+      "read": "2026-12-30"
     },
     "toolbar": {
       "url": "https://support.google.com/mail/answer/2473038",
-      "read": "2026-11-28"
+      "read": "2026-12-30"
     },
     "away": {
       "url": "https://support.google.com/mail/answer/25922",
-      "read": "2026-12-14"
+      "read": "2026-12-30"
     },
     "signature": {
       "url": "https://support.google.com/mail/answer/8395",
-      "read": "2026-12-21"
+      "read": "2026-12-30"
     },
     "labels": {
       "url": "https://support.google.com/mail/answer/118708",
-      "read": "2026-11-21"
+      "read": "2026-12-30"
     },
     "search": {
       "url": "https://support.google.com/mail/answer/7190",
-      "read": "2026-12-16"
+      "read": "2026-12-30"
+    },
+    "keys": {
+      "url": "https://support.google.com/mail/answer/6594",
+      "read": "2026-12-30"
+    },
+    "print": {
+      "url": "https://support.google.com/mail/answer/8255",
+      "read": "2026-12-30"
+    },
+    "theme": {
+      "url": "https://support.google.com/mail/answer/112508",
+      "read": "2026-12-30"
+    },
+    "inbox": {
+      "url": "https://support.google.com/mail/answer/18522",
+      "read": "2026-12-30"
+    },
+    "write": {
+      "url": "https://support.google.com/mail/answer/9259768",
+      "read": "2026-12-30"
+    },
+    "personal": {
+      "url": "https://support.google.com/mail/answer/9259769",
+      "read": "2026-12-30"
     }
   },
   "skills": [
@@ -47,7 +67,7 @@
         {"do": "press", "name": ["Compose"], "role": "Button", "then": {"see": ["New Message", "Message Body"]}}
       ],
       "how": "Choose Compose at the top left.",
-      "source": "schedule",
+      "source": "write",
       "checked": "page"
     },
     {
@@ -64,7 +84,7 @@
         {"do": "yours", "text": "Choose the day and time. Gmail sends it then."}
       ],
       "how": "In the email, choose the arrow next to Send, then Schedule send, and pick a time.",
-      "source": "schedule",
+      "source": "reader",
       "checked": "page",
       "needs": "an email you are writing",
       "undo": "Open Scheduled at the left and cancel it.",
@@ -76,7 +96,8 @@
       "say": [
         "archive (this|the|it|that|this one|the open) [email|mail|message|conversation|thread]",
         "(put|move) (this|it) [email|mail] (in|into|to) [the] archive",
-        "(take|get) (this|it) [email] out of [the|my] inbox"
+        "(take|get) (this|it) [email] out of [the|my] inbox",
+        "(clear|get|move) (this|it|this one|this thing) (from|out of|off) [the|my] inbox"
       ],
       "steps": [
         {"do": "press", "name": ["Archive"], "role": "Button", "then": {"see": ["Undo"]}}
@@ -108,15 +129,18 @@
       "say": [
         "snooze (this|the|it|that) [email|mail|message]",
         "(remind me about|show me) this email (later|tomorrow|again later)",
-        "(put|move) this [email] (away|aside) (for later|until later|until tomorrow|for tomorrow)"
+        "(put|move) this [email] (away|aside) (for later|until later|until tomorrow|for tomorrow)",
+        "(hide|show me|bring back) this [email|mail|one] [again] (till|until) (tomorrow|later|next week)",
+        "bring this [email|mail] back (later|tomorrow|next week)"
       ],
       "steps": [
-        {"do": "press", "name": ["Snooze"], "role": "Button", "then": {"see": ["Pick date & time", "Later today", "Tomorrow"]}},
+        {"do": "press", "name": ["More email options", "More"], "role": "Button", "unless": {"see": ["Snooze"]}},
+        {"do": "press", "name": ["Snooze"], "role": "MenuItem", "then": {"see": ["Pick date & time", "Later today", "Tomorrow"]}},
         {"do": "yours", "text": "Choose when it should come back."}
       ],
-      "how": "Choose Snooze above the email, or More, Snooze, then pick a time.",
+      "how": "Choose More above the email, then Snooze, and pick a time.",
       "source": "toolbar",
-      "checked": "part",
+      "checked": "page",
       "needs": "an open email"
     },
     {
@@ -124,7 +148,8 @@
       "do": "Mute this conversation",
       "say": [
         "mute (this|the|it|that) [email|mail|conversation|thread|message]",
-        "(stop|don't) (getting|show me) [new] replies (to|from) this [email|thread|conversation]"
+        "(stop|don't) (getting|show me) [new] replies (to|from) this [email|thread|conversation]",
+        "(silence|shut up|quiet) (this|the) (conversation|thread|email|mail)"
       ],
       "steps": [
         {"do": "press", "name": ["More email options", "More"], "role": "Button", "then": {"see": ["Mute"]}},
@@ -145,12 +170,13 @@
         "(label|tag) (this|the|it) [email|mail|message]"
       ],
       "steps": [
-        {"do": "press", "name": ["Labels", "Label as"], "role": "Button", "then": {"see": ["Create new"]}},
+        {"do": "press", "name": ["More email options", "More"], "role": "Button", "unless": {"see": ["Label as"]}},
+        {"do": "press", "name": ["Label as", "Labels"], "role": "MenuItem", "then": {"see": ["Create new"]}},
         {"do": "yours", "text": "Check the labels you want, then Apply."}
       ],
-      "how": "Choose the Labels button above the email and check a label.",
-      "source": "labels",
-      "checked": "part",
+      "how": "Choose More above the email, then Label as, and check a label.",
+      "source": "toolbar",
+      "checked": "page",
       "needs": "an open email"
     },
     {
@@ -213,11 +239,12 @@
         "add this [email] to [my|google] tasks"
       ],
       "steps": [
-        {"do": "press", "name": ["Add to Tasks", "Add to tasks"], "role": "Button", "then": {"unsure": true}}
+        {"do": "press", "name": ["More email options", "More"], "role": "Button", "unless": {"see": ["Add to Tasks"]}},
+        {"do": "press", "name": ["Add to Tasks", "Add to tasks"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Choose Add to Tasks above the email, or More, Add to Tasks.",
+      "how": "Choose More above the email, then Add to Tasks.",
       "source": "toolbar",
-      "checked": "part",
+      "checked": "page",
       "needs": "an open email"
     },
     {
@@ -357,7 +384,8 @@
       "id": "gmail.sent",
       "do": "Open the sent mail",
       "say": [
-        "+open((what i sent|sent mail|sent emails|sent messages|emails i sent|sent folder))"
+        "+open((what i sent|sent mail|sent emails|sent messages|emails i sent|sent folder))",
+        "what (did i|have i|i) [just] (send|sent)"
       ],
       "steps": [],
       "how": "Choose Sent mail at the left. More shows the folders that are hidden.",
@@ -422,7 +450,8 @@
       "id": "gmail.spam",
       "do": "Open the spam folder",
       "say": [
-        "+open((spam|spam folder|junk|junk mail|junk folder))"
+        "+open((spam|spam folder|junk|junk mail|junk folder))",
+        "where (did|does) [the|my|all the] (junk|spam) [mail|stuff] (go|end up)"
       ],
       "steps": [],
       "how": "Choose Spam folder at the left. More shows the folders that are hidden.",
@@ -463,7 +492,9 @@
       "say": [
         "(find|show|search for|search|look for|get|see|pull up) [me] [all|the|all the|my|every] (emails|email|mail|messages|mails) from {who}",
         "(find|show me|search for|see) (everything|anything|all) from {who}",
-        "(what|did) (emails did i get|i get any emails|i get mail|i get an email) from {who}"
+        "(what|did) (emails did i get|i get any emails|i get mail|i get an email) from {who}",
+        "(anything|something|any mail|any email|any emails|any news) from {who}",
+        "did i get (anything|something|mail|a mail|an email) from {who}"
       ],
       "steps": [],
       "how": "Type from: and the name in the search box.",
@@ -567,6 +598,383 @@
       "checked": "page",
       "go": "https://mail.google.com/mail/u/0/#search/larger%3A10M",
       "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.reply",
+      "do": "Reply to this email",
+      "say": [
+        "!(reply|respond|write back) [to] [this|the|it|that|them|him|her|the sender] [email|mail|message|one]",
+        "answer (this|the|it|that) [email|mail|message|one]",
+        "(hit|press|click) reply"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Reply"], "role": "Button", "then": {"see": ["Message Body"]}}
+      ],
+      "how": "Open the email and choose Reply. It opens a draft. You send it yourself.",
+      "source": "write",
+      "checked": "page",
+      "needs": "an open email"
+    },
+    {
+      "id": "gmail.reply-all",
+      "do": "Reply to everyone",
+      "say": [
+        "(reply|respond|write back|answer) [to] (all|everyone|everybody) [on|in] [this|the] [email|mail|message|thread]"
+      ],
+      "steps": [
+        {"do": "key", "key": "A", "then": {"see": ["Message Body"]}}
+      ],
+      "how": "Open the email and press A. It opens a draft. You send it yourself.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open email, and keyboard shortcuts switched on in Gmail's settings",
+      "wrong": "Everyone on the email gets it, so check the names."
+    },
+    {
+      "id": "gmail.forward",
+      "do": "Forward this email",
+      "say": [
+        "(forward|pass on) (this|the|it|that) [email|mail|message|one]",
+        "(pass|hand) (this|the|it|that) [email|mail|message|one] (on|along) [to (someone|someone else|somebody|somebody else)]",
+        "forward (this|the|it|that) [email|mail|message|one] to (someone|someone else|somebody|somebody else)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F", "then": {"see": ["Message Body"]}}
+      ],
+      "how": "Open the email and press F. It opens a draft. You pick the person and send it yourself.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open email, and keyboard shortcuts switched on in Gmail's settings"
+    },
+    {
+      "id": "gmail.forward-all",
+      "do": "Forward the whole conversation",
+      "say": [
+        "forward (all|every) [of] [the|these] (messages|emails|mails) [in this (conversation|thread)]",
+        "forward (the|this) (whole|entire|full) (conversation|thread)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More email options", "More"], "role": "Button", "unless": {"see": ["Forward all"]}},
+        {"do": "press", "name": ["Forward all"], "role": "MenuItem", "then": {"see": ["Message Body"]}}
+      ],
+      "how": "Choose More above the conversation, then Forward all. It opens a draft. You send it yourself.",
+      "source": "toolbar",
+      "checked": "page",
+      "needs": "an open conversation with more than one message"
+    },
+    {
+      "id": "gmail.next",
+      "do": "Go to the next, older email",
+      "say": [
+        "(next|older) (email|mail|conversation)",
+        "(go to|open|show|show me|read) [the] (next|older) (email|mail|conversation|one)",
+        "[the] (older|next) one"
+      ],
+      "steps": [
+        {"do": "key", "key": "J", "then": {"unsure": true}}
+      ],
+      "how": "Press J in an open email.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open email, and keyboard shortcuts switched on in Gmail's settings"
+    },
+    {
+      "id": "gmail.previous",
+      "do": "Go to the previous, newer email",
+      "say": [
+        "(previous|newer) (email|mail|conversation)",
+        "(go to|go back to|open|show|show me|read) [the] (previous|newer) (email|mail|conversation|one)",
+        "[the] (newer|previous) one"
+      ],
+      "steps": [
+        {"do": "key", "key": "K", "then": {"unsure": true}}
+      ],
+      "how": "Press K in an open email.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open email, and keyboard shortcuts switched on in Gmail's settings"
+    },
+    {
+      "id": "gmail.back-to-list",
+      "do": "Go back from this email to the list",
+      "say": [
+        "(go back|back|return|take me back) to [the|my] (list|email list|mail list|list of emails|message list)"
+      ],
+      "steps": [
+        {"do": "key", "key": "U", "then": {"unsure": true}}
+      ],
+      "how": "Press U in an open email.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open email, and keyboard shortcuts switched on in Gmail's settings"
+    },
+    {
+      "id": "gmail.read",
+      "do": "Mark this email as read",
+      "say": [
+        "(mark|set) (this|the|it|that) [email|mail|message|one] [as] read"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+I", "then": {"unsure": true}}
+      ],
+      "how": "Select the email and press Shift+I.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an email selected, and keyboard shortcuts switched on in Gmail's settings"
+    },
+    {
+      "id": "gmail.star",
+      "do": "Star this email, or change its star",
+      "say": [
+        "(star|put a star on|add a star to|give a star to) (this|the|it|that) [email|mail|message|one|conversation]"
+      ],
+      "steps": [
+        {"do": "key", "key": "S", "then": {"unsure": true}}
+      ],
+      "how": "Press S. With more than one kind of star, it goes to the next one each time.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open email, and keyboard shortcuts switched on in Gmail's settings",
+      "wrong": "Pressed on an email with a star, it can take the star away."
+    },
+    {
+      "id": "gmail.print",
+      "do": "Print this email",
+      "say": [
+        "print [out] (this|the|it|that) [email|mail|message|conversation|thread|one] [out]",
+        "(show|open) [me] [the] (print view|print preview|printable version) [of this email]",
+        "(paper copy|hard copy|printout) of (this|the) (email|mail|message|conversation)",
+        "(make|get|give) [me] a (paper copy|hard copy|printout) of (this|the) (email|mail|message|conversation)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Print all"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Open the email and choose Print all at the top right. Check the pages, then choose Print yourself. For one message, choose More next to it, then Print.",
+      "source": "print",
+      "checked": "page",
+      "needs": "an open email",
+      "wrong": "An email in confidential mode can't be printed."
+    },
+    {
+      "id": "gmail.theme",
+      "do": "Change the theme or use the dark one",
+      "say": [
+        "+on((dark mode|dark theme|night mode))",
+        "+off((dark mode|dark theme|night mode))",
+        "(use|switch to|go) [the|to] (dark|light) (mode|theme|side)",
+        "make (gmail|it) (dark|light|darker)",
+        "+change((theme|background|background picture|look of gmail))",
+        "+open((themes|theme settings))",
+        "(gmail|it|this) is (too|so|way too) bright",
+        "(have|want) (it|gmail) dark"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["See all settings", "See all Settings"]}},
+        {"do": "press", "name": ["View all"], "role": "Button", "then": {"see": ["My photos"]}},
+        {"do": "yours", "text": "Choose Dark, Default or a picture, then Save."}
+      ],
+      "how": "Choose the gear, then View all next to Theme. Choose Dark or Default, then Save.",
+      "source": "theme",
+      "checked": "page"
+    },
+    {
+      "id": "gmail.inbox-type",
+      "do": "Choose what comes first in the inbox",
+      "say": [
+        "+change((inbox type|inbox layout|kind of inbox|inbox order|order of my inbox))",
+        "(show|put|sort) [me] [the|my] (unread|important|starred) [emails|mail|messages|ones] (first|at the top|on top)",
+        "(use|turn on|switch to) [the] (priority inbox|multiple inboxes|default inbox)",
+        "(unread|important|starred) [emails|mail|messages|ones] (first|at the top|on top)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["See all settings", "See all Settings"]}},
+        {"do": "yours", "text": "Under Inbox type, choose the one you want."}
+      ],
+      "how": "Choose the gear. Under Inbox type, choose Default, Important first, Unread first, Starred first, Priority Inbox or Multiple Inboxes.",
+      "source": "inbox",
+      "checked": "page"
+    },
+    {
+      "id": "gmail.density",
+      "do": "Choose how close together the emails are",
+      "say": [
+        "+change((density|display density|row height|spacing of the list|spacing between emails))",
+        "(make|set) [the|my] [email|mail|message] list (compact|comfortable|tighter|denser)",
+        "(fit|squeeze|get|show|put) more (emails|mails|messages|mail) (on|onto|in) [the|one|my] (screen|page|list)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["See all settings", "See all Settings"]}},
+        {"do": "yours", "text": "Under Density, choose how close together the emails are."}
+      ],
+      "how": "Choose the gear, then choose one under Density.",
+      "source": "personal",
+      "checked": "part"
+    },
+    {
+      "id": "gmail.reading-pane",
+      "do": "Read emails next to the list",
+      "say": [
+        "+show((reading pane|preview pane))",
+        "+hide((reading pane|preview pane))",
+        "+change((reading pane|preview pane))",
+        "(show|open|read) [the|my] (emails|mail|messages) (next to|beside|below|under) [the|my] (list|inbox)"
+      ],
+      "steps": [],
+      "how": "Choose the gear, See all settings, then Inbox. At Reading pane, check Enable reading pane, choose Right of inbox or Below inbox, then Save Changes.",
+      "source": "personal",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#settings/inbox",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one.",
+      "asks": "You choose Save Changes yourself."
+    },
+    {
+      "id": "gmail.shortcuts-on",
+      "do": "Switch the keyboard shortcuts on or off",
+      "say": [
+        "+on((keyboard shortcuts|shortcut keys|hotkeys))",
+        "+off((keyboard shortcuts|shortcut keys|hotkeys))",
+        "(get|make) [the|those|these|my] [keyboard] (shortcuts|hotkeys) (going|work|working)"
+      ],
+      "steps": [],
+      "how": "Choose the gear, See all settings. In General, find Keyboard shortcuts and choose Keyboard shortcuts on. Choose Save Changes at the bottom.",
+      "source": "keys",
+      "checked": "page",
+      "asks": "You choose Save Changes yourself.",
+      "go": "https://mail.google.com/mail/u/0/#settings/general",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.undo-time",
+      "do": "Choose how long you can take back a sent email",
+      "say": [
+        "+change((undo send|undo send time|undo time|send delay|cancellation period))",
+        "[give me|i want|i need] (more|longer) time to (undo|unsend|take back) [a sent|an|sent] (send|email|emails|mail)"
+      ],
+      "steps": [],
+      "how": "Choose the gear, See all settings. Next to Undo Send, choose 5, 10, 20 or 30 seconds, then Save Changes.",
+      "source": "write",
+      "checked": "page",
+      "asks": "You choose Save Changes yourself.",
+      "go": "https://mail.google.com/mail/u/0/#settings/general",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.unsend",
+      "do": "Take back the email that was just sent",
+      "say": [
+        "(unsend|take back|recall|undo) (that|this|the|the last|my last) (email|mail|message|send)",
+        "(unsend|take back) (that|it)",
+        "undo (send|sending)"
+      ],
+      "steps": [
+        {"do": "wait", "then": {"see": ["Message sent"]}, "wait": 1000},
+        {"do": "press", "name": ["Undo"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Undo in the Message sent notice at the bottom left, right after sending.",
+      "source": "write",
+      "checked": "page",
+      "needs": "an email that was sent some seconds ago",
+      "wrong": "The notice is only there for 5 to 30 seconds, as set in the settings."
+    },
+    {
+      "id": "gmail.shortcuts",
+      "do": "See all keyboard shortcuts",
+      "say": [
+        "+open((keyboard shortcuts|shortcuts|shortcut list|list of shortcuts|hotkeys))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Slash", "then": {"see": ["Keyboard shortcuts"]}}
+      ],
+      "how": "Press Shift+/.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "gmail.search-options",
+      "do": "Search with more choices",
+      "say": [
+        "+open((search options|advanced search|search filters|detailed search))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Show search options"], "role": "Button", "then": {"see": ["Create filter"]}}
+      ],
+      "how": "Choose Show search options in the search box. Fill in who, words or dates, then Search.",
+      "source": "reader",
+      "checked": "page"
+    },
+    {
+      "id": "gmail.search-box",
+      "do": "Go to the search box",
+      "say": [
+        "(go to|jump to|focus|click|put me in) [the] (search|search box|search bar|search field)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press the / key.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "keyboard shortcuts switched on in Gmail's settings"
+    },
+    {
+      "id": "gmail.cc",
+      "do": "Add people in Cc",
+      "say": [
+        "(add|show|open) [a|the] cc [line|field|people|recipients|someone]",
+        "(add|put) (someone|somebody|people) (in|on|to) [the] cc"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+C", "then": {"unsure": true}}
+      ],
+      "how": "In the email, press Ctrl+Shift+C.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an email you are writing"
+    },
+    {
+      "id": "gmail.bcc",
+      "do": "Add people in Bcc, so the others don't see them",
+      "say": [
+        "(add|show|open) [a|the] bcc [line|field|people|recipients|someone]",
+        "(add|put) (someone|somebody|people) (in|on|to) [the] bcc"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+B", "then": {"unsure": true}}
+      ],
+      "how": "In the email, press Ctrl+Shift+B.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an email you are writing"
+    },
+    {
+      "id": "gmail.link",
+      "do": "Add a link to this email",
+      "say": [
+        "(add|insert|put|make|create) [a|an] (link|hyperlink) [here|to this|to this text|in this email|in]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+K", "then": {"unsure": true}}
+      ],
+      "how": "In the email, press Ctrl+K. Paste the address, then choose OK.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an email you are writing"
+    },
+    {
+      "id": "gmail.signature-insert",
+      "do": "Put a signature in this email",
+      "say": [
+        "(insert|put) [in] [the|my|a] signature [in|here|in this email|in this mail]",
+        "choose [a|another|which] signature [for this email]",
+        "(use|switch to) (another|a different|my other) signature"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert Signature"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "In the email, choose Insert Signature at the bottom and pick one.",
+      "source": "reader",
+      "checked": "page",
+      "needs": "an email you are writing, and a signature made before"
     }
   ]
 }
