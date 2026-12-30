@@ -55,6 +55,8 @@ internal static class ActivitySummary{
         "input takeover"=>"Stopped the task and any queued steps after an input or focus change",
         "negative instruction held"=>"Held a possible negative instruction",
         "end"=>"Turn ended",
+        "follow-up"=>"Used your last requests to understand this one",
+        "from the conversation"=>"Answered from your last requests",
         "reply display"=>"Chose the display for answers",
         var s when s.StartsWith("endpoint samples=")=>"Speech segment received",
         var s when s.StartsWith("refined characters=")=>"Transcript ready",
