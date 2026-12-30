@@ -92,5 +92,26 @@ foreach(var (what,change) in new (string,Action)[]{("renamed",()=>World.Root.Kid
     for(int at=12;at<reads-2;at++){Folders();World.Trigger=at;World.Event=change;Named();if(World.Sent.Count>0)wrong=at;}
     Check(wrong==0,$"a tab that is {what} is left alone, read {wrong} of {reads}");
 }
+
+// Nothing covers a window whose middle is on no display.
+var low=new DrewOrbit.Monitor(1,"A",new(0,540,1920,1080),true);
+var tall=new DrewOrbit.Monitor(2,"B",new(-1280,0,1280,1024),false);
+void Across(Rectangle box,params DrewOrbit.Monitor[] screens){
+    Page();World.Box=box;World.Screens=screens;
+    World.Root.Area=new(box.X,box.Y,box.Width,box.Height);World.Root.Kids[1].Area=new(box.X,box.Y+40,box.Width,box.Height-40);World.Root.Kids[0].Area=new(box.X,box.Y,200,30);
+}
+Across(new(-200,0,1000,700),tall,low);
+Check(Scroll()=="Scrolled down." && World.Sent.SequenceEqual(["wheel"]),"a window across a gap between displays still scrolls");
+Across(new(1500,100,1000,700),wide);
+Check(Scroll()=="Scrolled down.","a window hanging off the edge still scrolls");
+Across(new(1500,100,1000,700),wide);World.Cover=new(1400,0,600,900);
+var over=Scroll();Check(World.Sent.Count==0 && over.Contains("covered by Media Player"),"a real cover over the part that shows is still refused: "+over);
+Across(new(3000,100,1000,700),wide);
+var off=Scroll();Check(World.Sent.Count==0 && off.Contains("off the edge") && !off.Contains("pop-up"),"a window on no display is refused for the real reason: "+off);
+Check(Desktop.ShownPart(new(-8,-8,1936,1056),[wide.Bounds,second.Bounds])==new Rectangle(-8,-8,1936,1056),"a maximized window keeps its middle");
+Check(Desktop.ShownPart(new(1000,0,1000,800),[wide.Bounds,second.Bounds])==new Rectangle(1000,0,1000,800),"a window across two joined displays keeps its middle");
+Page();Check(Desktop.Covering(World.App,new(500,400)).Contains("pop-up"),"something on the page itself is still named");
+Page();World.Box=new(0,0,100,100);
+Check(!Desktop.Covering(World.App,new(500,400)).Contains("cover"),"no cover is claimed when Windows names no window");
 Console.WriteLine(failed==0?$"All {passed} passed.":$"{failed} failed, {passed} passed.");
 return failed==0?0:1;

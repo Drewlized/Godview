@@ -113,8 +113,18 @@ public static partial class Desktop
         return false;
     }
 
+    static Point CenterOf(Rectangle r)=>new(r.Left+r.Width/2,r.Top+r.Height/2);
+    // A window can hang off the edge, or lie across a gap between displays of different sizes. Its
+    // middle is then on no display, and nothing covers it. Use its largest part on one display.
+    internal static Rectangle ShownPart(Rectangle window,Rectangle[] displays){
+        var middle=CenterOf(window);
+        if(displays.Any(d=>d.Contains(middle)))return window;
+        var part=displays.Select(d=>Rectangle.Intersect(d,window)).OrderByDescending(r=>(long)r.Width*r.Height).FirstOrDefault();
+        return part.IsEmpty?window:part;
+    }
     static (AutomationElement Owner,Point Point) VisibleScroll(nint h,Rectangle bounds,CancellationToken token,bool horizontal=false){
-        var center=new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);
+        bounds=ShownPart(bounds,Monitors().Select(m=>m.Bounds).ToArray());
+        var center=CenterOf(bounds);
         if(TopAt(center)!=h)throw Error(Covering(h,center,"The middle of that window"));
         var centerOwner=ScrollOwner(center,h,token,horizontal);
         bool browser=Browser(h);

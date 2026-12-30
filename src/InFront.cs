@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -82,7 +83,10 @@ public static partial class Desktop{
     // Names the program, never the window title or anything it shows.
     internal static string Covering(nint h,Point p,string what="That control"){
         var top=TopAt(p);
-        if(top==h || top==0)return what+" may be covered by something on the page, like a pop-up. Close it or name a visible control.";
+        // Windows names no window there, so nothing is known to cover it.
+        if(top==0)return Monitors().Any(m=>m.Bounds.Contains(p))?"I couldn’t check what is in front of that window, so I stopped."
+            :what+" is off the edge of the screen. Move that window onto one display.";
+        if(top==h)return what+" may be covered by something on the page, like a pop-up. Close it or name a visible control.";
         GetWindowThreadProcessId(top,out uint pid);
         if(pid==(uint)Environment.ProcessId)return what+" is covered by one of my own windows. Close it, then ask again.";
         return what+" is covered by "+Program(pid)+". Move that window, then ask again.";
