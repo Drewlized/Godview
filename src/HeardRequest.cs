@@ -66,6 +66,7 @@ internal static class HeardRequest
 
 public partial class Popup
 {
+    partial void TakePartBack(string said,int id,ref bool removed);
     // "Don't close it" in either reading ends an open question and a close that is still under way. It never starts anything.
     bool TakenBack(string words,string streaming,string decoded,int id){
         string? said=new[]{words,decoded,streaming}.FirstOrDefault(HeardRequest.Refuses);
@@ -82,6 +83,9 @@ public partial class Popup
             Caption("Okay. I won’t do that.");
             return true;
         }
+        // The same for a later part of the sentence that is under way.
+        bool removed=false;TakePartBack(said,id,ref removed);
+        if(removed)return true;
         bool asked=heardOpen!=null || WindowsQuestionOpen;
         // Another task goes on when a different app or file was named.
         bool running=session!=null && (mode==2 || mode==4) && (priorSpeech.Length==0 || NeedsCompleteSpeech(priorSpeech) || HeardRequest.RefusesThis(said) || NeedsCompleteSpeech(workingText) && HeardRequest.RefusesNamed(said,workingText));

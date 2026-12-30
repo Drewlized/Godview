@@ -149,6 +149,17 @@ public partial class Popup
             await Turn("Yes.");Is(Effects=="unmute" && Answer.Text.Contains("Does it work now?"),"then it unmutes");
             await Turn("Yes.");Is(Effects=="unmute" && windowsFix==null,"yes to “does it work now” only closes the list");
             Fresh();await Turn("My PC is slow.");await Turn("Next.");await Turn("Next.");Is(!Effects.Contains("radio") && !Effects.Contains("close"),"slow PC steps close nothing");
+            // Several things in one sentence.
+            async Task Parts(string words){Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));await Turn(words);await Until(()=>parts==null || parts.Waiting);await Idle(mic);}
+            await Parts("Pause the music, then minimize everything.");Is(Effects=="media:pause:Spotify desktop:show" && parts==null,"two parts run in order");
+            await Parts("Turn off Wi-Fi and minimize everything.");Is(Effects=="" && Answer.Text.Contains("After that comes “minimize everything”"),"a part that asks holds the rest back");
+            await Turn("Yes.");await Until(()=>parts==null);await Idle(mic);Is(Effects=="radio:wifi:off desktop:show","yes does it and goes on");
+            await Parts("Turn off Wi-Fi and minimize everything.");await Turn("No.");Is(Effects=="" && parts==null && Answer.Text.Contains("didn’t do “minimize everything”"),"no ends the rest and says so");
+            await Parts("Turn off Wi-Fi and minimize everything.");await Turn("What time is it?");await Turn("Yes.");Is(Effects=="" && parts==null,"another request ends the sentence");
+            await Parts("Turn off Wi-Fi and minimize everything.");Say("Stop.");await Idle(mic);live=mic=new();await Turn("Yes.");Is(Effects=="" && parts==null,"stop ends all parts");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"A"){Follows=false});await Turn("Pause the music, then minimize everything.");await Until(()=>parts==null);await Idle(mic);
+            Is(Effects=="media:pause:Spotify" && Answer.Text.Contains("didn’t do “minimize everything”"),"a part that isn’t confirmed stops the rest");
+            await Parts("Turn off Wi-Fi and turn off Bluetooth, then minimize everything.");Is(Effects=="","each risky part waits for its own yes");
             // One best guess and a yes or no, instead of numbers.
             Candidate[] saves=[new("Save","Button",default,Group:"toolbar"),new("Save","Button",default,Group:"Profile"),new("Save","Button",default,Group:"Notes")];
             void Guess(){Fresh();Answer.Text=AskPick(saves,[0,1,2],0,new("click save",null,null,default),(n,_,_)=>Task.FromResult(SpokenProbe.Act("picked:"+n,"Done.")));}
