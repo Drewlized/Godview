@@ -1,1 +1,1 @@
-{"versions": ["mistaken-open=windows-tests/natural-speech"], "parts": [0], "of": "4", "lists": "mistakes", "model": "2B", "limit": "2700"}
+{"versions": ["mistaken-open=windows-tests/close-wrong-app"], "parts": [0,1,2,3], "of": "4", "lists": "mistakes", "model": "2B", "limit": "2700"}

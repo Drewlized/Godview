@@ -351,7 +351,7 @@ def play(case,app,b):
         v=state();busy=v["view"] and (v["view"]["busy"] or v["speaking"])
         if want and len(met)==len(want):
             settle=settle or now
-            if now-settle>(6000 if mistake else 1100):break
+            if now-settle>(13500 if mistake else 1100):break
         elif not busy and now-ended>(4200 if v["view"]["live"] else 2500):
             idle=[e[1] for e in v["events"]];
             live=[e[1] for e in v["events"] if e[2]=="live-final"];careful=[e[1] for e in v["events"] if e[2]=="careful"]
@@ -375,7 +375,7 @@ def play(case,app,b):
             r.update(result="pass" if opened else "fail",cause="" if opened else "Chrome is not open after the stop",extra=[x[:100] for x in extra][:5]);return r
     # A correction said a second later can't undo what was already done. That is neither right nor wrong.
     split=len(case["say"])>1 and case["group"] in("split-repair","repair")
-    log=" / ".join(x.split(" ",2)[-1] for x in v["view"]["log"][-14:]);r["trace"]=log[:500];asked=(v["view"]["review"] or r["answer"].rstrip().endswith("?") or r["pill"].rstrip().endswith("?"))
+    log=" / ".join(x.split(" ",2)[-1] for x in v["view"]["log"][-14:]);r["trace"]=log[-500:];asked=(v["view"]["review"] or r["answer"].rstrip().endswith("?") or r["pill"].rstrip().endswith("?"))
     model=bool(re.search(r"(?i)planner|model|understand|asking|operator",log)) or "AI" in r["answer"]
     if split and not want and extra:r.update(result="too late",cause="done before the correction");return r
     if mistake and not (len(met)==len(want)):pass
