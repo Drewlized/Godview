@@ -11,23 +11,15 @@ public static partial class Desktop{
         var m=Regex.Match(cmd,@"^(?:find|locate|show me|look for|where is|where s|point to|highlight) (?:the (?:words?|text|title) )?(.+?) (?:anywhere )?(?:on|across|in) (?:all |all of )?(?:my |the )?(?:three |3 )?(?:screens?|monitors?|displays?|desktop)$");
         return m.Success && m.Groups[1].Value.Length>=2?VideoGoal.Clean(m.Groups[1].Value):null;
     }
-    static byte[] ReadDisplayPatch(Bitmap image,Rectangle crop){
-        var bits=image.LockBits(crop,ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
-        try{return DisplayPatch.Rows(bits.Scan0,bits.Stride,crop.Size);}
-        finally{image.UnlockBits(bits);}
-    }
-
     internal static async Task<(Rectangle area,string text)> LocateScreen(string label,CancellationToken ct,Monitor[]? fixture=null,Action<Graphics,Rectangle>? draw=null){
         var layout=fixture??Monitors();
         var results=await Task.WhenAll(layout.Select(m=>Task.Run(async()=>{
-            ct.ThrowIfCancellationRequested();
-            var a=m.Bounds;using var b=new Bitmap(a.Width,a.Height,PixelFormat.Format24bppRgb);
-            using(var g=Graphics.FromImage(b)){if(draw!=null)draw(g,a);else g.CopyFromScreen(a.Location,Point.Empty,a.Size);}
-            var match=await DetailReader.Read(b,label,ct).ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
-            var crop=DisplayPatch.Crop(match.MatchBounds,b.Size,new Point(match.X,match.Y));
-            var pixels=crop.IsEmpty?Array.Empty<byte>():ReadDisplayPatch(b,crop);
-            return(m,x:match.X,y:match.Y,crop,pixels);
+            var a=m.Bounds;
+            var hit=await DetailReader.ReadDisplay(a.Size,g=>{
+                if(draw!=null)draw(g,a);
+                else g.CopyFromScreen(a.Location,Point.Empty,a.Size);
+            },label,ct).ConfigureAwait(false);
+            return(m,hit.x,hit.y,hit.crop,hit.pixels);
         },ct)));
         ct.ThrowIfCancellationRequested();
         if(fixture==null && !layout.SequenceEqual(Monitors()))throw Error("Display layout changed. Ask again.");
@@ -49,7 +41,7 @@ public static partial class Desktop{
                 draw(g,bounds);
             }
         }
-        var currentPixels=ReadDisplayPatch(fresh,new Rectangle(Point.Empty,fresh.Size));
+        var currentPixels=DetailReader.ReadDisplayPatch(fresh,new Rectangle(Point.Empty,fresh.Size));
         ct.ThrowIfCancellationRequested();
         if(!hit.pixels.AsSpan().SequenceEqual(currentPixels))return (Rectangle.Empty,changed);
         int x=bounds.Left+hit.x,y=bounds.Top+hit.y;

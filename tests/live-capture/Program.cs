@@ -73,3 +73,36 @@ Check(expected.SequenceEqual(Samples([4,5,6,9,1,2,3,8],4,-4)),"bottom-up and pad
 Check(!expected.SequenceEqual(Samples([1,2,3,0,4,5,7,0],0,4)),"last visible byte changed");
 try{Samples(new byte[8],0,2);throw new Exception("accepted short stride");}
 catch(ArgumentException){Console.WriteLine("PASS short row rejected");}
+
+var slots=new OcrSlots();
+var releaseSlots=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+using var stopped=new CancellationTokenSource();
+int captures=0;
+Task<int> Capture(){
+    Interlocked.Increment(ref captures);
+    return releaseSlots.Task;
+}
+var running=slots.Run(Capture,stopped.Token);
+var active=slots.Run(Capture,default);
+var queued=Enumerable.Range(0,6).Select(_=>slots.Run(Capture,stopped.Token)).ToArray();
+Check(captures==2,"eight displays admitted only two captures");
+stopped.Cancel();
+foreach(var job in queued){
+    try{await job.WaitAsync(limit);throw new Exception("started cancelled capture");}
+    catch(OperationCanceledException){}
+}
+var next=slots.Run(Capture,default);
+Check(captures==2 && !next.IsCompleted,"stalled decoder retains its slot after cancellation");
+releaseSlots.SetResult(17);
+try{await running.WaitAsync(limit);throw new Exception("accepted late frame");}
+catch(OperationCanceledException){}
+Check(await active.WaitAsync(limit)==17 && await next.WaitAsync(limit)==17 && captures==3,
+    "only one fresh capture after six queued cancellations");
+try{await slots.Run<int>(()=>throw new IOException(),default);throw new Exception("lost fault");}
+catch(IOException){}
+var gate=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+int starts=0;
+var pair=Enumerable.Range(0,2).Select(_=>slots.Run(()=>{starts++;return gate.Task;},default)).ToArray();
+Check(starts==2,"both slots reusable after capture fault");
+gate.SetResult(1);
+await Task.WhenAll(pair).WaitAsync(limit);
