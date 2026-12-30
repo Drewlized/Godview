@@ -378,6 +378,11 @@ def play(case,app,b):
     log=" / ".join(x.split(" ",2)[-1] for x in v["view"]["log"][-14:]);r["trace"]=log[:500];asked=(v["view"]["review"] or r["answer"].rstrip().endswith("?") or r["pill"].rstrip().endswith("?"))
     model=bool(re.search(r"(?i)planner|model|understand|asking|operator",log)) or "AI" in r["answer"]
     if split and not want and extra:r.update(result="too late",cause="done before the correction");return r
+    if mistake and not (len(met)==len(want)):pass
+    elif mistake:
+        # Opening the first app was asked for. What counts is that it is closed again and the right one is there.
+        first=case["say"][0].split()[-1].strip(".").lower();left=[w[2][:60] for h,w in z["win"].items() if h not in a["win"] and APPS[first](w)]
+        r["mistaken_left"]=left;r.update(result="pass" if not left else "half",cause="" if not left else "the right app is open, the mistaken one too");return r
     if want and len(met)==len(want) and (not extra or split):r["result"]="pass";return r
     if case["list"]=="tv" and (r["ran"] or extra):r.update(result="fail",cause="started by the background voice",extra=[x[:100] for x in extra][:5]);return r
     if not want and not extra:r["result"]="pass";r["silent"]=not r["answer"] and not r["ran"];return r
