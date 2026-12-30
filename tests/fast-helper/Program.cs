@@ -137,13 +137,13 @@ foreach(int may in new[]{0,60,100,300}){
     Go(desk,Plan(new FastStep("Library","",false)));
     Check(desk.Pressed.Count==1 && desk.PressedAt[0]>=Math.Max(FastLoop.SteadyMs,may) && desk.PressedAt[0]<Math.Max(FastLoop.SteadyMs,may)+60,$"the app's checks of {may} ms run while the button settles: pressed after {desk.PressedAt[0]} ms");
 }
-foreach(int step in new[]{20,30,50,70,110}){
+foreach(int ms in new[]{60,150,300,500})foreach(int step in new[]{20,30,50,70,110}){
     // Sliding all through the app's own checks, for longer than two refusals would last.
-    var desk=new Desk{MayMs=60};desk.Show("Library",R(10,10,80,20));
+    var desk=new Desk{MayMs=ms};desk.Show("Library",R(10,10,80,20));
     for(int i=1;i*step<=1000;i++){int y=10+i*10;desk.Clock.At(i*step,()=>desk.Move("Library",R(10,y,80,20)));}
     int last=10+1000/step*10;
     var r=Go(desk,Plan(new FastStep("Library","",false)));
-    Check(desk.Boxes.SequenceEqual([R(10,last,80,20)]) && desk.PressedAt[0]>=1000/step*step+FastLoop.SteadyMs,$"one that moves every {step} ms is pressed once, where it stops: {r.Why} at {(desk.PressedAt.Count>0?desk.PressedAt[0]:-1)}");
+    Check(desk.Boxes.SequenceEqual([R(10,last,80,20)]) && desk.PressedAt[0]>=1000/step*step+FastLoop.SteadyMs,$"checks of {ms} ms, one that moves every {step} ms is pressed once, where it stops: {r.Why} at {(desk.PressedAt.Count>0?desk.PressedAt[0]:-1)}");
 }
 // The next button shows that the press worked.
 foreach(bool tells in new[]{false,true})foreach(bool busy in new[]{false,true}){

@@ -272,10 +272,11 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                     continue;
                 }
             }
+            long began=inbox.Now;
             var may=await world.May(step,at,token);
             // It may still have been sliding while it was read. That is no refusal, and nothing to ask about.
-            if(target!=null && may!=FastMay.Go && inbox.Now-since<SteadyMs+Gap){
-                await Still();
+            if(target!=null && may!=FastMay.Go && began-since<SteadyMs && (may==FastMay.Lost || inbox.Now-since<SteadyMs+Gap)){
+                if(inbox.Now-since<SteadyMs)await Still();
                 if((await world.Find(target,token))!=at){await Next(seen,Gap);continue;}
                 may=await world.May(step,at,token);
             }
