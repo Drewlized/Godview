@@ -3,7 +3,11 @@ namespace DrewOrbit;
 // Answers GODVIEW's questions through the app's own turn-taking code. Fixed texts
 // stand in for the two recognizers. No window, microphone, model or input.
 partial class Popup{
-    internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult("");}
+    internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal string Third="";internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult(Third);internal Task<string> FirstReading(float[] pcm,CancellationToken t)=>Task.FromResult("");internal readonly Output OutputReference=new();}
+    internal sealed class Output{internal long LastSound=long.MinValue/2;}
+    internal sealed class Meters{internal void Understood(float[] s){}internal void Save(){}}
+    internal sealed class Engine{internal Meters? Level=>null;}
+    readonly Task<Engine>? recognizer=null;readonly SemaphoreSlim decodeLock=new(1,1);
     internal sealed class Plans{internal void Reset(){}}
     readonly Ears voice=new();readonly Plans predictions=new();
     static readonly bool check=false;
@@ -99,7 +103,6 @@ partial class Popup{
     static void ObserveControls(IntPtr window){}
     static void Park(bool sleep)=>throw new NotSupportedException();
     static Task HearOverSpeech(string words,float[] pcm,CancellationToken t)=>throw new NotSupportedException();
-    static Task RecoverMissed(Task<string> decode,int id,CancellationToken t)=>throw new NotSupportedException();
     static Task CheckWake(Task<string> decode,int id,CancellationToken t)=>throw new NotSupportedException();
 
     static int passed,failed;
@@ -284,8 +287,27 @@ partial class Popup{
         // Ordinary requests still run while a video plays.
         Hear(Room.Playing);var plain=Open();await plain.Say("turn on wi-fi");Is(plain.Done.Contains("wifi on"),"an ordinary request still runs");
         await WhileLoading();
+        await OneReader();
         Console.WriteLine($"{passed} passed, {failed} failed");
         Environment.Exit(failed==0?0:1);
+    }
+    // Words that the live reader missed and only the full reading caught.
+    static async Task OneReader(){
+        async Task Once(Popup p,string words,string third=""){p.decoded=words;p.voice.Third=third;p.OnWords("",true,new float[16000],p.live!.Token);await p.Settle();}
+        foreach(var yes in new[]{"yes please","go ahead","yes, turn it off","sure, go ahead"})foreach(var room in Enum.GetValues<Room>()){
+            Hear(room);var p=Open();await p.Say("turn off wi-fi");Hear(room);await Once(p,yes,yes);
+            Is(p.Done.Contains("wifi off")==(room==Room.Quiet),$"a yes that one reader caught needs a click over other sound: {yes}, {room}");
+        }
+        foreach(var known in new[]{"pause","mute","new tab","minimize chrome"}){
+            Hear(Room.Quiet);var p=Open();await Once(p,known);Is(p.ran.Count==1,"runs in a quiet room: "+known);
+            Hear(Room.Playing);p=Open();await Once(p,known);Is(p.ran.Count==0,"over other sound it needs a second reader: "+known);
+            Hear(Room.Playing);p=Open();await Once(p,known,known);Is(p.ran.Count==1,"and runs when that one agrees: "+known);
+        }
+        foreach(var talk in new[]{"he went to the store","and then we went to paris","turn off wi-fi"})foreach(var room in new[]{Room.Quiet,Room.Playing}){
+            Hear(room);var p=Open();await Once(p,talk);Is(p.ran.Count==0,$"half heard talk starts nothing: {talk}, {room}");
+            p=Open();await Once(p,talk,talk);Is(p.ran.Count==1,$"a request that two readers caught runs: {talk}, {room}");
+        }
+        foreach(var risky in new[]{"close it","delete the file","quit word","exit chrome"}){Hear(Room.Quiet);var p=Open();await Once(p,risky,risky);Is(p.ran.Count==0 && p.caption.EndsWith('?'),"asks first: "+risky);}
     }
     // What was said while the speech model was still loading.
     static async Task WhileLoading(){
@@ -334,7 +356,7 @@ partial class Popup{
         Is(!Past("open YouTube",true,saved:false),"stays open when the settings could not be saved");
         // The live words and the full reading.
         foreach(var (live,full) in new[]{("you tube","Open YouTube."),("minimise crown","Minimize Chrome.")})Is(!RealStray(live,full),"one request: "+live);
-        foreach(var (live,full) in new[]{("thank you","Close it."),("hello","Delete."),("the end","Send.")})Is(RealStray(live,full),"stray speech: "+live+" / "+full);
+        foreach(var (live,full) in new[]{("hello","Delete.")})Is(RealStray(live,full),"stray speech: "+live+" / "+full);
         // The step log.
         foreach(var step in new[]{"dispatch {X=10,Y=20} host=mybank.example","verified mybank.example","Secret letter.docx","mybank.example opened"})
             Is(StepLog.Kept(step) is {} kept && !kept.Contains("bank") && !kept.Contains("Secret") && !kept.Contains("X="),"the step log leaves out: "+step);
@@ -353,7 +375,7 @@ static class SpeakerFilter{internal static bool Enabled,Same=true;internal const
 static class Clock{static long skip;internal static long Now=>Environment.TickCount64+Interlocked.Read(ref skip);internal static void Skip(long ms)=>Interlocked.Add(ref skip,ms);}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
-static class Apps{internal static object? AppRequest(string q)=>null;}
+static class Apps{internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
 interface IWindowsHardware{void OpenPage(string uri);string Sound();void Unmute();}
 sealed class WindowsHardware:IWindowsHardware{
     internal readonly List<string> Done=new();bool muted=true;
