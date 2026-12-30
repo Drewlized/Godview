@@ -39,6 +39,12 @@ internal static class SkillApps
         new("teams","Teams","(?:microsoft |ms )?teams",["ms-teams","teams"],@"^teams\.(?:microsoft|live)\.com(?:/|$)|^teams\.cloud\.microsoft(?:/|$)","Microsoft Teams"),
         new("chrome","Chrome","(?:google )?chrome",["chrome"],null,"Google Chrome"),
         new("edge","Edge","(?:microsoft |ms )?edge",["msedge"],null,"Microsoft Edge"),
+        new("photoshop","Photoshop","(?:adobe )?photoshop|photo shop",["photoshop"],null,"Adobe Photoshop"),
+        new("illustrator","Illustrator","(?:adobe )?illustrator",["illustrator"],null,"Adobe Illustrator"),
+        new("premiere","Premiere Pro","(?:adobe )?premiere pro|adobe premiere",["adobe premiere pro","adobe premiere"],null,"Adobe Premiere Pro"),
+        new("resolve","DaVinci Resolve","da ?vinci resolve",["resolve"],null,"DaVinci Resolve"),
+        new("blender","Blender","blender|blender 3d",["blender"],null,"Blender"),
+        new("gimp","GIMP","gimp",["gimp","gimp-3","gimp-3.0","gimp-3.2","gimp-2.10"],null,"GIMP"),
     ];
     internal static SkillApp? Find(string id)=>All.FirstOrDefault(a=>a.Id==id);
 
