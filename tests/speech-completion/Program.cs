@@ -5,7 +5,8 @@ namespace DrewOrbit;
 public partial class Popup{
     readonly Voice voice=new();
     sealed class Voice{internal string Language=>"en";}
-    long Now;
+    long Now,issuedAt;
+    string lastLive="";
     int mode=2,phrase=1,ends,dispatches;
     CancellationTokenSource? session=new();
     Task speakerTail=Task.CompletedTask;
@@ -33,6 +34,32 @@ public partial class Popup{
         Console.WriteLine("PASS "+name);
     }
     static async Task Main(){
+        var full=new Popup{Now=100};
+        var pointer=new Desktop.Pointing();
+        full.QueueSpeech("next",pointer,5);
+        full.QueueSpeech("second",null,6);
+        full.QueueSpeech("third",null,7);
+        full.Now=200;
+        full.QueueSpeech("fourth",null,8);
+        Check(full.pendingTurns.Count==3 && full.caption.Contains("didn’t add"),"full queue explicitly declines fourth");
+        Check(full.lastLive=="third" && full.issuedAt==100,"rejection preserves repeat filter");
+        Check(full.pendingTurns.Peek()==("next",pointer,100L,5),"head retains pointing context and timestamp");
+        await full.FinishWithSpeech(full.session!);
+        Check(full.dispatches==1 && full.pendingTurns.Peek().id==6,"capacity release preserves FIFO");
+        full.session=new();
+        full.QueueSpeech("fourth",null,9);
+        Check(full.lastLive=="fourth" && full.issuedAt==200 && full.pendingTurns.Last().id==9,"retry after capacity release");
+        full.Now=15101;
+        full.QueueSpeech("dependent step",null,10);
+        Check(full.pendingTurns.Count==0 && full.caption.Contains("expired"),"expired full queue rejects dependent continuation");
+        Check(full.lastLive=="" && full.issuedAt==0,"expired sequence can be repeated");
+        full.QueueSpeech("fourth",null,11);
+        Check(full.pendingTurns.Count==1 && full.pendingTurns.Peek().id==11,"fresh repeat after expiry");
+        full.ClearQueuedSpeech();
+        Check(full.lastLive=="" && full.pendingTurns.Count==0,"reset revokes queued repeat suppression");
+        full.lastLive="already dispatched";
+        full.ClearQueuedSpeech();
+        Check(full.lastLive=="already dispatched","empty reset preserves dispatched repeat protection");
         foreach(var action in new[]{"resume","stop","replace","pause again","fault","cancel tail","timeout"}){
             var p=new Popup();
             p.pendingTurns.Enqueue(("next",null,0,5));
