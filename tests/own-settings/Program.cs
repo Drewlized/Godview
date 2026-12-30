@@ -136,6 +136,12 @@ string Level(double loud, float gain, int packets, double quietShare = 0)
     return Part(m, "Now")!.ToString()!;
 }
 Check(Level(3, 1, 110) == "Microphone" && Level(3, 1, 60) == "None", "a distorted voice is found after some seconds of talking");
+{
+    // As Windows delivers it: the flat tops have small waves, so never four samples in a row are at the very end.
+    var m = Meter(); byte[] wavy = Bytes(Tone(3).Select((s, i) => i % 3 == 0 ? (short)(s * .985) : s).ToArray());
+    for (int i = 0; i < 110; i++) Ask(m, "Offer", wavy, wavy.Length, 1f);
+    Check(Part(m, "Now")!.ToString() == "Microphone", "also after Windows converted the sound");
+}
 Check(Level(.5, 1, 200) == "None" && Level(.99, 1, 200) == "None", "a loud but clean voice is fine");
 Check(Level(.5, 4, 110) == "Gain", "Godview's own gain can be the cause");
 {
