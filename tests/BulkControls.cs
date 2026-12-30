@@ -182,10 +182,53 @@ internal static class BulkControls {
             }
         }
     }
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern nint SendMessage(nint h,int message,nint w,string text);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern nint SendMessage(nint h,int message,nint w,nint l);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(nint h,nint after,int x,int y,int w,int t,uint flags);
+    [DllImport("user32.dll")] static extern bool EnableWindow(nint h,bool on);
+    [DllImport("user32.dll")] static extern bool ShowWindow(nint h,int how);
+    // The control is looked up for the fast action before the last live check. Whatever
+    // changes after that lookup must still stop the click. checkInput runs in between.
+    static void Changed(string kind){
+        // 1 renamed, 2 moved, 3 turned off, 4 hidden
+        void Alter(nint h,AutomationElement e,int what){
+            nint part=e.Current.NativeWindowHandle;
+            if(part==0){if(SendMessage(h,BulkScenes.Change,what,e.Current.ControlType==ControlType.CheckBox?1:0)!=1)throw new Exception("The test window did not change");}
+            else if(what==1)SendMessage(part,12,0,"Delete all");
+            else if(what==2)SetWindowPos(part,0,600,300,0,0,0x15);
+            else if(what==3)EnableWindow(part,false);
+            else ShowWindow(part,0);
+        }
+        var changes=new (string What,Action<nint,AutomationElement> Do)[]{
+            ("nothing",(_,_)=>{}),
+            ("the window moved",(h,_)=>SetWindowPos(h,0,260,190,0,0,0x15)),
+            ("the window was hidden",(h,_)=>ShowWindow(h,0)),
+            ("the window was renamed",(h,_)=>SendMessage(h,12,0,"Another page")),
+            ("the control was renamed",(h,e)=>Alter(h,e,1)),
+            ("the control moved",(h,e)=>Alter(h,e,2)),
+            ("the control was turned off",(h,e)=>Alter(h,e,3)),
+            ("the control was hidden",(h,e)=>Alter(h,e,4))};
+        foreach(var (type,name) in new[]{("Button","Press me"),("CheckBox","Choice")})foreach(var (what,change) in changes)
+            With(kind,h=>{
+                File.Delete("pressed");
+                int id=0;
+                for(int i=0;i<4 && id==0;i++){Desktop.Inspect(h);id=Desktop.Locate(type,name);}
+                if(id==0){Check(false,$"{kind} {type} was found");return;}
+                var element=Desktop.ElementOf(id);
+                bool did=false;string end="done";
+                try{Desktop.Execute(h,"click",id.ToString(),0,0,default,false,null,after=>{if(!after && !did){did=true;change(h,element);}});}catch(Exception e){end=e.Message;}
+                bool acted=type=="Button"?SpinWait.SpinUntil(()=>File.Exists("pressed"),500)
+                    :((TogglePattern)element.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState==ToggleState.On;
+                Log($"STOP {kind} {type}, {what}: {end}, acted {acted}");
+                if(what=="nothing")Check(acted && end=="done",$"{kind} {type} works when nothing changes");
+                else Check(did && !acted && end!="done",$"{kind} {type} stops when {what}");
+            });
+    }
     static void Run(){
         string scene=Environment.GetEnvironmentVariable("GODVIEW_BULK_SCENE")??"wpf";
         if(scene.StartsWith("chrome"))Browser(scene);
         else if(scene.StartsWith("act-"))With(scene[4..],h=>Actions(scene[4..],h));
+        else if(scene.StartsWith("stop-"))Changed(scene[5..]);
         else if(scene.StartsWith("read-"))With(scene[5..],h=>Production(scene[5..],h));
         else if(scene is "wpf-vanish" or "wpf-stall" or "wpf-throw")With(scene,h=>Broken(scene,h));
         else With(scene,h=>Compare(scene,h,Runs));

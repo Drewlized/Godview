@@ -2,7 +2,7 @@
 # -Browser also starts Chrome on the private desktop with a throwaway profile and a local page.
 # -Source reads another copy of src, to compare read.txt before and after a change.
 param([switch]$Browser,[int]$Runs=25,[string]$Source='src',
-    [string]$Scenes='wpf,forms,win32,wpf-list,forms-list,wpf-deep,wpf-slow')
+    [string]$Scenes='wpf,forms,win32,wpf-list,forms-list,wpf-deep,wpf-slow,stop-wpf,stop-forms')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $work=New-Item -ItemType Directory -Path (Join-Path $root ('artifacts/bulk-'+[guid]::NewGuid().ToString('N')))

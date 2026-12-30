@@ -26,7 +26,7 @@ internal static class BulkScenes {
 
     static void Ready(nint h){File.WriteAllText("ready.tmp",h.ToString());File.Move("ready.tmp","ready",true);}
     // Clicking tests need one of each control, not many, to stay inside the read limit on a busy PC.
-    static readonly bool few=Environment.GetEnvironmentVariable("GODVIEW_BULK_SCENE")?.StartsWith("act-",StringComparison.Ordinal)==true;
+    static readonly bool few=Environment.GetEnvironmentVariable("GODVIEW_BULK_SCENE") is {} s && (s.StartsWith("act-",StringComparison.Ordinal) || s.StartsWith("stop-",StringComparison.Ordinal));
     internal static void Serve(string kind){
         if(kind.StartsWith("forms",StringComparison.Ordinal) || kind=="win32")Native(kind);
         else Presentation(kind);
@@ -106,6 +106,7 @@ internal static class BulkScenes {
             protected override string GetNameCore()=>owner.Reading?.Invoke(base.GetNameCore())??base.GetNameCore();
         }
     }
+    internal const int Change=0x8001;
     static void Presentation(string kind){
         var app=new Application();
         if(kind=="wpf-throw")app.DispatcherUnhandledException+=(_,e)=>e.Handled=true; // The app itself lives on.
@@ -122,7 +123,16 @@ internal static class BulkScenes {
                 3=>new TextBox{Text="Value "+i,IsEnabled=i%10!=3},_=>new RadioButton{Content="Pick "+i,GroupName="g"+i/5}},8+i%10*66,30+i/10*20,62,18);
             if(few){
                 var press=Put(new Button{Content="Press me"},10,40,120,40);press.Click+=(_,_)=>File.WriteAllText("pressed","");
-                Put(new CheckBox{Content="Choice"},150,40,120,30);
+                var choice=Put(new CheckBox{Content="Choice"},150,40,120,30);
+                // WPF draws its own controls, so another process has to ask this window to change them.
+                window.SourceInitialized+=(_,_)=>System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).Handle)!
+                    .AddHook((nint _,int m,nint what,nint which,ref bool handled)=>{
+                        if(m!=Change)return 0;
+                        handled=true;ContentControl c=which==0?press:choice;
+                        if(what==1)c.Content="Delete all";else if(what==2)Canvas.SetTop(c,300);
+                        else if(what==3)c.IsEnabled=false;else c.Visibility=Visibility.Hidden;
+                        window.UpdateLayout();return 1;
+                    });
                 Put(new RadioButton{Content="Pick one",GroupName="g",IsChecked=true},290,40,120,30);Put(new RadioButton{Content="Pick two",GroupName="g"},430,40,120,30);
                 Put(new ComboBox{ItemsSource=new[]{"One","Two"}},10,110,200,30);
             }
