@@ -343,6 +343,7 @@ public static partial class Desktop
             chosen=chosen with{Box=box};p=ActionPoint(a);
             return true;
         }
+        bool layered=false;
         void Validate(){
             CheckPage();
             if(anchored || request.Point)anchor!.CheckClick(h);
@@ -351,13 +352,15 @@ public static partial class Desktop
             // Hover previews and address-bar popups briefly invalidate Chromium's hit-test cache.
             // A read may be repeated. An invocation must not be.
             TopAt(p);
-            bool hit=Receives(a,p);
+            bool hit=layered && LinkUnderLayer(h,a,p,false,ct) || Receives(a,p);
             for(int retry=0;!hit && retry<3;retry++){
                 if(ct.WaitHandle.WaitOne(65))ct.ThrowIfCancellationRequested();
                 CheckPage();
                 if(anchored || request.Point)anchor!.CheckClick(h);
                 hit=Receives(a,p);
             }
+            // Only for a link asked for by name or number. Pointing means the thing under the mouse.
+            if(!hit && !anchored && !request.Point && !request.Copies)hit=layered=LinkUnderLayer(h,a,p,false,ct);
             if(!a.Current.IsEnabled || a.Current.IsOffscreen || a.Current.IsPassword || a.Current.Name!=chosen.Title ||
                 a.Current.BoundingRectangle!=chosen.Box || Val(a)!=chosen.Url ||
                 !page.Current.BoundingRectangle.Contains(p.X,p.Y) || TopAt(p)!=h ||
