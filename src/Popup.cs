@@ -1224,6 +1224,7 @@ public partial class Popup : Window
             else if(Desktop.AskingDisplay(q))answer=Desktop.DisplaySummary(target);
             else if(request!=1 && !check && (VideoGoal.FollowTitle(q,target!=0 && target==videoWindow && Now<videoTitleUntil && Desktop.VideoWindow(target))??VideoGoal.Read(q,VideoContext(target))) is VideoGoal video)
                 answer=await Playback(video,q,target,point,token);
+            else if(!check && !conversationOnly && request==0 && await CreativeTurn(q,target,token,traceId) is string creative)answer=creative;
             else if(request==0 && !Intent.IsDiscussion(q) && DrewOrbit.Art.Prompt(q) is string prompt)
                 answer=await MakeImage(q,prompt,token);
             // "Click Library, then Photos", when both are plain presses in this window. No model is needed to understand it.

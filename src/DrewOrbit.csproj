@@ -26,6 +26,8 @@
     <Content Include="catalog.tsv;symbols.dat;mdi-license.txt;apache-2.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Page Include="Popup.xaml"/>
     <Page Include="SettingsPanel.xaml"/>
+    <EmbeddedResource Include="blender-job.py" LogicalName="creative/blender-job.py"/>
+    <EmbeddedResource Include="gimp-image.py" LogicalName="creative/gimp-image.py"/>
     <EmbeddedResource Include="free-models.txt" LogicalName="free-models.txt"/>
     <EmbeddedResource Include="settings.tsv" LogicalName="settings.tsv"/>
     <EmbeddedResource Include="skills/*.json" LogicalName="skills/%(Filename)%(Extension)"/>
