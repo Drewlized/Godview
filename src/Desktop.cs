@@ -24,6 +24,7 @@ public static partial class Desktop
     sealed record View(IntPtr Window, uint Pid, string Title, Rectangle Bounds, uint Dpi, Monitor[] Layout, List<Item> Items)
     {
         public List<Item> Captions=new();
+        public PageMark? Page; // The website the controls came from.
         public bool DialogVisible;
         public int DialogProbes;
         public Item? Reference;
@@ -607,6 +608,7 @@ public static partial class Desktop
                 using(cache.Activate()){
                     var doc=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Cast<AutomationElement>().FirstOrDefault(d=>!d.Cached.IsOffscreen);
                     if(doc!=null){
+                        view.Page=MarkPage(doc);
                         var types=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.ComboBox,ControlType.Edit,ControlType.CheckBox,ControlType.RadioButton,ControlType.Image,ControlType.TabItem,ControlType.MenuItem,ControlType.TreeItem,ControlType.ListItem,ControlType.Slider,ControlType.Text,ControlType.SplitButton};
                         var roles=types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t));
                         var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
@@ -703,10 +705,26 @@ public static partial class Desktop
         return DescribeView(view,sb,notes,goal,states);
     }
 
+    // A website can change its own title: an unread count, a price or a song.
+    // The same loaded page at the same address is still the page that was inspected.
+    internal sealed record PageMark(string Address,string Document);
+    internal static bool SameView(string title,string now,PageMark? page,Func<PageMark?> current)=>
+        title==now || page!=null && page==current();
+    static PageMark? MarkPage(AutomationElement document){
+        try{
+            var address=Val(document);var id=string.Join(".",document.GetRuntimeId());
+            return id.Length>0 && Uri.TryCreate(address,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https"?new(address,id):null;
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
+    }
+    static PageMark? CurrentPage(IntPtr h){
+        try{return Browser(h)?MarkPage(WebPage(h)):null;}
+        catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
+    }
+
     static View RequireView(IntPtr hwnd)
     {
         var view=current;
-        if(view==null || view.Window!=hwnd || view.Pid!=Check(hwnd) || Name(hwnd)!=view.Title || Bounds(hwnd)!=view.Bounds ||
+        if(view==null || view.Window!=hwnd || view.Pid!=Check(hwnd) || !SameView(view.Title,Name(hwnd),view.Page,()=>CurrentPage(hwnd)) || Bounds(hwnd)!=view.Bounds ||
             GetDpiForWindow(hwnd)!=view.Dpi || !view.Layout.SequenceEqual(Monitors()))
             throw Error("The window changed since inspection. Try again.");
         return view;
