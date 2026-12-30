@@ -17,6 +17,8 @@ internal static class OwnBar{
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(nint h,int mode);
     [DllImport("user32.dll")] static extern bool ShowWindow(nint h,int mode);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out Edges edges);
+    struct Edges{public int L,T,R,B;}
     const int Away=1500;
     static readonly object gate=new();
     static Window? window;
@@ -24,6 +26,13 @@ internal static class OwnBar{
     static long until;
     static bool waiting;
     internal static void Set(Window w){lock(gate){window=w;handle=new WindowInteropHelper(w).Handle;}}
+    // Windows looks through the bar's clear edges, so a click there reaches the app. UI Automation still
+    // answers with the bar, as if it covered the control. Only for a check that asks UI Automation: hiding the
+    // bar because somebody merely looks at a point would make it blink.
+    internal static nint Over(Point p){
+        nint bar;lock(gate)bar=window==null?0:handle;
+        return bar!=0 && IsWindowVisible(bar) && GetWindowRect(bar,out var r) && p.X>=r.L && p.X<r.R && p.Y>=r.T && p.Y<r.B?bar:0;
+    }
     // True when the window was in the way and is now hidden.
     internal static bool StepAside(nint top){
         Window owner;

@@ -791,7 +791,7 @@ public static partial class Desktop
     }
     internal static bool ReceivesNow(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
-        TopAt(p);
+        TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
