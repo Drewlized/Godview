@@ -268,6 +268,16 @@
         ],
         "result": "96/96 exact decisions across 24 distinct synthetic frames replayed in four blocks. Serial medians 150.913/141.004 ms and paired medians 79.693/78.679 ms. Four synthetic mixed-scale layouts passed. At a422a62e9c40d42227a6780917e2e9f921866855 the changing progress qualifier produced accept, abstain, accept.",
         "limitations": "Offline jobs only. Early scaled Chrome fixture failed separately. Real mixed-DPI hardware and natural footage remain open."
+      },
+      {
+        "revision": "d3515d6fea3ddd0def9bf38065d633bef0495cc5",
+        "scope": "Windows production card OCR and isolated Chrome on 96 DPI runner",
+        "checks": [
+          "https://github.com/Drewlized/Godview/actions/runs/52748674149"
+        ],
+        "result": "243 offline checks. 96 exact decisions across four 24-frame blocks. Median ranges 151.975–152.236 ms serial and 81.690–88.599 ms paired. 18 Chrome cases including 125–200% content scales. Six verified destinations, 12 abstentions, zero wrong or unverified actions.",
+        "limitations": "Synthetic video frames and browser/page scaling. Physical mixed-DPI transitions, uncurated footage and full speech latency pending.",
+        "evidence": "docs/verification/changing-video-and-scaling.md"
       }
     ]
   },
@@ -298,6 +308,16 @@
         ],
         "result": "96/96 exact decisions across 24 distinct synthetic frames replayed in four blocks. Serial medians 150.913/141.004 ms and paired medians 79.693/78.679 ms. Four synthetic mixed-scale layouts passed. At a422a62e9c40d42227a6780917e2e9f921866855 the changing progress qualifier produced accept, abstain, accept.",
         "limitations": "Offline jobs only. Early scaled Chrome fixture failed separately. Real mixed-DPI hardware and natural footage remain open."
+      },
+      {
+        "revision": "d3515d6fea3ddd0def9bf38065d633bef0495cc5",
+        "scope": "Windows production card OCR and isolated Chrome on 96 DPI runner",
+        "checks": [
+          "https://github.com/Drewlized/Godview/actions/runs/52748674149"
+        ],
+        "result": "243 offline checks. 96 exact decisions across four 24-frame blocks. Median ranges 151.975–152.236 ms serial and 81.690–88.599 ms paired. 18 Chrome cases including 125–200% content scales. Six verified destinations, 12 abstentions, zero wrong or unverified actions.",
+        "limitations": "Synthetic video frames and browser/page scaling. Physical mixed-DPI transitions, uncurated footage and full speech latency pending.",
+        "evidence": "docs/verification/changing-video-and-scaling.md"
       }
     ]
   },
