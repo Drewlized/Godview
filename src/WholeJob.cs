@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace DrewOrbit;
+
+/// <summary>
+/// A sentence that asks for a whole job: "Open Notepad, write a packing list and save it". The AI model that sorts requests has one answer
+/// for a sentence, so it kept only "open Notepad". Such a sentence goes to the planner as it was said. Pure code.
+/// It approves nothing. Every step still passes the same checks and questions.
+/// </summary>
+internal static class WholeJob
+{
+    const RegexOptions Loose=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+    const string Polite=@"(?:(?:hey|so|ok|okay|well|now|just|please|also|orbit|god ?view|go ahead and|(?:can|could|would|will) you(?: please)?|i(?:'d| would) like you to|i (?:want|need) you to|i want to|let's|help me(?: to)?)[,\s]+)*";
+    const string Verb=@"(?:open|launch|start|make|create|move|put|copy|paste|name|rename|call it|draw|paint|sketch|write|type|save|fill|add|find|look (?:up|for|at)|search|go to|go into|head to|switch to|turn (?:on|off|it)|set|change|replace|select|choose|pick|click|press|check|uncheck|sort|zip|compress|extract|unzip|download|export|insert|attach|close|remove|delete|play|show|scroll|take|crop|resize|rotate|enter|complete|update|collect|gather|combine|merge|send|email|reply|tell me|read|note|list|summari[sz]e|translate|print)";
+    static readonly Regex starts=new("^"+Polite+Verb+@"\b",Loose);
+    static readonly Regex cut=new(@"(?:\s*[,;]\s*(?:and\s+)?(?:then\s+|after that,?\s+|afterwards,?\s+|finally,?\s+)?|\s*[.!]\s+(?:and\s+)?(?:then,?\s+|after that,?\s+|next,?\s+|finally,?\s+)?|\s+and\s+(?:then\s+|also\s+)?|\s+then\s+)(?=(?:please\s+)?"+Verb+@"\b)",Loose);
+    // "…, but don't send it": what must stay undone. The rest is still a request.
+    static readonly Regex limit=new(@"^(?<do>.+?)(?:\s*[,;.]\s*(?:(?:but|and|just|only)\s+)?|\s+(?:but|and)\s+(?:just\s+)?)(?:please\s+)?(?:don't|do not|dont|never)\s+(?:actually\s+|yet\s+)?(?<not>(?:send|submit|post|publish|share|check ?out|buy|order|pay|book|save|delete|remove|close|move|change|touch|overwrite|replace|rename|print|email|reply|press|click|open|start|install|sign|log|confirm)\b[^.!?;]*)[.!\s]*$",Loose);
+
+    static string Plain(string text)=>Regex.Replace(text.Trim().Replace('’','\''),@"\s+"," ");
+
+    /// <summary>The request without its last "but don't …", or the text itself.</summary>
+    internal static string WithoutLimit(string text){
+        string q=Plain(text);
+        return q.Length<=600 && limit.Match(q) is {Success:true} m && starts.IsMatch(m.Groups["do"].Value)?m.Groups["do"].Value.Trim():text;
+    }
+    internal static bool Limited(string text)=>!ReferenceEquals(WithoutLimit(text),text);
+
+    /// <summary>The things asked for, in order. Text in quotation marks stays whole.</summary>
+    internal static string[] Parts(string text){
+        string q=Plain(WithoutLimit(text)).TrimEnd('.','!','?',' ');
+        if(q.Length is 0 or >600 || !starts.IsMatch(q))return [];
+        // Commas and "and" between quotation marks belong to the person's own words.
+        string masked=Regex.Replace(q,"\"[^\"]*\"|“[^”]*”",m=>new string('x',m.Length));
+        var parts=new List<string>();int from=0;
+        foreach(Match m in cut.Matches(masked)){
+            if(m.Index<=from)continue;
+            parts.Add(q[from..m.Index]);from=m.Index+m.Length;
+        }
+        parts.Add(q[from..]);
+        return [..parts.Select(p=>p.Trim()).Where(p=>p.Length>0)];
+    }
+
+    const string Places="desktop|documents|pictures|downloads";
+    static readonly Regex save=new("^"+Polite+@"save(?: (?:it|this|that|them|(?:the|my|this) (?:file|picture|drawing|image|document|doc|note|list|letter|text|sheet)))?(?<rest>(?: .+)?)$",Loose);
+    static readonly Regex saveAs=new(@" (?:as|named|called|with the name|under the name)(?: of)? (?<name>.+)$",Loose);
+    static readonly Regex savePlace=new(@" (?:in|on|to|into|onto)(?: (?:my|the))? (?<place>"+Places+@")(?: folder)?(?= |$)",Loose);
+    internal sealed record Saving(string Name,string Place,bool Last);
+    /// <summary>"Save it on my desktop as Packing list". Null when the request doesn't ask to save, or names a place that isn't known here.</summary>
+    internal static Saving? Save(string text){
+        var parts=Parts(text);
+        for(int i=0;i<parts.Length;i++){
+            if(save.Match(parts[i]) is not {Success:true} m)continue;
+            string rest=m.Groups["rest"].Value.TrimEnd(),place="",name="";
+            // The last place counts: "as Notes on Pictures in Documents".
+            if(Regex.Matches(rest,savePlace.ToString(),Loose).LastOrDefault() is {} at && (at.Index==0 || at.Index+at.Length==rest.Length)){place=at.Groups["place"].Value.ToLowerInvariant();rest=rest.Remove(at.Index,at.Length);}
+            if(saveAs.Match(rest) is {Success:true} called){name=called.Groups["name"].Value.Trim().Trim('"','“','”','\'').Trim();rest=rest[..called.Index];}
+            // "…as Trip in the Holiday folder": a folder that isn't known here is not a part of the name.
+            if(rest.Trim().Length>0 || Regex.IsMatch(name,@" (?:in|on|to|into) (?:the |my |a |this )?.+ folder$",Loose))return null;
+            return new(name,place,i==parts.Length-1);
+        }
+        return null;
+    }
+    /// <summary>More than one thing to do, or a limit such as "but don't send it".</summary>
+    internal static bool Several(string text)=>Parts(text).Length>1 || Limited(text);
+
+    /// <summary>"Open Paint, draw a red house with a yellow sun and save it as My House". Null when anything else is asked for too.</summary>
+    internal static PaintSketch[]? Painting(string text,bool inPaint){
+        var parts=Parts(text);
+        if(parts.Length<2 || Limited(text) || !Regex.IsMatch(text,@"\bpaint\b",Loose) && !inPaint)return null;
+        var all=new List<PaintSketch>();bool saves=false;
+        for(int i=0;i<parts.Length;i++){
+            string part=Regex.Replace(parts[i],"^"+Polite,"",Loose);
+            if(i==0 && Regex.IsMatch(part,@"^(?:open|launch|start|go to)(?: up)?(?: (?:microsoft|ms))? paint$",Loose))continue;
+            if(i==parts.Length-1 && all.Count>0 && Save(text) is {Last:true}){saves=true;continue;}
+            // Each thing can have a color of its own.
+            string app=Regex.Match(part,@"(?: in| using| with)(?: (?:microsoft|ms))? paint$",Loose).Value;
+            if(app!="")part=part[..^app.Length];
+            var verb=Regex.Match(part,@"^(?:draw|sketch|doodle|paint|make|create|add|put)(?: me)? ",Loose);
+            if(!verb.Success)return null;
+            foreach(string thing in Regex.Split(part[verb.Length..],@",? (?:and|with|plus) (?=(?:an?|the|some|one) )|, (?=(?:an?|the|some) )",Loose)){
+                if(PaintSketch.Read("draw "+thing,true) is not {Here:false} sketch || sketch.Ink=="several")return null;
+                all.Add(sketch);
+            }
+        }
+        return all.Count is >0 and <=6 && (saves || all.Count>1)?[..all]:null;
+    }
+
+    /// <summary>"Change the title to Summer plan, add a last line that says Saturday, and save it". Null when anything else is asked for too.</summary>
+    internal static string[]? Editing(string text){
+        var parts=Parts(text);
+        if(parts.Length<2 || Limited(text))return null;
+        if(Save(text) is {Last:true})parts=parts[..^1];
+        return parts.All(p=>EditRequest.Read(Regex.Replace(p,"^"+Polite,"",Loose)) is {Act:not EditAct.Select,Selection:false})?parts:null;
+    }
+
+    /// <summary>"Open Settings, go to System, then Clipboard and …": the page at the end of the path.</summary>
+    internal static string? SettingsPath(string text){
+        var parts=Parts(text);
+        if(parts.Length<2 || !Regex.IsMatch(parts[0],"^"+Polite+@"(?:open|go to|launch|start)(?: up)?(?: the| my)?(?: windows)? settings$",Loose))return null;
+        var path=Regex.Match(parts[1],@"^(?:go|head|switch) (?:in)?to (?<path>.+)$|^(?:open|click|select|choose) (?<path>.+)$",Loose);
+        return path.Success?Regex.Split(path.Groups["path"].Value,@"\s*(?:,|>|\bthen\b|\band\b)\s*",Loose).LastOrDefault(p=>p.Trim().Length>0)?.Trim():null;
+    }
+    /// <summary>"Find Maria's number on this page, then open Notepad …": the first part is only reading what is in front. Gives the part that opens something.</summary>
+    internal static string? OpensAfterReading(string text)=>Parts(text) is {Length:>2} parts &&
+        Regex.IsMatch(parts[0],"^"+Polite+@"(?:find|look (?:at|for|up)|read|check|get|note|see)\b.*(?:\b(?:on|in|from) (?:this|the|that) (?:page|window|site|website|web ?page|document|screen|file|list|table)|\bhere)$",Loose) &&
+        Regex.IsMatch(parts[1],@"^(?:open(?: up)?|launch|start)\s",Loose)?parts[1]:null;
+
+    /// <summary>"Hat, towel, water" for a list becomes three lines. A sentence, or anything that has lines already, stays as it is.</summary>
+    internal static string ListLines(string goal,string text)=>
+        text.Contains('\n') || !Regex.IsMatch(goal,@"\blists?\b",Loose) || Regex.IsMatch(text,@"[.!?](?:\s|$)") || Regex.IsMatch(goal,@"\b(?:comma|one line|single line)\b",Loose) || goal.Contains(text,StringComparison.OrdinalIgnoreCase) ||
+        text.Split(',') is not {Length:>2} items || items.Any(i=>i.Trim().Length is 0 or >60)?text:
+        string.Join("\n",items.Select(i=>Regex.Replace(i.Trim(),"^and ","",Loose)));
+
+    static bool Asks(string text)=>!WindowsControl.OnlyAsks(text) && !SpokenRepair.IsConversation(text) && !Intent.IsDiscussion(text);
+
+    /// <summary>One answer for the whole sentence is not enough.</summary>
+    /// <param name="kind">What the sorting model made of it, or nothing when it wasn't asked.</param>
+    internal static bool Is(string text,string kind=""){
+        var parts=Parts(text);
+        if(parts.Length==0 || !Asks(text))return false;
+        if(parts.Length==1)return Limited(text) && kind is "app" or "site" or "view" or "link" or "system" or "navigation";
+        // "Go to YouTube and play jazz" and "open Google and look up the weather" are one search.
+        if(parts.Length==2 && Regex.IsMatch(parts[1],@"^(?:please )?(?:search|look up|look for|find|play|show)\b",Loose) && kind is "youtube" or "search" or "site" or "")return false;
+        // Two parts can still be one thing, so ask the model first. Three can't.
+        return kind==""?parts.Length>2:kind is "app" or "site" or "search" or "view" or "link" or "system" or "navigation" or "art";
+    }
+
+    /// <summary>The first part, when all it does is open something. It needs no model.</summary>
+    internal static string? Opens(string text)=>Parts(text) is {Length:>1} parts && Regex.IsMatch(parts[0],"^"+Polite+@"(?:open(?: up)?|launch|start)\s",Loose)?parts[0]:null;
+}

@@ -628,7 +628,7 @@ public partial class Popup : Window
             }
             // Before the floating answer, but only for text that is selected or named: "make it bold", "delete the last sentence".
             if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
-                if(await EditTurn(q,fromMic || spoken,target,token) is string editReply){
+                if((await EditingTurn(q,target,token)??await EditTurn(q,fromMic || spoken,target,token)) is string editReply){
                     if(session!=null && session!=current)return; // They asked for something else meanwhile.
                     predictions.Reset();TraceStep("text edit");
                     Thread(q,editReply);if(Live)Caption(editReply);return;
@@ -758,6 +758,9 @@ public partial class Popup : Window
             }
             else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && MouseWords.Read(cmd) is {} gesture && !Intent.IsDiscussion(q)){
                 answer=await MouseTurn(gesture,q,target,point,token,traceId);
+            }
+            else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && !Intent.IsDiscussion(q) && WholeJob.Painting(q,Desktop.IsPaint(target)) is {} painting){
+                answer=await PaintingTurn(painting,q,target,token,TraceStep);read=false;
             }
             else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && Desktop.PaintGoal(cmd)==null &&
                 PaintSketch.Read(cmd,Desktop.IsPaint(target)) is {} sketch && !Intent.IsDiscussion(q)){
@@ -1316,6 +1319,8 @@ public partial class Popup : Window
         await Desktop.ReadyForRequest(token);
         return await Task.Run(()=>Desktop.DrawInPaint(paint,sketch,drawings,point?.Cursor,RequireReadyToDispatch,trace,token),token);
     }
+    // "Open Notepad, write a list and save it" starts by opening Notepad. The step passes the same checks as one from the model.
+    static Proposal? FirstStep(string q)=>WholeJob.Opens(q) is {} opens && PartApp(opens) is {} app?new("open",app,0,0):null;
     // "Double-click report", "right-click this" or "drag photo to Trip", in the window in front.
     async Task<string> MouseTurn(MouseWords gesture,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token,int traceId){
         if(!gesture.Pointed && !gesture.Drops.Any(d=>d.From==""))return target==0?"Bring the app forward first.":await Operate(q,target,token,traceId);
@@ -1328,7 +1333,7 @@ public partial class Popup : Window
         }
         return await Operate(q,point.Window,token,traceId,anchor:point);
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,Proposal? first=null)
     {
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
@@ -1352,7 +1357,11 @@ public partial class Popup : Window
         if(done!=null)steps=done;
         if(before!=null)pressed=before; // The second check still knows what was pressed.
         var job=going??new LongTask(); // After a question the same count goes on.
+        foreach(string note in job.Notes)evidence?.Observe(note);
         var gesture=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
+        // "Open Notepad, write a list and save it": the ordinary steps in between get one yes.
+        bool whole=LongerJobs.On && Navigate.IsChecked==true && intended==null && WholeJob.Several(goal);
+        var saving=whole?WholeJob.Save(goal):null;
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
         // "Double-click this" is bound to where the person pointed, like "click this".
         bool atPoint=Desktop.AtPointer(goal) || gesture is {Pointed:true};
@@ -1369,7 +1378,7 @@ public partial class Popup : Window
             await TaskCheckpoint(token);
             Proposal plan;
             using(var view=await ClearView.Begin(this,h,token))
-                try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
+                try{plan=i==0 && first!=null?first:await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
                 // A slow app can fail after the person takes over. The takeover
                 // decides what happens next, so queued requests stay cleared.
                 catch(Exception) when(!token.IsCancellationRequested){await TaskCheckpoint(token);idle.RequireUnchanged();throw;}
@@ -1386,7 +1395,19 @@ public partial class Popup : Window
             // Two or more fit equally well. Ask about the best one instead of showing numbers.
             if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)
                 return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,steps,pressed,job,token,traceId);
-            if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
+            if(whole && act=="done" && saving!=null && !job.Saved && !(Desktop.Saves(h) && steps.Count>0))return "Stopped · "+value+" It isn’t saved yet.";
+            if(act=="stop" || act=="done" && !(whole && saving!=null && !job.Saved))return (act=="done"?"":"Stopped · ")+value;
+            // Saving is one checked step. The model often presses the menu instead, or calls the job done before it is saved.
+            if(whole && saving!=null && !job.Saved && Desktop.Saves(h) && steps.Count>0 && (act is "save" or "done" ||
+                act=="click" && Regex.IsMatch(await Task.Run(()=>Desktop.Describe(h,act,value,x,y),token),"^Click \\w+ “(?:save(?: as)?\\b"+(steps.Any(s=>s.StartsWith("Type “"))?"|file”":"")+")",RegexOptions.IgnoreCase))){
+                bool last=act=="done" || saving.Last;
+                var kept=await SaveStep(goal,saving,h,step,token);
+                if(!kept.Saved)return "Stopped · "+kept.Text;
+                job.Saved=true;job.Did("save",kept.Text);steps.Add(kept.Text);
+                if(last){HistoryComplete(traceId);return "Done. "+kept.Text;}
+                idle=Desktop.Measure();await Task.Delay(240,token);continue;
+            }
+            if(act=="save")return "Stopped · I can’t save this window for you. Please save it yourself.";
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
             if(job.Refuse(act,desc) is {} limit)return limit;
             if(!job.MayRepeat(act,value,desc) || !LongerJobs.On && act!="scroll" && steps.LastOrDefault()==desc)return "I stopped before repeating the last action.";
@@ -1417,6 +1438,10 @@ public partial class Popup : Window
                 if(rest)dropsAllowed=mouse.Place;
                 idle=Desktop.Measure();
             }
+            else if(!auto && whole){
+                if(await AllowJobStep(goal,h,act,value,desc,step,pressed,job,token,traceId) is {} left)return left;
+                idle=Desktop.Measure();
+            }
             else if(!auto){
                 if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
@@ -1435,7 +1460,7 @@ public partial class Popup : Window
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
             if(auto){
                 long looked=job.Now;
-                var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
+                var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId,whole?job:null);
                 if(objection!=null)return objection;
                 if(asked){job.Waited(looked);idle=Desktop.Measure();}
             }
