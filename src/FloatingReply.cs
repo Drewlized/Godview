@@ -254,6 +254,8 @@ internal sealed class FloatingReply:IDisposable{
         if(left<1 && marks.Visible && !DrawMarks(double.MaxValue/4,left))return;
         circle=now.Radius>1?new(at.X+paint.Soft+now.Circle.X,at.Y+paint.Soft+now.Circle.Y):null;
     }
+    // Where the words are, or will be when they are on their way.
+    internal Rectangle? Where=>Visible && motion!=null && paint!=null?Body:null;
     Rectangle Body=>new(at.X+paint!.Soft,at.Y+paint.Soft,(int)motion!.Size.Width,(int)motion.Size.Height);
     // A pointer that was left lying there does not keep the words up for good.
     Point pointer;long pointerMoved;

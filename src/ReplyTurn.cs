@@ -101,7 +101,7 @@ public partial class Popup{
             (floating.Style,floating.Speed,floating.TextSize)=(replyChoice.Style,replyChoice.Speed,replyChoice.Size);
             if(!floating.Show(words,scene,sample))return false;
             if(scene.Ring!=null && replyPoint is {} point && ringWatch!=point)_=WatchRing(point);
-            floatingWords?.Hide();
+            floatingWords?.Hide();stepWords?.Clear();
             if(!sample)lastFloat=(words,Now,scene.Work);
             return true;
         }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){
@@ -128,6 +128,7 @@ public partial class Popup{
         nint own=new WindowInteropHelper(this).Handle;
         Rectangle? bar=own!=0 && IsVisible?Desktop.ReplyBoxOf(own):null;
         if(bar is {} b)clear.Add(b);
+        if(stepWords?.Where is {} step)clear.Add(step);
         if(drawing!=null)foreach(var shape in drawn){clear.Add(shape.Area);if(!shape.Plate.IsEmpty)clear.Add(shape.Plate);}
         if(guideArrow is {IsDisposed:false} guide)clear.Add(guide.Bounds);
         // A drawing over most of the display leaves no "beside".
@@ -153,11 +154,11 @@ public partial class Popup{
         };
     }
     // Stop, an interruption or a new turn: the writing ends at once and is wiped away.
-    void CutReply(){floating?.Stop();ringWatch=null;}
+    void CutReply(){floating?.Stop();stepWords?.Stop();ringWatch=null;}
     // Stop also takes back an open question about the reply.
     void DropReplyAsk(){replyHome.Forget();askedColor=0;lastFloat=null;}
     void EndReply(){var old=floating;floating=null;ringWatch=null;old?.Dispose();}
-    void NewReplyTurn(){Desktop.CheckPrivate();replyActed=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();}
+    void NewReplyTurn(){Desktop.CheckPrivate();replyActed=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();stepWords?.Clear();}
     void PointReply(string q,Desktop.Pointing? point){
         if(!VisualMemory.AskAboutPoint(q) || point==null || Now-point.At>10000)return;
         replyPoint=point;

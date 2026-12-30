@@ -124,7 +124,7 @@ internal class LabelSurface:F.Form {
     }
     // Position a small cached glyph in physical screen pixels. No caption easing
     // here. The desktop motion planner has already eased the hotspot.
-    protected bool ShowGlyph(Bitmap image,Point where){
+    protected bool ShowGlyph(Bitmap image,Point where,byte alpha=255){
         if(dc==0){
             extent=image.Size;
             dc=CreateCompatibleDC(0);
@@ -135,7 +135,7 @@ internal class LabelSurface:F.Form {
             if(prior==0){Free();return false;}
         }
         Point origin=Point.Empty;
-        var blend=new Blend{Alpha=255,Format=1};
+        var blend=new Blend{Alpha=alpha,Format=1};
         if(!UpdateLayeredWindow(Handle,0,ref where,ref extent,dc,ref origin,0,ref blend,2)){
             Hide();Free();return false;
         }
