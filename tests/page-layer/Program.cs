@@ -35,7 +35,44 @@ Refused("named layer",Box(0,0,1000,800,5,"Advert"));
 {var l=Clear();l.HelpText="Close";Refused("layer with a description",l);}
 {var l=Clear();l.IsKeyboardFocusable=true;Refused("layer that takes the keyboard",l);}
 {var l=Clear();l.Add(Box(400,300,200,100,6,"Yes",ControlType.Button));Refused("layer with something inside",l);}
-{var l=Clear();l.Hidden=true;Refused("layer the browser doesn't describe",l);}
+
+// Chrome on Windows leaves an empty box out, and answers with the page around it.
+AutomationElement Gone(AutomationElement e){e.Hidden=true;return e;}
+AutomationElement At(double x,double y,double w,double h,int z,string name,ControlType type)=>Box(x,y,w,h,z,name,type);
+Allowed("a layer over the whole page that Chrome leaves out",Gone(Clear()));
+Allowed("the same with more links under it",At(100,300,200,30,1,"Second story",ControlType.Hyperlink),At(100,500,200,30,1,"Third story",ControlType.Hyperlink),Gone(Clear()));
+Refused("the same with a cookie box",Gone(Clear()),At(300,300,300,200,6,"",ControlType.Group).Add(At(420,420,80,30,7,"Accept",ControlType.Button)));
+Refused("the same with a tiny box between the spots",Gone(Clear()),At(205,165,60,30,7,"OK",ControlType.Button));
+Refused("the same with a box that has words only",Gone(Clear()),At(560,560,300,200,7,"We use cookies",ControlType.Text));
+Refused("a cookie box with many links on a page with few",At(100,140,300,30,1,"Second story",ControlType.Hyperlink),Gone(Clear()),
+    At(300,500,400,200,6,"",ControlType.Group).Add(At(320,520,80,20,7,"Accept",ControlType.Button)).Add(At(320,560,80,20,7,"Policy",ControlType.Hyperlink)).Add(At(420,560,80,20,7,"Partners",ControlType.Hyperlink)).Add(At(520,560,80,20,7,"Reject",ControlType.Button)));
+// The page from the trial in real Chrome: one layer over the link itself, among other cards.
+void Trial(params AutomationElement[] top){
+    Scene();var kids=Desktop.Page.Kids;kids.Clear();
+    Desktop.Page.Add(At(500,300,200,90,1,"Layered video",ControlType.Hyperlink)).Add(Gone(Box(500,300,200,90,2)));
+    Desktop.Page.Add(At(750,300,200,90,1,"Hidden video",ControlType.Hyperlink)).Add(At(750,300,200,90,3,"Cookie notice",ControlType.Button));
+    Desktop.Page.Add(link).Add(Gone(Box(100,100,420,44,2))).Add(At(100,200,420,44,1,"Quiet garden guide",ControlType.Hyperlink));
+    foreach(var t in top)Desktop.Page.Add(t);
+}
+Trial();Check(!Desktop.Receives(link,new(250,115)) && Ask(),"allowed: an empty layer over one link");
+Trial(Gone(Clear()));Check(Ask(),"allowed: a page-wide layer with nothing above it");
+Trial(Gone(Clear()),At(300,560,420,120,6,"",ControlType.Group).Add(At(500,600,90,24,7,"Accept them",ControlType.Button)));Check(!Ask(),"refused: the same with a cookie box");
+{Scene();Desktop.Page.Kids.Insert(0,At(100,50,300,30,1,"News of today",ControlType.Text));Desktop.Page.Add(Gone(Clear())).Add(At(300,560,420,120,6,"",ControlType.Group).Add(At(500,600,90,24,7,"Accept them",ControlType.Button)));Check(!Ask(),"refused: a cookie box right after the only link");}
+{var l=Gone(Box(80,80,400,120,5));l.Solid=true;Refused("a solid box that Chrome leaves out",l);}
+{var l=Gone(Box(80,80,400,120,5));l.Solid=true;l.Name="Sign up now";Refused("solid words that Chrome leaves out",l);}
+void List(bool cover,params AutomationElement[] top){ // Cards in one list, a layer over the first.
+    Scene();var list=At(80,80,900,700,0,"",ControlType.Pane);Desktop.Page.Kids.Clear();Desktop.Page.Add(list);list.Add(link);
+    for(int i=0;i<6;i++)list.Add(At(100+(i%2)*400,240+i*80,300,30,1,"Story "+i,ControlType.Hyperlink));
+    if(cover)Desktop.Page.Add(Gone(Box(80,80,400,120,5)));foreach(var t in top)Desktop.Page.Add(t);
+}
+List(true);Check(!Desktop.Receives(link,new(250,115)) && Ask(),"allowed: a layer over one card in a list");
+List(true,At(200,100,60,20,8,"Close",ControlType.Button));Check(!Ask(),"refused: a button on top of that card");
+List(false,Gone(Clear()),At(300,300,300,250,6,"",ControlType.Group).Add(At(320,320,80,20,7,"Accept",ControlType.Button)).Add(At(320,360,80,20,7,"Policy",ControlType.Hyperlink)).Add(At(420,360,80,20,7,"Partners",ControlType.Hyperlink)));
+Check(!Ask(),"refused: a cookie box over a list");
+List(false,Gone(Box(80,80,900,300,5)));Check(Ask(),"allowed: a layer over a few cards of a longer list");
+List(false,Gone(Box(80,80,900,300,5)),At(410,280,60,20,8,"Accept",ControlType.Button));Check(!Ask(),"refused: a box above those cards");
+List(false,Gone(Box(80,80,900,700,5)),At(300,300,300,250,6,"",ControlType.Group).Add(At(320,320,80,20,7,"Accept",ControlType.Button)));Check(!Ask(),"refused: a layer over the whole list with a box above it");
+
 {var f=Box(0,0,1000,800,5,"",ControlType.Document);f.Add(Clear(6));Refused("clear frame",f);}
 {var l=Box(80,80,400,120,5);l.Solid=true;Refused("solid empty box",l);}
 {var l=Box(80,80,400,120,5);l.Solid=true;l.Name="Sign up now";Refused("solid box with words",l);}
@@ -66,6 +103,8 @@ Scene(Clear());link.NoInvoke=true;Check(!Ask(),"refused: a link that only a mous
 }
 Check(LayerRule.WordsShown("Read the full story","Read the fu11 story") && LayerRule.WordsShown("Weather forecast for Rome","Weather\nforccast for Rome"),"misread letters");
 Check(!LayerRule.WordsShown("Read the full story","Sign up now") && !LayerRule.WordsShown("Weather forecast","Weather") && !LayerRule.WordsShown("","anything") && !LayerRule.WordsShown("▶","▶"),"missing words");
+Check(LayerRule.WordsShown("How to bake bread at home by Good Food 1.2M views 3 days ago 12 minutes","How to bake bread at home"),"a video title without its extra details");
+Check(!LayerRule.WordsShown("How to bake bread at home by Good Food 1.2M views 3 days ago 12 minutes","Accept cookies to bake how we like it"),"other words over a video");
 Check(LayerRule.WordsShown("Go","Go") && !LayerRule.WordsShown("news news news news","news"),"short and repeated words");
 Check(LayerRule.Spots(new(0,0,1000,800)).Count()==LayerRule.SpotCount && LayerRule.Spots(new(-1920,0,1000,800)).All(p=>new Rectangle(-1920,0,1000,800).Contains(p)),"spots stay on the page, left display too");
 Check(!LayerRule.Allow(new(true,false,true,false,true,double.NaN,false,0)) && !LayerRule.Allow(new(true,false,true,false,true,.6,false,24)) && LayerRule.Allow(new(true,false,true,false,true,.6,false,25)),"one missing spot is enough to refuse");
