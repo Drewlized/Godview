@@ -59,6 +59,12 @@ internal static class RealTrial
         EnumWindows((h,_)=>{if(IsWindowVisible(h) && Title(h)!="" && ProcessOf(h)==process)found.Add(h);return true;},0);
         return found.ToArray();
     }
+    // Menus have no title.
+    static nint[] Menus(string process){
+        var found=new List<nint>();
+        EnumWindows((h,_)=>{if(IsWindowVisible(h) && Title(h)!="VLC media player" && ProcessOf(h)==process)found.Add(h);return true;},0);
+        return found.ToArray();
+    }
     // "applicationframehost:Settings" also names the title, because many programs share that process.
     internal static nint[] WindowsOf(string who){var p=who.Split(':');return Open(p[0]).Where(h=>p.Length<2 || Regex.IsMatch(Title(h),p[1])).ToArray();}
     internal static void Keys(params byte[] keys){foreach(var k in keys)keybd_event(k,0,0,0);foreach(var k in keys.Reverse())keybd_event(k,0,2,0);System.Threading.Thread.Sleep(250);}
@@ -129,6 +135,9 @@ internal static class RealTrial
             case "focus":return Is(Focus());
             case "clip":return Is(clip);
             case "answer":return Is(answer);
+            // VLC says in its menu whether it plays: the entry is called Pause while it does.
+            case "playback":Front(who);Keys(0x12,0x4C);System.Threading.Thread.Sleep(500);
+                try{return Quick(()=>Menus(who).SelectMany(Items).Any(i=>Is(i.Name)),4000);}finally{Keys(27);}
             case "min":return WindowsOf(who).Length>0 && !WindowsOf(who).Contains(front);
             default:return false;
         }
