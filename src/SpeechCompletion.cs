@@ -149,6 +149,8 @@ public partial class Popup{
         string[] next=[];
         if(!answering && PlainSpeech.Read(words,PlainName) is {Length:>0} plain){words=plain[0];next=plain[1..];Flow(id,"request found in the sentence");}
         priorSpeech=next.Length>0?next[^1]:words;priorAt=Now;
+        TakeBackOpened(words,turn.Kind==SpokenRepair.Kind.Replace);
+        NoteOpening(next.Length>0?"":words);
         SettleEarly(words);
         if(active && session!=null){
             QueueSpeech(words,point,id);
@@ -160,6 +162,8 @@ public partial class Popup{
         foreach(var later in next)if(session!=null)QueueSpeech(later,null,id);else Run(later,fromMic:id>=0,point:null,turn:id);
     }
     partial void Answering(ref bool answering);
+    partial void NoteOpening(string words);
+    partial void TakeBackOpened(string corrected,bool replaced);
     static partial void KnownName(string said,ref string? name);
     static string? PlainName(string said){string? name=null;KnownName(said,ref name);return name;}
     void QueueSpeech(string words,Desktop.Pointing? point,int id){
