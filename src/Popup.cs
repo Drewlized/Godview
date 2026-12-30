@@ -1303,9 +1303,10 @@ public partial class Popup : Window
             }
             else {Thread(step,desc);await Task.Delay(Desktop.AtPointer(goal)?10:70,token);}
             if(auto){
+                long looked=job.Now;
                 var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
                 if(objection!=null)return objection;
-                if(asked)idle=Desktop.Measure();
+                if(asked){job.Waited(looked);idle=Desktop.Measure();}
             }
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
