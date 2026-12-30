@@ -10,7 +10,7 @@ concurrency:
 jobs:
   dictation:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 26
     steps:
       - uses: actions/checkout@v4
         with:

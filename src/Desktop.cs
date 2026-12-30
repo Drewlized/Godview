@@ -1393,14 +1393,14 @@ public static partial class Desktop
                 if(!ReferenceEquals(view,RequireView(hwnd)) || focus.Current.Name!=label || !focus.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern) ||
                    ((ValuePattern)pattern).Current.Value!="")throw Error("Draft field changed before writing.");
                 token.ThrowIfCancellationRequested();
-                BeforeInput();Send(keys);
+                BeforeInput();if(!PutInto(focus,value))Send(keys);
                 DraftEvidence.ReadBack(()=>{
                     RequireFocus(hwnd);
                     var current=AutomationElement.FocusedElement;
                     if(current==null||!Automation.Compare(current,focus)||current.Current.IsPassword||current.Current.Name!=label)return null;
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
-            }else {BeforeInput();Send(keys);}
+            }else {BeforeInput();if(!PutInto(focus,value))Send(keys);}
             return;
         }
         var (vk,modifier)=value.ToLowerInvariant() switch

@@ -80,11 +80,24 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
     static readonly Regex scratch=new(@"^(?:no )?(?:scratch|delete|undo|strike|erase|remove) (?:that|this)(?: please| last (?:part|sentence|bit))?$|^(?:scratch|delete|undo|strike|erase|remove) (?:the|that) last (?:part|sentence|bit|line)$",Any);
     static readonly Regex meant=new(@"^(?:(?:oh|no|wait|sorry|oops|actually)[, ]+)*i mean?t(?: to say)?[, ]+(?<new>.+)$|^(?:(?:oh|no|wait|sorry|oops)[, ]+)+(?:i mean[, ]+|make (?:it|that)[, ]+)?(?<unsure>.+)$",Any);
     internal static bool IsCorrection(string text)=>Plain(text) is var p && (scratch.IsMatch(p) || Regex.IsMatch(p,@"^(?:(?:oh|no|wait|sorry|oops|actually) )*i meant ",Any));
+    /// <summary>The quick reader often hears "I meant" as "I mean" or "I'm in". The careful one decides.</summary>
+    internal static bool MayCorrect(string text)=>Plain(text) is var p && p.Split(' ').Length<=14 && (IsCorrection(p) || Regex.IsMatch(p,@"^(?:oh|no|know|now|not|wait|sorry|oops|actually|scratch|i mean|i meant|make (?:it|that))\b",Any));
+    /// <summary>The careful words so far, and behind them what only the quick reader has yet. Null when they don't fit together.</summary>
+    internal static string? GoOn(string[] exact,string quick){
+        var q=quick.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        if(exact.Length==0)return quick;
+        for(int back=1;back<=Math.Min(3,exact.Length);back++){
+            string end=Bare(exact[^back]);int near=exact.Length-back;
+            var at=Enumerable.Range(0,q.Length).Where(i=>Math.Abs(i-near)<=6 && string.Equals(Bare(q[i]),end,StringComparison.OrdinalIgnoreCase)).OrderBy(i=>Math.Abs(i-near)).ToArray();
+            if(at.Length>0)return at[0]+back>=q.Length?null:string.Join(' ',exact.Concat(q[(at[0]+back)..]));
+        }
+        return null;
+    }
     static string Plain(string s)=>Regex.Replace(s.Trim(DictationText.Marks),@"[.,!?;:]+(?=\s|$)","").Trim();
 
     /// <summary>Reads one finished sentence and works out the text again. Not for the window's own thread.</summary>
-    internal DictationEnd Finish(float[] sound){
-        var end=Take(sound);
+    internal DictationEnd Finish(float[] sound,string quick=""){
+        var end=Take(sound,quick);
         lock(gate){
             waiting.TryDequeue(out _);
             // What is being said now was fitted to the old text.
@@ -92,10 +105,15 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         }
         return end;
     }
-    DictationEnd Take(float[] sound){
+    DictationEnd Take(float[] sound,string quick){
         var r=read(sound);var said=DictationText.Words(r.Text,r.Tokens,r.Times);
         string plain=Plain(string.Join(' ',said.Select(x=>x.Text)));
         if(DictationText.Clean(said).Count==0)return DictationEnd.None;
+        // "No, I meant at seven" can come back as "No, I'm in at seven". When the quick reader heard the correction, that counts.
+        if(!IsCorrection(plain) && Regex.Match(plain,@"^(?:(?:oh|no|wait|sorry),? )+i(?:['’]m| am) in\b",Any) is {Success:true} && Regex.IsMatch(quick,@"\bI MEANT?\b",Any)){
+            var fixedWords=Regex.Replace(string.Join(' ',said.Select(x=>x.Text)),@"\bi(?:['’]m| am) in\b","I meant",Any);
+            r=new(fixedWords,[],[]);said=DictationText.Words(fixedWords,[],[]);plain=Plain(fixedWords);
+        }
         if(OnlyCorrections && !IsCorrection(plain))return DictationEnd.Request;
         if(stop.IsMatch(plain))return DictationEnd.Stop;
         if(send.IsMatch(plain) || addressed?.Invoke(plain)==true)return DictationEnd.Request;

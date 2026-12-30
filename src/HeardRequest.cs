@@ -11,8 +11,20 @@ internal static class HeardRequest
 {
     static readonly HashSet<string> filler=[..("please the a an my um uh er okay ok hey godview orbit just can could would will you now for me"+" ").Split(' ')];
     static readonly Dictionary<string,string> numbers="one two three four five six seven eight nine ten".Split(' ').Select((w,i)=>(w,i)).ToDictionary(p=>p.w,p=>(p.i+1).ToString());
-    static string Key(string text)=>string.Concat(Regex.Split(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+")
-        .Where(w=>!filler.Contains(w)).Select(w=>numbers.GetValueOrDefault(w,w)));
+    static readonly HashSet<string> small=[.."the an my um uh er".Split(' ')];
+    static string Key(string text){
+        string t=AssistantAddress.Body(text).ToLowerInvariant().Replace("'","").Replace("\u2019","");
+        t=Regex.Replace(t,@"(?<=\w)\+\+"," plus plus ");t=Regex.Replace(t,@"(?<=\p{L})#"," sharp ");t=Regex.Replace(t,@"(?<=\d)\.(?=\d)"," point ");
+        t=Regex.Replace(t,@"\bgod view\b","godview");
+        t=Regex.Replace(t,@"[^\p{L}\p{N}]+"," ").Trim();
+        t=Regex.Replace(t,@"^(?:(?:please|just|um|uh|er|okay|ok|hey|godview|orbit|(?:can|could|would|will) you) )+","");
+        t=Regex.Replace(t,@"(?: (?:please|now|for me|okay|ok|thanks|thank you))+$","");
+        var words=t.Split(' ');
+        // "Close a tab" and "close the tab" agree. The A at the end of "project A" is a name.
+        words=words.Where((w,i)=>!(small.Contains(w) && i<words.Length-1 || w=="a" && i<words.Length-1)).Select(w=>numbers.GetValueOrDefault(w,w)).ToArray();
+        // Spaces don't matter ("note pad"), except between two numbers ("tab 1 2" is not "tab 12").
+        return string.Concat(words.Select((w,i)=>i>0 && char.IsDigit(w[0]) && char.IsDigit(words[i-1][^1])?"/"+w:w));
+    }
     // Punctuation, politeness, articles, spacing and number words never matter. Any other word does.
     internal static bool Same(string first,string final)=>Key(first) is {Length:>0} key && key==Key(final);
     internal static bool Negative(string text)=>Regex.IsMatch(text,
@@ -23,6 +35,11 @@ internal static class HeardRequest
         @"(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)(?:\s+(?!forget\b)[\p{L}'’]+){0,4}?\s+(?:to\s+)?(?:clos(?:e|ed|ing)|delet(?:e|ed|ing)|remov(?:e|ed|ing)|eras(?:e|ed|ing)|discard(?:ed|ing)?|uninstall(?:ed|ing)?|empty(?:ing)?)\b",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool Refuses(string text)=>refusal.IsMatch(text);
+    const string NoWords=@"^\W*(?:(?:um+|uh+|oh|well|please|actually|sorry|wait|i said|hey|orbit|god\s*view|okay|ok)\b\W*)*(?:no+|nope|nah|not (?:now|yet|right now|that|this|it)|never(?:\s*mind)?|don\s*['\u2019]?\s*t|do\s+not|leave (?:it|that|them|this)|keep (?:it|that|them|this)|skip)\b";
+    /// <summary>Starts as a no to an open question.</summary>
+    internal static bool Declines(string text)=>Regex.IsMatch(text,NoWords,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>Is nothing but a no.</summary>
+    internal static bool OnlyDeclines(string text)=>Regex.IsMatch(text,NoWords+@"(?:\W+(?:no+|please|don\s*['\u2019]?\s*t|do(?: it| that)?|it|that|this|open|alone|there|thanks|thank you|now|yet|on|running))*\W*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // Nothing is named, so it means whatever is happening now.
     internal static bool RefusesThis(string text)=>Regex.IsMatch(text,@"\b(?:it|this|that|them|anything|everything)\b|\b(?:close|delete|remove|erase|discard|uninstall|empty)\W*$",RegexOptions.IgnoreCase);
     static string[] Plain(string text)=>Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+"," ").Trim(),@"\b(?:wi fi|why fi)\b","wifi")
@@ -79,6 +96,25 @@ public partial class Popup
         Caption(running?"Stopped. I won’t do that.":"Okay. Nothing was changed.");
         return true;
     }
+    // A no in either reading ends an open question. It never becomes a yes, and nobody has to say it again.
+    bool LostNo(string live,string full,int id){
+        if(heardOpen==null && !WindowsQuestionOpen || StopWords(full))return false;
+        bool approves=WindowsControl.YesNo(Actions.CommandText(full))==true || Regex.IsMatch(full,@"(?i)^\W*(?:yes|yeah|yep|sure)\b") ||
+            HeardRequest.Agrees(full,heardOpen?.Words??"") || heardOpen is {} open && HeardRequest.Same(full,open.Words);
+        bool lost=HeardRequest.Declines(live) && !HeardRequest.Declines(full) && (approves || !full.Trim().Contains(' '));
+        if(!lost && (heardOpen==null || !HeardRequest.OnlyDeclines(full)))return false;
+        if(heardOpen!=null)ClearCard();
+        DropWindowsQuestion();priorSpeech="";
+        predictions.Reset();Flow(id,lost?"refusal heard in one reading":"question declined");
+        Caption("Okay. Nothing was changed.");
+        return true;
+    }
+    // "Yeah" and "yes" are one answer, however little the words resemble each other.
+    bool SameYes(string live,string full)=>(heardOpen!=null || WindowsQuestionOpen) && WindowsControl.YesNo(Actions.CommandText(live))==true &&
+        (WindowsControl.YesNo(Actions.CommandText(full))==true || heardOpen is {} open && HeardRequest.Same(full,open.Words));
+    // Said by the live reading alone, these still end the work. A refusal needs no second reading.
+    bool EndsWork(string live)=>StopWords(live) || Steering.EndsTask(live) || HeardRequest.Refuses(live) ||
+        SpokenRepair.Resolve(live,priorSpeech,true).Kind==SpokenRepair.Kind.Withdrawn;
     sealed record HeardOpen(string Words,Desktop.Pointing? Point,long Asked,int Turn);
     const int HeardMs=45000;
     HeardOpen? heardOpen;
@@ -86,11 +122,12 @@ public partial class Popup
         if(mode==4)return; // Another question is already waiting.
         predictions.Reset();
         words=AppKnowledge.SpeechName(words);
-        var open=heardOpen=new(words,point,Now,id);
+        var open=new HeardOpen(words,point,Now,id);
         string question=HeardRequest.Question(words);
         Notice(question,"I wasn’t sure I heard that right. Say yes or no.","Yes",()=>{
             if(ReferenceEquals(heardOpen,open) && Now-open.Asked<=HeardMs)AcceptHeard();
         });
+        heardOpen=open; // After the card, because a new card ends the question of the old one.
         Caption(question);
         Flow(id,"asked what was heard");
     }

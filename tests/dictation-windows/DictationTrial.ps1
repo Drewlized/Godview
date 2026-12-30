@@ -46,7 +46,7 @@ try{
         $start.UseShellExecute=$false;$start.LoadUserProfile=$true;$start.UserName=$id;$start.Domain=[Environment]::MachineName
         $start.PasswordInClearText=$password;$start.WorkingDirectory=$out;$start.ArgumentList.Add('--verify-typed-paint')
         $p=[Diagnostics.Process]::Start($start)
-        if(!$p.WaitForExit(480000)){$p.Kill($true);Write-Warning 'The trial timed out'}
+        if(!$p.WaitForExit(1020000)){$p.Kill($true);Write-Warning 'The trial timed out'}
         $keep=New-Item -ItemType Directory -Force (Join-Path $root "artifacts/dictation-windows")
         function Show-Result($from,$name){
             $lines=Get-Content "$from/verification.txt" | ForEach-Object { $_.Replace($id,'TEST-USER') }

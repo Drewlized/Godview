@@ -64,8 +64,31 @@ public partial class Popup
         if(mode==3 || voice.RecentOutput || session!=null || !words.Trim().Contains(' '))return;
         NotHeard(HearReason.SoundedLikeMe,words);
     }
-    void LearnLevel(float[] samples){
+    AutoLevel? Loudness=>recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result.Level:null;
+    bool KnowsVoice=>Loudness is {Sure:true};
+    // A TV or a call across the room is much softer than the person at the microphone.
+    bool FarVoice(float[] samples)=>Loudness is {Sure:true} known && known.Loudness(samples)<known.Usual*.32f;
+    // With a video playing, or a voice from across the room, only words that make sense for an assistant count.
+    bool ForMe(string words,float[] samples){
+        bool playing=OtherSoundDuring(samples),far=FarVoice(samples);
+        bool answers=heardOpen!=null || WindowsQuestionOpen,named=AssistantAddress.SaysName(words);
+        if(MeantForMe.Decide(words,answers,named,playing,far,session!=null)){meantAt=Now;return true;}
+        // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
+        // that GODVIEW just started talks in the same seconds. What gets in here never makes the while longer.
+        return meantAt>0 && !far && Now-Math.Max(meantAt,voice.OutputReference.LastSound)<20000 &&
+            MeantForMe.Decide(words,answers,named,playing,far,session!=null,soonAfter:true);
+    }
+    long meantAt;
+    // Half a sentence from a video or from across the room needs no message.
+    void HalfHeard(HearReason why,string words,float[] samples){
+        if(OtherSoundDuring(samples) || FarVoice(samples)){Flow(phrase,"half heard, not shown");return;}
+        NotHeard(why,words);
+    }
+    // Learns only from a short, clear request, and never from a voice that may come from another app. A TV that is
+    // louder than the person must not become the person's loudness.
+    void LearnLevel(string words,float[] samples){
+        if(!ShortRequest(VideoGoal.Clean(words)))return;
         if(voice.RecentOutput || recognizer is not {IsCompletedSuccessfully:true} loaded || loaded.Result.Level is not {} level)return;
-        level.Understood(samples);_=Task.Run(level.Save);
+        level.Understood(samples,!OtherSoundDuring(samples) || NearVoice.StoodOut(samples));Flow(phrase,FormattableString.Invariant($"loudness request={level.Loudness(samples):F4} usual={level.Usual:F4} sure={level.Sure}"));_=Task.Run(level.Save);
     }
 }

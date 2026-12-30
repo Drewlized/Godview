@@ -22,19 +22,21 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
     internal Task? Reading{get;private set;}
 
     /// <param name="talking">Somebody is making sound right now. In a pause the full reading comes anyway.</param>
-    internal void Hear(List<float> recorded,bool talking){
+    /// <param name="only">Leaves out what somebody behind the person said.</param>
+    internal void Hear(List<float> recorded,bool talking,Func<float[],float[]>? only=null){
         if(!talking || recorded.Count<Shortest || recorded.Count>Longest)return;
         lock(gate){
             if(busy || recorded.Count-readAt<Step || Clock()<next || Shown==null || Wanted?.Invoke()==false)return;
             busy=true;readAt=recorded.Count;
         }
         int mine=sentence;var sound=CollectionsMarshal.AsSpan(recorded).ToArray();
+        if(only!=null)sound=only(sound);
         Reading=Task.Run(()=>{
             long began=Clock();string words="";
-            try{var r=read(sound);words=Settled(r.Text,r.Tokens,r.Times,sound.Length/16000f);}
+            try{if(sound.Length>=Shortest){var r=read(sound);words=Settled(r.Text,r.Tokens,r.Times,sound.Length/16000f);}}
             catch(Exception){} // The full reading reports a broken model.
             lock(gate){
-                busy=false;next=Clock()+(Clock()-began)*Rest;
+                busy=false;next=Clock()+(Clock()-began)*(Streaming.Dictating?1:Rest);
                 if(mine==sentence && words!="")Shown?.Invoke(words);
             }
         });

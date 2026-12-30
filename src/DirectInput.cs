@@ -32,7 +32,13 @@ public static partial class Desktop{
         var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
         ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(!InWindow(h,a) || !Automation.Compare(a,AutomationElement.FocusedElement))throw Error("Focus changed before typing.");
-        Send(keys);return true;
+        if(!PutInto(a,text))Send(keys);
+        return true;
+    }
+    // Windows 11's Notepad can lose or double letters when many keys arrive at once. It takes the text as one message.
+    static bool PutInto(AutomationElement box,string text){
+        if(box.Current.ClassName!="RichEditD2DPT" || box.Current.NativeWindowHandle is not (not 0 and var h))return false;
+        Actions.ReplaceSelection(h,text);return true;
     }
     internal static bool AccessibleClick(IntPtr h,Pointing? anchor,CancellationToken ct){
         if(anchor==null || h!=anchor.Window)return false;

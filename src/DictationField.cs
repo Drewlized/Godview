@@ -21,7 +21,7 @@ public static partial class Desktop
         const string Moved="You left the box, so I stopped writing.";
         static readonly Regex editors=new(@"^(?:notepad|winword|wordpad|soffice(?:\.bin)?)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         readonly IntPtr window;readonly string process;AutomationElement box;TextPattern? texts;
-        readonly bool lines,plainEnter;readonly nint native;uint input;
+        readonly bool lines,plainEnter;readonly nint native;readonly bool rich;uint input;
         internal bool TakesLines=>lines;
         DictationField(IntPtr window,string process,AutomationElement box){
             this.window=window;this.process=process;this.box=box;Texts();
@@ -30,7 +30,10 @@ public static partial class Desktop
             // Only a box that says it holds several lines gets one. In a single line, Enter would send the form.
             lines=editor || native && (Style(c.NativeWindowHandle,-16)&4)==4 || WebLines();
             plainEnter=editor;
-            if(native && !editor)this.native=c.NativeWindowHandle;
+            // Only boxes that are known to take text this way. Word and others have their own.
+            if(c.NativeWindowHandle!=0 && Regex.IsMatch(c.ClassName??"",@"^(?:RichEditD2DPT|RICHEDIT\d+W|RichEdit20\w*|Edit|WindowsForms\d+\.(?:EDIT|RichEdit\w*)\..*|T(?:Edit|Memo|RichEdit))$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)){
+                this.native=c.NativeWindowHandle;rich=c.ClassName!.Contains("rich",StringComparison.OrdinalIgnoreCase);
+            }
         }
         /// <summary>Null when no text box has the cursor. Refuse says why this one is left alone.</summary>
         internal static DictationField? Find(out string? refuse){
@@ -103,12 +106,13 @@ public static partial class Desktop
         System.Windows.Rect place;string name="";
         internal static Action? Typing{get;set;} // Only a test listens.
 
-        public void Write(int back,string words){
+        public void Write(string gone,string words){
             // A key that is held down would turn letters into shortcuts.
             for(int i=0;i<80 && new[]{16,17,18,91,92}.Any(k=>GetAsyncKeyState(k)<0);i++)Thread.Sleep(25);
             Require();RequireFocus(window);
             try{place=box.Current.BoundingRectangle;name=box.Current.Name??"";}catch(Exception e)when(Gone(e)){}
-            if(native!=0 && lines && words.Contains('\n')){WriteLines(back,words);return;}
+            if(native!=0){WriteText(gone,words);return;}
+            int back=gone.Length;
             var keys=new List<Input>();
             // Typing over selected text would delete it.
             if(back==0 && Selected()){keys.Add(Key(39,1));keys.Add(Key(39,3));}
@@ -126,42 +130,28 @@ public static partial class Desktop
             Send(keys.ToArray()); // One call, so nothing of the person's can land in between.
             input=Measure().At;
         }
-        // In one of Windows' own boxes, Enter or Shift+Enter can press the Send button of the form. So the line end
-        // goes in as text, without a key, once the letters before it have arrived.
-        void WriteLines(int back,string words){
-            int at=Caret();
-            void Wait(Func<int,bool> there){
-                int was=-1;
-                for(int i=0;i<100;i++){int now=Caret();if(there(now) && now==was)return;was=now;Thread.Sleep(15);}
-                throw new DictationLeft("I couldn’t go on writing there.");
-            }
-            void Put(string part,int less=0){
-                if(part=="" && less==0)return;
-                var keys=new List<Input>();
-                for(int i=0;i<less;i++){keys.Add(Key(8));keys.Add(Key(8,2));}
-                foreach(char ch in part){keys.Add(Key(0,4,ch));keys.Add(Key(0,6,ch));}
-                if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
-                Send(keys.ToArray());
-            }
+        // Windows' own boxes take text as one message, without keys. Windows 11's Notepad can lose letters when many keys
+        // come at once, and in other apps Enter or Shift+Enter can press the Send button of the form.
+        void WriteText(string gone,string words){
+            string End(string t)=>!lines || rich?t.Replace('\n',' '):t.Replace("\n","\r\n");
+            if(!lines)words=words.Replace('\n',' ');
+            var (from,to)=Chosen();
+            // Text that the person selected stays. The new words go behind it.
+            int start=from==to?Math.Max(0,to-End(gone).Length):to;
             Typing?.Invoke();
-            if(back==0 && Selected()){Send(Key(39,1),Key(39,3));Wait(_=>true);at=Caret();}
-            if(back>0){int most=at-back;Put("",back);Wait(c=>c<=most);at=Caret();}
-            var parts=words.Split('\n');
-            for(int i=0;i<parts.Length;i++){
-                if(i>0){
-                    if(SendMessageTimeout(native,0xC2,1,"\r\n",2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");
-                    at=Caret();
-                }
-                int want=at+parts[i].Length;Put(parts[i]);Wait(c=>c==want);at=want;
-            }
+            if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
+            if(start!=to || from!=to)Ask(0xB1,start,to);
+            if(SendMessageTimeout(native,0xC2,1,lines?words.Replace("\n","\r\n"):words,2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");
             input=Measure().At;
         }
-        int Caret(){
+        (int From,int To) Chosen(){
             int from=0,to=0;
-            return SendMessageTimeout(native,0xB0,ref from,ref to,2,1500,out _)==0?throw new DictationLeft("I couldn’t go on writing there."):to;
+            return SendMessageTimeout(native,0xB0,ref from,ref to,2,1500,out _)==0?throw new DictationLeft("I couldn’t go on writing there."):(from,to);
         }
+        void Ask(uint message,nint a,nint b){if(SendMessageTimeout(native,message,a,b,2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");}
         [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,nint undo,string text,uint how,uint wait,out nint result);
         [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,ref int from,ref int to,uint how,uint wait,out nint result);
+        [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,nint a,nint b,uint how,uint wait,out nint result);
         bool Selected(){
             try{return texts!=null && texts.GetSelection().Any(r=>r.GetText(1).Length>0);}catch(Exception e)when(Gone(e)){return false;}
         }

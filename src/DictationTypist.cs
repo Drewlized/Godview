@@ -9,8 +9,8 @@ internal interface IDictationBox
     string? Before(int most);
     /// <summary>Whether the person used the keyboard or mouse since the last call.</summary>
     bool Touched();
-    /// <summary>Presses Backspace so often and types the words. Throws when the box is no longer the one in use.</summary>
-    void Write(int back,string words);
+    /// <summary>Takes back these last characters and types the words. Throws when the box is no longer the one in use.</summary>
+    void Write(string gone,string words);
 }
 
 // Makes the box match the dictated text with as few keys as possible. It only takes back characters that it
@@ -35,7 +35,7 @@ internal sealed class DictationTypist(IDictationBox box)
         int back=shown.Length-same;
         if(back==0 && add.Length==0){last=wanted;return;}
         if(locked.Length>0 && shown.Length==0)now=add;
-        box.Write(back,add);Typed+=add.Length;
+        box.Write(shown[same..],add);Typed+=add.Length;
         shown=now;last=wanted;
         doubt=!Settled();
     }

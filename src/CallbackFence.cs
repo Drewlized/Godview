@@ -22,9 +22,11 @@ partial class Popup {
         return true;
     }
     // How long the words being handled had waited for the speech model.
-    int late;
-    void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0){
+    int late;bool halfWords;
+    void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0,bool half=false){
         if(!AcceptDelivery(stamp,token) && !AcceptLate(stamp,words,final,token))return;
+        // In a dictation the rest of a sentence is still text. It just can't end as a request.
+        if(half && !Dictating){HalfSentence(words,final,samples,token);return;}
         if(final && waited>=300){
             // A busy PC can deliver words long after they were said. They can't answer a question that came later.
             DropLateWindowsAnswer(Now-waited);
@@ -33,11 +35,33 @@ partial class Popup {
                 Caption("I heard “"+words.Trim()+"” too late, so I skipped it.");return;
             }
         }
-        late=waited;
+        late=waited;halfWords=half;
         try{
             if(final && samples.Length>0)receipts.GetOrCreateValue(samples).Late=waited;
             OnWords(words,final,samples,token);
-        }finally{late=0;}
+        }finally{late=0;halfWords=false;}
+    }
+    // On a busy PC the oldest sound can go, and the cut can fall right after "Don't". So "Close this tab" is no request
+    // here. A whole "stop" still stops, and a whole "no" still answers a question. Everything else says nothing.
+    void HalfSentence(string words,bool final,float[] samples,CancellationToken token){
+        if(final || words!="")onset.Known();
+        if(voice.Language=="en" && Halts(words)){OnWords(words,final,Array.Empty<float>(),token);return;}
+        if(!final)return;
+        Flow(phrase,"half a sentence after a gap left out");
+        // The quick reader may have missed a short "stop". It is only worth reading again when there is something to stop.
+        if(samples.Length is >=3200 and <=64000 && (session!=null || mode==4))_=HalfStop(samples,token,speechEpoch,session,possibleStop);
+        else if(StrongHold)ReleaseStopHold();
+    }
+    bool Halts(string words)=>StopWords(words) || mode==4 && OnlyRefuses(words) ||
+        System.Text.RegularExpressions.Regex.IsMatch(Actions.CommandText(words),@"(?i)^(?:wait|hold on|stop talking|that's wrong|wrong one|(?:pause|hold) (?:the )?task|pause work)$");
+    async Task HalfStop(float[] samples,CancellationToken token,int epoch,CancellationTokenSource? owner,TaskCompletionSource? held){
+        try{
+            string text=await Refine(samples,token);
+            if(!StillOwned(owner,epoch,token))return;
+            if(voice.Language!="en")text=TaskLanguage.Normalize(text,voice.Language);
+            if(text!="" && Halts(text) && !IsEcho(text))OnWords(text,true,Array.Empty<float>(),token);
+            else if(held!=null && possibleStop==held)ReleaseStopHold();
+        }catch(OperationCanceledException){}
     }
     bool Waited(float[] samples)=>receipts.TryGetValue(samples,out var receipt) && receipt.Late>=300;
     // Where the pointer was while the speech model was loading, so "click this" means that place.

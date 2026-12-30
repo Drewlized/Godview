@@ -9,7 +9,7 @@ using SherpaOnnx;
 string kokoro=args[0],parakeet=args[1];
 var rc=new OfflineRecognizerConfig();
 rc.ModelConfig.Transducer.Encoder=Path.Combine(parakeet,"encoder.int8.onnx");rc.ModelConfig.Transducer.Decoder=Path.Combine(parakeet,"decoder.int8.onnx");
-rc.ModelConfig.Transducer.Joiner=Path.Combine(parakeet,"joiner.int8.onnx");rc.ModelConfig.Tokens=Path.Combine(parakeet,"tokens.txt");rc.ModelConfig.ModelType="nemo_transducer";rc.ModelConfig.NumThreads=4;
+rc.ModelConfig.Transducer.Joiner=Path.Combine(parakeet,"joiner.int8.onnx");rc.ModelConfig.Tokens=Path.Combine(parakeet,"tokens.txt");rc.ModelConfig.ModelType="nemo_transducer";rc.ModelConfig.NumThreads=int.Parse(Environment.GetEnvironmentVariable("THREADS")??"4");
 var reader=new OfflineRecognizer(rc);double reading=0,longest=0;
 Reading Read(float[] s){var w=Stopwatch.StartNew();using var st=reader.CreateStream();st.AcceptWaveform(16000,s);reader.Decode(st);var r=st.Result;double t=w.Elapsed.TotalSeconds;reading+=t;longest=Math.Max(longest,t);return new(r.Text,r.Tokens,r.Timestamps);}
 OfflineTts? tts=null;
@@ -22,8 +22,15 @@ float[] Speak(string text,int who,float speed){
     return o[Math.Max(0,a-800)..Math.Min(o.Length,b+800)];
 }
 if(Environment.GetEnvironmentVariable("BREATH") is {} breath)Dictation.Breath=int.Parse(breath);
-var random=new Random(7);
+var random=new Random(7);int Streaming_Long=int.Parse(Environment.GetEnvironmentVariable("LONG")??"14")*16000;
+// SOUNDS=<folder> keeps the made-up voices for the next run. PART=1/4 takes every fourth text.
 float[] Take(string line,int who,float speed){
+    if(Environment.GetEnvironmentVariable("SOUNDS") is not {} kept)return Make(line,who,speed);
+    string file=Path.Combine(kept,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(line+who+speed)))[..16]+".f32");
+    if(!File.Exists(file)){Directory.CreateDirectory(kept);File.WriteAllBytes(file,MemoryMarshal.AsBytes<float>(Make(line,who,speed)).ToArray());}
+    return MemoryMarshal.Cast<byte,float>(File.ReadAllBytes(file)).ToArray();
+}
+float[] Make(string line,int who,float speed){
     var all=new List<float>(new float[6400]);
     foreach(Match m in Regex.Matches(line,@"[^…/]+|[…/]")){
         string p=m.Value.Trim();if(p=="")continue;
@@ -45,7 +52,7 @@ float[] Take(string line,int who,float speed){
             readAt=rec.Count;var w=Stopwatch.StartNew();var r=Read(rec.ToArray());next=now+w.Elapsed.TotalSeconds*3;
             d.Hear(Settled(r,rec.Count/16000f));typist.Update(d.Text);
         }
-        int words=voiced/4800;int gap=words>=9?9600:5120;
+        int words=voiced/4800;int gap=rec.Count<Streaming_Long?words>=9?9600:5120:rec.Count<20*16000?3200:1600;
         if(voiced>=3072 && (quiet>=gap || rec.Count>=24*16000)){
             d.Ended();d.Finish(rec.ToArray());typist.Update(d.Text);rec.Clear();quiet=voiced=readAt=0;
         }else if(voiced==0 && rec.Count>4800)rec.RemoveRange(0,rec.Count-4800);
@@ -78,9 +85,10 @@ else{
     int[] voices=[3,16,21,26,2,20,11,24];int k=0;int.TryParse(Environment.GetEnvironmentVariable("ROUNDS")??"1",out int rounds);
     foreach(var line in File.ReadLines(Path.Combine(AppContext.BaseDirectory,"dictations.txt")).Where(l=>l.Length>0 && l[0]!='#')){
         var f=line.Split("|||");
+        if(Environment.GetEnvironmentVariable("PART")?.Split('/') is {} part && k%int.Parse(part[1])!=int.Parse(part[0])%int.Parse(part[1])){k++;continue;}
         for(int i=0;i<rounds;i++){int who=voices[(k+i*3)%8];Score($"text {k+1}, voice {who}",f[1].Trim().Replace("\\n","\n"),Take(f[0],who,i%3==1?1.2f:1f),false);}
         k++;
     }
 }
 Console.WriteLine($"{n} dictations, {seconds/60:0.0} minutes: {wrong} of {total} words wrong ({100.0*wrong/total:0.0} %), {marks} of {exact} with marks and capitals ({100.0*marks/exact:0.0} %). Longest reading {longest:0.0} s.");
-sealed class Box:IDictationBox{internal string Text="";internal int Taken;public string? Before(int most)=>Text[Math.Max(0,Text.Length-most)..];public bool Touched()=>false;public void Write(int back,string words){Text=Text[..^back]+words;Taken+=back;}}
+sealed class Box:IDictationBox{internal string Text="";internal int Taken;public string? Before(int most)=>Text[Math.Max(0,Text.Length-most)..];public bool Touched()=>false;public void Write(string gone,string words){int back=gone.Length;Text=Text[..^back]+words;Taken+=back;}}

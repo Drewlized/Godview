@@ -21,8 +21,11 @@ internal sealed class AutoLevel
     internal static bool On=false;
     /// <summary>The level of the person's own voice before any change, or 0 while it isn't known.</summary>
     internal float Usual{get;private set;}
+    /// <summary>Known from earlier, or from three requests that both readers understood.</summary>
+    internal bool Sure=>Usual>0 && (known || moved || usual.Count>=3);
+    readonly bool known;bool moved;
     internal readonly string Device;
-    internal AutoLevel(float known=0,string device=""){Device=device;if(known is >.00002f and <1)Usual=known;}
+    internal AutoLevel(float known=0,string device=""){Device=device;if(known is >.00002f and <1){Usual=known;this.known=true;}}
 
     /// <param name="own">GODVIEW is playing sound, so this packet says nothing about the room.</param>
     internal void Apply(float[] block,bool own=false){
@@ -56,22 +59,56 @@ internal sealed class AutoLevel
         float room=quietest.Order().ElementAt(quietest.Count/2);
         return Math.Clamp(Math.Min(Room/room,Voice/Math.Max(loudest,1e-6f)),1,Most);
     }
-    /// <summary>Call with the sound of a request that was understood. Other sounds must never set the level.</summary>
-    internal void Understood(float[] heard){
-        if(heard.Length<4800)return;
+    /// <summary>How loud the voice in this sound is, before any change of level.</summary>
+    internal float Loudness(float[] heard)=>Speech(heard)/gain;
+    static float Speech(float[] heard){
+        if(heard.Length<512)return 0;
         var levels=new List<float>();
         for(int i=0;i+512<=heard.Length;i+=512){double s=0;for(int j=i;j<i+512;j++)s+=heard[j]*heard[j];levels.Add((float)Math.Sqrt(s/512));}
-        float level=levels.Order().ElementAt(levels.Count*9/10)/gain;
+        // The sixth loudest of these 32 ms is the voice, also when one short word sits in a long quiet stretch.
+        return levels.OrderDescending().ElementAt(Math.Min(5,levels.Count-1));
+    }
+    readonly List<float> softer=new(),doubtful=new();
+    int confirmed; // Requests in a row at this loudness, with no other app playing.
+    /// <summary>Call with the sound of a request that was understood. Other sounds must never set the level.</summary>
+    /// <param name="certain">False when another app was playing, so the request may come from a video.</param>
+    internal void Understood(float[] heard,bool certain=true){
+        if(heard.Length<4800)return;
+        float level=Speech(heard)/gain;
         if(level<=.00002f)return;
-        usual.Enqueue(level);if(usual.Count>9)usual.Dequeue();
-        // The louder requests are the person at the desk. One quiet sentence, or a voice from the TV, changes little.
+        if(Usual>0 && level>=Usual*2.5f){
+            // Much louder than anything before: this is the person at the microphone, and the earlier voice was not.
+            bool sure=Sure;
+            usual.Clear();softer.Clear();doubtful.Clear();confirmed=certain?1:0;moved=sure;
+            usual.Enqueue(level);Usual=level;return;
+        }
+        if(!certain){
+            // Six at one loudness are a person who plays music. They never change a level that is known.
+            if(Sure)return;
+            doubtful.Add(level);if(doubtful.Count>6)doubtful.RemoveAt(0);
+            if(doubtful.Count<6 || doubtful.Max()>doubtful.Min()*2)return;
+            foreach(float x in doubtful)usual.Enqueue(x);
+            doubtful.Clear();
+        }
+        else if(Usual>0 && level<Usual*.5f){
+            // One softer line may be somebody else. Five in a row mean that the person or the microphone moved.
+            if(softer.Count>0 && (level<softer[0]*.6f || level>softer[0]*1.7f))softer.Clear();
+            softer.Add(level);if(softer.Count<5)return;
+            usual.Clear();foreach(float x in softer)usual.Enqueue(x);
+            confirmed=softer.Count;softer.Clear();Usual=0;
+        }
+        else{softer.Clear();confirmed++;usual.Enqueue(level);}
+        while(usual.Count>9)usual.Dequeue();
+        // The louder requests are the person at the desk.
         float now=usual.Order().ElementAt(usual.Count*3/4);
-        Usual=Usual==0?now:Usual+(now-Usual)*.3f;
+        Usual=Usual==0 || usual.Count<3?now:Usual+(now-Usual)*.3f;
     }
     static string FileFor(string device)=>Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","microphones",
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(device)))[..16]+".txt");
     internal static AutoLevel For(string device)=>new(Load(FileFor(device)),device);
-    internal void Save()=>Save(FileFor(Device));
+    // A level heard over another app is used, but not kept for the next start.
+    internal bool Keep=>confirmed>=3;
+    internal void Save(){if(Keep)Save(FileFor(Device));}
     static float Load(string file){try{return File.Exists(file) && float.TryParse(File.ReadAllText(file),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v)?v:0;}catch(Exception e)when(e is IOException or UnauthorizedAccessException){return 0;}}
     void Save(string file){try{if(Usual>0){Directory.CreateDirectory(Path.GetDirectoryName(file)!);File.WriteAllText(file,Usual.ToString("R",System.Globalization.CultureInfo.InvariantCulture));}}catch(Exception e)when(e is IOException or UnauthorizedAccessException){}}
 }

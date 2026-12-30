@@ -14,9 +14,10 @@ public partial class Popup
         internal readonly Dictation Text=text;internal readonly CancellationTokenSource Mic=mic,End=new();internal readonly bool Once=once;
         internal readonly SemaphoreSlim Changed=new(0);
         internal Desktop.DictationField? Field;internal Task Tail=Task.CompletedTask,Typing=Task.CompletedTask;
-        internal long Last,Began;internal bool Talking;internal volatile bool Finish;internal int Letters;
+        internal long Last,Began;internal bool Talking;internal long HeardAt;internal string[] Heard=[];internal volatile bool Finish;internal int Letters;
     }
-    Writing? writing;bool dropRest;
+    Writing? writingNow;bool dropRest;
+    Writing? writing{get=>writingNow;set{writingNow=value;Streaming.Dictating=value is {Once:false};}}
     bool Dictating=>writing is {Once:false};
 
     /// <summary>What to say when this began a dictation, otherwise null.</summary>
@@ -85,8 +86,17 @@ public partial class Popup
     bool DictationHears(string words){
         if(writing is not {} w)return false;
         if(w.Once)return false;
-        if(!IsEcho(words)){w.Last=Now;w.Text.Hear(words);w.Changed.Release();}
+        if(!IsEcho(words)){w.Last=w.HeardAt=Now;w.Heard=words.Split(' ',StringSplitOptions.RemoveEmptyEntries);w.Text.Hear(words);w.Changed.Release();}
         return true;
+    }
+    const int QuickAfter=2000;
+    // The careful reader is slow on a busy PC. Until it comes back, the quick reader's words go on from where it was.
+    // They are put right when it has read the whole sentence.
+    void QuickWords(Writing w,string words){
+        if(w.HeardAt==0)w.HeardAt=Now;
+        if(Now-w.HeardAt<QuickAfter || IsEcho(words))return;
+        if(Dictation.GoOn(w.Heard,Tidy(words)) is not {} all)return;
+        w.Text.Hear(all);w.Changed.Release();
     }
     /// <summary>True when these words are for the box.</summary>
     bool DictationWords(string words,bool final,float[] samples,CancellationToken token){
@@ -95,30 +105,30 @@ public partial class Popup
             if(!StopWords(words))return true;
         }
         if(writing is not {} w)return false;
-        if(w.Once && (!final || !Dictation.IsCorrection(words))){
+        if(w.Once && (!final || !Dictation.MayCorrect(words))){
             if(final && words.Trim()!="")DropDictation();
             return false;
         }
-        if(!final){if(!string.IsNullOrWhiteSpace(words)){w.Talking=true;w.Last=Now;}return true;}
-        w.Talking=false;
+        if(!final){if(!string.IsNullOrWhiteSpace(words)){w.Talking=true;w.Last=Now;QuickWords(w,words);}return true;}
+        w.Talking=false;w.HeardAt=0;w.Heard=[];
         if(words.Split(' ').Length<=2 && StopWords(words)){Flow(phrase,"dictated writing stopped");FinishDictation(w,"Done writing.");return true;}
         if(samples.Length==0)return true;
         w.Last=Now;w.Text.Ended();
         bool mine=IsMine(words,samples);
-        w.Tail=ReadDictation(w,w.Tail,words,samples,mine,token);
+        w.Tail=ReadDictation(w,w.Tail,words,samples,mine,halfWords,token);
         return true;
     }
-    async Task ReadDictation(Writing w,Task prior,string words,float[] samples,bool mine,CancellationToken token){
+    async Task ReadDictation(Writing w,Task prior,string words,float[] samples,bool mine,bool half,CancellationToken token){
         await prior;
         if(w.End.IsCancellationRequested)return;
         try{
             if(mine || SpeakerFilter.Enabled && !await Task.Run(()=>SpeakerFilter.Allow(samples),token)){w.Text.Skip();return;}
             long began=Now;
-            var end=await Task.Run(()=>w.Text.Finish(samples),token);
+            var end=await Task.Run(()=>w.Text.Finish(samples,words),token);
             Flow(phrase,$"dictated part read in {Now-began}ms");
             if(w.End.IsCancellationRequested)return;
             w.Changed.Release();
-            if(end==DictationEnd.None)return;
+            if(end==DictationEnd.None || half && end==DictationEnd.Request)return;
             FinishAfter(w,end==DictationEnd.Stop?"Done writing.":null);
             // "Send it" and "Godview, …" are requests like any other, with the same questions.
             if(end==DictationEnd.Request && live==w.Mic && !token.IsCancellationRequested){

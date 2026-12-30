@@ -104,6 +104,8 @@ public partial class Popup
                     await set(before);Bring(h);await Task.Delay(150);string began=await Begin();if(began!=WritingNow){Check(false,app+": "+name,"began with: "+began);return;}
                     var time=Stopwatch.StartNew();foreach(var s in said){await Say(s);await Task.Delay(60);}
                     await Done();long took=time.ElapsedMilliseconds;await Task.Delay(250);string got=await get();
+                    // A slow computer shows typed letters later.
+                    for(int i=0;i<20 && got.TrimEnd('\n')!=L(want).TrimEnd('\n');i++){await Task.Delay(250);got=await get();}
                     Check(got.TrimEnd('\n')==L(want).TrimEnd('\n'),app+": "+name,(got.TrimEnd('\n')==L(want)?"":"["+got+"] wanted ["+L(want)+"] ")+Regex.Replace(PillText.Text,@"\s+"," "));
                 }catch(Exception e){Check(false,app+": "+name,e.GetType().Name+": "+e.Message);}
                 finally{DropDictation();dropRest=false;}

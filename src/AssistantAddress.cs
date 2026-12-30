@@ -15,6 +15,9 @@ internal static class AssistantAddress {
     static readonly Regex Impatient=new(@"^\s*(?:(?:hey|okay|ok|so|well|um|uh|oh|please|just|now|alright|all right)[,.!\s]+)*(?:come on(?:\s+(?:now|man|bro|dude))?|(?:oh )?my (?:god|gosh)|jesus(?: christ)?|yo|dude|bro|man|listen|i said(?!\W+(?:un)?mute\b)|i (?:asked|told) you to|(?:okay|ok|so|just|(?:can|could) you)[,\s]+like|(?:oh )?god(?=\W+(?:stop|cancel)\b))(?:\s*[,.!…]+\s*|\s+)(?<body>.+)$",Rules);
     static readonly Regex Statement=new(@"\b(?:is|are|was|were|has|looks?|works?|seems?|means?|sucks?)\b",Rules);
     static readonly Regex Request=new(@"^(?:(?:can|could|would|will|do|did)\s+you|are you|please|actually|just|let['’]s|i (?:need|want|would like) you to|i['’]d like you to|i['’]m back|i m back|do not|don['’]?t|never|no|stop|cancel|pause|continue|resume|wake up|stand ?by|go|start|switch|open|close|bring|show|find|click|select|press|tap|type|write|copy|paste|search|look up|play|scroll|read|explain|help|what|where|why|how|who|when|which|tell|draw|make|give|launch|move|mark|point|highlight|locate|take|turn|minimi[sz]e|maximi[sz]e|visit|rename|insert|dictate|unmute|increase|decrease|check|change|capture|save|hide|focus|drag|drop|zoom|next tab|previous tab|new tab|go ahead|time$|date$|enable|disable|activate|deactivate|restore|return|leave|enter|exit|undo|control|mute|lower|raise|set|volume|angry mode (?:on|off)|serious mode (?:on|off)|puedes|abre|por favor)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>True when the words speak to GODVIEW by name, at the start or the end.</summary>
+    internal static bool SaysName(string raw)=>!Discussion(raw) &&
+        (Lead.IsMatch(raw) || Regex.IsMatch(raw,Before+@"god(?:['’]?s)?\s*view(?:s|ed)?\s*[.,!?]*\s*$|[,.!?]\s*god\s*view\s*[.!?]*\s*$",Rules));
     internal static string Body(string raw){
         string text=raw;
         for(int i=0;i<4;i++){

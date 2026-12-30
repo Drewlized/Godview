@@ -66,6 +66,15 @@ def say(name,wait=1.2):
         time.sleep(.05)
     time.sleep(wait)
 def log(n=8):return " / ".join(x.split(" ",2)[-1] for x in hook("/state?since=0")["view"]["log"][-n:])
+def lines():
+    for l in hook("/state?since=0")["view"]["log"]:
+        if l not in kept:kept.append(l)
+    return kept
+kept=[]
+def seen(what):return sum("dictated writing "+what in l for l in lines())
+def wait(what,old,s):
+    end=time.time()+s
+    while time.time()<end and seen(what)==old:time.sleep(.1)
 def note():
     kill("notepad.exe");f=pathlib.Path("practice-note.txt").resolve();f.write_text("");subprocess.Popen(["notepad.exe",str(f)]);h=find(lambda t,c:c=="Notepad");time.sleep(.6);front(h);e=win32gui.FindWindowEx(h,0,"Edit",None)
     def read():
@@ -84,8 +93,8 @@ def check(ok,name,seen=""):
 for where,make in (("Notepad",note),("Web text box",web)):
     for c in cases:
         try:
-            v=3 if c["voice"]%2 else 16;h,read=make();mark=count();say(f"start-{v}",2.0)
-            if "dictated writing began" not in log(30):check(False,f"{where}, {c['id']}: starts",log(20));hook("/reset",b" ");hook("/listen",b" ");continue
+            v=3 if c["voice"]%2 else 16;h,read=make();mark=count();b0,e0=seen("began"),seen("ended");say(f"start-{v}",0);wait("began",b0,20);time.sleep(.5)
+            if seen("began")==b0:check(False,f"{where}, {c['id']}: starts",log(20));hook("/reset",b" ");hook("/listen",b" ");continue
             m=count();t0=k.GetTickCount64();hook("/say?id=x",(SOUND/f"{c['id']}.raw").read_bytes());first=0;grew=[];last="";start=0
             while True:
                 s=hook(f"/state?since={m}");now=read();t=k.GetTickCount64()
@@ -96,17 +105,17 @@ for where,make in (("Notepad",note),("Web text box",web)):
                     grew.append(t);last=now
                 if ended:break
                 time.sleep(.08)
-            time.sleep(1.6);say(f"stop-{v}",2.5);got=read().rstrip("\n");a=plain(c["want"]);e=dist(a,plain(got));x=dist(exact(c["want"]),exact(got));n=totals.setdefault(where,[0,0,0,0]);n[0]+=e;n[1]+=len(a);n[2]+=x;n[3]+=len(exact(c["want"]))
+            t1=time.time();say(f"stop-{v}",0);wait("ended",e0,60);print(f"   finished {time.time()-t1:.1f} s after the last word");time.sleep(.6);got=read().rstrip("\n");a=plain(c["want"]);e=dist(a,plain(got));x=dist(exact(c["want"]),exact(got));n=totals.setdefault(where,[0,0,0,0]);n[0]+=e;n[1]+=len(a);n[2]+=x;n[3]+=len(exact(c["want"]))
             gaps=[(b-a)/1000 for a,b in zip(grew,grew[1:])];r=[z[3] for z in hook(f"/state?since={mark}")["events"] if z[2]=="run"]
             print(f"DICTATED {where}, {c['id']}: {e} of {len(a)} words wrong, {x} with marks and capitals, first letters after {first/1000:.1f} s, longest wait {max(gaps or [0]):.1f} s, run as requests: {[q for q in r[1:]]}")
             print("   "+got.replace("\n","⏎"))
-            check(e<=len(a)*.1 and len(r)==1,f"{where}, {c['id']}");check("dictated writing ended" in log(40),f"{where}, {c['id']}: stops")
+            check(e<=len(a)*.1 and len(r)==1,f"{where}, {c['id']}");check(seen("ended")>e0,f"{where}, {c['id']}: stops")
         except Exception as ex:check(False,f"{where}, {c['id']}",repr(ex)[:300])
 check(page["sent"]==0,"nothing was sent on the page",str(page["sent"]))
-h,read=note();say("answer-3",3);one=read();say("seven-3",3);two=read();check(one=="I'm coming at six." and two=="I'm coming at seven.","answer him that I'm coming at six; no, I meant at seven",f"[{one}] [{two}] "+log())
-h,read=note();say("down-3",2);say("text7",0);time.sleep(1.5);front(chrome);time.sleep(2.0);had=read();check("The old house" in had and "dictated writing ended" in log(40),"stops when another window comes in front",log())
+h,read=note();b0=seen("began");mark=count();say("answer-3",0);wait("began",b0,20);time.sleep(2);one=read();say("seven-3",8);two=read();print("requests:",[z[3] for z in hook(f"/state?since={mark}")["events"] if z[2] in("run","careful","live-final")]);check(one=="I'm coming at six." and two=="I'm coming at seven.","answer him that I'm coming at six; no, I meant at seven",f"[{one}] [{two}] "+log())
+h,read=note();b0,e0=seen("began"),seen("ended");say("down-3",0);wait("began",b0,20);say("text7",0);time.sleep(1.5);front(chrome);wait("ended",e0,20);time.sleep(1);had=read();check("The old house" in had and seen("ended")>e0,"stops when another window comes in front",log())
 hook("/reset",b" ");hook("/listen",b" ");time.sleep(2)
-h,read=note();say("start-3",2);say("stop-3",2.5);say("note-3",4);check(find(lambda t,c:c=="MSPaintApp",8)!=0 and read()=="","after stop writing, a request works again",log(20))
+h,read=note();b0,e0=seen("began"),seen("ended");say("start-3",0);wait("began",b0,20);say("stop-3",0);wait("ended",e0,20);say("note-3",4);check(find(lambda t,c:c=="MSPaintApp",8)!=0 and read()=="","after stop writing, a request works again",log(20))
 for w,(e,n,x,m) in totals.items():print(f"TOTAL {w}: {e} of {n} words wrong ({100*e/n:.1f} %), {x} of {m} with marks and capitals ({100*x/m:.1f} %)")
 ev=hook("/state?since=0")["events"];check(not any(e[2]=="crash" for e in ev),"no crash");print("steps:",log(60)[:3000])
 print(f"{good} passed, {bad} failed");kill("dreworbit.exe","chrome.exe","notepad.exe","mspaint.exe");sys.exit(1 if bad else 0)

@@ -64,6 +64,13 @@ Is(Say("Hello Anna,","I will be late."),"I will be late.".Insert(0," "),"space b
 Is(Say("I think ","The idea is good."),"the idea is good.","small letter in the middle of a sentence");
 Is(Say("I think","Marcus is right.")," Marcus is right.","a name stays large");
 Is(Say("Done.\n","and then we left."),"And then we left.","large at a new line");
+// The careful reader is slow: its words so far, and the quick reader's behind them.
+foreach(var (exact,quick,want) in new[]{("","Hi marcus thanks for","Hi marcus thanks for"),("Hi Marcus, thanks","Hi marcus thanks for sending the plan","Hi Marcus, thanks for sending the plan"),
+    ("We need 25 chairs","We need twenty five chairs for the garden","We need 25 chairs for the garden"),("Hi Marcus, thanks","Hi marcus thanks",null),("One two","Something else entirely",null)})
+    Is(Dictation.GoOn(exact.Split(' ',StringSplitOptions.RemoveEmptyEntries),quick)??"none",want??"none","quick words behind: "+exact);
+// "I meant" that the careful reader heard as "I'm in".
+{var d=new Dictation("",x=>new(x[0]==0?"See you at six.":"No, I'm in at seven.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I MEANT AT SEVEN");Is(d.Text,"See you at seven.","I'm in, for I meant");}
+{var d=new Dictation("",x=>new(x[0]==0?"Are you home?":"No, I'm in the office.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I'M IN THE OFFICE");Is(d.Text,"Are you home? No, I'm in the office.","I'm in stays");}
 // Pauses.
 Is(Session("",["I think we should.","Go to the beach."],new(){["I think we should. Go to the beach."]="I think we should go to the beach."}).Text,"I think we should go to the beach.","a pause is no full stop");
 // Commands.
@@ -139,7 +146,7 @@ sealed class Fake(string text,bool tells=true):IDictationBox{
     string left=text,right="";bool touched;internal Func<string,string>? Auto;internal string All=>left+right;
     public string? Before(int most)=>tells?left[Math.Max(0,left.Length-most)..]:null;
     public bool Touched(){bool t=touched;touched=false;return t;}
-    public void Write(int back,string words){left=left[..^back]+words;if(Auto!=null)left=Auto(left);}
+    public void Write(string gone,string words){int back=gone.Length;left=left[..^back]+words;if(Auto!=null)left=Auto(left);}
     internal void Person(string s){left+=s;touched=true;}
     internal void Move(int at){string all=All;left=all[..at];right=all[at..];touched=true;}
 }
