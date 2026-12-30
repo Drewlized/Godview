@@ -205,9 +205,11 @@ def change(image, layer, kind, amount, text):
         gamma = 1 + 1.5 * share
         layer.levels(Gimp.HistogramChannel.VALUE, 0.0, 1.0, True, gamma if kind == 'Brighter' else 1 / gamma, 0.0, 1.0, True)
     elif kind == 'MoreContrast':
-        layer.brightness_contrast(0.0, 0.5 * share)
+        # A soft S: shadows a little deeper, lights a little lighter, and the ends stay where they are.
+        bend = 0.2 * share
+        layer.curves_spline(Gimp.HistogramChannel.VALUE, [0.0, 0.0, 0.25, 0.25 - bend, 0.75, 0.75 + bend, 1.0, 1.0])
     elif kind == 'LessContrast':
-        layer.brightness_contrast(0.0, -0.8 * share)
+        layer.levels(Gimp.HistogramChannel.VALUE, 0.0, 1.0, True, 1.0, 0.4 * share, 1 - 0.4 * share, True)
     elif kind == 'BlackAndWhite':
         layer.desaturate(Gimp.DesaturateMode.LUMINANCE)
     elif kind == 'Blur':
