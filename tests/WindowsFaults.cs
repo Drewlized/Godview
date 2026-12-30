@@ -378,7 +378,7 @@ internal static class WindowsFaults{
         var main=new System.Windows.Window{WindowStyle=System.Windows.WindowStyle.None,AllowsTransparency=true,Topmost=true,ShowInTaskbar=false,Width=300,Height=200};
         main.Show();Pump(200);
         using(var caption=new FollowCaption())
-            Cycle("caption",3000,i=>{caption.Present("Words number "+i,i%4);caption.Present("More words number "+i,1);if(i%3==0)caption.Hide();if(i%20==0)Pump();});
+            Cycle("caption",3000,i=>{caption.Present("Words number "+i,i%4,0);caption.Present("More words number "+i,1,0);if(i%3==0)caption.Hide();if(i%20==0)Pump();});
         using(var pointer=new OrbitPointer())
             Cycle("pointer",5000,i=>{pointer.Track(new Point(200+i%300,200),false);if(i%3==0)pointer.Hide();if(i%50==0)Pump();});
         Cycle("guide arrow",1500,i=>{var g=GuideOverlay.Create(new Rectangle(300+i%200,300,40,20),"Save "+i)!;g.Show();g.Update();g.Close();if(i%20==0)Pump();});

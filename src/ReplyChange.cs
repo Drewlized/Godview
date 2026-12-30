@@ -21,21 +21,25 @@ internal static class ReplyChange{
     static readonly string Colors=string.Join("|",ReplyStyle.Colors.Select(c=>c.Name))+"|grey";
     const string Corner=@"(?:(?:upper|top|bottom|lower)(?:[- ](?:left|right|center|middle))?|(?:left|right)|(?:center|centre|middle))";
 
-    internal static Change? Read(string request,bool showing,bool acted=false){
+    // faded: the answer has gone and another app is in front. Then only "it" and "the
+    // answer" mean the answer. "The text" and a bare "bigger" are about the app.
+    internal static Change? Read(string request,bool showing,bool acted=false,bool faded=false){
         string q=Regex.Replace(request.Trim().Replace('\u2019','\''),@"\s+"," ").TrimEnd('.','?','!',' ');
         q=Regex.Replace(q,@"^(?:(?:hey|ok|okay|oh|yeah|yes|and|now|please|so|just|no)[, ]+|(?:can|could|would|will) you (?:please |also |just )?|(?:god ?view|orbit)[, ]+|i want (?:you to )?)+","",Options);
         q=Regex.Replace(q,@",? (?:please|for me|now|again)$","",Options);
         if(q.Length is 0 or >90 || Regex.IsMatch(q,@"\b(?:don't|do not|never|how|why|if)\b",Options))return null;
-        bool Ok(Match m)=>m.Success && (m.Groups["sure"].Success || showing && (!acted || Regex.IsMatch(m.Groups["maybe"].Value,"(?:answers?|repl(?:y|ies)|note|bubble)$",Options)));
+        bool Ok(Match m)=>m.Success && (m.Groups["sure"].Success || showing && (!acted || Regex.IsMatch(m.Groups["maybe"].Value,"(?:answers?|repl(?:y|ies)|note|bubble)$",Options)) && (!faded || Regex.IsMatch(m.Groups["maybe"].Value,"^(?:it|.*(?:answers?|repl(?:y|ies)))$",Options)));
         // Right after a step in a program, "bigger" and "the text" are about the program.
-        bool bare=showing && !acted;
+        bool bare=showing && !acted && !faded;
         Match On(string pattern)=>Regex.Match(q,"^(?:"+pattern+")$",Options);
         string more="(?:(?:a (?:little|bit|lot)|a little bit|much|even|way) )?(?:more )?";
         if(Ok(On($"make {It} {more}(?:bigger|larger|big|large|huge)|(?:increase|enlarge|expand|grow) (?:the size of )?{It}")) || bare && On($"{more}(?:bigger|larger)(?: text| font| letters)?").Success)return new(Kind.Bigger);
         if(Ok(On($"make {It} {more}(?:smaller|tinier|small|tiny)|(?:decrease|shrink|reduce) (?:the size of )?{It}")) || bare && On($"{more}smaller(?: text| font| letters)?").Success)return new(Kind.Smaller);
         if(Ok(On($"(?:make|set|put|change) {It} (?:back )?(?:to )?(?:the )?(?:normal|regular|default|usual) size")) || bare && On("(?:back to )?(?:the )?normal size").Success)return new(Kind.NormalSize);
         var style=On($"(?:use|switch to|change to|go to|try|set)(?: the)?(?: floating)? (?<style>trail|ink)(?: style| look)?|(?:the )?(?<style>trail|ink) style|(?:make|change|switch|set|turn) {It} (?:to |in ?to )?(?:the )?(?<style>trail|ink)(?: style)?|(?:change|switch|set) the (?:floating |answer |reply |text )?style to (?<style>trail|ink)");
-        if(style.Success && (!style.Groups["maybe"].Success || Ok(style)))return new(Kind.Style,char.ToUpperInvariant(style.Groups["style"].Value[0])+style.Groups["style"].Value[1..].ToLowerInvariant());
+        // "Use ink" alone can be a tool in a drawing app.
+        bool named=(showing && !faded) || Regex.IsMatch(q,@"\b(?:style|look|floating)\b",Options);
+        if(style.Success && (style.Groups["maybe"].Success?Ok(style):named))return new(Kind.Style,char.ToUpperInvariant(style.Groups["style"].Value[0])+style.Groups["style"].Value[1..].ToLowerInvariant());
         if(Ok(On($"(?:change|switch) the style(?: of {It})?|(?:change|switch) {It} style|(?:use |try )?(?:another|a different|the other) style")) || On("(?:change|switch) the (?:floating|answer|reply)(?: text)? style").Success ||
            bare && On("(?:change|switch) the style|(?:use |try )?(?:another|a different|the other) style").Success)return new(Kind.Style);
         var color=On($"(?:make|turn|color|colour|paint) {It} (?:to |in ?to )?(?:the color )?(?<color>{Colors})|(?:change|set|make) the (?:colors?|colours?) (?:of {It} )?(?:to )?(?<color>{Colors})|(?:change|set) {It} (?:color|colour)? ?to (?<color>{Colors})|(?:write|answer|use) (?:in |the color )?(?<color>{Colors})(?: (?:text|letters|words))?");

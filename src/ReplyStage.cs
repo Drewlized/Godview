@@ -81,8 +81,10 @@ internal sealed class ReplyStage:IDisposable{
     // closable: false while Godview works. The X takes clicks and could be in its way.
     internal ReplyStage(Func<bool> closable){
         this.closable=closable;bell=new(Next);
-        timer.Tick+=(_,_)=>{timer.Stop();Step();};cross.Pressed+=()=>{Stop();Tell();};
+        timer.Tick+=(_,_)=>{timer.Stop();Step();};cross.Pressed+=()=>{Stop();Tell();Closed?.Invoke();};
     }
+    // The person pressed the X.
+    internal Action? Closed{get;set;}
     // The next frame comes with the next picture of the display.
     void Run(){timer.Stop();moving=true;if(!called){called=true;bell.Ring();}}
     // Nothing changes for a while.
@@ -185,12 +187,6 @@ internal sealed class ReplyStage:IDisposable{
         return true;
     }
     internal bool Writing=>stage==Stage.Trip || stage==Stage.Play && !leaving && (Now<motion!.Written || page+1<pages.Length);
-    // The person started to speak. What is finished stays a moment, because the next
-    // words may be about it: "make it bigger".
-    internal void Heard(){
-        if(Writing){Stop();return;}
-        if(stage==Stage.Play && !leaving && motion!.Leaves-Now<6000)began=clock.Elapsed.TotalMilliseconds-Math.Max(motion.Quiet,Math.Min(Now,motion.Leaves-6000));
-    }
     // Shows the finished text in another look, size or place. Null when the words
     // are not up any more. Size is the biggest one that fits, up to the asked one.
     internal double? Change(ReplyLook style,double size,Scene where,bool carry){

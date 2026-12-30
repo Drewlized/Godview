@@ -479,7 +479,7 @@ public partial class Popup
         lastInterruption=Now;
         bool accepted=await Task.Run(()=>SpeakerFilter.Allow(audio));
         if(!ct.IsCancellationRequested && accepted && mode==3 && session==previousTurn && !IsEcho(text)){
-            CutReply();EndTurn();State(1,"Listening");Caption("Listening…");
+            EndTurn();State(1,"Listening");Caption("Listening…"); // The written answer stays until a request is accepted.
         }
     }
     TaskCompletionSource? pausedTask;

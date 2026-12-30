@@ -21,18 +21,19 @@ public partial class Popup{
     void Remember(string words,Rectangle work){lastFloat=(words,Now,work);_=Forget(++forgetting);}
     async Task Forget(int mine){
         while(mine==forgetting && lastFloat is {} last){
+            if(floating?.Closed==true){lastFloat=null;return;}
             if(floating?.Visible==true)lastFloat=last with{At=Now};
             else if(Now-last.At>=KeepsWords){lastFloat=null;return;}
             await Task.Delay(1000);
         }
     }
-    (string Text,long At,Rectangle? Work)? Recent=>lastFloat is {} l && (floating?.Visible==true || Now-l.At<KeepsWords)?l:null;
+    (string Text,long At,Rectangle? Work)? Recent=>floating?.Closed!=true && lastFloat is {} l && (floating?.Visible==true || Now-l.At<KeepsWords)?l:null;
     long askedColor;
 
     // Null: not about the answer. Empty: done and visible.
     string? ReplyChangeTurn(string q){
         bool visible=floating?.Visible==true;
-        ReplyChange.Change? change=ReplyChange.Read(q,visible || Recent!=null,replyActed);
+        ReplyChange.Change? change=ReplyChange.Read(q,visible || Recent!=null,replyActed,!visible && Desktop.Target(previous)!=0);
         // When the answer has gone, "move it" and "remove it" mean something else on the screen.
         if(!visible && change?.Kind is ReplyChange.Kind.Move or ReplyChange.Kind.Clear)change=ReplyChange.Read(q,visible,replyActed);
         if(change==null && Now<askedColor && ReplyChange.Color(q) is {} named)change=new(ReplyChange.Kind.Color,named);
