@@ -18,7 +18,7 @@ public partial class Popup
 
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -57,6 +57,10 @@ public partial class Popup
                 return await RunWindowsPlan(pending,open.Window,token);
             }
         }
+        if(open.Named is {} named){
+            if(WindowsControl.Unclear(cmd)){Ask(open,45);return named.Question;}
+            if(WindowsControl.YesNo(cmd) is bool close)return close?await RunNamedWindow(named,token):"Okay. I left it open.";
+        }
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
             await AllowWindowsStep(q,"Open "+chosen.Title+" in Settings?","Open",token);
             windows.OpenPage(chosen.Uri);
@@ -91,7 +95,8 @@ public partial class Popup
             if(control.Kind=="media" && control.Scope=="" && VideoContext(target))return null;
             return await OfferWindowsPlan(q,WindowsPlan.Of([control],null),target,token);
         }
-        if(WindowsPlan.Parse(cmd,browser,Actions.SpokenNumber) is not {} plan || plan.Changes && WindowsControl.OnlyAsks(q))return null;
+        if(WindowsPlan.Parse(cmd,browser,Actions.SpokenNumber) is not {} plan)return await NamedWindowTurn(q,target,token);
+        if(plan.Changes && WindowsControl.OnlyAsks(q))return null;
         return await OfferWindowsPlan(q,plan,target,token);
     }
     // The model named an entry and WindowsIntent checked it against the person's words.
