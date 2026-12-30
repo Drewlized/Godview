@@ -63,6 +63,17 @@
       {
         "revision": "f8c0fafeb93d5639d5345f663b8ffd4296e4210e",
         "evidence": "docs/verification/speech-queue-capacity.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "d1752dfd1a2791d3168c68b6ad8d889b9173aa07",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "dotnet run --project tests/speech-completion -c Release"
+        ],
+        "result": "A detected takeover stops the task and clears queued requests. The end-to-end case failed at 2d97ca7 and passes here.",
+        "limitations": "Private desktop with simulated input. No physical mouse, keyboard, microphone or live application run.",
+        "evidence": "docs/verification/input-takeover.md"
       }
     ]
   },
@@ -178,6 +189,17 @@
       {
         "revision": "fe973753fe46f7a27a5e959ac183ab2faae94654",
         "evidence": "docs/verification/live-window-handoff.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "7930af31df399ffffd6cc6f53236e4025ed49722",
+        "result": "Ten changing-display cases pass, including late duplicates on two displays.",
+        "checks": [
+          "dotnet run --project tests/display-ocr -c Release",
+          "dotnet run --project tests/live-capture -c Release"
+        ],
+        "limitations": "Generated images on one Windows computer. No desktop capture, unusual fonts or other languages.",
+        "evidence": "docs/verification/display-symbols.md"
       }
     ]
   },
@@ -324,6 +346,27 @@
       {
         "revision": "38ef3e5e858b48e22ce539eb630597cf1ddaee5e",
         "evidence": "docs/verification/display-symbols.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "d4c4a6fc1fac8cbf3956e3072833d0d38cff93a9",
+        "result": "60 correct, 0 wrong, 0 missed and 84 correctly rejected generated labels.",
+        "checks": [
+          "dotnet run --project tests/display-ocr -c Release",
+          "dotnet run --project tests/live-capture -c Release"
+        ],
+        "limitations": "Generated images on one Windows computer. No desktop capture, unusual fonts or other languages.",
+        "evidence": "docs/verification/display-symbols.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "ca6cf19e72e1d77780463aa9680f7064b3501600",
+        "checks": [
+          "pwsh -NoProfile -File tests/Obstruction.ps1"
+        ],
+        "result": "Covered controls are refused and exposed ones still work in 13 private-desktop checks.",
+        "limitations": "WinForms and WPF only. Hosted Chrome layout checks were failing on main. A center hit can miss a partial cover.",
+        "evidence": "docs/verification/browser-obstructions.md"
       }
     ]
   },
@@ -382,7 +425,19 @@
     "status": "in-progress",
     "revision": "711bafbf35d58fc83bec6c78f970562df920cbf0",
     "scope": "fixture",
-    "evidence": "docs/verification/visual-context-and-timing.md"
+    "evidence": "docs/verification/visual-context-and-timing.md",
+    "additionalEvidence": [
+      {
+        "scope": "fixture",
+        "revision": "ca6cf19e72e1d77780463aa9680f7064b3501600",
+        "checks": [
+          "pwsh -NoProfile -File tests/Obstruction.ps1"
+        ],
+        "result": "Covered controls are refused and exposed ones still work in 13 private-desktop checks.",
+        "limitations": "WinForms and WPF only. Hosted Chrome layout checks were failing on main. A center hit can miss a partial cover.",
+        "evidence": "docs/verification/browser-obstructions.md"
+      }
+    ]
   },
   "P1-02": {
     "status": "in-progress",
@@ -573,5 +628,53 @@
     "result": "Release build passed without warnings. Sixteen production-assembly text checks cover localized and mixed-language app requests, non-actions and an existing site route.",
     "limitations": "Live transcription, accents, code switching and actual app launches with installed multilingual models remain unverified.",
     "evidence": "docs/verification/multilingual-app-requests.md"
+  },
+  "P0-14": {
+    "status": "in-progress",
+    "scope": "fixture",
+    "revision": "d1752dfd1a2791d3168c68b6ad8d889b9173aa07",
+    "checks": [
+      "pwsh -NoProfile -File tests/Offline.ps1",
+      "dotnet run --project tests/speech-completion -c Release"
+    ],
+    "result": "A detected takeover stops the task and clears queued requests. The end-to-end case failed at 2d97ca7 and passes here.",
+    "limitations": "Private desktop with simulated input. No physical mouse, keyboard, microphone or live application run.",
+    "evidence": "docs/verification/input-takeover.md"
+  },
+  "P0-10": {
+    "status": "in-progress",
+    "scope": "fixture",
+    "revision": "86701c700b8c94465dadddbd38da4211b7d3793f",
+    "checks": [
+      "pwsh -NoProfile -File tests/TabStep.ps1",
+      "pwsh -NoProfile -File tests/Offline.ps1"
+    ],
+    "result": "Tab then control requests resolve from typed controls. 16 WPF fixture checks pass; 12 behaviors failed at 2d97ca7.",
+    "limitations": "No Chrome run and no dispatched tab click. In-page tabs, WinForms tabs and slow activation remain untested.",
+    "evidence": "docs/verification/tab-identity.md"
+  },
+  "P2-01": {
+    "status": "in-progress",
+    "scope": "fixture",
+    "revision": "e00389fc2283805d5ce39b66011b1a40b58fde37",
+    "checks": [
+      "dotnet run --project tests/truncated-replies -c Release",
+      "pwsh -NoProfile -File tests/inference-load/Run.ps1"
+    ],
+    "result": "Cut-off plans and routes are rejected and cut-off answers are marked. 29 checks pass; 16 failed at 2d97ca7.",
+    "limitations": "Local stub server. No model or cloud provider was run.",
+    "evidence": "docs/verification/cut-off-replies.md",
+    "additionalEvidence": [
+      {
+        "scope": "fixture",
+        "revision": "bcc3b7b575bf0a356e0988782964aaaa7a35f093",
+        "checks": [
+          "dotnet run --project tests/inference-load -c Release"
+        ],
+        "result": "Local setup planning, size, failure and cancellation cases pass with substituted transfers (44 checks).",
+        "limitations": "No weights downloaded and no inference run.",
+        "evidence": "docs/verification/local-model-setup.md"
+      }
+    ]
   }
 }
