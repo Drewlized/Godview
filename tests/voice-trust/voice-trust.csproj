@@ -22,6 +22,7 @@
     <Compile Include="$(Godview)/src/SpeechDraft.cs"/>
     <Compile Include="$(Godview)/src/SpokenRepair.cs"/>
     <Compile Include="$(Godview)/src/SpokenDictation.cs"/>
+    <Compile Include="$(Godview)/src/PrivateText.cs"/>
     <Compile Include="$(Godview)/src/HeardRequest.cs"/>
     <Compile Include="$(Godview)/src/WindowsTurn.cs"/>
     <Compile Include="$(Godview)/src/WindowsControls.cs"/>
