@@ -824,7 +824,10 @@ public static partial class Desktop
         if(ProcessName((uint)node.Current.ProcessId)!="explorer" || !ExplorerArea(area.Current.ClassName))return false;
         var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
         if(!ExplorerArea(name.ToString()))return false;
-        return Inside(node,area);
+        // The explanation of a button is a window that can reach over the button itself. Nothing in it can be pressed.
+        if(Inside(node,area))return true;
+        nint top=GetAncestor(WindowFromPoint(p),2);
+        return PopupOf(GetAncestor(top,3),top) && FastDesk.TipOnly(top);
     }
     static bool Inside(AutomationElement node,AutomationElement owner){
         var up=TreeWalker.RawViewWalker.GetParent(node);

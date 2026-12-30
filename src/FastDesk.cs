@@ -147,14 +147,23 @@ public static partial class Desktop{
         public bool OnlyTip(){
             nint newest=0;
             EnumWindows((w,_)=>{if(PopupOf(window,w) || PopupOf(active,w))newest=w;return newest==0;},IntPtr.Zero);
-            if(newest==0)return false;
+            return newest!=0 && TipOnly(newest);
+        }
+        // A small window that holds an explanation, and nothing that can be pressed.
+        internal static bool TipOnly(nint h){
             var work=Task.Run(()=>{
                 var tip=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ToolTip);
-                var inside=AutomationElement.FromHandle(newest);
+                var inside=AutomationElement.FromHandle(h);
                 return inside.FindFirst(TreeScope.Subtree,tip)!=null && inside.FindFirst(TreeScope.Descendants,new OrCondition(
                     new[]{ControlType.Button,ControlType.MenuItem,ControlType.Edit,ControlType.ListItem,ControlType.CheckBox,ControlType.Hyperlink}.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()))==null;
             });
             try{return work.Wait(500) && work.Result;}catch(AggregateException){return false;}
+        }
+        // The menus and small panels of this window that are open now, without explanations.
+        Rectangle[] OpenOver(){
+            var open=new List<nint>();
+            EnumWindows((w,_)=>{if(PopupOf(window,w) || PopupOf(active,w))open.Add(w);return open.Count<12;},IntPtr.Zero);
+            return open.Where(w=>!TipOnly(w)).Select(Bounds).ToArray();
         }
         // A menu can reach past the edge of the window that opened it.
         static Rectangle WithMenus(nint owner,Rectangle area){
@@ -231,6 +240,11 @@ public static partial class Desktop{
             if(target?.Switch==true && controls.Count>1 && controls.Where(c=>switches.Contains(c.Item3)).ToList() is {Count:>0} real)controls=real;
             // "Details" is not "Details pane" when both are there.
             if(target is {Role.Length:>0,Starts:false} && controls.Count>1 && controls.Where(c=>target.Names.Any(n=>Words(c.Item1)==Words(n))).ToList() is {Count:>0} same)controls=same;
+            // An open menu or panel is in front. "Properties" in it is meant, not the one in the window behind it.
+            if(target is {Role.Length:>0,In.Length:0} && controls.Count>1){
+                var open=OpenOver();
+                if(controls.Where(c=>open.Any(o=>o.Contains(c.Item3))).ToList() is {Count:1} front)controls=front;
+            }
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);
             var scope=WithMenus(window,area);
             index.PublishControls(scope,0,controls);
