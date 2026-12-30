@@ -2,6 +2,7 @@
 # so a follow-up can be about a window that is not in front. World.cs holds that PC.
 Copy-Item ($env:CONVERSATION_LIST ? $env:CONVERSATION_LIST : "$PSScriptRoot/conversations.txt") $work/conversations.txt
 if(!$env:CONVERSATION_LIST -and (Test-Path "$PSScriptRoot/fresh.txt")){Copy-Item "$PSScriptRoot/fresh.txt" $work}
+if(!$env:CONVERSATION_LIST -and (Test-Path "$work/PointTurn.cs")){Copy-Item "$PSScriptRoot/pointing.txt" $work}
 # A second stand-in goes in front of the plain one, so it is the one that counts.
 Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return World.Now.Front;'
 Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return World.Now.Title(hwnd);'
@@ -14,7 +15,7 @@ Set-Stub 'NamedWindows.cs' 'internal static WindowOutcome ApplyNamed(' 'ct.Throw
 Set-Stub 'WindowControl.cs' 'async Task<string> RunWindowGoal(' 'await Task.CompletedTask;return World.Now.Window(this,request,target);'
 Set-Stub 'WindowActions.cs' 'internal static string CloseRequested(' 'ct.ThrowIfCancellationRequested();return World.Now.Close(target,goal);'
 Set-Stub 'CloseRequest.cs' 'internal static FoundWindow? FrontToClose(nint h)' 'return World.Now.AsksToClose(h);'
-Set-Stub 'WorkDisplay.cs' 'internal static string Place(IntPtr h,string q,CancellationToken ct)' 'return World.Now.Move(h,World.Screen(q,h));'
+Set-Stub 'WorkDisplay.cs' 'internal static string Place(IntPtr h,string q,' 'return World.Now.Move(h,World.Screen(q,h));'
 Set-Stub 'WorkDisplay.cs' 'internal static async Task<string> PositionLaunch(' 'await Task.CompletedTask;return RequestedMonitor(q)==null?"":" "+World.Now.Move(World.Now.Front,World.Screen(q,World.Now.Front));'
 Set-Once 'Desktop.cs' 'static Monitor[] Monitors() => ' 'static Monitor[] Monitors() => SpokenProbe.Window!=0?World.Now.Monitors():'
 Set-Once 'Desktop.cs' 'public static string DisplayLabel(IntPtr h)' 'internal static int RequestedNumber(string q,int at)=>SelectMonitor(q,Monitors(),Monitors()[at-1])?.Number??0; internal static bool Asks(string q)=>RequestedMonitor(q)!=null; public static string DisplayLabel(IntPtr h)'
@@ -32,4 +33,5 @@ foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
     $s=Get-Code $file.Name
     if($s.Contains('Environment.TickCount64')){$code[$file.Name]=$s.Replace('System.Environment.TickCount64','World.Ticks').Replace('Environment.TickCount64','World.Ticks')}
 }
-if(Test-Path "$work/ConversationTurn.cs"){[IO.File]::WriteAllText("$work/Flow.cs","#define CONVERSATION`n"+[IO.File]::ReadAllText("$work/Flow.cs"))}
+$point=(Test-Path "$work/PointTurn.cs") ? "#define POINTING`n" : ""
+if(Test-Path "$work/ConversationTurn.cs"){[IO.File]::WriteAllText("$work/Flow.cs","#define CONVERSATION`n"+$point+[IO.File]::ReadAllText("$work/Flow.cs"))}
