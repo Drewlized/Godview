@@ -630,15 +630,16 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            bool across=!mine && request==0 && AcrossTakes(q,target);
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
-            bool presses=!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
+            bool presses=!mine && !across && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
-            if(!mine && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
+            if(!mine && !across && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
                 await SplitRequest(q,fromMic,turn,windowsAsked.Click,token) is string firstPart){
                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
             }
             // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
-            else if(request==0 && !mine && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
+            else if(request==0 && !mine && !across && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
                 await Task.Run(()=>SeveralThings.Everyday(q,PartApp),token) is string usual){
                 text=q=usual;TraceStep("everyday words");
             }

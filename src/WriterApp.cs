@@ -266,6 +266,27 @@ internal sealed class WriterApp:IWord
         table.initialize(rows,cols);last=null;
         cursor.getText().insertTextContent(cursor,table,false);
     });
+    public void Fill(WordView view,int at,string[][] cells,bool titled)=>Calls.Do(()=>{
+        dynamic table=(Fresh(view).Tables.FirstOrDefault(t=>t.Start==at)??throw new InvalidOperationException(Moved)).Of;last=null;
+        for(int r=0;r<cells.Length;r++)for(int c=0;c<cells[r].Length;c++)if(cells[r][c]!="" || titled && r==0){
+            dynamic cell=table.getCellByPosition(c,r);
+            if(cells[r][c]!="")cell.setString(cells[r][c]);
+            if(titled && r==0){dynamic all=cell.createTextCursor();all.gotoStart(false);all.gotoEnd(true);all.setPropertyValue("CharWeight",150f);}
+        }
+    });
+    public void Picture(WordView view,int at,string path,string alt)=>Calls.Do(()=>{
+        dynamic doc=Doc(view);var (line,by)=Place(Now(view),at);dynamic cursor=At(line,by);
+        var (graphic,wide,high)=LibreOffice.Picture(path);
+        dynamic style=doc.getStyleFamilies().getByName("PageStyles").getByName(LibreOffice.Text((object?)Get((dynamic)line.Of,"PageStyleName")) is {Length:>0} name?name:"Standard");
+        int room=Whole((object?)Get(style,"Width"))-Whole((object?)Get(style,"LeftMargin"))-Whole((object?)Get(style,"RightMargin"));
+        if(room>0 && wide>room){high=(int)((long)high*room/wide);wide=room;}
+        dynamic picture=doc.createInstance("com.sun.star.text.TextGraphicObject");
+        // 1 is in the line, like a letter.
+        picture.setPropertyValue("AnchorType",1);picture.setPropertyValue("Graphic",graphic);
+        picture.setPropertyValue("Width",wide);picture.setPropertyValue("Height",high);picture.setPropertyValue("Description",alt);
+        last=null;
+        cursor.getText().insertTextContent(cursor,picture,false);
+    });
     public void Break(WordView view,int at)
     {
         var (line,by)=Calls.Do(()=>Place(Now(view),at));bool changed=by>0;
