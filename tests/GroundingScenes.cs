@@ -261,6 +261,18 @@ internal static partial class Grounding {
                     Button("other","Radar",420,40);
                     change=()=>{moving.Left+=200;form.Refresh();};
                     break;
+                case "solo-risky":
+                    var lasting=Button("delete","Delete report",20,40);
+                    var adding=Button("cart","Add to cart",20,100);
+                    Button("other","Radar",420,40);
+                    change=()=>{lasting.Left+=200;adding.Left+=200;form.Refresh();};
+                    break;
+                case "solo-far":
+                    // Further than a page pushes a control.
+                    var jumping=Button("forecast","Forecast",20,40);
+                    Button("other","Radar",420,40);
+                    change=()=>{jumping.Top+=320;form.Refresh();};
+                    break;
                 case "renamed":
                     var renamed=Button("forecast","Forecast",20,40);
                     change=()=>{renamed.Text="Dismiss";form.Refresh();};
