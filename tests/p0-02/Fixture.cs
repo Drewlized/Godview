@@ -294,6 +294,14 @@ class Voice
         v.primary="close the tab";
         Check(await v.Decode([1],default)==v.primary && v.checks==0,"qualified close unchanged");
         const string loop="Go back. go BACK! Go back";
+        foreach(int length in new[]{32001,33280,40000}){
+            var complete=new float[length];
+            complete[0]=.1f;complete[^1]=.2f;
+            v.contexts.Clear();v.firstPass="Do not mute.";
+            Check(await v.ProcessWhisper(complete,"en","tiny.en",default,true)=="" &&
+                v.controlSamples==length && v.contexts.SequenceEqual(new[]{1500}) && complete[^1]==.2f,
+                $"full endpoint retains trailing veto and control context at {length}");
+        }
         async Task Probe(string phrase,bool reject,string model="tiny.en",int size=Rate)
         {
             v.firstPass=phrase;

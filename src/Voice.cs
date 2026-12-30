@@ -557,7 +557,10 @@ public sealed class Voice : IDisposable
         // Pick one verifier before decoding. Never retry a disagreement or
         // pass the primary hypothesis as a prompt. Both polarities share
         // the same fixed vocabulary and still require exact agreement.
-        bool controls=volume && modelId=="tiny.en" && lang=="en" && data.Length<=2*Rate;
+        // Streaming endpoint silence can carry a short command across the two-second
+        // boundary (33,280 samples in replay). Keep the entire utterance, including
+        // any trailing qualifiers, and apply every contrast and free-speech veto.
+        bool controls=volume && modelId=="tiny.en" && lang=="en" && data.Length<=Rate*5/2;
         string text=await ReadWhisper(selected,data,lang,controls?1500:context,ct,controls).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         if(controls)
