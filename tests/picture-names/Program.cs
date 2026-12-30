@@ -53,6 +53,8 @@ Check(PictureProof.Clicked("Play",PictureProof.Change.None).Contains("nothing ch
 Check(PictureProof.Shows("Meet me at noon","Notes","Notes Meet me at noon"),"typed words are seen");
 Check(PictureProof.Shows("Tomorrow evening","Plan","Plan Tomorrcw evening"),"one misread letter is fine");
 Check(!PictureProof.Shows("Meet me at noon","Meet me at noon","Meet me at noon"),"words that were there before prove nothing");
+Check(!PictureProof.Shows("Transfer 500 to Sam","","Transfer 900 to Sam") && PictureProof.Shows("Transfer 500 to Sam","","Transfer 500 to Sam") && !PictureProof.Shows("call 555201","","call 555301"),"a different number is not what was typed");
+Check(PictureProof.Clicked("Library",PictureProof.Change.OtherWindow).Contains("can’t tell"),"another app in front is no proof");
 Check(PictureProof.Shows("noon","noon","noon noon"),"the same word a second time counts");
 Check(!PictureProof.Shows("Meet me at noon","Notes","Notes Find in page") && !PictureProof.Shows("...","","..."),"other words prove nothing");
 Check(PictureProof.Start("hello big world")==("hello"," big world") && PictureProof.Start("ok")==("ok","") && PictureProof.Start("Donaudampfschifffahrt").First.Length==12,"the first word goes alone");

@@ -9,7 +9,7 @@ namespace DrewOrbit;
 internal static class PictureProof
 {
     internal const int Across=96,Down=60;
-    internal enum Change{None,OnlyThere,Elsewhere}
+    internal enum Change{None,OnlyThere,Elsewhere,OtherWindow}
 
     internal static byte[] Grid(byte[] gray,int width,int height){
         var result=new byte[Across*Down];
@@ -45,6 +45,7 @@ internal static class PictureProof
         string what=label.Length>0?"“"+label+"”":"the marked spot";
         return change switch{
             Change.Elsewhere=>"I clicked "+what+", and the window changed.",
+            Change.OtherWindow=>"I clicked "+what+" once, and another app is in front now. I can’t tell whether the click did that.",
             Change.OnlyThere=>"I clicked "+what+" once. Only that spot changed, so please check that it worked.",
             _=>"I clicked "+what+" once, but nothing changed on the screen. The app may have ignored it, or that spot isn’t a button. I didn’t click again."};
     }
@@ -59,8 +60,10 @@ internal static class PictureProof
         foreach(string old in Split(before))added.Remove(old);
         int found=0;
         foreach(string word in wanted){
-            int at=added.FindIndex(a=>a==word || word.Length>4 && OneApart(word,a));
+            int at=added.FindIndex(a=>a==word || word.Length>4 && !word.Any(char.IsDigit) && OneApart(word,a));
             if(at>=0){added.RemoveAt(at);found++;}
+            // A different amount or time is a different sentence.
+            else if(word.Any(char.IsDigit))return false;
         }
         return found*10>=wanted.Length*7;
     }

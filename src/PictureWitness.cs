@@ -45,6 +45,8 @@ public static partial class Desktop
         var best=PictureProof.Change.None;
         for(long end=Environment.TickCount64+1600;;){
             if(token.WaitHandle.WaitOne(160))token.ThrowIfCancellationRequested();
+            // A notification or another app that comes forward says nothing about the click.
+            if(Target(0) is var front && front!=0 && front!=h && Candidate(h) && !SameProgram(front,h))return PictureProof.Change.OtherWindow;
             if(!Candidate(h) || Target(0)!=h && Target(0)!=0 || Name(h)!=before.Title || Bounds(h)!=before.Bounds)return PictureProof.Change.Elsewhere;
             var now=PictureProof.Compare(before.First,before.Second,GridOf(Operator.Capture(h,true)),x,y);
             if(now==PictureProof.Change.Elsewhere)return now;
@@ -53,6 +55,10 @@ public static partial class Desktop
         }
     }
 
+    static bool SameProgram(IntPtr a,IntPtr b){
+        GetWindowThreadProcessId(a,out uint first);GetWindowThreadProcessId(b,out uint second);
+        return first==second || ProcessName(first)==ProcessName(second);
+    }
     static async Task<string> WordsOf(string image,CancellationToken token){
         using var bytes=new MemoryStream(Convert.FromBase64String(image));
         using var picture=new Bitmap(bytes);
