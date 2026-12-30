@@ -101,7 +101,7 @@ public partial class Popup{
             (floating.Style,floating.Speed,floating.TextSize)=(replyChoice.Style,replyChoice.Speed,replyChoice.Size);
             if(!floating.Show(words,scene,sample))return false;
             if(scene.Ring!=null && replyPoint is {} point && ringWatch!=point)_=WatchRing(point);
-            floatingWords?.Hide();
+            floatingWords?.Hide();stepWords?.Clear();
             if(!guarding)_=KeepOffPrivate();
             if(!sample)Remember(words,scene.Work);
             return true;
@@ -158,6 +158,7 @@ public partial class Popup{
         Rectangle? bar=own!=0 && IsVisible?Desktop.ReplyBoxOf(own):null;
         // The small bar's window is mostly see-through. Only what is seen counts.
         if(bar is {} b){var seen=SeenBar();if(seen.Count>0)clear.AddRange(seen);else clear.Add(b);}
+        if(stepWords?.Where is {} step)clear.Add(step);
         if(guideArrow is {IsDisposed:false} guide)clear.Add(guide.Bounds);
         // A drawing over most of the display leaves no "beside".
         if(about is {} r && (long)r.Width*r.Height>(long)place.Work.Width*place.Work.Height*2/5)about=null;
@@ -182,11 +183,11 @@ public partial class Popup{
         };
     }
     // Stop, an interruption or a new turn: the writing ends at once and is wiped away.
-    void CutReply(){floating?.Stop();ringWatch=null;}
+    void CutReply(){floating?.Stop();stepWords?.Stop();actions?.End();ringWatch=null;}
     // Stop also takes back an open question about the reply.
     void DropReplyAsk(){replyHome.Forget();askedColor=0;lastFloat=null;}
     void EndReply(){var old=floating;floating=null;ringWatch=null;old?.Dispose();}
-    void NewReplyTurn(){Desktop.CheckPrivate();replyActed=replyChanged=replyTold=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();}
+    void NewReplyTurn(){Desktop.CheckPrivate();replyActed=replyChanged=replyTold=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();stepWords?.Clear();}
     void PointReply(string q,Desktop.Pointing? point){
         if(!VisualMemory.AskAboutPoint(q) || point==null || Now-point.At>10000)return;
         replyPoint=point;
