@@ -86,6 +86,46 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
         }
         log.WriteLine("PASS model switching");
     }
+    // A disconnected WPF tree exercises layout and routed events without
+    // sending input to the user's desktop or relaxing process checks.
+    static (int Stale,int Stable,int Wrong) VerifyMovingButtons()
+    {
+        var host=new System.Windows.Controls.Canvas();
+        var buttons=Enumerable.Range(0,2).Select(_=>new System.Windows.Controls.Button{
+            Content="Settings",Width=90,Height=32
+        }).ToArray();
+        int[] clicks=new int[2];
+        for(int i=0;i<buttons.Length;i++){
+            int slot=i;
+            buttons[i].Click+=(_,_)=>clicks[slot]++;
+            host.Children.Add(buttons[i]);
+            System.Windows.Controls.Canvas.SetLeft(buttons[i],20+150*i);
+        }
+        void Layout(){
+            host.Measure(new System.Windows.Size(500,100));
+            host.Arrange(new System.Windows.Rect(0,0,500,100));
+        }
+        System.Windows.Rect BoundsAt(int i)=>new(buttons[i].TranslatePoint(new System.Windows.Point(),host),buttons[i].RenderSize);
+        Layout();
+        var snapshot=new[]{BoundsAt(0),BoundsAt(1)};
+        int target=Desktop.DirectionalIndex(snapshot,"rightmost");
+        if(target!=1)throw new InvalidOperationException("Unexpected initial WPF button geometry");
+        void Attempt(){
+            if(Desktop.RankingStable([0],target,i=>BoundsAt(i)==snapshot[i],default))
+                buttons[target].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        }
+        System.Windows.Controls.Canvas.SetLeft(buttons[0],320);
+        Layout();
+        if(BoundsAt(0).Left<=BoundsAt(1).Left || BoundsAt(1)!=snapshot[1])
+            throw new InvalidOperationException("Fixture did not move only the competing button");
+        Attempt();
+        int stale=clicks.Sum();
+        System.Windows.Controls.Canvas.SetLeft(buttons[0],20);
+        Layout();
+        Attempt();
+        return (stale,clicks[1],clicks[0]);
+    }
+
     async Task Verify()
     {
         string result=Path.GetFullPath("verification.txt");
@@ -194,6 +234,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             observedRects[0]=axisCases[0];
             observedRects[2]=new(-300,70,80,20);
             Assert(!Desktop.RankingStable([0,1],2,SameRect,default),"Selected control is checked after peers");
+            Assert(VerifyMovingButtons()==(0,1,0),"WPF peer crosses target: zero stale clicks and exactly one stable click");
             var guideChoices=new[]{new Desktop.Choice(1,"Settings",new(-600,30,80,25)),new Desktop.Choice(2,"More settings",new(800,70,70,25))};
             Assert(Desktop.MatchGuide(guideChoices,"settings")?.Id==1 && Desktop.MatchGuide(guideChoices.Append(new Desktop.Choice(3,"Settings",new(90,70,60,24))).ToArray(),"settings")==null,"Arrow uses a unique control and respects negative coordinates");
             var tiedGuides=guideChoices.Append(new Desktop.Choice(3,"Settings",new(90,70,60,24))).ToArray();
