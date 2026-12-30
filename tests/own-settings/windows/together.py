@@ -99,8 +99,10 @@ try:
     speak("back",4);check(saved("MemoryOff")==True,"turning it on again needs a click");click(named("Turn on","ButtonControl",3),"Turn on",2);check(saved("MemoryOff")==False,"and the click does it")
 
     time.sleep(8);check("No sound" not in bar(),"a quiet room is no problem: "+bar())
+    trace=gv.app/"loud.txt";trace.unlink(missing_ok=True)
     print("== a microphone that is too loud");x=sound("long");room.play(np.clip(x/np.abs(x).max()*6,-1,1))
     loud=until(lambda:"too loud" in words("CardText"),170);check(loud,"it says so: "+words("CardText"))
+    print("numbers:\n"+(trace.read_text("utf-8") if trace.exists() else "none"))
     if loud:
         check(near(level.read(),first,.5),"and changes nothing by itself");click(find("CardAction"),"Turn it down",2);check(level.read()<first-20,f"the click turns it down: {level.read():.1f}%")
         speak("back");click(named("Put it back","ButtonControl",2),"Put it back",2);check(near(level.read(),first,.2),f"and back again: {level.read():.1f}%")

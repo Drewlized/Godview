@@ -19,7 +19,8 @@ internal sealed class MicLevel
     long seen,lastMoment=-Apart;
     internal event Action<Cause>? TooLoud;
     bool told;
-    internal void Reset(){lock(gate){heard=flat=over=moments=0;lastMoment=seen-Apart;told=false;}}
+    internal static void Trace(string numbers){try{System.IO.File.AppendAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"loud.txt"),numbers+"\n");}catch(Exception){}}
+    internal void Reset(){Trace("reset");lock(gate){heard=flat=over=moments=0;lastMoment=seen-Apart;told=false;}}
     internal Cause Now{get{lock(gate)return Judge();}}
     Cause Judge()=>heard<Enough || moments<Moments?Cause.None:flat*Often>=heard?Cause.Microphone:over*Often>=heard?Cause.Gain:Cause.None;
 
@@ -41,6 +42,7 @@ internal sealed class MicLevel
             if(hard)flat++;
             if(amplified)over++;
             if((hard || amplified) && seen-lastMoment>=Apart){moments++;lastMoment=seen;}
+            if(seen%25==0)Trace($"heard {heard} flat {flat} over {over} moments {moments} told {told} peak {peak} top {top} gain {gain}");
             cause=told?Cause.None:Judge();
             told|=cause!=Cause.None;
         }
