@@ -28,7 +28,7 @@ Check this page before work. Update the evidence record after verification and r
 
 ## P1
 
-- [ ] **P1-01 · Multilingual speech** — Open
+- [ ] **P1-01 · Multilingual speech** — In progress · [Evidence](../docs/verification/multilingual-app-requests.md)
 - [ ] **P1-02 · Annotations and live feedback** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md)
 - [ ] **P1-03 · Display geometry** — In progress · [Evidence](../docs/verification/display-sheet-coordinates.md)
 - [ ] **P1-04 · Camera control** — In progress · [Evidence](../docs/verification/gesture-display-identity.md)

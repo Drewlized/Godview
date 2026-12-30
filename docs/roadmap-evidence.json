@@ -538,5 +538,17 @@
     "result": "Release build passed without warnings. Nine geometry checks and a production compositor pixel and metadata check passed.",
     "limitations": "Mixed-DPI physical displays, hot-plug and visual-model localization remain unverified.",
     "evidence": "docs/verification/display-sheet-coordinates.md"
+  },
+  "P1-01": {
+    "status": "in-progress",
+    "revision": "0a32f08e7b182879603349319c0fd2b882918d04",
+    "scope": "fixture",
+    "checks": [
+      "dotnet build src/DrewOrbit.csproj -c Release --no-restore",
+      "dotnet run --project tests/spoken-apps/SpokenApps.csproj -c Release -- <production DrewOrbit.dll>"
+    ],
+    "result": "Release build passed without warnings. Sixteen production-assembly text checks cover localized and mixed-language app requests, non-actions and an existing site route.",
+    "limitations": "Live transcription, accents, code switching and actual app launches with installed multilingual models remain unverified.",
+    "evidence": "docs/verification/multilingual-app-requests.md"
   }
 }
