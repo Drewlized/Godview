@@ -16,6 +16,15 @@
       {
         "revision": "8cee1a23a029aa368f3ce1b6bf545d0d201db115",
         "evidence": "docs/verification/inspection-and-toggle.md"
+      },
+      {
+        "revision": "26d5fe0f4ca67f33d6df077ac165dff2a11387ad",
+        "evidence": "docs/verification/inspection-and-toggle.md",
+        "checks": [
+          "dotnet run --project tests/site-launch"
+        ],
+        "result": "Activity explanations and host checks passed.",
+        "limitations": "Windows panel layout pending."
       }
     ]
   },
@@ -40,6 +49,17 @@
     "revision": "d9500a3a7ac4486a90e64c483c2394e8a06b4c82",
     "scope": "fixture",
     "evidence": "docs/verification/negative-commands.md"
+  },
+  "P0-06": {
+    "status": "in-progress",
+    "revision": "0243145f09b7440e8afc5bdf2af2f8d6bedc8f63",
+    "scope": "fixture",
+    "checks": [
+      "dotnet run --project tests/live-capture"
+    ],
+    "result": "13 capture lifetime and cadence checks passed.",
+    "limitations": "No measured Windows frame rate or physical multi-display tests.",
+    "evidence": "docs/verification/live-capture.md"
   },
   "P0-07": {
     "status": "in-progress",

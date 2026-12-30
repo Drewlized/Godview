@@ -11,7 +11,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-03 · Noise, echo and speaker filtering** — Open
 - [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/speech-and-direction.md)
 - [ ] **P0-05 · Conversational intent** — In progress · [Evidence](../docs/verification/negative-commands.md)
-- [ ] **P0-06 · Screen freshness and coverage** — Open
+- [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/live-capture.md)
 - [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md)
 - [ ] **P0-08 · Video and content cards** — Open
 - [ ] **P0-09 · Browser scope** — Open

@@ -45,3 +45,7 @@ Desktop.Execute captures the image's control-view hyperlink before focus or poin
 Linux, .NET 10.0.405, Windows x64 Release cross-build passed with zero warnings and errors. The control-transition fixture passed 7 toggle, 6 selection (including provider loss after dispatch) and 6 image-link cases. Guide-match passed 6 ranking and 4 inspection checks. The fixtures exercise predicates and callbacks without a live UIA provider.
 
 Next on Windows, replace a link around an unchanged image during pointer feedback. Repeat with a disabled parent, moved bounds, a changed URL and an unchanged control. Count actual invocations and destinations. Expect zero for changed targets and one for the stable case. A provider can omit or cache its URL, change before Execute begins or change after the last read. No physical result or score change claimed.
+
+## Recent activity
+
+At 26d5fe0f4ca67f33d6df077ac165dff2a11387ad, RecentActivity uses ActivitySummary.Describe to explain site timeouts and distinguish input return from verified arrival. `dotnet run --project tests/site-launch` passed the existing host and trace fixtures plus five distinct timeout descriptions, verified versus unconfirmed clicks, an unexpected event with a private URL and a legacy request stage. Check wrapping and event order in the actual Windows panel with a failed destination.
