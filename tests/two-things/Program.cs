@@ -223,6 +223,12 @@ Whole("open Chrome and close this tab");
 Splits("close Word and open Notepad and type hello", "close Word", "open Notepad", "type hello");
 Splits("minimize Word and close Excel", "minimize Word", "close Excel");
 Splits("close this window and open Word", "close this window", "open Word");
+Splits("bookmark this page and close this tab", "bookmark this page", "close this tab");
+Splits("open Chrome and make chrome full screen", "open Chrome", "make chrome full screen");
+Splits("save this then print it", "save this", "print it");
+Splits("pause the music and lock the computer", "pause the music", "lock the computer");
+foreach (string q in new[] { "lock the computer and open Word", "print this and close Word and type hello", "print this page and press enter", "open Word and print this", "close Word and bookmark this", "lock the door and mute the sound", "bookmark this page and type hello", "bookmark this page and undo that", "bookmark this page and press enter" }) Whole(q);
+Splits("bookmark this page and print it", "bookmark this page", "print it");
 // A condition, a choice, a correction, a later time or a negation.
 foreach (string q in new[] { "open Word and don't save", "open Word and never close Excel", "open Word or Excel", "open Word if Excel is closed", "open Word, actually open Excel", "open Word and close it tomorrow", "mute the sound until I open Word", "open Word, wait, open Excel", "open Word unless Excel is open", "close Word but open Excel", "mute and minimize everything in ten minutes", "open Word in ten minutes and mute the sound", "open Word instead and mute the sound", "open Word before you close Excel" }) Whole(q);
 // A part that isn't known by itself. Doing only the rest would be a guess.
