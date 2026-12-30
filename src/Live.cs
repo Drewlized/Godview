@@ -147,19 +147,22 @@ public partial class Popup
         {
             if(!Live && request!=1 && Navigate.IsChecked!=true)await Review(q,"Use a local snapshot of “"+Desktop.Name(target)+"”?","Read window",token);
             if(intent.Kind=="see")Thread(q,"Reading the window…");
-            var anchor=Live && point!=null && point.Window==target && VisualMemory.AskAboutPoint(q) && brain.Online==null ? point : null;
+            var anchor=Live && point!=null && VisualMemory.AskAboutPoint(q) && brain.Online==null ? point : null;
             long observedAt=Now;
-            var snapshot=Live?moments.Near(target,anchor?.At??observedAt,observedAt):null;
-            if(anchor!=null && snapshot==null && Desktop.Viewable(target)){
-                try{snapshot=await Task.Run(()=>Desktop.CaptureMoment(target),token).WaitAsync(TimeSpan.FromSeconds(2),token);}
-                catch(Exception)when(!token.IsCancellationRequested){}
+            if(anchor!=null){
+                long generation=liveCapture.Generation;
+                var frame=moments.PointFrame(anchor,observedAt,false,false);
+                if(anchor.Window!=target || frame==null || !Desktop.Current(frame))
+                    return "I missed the view at your pointer. Please point again and ask.";
+                picture=await Task.Run(()=>Desktop.MarkReference(frame,anchor),token);
+                q=q+"\n"+Desktop.PointerHint(anchor)+await Task.Run(()=>Symbols.Describe(anchor.Cursor,target),token).WaitAsync(TimeSpan.FromSeconds(2),token);
+                token.ThrowIfCancellationRequested();
+                if(!Live || standby || generation!=liveCapture.Generation || brain.Online!=null ||
+                    !VisualMemory.PointCurrent(anchor,Now) || !Desktop.Current(frame))
+                    return "The view or provider changed. Please point again.";
             }
-            if(snapshot!=null && (anchor==null || snapshot.Area==anchor.Area) && Desktop.Current(snapshot)){
+            else if(Live && moments.Near(target,observedAt,observedAt) is {} snapshot && Desktop.Current(snapshot)){
                 picture=snapshot.Image;
-                if(anchor!=null && anchor.Area.Contains(anchor.Cursor)){
-                    picture=await Task.Run(()=>Desktop.MarkReference(snapshot,anchor),token);
-                    q=q+"\n"+Desktop.PointerHint(anchor)+await Task.Run(()=>Symbols.Describe(anchor.Cursor,target),token).WaitAsync(TimeSpan.FromSeconds(2),token);
-                }
             }
             if(picture==null){
                 try{picture=await Task.Run(()=>Operator.Capture(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}

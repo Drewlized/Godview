@@ -686,6 +686,7 @@ public partial class Popup : Window
             if(numberBoard!=null && ChoiceIndex(cmd)==null && cmd is not ("more numbers" or "next numbers" or "previous numbers" or "previous page" or "next page" or "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"))ClearNumbers();
             if(Live && fromMic && !conversationOnly && !check && request==0 && VisualMemory.AskAboutPoint(q) && !Desktop.DisplayQuestion(q) && !Desktop.AllViews(q)){
                 var provider=brain.Online;
+                long pointGeneration=liveCapture.Generation;
                 var frame=point==null?null:moments.PointFrame(point,Now,provider!=null,brain.OnlineVision);
                 if(provider!=null && !brain.OnlineVision)answer="Window sharing is off for this provider.";
                 else if(point==null || frame==null || !Desktop.Current(frame))
@@ -693,7 +694,8 @@ public partial class Popup : Window
                 else{
                     var marked=await Task.Run(()=>Desktop.MarkReference(frame,point),token);
                     token.ThrowIfCancellationRequested();
-                    if(!Live || standby || !ReferenceEquals(provider,brain.Online) || !Desktop.Current(frame))
+                    if(!Live || standby || pointGeneration!=liveCapture.Generation || !VisualMemory.PointCurrent(point,Now) ||
+                        !ReferenceEquals(provider,brain.Online) || (provider!=null && !brain.OnlineVision) || !Desktop.Current(frame))
                         throw new InvalidOperationException("The view or provider changed. Please point again.");
                     Thread(q,provider==null?"Reading the marked window locally…":"Sharing the marked window with "+provider.Model+"…");
                     answer=await brain.Ask(q+"\n"+Desktop.PointerHint(point),marked,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);

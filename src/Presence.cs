@@ -136,8 +136,9 @@ internal sealed class VisualMemory
 {
     readonly Queue<Desktop.Snapshot> frames=new();
     internal static bool Reference(string q)=>Regex.IsMatch(q,@"(?i)\b(this|that|these|those|here|there|cursor|pointer|pointing|hovering|under my mouse|a second ago|just now)\b");
+    internal static bool PointCurrent(Desktop.Pointing point,long now)=>now>=point.At && now-point.At<=5000;
     internal Desktop.Snapshot? PointFrame(Desktop.Pointing point,long now,bool online,bool permitted){
-        if(online && !permitted || now<point.At || now-point.At>5000)return null;
+        if(online && !permitted || !PointCurrent(point,now))return null;
         var match=Near(point.Window,point.At,now);
         return match!=null && match.Area==point.Area && point.Area.Contains(point.Cursor) &&
             Math.Abs(match.At-point.At)<=350?match:null;

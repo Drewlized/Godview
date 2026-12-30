@@ -429,6 +429,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             var pin=new Desktop.Pointing(1,new(-1000,500),bounds,1080);
             memory.Push(new(1,5,"Window",bounds,1000,"before"));
             memory.Push(new(1,5,"Window",bounds,1510,"after"));
+            Assert(memory.PointFrame(pin,1690,false,false)?.Image=="before" &&
+                memory.PointFrame(pin,1690,true,false)==null && memory.PointFrame(pin,1690,true,true)?.Image=="before",
+                "Pointed frames require provider permission and match negative display coordinates");
+            Assert(memory.PointFrame(pin with{At=1860},2000,false,false)?.Image=="after" &&
+                memory.PointFrame(pin with{At=1861},2000,false,false)==null,
+                "Pointed frames accept a 350 ms difference and reject 351 ms");
+            Assert(!VisualMemory.PointCurrent(pin,1079) && VisualMemory.PointCurrent(pin,6080) &&
+                !VisualMemory.PointCurrent(pin,6081) && memory.PointFrame(pin with{Window=2},1690,false,false)==null &&
+                memory.PointFrame(pin with{Cursor=new(0,0)},1690,false,false)==null,
+                "Reject future, expired, wrong-window and out-of-bounds points");
             Assert(memory.Near(1,pin.At,1690)?.Image=="before","Speech selects earlier image on negative-origin display");
             Assert(memory.Near(2,pin.At,1690)==null && memory.Near(1,3000,3100)==null,"Stale and wrong-window references discarded");
             Assert(pin.Matches(1,new(-1001,500),bounds,1400) && !pin.Matches(1,new(-980,500),bounds,1400) && !pin.Matches(2,pin.Cursor,bounds,1400),"Pointer drift and window changes prevent stale clicks");
