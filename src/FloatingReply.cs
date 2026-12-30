@@ -19,6 +19,9 @@ internal sealed class FloatingReply:IDisposable{
     readonly ManualResetEventSlim open=new();
     ReplyStage? stage;Exception? failed;
     bool gone;
+    volatile bool closed;
+    // The person took the last answer away with its X. It does not come back.
+    internal bool Closed=>closed;
     // The person's choice. It counts from the next reply on.
     internal ReplyLook Style{get;set;}=ReplyStyle.Trail;
     internal double Speed{get;set;}=1;
@@ -27,7 +30,7 @@ internal sealed class FloatingReply:IDisposable{
     // closable: false while Godview works. The X takes clicks and could be in its way.
     internal FloatingReply(Func<bool> closable){
         var thread=new Thread(()=>{
-            try{_=door.Handle;stage=new(closable);}
+            try{_=door.Handle;stage=new(closable){Closed=()=>closed=true};}
             catch(Exception e){failed=e;}
             finally{open.Set();}
             if(failed==null)F.Application.Run();
@@ -43,7 +46,7 @@ internal sealed class FloatingReply:IDisposable{
     internal Rectangle? Where=>Now.Where;
 
     // False when there is no good place. The caller then shows the words elsewhere.
-    internal bool Show(string words,Scene where,bool again=false)=>Ask(s=>s.Show(words,where,again));
+    internal bool Show(string words,Scene where,bool again=false){closed=false;return Ask(s=>s.Show(words,where,again));}
     // Shows the finished text in another look, size or place. Null when the words
     // are not up any more. Size is the biggest one that fits, up to the asked one.
     internal double? Change(ReplyLook style,double size,Scene where,bool carry){
@@ -51,7 +54,6 @@ internal sealed class FloatingReply:IDisposable{
         if(got is {} fits)(Style,TextSize)=(style,fits);
         return got;
     }
-    internal void Heard()=>Tell(s=>s.Heard());
     internal void Stop()=>Tell(s=>s.Stop());
     internal void Clear()=>Tell(s=>s.Clear());
     internal void HideCross()=>Tell(s=>s.HideCross());
@@ -70,7 +72,7 @@ internal sealed class FloatingReply:IDisposable{
         if(gone)throw new InvalidOperationException("The floating reply has ended.");
         var (style,speed,size)=(Style,Speed,TextSize);
         T answer=default!;ExceptionDispatchInfo? error=null;int state=0; // 1: started, 2: nobody waits any more.
-        using var done=new ManualResetEventSlim();
+        var done=new ManualResetEventSlim(); // Not disposed: a late answer may still set it.
         door.BeginInvoke(()=>{
             if(Interlocked.CompareExchange(ref state,1,0)!=0)return;
             try{(stage!.Style,stage.Speed,stage.TextSize)=(style,speed,size);answer=what(stage);}
@@ -80,7 +82,8 @@ internal sealed class FloatingReply:IDisposable{
         // Waiting forever would freeze Godview for a line of text.
         if(!done.Wait(Patience)){
             if(Interlocked.CompareExchange(ref state,2,0)==0)throw new InvalidOperationException("The floating reply did not answer.");
-            done.Wait();
+            // It began and hangs. Go on without it, and let it end when it can.
+            if(!done.Wait(Patience)){Dispose();throw new InvalidOperationException("The floating reply hangs.");}
         }
         error?.Throw();
         return answer;

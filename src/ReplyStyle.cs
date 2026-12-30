@@ -97,7 +97,7 @@ internal static class ReplyStyle{
     internal const double HoldLeast=2600,HoldMost=26000;
     // Place. Pixels on a display at 100%.
     internal const double Widest=18.5;      // Widest reply, as a multiple of the text size.
-    internal const int Lines=5,Pages=6;     // Longer replies continue in the same place.
+    internal const int Lines=5,Pages=80;    // Longer replies continue in the same place, to their end.
     internal const double Margin=18,Bottom=96,Away=30;
     internal const double Target=30;        // Half the size of the ring around a pointed-at thing.
 }

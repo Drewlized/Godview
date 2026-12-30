@@ -16,7 +16,7 @@ internal sealed class ReplyHome{
     internal void Forget(){asked=null;Once=null;}
     // Returns a reply, or null when the request goes on, perhaps with other words.
     // select names a display's device, or throws when the words fit no single one.
-    internal string? Turn(ref string q,Func<Screen[]> screens,Func<string,string?> select,Func<string,bool> aboutDisplay,long now){
+    internal string? Turn(ref string q,Func<Screen[]> screens,Func<string,string?> select,Func<string,bool> aboutDisplay,long now,Func<string?>? pointed=null){
         string? Pick(string words){try{return select(words);}catch(InvalidOperationException){return null;}}
         var pending=asked;asked=null;
         var wish=ReplyDisplay.Read(q);
@@ -29,6 +29,13 @@ internal sealed class ReplyHome{
         if(wish.Back){Home=null;return "I’ll answer where you’re working again.";}
         var all=screens();
         if(all.Length==0)return null;
+        // "What is this over there": the pointer shows where.
+        if(wish.Unclear && wish.Rest.Length>0 && ReplyDisplay.OnlyLooks(wish.Rest) && all.Length>1 && pointed?.Invoke() is {} under && all.Any(s=>s.Device==under)){
+            Once=under;
+            // "What is this" is about the thing under the pointer. "What's there" is about the display.
+            if(!System.Text.RegularExpressions.Regex.IsMatch(q,@"\bwhat(?:['’]?s| is) (?:this|that)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))q=ReplyDisplay.Question(wish.Rest,all.First(s=>s.Device==under).Number);
+            return null;
+        }
         string? device=wish.Unclear?all.Length==1?all[0].Device:null:Pick(wish.Display);
         var screen=all.FirstOrDefault(s=>s.Device==device);
         if(screen.Device==null){
