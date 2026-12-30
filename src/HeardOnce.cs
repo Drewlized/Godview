@@ -64,6 +64,15 @@ public partial class Popup
         if(mode==3 || voice.RecentOutput || session!=null || !words.Trim().Contains(' '))return;
         NotHeard(HearReason.SoundedLikeMe,words);
     }
+    AutoLevel? Loudness=>recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result.Level:null;
+    bool KnowsVoice=>Loudness is {Sure:true};
+    // A TV or a call across the room is much softer than the person at the microphone.
+    bool FarVoice(float[] samples)=>Loudness is {Sure:true} known && known.Loudness(samples)<known.Usual*.32f;
+    // Half a sentence from a video or from across the room needs no message.
+    void HalfHeard(HearReason why,string words,float[] samples){
+        if(OtherSoundDuring(samples) || FarVoice(samples)){Flow(phrase,"half heard, not shown");return;}
+        NotHeard(why,words);
+    }
     void LearnLevel(float[] samples){
         if(voice.RecentOutput || recognizer is not {IsCompletedSuccessfully:true} loaded || loaded.Result.Level is not {} level)return;
         level.Understood(samples);_=Task.Run(level.Save);
