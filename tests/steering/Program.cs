@@ -18,6 +18,7 @@ public partial class Popup{
     bool clickOnly;
     TaskCompletionSource? pausedTask,possibleStop,consent;
     Task? checkingEndpoint;
+    bool TakenBack(string words,string streaming,string decoded,int id)=>false; // tests/heard-replies reads the real rule.
     Task speakerTail=Task.CompletedTask;
     object? liveControls,spokenPoint;
     object? interruptedTask; // Used once "continue" after a takeover is merged.
