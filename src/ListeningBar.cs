@@ -37,8 +37,8 @@ public partial class Popup
         if(IsEcho(words))return;
         (lastHeard,lastCareful,lastWhole)=(words,careful,whole);
         // Where the keyboard is decides first. That takes a moment, and never on this thread.
-        if(Now-secretAt>=700)LookForSecretField();
-        if(secretAt>0 && Now-secretAt<1500)ShowHeard(words,careful,whole);
+        if(Now-secretAt>=300)LookForSecretField();
+        if(SecretKnown)ShowHeard(words,careful,whole);
     }
     void ShowHeard(string words,bool careful,bool whole){
         if(BarHides(words))story.HearPrivate();else story.Hear(AppKnowledge.SpeechName(words),Now,careful,whole);
@@ -49,6 +49,14 @@ public partial class Popup
     bool secretField,lookingForSecret,doingHidden;
     long secretAt;
     bool BarHides(string words)=>Sensitive(words) || BarStory.Private(words) || secretField && Now-secretAt<5000;
+    // The keyboard can move to a password field at any time, so an answer counts only for a moment.
+    bool SecretKnown=>secretAt>0 && Now-secretAt<800;
+    /// <summary>For the words outside the bar. Without a fresh answer they stay hidden, and the next words ask again.</summary>
+    bool ScreenHides(string words){
+        if(check)return BarHides(words);
+        if(Now-secretAt>=300)LookForSecretField();
+        return !SecretKnown || BarHides(words);
+    }
     async void LookForSecretField(){
         if(lookingForSecret)return;
         lookingForSecret=true;
@@ -67,7 +75,7 @@ public partial class Popup
     void BarBegins(string request){
         waitsForAi=false;lastHeard="";waitingRequest=null;
         oldCaption=PillText.Text;quietUntil=0; // What stood under the bar belongs to an earlier request.
-        if(check || !lookingForSecret && secretAt>0 && Now-secretAt<1500){ShowDoing(request);return;}
+        if(check || !lookingForSecret && SecretKnown){ShowDoing(request);return;}
         // "Doing it" shows at once, and the words follow when they may.
         waitingRequest=request;doingHidden=true;story.Begin(request,true);RefreshPill();LookForSecretField();
     }

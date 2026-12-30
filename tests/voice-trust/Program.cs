@@ -26,7 +26,7 @@ internal sealed class Plans{internal void Reset(){}}
     void CutReply(){}void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
     void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
-    bool BarShowsWords=>false;static bool BarHides(string words)=>false;void BarHears(string words,bool careful=false,bool whole=false){}
+    bool BarShowsWords=>false;static bool BarHides(string words)=>false;static bool ScreenHides(string words)=>false;void BarHears(string words,bool careful=false,bool whole=false){}
     static string Tidy(string quick)=>quick;
     static bool ExactOn=>false;
     string? ScreenWords(string quick,bool final)=>quick;

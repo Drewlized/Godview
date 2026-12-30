@@ -1339,7 +1339,7 @@ public partial class Popup : Window
             State(2,"Acting");
             HistoryStep(traceId,desc);
             // The first step of a short request needs no words.
-            if(i>0 || Operator.Sequence(goal))ShowStep(act,value,desc);
+            if(i>0 || Operator.Sequence(goal))ShowStep(act,value,desc,Desktop.ReplyPrivate(h));
             bool independentDispatch=false;
             if(act=="open"){
                 new Intent("app",value).Launch();

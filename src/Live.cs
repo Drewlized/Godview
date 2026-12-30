@@ -827,7 +827,7 @@ public partial class Popup
         if(!check && !final){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;
         var screen=ScreenWords(AppKnowledge.SpeechName(words),final);
-        if(session==null && screen!=null && !BarHides(words))
+        if(session==null && screen!=null && !ScreenHides(words))
         {
             if(!BarShowsWords)Caption(screen);
             if(!mini)
@@ -976,7 +976,7 @@ public partial class Popup
                 if(!string.IsNullOrWhiteSpace(refined) && IsEcho(refined) && !Intent.MicCheck(refined)){Flow(id,"offline echo rejected");return;}
                 if(owner==null && StraySpeech(streaming,refined)){
                     Flow(id,"unconfirmed speech skipped");predictions.Reset();
-                    if(id==phrase && heard=="" && session==null && VideoGoal.Clean(refined).Length>3)NotHeard(OtherSoundDuring(samples)?HearReason.NotSpeech:HearReason.Unsure);
+                    if(id==phrase && heard=="" && session==null && refined?.Trim().Length>3)NotHeard(OtherSoundDuring(samples)?HearReason.NotSpeech:HearReason.Unsure);
                     return;
                 }
                 if(!string.IsNullOrWhiteSpace(refined) && !IsEcho(refined)){

@@ -183,7 +183,7 @@ public partial class Popup{
         };
     }
     // Stop, an interruption or a new turn: the writing ends at once and is wiped away.
-    void CutReply(){floating?.Stop();stepWords?.Stop();ringWatch=null;}
+    void CutReply(){floating?.Stop();stepWords?.Stop();actions?.End();ringWatch=null;}
     // Stop also takes back an open question about the reply.
     void DropReplyAsk(){replyHome.Forget();askedColor=0;lastFloat=null;}
     void EndReply(){var old=floating;floating=null;ringWatch=null;old?.Dispose();}

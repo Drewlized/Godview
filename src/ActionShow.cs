@@ -219,10 +219,10 @@ public partial class Popup{
 
 
     // A longer job: a few words beside the small bar. They fade by themselves.
-    void ShowStep(string act,string value,string description){
+    void ShowStep(string act,string value,string description,bool priv=false){
         if(!FloatAllowed || cardReview)return;
         try{
-            string words=ActionWords.Step(act,value,description,text=>Sensitive(text) || Desktop.Sensitive(text));
+            string words=ActionWords.Step(act,value,description,text=>priv || Sensitive(text) || Desktop.Sensitive(text));
             if(words=="" || System.Windows.PresentationSource.FromVisual(MiniBar)==null || MiniBar.ActualWidth<1)return;
             // The window is bigger than what is seen of it. The words belong beside the bar itself.
             var (a,b)=(MiniBar.PointToScreen(new(0,0)),MiniBar.PointToScreen(new(MiniBar.ActualWidth,MiniBar.ActualHeight)));
