@@ -29,6 +29,8 @@ For the intended experience and release criteria, see [Product goal](docs/GOAL.m
 | Contribute or work with an AI agent | [Engineering instructions](AGENTS.md) |
 | Find research and implementation goals | [Research and roadmap](docs/RESEARCH-AND-ROADMAP.md) |
 | See how perception and models connect | [Visual guides](docs/VISUAL-GUIDES.md) |
+| Measure progress toward Skydive | [Skydive scorecard](docs/SKYDIVE-SCORECARD.md) |
+| Give an AI the engineering directive | [Complete engineering prompt](docs/ENGINEERING-PROMPT.md) |
 
 ## Build on Windows
 

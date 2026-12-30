@@ -18,4 +18,6 @@ Build the Windows Release application and run `pwsh -NoProfile -File tests/Offli
 
 Use [GODVIEW Knowledge](https://github.com/Drewlized/GODVIEW-Knowledge) for original sources, alternatives and implementation guidance. Check compatibility against the current application. Keep local processing and user preferences intact. Measure performance and task success on comparable workloads.
 
+Use the [Skydive scorecard](docs/SKYDIVE-SCORECARD.md) for observable targets and the [engineering directive](docs/ENGINEERING-PROMPT.md) for the full workflow. The canonical directive is maintained in GODVIEW Knowledge.
+
 Work on `main` by default. Preserve existing changes and history. Record exact revisions and avoid deploying or changing personal settings during verification.

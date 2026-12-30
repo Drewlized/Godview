@@ -17,6 +17,9 @@ GODVIEW development uses a separate research library for source material, tutori
 | Find current unfinished work | [Backlog](BACKLOG.md) |
 | Train or measure models | [Machine learning lab](https://github.com/Drewlized/GODVIEW-Knowledge/blob/main/machine-learning/README.md) |
 | Browse visual explanations | [Godview visual guides](VISUAL-GUIDES.md) |
+| Compare observable capabilities | [Skydive scorecard](SKYDIVE-SCORECARD.md) · [Community research](https://github.com/Drewlized/GODVIEW-Knowledge/blob/main/engineering/SKYDIVE-COMMUNITY-RESEARCH.md) |
+| Start an engineering session | [Complete engineering prompt](ENGINEERING-PROMPT.md) |
+| Understand language choices | [Language architecture](https://github.com/Drewlized/GODVIEW-Knowledge/blob/main/engineering/LANGUAGE-ARCHITECTURE.md) |
 | Check verified behavior | [Status](STATUS.md) |
 
 The knowledge repository may require GitHub access. The links open the main branch.
