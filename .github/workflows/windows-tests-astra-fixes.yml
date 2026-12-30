@@ -1,0 +1,45 @@
+name: astra-fixes
+on:
+  push:
+    branches: [windows-tests/astra-fixes]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-astra-fixes
+  cancel-in-progress: true
+jobs:
+  test:
+    name: ${{ matrix.part }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        part: [trial, tests]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          if ('${{ matrix.part }}' -eq 'trial') {
+            # The build just before the six changes, for comparison.
+            git worktree add ../before 16e18f7
+            dotnet publish ../before/src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/before
+            if ($LASTEXITCODE) { throw 'Earlier build failed' }
+            dotnet publish tests/windows-last-check/Trial.csproj -c Release -o artifacts/trial
+            if ($LASTEXITCODE) { throw 'Trial build failed' }
+            dotnet publish tests/windows-last-check/window/notepad.csproj -c Release -o artifacts/window
+            if ($LASTEXITCODE) { throw 'Window build failed' }
+          }
+      - name: Run
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-last-check/Run.ps1 -ScriptArgs "-Part ${{ matrix.part }}" -Minutes 35
