@@ -219,6 +219,13 @@ public static partial class Desktop{
             var p=ActionPoint(a); // A link over two lines has other text in the middle of its box.
             if(TopAt(p)!=h)throw Error(Covering(h,p,"That link"));
             RequireFocus(h);if(!Receives(a,p))throw Error(Covering(h,p,"That link"));AnnounceIndependent(p,ct);
+            // The page may have pushed this same link a little. Everything is checked again below.
+            var place=a.Current.BoundingRectangle;
+            if(SmallMove(r,place) && area.Contains(place.Left+place.Width/2,place.Top+place.Height/2)){
+                r=place;p=ActionPoint(a);
+                if(TopAt(p)!=h || !Receives(a,p))throw Error(Covering(h,p,"That link"));
+                AnnounceIndependent(p,ct);
+            }
         }
         ct.ThrowIfCancellationRequested();
         if(Val(doc)!=original || a.Current.Name!=name || r!=a.Current.BoundingRectangle || a.Current.IsOffscreen || !Uri.TryCreate(Val(a),UriKind.Absolute,out var again)||again!=dest)throw Error("The link changed.");
