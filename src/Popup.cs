@@ -790,6 +790,10 @@ public partial class Popup : Window
                 recentPage=priorPage;restoredLinks=contextLinks;
                 TraceStep("local appearance");
             }
+            // "How do I open my history?" Only words come back, and nothing is touched.
+            else if(!check && !conversationOnly && request==0 && await SkillHow(q,target,token) is string how){
+                answer=how;read=true;TraceStep("skill explained");
+            }
             else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsAsked,token) is string windowsAnswer){
                 answer=windowsAnswer;TraceStep("windows request");
             }

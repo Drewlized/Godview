@@ -127,7 +127,10 @@ internal static class SkillTrial{
         try{return read.Wait(3000)?read.Result:"";}catch(AggregateException){return "";}
     }
     sealed record Scene(nint Front,string Title,string Focus,Box Place,Item[] Items,int Count);
-    static Scene Look(string process){var f=GetForegroundWindow();GetWindowRect(f,out var b);return new(f,Desktop.Name(f),Focus(),b,Items(f),Windows(process).Length);}
+    static Scene Look(string process){var f=GetForegroundWindow();
+        // A menu or an explanation of File Explorer can be in front. What it did shows in the window behind it.
+        if(process=="explorer" && GetWindow(f,4) is var owner && owner!=0){var c=new StringBuilder(120);GetClassName(f,c,120);if(c.ToString().Contains("PopupWindowSiteBridge"))f=owner;}
+        GetWindowRect(f,out var b);return new(f,Desktop.Name(f),Focus(),b,Items(f),Windows(process).Length);}
 
     // +Name: there. -Name: not there. on:/off: a switch or choice by name. value:Name=text. title: focus: is a pattern.
     // full/notfull: covers the display. windows: one more or less. new: was not there before.
