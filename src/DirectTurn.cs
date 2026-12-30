@@ -17,10 +17,11 @@ internal static class DirectTurns
     /// <summary>After every job, also one that was stopped or partly failed. Raised on the window's thread.</summary>
     internal static event Action<JobReport>? Finished;
     internal static void Finish(JobReport report){Log.Add(report);Finished?.Invoke(report);}
+    internal static Func<ISheets> Excel=()=>new ExcelApp();
     /// <summary>Puts the old cells back after "cells", "clear" or "sort". Null when it worked, otherwise a plain reason.</summary>
     internal static Task<string?> PutBack(JobChange change,CancellationToken token)=>Sta(()=>{
         token.ThrowIfCancellationRequested();
-        try{return ExcelJobs.PutBack(new ExcelApp(),change);}catch(InvalidOperationException e){return e.Message.TrimEnd('.');}
+        try{return ExcelJobs.PutBack(Excel(),change);}catch(InvalidOperationException e){return e.Message.TrimEnd('.');}
     });
     // File Explorer and Excel both need a thread of this kind. A new one for each step keeps the window responsive.
     internal static Task<T> Sta<T>(Func<T> work)

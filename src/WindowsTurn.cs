@@ -37,13 +37,10 @@ public partial class Popup
     }
     partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;}
     void Ask(WindowsOpen open,int seconds){windowsOpen=open;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
-    JobReport? seenJob,justDone;
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
         windowsOpen=nothingOpen;windowsPrivate=false;
-        // The job of the turn before this one, for "undo that".
-        justDone=DirectTurns.Log.Last is {} job && job!=seenJob?job:null;seenJob=DirectTurns.Log.Last;
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
@@ -65,6 +62,12 @@ public partial class Popup
             }
             cmd=DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,asked.Asked,asked.Button,asked.Sends)?"yes":cmd;
         }
+        // "Yeah, undo it" is a yes too, also when only "undo it" is left of it.
+        if(open.Window==undoQuestion.Window)cmd=UndoRequest.Reply(cmd);
+        if(open.Click && open.Window==undoQuestion.Window && WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)){
+            await Review(q,"Undo my last job?","Undo",token,true);
+            open=open with{Click=false};
+        }
         if(open.Click && open.Direct is {} files && DirectClick(files,cmd) is var (what,button)){
             await Review(q,what,button,token,true);
             open=open with{Click=false};
@@ -78,11 +81,7 @@ public partial class Popup
             // "Okay" can only mean that the question was heard. Ask it again.
             if(WindowsControl.Heard(cmd)){Ask(open,45);return pending.Warning;}
         }
-        // Undo in File Explorer would take back something older, so say what changed instead of pressing it.
-        // With a folder in front that stays true for as long as the app is open.
-        if(DirectYes.TakeBack(cmd) && (justDone??(Desktop.FolderWindow(target)?DirectTurns.Log.Last:null)) is {Changes.Length:>0} job){
-            windowsPrivate=true;return "I can’t undo my own changes yet, so I left everything as it is. The last one: "+job.Text;
-        }
+        if(await UndoReply(q,cmd,open,token) is string undone)return undone;
         if(await DirectTurn(q,cmd,target,open,token) is string direct)return direct;
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
             await AllowWindowsStep(q,"Open "+chosen.Title+" in Settings?","Open",token);

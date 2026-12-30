@@ -18,8 +18,9 @@ sealed class ExcelApp:ISheets
 static class Desktop
 {
     internal static string App="explorer";
-    internal static bool Browser(nint h)=>App=="chrome";internal static string AppOf(nint h)=>App;internal static bool FolderWindow(nint h)=>App=="explorer";
+    internal static bool Browser(nint h)=>App=="chrome";internal static string AppOf(nint h)=>App;internal static bool FolderWindow(nint h)=>App=="explorer";internal static nint Target(nint h)=>h;
 }
+static class Actions{internal static string CommandText(string q)=>q.TrimEnd('.','?');}
 static class Intent{internal static bool IsDiscussion(string q)=>q.StartsWith("how do I",StringComparison.OrdinalIgnoreCase);}
 sealed class Switch{internal bool? IsChecked=true;}
 sealed class Loop
@@ -40,6 +41,16 @@ public partial class Popup
     internal int StopAfter=int.MaxValue,Gates;internal bool Refuse;internal bool Private=>windowsPrivate;
     CancellationTokenSource source=new();
     void Ask(WindowsOpen open,int seconds)=>waiting=open;
+    readonly nint previous=7;readonly bool Live=true;(nint Window,long Time)? recentPage=null;
+    void Thread(string q,string a){}
+    /// <summary>Undo comes first, as in Popup.Run. A yes to its question is read as in WindowsTurn.</summary>
+    async Task<string?> Route(string words,string cmd,WindowsOpen open,CancellationToken token)
+    {
+        if(open.Window!=undoQuestion.Window && await UndoTurn(words,token) is string undo)return undo;
+        UndoLog.Begin(words);
+        if(open.Window==undoQuestion.Window)cmd=UndoRequest.Reply(cmd);
+        return await UndoReply(words,cmd,open,token) is string undone?undone:await DirectTurn(words,cmd,7,open,token);
+    }
     void State(int mode,string text){}
     void Caption(string text)=>Shown=text;
     Task TaskCheckpoint(CancellationToken t){if(++Gates>StopAfter)source.Cancel();t.ThrowIfCancellationRequested();return Task.CompletedTask;}
@@ -50,12 +61,12 @@ public partial class Popup
     internal async Task<string?> Say(string words)
     {
         var open=waiting;waiting=nothingOpen;windowsPrivate=false;source=new();Gates=0;
-        try{return Said=await DirectTurn(words,words.TrimEnd('.','?'),7,open,source.Token)??"(not mine)";}
+        try{return Said=await Route(words,words.TrimEnd('.','?'),open,source.Token)??"(not mine)";}
         catch(OperationCanceledException){return Said="(stopped)";}
     }
     internal string? Click(string reply)=>waiting.Direct is {} ask?DirectClick(ask,reply)?.What:null;
     internal bool? YesNo=>waiting.Direct?.YesNo;
-    internal bool Asking=>waiting.Direct!=null;
+    internal bool Asking=>waiting.Direct!=null;internal bool Asking2=>waiting==undoQuestion;
 }
 static class Conversation
 {
@@ -74,6 +85,7 @@ static class Conversation
             p=new();p.Navigate.IsChecked=automatic;p.Use(pc,xl);Desktop.App=app;reports.Clear();
         }
         try{
+            await UndoTalk.Run(check,()=>{Fresh();return (p,pc,root);},()=>{Fresh(app:"excel");return (p,xl);});
             Fresh();await p.Say("Move these to Documents.");check(p.Said.StartsWith("Moved") && !File.Exists(Down("a.pdf")) && p.Private && reports.Count==1 && DirectTurns.Log.Last==reports[0],"a clear request runs at once: "+p.Said);
             Fresh();DirectTurns.StampOf=to=>Path.GetFileName(to)+(File.Exists(to)?" there":"");await p.Say("Move these to Documents.");check(reports[0].Changes.Select(c=>c.Stamp).SequenceEqual(["a.pdf there","b.pdf there"]),"each change is stamped at once");DirectTurns.StampOf=null;
             Fresh();await p.Say("Delete these files.");check(p.Asking && File.Exists(Down("a.pdf")),"deleting waits");
@@ -115,7 +127,7 @@ static class Conversation
             foreach(var (words,kind) in new[]{("Put 25 in C3.","cells"),("Sort by Price highest first.","sort"),("Clear C1 to C3.","clear"),("Fill C2 down to row 4.","cells")}){
                 Fresh(app:"excel");xl.At[(2,3)]="x";xl.At[(3,3)]="y";xl.Writes=0;xl.BusyAfter=true;await p.Say(words);if(p.Asking)await p.Say("Yes.");
                 var kept=reports.Single();check(xl.Writes>0 && !p.Said.Contains("Nothing was changed") && p.Said.Contains("it did change") && kept.Done==0 && kept.Changes.Single() is {Before:not null,After:null} one && one.Kind==kind,"changed, then busy ("+kind+"): "+p.Said);
-                xl.BusyAfter=false;var now=new Dictionary<(int,int),string>(xl.At);check(ExcelJobs.PutBack(xl,kept.Changes[0])!.Contains("Undo in Excel") && now.SequenceEqual(xl.At),"and an undo leaves it alone");
+                xl.BusyAfter=false;var now=new Dictionary<(int,int),string>(xl.At);check(ExcelJobs.PutBack(xl,kept.Changes[0])!.Contains("can’t tell my change") && now.SequenceEqual(xl.At),"and an undo leaves it alone");
             }
             Fresh(app:"excel");xl.BusyAfter=true;await p.Say("Filter Price over 100.");check(p.Said.StartsWith("The filter is on, but") && reports[0].Changes.Single().Kind=="filter","a filter that can’t be counted: "+p.Said);
             Fresh(app:"excel");xl.IsTable=true;xl.BusyAfter=true;await p.Say("Add a column called Tax.");check(p.Said.Contains("The new column is there") && !p.Said.Contains("Nothing") && reports[0].Changes.Single().Kind=="table-column","a column without a name yet: "+p.Said);
