@@ -7,7 +7,7 @@ namespace DrewOrbit;
 
 /// <summary>Which slide: this, it, number, next, previous, first, last, about, numbers or selected.</summary>
 internal sealed record SlideSpot(string Kind,int N=0,string Text=""){internal int[] Numbers{get;init;}=[];}
-internal enum SlideVerb{Add,Title,Bullet,NotesSet,NotesAdd,NotesRead,Box,Go,Which,Count,Titles,Find,Read,Replace,Duplicate,Move,Hide,Unhide,Delete,ShowStart,ShowEnd,Save,Pdf,New}
+internal enum SlideVerb{Add,Title,Bullet,NotesSet,NotesAdd,NotesRead,Box,Go,Which,Count,Titles,Find,Read,Replace,Duplicate,Move,Hide,Unhide,Delete,ShowStart,ShowEnd,Save,Pdf,New,Look,Numbers}
 internal sealed record SlideJob(SlideVerb Verb):OfficeJob
 {
     internal SlideSpot? At{get;init;}
@@ -17,6 +17,9 @@ internal sealed record SlideJob(SlideVerb Verb):OfficeJob
     internal string Kind{get;init;}="";      // for a new slide: content, titleonly, blank, section or title
     internal string Place{get;init;}="";     // start, end, before, after, at, up or down
     internal SlideSpot? By{get;init;}             // the slide that Place is about
+    internal LookRequest? Look{get;init;}
+    internal bool On{get;init;}=true;
+    internal bool Asks{get;init;}            // points were promised, but not said
     internal override FrontApp App=>FrontApp.PowerPoint;
     internal override bool OnlyReads=>Verb is SlideVerb.Which or SlideVerb.Count or SlideVerb.Titles or SlideVerb.Find or SlideVerb.Read or SlideVerb.NotesRead;
     internal override bool EndsInText=>Verb is SlideVerb.Add or SlideVerb.Title or SlideVerb.Bullet or SlideVerb.NotesSet or SlideVerb.NotesAdd or SlideVerb.Box && (Text!="" || Points.Length>0);
@@ -100,6 +103,8 @@ internal static class SlideRequest
         return own.Length>30 || own.Any(p=>p==null) || GoesOn.IsMatch(s)?null:own.OfType<string>().ToArray();
     }
 
+    /// <summary>The answer to "What are the points?".</summary>
+    internal static string[]? Points(string said)=>List(Regex.Replace(said.Trim(),@"^(?:(?:okay|ok|well|um+|uh+),? )*(?:(?:the|my) (?:(?:first|"+One+@") )?(?:points|bullets) (?:are|is)|they are|they['’]re)[,:]? ","",Options).TrimEnd('.'));
     internal static SlideJob? Read(string cmd,FrontApp front)
     {
         string q=Regex.Replace(cmd.Trim(),@"[ \t\u00A0]+"," ").TrimEnd('!','?').Trim();
@@ -116,11 +121,12 @@ internal static class SlideRequest
     static SlideJob? Parse(string q)
     {
         q=Regex.Replace(q,@"\bpower point\b","PowerPoint",Options);
-        var job=New(q)??Save(q)??Show(q)??Go(q)??Ask(q)??Add(q)??Notes(q)??Bullet(q)??Box(q)??Title(q)??Replace(q)??Order(q);
+        var job=New(q)??Save(q)??Show(q)??Go(q)??Ask(q)??Add(q)??Notes(q)??Bullet(q)??Box(q)??Title(q)??Replace(q)??Order(q)??Numbers(q)??Looked(q);
         if(job==null)return null;
         // One's own words may hold anything. Everything else must not be conditional or for later.
         string outside=q;
         foreach(string part in job.Points.Append(job.Text).Append(job.With).Append(job.At?.Text??"").Append(job.By?.Text??"").Where(t=>t.Length>0))outside=outside.Replace(part,"",StringComparison.OrdinalIgnoreCase);
+        if(job.Look!=null)outside=LookRequest.Without(outside);
         return Is(outside,@"\b(?:if|unless|until|when|whenever|once|tomorrow|tonight|later|don['’]?t|do not|never|not|instead|except|without|every (?:time|day|week|hour|minute|morning))\b|\bin (?:an?|\d+|"+One+"|"+Teen+@") (?:seconds?|minutes?|hours?|days?)\b|\band then\b")?null:job;
     }
 
@@ -190,13 +196,20 @@ internal static class SlideRequest
     static SlideJob? Add(string q)
     {
         const string where=@"(?:at the (?:very )?(?:end|beginning|start)(?: of "+Deck+@")?|here|(?:right |directly )?(?:before|after) (?:this one|"+Exact+"))";
-        const string points=@"(?:(?:the |these |"+One+@"|\d+)(?: following)? ?)?(?:bullet points|bullets|bullet point|bullet|points)(?: saying| that say|:)?";
+        const string points=@"(?:(?:the |these |this )?(?:(?:"+One+@"|\d+) )?(?:following )?)?(?:bullet points|bullets|bullet point|bullet|points)(?: saying| that say|:)?";
         var m=M(q,@"^(?:add|insert|create|make|give me)(?: me)? (?:a |an |another |one more |(?:a )?new )+(?:(?:new|powerpoint) )?(?:(?<kind>blank|empty|title[ -]?only|title and content|title|section(?: header)?|content|bullet(?: point)?) )?slide(?<rest>.*)$");
         if(!m.Success)m=M(q,"^new (?:(?<kind>blank|empty|section) )?slide(?<rest>)$");
         if(!m.Success)return null;
         string kind=m.Groups["kind"].Value.ToLowerInvariant().Replace('-',' ') switch{""=>"","blank" or "empty"=>"blank","title only" or "titleonly"=>"titleonly","title"=>"title","section" or "section header"=>"section",_=>"content"};
         string rest=m.Groups["rest"].Value.Trim();string place="";string? title=null,list=null;
         if(M(rest,"^(?<w>"+where+")(?: |,|$)") is {Success:true} lead){place=lead.Groups["w"].Value;rest=rest[lead.Length..].Trim();}
+        // "With these three points": the points are still to come.
+        var open=M(rest,"^(?:(?:called|titled|named) (?<t>[\"“][^\"“”]+[\"”]|.+?) )?with (?:(?:the|these|this) )?(?:"+One+@"|\d+|some|following|a few)?(?: following)? ?(?:bullet points|bullets|points)(?<w> "+where+")?:?$");
+        if(open.Success && (place=="" || !open.Groups["w"].Success) && kind is "" or "content"){
+            if(open.Groups["w"].Success)place=open.Groups["w"].Value.Trim();
+            string? called=open.Groups["t"].Success?Own(open.Groups["t"].Value,200):"";
+            return called==null || Spotted(place) is not {} there?null:new(SlideVerb.Add){Text=called,Kind="content",Place=there.Place==""?"after":there.Place,By=there.By,Asks=true};
+        }
         if(rest!=""){
             var t=M(rest,@"^(?:called|titled|named|entitled|(?:with|and) (?:the |a )?title(?: of|:)?|saying|that says) (?<t>[""“][^""“”]+[""”]|.+?)(?:,? (?:with|and) "+points+@" (?<b>.+?))?(?:,? (?<w>"+where+"))?$");
             if(!t.Success)t=M(rest,"^with "+points+" (?<b>.+?)(?:,? (?<w>"+where+"))?$");
@@ -267,6 +280,28 @@ internal static class SlideRequest
         string scope=m.Groups["scope"].Value.Trim();
         var at=m.Groups["at"].Success?At(m.Groups["at"].Value):Is(scope,"^(?:in|on) (?:this|the) (?:powerpoint )?slide$")?new("this"):null;
         return m.Groups["at"].Success && at==null?null:new(SlideVerb.Replace){At=at,Text=old,With=now};
+    }
+    static SlideJob? Numbers(string q)
+    {
+        const string all="(?: (?:to|on|in) (?:(?:all|every|each|the|my|of|these) )*(?:slides?|presentation|deck|slide ?show))?";
+        if(Is(q,"^(?:add|insert|put|show|turn on|give me) (?:the )?(?:slide|page) numbers?"+all+"$|^number (?:all )?(?:the |my |these )?slides$|^(?:add|put|show) numbers (?:to|on) (?:(?:all|every|each|the|my|of|these) )*slides?$"))return new(SlideVerb.Numbers);
+        return Is(q,"^(?:remove|hide|turn off|take off|take away) (?:the )?(?:slide|page) numbers?"+all.Replace("to|on|in","from|on|in")+"$")?new(SlideVerb.Numbers){On=false}:null;
+    }
+    /// <summary>Where on a slide: title, body, all, titles (of every slide) or text (these words).</summary>
+    static SlideJob? Looked(string q)
+    {
+        if(LookRequest.Read(q) is not {} look)return null;
+        string x=look.What;SlideSpot? at=new("this");
+        var m=M(x,"^(?<x>.+?) (?:of|on|in|from) (?<at>"+Exact+")$");
+        if(!m.Success)m=M(x,"^(?<at>slide (?:number )?"+N+"|the (?:"+Ordinal+") slide|this slide)['’]s (?<x>.+)$");
+        if(m.Success){at=At(m.Groups["at"].Value);x=m.Groups["x"].Value;if(at==null)return null;}
+        SlideJob With(string kind,string text="")=>new(SlideVerb.Look){At=kind=="titles"?null:at,Kind=kind,Text=text,Look=look};
+        if(Is(x,"^(?:(?:the|my|this|its) )?(?:slide )?title$"))return With("title");
+        if(Is(x,"^(?:all(?: of)?(?: the| my)?|every|each|the) (?:slide )?titles?(?: (?:of|on|in) (?:(?:all|every|each|the|my|of|these) )*(?:slides?|presentation|deck))?$") && !m.Success)return With("titles");
+        if(Is(x,"^(?:all(?: of)? )?(?:the |my |these )?(?:bullet points|bullets|points|list|body|body text)$"))return With("body");
+        if(Is(x,"^(?:everything|all(?: of)?(?: the)? text|the (?:whole |entire )?text)$") || !m.Success && Is(x,"^(?:the )?(?:text|everything) (?:here|on (?:this|the) slide)$"))return With("all");
+        m=M(x,"^(?:the )?(?:words?|phrase|name) (?<t>.+)$|^(?<t>[\"“][^\"“”]+[\"”])$");
+        return m.Success && Own(m.Groups["t"].Value,100) is {} words?With("text",words):null;
     }
     static SlideJob? Order(string q)
     {

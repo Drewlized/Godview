@@ -5,10 +5,10 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum WordVerb{Replace,Find,Style,Go,GoPage,Paragraph,Heading,Bullets,Numbers,Table,Break,Size,Headings,Notes,AddNote,DropNotes,Resolve,Track,Changes,Accept,Reject,Save,Pdf,New,DropSection,DropParagraph}
+internal enum WordVerb{Replace,Find,Style,Go,GoPage,Paragraph,Heading,Bullets,Numbers,Table,Break,Size,Headings,Notes,AddNote,DropNotes,Resolve,Track,Changes,Accept,Reject,Save,Pdf,New,DropSection,DropParagraph,Look,PageNumbers}
 /// <summary>
 /// Which text is meant. Kind is text (these exact words), starts (the paragraph that begins so), heading (its title),
-/// line (a whole paragraph), all, or number.
+/// line (a whole paragraph), title, headings, all, or number.
 /// </summary>
 internal sealed record WordSpot(string Kind,string Text="",int Number=0);
 /// <summary>Where something new goes: start, end, cursor, under (right below a heading) or section (at the end of its section).</summary>
@@ -30,6 +30,7 @@ internal sealed record WordJob(WordVerb Verb):OfficeJob
     internal int Cols{get;init;}              // for Go to a page, Rows is the page
     internal bool Case{get;init;}
     internal bool On{get;init;}               // turn on, resolve, or: the heading goes too
+    internal LookRequest? Look{get;init;}
     /// <summary>The sentence ends in the person's own text.</summary>
     internal bool Open{get;init;}
     /// <summary>Text that could hide a later time, such as "dog tomorrow".</summary>
@@ -89,9 +90,10 @@ internal static class WordRequest
         // "Don't wait for me" keeps its end in the loose form.
         string outside=job.Open?loose:body;
         foreach(string part in job.Items.Append(job.Text).Append(job.At?.Text??"").Append(job.Place?.Heading??"").Where(t=>t.Length>0).OrderByDescending(t=>t.Length))outside=outside.Replace(part.TrimEnd('.','!','?'),"",StringComparison.OrdinalIgnoreCase);
+        if(job.Look!=null)outside=LookRequest.Without(outside);
         return Is(outside,@"\b(?:if|when|unless|until|whenever|tomorrow|tonight|later|don['’]?t|do not|never|not|without|except|instead|every (?:time|day|week|hour|morning)|after that|and then)\b|\bin (?:an?|"+Num+@"|a few) (?:seconds?|minutes?|hours?|days?)\b")?null:job;
     }
-    static WordJob? Look(string q)=>Files(q)??Ask(q)??Tracked(q)??Notes(q)??Go(q)??Drop(q)??Replace(q)??Restyle(q)??Search(q);
+    static WordJob? Look(string q)=>Files(q)??Ask(q)??Tracked(q)??Notes(q)??Go(q)??Drop(q)??Replace(q)??Restyle(q)??Numbers(q)??Looks(q)??Search(q);
 
     static WordJob? Files(string q)
     {
@@ -193,6 +195,34 @@ internal static class WordRequest
         // "Find mistakes in the document" asks for judgment, not for that word.
         if(!quoted && Is(x,@"^(?:for|that|which|meaning|to|about|when|where)\b|^(?:(?:the|my|any|all|a|an|some|every) )?(?:\w+ )?(?:mistakes?|errors?|typos?|problems?|issues?|headings?|comments?|changes|differences|words?|sentences?|paragraphs?|pictures?|images?|tables?|parts?|places?|information|info|ways?|answers?|summary)\b"))return null;
         return new(WordVerb.Find){At=new("text",x),Case=exact};
+    }
+
+    static WordJob? Numbers(string q)
+    {
+        var m=M(q,@"^(?:add|insert|put|show|turn on|give (?:it|"+Doc+@")|number)(?: in)? (?:the )?(?:page numbers?|numbers (?:on|to) (?:the |every |each |all(?: the)? )?pages?|(?:the |all(?: the)? )?pages)(?<rest>.*)$");
+        if(!m.Success)return null;
+        string rest=Regex.Replace(m.Groups["rest"].Value," (?:to|in|on) (?:"+Doc+"|(?:every|each|all(?: the)?|the) pages?)","",Options).Trim();
+        if(Is(rest,@"^(?:(?:at|in|on|to) (?:the )?)?(?:(?:top|bottom|header|footer|left|right|middle|center|centre|corner|side)(?: of the page)?(?:,? (?:and )?(?:(?:at|in|on|to|of) )?(?:the )?|$))*$"))
+            return new(WordVerb.PageNumbers){On=Is(rest,"top|header"),Level=Is(rest,"left")?0:Is(rest,"right|corner|side")?2:1};
+        return null;
+    }
+    static WordJob? Looks(string q)
+    {
+        if(LookRequest.Read(q) is not {} look)return null;
+        string x=look.What;
+        WordJob? With(WordSpot at)=>at.Kind=="text" && look.Look.Align!=null?null:new(WordVerb.Look){At=at,Look=look};
+        if(Is(x,"^(?:the |my |this )?(?:(?:document|report|page)(?:['’]s)? )?title(?: (?:of|in) "+Doc+")?$"))return With(new("title"));
+        var m=M(x,"^(?:all(?: of)?(?: the| my)?|every|each|the) (?:level (?<n>[1-6]|one|two|three|four|five|six) )?headings?(?: (?:in|of) "+Doc+")?$");
+        if(m.Success && Is(x,"^(?:all|every|each)|headings"))return With(new("headings",Number:m.Groups["n"].Success?ExcelRequest.Number(m.Groups["n"].Value)??0:0));
+        if(Is(x,"^(?:everything|all(?: of)?(?: the| my)? text|the (?:whole|entire) (?:text|thing)|the text|"+Doc+")$"))return With(new("all"));
+        m=M(x,@"^(?:the )?paragraph (?:that |which )?(?:starts|starting|begins|beginning) with (?:the words? )?(?<t>.+)$");
+        if(m.Success)return Name(m.Groups["t"].Value) is {} t?With(new("starts",t)):null;
+        m=M(x,"^(?:the )?heading (?:called |named )?(?<t>.+)$|^(?:the )?(?<t>.+) heading$");
+        if(m.Success)return Name(m.Groups["t"].Value) is {} h && !Is(h,"^(?:first|last|second|third|next|previous|current|main)$")?With(new("heading",h)):null;
+        m=M(x,"^(?:(?:every|each|all)(?: of)?(?: the)? )?(?:(?:instances?|occurrences?|mentions?) of )?(?:the )?(?:words?|phrase|name) (?<t>.+)$|^(?:every|each|all) (?:(?:instances?|occurrences?|mentions?) of )?(?<t>.+)$|^(?<t>"+Quoted+")(?: everywhere)?$");
+        // "Every table" and "all bullets" are kinds of things, not words in the text.
+        if(!m.Success || Name(Regex.Replace(m.Groups["t"].Value," (?:everywhere|"+Whole+")$","",Options)) is not {} words)return null;
+        return !Clean(m.Groups["t"].Value).Quoted && !Is(x,@"\b(?:words?|phrase|name)\b") && Kinds.IsMatch(words)?null:With(new("text",words));
     }
 
     const string StyleWords=@"(?:(?:an? |the )?(?:heading|header)(?: level)? (?<n>[1-9]|one|two|three|four|five|six)|(?:an? |the )?level (?<n>[1-9]|one|two|three|four|five|six) heading|(?:an? |the )?(?<n1>heading)|(?:an? |the )?(?<s>title|subtitle|quote|normal)(?<style> style| text)?|(?:an? |the )?(?<s>normal) paragraph)";
