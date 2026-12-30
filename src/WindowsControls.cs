@@ -120,13 +120,19 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     /// <summary>"Okay" is not clear enough to cut someone off.</summary>
     internal static bool Heard(string cmd)=>WindowsSettings.Words(cmd) is "ok" or "okay" or "alright" or "all right";
     /// <summary>Too easily said to someone else to approve anything that disconnects or changes this PC.</summary>
-    internal static bool Unclear(string cmd)=>Heard(cmd) || WindowsSettings.Words(cmd) is "sure" or "yeah" or "yep" or "yup";
+    internal static bool Unclear(string cmd)=>Heard(cmd) || YesNo(cmd)==true && !clear.IsMatch(WindowsSettings.Words(cmd));
     /// <summary>A question mark without "can you" or "please" asks about the state.</summary>
     internal static bool OnlyAsks(string q)=>q.Contains('?') && !Regex.IsMatch(q,@"(?i)\b(?:(?:can|could|would|will) (?:you|we)|please|mind)\b");
+    // The whole reply has to be the answer. "Yes, but not now" and "of course, but mute it first" are requests of
+    // their own, and "okay" alone only says that the question was heard.
+    const string Filler=@"(?:(?:oh|well|um+|uh+|ok|okay) )*",Polite=@"(?: (?:please|thanks|thank you|ok|okay))*$";
+    // Said to GODVIEW, and what people say to each other all day.
+    const string Clear=@"yes|please do|(?:please )?(?:do it|do that|go ahead|confirm|approve)|go for it|i do";
+    const string Casual=@"yeah|yep|yup|sure|sure thing|for sure|of course|absolutely|definitely|certainly|correct|exactly|that(?:s| is) (?:right|correct)";
+    static readonly Regex yes=new("^"+Filler+"(?:"+Clear+"|"+Casual+")(?: (?:"+Clear+"|"+Casual+"))*"+Polite,RegexOptions.CultureInvariant);
+    static readonly Regex clear=new(@"\b(?:"+Clear+@")\b",RegexOptions.CultureInvariant);
+    static readonly Regex no=new("^"+Filler+@"(?:(?:no|nope|nah) )*(?:no|nope|nah|no way|not (?:now|yet|right now|really)|(?:absolutely|definitely|certainly|of course) not|"+
+        @"(?:leave|keep) (?:it|that|them|this)(?: alone| open| on| running| there| as it is)?|forget it|skip(?: it| this| that)?|i (?:dont|do not))"+Polite,RegexOptions.CultureInvariant);
     /// <summary>Reads the reply to a question. A null answer means the person moved on.</summary>
-    internal static bool? YesNo(string cmd)=>WindowsSettings.Words(cmd) switch{
-        "yes" or "yeah" or "yep" or "yup" or "sure" or "yes please" or "yes do it" or "yes do that" or "do it" or "do that" or "go ahead" or "yes go ahead" or
-        "ok do it" or "okay do it" or "confirm" or "approve" or "i do" or "yes i do"=>true,
-        "no" or "nope" or "nah" or "no thanks" or "no thank you" or "not now" or "leave it" or "skip" or "skip it" or "skip this" or "skip that"=>false,
-        _=>null};
+    internal static bool? YesNo(string cmd){string q=WindowsSettings.Words(cmd);return yes.IsMatch(q)?true:no.IsMatch(q)?false:null;}
 }
