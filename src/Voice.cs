@@ -448,6 +448,8 @@ public sealed class Voice : IDisposable
     {
         lock(accurate)return accurate.Value;
     }
+    /// <summary>Loads the careful reader, if it isn't loaded yet. A broken one is reported when it is first used.</summary>
+    internal static void LoadReader(){try{_=Recognizer();}catch{}}
     internal static string FinalSpeech(float[] data,CancellationToken token)
     {
         var decoder=Recognizer();

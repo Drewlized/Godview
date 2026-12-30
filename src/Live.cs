@@ -337,6 +337,8 @@ public partial class Popup
         {
             _=brain.WakeIfResting();
             var engineLoad=StartRecognizer();
+            // The careful reader loads next. Loaded only at the end of the first sentence, it kept that request waiting.
+            if(!check)_=engineLoad.ContinueWith(_=>Voice.LoadReader(),TaskScheduler.Default);
             Streaming.Feed.Watched=(voiced,quiet)=>onset.Hear(voiced,quiet,Now,mode==2 && session!=null,voice.RecentOutput);
             Streaming.Feed.Ignored=reason=>Dispatcher.InvokeAsync(()=>Flow(phrase+1,reason));
             if(!check)_=FollowPointer(engineLoad,token);
