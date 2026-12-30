@@ -499,5 +499,18 @@
     "result": "Release build passed without warnings. Seven layout checks cover stable identity, stacked displays, removal and geometry changes.",
     "limitations": "Physical camera and display reconnect trials remain open. Windows logical display names can be reassigned.",
     "evidence": "docs/verification/gesture-display-identity.md"
+  },
+  "P1-03": {
+    "status": "in-progress",
+    "revision": "a6b9585d26ce30c976b06d34aaabbf2460962de8",
+    "scope": "fixture",
+    "checks": [
+      "dotnet build src/DrewOrbit.csproj -c Release --no-restore",
+      "dotnet run --project tests/display-sheet/DisplaySheet.csproj -c Release",
+      "dotnet run --project tests/display-sheet-integration/DisplaySheetIntegration.csproj -c Release -- <production DrewOrbit.dll>"
+    ],
+    "result": "Release build passed without warnings. Nine geometry checks and a production compositor pixel and metadata check passed.",
+    "limitations": "Mixed-DPI physical displays, hot-plug and visual-model localization remain unverified.",
+    "evidence": "docs/verification/display-sheet-coordinates.md"
   }
 }

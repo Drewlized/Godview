@@ -30,7 +30,7 @@ Check this page before work. Update the evidence record after verification and r
 
 - [ ] **P1-01 · Multilingual speech** — Open
 - [ ] **P1-02 · Annotations and live feedback** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md)
-- [ ] **P1-03 · Display geometry** — Open
+- [ ] **P1-03 · Display geometry** — In progress · [Evidence](../docs/verification/display-sheet-coordinates.md)
 - [ ] **P1-04 · Camera control** — In progress · [Evidence](../docs/verification/gesture-display-identity.md)
 - [ ] **P1-05 · Grounded planning and adaptation** — Open
 - [ ] **P1-06 · Voice and appearance settings** — In progress · [Evidence](../docs/verification/audio-endpoint-refresh.md)
