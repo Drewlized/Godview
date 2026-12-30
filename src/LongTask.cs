@@ -72,7 +72,7 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
         view=mark;
         if(steps.LastOrDefault() is {Changed:null} last)last.Changed=mark==Unread || last.Before==Unread?null:Part(last.Before,last.Act)!=Part(mark,last.Act);
     }
-    internal void Did(string act,string text)=>steps.Add(new(text,act,view));
+    internal void Did(string act,string text){told="";steps.Add(new(text,act,view));}
 
     /// <summary>Why the next step may not be taken, or null.</summary>
     internal string? Refuse(string act,string text){
@@ -108,9 +108,15 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
         return act=="click" && Regex.IsMatch(text,@"^Click (?:Button|Hyperlink|MenuItem) “(?:next|next page|next month|next day|next week|next item|next photo|next slide|previous|previous page|previous month|older|newer|show more|load more|see more|zoom in|zoom out)” in ",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     }
 
+    string told="";
+    /// <summary>Something the planner has to know about a step that was not taken.</summary>
+    internal void Tell(string text)=>told=text;
+    /// <summary>What was pressed in this job, each once.</summary>
+    internal string Pressed=>string.Join(", ",steps.Where(s=>s.Act=="click").Select(s=>Regex.Match(s.Text,"“(.*?)”").Value).Where(s=>s!="").Distinct());
     /// <summary>The steps so far, for the planner. A step that showed no result says so.</summary>
     internal List<string> Log(){
         var log=steps.Select(s=>s.Text+(s.Changed==false && s.Act!="type" && on?" (nothing visible changed)":"")).ToList();
+        if(told.Length>0)log.Add(told);
         if(doubt.Length>0)log.Add("Check of the whole job: not finished yet. "+doubt);
         return log;
     }

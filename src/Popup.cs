@@ -1320,7 +1320,7 @@ public partial class Popup : Window
         return await Task.Run(()=>Desktop.DrawInPaint(paint,sketch,drawings,point?.Cursor,RequireReadyToDispatch,trace,token),token);
     }
     // "Open Notepad, write a list and save it" starts by opening Notepad. The step passes the same checks as one from the model.
-    static Proposal? FirstStep(string q)=>WholeJob.Opens(q) is {} opens && PartApp(opens) is {} app?new("open",app,0,0):null;
+    static Proposal? FirstStep(string q)=>WholeJob.Opens(q) is {} opens && (PartApp(opens)??WholeJob.OwnApp(opens)) is {} app?new("open",app,0,0):null;
     // "Double-click report", "right-click this" or "drag photo to Trip", in the window in front.
     async Task<string> MouseTurn(MouseWords gesture,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token,int traceId){
         if(!gesture.Pointed && !gesture.Drops.Any(d=>d.From==""))return target==0?"Bring the app forward first.":await Operate(q,target,token,traceId);
@@ -1362,7 +1362,7 @@ public partial class Popup : Window
         // "Open Notepad, write a list and save it": the ordinary steps in between get one yes.
         bool whole=LongerJobs.On && Navigate.IsChecked==true && intended==null && WholeJob.Several(goal);
         var saving=whole?WholeJob.Save(goal):null;
-        int missed=0;
+        int missed=0,again=0;
         if(whole)job.Began(h,Desktop.JobApp(h));
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
         // "Double-click this" is bound to where the person pointed, like "click this".
@@ -1437,6 +1437,13 @@ public partial class Popup : Window
                 var (lost,answered)=await AllowApp(goal,act=="switch"?await Task.Run(()=>Desktop.SwitchTo(value),token):h,act,job,token);
                 if(lost!=null)return lost;
                 if(answered)idle=Desktop.Measure();
+            }
+            // "Add milk, eggs and bread": a small model starts over instead of saying that it is done. A second press nobody asked for isn't taken.
+            if(whole && act=="click" && await Task.Run(()=>SecondCheck.Examine(goal,Desktop.Facts(h,act,value),pressed,recent,askedOverSound),token) is {Why:"repeat"}){
+                Flow(traceId,"second press left out");
+                if(++again>1){HistoryComplete(traceId);return $"I pressed each of these once: {job.Pressed}. I didn’t press anything a second time. Please check that everything is there.";}
+                job.Tell($"Not done again, because it was done already: {desc}. If every part of the job is done, choose done. Otherwise choose what is still missing.");
+                continue;
             }
             if(!auto && mouse!=null){
                 long asked=job.Now;
@@ -1516,7 +1523,7 @@ public partial class Popup : Window
                 catch(InvalidOperationException e) when(whole && act=="click" && !sent && !plan.Mouse && missed<2 && !token.IsCancellationRequested){
                     missed++;Flow(traceId,"click missed, looking again");
                     if(act=="click" && pressed.Count>0)pressed.RemoveAt(pressed.Count-1);
-                    steps.Add($"Could not press it, nothing changed: {desc}. {e.Message}");
+                    job.Tell($"This was not pressed, because the page was still moving: {desc}");
                     exposed?.Dispose();exposed=null;
                     await Task.Delay(500,token);
                     idle.RequireUnchanged();

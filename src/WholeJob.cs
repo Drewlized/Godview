@@ -159,6 +159,9 @@ internal static class WholeJob
         return kind==""?parts.Length>2:kind is "app" or "site" or "search" or "view" or "link" or "system" or "navigation" or "art";
     }
 
+    /// <summary>Windows' own apps are not always in the list of installed ones, and they open all the same.</summary>
+    internal static string? OwnApp(string part)=>Regex.Match(part,"^"+Polite+@"(?:open(?: up)?|launch|start) (?:the |my |a |a new )?(?<app>notepad|paint|calculator|file explorer|settings)(?: app| window)?$",Loose) is {Success:true} m?Intent.CanonicalApp(m.Groups["app"].Value):null;
+
     /// <summary>The first part, when all it does is open something. It needs no model.</summary>
     internal static string? Opens(string text)=>Parts(text) is {Length:>1} parts && Regex.IsMatch(parts[0],"^"+Polite+@"(?:open(?: up)?|launch|start)\s",Loose)?parts[0]:null;
 }

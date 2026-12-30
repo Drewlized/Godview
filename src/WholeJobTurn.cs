@@ -125,7 +125,7 @@ public partial class Popup
             }
             return await Operate(q,front,token,traceId,done:[did],going:job);
         }
-        if(WholeJob.OpensAfterReading(q) is {} next && target!=0 && PartApp(next) is {} app){
+        if(WholeJob.OpensAfterReading(q) is {} next && target!=0 && (PartApp(next)??WholeJob.OwnApp(next)) is {} app){
             Thread(q,"Reading "+Desktop.DisplayLabel(target)+"…");
             string tree=await Task.Run(()=>Desktop.Inspect(target,token),token);
             job.Read(target,Desktop.Name(target),tree,DraftEvidence.Filter,q);

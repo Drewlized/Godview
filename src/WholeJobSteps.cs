@@ -44,12 +44,15 @@ public static partial class Desktop
             if(address)return (Regex.IsMatch(value,@"^[\p{L}\p{N} ,'’?-]{2,120}$")?JobStep.Go:JobStep.Ask,"");
             string named=Regex.Replace(Regex.Replace(name+" "+f.Current.HelpText+" "+f.Current.AutomationId,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," ");
             if(!page && Protected.IsMatch(named))return (JobStep.Leave,"That box can hold something private, so I leave it to you.");
+            // Notepad's page gives no value to read. It is an editor all the same, and nothing is selected in it.
+            if(process=="notepad" && f.Current.ControlType==ControlType.Document && !Selected(f) && OrdinaryField(process,name,named,value.Replace("\r","").Replace('\n',' '))){view.ApprovedField=f;return (JobStep.Go,"");}
             if(!OrdinaryField(view.Pid,f,value.Replace("\r","").Replace('\n',' ')))return (JobStep.Ask,$"box {process} {f.Current.ControlType.ProgrammaticName} {(name==""?"without a name":"named")}{(f.TryGetCurrentPattern(TextPattern.Pattern,out var sel) && ((TextPattern)sel).GetSelection().Any(r=>r.GetText(1).Length>0)?" selection":"")}");
             view.ApprovedField=f;
             return (JobStep.Go,"");
         }catch(Exception e)when(TextGone(e)){return (JobStep.Ask,"unread "+e.GetType().Name);}
     }
 
+    static bool Selected(AutomationElement f)=>!f.TryGetCurrentPattern(TextPattern.Pattern,out var words) || ((TextPattern)words).GetSelection().Any(r=>r.GetText(1).Length>0);
     /// <summary>Several lines, only in a box that takes them. Enter never sends anything there.</summary>
     static void TypeLines(IntPtr h,AutomationElement focus,string value,Action before,CancellationToken token){
         if(ReadTextSpot(h) is not {} spot || !Automation.Compare(spot.Field,focus))throw Error("Select an editable text field first.");
@@ -187,6 +190,22 @@ public static partial class Desktop
         if(box==null || save==null || !box.TryGetCurrentPattern(ValuePattern.Pattern,out var words) || !save.TryGetCurrentPattern(InvokePattern.Pattern,out var press))
             return (false,"I opened the save window, but I can’t read it. Please finish it there.");
         string full=Path.Combine(folder,name);
+        if(process=="mspaint"){
+            // Paint begins in "This PC" on a new account and then refuses every name, also one with a folder. So it goes to the folder first.
+            ready();((ValuePattern)words).SetValue(folder);
+            if(token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
+            ready();
+            if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
+            if(((ValuePattern)words).Current.Value!=folder || !Directory.Exists(folder))return (false,"The save window changed the folder I typed. Please finish it there.");
+            ((InvokePattern)press).Invoke();
+            bool there=false;
+            for(int i=0;i<30 && !there;i++){
+                if(token.WaitHandle.WaitOne(100))token.ThrowIfCancellationRequested();
+                try{there=((ValuePattern)words).Current.Value!=folder;}catch(Exception e)when(TextGone(e)){break;}
+            }
+            if(!there || GetForegroundWindow()!=dialog)return (false,$"The save window didn’t go to {shown}. Please finish it there.");
+            if(token.WaitHandle.WaitOne(300))token.ThrowIfCancellationRequested();
+        }
         ready();((ValuePattern)words).SetValue(full);
         if(token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
         if(((ValuePattern)words).Current.Value!=full)return (false,"The save window changed the name I typed. Please finish it there.");

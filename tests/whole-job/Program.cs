@@ -159,6 +159,13 @@ string tree="1 Button Minimize [row 1/5]\n2 Button File [row 1/5]\n3 Button File
 Check((string)Call("WholeJob","WithoutFrame",tree,"write her number",true)! == "3 Button Files [row 2/5]\n4 DataItem Maria Example\n","no frame buttons: "+Call("WholeJob","WithoutFrame",tree,"write her number",true));
 Check(((string)Call("WholeJob","WithoutFrame",tree,"open a new tab and minimize it",false)!).Contains("Minimize") && ((string)Call("WholeJob","WithoutFrame",tree,"x",false)!).Contains("2 Button File"),"a named one stays, and File in an app stays");
 
+foreach(var (q,want) in new[]{("open Notepad","Notepad"),("Could you open up the calculator","Calculator"),("open the notepad file",(string?)null),("open Discord",null)})
+    Check(One("OwnApp",q)==want,"Windows' own app: "+q+" gave "+One("OwnApp",q));
+job=New()!;On("Did","click","Click Button “Add Milk” in Shop");On("Did","click","Click Button “Add Eggs” in Shop");On("Tell","Not done again: milk");
+Check(((List<string>)On("Log")!).Last()=="Not done again: milk","the planner hears about a press that was left out");
+Check((string)job.GetType().GetProperty("Pressed",BindingFlags.Instance|Any)!.GetValue(job)! == "“Add Milk”, “Add Eggs”","what was pressed");
+On("Did","type","Type “x”");Check(((List<string>)On("Log")!).Count==3,"only until the next step");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 
