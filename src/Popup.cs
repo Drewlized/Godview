@@ -494,7 +494,7 @@ public partial class Popup : Window
         await Task.Delay(TimeSpan.FromMinutes(1));
         if(lastSpoken?.Time==time)lastSpoken=null;
     }
-    async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0)
+    async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0,Desktop.Snapshot? queuedTarget=null)
     {
         if(fromMic && text!=null && !conversationOnly && attach!=1){
             var single=SingleBrowserTurn(text,pendingChoice is {Expired:false});
@@ -513,6 +513,9 @@ public partial class Popup : Window
         }
         if(text==null && Follow.IsChecked==true){BeginLive();return;}
         var target=previous=Desktop.Target(previous);
+        if(queuedTarget!=null && (target!=queuedTarget.Window || Desktop.Target(IntPtr.Zero)!=target || !Desktop.Current(queuedTarget))){
+            pendingTurns.Clear();predictions.Reset();Caption("The target changed. Please ask again.");return;
+        }
         int request=attach;
         EndTurn();Attach(request);
         using var current=new CancellationTokenSource();

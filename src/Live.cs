@@ -578,7 +578,12 @@ public partial class Popup
     }
     
     void ResetTurns(){hushDeadline=0;ReleaseStopHold();speechEpoch++;pendingTurns.Clear();}
-    readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
+    readonly Queue<(string words,Desktop.Pointing? point,long at,int id,Desktop.Snapshot? target)> pendingTurns=new();
+    static bool WindowFollowUp(string words)=>Desktop.AtPointer(words) || Desktop.ScrollRequest(words)!=null ||
+        Desktop.ToolbarIntent(words)!=null || ChatNeedsWindow(words) || ChangeQuestion(Actions.CommandText(words).ToLowerInvariant()) ||
+        Regex.IsMatch(words,@"(?i)\b(?:click|tap|press|paste|select|drag|scroll|type|close|reload|refresh|this tab|this window)\b");
+    static bool SameFollowUpTarget(Desktop.Snapshot? saved,Desktop.Snapshot? active)=>
+        saved!=null && active!=null && saved.SameWindow(active) && active.At-saved.At is >=0 and <=15000;
     async Task FinishWithSpeech(CancellationTokenSource owner){
         if(session!=owner)return;
         // Preserve ownership only for finals already being verified. Partial speech
@@ -599,7 +604,13 @@ public partial class Popup
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
         if(!Live || standby || session!=null || !pendingTurns.TryDequeue(out var next))return;
         if(Now-next.at>15000){pendingTurns.Clear();Caption("That request expired. Please repeat.");return;}
-        Run(next.words,fromMic:true,point:next.point,turn:next.id);
+        bool bound=WindowFollowUp(next.words);
+        if(bound && !SameFollowUpTarget(next.target,Desktop.ForegroundIdentity())){
+            pendingTurns.Clear();predictions.Reset();
+            Caption("The active window changed. Please repeat the request in the intended window.");
+            return;
+        }
+        Run(next.words,fromMic:true,point:next.point,turn:next.id,queuedTarget:bound?next.target:null);
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
         CancellationTokenSource? owner,string language,bool verify,Desktop.Pointing? point){
@@ -715,6 +726,7 @@ public partial class Popup
     async Task CheckSpeaker(Task prior,string words,float[] samples,CancellationToken token,int epoch,
         Task<string>? prepared,CancellationTokenSource? source,Desktop.Pointing? point,int ticket,bool verifySpeaker,CancellationTokenSource? owner,TaskCompletionSource? held,long revision){
         var arrival=session;
+        var arrivalTarget=owner!=null?Desktop.ForegroundIdentity():null;
         try{
             await prior; // A canceled follower must not report the queue drained ahead of its predecessor.
             if(!StillOwned(owner,epoch,token))return;
@@ -757,7 +769,7 @@ public partial class Popup
             var nextDraft=draft;var nextSource=draftCancel;var nextPoint=spokenPoint;
             draft=prepared;draftCancel=source;source=null;spokenPoint=point;
             try{
-                HandleWords(words,true,samples,token,t=>completion=t,owner);
+                HandleWords(words,true,samples,token,t=>completion=t,owner,arrivalTarget);
             }finally{
                 DropDraft();
                 if(token.IsCancellationRequested || epoch!=speechEpoch){
@@ -775,7 +787,7 @@ public partial class Popup
             source?.Cancel();source?.Dispose();
         }
     }
-    void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null)
+    void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null,Desktop.Snapshot? arrivalTarget=null)
     {
         if(token.IsCancellationRequested)return;
         // A prefix can still become a noun or discussion. Only mute speech on barge-in.
@@ -851,7 +863,7 @@ public partial class Popup
         }
         heard="";int id=++phrase;
         var reference=spokenPoint;spokenPoint=null;
-        var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner);track?.Invoke(completion);
+        var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner,arrivalTarget);track?.Invoke(completion);
     }
     async Task RecoverMissed(float[] samples,int id,CancellationToken token)
     {
@@ -945,7 +957,7 @@ public partial class Popup
         Flow(id,"audio request not confirmed");
         if(id==phrase && heard=="")Caption("Audio unchanged. Say “please turn the sound off” or “please turn the sound back on”.");
     }
-    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null)
+    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null,Desktop.Snapshot? arrivalTarget=null)
     {
         try
         {
@@ -1041,7 +1053,7 @@ public partial class Popup
             }
             if(session!=null && mode==2){
                 if(pendingTurns.Count>=3){Caption("Three tasks queued. Please pause.");return;}
-                pendingTurns.Enqueue((words,reference,Now,id));Caption("Next · "+words);return;
+                pendingTurns.Enqueue((words,reference,Now,id,arrivalTarget));Caption("Next · "+words);return;
             }
             Run(words,fromMic:true,point:reference,turn:id);
         }catch(Exception)when(token.IsCancellationRequested){}

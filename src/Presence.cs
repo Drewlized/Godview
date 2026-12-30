@@ -111,6 +111,15 @@ public static partial class Desktop
             throw Error("The active window changed.");
         return current with {Image=image,Digest=digest};
     }
+    // Metadata only. Never substitute a previous window when another app owns focus.
+    internal static Snapshot? ForegroundIdentity(){
+        try{
+            var h=Target(IntPtr.Zero);
+            if(h==IntPtr.Zero)return null;
+            var frame=new Snapshot(h,Check(h,true),Name(h),Bounds(h),Environment.TickCount64,"",GetDpiForWindow(h));
+            return frame.Dpi!=0 && Target(IntPtr.Zero)==h && Current(frame)?frame:null;
+        }catch{return null;}
+    }
     internal static bool Current(Snapshot s)
     {
         try{return Check(s.Window,true)==s.Process && !IsIconic(s.Window) &&

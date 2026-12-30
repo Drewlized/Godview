@@ -371,6 +371,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     await FinalizeWords("unmute",new float[8000],++phrase,audioStream.Token,null,speechEpoch,inProgress);
                     Assert(!inProgress.IsCancellationRequested && pendingTurns.Count==0 && PillText.Text.Contains("please turn the sound back on"),
                         "Unverified audio cannot queue behind an active task and offers an explicit retry");
+                    pendingTurns.Enqueue(("scroll down",null,Now,phrase,null));
+                    session=null;
+                    try{
+                        ContinueSpeech();
+                        Assert(session==null && pendingTurns.Count==0 && PillText.Text.Contains("active window changed"),
+                            "A queued scroll with lost focus cannot start a replacement task");
+                    }finally{session=inProgress;}
                     if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_AUDIO_RETRY")=="1"){
                         using var retryRecognizer=new Streaming();
                         foreach(var (line,required) in new[]{("Please turn the sound off","mute"),("Please turn the sound back on","unmute")}){
@@ -441,6 +448,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
             var midpoint=history.Push(beginning with {At=1500,Image="middle"});
             var ending=history.Push(beginning with {At=2000,Image="last"});
+            Assert(WindowFollowUp("scroll down") && WindowFollowUp("click the button") && WindowFollowUp("refresh the page") &&
+                !WindowFollowUp("tell me about biology"),"Queued window requests are distinct from general conversation");
+            Assert(SameFollowUpTarget(beginning,ending) && !SameFollowUpTarget(null,ending) &&
+                !SameFollowUpTarget(beginning,ending with {Window=2}) && !SameFollowUpTarget(beginning,ending with {Process=7}) &&
+                !SameFollowUpTarget(beginning,ending with {Title="Another tab"}) && !SameFollowUpTarget(beginning,ending with {Dpi=144}) &&
+                !SameFollowUpTarget(beginning,ending with {At=16001}),"Queued actions reject missing, switched, retitled, scaled or expired targets");
             Assert(history.Middle(beginning,ending)==midpoint && history.Middle(beginning,ending with {Dpi=144})==null,
                 "Motion requires matching window and scale throughout");
             Assert(history.RecentChange(1,2010,pin with {At=1500}).After==midpoint &&
