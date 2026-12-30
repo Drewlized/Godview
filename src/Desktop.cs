@@ -688,13 +688,10 @@ public static partial class Desktop
                     string kind=c.ControlType?.ProgrammaticName.Replace("ControlType.","")??"Group";
                     if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
                     // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
-                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu"))) continue;
+                    // The same goes for the area of File Explorer's toolbar, and of each menu that it opens.
+                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu")) && c.ClassName!="InputSiteWindowClass") continue;
                     if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue(a);menuParts.Enqueue(inMenu);}
-                    if(c.IsOffscreen){
-                        // The same goes for the area of File Explorer's toolbar, and of each menu that it opens.
-                        if(!inMenu && c.ClassName=="InputSiteWindowClass"){pending.Enqueue(a);menuParts.Enqueue(false);}
-                        continue;
-                    }
+                    if(c.IsOffscreen) continue;
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
                     if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){

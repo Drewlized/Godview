@@ -52,4 +52,4 @@ chrome	chrome.help	1	open chrome help	title:Chrome Help
 chrome	chrome.reading-mode	1	open reading mode	+Reading mode*
 chrome	chrome.side-bookmarks	1	show my bookmarks at the side	+Search bookmarks
 chrome	chrome.settings	1	open chrome settings	title:Settings
-chrome	chrome.performance	1	open chrome performance	
+chrome	chrome.performance	1	open chrome performance	title:Performance

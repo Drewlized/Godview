@@ -50,9 +50,20 @@ public partial class Popup
         var r=await RunKnown(goal,window,steps,token,traceId,h=>Desktop.SkillPlace(h).Contains(app));
         // A button such as "Start Recording" is never pressed by known steps. The planner may, after the question that it asks today.
         bool own=steps[^1].Do==KnownDo.Yours;
+        // The words about the last press may still be on their way to the window. The answer comes after them.
+        await Dispatcher.InvokeAsync(()=>{});
+        if(r.Why==FastWhy.None && !r.Checked && steps.All(s=>s.Do==KnownDo.Key))return "I used the shortcut for that.";
         return !r.Sent && (r.Why is FastWhy.NotFound or FastWhy.Ambiguous || r.Why==FastWhy.Person && !own)?null:r.Text;
     }
 
+    async Task<string?> SkillHow(string q,IntPtr target,CancellationToken token)
+    {
+        if(!Desktop.FastDesk.SkillsOn || !SkillFinder.Asking(q))return null;
+        string[] front;
+        try{front=await Task.Run(()=>Desktop.SkillPlace(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
+        catch(TimeoutException){return null;}
+        return SkillFinder.Find(q,front) is {Mode:SkillMode.Explain} found && SkillBook.Ready(found.Skill,found.Mode)?SkillReply.Explain(found.Skill,SkillApps.Find(found.App)!.Name):null;
+    }
     async Task<string?> SkillTurn(string q,IntPtr target,CancellationToken token,int traceId)
     {
         // The words alone rule out nearly every other request, so the window is not even looked at.
