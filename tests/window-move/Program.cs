@@ -14,6 +14,45 @@ bool threw=false;try{Desktop.Place(1,"right",default);}catch(InvalidOperationExc
 Check(threw && Window.EndsMaximized,"an unreadable restored window is maximized again");
 Window.Start(maximized:false);
 Check(Desktop.Place(1,"right",default)=="Moved to display 2." && !Window.EndsMaximized,"an ordinary window is never maximized");
+var rightWork=new Rectangle(1920,0,1920,1040);
+foreach(double scale in new[]{1.25,1.5,2}){
+    Window.Start(maximized:false,scale:scale);
+    Check(Desktop.Place(1,"right",default)=="Moved to display 2." && rightWork.Contains(Window.Box),$"at {scale:P0} the window ends inside the work area");
+}
+Window.Start(maximized:false,scale:.5);
+Check(Desktop.Place(1,"right",default)=="Moved to display 2." && Window.Box.Size==new Size(600,400) && Window.Moves==1,"a smaller scaled window keeps the size the app chose");
+Window.Start(maximized:false);
+Desktop.Place(1,"right",default);
+Check(Window.Moves==1 && Window.Box.Size==new Size(1200,800),"equal scaling moves only once");
+Window.Start(maximized:false,scale:2,resizeDelayMs:120);
+Desktop.Place(1,"right",default);
+Check(rightWork.Contains(Window.Box),"a late resize is still corrected");
+Window.Start(maximized:true,scale:2);
+Desktop.Place(1,"right",default);
+Check(rightWork.Contains(Window.Box) && Window.EndsMaximized,"a maximized window also gets a usable restored size");
+// Review finding 5. "Stop" and the person both win over the second move.
+foreach(int after in new[]{10,120,180}){
+    Window.Start(maximized:false,scale:2);
+    using var stop=new CancellationTokenSource();
+    Window.AfterMove=()=>stop.CancelAfter(after);
+    bool stopped=false;try{Desktop.Place(1,"right",stop.Token);}catch(OperationCanceledException){stopped=true;}
+    Thread.Sleep(250);
+    Check(stopped && Window.Moves==1,$"stop {after} ms after the move prevents a second one");
+}
+Window.Start(maximized:true,scale:2);
+using(var stop=new CancellationTokenSource()){
+    Window.AfterMove=()=>stop.CancelAfter(100);
+    try{Desktop.Place(1,"right",stop.Token);}catch(OperationCanceledException){}
+    Check(Window.Moves==1 && Window.EndsMaximized,"stop still leaves a maximized window maximized");
+}
+Window.Start(maximized:false,scale:2);
+Window.AfterMove=()=>Window.Later(120,()=>Window.Box=new(-200,50,2400,1600));
+Desktop.Place(1,"right",default);
+Check(Window.Moves==1 && Window.Box.X==-200,"a window the person drags to another display stays there");
+Window.Start(maximized:false,scale:2);
+Window.AfterMove=()=>{Window.Later(80,()=>{Window.Held=true;Window.Box.X+=40;});Window.Later(140,()=>Window.Held=false);};
+Desktop.Place(1,"right",default);
+Check(Window.Moves==1,"a drag on the same display is left alone after release");
 Console.WriteLine(failed==0?"All passed":failed+" failed");
 return failed==0?0:1;
 
@@ -22,11 +61,17 @@ static class Window{
     internal static Rectangle Box;
     internal static double Scale;
     internal static int FailBounds,Moves;
-    static int reads,delay;
+    internal static bool Held;
+    internal static Action? AfterMove;
+    static readonly List<(long due,Action act)> later=new();
+    internal static void Later(int ms,Action act)=>later.Add((Environment.TickCount64+ms,act));
+    internal static void Pass(){foreach(var x in later.Where(x=>x.due<=Environment.TickCount64).ToArray()){later.Remove(x);x.act();}}
+    static int reads,delay,resizeDelay;
+    static (long due,Size size)? pending;
     static bool maximized;
     static readonly List<(long due,int command)> queue=new();
-    internal static void Start(bool maximized,int restoreDelayMs=10,double scale=1){
-        Window.maximized=maximized;delay=restoreDelayMs;Scale=scale;FailBounds=0;reads=0;Moves=0;queue.Clear();
+    internal static void Start(bool maximized,int restoreDelayMs=10,double scale=1,int resizeDelayMs=0){
+        Window.maximized=maximized;delay=restoreDelayMs;Scale=scale;resizeDelay=resizeDelayMs;pending=null;Held=false;AfterMove=null;later.Clear();FailBounds=0;reads=0;Moves=0;queue.Clear();
         Box=new(100,100,1200,800);
     }
     // Requests are handled in the order they were posted.
@@ -38,12 +83,18 @@ static class Window{
     static void Handle(long now){while(queue.Count>0 && queue[0].due<=now){maximized=queue[0].command==3;queue.RemoveAt(0);}}
     internal static bool Maximized{get{Handle(Environment.TickCount64);return maximized;}}
     internal static bool EndsMaximized{get{Handle(long.MaxValue);return maximized;}}
-    internal static Rectangle Read()=>++reads==FailBounds?throw new InvalidOperationException("Window not available."):Box;
+    internal static Rectangle Read(){
+        Pass();
+        if(++reads==FailBounds)throw new InvalidOperationException("Window not available.");
+        if(pending is {} p && Environment.TickCount64>=p.due){Box.Size=p.size;pending=null;}
+        return Box;
+    }
     internal static bool Move(Rectangle to){
         bool crosses=Right.Contains(to.Location)!=Right.Contains(Box.Location);
         Box=to;Moves++;
         // The app accepts the size Windows suggests for the new scaling.
-        if(crosses)Box.Size=new((int)(to.Width*Scale),(int)(to.Height*Scale));
+        if(crosses)pending=(Environment.TickCount64+resizeDelay,new((int)(to.Width*Scale),(int)(to.Height*Scale)));
+        AfterMove?.Invoke();AfterMove=null;
         return true;
     }
 }
@@ -52,6 +103,7 @@ namespace DrewOrbit{
         static bool Viewable(nint h)=>true;
         static bool Candidate(nint h)=>true;
         static uint Check(nint h)=>1;
+        static bool InputHeld(){Window.Pass();return Window.Held;}
         static string ProcessName(uint pid)=>"fixture";
         static Rectangle Bounds(nint h)=>Window.Read();
         static Monitor[] Monitors()=>[new(1,"LEFT",Window.Left,true),new(2,"RIGHT",Window.Right,false)];
