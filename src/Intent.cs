@@ -167,7 +167,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             _=>false
         };
     }
-    internal static bool IsDiscussion(string text)=>Discusses(SpokenRepair.OutsideQuotes(text)) && !NamesTitle(text);
+    internal static bool IsDiscussion(string text)=>(Discusses(SpokenRepair.OutsideQuotes(text)) || PageSays.Remark(text)!=null) && !NamesTitle(text);
     // "Google how to boil an egg" and "play Don't Stop Believin'" are requests. The words after
     // the verb are a search or a title. A second clause can still reject or question the request.
     static bool NamesTitle(string text)
