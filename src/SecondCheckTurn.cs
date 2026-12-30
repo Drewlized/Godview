@@ -43,6 +43,7 @@ public partial class Popup
         Flow(traceId,"second look "+found.Look+" "+found.Why); // The reason only. No words from the screen.
         if(found.Look==SecondCheck.Look.Stop)return (found.Text,false);
         if(!ask)return (null,false);
+        DropWindowsQuestion(); // One question at a time, so "yes" can only mean this one.
         secondLook=true;
         try{
             var open=Review(q,found.Text,found.Button,token);

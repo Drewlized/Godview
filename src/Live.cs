@@ -853,7 +853,7 @@ public partial class Popup
     };
     // A pause preview can predate the word that changes the user's intent.
     // For close/delete actions compare the two complete endpoint readings.
-    static bool NeedsCompleteSpeech(string text)=>Regex.IsMatch(text,
+    static bool NeedsCompleteSpeech(string text)=>PhraseGuard.Lasting(text) || Regex.IsMatch(text,
         @"\b(?:close|delete|remove|erase|discard|uninstall)\b|\bempty\s+(?:the\s+)?(?:trash|recycle bin)\b",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 

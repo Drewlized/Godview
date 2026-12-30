@@ -14,6 +14,8 @@
     <Compile Include="$(Src)/SecondCheck.cs"/>
     <Compile Include="$(Src)/SecondCheckTurn.cs"/>
     <Compile Include="$(Src)/WindowsControls.cs"/>
+    <Compile Include="$(Src)/SpokenRepair.cs"/>
+    <Compile Include="$(Src)/SpokenDictation.cs"/>
   </ItemGroup>
   <!-- Copies the review methods as they are, because the files around them need WPF. -->
   <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
@@ -39,10 +41,14 @@
       Before(live,"await SecondLook(q,intent,token,traceId) is {} objection)return objection;","intent.Launch(q)");
       Before(live,"if(final && AnswersSecondLook(words,samples,token))return;","if(ReviewWords(words,final))return;");
       Before(popup,"await SecondLook(goal,h,act,value,pressed,token,traceId);","Desktop.Execute(h,act,value");
+      Before(live,"StopRefused(streaming);HoldNegatedSpeech(streaming,true);","AskHeard(refined,reference,id);return;");
+      Before(live,"bool stopped=StopRefused(words);HoldNegatedSpeech(","if(UnconfirmedAction(words,streaming,decoded)){AskHeard(");
+      Before(popup,"Desktop.TextSelected(target)","local.Confirm();");
       int hint=popup.IndexOf("const string ClickHint",StringComparison.Ordinal);
       File.WriteAllText(Target,"using System.Text.RegularExpressions;\nnamespace DrewOrbit;\npublic partial class Popup{\n"+
         (hint<0?"const string ClickHint=\"\";\n":popup.Substring(hint,popup.IndexOf('\n',hint)-hint+1))+Cut("Popup.cs","async Task Review(")+Cut("HandsFree.cs","bool ReviewWords(")+
-        Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","bool MatchesReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+"}\n");
+        Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","bool MatchesReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+
+        Cut("PhraseGuard.cs","bool StopRefused(")+Cut("Live.cs","static bool NeedsCompleteSpeech(")+"}\n");
     ]]></Code></Task>
   </UsingTask>
   <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Src="$(Src)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
