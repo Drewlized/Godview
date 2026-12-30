@@ -6,7 +6,7 @@ namespace DrewOrbit;
 // What identifies one open window. A handle and a process ID can both be reused
 // by Windows, so the process start time and class are part of the identity.
 internal sealed record WindowCard(nint Handle,uint Pid,long Started,string Class,string Process,string Title,
-    int Display,string Place,bool Minimized,bool Readable,bool Hidden=false)
+    int Display,string Place,bool Minimized,bool Readable,bool Hidden=false,string Why="")
 {
     internal string App=>AppName(Process,Title);
     internal bool Browser=>Process is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera";
@@ -14,7 +14,13 @@ internal sealed record WindowCard(nint Handle,uint Pid,long Started,string Class
     internal bool Same(WindowCard? other)=>other!=null && Handle==other.Handle && Pid==other.Pid &&
         Started!=0 && Started==other.Started && Class==other.Class && Process==other.Process;
     // The same window, still showing what it showed.
-    internal bool Unchanged(WindowCard? other)=>Same(other) && Title==other!.Title;
+    internal bool Unchanged(WindowCard? other)=>Same(other) && Steady(Title)==Steady(other!.Title);
+    // A new message changes "Inbox (3)" to "Inbox (4)". A number anywhere else can
+    // be part of a file's name, so it still counts.
+    static string Steady(string title){
+        title=Regex.Replace(title,@"^(?:[●•*] ?|\(\d{1,4}\+?\) ?)+","");
+        return Regex.IsMatch(title,@"\b(?:gmail|outlook|mail)\b",RegexOptions.IgnoreCase)?Regex.Replace(title,@"^([\p{L} ]{2,20}) \(\d{1,5}\)(?= [-–—] )","$1"):title;
+    }
     // Titles come from other programs. Keep them short, on one line and in quotes.
     internal string Label{get{
         var title=SecretWords.Title(Regex.Replace(Title,@"[\p{C}\s“”]+"," ").Trim());

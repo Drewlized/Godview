@@ -35,13 +35,13 @@ public static partial class Desktop
         if(!minimized)
             try{var bounds=Bounds(h);display=Dominant(layout,bounds)?.Number??0;if(layout.Length>1)place=Label(layout,bounds);}
             catch(InvalidOperationException){return null;}
-        bool readable;
+        bool readable;string why="";
         try{Check(h,true);readable=true;}
-        catch(Exception e) when(e is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception){readable=false;}
+        catch(Exception e) when(e is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception){readable=false;if(e is InvalidOperationException)why=e.Message;}
         // An app can ask Windows to keep its window out of pictures. If that
         // can't be checked, treat it as hidden.
         bool hidden=!CaptureRule(h,out uint mode) || mode!=0;
-        return new(h,pid,owner.Started,kind.ToString(),owner.Name,Name(h),display,place,minimized,readable,hidden);
+        return new(h,pid,owner.Started,kind.ToString(),owner.Name,Name(h),display,place,minimized,readable,hidden,why);
     }
     static IntPtr ChooseOne(IntPtr[] possible){
         if(possible.Length==1)return possible[0];
