@@ -154,5 +154,14 @@ foreach(string q in new[]{"show desktop","show me the desktop","minimize everyth
 foreach(string q in new[]{"restore all windows","bring everything back","bring all my windows back","put everything back"})Check(Desk(q)=="back",$"“{q}” brings windows back, got {Desk(q)}");
 foreach(string q in new[]{"open desktop","open the desktop folder","clear the desktop","minimize Word","minimize everything except Word","don't minimize everything","how do I show the desktop","show everything","close all windows","close everything","show the desktop?","put it back"})Check(Desk(q)=="",$"“{q}” is something else, got {Desk(q)}");
 
+// "Write birthday wishes" can mean those words or a text about them. Ask, and never just type them.
+bool? Unclear(string q)=>Call("TypeRequest","Read",Spoken(q)) is {} t && t is not string?(bool)Part(t,"Unclear")!:null;
+foreach(string q in new[]{"write birthday wishes","write cover letter","write headlines for my shop","write marketing copy","write tests","write 5 ideas","write faster","write thank you letter","write happy birthday card","write test cases","write birthday wishes and send","write birthday wishes in the document"})
+    Check(Unclear(q)==true,$"“{q}” asks first");
+foreach(string q in new[]{"write hello","write hello world in the box","write down buy milk","write \"birthday wishes\"","write here: birthday wishes","write happy birthday Sam","write thank you Sam","write hello and send","type hello and send","type cover letter in this field"})
+    Check(Unclear(q)==false,$"“{q}” is typed as said");
+foreach(string q in new[]{"write me birthday wishes","write me cover letter","write me headlines for my shop","write a cover letter","type birthday wishes"})
+    Check(Unclear(q)==null,$"“{q}” keeps its own route");
+
 Console.WriteLine($"Everyday request checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
