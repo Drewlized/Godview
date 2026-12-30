@@ -518,6 +518,24 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(issuedAt==priorIssued && lastLive==priorLive && pendingTurns.Count==priorQueue,
                     cancelToken?"Cancellation retires a stalled finalizer before decoder completion":"Late result cannot cross a turn reset");
             }
+            using(var retiredTalk=new CancellationTokenSource())
+            using(var activeTalk=new CancellationTokenSource()){
+                session=retiredTalk;State(2,"Acting");
+                var priorSpeech=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                speakerPending++;
+                var delayedStop=CheckSpeaker(priorSpeech.Task,"stop",[],default,speechEpoch,null,null,null,
+                    matching,false,retiredTalk,null,holdRevision);
+                session=activeTalk;
+                priorSpeech.SetResult();
+                await delayedStop.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert(session==activeTalk && !activeTalk.IsCancellationRequested,"Queued stop cannot cancel replacement work");
+                pendingTurns.Enqueue(("open Paint",null,Now,phrase));
+                HandleWords("stop",false,[],default);
+                Assert(!activeTalk.IsCancellationRequested && pendingTurns.Count==1,"Partial stop waits for final speech");
+                HandleWords("stop",true,[],default);
+                Assert(activeTalk.IsCancellationRequested && pendingTurns.Count==0 && session==null,
+                    "Confirmed stop cancels active work and clears pending speech");
+            }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");
