@@ -12,6 +12,7 @@ if(args is ["load",var count,var level]){
     while(Console.ReadLine() is {})Console.WriteLine(Interlocked.Read(ref done)+" "+watch.ElapsedTicks);
     return 0;
 }
+// Sound that waits longer than the 32 buffers of 32 ms hold is lost.
 static double Ms(long ticks)=>ticks*1000d/Stopwatch.Frequency;
 static void Work(double ms){long end=Stopwatch.GetTimestamp()+(long)(ms*Stopwatch.Frequency/1000);double x=1;while(Stopwatch.GetTimestamp()<end)x=Math.Sqrt(x+1);}
 (double[] Late,double Rate,bool Granted) Run(string mode,Process? load){
@@ -20,7 +21,8 @@ static void Work(double ms){long end=Stopwatch.GetTimestamp()+(long)(ms*Stopwatc
         using var first=mode=="sound scheduler"?AudioFirst.Here():null;granted=first?.Granted==true;
         while(!Volatile.Read(ref end)){
             if(!ready.WaitOne(200))continue;
-            while(given.TryDequeue(out long at)){late.Add(Ms(Stopwatch.GetTimestamp()-at));Work(WorkMs);}
+            // At the end it stops at once: a thread that never gets its turn would need minutes for the rest.
+            while(!Volatile.Read(ref end) && given.TryDequeue(out long at)){late.Add(Ms(Stopwatch.GetTimestamp()-at));Work(WorkMs);}
         }
     }
     var hear=new Thread(Hear){IsBackground=true,Priority=mode=="above normal"?ThreadPriority.AboveNormal:ThreadPriority.Normal};
@@ -30,10 +32,12 @@ static void Work(double ms){long end=Stopwatch.GetTimestamp()+(long)(ms*Stopwatc
         using var _=AudioFirst.Here("Pro Audio");var w=Stopwatch.StartNew();
         for(int i=1;i<=Seconds*1000/PacketMs;i++){while(w.Elapsed.TotalMilliseconds<i*PacketMs)Thread.Sleep(1);given.Enqueue(Stopwatch.GetTimestamp());ready.Set();}
     }){IsBackground=true,Priority=ThreadPriority.Highest};
-    clock.Start();clock.Join();var b=Ask();Thread.Sleep(300);Volatile.Write(ref end,true);hear.Join();
+    clock.Start();clock.Join();var b=Ask();Thread.Sleep(300);Volatile.Write(ref end,true);hear.Join(5000);
+    lock(late)while(given.TryDequeue(out long at))late.Add(Ms(Stopwatch.GetTimestamp()-at));
     late.Sort();return([..late],(b.Done-a.Done)*(double)Stopwatch.Frequency/Math.Max(1,b.At-a.At),granted);
 }
 bool ok=true;
+using var referee=AudioFirst.Here("Pro Audio"); // This thread only starts and counts. It must not wait behind the busy program.
 Console.WriteLine($"{Environment.ProcessorCount} processors, {Seconds} s each, packets every {PacketMs} ms");
 Run("normal",null);
 foreach(var (name,priority,threads) in new[]{("quiet PC","",0),("busy, normal priority","Normal",4),("busy, above normal priority","AboveNormal",2),("busy, high priority","High",2)}){
@@ -45,7 +49,7 @@ foreach(var (name,priority,threads) in new[]{("quiet PC","",0),("busy, normal pr
         foreach(string mode in new[]{"normal","above normal","sound scheduler","sound scheduler","above normal","normal"}){
             var (l,rate,granted)=Run(mode,load);if(normal==0)normal=rate;
             if(mode=="sound scheduler" && !granted){ok=false;Console.WriteLine("The sound scheduler was refused.");}
-            Console.WriteLine($"{name,-28} {mode,-16} packets {l.Length}, late: middle {l[l.Length/2]:0.0} ms, 99% {l[l.Length*99/100]:0.0} ms, worst {l[^1]:0.0} ms, over 160 ms {l.Count(x=>x>160)}, over 1 s {l.Count(x=>x>1000)}"+(load==null?"":$", busy program {rate/normal:P1}"));
+            Console.WriteLine($"{name,-28} {mode,-16} packets {l.Length}, late: middle {l[l.Length/2]:0.0} ms, 99% {l[l.Length*99/100]:0.0} ms, worst {l[^1]:0.0} ms, over 160 ms {l.Count(x=>x>160)}, lost {l.Count(x=>x>1024)}"+(load==null?"":$", busy program {rate/normal:P1}"));
         }
     }finally{if(load is {HasExited:false})load.Kill();}
 }
