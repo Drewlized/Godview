@@ -58,7 +58,7 @@ static class Trial {
             catch (TargetInvocationException e) { throw e.InnerException!; }
         }
         string Do(string name, params object?[] args) {
-            try { return (string)Call(desktop, name, args)!; } catch (InvalidOperationException e) { return e.Message; } catch (OperationCanceledException) { return "stopped"; }
+            try { return (string)Call(desktop, name, args)!; } catch (OperationCanceledException) { return "stopped"; } catch (Exception e) { return e.Message; }
         }
         string Scroll(nint h) => Do("NavigateScroll", h, "scroll down", default(CancellationToken), null);
         string Named(string name) => Do("FocusNamedTab", name, default(CancellationToken), "", null);
