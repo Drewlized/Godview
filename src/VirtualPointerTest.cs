@@ -20,19 +20,41 @@ internal static class VirtualPointerTest
         var checkbox = new Forms.CheckBox { Text = "Toggle test", Location = new Point(30, 90), Size = new Size(180, 35) };
         checkbox.CheckedChanged += (_, _) => File.WriteAllText(Path.GetFullPath("virtual-pointer-toggled.txt"), checkbox.Checked ? "on" : "off");
         form.Controls.Add(checkbox);
+        var original=button.Bounds;
+        var decoy=new Forms.Button { Text="Other action", Bounds=original, Visible=false };
+        decoy.Click+=(_,_)=>File.WriteAllText("virtual-pointer-decoy.txt","clicked");
+        form.Controls.Add(decoy);
+        // Acknowledge the mutation only once the target UI thread has applied it.
+        using var pump=new Forms.Timer { Interval=15 };
+        int step=0;
+        pump.Tick+=(_,_)=>{
+            if(step>=4 || !File.Exists($"pointer-request-{step}"))return;
+            bool restore=step%2==1;
+            button.Left=step==0?original.Left+36:original.Left;
+            decoy.Visible=step==2;
+            if(step==2)decoy.BringToFront();
+            form.Update();
+            var center=new Point(original.Left+original.Width/2,original.Top+original.Height/2);
+            if(form.GetChildAtPoint(center)!=(step==2?decoy:button))return;
+            if(!restore && step==0 && button.Bounds==original)return;
+            File.WriteAllText($"pointer-ready-{step}","ready");
+            step++;
+        };
+        pump.Start();
         Forms.Application.Run(form);
     }
 
     internal static void Run()
     {
         string log = Path.GetFullPath("virtual-pointer-test.txt");
-        string marker = Path.GetFullPath("virtual-pointer-clicked.txt");
+        string fixture=Directory.CreateTempSubdirectory("gv-pointer-").FullName;
+        string marker=Path.Combine(fixture,"virtual-pointer-clicked.txt");
         Process? target = null;
         try
         {
             Environment.SetEnvironmentVariable("ORBIT_TEST_NO_CURSOR", "1");
-            if (File.Exists(marker)) File.Delete(marker);
-            target = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--virtual-pointer-target") { UseShellExecute = false }) ?? throw new Exception("Target failed to start");
+            string decoy=Path.Combine(fixture,"virtual-pointer-decoy.txt");
+            target = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--virtual-pointer-target") { UseShellExecute = false, WorkingDirectory=fixture }) ?? throw new Exception("Target failed to start");
             IntPtr handle = IntPtr.Zero;
             for (int i = 0; i < 100 && handle == IntPtr.Zero; i++)
             {
@@ -53,6 +75,28 @@ internal static class VirtualPointerTest
             }catch(OperationCanceledException){}finally{Desktop.PointerFeedback=null;}
             Thread.Sleep(150);
             if(File.Exists(marker)||Forms.Cursor.Position!=before)throw new Exception("Canceled action leaked");
+            void Change(int step){
+                File.WriteAllText(Path.Combine(fixture,$"pointer-request-{step}"),"change");
+                if(!SpinWait.SpinUntil(()=>File.Exists(Path.Combine(fixture,$"pointer-ready-{step}")),3000))
+                    throw new TimeoutException("Fixture did not acknowledge step "+step);
+            }
+            foreach(int step in new[]{0,2}){
+                report=Desktop.Inspect(handle);
+                var liveButton=Regex.Match(report,@"(?m)^(\d+)\s+Button\s+Activate test\b");
+                if(!liveButton.Success)throw new Exception("Button missing before change");
+                bool changed=false,refused=false;
+                Desktop.PointerFeedback=(_,arrived,_)=>{
+                    if(arrived && !changed){Change(step);changed=true;}
+                };
+                try{
+                    Desktop.Execute(handle,"click",liveButton.Groups[1].Value,0,0,default,true);
+                }catch(InvalidOperationException)when(changed){refused=true;}
+                finally{Desktop.PointerFeedback=null;}
+                Change(step+1);
+                Thread.Sleep(150);
+                if(!changed || !refused || File.Exists(marker) || File.Exists(decoy) || Forms.Cursor.Position!=before)
+                    throw new Exception("Unsafe or inconclusive target change "+step);
+            }
             report=Desktop.Inspect(handle);
             match=Regex.Match(report,@"(?m)^(\d+)\s+Button\s+Activate test\b");
             Desktop.Execute(handle, "click", match.Groups[1].Value, 0, 0, default, true);
@@ -60,7 +104,7 @@ internal static class VirtualPointerTest
             for (int i = 0; i < 20 && !File.Exists(marker); i++) Thread.Sleep(50);
             if (!File.Exists(marker)) throw new Exception("Button was not invoked");
             if (before != after) throw new Exception("OS cursor changed during test");
-            string toggleMarker = Path.GetFullPath("virtual-pointer-toggled.txt");
+            string toggleMarker=Path.Combine(fixture,"virtual-pointer-toggled.txt");
             if (File.Exists(toggleMarker)) File.Delete(toggleMarker);
             report = Desktop.Inspect(handle);
             var toggleMatch = Regex.Match(report, @"(?m)^(\d+)\s+CheckBox\s+Toggle test\b");
@@ -71,7 +115,8 @@ internal static class VirtualPointerTest
             for (int i = 0; i < 20 && !File.Exists(toggleMarker); i++) Thread.Sleep(50);
             if (!File.Exists(toggleMarker) || File.ReadAllText(toggleMarker) != "on") throw new Exception("Checkbox was not toggled on");
             if (before != after) throw new Exception("OS cursor changed during toggle test");
-            File.WriteAllText(log, "PASS: separate accessible button and checkbox acted without moving OS cursor");
+            if(File.Exists(decoy))throw new Exception("A late action hit the decoy");
+            File.WriteAllText(log, "PASS canceled=1 moved=1 covered=1 decoy=0 stable-button=1 stable-toggle=1 OS cursor unchanged");
         }
         catch (Exception ex)
         {
@@ -86,6 +131,7 @@ internal static class VirtualPointerTest
                 if (!target.WaitForExit(3000)) target.Kill();
             }
             target?.Dispose();
+            try{Directory.Delete(fixture,true);}catch(IOException){}
         }
     }
 }
