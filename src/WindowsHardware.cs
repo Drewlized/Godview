@@ -148,7 +148,10 @@ internal sealed class WindowsHardware:IWindowsHardware
     public async Task<IReadOnlyList<IWindowsPlayer>> Players(CancellationToken token)
     {
         var manager=await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(token);
-        return manager.GetSessions().Select(s=>new Player(s)).ToArray();
+        // The one that the media keys would reach comes first.
+        string? now=null;
+        try{now=manager.GetCurrentSession()?.SourceAppUserModelId;}catch(Exception e)when(e is COMException or InvalidOperationException){}
+        return manager.GetSessions().OrderByDescending(s=>now!=null && s.SourceAppUserModelId==now).Select(s=>new Player(s)).ToArray();
     }
     sealed class Player(GlobalSystemMediaTransportControlsSession session):IWindowsPlayer
     {

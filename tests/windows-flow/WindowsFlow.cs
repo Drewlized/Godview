@@ -135,20 +135,29 @@ public partial class Popup
             Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"A"){Follows=false,Throws=true});await Turn("Pause the music.");
             Is(Effects=="media:pause:Spotify" && Answer.Text.Contains("didn’t confirm"),"an error after pause is unknown and not repeated");
             Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));pc.Media.Add(new("Chrome",PlayerState.Playing));await Turn("Pause the music.");
-            Is(Effects=="" && Answer.Text.Contains("pause Spotify"),"two playing apps ask which one");
-            await Turn("Pause Chrome.");Is(Effects=="media:pause:Chrome","the suggested words work");
+            Is(Effects=="media:pause:Spotify media:pause:Chrome","pause stops both playing apps");
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));pc.Media.Add(new("Chrome",PlayerState.Playing));await Turn("Pause Chrome.");Is(Effects=="media:pause:Chrome","a named app is the only one paused");
             Fresh();pc.Media.Add(new("Spotify",PlayerState.Paused));pc.Media.Add(new("Chrome",PlayerState.Paused));await Turn("Play the music.");
-            Is(Effects=="" && Answer.Text.Contains("resume Spotify"),"two paused apps ask which one");
+            Is(Effects=="media:play:Spotify","with two paused apps the last one used plays");
 
             // Settings pages and fixes.
-            Fresh();await Turn("Open Wi-Fi and Bluetooth settings.");Is(Effects=="" && Answer.Text.Contains("Which one"),"two pages ask which one");
-            await Turn("Bluetooth.");Is(Effects=="path:ms-settings:bluetooth","the named page opens");
+            Fresh();await Turn("Open Wi-Fi and Bluetooth settings.");Is(Effects.Split(' ').Length==1 && Effects.StartsWith("path:ms-settings:") && Answer.Text.Contains("Say “"),"the first of two pages opens");
+            await Turn("Bluetooth.");Is(Effects.EndsWith(" path:ms-settings:bluetooth"),"the other page opens by its name");
             Fresh();await Turn("Open Wi-Fi and Bluetooth settings.");await Turn("Never mind.");if(live==null)live=mic=new();await Turn("Bluetooth.");
-            Is(!Effects.Contains("path"),"never mind closes the page question");
+            Is(!Effects.Contains("bluetooth"),"never mind closes the page question");
             Fresh();pc.Muted=true;await Turn("There's no sound.");Is(Effects=="","no sound: unmuting asks first");
             await Turn("Yes.");Is(Effects=="unmute" && Answer.Text.Contains("Does it work now?"),"then it unmutes");
             await Turn("Yes.");Is(Effects=="unmute" && windowsFix==null,"yes to “does it work now” only closes the list");
             Fresh();await Turn("My PC is slow.");await Turn("Next.");await Turn("Next.");Is(!Effects.Contains("radio") && !Effects.Contains("close"),"slow PC steps close nothing");
+            // One best guess and a yes or no, instead of numbers.
+            Candidate[] saves=[new("Save","Button",default,Group:"toolbar"),new("Save","Button",default,Group:"Profile"),new("Save","Button",default,Group:"Notes")];
+            void Guess(){Fresh();Answer.Text=AskPick(saves,[0,1,2],0,new("click save",null,null,default),(n,_,_)=>Task.FromResult(SpokenProbe.Act("picked:"+n,"Done.")));}
+            Guess();Is(Answer.Text=="The “Save” in the toolbar?" && Effects=="","the guess is named and nothing happens yet");
+            await Turn("Yes.");Is(Effects=="picked:0","yes takes it");await Turn("Yes.");Is(Effects=="picked:0","a second yes does nothing");
+            Guess();await Turn("No.");Is(Effects=="" && Answer.Text=="The “Save” in “Profile”?","no names the next one");await Turn("Yeah.");Is(Effects=="picked:1","and yes takes that one");
+            Guess();await Turn("The one in notes.");Is(Effects=="picked:2","its place names it");
+            Guess();await Turn("What time is it?");await Turn("Yes.");Is(!Effects.Contains("picked"),"a later yes is not its answer");
+            Guess();Say("Stop.");await Idle(mic);live=mic=new();await Turn("Yes.");Is(!Effects.Contains("picked"),"stop ends the question");
             log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
         }catch(Exception e){log.WriteLine("FAIL harness "+e);Environment.ExitCode=1;}
     }

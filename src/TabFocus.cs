@@ -40,7 +40,7 @@ public static partial class Desktop{
         }
         var best=found.OrderByDescending(x=>x.score).Take(2).ToArray();
         if(best.Length==0)return "I couldn’t find that title in the visible browser, Explorer or Notepad tabs.";
-        if(best.Length>1 && best[0].score==best[1].score)return "I found more than one. Which title do you mean, "+ShortTitle(best[0].name)+" or "+ShortTitle(best[1].name)+"?";
+        // Showing a tab changes nothing, so equal titles need no question. The window in front comes first in the list.
         var a=best[0];ct.ThrowIfCancellationRequested();idle.RequireUnchanged();
         before?.Invoke();
         bool browser=Browser(a.h);
