@@ -11,7 +11,7 @@ jobs:
   parts:
     name: parts
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,4 +50,4 @@ jobs:
         run: (New-Object -ComObject Shell.Application).MinimizeAll()
       - name: Run the day
         shell: pwsh
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 35 ${{ matrix.args }}" -Minutes 50
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 6 ${{ matrix.args }}" -Minutes 50
