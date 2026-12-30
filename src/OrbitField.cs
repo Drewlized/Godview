@@ -11,7 +11,7 @@ public sealed class OrbitField : Image
 {
     // Every setting can change the picture, so each one wakes a resting orb.
     float input;int theme,design,mode;
-    bool acting,serious,held,demoHold,halo=true,reduced,still,floating,transparentPanel,showcase,parked;
+    bool acting,serious,held,demoHold,halo=true,reduced,still,floating,transparentPanel,showcase,parked,saving;
     void Set<T>(ref T field,T value) where T:struct,IEquatable<T>{
         if(field.Equals(value))return;
         field=value;gate.Wake();
@@ -39,6 +39,8 @@ public sealed class OrbitField : Image
     public bool Showcase {get=>showcase;set=>Set(ref showcase,value);}
     // Standby keeps the microphone on, but nothing is happening.
     internal bool Parked {get=>parked;set=>Set(ref parked,value);}
+    // On battery.
+    internal bool Saving {get=>saving;set=>Set(ref saving,value);}
     public int Mode {get=>mode;set=>Set(ref mode,value);}
     readonly OrbRest rest=new();
     readonly RenderGate gate;
@@ -74,8 +76,8 @@ public sealed class OrbitField : Image
     protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
     void Tick(object? sender,EventArgs e){
         double now=clock.Elapsed.TotalSeconds;
-        if(!IsVisible || ActualWidth<2 || ActualHeight<2 || now-last<(Reduced?.041:software?.033:.005))return;
-        float dt=(float)Math.Min(.055,now-last);
+        if(!IsVisible || ActualWidth<2 || ActualHeight<2 || now-last<OrbRest.Gap(Reduced,software,Saving))return;
+        float dt=(float)Math.Min(Saving?.07:.055,now-last);
         last=now;
         gate.Begin();
         var dpi=VisualTreeHelper.GetDpi(this);

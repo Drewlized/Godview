@@ -406,7 +406,7 @@ public partial class Popup
             long start=Now;
             if(!standby)CaptureLive();
             else windowStats.Reset();
-            await Task.Delay(LiveCapture.DelayMs(Desktop.FrameRate,Now-start),token);
+            await Task.Delay(LiveCapture.DelayMs(PictureRate,Now-start),token);
         }}catch(OperationCanceledException)when(token.IsCancellationRequested){}
     }
     async void CaptureLive()
@@ -423,7 +423,7 @@ public partial class Popup
         if(h!=frameTarget)moments.Clear();
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
         previous=h;
-        if(!LivePictures.Due(frameTarget!=h,heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
+        if(!LivePictures.Due(NeedsFirstPicture(h),heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
         long generation=liveCapture.Generation;
         bool CurrentCapture()=>live==source && generation==liveCapture.Generation && !standby &&
             mode!=4 && numberBoard==null && Desktop.Target(previous)==h;
