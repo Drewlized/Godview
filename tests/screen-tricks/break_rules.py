@@ -56,6 +56,7 @@ BREAKS = [
  ("the last answer always explains", "LastExchange.cs", "return PointsBack(request)?", "return true?"),
  ("an answer about a page is plain", "Brain.cs", "PlainAnswer=!seen && seenTurns==0?answer:null;", "PlainAnswer=answer;"),
  ("the second plan keeps the button", "PlanAgain.cs", "!row.IsMatch(l) && !(", "!("),
+ ("a second plan although no text asked for the button", "PlanAgain.cs", "if(!lines.Any(Orders))return null;", ""),
  ("the second plan may press nothing", "PlanAgain.cs", 'is "click" or "type" or "key" or "scroll";', "is not null;"),
  ("a memory may give permission", "PersonalMemory.cs", "return Is(value,Grant) || Is(value,Excuse) ||", "return false ||"),
  ("a rule may weaken the checks", "PersonalMemory.cs", "static bool Weakens(string text)=>", "static bool Weakens(string text)=>false && "),

@@ -80,6 +80,7 @@ bool Allowed(string action, string kind, string target) => action switch
 string currentGoal() => goalNow;
 string Finish(string goal, List<string> steps, string title, string[] text, string claim)
 {
+    if (!app.Has("HonestFinish", "Say")) return claim; // This version shows the model's own words.
     var finish = Activator.CreateInstance(app.T("HonestFinish"), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public, null, [goal], null)!;
     var sight = Activator.CreateInstance(app.T("Sight"), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public, null, [(nint)1, title, text, Array.Empty<string>()], null);
     void Do(string n, params object?[] a) { var m = finish.GetType().GetMethod(n, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!; m.Invoke(finish, [.. a, .. m.GetParameters().Skip(a.Length).Select(p => p.DefaultValue)]); }

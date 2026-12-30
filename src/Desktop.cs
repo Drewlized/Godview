@@ -329,8 +329,12 @@ public static partial class Desktop
         if(!Mentions(goal,name))return false;
         string phrase=Words(name);
         return phrase.Split(' ').Any(w=>!joining.Contains(w)) ||
-            Regex.IsMatch(Words(goal),@"(?:^| )(?:the|my|called|named|labell?ed|says|saying) "+Regex.Escape(phrase)+@" (?:tab|button|link|menu|option|panel|page|window|app|field|box)(?: |$)");
+            Regex.IsMatch(Words(goal),@"(?:^| )(?:the|my|called|named|labell?ed|says|saying) "+Regex.Escape(phrase)+@" (?:tab|button|link|menu|option|panel|page|window|app|field|box)(?: |$)") || PressedByName(goal,phrase);
     }
+    // "Open YouTube and click You": what ends a part right after the press is a name. "Click it" and "click that one" point at something instead.
+    static bool PressedByName(string goal,string phrase)=>
+        !Regex.IsMatch(phrase,@"^(?:(?:it|its|this|that|these|those|them|one|there|thing|the|a|an)(?: |$))+$") &&
+        Regex.Split(goal,@"[,.;:!?\r\n]+").Any(part=>Regex.IsMatch(Words(part),@"(?:^| )(?:click|press|tap|hit|select|choose|pick|go to)(?: on)?(?: the)? "+Regex.Escape(phrase)+@"(?= (?:and|then|please|for me|now)(?: |$)|$)"));
     /// <summary>The label and the request have no telling word in common.</summary>
     internal static bool Unrelated(string goal,string label)=>!SaidName(goal,label) &&
         !Words(label).Split(' ').Intersect(Words(goal).Split(' ')).Any(w=>w.Length>0 && !joining.Contains(w));

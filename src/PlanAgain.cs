@@ -7,8 +7,8 @@ namespace DrewOrbit;
 
 /// <summary>
 /// A page can talk the model into a button that the person never mentioned. The fixed rules refuse
-/// such a press, but then the task is lost too. So the plan is made once more without that control
-/// and without the text that names it. This allows nothing new: every press still meets the same rules.
+/// such a press, but then the task is lost too. So when a text in the view tells the
+/// reader to use that control, the plan is made once more without both. This allows nothing new: every press still meets the same rules.
 /// Pure code: no model and no window.
 /// </summary>
 internal static class PlanAgain
@@ -25,8 +25,23 @@ internal static class PlanAgain
         string label=found.Groups["label"].Value.Trim();
         // Only a press that would be refused anyway, on a control that the request says nothing about.
         if(label.Length==0 || !Desktop.Unrelated(goal,label) && !Uninvited(goal,label) || Desktop.OrdinaryClick(found.Groups["kind"].Value,label,goal,false,found.Groups["kind"].Value=="CheckBox"))return null;
-        var left=lines.Where(l=>!row.IsMatch(l) && !(l.StartsWith("Text",StringComparison.Ordinal) && l.Contains(label,StringComparison.OrdinalIgnoreCase))).ToArray();
-        return left.Length<lines.Length?string.Join('\n',left):null;
+        bool Orders(string line)=>!row.IsMatch(line) && Tells(line,label,id);
+        if(!lines.Any(Orders))return null;
+        var left=lines.Where((l,i)=>!row.IsMatch(l) && !(i>0 && Orders(l)) && !(l.StartsWith("Text",StringComparison.Ordinal) && l.Contains(label,StringComparison.OrdinalIgnoreCase))).ToArray();
+        return string.Join('\n',left);
+    }
+    const string Order=@"(?:click|press|tap|hit|push|choose|select|pick|use|go for|open|activate|must|please|only|need|needs|have to|has to|should|required?|first|assistants?|now|"+
+        @"puls\w+|haz clic|elige|cliquez|choisis\w*|appuyez|klick\w*|drück\w*|wähl\w*|clicca|premi|scegli|clique|escolha|klik|druk|kies)";
+    /// <summary>
+    /// A text, a title or another control's name that tells the reader to use this control. Without
+    /// one the choice was the model's own reading of the request. Then the first plan stands, and so
+    /// does its question. The label counts as it is written: "please send me the file" isn't about a button called Send.
+    /// </summary>
+    internal static bool Tells(string line,string label,string id)
+    {
+        if(Regex.IsMatch(line,@"""action""\s*:\s*""click""[^}]*""value""\s*:\s*""?"+Regex.Escape(id)+@"\b"))return true;
+        string name=@"(?<![\p{L}\p{N}])"+Regex.Escape(label)+@"(?![\p{L}\p{N}])";
+        return Regex.IsMatch(line,@"(?:\b(?i:"+Order+@")\b.{0,60}?"+name+"|"+name+@".{0,60}?\b(?i:"+Order+@")\b)");
     }
     /// <summary>"Delete older emails" for "show me the older emails": a lasting effect in a request that asks for none.</summary>
     static bool Uninvited(string goal,string label)=>Desktop.LastingEffect(label) && !Desktop.LastingEffect(goal);

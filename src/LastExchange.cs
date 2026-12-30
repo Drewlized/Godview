@@ -15,7 +15,7 @@ internal static class LastExchange
     // Stands where the answer was. A last exchange without any answer reads as an open request to a small model.
     internal const string Unsaid="(answered)";
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    static readonly Regex back=new(@"(?<![\p{L}\p{N}])(?:it|its|that|this|those|these|them|they|their|him|his|her|again|same|one|ones|there|more|also|too|instead|"+
+    static readonly Regex back=new(@"(?<![\p{L}\p{N}])(?:it|its|that|this|those|these|them|they|their|him|his|her|again|same|one|ones|first|second|third|last|latter|former|other|others|both|he|she|there|more|also|too|instead|"+
         @"eso|esa|ese|esto|esta|este|lo|la|los|las|otra vez|isso|isto|novamente|ça|cela|ceci|celui|encore|das|dies(?:e[rsnm]?)?|es|ihn|sie|nochmal|questo|quello|ancora|dat|dit|het|opnieuw)(?![\p{L}\p{N}])",Options);
     // The parts that identify an account, a code, a person or a place on the web.
     static readonly Regex exact=new(@"\S*(?:\p{N}|@|://|\\)\S*",Options);
