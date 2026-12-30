@@ -87,6 +87,7 @@ internal static class ActivitySummary{
         "memory"=>"Answered about what I remember",
         "saved folder"=>"Opened a folder you asked me to remember",
         "undo job"=>"Answered about undoing a job",
+        "settings panel"=>"Opened, closed or changed the settings panel",
         "waiting request"=>"Changed a timer or a waiting action",
         "pointer speed"=>"Changed how fast the pointer moves",
         "reply display"=>"Chose the display for answers",
