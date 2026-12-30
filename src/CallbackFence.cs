@@ -25,6 +25,14 @@ partial class Popup {
     int late;
     void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0){
         if(!AcceptDelivery(stamp,token) && !AcceptLate(stamp,words,final,token))return;
+        if(final && waited>=300){
+            // A busy PC can deliver words long after they were said. They can't answer a question that came later.
+            DropLateWindowsAnswer(Now-waited);
+            if(waited>5000 && possibleStop==null && WholeRequest(words) && AboutNow(words) && !WhilePointing(waited)){
+                DropDraft();heard="";Flow(phrase,"late words about the screen skipped");
+                Caption("I heard “"+words.Trim()+"” too late, so I skipped it.");return;
+            }
+        }
         late=waited;
         try{
             if(final && samples.Length>0)receipts.GetOrCreateValue(samples).Late=waited;
@@ -41,6 +49,8 @@ partial class Popup {
                 pointed.Add((Now,Desktop.PointNow()));
         }catch(OperationCanceledException){}
     }
+    // Known for the time that the model was loading.
+    bool WhilePointing(int waited){long at=Now-waited;return pointed.Exists(x=>Math.Abs(x.At-at)<=500);}
     Desktop.Pointing? SpokenPoint(){
         if(late<300 || pointed.Count==0)return Desktop.PointNow();
         long at=Now-late;
