@@ -309,12 +309,15 @@ reset();</script>
                     int id=0;for(int i=0;i<6 && id==0;i++){Desktop.Inspect(h);id=Desktop.Locate(type,name);if(id==0)Thread.Sleep(200);}
                     if(id==0){Check(false,$"chrome {name} was found");continue;}
                     bool did=false;string end="done";long lost=0;var clock=Stopwatch.StartNew();
-                    try{Desktop.Execute(h,"click",id.ToString(),0,0,default,pointer,null,after=>{if(!after && !did){did=true;if(what!="nothing"){long at=clock.ElapsedMilliseconds;Press("zz "+what);if(name is "Go on" or "Choice")See(Desktop.ElementOf(id));lost=clock.ElapsedMilliseconds-at;}}});}catch(Exception e){end=e.Message;}
+                    try{Desktop.Execute(h,"click",id.ToString(),0,0,default,pointer,null,after=>{if(!after && !did){did=true;if(what!="nothing"){long at=clock.ElapsedMilliseconds;Press("zz "+what);See(Desktop.ElementOf(id));lost=clock.ElapsedMilliseconds-at;}}});}catch(Exception e){end=e.Message;}
                     long took=clock.ElapsedMilliseconds-lost;Thread.Sleep(300);
                     bool acted=Find(n=>n.StartsWith("count ",StringComparison.Ordinal))?.Current.Name!="count 0";
                     Log($"STOP chrome {type} {name}, {what}: {end}, acted {acted}, {took} ms");
                     if(what=="nothing")Check(acted && end=="done",$"chrome {name} works when nothing changes");
-                    // Only a button such as Delete looks at the address again. Other pages change theirs all the time.
+                    // Only a button such as Delete looks at the address again. Other pages change theirs all the time, and every
+                    // page its title. A link that lost its address is still a working link to Chrome, so nothing shows that.
+                    // Chrome's first answer about a place can be older than the change. See asks twice, as a click a moment later would.
+                    else if(type=="Hyperlink" && what=="off")continue;
                     else if(what!="title" && (what!="mail" || name=="Delete"))Check(did && !acted && end!="done",$"chrome {name} stops: {what}");
                 }catch(Exception e){Check(false,$"chrome {name} {what} "+e);}
             }
