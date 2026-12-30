@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -41,5 +42,13 @@ internal sealed class LiveCapture(TaskScheduler? scheduler=null){
             admission.Cancel();
             awaiting=false;
         }
+    }
+}
+
+public static partial class Desktop{
+    internal sealed record Snapshot(IntPtr Window,uint Process,string Title,Rectangle Area,long At,string Image){
+        internal bool CanPublish(IntPtr target,uint pid,string title,Rectangle bounds,bool minimized,long now)=>
+            !minimized && pid!=0 && Window==target && Process==pid && Title==title &&
+            Area==bounds && now-At is >=0 and <2000;
     }
 }

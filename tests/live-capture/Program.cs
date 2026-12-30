@@ -61,6 +61,16 @@ foreach(var reason in new[]{"timeout","reset","stop"}){
     Check(await retry=="new",reason+" queued recovery");
 }
 
+var frameArea=new Rectangle(-1280,10,1280,700);
+var capturedWindow=new Desktop.Snapshot(10,3,"Inbox",frameArea,5000,"fixture");
+bool Publish(int handle=10,uint pid=3,string title="Inbox",Rectangle? bounds=null,bool minimized=false,long now=5001)=>
+    capturedWindow.CanPublish(handle,pid,title,bounds??frameArea,minimized,now);
+Check(Publish(now:5000) && Publish(now:6999),"window capture within memory budget");
+Check(!Publish(now:7000) && !Publish(now:4999),"expired or future capture");
+Check(!Publish(handle:11) && !Publish(pid:4) && !Publish(pid:0),"changed handle or process");
+Check(!Publish(title:"Draft") && !Publish(minimized:true),"title change or minimization after capture");
+Check(!Publish(bounds:new(-1279,10,1280,700)) && !Publish(bounds:new(-1280,10,1279,700)),"moved or resized window");
+
 var cadence=new PanelCadence();
 for(int t=0;t<=5000;t+=200)cadence.Record(t);
 Check(cadence.Rate(5000)==5,"five-second half-open window");

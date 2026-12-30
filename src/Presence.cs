@@ -69,7 +69,12 @@ public static partial class Desktop
         if(!GetLastInputInfo(ref sample)||!GetCursorPos(out var pt))throw Error("I couldn’t check for a takeover. I stopped.");
         return new(sample.Time,pt,GetForegroundWindow());
     }
-    internal sealed record Snapshot(IntPtr Window, uint Process, string Title,Rectangle Area,long At,string Image);
+    // Target selection already checked availability. Re-read the identity after
+    // dispatcher handoff without repeating the full process access checks.
+    internal static bool CurrentLiveFrame(Snapshot frame,IntPtr target){
+        GetWindowThreadProcessId(target,out uint pid);
+        return frame.CanPublish(target,pid,Name(target),Bounds(target),IsIconic(target),Environment.TickCount64);
+    }
     internal sealed record Pointing(IntPtr Window,Point Cursor,Rectangle Area,long At)
     {
         internal bool Matches(IntPtr window,Point cursor,Rectangle area,long now)=>

@@ -359,7 +359,11 @@ public partial class Popup
         try
         {
             var frame=await liveCapture.Read(()=>Desktop.CaptureMoment(h),TimeSpan.FromSeconds(3),source.Token);
-            if(frame!=null && CurrentCapture() && Now-frame.At is >=0 and <2000){
+            if(frame!=null && CurrentCapture()){
+                if(!Desktop.CurrentLiveFrame(frame,h)){
+                    moments.Clear();frameTarget=0;CaptureLabel.Text="Refreshing view";
+                    return;
+                }
                 moments.Push(frame);frameTarget=h;frameAt=frame.At;CaptureLabel.Text="All · "+Desktop.DisplayLabel(h);See.ToolTip="Read the next window without acting · "+CaptureLabel.Text;
             }
         }catch(OperationCanceledException)when(source.IsCancellationRequested){}
