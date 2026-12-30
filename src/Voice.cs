@@ -835,6 +835,25 @@ public sealed class Voice : IDisposable
         if (spoken.Length > 3500) spoken = spoken[..(char.IsHighSurrogate(spoken[3499])?3499:3500)] + " … See the rest on screen.";
         return spoken;
     }
+    internal static IEnumerable<string> WindowsParts(string text)
+    {
+        // Short replies preserve their original prosody. Start a long reply on
+        // its first natural pause, then synthesize bounded groups on one voice.
+        if(text.Length<=96){yield return text;yield break;}
+        bool first=true;
+        var group=new StringBuilder();
+        foreach(var part in SpeechParts(text)){
+            if(first){first=false;yield return part;continue;}
+            if(group.Length>0 && group.Length+1+part.Length>180){
+                yield return group.ToString();
+                group.Clear();
+            }
+            if(group.Length>0)group.Append(' ');
+            group.Append(part);
+        }
+        if(group.Length>0)yield return group.ToString();
+    }
+
     // Bound queued PCM independently of answer length. Synthesis waits for
     // actual consumption only when the queue is full; cancellation wakes it.
     internal Func<IWaveProvider,IWavePlayer>? TestPlayer;
@@ -957,6 +976,7 @@ public sealed class Voice : IDisposable
                 }
                 try
                 {
+                    using var windows=system?OpenWindowsSpeaker(speed,rate):null;
                     do
                     {
                     if (!system)
@@ -970,8 +990,11 @@ public sealed class Voice : IDisposable
                     }
                     if (system)
                     {
-                        byte[] pcm = WindowsVoice(spoken, speed, rate);
-                        Append(pcm, pcm.Length);
+                        foreach(var part in WindowsParts(spoken)){
+                            ct.ThrowIfCancellationRequested();
+                            windows!.Render(part,Append);
+                            ct.ThrowIfCancellationRequested();
+                        }
                     }
                     // A burst of model tokens must not turn the entire rest of
                     // the answer into a single uncancellable synthesis call.
@@ -1087,6 +1110,27 @@ public sealed class Voice : IDisposable
             // Kill requests termination. Observe process exit independently.
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
         }
+    }
+
+    // The output device still belongs to the existing metered PCM player.
+    // Reuse one in-memory synthesizer and one small buffer for this response.
+    static WindowsSpeaker OpenWindowsSpeaker(double speed,int rate)=>new(speed,rate);
+    sealed class WindowsSpeaker : IDisposable
+    {
+        readonly SpeechSynthesizer synth=new();
+        readonly MemoryStream pcm=new();
+        internal WindowsSpeaker(double speed,int rate){
+            try{
+                synth.Rate=(int)Math.Round(Math.Log(speed)/Math.Log(1.1));
+                synth.SetOutputToAudioStream(pcm,new SpeechAudioFormatInfo(rate,AudioBitsPerSample.Sixteen,AudioChannel.Mono));
+            }catch{Dispose();throw;}
+        }
+        internal void Render(string text,Action<byte[],int> append){
+            pcm.SetLength(0);
+            synth.Speak(text);
+            append(pcm.GetBuffer(),checked((int)pcm.Length));
+        }
+        public void Dispose(){try{synth.Dispose();}finally{pcm.Dispose();}}
     }
 
     internal static byte[] WindowsVoice(string text, double speed = 1, int sampleRate = 22050)

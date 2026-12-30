@@ -127,6 +127,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     }
                     if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_INTERRUPT")=="1"){
                         using var interruptVoice=new Voice{SystemVoice=true};
+                        const string sentence="The active window changed. Please repeat the request in the intended window. ";
+                        string longReply=string.Concat(Enumerable.Repeat(sentence,3));
+                        SilentPlayer? completeSink=null;
+                        int players=0;
+                        interruptVoice.TestPlayer=provider=>{players++;return completeSink=new SilentPlayer(provider);};
+                        using(var completeSpeech=new CancellationTokenSource(TimeSpan.FromSeconds(15))){
+                            await interruptVoice.SpeakAsync(longReply,_=>{},completeSpeech.Token);
+                            Assert(players==1 && completeSink!=null && completeSink.Samples>Voice.WindowsVoice(sentence).Length/2,
+                                "Windows voice plays multiple phrases through one silent output");
+                        }
                         double[] timings=new double[32];
                         for(int i=0;i<timings.Length;i++){
                             using var output=new CancellationTokenSource(TimeSpan.FromSeconds(10));
