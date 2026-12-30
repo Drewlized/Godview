@@ -7,7 +7,7 @@ namespace DrewOrbit;
 public static partial class Desktop {
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
     static extern bool QueryFullProcessImageNameW(IntPtr process,uint flags,StringBuilder name,ref int size);
-    static string BrowserImage(uint pid){
+    internal static string ImagePath(uint pid){
         var handle=OpenProcess(0x1000,false,pid);
         if(handle==IntPtr.Zero)return "";
         try{
@@ -18,8 +18,8 @@ public static partial class Desktop {
     }
     static bool Renderer(uint host,uint child,string outer,string inner){
         if(outer!=inner || outer is not ("chrome" or "msedge" or "brave" or "firefox" or "opera" or "vivaldi"))return false;
-        string image=BrowserImage(host);
-        return image.Length>0 && image.Equals(BrowserImage(child),StringComparison.OrdinalIgnoreCase);
+        string image=ImagePath(host);
+        return image.Length>0 && image.Equals(ImagePath(child),StringComparison.OrdinalIgnoreCase);
     }
 
     // A process can own many windows, and a window can host several processes.

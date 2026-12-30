@@ -225,6 +225,26 @@ Check(First(["page"], 9) == ("page", 1, 0), "A page that is ready is read once, 
 Check(First(["!", "", "page"], 9) == ("page", 3, 2), "A page that Chrome is still preparing gets a short wait");
 Check(First(["!"], 9) == ("not ready", 5, 4), "The wait is limited, then the original reason is shown");
 Check(First(["!"], 0) == ("not ready", 2, 1), "The wait ends when the person does something");
+object? Named(string name, params object?[] args) => Method("AppNames", name)?.Invoke(null, args);
+const string Local = @"C:\Users\me\AppData\Local", Roaming = @"C:\Users\me\AppData\Roaming", Starter = Local + @"\Discord\Update.exe";
+Check(Named("DiscordProgram", "Discord", Starter, "--processStart Discord.exe", Local) is "Discord.exe", "Discord's Start menu entry is found");
+Check(Named("DiscordProgram", "Discord PTB", Local + @"\DiscordPTB\Update.exe", "--processStart DiscordPTB.exe", Local) is "DiscordPTB.exe", "Discord PTB is found");
+foreach (var (title, target, given) in new[] { ("Discord", Starter, "--uninstall"), ("Discord", Starter, "--processStart Discord.exe --x"), ("Discord", Starter, ""), ("Discord", @"C:\Temp\Update.exe", "--processStart Discord.exe"), ("Other", Starter, "--processStart Discord.exe") })
+    Check(Named("DiscordProgram", title, target, given, Local) is null, $"{title} {target} {given} is not Discord");
+Check(Named("PersonalSpotify", "Spotify", Roaming + @"\Spotify\Spotify.exe", "", Roaming) is true && Named("PersonalSpotify", "Spotify", Roaming + @"\Spotify\Spotify.exe", "--uninstall", Roaming) is false &&
+    Named("PersonalSpotify", "Spotify", @"C:\Temp\Spotify.exe", "", Roaming) is false, "Only Spotify's own place counts");
+Check(Named("Versioned", Starter, "Discord.exe", Local + @"\Discord\app-1.0.9999\Discord.exe") is true, "Discord is still Discord after an update");
+foreach (string path in new[] { "", Local + @"\Discord\Discord.exe", Local + @"\Discord\app-1.0.1\Other.exe", Local + @"\Else\app-1.0.1\Discord.exe", Local + @"\Discord\app-1.0.1\x\Discord.exe" })
+    Check(Named("Versioned", Starter, "Discord.exe", path) is false, $"“{path}” is not Discord");
+Check(Named("Versioned", "", "Discord.exe", @"\app-1\Discord.exe") is false, "An app without a starter has one place");
+const string SteamExe = @"C:\Program Files (x86)\Steam\steam.exe";
+Check(Named("SteamWindow", "Steam", SteamExe, @"C:\Program Files (x86)\Steam\bin\cef\cef.win7x64\steamwebhelper.exe") is true && Named("SteamWindow", "Steam", SteamExe, @"C:\Temp\steamwebhelper.exe") is false &&
+    Named("SteamWindow", "Notepad", SteamExe, @"C:\Program Files (x86)\Steam\bin\steamwebhelper.exe") is false, "Steam's window belongs to Steam");
+string Shorts(string[] names, params string[] taken) => string.Join("|", (string[])(Named("ShortNames", names, taken) ?? new[] { "missing" }));
+Check(Shorts(["Microsoft Teams", "Outlook (new)", "Zoom"]) == "Teams|Outlook|", "Teams and Outlook answer to their short names");
+Check(Shorts(["Outlook (new)", "Outlook (classic)"]) == "|" && Shorts(["Outlook", "Outlook (classic)"]) == "|" && Shorts(["Microsoft Store"], "Store") == "", "A short name that means two apps is left out");
+Check(Named("Behind", "Artist - Song", "spotify") is "spotify" && Named("Behind", "Spotify Premium", "spotify") is "" && Named("Behind", "News", "chrome") is "" && Named("Behind", "Calculator", "applicationframehost") is "", "Only a window that hides its app gets the app's name");
+Check(Named("WithoutTag", "Artist - Song (app: spotify)") is "Artist - Song" && Named("WithoutTag", "Song (Live)") is "Song (Live)", "The added app name is taken off again");
 object? AppPart(string name, params object?[] args) => Method("Desktop", name)?.Invoke(null, args);
 foreach (string name in new[] { "Chrome_WidgetWin_0", "Chrome_WidgetWin_1", "Chrome_RenderWidgetHostHWND" })
     Check(AppPart("PageWindowClass", name) is true, $"{name} shows a web page");
