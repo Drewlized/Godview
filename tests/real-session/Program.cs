@@ -93,8 +93,9 @@ static class Program{
     }
     static int Scan(int minutes){
         // Only names of folders that belong to GODVIEW, and only the kind and the size of what is found.
-        var since=DateTime.UtcNow.AddMinutes(-minutes);string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Drew Orbit");int n=0,looked=0;
-        foreach(string path in Files(own,since)){looked++;if(Kind(path) is {} k){n++;Say($"  {k}, {new FileInfo(path).Length/1024} KB, in GODVIEW's folder: {Path.GetRelativePath(own,path)}");}}
+        var since=DateTime.UtcNow.AddMinutes(-minutes);string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);int n=0,looked=0;
+        // The folder has a new name in later versions.
+        foreach(string own in new[]{"Drew Orbit","Godview"}.Select(f=>Path.Combine(local,f)))foreach(string path in Files(own,since)){looked++;if(Kind(path) is {} k){n++;Say($"  {k}, {new FileInfo(path).Length/1024} KB, in GODVIEW's folder: {Path.GetRelativePath(own,path)}");}}
         foreach(string path in Files(Path.GetTempPath(),since).Where(p=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetRelativePath(Path.GetTempPath(),p),"(?i)orbit|godview"))){looked++;if(Kind(path) is {} k){n++;Say($"  {k} in the temporary folder: {Path.GetFileName(path)}");}}
         Say($"{(n==0?"PASS nothing kept":"LOOK "+n+" found")}: {looked} files that changed in the last {minutes} minutes were checked. Pictures that you asked for are in your Pictures folder and are not counted.");return n==0?0:1;
     }

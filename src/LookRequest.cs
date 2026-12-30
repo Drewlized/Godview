@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-/// <summary>"Make your orb blue", "use the Ember palette", "change your colors". Only about GODVIEW itself, so it needs "your", its circle or the name of a palette. Pure code.</summary>
+/// <summary>"Make your orb blue", "use your Ember palette", "change your colors". Only about GODVIEW itself, so it needs "your", "yourself" or its circle: a palette alone can be the one of a picture. Pure code.</summary>
 internal static class LookRequest{
     internal static readonly string[] Names=["Aurora","Glacier","Sunset","Tidal","Prism","Eclipse","Solstice","Iris","Polar","Citrus","Rose","Ember","Jade","Pearl","Cobalt"];
     static readonly (string Word,int Look)[] Colors=[("light blue",1),("ice blue",1),("dark blue",14),("blue",14),("red",11),("orange",2),("green",12),("teal",3),("turquoise",3),("purple",7),("violet",7),("pink",10),("white",13),("yellow",9),("rainbow",4),("colorful",4),("colourful",4),
@@ -12,9 +12,8 @@ internal static class LookRequest{
     const string Noun="(?:colou?rs?|colou?r theme|palette|theme|look|appearance)";
     const string Own="(?:your (?:own )?(?:"+Noun+"|orb|ring|circle|glow)|yourself|the orb|(?:god ?view|orbit)(?:'s)? (?:"+Noun+"|orb|ring|circle|glow))";
     static readonly string Which="(?<which>"+string.Join("|",Names.Select(n=>n.ToLowerInvariant()).Concat(Colors.Select(c=>c.Word)))+")";
-    static readonly string Name="(?<which>"+string.Join("|",Names.Select(n=>n.ToLowerInvariant()))+")";
-    static readonly Regex To=new($"^(?:(?:change|switch|set|turn|make|paint|color|colour) {Own} (?:back )?(?:to |into )?(?:the |your )?{Which}(?: {Noun})?|(?:use|try|show|wear|switch to|change to|go to|put on|go back to) (?:your {Which}|(?:the )?{Name}) {Noun})$",RegexOptions.CultureInvariant);
-    static readonly Regex Other=new($"^(?:(?:change|switch) {Own}|(?:use|try|show me|switch to|change to|pick|give yourself) (?:another|a different|a new|the next) (?:{Noun} for (?:you|yourself)|palette)|give yourself (?:another|a different|a new) {Noun})$",RegexOptions.CultureInvariant);
+    static readonly Regex To=new($"^(?:(?:change|switch|set|turn|make|paint|color|colour) {Own} (?:back )?(?:to |into )?(?:the |your )?{Which}(?: {Noun})?|(?:use|try|show|wear|switch to|change to|go to|put on|go back to) your {Which} {Noun})$",RegexOptions.CultureInvariant);
+    static readonly Regex Other=new($"^(?:(?:change|switch) {Own}|(?:use|try|show me|switch to|change to|pick|give yourself) (?:another|a different|a new|the next) {Noun} for (?:you|yourself)|give yourself (?:another|a different|a new) {Noun})$",RegexOptions.CultureInvariant);
 
     /// <summary>The palette that is meant, or null when the words are about something else.</summary>
     internal static int? Read(string request,int now){
