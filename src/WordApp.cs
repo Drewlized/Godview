@@ -211,6 +211,72 @@ internal sealed class WordApp:IWord
         if(end>start)Step(()=>Doc(view).Range(start,end).Delete(None,None));
     }
 
+    // ---- Looks
+    // Word counts blue first in a color, and gives theme colors as other negative numbers.
+    static long? Rgb(double c)=>c==Mixed?null:c==-16777216?-1:c>=0?(((long)c&0xFF)<<16)|((long)c&0xFF00)|(((long)c>>16)&0xFF):(long)c;
+    static int Bgr(long c)=>c==-1?-16777216:c>=0?(int)(((c&0xFF)<<16)|(c&0xFF00)|((c>>16)&0xFF)):(int)c;
+    static bool? Yes(double v)=>v==Mixed?null:v!=0;
+    public (int Start,int End)? Title(WordView view)=>Com.Do<(int,int)?>(()=>{
+        dynamic/*Document*/ doc=Doc(view);dynamic/*Range*/ range=doc.Content;dynamic/*Find*/ find=range.Find;
+        find.ClearFormatting();find.Text="";find.Forward=true;find.Format=true;find.Wrap=(dynamic/*WdFindWrap*/)0;
+        ((dynamic)find).Style=(object)doc.Styles[(dynamic/*WdBuiltinStyle*/)(-63)];
+        if(!(bool)find.Execute())return null;
+        dynamic/*Range*/ first=range.Paragraphs[1].Range;
+        return ((int)first.Start,(int)first.End);
+    });
+    public TextLook Letters(WordView view,int start,int end)=>Com.Do(()=>{
+        dynamic/*Range*/ range=Doc(view).Range(start,end);dynamic/*Font*/ f=range.Font;
+        string? font=(string?)f.Name;double align=(double)range.ParagraphFormat.Alignment;
+        return new TextLook(Yes((double)f.Bold),Yes((double)f.Italic),Yes((double)f.Underline),Value((double)f.Size),Rgb((double)f.Color),string.IsNullOrEmpty(font)?null:font,align is >=0 and <=3?(int)align:null);
+    });
+    public void Dress(WordView view,int start,int end,TextLook look)
+    {
+        bool changed=false;
+        void Set(bool wanted,Action<dynamic/*Range*/> act){
+            if(!wanted)return;
+            if(changed)Com.Then("Part of the look changed.",()=>{act(Doc(view).Range(start,end));return 0;});else Com.Do(()=>{act(Doc(view).Range(start,end));});
+            changed=true;
+        }
+        Set(look.Font!=null,r=>r.Font.Name=look.Font!);Set(look.Size!=null,r=>r.Font.Size=(float)look.Size!.Value);
+        Set(look.Bold!=null,r=>r.Font.Bold=look.Bold==true?1:0);Set(look.Italic!=null,r=>r.Font.Italic=look.Italic==true?1:0);
+        Set(look.Underline!=null,r=>r.Font.Underline=(dynamic/*WdUnderline*/)(look.Underline==true?1:0));
+        Set(look.Color!=null,r=>r.Font.Color=(dynamic/*WdColor*/)Bgr(look.Color!.Value));
+        Set(look.Align!=null,r=>r.ParagraphFormat.Alignment=(dynamic/*WdParagraphAlignment*/)look.Align!.Value);
+    }
+    /// <summary>The headers and footers that are really shown: first page, even pages and the others.</summary>
+    static IEnumerable<object> Edges(dynamic/*Document*/ doc,bool top,bool bottom)
+    {
+        foreach(dynamic/*Section*/ section in doc.Sections)
+            foreach(int kind in new[]{1,2,3}){
+                if(top && (dynamic/*HeaderFooter*/)section.Headers[(dynamic/*WdHeaderFooterIndex*/)kind] is var head && (bool)head.Exists)yield return (object)head;
+                if(bottom && (dynamic/*HeaderFooter*/)section.Footers[(dynamic/*WdHeaderFooterIndex*/)kind] is var foot && (bool)foot.Exists)yield return (object)foot;
+            }
+    }
+    public bool Numbered(WordView view)=>Com.Do(()=>{
+        foreach(object one in Edges(Doc(view),true,true)){
+            dynamic/*HeaderFooter*/ edge=(dynamic/*HeaderFooter*/)one;
+            if((int)edge.PageNumbers.Count>0)return true;
+            // 33 is the field that shows the page.
+            foreach(dynamic/*Field*/ field in edge.Range.Fields)if((int)field.Type==33)return true;
+        }
+        return false;
+    });
+    public void Number(WordView view,bool top,int align)
+    {
+        object[] edges=Com.Do(()=>Edges(Doc(view),top,!top).ToArray());bool changed=false;
+        foreach(object one in edges){
+            void Add(){dynamic/*HeaderFooter*/ edge=(dynamic/*HeaderFooter*/)one;if((int)edge.PageNumbers.Count==0)edge.PageNumbers.Add((dynamic/*WdPageNumberAlignment*/)align,true);}
+            if(changed)Com.Then("Some pages have a number now.",()=>{Add();return 0;});else Com.Do(Add);
+            changed=true;
+        }
+    }
+    public void Unnumber(WordView view)=>Com.Do(()=>{
+        foreach(object one in Edges(Doc(view),true,true)){
+            dynamic/*HeaderFooter*/ edge=(dynamic/*HeaderFooter*/)one;
+            for(int i=(int)edge.PageNumbers.Count;i>0;i--)edge.PageNumbers[i].Delete();
+        }
+    });
+
     // ---- Showing
     public void Go(WordView view,int start,int end)=>Com.Do(()=>{
         dynamic/*Window*/ window=Window(view);

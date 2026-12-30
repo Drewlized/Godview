@@ -99,6 +99,8 @@ public partial class Popup
     }
     /// <summary>The request ends in the person's own text, such as a message.</summary>
     static bool EndsInText(string cmd,IntPtr target)=>DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)?.Office.Any(o=>o.EndsInText)==true;
+    /// <summary>Word or PowerPoint is in front and does this itself, so the text on the screen isn't read for it.</summary>
+    static bool OfficeTakes(string q,IntPtr target)=>DirectFront(target) is FrontApp.Word or FrontApp.PowerPoint && DirectRequest.Read(Actions.CommandText(q),DirectFront(target),DateTime.Now) is {Office.Length:>0};
     static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
         "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,"winword"=>FrontApp.Word,"powerpnt"=>FrontApp.PowerPoint,_=>FrontApp.Other};
     /// <summary>
@@ -109,13 +111,15 @@ public partial class Popup
     {
         if(ask.Step.Choices is {} choices)return DirectStep.Pick(cmd,choices.Select(c=>c.Label).ToArray()) is int at?("Use "+ExcelJobs.Quote(choices[at].Label)+"?","Continue"):null;
         // "No" and another request are no name, so there is nothing to confirm.
-        if(ask.Step.Named!=null)return !IsName(ask,cmd)?null:("Is this the name? "+ExcelJobs.Quote(cmd),"Continue");
+        if(ask.Step.Named!=null)return !IsName(ask,cmd)?null:("Is this "+(ask.Office!=null?"right":"the name")+"? "+ExcelJobs.Quote(cmd),"Continue");
         return WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?(ask.Step.Question!,ask.Step.Button):null;
     }
     // "Call it" and quotes leave no doubt. Without them, another request is not a name.
     static bool SaidAsName(string cmd)=>Regex.IsMatch(cmd,"^(?:call it|name it|the name is) .|^[\"“].+[\"”]$",RegexOptions.IgnoreCase);
-    static bool IsName(DirectAsk ask,string cmd)=>cmd.Length<=80 && WindowsControl.YesNo(cmd)==null &&
-        (SaidAsName(cmd) || Undecided(cmd)==null && DirectRequest.Read(cmd,ask.Files!=null?FrontApp.Explorer:FrontApp.Excel,DateTime.Now)==null && !Command.IsMatch(WindowsSettings.Words(cmd)));
+    static bool IsName(DirectAsk ask,string cmd)=>cmd.Length<=(ask.Office!=null?500:80) && WindowsControl.YesNo(cmd)==null &&
+        (SaidAsName(cmd) || Undecided(cmd)==null && DirectRequest.Read(cmd,ask.Files!=null?FrontApp.Explorer:ask.Office!=null?ask.Request.Office[0].App:FrontApp.Excel,DateTime.Now)==null &&
+        // "Open a shop, hire two people and sell" is a list of points.
+        (ask.Office!=null && cmd.Contains(',') || !Command.IsMatch(WindowsSettings.Words(cmd))));
     // The second group needs an object after it, because "Show photos" and "Set lists" are good names.
     static readonly Regex Command=new(@"^(?:(?:please|now|just|and|then|okay|ok|hey|godview) )*(?:(?:open|close|quit|play|pause|resume|stop|cancel|what|whats|how|why|who|where|search|google|go|turn|scroll|press|hit|type|click|tap|minimi[sz]e|maximi[sz]e|mute|unmute|paste|undo|redo|delete|remove|rename|deselect|refresh|reload|zoom|dim|launch|remind|can you|could you|would you|will you|i want you)\b|(?:volume|brightness) (?:up|down|to)\b|(?:next|previous|new|last|close) (?:tab|page|song|track|window|video)$|(?:show|set|run|check|read|start|write|send|find|save|take|move|make|create|switch|put|copy|cut|select|sort|tell|give|drag|add|restore|lock|skip|restart|shut|share|print) (?:me|it|this|that|these|those|them|the|my|a|an|all|up|down|to|by|everything|back|over|out|off)\b)");
     /// <summary>A reply that is no name: true for "hold on", false for "nothing", null for anything else.</summary>

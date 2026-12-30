@@ -53,6 +53,13 @@ internal interface ISlide
     /// <summary>Adds an empty text box and returns its key.</summary>
     string AddBox(string deck,int slide);
     void DeleteBox(string deck,int slide,string piece);
+    /// <summary>The look of some letters of one text.</summary>
+    TextLook Letters(string deck,int slide,string piece,int start,int length);
+    /// <summary>Sets only what the look names.</summary>
+    void Dress(string deck,int slide,string piece,int start,int length,TextLook look);
+    /// <summary>The slide shows its number. Null when its layout has no place for one.</summary>
+    bool? Numbered(string deck,int slide);
+    void Number(string deck,int slide,bool on);
     void Go(DeckView deck,int slide);
     void StartShow(string deck,int slide);
     void StepShow(string deck,bool forward);
@@ -99,7 +106,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
     }
     DirectStep On(SlideJob job,DeckView d)
     {
-        if(d.Final && job.Verb is SlideVerb.Add or SlideVerb.Title or SlideVerb.Bullet or SlideVerb.NotesSet or SlideVerb.NotesAdd or SlideVerb.Box or SlideVerb.Replace or SlideVerb.Duplicate or SlideVerb.Move or SlideVerb.Hide or SlideVerb.Unhide or SlideVerb.Delete)
+        if(d.Final && job.Verb is SlideVerb.Add or SlideVerb.Title or SlideVerb.Bullet or SlideVerb.NotesSet or SlideVerb.NotesAdd or SlideVerb.Box or SlideVerb.Replace or SlideVerb.Duplicate or SlideVerb.Move or SlideVerb.Hide or SlideVerb.Unhide or SlideVerb.Delete or SlideVerb.Look or SlideVerb.Numbers)
             return Say($"{Quote(d.Name)} is marked as final, so I left it alone. Choose Edit Anyway in PowerPoint first.");
         switch(job.Verb){
             case SlideVerb.Add:return Add(job,d);
@@ -117,6 +124,8 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
                 if(d.Slides.Length==0)return Say("This presentation has no slides to show.");
                 return job.At is {} from?Where(from,d,s=>Start(d,s)):Start(d,null);
             case SlideVerb.Go when job.At!.Kind is "next" or "previous" && InShow(d):return Step(d,job.At!.Kind=="next");
+            case SlideVerb.Look:return job.At==null?Dress(job,d,d.Slides):Where(job.At,d,s=>Dress(job,d,[s]));
+            case SlideVerb.Numbers:return Numbers(job,d);
             case SlideVerb.Save:return Save(d);
             case SlideVerb.Pdf:return Pdf(d);
             default:return Where(job.At??new("this"),d,s=>job.Verb switch{
@@ -363,6 +372,84 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
         return text.Trim();
     }
 
+    // ---- Looks
+    DirectStep Dress(SlideJob job,DeckView d,SlideInfo[] slides)
+    {
+        var ask=job.Look!;var change=Looks.Change(ask);int calls=0;bool many=job.At==null;
+        if(slides.Length==0)return Say("This presentation has no slides yet.");
+        if(slides.Length>300)return Say($"This presentation has {slides.Length} slides. I change the titles of up to 300 at a time.");
+        string on=many?"":" of slide "+slides[0].Number,name=job.Kind switch{"title"=>"the title"+on,"titles"=>"the titles","body"=>"the points"+on,"text"=>Quote(job.Text)+" on slide "+slides[0].Number,_=>"the text"+on};
+        bool several=job.Kind is "titles" or "body";
+        var work=new List<(SlideInfo Slide,string Piece,string Text,(int Start,int End,TextLook Look,TextLook New)[] Parts)>();
+        foreach(var s in slides)
+            foreach(var p in app.Look(d.Key,s.Id).Pieces.Where(p=>p.Text.Trim()!="" && (job.Kind is "all" or "text" || p.Kind==(job.Kind=="titles"?"title":job.Kind)))){
+                (int,int)[] ranges=job.Kind=="text"?Finder(job.Text,true).Matches(p.Text).Select(m=>(m.Index,m.Index+m.Length)).ToArray():[(0,p.Text.Length)];
+                if(ranges.Length==0)continue;
+                if(Looks.Parts(p.Text,ranges,change,(from,to)=>app.Letters(d.Key,s.Id,p.Key,from,to-from),ref calls) is not {} parts)
+                    return Say($"I couldn’t read how {name} {(several?"look":"looks")} now, so I changed nothing.");
+                work.Add((s,p.Key,p.Text,parts.Select(r=>(r.Start,r.End,r.Look,Looks.New(ask,r.Look))).ToArray()));
+            }
+        string start=char.ToUpperInvariant(name[0])+name[1..],now=several?"are now":"is now";
+        if(work.Count==0)return Say(job.Kind=="text"?$"I found no {Quote(job.Text)} on slide {slides[0].Number}.":job.Kind=="titles"?"The slides have no titles.":$"Slide {slides[0].Number} has no {job.Kind switch{"title"=>"title","body"=>"points",_=>"text"}}.");
+        if(work.All(w=>w.Parts.All(p=>p.Look.Same(p.New))))return DirectStep.Answer($"{start} {(several?"are":"is")} already {ask.Said}.");
+        string told=Looks.Told(ask,work.SelectMany(w=>w.Parts).Select(p=>p.New));
+        return new(){Summary=$"Make {name} {ask.Said}?",Button="Change",Run=gate=>{
+            var run=new JobRun($"make {name} {ask.Said}",gate);
+            foreach(var group in work.GroupBy(w=>w.Slide.Id)){
+                var s=group.First().Slide;string place="slide "+s.Number;JobChange? made=null;
+                if(!run.Next(place))continue;
+                var left=new List<(string Piece,string Text,(int Start,int End,TextLook Look,TextLook New) Part)>();
+                TextLook Seen(string piece,(int Start,int End,TextLook Look,TextLook New) p)=>app.Letters(d.Key,s.Id,piece,p.Start,p.End-p.Start).Of(change);
+                try{
+                    foreach(var (_,piece,text,parts) in group){
+                        if(!Same(app.Text(d.Key,s.Id,piece),text))throw new InvalidOperationException("the text changed after I looked");
+                        foreach(var part in parts){
+                            app.Dress(d.Key,s.Id,piece,part.Start,part.End-part.Start,part.New);
+                            left.Add((piece,text,part));
+                            if(made==null)made=Change(d,place,$"made {(many?"the title of slide "+s.Number:name)} {ask.Said}",at=>{
+                                if(Gone(at,s.Id) is {} gone)return gone;
+                                if(left.Any(l=>!Same(app.Text(d.Key,s.Id,l.Piece),l.Text)))return "that text was changed since";
+                                if(left.Any(l=>!Seen(l.Piece,l.Part).Same(l.Part.New)))return "its look was changed since";
+                                foreach(var l in left)app.Dress(d.Key,s.Id,l.Piece,l.Part.Start,l.Part.End-l.Part.Start,l.Part.Look);
+                                return left.All(l=>Seen(l.Piece,l.Part).Same(l.Part.Look))?null:"I put the old look back, but it isn’t quite as it was. Please check it";
+                            });
+                        }
+                    }
+                    if(left.Any(l=>!Seen(l.Piece,l.Part).Same(l.Part.New)))throw new InvalidOperationException("it changed, but it doesn’t look as you said. Please check it");
+                    run.Done(place,made);
+                }catch(InvalidOperationException e){run.Failed(place,(made!=null && !e.Message.StartsWith("it ")?"only part of it was changed. ":"")+e.Message.TrimEnd('.'),made);}
+            }
+            return (run.Report(r=>Tell(r,$"{(many && r.Done<slides.Length?Count(r.Done,"title"):start)} {(many && r.Done==1?"is now":now)} {told}."+Note(d))),run.Reason);
+        }};
+    }
+    DirectStep Numbers(SlideJob job,DeckView d)
+    {
+        if(d.Slides.Length==0)return Say("This presentation has no slides yet.");
+        var state=d.Slides.Select(s=>(Slide:s,Has:app.Numbered(d.Key,s.Id))).ToArray();
+        var todo=state.Where(s=>s.Has==!job.On).Select(s=>s.Slide).ToArray();int without=state.Count(s=>s.Has==null);
+        string bare=without>0 && job.On?$" {Count(without)} {(without==1?"has":"have")} no place for a number in {(without==1?"its":"their")} layout.":"";
+        if(todo.Length==0)return job.On && without==state.Length?Say("The layouts of these slides have no place for a slide number."):DirectStep.Answer((job.On?"The slides already show their numbers.":"The slides show no numbers.")+bare);
+        return new(){Summary=job.On?$"Show slide numbers on {Count(todo.Length)}?":$"Hide the slide numbers on {Count(todo.Length)}?",Button=job.On?"Add":"Hide",Run=gate=>{
+            var run=new JobRun(job.On?"add slide numbers":"hide slide numbers",gate);
+            foreach(var s in todo){
+                string place="slide "+s.Number;JobChange? made=null;
+                if(!run.Next(place))continue;
+                try{
+                    app.Number(d.Key,s.Id,job.On);
+                    made=Change(d,place,(job.On?"added the number to ":"hid the number of ")+place,now=>{
+                        if(Gone(now,s.Id) is {} gone)return gone;
+                        if(app.Numbered(d.Key,s.Id)!=job.On)return "that was changed since";
+                        app.Number(d.Key,s.Id,!job.On);
+                        return app.Numbered(d.Key,s.Id)==!job.On?null:"PowerPoint didn’t put it back";
+                    });
+                    if(app.Numbered(d.Key,s.Id)!=job.On)throw new InvalidOperationException("PowerPoint didn’t take it");
+                    run.Done(place,made);
+                }catch(InvalidOperationException e){run.Failed(place,e.Message.TrimEnd('.'),made);}
+            }
+            return (run.Report(r=>Tell(r,$"{Count(r.Done)} {(r.Done==1?"shows its number":"show their numbers")}{(job.On?" now":" no longer")}.{bare}"+Note(d))),run.Reason);
+        }};
+    }
+
     // ---- Slides
     /// <summary>The layout for a kind of slide. The names are English only in an English PowerPoint, so the places on it count too.</summary>
     internal static int? Layout(string kind,(string Name,int[] Kinds)[] all)
@@ -401,6 +488,8 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
 
     DirectStep Add(SlideJob job,DeckView d)
     {
+        if(job.Asks)return new(){Question=job.Text==""?"What are the points? Say them with a short pause or “and” between them.":$"What are the points for {Quote(job.Text)}?",Named=said=>
+            SlideRequest.Points(said) is {Length:>0} points?On(job with{Asks=false,Points=points},app.Find(d.Key)??d):Say("I couldn’t tell the points apart, so I added nothing. Say: add a slide with the points eggs, milk and bread.")};
         if(job.Place=="end" || d.Slides.Length==0)return AddAt(job,d,d.Slides.Length,d.Slides.LastOrDefault());
         if(job.Place=="start")return AddAt(job,d,0,d.Slides[0]);
         // Without a slide in view, the end is where nobody has to look for it.
