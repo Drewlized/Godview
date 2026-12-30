@@ -256,6 +256,10 @@ internal static partial class Grounding {
                     if(scene=="noted-cloaked"){int on=1;if(DwmSetWindowAttribute(note.Handle,13,ref on,4)!=0)throw new Exception("Could not cloak");}
                     form.Shown+=(_,_)=>note.Show();
                     break;
+                case "risk":
+                    var risks=new[]{Button("forecast","Forecast",20,40),Button("send","Send",20,100),Button("delete","Delete report",20,160),Button("buy","Buy now",20,220)};
+                    change=()=>{foreach(var b in risks)b.Left+=200;form.Refresh();};
+                    break;
                 case "solo":
                     var moving=Button("forecast","Forecast",20,40);
                     Button("other","Radar",420,40);

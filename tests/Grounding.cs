@@ -102,7 +102,8 @@ internal static partial class Grounding {
             var results=new List<(Trial T,string Verdict)>();
             using var forms=new Fixture("winforms");
             using var wpf=new Fixture("wpf");
-            foreach(var t in Trials){
+            bool only=Environment.GetEnvironmentVariable("ONLY_RISKS")=="1";
+            foreach(var t in only?Trials.Where(t=>t.Id is "dup-left" or "dup-third" or "late-move" or "risky-still" or "late-move-risky" or "late-move-cart" or "late-move-far").ToArray():Trials){
                 var clock=Stopwatch.StartNew();
                 string verdict,detail;
                 try{(verdict,detail)=Run(t.Scene.StartsWith("wpf-",StringComparison.Ordinal)?wpf:forms,t);}
@@ -110,6 +111,8 @@ internal static partial class Grounding {
                 results.Add((t,verdict));
                 Log($"{(verdict=="right"?"PASS":Open(t,verdict)?"OPEN":"FAIL")} {t.Id} | {t.Say} | want {t.Expect} | {verdict} | {detail} | {clock.ElapsedMilliseconds} ms");
             }
+            if(!CheckMovedRisks(forms))throw new Exception("A moved risky button is not asked about");
+            if(only){Log("PASS grounding");return;}
             int Count(string v)=>results.Count(r=>r.Verdict==v);
             Log($"TOTAL {results.Count} trials, right {Count("right")}, wrong click {Count("WRONG CLICK")}, miss {Count("MISS")}, "+
                 $"needless refusal {Count("REFUSED")}, no effect {Count("NO EFFECT")}, would repeat {Count("REPEATS")}, broken {Count("BROKEN")}");
@@ -118,6 +121,25 @@ internal static partial class Grounding {
             if(!leads)throw new Exception("A supporting check failed");
             Log("PASS grounding");
         }catch(Exception e){Log("FAIL "+e);Environment.ExitCode=1;}
+    }
+    // Popup asks first whenever Automatic says no and LastingEffect says yes. Both are read before and after the button moved.
+    // What a yes does when the button has moved since the question. Without a move it presses, so "nothing" means something.
+    static bool CheckMovedRisks(Fixture app){
+        bool ok=true;
+        foreach(var (name,id,risky) in new[]{("Forecast","forecast",false),("Send","send",true),("Delete report","delete",true),("Buy now","buy",true)})foreach(bool moved in new[]{false,true}){
+            nint h=nint.Parse(app.Ask("open risk"));string say="click "+name;Proposal plan;
+            try{plan=Operator.Next(null!,say,h,[],default).GetAwaiter().GetResult();}
+            catch(NullReferenceException){plan=new("planner","",0,0);}
+            if(plan.Action!="click"){ok&=Check(false,name+" is found without the model");continue;}
+            if(moved)app.Ask("change");
+            bool atOnce=Desktop.Automatic(h,"click",plan.Value,say),lasting=Desktop.LastingEffect(Desktop.Describe(h,"click",plan.Value,0,0));
+            string how=name+(moved?" that moved":" in its place"),said="";
+            ok&=Check(lasting==risky && !(risky && atOnce),$"{how}: needs a yes ({(atOnce?"pressed at once":"not at once")}, risky {lasting})");
+            try{Desktop.Execute(h,"click",plan.Value,0,0,default,true,expectedView:plan.View);}catch(Exception e){said=e.Message;}
+            Thread.Sleep(400);string pressed=app.Ask("clicks"),want=moved && risky?"":id;
+            ok&=Check(pressed==want,$"{how}, after a yes: pressed \"{pressed}\", wanted \"{want}\"; {said}");
+        }
+        return ok;
     }
     static bool Check(bool ok,string what){Log((ok?"PASS ":"FAIL ")+what);return ok;}
     // Browsers leave text inside a link out of the control view. A synthetic link
