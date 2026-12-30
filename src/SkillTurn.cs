@@ -16,6 +16,8 @@ internal static class SkillHint
     internal static string Text=>current.Value??"";
     internal static bool Has=>current.Value!=null;
     internal static void Set(Skill? skill)=>current.Value=skill==null?null:"\nHow this is normally done in "+skill.AppName+": "+skill.How+" Follow it only while the current controls agree.";
+    /// <summary>After "no" to the question about a task. The planner still does what was asked for first.</summary>
+    internal static void Refused(Skill skill)=>current.Value="\nThe user was asked whether they mean “"+skill.Do+"” and said no. Do not do that. Do only what the request says.";
     internal static void Near(Skill[] skills)=>current.Value=skills.Length==0?null:
         "\nHow related tasks are normally done in this app. Ignore it unless it is what the user wants: "+string.Join(" ",skills.Select(s=>s.Do+": "+s.How));
 }
@@ -106,6 +108,49 @@ public partial class Popup
         SkillHint.Set(skill);
         try{return await Operate(q,window,token,traceId);}
         finally{SkillHint.Set(null);}
+    }
+    /// <summary>
+    /// The local model reads a request that no phrase fits. Only the engine on this PC is asked, and only from Operate,
+    /// so conversation never waits for it. Null when nothing was picked.
+    /// </summary>
+    async Task<SkillPicked?> PickSkill(string goal,IntPtr h,CancellationToken token,int traceId)
+    {
+        if(!Desktop.FastDesk.SkillsOn || check || brain.Online!=null || !SkillPick.Possible(goal))return null;
+        // The words already say what to press, draw, fill in or do in turn. The planner needs no skill for that.
+        if(Desktop.AtPointer(goal) || Desktop.DirectLabel(goal)!="" || DraftEvidence.IsDraft(goal) || Operator.Sequence(goal) || Intent.IsDiscussion(goal) || MouseWords.Read(Actions.CommandText(goal))!=null)return null;
+        string[] front;
+        try{front=await Task.Run(()=>Desktop.SkillPlace(h),token).WaitAsync(TimeSpan.FromSeconds(2),token);}
+        catch(TimeoutException){return null;}
+        Thinking(true);
+        try{
+            var picked=await SkillPick.Pick(goal,front,brain.FastPick,
+                // GODVIEW itself may be in front when the request was typed. Then the window before it still counts.
+                async ()=>await Task.Run(()=>Desktop.Target(h)==h && Desktop.SkillPlace(h).SequenceEqual(front),token),token);
+            Flow(traceId,"skill pick "+picked.No+" "+picked.Skill?.Id);
+            return picked;
+        }finally{Thinking(false);}
+    }
+    /// <summary>
+    /// Asks about the picked task. The steps are only in the part that runs after the yes. Any other request drops the
+    /// question (TakeWindowsTurn), a reply from before it does not count (DropLateWindowsAnswer), and it ends after 45 seconds.
+    /// </summary>
+    async Task<string> OfferSkill(string goal,SkillPicked picked,IntPtr h,CancellationToken token,int traceId)
+    {
+        var skill=picked.Skill!;
+        var app=SkillApps.Find(picked.App)!;
+        string question=SkillReply.Offer(skill,app.Name);
+        var found=new SkillFound(skill,SkillMode.Maybe,picked.App,new Dictionary<string,string>());
+        return await Everyday(goal,question,question,"Continue",async ct=>{
+            bool here=await Task.Run(()=>Desktop.SkillPlace(h).Contains(picked.App),ct);
+            // Another page may have come into the same window since. RunKnown also checks that the window is in front.
+            if(!here && picked.App!="settings")return $"{app.Name} is no longer in that window, so I changed nothing.";
+            return await DoSkill(goal,found,here?h:IntPtr.Zero,ct,traceId);
+        },token,async ct=>{
+            Attach(2);
+            SkillHint.Refused(skill);
+            try{return await Operate(goal,h,ct,traceId);}
+            finally{SkillHint.Set(null);}
+        });
     }
     // A request in unusual words finds no skill. The planner still learns how such things are done here.
     static async Task<Skill[]> NearSkills(string goal,IntPtr h,CancellationToken token)

@@ -22,6 +22,18 @@ The whole request has to fit one phrase. One more word such as "and then" or "Go
 
 A request in unusual words may find nothing. Then up to two skills that are about the same words go to the planner as a hint, marked as something to ignore when it is another task. The planner looks at the screen and asks what it asks today.
 
+## When no phrase fits
+
+`SkillPick` asks GODVIEW's own local model, right before the planner would start. So conversation never waits for it.
+
+1. The model gets the titles of the app in front and answers with a number, or 0 for none of them. When no app that has skills is in front, the list is the Windows settings.
+2. It reads the picked title alone and says yes or no. This second reading is there to avoid needless questions.
+3. After two times yes, one short question follows: "Keep the top row in view in Excel?" The steps run only after the person's yes.
+
+Everything else goes to the planner as before, with the picked skill as a hint: no pick, a doubt, a skill that needs words from the person, or an answer that takes longer than 4 seconds for both readings. A plain "no" also goes there, with the note that this task was not meant. "Not now", "skip it" and "no thanks" end it.
+
+It works only with `ORBIT_SKILLS=1`, with the local engine, and with the 8B model or a larger one. The Balanced profile uses 4B for short requests, so it picks nothing there. A stale answer is refused in three places: `SkillPick.Pick` (the person said something else, or another window or page came to the front), the open question itself (any other request drops it, and it ends after 45 seconds), and again after the yes, before the first step.
+
 ## A skill
 
 ```json

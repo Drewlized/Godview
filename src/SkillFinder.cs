@@ -75,6 +75,16 @@ internal static class SkillFinder
         return null;
     }
 
+    // Words to write down or a question about content. "Text is too small", "what was I watching"
+    // and "let me say something" can still mean a task.
+    static readonly Regex Content=new(@"^ *(?:(?:please|can you|could you) )?(?:is|are|was|were|did|does|has|have|had|should|who|type|write|dictate|say|spell|enter|tell|send|ask|remind|paste|reply|summarize|summarise|explain|translate|describe|calculate|play) ",Plain);
+    /// <summary>"How do I ...", a question about content, words to write, or several jobs in one. No single skill is meant.</summary>
+    internal static bool NotOneTask(string text)
+    {
+        var said=SkillWords.Read(text);
+        return said.Empty || Ask.IsMatch(said.Plain) || Content.IsMatch(text.ToLowerInvariant()) || SeveralSteps(text) || text.IndexOfAny(['"','“','”'])>=0;
+    }
+
     static readonly string[] everywhere=SkillApps.All.Select(a=>a.Id).ToArray();
     /// <summary>False when no app has a skill for these words, whatever is in front.</summary>
     internal static bool Possible(string text)=>Find(text,everywhere)!=null;
