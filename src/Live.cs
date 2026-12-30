@@ -485,15 +485,15 @@ public partial class Popup
         await Task.Delay(StopDeadlineMs-1800);
         AbortUnresolved(hold,"deadline");
     }
-    volatile Task? checkingBlank;
+    volatile Task? checkingEndpoint;
     void RequireReadyToDispatch(){
-        if(checkingBlank is { IsCompleted:false } || Volatile.Read(ref possibleStop)!=null || Volatile.Read(ref pausedTask)!=null)
+        if(checkingEndpoint is { IsCompleted:false } || Volatile.Read(ref possibleStop)!=null || Volatile.Read(ref pausedTask)!=null)
             throw new InvalidOperationException("I stopped before sending input while checking your interruption.");
     }
     async Task TaskCheckpoint(CancellationToken ct){
         ct.ThrowIfCancellationRequested();
-        while(pausedTask!=null || possibleStop!=null || checkingBlank is { IsCompleted:false }){
-            if(checkingBlank is { IsCompleted:false } pending){
+        while(pausedTask!=null || possibleStop!=null || checkingEndpoint is { IsCompleted:false }){
+            if(checkingEndpoint is { IsCompleted:false } pending){
                 await pending.WaitAsync(TimeSpan.FromSeconds(3),ct);
                 ct.ThrowIfCancellationRequested();
                 continue;
@@ -598,25 +598,33 @@ public partial class Popup
                 if(heard.Length==0)spokenPoint=Desktop.PointNow();
                 heard=words;Caption("Checking voice…");return;
             }
-            // Own the draft and pointing context at arrival, before any asynchronous check.
-            if(speakerPending>=4){
-                DropDraft();spokenPoint=null;heard="";
-                if(StrongHold){AbortUnresolved(possibleStop!,"overflow");return;} ReleaseStopHold();Caption("Voice queue full. Please repeat that request.");return;
-            }
-            // A partial arriving during verification belongs to the next endpoint.
-            heard="";
-            var prepared=SpeechDraft.Take(ref draft);
-            var point=spokenPoint??Desktop.PointNow();spokenPoint=null;
-            var held=StrongHold?possibleStop:null;
-            speakerPending++;
-            var currentTask=mode==2?session:null;
-            speakerTail=CheckSpeaker(speakerTail,words,samples,token,speechEpoch,prepared,point,++matching,verifySpeaker,currentTask,held,holdRevision);
-            if(currentTask!=null && currentTask==session && !standby && string.IsNullOrWhiteSpace(words) && samples.Length is >=4800 and <=64000)
-                checkingBlank=speakerTail;
+            QueueSpeakerFinal(words,samples,token,verifySpeaker,repairing);
             return;
         }
         if(final)matching++;
         HandleWords(words,final,samples,token);
+    }
+    void QueueSpeakerFinal(string words,float[] samples,CancellationToken token,bool verifySpeaker,bool repairing){
+        // Own the draft and pointing context at arrival, before any asynchronous check.
+        if(speakerPending>=4){
+            DropDraft();spokenPoint=null;heard="";
+            if(StrongHold){AbortUnresolved(possibleStop!,"overflow");return;}
+            if(repairing){Cancel(this,new());Caption("Task stopped. Please repeat the correction.");return;}
+            ReleaseStopHold();Caption("Voice queue full. Please repeat that request.");return;
+        }
+        // A partial arriving during verification belongs to the next endpoint.
+        heard="";
+        var prepared=SpeechDraft.Take(ref draft);
+        var point=spokenPoint??Desktop.PointNow();spokenPoint=null;
+        var held=StrongHold?possibleStop:null;
+        speakerPending++;
+        var currentTask=mode==2?session:null;
+        speakerTail=CheckSpeaker(speakerTail,words,samples,token,speechEpoch,prepared,point,++matching,verifySpeaker,currentTask,held,holdRevision);
+        // The next partial and the 1.8 s preview timer may release possibleStop.
+        // A final correction still owns the dispatch barrier until its ordered check retires.
+        if(currentTask!=null && currentTask==session && !standby &&
+           (repairing || string.IsNullOrWhiteSpace(words) && samples.Length is >=4800 and <=64000))
+            checkingEndpoint=speakerTail;
     }
     static bool CanResumeAfterPrefix(string key,string prefix){
         if(key=="resume")return true;

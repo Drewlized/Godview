@@ -866,6 +866,29 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(correcting.IsCancellationRequested && session==null && pendingTurns.Count==0 && possibleStop==null,
                     "A spoken no withdraws pending work and leaves no wait behind");
             }
+            {
+                using var ownerForRepair=new CancellationTokenSource();
+                session=ownerForRepair;State(2,"Acting");
+                pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
+                var delayedSpeaker=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                await speakerTail;
+                speakerTail=delayedSpeaker.Task;
+                OnWords("No.",false,[],default);
+                QueueSpeakerFinal("No.",[],default,false,SpokenRepair.Interrupts("No."));
+                var finalCheck=speakerTail;
+                OnWords("nobody else",false,[],default);
+                bool blocked=false;
+                try{RequireReadyToDispatch();}catch(InvalidOperationException){blocked=true;}
+                var waitingForRepair=TaskCheckpoint(ownerForRepair.Token);
+                Assert(possibleStop==null && blocked && !waitingForRepair.IsCompleted && pendingTurns.Count==1,
+                    "Next partial cannot release input during queued correction verification");
+                delayedSpeaker.SetResult();
+                await finalCheck.WaitAsync(TimeSpan.FromSeconds(3));
+                bool stopped=false;
+                try{await waitingForRepair.WaitAsync(TimeSpan.FromSeconds(3));}catch(OperationCanceledException){stopped=true;}
+                Assert(stopped && ownerForRepair.IsCancellationRequested && session==null && pendingTurns.Count==0,
+                    "Queued withdrawal cancels the waiting checkpoint and follow-up before dispatch");
+            }
             foreach(string changed in new[]{"focus","held","before","during","pointer"}){
                 using var takingOver=new CancellationTokenSource();
                 session=takingOver;State(2,"Acting");
