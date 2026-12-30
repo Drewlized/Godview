@@ -175,6 +175,7 @@ public partial class Popup : Window
             tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
         }
         else hot=true;
+        SetupHoldToTalk();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
         Restore();
@@ -524,7 +525,7 @@ public partial class Popup : Window
             ShowAudio(true);
             return;
         }
-        if(text==null && Follow.IsChecked==true){BeginLive();return;}
+        if(text==null && Follow.IsChecked==true && !hold.Active){BeginLive();return;}
         var target=previous=Desktop.Target(previous);
         int request=attach;
         EndTurn();Attach(request);
