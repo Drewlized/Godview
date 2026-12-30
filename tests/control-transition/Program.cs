@@ -69,6 +69,17 @@ Selection("delayed",1,3);
 Selection("cancel",0,0,typeof(OperationCanceledException));
 Selection("cancel read",1,1,typeof(OperationCanceledException));
 Selection("ignored",1,26,typeof(InvalidOperationException));
+foreach(bool success in new[]{false,true}){
+    var clock=new ProviderClock();
+    int sends=0,reads=0;
+    try{
+        ControlTransition.Select(()=>{reads++;clock.Now+=1300;return success;},
+            ()=>{},()=>sends++,()=>{},CancellationToken.None,clock);
+        if(!success)throw new Exception("Unverified selection");
+    }catch(InvalidOperationException) when(!success){}
+    if(sends!=1 || reads!=1)throw new Exception("Repeated slow provider call");
+    Console.WriteLine("PASS slow selection success="+success);
+}
 var link=new ImageLinkGuard("Photo","/a");
 link.RequireCurrent(true,true,true,"Photo","/a");
 for(int changed=0;changed<5;changed++){
@@ -79,3 +90,9 @@ for(int changed=0;changed<5;changed++){
 }
 Console.WriteLine("PASS stable image link and five rejection cases");
 enum State { Off, On, Mixed }
+
+sealed class ProviderClock:TimeProvider{
+    public long Now;
+    public override long TimestampFrequency=>1000;
+    public override long GetTimestamp()=>Now;
+}
