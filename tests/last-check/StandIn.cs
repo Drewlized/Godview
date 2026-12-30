@@ -156,6 +156,7 @@ namespace DrewOrbit{
         static bool ReadablePage(string url)=>true;
         static string Val(AutomationElement e)=>"https://example.test/";
         static AutomationElement[] Controls(AutomationElement e,ControlType t){World.Read();return e.All().Where(x=>x.Kind==t).ToArray();}
+        static string WithoutDisplay(string s)=>s;
         static string Words(string s)=>Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
         static string ShortTitle(string s)=>s;
         static int NativeStyle(nint h,int i)=>0;

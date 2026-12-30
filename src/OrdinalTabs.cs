@@ -128,6 +128,7 @@ public static partial class Desktop{
     private static partial Regex UnclearSpanishTab();
 
     internal static int RelativeTab(string raw){
+        raw=WithoutDisplay(raw);
         if(raw.Contains("pesta",StringComparison.OrdinalIgnoreCase)){
             var words=TabWords(raw);
             var match=SpanishRelativeTab().Match(words);

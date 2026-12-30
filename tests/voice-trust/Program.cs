@@ -212,6 +212,15 @@ partial class Popup{
             h=await Heard();await h.Say("no");Is(h.ran.Count==0 && h.heardOpen==null,"no to an unsure close: "+at);
         }
         SpeakerFilter.Enabled=false;
+        // Two displays heard for one scroll: one question that names the last one, and a yes is enough.
+        async Task<Popup> TwoDisplays(string first,string final){
+            Hear(Room.Quiet);var p=Open();p.decoded=final;p.OnWords(first,true,new float[16000],p.live!.Token);await p.Settle();Hear(Room.Quiet);return p;
+        }
+        var pair=await TwoDisplays("scroll down on display two","scroll down on display three");
+        Is(pair.ran.Count==0 && pair.caption=="Scroll down on display three?","two displays ask: "+pair.caption);
+        await pair.Say("yes");Is(pair.ran.Count==1 && pair.ran.Contains("scroll down on display three"),"yes runs the display that was named");
+        pair=await TwoDisplays("scroll down on display two","scroll down on display three");await pair.Say("no");Is(pair.ran.Count==0 && pair.heardOpen==null,"no leaves both displays alone");
+        pair=await TwoDisplays("scroll down on display two","scroll down on display two");Is(pair.ran.Count==1 && pair.heardOpen==null,"the same display twice asks nothing");
 
         // Push to talk. Readings stop while the words are decoded.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both)foreach(int decoding in new[]{0,50,250,600,3000}){
@@ -317,6 +326,8 @@ public static partial class Desktop{
     internal static string CloseRequested(IntPtr h,string what,CancellationToken t){Popup.Closing?.Invoke();return "Closed.";}
     internal static Pointing? PointNow()=>null;
     internal static bool RequiresQueuePoint(string q)=>false;
+    // The real rule has its own checks in tests/display-words.
+    internal static bool DisplayConflict(string first,string final)=>first.Contains("display") && final.Contains("display") && first!=final;
     internal static bool NeedsControlIdentity(string q)=>false;
     static ControlIdentity? ReadControl(Pointing point)=>null;
     internal static bool LastingEffect(string t)=>false;

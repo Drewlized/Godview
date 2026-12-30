@@ -959,6 +959,9 @@ public partial class Popup
                         HoldNegatedSpeech(streaming,true);
                         Flow(id,"negation disagreement");AskHeard(refined,reference,id);return;
                     }
+                    if(Desktop.DisplayConflict(streaming,decoded)){
+                        Flow(id,"display disagreement");AskHeard(refined,reference,id);return;
+                    }
                     if(SelectionConflict(streaming,decoded) is {} issue){
                         predictions.Reset();Caption(issue);
                         Flow(id,"target disagreement");return;

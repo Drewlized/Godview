@@ -29,7 +29,7 @@ public static partial class Desktop
     static readonly Regex ScrollRepeat=new(@"^(?:keep(?: on)? scrolling|carry on scrolling|continue scrolling|scroll again|scroll (?:some|a little|a bit) more|scroll (?:further|farther))$");
     internal static string? ScrollRequest(string text){
         if(text.Length>250 || Intent.IsDiscussion(text) || text.IndexOfAny(['"','“','”','«','»','\u0060'])>=0 || ScrollQuoted.IsMatch(text))return null;
-        string q=Words(Actions.CommandText(text));
+        string q=Words(Actions.CommandText(WithoutDisplay(text)));
         q=ScrollLead.Replace(q,"");
         q=ScrollRepeated.Replace(q,"$1");
         bool smooth=ScrollSmooth.IsMatch(q);
