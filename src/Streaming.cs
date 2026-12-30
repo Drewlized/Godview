@@ -203,7 +203,8 @@ internal sealed class Streaming : IDisposable
                             for(int i=0;i<block.Length;i++)block[i]=Math.Clamp(BitConverter.ToInt16(e.Buffer,i*2)*scale,-1,1);
                         }
                         if(block.Length==0)return;
-                        health.Observe(block,Environment.TickCount64);
+                        if(!health.Observe(block,Environment.TickCount64))
+                            throw new IOException("Microphone audio was interrupted. Please try again.");
                         Observe?.Invoke(block);
                         if(!queue.Writer.TryWrite((block,voice.OutputReference.Position)))
                         {
@@ -240,6 +241,7 @@ internal sealed class Streaming : IDisposable
             try
             {
                 CheckDevice();
+                health.Start(Environment.TickCount64);
                 mic.StartRecording();started=opened=true;
                 CheckDevice();
                 Health=health;CaptureRate=mic.WaveFormat.SampleRate;
