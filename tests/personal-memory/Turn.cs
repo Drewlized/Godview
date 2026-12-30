@@ -122,7 +122,6 @@ namespace DrewOrbit
     }
     public partial class Popup
     {
-        sealed record DirectAsk(string Question); // Questions about files and cells have their own test.
         internal static readonly string Folder = Directory.CreateTempSubdirectory("godview-turn-").FullName;
         internal string Root => Folder; internal string Store => MemoryFile;
         static long Now => Environment.TickCount64;
@@ -158,7 +157,7 @@ namespace DrewOrbit
     }
     class WindowsFix { } static class WindowsSettings { internal class Page { } }
     // Kinds of question that patches in waiting add.
-    class WindowsPlan { } class NamedAsk { } class EverydayAsk { }
+    class WindowsPlan { } class NamedAsk { } class EverydayAsk { } class DirectAsk { }
     class FileList { internal enum Reply { None } internal (Reply Kind, int File) Choose(string s) => default; }
     static class SpeakerFilter { internal static bool Enabled; }
     class Brain { internal static Func<string, bool, string>? Memories; internal object? Online; }

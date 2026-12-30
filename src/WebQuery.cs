@@ -8,7 +8,8 @@ public static partial class Desktop{
     internal static (string text,bool photos)? WebGoal(string cmd,string title){
         string q=Words(Actions.CommandText(cmd));
         var m=Regex.Match(q,@"^(?:now |then |and )*(?:(?:search (?:on )?google(?: for)?|google|look up) (.{2,90}?)(?: on google)?|(show me|find me|pull up|show|find) (?:a |an |some |another |useful |good )*(?:pictures?|images?|photos?) (?:of |for )(.{2,90}))$");
-        if(!m.Success||Regex.IsMatch(q,@"\b(?:do not|never|password|private|account|address|security|and then|new tab|credit|card|token|secret|my|email|passcode|pin|instead|code)\b|\d{5}"))return null;
+        // These words need a different path, such as another step or the person's own things.
+        if(!m.Success||PrivateText.Details(cmd)||Regex.IsMatch(q,@"\b(?:do not|never|and then|new tab|my|email|instead|code)\b"))return null;
         bool photos=m.Groups[3].Success;
         string term=photos?m.Groups[3].Value:m.Groups[1].Value;
         // Words drops symbols, so take the search text from the request itself.
@@ -27,13 +28,15 @@ public static partial class Desktop{
         var url="https://www.google.com/search?"+(photos?"udm=2&":"")+"q="+Uri.EscapeDataString(text);
         BrowserFocus(h,ct,log);ct.ThrowIfCancellationRequested();
         Send(Key(17),Key(76),Key(76,2),Key(17,2));
-        ct.WaitHandle.WaitOne(165);ct.ThrowIfCancellationRequested();RequireFocus(h);
+        ShortPause.Wait(()=>AutomationElement.FocusedElement is {} at && AddressField(h,page,at),165,ct);
+        ct.ThrowIfCancellationRequested();RequireFocus(h);
         var field=AutomationElement.FocusedElement;
         Check(h);
         if(field==null || !AddressField(h,page,field) || Val(page)!=original)throw Error("I couldn't confirm the browser address field.");
         log("verified address field");var activity=Measure();
         var keys=url.SelectMany(c=>new[]{Key(0,4,c),Key(0,6,c)}).ToArray();
         ct.ThrowIfCancellationRequested();activity.RequireUnchanged();Send(keys);
+        // The browser may still add its own suggestion to the address, so this pause stays.
         ct.WaitHandle.WaitOne(190);ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(!AddressField(h,page,field)||Val(field)!=url || Val(page)!=original)throw Error("The typed address didn't match. I didn't submit it.");
         log("verified text");Send(Key(13),Key(13,2));

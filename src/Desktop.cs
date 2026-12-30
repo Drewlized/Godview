@@ -245,7 +245,7 @@ public static partial class Desktop
         var all=Windows();
         var exact=all.Where(h=>Name(h).Equals(text,StringComparison.OrdinalIgnoreCase)).ToArray();
         var possible=exact.Length>0 ? exact : all.Where(h=>Name(h).Contains(text,StringComparison.OrdinalIgnoreCase)).ToArray();
-        return possible.Length==1 ? possible[0] : throw Error("Choose a single open window by title.");
+        return possible.Length>0 ? ChooseOne(possible) : throw Error("Choose a single open window by title.");
     }
 
     static string ProcessName(uint pid)
@@ -1330,7 +1330,11 @@ public static partial class Desktop
                 }
                 if(item.Kind=="TabItem")
                 {
-                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)) throw Error("This tab cannot be selected.");
+                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)){
+                        // Ribbons of Windows' own older programs offer only the plain accessible action.
+                        if(AccessibleActivation(hwnd,item,37,ValidateClick,token,checkInput))return;
+                        throw Error("This tab cannot be selected.");
+                    }
                     token.ThrowIfCancellationRequested();
                     SelectOnce((SelectionItemPattern)tab,ValidateClick);
                     return;

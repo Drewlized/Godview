@@ -49,7 +49,7 @@ internal static class ExplorerRequest
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     const string Place=@"(?<place>desktop|downloads|documents|pictures|photos|videos|music|one ?drive)(?: folder)?";
     const string Numbers="one two three four five six seven eight nine ten";
-    static readonly Regex Condition=new(@"\b(?:if|unless|until|when|whenever|while|tomorrow|tonight|later|don['’]?t|do not|never|instead|every (?:time|day|week|hour))\b|\bin (?:an?|\d+|\w+) (?:seconds?|minutes?|hours?)\b",Options);
+    static readonly Regex Condition=new(@"\b(?:if|unless|until|when|whenever|while|after|before|once|as soon as|not yet|tomorrow|tonight|later|don['’]?t|do not|never|instead|every (?:time|day|week|hour))\b|\bin (?:an?|\d+|\w+) (?:seconds?|minutes?|hours?)\b",Options);
     static readonly Regex OnScreen=new(@"\b(?:windows?|screens?|monitors?|displays?|tabs?|left|right|top|bottom|side|corner|middle|cent(?:er|re)|taskbar|clipboard|front|back|bookmarks?|favou?rites|page|site|website|email|cart|list|cell|column|row|sheet|table|word|text)\b",Options);
     static string Key(string place)=>place.ToLowerInvariant().Replace(" ","") switch{"photos"=>"pictures",var p=>p};
     static Match M(string s,string pattern)=>Regex.Match(s,pattern,Options);

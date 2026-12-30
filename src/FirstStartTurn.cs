@@ -127,7 +127,7 @@ public partial class Popup
             case StartNeed.Blocked:OpenStartPage("ms-settings:privacy-microphone",need);return;
             case StartNeed.NoMicrophone:startSaid.Remove(need);CheckStart(true);return;
             case StartNeed.Unplugged:UseDefaultMicrophone();return;
-            case StartNeed.Large:AllowLarge(true);ModelInfo();Caption("I’ll use the very large AI for hard questions.");return;
+            case StartNeed.Large:AllowLarge(false);ShowPanel("More");return; // Told once. Nobody is talked into it: it fills most of a 16 GB graphics card.
             case StartNeed.TooLoud:{
                 var before=lastChange;
                 string reply=MicrophoneLevel(new(Part.MicrophoneLevel,Step:-1),clicked:true);

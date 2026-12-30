@@ -17,6 +17,7 @@ sealed class Scene{
 namespace DrewOrbit{
     static class Desktop{internal static bool Viewable(nint h)=>true;internal static nint TopAt(Point p)=>1;}
     static class OwnOverlay{internal static bool SeeThrough(nint h)=>false;internal static IDisposable LeaveOut()=>new MemoryStream();}
+    static class TeachOverlay{internal static bool Owns(nint h)=>false;}
     internal static partial class Operator{
         struct Bounds{public int L,T,R,B;}
         static Rectangle At(nint h)=>h==1?Scene.Now.Window:Scene.Now.Behind[(int)h-2];

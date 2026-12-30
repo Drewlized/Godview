@@ -142,7 +142,7 @@ public partial class Popup
                 new SwitchRow("Act without asking each time",()=>Navigate.IsChecked==true,v=>{Navigate.IsChecked=v;Keep();},"Risky steps still ask"),
                 new SwitchRow("Keep timers after a restart",()=>ComingSettings.KeepTimers!.Get(),v=>ComingSettings.KeepTimers!.Set(v)){Show=()=>ComingSettings.KeepTimers!=null},
                 new ButtonRow("Hand tracking",()=>"Open",()=>Camera(this,new()),"Uses the camera",true),
-                new SwitchRow("Very large AI for hard questions",()=>brain.LargeAllowed,v=>{AllowLarge(v);ModelInfo();},"27B. Needs a lot of memory and its own download"),
+                new SwitchRow("Very large AI for hard questions",()=>brain.LargeAllowed,v=>{AllowLarge(v);ModelInfo();},"27B, its own download. Fills most of a 16 GB graphics card"),
                 new ButtonRow("AI model",()=>"Open",()=>FullMenu(3),brain.Profile=="Manual"?brain.Model:brain.Profile,true),
                 new ButtonRow("Updates",()=>"Check",()=>{Caption("Checking for Godview updates…");CheckGodviewUpdates(new System.Windows.Controls.Button(),new());},Leaves:true),
                 new ButtonRow("Recent activity",()=>"Show",()=>RecentActivity(this,new()),Leaves:true),

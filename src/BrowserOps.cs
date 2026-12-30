@@ -163,7 +163,8 @@ public static partial class Desktop{
         var writer=(ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern);
         ct.ThrowIfCancellationRequested();
         writer.SetValue(text);
-        ct.WaitHandle.WaitOne(140);ct.ThrowIfCancellationRequested();RequireFocus(h);
+        // The page reports the text only after it has taken it.
+        ShortPause.Wait(()=>Val(box)==text && box.Current.HasKeyboardFocus,140,ct);ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(Val(doc)!=original || Val(box)!=text || !box.Current.HasKeyboardFocus)throw Error("I couldn’t verify the search field after typing.");
         guard?.Invoke();
         ValidateField(text,true);

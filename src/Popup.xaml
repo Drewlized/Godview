@@ -210,6 +210,14 @@
         <Button Content="Fast" Tag="Fast" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed fast" ToolTip="A short glide"/>
         <Button Content="Instant" Tag="Instant" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed instant" ToolTip="No glide"/>
        </UniformGrid></StackPanel>
+      <StackPanel Margin="1,0,0,10"><TextBlock Text="Floating answers" FontSize="13" Foreground="#B8CDDF" Margin="0,0,0,5" ToolTip="How answers write themselves on the screen. You can also say: make it bigger, change the style, make it red, move it there."/>
+       <UniformGrid x:Name="FloatStyles" Columns="2">
+        <Button Content="Trail" Tag="Trail" Click="ChooseFloatStyle" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Floating answer style Trail" ToolTip="No background. A circle writes the words."/>
+        <Button Content="Ink" Tag="Ink" Click="ChooseFloatStyle" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Floating answer style Ink" ToolTip="White words on solid black"/>
+       </UniformGrid>
+       <DockPanel Margin="0,7,0,0"><TextBlock x:Name="FloatSpeedLabel" Width="154" FontSize="13" Foreground="#B8CDDF" VerticalAlignment="Center"/>
+        <Slider x:Name="FloatSpeed" Minimum=".25" Maximum="2" TickFrequency=".05" IsSnapToTickEnabled="True" SmallChange=".05" LargeChange=".25" Value="1" ValueChanged="FloatSpeedChanged" VerticalAlignment="Center" AutomationProperties.Name="Floating answer speed" ToolTip="How fast the circle moves and writes"/></DockPanel>
+      </StackPanel>
       <Border Background="#111E2E" CornerRadius="10" Padding="10,7">
        <Grid><TextBlock x:Name="StyleHint" Text="Reply style, e.g. Keep answers brief" IsHitTestVisible="False" FontSize="13" Foreground="#93AABC" VerticalAlignment="Center"/>
         <TextBox x:Name="ReplyStyle" ToolTip="Saved locally. Used only for chat and screen answers." Foreground="White" FontSize="13" MaxLength="160" BorderThickness="0" CaretBrush="#83F6FF" TextChanged="ReplyChanged" Background="Transparent"/>
@@ -247,8 +255,8 @@
      <ScrollViewer Grid.Row="1" x:Name="ModelsPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <UniformGrid Columns="3" Margin="0,6,0,2" Name="ProfileGrid">
        <Button Content="Gaming" Tag="Gaming" Click="ChooseProfile" ToolTip="2B on CPU • keeps GPU space available for games" Padding="3,6"/>
-       <Button Content="Balanced" Tag="Balanced" Click="ChooseProfile" ToolTip="4B for everyday use • 27B only if you allow it" Margin="3,0" Padding="3,6"/>
-       <Button Content="Maximum" Tag="Maximum" Click="ChooseProfile" ToolTip="Use Qwen3.8 27B for every AI request" Padding="3,6"/>
+       <Button Content="Balanced" Tag="Balanced" Click="ChooseProfile" ToolTip="4B for everything. No large download" Margin="3,0" Padding="3,6"/>
+       <Button Content="Maximum" Tag="Maximum" Click="ChooseProfile" ToolTip="Optional. Qwen3.8 27B for every AI request, a 14 GB download" Padding="3,6"/>
       </UniformGrid>
       <TextBlock Name="ProfileHint" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,3"/>
       <Border Padding="10" Background="#0E2537" BorderBrush="#275368" BorderThickness="1" CornerRadius="8" Margin="2,4,2,6">

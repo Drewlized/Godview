@@ -4,14 +4,17 @@ namespace DrewOrbit;
 // stand in for the two recognizers. No window, microphone, model or input.
 partial class Popup{
     internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult("");}
-    internal sealed class Plans{internal void Reset(){}}
+    static class PhraseGuard{internal static bool Lasting(string s)=>false;} // Has its own test.
+internal sealed class Plans{internal void Reset(){}}
     readonly Ears voice=new();readonly Plans predictions=new();
     static readonly bool check=false;
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;
     bool standby,decodeFailed;
+    // The second check has its own test.
+    readonly bool secondLook=false;bool AnswersSecondLook(string words,float[] samples,CancellationToken t)=>false;
     int mode,phrase,matching,speakerPending,speechEpoch,reviewCode;
-    string heard="",echo="",earlyDone="",lastLive="",stopPrefix="",caption="",decoded="";
+    string heard="",echo="",earlyDone="",lastLive="",stopPrefix="",caption="",decoded="",workingText="";
     long echoEnd,issuedAt,holdStarted;
     Desktop.Pointing? spokenPoint;SpeechDraft? draft;
     TaskCompletionSource? pausedTask,possibleStop;Task? checkingEndpoint;long negativeUntil;bool negativeNeedsVerb;CancellationTokenSource? negativeSession;Task speakerTail=Task.CompletedTask;
@@ -19,6 +22,8 @@ partial class Popup{
     readonly List<string> ran=new();
     async Task<string> Refine(float[] s,CancellationToken t){await Task.Delay(5,t);return decoded;}
     void Flow(int id,string stage){}
+    void CutReply(){}object? windowPick;
+    void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
     void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
     bool BarShowsWords=>false;void BarHears(string words){}
@@ -56,9 +61,13 @@ partial class Popup{
     }
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     // A question about files or cells. The real ones are tried in tests/direct-apps.
-    sealed record DirectAsk(string Question);
+    sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin");
+    static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
     Task<string?> DirectTurn(string q,string cmd,IntPtr target,WindowsOpen open,CancellationToken token){
+        if(q.StartsWith("delete these files") || q.StartsWith("delete everything except") || q.StartsWith("make a folder called")){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?")),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
+        // A second question, as after a name that is already there.
+        if(open.Direct is {Button:"Twice"} && WindowsControl.YesNo(cmd)==true){Ask(new(null,0,null,false,Direct:new("Keep both?",Button:"Keep both")),45);return Task.FromResult<string?>("Keep both?");}
         if(open.Direct==null || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
         Did("recycled");return Task.FromResult<string?>("Moved.");
     }
@@ -182,6 +191,29 @@ partial class Popup{
                 Hear(room);p=Open();p.Ask(ask(p),45);await p.Say("no");
                 Is(p.Done.Count==0 && !p.Card,what+" refused: "+at);
             }
+            // Saying the request back is a yes, with the same need for a click.
+            Hear(room);p=Open();await p.Say("turn off wi-fi");Hear(room);await p.Say("yeah, turn it off");
+            Is(p.Done.Contains("wifi off")!=blocked && p.Card==blocked,"request said back: "+at);
+            if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("wifi off"),"request said back, by click: "+at);}
+            Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, delete them");
+            Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"yes, delete them: "+at);
+            if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("recycled"),"yes, delete them, by click: "+at);}
+            // A reply that names something, or another step, is no yes to the whole question.
+            foreach(var (request,reply) in new[]{("delete everything except report.pdf","yes, delete report.pdf"),("delete these files","delete it"),("delete these files","delete them"),("make a folder called Taxes tomorrow","yes, make it tomorrow"),
+                ("delete these files","yes, move them"),("delete these files","yes, but not the first one"),("delete these files","sure, what time is it"),("make a folder called delete","yes, delete it")}){
+                Hear(room);p=Open();await p.Say(request);Hear(room);await p.Say(reply);
+                Is(!p.Done.Contains("recycled"),$"{reply} after {request}: {at}");
+            }
+            foreach(string reply in new[]{"yes, keep both","yes, delete them"}){
+                Hear(room);p=Open();await p.Say("delete these files");p.Ask(new(null,0,null,false,Direct:new("Move?",Button:"Twice")),45);
+                Hear(Room.Quiet);await p.Say("yes");Hear(room);await p.Say(reply);
+                Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"after a second question, "+reply+": "+at);
+            }
+            // The words of a file name are no answer.
+            Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("close word");
+            Is(!p.Done.Contains("recycled"),"a file name can't be said back as a yes: "+at);
+            Hear(room);p=Open();p.Ask(new(null,-1,null,false),45);await p.Say("yeah, undo it");
+            Is(p.Done.Contains("undone")!=blocked && p.Card==blocked,"yeah, undo it: "+at);
             // A suggestion only repeats words, so it needs no card.
             Hear(room);p=Open();p.Ask(new(null,0,null,false,Each:new("The closest thing is “mute”.",_=>Task.FromResult("I only suggested it."),OnlyWords:true)),45);await p.Say("yes");
             Is(!p.Card && p.answer.StartsWith("I only"),"a suggestion has no card: "+at);
@@ -232,6 +264,18 @@ partial class Popup{
         }
         SpeakerFilter.Enabled=false;
 
+        // A refused close or delete that still waits behind another task. Only it and what follows it go.
+        foreach(var (working,waiting,said,left,runs) in new[]{
+            ("open paint","delete the note|play music","don't delete the note","",true),("open paint","play music|delete the note","no, don't delete the note","play music",true),
+            ("open paint","delete the note","don't delete the note","",true),("open paint","delete the note|play music","don't delete it","",false),
+            ("close notepad","close notepad|play music","don't close notepad","",false),("open paint","play music|open word","don't delete the note","play music|open word",true)}){
+            SpeakerFilter.Enabled=false;Hear(Room.Quiet);var p=Open();var task=p.session=new();p.mode=2;p.workingText=working;p.priorSpeech=working;
+            int n=5;foreach(var next in waiting.Split('|')){p.QueueSpeech(next,null,n++);p.priorSpeech=next;}
+            await p.Say(said);
+            string rest=string.Join('|',p.pendingTurns.Select(t=>t.words));
+            Is(rest==left && task.IsCancellationRequested!=runs && p.ran.Count==0,$"“{said}” during “{working}” with “{waiting}” waiting: left “{rest}”, task {(task.IsCancellationRequested?"stopped":"goes on")}");
+        }
+
         // Push to talk. Readings stop while the words are decoded.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both)foreach(int decoding in new[]{0,50,250,600,3000}){
             string at=$"{room}{(trained?", trained voice":", no profile")}, {decoding} ms";bool blocked=room!=Room.Quiet && !trained;
@@ -243,7 +287,7 @@ partial class Popup{
             if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("wifi off"),"push to talk click: "+at);}
         }
         // Every way of saying no closes a question, in any room and from any voice.
-        string[] refusals=["no","No.","nope","nah","no thanks","no, don't","no way","don't","Don't do it","don’t do that","please don't","do not do it","do not approve this step","don't approve it","never","not now","not yet",
+        string[] refusals=["call it off","call that off","kill it","end it","scrap that","that's enough","enough","no","No.","nope","nah","no thanks","no, don't","no way","don't","Don't do it","don’t do that","please don't","do not do it","do not approve this step","don't approve it","never","not now","not yet",
             "forget it","forget about it","never mind","nevermind","leave it","leave it alone","skip","skip it","abort","reject it","decline","deny","dismiss","I don't want that","I don't want to","I'd rather not","I changed my mind",
             "absolutely not","of course not","better not","no no no","uh, no","okay, forget it","actually don't do it","no wait","close it","go back","drop it","cancel","cancel it","cancel that","stop","stop it","I said no","no thank you","please no","sorry, no","I do not agree"];
         foreach(var room in Enum.GetValues<Room>())foreach(int who in new[]{0,1,2})foreach(bool click in Both)foreach(var no in refusals){
@@ -330,7 +374,7 @@ static class Intent{internal static bool IsDiscussion(string q)=>false;internal 
 static class RequestForm{internal static string Normalize(string q)=>q;}
 static class ScreenLookup{internal static object? Parse(string q)=>null;}
 static class VisualMemory{internal static bool Reference(string q)=>false;}
-sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null;}
+sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null; internal static string Clean(string text)=>text.Trim();}
 static class AppKnowledge{internal static string SpeechName(string q)=>q;}
 public static partial class Desktop{
     internal static string CloseRequested(IntPtr h,string what,CancellationToken t){Popup.Closing?.Invoke();return "Closed.";}

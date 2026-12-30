@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace DrewOrbit;
 
 internal enum UndoAsk{No,That,Job,What}
-internal enum UndoChoice{NotMine,Run,Which,Nothing}
+internal enum UndoChoice{NotMine,Run,Ask,Which,Nothing}
 internal sealed record UndoResult(IReadOnlyList<UndoStep> Done,IReadOnlyList<(UndoStep Step,string Why)> Left);
 
 /// <summary>Reads "undo that" and puts a job back, newest step first.</summary>
@@ -29,8 +29,10 @@ internal static class UndoRequest
     }
 
     /// <summary>"Undo that" is a job only straight after one. Otherwise the app or page in front may be meant.</summary>
-    internal static UndoChoice Choose(UndoAsk ask,bool job,bool last,TimeSpan age,bool page)=>ask switch{
-        UndoAsk.Job=>job?UndoChoice.Run:UndoChoice.Nothing,
+    internal static UndoChoice Choose(UndoAsk ask,bool job,bool last,TimeSpan age,bool page,bool named=false)=>ask switch{
+        UndoAsk.Job when !job=>UndoChoice.Nothing,
+        // "Put everything back" may be about windows. An earlier job is named before it is undone.
+        UndoAsk.Job=>named || last && age<=TimeSpan.FromMinutes(30)?UndoChoice.Run:UndoChoice.Ask,
         UndoAsk.That when !job || page=>UndoChoice.NotMine,
         UndoAsk.That when last && age<=TimeSpan.FromMinutes(2)=>UndoChoice.Run,
         UndoAsk.That when age<=TimeSpan.FromMinutes(30)=>UndoChoice.Which,
@@ -51,10 +53,10 @@ internal static class UndoRequest
         return (back.Length==1?"I’ll undo this: ":$"I’ll undo {back.Length} changes: ")+List(back)+". "+Cannot(steps);
     }
     /// <summary>The question before anything is removed or cut off, or null when none is needed.</summary>
-    internal static string? Question(UndoStep[] all){
+    internal static string? Question(UndoStep[] all,bool always=false){
         var steps=all.Where(s=>s.CanGoBack).ToArray();
         int copies=steps.Count(s=>s.Kind=="copy"),folders=steps.Count(s=>s.Kind=="folder"),other=steps.Count(s=>s.Asks && s.Kind is not ("copy" or "folder"));
-        if(copies+folders+other==0)return null;
+        if(copies+folders+other==0)return always?Plan(all).TrimEnd()+" Do you want that?":null;
         var parts=new List<string>();
         if(copies>0)parts.Add($"moves {Count(copies,"new item")} to the Recycle Bin");
         if(folders>0)parts.Add($"removes {Count(folders,"new folder")} if empty");

@@ -8,13 +8,24 @@ namespace DrewOrbit;
 /// <summary>Up to four steps from one sentence. Files and Sheets are never mixed.</summary>
 internal sealed record DirectRequest(FileJob[] Files,SheetJob[] Sheets)
 {
+    /// <summary>
+    /// A name that ends in a later time or a condition, such as "Taxes tomorrow". It may be the name, or the person may
+    /// want to wait, so it needs a question. A name in quotes is what it says.
+    /// </summary>
+    internal string? Doubt{get;init;}
+    static readonly Regex Later=new(@"(?<=\S),? (?:tomorrow|tonight|later(?: on)?|afterwards?|soon|eventually|next (?:week|month|year|time)|(?:this|tomorrow) (?:evening|afternoon|morning|weekend)|(?:on |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:at|around|by) (?:\d.*|noon|midnight)|in (?:an?|\d+|a few|\w+) (?:seconds?|minutes?|hours?|days?|weeks?)|(?:but )?not (?:yet|now)|(?:but |and )?(?:only )?(?:if|unless|until|till|once|when|whenever|while|after|before|as soon as) .+)$",RegexOptions.IgnoreCase);
+    DirectRequest Doubted(string cmd)
+    {
+        var names=Files.SelectMany(f=>f.Names.Append(f.Dest.Replace("@new:",""))).Concat(Sheets.Where(s=>s.Verb==SheetVerb.AddColumn).Select(s=>s.Text));
+        return this with{Doubt=names.FirstOrDefault(n=>Later.IsMatch(n) && !Regex.IsMatch(cmd,"[\"“]\\s*"+Regex.Escape(n)+"\\s*[.,]?[\"”]",RegexOptions.IgnoreCase))};
+    }
     internal int Count=>Files.Length+Sheets.Length;
     internal static DirectRequest? Read(string cmd,FrontApp front,DateTime now)
     {
         // "Sort by date and then select the first three". Every part has to be clear, or none is taken.
         foreach(var parts in Splits(cmd)){
-            if(parts.Select(p=>ExplorerRequest.Read(p,front,now)).ToArray() is {} files && files.All(f=>f!=null))return new(files!,[]);
-            if(parts.Select(p=>ExcelRequest.Read(p,front)).ToArray() is {} sheets && sheets.All(s=>s!=null))return new([],sheets!);
+            if(parts.Select(p=>ExplorerRequest.Read(p,front,now)).ToArray() is {} files && files.All(f=>f!=null))return new DirectRequest(files!,[]).Doubted(cmd);
+            if(parts.Select(p=>ExcelRequest.Read(p,front)).ToArray() is {} sheets && sheets.All(s=>s!=null))return new DirectRequest([],sheets!).Doubted(cmd);
         }
         return null;
     }

@@ -18,21 +18,31 @@ Check(bar.Show(At(300+BarStory.WordsMs),null)?.Title=="Listening","old words lea
 bar.Begin("Open Chrome.",false);Check(bar.Show(At(400,2),null) is {Kind:BarKind.Working,Title:"Doing it: open Chrome",Level:false},"then it says what it is doing");
 Check(bar.Show(At(410,2,starting:true),null)?.Title=="My AI is starting","a slow start is named");
 bar.Hear("stop",500);Check(bar.Show(At(510,2),null)?.Title=="stop","words during a task show too");
-bar.Answer("Opened Chrome.",900);Check(bar.Show(At(910),null) is {Kind:BarKind.Done,Title:"Done"},"then Done");
+bar.Answer("Opened Chrome.",900,true);Check(bar.Show(At(910),null) is {Kind:BarKind.Done,Title:"Done"},"then Done");
 Check(bar.Show(At(900+BarStory.DoneMs),null)?.Title=="Listening","and it listens again");
 bar.Begin("my password is x",true);Check(bar.Show(At(1,2),null)?.Title=="Doing it","private words stay off the bar");
 bar.End();Check(!bar.Working && bar.Show(At(2,0,live:false),null)==null,"with the microphone off the bar is as before");
 bar.Begin("I need a timer",false);Check(bar.Show(At(1,2),null)?.Title=="Doing it: I need a timer","I stays I");
 bar.Begin("YouTube please",false);Check(bar.Show(At(1,2),null)?.Title=="Doing it: YouTube please","a name like YouTube keeps its form");
 
-// "Done" only when the answer says so.
-foreach(var text in new[]{"Done.","Opened Notepad.","Clicked Save.","Copied the text at your pointer.","Sent the browser zoom in shortcut.","Turned the volume up."})
-    Check(BarStory.Ending(text)==(BarKind.Done,"Done"),"done: "+text);
-Check(BarStory.Ending("Opening Notepad.")==(BarKind.Done,"Opening Notepad"),"opening is not called done");
-foreach(var text in new[]{"Stopped · The control is covered.","I couldn’t find that button.","Clicked Save, but I couldn’t confirm it.","No action taken.","Couldn't open source.","That took too long","I sent the browser request once but couldn’t verify the result. I didn’t repeat it."})
+// "Done" needs proof, or something GODVIEW reads back by itself.
+foreach(var text in new[]{"Copied.","Copied the text at your pointer.","Copied your words."})
+    Check(BarStory.Ending(text)==(BarKind.Done,"Done"),"read back: "+text);
+foreach(var text in new[]{"I clicked Save, and it was saved.","Opened Notepad."})
+    Check(BarStory.Ending(text,true)==(BarKind.Done,"Done"),"seen: "+text);
+foreach(var (text,title) in new[]{("Opened Notepad.","Opened Notepad"),("Clicked Save.","Clicked Save"),("Opening Notepad.","Opening Notepad"),("Turned the volume up.","Turned the volume up"),("Done.","Windows got the command"),("I clicked Save.","I clicked Save")})
+    Check(BarStory.Ending(text)==(BarKind.Said,title),"no proof, own words: "+text);
+foreach(var (text,title) in new[]{("Clicked Save, but nothing visible changed.","Nothing visible changed"),("Moved 2 of 3 files.","Moved 2 of 3 files"),("Closed 1 window. 2 could not be closed.","2 could not be closed"),
+    ("Turned on Wi-Fi. It is not connected yet.","It is not connected yet"),("Changed nothing.","Changed nothing"),("Selected text is empty.","Selected text is empty"),("Opened Chrome. I couldn’t confirm it.","I couldn’t confirm it"),
+    ("I clicked Save. I can’t confirm it was saved.","I can’t confirm it was saved"),("Clicked Save, but I couldn’t confirm it.","I couldn’t confirm it")})
+    foreach(bool seen in new[]{false,true})Check(BarStory.Ending(text,seen)==(BarKind.Problem,title),"the doubt shows: "+text);
+foreach(var text in new[]{"Stopped · The control is covered.","I couldn’t find that button.","No action taken.","Couldn't open source.","That took too long","I sent the browser request once but couldn’t verify the result. I didn’t repeat it."})
     Check(BarStory.Ending(text)?.Item1==BarKind.Problem,"not done: "+text);
 foreach(var text in new[]{"Dinner is at seven.","Speed is distance over time.","Based on the page, it costs $5.","Which window do you mean?","Thinking…","","Playing chess is a good way to train your memory."})
     Check(BarStory.Ending(text)==null,"just an answer: "+text);
+var quietEnd=new BarStory();quietEnd.Answer("Typed hunter2.",0,false,true);Check(quietEnd.Show(At(1),null)?.Title=="I tried that","a private request ends without its words");
+foreach(var text in new[]{"my pin is 4821","my code is four eight two one","the door code is nine","type passcode","my bank pin","four eight two one"})Check(BarStory.Private(text),"private: "+text);
+foreach(var text in new[]{"pin Chrome to the taskbar","open VS Code","open the second tab","set a timer for twenty five minutes","volume fifteen","go to monitor two","open report 2026"})Check(!BarStory.Private(text),"not private: "+text);
 
 // Every reason: short, plain, and never a request to repeat.
 foreach(var reason in Enum.GetValues<HearReason>()){
@@ -54,8 +64,20 @@ var room=new BarStory();room.Why(HearReason.NotSpeech,null,1000);
 Check(room.Show(At(1100),null)?.Title=="That was background sound" && room.Show(At(1000+BarStory.AmbientMs),null)?.Title=="Listening","noise shows briefly");
 room.Why(HearReason.NotSpeech,null,5000);Check(room.Show(At(5100),null)?.Title=="Listening","and not again right away");
 room.Why(HearReason.NotSpeech,null,1000+BarStory.AmbientEveryMs);Check(room.Show(At(1100+BarStory.AmbientEveryMs),null)?.Kind==BarKind.Problem,"later it may");
-room=new();room.Answer("Opened Chrome.",0);room.Why(HearReason.TooShort,null,100);Check(room.Show(At(200),null)?.Title=="Done","noise never covers Done");
+room=new();room.Answer("Opened Chrome.",0,true);room.Why(HearReason.TooShort,null,100);Check(room.Show(At(200),null)?.Title=="Done","noise never covers Done");
 room.Why(HearReason.SoundedLikeMe,"dinner is at seven",300);Check(room.Show(At(400),null)?.Title==BarStory.Text(HearReason.SoundedLikeMe),"heard words always show");
+
+var secret=new BarStory();secret.Hear("my password",0);secret.HearPrivate();
+Check(secret.Show(At(100),null) is {Title:"Listening",Level:true},"private words leave the bar, the level stays");
+// Too loud is a setting to change. It waits for a quiet moment.
+var loud=new BarStory();loud.Begin("open Chrome",false);
+Check(loud.Loud(1000) && !loud.Loud(1001),"too loud is noted once");
+Check(loud.Show(At(1100,mode:2),null)?.Title=="Doing it: open Chrome","too loud doesn't cover the work");
+loud.Answer("Opened Chrome.",1200,true);Check(loud.Show(At(1300),null)?.Title=="Done","nor Done");
+Check(loud.Show(At(1200+BarStory.DoneMs),null)?.Title==BarStory.Text(HearReason.TooLoud),"then it shows");
+loud.Hear("new tab",3000);Check(loud.Show(At(3100),null)?.Title=="new tab","new words come first");
+Check(!loud.Loud(60000),"and it stays away for a while");
+Check(new BarStory().Show(At(0,health:"Getting ready"),null) is {Title:"Getting ready",Kind:BarKind.Setup},"getting ready is no problem");
 
 // The microphone itself.
 foreach(var (health,text) in new[]{("Starting mic","Getting ready"),("Mic stalled","The microphone stopped"),("Low input","No sound from the microphone")})

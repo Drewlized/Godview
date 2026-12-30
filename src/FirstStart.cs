@@ -31,7 +31,7 @@ internal static class FirstStart
         if(has.Unplugged && has.Microphones>0 && !skip(StartNeed.Unplugged))return new(StartNeed.Unplugged,"The microphone you chose is unplugged.","Use the Windows one","Your microphone is unplugged");
         if(has.TooLoud && !skip(StartNeed.TooLoud))return new(StartNeed.TooLoud,"Your microphone is too loud, so your words get distorted.","Turn it down","Your microphone is too loud");
         // For people whose very large model was used before it became a choice.
-        if(has.LargeUnasked && !skip(StartNeed.Large))return new(StartNeed.Large,"I use my everyday AI for everything now. Use the very large one for hard questions?","Use it","The very large AI is resting");
+        if(has.LargeUnasked && !skip(StartNeed.Large))return new(StartNeed.Large,"My everyday AI answers everything now. The very large one is a choice under More.","Show me","The very large AI is resting");
         if(has.AiReady && has.FreeMemoryMiB is int memory && memory<LowMiB && !skip(StartNeed.Memory))
             return new(StartNeed.Memory,$"Only {memory/1024d:0.0} GB of memory is free, so my AI may be slow.","See what uses it","Little memory is free");
         return null;

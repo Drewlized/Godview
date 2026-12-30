@@ -25,6 +25,7 @@ public partial class Popup{
     void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
     void Flow(int id,string stage){}
     void ResetTurns()=>ClearQueuedSpeech();
+    void CutReply(){}
     void Cancel(object? sender,object e){ResetTurns();EndTurn();}
     void State(int value,string label)=>mode=value;
     void EndTurn(){
