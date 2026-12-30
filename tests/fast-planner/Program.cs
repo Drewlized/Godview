@@ -147,14 +147,14 @@ Func<string,string,string,CancellationToken,Task<string>> Says(string answer)=>(
     desk.On["Albums"]=()=>desk.Clock.At(desk.Clock.Now+900,()=>desk.Show("Recent",R(90)));
     desk.On["Recent"]=()=>desk.Change();
     var planner=Planner(desk);
-    var r=Task_(desk,planner,"Can you open Library, then Albums, then Recent?");
+    var r=Task_(desk,planner,"Can you open Library, then click Albums, then go to Recent?");
     Check(r is {Why:FastWhy.None,Done:3} && desk.Pressed.SequenceEqual(["Library","Albums","Recent"]) && planner.Asked==0,"three presses, two of them not on the screen yet, without any model"+(r.Finished?"":" "+r+planner.No+string.Join(",",desk.Pressed)));
 }
 {
     var desk=new Desk();desk.Show("Library",R(10));
     desk.On["Library"]=()=>desk.Show("Recent songs",R(50));desk.On["Recent songs"]=()=>desk.Change();
     var planner=Planner(desk,Says("[2]"));
-    var r=Task_(desk,planner,"click library then recent");
+    var r=Task_(desk,planner,"click library then click recent");
     Check(r is {Why:FastWhy.None,Done:2} && desk.Pressed.SequenceEqual(["Library","Recent songs"]) && planner.Asked==1,"a name that turns out longer than what was said: one more plan, one question");
 }
 {
