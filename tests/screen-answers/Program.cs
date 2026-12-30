@@ -38,9 +38,11 @@ if(args.Contains("--serve")){
 static JsonArray Box(Rectangle r)=>new(r.Left,r.Top,r.Right,r.Bottom);
 static void Out(JsonObject o){Console.WriteLine(o.ToJsonString());Console.Out.Flush();}
 static Rectangle R(JsonNode b)=>Rectangle.FromLTRB((int)b[0]!,(int)b[1]!,(int)b[2]!,(int)b[3]!);
-static ScreenNotes Load(JsonNode c)=>ScreenNotes.Build((string)c["title"]!,new Rectangle(0,0,(int)c["width"]!,(int)c["height"]!),
-    c["controls"]!.AsArray().Select(x=>new ScreenNotes.Control((string)x!["role"]!,(string)x["name"]!,(string)x["value"]!,(string)x["help"]!,(bool)x["secret"]!,(bool?)x["toggle"],(bool)x["selected"]!,R(x["box"]!),(bool?)x["dialog"]??(string)x["role"]! =="Window")),
-    c["words"]!.AsArray().Select(x=>new ScreenNotes.Word((string)x!["text"]!,R(x["box"]!))));
+static ScreenNotes Load(JsonNode c){
+    var words=c["words"]!.AsArray().Select(x=>new ScreenNotes.Word((string)x!["text"]!,R(x["box"]!))).ToArray();
+    var (controls,places)=ScreenSecrets.Hide(c["controls"]!.AsArray().Select(x=>new ScreenNotes.Control((string)x!["role"]!,(string)x["name"]!,(string)x["value"]!,(string)x["help"]!,(bool)x["secret"]!,(bool?)x["toggle"],(bool)x["selected"]!,R(x["box"]!),(bool?)x["dialog"]??(string)x["role"]! =="Window")).ToArray(),words);
+    return ScreenNotes.Build((string)c["title"]!,new Rectangle(0,0,(int)c["width"]!,(int)c["height"]!),controls,words.Where(w=>!places.Any(p=>p.IntersectsWith(w.Box))));
+}
 
 if(args.Length==2 && args[0]=="--show"){
     foreach(var line in File.ReadLines(args[1])){var c=JsonNode.Parse(line)!;Console.WriteLine($"== {c["id"]} {ScreenQuestion.About((string)c["ask"]!)} {c["ask"]}\n{Load(c).Text((string)c["ask"]!)}{ScreenFacts.For(Load(c),(string)c["ask"]!)}");}
@@ -98,5 +100,36 @@ Is(ScreenQuestion.Read("answer|It is full") is {End:ScreenQuestion.End.Answer,Te
 Is(ScreenQuestion.Read("none|I can’t see a price") is {Unseen:true},"can't be seen");Is(ScreenQuestion.Read("look|") is {End:ScreenQuestion.End.Look},"needs a picture");
 var many=Notes(Enumerable.Range(0,400).Select(i=>C("Text",$"Line {i} with a few plain words in it",50,10+i,300,1)).Append(C("Text","The refund takes five days",50,700,300,1)).ToArray());
 Is(many.Text("how long is a refund?").Length<ScreenNotes.MostLetters+400 && many.Text("how long is a refund?").Contains("five days"),"a long window keeps the lines that matter");
+foreach(var q in new[]{"what is this, close it","what's this? can you close it","is this a virus? get rid of it","what's this? select it"})Is(ScreenQuestion.About(q)==ScreenQuestion.Sort.No,"has a step in it: "+q);
+foreach(var q in new[]{"is this safe? do I need it?","what does this say, and who sent it?"})Is(ScreenQuestion.About(q)!=ScreenQuestion.Sort.No,"only asks: "+q);
+
+// A password that is showing.
+const string made="Kestrel-4711-Pebble";
+string Seen(ScreenNotes.Control[] c,params ScreenNotes.Word[] w){
+    var (kept,places)=ScreenSecrets.Hide(c,w);
+    return ScreenNotes.Build("Test",new(0,0,1000,800),kept,w.Where(x=>!places.Any(p=>p.IntersectsWith(x.Box)))).Text();
+}
+ScreenNotes.Word W(string t,int x,int y,int w=80)=>new(t,new(x,y,w,20));
+foreach(var (what,c,w) in new (string,ScreenNotes.Control[],ScreenNotes.Word[])[]{
+    ("a box without a name",[C("Edit","",50,130,300,30,value:made)],[W(made,60,135,180)]),
+    ("a box without a name under its label",[C("Text","Password",50,100),C("Edit","",50,130,300,30,value:"tulip ladder")],[W("tulip",60,135)]),
+    ("a box without a name beside its label",[C("Text","Wi-Fi password:",50,100),C("Edit","",200,96,300,30,value:"tulip")],[W("tulip",210,102)]),
+    ("a box with the word in its hint",[C("Edit","Secret",50,130,300,30,value:made,help:"Your new password")],[]),
+    ("a box that gives its text as its name",[C("Edit",made,50,130,300,30)],[]),
+    ("a line with the word and the password",[C("Text","Password: "+made,50,100,300)],[W("Password:",50,100),W(made,140,100,180)]),
+    ("a sentence with it",[C("Text","The Wi-Fi password is "+made+".",50,100,400)],[]),
+    ("a table with it",[C("Text","Password",50,100),C("Text",made,250,100,200)],[]),
+    ("a drawn program, beside",[],[W("Password:",50,100),W("tulip",140,100)]),
+    ("a drawn program, below",[],[W("Password",50,100),W(made,50,130,180)])}){
+    string t=Seen(c,w);Is(!t.Contains("Kestrel") && !t.Contains("tulip") && !t.Contains("Pebble"),"stays out: "+what+"\n"+t);
+}
+foreach(var (what,c,w,text) in new (string,ScreenNotes.Control[],ScreenNotes.Word[],string)[]{
+    ("a city",[C("Text","City",50,100),C("Edit","",50,130,300,30,value:"Lisbon")],[],"Lisbon"),
+    ("a file name",[C("Edit","",50,130,300,30,value:"report-2026.docx")],[],"report-2026.docx"),
+    ("a web address",[C("Edit","",50,130,300,30,value:"https://example.com/a1")],[],"example.com"),
+    ("a named box",[C("Edit","Order number",50,130,300,30,value:"KX-20418")],[],"KX-20418"),
+    ("an error about passwords",[C("Text","The password is wrong. Try again in 5 minutes.",50,100,500)],[W("password",80,100),W("is",165,100,20),W("wrong.",190,100)],"wrong"),
+    ("a setting below another",[C("Text","Password and sign-in",50,100,200),C("Text","Use Windows-11 sign-in",50,130,200)],[],"Windows-11")})
+    {string t=Seen(c,w);Is(t.Contains(text),"can be read: "+what+"\n"+t);}
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
