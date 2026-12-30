@@ -49,6 +49,7 @@ public partial class Popup{
         DpiChanged+=(_,_)=>dockLast=null;
         Closed+=(_,_)=>dockPoll.Stop();
         if(IsVisible){PollDock();dockPoll.Start();}
+        WatchFilms();
     }
     void PollDock(bool initial=false){
         if((!initial && !IsVisible) || modal || WindowState!=WindowState.Normal || Mouse.Captured!=null ||
@@ -56,7 +57,7 @@ public partial class Popup{
            Mouse.MiddleButton==MouseButtonState.Pressed || !DockArea.GetCursorPos(out var p))return;
         // The small bar follows the pointer to another display. The open menu stays.
         var here=!mini && dockLast is {} last?DockArea.Of(last.area.Monitor):null;
-        if((here??DockArea.At(p)) is {} area)ApplyDock(area);
+        if((here??AwayFromFilms(p)) is {} area)ApplyDock(area);
     }
     double designWidth;
     bool dockCorner;
