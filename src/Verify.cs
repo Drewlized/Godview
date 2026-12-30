@@ -882,7 +882,24 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     await queuedAnswer.WaitAsync(TimeSpan.FromSeconds(3));
                     Assert(!ReferenceEquals(replacement,reissued) && ReferenceEquals(heardOpen,reissued) && pendingTurns.Count==0,
                         "Queued consent cannot transfer to an identical reissued question");
-                    AnswerHeard("no",phrase);
+                    var beforeDecode=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    int delivered=matching,queued=speakerPending;
+                    bool decodedReply=false;
+                    speakerPending++;
+                    var multilingual=OtherLanguage(beforeDecode.Task,new float[4800],default,speechEpoch,busy,
+                        voice.Language,false,null,(_,_)=>{decodedReply=true;return Task.FromResult("yes");});
+                    AskHeard("close this tab",null,phrase);
+                    var nextQuestion=heardOpen;
+                    beforeDecode.SetResult();
+                    await multilingual.WaitAsync(TimeSpan.FromSeconds(3));
+                    Assert(decodedReply && speakerPending==queued && delivered==matching && nextQuestion!=null &&
+                        !ReferenceEquals(nextQuestion,reissued) && ReferenceEquals(heardOpen,nextQuestion) && pendingTurns.Count==0,
+                        "Queued multilingual approval cannot transfer to a new question");
+                    speakerPending++;
+                    await OtherLanguage(Task.CompletedTask,new float[4800],default,speechEpoch,busy,
+                        voice.Language,false,null,(_,_)=>Task.FromResult("no"));
+                    Assert(speakerPending==queued && heardOpen==null && pendingTurns.Count==0 && session==busy,
+                        "A current multilingual refusal still dismisses the question");
                 }
                 foreach(var (reply,runs) in new[]{("yes",true),("close this tab",true),("open Paint",false)}){
                     await FinalizeWords("close this tab",new float[4799],phrase,default,null,speechEpoch);
