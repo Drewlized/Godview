@@ -106,6 +106,10 @@ foreach(var (work,scale) in new[]{(one,1d),(one,1.5),(left,1.5),(new Rectangle(1
     Size size=new((int)(420*scale),(int)(110*scale));
     var free=ReplyPlace.Choose(work,size,scale,null,[],[])!.Value;
     Check(work.Contains(free) && Math.Abs(free.Left+free.Width/2-work.Left-work.Width/2)<=1 && free.Bottom<work.Bottom,"low in the middle of its display "+work);
+    int room=(int)(31*scale),words=size.Width-room;
+    int Off(Rectangle r)=>Math.Abs(2*r.Left+words-2*work.Left-work.Width);
+    Check(ReplyPlace.Choose(work,size,scale,null,[],[],null,null,room) is {} exact && work.Contains(exact) && Off(exact)<=1,"the words are centered, not the words with the circle beside them");
+    Check(ReplyPlace.Choose(work,size,scale,null,[],[],place=>Off(place)<=1?2:0,null,room) is {} stays && Off(stays)<=1,"a little behind the words does not move them out of the middle");
     var bar=new Rectangle(free.Left+50,free.Top+20,200,120);
     Check(ReplyPlace.Choose(work,size,scale,null,[bar],[]) is {} beside && work.Contains(beside) && !beside.IntersectsWith(bar),"never over the small bar");
     var random=new Random(3);
