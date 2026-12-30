@@ -21,7 +21,7 @@ function New-Copy([string]$name,[bool]$loadsBeside,[bool]$readsOnce,[bool]$ready
     Set-Once "$src/Popup.cs" "        check=args.Contains(`"--verify`");`n" "        Marks.Now(`"main`");if(args.Contains(`"--install-speech`")){Marks.Install().GetAwaiter().GetResult();return;}`n        check=args.Contains(`"--verify`");`n"
     Set-Once "$src/Popup.cs" "        InitializeComponent();`n" "        Marks.Now(`"window made`");`n        InitializeComponent();Marks.Now(`"window read`");`n"
     Set-Once "$src/Popup.cs" "        Restore();`n        HistoryPrune();`n" "        Marks.Now(`"start`");Restore();Marks.Now(`"settings`");`n        HistoryPrune();`n"
-    Set-Once "$src/Popup.cs" "        if(!trayStartup)Opacity=1;`n" "        if(!trayStartup)Opacity=1;_=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>Marks.Now(`"shown`"));`n"
+    Set-Once "$src/Popup.cs" "        clock.Start();`n        GetReadyToHear();`n" "        _=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>Marks.Now(`"shown`"));clock.Start();`n        GetReadyToHear();`n"
     Set-Once "$src/Streaming.cs" "        var cfg=new OnlineRecognizerConfig();`n" "        Marks.Now(`"reader begins`");var cfg=new OnlineRecognizerConfig();`n"
     Set-Once "$src/Streaming.cs" "        decoder=new OnlineRecognizer(cfg);`n" "        decoder=new OnlineRecognizer(cfg);Marks.Now(`"reader ready`");`n"
     Set-Once "$src/Live.cs" "            _=Task.Run(voice.LoadCommandModel);`n" "            Marks.Now(`"hears`");_=Task.Run(voice.LoadCommandModel);`n"
@@ -30,9 +30,12 @@ function New-Copy([string]$name,[bool]$loadsBeside,[bool]$readsOnce,[bool]$ready
     $size=(Get-ChildItem "$work/$name" -File | Measure-Object Length -Sum).Sum/1MB
     "{0}: {1:0} MB" -f $name,$size
 }
-function Start-One([string]$name,[string]$mode){
+function Start-One([string]$name,[string]$mode,[string]$opening){
+    $settings=New-Item -ItemType Directory -Force "$([Environment]::GetFolderPath('LocalApplicationData'))/Drew Orbit"
+    if($opening){Set-Content "$settings/preferences.json" ('{"Opening":{"Start":"'+$opening+'"}}')}else{Remove-Item "$settings/preferences.json" -ErrorAction SilentlyContinue}
     $file="$work/marks.txt";Remove-Item $file -ErrorAction SilentlyContinue;$env:GODVIEW_MARKS=$file
-    $p=Start-Process "$work/$name/DrewOrbit.exe" $mode -PassThru
+    $go=@{FilePath="$work/$name/DrewOrbit.exe";PassThru=$true};if($mode){$go.ArgumentList=$mode}
+    $p=Start-Process @go
     $wait=[Diagnostics.Stopwatch]::StartNew()
     while(!(Test-Path $file) -and $wait.Elapsed.TotalSeconds -lt 40 -and !$p.HasExited){Start-Sleep -Milliseconds 100}
     Start-Sleep -Milliseconds 300
@@ -40,20 +43,28 @@ function Start-One([string]$name,[string]$mode){
     if(!(Test-Path $file)){"$name`: nothing after $([int]$wait.Elapsed.TotalSeconds) s";return}
     $marks=[ordered]@{};foreach($line in Get-Content $file){$k,$v=$line.Split('=');$marks[$k]=[int]$v};,$marks
 }
+$code=1
 try{
+    New-Item -ItemType Directory $work | Out-Null
     New-Copy before $false $false $false;New-Copy beside $true $false $false;New-Copy once $true $true $false;New-Copy compiled $true $true $true
     $install=Start-Process "$work/before/DrewOrbit.exe" --install-speech -PassThru -Wait;"speech models: exit $($install.ExitCode)"
     $all=@{}
-    for($i=0;$i -le $Times;$i++)foreach($name in 'before','beside','once','compiled'){
-        $m=Start-One $name '--talk'
+    # --talk begins to listen at once. Without it, this is a click on the program, and the reader loads by itself.
+    $kinds=@('before','beside','once','compiled' | ForEach-Object{,@($_,$_,'--talk','none')})+@(,@('click before','before','','none'))+@(,@('click once','once','','none'))
+    if(Test-Path "$project/src/Openings.cs"){$kinds+=,@('click once, opening','once','','')}
+    for($i=0;$i -le $Times;$i++){foreach($kind in $kinds){
+        $name=$kind[0]
+        $m=Start-One $kind[1] $kind[2] $kind[3]
         if($m -is [string]){$m;continue}
         if($i -eq 0){"FIRST $name "+(($m.GetEnumerator() | ForEach-Object{"$($_.Key) $($_.Value)"}) -join ', ');continue}
         if(!$all[$name]){$all[$name]=[Collections.Generic.List[object]]::new()};$all[$name].Add($m)
-    }
-    foreach($name in 'before','beside','once','compiled'){
+    }}
+    foreach($name in $kinds | ForEach-Object{$_[0]}){
         if(!$all[$name]){continue}
         $line=foreach($k in $all[$name][0].Keys){$v=@($all[$name] | ForEach-Object{$_[$k]} | Sort-Object);"$k $($v[[int][math]::Floor($v.Count/2)]) ($($v[0])-$($v[-1]))"}
         "MIDDLE of $($all[$name].Count) $name`: "+($line -join ', ')
     }
-    'END OF START-UP'
-}finally{Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue}
+    'END OF START-UP';$code=0
+}catch{$_ | Out-String | Write-Output}
+finally{Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue}
+exit $code
