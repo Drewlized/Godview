@@ -66,9 +66,8 @@ public static partial class Desktop
             foreach(var c in links.Where(l=>SameVideo(cards[i].Url,l.Url))){
                 ct.ThrowIfCancellationRequested();
                 value=CardDurationEvidence.Combine(value,CardDurationEvidence.Read(c.Title));
-                foreach(var t in Controls(c.Node,ControlType.Text)){
+                foreach(var info in PaintedText(c.Node)){
                     ct.ThrowIfCancellationRequested();
-                    var info=t.Current;
                     if(info.IsOffscreen || info.BoundingRectangle.IsEmpty || !c.Box.Contains(info.BoundingRectangle))continue;
                     value=CardDurationEvidence.Combine(value,CardDurationEvidence.Read(info.Name??""));
                 }
@@ -114,20 +113,22 @@ public static partial class Desktop
         }
         return result.ToArray();
     }
+    // Browsers keep text inside a link out of the control view because the
+    // link already carries its name. Only the raw view shows it was painted.
+    static IEnumerable<AutomationElement.AutomationElementInformation> PaintedText(AutomationElement link){
+        var texts=new CacheRequest{TreeFilter=Automation.RawViewCondition,TreeScope=TreeScope.Element};
+        AutomationElementCollection children;
+        using(texts.Activate())children=link.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text));
+        return children.Cast<AutomationElement>().Select(child=>child.Current);
+    }
     // A wrapped heading can exceed the coarse thumbnail height threshold.
     // Require actual visible text in that link, not just an accessible name.
     static bool WrappedHeading(WebLink card,WebLink link,string title){
         if(link.Node==null || link.Id=="thumbnail" || link.Box.Height>card.Box.Height/2 ||
            link.Box.Width<2.5*link.Box.Height || link.Box.Left<card.Box.Left-1 ||
            link.Box.Right>card.Box.Right+1)return false;
-        // Browsers keep text inside a link out of the control view because the
-        // link already carries its name. Only the raw view shows it was painted.
-        var texts=new CacheRequest{TreeFilter=Automation.RawViewCondition,TreeScope=TreeScope.Element};
-        AutomationElementCollection children;
-        using(texts.Activate())children=link.Node.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text));
         var words=new List<string>();
-        foreach(AutomationElement child in children){
-            var text=child.Current;
+        foreach(var text in PaintedText(link.Node)){
             if(string.IsNullOrWhiteSpace(text.Name))continue; // A line break has no box of its own.
             if(text.IsOffscreen || text.BoundingRectangle.IsEmpty || !link.Box.Contains(text.BoundingRectangle))return false;
             words.Add(text.Name);
