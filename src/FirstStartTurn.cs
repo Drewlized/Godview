@@ -181,18 +181,15 @@ public partial class Popup
     void MicrophoneTooLoud(MicLevel.Cause cause)=>Dispatcher.BeginInvoke(async()=>{
         if(check || fieldMode)return;
         if(!Live){MicLevel.Mine.Reset();return;}
-        MicLevel.Trace($"found {cause}, said before {startSaid.Contains(StartNeed.TooLoud)}");int turns=0;
         if(!startSaid.Add(StartNeed.TooLoud))return;
         // The person is talking right now, and their request would close the line again. Wait for a quiet moment.
         for(int quiet=0;quiet<6;){
             await Task.Delay(250);
             if(Dispatcher.HasShutdownStarted)return;
             if(!Live){startSaid.Remove(StartNeed.TooLoud);MicLevel.Mine.Reset();return;}
-            if(turns++%20==0)MicLevel.Trace($"wait: open {NothingOpen} session {session!=null} question {QuestionOpen} pending {pendingTurns.Count} card {CardFree} note {cardNote} heard {heard.Length} mode {mode}");
             quiet=NothingOpen && CardFree && heard=="" && mode is 0 or 1?quiet+1:0;
         }
         // Turned down in the meantime.
-        MicLevel.Trace("quiet, still "+MicLevel.Mine.Now);
         if(MicLevel.Mine.Now==MicLevel.Cause.None){startSaid.Remove(StartNeed.TooLoud);return;}
         if(FirstStart.Next(new(0,0,false,null,false,1,false,true,null,false),_=>false) is not {} line)return;
         loud=cause;

@@ -10,6 +10,7 @@ internal sealed class MicLevel
     internal static readonly MicLevel Mine=new();
     // This many samples of one packet at the very end of the scale. One loud sample is not distortion.
     // They needn't stand in a row: Windows converts the sound of the microphone, and that puts small waves on the flat tops.
+    // Some microphones also flatten a little below the end. CutOff finds those.
     const int Many=4,Top=32700,Often=5;
     // About three seconds of talking, distorted at three moments a second apart. One shout is not a loud microphone.
     const int Enough=100,Apart=40,Moments=3;
@@ -19,10 +20,20 @@ internal sealed class MicLevel
     long seen,lastMoment=-Apart;
     internal event Action<Cause>? TooLoud;
     bool told;
-    internal static void Trace(string numbers){try{System.IO.File.AppendAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"loud.txt"),numbers+"\n");}catch(Exception){}}
-    internal void Reset(){Trace("reset");lock(gate){heard=flat=over=moments=0;lastMoment=seen-Apart;told=false;}}
+    internal void Reset(){lock(gate){heard=flat=over=moments=0;lastMoment=seen-Apart;told=false;}}
     internal Cause Now{get{lock(gate)return Judge();}}
     Cause Judge()=>heard<Enough || moments<Moments?Cause.None:flat*Often>=heard?Cause.Microphone:over*Often>=heard?Cause.Gain:Cause.None;
+
+    // A flat top: near the end of the scale, many samples as high as the highest, and few just below it. A round top has as many there.
+    static bool CutOff(ReadOnlySpan<short> samples,int peak){
+        if(peak<29000)return false;
+        int high=0,below=0;
+        foreach(short s in samples){
+            int size=Math.Abs((int)s);
+            if(size>=peak*.99)high++;else if(size>=peak*.97)below++;
+        }
+        return high*25>=samples.Length && high>=2*below;
+    }
 
     /// <summary>One packet of 16-bit sound, before Godview's own gain. Called from the microphone thread.</summary>
     internal void Offer(ReadOnlySpan<short> samples,float gain){
@@ -38,11 +49,10 @@ internal sealed class MicLevel
             // Old packets fade, so a change of the level shows within some seconds of talking.
             if(heard>=200){heard/=2;flat/=2;over/=2;moments=(moments+1)/2;}
             heard++;seen++;
-            bool hard=top>=Many,amplified=!hard && peak*(double)gain>32767*1.05;
+            bool hard=top>=Many || CutOff(samples,peak),amplified=!hard && peak*(double)gain>32767*1.05;
             if(hard)flat++;
             if(amplified)over++;
             if((hard || amplified) && seen-lastMoment>=Apart){moments++;lastMoment=seen;}
-            if(seen%25==0)Trace($"heard {heard} flat {flat} over {over} moments {moments} told {told} peak {peak} top {top} gain {gain}");
             cause=told?Cause.None:Judge();
             told|=cause!=Cause.None;
         }

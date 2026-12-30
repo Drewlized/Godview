@@ -142,6 +142,12 @@ Check(Level(3, 1, 110) == "Microphone" && Level(3, 1, 60) == "None", "a distorte
     for (int i = 0; i < 110; i++) Ask(m, "Offer", wavy, wavy.Length, 1f);
     Check(Part(m, "Now")!.ToString() == "Microphone", "also after Windows converted the sound");
 }
+{
+    // As a virtual cable on Windows delivered it: flat at 98.7% of the scale, with small waves.
+    var m = Meter(); byte[] low = Bytes(Tone(3).Select((s, i) => (short)(Math.Clamp((int)s, -32340, 32340) + i % 5 * 8)).ToArray());
+    for (int i = 0; i < 110; i++) Ask(m, "Offer", low, low.Length, 1f);
+    Check(Part(m, "Now")!.ToString() == "Microphone", "also when it flattens a little below the end");
+}
 Check(Level(.5, 1, 200) == "None" && Level(.99, 1, 200) == "None", "a loud but clean voice is fine");
 Check(Level(.5, 4, 110) == "Gain", "Godview's own gain can be the cause");
 {
