@@ -1,0 +1,72 @@
+using System;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace DrewOrbit;
+
+// Decides from a control's own label whether pressing it needs a question first.
+// Naming or pointing at a control says which one, not that its effect is wanted.
+public static partial class Desktop{
+    const RegexOptions Meaning=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+    // English commands with a lasting effect that Sensitive does not list. They count as the
+    // start of a short label, so "Book review" and "Merge sort" stay ordinary.
+    static readonly Regex Command=new(@"^(?:please )?(?:(?:book|reserve|order|rent|hire|bid|donate|renew|upgrade|vote|deploy|merge|rebase|rollback|roll back|revert|force push|wipe|revoke|withdraw|refund|charge|terminate|eject|unfollow|unfriend|kick|ban)(?: (?:now|it|all|this|selected|everything|to|and|anyway|instead|a|an|the|my|your|pull|branch|changes|commits?|plan|account|user|member|order|payment)\b.*)?"+
+        @"|(?:complete|finish|place) (?:(?:the|my|your|an?) )?(?:order|purchase|payment|booking|bid|setup|transfer)|leave (?:the |this |my )?(?:group|meeting|server|chat|call|channel|team|organi[sz]ation)|(?:archive|report|move|rename|mark) (?:all|this|it|chat|conversation|selected|to|as|project|repository|user|spam|abuse)\b.*)$",Meaning);
+    // Whole words in Latin, Greek and Cyrillic scripts. Words that are also common English are left out.
+    static readonly Regex Verbs=new(@"(?<![\p{L}\p{M}])(?:"+
+        // Spanish, Portuguese, Catalan
+        @"envi(?:ar|a|e|o)|elimin(?:ar|a|e|i)|borr(?:ar|a|e)|suprimir|vaciar|descartar|public(?:ar|a|o)|compart(?:ir|e|ilhar)|compr(?:ar|a|e)|pag(?:ar|a|ue)|reserv(?:ar|a|e)|pedir|confirm(?:ar|a|er|e)|acept(?:ar|a|e)|aceitar|autoriz(?:ar|a|e)|autorizza|instal(?:ar|a|e)|desinstal(?:ar|a|e)|restablecer|reiniciar|redefinir|suscrib(?:ir|irse|ete)|assinar|transferir|cerrar sesi[oó]n|terminar sess[aã]o|exclu(?:ir|a|i)|apag(?:ar|a|ue)|esvaziar|remover|finalizar compra|"+
+        // French
+        @"supprime[rz]?|envoye[rz]|publie[rz]|partage[rz]|achete[rz]|paye[rz]|r[ée]serve[rz]|confirme[rz]|accepte[rz]|autorise[rz]|installe[z]|d[ée]sinstalle[rz]?|r[ée]initialise[rz]?|vide[rz]|effac(?:er|ez)|abonne[rz]|d[ée]connecter|d[ée]connexion|virement|passer (?:la )?commande|corbeille|"+
+        // German
+        @"l[öo]sch(?:en|e)|gel[öo]scht|entfernen|leeren|senden|absenden|abschicken|ver[öo]ffentlichen|teilen|kaufen|bestellen|bezahlen|buchen|reservieren|best[äa]tigen|akzeptieren|zustimmen|erlauben|zulassen|installieren|deinstallieren|zur[üu]cksetzen|abmelden|abonnieren|[üu]berweisen|papierkorb|verwerfen|"+
+        // Italian
+        @"invi(?:a|are)|elimina(?:re)?|cancella(?:re)?|svuota(?:re)?|pubblica(?:re)?|condividi|condividere|acquista(?:re)?|comprare|pagare|prenota(?:re)?|ordinare|conferma(?:re)?|accett(?:a|are|o)|consenti|installa(?:re)?|disinstalla(?:re)?|ripristina(?:re)?|iscriviti|trasferisci|disconnetti|cestino|"+
+        // Dutch, Danish, Norwegian, Swedish
+        @"verwijder(?:en)?|verzend(?:en)?|versturen|verstuur|kopen|betalen|betaal|publiceren|delen|bevestigen|bevestig|accepteren|installeren|afmelden|wissen|slet|slett|sletta|k[øo]b|kj[øo]p|betal|godkend|bekr[æe]ft|bekreft|radera|ta bort|skicka|betala|k[öo]p|publicera|publiser|godk[äa]nn|bekr[äa]fta|installera|avinstallera|"+
+        // Finnish, Hungarian, Estonian
+        @"poista|l[äa]het[äa]|osta|maksa|julkaise|vahvista|hyv[äa]ksy|asenna|t[öo]rl[ée]s|t[öo]rl[öo]m|k[üu]ld[ée]s|v[áa]s[áa]rl[áa]s|fizet[ée]s|meger[őo]s[íi]t[ée]s|kustuta|saada|"+
+        // Polish, Czech, Slovak, Croatian, Slovenian, Romanian
+        @"usu[ńn]|wy[śs]lij|kup|zap[łl]a[ćc]|opublikuj|udost[ęe]pnij|potwierd[źz]|zainstaluj|odinstaluj|smazat|odstranit|odstr[áa]ni[ťt]|odeslat|odosla[ťt]|koupit|zaplatit|potvrdit|izbri[šs]i|obri[šs]i|po[šs]alji|po[šs]lji|kupi|plati|potvrdi|[șsş]terge|trimite|cump[ăa]r[ăa]|pl[ăa]te[șsş]te|confirm[ăa]|"+
+        // Turkish, Indonesian, Malay, Vietnamese, Filipino
+        @"sil|g[öo]nder|sat[ıi]n al|[öo]de|onayla|payla[şs]|y[üu]kle|kald[ıi]r|hapus|kirim|beli|bayar|padam|hantar|x[óo]a|x[oó]a|g[ửu]i|mua|thanh to[áa]n|x[áa]c nh[ậa]n|burahin|ipadala|bilhin|"+
+        // Greek
+        @"διαγραφ\p{L}*|αποστολ\p{L}*|αγορ[άα]\p{L}*|πληρωμ\p{L}*|επιβεβα[ίι]ωσ\p{L}*|αποδοχ\p{L}*|"+
+        // Russian, Ukrainian, Bulgarian, Serbian
+        @"удал\p{L}*|видал\p{L}*|изтри\p{L}*|обриши|избриши|отправ\p{L}*|надісла\p{L}*|изпрат\p{L}*|пошаљи|купи\p{L}*|придба\p{L}*|оплат\p{L}*|заплат\p{L}*|плати\p{L}*|опубликова\p{L}*|опублікува\p{L}*|подтверд\p{L}*|підтверд\p{L}*|потвърд\p{L}*|принять|прийняти|разреш\p{L}*|установи\p{L}*|встанови\p{L}*|очист\p{L}*|сброс\p{L}*|скинути|выйти|вийти|подпис\p{L}*|перевести"+
+        @")(?![\p{L}\p{M}])",Meaning);
+    // Scripts whose words join their endings, or that write no spaces between words.
+    static readonly Regex Stems=new(
+        @"削除|消去|送信|送金|購入|買う|支払|注文|予約|投稿|公開|共有|確認する|承認|同意|許可|インストール|リセット|初期化|ログアウト|登録|退会|解約|破棄|"+
+        @"삭제|제거|보내|전송|구매|구입|결제|주문|예약|게시|공유|승인|동의|허용|설치|초기화|로그아웃|구독|송금|"+
+        @"删除|刪除|移除|清空|清除|发送|發送|傳送|寄出|购买|購買|支付|付款|结账|結帳|下单|订购|訂購|预订|預訂|发布|發布|發佈|分享|确认|確認|同意|授权|授權|允许|允許|安装|安裝|卸载|解除安裝|重置|重設|退出|注销|登出|订阅|訂閱|转账|轉帳|提交|"+
+        @"हटा|मिटा|डिलीट|भेज|खरीद|ख़रीद|भुगतान|प्रकाशित|साझा|पुष्टि|स्वीकार|अनुमति|इंस्टॉल|रीसेट|सदस्यता|हटव|पाठव|विकत घ्या|"+
+        @"ಅಳಿಸ|ತೆಗೆದುಹಾಕ|ಕಳುಹಿಸ|ಕಳಿಸ|ಖರೀದಿ|ಪಾವತಿ|ಪ್ರಕಟಿಸ|ಹಂಚಿ|ದೃಢೀಕರಿಸ|ಅನುಮತಿಸ|ಸ್ಥಾಪಿಸ|"+
+        @"মুছ|সরান|পাঠা|কিনুন|পেমেন্ট|নিশ্চিত|நீக்|அழி|அனுப்|வாங்|செலுத்|உறுதி|తొలగ|పంప|కొను|చెల్లి|నిర్ధార|કાઢી|મોકલ|ખરીદ|ચુકવ|ਮਿਟਾ|ਭੇਜ|ਖਰੀਦ|ഇല്ലാതാക്ക|അയയ്ക്ക|വാങ്ങ|"+
+        @"حذف|مسح|إرسال|ارسال|أرسل|شراء|اشتر|دفع|نشر|مشاركة|تأكيد|موافق|السماح|تثبيت|إلغاء|خرید|پرداخت|تأیید|بھیج|خرید|מחק|מחיקה|הסר|שלח|שליחה|קנה|קנייה|רכישה|שלם|תשלום|פרסם|שתף|אישור|אשר|התקן|"+
+        @"ลบ|ส่ง|ซื้อ|ชำระ|ยืนยัน|อนุญาต|ติดตั้ง|แชร์|เผยแพร่|លុប|ផ្ញើ|ទិញ|ລຶບ|ສົ່ງ|ဖျက်|ပို့|ဝယ်|წაშლა|გაგზავნა|ყიდვა|ջնջել|ուղարկել|գնել",RegexOptions.CultureInvariant);
+
+    // Invisible characters and look-alike full-width letters must not hide a word.
+    static string PlainLabel(string label){
+        string text;
+        try{text=label.Normalize(NormalizationForm.FormKC);}catch(ArgumentException){return "";}
+        text=Regex.Replace(text,@"[\u00ad\u034f\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]","");
+        return Regex.Replace(text,@"\s+"," ").Trim(' ','…','.','!','*','>','›','→',':');
+    }
+    internal static bool LastingEffect(string label){
+        string text=PlainLabel(label);
+        if(label.Length>0 && text.Length==0)return true;
+        return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text);
+    }
+    // One short word in a script this file can't fully cover, or a word that mixes
+    // scripts. Longer text is a title far more often than a command.
+    internal static bool UnclearCommand(string kind,string label){
+        string text=PlainLabel(label);
+        if(text.Split(' ').Any(MixedScript))return true;
+        if(kind is not ("Button" or "MenuItem" or "Hyperlink"))return false;
+        return text.Length>0 && text.Length<=(text.Any(c=>c>=0x2e80)?6:12) && !text.Contains(' ') && text.Any(c=>char.IsLetter(c) && c>0x24f && c is not(>='\u1e00' and <='\u1eff'));
+    }
+    static bool MixedScript(string word)=>
+        Regex.IsMatch(word,@"[A-Za-z]") && Regex.IsMatch(word,@"[\u0370-\u03ff\u0400-\u052f]");
+}

@@ -421,7 +421,7 @@ public partial class Popup : Window
         if(Navigate.IsChecked==true){
             var reason=button switch{
                 "Inspect"=>"The window that opened did not match the requested app. I stopped there.",
-                "Allow step" when Desktop.Sensitive(text)=>"That control could change data or permissions. I left it alone.",
+                "Allow step" when Desktop.LastingEffect(text)=>"That control could change data or permissions. I left it alone.",
                 "Allow step"=>"I couldn’t verify a unique control for that step. I left it alone.",
                 "Search" or "Continue" when Sensitive(question)=>"I left private details out of the search.",
                 _=>"I couldn’t verify this action for automatic execution. Nothing else was changed."
@@ -1179,7 +1179,7 @@ public partial class Popup : Window
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
             if(!auto){
-                if(Navigate.IsChecked==true && act=="click" && !Desktop.Sensitive(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
+                if(Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
                     Flow(traceId,"click deferred to guide");
                     return await PointGuide(label,h,token);
