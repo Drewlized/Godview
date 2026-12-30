@@ -594,6 +594,11 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
             }
+            // Before the floating answer, but only for text that is selected or named: "make it bold", "delete the last sentence".
+            if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On && await EditTurn(q,target,token) is string editReply){
+                predictions.Reset();TraceStep("text edit");
+                Thread(q,editReply);if(Live)Caption(editReply);return;
+            }
             if(!check && !fieldMode){
                 if(!conversationOnly && request!=1 && ReplyChangeTurn(q) is string changed){
                     predictions.Reset();TraceStep("floating answer changed");
