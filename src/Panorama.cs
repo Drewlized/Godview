@@ -98,6 +98,7 @@ public static partial class Desktop{
             }
         }
         var before=ProtectedAreas();
+        HiddenCover.Settle();
         dc.CopyFromScreen(area.Location,Point.Empty,area.Size);
         var parts=ScreenMask.On(area,before.Concat(ProtectedAreas()));
         Blacken(dc,parts);
