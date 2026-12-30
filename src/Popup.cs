@@ -605,6 +605,10 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && AbilitiesTurn(q,target)){
                 predictions.Reset();TraceStep("examples");return;
             }
+            if(LiveModeOn && !check && !fieldMode && !conversationOnly && !discussingName && request!=1 && LivePlan.Likely(q) && await LiveModeTurn(q,target,token,TraceStep) is string liveReply){
+                predictions.Reset();
+                Thread(q,liveReply);if(Live)Caption(liveReply);return;
+            }
             onlySuggested=false;
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
             bool? glowRequest=appearanceAllowed?GlowRequest(q):null;

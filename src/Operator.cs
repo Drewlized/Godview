@@ -55,7 +55,7 @@ internal static class Operator
         }
         return found.ToArray();
     }
-    static bool ShowsThrough(IntPtr h)=>BlackAreas.MayShowThrough(GetWindowLong(h,-20),GetWindowRgnBox(h,out _)!=0,
+    internal static bool ShowsThrough(IntPtr h)=>BlackAreas.MayShowThrough(GetWindowLong(h,-20),GetWindowRgnBox(h,out _)!=0,
         DwmGetWindowAttribute(h,38,out int backdrop,4)==0?backdrop:0);
     internal static bool Uncovered(IntPtr h,Rectangle region)=>Covers(h,region) is {Length:0};
     // The parts of region behind other windows, or null when that is unknown.
