@@ -64,8 +64,8 @@ internal static class CardTiming
     }
 
     static async Task ProgressLabels(Action<string> log){
-        string[] progress=["-3:15","−3:15","− 3:15","Remaining: 3:15","elapsed time 3:15","3:15 left","3:15 REMAINING","3:15 elapsed"];
-        string[] totals=["3:15","Lake - 3:15","Duration: 3:15","3 : 15"];
+        string[] progress=["3:15 / --:--","--:-- / 3:15","3:15 /","/ 3:15","3:15／…","…⁄3:15","- 3:15","3:15 of ??:??","3:15 of 12","-3:15","−3:15","− 3:15","Remaining: 3:15","elapsed time 3:15","3:15 left","3:15 REMAINING","3:15 elapsed"];
+        string[] totals=["Field / Lake 3:15","3:15 official preview","3:15","Lake - 3:15","Duration: 3:15","3 : 15"];
         foreach(string text in progress){
             int value=CardDurationEvidence.Read(text);
             if(value!=CardDurationEvidence.Conflict ||
@@ -76,7 +76,7 @@ internal static class CardTiming
             if(CardDurationEvidence.Read(text)!=195)throw new Exception("Lost valid length: "+text);
         using var frame=new Bitmap(240,100);
         using var font=new Font("Arial",26,FontStyle.Bold,GraphicsUnit.Pixel);
-        foreach(string badge in new[]{"3:15","3:15 left","3:15"}){
+        foreach(string badge in new[]{"3:15","3:15 left","3:15","3:15 / --:--","3:15"}){
             using(var g=Graphics.FromImage(frame)){
                 g.Clear(Color.Black);
                 g.DrawString(badge,font,Brushes.White,35,30);
@@ -86,10 +86,10 @@ internal static class CardTiming
             var values=await Desktop.PrintedDuration(Convert.ToBase64String(png.ToArray()),
                 new Rectangle(-240,0,240,100),[new(-240,0,240,100)],[-1],195,default);
             log($"PROGRESS badge={badge} values={string.Join(",",values)}");
-            if(badge=="3:15"?!values.SequenceEqual(new[]{195}):values.Length!=0)
+            if(badge=="3:15" ? !values.SequenceEqual(new[]{195}) : values.Length!=0)
                 throw new Exception("Unexpected changing progress decision");
         }
-        log($"PROGRESS rejected={progress.Length} valid={totals.Length} transitions=3");
+        log($"PROGRESS rejected={progress.Length} valid={totals.Length} transitions=5");
     }
 
     static async Task MixedScale(Action<string> log)
