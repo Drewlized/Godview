@@ -225,6 +225,14 @@ Check(First(["page"], 9) == ("page", 1, 0), "A page that is ready is read once, 
 Check(First(["!", "", "page"], 9) == ("page", 3, 2), "A page that Chrome is still preparing gets a short wait");
 Check(First(["!"], 9) == ("not ready", 5, 4), "The wait is limited, then the original reason is shown");
 Check(First(["!"], 0) == ("not ready", 2, 1), "The wait ends when the person does something");
+object? AppPart(string name, params object?[] args) => Method("Desktop", name)?.Invoke(null, args);
+foreach (string name in new[] { "Chrome_WidgetWin_0", "Chrome_WidgetWin_1", "Chrome_RenderWidgetHostHWND" })
+    Check(AppPart("PageWindowClass", name) is true, $"{name} shows a web page");
+foreach (string name in new[] { "", "Notepad", "CabinetWClass", "OpusApp", "Qt683QWindowIcon", "MozillaWindowClass" })
+    Check(AppPart("PageWindowClass", name) is false, $"“{name}” is an ordinary window");
+Check(AppPart("WebPart", true, false, null) is true && AppPart("WebPart", false, true, "") is true && AppPart("WebPart", false, false, "Chrome") is true, "Web pages inside an app are read as pages");
+Check(AppPart("WebPart", false, false, "Win32") is false, "Word's own document next to a web side bar is not a web page");
+Check(AppPart("NamelessNote", 0) is "" && AppPart("NamelessNote", 1) is string one && one.StartsWith("1 control ") && AppPart("NamelessNote", 7) is string more && more.StartsWith("7 controls "), "Buttons without a name are mentioned");
 
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
