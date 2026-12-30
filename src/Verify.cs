@@ -397,6 +397,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             var rangeProvider=(System.Windows.Automation.Provider.IRangeValueProvider)testPeer.GetPattern(System.Windows.Automation.Peers.PatternInterface.RangeValue)!;
             rangeProvider.SetValue(Desktop.SliderValue(rangeProvider.Minimum,rangeProvider.Maximum,40,rangeProvider.SmallChange));
             Assert(testSlider.Value==30,"Windows slider automation provider set to 40 percent of nonzero range");
+            var localInvoice=Actions.CommandText("please look for print queue on my desktop, thanks!");
+            Assert(Desktop.ScreenTerm(localInvoice)=="print queue" && Desktop.PageQuery(localInvoice)==null &&
+                Desktop.ScreenTerm(Actions.CommandText("find invoice on my desktop"))=="invoice",
+                "Desktop suffix survives polite normalization and stays out of page search");
+            Assert(Actions.CommandText("open calculator on my desktop")=="open calculator" &&
+                Actions.CommandText("type find invoice on my desktop")=="type find invoice on my desktop",
+                "Desktop search scope does not change app launch or dictation");
             Assert(Desktop.PageQuery("find invoice on monitor 2")==null &&
                 Desktop.PageQuery("look for invoice on the left screen")==null &&
                 Desktop.PageQuery("search this site for monitor 2")=="monitor 2",
