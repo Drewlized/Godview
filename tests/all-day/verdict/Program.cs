@@ -55,6 +55,8 @@ Same("a computer that gets slower itself",(n,r)=>Usual(r,150)*(1+n/3000d),(n,r)=
 // Too little is said to be too little.
 var brief=Verdict.Judge([new(1,new Dictionary<string,double>{["x"]=1}),new(2,new Dictionary<string,double>{["x"]=1})],[new(2,"short",5)],[new("x",1)]);
 Check(brief.All(f=>f.Outcome==Outcome.TooShort) && Verdict.Report(brief).Code==2,"a short run is not called good");
+Check(Caught(15,(n,r)=>n,60,10)==0 && Verdict.Growth(new("x",1),[..Enumerable.Range(0,60).Select(i=>(i*10d,(double)i))]).Outcome==Outcome.TooShort,"600 rounds are too few to judge growth");
+Check(Verdict.Growth(new("x",1),[..Enumerable.Range(0,60).Select(i=>(i*100d,0d))]).Outcome==Outcome.TooShort,"a number that is always 0 was not measured");
 Check(Verdict.Judge([],[],[new("x",1)])[0].Outcome==Outcome.TooShort,"an empty run is not called good");
 Check(Math.Abs(Verdict.Slope([(0,0),(1,2),(2,4),(3,900),(4,8)])-2)<.5,"one wild point does not move the slope");
 var ends=Verdict.Report([new("a",Outcome.Ok,"a"),new("b",Outcome.Fail,"b")]);

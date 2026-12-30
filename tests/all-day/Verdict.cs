@@ -18,7 +18,7 @@ internal sealed record Finding(string Name,Outcome Outcome,string Line);
 internal static class Verdict{
     // The start of a run fills caches and loads code, so it says nothing about a leak.
     internal const double WarmUp=.2;
-    internal const int FewestSamples=16,FewestAnswers=20,Parts=5;
+    internal const int FewestSamples=16,FewestAnswers=20,FewestRounds=1000,Parts=5;
     // A late answer has to be this much slower, and slower by this many milliseconds.
     internal const double Slower=1.25,SlowerMs=30,SlowerP95=1.5,SlowerP95Ms=120;
     internal const string Yardstick="yardstick";
@@ -42,6 +42,8 @@ internal static class Verdict{
     /// <summary>Fails when the number grows faster than its limit and keeps growing through the whole run.</summary>
     internal static Finding Growth(Limit limit,(double Round,double Value)[] points){
         if(points.Length<FewestSamples)return new(limit.Name,Outcome.TooShort,$"{limit.Name}: {points.Length} samples after the warm-up, at least {FewestSamples} are needed");
+        if(points[^1].Round-points[0].Round<FewestRounds)return new(limit.Name,Outcome.TooShort,$"{limit.Name}: {points[^1].Round-points[0].Round:0} rounds after the warm-up, at least {FewestRounds} are needed, {Text(points[0].Value)} to {Text(points[^1].Value)}{limit.Unit}");
+        if(points.All(p=>p.Value==0))return new(limit.Name,Outcome.TooShort,$"{limit.Name}: 0 in every sample, so it was not really measured");
         double slope=Slope(points)*1000;
         bool steady=Steady(points.Select(p=>p.Value).ToArray());
         bool fail=slope>limit.PerThousand && steady;
