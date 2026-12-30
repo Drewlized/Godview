@@ -31,3 +31,11 @@ At 500e74566d622da5ccb9cf117d85fa7e37fc08db, Popup.Run and Understand pass their
 Next, run overlapping typed and spoken requests on a disposable Windows profile. In “show task log”, check that cancellation and late callbacks stay with their initiating ID. Exercise a covered target, an ignored list selection and a link whose page never changes. Confirm the failure message and no subsequent action for each. Direct handlers outside Operate still need separate trace coverage.
 
 The combined Linux cross-build at 500e74566d622da5ccb9cf117d85fa7e37fc08db passed with zero warnings and errors using the same command and analyzer setting above.
+
+## P0-07 • 57bb30f0509b158b9b0f1533bc18c2fd9e652d78
+
+Desktop.Execute captures the image's control-view hyperlink before focus or pointer feedback. ValidateClick rechecks the inspection, nearby reference and live control after the input callback on fallback routes. ImageLinkGuard.RequireCurrent rejects changes to the parent identity, usability, center containment, full name or exposed ValuePattern value. A bound link must also match. See [UI Automation IsEnabled](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.automationelement.automationelementinformation.isenabled).
+
+Linux, .NET 10.0.405, Windows x64 Release cross-build passed with zero warnings and errors. The control-transition fixture passed 7 toggle, 6 selection (including provider loss after dispatch) and 6 image-link cases. Guide-match passed 6 ranking and 4 inspection checks. The fixtures exercise predicates and callbacks without a live UIA provider.
+
+Next on Windows, replace a link around an unchanged image during pointer feedback. Repeat with a disabled parent, moved bounds, a changed URL and an unchanged control. Count actual invocations and destinations. Expect zero for changed targets and one for the stable case. A provider can omit or cache its URL, change before Execute begins or change after the last read. No physical result or score change claimed.

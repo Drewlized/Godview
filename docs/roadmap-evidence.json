@@ -54,6 +54,18 @@
         ],
         "result": "16 pattern cases and six source checks passed. CardDurationEvidence.Read and NeedsClarification changed in 83b1848e4e6df854edbd2a5b98c9f89fdf53a60c. Offline assertions added in 07e0352cfeaa608437f603e78d862c279e184c19. Desktop.ActivateCard now compares thumbnail geometry and titles in Recheck.",
         "limitations": "No .NET or Windows execution. Run pwsh -NoProfile -File tests/Offline.ps1 then move a thumbnail or rename a card between observation and dispatch in disposable Chrome. Check zero dispatch on changes and one verified navigation for stable controls."
+      },
+      {
+        "revision": "57bb30f0509b158b9b0f1533bc18c2fd9e652d78",
+        "scope": "fixture",
+        "checks": [
+          "dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true --no-restore",
+          "dotnet run --project tests/control-transition",
+          "dotnet run --project tests/guide-match"
+        ],
+        "result": "Windows Release cross-build passed. 19 control and 10 guide/inspection cases passed. Desktop.Execute rechecks fallback controls and image link ownership.",
+        "limitations": "Live UIA replacement, stale URLs and physical clicks pending",
+        "evidence": "docs/verification/inspection-and-toggle.md"
       }
     ]
   },
