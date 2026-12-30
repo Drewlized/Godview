@@ -318,6 +318,13 @@ foreach (var (q, typed) in new[] { ("insert a table", ""), ("insert a picture", 
     Check((Call("Desktop", "Dictated", q) as string ?? "") == typed, $"“{q}” types “{Call("Desktop", "Dictated", q)}”, not “{typed}”");
 foreach (var (kind, title, takes) in new[] { ("Scintilla", "new 1 - Notepad++", true), ("SALFRAME", "Untitled 1 — LibreOffice Writer", true), ("SALFRAME", "Untitled 1 — LibreOffice Calc", false), ("KiTTY", "Prompt", false) })
     Check(Equals(Call("PictureProof", "EditorWindow", kind, title), takes), $"“{title}” takes typed text without a text box: {takes}");
+// Menus of programs whose buttons have no names.
+foreach (var (own, variable, windows, english) in new[] { ("", "", 1033, true), ("", "", 2057, true), ("", "", 1031, false), ("(language \"de\")", "", 1033, false), ("(theme \"x\")\n(language \"en_US\")\n", "", 1031, true), ("(language \"\")", "", 3082, false),
+    ("", "de_DE.UTF-8", 1033, false), ("", "en_GB.UTF-8", 1031, true), ("", "C", 1031, true), ("# (language \"de\")", "", 1033, true), ("(language \"enm\")", "", 1033, false) })
+    Check(Equals(Call("MenuWalk", "GimpEnglish", new[] { own }, new[] { variable }, windows), english), $"GIMP with “{own}”, “{variable}” and Windows {windows} is English: {english}");
+Check(Equals(Call("MenuWalk", "GimpEnglish", new[] { "(language \"en\")", "(language \"fr\")" }, new[] { "" }, 1033), false), "Two GIMP settings that differ are no proof");
+foreach (var (name, label) in new[] { ("Media Alt+M", "media"), ("Pause", "pause"), ("Play", "play"), ("Playlist Ctrl+L", "playlist"), ("Fullscreen Interface F11", "fullscreen interface"), ("&Stop", "stop"), ("Next N", "next"), ("Open File... Ctrl+O", "open file") })
+    Check(Call("MenuWalk", "Label", name) is string got && got == label, $"The entry “{name}” is called “{Call("MenuWalk", "Label", name)}”, not “{label}”");
 // Everyday commands in programs without a route of their own.
 string Wants(string q) => Method("ProgramCommand", "Read")!.Invoke(null, [q]) is { } c ? $"{c.GetType().GetProperty("Act")!.GetValue(c)}:{c.GetType().GetProperty("Text")!.GetValue(c)}".TrimEnd(':') : "";
 foreach (var (q, want) in new[] { ("zoom in", "ZoomIn"), ("Zoom out a little please", "ZoomOut"), ("reset the zoom", "ZoomReset"), ("make the text bigger", "TextBigger"), ("make the text a bit smaller", "TextSmaller"),
@@ -325,7 +332,10 @@ foreach (var (q, want) in new[] { ("zoom in", "ZoomIn"), ("Zoom out a little ple
     ("make a new tab", "NewTab"), ("open another tab", "NewTab"), ("make a new file", "NewFile"), ("create a blank document", "NewFile"), ("new picture", "NewPicture"),
     ("select all and copy it", "CopyAll"), ("save this as party letter", "SaveAs:party letter"), ("Save it as My Drawing", "SaveAs:My Drawing"), ("save it as soon as you can", ""), ("save this as quickly as possible", ""), ("save it as usual", ""), ("save it as quick notes", "SaveAs:quick notes"), ("save it as early draft", "SaveAs:early draft"), ("save it as \"soon\"", "SaveAs:soon"), ("save the document as \"pdf\"", "SaveAs:pdf"),
     ("save this as a PDF", "ExportPdf"), ("export it as a PDF", "ExportPdf"), ("export it", "Export"), ("make this bold", "Bold"), ("italicize the text", "Italic"), ("underline that", "Underline"), ("center it", "Center"), ("align the text to the right", "AlignRight"),
-    ("print this", "Print"), ("print it", "Print"), ("close this tab", "CloseTab"), ("turn on word wrap", "WrapOn"), ("turn word wrap off", "WrapOff") })
+    ("print this", "Print"), ("print it", "Print"), ("close this tab", "CloseTab"), ("turn on word wrap", "WrapOn"), ("turn word wrap off", "WrapOff"),
+    ("pause", "Pause"), ("pause the video", "Pause"), ("play", "Play"), ("resume", "Play"), ("stop the music", "StopPlaying"), ("next song", "NextItem"), ("previous track", "PreviousItem"), ("go full screen", "FullScreen"), ("make it fullscreen", "FullScreen"), ("exit full screen", "LeaveFullScreen"),
+    ("open the playlist", "Playlist"), ("loop this song", "Repeat"), ("make it black and white", "BlackAndWhite"), ("flip the picture", "FlipAcross"), ("flip it upside down", "FlipDown"), ("choose the eraser tool", "Tool:eraser"), ("pick the paintbrush", "Tool:paintbrush"), ("use the fill tool", "Tool:bucket fill"),
+    ("go up one folder", "UpFolder"), ("sort by size", "SortBy:size"), ("extract this", "Extract"), ("sort by price", ""), ("open the file menu", "Menu:file"), ("click the image menu", "Menu:image"), ("stop", ""), ("play some jazz", ""), ("play the song file", ""), ("don't pause", ""), ("how do I go full screen", ""), ("open the media menu", ""), ("pause for ten seconds", "") })
     Check(Wants(q) == want, $"“{q}” gives “{Wants(q)}”, not “{want}”");
 foreach (string q in new[] { "don't zoom in", "how do I zoom in", "how do I make this bold?", "should I print this?", "never save this as party letter", "make it bigger", "make it bold and send it", "find my downloads", "find me a restaurant", "find a recipe for pancakes", "find notes.txt",
     "find the budget file", "find out who won", "find the settings", "find it", "find milk and replace it with bread", "find cheap flights online", "search for pancakes", "open a new window", "make a new folder", "make a new file called holiday", "save this", "save it", "save this as a template",
@@ -345,7 +355,7 @@ string Printed(string text) => Method("Chord", "Read")!.Invoke(null, [text]) is 
 foreach (var (text, want) in new[] { ("Ctrl+N", "78 True False False"), ("Ctrl+Shift+S", "83 True True False"), ("Ctrl+Alt+S", "83 True False True"), ("Ctrl+Plus", "187 True False False"), ("Ctrl++", "187 True False False"), ("Ctrl+Num +", "107 True False False"), ("F12", "123 False False False"), ("Ctrl+PgUp", "33 True False False"),
     ("N", ""), ("Shift+S", ""), ("Alt+F4", ""), ("Alt+Enter", ""), ("Enter", ""), ("Del", ""), ("Shift+[Grey +]", ""), ("Strg+N", ""), ("", "") })
     Check(Printed(text) == want, $"The printed shortcut “{text}” is “{Printed(text)}”, not “{want}”");
-bool Fits(string act, string label) => (bool)Method("ProgramCommand", "EntryFits")!.Invoke(null, [Act(act), label])!;
+bool Fits(string act, string label) => (bool)Method("ProgramCommand", "EntryFits")!.Invoke(null, [Act(act), label, ""])!;
 foreach (var (act, label, fits) in new[] { ("SaveAs", "Save &As...\tCtrl+Shift+S", true), ("Print", "&Print...\tCtrl+P", true), ("Print", "Print", false), ("Print", "Print Setup...", false), ("Print", "Print Now!", false), ("Find", "&Find...\tCtrl+F", true), ("Find", "Find Next\tF3", false), ("Find", "Find in Files...", false),
     ("NewFile", "&New\tCtrl+N", true), ("NewFile", "New Window\tCtrl+Shift+N", false), ("ZoomIn", "Zoom &In (Ctrl+Mouse Wheel Up)\tCtrl+Num +", true), ("ZoomIn", "Zoom Out", false), ("WrapOn", "&Word Wrap", true), ("CloseTab", "Close All", false) })
     Check(Fits(act, label) == fits, $"The menu entry “{label}” for {act}: {fits}");
