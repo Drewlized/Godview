@@ -17,17 +17,46 @@ public static partial class Desktop {
         return text.Contains("first")?"first":text.Contains("bottom")?"bottom":null;
     }
     internal static bool Domain(string host,string domain)=>host==domain||host.EndsWith("."+domain,StringComparison.OrdinalIgnoreCase);
+    // The window a request named by its display, and the app in front when it was asked.
+    // It may bring that one window forward once. Other work never sees it.
+    internal sealed class NamedTarget(IntPtr window,IntPtr front){
+        internal IntPtr Window=>window;
+        internal IntPtr Front=>front; // 0 when Orbit itself was in front.
+        internal bool Used;
+    }
+    internal static readonly AsyncLocal<NamedTarget?> DisplayTarget=new();
+    internal static NamedTarget? NameTarget(string q,IntPtr target){
+        if(AtPointer(q) || RequestedMonitor(q)==null)return null;
+        var front=GetForegroundWindow();
+        GetWindowThreadProcessId(front,out uint owner);
+        return new(target,owner==Environment.ProcessId?0:front);
+    }
+    // Never while the person types or clicks, and never after they switched to another app.
+    internal static bool BringForward(bool sameFront,bool minimized,bool held,uint sinceInput)=>
+        sameFront && !minimized && !held && sinceInput>=700;
     internal static void BrowserFocus(IntPtr h,CancellationToken ct,Action<string>? log=null){
         ct.ThrowIfCancellationRequested();
+        NamedTarget? named=null;
         if(GetForegroundWindow()!=h){
             var foreground=GetForegroundWindow();
             GetWindowThreadProcessId(foreground,out uint owner);
             log?.Invoke("focus wait "+(owner==Environment.ProcessId?"Orbit":foreground==0?"transition":"other window"));
             if(owner==Environment.ProcessId && !IsIconic(h))SetForegroundWindow(h);
+            named=DisplayTarget.Value is {Used:false} request && request.Window==h?request:null;
             for(int i=0;i<24&&GetForegroundWindow()!=h;i++){
+                if(named is {Used:false}){
+                    var now=Measure();
+                    if(BringForward(named.Front==0 || now.Window==named.Front,IsIconic(h),InputHeld(),unchecked((uint)Environment.TickCount-now.At))){
+                        named.Used=true;i=Math.Min(i,14);
+                        log?.Invoke("focus requested for the named display");SetForegroundWindow(h);
+                    }
+                }
                 ct.WaitHandle.WaitOne(50);ct.ThrowIfCancellationRequested();
             }
         }
+        if(named!=null && GetForegroundWindow()!=h)throw new InputTakeoverException(named.Used
+            ?"Windows kept another app in front. Click the browser on that display once, then ask again."
+            :"You’re using another app, so I left it in front. Ask again when you’re ready.");
         RequireFocus(h);log?.Invoke("focus verified");
     }
     internal static string FollowResult(IntPtr h,string goal,CancellationToken ct,Action<string>? log=null,bool fixture=false,PageStep? recovery=null,Action<PageStep>? record=null,bool plainBack=false){
