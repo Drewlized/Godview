@@ -1,0 +1,21 @@
+name: read-speed
+on:
+  push:
+    branches: [windows-tests/read-speed]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-read-speed
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/read-speed/ReadSpeed.ps1
