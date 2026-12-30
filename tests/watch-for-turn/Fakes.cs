@@ -26,7 +26,7 @@ namespace DrewOrbit{
         public bool Show(WatchPlace p){Did.Add("show");return !Gone;}
         public string DownloadsFolder=>"/made-up/Downloads";
         public string? Newest(DateTime since,CancellationToken t)=>New;
-        public string? OpenFolder(string f){Did.Add("folder "+f);return null;}
+        public string? OpenFolder(string f){Did.Add("folder "+f.Replace('\\','/'));return null;}
         public string? OpenFile(string f){Did.Add("file "+f);return f.EndsWith(".exe")?"I only open documents, pictures, sound and video that are on this PC.":null;}
     }
     static class NewParts{internal static bool Watch=true;}

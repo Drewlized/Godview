@@ -120,8 +120,12 @@ foreach(var (what,c,w) in new (string,ScreenNotes.Control[],ScreenNotes.Word[])[
     ("a sentence with it",[C("Text","The Wi-Fi password is "+made+".",50,100,400)],[]),
     ("a table with it",[C("Text","Password",50,100),C("Text",made,250,100,200)],[]),
     ("a drawn program, beside",[],[W("Password:",50,100),W("tulip",140,100)]),
-    ("a drawn program, below",[],[W("Password",50,100),W(made,50,130,180)])}){
-    string t=Seen(c,w);Is(!t.Contains("Kestrel") && !t.Contains("tulip") && !t.Contains("Pebble"),"stays out: "+what+"\n"+t);
+    ("a drawn program, below",[],[W("Password",50,100),W(made,50,130,180)]),
+    ("a PIN in a table",[C("Text","PIN",50,100),C("Text","4711",250,100,200)],[]),
+    ("a line with a PIN",[C("Text","Your PIN 4711",50,100,200)],[]),
+    ("a PIN in a drawn program",[],[W("PIN",50,100),W("4711",140,100)]),
+    ("a PIN below its word",[],[W("PIN",50,100),W("4711",50,130)])}){
+    string t=Seen(c,w);Is(!t.Contains("Kestrel") && !t.Contains("tulip") && !t.Contains("Pebble") && !t.Contains("4711"),"stays out: "+what+"\n"+t);
 }
 foreach(var (what,c,w,text) in new (string,ScreenNotes.Control[],ScreenNotes.Word[],string)[]{
     ("a city",[C("Text","City",50,100),C("Edit","",50,130,300,30,value:"Lisbon")],[],"Lisbon"),
@@ -129,7 +133,9 @@ foreach(var (what,c,w,text) in new (string,ScreenNotes.Control[],ScreenNotes.Wor
     ("a web address",[C("Edit","",50,130,300,30,value:"https://example.com/a1")],[],"example.com"),
     ("a named box",[C("Edit","Order number",50,130,300,30,value:"KX-20418")],[],"KX-20418"),
     ("an error about passwords",[C("Text","The password is wrong. Try again in 5 minutes.",50,100,500)],[W("password",80,100),W("is",165,100,20),W("wrong.",190,100)],"wrong"),
-    ("a setting below another",[C("Text","Password and sign-in",50,100,200),C("Text","Use Windows-11 sign-in",50,130,200)],[],"Windows-11")})
+    ("a setting below another",[C("Text","Password and sign-in",50,100,200),C("Text","Use Windows-11 sign-in",50,130,200)],[],"Windows-11"),
+    ("a number beside another word",[C("Text","Order",50,100),C("Text","4711",250,100,200)],[],"4711"),
+    ("a small number after the word",[C("Text","Pin 3 notes",50,100,200)],[],"Pin 3 notes")})
     {string t=Seen(c,w);Is(t.Contains(text),"can be read: "+what+"\n"+t);}
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
