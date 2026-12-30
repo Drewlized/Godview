@@ -9,7 +9,7 @@ namespace DrewOrbit;
 /// <summary>Move, minimize, maximize, restore, show or close an open app by its name, even when another app is in front.</summary>
 public static partial class Desktop
 {
-    internal sealed record NamedWindow(string Kind,string App,string? Display=null,nint Window=0,bool Sure=false);
+    internal sealed record NamedWindow(string Kind,string App,string? Display=null,nint Window=0,bool Sure=false,System.Drawing.Point? At=null,string? Ask=null);
     internal static NamedWindow? NamedWindowGoal(string q)
     {
         if(q.Length>120 || Intent.IsDiscussion(q) || q.IndexOfAny(['"','“','”'])>=0)return null;
@@ -91,7 +91,7 @@ public static partial class Desktop
                 Focus(h);return new("Brought "+w.Name+" to the front.");
             default:
                 if(IsIconic(h)){ShowWindowAsync(h,9);if(!Wait(()=>!IsIconic(h)))return new("Windows did not restore "+w.Name+".");}
-                return new(Place(h,"move it to the "+request.Display,ct));
+                return new(Place(h,"move it to the "+request.Display,ct,request.At));
         }
     }
     // "Open a new tab" is one shortcut in a browser. It is never a control called "a new".
@@ -143,7 +143,7 @@ public partial class Popup
         // The app in front already has its own close route.
         if(request.Kind=="close" && window.Handle==target && Desktop.CloseGoal(Actions.CommandText(q).ToLowerInvariant())!=null)return null;
         // It is clear which window is meant, and its app asks about unsaved work itself.
-        string question=request.Kind=="close" && !request.Sure?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):"";
+        string question=request.Kind=="close" && !request.Sure?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):request.Ask??"";
         if(Navigate.IsChecked!=true)
             await Review(q,question!=""?question:char.ToUpperInvariant(request.Kind[0])+request.Kind[1..]+" "+window.Name+(request.Display==null?"":" to "+Conversation.Place(request.Display))+"?","Continue",token);
         else if(question!=""){
