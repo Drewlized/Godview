@@ -475,7 +475,8 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     var run=new ShownRun(Job(P("Show filters"),P("Apply")));await Play(run,w=new("Apply"));run.Skip();r=await Play(run,w);Check(w.Did=="Apply" && r.Text.Contains("1 of 2"),"“continue” goes on with it: "+r.Text);
     w=new("Filters","Apply");w.Opened["Filters"]=true;r=await Play(new(Job(P("Filters") with{On=true},P("Apply"))),w);Is(w.Did,"Apply","a part that is open is not closed again: "+r.Text);
     w=new("Filters","Apply");w.Opened["Filters"]=false;await Play(new(Job(P("Filters") with{On=true},P("Apply"))),w);Is(w.Did,"Filters Apply","and opened when it is closed");
-    w=new("Filters");w.Opened["Filters"]=false;await Play(new(Job(P("Filters") with{On=false})),w);Is(w.Did,"","shown to be closed, and it is");
+    // What Windows says of a menu at the moment of the press can be from after it.
+    w=new("Edit","Undo");w.Opened["Edit"]=false;await Play(new(Job(P("Edit") with{Role="MenuItem",On=false},P("Undo"))),w);Is(w.Did,"Edit Undo","a closed menu is always opened");
     w=new("Filters");w.Opened["Filters"]=true;await Play(new(Job(P("Filters"))),w);Is(w.Did,"Filters","a job from before presses as before");
     var e=New();e.Press(X("Button","Filters") with{Opens=true,Box="main"},PressKind.Left,1);var kept=e.Finish().Steps[0];Check(kept is {Do:JobDo.Press,On:true,Box:"main"} && JobRules.Valid(Job(kept)) && JobRules.Say(kept)=="Press “Filters”","how it is kept: "+kept);
 }

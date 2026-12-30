@@ -15,7 +15,7 @@ public partial class Popup
         if(heard && Now<negativeUntil && ReferenceEquals(live,negativeSession))return null;
         // "Make it bold" and "put this at the top" can mean the floating answer that is on the screen or just was.
         if(ask.Selection && !Regex.IsMatch(q,@"\bselect(?:ed|ion)\b|\btext\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant) &&
-            ReplyChange.Read(q,floating?.Visible==true || lastFloat is {} l && Now-l.At<30000,replyActed)!=null)return null;
+            ReadReplyChange(q,FloatsNow || lastFloat is {} l && Now-l.At<30000)!=null)return null;
         async Task<Desktop.TextSpot?> Look(IntPtr h){
             if(h==0)return null;
             try{return await Task.Run(()=>Desktop.ReadTextSpot(h),token).WaitAsync(TimeSpan.FromSeconds(4),token);}

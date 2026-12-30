@@ -1364,6 +1364,13 @@ public static partial class Desktop
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
                 if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
+                // A button that only opens and closes a part of a page.
+                if(item.Kind is "Button" or "Hyperlink" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens) &&
+                    ((ExpandCollapsePattern)opens).Current.ExpandCollapseState is var state && state is ExpandCollapseState.Expanded or ExpandCollapseState.Collapsed){
+                    ValidateClick();
+                    if(state==ExpandCollapseState.Collapsed)((ExpandCollapsePattern)opens).Expand();else ((ExpandCollapsePattern)opens).Collapse();
+                    checkInput?.Invoke(true);return;
+                }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
                 (x,y)=Normalize(b,new Point((int)(item.Rect.Left+item.Rect.Width/2),(int)(item.Rect.Top+item.Rect.Height/2)));

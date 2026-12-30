@@ -21,7 +21,7 @@ static class TrialDesk{
                 using var up=new ManualResetEventSlim();
                 var thread=new Thread(()=>{
                     window=new Form{Text="Practice desk",StartPosition=FormStartPosition.Manual,Location=new Point(80,80),ClientSize=new Size(420,140),TopMost=false};
-                    window.Controls.Add(Make("Make list",20,()=>listed++));window.Controls.Add(Make("OK",200,()=>agreed++));window.Shown+=(_,_)=>up.Set();
+                    window.Controls.Add(Make("Make list",20,()=>listed++));window.Controls.Add(Make("Sort list",200,()=>agreed++));window.Shown+=(_,_)=>up.Set();
                     Application.Run(window);window=box=null;
                 }){IsBackground=true};
                 thread.SetApartmentState(ApartmentState.STA);thread.Start();
@@ -29,7 +29,7 @@ static class TrialDesk{
             // A box with a button of the same name as one behind it.
             case "ask":On(w=>w.BeginInvoke(()=>{
                 using var b=new Form{Text=a[1],StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(320,130),FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
-                b.Controls.Add(Make("OK",80,()=>b.Close()));box=b;b.ShowDialog(w);box=null;}));
+                b.Controls.Add(Make("Sort list",80,()=>b.Close()));box=b;b.ShowDialog(w);box=null;}));
                 for(int i=0;i<40 && box?.Visible!=true;i++)Thread.Sleep(50);return "";
             case "asked":return box?.Visible==true?"open":"closed";
             case "answer":{var b=box;if(b!=null)On(_=>b.Close());return "";}

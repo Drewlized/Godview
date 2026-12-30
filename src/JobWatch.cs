@@ -208,8 +208,8 @@ internal sealed class JobWatch:IDisposable{
         if(Enter(h) is not {} app){hover=null;focus=default;Tell(r=>r.Field(null));return;}
         int count=Count,since=turn;
         Files(h);
-        long seenAt=Environment.TickCount64;
         var (field,where)=Desktop.JobFocus(h,app);
+        long seenAt=Environment.TickCount64;
         focus=(h,where,Environment.TickCount64);
         Tell(since,r=>r.Field(field,seenAt));
         if(Count!=count)changed();

@@ -67,6 +67,7 @@ internal sealed class Plans{internal void Reset(){}}
         if(q.StartsWith("delete these files") || q.StartsWith("delete everything except") || q.StartsWith("make a folder called")){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?",Asked:q)),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
         // A second question, as after a name that is already there.
         if(open.Direct is {Button:"Twice"} && WindowsControl.YesNo(cmd)==true){Ask(new(null,0,null,false,Direct:new("Keep both?",Button:"Keep both",Asked:open.Direct.Asked)),45);return Task.FromResult<string?>("Keep both?");}
+        if(open.Direct is {Button:"Fails"} && WindowsControl.YesNo(cmd)==true){DirectTurns.Log.Add(new(q,[new("a.pdf",JobState.Failed)],[]));return Task.FromResult<string?>("I couldn’t move it.");}
         if(open.Direct==null || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
         Did("recycled");return Task.FromResult<string?>("Moved.");
     }
@@ -220,6 +221,12 @@ internal sealed class Plans{internal void Reset(){}}
             }
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, and close word");
             Is(p.Done.Contains("recycled")!=blocked && p.Done.Contains("closed")!=blocked && p.Card==blocked,"yes, and another request: "+at+" "+string.Join(",",p.Done));
+            // The rest never runs after a new question or a job that didn't work, and is never dropped without a word.
+            foreach(string button in new[]{"Twice","Fails"}){
+                Hear(room);p=Open();p.Ask(new(null,0,null,false,Direct:new("Move?",Button:button,Asked:"delete these files")),45);
+                string? told=await p.WindowsTurn("yes, and turn on bluetooth",1,p.TakeWindowsTurn(),default);
+                Is(!p.Done.Contains("bluetooth on") && told!.Contains("“turn on bluetooth”"),"the rest is named and waits: "+button+", "+at+": "+told);
+            }
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, and close that one too");
             Is(p.Done.Count==0,"yes, and something about the question itself: "+at);
             // A message. "Send it" is the answer, and nothing else may slip in.
@@ -351,6 +358,13 @@ internal sealed class Plans{internal void Reset(){}}
         OtherSound.Check(()=>throw new InvalidOperationException());Is(OtherSound.Within(1),"a failed reading counts as sound");
         // Switching the microphone back on during a task keeps the click.
         Hear(Room.Playing);var back=Open();_=back.Ask(true);back.KeepTaskWithMic();Is(back.reviewCode==0 && back.CodeHint.Text==ClickHint,"the microphone does not turn a click card into a spoken one");
+        // An unsure "close chrome" after a delete question. "No" and then "yes" must not reach the delete.
+        foreach(var room in Enum.GetValues<Room>())foreach(string first in new[]{"no","what time is it","yes"}){
+            Hear(Room.Quiet);var two=Open();await two.Say("delete these files");Is(two.windowsOpen.Direct!=null,"a delete asks first");
+            two.AskHeard("close chrome tab",null,900);Hear(room);await two.Say(first);await two.Say("yes");if(two.Card){two.cardYes?.Invoke();await two.Settle();}
+            Is(two.windowsOpen.Direct==null && !two.Done.Contains("recycled"),"a yes after another question deletes nothing: "+first+", "+room);
+        }
+        Hear(Room.Quiet);
         // The button first clears the hint, as TurnMicOff does.
         back.live=null;back.reviewCode=0;back.CodeHint.Text="";back.live=new();back.KeepTaskWithMic();Is(back.reviewCode==0,"off and on again does not either");
         Hear(Room.Quiet);back=Open();_=back.Ask(false);back.KeepTaskWithMic();Is(back.reviewCode!=0,"an ordinary card can be approved by voice again");

@@ -14,8 +14,11 @@ internal static class ScreenSecrets{
     internal static readonly Regex Name=new(@"\b"+Words+@"\b",I);
     // A name for the box beside or below it, such as "Wi-Fi password:", and not a sentence about passwords.
     static readonly Regex Label=new(@"^(?:[\p{L}\p{N}’'-]+ ){0,3}"+Words+@"(?: \([^)]*\))?\s*[:=*]?$",I);
-    static readonly Regex Inline=new(@"\b"+Words+@"\s*(?:[:=]| is:?(?= \S*[\d\p{P}]\S))\s*(?<it>\S+)",I);
+    static readonly Regex Inline=new(@"\b"+Words+@"\s*(?:[:=]| is:?(?= \S*[\d\p{P}]\S)|(?= \d{3,12}\b))\s*(?<it>\S+)",I);
     static readonly Regex Ordinary=new(@"^(?:https?://|www\.|[\w.+-]+@[\w-]+\.|[A-Za-z]:[\\/]|[\\/~])|\.\p{L}{2,4}$|^[\d\s.,:/$€£%+-]+$",I);
+
+    // A short number beside "PIN" or "Security code".
+    static readonly Regex Digits=new(@"^\d{3,12}$",I);
 
     // One word of letters with a digit or a sign in it. Addresses, file names, prices and dates are not.
     internal static bool LooksMade(string text){
@@ -37,7 +40,7 @@ internal static class ScreenSecrets{
                 places.Add(c.Box);
                 return c with{Name=c.Name[..m.Groups["it"].Index]+"(hidden)"+c.Name[(m.Groups["it"].Index+m.Groups["it"].Length)..],Value=""};
             }
-            else if(c.Kind=="Text" && LooksMade(name) && labels.Any(l=>Beside(l,c.Box))){places.Add(c.Box);return c with{Name="(hidden)"};}
+            else if(c.Kind=="Text" && (LooksMade(name) || Digits.IsMatch(name)) && labels.Any(l=>Beside(l,c.Box))){places.Add(c.Box);return c with{Name="(hidden)"};}
             if(c.Secret)places.Add(c.Box);
             return c;
         }).ToArray();
@@ -47,8 +50,8 @@ internal static class ScreenSecrets{
             bool named=w.Text[^1] is ':' or '=';
             var next=words.Where(o=>o!=w && o.Box.Left>=w.Box.Right-2 && Math.Abs(Middle(o.Box)-Middle(w.Box))<w.Box.Height*.6 && o.Box.Left-w.Box.Right<w.Box.Height*12).OrderBy(o=>o.Box.Left).ToList();
             if(next.Count>0 && next[0].Text is ":" or "=" or "is" or "is:"){named|=next[0].Text!="is";next.RemoveAt(0);}
-            if(next.Count>0 && (named || LooksMade(next[0].Text)))places.Add(next[0].Box);
-            else if(words.Where(o=>o.Box.Top>=w.Box.Bottom-2 && o.Box.Top-w.Box.Bottom<w.Box.Height*2.5 && o.Box.Left<w.Box.Right+w.Box.Height && o.Box.Right>w.Box.Left-w.Box.Height*4).OrderBy(o=>o.Box.Top).FirstOrDefault(o=>LooksMade(o.Text)) is {} below)places.Add(below.Box);
+            if(next.Count>0 && (named || LooksMade(next[0].Text) || Digits.IsMatch(next[0].Text)))places.Add(next[0].Box);
+            else if(words.Where(o=>o.Box.Top>=w.Box.Bottom-2 && o.Box.Top-w.Box.Bottom<w.Box.Height*2.5 && o.Box.Left<w.Box.Right+w.Box.Height && o.Box.Right>w.Box.Left-w.Box.Height*4).OrderBy(o=>o.Box.Top).FirstOrDefault(o=>LooksMade(o.Text) || Digits.IsMatch(o.Text)) is {} below)places.Add(below.Box);
         }
         return (kept,places.ToArray());
     }

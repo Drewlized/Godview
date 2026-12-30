@@ -178,7 +178,7 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
         if(found.Sight is not (JobSight.One or JobSight.Near))return await Gone(world,step,found,token);
         if(Same is {} stays)return stays;
         // Pressing it again would close what the press was there to open.
-        if(step.Do==JobDo.Press && step.On!=null && found.Open==step.On && found.Sight==JobSight.One)return null;
+        if(step.Do==JobDo.Press && step.Role!="MenuItem" && step.On==true && found.Open==true && found.Sight==JobSight.One)return null;
         // A menu item without a tick doesn't say that it could have one.
         bool menu=step.Role=="MenuItem",right=step.Do==JobDo.Set && (menu?found.On==true:found.On)==step.On || menu && step.Do==JobDo.Press && found.On==true;
         if(right){if(menu)await world.Close(token);return null;} // Already as it was left.

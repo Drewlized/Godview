@@ -71,8 +71,11 @@ public partial class Popup
     {
         // "Yes, and close Chrome" is a yes and a request of its own.
         if(open.Direct is {YesNo:true,Sends:false} && DirectYes.AndThen(q) is {} more){
+            var before=DirectTurns.Log.Last;
             string? first=await WindowsTurn("yes",target,open,token);
-            if(first==null || WindowsQuestionOpen)return first;
+            if(first==null)return first;
+            if(WindowsQuestionOpen)return $"“{more}” has to wait, so ask me again after this. {first}";
+            if(DirectTurns.Log.Last is {Complete:false} tried && !ReferenceEquals(tried,before))return $"{first} I left “{more}” alone, because that didn’t all work.";
             return first+" "+(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token)??$"“{more}” needs a look at the screen, so say that part again.");
         }
         string cmd=ReplyTo(open,Actions.CommandText(q));

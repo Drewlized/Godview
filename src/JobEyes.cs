@@ -109,11 +109,12 @@ public static partial class Desktop{
     internal static (SeenPress? Seen,Func<bool?>? On) JobPress(IntPtr h,Point p,(string,string) app){
         var node=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         var seen=JobSee(h,node,app);
-        if(seen is {Role:"Hyperlink"} && JobOpened(JobControl(node)!) is {} link)return (seen with{Opens=!link},null);
+        if(seen is {Role:"Hyperlink"} && JobOpened(JobControl(node)!)==false)return (seen with{Opens=true},null);
         if(seen is not {Role:"CheckBox" or "Button" or "MenuItem"})return (seen,null);
         var box=JobControl(node)!;
         // Read before the press takes effect.
-        if(JobOpened(box) is {} open)seen=seen with{Opens=!open};
+        // A menu, or a list that opens while the mouse button is still down, can look open already.
+        if(seen.Role!="MenuItem" && JobOpened(box)==false)seen=seen with{Opens=true};
         // A menu closes when it is pressed, so its tick is read before.
         if(seen.Role=="MenuItem"){bool? now=JobOn(box);return (seen,now==null?null:()=>!now);}
         // A switch in Settings is a button that can be on or off. One whose name changes with it, such as "Mute", stays a press.

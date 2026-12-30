@@ -456,13 +456,13 @@ public partial class Popup{
             });
             await Part("28 A box in between",async()=>{
                 await Person("desk");await Person("window","Practice desk","5000");
-                await Teach("desk",async()=>{await Person("click","Practice desk","Button","Make list");await Person("click","Practice desk","Button","OK");},"Press Make list > Press OK");
+                await Teach("desk",async()=>{await Person("click","Practice desk","Button","Make list");await Person("click","Practice desk","Button","Sort list");},"Press Make list > Press Sort list");
                 Check(await Person("counts")=="1 1","showing it pressed both",await Person("counts"));
                 Finished(await Do("desk"));Check(await Person("counts")=="2 2","a plain repeat",await Person("counts"));
                 await Person("ask","Practice notice");
                 string reply=await Do("desk");
                 Check(reply.Contains("the box “Practice notice” is in the way"),"it says what is in the way",reply);
-                Check(await Person("asked")=="open" && await Person("counts")=="2 2","it pressed nothing, also not the OK in the box",await Person("asked")+" "+await Person("counts"));
+                Check(await Person("asked")=="open" && await Person("counts")=="2 2","it pressed nothing, also not the same button in the box",await Person("asked")+" "+await Person("counts"));
                 await Person("answer");
                 Finished(await Say("continue"));Check(await Person("counts")=="3 3","and then it goes on",await Person("counts"));
                 await Person("shut");
@@ -485,17 +485,17 @@ public partial class Popup{
             });
             await Part("31 Another file in the app’s own box",async()=>{
                 File.WriteAllText(note,"june words");string july=Path.Combine(work,"July.txt");File.WriteAllText(july,"july words");
-                foreach(string open in new[]{"June.txt","July.txt","Scans","made-up folder"})await Person("close",open);
+                foreach(string open in new[]{"June","July","Scans","made-up folder"})await Person("close",open);
                 await Person("start",Path.Combine(Environment.SystemDirectory,"notepad.exe"));await Person("window","Untitled - Notepad","15000");
                 await Teach("open note",async()=>{
                     await Person("click","Untitled - Notepad","MenuItem","File");await Person("click","Untitled - Notepad","MenuItem","Open...*");await Person("window","Open","8000");
-                    await Person("key","Ctrl+A");await Person("type",note);await Person("click","Open","Button|SplitButton","Open");await Person("window","June.txt","6000");
+                    await Person("key","Ctrl+A");await Person("type",note);await Person("click","Open","Button|SplitButton","Open");await Person("window","June","6000");
                 },"Press File > Press Open.* > (?:Key Ctrl\\+A > )?Fill File name:.* > Press Open");
                 await Explorer();await Person("click","made-up folder","ListItem","July*");
                 string reply=await Say("do that again with this other file");Finished(reply);
-                for(int i=0;i<20 && await Person("title","July.txt")=="";i++)await Task.Delay(200);
-                Check(await Person("title","July.txt")!="","Notepad has the other file",await Person("titles"));
-                await Person("close","July.txt");
+                for(int i=0;i<20 && await Person("title","July")=="";i++)await Task.Delay(200);
+                Check(await Person("title","July")!="","Notepad has the other file",await Person("titles"));
+                await Person("close","July");
             });
             await Part("23 A reminder rings on time",async()=>{
                 long asked=Now;string reply=await Say("remind me in one minute to stretch");
@@ -506,6 +506,22 @@ public partial class Popup{
                 double late=(DateTimeOffset.UtcNow-item.Due).TotalSeconds;
                 Check(item.State==WaitingState.Ringing && late<3,"it rings within three seconds of its time",$"{late:0.0} s late, {(Now-asked)/1000.0:0.0} s after it was asked");
                 waiting.Remove(item);WaitingChanged();
+            });
+            await Part("32 An action that waited, after an earlier request",async()=>{
+                await Person("close","Settings");
+                foreach(var (words,right) in new[]{("in one minute set the volume to 30","volume is 30|0x80070490"),("in one minute open Bluetooth settings","Bluetooth")}){
+                    await Say("open File Explorer");
+                    string reply=await Say(words);
+                    var item=waiting.Items.FirstOrDefault();
+                    Check(item!=null,"it is on the list",reply);
+                    if(item==null)continue;
+                    Answer.Text="";
+                    await Until(()=>!waiting.Items.Contains(item),100000);await Until(()=>session==null && Answer.Text!="",15000);await Task.Delay(500);
+                    // A computer without sound can only say so. What counts is that the action itself was tried.
+                    Check(Regex.IsMatch(Answer.Text,right) && !Answer.Text.Contains("couldn’t start"),"“"+words+"” is done at its time",Answer.Text);
+                }
+                Check(await Person("title","Settings")!="","Settings is open",await Person("titles"));
+                await Person("close","Settings");await Person("close","File Explorer");
             });
             await Part("22 A routine made by talking",async()=>{
                 foreach(string open in new[]{"Older","Papers","Invoices","Scans","made-up folder","File Explorer","Google Chrome"})await Person("close",open);

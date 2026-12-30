@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using SherpaOnnx;
 
@@ -47,10 +48,10 @@ foreach(string folder in args[1..].TakeWhile(x=>x!="--final")){
 foreach(var (name,list) in results)foreach(var group in list.GroupBy(x=>x.Kind)){
     var rows=group.ToArray();
     int words=rows.Sum(x=>Words(x.Expected).Length),errors=rows.Sum(x=>Distance(Words(x.Expected),Words(x.Heard)));
-    // Losing a negation turns a refusal into an action, so count it apart.
+    // Marker loss can affect refusals and corrections. Dispatch is measured separately.
     int negative=rows.Count(x=>Negative(x.Expected)),lost=rows.Count(x=>Negative(x.Expected) && !Negative(x.Heard));
     Console.WriteLine($"RESULT {name} {group.Key}: clips={rows.Length} word_errors={errors}/{words} ({100.0*errors/words:0.00}%) "+
-        $"exact={rows.Count(x=>Joined(x.Expected)==Joined(x.Heard))} empty={rows.Count(x=>x.Heard=="")} lost_negation={lost}/{negative} "+
+        $"exact={rows.Count(x=>Exact(x.Expected,x.Heard))} empty={rows.Count(x=>x.Heard=="")} lost_negation={lost}/{negative} "+
         $"cpu_per_audio_second={rows.Sum(x=>x.Compute)/rows.Sum(x=>x.Audio+1):0.000} last_word_ms_after_speech_p50={Percentile(rows.Select(x=>x.Lag),.5):0} p95={Percentile(rows.Select(x=>x.Lag),.95):0} slowest_block_ms_p95={Percentile(rows.Select(x=>x.Slowest),.95):0}");
 }
 if(Array.IndexOf(args,"--final") is int flag && flag>=0){
@@ -75,6 +76,10 @@ if(Array.IndexOf(args,"--final") is int flag && flag>=0){
         finalDecoder.Decode(finalStream);
         finals.Add(i,finalStream.Result.Text.Trim());
     }
+    // Keep the original array layout and preserve the independent reading for replay.
+    // An absent pair means untested. An empty final is an observed decoder result.
+    foreach(var live in results.Values)
+        foreach(var (i,text) in finals)live[i]=Pair(live[i],i,text);
     foreach(var (model,live) in results)
     foreach(var group in negatives.GroupBy(i=>inputs[i].Kind)){
         var indices=group.ToArray();
@@ -82,12 +87,12 @@ if(Array.IndexOf(args,"--final") is int flag && flag>=0){
         int recovered=lost.Count(i=>Negative(finals[i]));
         int lostOnlyFinal=indices.Count(i=>Negative(live[i].Heard) && !Negative(finals[i]));
         Console.WriteLine($"PAIRED {model} {group.Key} negatives={indices.Length} live_lost={lost.Length} recovered={recovered} "+
-            $"recovered_exact={lost.Count(i=>Words(inputs[i].Text).SequenceEqual(Words(finals[i])))} both_lost={lost.Length-recovered} "+
+            $"recovered_exact={lost.Count(i=>Exact(inputs[i].Text,finals[i]))} both_lost={lost.Length-recovered} "+
             $"final_only_lost={lostOnlyFinal} final_empty={indices.Count(i=>string.IsNullOrWhiteSpace(finals[i]))}");
     }
 }
 File.WriteAllText("stream-compare.json",JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true}));
-foreach(var (name,list) in results)foreach(var x in list.Where(x=>x.Kind!="human" && Joined(x.Expected)!=Joined(x.Heard)))
+foreach(var (name,list) in results)foreach(var x in list.Where(x=>x.Kind!="human" && !Exact(x.Expected,x.Heard)))
     Console.WriteLine($"MISS {name} {x.Kind}: {x.Expected} => {x.Heard}");
 
 static double Percentile(IEnumerable<double> values,double p){var v=values.Order().ToArray();return v[Math.Max(0,(int)Math.Ceiling(v.Length*p)-1)];}
@@ -96,7 +101,10 @@ static string[] Words(string text){
     text=Regex.Replace(text,@"\bmr\.?(?= )","mister");text=Regex.Replace(text,@"\bmrs\.?(?= )","missus");
     return Regex.Matches(text,@"[a-z0-9']+").Select(m=>m.Value.Trim('\'')).Where(x=>x!="").ToArray();
 }
-static string Joined(string text)=>string.Concat(Words(text));
+static bool Exact(string reference,string heard)=>Words(reference).SequenceEqual(Words(heard));
+static Result Pair(Result live,int index,string final)=>live with {
+    Paired=new FullReading(index,final,!Negative(live.Heard),!Negative(final),Exact(live.Expected,final))
+};
 static bool Negative(string text)=>Words(text).Any(x=>x is "not" or "never" or "no");
 static int Distance(string[] a,string[] b){
     var row=Enumerable.Range(0,b.Length+1).ToArray();
@@ -119,9 +127,23 @@ static void SelfTest(){
     Check(Distance(Words("open the second tab"),Words("OPEN SECOND TAB"))==1,"one missing word");
     Check(Distance(Words("Go back."),Words("go back"))==0,"case and punctuation ignored");
     Check(Distance(Words("a b c"),Words(""))==3 && Distance(Words(""),Words("a"))==1,"empty text");
-    Check(Joined("open YouTube")==Joined("OPEN YOU TUBE"),"split brand name");
+    Check(Exact("open YouTube","OPEN YOU TUBE"),"split brand name");
+    Check(!Exact("do not click send","DO NOT CLICKS END") && !Exact("tab 1 2","tab 12"),"preserve action and number boundaries");
+    var live=new Result("command","don't close this tab","close this tab",1,0,0,0);
+    var paired=new[]{live,Pair(live,3,""),Pair(live,7,"Do not close this tab.")};
+    var saved=JsonSerializer.Deserialize<Result[]>(JsonSerializer.Serialize(paired))!;
+    Check(!JsonSerializer.Serialize(live).Contains("Paired") && saved[0].Paired==null &&
+        saved[1].Paired==new FullReading(3,"",true,true,false) &&
+        saved[2].Paired==new FullReading(7,"Do not close this tab.",true,false,true),
+        "repeated references retain distinct clip indices, empty finals and recovered wording");
+    Check(Pair(live with { Heard="do not close" },1,"close").Paired==new FullReading(1,"close",false,true,false),
+        "only final lost the marker");
     Check(Negative("Don't close this tab") && !Negative("note this now"),"negation");
     Check(Percentile([3,1,2],.5)==2 && Percentile([1,2,3,4],.95)==4,"nearest rank");
 }
 record Input(string File,string Text,string Kind);
-record Result(string Kind,string Expected,string Heard,double Audio,double Compute,double Lag,double Slowest);
+record Result(string Kind,string Expected,string Heard,double Audio,double Compute,double Lag,double Slowest){
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public FullReading? Paired {get;init;}
+}
+record FullReading(int ClipIndex,string Heard,bool LiveLost,bool FinalLost,bool Exact);

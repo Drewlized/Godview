@@ -323,7 +323,7 @@ public partial class Popup : Window
             if(ListeningCue.Enabled)_=ListeningCue.Play(voice,lastListening);
         }
         if(next==4)liveCapture.Invalidate();
-        if(next==2){floating?.HideCross();if(label=="Acting")replyActed=true;}
+        if(next==2){floating?.HideCross();if(label=="Acting"){replyActed=true;replyChanged=replyTold=false;}}
         mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
@@ -627,6 +627,7 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && request!=1){
                 if(windowsAsked.Ask==null && ReplyAgain(q) is string again){
                     predictions.Reset();TraceStep("reply goes on");
+                    replyTold=true; // Now "make it bigger" is about the answer.
                     ForgetReplies();Thread(q,again);
                     if(Speak.IsChecked!=true)return;
                     try{await ReadAloud(again,token);}
@@ -644,7 +645,7 @@ public partial class Popup : Window
                 }
             }
             if(!check && !fieldMode){
-                if(!conversationOnly && request!=1 && ReplyChangeTurn(q) is string changed){
+                if(!conversationOnly && request!=1 && ReplyChangeTurn(q,turn) is string changed){
                     predictions.Reset();TraceStep("floating answer changed");
                     if(changed!="")SayBeside(q,changed);
                     return;

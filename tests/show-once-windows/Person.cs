@@ -103,7 +103,7 @@ static class TrialPerson{
                         if(scroll && e.TryGetCurrentPattern(ScrollItemPattern.Pattern,out var s))((ScrollItemPattern)s).ScrollIntoView();
                     }
                 }
-            }catch(Exception x) when(x is ElementNotAvailableException or COMException or InvalidOperationException or ArgumentException){}
+            }catch(Exception x) when(x is NullReferenceException or ElementNotAvailableException or COMException or InvalidOperationException or ArgumentException){}
             if(Environment.TickCount64>=until)return null;
         }
     }
