@@ -2,15 +2,21 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-/// <summary>Typing at the cursor for "write hello", "type hello in the box" and "type hello and send".</summary>
-internal sealed record TypeRequest(string Text,bool Send)
+/// <summary>
+/// Typing at the cursor for "write hello", "type hello in the box" and "type hello and send".
+/// Unclear means the words may name something to write, such as "write birthday wishes", so ask before typing them.
+/// </summary>
+internal sealed record TypeRequest(string Text,bool Send,bool Unclear=false)
 {
+    // Said as they are, and never the name of a text.
+    const string Phrases=@"^(?:hello|hi|hey|yes|no|ok|okay|sure|thanks|thank you|please|sorry|bye|goodbye|good (?:morning|afternoon|evening|night|luck)|see you|happy (?:birthday|new year|holidays)|merry christmas|congratulations|test)\b(?!.*\b(?:wishes|card|text|speech|note|message|letter|poem|email|greetings?|cases?|plan|data|script|page)\b)";
+    internal string Question=>$"Should I type “{Text}” exactly like that? If you want me to write it for you, say no, then “write me {Text}”.";
     // "Write a poem" and "write an email to Sam" ask for new text. Those words are not the text.
     const string Compose=@"^(?:a|an|the|me|my|us|our|your|his|her|some|something|anything|it|this|that|these|those|here|about|up|out|back|to|in|on|with|for|more|another|new|code|scripts?|poems?|poetry|haikus?|story|stories|essays?|letters?|e-?mails?|messages?|repl(?:y|ies)|responses?|summar(?:y|ies)|reports?|songs?|lyrics|reviews?|comments?|notes?|lists?|functions?|programs?|python|html|javascript|sql)\b|\b(?:about|describing|explaining|that (?:says|explains)|for me)\b";
     internal static TypeRequest? Read(string q)
     {
         if(Intent.IsDiscussion(q))return null;
-        var m=Regex.Match(Actions.CommandText(q),@"(?i)^(?<verb>type|dictate|insert|write(?: down)?)(?: this text| the following| here| this:)?[: ,]+(?<text>.{1,800})$");
+        var m=Regex.Match(Actions.CommandText(q),@"(?i)^(?<verb>type|dictate|insert|write(?: down)?)(?<exact> this text| the following| here| this:)?[: ,]+(?<text>.{1,800})$");
         if(!m.Success)return null;
         string text=m.Groups["text"].Value.Trim();
         bool write=m.Groups["verb"].Value.StartsWith("write",System.StringComparison.OrdinalIgnoreCase),quoted=SpokenRepair.Unquote(text)!=text,send=false,placed=false;
@@ -28,6 +34,8 @@ internal sealed record TypeRequest(string Text,bool Send)
         if(words.Length==0 || Regex.IsMatch(words,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]"))return null;
         if(!quoted && Regex.IsMatch(words,@"(?i)^(?:this|that|it|something|here)[.!]?$|\b(?:in|into|on) (?:the |this |my )?(?:\w+ ){0,2}(?:field|editor|box|document|notepad|browser|bar)\b|\band (?:then|click|send|press|submit|hit)\b"))return null;
         if(write && !quoted && (words.Split(' ').Length>12 || Regex.IsMatch(words,"(?i)"+Compose)))return null;
-        return new(words,send);
+        // "Write down", quotes and "here" say that these are the words themselves. A place doesn't.
+        bool exact=m.Groups["verb"].Value.EndsWith("down",System.StringComparison.OrdinalIgnoreCase) || m.Groups["exact"].Success || quoted;
+        return new(words,send,write && !exact && !Regex.IsMatch(words,"(?i)"+Phrases));
     }
 }
