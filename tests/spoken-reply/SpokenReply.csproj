@@ -30,7 +30,7 @@
       }
       var reply=Text("SpokenReply.cs");
       File.WriteAllText(Target,"using System.IO;using System.Text;using System.Runtime.InteropServices;using NAudio.Wave;\n"+reply.Substring(0,reply.IndexOf("public partial class Popup",StringComparison.Ordinal))+
-        "partial class Voice{\n"+
+        "partial class Voice{int Loudness=>100;\n"+
         Between("Voice.cs","internal static readonly Regex SentenceBreaks","    internal static IEnumerable<string> SpeechParts(")+
         Between("Voice.cs","internal static IEnumerable<string> SpeechParts(","    internal static string PrepareSpeech(")+
         Between("Voice.cs","internal static string PrepareSpeech(","    // Bound queued PCM")+
