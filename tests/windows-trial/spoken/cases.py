@@ -20,7 +20,7 @@ for name,path in LISTS.items():
         if not line or line[0]=="#":continue
         i,group,say,want=line.split("\t")[:4];want=[] if want=="none" else want.split("+")
         if any(CANNOT.match(w) for w in want):skipped+=1;continue
-        for n in range(20 if name in OFTEN else 2 if name=="tv" else 1):
+        for n in range(10 if name=="mistakes" else 20 if name in OFTEN else 2 if name=="tv" else 1):
             key=f"{name}-{i}"+(f"-{n+1}" if name in OFTEN or name=="tv" else "")
             cases.append(dict(id=key,list=name,group=group,scene="desktop" if group.startswith("desktop") else "settings" if group=="settings-open" else "browser",
               say=[s.strip() for s in say.split("||")],want=want,held=name in("spoken-intent","endings","guards","windows-flow","scorecard-1","scorecard-2") and int(i)%3==0,**pick(key)))

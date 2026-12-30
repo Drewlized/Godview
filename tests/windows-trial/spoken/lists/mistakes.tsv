@@ -2,3 +2,4 @@
 34001	desktop-mistake-clean	Open Chrome. || No, Edge.	app:Microsoft Edge
 34002	desktop-mistake-chrome	Open Chrome. || No, Edge.	app:Microsoft Edge
 34003	desktop-mistake-notepad	Open Notepad. || No, Paint.	app:Paint
+34004	desktop-mistake-stop	Open Chrome. || No, Edge. || Stop.	word:stop

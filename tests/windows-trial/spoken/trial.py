@@ -321,9 +321,10 @@ def play(case,app,b):
     fast=case["group"] in("split-repair","repair","pause")
     for n,text in enumerate(case["say"]):
         if n:
-            end=time.time()+(1.0 if fast else 9);
+            quick=case["group"].endswith("mistake-stop") and n==2  # "Stop" comes at once after the correction
+            end=time.time()+(1.0 if fast else .6 if quick else 9);
             while time.time()<end:
-                if not fast:
+                if not fast and not quick:
                     v=state();ends=[e for e in v["events"] if e[2]=="speech-end"]
                     if len(ends)>=n and not v["view"]["busy"] and v["now"]-ends[-1][1]>1600:break
                 time.sleep(.05)
@@ -368,6 +369,10 @@ def play(case,app,b):
         r["opened_and_closed"]=[x for x in [y.split(" ",2)[-1] for y in v["view"]["log"]] if "corrected" in x]
         lost=[z0 for h,z0 in ((h,w[2][:60]) for h,w in a["win"].items()) if h not in z["win"]]
         if lost:r.update(result="fail",cause="CLOSED A WINDOW FROM BEFORE",extra=lost);return r
+        if case["group"].endswith("stop"):
+            opened=any(w[0]=="chrome.exe" for h,w in z["win"].items() if h not in a["win"]);r["chrome_still_open"]=opened
+            heard=[e for e in ev if e[2]=="cancel"];r["stop_heard"]=bool(heard)
+            r.update(result="pass" if opened else "fail",cause="" if opened else "Chrome is not open after the stop",extra=[x[:100] for x in extra][:5]);return r
     # A correction said a second later can't undo what was already done. That is neither right nor wrong.
     split=len(case["say"])>1 and case["group"] in("split-repair","repair")
     log=" / ".join(x.split(" ",2)[-1] for x in v["view"]["log"][-14:]);r["trace"]=log[:500];asked=(v["view"]["review"] or r["answer"].rstrip().endswith("?") or r["pill"].rstrip().endswith("?"))
