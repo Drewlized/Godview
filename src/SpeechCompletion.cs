@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -33,7 +34,7 @@ public partial class Popup{
             }
         }catch(Exception ex){
             if(session!=owner)return;
-            pendingTurns.Clear();
+            ClearQueuedSpeech();
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
             if(ex is not OperationCanceledException)
@@ -45,10 +46,64 @@ public partial class Popup{
         ContinueSpeech();
     }
     readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
+    void ClearQueuedSpeech(){
+        // The last accepted follow-up may now be retried with fresh audio.
+        if(pendingTurns.Count==0)return;
+        pendingTurns.Clear();
+        lastLive="";
+        issuedAt=0;
+    }
+    bool ExpireQueuedSpeech(long now){
+        if(!pendingTurns.TryPeek(out var first) || now-first.at<=15000)return false;
+        // Later steps may depend on the expired one. Keep the sequence together.
+        ClearQueuedSpeech();
+        Caption("Queued requests expired. Please repeat the sequence.");
+        return true;
+    }
+    void SubmitSpeech(string words,Desktop.Pointing? point,int id){
+        string transcript=words;
+        var correction=Regex.Match(words,@"^(?:actually|no[, ]+i meant|correction|scratch that|instead)\b",
+            RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        if(correction.Success){
+            ResetTurns();
+            EndTurn();
+            words=Regex.Replace(words[correction.Length..],@"^[\s,:]+","");
+            // A retraction without a replacement must never become a new request.
+            if(Regex.IsMatch(words,@"^[\s,:.!?;…—–-]*$")){
+                Flow(id,"correction without replacement");
+                if(Live)State(1,"Listening");
+                Caption("Request cleared. What should I do next?");
+                return;
+            }
+            // Strip sentence delimiters only when followed by whitespace.
+            words=Regex.Replace(words,@"^(?:[.!?;…—–]+\s+)+","");
+        }
+        if(session!=null && mode==2){
+            QueueSpeech(words,point,id);
+            return;
+        }
+        issuedAt=Now;lastLive=transcript;
+        Run(words,fromMic:true,point:point,turn:id);
+    }
+    void QueueSpeech(string words,Desktop.Pointing? point,int id){
+        long now=Now;
+        if(ExpireQueuedSpeech(now)){
+            Flow(id,"follow-up declined after queue expiry");
+            return;
+        }
+        if(pendingTurns.Count>=3){
+            Flow(id,"follow-up declined at capacity");
+            Caption("Three tasks queued. I didn’t add that request. Please repeat it later.");
+            return;
+        }
+        pendingTurns.Enqueue((words,point,now,id));
+        issuedAt=now;lastLive=words;
+        Flow(id,"follow-up queued depth="+pendingTurns.Count);
+        Caption("Next · "+words);
+    }
     void ContinueSpeech(){
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
-        if(!Live || standby || session!=null || !pendingTurns.TryDequeue(out var next))return;
-        if(Now-next.at>15000){pendingTurns.Clear();Caption("That request expired. Please repeat.");return;}
+        if(!Live || standby || session!=null || ExpireQueuedSpeech(Now) || !pendingTurns.TryDequeue(out var next))return;
         Run(next.words,fromMic:true,point:next.point,turn:next.id);
     }
 }

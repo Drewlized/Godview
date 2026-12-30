@@ -5,7 +5,8 @@ namespace DrewOrbit;
 public partial class Popup{
     readonly Voice voice=new();
     sealed class Voice{internal string Language=>"en";}
-    long Now;
+    long Now,issuedAt;
+    string lastLive="";
     int mode=2,phrase=1,ends,dispatches;
     CancellationTokenSource? session=new();
     Task speakerTail=Task.CompletedTask;
@@ -15,12 +16,14 @@ public partial class Popup{
     TaskCompletionSource? possibleStop;
     void AbortUnresolved(TaskCompletionSource hold,string reason){pendingTurns.Clear();caption=reason;}
     void Run(string words,bool fromMic,Desktop.Pointing? point,int turn){
-        if(words!="next" || !fromMic || turn!=5)throw new Exception("lost queued request");
+        if(words!=expected || !fromMic || turn!=5)throw new Exception("lost queued request");
         dispatches++;
     }
-    string caption="";
+    string caption="",expected="next";
     void Caption(string text)=>caption=text;
     void Flow(int id,string stage){}
+    void ResetTurns()=>ClearQueuedSpeech();
+    void State(int value,string label)=>mode=value;
     void EndTurn(){
         ends++;
         session?.Cancel();
@@ -33,6 +36,54 @@ public partial class Popup{
         Console.WriteLine("PASS "+name);
     }
     static async Task Main(){
+        foreach(var correction in new[]{"scratch that","Scratch that.","actually…","No, I meant:","instead!","correction —","scratch that!\t"}){
+            var p=new Popup();
+            using var owner=p.session!;
+            for(int i=0;i<3;i++)p.SubmitSpeech("queued "+i,null,i);
+            p.SubmitSpeech(correction,null,5);
+            Check(owner.IsCancellationRequested && p.pendingTurns.Count==0 && p.dispatches==0 &&
+                p.mode==1 && p.lastLive=="","standalone correction "+correction);
+        }
+        foreach(var (words,replacement) in new[]{
+            ("actually, open Mail","open Mail"),("Scratch that. Select 12","Select 12"),
+            ("no, I meant: do not click","do not click"),("instead .NET",".NET"),
+            ("correction -2","-2"),("actually open A, B","open A, B")}){
+            var p=new Popup{expected=replacement};
+            using var owner=p.session!;
+            for(int i=0;i<3;i++)p.SubmitSpeech("queued "+i,null,i);
+            p.SubmitSpeech(words,null,5);
+            Check(p.dispatches==1 && p.pendingTurns.Count==0 && owner.IsCancellationRequested &&
+                p.lastLive==words,"replacement "+words);
+        }
+        var literal=new Popup();
+        literal.SubmitSpeech("type scratch that",null,5);
+        Check(literal.pendingTurns.Peek().words=="type scratch that" && literal.ends==0,"literal dictation");
+        var full=new Popup{Now=100};
+        var pointer=new Desktop.Pointing();
+        full.QueueSpeech("next",pointer,5);
+        full.QueueSpeech("second",null,6);
+        full.QueueSpeech("third",null,7);
+        full.Now=200;
+        full.QueueSpeech("fourth",null,8);
+        Check(full.pendingTurns.Count==3 && full.caption.Contains("didn’t add"),"full queue explicitly declines fourth");
+        Check(full.lastLive=="third" && full.issuedAt==100,"rejection preserves repeat filter");
+        Check(full.pendingTurns.Peek()==("next",pointer,100L,5),"head retains pointing context and timestamp");
+        await full.FinishWithSpeech(full.session!);
+        Check(full.dispatches==1 && full.pendingTurns.Peek().id==6,"capacity release preserves FIFO");
+        full.session=new();
+        full.QueueSpeech("fourth",null,9);
+        Check(full.lastLive=="fourth" && full.issuedAt==200 && full.pendingTurns.Last().id==9,"retry after capacity release");
+        full.Now=15101;
+        full.QueueSpeech("dependent step",null,10);
+        Check(full.pendingTurns.Count==0 && full.caption.Contains("expired"),"expired full queue rejects dependent continuation");
+        Check(full.lastLive=="" && full.issuedAt==0,"expired sequence can be repeated");
+        full.QueueSpeech("fourth",null,11);
+        Check(full.pendingTurns.Count==1 && full.pendingTurns.Peek().id==11,"fresh repeat after expiry");
+        full.ClearQueuedSpeech();
+        Check(full.lastLive=="" && full.pendingTurns.Count==0,"reset revokes queued repeat suppression");
+        full.lastLive="already dispatched";
+        full.ClearQueuedSpeech();
+        Check(full.lastLive=="already dispatched","empty reset preserves dispatched repeat protection");
         foreach(var action in new[]{"resume","stop","replace","pause again","fault","cancel tail","timeout"}){
             var p=new Popup();
             p.pendingTurns.Enqueue(("next",null,0,5));

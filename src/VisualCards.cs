@@ -97,12 +97,25 @@ public static partial class Desktop
     }
     internal static bool SameCardLayout(WebLink[] cards,WebLink[] videos,string[] titles,
         System.Windows.Rect[] boxes,System.Windows.Rect[] linkBoxes) =>
-        cards.Select(c=>c.Box).SequenceEqual(linkBoxes) &&
+        cards.Length>0 && boxes.Length==cards.Length && cards.Select(c=>c.Box).SequenceEqual(linkBoxes) &&
         cards.Select(c=>CardTitleKey(c.Title)).SequenceEqual(titles) &&
         CardBoxes(cards,videos).SequenceEqual(boxes);
-    static System.Windows.Rect[] CardBoxes(WebLink[] cards,IEnumerable<WebLink> links) =>
-        cards.Select(c=>links.Where(l=>SameVideo(c.Url,l.Url) && l.Thumbnail)
-            .OrderByDescending(l=>l.Box.Width*l.Box.Height).FirstOrDefault()?.Box??c.Box).ToArray();
+    static System.Windows.Rect[] CardBoxes(WebLink[] cards,WebLink[] links){
+        // OrderedLinks groups destinations, not screen regions. Identical UIA
+        // bounds may share one crop, but a second region can show a different
+        // duration. Never let the larger thumbnail hide that competitor.
+        var boxes=new System.Windows.Rect[cards.Length];
+        for(int i=0;i<cards.Length;i++){
+            System.Windows.Rect? crop=null;
+            foreach(var link in links){
+                if(!link.Thumbnail || !SameVideo(cards[i].Url,link.Url))continue;
+                if(crop.HasValue && crop.Value!=link.Box)return [];
+                crop=link.Box;
+            }
+            boxes[i]=crop??cards[i].Box;
+        }
+        return boxes;
+    }
     internal static CardView ObserveCards(nint h,CancellationToken ct,int length=-1){
         BrowserFocus(h,ct);
         var idle=Measure();
@@ -113,9 +126,10 @@ public static partial class Desktop
         var links=pageLinks.Where(x=>x.Video).ToArray();
         var cards=OrderedLinks(links);
         if(cards.Length==0 || cards.Length>(length>0?12:36))throw Error("I need a clearer view of the video links. Try scrolling to the row you mean.");
+        var boxes=CardBoxes(cards,links);
+        if(boxes.Length!=cards.Length)throw Error("The same video has multiple visible previews. I stopped before clicking.");
         int[] labels=length>0?CardLabels(cards,pageLinks,ct):[];
         var frame=CaptureMoment(h,length>0);
-        var boxes=CardBoxes(cards,links);
         idle.RequireUnchanged();ct.ThrowIfCancellationRequested();
         if(!Current(frame) || CurrentTabKey(h,page)!=tab || Val(page)!=url)throw Error("The page changed while I was looking.");
         return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>CardTitleKey(c.Title)).ToArray(),boxes,idle,length,labels){LinkBoxes=cards.Select(c=>c.Box).ToArray(),Captions=length>0?[]:CardCaptions(cards,links)};

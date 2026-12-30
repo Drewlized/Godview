@@ -488,7 +488,7 @@ public partial class Popup
     }
     
     void ResetTurns(){
-        ReleaseStopHold();speechEpoch++;pendingTurns.Clear();
+        ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
@@ -906,16 +906,7 @@ public partial class Popup
                 Flow(id,"repeat suppressed");return;
             }
             words=AppKnowledge.SpeechName(words);
-            issuedAt=Now;lastLive=words;
-            if(Regex.IsMatch(words,@"(?i)^(?:actually|no[, ]+i meant|correction|scratch that|instead)\b")){
-                ResetTurns();EndTurn();
-                words=Regex.Replace(words,@"(?i)^(?:actually|no[, ]+i meant|correction|scratch that|instead)[ ,:]+","");
-            }
-            if(session!=null && mode==2){
-                if(pendingTurns.Count>=3){Caption("Three tasks queued. Please pause.");return;}
-                pendingTurns.Enqueue((words,reference,Now,id));Caption("Next · "+words);return;
-            }
-            Run(words,fromMic:true,point:reference,turn:id);
+            SubmitSpeech(words,reference,id);
         }catch(Exception)when(token.IsCancellationRequested){}
         catch{if(id==phrase && StillOwned(owner,epoch,token)){predictions.Reset();Caption("I missed that. Please say it again.");}}
     }
