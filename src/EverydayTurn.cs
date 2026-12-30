@@ -41,7 +41,7 @@ public partial class Popup
             windows.OpenPage(size.Page.Uri);
             return WindowsSettings.Opening(size with{Changes=true});
         }
-        if(await ProgramTurn(q,target,token) is string inside)return inside;
+        if(await SearchProgramTurn(q,target,token) is string inside)return inside;
         if(TypeRequest.Read(q) is {} typing && Navigate.IsChecked==true && await TypeTurn(q,typing,target,token) is string typed)return typed;
         return await CloseTurn(q,target,token) ?? await ProgramTurn(q,target,token);
     }

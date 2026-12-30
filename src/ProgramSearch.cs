@@ -108,7 +108,7 @@ public static partial class Desktop
 }
 public partial class Popup
 {
-    async Task<string?> ProgramTurn(string q,IntPtr target,CancellationToken token)
+    async Task<string?> SearchProgramTurn(string q,IntPtr target,CancellationToken token)
     {
         if(target==0 || Navigate.IsChecked!=true)return null;
         if(ProgramSearch.Back(q)){
