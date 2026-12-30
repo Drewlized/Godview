@@ -36,6 +36,16 @@ internal static class KnownSteps{
     static readonly Regex slot=new(@"\{([^{}]*)\}",RegexOptions.CultureInvariant);
     static readonly Regex slotName=new(@"^[a-z][a-z0-9_]{0,23}$",RegexOptions.CultureInvariant);
 
+    // One button can be any of these to Windows, and help pages don't say which.
+    static readonly string[] buttons=["Button","SplitButton","MenuItem"];
+    internal static string[] Kinds(string role)=>buttons.Contains(role)?buttons:[role];
+    // The controls that a step can mean, from those with its name. The kind it says comes first. Another
+    // kind of button will do only when it is the single one with that name.
+    internal static T[] Meant<T>(string role,IReadOnlyList<T> named,Func<T,string> kind){
+        var exact=named.Where(c=>kind(c)==role).ToArray();
+        return exact.Length>0?exact:named.Where(c=>Kinds(role).Contains(kind(c))).ToArray();
+    }
+
     static readonly JsonSerializerOptions reading=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase,UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
         Converters={new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase,false)}};
     // Unknown fields are an error, so a misspelt "then" is not a step without a check.

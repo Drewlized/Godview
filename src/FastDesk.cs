@@ -132,7 +132,7 @@ public static partial class Desktop{
             var cache=new CacheRequest{AutomationElementMode=AutomationElementMode.None};
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty})cache.Add(p);
             // Windows takes no "any of" with a single kind in it.
-            var types=(target is {Role.Length:>0} && Kind(target.Role) is {} only?[only]:kinds).Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray();
+            var types=(target is {Role.Length:>0}?KnownSteps.Kinds(target.Role).Select(Kind).OfType<ControlType>():kinds).Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray();
             var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
                 new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsPasswordProperty,false),
                 types.Length==1?types[0]:new OrCondition(types));
@@ -178,6 +178,8 @@ public static partial class Desktop{
                     }
                 }
             if(Bounds(window)!=area)throw Error("The window moved.");
+            if(target is {Role.Length:>0})
+                controls=KnownSteps.Meant(target.Role,controls.Where(c=>target.Names.Any(n=>target.Starts?Begins(c.Item1,n):Same(c.Item1,n))).ToArray(),c=>c.Item2).ToList();
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);
             index.PublishControls(area,0,controls);
             index.PublishText(area,0,text);
@@ -244,7 +246,8 @@ public static partial class Desktop{
         }
         static string Number(KnownStep step,FastSeen at){
             var middle=new System.Windows.Point(at.Box.Left+at.Box.Width/2,at.Box.Top+at.Box.Height/2);
-            var fits=current?.Items.Select((item,i)=>(item,i)).Where(x=>x.item.Kind==step.Role && x.item.Rect.Contains(middle) && Same(x.item.Full.Length>0?x.item.Full:x.item.Label,at.Label)).ToArray();
+            var fits=current?.Items.Select((item,i)=>(item,i)).Where(x=>KnownSteps.Kinds(step.Role).Contains(x.item.Kind) && x.item.Rect.Contains(middle) && Same(x.item.Full.Length>0?x.item.Full:x.item.Label,at.Label)).ToArray();
+            fits=KnownSteps.Meant(step.Role,fits??[],x=>x.item.Kind);
             return fits is {Length:1}?(fits[0].i+1).ToString():"";
         }
 
