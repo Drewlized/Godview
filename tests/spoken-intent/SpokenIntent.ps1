@@ -80,7 +80,7 @@ try{
     if((Get-Code 'Popup.cs').Contains('PaceTurn(q)')){Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn' '!conversationOnly && !discussingName && request!=1 && PaceTurn'}
     # No other app plays sound here.
     if(Test-Path "$work/VoiceTrust.cs"){
-        Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio)=>' "static bool SoundWithin(float[] audio)=>SpokenProbe.Window!=0?false:"
+        Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' "static bool SoundWithin(float[] audio,int late=0)=>SpokenProbe.Window!=0?false:"
     }
     # Spotify, Notepad and Word are open on the imitation PC.
     if(Test-Path "$work/NamedWindows.cs"){
