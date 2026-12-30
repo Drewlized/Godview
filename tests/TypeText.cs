@@ -49,6 +49,7 @@ static class TypeText
         SystemParametersInfo(0x2001,0,0,0);
         for(int i=0;i<6;i++){
             if(GetForegroundWindow()==h)return true;
+            if(Class(GetForegroundWindow())=="Windows.UI.Core.CoreWindow"){Tap(27);Thread.Sleep(400);}
             ShowWindow(h,9);SetForegroundWindow(h);Thread.Sleep(300);if(GetForegroundWindow()==h)return true;
             uint mine=GetCurrentThreadId(),other=GetWindowThreadProcessId(GetForegroundWindow(),out _);
             AttachThreadInput(mine,other,true);BringWindowToTop(h);SetForegroundWindow(h);AttachThreadInput(mine,other,false);Thread.Sleep(300);if(GetForegroundWindow()==h)return true;
@@ -59,7 +60,7 @@ static class TypeText
     }
     static string Read(string want){
         string now="";
-        for(var t=Stopwatch.StartNew();t.ElapsedMilliseconds<5000;Thread.Sleep(50)){
+        for(var t=Stopwatch.StartNew();t.ElapsedMilliseconds<(want.Length>400?20000:5000);Thread.Sleep(50)){
             try{
                 var e=AutomationElement.FocusedElement;
                 now=(e.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?((ValuePattern)v).Current.Value:e.TryGetCurrentPattern(TextPattern.Pattern,out var p)?((TextPattern)p).DocumentRange.GetText(-1):"").TrimEnd('\r','\n');
@@ -91,7 +92,7 @@ static class TypeText
                         worst=Math.Max(worst,time.ElapsedMilliseconds);
                         string got=Read(want);
                         // Another program came in front. That says nothing about typing.
-                        if(got!=want && GetForegroundWindow()!=h && disturbed++<6){Log("NOTE again, in front is “"+Title(GetForegroundWindow())+"”");i--;continue;}
+                        if(got!=want && GetForegroundWindow()!=h && disturbed++<15){Log("NOTE again, in front is “"+Title(GetForegroundWindow())+"”");i--;continue;}
                         if(got==want)right++;else odd=got;
                     }catch(Exception e){odd=e.GetType().Name+": "+e.Message;}
                 }

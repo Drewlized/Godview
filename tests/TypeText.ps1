@@ -24,7 +24,8 @@ try{
     if($LASTEXITCODE){throw 'Build failed'}
     if($BuildOnly){return}
     # A new computer shows a first-use page over everything.
-    Get-Process WWAHost,UserOOBEBroker,CloudExperienceHostBroker -ErrorAction SilentlyContinue | Stop-Process -Force
+    $cover='WWAHost','UserOOBEBroker','CloudExperienceHostBroker','SearchHost','StartMenuExperienceHost','wsl','wslhost'
+    Get-Process $cover -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep 3
     Set-Content typing-note.txt '' -NoNewline
     # On GitHub's Windows 11 computer the name notepad.exe can still open the old one.
@@ -32,6 +33,7 @@ try{
     if($own){Write-Output "Windows' own Notepad $($own.Version)";Start-Process "shell:AppsFolder\$($own.PackageFamilyName)!App"}
     else{Start-Process notepad.exe "`"$work\typing-note.txt`""}
     Start-Sleep 8
+    Get-Process $cover -ErrorAction SilentlyContinue | Stop-Process -Force
     $p=Start-Process ./app/DrewOrbit.exe -PassThru
     if(!$p.WaitForExit(600000)){$p.Kill($true);Write-Warning 'The trial timed out'}
     $lines=Get-Content verification.txt;$lines
