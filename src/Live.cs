@@ -991,7 +991,8 @@ public partial class Popup
                     }
                     // The quick reading was another request. The question stays, and is shown again. Any other
                     // difference is only a word that the quick reader missed, and the careful reading decides.
-                    if(Approves(pending,refined) && !Approves(pending,streaming) && KnownAction(streaming)){
+                    if(Approves(pending,refined) && !Approves(pending,streaming) && (KnownAction(streaming) || Regex.IsMatch(streaming,@"(?i)\b(?:no+|nope|nah|not|never|don['’]?t|do n['’]?t|wait|hold on|cancel)\b")) ||
+                       Approves(pending,streaming) && string.IsNullOrWhiteSpace(refined)){
                         predictions.Reset();Caption(HeardRequest.Question(pending.Words));
                         Flow(id,"confirmation disagreement");return;
                     }
