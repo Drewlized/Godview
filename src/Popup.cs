@@ -1049,6 +1049,9 @@ public partial class Popup : Window
                 }
             }
             else if(orbitMark!=null){State(2,"Acting");answer=await Desktop.RenderMark(orbitMark,token);read=false;}
+            else if(!check && !conversationOnly && request!=1 && TeachRequest.Read(q,drawing!=null) is {} teach){
+                State(2,"Drawing");TraceStep("teaching drawing");answer=await TeachTurn(teach,q,target,point,token);
+            }
             else if(!check && !conversationOnly && DraftEvidence.IsDraft(q) && !Intent.IsDiscussion(q)){
                 answer=await Operate(q,target,token,traceId);
             }

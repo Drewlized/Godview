@@ -49,6 +49,7 @@ internal static class ActivitySummary{
         "early screen answer failed"=>"An answer started while you talked didn’t work out, so it was asked again",
         "copy response"=>"Finished the copy request",
         "link response"=>"Finished checking the link",
+        "teaching drawing"=>"Working out marks to draw over the window",
         "dictated copy"=>"Copying dictated words",
         var s when s.StartsWith("page ")=>"Reading the active page",
         "response"=>"Reply produced",
