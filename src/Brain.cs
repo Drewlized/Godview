@@ -102,6 +102,10 @@ internal sealed class Brain : IDisposable
         internal BrainStartupTiming Snapshot(string outcome)=>new(Model,EngineVersion,outcome,DiscoveryMs,VerificationMs,HardwareDiscoveryMs,EngineReadyMs,ReadyWorkingSetBytes);
     }
     readonly List<(string q,string a)> history = new();
+    // Answers after a picture or a page stay in the history for a few turns and can repeat its words.
+    int seenTurns;
+    /// <summary>The last answer that no picture, page or earlier answer about one had a part in.</summary>
+    internal string? PlainAnswer {get;private set;}
     Process? process;
     HttpClient? client;
     VerifiedModelFiles? verifiedFiles;
@@ -180,7 +184,7 @@ internal sealed class Brain : IDisposable
     public Remote? Online {get;private set;}
     public bool OnlineVision=>Online is {Vision:true,AllowWindow:true};
     public string? CloudNotice;
-    public void Use(Remote? next){Online=next;CloudNotice=null;history.Clear();cloudHistory.Clear();}
+    public void Use(Remote? next){Online=next;CloudNotice=null;history.Clear();cloudHistory.Clear();seenTurns=0;PlainAnswer=null;}
     readonly List<(string q,string a)> cloudHistory=new();
     public string ResponseStyle {get;set;}="";
     internal ReplyMemory? Preferences {get;set;}
@@ -529,6 +533,11 @@ internal sealed class Brain : IDisposable
             if(length>budget || turns.Count-i>6) {turns.RemoveRange(0,i+1);break;}
         }
     }
+    void Answered(string answer,bool seen){
+        if(seen)seenTurns=6; // As many turns as the history keeps.
+        PlainAnswer=!seen && seenTurns==0?answer:null;
+        if(!seen && seenTurns>0)seenTurns--;
+    }
     static string Shorten(string text,int limit){
         const string omission="\n[Middle omitted]\n";
         if(text.Length<=limit)return text;
@@ -622,6 +631,7 @@ internal sealed class Brain : IDisposable
                 CloudNotice=null;
                 if(planner==null){
                     stream(output);
+                    if(!localFrame)Answered(output,picture!=null);
                     cloudHistory.Add((userWords,WithoutNotice(output)));
                     while(cloudHistory.Count>4)cloudHistory.RemoveAt(0);
                 }
@@ -677,6 +687,7 @@ internal sealed class Brain : IDisposable
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
         stream(response);
+        if(!localFrame)Answered(response,picture!=null);
         if(!localFrame)Remember(history,userWords,WithoutNotice(response));
         return response;
 

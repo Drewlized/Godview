@@ -43,6 +43,7 @@ public partial class Popup{
     int mode=0,attach=0,phrase=0;
     IntPtr previous=0;
     string recent="",heard="",earlyDone="";
+    string LastFor(string request)=>LastExchange.For(request,recent,true);
     readonly Brain brain=new();
     CancellationTokenSource? live=new();
     SpeechDraft? draft=null;

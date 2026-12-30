@@ -49,6 +49,9 @@ public partial class Popup
     readonly SemaphoreSlim decodeLock=new(1);
     CancellationTokenSource? live;
     bool Live=>live!=null;
+    // "request → answer". Use LastFor(request) to explain a request, because the answer can hold a page's words.
+    string LastFor(string request)=>LastExchange.For(request,recent,recentPlain);
+    bool recentPlain;
     string recent="",heard="",echo="",earlyDone="",lastLive="";
     long echoEnd,quietUntil,seenAt,issuedAt;
     int phrase;
