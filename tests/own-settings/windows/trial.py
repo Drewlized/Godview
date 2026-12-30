@@ -48,14 +48,14 @@ def say(text):
     if typed!=text:print("      in the box:",repr(typed))
     box.SendKeys("{Enter}",waitTime=.1);time.sleep(4)
     now=level.read();print(f"“{text}”: Windows has {now:.1f}% | {words('Answer')!r} | {words('CardText')!r}");return now
-first=level.read();print(f"Before: {first:.1f}%");level.write(83.7);start=level.read();print(f"Set for the test: {start:.1f}%")
+first=level.read();print(f"Before: {first:.1f}%");level.write(83.7);begin=level.read();print(f"Set for the test: {begin:.1f}%")
 pid=start();time.sleep(12)
 try:
     print("process",pid,psutil.pid_exists(pid),"administrator:",lowtoken.elevated(pid),[w.Name for w in windows()])
     check(psutil.pid_exists(pid) and not lowtoken.elevated(pid),"the app runs, without administrator rights")
-    check(near(level.read(),start,.2),"starting the app changes nothing")
-    low=say("my microphone is too loud");check(low<start-10,"“my microphone is too loud” turns it down")
-    check(near(say("put it back"),start,.2),"“put it back” gives exactly the level from before")
+    check(near(level.read(),begin,.2),"starting the app changes nothing")
+    low=say("my microphone is too loud");check(low<begin-10,"“my microphone is too loud” turns it down")
+    check(near(say("put it back"),begin,.2),"“put it back” gives exactly the level from before")
     check(near(say("set my microphone to 40 percent"),40),"a level that is asked for is set")
     level.write(70);check(near(say("put it back"),70),"a level somebody chose since is left alone")
     a=say("turn my microphone down");b=say("turn my microphone down");check(b<a<70,"twice is lower than once")
