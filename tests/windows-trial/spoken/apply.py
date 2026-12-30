@@ -11,6 +11,7 @@ def enter(file,signature,code):
     p=out/file;s=p.read_bytes().decode("utf-8")
     if s.count(signature)!=1:sys.exit(f"Update apply.py: {signature!r} is {s.count(signature)} times in {file}")
     at=s.index("{",s.index(signature)+len(signature));p.write_bytes((s[:at+1]+code+s[at+1:]).encode("utf-8"))
+enter("Popup.cs","[STAThread] static void Main(string[] args)","if(TrialHook.InstallOnly())return;")
 once("Streaming.cs","mic=new WaveInEvent{","mic=new TrialMic{")
 enter("Live.cs","void OnWords(string words,bool final,float[] samples,CancellationToken token)",'TrialHook.Add(final?"live-final":"live",words);')
 enter("Live.cs","void Caption(string text)",'TrialHook.Add("caption",text);')

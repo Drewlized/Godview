@@ -104,6 +104,7 @@ jobs:
           Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
           Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
       - name: Install the app's own models
+        timeout-minutes: 12
         shell: pwsh
         run: |
           $env:GODVIEW_TRIAL_INSTALL = '1'

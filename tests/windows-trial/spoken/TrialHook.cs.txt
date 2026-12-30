@@ -72,19 +72,24 @@ internal static class TrialHook
     sealed record Event(long n,long at,string kind,string text);
     static readonly List<Event> events=new();
     internal static void Add(string kind,string? text){lock(events)events.Add(new(events.Count,Environment.TickCount64,kind,text??""));}
+    // Called from Main. Inside the module initializer it would wait forever: no other thread
+    // may run this program's code before the initializer has ended.
+    internal static bool InstallOnly(){
+        if(Environment.GetEnvironmentVariable("GODVIEW_TRIAL_INSTALL")!="1")return false;
+        try{System.Threading.Tasks.Task.Run(Install).GetAwaiter().GetResult();Console.WriteLine("installed");}
+        catch(Exception e){Console.Error.WriteLine(e);Environment.Exit(1);}
+        return true;
+    }
     static void Install(){
         // The app's own installer, so the folder layout and the checks are the real ones.
         foreach(string id in new[]{"vad","tiny.en","parakeet","zipformer-en"})
             if(!ModelInstaller.ComponentPresent(id)){Console.WriteLine("installing "+id);ModelInstaller.InstallComponentAsync(id,_=>{},default).GetAwaiter().GetResult();}
         if(Environment.GetEnvironmentVariable("GODVIEW_TRIAL_MODEL")=="2B"){
-            ModelInstaller.InstallEngineRuntimeAsync(_=>{},default).GetAwaiter().GetResult();
-            ModelSafety.Install("-2B").GetAwaiter().GetResult();
+            Console.WriteLine("installing engine");ModelInstaller.InstallEngineRuntimeAsync(_=>{},default).GetAwaiter().GetResult();
+            Console.WriteLine("installing 2B");ModelSafety.Install("-2B").GetAwaiter().GetResult();
         }
     }
     [ModuleInitializer] internal static void Begin(){
-        if(Environment.GetEnvironmentVariable("GODVIEW_TRIAL_INSTALL")=="1"){
-            try{Install();Environment.Exit(0);}catch(Exception e){Console.Error.WriteLine(e);Environment.Exit(1);}
-        }
         if(!int.TryParse(Environment.GetEnvironmentVariable("GODVIEW_TRIAL_PORT"),out int port))return;
         AppDomain.CurrentDomain.UnhandledException+=(_,e)=>Add("crash",e.ExceptionObject.ToString());
         new Thread(()=>Serve(port)){IsBackground=true}.Start();
