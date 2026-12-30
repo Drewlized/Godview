@@ -1398,7 +1398,7 @@ public partial class Popup : Window
                 idle=Desktop.Measure();
             }
             else if(!auto && whole){
-                if(await AllowJobStep(goal,h,act,value,desc,step,pressed,job,token) is {} left)return left;
+                if(await AllowJobStep(goal,h,act,value,desc,step,pressed,job,token,traceId) is {} left)return left;
                 idle=Desktop.Measure();
             }
             else if(!auto){

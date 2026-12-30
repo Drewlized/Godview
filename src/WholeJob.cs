@@ -14,7 +14,7 @@ internal static class WholeJob
 {
     const RegexOptions Loose=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     const string Polite=@"(?:(?:hey|so|ok|okay|well|now|just|please|also|orbit|god ?view|go ahead and|(?:can|could|would|will) you(?: please)?|i(?:'d| would) like you to|i (?:want|need) you to|i want to|let's|help me(?: to)?)[,\s]+)*";
-    const string Verb=@"(?:open|launch|start|make|create|move|put|copy|paste|name|rename|call it|draw|paint|sketch|write|type|save|fill|add|find|look up|look for|search|go to|go into|head to|switch to|turn (?:on|off|it)|set|change|replace|select|choose|pick|click|press|check|uncheck|sort|zip|compress|extract|unzip|download|export|insert|attach|close|remove|delete|play|show|scroll|take|crop|resize|rotate|enter|complete|update|collect|gather|combine|merge|send|email|reply|tell me|read|note|list|summari[sz]e|translate|print)";
+    const string Verb=@"(?:open|launch|start|make|create|move|put|copy|paste|name|rename|call it|draw|paint|sketch|write|type|save|fill|add|find|look (?:up|for|at)|search|go to|go into|head to|switch to|turn (?:on|off|it)|set|change|replace|select|choose|pick|click|press|check|uncheck|sort|zip|compress|extract|unzip|download|export|insert|attach|close|remove|delete|play|show|scroll|take|crop|resize|rotate|enter|complete|update|collect|gather|combine|merge|send|email|reply|tell me|read|note|list|summari[sz]e|translate|print)";
     static readonly Regex starts=new("^"+Polite+Verb+@"\b",Loose);
     static readonly Regex cut=new(@"(?:\s*[,;]\s*(?:and\s+)?(?:then\s+|after that,?\s+|afterwards,?\s+|finally,?\s+)?|\s*[.!]\s+(?:and\s+)?(?:then,?\s+|after that,?\s+|next,?\s+|finally,?\s+)?|\s+and\s+(?:then\s+|also\s+)?|\s+then\s+)(?=(?:please\s+)?"+Verb+@"\b)",Loose);
     // "…, but don't send it": what must stay undone. The rest is still a request.
@@ -108,6 +108,12 @@ internal static class WholeJob
     internal static string? OpensAfterReading(string text)=>Parts(text) is {Length:>2} parts &&
         Regex.IsMatch(parts[0],"^"+Polite+@"(?:find|look (?:at|for|up)|read|check|get|note|see)\b.*(?:\b(?:on|in|from) (?:this|the|that) (?:page|window|site|website|web ?page|document|screen|file|list|table)|\bhere)$",Loose) &&
         Regex.IsMatch(parts[1],@"^(?:open(?: up)?|launch|start)\s",Loose)?parts[1]:null;
+
+    /// <summary>"Hat, towel, water" for a list becomes three lines. A sentence, or anything that has lines already, stays as it is.</summary>
+    internal static string ListLines(string goal,string text)=>
+        text.Contains('\n') || !Regex.IsMatch(goal,@"\blists?\b",Loose) || Regex.IsMatch(text,@"[.!?](?:\s|$)") || Regex.IsMatch(goal,@"\b(?:comma|one line|single line)\b",Loose) || goal.Contains(text,StringComparison.OrdinalIgnoreCase) ||
+        text.Split(',') is not {Length:>2} items || items.Any(i=>i.Trim().Length is 0 or >60)?text:
+        string.Join("\n",items.Select(i=>Regex.Replace(i.Trim(),"^and ","",Loose)));
 
     static bool Asks(string text)=>!WindowsControl.OnlyAsks(text) && !SpokenRepair.IsConversation(text) && !Intent.IsDiscussion(text);
 

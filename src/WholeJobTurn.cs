@@ -19,7 +19,7 @@ public partial class Popup
         }finally{secondLook=false;}
     }
     /// <summary>A step the person did not name. Null when it may be done now, or why not.</summary>
-    async Task<string?> AllowJobStep(string goal,IntPtr h,string act,string value,string desc,string step,List<string> pressed,LongTask job,CancellationToken token){
+    async Task<string?> AllowJobStep(string goal,IntPtr h,string act,string value,string desc,string step,List<string> pressed,LongTask job,CancellationToken token,int traceId){
         var (answer,why)=await Task.Run(()=>Desktop.JudgeJobStep(h,act,value,desc),token);
         if(answer==Desktop.JobStep.Leave)return "Stopped · "+why;
         if(act is not ("scroll" or "switch")){
@@ -28,7 +28,10 @@ public partial class Popup
             // What the person said not to do stays undone, whatever was allowed.
             if(found.Look==SecondCheck.Look.Stop)return found.Text;
             // That a step was not named is what the one question is about. Every other doubt is asked by itself.
-            if(found.Look==SecondCheck.Look.Ask && found.Why is not ("untraced" or "inferred") && !(found.Why=="app" && act=="click"))answer=Desktop.JobStep.Ask;
+            if(found.Look==SecondCheck.Look.Ask && found.Why is not ("untraced" or "inferred") &&
+                // "The details from my note in Notepad": Notepad is where the words come from, not where they go.
+                !(found.Why=="app" && (act=="click" || job.Notes.Count>0)))answer=Desktop.JobStep.Ask;
+            Flow(traceId,$"job step {act} {answer} {why} {found.Why}");
             if(act=="click")pressed.Add(facts.Target);
         }
         if(act=="type" && job.Unseen(value,goal) is {} number){desc=$"I haven’t seen “{number}” in any window of this job. Type it anyway";answer=Desktop.JobStep.Ask;}

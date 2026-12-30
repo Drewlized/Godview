@@ -430,6 +430,8 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                 return new Proposal("done",verify.RootElement.GetProperty("evidence").ToString(),0,0);
             return new Proposal("stop","The next click looks like a repeat. Check the app before continuing.",0,0);
         }
+        // A small model writes a list on one line. In an editor every thing gets its own.
+        if(action=="type" && LongerJobs.On && WholeJob.Several(goal) && Desktop.PageWords(h)!=null)value=WholeJob.ListLines(goal,value);
         // Make the edit target explicit when a model skipped the focus step.
         if(action=="type" && (steps.Count==0 || !steps[^1].StartsWith("Click Edit ")))
         {

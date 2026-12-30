@@ -104,6 +104,9 @@ foreach(var (q,want) in new[]{("Open Settings, go to System, then Clipboard and 
     Check(One("SettingsPath",q)==want,"Settings path: "+q+" gave "+One("SettingsPath",q));
 foreach(var (q,want) in new[]{("Find Maria's phone number on this page, then open Notepad and write her name and the number there","open Notepad"),("Look at the prices on this website, open Notepad and write the cheapest one","open Notepad"),("Find a recipe for soup, open Notepad and write it down",(string?)null),("Open Notepad and write a list",null)})
     Check(One("OpensAfterReading",q)==want,"Reads first: "+q+" gave "+One("OpensAfterReading",q));
+string L(string g,string t)=>((string)Call("WholeJob","ListLines",g,t)!).Replace("\n","/");
+Check(L("write a packing list","Sunscreen, Beach towel, and Hat")=="Sunscreen/Beach towel/Hat","a list gets lines");
+Check(L("write a letter","Dear Sam, Kim, and Alex")=="Dear Sam, Kim, and Alex" && L("write a list","First a, then b, then c.")=="First a, then b, then c." && L("write a list on one line","a, b, c")=="a, b, c" && L("write milk, eggs, bread in my list","milk, eggs, bread")=="milk, eggs, bread","everything else stays");
 bool Name(string n)=>(bool)Call("Desktop","GoodFileName",n)!;
 foreach(string n in new[]{"My House","Packing list","notes.txt","Año 2026","v1.2"})Check(Name(n),"A good file name: "+n);
 foreach(string n in new[]{"","a/b","..\\x","C:x","run.bat","a.exe","x.lnk","con","nul.txt","end.","what?"," x"})Check(!Name(n),"Not a file name: "+n);

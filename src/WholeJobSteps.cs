@@ -22,7 +22,7 @@ public static partial class Desktop
             if(act is "switch" or "scroll")return (JobStep.Go,"");
             var view=RequireView(h);string process=ProcessName(view.Pid);
             if(act=="click"){
-                if(ResolveItem(h,value,0,0) is not {} item || !Unchanged(item))return (JobStep.Ask,"");
+                if(ResolveItem(h,value,0,0) is not {} item || !Unchanged(item))return (JobStep.Ask,"no single control");
                 return (LastingEffect(Named(item)) || DraftEvidence.Commit("click",value,desc)?JobStep.Ask:JobStep.Go,"");
             }
             if(act is not ("type" or "key"))return (JobStep.Ask,"");
@@ -44,10 +44,10 @@ public static partial class Desktop
             if(address)return (Regex.IsMatch(value,@"^[\p{L}\p{N} ,'’?-]{2,120}$")?JobStep.Go:JobStep.Ask,"");
             string named=Regex.Replace(Regex.Replace(name+" "+f.Current.HelpText+" "+f.Current.AutomationId,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," ");
             if(!page && Protected.IsMatch(named))return (JobStep.Leave,"That box can hold something private, so I leave it to you.");
-            if(!OrdinaryField(view.Pid,f,value.Replace("\r","").Replace('\n',' ')))return (JobStep.Ask,"");
+            if(!OrdinaryField(view.Pid,f,value.Replace("\r","").Replace('\n',' ')))return (JobStep.Ask,$"box {process} {f.Current.ControlType.ProgrammaticName} {(name==""?"without a name":"named")}{(f.TryGetCurrentPattern(TextPattern.Pattern,out var sel) && ((TextPattern)sel).GetSelection().Any(r=>r.GetText(1).Length>0)?" selection":"")}");
             view.ApprovedField=f;
             return (JobStep.Go,"");
-        }catch(Exception e)when(TextGone(e)){return (JobStep.Ask,"");}
+        }catch(Exception e)when(TextGone(e)){return (JobStep.Ask,"unread "+e.GetType().Name);}
     }
 
     /// <summary>Several lines, only in a box that takes them. Enter never sends anything there.</summary>
@@ -161,7 +161,13 @@ public static partial class Desktop
             if(token.WaitHandle.WaitOne(100))token.ThrowIfCancellationRequested();
             if(!IsWindow(dialog) || !IsWindowVisible(dialog))if(Taken(folder,name) is {} made)return (true,$"Saved it as “{made}” in {shown}.");
             var front=GetForegroundWindow();
-            if(i>8 && front!=dialog && SaveDialogOf(dialog,front))return (false,"Windows is asking something about saving. That answer is yours.");
+            if(i>8 && front!=dialog && SaveDialogOf(dialog,front)){
+                string asks="";
+                try{asks=string.Join(" ",AutomationElement.FromHandle(front).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text)).Cast<AutomationElement>().Select(t=>t.Current.Name).Where(t=>!string.IsNullOrWhiteSpace(t)));}
+                catch(Exception e)when(TextGone(e)){}
+                asks=Regex.Replace(Name(front)+": "+asks,@"\s+"," ").Trim(' ',':');
+                return (false,"Windows is asking something about saving"+(asks==""?"":$": “{asks[..Math.Min(asks.Length,200)]}”")+". That answer is yours.");
+            }
         }
         return (false,$"I pressed Save, but I can’t find “{name}” in {shown}. Please check it.");
     }

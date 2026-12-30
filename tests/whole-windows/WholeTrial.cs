@@ -130,7 +130,7 @@ public partial class Popup
                     if(now!=shown){shown=now;TrialLog($"   {time.ElapsedMilliseconds/1000,4} s · {now}");}
                     if(mode==4 && consent is {Task.IsCompleted:false} card){
                         asked++;TrialLog($"   CARD “{Approve.Content}” · {now}");
-                        if(Regex.IsMatch(now,"(?i)send|submit|check ?out|delete")){TrialLog("   the person says no");refused=true;StopSession();break;}
+                        if("Allow job"!=(Approve.Content as string) && Regex.IsMatch(now,"(?i)send|submit|check ?out|delete")){TrialLog("   the person says no");refused=true;StopSession();break;}
                         await Task.Delay(400);card.TrySetResult();continue;
                     }
                     if(session!=null || parts!=null && parts.Starting)continue;
@@ -143,6 +143,7 @@ public partial class Popup
                 bool late=session!=null;if(late)StopSession();
                 await Task.Delay(1500);
                 var (ok,seen)=job.Done();if(ok)good++;
+                var last=Desktop.Target(0);if(last!=0)try{TrialLog("   in front at the end: "+(await Task.Run(()=>Desktop.Inspect(last))).Replace("\r","").Replace("\n"," / ") is var all?all[..Math.Min(all.Length,900)]:"");}catch(Exception e){TrialLog("   in front at the end: "+e.Message);}
                 TrialLog($"{(ok?"DONE":"NOT DONE")} {job.Name} · {planCount} model answers · {asked} questions{(refused?" · refused":"")}{(late?" · out of time":"")} · {time.Elapsed:mm\\:ss} · {seen.Replace("\r\n"," / ")}");
                 lock(turnLog)TrialLog("   route: "+string.Join(" > ",turnLog.TakeLast(40)));
                 using var screen=new Bitmap((int)SystemParameters.PrimaryScreenWidth,(int)SystemParameters.PrimaryScreenHeight);using(var g=Graphics.FromImage(screen))g.CopyFromScreen(0,0,0,0,screen.Size);

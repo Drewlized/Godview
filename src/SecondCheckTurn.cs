@@ -34,7 +34,7 @@ public partial class Popup
         token.ThrowIfCancellationRequested();
         var found=SecondCheck.Examine(goal,step,pressed,recent,askedOverSound);
         // A whole job names more than one app, and one yes covers its ordinary steps.
-        if(whole!=null && found.Look==SecondCheck.Look.Ask && (found.Why=="app" && act=="click" || found.Why is "untraced" or "inferred" && whole.Allowed))found=new(SecondCheck.Look.Fine);
+        if(whole!=null && found.Look==SecondCheck.Look.Ask && (found.Why=="app" && (act=="click" || whole.Notes.Count>0) || found.Why is "untraced" or "inferred" && whole.Allowed))found=new(SecondCheck.Look.Fine);
         var result=await Object(goal,found,true,token,traceId);
         if(act=="click" && result.Text==null)pressed.Add(step.Target);
         return result;
