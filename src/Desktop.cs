@@ -432,7 +432,7 @@ public static partial class Desktop
             if(action=="open")return OrdinaryOpen(value,goal);
             if(action=="switch")return value.Length>=3 && Mentions(goal,value);
             var view=RequireView(h);
-            if(Target(h)!=h && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
+            if(Target(h)!=h && !FrontIsMenuOf(h) && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
             if(action=="scroll")return value is "up" or "down";
             if(action=="key" && !value.Equals("enter",StringComparison.OrdinalIgnoreCase))
                 return value.ToLowerInvariant() is "pageup" or "pagedown" or "ctrl+f" or "tab" or "shift+tab" or "up" or "left" or "down" or "right" or "home" or "end" ||
@@ -568,6 +568,7 @@ public static partial class Desktop
     public static void Focus(IntPtr hwnd)
     {
         Check(hwnd);
+        if(FrontIsMenuOf(hwnd))return;
         if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
         if(GetForegroundWindow()!=hwnd) SetForegroundWindow(hwnd);
         if(!SpinWait.SpinUntil(()=>GetForegroundWindow()==hwnd && !IsIconic(hwnd),500))
@@ -660,14 +661,20 @@ public static partial class Desktop
                 }
             }
             var pending=new Queue<AutomationElement>();
-            pending.Enqueue(AutomationElement.FromHandle(hwnd));
+            // An open menu is what the next step is about, so read it first and only once.
+            var menus=preview?[]:OpenMenus(hwnd);
+            foreach(var menu in menus)
+                try{pending.Enqueue(AutomationElement.FromHandle(menu));}catch(ElementNotAvailableException){}
+            pending.Enqueue(root);
+            int roots=pending.Count; // These have no cached properties.
             int visited=0;
             while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
             {
                 var parent=pending.Dequeue();
-                foreach(var a in Children(walker,parent,visited>0 && parent.Cached.ControlType==ControlType.Tab,cache))
+                foreach(var a in Children(walker,parent,roots-- <=0 && parent.Cached.ControlType==ControlType.Tab,cache))
                 {
                     ct.ThrowIfCancellationRequested();
+                    if(menus.Length>0 && a.Cached.NativeWindowHandle is var own && own!=0 && menus.Contains((IntPtr)own))continue;
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
                     if(c.IsPassword) continue;
@@ -1157,7 +1164,7 @@ public static partial class Desktop
 
     static void RequireFocus(IntPtr hwnd)
     {
-        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
+        if(GetForegroundWindow()!=hwnd && !FrontIsMenuOf(hwnd) || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
         foreach(int k in new[]{16,17,18,91,92})
             if(GetAsyncKeyState(k)<0) throw new InputTakeoverException(StopReasons.Held(k),StopReason.HeldKey);
     }
@@ -1423,6 +1430,8 @@ public static partial class Desktop
     {
         [FieldOffset(0)] public int Type;
         [FieldOffset(8)] public ushort Vk;
+        [FieldOffset(8)] public int MouseX;
+        [FieldOffset(12)] public int MouseY;
         [FieldOffset(10)] public ushort Scan;
         [FieldOffset(12)] public int KeyFlags;
         [FieldOffset(16)] public int Wheel;

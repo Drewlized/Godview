@@ -128,12 +128,19 @@ using(var file=File.OpenRead(dll))using(var pe=new PEReader(file)){
     // A2. The limit is written in the reply that the person sees.
     var texts=new List<string>();
     for(var h=MetadataTokens.UserStringHandle(0);;){h=data.GetNextHandle(h);if(h.IsNil)break;texts.Add(data.GetUserString(h));}
-    Gap("A2",!texts.Any(t=>t.StartsWith("Stopped at eight steps")),"tasks continue past eight steps");
+    Check("A2",!texts.Any(t=>t.StartsWith("Stopped at eight steps")),"a task ends at eight steps again");
 }
 // A1. What the general planner can choose.
 var rules=(string)Of("Operator").GetField("Rules",Any)!.GetRawConstantValue()!;
 foreach(string action in new[]{"click","type","key","scroll","switch","open"})Check("A1",rules.Contains("\n"+action),$"the planner can {action}");
-foreach(string action in new[]{"drag","double","right"})Gap("A1",System.Text.RegularExpressions.Regex.IsMatch(rules,@"(?im)^"+action+@"[\w -]*:"),$"the planner can {action}{(action=="drag"?"":"-click")}");
+foreach(string action in new[]{"drag","double","right"})Check("A1",System.Text.RegularExpressions.Regex.IsMatch(rules,@"(?m)^"+action+":"),$"the planner can {action}");
+// Said out loud, with the lead-ins people use. Windows, sliders and sound keep their own routes.
+foreach(string q in new[]{"Could you double-click report for me?","please right click this","okay, drag report.pdf to the Trip folder","drag all photos into Trip"}){
+    string words=(string)Call("Actions","CommandText",q)!;
+    Check("A1",Call("MouseWords","Read",words)!=null && Call("Desktop","WindowGoal",q)==null && Call("Desktop","ToolbarIntent",q)==null,$"“{q}” doesn't reach the mouse");
+}
+foreach(string q in new[]{"drag this window to monitor 2","drag the volume slider to 50","please don't right click save"})
+    Check("A1",Call("MouseWords","Read",(string)Call("Actions","CommandText",q)!)==null,$"“{q}” must not reach the mouse");
 
 // The map itself. A behavior may not be claimed without a check that exists.
 string root=AppContext.BaseDirectory;

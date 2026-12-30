@@ -1,0 +1,129 @@
+using System.Drawing;
+using DrewOrbit;
+
+// Usage: dotnet run --project tests/mouse-actions
+// Runs every gesture against a made-up mouse. The real mouse is never moved.
+int failed = 0, passed = 0;
+void Check(bool ok, string name) { if (ok) passed++; else failed++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
+Point home = new(50, 60), from = new(300, 300), to = new(900, 700);
+Task<bool> Yes() => Task.FromResult(true);
+Exception? Try(Action a) { try { a(); return null; } catch (Exception e) { return e; } }
+
+// 1. A drag that goes well.
+{
+    var m = new Fake(home); MouseGesture.Drag(m, from, to, () => { }, Yes, default);
+    Check(m.Presses == 1 && m.Releases == 1 && m.PressedAt == from && m.ReleasedAt == to, "A drag presses once on the item and lets go once on the place");
+    Check(m.At == home && !m.IsDown, "The mouse goes back to where it was");
+    Check(m.Trail.Count > 20 && m.Trail.Zip(m.Trail.Skip(1)).All(p => Math.Abs(p.First.X - p.Second.X) + Math.Abs(p.First.Y - p.Second.Y) < 120), "It really moves, in small steps");
+}
+foreach (var (right, count) in new[] { (false, 2), (true, 1) }) {
+    var m = new Fake(home); MouseGesture.Click(m, from, count, right, () => { }, default);
+    Check(m.Presses == count && m.Releases == count && m.Right == right && m.At == home && !m.IsDown, right ? "A right-click is one press of the right button" : "A double-click is two quick presses");
+    if (!right) Check(m.Clock < 400, $"Both clicks fit in the double-click time ({m.Clock} ms)");
+}
+
+// 2. Something happens at every single moment of a drag: stop, the mouse, a key, another window, a refused move, a closed app.
+var full = new Fake(home); MouseGesture.Drag(full, from, to, () => { }, Yes, default); int moments = full.Calls;
+var kinds = new (string Name, Action<Fake, CancellationTokenSource> Do)[] {
+    ("stop", (_, c) => c.Cancel()), ("your mouse", (m, _) => { m.At = new(1200, 200); m.Person = true; }), ("a key", (m, _) => m.Key = true),
+    ("another window in front", (m, _) => m.Window = 2), ("Windows refusing", (m, _) => m.RefuseMoves = true), ("your own click", (m, _) => m.IsDown = false) };
+foreach (var (name, act) in kinds) {
+    int bad = 0, dropped = 0, taken = 0; string first = "";
+    for (int at = 1; at <= moments; at++) {
+        var m = new Fake(home); using var cancel = new CancellationTokenSource(); bool fired = false;
+        m.Before = n => { if (n == at && !fired) { fired = true; act(m, cancel); } };
+        var error = Try(() => MouseGesture.Drag(m, from, to, () => { }, Yes, cancel.Token));
+        if (m.IsDown || m.Presses > 1) { bad++; if (first == "") first = $"moment {at}: down={m.IsDown} presses={m.Presses}"; }
+        // Finished on the place, or let go where it began. Never anywhere else.
+        if (m.Presses == 1 && m.Releases > 0 && m.ReleasedAt != to && m.ReleasedAt != from && !m.RefuseMoves && name != "your own click") { dropped++; if (first == "") first = $"moment {at}: released at {m.ReleasedAt}"; }
+        if (error != null && m.Presses == 1 && m.ReleasedAt == to && name != "your own click" && !m.LetGoFirst(to)) taken++;
+        if (m.Person && error is InputTakeoverException && m.At != new Point(1200, 200)) { bad++; if (first == "") first = $"moment {at}: mouse not given back, at {m.At}"; }
+    }
+    Check(bad == 0 && dropped == 0 && taken == 0, $"{name} at each of {moments} moments: the button always comes up, only on the place or back at the start{(first == "" ? "" : " · " + first)}");
+}
+
+// 3. The place changes, or the app hangs.
+{
+    var m = new Fake(home); var e = Try(() => MouseGesture.Drag(m, from, to, () => { }, () => Task.FromResult(false), default));
+    Check(e is InvalidOperationException && m.ReleasedAt == from && m.At == home, "If the place changed, the item goes back where it was");
+    m = new Fake(home); e = Try(() => MouseGesture.Drag(m, from, to, () => { }, () => new TaskCompletionSource<bool>().Task, default));
+    Check(e is InvalidOperationException && m.ReleasedAt == from && m.Clock < 6000, "If the app doesn't answer, it waits a moment and puts it back");
+    m = new Fake(home); e = Try(() => MouseGesture.Drag(m, from, to, () => throw new InvalidOperationException("covered"), Yes, default));
+    Check(e?.Message == "covered" && m.Presses == 0 && m.At == home, "If the item is covered, no button is pressed");
+    m = new Fake(home) { Key = true }; e = Try(() => MouseGesture.Drag(m, from, to, () => { }, Yes, default));
+    Check(e is InputTakeoverException && m.Sends == 0, "While you hold a key, the mouse isn't touched at all");
+    m = new Fake(home) { StuckReleases = 2 }; MouseGesture.Drag(m, from, to, () => { }, Yes, default);
+    Check(!m.IsDown && m.Releases == 3, "A release that Windows didn't take is sent again");
+    using var gone = new CancellationTokenSource(); gone.Cancel(); m = new Fake(home);
+    Check(Try(() => MouseGesture.Drag(m, from, to, () => { }, Yes, gone.Token)) is OperationCanceledException && m.Sends == 0, "Stop before the start means nothing is touched");
+}
+// 4. The guard itself, without the code around it.
+{
+    var m = new Fake(home) { At = from }; using (var b = new HeldButton(m, new Hand(from), false, from, 60, default)) { m.RealTime = true; Thread.Sleep(400); Check(!m.IsDown && m.Releases == 1, "The watchdog lets go by itself when everything else hangs"); Check(Try(() => b.Move(to)) is OperationCanceledException && m.At == from, "Nothing can move after the release"); }
+    Check(m.Releases == 1, "And it lets go only once");
+    m = new Fake(home) { At = from, RefusePress = true };
+    Check(Try(() => new HeldButton(m, new Hand(from), false, from, 1000, default)) != null && !m.IsDown, "A refused press leaves nothing held");
+    m = new Fake(home) { At = from }; using var c = new CancellationTokenSource(); using (var b = new HeldButton(m, new Hand(from), false, from, 9000, c.Token)) { Task.Run(c.Cancel).Wait(); Check(!m.IsDown, "Stop from another thread lets go at once, not at the next step"); }
+}
+// 5. Drawing.
+{
+    var line = Enumerable.Range(0, 60).Select(i => new Point(300 + i * 5, 300 + (int)(40 * Math.Sin(i / 5d)))).ToArray();
+    var m = new Fake(home); MouseGesture.Stroke(m, line, () => { }, default);
+    Check(m.PressedAt == line[0] && m.ReleasedAt == line[^1] && line.Skip(1).All(p => m.Trail.Contains(p)) && m.At == home, "A line goes through every point and ends on the last");
+    m = new Fake(home); using var c = new CancellationTokenSource(); m.Before = n => { if (n == 150) c.Cancel(); };
+    Try(() => MouseGesture.Stroke(m, line, () => { }, c.Token));
+    Check(!m.IsDown && m.ReleasedAt != line[0] && line.Contains(m.ReleasedAt!.Value), "A stopped line ends where it is, with no stray stroke back");
+}
+// 6. Exact pixels on displays left of and above the main one.
+foreach (var all in new[] { new Rectangle(0, 0, 1920, 1080), new Rectangle(-2560, -300, 6400, 2460), new Rectangle(0, 0, 7680, 4320) }) {
+    int off = 0; for (int i = 0; i < 4000; i++) { var p = new Point(all.Left + i * 7919 % all.Width, all.Top + i * 104729 % all.Height); var (x, y) = MouseGesture.Absolute(p, all); if (all.Left + (int)((long)x * all.Width / 65536) != p.X || all.Top + (int)((long)y * all.Height / 65536) != p.Y) off++; }
+    Check(off == 0, $"Every point lands exactly on a {all.Width}×{all.Height} desktop");
+}
+
+// 7. The words.
+MouseWords? R(string s) => MouseWords.Read(s);
+foreach (var (say, act, name) in new[] { ("double-click report", "double", "report"), ("double click on the Trip folder", "double", "Trip folder"), ("Doubleclick “Budget 2024.xlsx”.", "double", "Budget 2024.xlsx"),
+    ("right click Downloads", "right", "Downloads"), ("write click on report", "right", "report"), ("right-click this", "right", ""), ("double click that file", "double", ""), ("double click here", "double", ""), ("right click", "right", "") })
+    Check(R(say) is { } w && w.Act == act && w.Name == name && w.Whole, $"“{say}”");
+bool Drop(string say, string a, string b) => R(say) is { Act: "drag" } w && w.Drops.Contains((a, b));
+Check(Drop("drag report.pdf to Trip", "report.pdf", "Trip") && Drop("drag and drop the photo onto the canvas", "photo", "canvas") && Drop("drop budget into Archive", "budget", "Archive"), "Drag A to B");
+Check(Drop("drag Welcome to Paris into Trips", "Welcome to Paris", "Trips") && Drop("drag songs in order to Mix", "songs in order", "Mix"), "Names may contain “to” and “in”");
+Check(Drop("drag this into Trip", "", "Trip") && R("drag this to Trip")!.Pointed, "Drag this");
+Check(R("right-click report and choose Rename") is { Name: "report", Rest: "choose Rename", Whole: false } && R("drag a.txt to Trip then open Trip") is { Rest: "open Trip" } t && t.Drops.Contains(("a.txt", "Trip")), "A step after it is kept for later");
+Check(R("double-click Rock and Roll") is { Name: "Rock and Roll", Whole: true }, "A name may contain “and”");
+foreach (string no in new[] { "don't double-click report", "never right-click Save", "how do I right click on a Mac", "what is a double click", "drag the volume slider to 50", "drag chrome to monitor 2", "drag this window to the left screen",
+    "drag the window to the left", "drop the volume to 20", "drag the volume to 20 percent", "drop me a pin in maps", "drop it", "drag race videos", "drag", "click report", "open report", "I double-clicked it", "drag it to the right" })
+    Check(R(no) == null, $"Leaves “{no}” alone");
+Check(MouseWords.OnlyShows("report.pdf") == true && MouseWords.OnlyShows("setup.exe") == false && MouseWords.OnlyShows("run.bat") == false && MouseWords.OnlyShows("photo.jpg.lnk") == false && MouseWords.OnlyShows("macro.docm") == false && MouseWords.OnlyShows("invoice.pdf.exe") == false && MouseWords.OnlyShows("Trip") == null, "Only files that just show something open without a question");
+Check(MouseWords.NamesPlace("put all the cat photos into trip", "trip") && !MouseWords.NamesPlace("put the photos in pictures into trip", "pictures") && !MouseWords.NamesPlace("sort my photos in pictures", "pictures") && MouseWords.NamesPlace("move every report to the folder archive", "archive") && !MouseWords.NamesPlace("clean up my desktop", "recycle bin") && !MouseWords.NamesPlace("move it to trips", "trip"), "Only a place that was named counts");
+Check(MouseWords.Several("drag all photos to Trip") && !MouseWords.Several("drag report to Trip"), "One yes covers more items only when more were asked for");
+Console.WriteLine($"{passed} passed, {failed} failed");
+return failed == 0 ? 0 : 1;
+
+sealed class Fake(Point home) : IMouseWire
+{
+    readonly object gate = new();
+    internal Point At = home; internal bool IsDown, Right, Key, Person, RefuseMoves, RefusePress, RealTime; internal nint Window = 1;
+    internal int Presses, Releases, Sends, Calls, StuckReleases; internal long Clock; internal Point? PressedAt, ReleasedAt;
+    internal List<Point> Trail = []; readonly List<Point> releases = []; internal Action<int>? Before;
+    void Tick() { int n; lock (gate) n = ++Calls; Before?.Invoke(n); }
+    internal bool LetGoFirst(Point p) => releases.Count > 0 && releases[0] == p;
+    public Point? Where() { Tick(); return At; }
+    public bool Down(bool right) { Tick(); return IsDown && right == Right; }
+    public bool Others(bool? holding) { Tick(); return Key; }
+    public nint Front() { Tick(); return Window; }
+    public bool Send(Point? to, bool? press, bool right) {
+        Tick();
+        lock (gate) {
+            Sends++;
+            if (RefuseMoves && press == null) return false;
+            if (press == true && RefusePress) return false;
+            if (to is { } p) { At = p; if (IsDown) Trail.Add(p); }
+            if (press == true) { IsDown = true; Right = right; Presses++; PressedAt = At; }
+            if (press == false) { Releases++; releases.Add(At); ReleasedAt = At; if (StuckReleases-- <= 0) IsDown = false; }
+            return true;
+        }
+    }
+    public void Wait(int ms) { Tick(); Interlocked.Add(ref Clock, ms); if (RealTime) Thread.Sleep(ms); }
+    public long Now => Interlocked.Read(ref Clock);
+}

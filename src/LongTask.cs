@@ -34,6 +34,8 @@ internal sealed class LongTask(Func<long>? clock=null)
     string doubt="";
 
     internal int Count=>steps.Count;
+    /// <summary>Whether the last step visibly changed something. Null until the next look.</summary>
+    internal bool? Changed=>steps.LastOrDefault()?.Changed;
     internal long Now=>now();
     /// <summary>Waiting for the person's approval is not working time.</summary>
     internal void Waited(long since)=>waited+=Math.Max(0,now()-since);
