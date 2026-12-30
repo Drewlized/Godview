@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -67,6 +68,7 @@ public static partial class Desktop
             Next(now,InputHeld(),moved);
         }
     }
+    const string OtherWindow="The active window changed, so I stopped. Click the window you want, then ask again.";
     internal readonly record struct Activity(uint At,Point Cursor,IntPtr Window)
     {
         internal bool SameInput(Activity next){
@@ -109,7 +111,7 @@ public static partial class Desktop
     }
     internal static bool RequiresQueuePoint(string words){
         string cmd=Actions.CommandText(words).TrimEnd('.','?','!').ToLowerInvariant();
-        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point")return true;
+        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point" || LongerJobs.On && MouseWords.Read(cmd) is {} mouse && (mouse.Pointed || mouse.Drops.Any(d=>d.From=="")))return true;
         // Keep generic playback continuations such as "play it" context based.
         return Regex.IsMatch(cmd,@"\b(?:this|that|pointing|cursor|here|there)\b") &&
             VideoGoal.Read(words,true)?.Mode=="pointed";
