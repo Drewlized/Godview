@@ -367,6 +367,16 @@
         "result": "Covered controls are refused and exposed ones still work in 13 private-desktop checks.",
         "limitations": "WinForms and WPF only. Hosted Chrome layout checks were failing on main. A center hit can miss a partial cover.",
         "evidence": "docs/verification/browser-obstructions.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "0fd4527adfef14288caedc3e92eaaa8904bdfc6f",
+        "checks": [
+          "pwsh -NoProfile -File tests/Obstruction.ps1"
+        ],
+        "result": "A missing window picture is reported to the planner. Partly covered WinForms and WPF buttons are clicked at an exposed point. 30 checks pass.",
+        "limitations": "Private desktop and an HTTP stub. No real model, no successful capture, and dialogs that appear after planning are not rechecked.",
+        "evidence": "docs/verification/browser-obstructions.md"
       }
     ]
   },
@@ -435,6 +445,16 @@
         ],
         "result": "Covered controls are refused and exposed ones still work in 13 private-desktop checks.",
         "limitations": "WinForms and WPF only. Hosted Chrome layout checks were failing on main. A center hit can miss a partial cover.",
+        "evidence": "docs/verification/browser-obstructions.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "0fd4527adfef14288caedc3e92eaaa8904bdfc6f",
+        "checks": [
+          "pwsh -NoProfile -File tests/Obstruction.ps1"
+        ],
+        "result": "A missing window picture is reported to the planner. Partly covered WinForms and WPF buttons are clicked at an exposed point. 30 checks pass.",
+        "limitations": "Private desktop and an HTTP stub. No real model, no successful capture, and dialogs that appear after planning are not rechecked.",
         "evidence": "docs/verification/browser-obstructions.md"
       }
     ]

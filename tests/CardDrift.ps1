@@ -52,8 +52,13 @@ try {
     $displayArgs = @()
     if (!$AllowSingleDisplay) { $displayArgs = @('--require-multiple') }
     Assert-DisposableDesktop
-    $password | & $candidate $Chrome $name $account.SID.Value @displayArgs | Tee-Object -FilePath (Join-Path $work 'matrix.txt')
-    if ($LASTEXITCODE) { throw 'Browser targeting matrix failed' }
+    $password | & $candidate $Chrome $name $account.SID.Value @displayArgs 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath (Join-Path $work 'matrix.txt')
+    if ($LASTEXITCODE) {
+        # Name the failing case in the run summary. Each step keeps at most ten errors.
+        Select-String -LiteralPath (Join-Path $work 'matrix.txt') -Pattern 'pass=False|Exception|^SUMMARY' |
+            Select-Object -First 9 | ForEach-Object { Write-Host "::error title=Browser case::$($_.Line)" }
+        throw 'Browser targeting matrix failed'
+    }
 } finally {
     # Test fixture disposes each Chrome process/profile; never kill personal browsers.
     Remove-LocalUser -SID $account.SID
