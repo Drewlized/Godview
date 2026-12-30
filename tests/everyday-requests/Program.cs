@@ -75,5 +75,30 @@ foreach (string q in new[] { "open a new tab", "new tab", "open another tab", "c
 foreach (string q in new[] { "how do I open a new tab", "don't open a new tab", "open the second tab", "open this link in a new tab", "close the new tab", "go to another tab", "open youtube in a new tab" })
     Check(!Tab(q), $"“{q}” does not open an empty tab");
 
+// Keys. A null key means the words are not about one.
+string Pressed(string q){var r=Call("KeyRequest","Read",Spoken(q));if(r==null)return "";var k=r.GetType().GetField("Item1")!.GetValue(r);return k==null?"unsupported":(string)k.GetType().GetProperty("Said",Any|BindingFlags.Instance)!.GetValue(k)!;}
+foreach(var (q,want) in new[]{
+    ("paste","Ctrl+V"),("paste it here","Ctrl+V"),("can you paste that please","Ctrl+V"),("undo","Ctrl+Z"),("undo that","Ctrl+Z"),("undo my typing","Ctrl+Z"),("undo twice","Ctrl+Z 2 times"),("redo that","Ctrl+Y"),("cut that","Ctrl+X"),("select all","Ctrl+A"),
+    ("save this","Ctrl+S"),("press control s","Ctrl+S"),("press ctrl b","Ctrl+B"),("press escape","Escape"),("hit escape","Escape"),("press space","Space"),("press the space bar","Space"),("press backspace","Backspace"),("backspace three times","Backspace 3 times"),
+    ("press enter","Enter"),("hit the enter key","Enter"),("press the delete key","Delete"),("press tab","Tab"),("press the down arrow five times","Down 5 times"),("press the home key","Home"),("press f2","F2"),("dismiss this","Escape"),("dismiss the popup","Escape"),
+    ("press alt f4","unsupported"),("press control w","unsupported"),("press control enter","unsupported"),("press windows r","unsupported")})
+    Check(Pressed(q)==want,$"“{q}” is {want}, got “{Pressed(q)}”");
+foreach(string q in new[]{"don't paste that","how do I undo","should I press enter","what does escape do","paste the link into Word and send it","press the delete button","press play","press home","press send","enter","return","delete","delete that","home","press enter twice","press backspace fifty times",
+    "type hello and press enter","undo the last commit on github","save this for later","save the date","she said press enter","\"press enter\"","cut the music","select all my photos and delete them","press enter?","tab","open a new tab","go back","dismiss the meeting","search for paste recipes","space"})
+    Check(Pressed(q)=="",$"“{q}” presses nothing, got “{Pressed(q)}”");
+string? Asks(string q,string app2="Word",bool field=true,bool selection=false,bool explorer=false,string button="")
+{
+    var k=Call("KeyRequest","Read",q)!.GetType().GetField("Item1")!.GetValue(Call("KeyRequest","Read",q))!;
+    return k.GetType().GetMethod("Question",Any|BindingFlags.Instance)!.Invoke(k,[app2,field,selection,explorer,button]) as string;
+}
+Check(Asks("press enter") is string e1 && e1.Contains("send"),"Enter always asks");
+Check(Asks("press enter",field:false)!=null,"Enter asks outside a text box too");
+Check(Asks("press backspace")==null && Asks("press backspace",selection:true)!=null && Asks("press backspace",field:false)!=null && Asks("press backspace six times")!=null,"Backspace asks unless it removes a few characters");
+Check(Asks("press the delete key",field:false)!=null,"Delete asks outside a text box");
+Check(Asks("press space",field:false,button:"Send") is string e2 && e2.Contains("“Send”"),"Space on a button asks and names it");
+Check(new[]{"paste","undo","redo","cut that"}.All(q=>Asks(q,"File Explorer",field:false,explorer:true)!=null),"File Explorer changes ask");
+Check(new[]{"paste","undo","press escape","press space","select all","save this"}.All(q=>Asks(q)==null),"ordinary editing keys don't ask");
+Check(Call("Desktop","CloseGoal","dismiss this")==null,"“dismiss this” closes no tab or window");
+
 Console.WriteLine($"Everyday request checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
