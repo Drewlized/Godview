@@ -26,6 +26,9 @@ internal static class SpokenRepair{
     const string Lookup=@"(?:search|google|look (?:up|for)|find)";
     const string Polite=@"(?:please |just |kindly |go ahead and |(?:can|could|would|will) you (?:please |just )?|i (?:want|need|would like) (?:you )?to |i'd like (?:you )?to |let's |first,? )*";
     const string Pausing=@"(?:um+|uh+|erm*|hmm+|mm+)";
+    // "mm" is also a unit and "er" also a name. In a title or a search only a pause makes them hesitations.
+    const string PausingInTitle=@"(?:um+|uh+|erm+|hmm+|mmm+|(?:er|mm)(?=[,.]))";
+    const string Media=@"(?:play|watch|put on|listen to)";
     const string Correcting=@"(?:no+|nope|wait|hold on|hang on|actually|sorry|oops|whoops|my (?:bad|mistake)|i mean|i meant|(?:or )?rather|scratch that|strike that|correction)";
     const string EditWord=@"(?:"+Correcting+@"|"+Pausing+@"|i said|oh|well)";
     // Punctuation separates only when it ends a word, so ".NET" and "-2" stay whole.
@@ -73,6 +76,21 @@ internal static class SpokenRepair{
     static bool Command(string text)=>Is(text,"^"+Polite+@"(?!make that\b)"+Verb+@"\b");
     static string Trim(string text)=>text.Trim(' ',',','.','!','?',';',':','\u2026','\u2014','\u2013');
 
+    const string Timing=@"(?:right |just )?(?:now|yet|today|tonight|anymore)";
+    const string Asking=@"(?:(?:what|how)(?! about\b)(?:'s|'re)?(?! to\b)|who(?:'s)?|where(?:'s)?|when|why|which (?:is|are|one is)|(?:is|are|do|does|did|should|can|could|will|would) (?:i|we|it|this|that|there|they|he|she)|do you)\b";
+    static readonly Regex Told=new("^"+Polite+@"(?:explain|summari[sz]e|tell me|describe|translate|remind me|help(?: me)?|give me|compare|calculate|teach me|convert|define|answer|repeat)\b(?: \S|$)",Opt);
+    static readonly Regex Remark=new(@"^(?:about (?:that|this|it)|(?:one|another) (?:more|last|other|quick)? ?(?:thing|question))\b",Opt);
+    // "Wait a second" asks for time. "Wait, the second" names a tab.
+    static bool Pause(string edit,string rest,string prior)=>Is(edit,@"\b(?:wait|hold on|hang on|sorry)$") &&
+        Is(Trim(rest),@"^(?:for |just )*(?:a|an|"+Number+@")(?: few| couple(?: of)?| more)? (?:sec(?:ond)?s?|min(?:ute)?s?|moments?|hours?|bit)(?: please)?$") &&
+        !Is(Last(prior).Clause,@"\b(?:seconds?|minutes?|hours?)\b");
+    // A new question or task after "actually" or "wait". It is not a new target for the earlier request.
+    static bool Question(string edit,string body,string prior){
+        // Songs and searches are often questions, so an outright "no" still corrects them.
+        bool title=Is(Last(prior).Clause,"^"+Polite+"(?:"+Media+"|"+Lookup+@")\b");
+        return Is(body,"^"+Asking) && !(title && Is(edit,@"\b(?:no+|nope|i mean|i meant|rather)\b") && !Is(body,@"\b(?:my screen|this (?:page|screen|window|video|button))\b"));
+    }
+
     /// <param name="prior">The last spoken request, when it is recent enough to correct.</param>
     /// <param name="active">That request has not finished.</param>
     /// <param name="expected">The previous turn was taken back, so a bare target is its replacement.</param>
@@ -100,13 +118,16 @@ internal static class SpokenRepair{
             // "No problem" is not a correction, and "no refresh" means do not refresh.
             if(!stated && Is(edit,@"^no+$") && !Is(text,@"^no+\s*[,.;:!?\u2026\u2014\u2013]|^no+ (?:the|not|don't|do not)\b"))return same;
             if(TakesBack.IsMatch(Trim(rest)))return TakeBack(rest);
+            if(Remark.IsMatch(rest))return same;
+            if(Pause(edit,rest,prior))return active?new(Kind.Withdrawn,""):same;
             if(Is(rest,@"^(?:also|and)\b"))return Done(Kind.Rewritten,Swap(rest,@"^(?:also|and(?: also)?)[, ]+",""));
             var inner=Within(rest);
             if(inner.Kind is Kind.Withdrawn or Kind.Unclear)return inner;
             string body=inner.Kind==Kind.Rewritten?inner.Text:rest;
             if(!IsConversation(body) && !Negative(body)){
                 if(Command(body))return Done(Kind.Replace,Generic(prior,body,active)??body);
-                if(Continue(prior,body,active) is {} merged)
+                if(prior.Length>0 && Told.IsMatch(body))return Done(Kind.Replace,body);
+                if(!Question(edit,body,prior) && Continue(prior,body,active) is {} merged)
                     return merged.Kind==Kind.Rewritten?Done(Kind.Replace,merged.Text):stated?Done(Kind.Replace,body):merged.Kind==Kind.Unclear?merged:same;
             }
             // "Wait, why did you do that?" stops what is pending, then gets its answer.
@@ -146,7 +167,7 @@ internal static class SpokenRepair{
     }
 
     // "Don't" and "don't open" may still be followed by the rest. Pass them on so that is held too.
-    static Turn TakeBack(string text)=>Is(Trim(text),@"^(?:please )?(?:don'?t|do not|never)(?! (?:do|bother)\b)\b")?new(Kind.Replace,Trim(text)):new(Kind.Withdrawn,"");
+    static Turn TakeBack(string text)=>Is(Trim(text),@"^(?:please )?(?:don'?t|do not|never(?! ?mind))(?! (?:do|bother)\b)\b")?new(Kind.Replace,Trim(text)):new(Kind.Withdrawn,"");
     // Speech that begins like a correction. Pending input waits until the rest is understood.
     internal static bool Interrupts(string words)=>Leading.Match(words.TrimStart()) is {Success:true} m && Is(m.Groups["edit"].Value,@"\b"+Correcting+@"\b");
 
@@ -158,8 +179,14 @@ internal static class SpokenRepair{
         if(text.Length==0 || !Command(text))return false;
         string request=Bare(text);
         if(Is(request,@"^(?:open|launch|switch|search|type|dictate|set|select|show me|pull up|bring up|look up|look for)$"))return true;
-        return !Is(request,"^"+Dictation+@"\b") && Is(request,@" (?:the|a|an|my|to|for|of|with|into|from)$");
+        if(Is(request,"^"+Dictation+@"\b"))return false;
+        return Is(request,@" (?:the|a|an|my)$") || Is(request,@" (?:to|for|of|with|into|from)$") && !EndsWhole(request);
     }
+    // "Show me what this is for" and "play the song I was listening to" already name their target.
+    static bool EndsWhole(string request)=>
+        Is(request,@"\b(?:what|who|whom|which|where|why|how)\b.* \S+ \S+$|\b(?:i|you|we|they|he|she)(?:'(?:m|re|ve|d|s))? \S+.* \S+$|\b(?:i|you|we|they|he|she) \w+ (?:to|for|with|from)$") &&
+        !Is(request,@"\b(?:how|where|what|who) to$|\bhow\b.* (?:to|from)$|\b(?:want|need|have|like|going) to$") &&
+        (!Is(request,@" of$") || Is(request,@"\b(?:made|composed|full|afraid|scared|proud|think|heard|capable) of$"));
 
     // Repairs contained in one utterance.
     static Turn Within(string text){
@@ -207,13 +234,15 @@ internal static class SpokenRepair{
         string clean=Tidy(text);
         if(Regex.Match(clean,@"^(?<said>.+?)[,.;!?]\s*(?:and |but )?(?<back>[^,.;!?]+)[.!?]*$",Opt) is {Success:true} ending && Command(clean) &&
            Is(ending.Groups["back"].Value,@"^(?:please )?(?:never ?mind|forget (?:it|that)|cancel that|don'?t(?: do (?:it|that))?)$"))return new(Kind.Withdrawn,"");
+        // "Open Notepad, not now" puts it off. Without a pause those words may end a title.
+        if(Command(clean) && !lookup && Is(clean,"(?:[,.;!?]"+(Is(clean,"^"+Polite+Media+@"\b")?"":"|\\w")+@")\s+(?:but )?not "+Timing+"[.!?]*$"))return new(Kind.Withdrawn,"");
         // "The third, not the second" and "not the second, the third" name what is rejected.
         var contrast=Regex.Match(clean,@"^(?<keep>[^,]+), (?:and )?not (?<drop>[^,]{1,60})$",Opt);
-        if(contrast.Success && Command(clean) && !lookup)return new(Kind.Rewritten,contrast.Groups["keep"].Value);
+        if(contrast.Success && Command(clean) && !lookup && !contrast.Groups["keep"].Value.EndsWith(" "+contrast.Groups["drop"].Value,StringComparison.OrdinalIgnoreCase))return new(Kind.Rewritten,contrast.Groups["keep"].Value);
         contrast=Regex.Match(clean,@"^not (?!"+Verb+@"\b)(?<drop>[^,.]{1,60})[,.] (?:but )?(?<keep>[^,]+)$",Opt);
         if(contrast.Success)return new(Kind.Rewritten,contrast.Groups["keep"].Value);
         // One rejected action followed by one wanted action. A list under the negation stays rejected.
-        contrast=Regex.Match(clean,@"^(?:i said )?"+Polite+@"(?:don'?t|do not|never) (?<drop>[^,.]{1,80})(?:[,.;]| but)+ (?:but |instead,? |just |please )*(?<keep>"+Verb+@"\b[^,;]*)$",Opt);
+        contrast=Regex.Match(clean,@"^(?:i said )?"+Polite+@"(?:don'?t|do not|never) (?!disturb\b)(?<drop>[^,.]{1,80})(?:[,.;]| but)+ (?:but |instead,? |just |please )*(?<keep>"+Verb+@"\b[^,;]*)$",Opt);
         if(contrast.Success && Trim(contrast.Groups["drop"].Value).Equals(Trim(contrast.Groups["keep"].Value),StringComparison.OrdinalIgnoreCase))return new(Kind.Unclear,"");
         if(contrast.Success && !Is(contrast.Groups["keep"].Value,@"\b(?:or|nor|either)\b"))return new(Kind.Rewritten,contrast.Groups["keep"].Value);
         // "Open Notepad but don't type anything". Opening it cannot break the restriction.
@@ -230,7 +259,7 @@ internal static class SpokenRepair{
         int at=joins[^1].Index+joins[^1].Length;
         return (request[..at],Trim(request[at..]),open.Success);
     }
-    static string Fragment(string text)=>Swap(Swap(Trim(text),@"^(?:just |please |to |make (?:that|it) (?=(?:the |my |a )?\w)|(?:i (?:want|need)|i'd like|let's (?:do|try)|try|do) (?=the\b))+",""),@"(?:,? (?:instead|please|then|thanks))+$","");
+    static string Fragment(string text)=>Swap(Swap(Trim(text),@"^(?:just |please |to |(?:what|how) about |make (?:that|it) (?=(?:the |my |a )?\w)|(?:i (?:want|need)|i'd like|let's (?:do|try)|try|do) (?=the\b))+",""),@"(?:,? (?:instead|please|then|thanks))+$","");
 
     // A generic verb only repeats the action: "scroll up, actually go down".
     static string? Generic(string prior,string body,bool active){
@@ -320,14 +349,17 @@ internal static class SpokenRepair{
         text=Swap(text,@"(?<=\w)\s*(?:\.{2,}|\u2026)\s*(?=\w)"," ");
         text=Lead(text);
         if(Is(text,"^"+Polite+Dictation+@"\b"))return text;
-        text=Swap(text,@"\s*,?\s*(?<![\w'])"+Pausing+@"\b[,.]*\s+(?!"+Correcting+@"\b)"," ").Trim();
+        bool lookup=Is(text,"^"+Polite+Lookup+@"\b"),media=Is(text,"^"+Polite+Media+@"\b");
+        text=Swap(text,@"\s*,?\s*(?<![\w'])(?!mm\b(?<=(?:\d|\b"+Number+@") mm))"+(lookup || media?PausingInTitle:Pausing)+@"\b[,.]*\s+(?!"+Correcting+@"\b)"," ").Trim();
         text=Lead(text);
-        bool lookup=Is(text,"^"+Polite+Lookup+@"\b");
+        lookup=Is(text,"^"+Polite+Lookup+@"\b");media=Is(text,"^"+Polite+Media+@"\b");
         if(!lookup)text=Swap(text,@"\s*,\s*(?:like|you know|basically|i guess|maybe|well)\s*,\s*"," ");
         // A restarted request for one fixed target is one request. Stepping twice can be meant.
         if(!lookup)text=Swap(text,@"^("+Polite+@"(?:open|launch|switch to|go to|show)\b(?:(?!\b(?:next|previous|other|another|new|back)\b)[^.!?,])+)(?:[.!?,]+\s*\1)+(?=[.!?,]*$)","$1");
         text=Swap(text,@"(?<![\w'])(the|a|an|to|my|for|of)(?:[\s,]+\1(?![\w']))+","$1");
-        string structure=@"and"+(lookup?"":@"|(?:can|could|would|will) you|i want to|go to|switch to|on|in|this|that|then|up|down|left|right|back|tabs?|window|page|please|"+Slots[0]+"|"+Verb);
+        // Titles repeat words: "play turn turn turn".
+        if(media)text=Swap(text,"^("+Polite+@")(play|watch)(?:\s+\2)+(?=\s)","$1$2");
+        string structure=@"and"+(lookup || media?"":@"|(?:can|could|would|will) you|i want to|go to|switch to|on|in|this|that|then|up|down|left|right|back|tabs?|window|page|please|"+Slots[0]+"|"+Verb);
         text=Swap(text,@"(?<![\w'])("+structure+@")(?:\s+\1(?![\w']))+","$1");
         if(!lookup)text=Swap(text,@",\s*(?:you know|i guess|i think|or something|or whatever)[.!?]*$","");
         return text==original?original:text.Trim();
