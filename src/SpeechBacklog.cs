@@ -15,17 +15,19 @@ internal sealed class SpeechBacklog
     /// <summary>40 seconds, about 3 MB. The speech model can still be loading.</summary>
     internal const int Most=40000/PacketMs;
     // Plain locking. A channel wakes its reader through the shared threads, and those may all be taken.
-    readonly Queue<(float[] Pcm,long At)> queue=new();
+    readonly Queue<(float[] Pcm,long At,long Time)> queue=new();
     bool ended;
     Exception? failure;
     internal int Waiting{get{lock(queue)return queue.Count;}}
     /// <summary>Extra work has to wait until reading has caught up.</summary>
     internal bool Behind=>Waiting>12;
-    internal bool Add(float[] pcm,long at)
+    /// <summary>When the packet that is being read arrived. Only the reading thread asks.</summary>
+    internal long Time{get;private set;}
+    internal bool Add(float[] pcm,long at,long time=0)
     {
         lock(queue){
             if(ended || queue.Count>=Most)return false;
-            queue.Enqueue((pcm,at));
+            queue.Enqueue((pcm,at,time));
             Monitor.Pulse(queue);
             return true;
         }
@@ -44,14 +46,14 @@ internal sealed class SpeechBacklog
         var thread=new Thread(()=>{
             try{
                 using var stop=token.UnsafeRegister(static q=>{lock(q!)Monitor.PulseAll(q);},queue);
-                while(Next(token) is var (pcm,at))each(pcm,at);
+                while(Next(token) is var (pcm,at,time)){Time=time;each(pcm,at);}
                 done.SetResult();
             }catch(Exception error){done.SetException(error);}
         }){IsBackground=true,Name="Live speech",Priority=ThreadPriority.AboveNormal};
         thread.Start();
         return done.Task;
     }
-    (float[],long)? Next(CancellationToken token)
+    (float[],long,long)? Next(CancellationToken token)
     {
         lock(queue)
             while(true){

@@ -183,6 +183,8 @@ public sealed class Voice : IDisposable
         return (binding.Token,Current,Resolve);
     }
     public float Gain { get; set; } = 1f;
+    /// <summary>Take what this PC plays out of the microphone. Off: only GODVIEW's own voice, as before.</summary>
+    internal bool RemovePcSound { get; set; } = true;
     public double Speed { get; set; } = 1.0;
     public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : DefaultVoice; }
     public event Action? Transcribing;
