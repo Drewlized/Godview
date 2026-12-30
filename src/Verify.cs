@@ -561,6 +561,9 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(word.GetProperty("text").GetString()=="42" && word.GetProperty("left").GetInt32()==500 &&
                     word.GetProperty("top").GetInt32()==500 && word.GetProperty("right").GetInt32()==750 &&
                     word.GetProperty("bottom").GetInt32()==750,"Generic screen word coordinates preserve numbers and image geometry");
+                var page=Enumerable.Range(0,900).Select(i=>new DetailReader.Word(i==880?"Invoices":"w"+i,new System.Drawing.RectangleF(1,1,5,5))).ToArray();
+                string listed=System.Text.Json.JsonSerializer.Serialize(ScreenText.SceneWords(page,200,100,"Click Invoices."));
+                Assert(listed.Contains("\"Invoices\"") && listed.Contains("\"w879\"") && listed.Contains("\"w0\"") && listed.Split("\"text\"").Length-1==ScreenText.MostWords,"A long page keeps the requested word and its neighbors");
             }
             Assert(Desktop.VideoId("https://www.youtube.com/watch?v=jNQXAC9IVRw&x=y")=="jNQXAC9IVRw" && Desktop.VideoId("https://www.youtube.com.other.example/watch?v=jNQXAC9IVRw")=="" && Desktop.VideoId("http://www.youtube.com/watch?v=jNQXAC9IVRw")=="","Video host and scheme checks");
             var vids=new System.Collections.Generic.List<Desktop.Clip>{new("a","Moon Landing",default,true,null),new("b","Moon Landing explained",default,true,null)};
