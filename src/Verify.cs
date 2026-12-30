@@ -322,6 +322,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                         canvas.Clear(System.Drawing.Color.DarkBlue);
                         canvas.DrawString(label,font,System.Drawing.Brushes.White,65,65);
                     }
+                    using(var surface=System.Drawing.Graphics.FromImage(sample)){
+                        surface.Clear(System.Drawing.Color.DarkBlue);
+                        using var small=new System.Drawing.Font("Arial",42);
+                        surface.DrawString("OCEAN",small,System.Drawing.Brushes.White,60,20);
+                        surface.DrawString("FOREST",small,System.Drawing.Brushes.White,60,155);
+                    }
+                    var rows=await PanelReader.Read(sample,default);
+                    Assert(rows.Contains('\n') && rows.Contains("FOREST",StringComparison.OrdinalIgnoreCase),"Windows OCR preserves distinct display rows");
                     PaintLabel("OCEAN");
                     var ocean=await PanelReader.Read(sample,default);
                     int hits=PanelReader.Hits;
@@ -689,6 +697,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(Brain.BalancedSize("compare these",true,false,true)=="27B" &&
                 Brain.BalancedSize("compare these",true,false,false)=="4B" &&
                 Brain.BalancedSize("open it",true,false,true)=="4B","Detailed routing reuses only a ready large model");
+            var panelText=string.Join("\n",Enumerable.Repeat("Unrelated settings",70))+"\nGPU load\n92 percent\n"+new string('x',800);
+            var evidenceRows=Desktop.ScreenEvidence(panelText,"what is the GPU load on my display",64,default);
+            Assert(evidenceRows.Length<=64 && evidenceRows.Contains("GPU load\n92 percent") &&
+                Desktop.ScreenEvidence(new string('x',500)+" GPU 17%", "GPU",48,default).Contains("GPU 17%"),
+                "Display evidence retains late short labels and adjacent values within budget");
+            Log($"Panel evidence chars {panelText.Length} to {evidenceRows.Length}");
             var history=new VisualMemory();
             var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
             var midpoint=history.Push(beginning with {At=1500,Image="middle"});

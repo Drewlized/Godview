@@ -1,6 +1,7 @@
 using System;
 using System.Buffers;
 using System.Drawing;
+using System.Linq;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
@@ -11,7 +12,8 @@ using Windows.Media.Ocr;
 namespace DrewOrbit;
 internal static class PanelReader {
     static readonly object sync=new();
-    static readonly System.Collections.Generic.Dictionary<string,(long time,string text)> recent=new();
+    static readonly System.Collections.Generic.Dictionary<string,(long time,long used,string text)> recent=new();
+    static long accesses;
     static readonly System.Threading.Timer expire=new(_=>{lock(sync)Prune();},null,Timeout.Infinite,Timeout.Infinite);
     static long epoch;
     static void Prune(){
@@ -33,6 +35,8 @@ internal static class PanelReader {
             lock(sync){
                 token.ThrowIfCancellationRequested();
                 if(turn==epoch && recent.TryGetValue(key,out var last) && Environment.TickCount64-last.time<3000){
+                    // Reuse never extends the original three-second freshness limit.
+                    recent[key]=(last.time,++accesses,last.text);
                     Hits++;cached=last.text;return null;
                 }
             }
@@ -73,15 +77,17 @@ internal static class PanelReader {
             token.ThrowIfCancellationRequested();
             var result=await engine.RecognizeAsync(bitmap);
             token.ThrowIfCancellationRequested();
+            string text=string.Join("\n",result.Lines.Select(line=>line.Text));
             lock(sync){
                 if(turn==epoch){
                     Prune();
-                    if(recent.Count>=8)recent.Clear();
-                    recent[key]=(Environment.TickCount64,result.Text);
+                    if(recent.Count>=8 && !recent.ContainsKey(key))
+                        recent.Remove(recent.MinBy(item=>item.Value.used).Key);
+                    recent[key]=(Environment.TickCount64,++accesses,text);
                     if(recent.Count==1)expire.Change(1000,1000);
                 }
             }
-            return result.Text;
+            return text;
         }finally{lanes.Release();}
     }
 }

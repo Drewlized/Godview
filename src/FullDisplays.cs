@@ -28,6 +28,46 @@ public static partial class Desktop {
     static string EncodeView(Bitmap b,ImageFormat format){
         using var stream=new MemoryStream();b.Save(stream,format);return Convert.ToBase64String(stream.GetBuffer(),0,checked((int)stream.Length));
     }
+    // Preserve label/value neighborhoods. Never mix evidence between displays.
+    internal static string ScreenEvidence(string text,string query,int budget,CancellationToken token){
+        token.ThrowIfCancellationRequested();
+        if(budget<=0)return "";
+        if(text.Length<=budget)return text;
+        static string[] Terms(string input)=>Regex.Split(input.ToLowerInvariant(),@"[^\p{L}\p{N}]+");
+        var keys=Terms(query).Where(k=>k.Length>=2 && k is not
+            ("the" or "what" or "on" or "is" or "my" or "which" or "display" or "monitor" or "screen" or
+             "this" or "that" or "and" or "can" or "you" or "see" or "show" or "me" or "read" or "where"))
+            .Distinct().Take(32).ToHashSet(StringComparer.Ordinal);
+        var lines=text.Split('\n',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
+        var scores=new int[lines.Length];
+        for(int i=0;i<lines.Length && keys.Count>0;i++){
+            token.ThrowIfCancellationRequested();
+            int hits=Terms(lines[i]).Distinct().Count(keys.Contains);
+            if(hits==0)continue;
+            scores[i]=10*hits;
+            if(i>0)scores[i-1]=Math.Max(scores[i-1],1);
+            if(i+1<lines.Length)scores[i+1]=Math.Max(scores[i+1],2);
+        }
+        var picked=new System.Collections.Generic.SortedDictionary<int,string>();
+        int remaining=budget;
+        foreach(int i in Enumerable.Range(0,lines.Length).OrderByDescending(i=>scores[i])){
+            token.ThrowIfCancellationRequested();
+            string line=lines[i];
+            if(line.Length>remaining){
+                if(picked.Count!=0)continue;
+                int hit=keys.Select(k=>line.IndexOf(k,StringComparison.OrdinalIgnoreCase)).Where(x=>x>=0).DefaultIfEmpty(0).Min();
+                int start=Math.Clamp(hit-remaining/3,0,line.Length-remaining);
+                if(char.IsLowSurrogate(line[start]))start++;
+                int end=Math.Min(line.Length,start+remaining);
+                if(char.IsHighSurrogate(line[end-1]))end--;
+                return line[start..end];
+            }
+            picked.Add(i,line);
+            remaining-=line.Length+1;
+            if(remaining<=0)break;
+        }
+        return string.Join("\n",picked.Values);
+    }
     internal static async Task<(string image,string info)> FullView(string q,IntPtr target,CancellationToken token){
         var layout=Monitors();
         return await Compose(q,layout,Viewable(target)?Dominant(layout,Bounds(target)):null,null,token,true);
@@ -50,16 +90,13 @@ public static partial class Desktop {
         var scanToken=deadline.Token;
         var scans=new System.Collections.Generic.List<Task<string>>();
         var captions=new System.Collections.Generic.List<string>();
-        var keys=Regex.Matches(q.ToLowerInvariant(),@"\w{4,}").Select(x=>x.Value).Take(32).ToArray();
         async Task<string> Scan(Bitmap image){
             using(image){
                 try{
                     scanToken.ThrowIfCancellationRequested();
                     if(live && version!=Volatile.Read(ref epoch))return "Capture stopped.";
                     var text=await PanelReader.Read(image,scanToken).ConfigureAwait(false);
-                    var lines=text.Split('\n').OrderByDescending(x=>keys.Count(k=>x.Contains(k,StringComparison.OrdinalIgnoreCase)));
-                    var extract=string.Join(" ",lines);
-                    return extract[..Math.Min(extract.Length,2400/selected.Length)];
+                    return ScreenEvidence(text,q,2400/selected.Length,scanToken);
                 }catch(Exception) when(!token.IsCancellationRequested){return "OCR unavailable.";}
             }
         }
