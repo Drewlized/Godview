@@ -18,7 +18,7 @@ const W=1280,H=800;
       if(only.length&&!only.includes(c.id))continue;
       await page.html(html(c));
       const title=html(c).match(/<div class="title"><b>([^<]*)/)?.[1]||c.id;
-      await page.run(`document.title=${JSON.stringify(c.id+' ')}+new DOMParser().parseFromString(${JSON.stringify(title)},'text/html').body.textContent`);
+      await page.run(`document.title=${JSON.stringify(c.id+' '+title.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&'))}`);
       await chrome.wait(300);
       reader.stdin.write(`${c.id} ${c.id}\n`);
       const r=await Promise.race([lines.next(),chrome.wait(30000)]);
