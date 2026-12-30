@@ -89,6 +89,17 @@ public partial class Popup{
         Expect(!log.Contains("notepad",StringComparison.OrdinalIgnoreCase),"the step log holds no words that were said");
         if(phaseLog!=null)foreach(string line in log.Split('\n').Take(40))Note("log "+line.Trim());
     }
+    // The same sentence at different moments after the microphone opens, with the model already loaded.
+    async Task Leads(){
+        Follow.IsChecked=true;await StartRecognizer();
+        foreach(int silence in new[]{0,1600,3200,4800,6400,8000,9600,12800,16000,24000}){
+            lock(Feature.Effects)Feature.Effects.Clear();
+            WavMic.Play([..new float[silence],..Recording(1)]);Question.Text="";
+            Run(null);await Until(()=>Acts()!="",7000);
+            Expect(Acts()=="open:Notepad",$"open Notepad {silence/16} ms after the press",$"[{Acts()}] heard «{Question.Text}»");
+            await Until(()=>session==null);StopSession();WavMic.Play([]);await Task.Delay(500);
+        }
+    }
     bool SelectsEveryday(){brain.SetProfile("Balanced","8B");return brain.SelectSize("compare these in detail",false,true,true)=="4B";}
     async Task SpokenPhase(){
         var set=File.ReadAllText("../../settings.txt").Split(' ').Select(x=>float.Parse(x,CultureInfo.InvariantCulture)).ToArray();
@@ -96,8 +107,9 @@ public partial class Popup{
         int from=int.Parse(File.ReadAllText("../../from.txt"));
         var lines=File.ReadAllLines("../../lines.txt").Where(x=>x.Length>0 && x[0]!='#').ToArray();
         await Until(()=>Apps.CatalogReady,20000);
-        SetMini(true);
+        SetMini(true);FakeWindow.Start();
         if(from==0 && lines[0].StartsWith("Open Notepad."))await StartCases();
+        if(lines[0].StartsWith("Leads.")){await Leads();FakeWindow.Stop();return;}
         long start=Now;BeginLive();
         bool ready=await Until(()=>recognizer is {IsCompletedSuccessfully:true} r && r.Result.Health!=null,40000);
         Note($"listening after {Now-start} ms ready={ready}");
@@ -106,6 +118,7 @@ public partial class Popup{
             var part=lines[i].Split('|');string said=part[0].Trim(),want=part.Length>1?part[1].Trim():"";
             float[] sound=Recording(i);
             if(!Live){Note("live voice had ended; starting it again");BeginLive();await Until(()=>recognizer!.Result.Health!=null,20000);await Task.Delay(900);}
+            FakeWindow.Reset();await Task.Delay(150);
             lock(Feature.Effects)Feature.Effects.Clear();
             lock(turnLog)turnLog.Clear();
             Answer.Text="";Caption("");var captions=new List<string>();long first=0;
@@ -113,14 +126,16 @@ public partial class Popup{
             for(long end=Now+sound.Length/16+4200;Now<end;await Task.Delay(15)){
                 string c=PillText.Text;if(captions.Count==0 || captions[^1]!=c)captions.Add(c);
                 if(first==0 && Acts()!="" && WavMic.Ended!=0)first=Now-WavMic.Ended;
-                if(mode==4){captions.Add("[ASKS] "+c);EndTurn();State(1,"Listening");}
+                if(mode==4){Feature.Act("asks");captions.Add("[ASKS] "+c);EndTurn();State(1,"Listening");}
             }
+            if(!Live)Feature.Act("mic off");
             string acts=Acts();
             bool ok=want.Length==0?acts!="" || Answer.Text!="" || !Live || captions.Count>2:acts.Contains(want,StringComparison.OrdinalIgnoreCase);
             Expect(ok,$"«{said}»",$"[{acts}] after {first} ms · answer «{Answer.Text}» · live={Live} late={WavMic.Late-late}");
             Note((ok?"ok   ":"LOST ")+said);
             Note("    shown: "+string.Join(" | ",captions.TakeLast(7)));
-            lock(turnLog)foreach(var line in turnLog.Where(x=>!x.Contains("interim") && !x.Contains("capture") && !x.Contains("window")))Note("    "+line);
+            lock(turnLog)foreach(var line in turnLog.Where(x=>!x.Contains("interim") && !x.Contains("capture") && !x.Contains("window sample")))Note("    "+line);
         }
+        FakeWindow.Stop();
     }
 }

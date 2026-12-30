@@ -10,7 +10,7 @@ if(!$Source){$Source=Join-Path $project 'src'}
 $work=Join-Path $project ('artifacts/spoken-'+[guid]::NewGuid().ToString('N').Substring(0,10))
 New-Item -ItemType Directory -Path $work | Out-Null
 Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $work
-Copy-Item "$PSScriptRoot/../PrivateDesktop.ps1","$PSScriptRoot/../history-watch-hold/FeatureTrial.cs","$PSScriptRoot/../history-watch-hold/BarTrial.cs","$PSScriptRoot/SpokenRun.cs" $work
+Copy-Item "$PSScriptRoot/../PrivateDesktop.ps1","$PSScriptRoot/../history-watch-hold/FeatureTrial.cs","$PSScriptRoot/../history-watch-hold/BarTrial.cs","$PSScriptRoot/SpokenRun.cs","$PSScriptRoot/FakeWindow.cs" $work
 $code=@{}
 function Get-Code($file){if(!$code.ContainsKey($file)){$code[$file]=[IO.File]::ReadAllText("$work/$file")};$code[$file]}
 # Every replacement must match exactly once, so a renamed call fails loudly instead of running for real.
@@ -27,7 +27,7 @@ function Set-Stub($file,$signature,$body){
     $code[$file]=$s.Substring(0,$open+1)+' if(Feature.On){'+$body+'} '+$s.Substring($open+1)
 }
 try{
-    Set-Once 'Popup.cs' '    if(args.Contains("--virtual-pointer-target"))' '    if(args.Contains("--phase")){StartPhase();return;} if(args.Contains("--verify-typed-paint")){try{Feature.Control();}catch(Exception e){File.WriteAllText("trace.txt","controller: "+e);}return;}
+    Set-Once 'Popup.cs' '    if(args.Contains("--virtual-pointer-target"))' '    if(args.Contains("--fake-window")){FakeWindow.Open();return;} if(args.Contains("--phase")){StartPhase();return;} if(args.Contains("--verify-typed-paint")){try{Feature.Control();}catch(Exception e){File.WriteAllText("trace.txt","controller: "+e);}return;}
     if(args.Contains("--virtual-pointer-target"))'
     $s=Get-Code 'Popup.cs'
     $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n    \}\r?\n    async Task Prepare\(\))')
@@ -53,14 +53,13 @@ try{
             using var output'.Replace("`r",'') 'if(Feature.On || token.IsCancellationRequested)return;
             using var output'
     Set-Stub 'Preferences.cs' 'bool MissingSpeech()' 'return false;'
-    # One ordinary window, and input owned by the trial.
-    Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return 4242;'
-    Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return Feature.Title;'
-    Set-Stub 'Desktop.cs' 'public static bool Viewable(IntPtr h)' 'return true;'
+    # One imitation Chrome window is in front. Keys go to it and to nothing else.
+    foreach($file in 'Desktop.cs','Popup.cs','Operator.cs'){Set-Once $file '[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();' 'static IntPtr GetForegroundWindow()=>FakeWindow.Handle;'}
+    Set-Once 'Actions.cs' '[DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();' 'private static IntPtr GetForegroundWindow()=>FakeWindow.Handle;'
+    Set-Once 'Desktop.cs' '[DllImport("user32.dll")] static extern uint SendInput(uint count,Input[] inputs,int size);' 'static uint SendInput(uint count,Input[] inputs,int size){if(inputs.Any(x=>x.Type!=1))Feature.Act("mouse");else FakeWindow.Keys(inputs.Select(x=>((int)x.Vk,x.KeyFlags)));return count;}'
+    Set-Once 'Desktop.cs' '[DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);' 'static short GetAsyncKeyState(int key)=>0;'
     Set-Stub 'Desktop.cs' 'public static IntPtr RequestedTarget(string q,IntPtr fallback)' 'return fallback;'
-    Set-Stub 'BrowserOps.cs' 'internal static bool Browser(IntPtr h)' 'return true;'
-    Set-Stub 'YouTube.cs' 'internal static bool VideoWindow(IntPtr h)' 'return false;'
-    Set-Stub 'Presence.cs' 'internal static Activity Measure()' 'return new(Feature.Input,new Point(5,5),4242);'
+    Set-Stub 'Presence.cs' 'internal static Activity Measure()' 'return new(Feature.Input,new Point(5,5),FakeWindow.Handle);'
     Set-Once 'QuietInput.cs' 'internal static bool InputHeld()=>' 'internal static bool InputHeld()=>!Feature.On && '
     Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
     # Planning and effects.
@@ -80,12 +79,11 @@ try{
     Set-Once 'WindowsHardware.cs' '[DllImport("dxva2.dll",SetLastError=true)] static extern bool SetMonitorBrightness(IntPtr monitor,uint value);' 'static bool SetMonitorBrightness(IntPtr monitor,uint value){Feature.Act("brightness");return true;}'
     Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();Feature.Act(value);return "Scrolled.";'
     Set-Stub 'DirectInput.cs' 'internal static bool InsertFocused(' 'ct.ThrowIfCancellationRequested();Feature.Act("type:"+text);return true;'
-    Set-Stub 'WindowControl.cs' 'async Task<string> RunWindowGoal(' 'await Task.CompletedTask;Feature.Act("window:"+request.Kind);return "Done.";'
     Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();Feature.Act(route?"ask-ai-route":planner!=null?"ask-ai-planner":"ask-ai-chat");return route?Feature.Route:planner!=null?"{}":"Answer.";'
     Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Feature.On?Task.CompletedTask:'
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name
-        if($file.Name -notin 'FeatureTrial.cs','BarTrial.cs','SpokenRun.cs'){
+        if($file.Name -notin 'FeatureTrial.cs','BarTrial.cs','SpokenRun.cs','FakeWindow.cs'){
             $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
             $s=[regex]::Replace($s,'(?<![\w.])(?:System\.Diagnostics\.)?Process\.Start\(','Feature.NoStart(')
             $s=$s.Replace("var source=capture=new WaveInEvent{","var source=capture=Feature.NoDevice<WaveInEvent>()??new WaveInEvent{").Replace("using var mic=new WaveInEvent{","using var mic=new WavMic{").Replace("new WaveOutEvent {","Feature.NoDevice<WaveOutEvent>()??new WaveOutEvent {")
@@ -96,6 +94,7 @@ try{
     try{
         $build=dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app
         if($LASTEXITCODE){$build | Select-String 'error' | Select-Object -First 20 | Out-Host;throw 'Build failed'}
+        Copy-Item app/DrewOrbit.exe app/chrome.exe   # GODVIEW knows a browser by its program name.
         $log=@()
         powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/MakeSpeech.ps1" -Lines "$PSScriptRoot/$Set.txt" -Out (Join-Path $work 'speech')
         if($LASTEXITCODE){throw 'No speech was made'}

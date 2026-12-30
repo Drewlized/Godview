@@ -10,18 +10,18 @@ Click the next button. | plan
 Search Google for the weather in Miami. | open:
 Can you hear me? |
 Hey, can you open my downloads? | Downloads
-Close this tab. | 
+Close this tab. | asks
 What is on my screen? |
-Go back. |
+Go back. | did:went back
 Play some music on YouTube. |
 Open settings. | open:
 Come on, scroll down a little bit. | down
-New tab. |
-Maximize this window. | window
+New tab. | did:new tab
+Maximize this window. | did:window Maximized
 Open Spotify. | open:
 Godview, open Notepad. | open:Notepad
 Okay so what I want you to do is open Notepad and type hello. | plan
-Click the first video. | click
+Click the first video. | did:opened video 1
 Pause the video. |
-Minimize Chrome. | window
-Stop. |
+Minimize Chrome. | did:window Minimized
+Stop. | mic off
