@@ -1,0 +1,424 @@
+{
+  "format": 1,
+  "apps": [
+    "illustrator"
+  ],
+  "version": "Illustrator on Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://helpx.adobe.com/ph_fil/illustrator/using/default-keyboard-shortcuts.html",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "illustrator.group",
+      "do": "Group the objects",
+      "say": [
+        "group (these|this|them|it|the selection|the objects|these objects|the shapes|these shapes) [together]",
+        "make (these|this|them|it|the selection|the objects|these objects|the shapes|these shapes) one (thing|object|group)",
+        "(put|stick|keep|tie) (these|this|them|it|the selection|the objects|these objects|the shapes|these shapes) [together] (in|into|as) (a|one|a single) group",
+        "(stick|keep|tie) (these|this|them|it|the selection|the objects|these objects|the shapes|these shapes) together"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+G", "then": {"unsure": true}}
+      ],
+      "how": "Select the objects and press Ctrl+G.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the objects selected",
+      "undo": "Ctrl+Shift+G"
+    },
+    {
+      "id": "illustrator.ungroup",
+      "do": "Ungroup the objects",
+      "say": [
+        "ungroup (these|this|them|it|the selection|the objects|these objects|the shapes|these shapes|the group|this group)",
+        "(break up|split up|take apart) (this|the) group"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+G.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a selected group",
+      "undo": "Ctrl+G"
+    },
+    {
+      "id": "illustrator.lock",
+      "do": "Lock what is selected",
+      "say": [
+        "lock (these|this|them|it|the selection|the objects|these objects|the shapes|these shapes) [in place]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+2", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+2. Alt+Ctrl+2 unlocks everything again.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the objects selected",
+      "undo": "Alt+Ctrl+2"
+    },
+    {
+      "id": "illustrator.clip",
+      "do": "Make a clipping mask",
+      "say": [
+        "(make|create|add|apply) [a|the] clipping mask",
+        "(clip|mask) (these|this|them|it|the selection|the objects|these objects|the shapes|these shapes) [with (the|this) (top shape|shape|top object)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+7", "then": {"unsure": true}}
+      ],
+      "how": "Put the mask shape on top, select everything and press Ctrl+7.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the objects selected",
+      "undo": "Alt+Ctrl+7"
+    },
+    {
+      "id": "illustrator.join",
+      "do": "Join the paths",
+      "say": [
+        "(join|connect|merge|weld|smush|glue) [these|the|my|those] [two|open] (paths|lines|ends|points) [together]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
+      ],
+      "how": "Select the paths and press Ctrl+J.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the paths selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "illustrator.transform-again",
+      "do": "Repeat the last move or turn",
+      "say": [
+        "(do|repeat) (the last|that|the same) (move|transform|transformation|rotation) [again]",
+        "transform again",
+        "(move|rotate|turn) it the same way again"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+D.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the objects selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "illustrator.outlines",
+      "do": "Turn text into outlines",
+      "say": [
+        "(turn|convert|change|make) [the|this|my] (text|type|letters|words|font) (into|to) (outlines|shapes|curves|paths)",
+        "(create|make) [text|type] outlines",
+        "outline (the|this|my) (text|type|font)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+O", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl+Shift+O. The letters can't be typed over afterwards.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text object selected, not the cursor inside it",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "illustrator.outline",
+      "do": "Switch between outlines and the finished look",
+      "say": [
+        "(show|see|view) [me] [the|just the|only the] (outlines|outline view|wireframe|outline mode|wire view)",
+        "(switch|go|change) to outline (view|mode)",
+        "(toggle|turn on|turn off|leave) outline (view|mode)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Y.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document",
+      "undo": "Ctrl+Y again"
+    },
+    {
+      "id": "illustrator.actual-size",
+      "do": "Show the artwork at 100%",
+      "say": [
+        "(zoom|go|set [the] zoom) to (100%|100 percent|a hundred percent|actual size|real size)",
+        "[lemme] (show|see) [me] (the|this|my) [whole] (artwork|artboard|document|drawing) (at|in) (100%|100 percent|actual size|real size|full size)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+1", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+1.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document"
+    },
+    {
+      "id": "illustrator.rulers",
+      "do": "Show or hide the rulers",
+      "say": [
+        "(show|open|hide|close|toggle|bring up|pull up|bring back) [me] [the|my] (rulers|ruler)",
+        "where (is|are|did|do|have) [the|my] (rulers|ruler) [go|gone]",
+        "where'd [the|my] (rulers|ruler) go",
+        "(give me|gimme|pop open|pop up|get me|get) [the|my] (rulers|ruler)",
+        "[i] (can't|cannot) (find|see) [the|my] (rulers|ruler)",
+        "[the|my] (rulers|ruler) (panel|window) [is|are] (gone|missing)",
+        "turn (on|off) the rulers",
+        "!rulers"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+R.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document",
+      "undo": "Ctrl+R again"
+    },
+    {
+      "id": "illustrator.smart-guides",
+      "do": "Switch the smart guides on or off",
+      "say": [
+        "(turn on|turn off|switch on|switch off|toggle|show|hide|enable|disable) [the|my] smart guides",
+        "turn [the|my] smart guides (on|off)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+U.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document",
+      "undo": "Ctrl+U again",
+      "wrong": "The same key does both, so look whether they were on before."
+    },
+    {
+      "id": "illustrator.transparency-grid",
+      "do": "Show or hide the transparency grid",
+      "say": [
+        "(show|hide|toggle|turn on|turn off) [me] [the|a] (transparency|transparent|checkerboard) (grid|background)",
+        "show me what is transparent"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+D.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document",
+      "undo": "Ctrl+Shift+D again"
+    },
+    {
+      "id": "illustrator.deselect",
+      "do": "Select nothing",
+      "say": [
+        "!deselect [everything|all|it|this]",
+        "(drop|clear|cancel|lose) (the|this|my) selection",
+        "select nothing",
+        "(make|get) [the] marching ants (go away|stop|disappear)",
+        "get rid of [the] marching ants",
+        "(hide|remove) [the] marching ants"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+A.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document"
+    },
+    {
+      "id": "illustrator.layers-panel",
+      "do": "Show or hide the Layers panel",
+      "say": [
+        "(show|open|hide|close|toggle|bring up|pull up|bring back) [me] [the|my] (layers|layers list|layer list) [panel|window]",
+        "where (is|are|did|do|have) [the|my] (layers|layers list|layer list) [panel|window] [go|gone]",
+        "where'd [the|my] (layers|layers list|layer list) [panel|window] go",
+        "(give me|gimme|pop open|pop up|get me|get) [the|my] (layers|layers list|layer list) [panel|window]",
+        "[i] (can't|cannot) (find|see) [the|my] (layers|layers list|layer list) [panel|window]",
+        "[the|my] (layers|layers list|layer list) (panel|window) [is|are] (gone|missing)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F7", "then": {"unsure": true}}
+      ],
+      "how": "Press F7.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "F7 again",
+      "wrong": "The same key hides the panel when it is already there."
+    },
+    {
+      "id": "illustrator.new-layer",
+      "do": "Add a new layer",
+      "say": [
+        "(add|make|create|insert|new|give me) [me] [a|an|another] [new|empty|blank|more] layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "illustrator.align-panel",
+      "do": "Show or hide the Align panel",
+      "say": [
+        "(show|open|hide|close|toggle|bring up|pull up|bring back) [me] [the|my] (align|alignment|align options|alignment options) [panel|window]",
+        "where (is|are|did|do|have) [the|my] (align|alignment|align options|alignment options) [panel|window] [go|gone]",
+        "where'd [the|my] (align|alignment|align options|alignment options) [panel|window] go",
+        "(give me|gimme|pop open|pop up|get me|get) [the|my] (align|alignment|align options|alignment options) [panel|window]",
+        "[i] (can't|cannot) (find|see) [the|my] (align|alignment|align options|alignment options) [panel|window]",
+        "[the|my] (align|alignment|align options|alignment options) (panel|window) [is|are] (gone|missing)",
+        "(align|line up) (these|this|them|it|the selection|the objects|these objects|the shapes|these shapes)",
+        "line (these|this|them|it|the selection|the objects|these objects|the shapes|these shapes) up"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F7", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F7.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Shift+F7 again",
+      "wrong": "The same key hides the panel when it is already there."
+    },
+    {
+      "id": "illustrator.character",
+      "do": "Open the Character panel",
+      "say": [
+        "(show|open|hide|close|toggle|bring up|pull up|bring back) [me] [the|my] (character|font settings|font options|character settings) [panel|window]",
+        "where (is|are|did|do|have) [the|my] (character|font settings|font options|character settings) [panel|window] [go|gone]",
+        "where'd [the|my] (character|font settings|font options|character settings) [panel|window] go",
+        "(give me|gimme|pop open|pop up|get me|get) [the|my] (character|font settings|font options|character settings) [panel|window]",
+        "[i] (can't|cannot) (find|see) [the|my] (character|font settings|font options|character settings) [panel|window]",
+        "[the|my] (character|font settings|font options|character settings) (panel|window) [is|are] (gone|missing)",
+        "(change|pick|choose) [the|a|another] font"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+T", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+T.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document"
+    },
+    {
+      "id": "illustrator.pen",
+      "do": "Take the Pen",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (pen|pen thing) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (pen) tool",
+        "draw [a] (path|paths|curve|curves)"
+      ],
+      "steps": [
+        {"do": "key", "key": "P", "then": {"unsure": true}}
+      ],
+      "how": "Press P.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document, with no text being typed"
+    },
+    {
+      "id": "illustrator.direct-select",
+      "do": "Take the white arrow for single points",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (direct selection|white arrow) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (direct selection) tool",
+        "(edit|move|select) [the|single|some] (anchor points|points|anchors)"
+      ],
+      "steps": [
+        {"do": "key", "key": "A", "then": {"unsure": true}}
+      ],
+      "how": "Press A.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document, with no text being typed"
+    },
+    {
+      "id": "illustrator.type",
+      "do": "Take the Type tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (text|type) tool",
+        "(select|open|show me|find) [me] [the|a|an] (text|type) tool",
+        "(add|write|put|insert|slap|stick|throw) [some|a] (text|words|title) [here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T, click and type.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document, with no text being typed"
+    },
+    {
+      "id": "illustrator.rectangle",
+      "do": "Take the Rectangle tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (rectangle|square|box) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (rectangle|square) tool",
+        "draw a (rectangle|square|box)"
+      ],
+      "steps": [
+        {"do": "key", "key": "M", "then": {"unsure": true}}
+      ],
+      "how": "Press M and drag.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document, with no text being typed"
+    },
+    {
+      "id": "illustrator.ellipse",
+      "do": "Take the Ellipse tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (ellipse|circle|oval) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (ellipse|circle) tool",
+        "draw (a circle|an ellipse|an oval)"
+      ],
+      "steps": [
+        {"do": "key", "key": "L", "then": {"unsure": true}}
+      ],
+      "how": "Press L and drag. Hold Shift for a circle.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document, with no text being typed"
+    },
+    {
+      "id": "illustrator.eyedropper",
+      "do": "Take the Eyedropper",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (eyedropper|color picker|dropper) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (eyedropper|color picker) tool",
+        "(pick|pick up|sample|copy|grab|steal|match) (a|the|this|that) color"
+      ],
+      "steps": [
+        {"do": "key", "key": "I", "then": {"unsure": true}}
+      ],
+      "how": "Press I and click the color.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document, with no text being typed"
+    },
+    {
+      "id": "illustrator.shape-builder",
+      "do": "Take the Shape Builder",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (shape builder) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (shape builder) tool"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+M", "then": {"unsure": true}}
+      ],
+      "how": "Select the shapes, press Shift+M and drag across them.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open document, with no text being typed"
+    }
+  ]
+}
