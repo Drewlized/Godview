@@ -14,7 +14,13 @@ namespace DrewOrbit;
 // Desktop actions are validated against an inspected window before input.
 public static partial class Desktop
 {
-    sealed record Item(AutomationElement Element, string Kind, string Label, System.Windows.Rect Rect);
+    sealed record Item(AutomationElement Element, string Kind, string Label, System.Windows.Rect Rect)
+    {
+        public string Full {get;init;}=""; // The whole name when Label is cut short.
+        public bool Cell {get;init;}
+        public bool Selectable {get;init;}
+        public string Caption {get;set;}=""; // Visible text used when the element's own name is not it.
+    }
     sealed record View(IntPtr Window, uint Pid, string Title, Rectangle Bounds, uint Dpi, Monitor[] Layout, List<Item> Items)
     {
         public List<Item> Captions=new();
@@ -24,6 +30,10 @@ public static partial class Desktop
         public (Item Link,string Url)? BoundLink;
         public Point? PointedAt;
         public Item[] RankedPeers=Array.Empty<Item>();
+        public Item[] TwinItems=Array.Empty<Item>();
+        public System.Windows.Rect[] TwinBounds=Array.Empty<System.Windows.Rect>();
+        // Named controls that exist but are turned off or scrolled out of view.
+        public List<(string Label,bool Off)> Unusable=new();
         public Item? Named;
         public string? NamedGoal;
         public AutomationElement? ApprovedField;
@@ -280,7 +290,9 @@ public static partial class Desktop
         try{Check(h,true);return !IsIconic(h);}catch{return false;}
     }
 
-    static string Words(string s)=>Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+    // Vowel signs in scripts such as Devanagari are marks. Without them different
+    // words look equal. Emoji variation selectors are marks too, but carry no text.
+    static string Words(string s)=>Regex.Replace(Composed(s).ToLowerInvariant(),@"(?:[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\uFE00-\uFE0F])+"," ").Trim();
     static bool Mentions(string goal,string name)
     {
         string phrase=Words(name);
@@ -441,14 +453,17 @@ public static partial class Desktop
             bool pointed=AtPointer(goal);
             if(pointed && PointedTarget(h).Value!=value)return false;
             bool bounded=view.Named==item && view.NamedGoal==goal;
+            if(item.Caption.Length>0 && Sensitive(Named(item)))return false; // The app's own name still counts.
+            if(item.Cell && item.Selectable)
+                return bounded && OrdinaryClick("ListItem",Shown(item),"click "+Shown(item));
             if(item.Kind=="Image")return bounded && !Sensitive(item.Label);
             if(!pointed && !bounded && view.Items.Count(i=>i.Kind==item.Kind && ControlName(i.Label)==ControlName(item.Label))>1)return false;
             if(!pointed && item.Kind=="Button" && PlaybackRequest(goal) is {Length:>0} media &&
                (PlaybackLabel(item.Label)!=media || view.Items.Count(i=>i.Kind=="Button" && PlaybackLabel(i.Label)==media)!=1))return false;
             if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _))return false;
             bool toggle=item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out _);
-            if(!OrdinaryClick(item.Kind,item.Label,goal,pointed,toggle) &&
-               !(bounded && OrdinaryClick(item.Kind,item.Label,"click "+item.Label,false,toggle)))return false;
+            if(!OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
+               !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)))return false;
             if(pointed)
             {
                 if(!GetCursorPos(out var location) || !item.Rect.Contains(location.X,location.Y))return false;
@@ -571,7 +586,9 @@ public static partial class Desktop
             foreach(var property in new[]{AutomationElement.NameProperty, AutomationElement.IsOffscreenProperty,
                 AutomationElement.IsEnabledProperty, AutomationElement.IsPasswordProperty, AutomationElement.BoundingRectangleProperty,
                 AutomationElement.ControlTypeProperty, AutomationElement.HasKeyboardFocusProperty, TogglePattern.ToggleStateProperty,
-                SelectionItemPattern.IsSelectedProperty,AutomationElement.IsDialogProperty})
+                SelectionItemPattern.IsSelectedProperty,AutomationElement.IsDialogProperty,
+                AutomationElement.IsGridItemPatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,
+                AutomationElement.NativeWindowHandleProperty})
                 cache.Add(property);
             var walker=TreeWalker.ControlViewWalker;
             var root=AutomationElement.FromHandle(hwnd);
@@ -589,6 +606,8 @@ public static partial class Desktop
                         foreach(AutomationElement a in doc.FindAll(TreeScope.Descendants,filter)){
                             ct.ThrowIfCancellationRequested();
                             var c=a.Cached;var rect=c.BoundingRectangle;
+                            if(!c.IsPassword && !c.IsEnabled && !string.IsNullOrWhiteSpace(c.Name) && Clickable(c.ControlType.ProgrammaticName.Replace("ControlType.","")))
+                                view.Unusable.Add((Clean(c.Name,300),true));
                             if(c.IsPassword||!c.IsEnabled||rect.IsEmpty||rect.Width<3||rect.Height<3||!area.Contains(rect.Left+rect.Width/2,rect.Top+rect.Height/2))continue;
                             if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
                                 NoteDialog(view,a,rect);
@@ -606,7 +625,7 @@ public static partial class Desktop
                             if(kind=="ListItem" && rect.Height>area.Height*.45)continue;
                             string label=Clean(c.Name??"",72);
                             if(label.Length==0 && kind is not ("Edit" or "ComboBox" or "Image"))continue;
-                            items.Add(new(a,kind,label,rect));
+                            items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):""});
                         }
                         var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
                         view.Items.AddRange(rows);
@@ -623,13 +642,15 @@ public static partial class Desktop
             while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
             {
                 var parent=pending.Dequeue();
-                for(var a=walker.GetFirstChild(parent,cache);a!=null;a=walker.GetNextSibling(a,cache))
+                foreach(var a in Children(walker,parent,visited>0 && parent.Cached.ControlType==ControlType.Tab,cache))
                 {
                     ct.ThrowIfCancellationRequested();
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
-                    if(c.IsPassword || c.IsOffscreen) continue;
+                    if(c.IsPassword) continue;
                     string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
+                    if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
+                    if(c.IsOffscreen) continue;
                     if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)) pending.Enqueue(a);
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
@@ -638,10 +659,12 @@ public static partial class Desktop
                         continue;
                     }
                     string label=Clean(c.Name??"",72);
-                    if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect));} continue; }
+                    bool cell=a.GetCachedPropertyValue(AutomationElement.IsGridItemPatternAvailableProperty,true) is true;
+                    if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
-                    view.Items.Add(new(a,kind,label,rect));
+                    view.Items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):"",Cell=cell,
+                        Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
                     if(a.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState state)stateText+=" ["+state+"]";
                     if(a.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true) is true)stateText+=" [selected]";
@@ -732,9 +755,12 @@ public static partial class Desktop
     }
     static bool Unchanged(Item item)
     {
-        var c=item.Element.Current;
-        return !c.IsPassword && c.IsEnabled && !c.IsOffscreen && c.BoundingRectangle==item.Rect &&
-            Clean(c.Name??"",72)==item.Label && c.ControlType.ProgrammaticName=="ControlType."+item.Kind;
+        try{
+            var c=item.Element.Current;
+            return !c.IsPassword && c.IsEnabled && !c.IsOffscreen && c.BoundingRectangle==item.Rect &&
+                Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full) &&
+                c.ControlType.ProgrammaticName=="ControlType."+item.Kind;
+        }catch(ElementNotAvailableException){return false;} // Removed, or scrolled out of a virtual list.
     }
     internal static (int X,int Y) Normalize(Rectangle b,Point point)
     {
@@ -853,8 +879,8 @@ public static partial class Desktop
     }
     static int LabelScore(string requested,string label){
         string name=ControlName(label);
-        if(name.Length<2 || requested.Length<2)return 0;
-        if(requested==name || requested==Words(label))return 4;
+        if(TooShort(name) || TooShort(requested))return 0;
+        if(ExactName(requested,label))return 4;
         if(Sensitive(label) || requested.Length<4 || name.Length>70)return 0;
         if(name.StartsWith(requested+" ",StringComparison.Ordinal))return 3;
         if((" "+name+" ").Contains(" "+requested+" ",StringComparison.Ordinal))return 2;
@@ -867,6 +893,14 @@ public static partial class Desktop
         var match=Regex.Match(description,@"^Click \w+ “([^”]+)” in ");
         var nearby=NearbyMatch(goal);
         if(nearby.Success && match.Success && ControlName(nearby.Groups[1].Value)==ControlName(match.Groups[1].Value))return true;
+        if(match.Success){
+            string clicked=match.Groups[1].Value;
+            string whole=label.Length>0?label:LiteralName(goal);
+            if(whole.Length>0 && whole==Words(clicked))return true;
+            if(clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
+            var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input) )?(?:field|box|input))$","");
+            if(plain!=label && LabelScore(plain,clicked)==4 || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
+        }
         return label.Length>0 && match.Success && (LabelScore(label,match.Groups[1].Value)>0 ||
             PlaybackRequest(goal)==label && PlaybackLabel(match.Groups[1].Value)==label);
     }
@@ -907,7 +941,8 @@ public static partial class Desktop
     {
         clarification="";
         string label=DirectLabel(goal);
-        if(label.Length==0 || Intent.IsDiscussion(goal))return "";
+        if(Intent.IsDiscussion(goal))return "";
+        if(label.Length==0)return LiteralName(goal).Length==0?"":LiteralTarget(RequireView(h),goal);
         if(Regex.IsMatch(label,@"^(?:image|photo|picture|thumbnail)$")){
             var images=RequireView(h).Items.Where(i=>i.Kind=="Image").OrderByDescending(i=>i.Rect.Width*i.Rect.Height).ToArray();
             if(images.Length==0){clarification="I couldn’t find an accessible image on this part of the page.";return "";}
@@ -933,14 +968,50 @@ public static partial class Desktop
             "check box" or "checkbox"=>"CheckBox","menu item"=>"MenuItem",_=>""
         };
         var ranked=view.Items
-            .Where(i=>i.Kind is "Button" or "TabItem" or "MenuItem" or "Edit" or "ComboBox" or "ListItem" or "TreeItem" or "Hyperlink" or "RadioButton" or "CheckBox")
-            .Select(i=>(i,score:media.Length>0?(i.Kind=="Button" && PlaybackLabel(i.Label)==label?4:0):LabelScore(label,i.Label)))
+            .Where(i=>Clickable(i.Kind))
+            .Select(i=>(i,score:media.Length>0?(i.Kind=="Button" && PlaybackLabel(i.Label)==label?4:0):LabelScore(label,Named(i))))
             .Where(p=>p.score>0).ToArray();
+        int high=ranked.Length==0?0:ranked.Max(p=>p.score);
+        var direction=PositionIn(goal);
+        if(media.Length==0){
+            if(high<4 && label.EndsWith(" menu",StringComparison.Ordinal)){
+                string menu=label[..^5];
+                var menus=view.Items.Where(i=>(i.Kind=="MenuItem" || i.Kind is "Button" or "ComboBox" &&
+                    i.Element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out _)) && LabelScore(menu,Named(i))==4).ToArray();
+                if(menus.Length>0){ranked=menus.Select(i=>(i,score:4)).ToArray();high=4;}
+            }
+            var exact=ranked.Where(p=>p.score==4).Select(p=>p.i).ToArray();
+            if(direction.Length==0 && exact.All(Field) && FieldTarget(view,goal,label,exact,out var field,out clarification))return field;
+            if(high<4){
+                if(direction.Length==0 && (PlacedTarget(view,goal,label,out var other,out clarification) ||
+                    CellTarget(view,goal,label,out other,out clarification)))return other;
+                // The named control exists, so a similar name is not what was meant.
+                foreach(var (name,off) in view.Unusable)
+                    if(LabelScore(label,name)==4 && SameMarks(goal,name)){
+                        clarification=off?"That control is turned off right now.":"That control is out of view. Scroll to it and ask again.";
+                        return "";
+                    }
+            }
+            var signed=ranked.Where(p=>SameMarks(goal,Named(p.i))).ToArray();
+            if(ranked.Length>0 && signed.Length==0){
+                clarification="I see a similar control, but its symbol is different. Which one do you want?";
+                return "";
+            }
+            ranked=signed;
+            if(ranked.Length>0)high=ranked.Max(p=>p.score);
+        }
         if(ranked.Length==0)return "";
-        int high=ranked.Max(p=>p.score);
         var matches=ranked.Where(p=>p.score==high).Select(p=>p.i).ToArray();
         if(kind.Length>0 && matches.Any(i=>i.Kind==kind))matches=matches.Where(i=>i.Kind==kind).ToArray();
-        var direction=PositionIn(goal);
+        else if(media.Length==0){
+            var fitting=matches.Where(i=>RoleFits(i,goal,label)).ToArray();
+            if(fitting.Length==0){
+                clarification="I see something with that name, but it is a different kind of control. Should I use it?";
+                return "";
+            }
+            matches=fitting;
+        }
+        if(high==4)matches=Innermost(matches);
         bool spatial=direction is "leftmost" or "rightmost" or "left" or "right" or "top" or "bottom";
         var ordered=spatial?matches:matches.OrderBy(i=>Math.Round(i.Rect.Top/12)).ThenBy(i=>i.Rect.Left).ToArray();
         int index=spatial?DirectionalIndex(matches.Select(i=>i.Rect).ToArray(),direction):
@@ -955,7 +1026,9 @@ public static partial class Desktop
         view.RankedPeers=direction.Length>0 && matches.Length>1
             ? matches.Where(candidate=>!ReferenceEquals(candidate,item)).ToArray()
             : Array.Empty<Item>();
-        view.Named=item;view.NamedGoal=goal;
+        view.TwinItems=view.RankedPeers.Length>0?matches:Array.Empty<Item>();
+        view.TwinBounds=view.TwinItems.Length>0?Twins(h,matches):Array.Empty<System.Windows.Rect>();
+        view.Named=item;view.NamedGoal=goal;view.Reference=null;
         return (view.Items.IndexOf(item)+1).ToString();
     }
 
@@ -986,7 +1059,7 @@ public static partial class Desktop
         if(action=="click")
         {
             var item=ResolveItem(hwnd,value,x,y);
-            return item==null ? $"Click {x/10m}%, {y/10m}% in {target}" : $"Click {item.Kind} “{item.Label}” in {target}";
+            return item==null ? $"Click {x/10m}%, {y/10m}% in {target}" : $"Click {item.Kind} “{Shown(item)}” in {target}";
         }
         return action switch
         {
@@ -1044,11 +1117,14 @@ public static partial class Desktop
                 if(owner!=null && owner.Current.ControlType==ControlType.Hyperlink)
                     imageBinding=new ImageLinkGuard(owner.Current.Name??"",Val(owner));
                 var peers=ReferenceEquals(view.Named,item)?view.RankedPeers:Array.Empty<Item>();
+                // Another control with the same name can take over "left" or "last".
+                bool Ranked()=>RankingStable(peers,item,Unchanged,token) &&
+                    (peers.Length==0 || Twins(hwnd,view.TwinItems).SequenceEqual(view.TwinBounds));
                 Point? announced=null;
                 void RecheckPoint(){
                     var point=announced??view.PointedAt??ActionPoint(a);
                     if(announced.HasValue)RequireFocus(hwnd);
-                    if(GetAncestor(WindowFromPoint(point),2)!=hwnd || !Receives(a,point))
+                    if(!OwnsPoint(hwnd,item,point) || !Receives(a,point))
                         throw Error("The control is covered. I stopped.");
                     if(view.PointedAt!=null)
                         InspectionGuard.RequirePointer(point,GetCursorPos(out var actual)?actual:null);
@@ -1056,7 +1132,7 @@ public static partial class Desktop
                 void ValidateClick(){
                     BeforeInput();
                     InspectionGuard.RequireSame(view,RequireView(hwnd));
-                    if(!ReferenceStable(view,item) || !RankingStable(peers,item,Unchanged,token))
+                    if(!ReferenceStable(view,item) || !Ranked())
                         throw Error("A matching control changed before activation. Inspect again.");
                     CheckLink();
                     if(item.Kind!="Image")RecheckPoint();
@@ -1077,7 +1153,7 @@ public static partial class Desktop
                     AnnounceIndependent(p,token);
                     void CommitCheck(){
                         CheckLink(); checkInput?.Invoke(false);
-                        if(peers.Length>0 && !RankingStable(peers,item,Unchanged,token))throw Error("A matching control moved. Inspect again.");
+                        if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
                         Validate();
                         CheckLink();
                         token.ThrowIfCancellationRequested();
@@ -1122,13 +1198,13 @@ public static partial class Desktop
                         throw new InputTakeoverException("You moved the pointer. I stopped.");
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
-                    if(GetAncestor(WindowFromPoint(point),2)!=hwnd)throw Error("The control is covered. Bring the app forward and try again.");
+                    if(!OwnsPoint(hwnd,item,point))throw Error("The control is covered. Bring the app forward and try again.");
                     AnnounceIndependent(point,token);
                     announced=point;
                     token.ThrowIfCancellationRequested();
                     RequireFocus(hwnd);
                     if(!ReferenceEquals(view,RequireView(hwnd)) || !ReferenceStable(view,item) || !Unchanged(item) ||
-                        GetAncestor(WindowFromPoint(point),2)!=hwnd || !Receives(a,point))
+                        !OwnsPoint(hwnd,item,point) || !Receives(a,point))
                         throw Error("The target or pointer moved. I stopped.");
                     if(view.PointedAt!=null){
                         InspectionGuard.RequirePointer(point,GetCursorPos(out var actual)?actual:null);
@@ -1166,8 +1242,13 @@ public static partial class Desktop
                     return;
                 }
                 if(item.Kind is "Edit" or "Document") { Focus(hwnd); ValidateClick(); a.SetFocus(); checkInput?.Invoke(true); return; }
+                if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
+                    var menu=(ExpandCollapsePattern)expand;
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                }
                 if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
-                if(item.Kind is "ListItem" or "TreeItem" && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
+                if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
                 if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }

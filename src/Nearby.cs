@@ -15,6 +15,8 @@ public static partial class Desktop {
         if(!m.Success)return false;
         string label=ControlName(m.Groups[1].Value),relation=m.Groups[2].Value,phrase=m.Groups[3].Value;
         var anchors=view.Captions.Where(c=>(" "+Words(c.Label)+" ").Contains(" "+phrase+" ")).ToArray();
+        // The words can also be the title of a group, which is not text of its own.
+        if(anchors.Length==0 && relation=="under" && PlacedTarget(view,goal,label+" under "+phrase,out id,out reason))return true;
         if(anchors.Length!=1){
             reason=anchors.Length==0?"I cannot see that reference text.":"That reference appears more than once. Which row?";
             return true;

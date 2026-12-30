@@ -28,7 +28,7 @@ public static partial class Desktop {
             var item=ResolveItem(h,id,0,0,view);
             if(item==null || !Unchanged(item))return "";
             var point=ActionPoint(item.Element);
-            if(GetAncestor(WindowFromPoint(point),2)!=h){
+            if(!OwnsPoint(h,item,point)){
                 reason="I can’t confirm that control is visible. Bring the app to the front and try again.";
                 return "";
             }

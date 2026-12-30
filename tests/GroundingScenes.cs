@@ -55,6 +55,9 @@ internal static partial class Grounding {
         readonly List<string> clicks=new();
         readonly Forms.Control host=new();
         Forms.Form form=null!;
+        Forms.Form? note;
+        Forms.ContextMenuStrip? menu;
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(nint h,int field,ref int value,int size);
         Action change=()=>{};
         bool live;
         void Hit(string id){if(live)clicks.Add(id);}
@@ -90,7 +93,7 @@ internal static partial class Grounding {
         public nint Open(string scene){
             live=false;clicks.Clear();change=()=>{};
             // Disposing a window that automation has read stalls for two seconds.
-            form?.Hide();
+            form?.Hide();note?.Hide();menu?.Close();
             form=new Forms.Form{Text="Unfamiliar "+scene,Location=new(60,60),ClientSize=new(700,420),
                 StartPosition=Forms.FormStartPosition.Manual,AutoScaleMode=Forms.AutoScaleMode.None};
             Build(scene);
@@ -194,10 +197,9 @@ internal static partial class Grounding {
                     tools.Items.Add(refresh);
                     form.Controls.Add(tools);form.Controls.Add(bar);form.MainMenuStrip=bar;
                     if(scene=="menus-open"){
-                        var side=new Forms.ContextMenuStrip{AutoClose=false};
+                        var side=menu=new(){AutoClose=false};
                         side.Items.Add("&Publish draft").Click+=(_,_)=>Hit("menu-Publish");
                         form.Shown+=(_,_)=>side.Show(form,new Point(200,150));
-                        form.VisibleChanged+=(_,_)=>{if(!form.Visible)side.Hide();};
                     }
                     break;
                 case "tree":
@@ -241,6 +243,12 @@ internal static partial class Grounding {
                     Button("accel-forecast","Fore&cast",20,40);Button("accel-fish","Fish && Chips",220,40);
                     // Some apps publish the raw caption, mark included.
                     Button("accel-export","E&xport",420,40).AccessibleName="E&xport";
+                    break;
+                case "noted":case "noted-big":case "noted-cloaked":
+                    note=new Forms.Form{FormBorderStyle=Forms.FormBorderStyle.None,ShowInTaskbar=false,TopMost=true,StartPosition=Forms.FormStartPosition.Manual,
+                        Bounds=scene=="noted"?new(700,460,60,40):new(80,80,600,400)};
+                    if(scene=="noted-cloaked"){int on=1;if(DwmSetWindowAttribute(note.Handle,13,ref on,4)!=0)throw new Exception("Could not cloak");}
+                    form.Shown+=(_,_)=>note.Show();
                     break;
                 case "solo":
                     var moving=Button("forecast","Forecast",20,40);
@@ -297,6 +305,23 @@ internal static partial class Grounding {
         }
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")] static extern nint SetOwner(nint window,int field,nint owner);
+    // A link with printed text that only the raw automation view contains.
+    sealed class Card:Wpf.Border{
+        internal Card(){Background=Media.Brushes.Navy;Child=new Printed{Text="3:15",Foreground=Media.Brushes.White,Width=60,Height=20};}
+        protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer()=>new Peer(this);
+        sealed class Peer(Card card):System.Windows.Automation.Peers.FrameworkElementAutomationPeer(card){
+            protected override System.Windows.Automation.Peers.AutomationControlType GetAutomationControlTypeCore()=>System.Windows.Automation.Peers.AutomationControlType.Hyperlink;
+            protected override string GetNameCore()=>"Harbour at dawn";
+            protected override bool IsControlElementCore()=>true;
+        }
+    }
+    sealed class Printed:Wpf.TextBlock{
+        protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer()=>new Peer(this);
+        sealed class Peer(Printed text):System.Windows.Automation.Peers.TextBlockAutomationPeer(text){
+            protected override bool IsControlElementCore()=>false;
+        }
+    }
     sealed class WpfScenes:IScenes{
         readonly List<string> clicks=new();
         System.Windows.Window window=null!;
@@ -413,7 +438,12 @@ internal static partial class Grounding {
                         var item=new Wpf.MenuItem{Header="_Publish draft"};
                         item.Click+=(_,_)=>Hit("menu-Publish");
                         side.Items.Add(item);canvas.ContextMenu=side;
-                        shown=()=>side.IsOpen=true;
+                        shown=()=>{
+                            side.IsOpen=true;
+                            // WPF makes the app window own the menu, but only in the foreground.
+                            SetOwner(((System.Windows.Interop.HwndSource)System.Windows.PresentationSource.FromVisual(side)).Handle,-8,
+                                new System.Windows.Interop.WindowInteropHelper(window).Handle);
+                        };
                         window.Closed+=(_,_)=>side.IsOpen=false;
                     }
                     break;
@@ -432,6 +462,7 @@ internal static partial class Grounding {
                     view.SelectionChanged+=(_,_)=>Hit("row-"+((City)view.SelectedItem).Name);
                     Put(view,20,20,420,200);
                     break;
+                case "wpf-card":Put(new Card(),20,20,240,160);break;
                 case "wpf-accels":
                     Put(Make("accel-forecast","_Forecast"),20,20);Put(Make("accel-radar","_Radar"),220,20);
                     break;

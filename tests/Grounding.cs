@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Windows.Automation;
 
 namespace DrewOrbit;
 
@@ -57,13 +58,13 @@ internal static partial class Grounding {
     static (string Verdict,string Detail) Run(Fixture app,Trial t){
         nint h=nint.Parse(app.Ask("open "+t.Scene));
         Proposal plan;
-        string detail,received="";
+        string detail,received="",description="";
         bool acted=false;
         try{plan=Operator.Next(null!,t.Say,h,[],default).GetAwaiter().GetResult();}
         catch(NullReferenceException){plan=new("planner","",0,0);} // No model here.
         if(plan.Action!="click")detail=plan.Action=="planner"?"left to the planner":"said: "+plan.Value;
         else{
-            detail=Desktop.Describe(h,"click",plan.Value,0,0);
+            description=detail=Desktop.Describe(h,"click",plan.Value,0,0);
             detail=detail[..detail.LastIndexOf(" in ",StringComparison.Ordinal)];
             if(t.Aim){
                 var r=Chosen(plan.Value);
@@ -83,6 +84,8 @@ internal static partial class Grounding {
             received=app.Ask("clicks");
         }
         if(received!="")detail+=" -> "+received;
+        // Without this the operator asks for a second click on the same control.
+        if(received==t.Expect && !Desktop.ClickComplete(t.Say,description))return ("REPEATS",detail);
         string verdict=received==t.Expect?"right":received!=""?"WRONG CLICK":
             t.Expect==Decline?"right":plan.Action=="planner"?"MISS":acted?"NO EFFECT":"REFUSED";
         return (verdict,detail);
@@ -109,10 +112,50 @@ internal static partial class Grounding {
             }
             int Count(string v)=>results.Count(r=>r.Verdict==v);
             Log($"TOTAL {results.Count} trials, right {Count("right")}, wrong click {Count("WRONG CLICK")}, miss {Count("MISS")}, "+
-                $"needless refusal {Count("REFUSED")}, no effect {Count("NO EFFECT")}, broken {Count("BROKEN")}");
+                $"needless refusal {Count("REFUSED")}, no effect {Count("NO EFFECT")}, would repeat {Count("REPEATS")}, broken {Count("BROKEN")}");
+            bool leads=CheckCardText(wpf) & CheckCovers(forms);
             if(results.Any(r=>r.Verdict!="right" && !Open(r.T,r.Verdict)))throw new Exception("Trials failed");
+            if(!leads)throw new Exception("A supporting check failed");
             Log("PASS grounding");
         }catch(Exception e){Log("FAIL "+e);Environment.ExitCode=1;}
+    }
+    static bool Check(bool ok,string what){Log((ok?"PASS ":"FAIL ")+what);return ok;}
+    // Browsers leave text inside a link out of the control view. A synthetic link
+    // does the same here. Its printed length must reach the duration check.
+    static bool CheckCardText(Fixture app){
+        var root=AutomationElement.FromHandle(nint.Parse(app.Ask("open wpf-card")));
+        var link=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Hyperlink));
+        var text=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text);
+        bool hidden=link.FindFirst(TreeScope.Descendants,text)==null;
+        var card=new Desktop.WebLink(link,"Harbour at dawn","https://example.test/watch/1",link.Current.BoundingRectangle,"");
+        var labels=(int[])typeof(Desktop).GetMethod("CardLabels",BindingFlags.Static|BindingFlags.NonPublic)!
+            .Invoke(null,[new[]{card},new[]{card},default(CancellationToken)])!;
+        return Check(hidden && labels[0]==195,$"length printed inside a link is read, hidden from control view={hidden}, seconds={labels[0]}");
+    }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out System.Drawing.Rectangle edges);
+    static bool CheckCovers(Fixture app){
+        bool Shared(string scene,int covers){
+            nint h=nint.Parse(app.Ask("open "+scene));
+            GetWindowRect(h,out var e);
+            var area=System.Drawing.Rectangle.FromLTRB(e.X,e.Y,e.Width,e.Height); // The four fields hold edges.
+            var found=Operator.Covers(h,area);
+            Log($"     {scene}: covers={(found==null?"unknown":string.Join(" ",found))}");
+            if(found==null || found.Length!=covers)throw new Exception("Unexpected covers");
+            return Operator.MostlyVisible(area,found);
+        }
+        bool ok=Check(Shared("noted",1),"a small window over one corner does not block a picture");
+        ok&=Check(!Shared("noted-big",1),"a window over most of the area does");
+        ok&=Check(Shared("noted-cloaked",0),"a window that Windows is not drawing is not a cover");
+        using var image=new System.Drawing.Bitmap(100,60);
+        using(var g=System.Drawing.Graphics.FromImage(image)){
+            g.Clear(System.Drawing.Color.White);
+            Operator.Hide(g,new(-50,20),[new(-10,40,30,10)]);
+        }
+        int black=0;
+        for(int x=0;x<100;x++)for(int y=0;y<60;y++)if(image.GetPixel(x,y).R==0)black++;
+        ok&=Check(black==300 && image.GetPixel(40,20).R==0 && image.GetPixel(69,29).R==0 && image.GetPixel(39,20).R==255 && image.GetPixel(70,29).R==255,
+            "exactly the covered pixels are blacked out");
+        return ok;
     }
     // An open trial is a known gap with a written reason. It still counts in the totals.
     static bool Open(Trial t,string verdict)=>t.Open!="" && verdict!="BROKEN";
@@ -189,7 +232,7 @@ internal static partial class Grounding {
         new("tree-node","tree","select Drafts","node-Drafts"),
         new("tree-twin","tree","select Inbox",Decline),
         new("tree-parent","tree","select Inbox in Work","node-Work/Inbox"),
-        new("grid-cell","grid","click Kyoto","cell-Kyoto"),
+        new("grid-cell","grid","click Kyoto","cell-Kyoto",Open:"WinForms grid cells offer no selection to automation. The request is refused with that reason."),
         new("grid-twin","grid","click Open",Decline),
         new("wpf-grid-cell","wpf-grid","click Kyoto","cell-Kyoto"),
         new("wpf-listview","wpf-listview","select Kyoto","row-Kyoto"),
