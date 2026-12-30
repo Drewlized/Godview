@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -92,5 +93,36 @@ internal static class OpeningLogo
             all[o+2]=all[o+6]=Math.Clamp((lx-2+(ly-3))/50,0,1);all[o+3]=all[o+7]=star[(y*Size+x)*4+3]>127?1:0;i++;
         }
         return all;
+    }
+
+    /// <summary>The pieces of the broken screen, a web around the middle. Triangles, eight numbers for each corner: its
+    /// place, the middle of its piece, two random numbers, and how far it is from the edge of the piece.</summary>
+    internal static float[] Pieces(){
+        const int n=26;float[] rings=[.09f,.2f,.36f,.58f,.88f,1.28f,1.8f,2.5f,3.5f,5,7.5f,14];
+        long s=4242;double Next()=>(s=s*16807%2147483647)/2147483647d;
+        var turn=new double[n];for(int i=0;i<n;i++)turn[i]=(i+.75*(Next()-.5))/n*6.2832;
+        var web=new PointF[rings.Length][];
+        for(int k=0;k<rings.Length;k++){web[k]=new PointF[n];for(int i=0;i<n;i++){double b=turn[i]+(Next()-.5)*.10,q=rings[k]*(1+(Next()-.5)*.34);web[k][i]=new((float)(Math.Cos(b)*q),(float)(Math.Sin(b)*q));}}
+        var all=new List<float>();
+        void Add(params PointF[] p){
+            float x=0,y=0;foreach(var a in p){x+=a.X/p.Length;y+=a.Y/p.Length;}
+            float r1=(float)Next(),r2=(float)Next();
+            for(int i=0;i<p.Length;i++){
+                var a=p[i];var b=p[(i+1)%p.Length];double l=Math.Sqrt((b.X-a.X)*(b.X-a.X)+(b.Y-a.Y)*(b.Y-a.Y));if(l==0)l=1;
+                float h=(float)(Math.Abs((b.X-a.X)*(a.Y-y)-(a.X-x)*(b.Y-a.Y))/l);
+                all.AddRange([x,y,x,y,r1,r2,h,0,a.X,a.Y,x,y,r1,r2,0,0,b.X,b.Y,x,y,r1,r2,0,0]);
+            }
+        }
+        static PointF Half(PointF a,PointF b)=>new((a.X+b.X)/2,(a.Y+b.Y)/2);
+        // From the outside in, so that the middle lies on top.
+        for(int k=rings.Length-1;k>0;k--)for(int i=0;i<n;i++){
+            int j=(i+1)%n;PointF a=web[k-1][i],b=web[k-1][j],c=web[k][j],d=web[k][i];double v=Next();
+            if(v<.35){Add(a,b,c);Add(a,c,d);}
+            else if(v<.6){Add(a,b,d);Add(b,c,d);}
+            else if(v<.8 && k>4){PointF e=Half(a,d),f=Half(b,c);Add(a,b,f,e);Add(e,f,c,d);}
+            else Add(a,b,c,d);
+        }
+        for(int i=0;i<n;i++)Add(new(0,0),web[0][i],web[0][(i+1)%n]);
+        return [..all];
     }
 }

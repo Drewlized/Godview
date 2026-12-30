@@ -17,15 +17,16 @@ namespace DrewOrbit;
 /// Godview and Godview never waits for it. Nothing of it is left afterwards.</summary>
 internal sealed class OpeningStage
 {
-    /// <summary>The circle of the small bar on the screen, in physical pixels.</summary>
-    internal sealed record Circle(double X,double Y,double Radius);
+    /// <summary>The circle of the small bar on the screen, in physical pixels, and its main color. Every opening ends on
+    /// these three things and knows nothing else about the circle.</summary>
+    internal sealed record Circle(double X,double Y,double Radius,int Color=OpeningPainter.Blue);
 
-    volatile bool leave,stop;
+    volatile bool leave,stop,covers;
     volatile Circle? bar;
     int arrived;
     readonly Action? showBar;
     readonly TaskCompletionSource over=new(TaskCreationOptions.RunContinuationsAsynchronously);
-    readonly Opening opening;readonly bool sound,software;readonly string? cache;
+    Opening opening;readonly bool sound,software;readonly string? cache;
 
     /// <summary>Completes when everything is gone, also after a problem.</summary>
     internal Task Over=>over.Task;
@@ -33,6 +34,8 @@ internal sealed class OpeningStage
     internal string Note{get;private set;}="";
     /// <summary>Where to land. Until it is known, the usual place at the top of the main display.</summary>
     internal Circle? Bar{set=>bar=value;}
+    /// <summary>The picture lies over the small bar, so the real one can go until it ends. The glass has the bar in its own picture.</summary>
+    internal bool Covers=>covers;
     /// <summary>As if it was clicked: straight to the end.</summary>
     internal void Finish()=>leave=true;
     /// <summary>Gone with the next picture.</summary>
@@ -65,8 +68,13 @@ internal sealed class OpeningStage
         if(SHQueryUserNotificationState(out int state)==0 && state is 1 or 2 or 3 or 4)return "full screen "+state;
         return Filled()?"full screen":null;
     }
+    [StructLayout(LayoutKind.Sequential)] struct Power{public byte Plugged,Battery,Percent,Saver;public int Left,Full;}
+    [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out Power power);
+    /// <summary>Runs from its battery now.</summary>
+    internal static bool OnBattery=>GetSystemPowerStatus(out var p) && p.Plugged==0;
     internal static bool WindowsMotion=>!SystemParametersInfoW(0x1042,0,out int on,0) || on!=0;
-    static bool Filled(){
+    /// <summary>A program fills a whole display and is in front.</summary>
+    internal static bool Filled(){
         nint h=GetForegroundWindow();
         if(h==0 || h==GetDesktopWindow() || !GetWindowRect(h,out var r))return false;
         var name=new char[64];int n=GetClassNameW(h,name,64);
@@ -95,6 +103,65 @@ internal sealed class OpeningStage
         return [..all];
     }
 
+    // --- The real screen, for the glass
+    [DllImport("user32.dll")] static extern nint GetDC(nint h);
+    [DllImport("user32.dll")] static extern int ReleaseDC(nint h,nint dc);
+    [DllImport("gdi32.dll")] static extern nint CreateCompatibleDC(nint dc);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(nint dc);
+    [DllImport("gdi32.dll")] static extern nint CreateDIBSection(nint dc,ref BitmapHead info,uint use,out nint bits,nint section,uint offset);
+    [DllImport("gdi32.dll")] static extern nint SelectObject(nint dc,nint what);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(nint what);
+    [DllImport("gdi32.dll",SetLastError=true)] static extern bool BitBlt(nint to,int x,int y,int w,int h,nint from,int fromX,int fromY,uint how);
+    [DllImport("gdi32.dll")] static extern bool GdiFlush();
+    [StructLayout(LayoutKind.Sequential)] struct BitmapHead{public int Size,W,H;public short Planes,Bits;public int Kind,Bytes,X,Y,Used,Important;public int Color;}
+    // A picture of each display goes straight to the graphics card's memory. It is never saved or sent, and goes with the painter.
+    // Protected and excluded windows look as Windows shows them to any copy.
+    static unsafe bool Photograph(OpeningPainter painter,OpeningPath.Display[] all,OpeningPath.View[] views){
+        nint screen=GetDC(0),dc=0;bool light=false;
+        if(screen==0)return false;
+        try{
+            dc=CreateCompatibleDC(screen);if(dc==0)return false;
+            for(int i=0;i<all.Length;i++){
+                var d=all[i];var head=new BitmapHead{Size=40,W=d.W,H=-d.H,Planes=1,Bits=32};
+                nint map=CreateDIBSection(screen,ref head,0,out nint bits,0,0);if(map==0 || bits==0)return false;
+                nint before=SelectObject(dc,map);
+                try{
+                    // 0x40CC0020: everything on it, also windows that are partly clear.
+                    if(!BitBlt(dc,0,0,d.W,d.H,screen,d.X,d.Y,0x40CC0020))return false;
+                    GdiFlush();
+                    var row=new ReadOnlySpan<int>((void*)bits,d.W*d.H);
+                    for(int n=0;n<row.Length && !light;n+=97)light=(row[n]&0xF0F0F0)!=0;
+                    painter.Show(bits,new(d.W,d.H),views[i]);
+                }finally{SelectObject(dc,before);DeleteObject(map);}
+            }
+            // Only black: Windows didn't give a picture.
+            return light;
+        }finally{if(dc!=0)DeleteDC(dc);ReleaseDC(0,screen);}
+    }
+    // An ordinary copy of a display with bright HDR colors looks different from the display itself.
+    static bool Bright(IDXGIFactory1 factory){
+        for(uint a=0;factory.EnumAdapters1(a,out var adapter).Success;a++)using(adapter)
+            for(uint o=0;adapter.EnumOutputs(o,out var output).Success;o++)using(output){
+                using var six=output.QueryInterfaceOrNull<IDXGIOutput6>();
+                if(six!=null && six.Description1.ColorSpace==ColorSpaceType.RgbFullG2084NoneP2020)return true;
+            }
+        return false;
+    }
+
+    // --- Keys
+    static readonly bool[] Counted=[..System.Linq.Enumerable.Range(0,255).Select(k=>k>7 && k is not (>=0xAD and <=0xB3))]; // Not the mouse, the sound keys or the media keys.
+    readonly bool[] held=new bool[255];
+    // True when a key goes down that was up. Keys that were held from the start don't count.
+    bool Pressed(bool first){
+        bool any=false;
+        for(int k=0;k<held.Length;k++){
+            if(!Counted[k])continue;
+            int state=GetAsyncKeyState(k); // The lowest bit: a short press since the last picture.
+            any|=(state&0x8001)!=0 && !held[k];held[k]=(state&0x8000)!=0;
+        }
+        return any && !first;
+    }
+
     // --- Windows
     const string ClassName="GodviewOpening";
     delegate nint WindowCall(nint h,uint message,nint w,nint l);
@@ -114,6 +181,7 @@ internal sealed class OpeningStage
     [DllImport("user32.dll")] static extern int SetWindowLongW(nint h,int index,int value);
     [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(nint h,uint key,byte alpha,uint flags);
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out Box4 r);
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(nint h,uint affinity);
     [DllImport("user32.dll")] static extern nint LoadCursorW(nint module,nint name);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     [DllImport("kernel32.dll")] static extern nint GetModuleHandleW(nint name);
@@ -140,13 +208,14 @@ internal sealed class OpeningStage
         internal readonly OpeningPainter.Canvas Canvas;
         readonly IDXGISwapChain1 chain;internal readonly ID3D11RenderTargetView Target;
         T Keep<T>(T item) where T:IDisposable{all.Push(item);return item;}
-        internal Screen(OpeningPainter painter,IDXGIFactory2 factory,IDCompositionDevice composition,OpeningPath.Display d,OpeningPath.View view,bool main,double share){
+        internal Screen(OpeningPainter painter,IDXGIFactory2 factory,IDCompositionDevice composition,OpeningPath.Display d,OpeningPath.View view,bool main,double share,bool copied){
             Main=main;
             try{
                 // Topmost, no button in the taskbar, never in front for the keyboard, and drawn only by the graphics card.
                 Window=CreateWindowExW(0x00200000|0x08000000|0x80|0x8,ClassName,"",unchecked((int)0x80000000),d.X,d.Y,d.W,d.H,0,0,GetModuleHandleW(0),0);
                 if(Window==0)throw new Win32Exception();
-                OwnOverlay.Add(Window);
+                // A copy of the screen must never be read as the screen. The others are left out only while Godview looks.
+                if(copied)SetWindowDisplayAffinity(Window,0x11);else OwnOverlay.Add(Window);
                 Canvas=Keep(painter.Make(new(d.W,d.H),view,share));
                 chain=Keep(factory.CreateSwapChainForComposition(painter.Device,new SwapChainDescription1((uint)d.W,(uint)d.H,Format.B8G8R8A8_UNorm,false,Usage.RenderTargetOutput,2,Scaling.Stretch,SwapEffect.FlipSequential,AlphaMode.Premultiplied)));
                 // The card always draws into the first one. Windows turns them around.
@@ -162,18 +231,26 @@ internal sealed class OpeningStage
         }
         public void Dispose(){
             while(all.TryPop(out var item))item.Dispose();
-            if(Window!=0){OwnOverlay.Remove(Window);DestroyWindow(Window);}
+            if(Window!=0){OwnOverlay.Remove(Window);DestroyWindow(Window);HiddenCover.Note();}
         }
     }
 
     // --- The film
     void Run(){
-        OpeningSound? music=null;var screens=new List<Screen>();
         try{
             playing=this;
-            var pcm=sound?Task.Run(()=>OpeningScore.Render(opening)):null;
+            // Without a picture of the screen there is nothing to break.
+            if(!Film()){opening=Openings.All.First(o=>o.Id=="threads");string why=Note;Film();Note+=", instead of the glass: "+why;}
+        }finally{playing=null;Trace.WriteLine("Opening: "+Note);Arrive();over.TrySetResult();}
+    }
+    /// <returns>False when another opening has to play instead.</returns>
+    bool Film(){
+        OpeningSound? music=null;var screens=new List<Screen>();
+        try{
+            if(opening.Glass){using var look=DXGI.CreateDXGIFactory1<IDXGIFactory1>();if(Bright(look)){Note="HDR";return false;}}
+            var film=opening;var pcm=sound?Task.Run(()=>OpeningScore.Render(film)):null;
             var displays=Displays();
-            if(displays.Length==0 || !registered.Value){Note="no display";return;}
+            if(displays.Length==0 || !registered.Value){Note="no display";return true;}
             int main=Math.Max(0,Array.FindIndex(displays,d=>d.Main));
             var all=displays.Select(d=>d.At).ToArray();var views=OpeningPath.Views(all,main);
             using var painter=new OpeningPainter(opening,software,cache);
@@ -188,7 +265,7 @@ internal sealed class OpeningStage
                 var c=bar??new Circle(displays[main].Work.X+displays[main].Work.Width/2d,displays[main].Work.Y+90.5*m.Scale,49*m.Scale);
                 int at=Array.FindIndex(all,d=>c.X>=d.X && c.X<d.X+d.W && c.Y>=d.Y && c.Y<d.Y+d.H);if(at<0)at=main;
                 var p=views[at].At(c.X-all[at].X,c.Y-all[at].Y);
-                return new(p.X,p.Y,(float)(c.Radius*views[at].StepX),reach,wide,side);
+                return new(p.X,p.Y,(float)(c.Radius*views[at].StepX),reach,wide,side,c.Color);
             }
             var scene=Landing();
             // A short trial decides how many threads this card draws well, so that nothing has to change halfway.
@@ -200,20 +277,26 @@ internal sealed class OpeningStage
                 painter.Still(trial,1,lines,scene,false);
                 double before=clock.Elapsed.TotalMilliseconds;painter.Still(trial,1,lines,scene,false);double cost=clock.Elapsed.TotalMilliseconds-before;
                 if(cost<budget)break;
-                if(lines>30000)lines=(int)(lines*.68);else if(share>.5)share*=.8;else break;
+                if(opening.Threads && lines>30000)lines=(int)(lines*.68);else if(share>.5)share*=.8;else break;
             }
-            if(stop || leave)return;
-            for(int i=0;i<all.Length;i++)screens.Add(new(painter,factory,composition,all[i],views[i],i==main,i==main?share:share*.75));
+            if(stop || leave){Note="ended early";return true;}
+            string seen="";
+            if(opening.Glass){
+                double before=clock.Elapsed.TotalMilliseconds;
+                if(!Photograph(painter,all,views)){Note="no picture of the screen";return false;}
+                seen=$", screen seen in {clock.Elapsed.TotalMilliseconds-before:0} ms";
+            }
+            for(int i=0;i<all.Length;i++)screens.Add(new(painter,factory,composition,all[i],views[i],i==main,i==main?share:share*.75,opening.Glass));
             // The main display last: its picture waits for the screen, the others don't.
             screens.Sort((a,b)=>a.Main.CompareTo(b.Main));
             foreach(var s in screens){painter.Draw(s.Canvas,0,lines,scene,s.Target);s.Show();}
             composition.Commit();foreach(var s in screens)s.Front(true);
             if(pcm!=null && pcm.Wait(400))music=OpeningSound.Play(pcm.Result);
-            clock.Restart();double shift=music!=null?-.06:0,last=0,pace=8,most=lines,front=0;int slow=0,frames=0;bool free=false;
+            clock.Restart();double shift=music!=null?-.06:0,last=0,pace=8,most=lines,front=0;int slow=0,frames=0;bool free=false;Pressed(true);
             while(true){
                 Messages();
                 double now=clock.Elapsed.TotalSeconds;float t=(float)Math.Max(0,now+shift);
-                if((GetAsyncKeyState(0x1B)&0x8000)!=0)leave=true;
+                if(Pressed(false))leave=true;
                 if(stop){Note="ended";break;}
                 if(leave){
                     leave=false;
@@ -223,8 +306,9 @@ internal sealed class OpeningStage
                 }
                 if(t>=opening.Over || now>15){Note="played";break;}
                 if(t>=opening.Arrives)Arrive();
+                if(!opening.Glass && t>.35f)covers=true;
                 if(t<opening.Land)scene=Landing();
-                if(!free && t>=(opening.Mode<0?opening.Land:opening.Back+1.25f)){free=true;foreach(var s in screens)s.LetClicksThrough();}
+                if(!free && t>=opening.Free){free=true;foreach(var s in screens)s.LetClicksThrough();}
                 if(now-front>.25){front=now;foreach(var s in screens)s.Front(false);}
                 foreach(var s in screens){painter.Draw(s.Canvas,t,lines,scene,s.Target);s.Show();}
                 if(frames++>0){
@@ -236,15 +320,14 @@ internal sealed class OpeningStage
                 }
                 last=now;
             }
-            Note+=$", {frames} pictures in {clock.Elapsed.TotalSeconds:0.0} s, {lines} threads, {share:0.00} sharp";
+            Note+=$", {frames} pictures in {clock.Elapsed.TotalSeconds:0.0} s, {lines} threads, {share:0.00} sharp{seen}";
         }
         // Any problem only means that there is no opening.
         catch(Exception e){GraphicsGuard.Lost(e);Note="failed: "+e.GetType().Name+" "+e.Message;}
         finally{
             music?.Hush();
             foreach(var s in screens)try{s.Dispose();}catch(Exception e) when(e is SharpGen.Runtime.SharpGenException or Win32Exception){}
-            playing=null;Trace.WriteLine("Opening: "+Note);
-            Arrive();over.TrySetResult();
         }
+        return true;
     }
 }

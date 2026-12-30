@@ -9,11 +9,17 @@ namespace DrewOrbit;
 // readings of a close or delete request disagree, one short question names what was heard.
 internal static class HeardRequest
 {
-    static readonly HashSet<string> filler=[..("please the a an my um uh er okay ok hey godview orbit just can could would will you now for me"+" ").Split(' ')];
     static readonly Dictionary<string,string> numbers="one two three four five six seven eight nine ten".Split(' ').Select((w,i)=>(w,i)).ToDictionary(p=>p.w,p=>(p.i+1).ToString());
-    static string Key(string text)=>string.Concat(Regex.Split(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+")
-        .Where(w=>!filler.Contains(w)).Select(w=>numbers.GetValueOrDefault(w,w)));
-    // Punctuation, politeness, articles, spacing and number words never matter. Any other word does.
+    static readonly HashSet<string> filler=[..("please the a an um uh er okay ok hey godview orbit just now"+" ").Split(' ')];
+    // Punctuation, politeness, articles and number words never matter, and neither does where a name is split:
+    // one reading writes "PowerPoint", the other "power point". Each number stays by itself, with its sign and its point.
+    // “Tab 1 2” is not “tab 12”, and “-2” is not “2”.
+    static string Key(string text){
+        var words=Regex.Matches(Regex.Replace(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"^\W*(?:(?:um|uh|er|okay|ok|hey|godview|orbit|please|just)\W+)*(?:can|could|would|will) you\b|\bfor me\W*(?:please\W*)?$"," "),@"(?<!\S)-\d+(?:[.,]\d+)*|\d+(?:[.,]\d+)*|[^\W\d_]+").Select(m=>m.Value).ToList();
+        // "Delete a" names something. "Delete a file" doesn't mean "a".
+        string last=words.Count>1 && words[^1]=="a"?" a":"";
+        return string.Concat(words.Where(w=>!filler.Contains(w)).Select(w=>numbers.GetValueOrDefault(w,w)).Select(w=>char.IsDigit(w[^1])?" "+w+" ":w))+last;
+    }
     internal static bool Same(string first,string final)=>Key(first) is {Length:>0} key && key==Key(final);
     internal static bool Negative(string text)=>Regex.IsMatch(text,
         @"^(?:\W*(?:hey|orbit|godview|please|um|uh|no|actually|just|okay)\b)*\W*(?:i\s+)?(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)\b",RegexOptions.IgnoreCase);
@@ -28,7 +34,7 @@ internal static class HeardRequest
     /// <summary>The refusal names this request: "don't delete the note" and "delete the note".</summary>
     internal static bool RefusesNamed(string said,string request)=>
         Plain(said).Where(w=>!filler.Contains(w) && !unnamed.Contains(w)).Intersect(Plain(request)).Any();
-    static readonly HashSet<string> unnamed=[.."do dont not never no i you to it this that them anything everything any said want need wait hold on hang stop oh well but actually sorry come down out off close closed closing delete deleted deleting discard uninstall empty dismiss clear window app file tab".Split(' ')];
+    static readonly HashSet<string> unnamed=[.."do dont not never no i my me for can could would will you to it this that them anything everything any said want need wait hold on hang stop oh well but actually sorry come down out off close closed closing delete deleted deleting discard uninstall empty dismiss clear window app file tab".Split(' ')];
     static string[] Plain(string text)=>Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+"," ").Trim(),@"\b(?:wi fi|why fi)\b","wifi")
         .Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(w=>w switch{"quit" or "exit" or "shut"=>"close","erase" or "remove"=>"delete","switch"=>"turn","hit" or "tap" or "push"=>"press",_=>w}).ToArray();
     const string YesWords="yes|yeah|yep|yup|sure|correct|absolutely|definitely|go ahead(?: and)?";
@@ -106,6 +112,8 @@ public partial class Popup
     HeardOpen? heardOpen;
     void AskHeard(string words,Desktop.Pointing? point,int id){
         if(mode==4)return; // Another question is already waiting.
+        // Only one question can be open. A "yes" after this one must never approve an earlier one, such as a delete.
+        DropWindowsQuestion();
         predictions.Reset();
         words=AppKnowledge.SpeechName(words);
         var open=heardOpen=new(words,point,Now,id);
@@ -121,6 +129,13 @@ public partial class Popup
         heardOpen=null;negativeUntil=0;ClearCard();
         SubmitSpeech(open.Words,open.Point,open.Turn);
     }
+    static bool Approves(HeardOpen question,string words)=>
+        WindowsControl.YesNo(words)==true || HeardRequest.Agrees(words,question.Words) || HeardRequest.Same(words,question.Words);
+
+    // A reply belongs to the question at arrival, even if a later one has identical text.
+    bool StaleApproval(HeardOpen? original,string words)=>heardOpen is {} current &&
+        !ReferenceEquals(original,current) && Approves(current,words);
+
     // Any reply closes the question, so a later "yes" to something else can never approve it.
     bool AnswerHeard(string words,int id){
         if(heardOpen is not {} open)return false;
@@ -132,7 +147,7 @@ public partial class Popup
         if(current && clickTurns.Contains(id) && WindowsControl.YesNo(words)==true){
             Caption(ClickHint);Flow(id,"heard request needs a click");return true;
         }
-        if(current && (WindowsControl.YesNo(words)==true || HeardRequest.Same(words,open.Words) && !clickTurns.Contains(id))){
+        if(current && Approves(open,words) && !clickTurns.Contains(id)){
             Flow(id,"heard request confirmed");AcceptHeard();return true;
         }
         heardOpen=null;ClearCard();

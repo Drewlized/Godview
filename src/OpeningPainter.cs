@@ -34,7 +34,7 @@ internal sealed class OpeningPainter:IDisposable
         }finally{Marshal.Release(blob);}
     }
     static byte[] Compile(byte[] source,string name){
-        int result=D3DCompile(source,(nuint)source.Length,"Openings.hlsl",0,0,name,name is "screen" or "thread"?"vs_5_0":"ps_5_0",32768,0,out var data,out var errors);
+        int result=D3DCompile(source,(nuint)source.Length,"Openings.hlsl",0,0,name,name is "screen" or "thread" or "shard"?"vs_5_0":"ps_5_0",32768,0,out var data,out var errors);
         string message=Encoding.ASCII.GetString(Take(errors));var output=Take(data);
         if(result<0)throw new InvalidOperationException("Opening shader "+name+": "+message);
         return output;
@@ -42,8 +42,8 @@ internal sealed class OpeningPainter:IDisposable
     static byte[] Source(){
         using var stream=typeof(OpeningPainter).Assembly.GetManifestResourceStream("Openings.hlsl")!;using var copy=new MemoryStream();stream.CopyTo(copy);return copy.ToArray();
     }
-    internal static readonly string[] Every=["screen","thread","light","crystal","eclipse","eye","title","down","up","finish"];
-    static string[] Needed(int mode)=>mode<0?["screen","eye","title","down","up","finish"]:["screen","thread","light",mode==1?"eclipse":"crystal","title","down","up","finish"];
+    internal static readonly string[] Every=["screen","thread","light","crystal","eclipse","eye","title","down","up","finish","shard","glass","still"];
+    static string[] Needed(int mode)=>[..mode switch{<0=>new[]{"eye"},Opening.Glassy=>["crystal","shard","glass","still"],1=>["thread","light","eclipse"],_=>["thread","light","crystal"]},"screen","title","down","up","finish"];
     /// <summary>The finished programs. Making them takes about half a second, so they are kept in a file until the source changes.</summary>
     static Dictionary<string,byte[]> Programs(int mode,string? folder){
         var source=Source();string mark=Convert.ToHexString(SHA256.HashData(source))[..16];
@@ -69,13 +69,14 @@ internal sealed class OpeningPainter:IDisposable
     readonly ID3D11DeviceContext context;
     readonly ID3D11Buffer constants;
     readonly ID3D11VertexShader screen;
-    readonly ID3D11VertexShader? thread;
-    readonly ID3D11PixelShader? light;
+    readonly ID3D11VertexShader? thread,shard;
+    readonly ID3D11PixelShader? light,glass,still;
     readonly ID3D11PixelShader back,title,down,up,finish;
-    readonly ID3D11Buffer? points;
-    readonly ID3D11InputLayout? layout;
+    readonly ID3D11Buffer? points,pieces;
+    readonly uint corners;
+    readonly ID3D11InputLayout? layout,shardLayout;
     readonly ID3D11ShaderResourceView logo,word;
-    readonly ID3D11BlendState add;
+    readonly ID3D11BlendState add,over;
     readonly bool software;
     internal ID3D11Device Device{get;}
     internal string Card{get;}="";
@@ -94,19 +95,24 @@ internal sealed class OpeningPainter:IDisposable
                 dxgi.MaximumFrameLatency=1;
             }
             var programs=Programs(opening.Mode,cache);
-            constants=Keep(Device.CreateBuffer(128,BindFlags.ConstantBuffer));
+            constants=Keep(Device.CreateBuffer((uint)Marshal.SizeOf<Values>(),BindFlags.ConstantBuffer));
             screen=Keep(Device.CreateVertexShader(programs["screen"]));
             ID3D11PixelShader Pixel(string name)=>Keep(Device.CreatePixelShader(programs[name]));
             back=Pixel(opening.Mode<0?"eye":opening.Mode==1?"eclipse":"crystal");
             title=Pixel("title");down=Pixel("down");up=Pixel("up");finish=Pixel("finish");
             using var picture=OpeningLogo.Draw();using var name=OpeningLogo.Word();
             var pixels=OpeningLogo.Pixels(picture);logo=Picture(pixels,picture.Size);word=Picture(OpeningLogo.Pixels(name),name.Size);
-            if(opening.Mode>=0){
+            if(opening.Threads){
                 thread=Keep(Device.CreateVertexShader(programs["thread"]));light=Pixel("light");
                 points=Keep(Device.CreateBuffer(OpeningLogo.Points(pixels,MostLines),BindFlags.VertexBuffer));
                 layout=Keep(Device.CreateInputLayout([new InputElementDescription("LOGO",0,Format.R32G32B32A32_Float,0,0)],programs["thread"]));
             }
-            add=Keep(Device.CreateBlendState(new BlendDescription(Blend.One,Blend.One)));
+            if(opening.Glass){
+                shard=Keep(Device.CreateVertexShader(programs["shard"]));glass=Pixel("glass");still=Pixel("still");
+                var web=OpeningLogo.Pieces();corners=(uint)web.Length/8;pieces=Keep(Device.CreateBuffer(web,BindFlags.VertexBuffer));
+                shardLayout=Keep(Device.CreateInputLayout([new InputElementDescription("CORNER",0,Format.R32G32B32A32_Float,0,0),new InputElementDescription("PIECE",0,Format.R32G32B32A32_Float,16,0)],programs["shard"]));
+            }
+            add=Keep(Device.CreateBlendState(new BlendDescription(Blend.One,Blend.One)));over=Keep(Device.CreateBlendState(new BlendDescription(Blend.One,Blend.InverseSourceAlpha)));
             context.RSSetState(Keep(Device.CreateRasterizerState(RasterizerDescription.CullNone)));
             context.PSSetSampler(0,Keep(Device.CreateSamplerState(SamplerDescription.LinearClamp)));
             context.VSSetConstantBuffer(0,constants);context.PSSetConstantBuffer(0,constants);
@@ -116,6 +122,29 @@ internal sealed class OpeningPainter:IDisposable
         var texture=Keep(Device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm,(uint)size.Width,(uint)size.Height,1,0,BindFlags.ShaderResource|BindFlags.RenderTarget,ResourceUsage.Default,CpuAccessFlags.None,1,0,ResourceOptionFlags.GenerateMips)));
         context.UpdateSubresource(pixels,texture,0,(uint)size.Width*4,0);
         var view=Keep(Device.CreateShaderResourceView(texture));context.GenerateMips(view);return view;
+    }
+
+    // --- The real screen, for the glass. Only here in the card's memory, and gone with the painter.
+    readonly List<(ID3D11ShaderResourceView Picture,OpeningPath.View View,Size Size)> screens=new();
+    /// <param name="pixels">Blue, green, red and an unused byte for each pixel, from the top.</param>
+    internal unsafe void Show(nint pixels,Size size,OpeningPath.View view){
+        var texture=Keep(Device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm,(uint)size.Width,(uint)size.Height,1,0,BindFlags.ShaderResource|BindFlags.RenderTarget,ResourceUsage.Default,CpuAccessFlags.None,1,0,ResourceOptionFlags.GenerateMips)));
+        context.UpdateSubresource(texture,0,null,pixels,(uint)size.Width*4,0);
+        var from=Keep(Device.CreateShaderResourceView(texture));context.GenerateMips(from);screens.Add((from,view,size));
+    }
+    void Pieces(Canvas c,float t){
+        v.Cover=OpeningPath.Cover(opening,t);bool whole=OpeningPath.Whole(opening,t);
+        context.OMSetBlendState(over);
+        foreach(var own in new[]{true,false})foreach(var s in screens){
+            // Until it breaks there is only this display's own picture, also behind the cracks.
+            if((s.View==c.View)!=own || whole && !own)continue;
+            v.FromX0=s.View.X;v.FromY0=s.View.Y;v.FromStepX=s.View.StepX;v.FromStepY=s.View.StepY;v.FromW=s.Size.Width;v.FromH=s.Size.Height;Send();
+            context.PSSetShaderResource(5,s.Picture);
+            if(whole){context.VSSetShader(screen);Cover(still!);}
+            context.IASetInputLayout(shardLayout);context.IASetVertexBuffer(0,pieces!,32);context.VSSetShader(shard);context.PSSetShader(glass);context.Draw(corners,0);
+            context.IASetInputLayout(null);
+        }
+        context.VSSetShader(screen);context.PSUnsetShaderResource(5);context.OMSetBlendState(null);
     }
 
     // --- One display
@@ -145,11 +174,15 @@ internal sealed class OpeningPainter:IDisposable
         return new(Device,size,new(Math.Max(16,(int)(size.Width*share)),Math.Max(16,(int)(size.Height*share))),view);
     }
 
-    /// <summary>Where the circle of the small bar is, in the picture's own measure, and how far away the side displays are.</summary>
-    internal readonly record struct Scene(float X,float Y,float Radius,float Reach,bool Wide,float Side);
+    /// <summary>Where the circle of the small bar is, in the picture's own measure, its main color, and how far away the side displays are.</summary>
+    internal readonly record struct Scene(float X,float Y,float Radius,float Reach,bool Wide,float Side,int Color=Blue);
+    /// <summary>The main color of Godview's circle, as red, green and blue.</summary>
+    internal const int Blue=0x7FF3FF;
+    // Next to the normal color, so that the normal one changes nothing.
+    static float Tint(int color,int shift)=>(float)Math.Pow(Math.Max(1,color>>shift&255)/(double)(Blue>>shift&255),2.2);
 
     [StructLayout(LayoutKind.Sequential)] struct Values{
-        internal float W,H,X,Y, StepX,StepY,Time,Hit, Back,Air,Name,First, LandX,LandY,Size,Edge, In,Out,Rays,Light, Wide,Side;internal int Mode;internal float LogoLevel, PixelX,PixelY,FromX,FromY, WordLevel,Share,Spare1,Spare2;
+        internal float W,H,X,Y, StepX,StepY,Time,Hit, Back,Air,Name,First, LandX,LandY,Size,Edge, In,Out,Rays,Light, Wide,Side;internal int Mode;internal float LogoLevel, PixelX,PixelY,FromX,FromY, WordLevel,Share,Spare1,Spare2, OrbX,OrbY,OrbRadius,Whole, FromX0,FromY0,FromStepX,FromStepY, FromW,FromH,Cover,Spare3, Red,Green,Blue,Jump;
     }
     Values v;
     unsafe void Send(){fixed(Values* p=&v)context.UpdateSubresource(constants,0,null,(nint)p,0,0);}
@@ -164,12 +197,15 @@ internal sealed class OpeningPainter:IDisposable
         v=new(){W=w,H=h,X=c.View.X,Y=c.View.Y,StepX=stepX,StepY=stepY,Time=t,Hit=o.Hit,Back=o.Back,Air=OpeningPath.Air(o,t),Name=o.Name,
             LandX=x,LandY=y,Size=size,Edge=edge,In=fadeIn,Out=fadeOut,Rays=OpeningPath.Rays(o,t),Light=110000f/Math.Max(1,lines)*.34f,
             Wide=scene.Wide?1:0,Side=scene.Side,Mode=o.Mode,LogoLevel=Math.Max(0,MathF.Log2(OpeningLogo.Size/(.75f*k))),
-            WordLevel=Math.Max(0,MathF.Log2(OpeningLogo.WordWide/(.62f*k))),Share=w/(float)c.Size.Width};
+            WordLevel=Math.Max(0,MathF.Log2(OpeningLogo.WordWide/(.62f*k))),Share=w/(float)c.Size.Width,
+            OrbX=scene.X,OrbY=scene.Y,OrbRadius=scene.Radius,Whole=o.Whole,Red=Tint(scene.Color,16),Green=Tint(scene.Color,8),Blue=Tint(scene.Color,0),Jump=o.Jumps?o.Land:99};
+        if(o.Glass){v.Back=99;v.Air=0;}
         context.PSUnsetShaderResource(0);context.PSUnsetShaderResource(1);
         var main=c.Steps[0];Aim(main.To,w,h);Send();
         context.OMSetBlendState(null);context.IASetInputLayout(null);context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         context.VSSetShader(screen);context.PSSetShaderResource(2,logo);context.PSSetShaderResource(3,word);
         Cover(back);
+        if(o.Glass){v.Back=o.Back;Send();}
         context.OMSetBlendState(add);
         if(thread!=null){
             context.IASetInputLayout(layout);context.IASetVertexBuffer(0,points!,16);context.IASetPrimitiveTopology(PrimitiveTopology.LineList);
@@ -193,7 +229,9 @@ internal sealed class OpeningPainter:IDisposable
         if(t>=o.Land)context.GenerateMips(main.From);
         v.W=c.Size.Width;v.H=c.Size.Height;v.StepX=c.View.StepX;v.StepY=c.View.StepY;Send();
         context.PSSetShaderResource(0,main.From);context.PSSetShaderResource(1,c.Steps[1].From);
-        Cover(finish);
+        // Once the glass is whole, nothing may be behind it: it fades into the real screen.
+        if(o.Glass && screens.Count>0 && OpeningPath.Whole(o,t))context.ClearRenderTargetView(output,new Vortice.Mathematics.Color4(0,0,0,0));else Cover(finish);
+        if(o.Glass && screens.Count>0)Pieces(c,t);
         context.PSUnsetShaderResource(0);context.PSUnsetShaderResource(1);
         context.OMSetRenderTargets((ID3D11RenderTargetView?)null!);
     }

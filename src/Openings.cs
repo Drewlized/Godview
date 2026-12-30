@@ -11,19 +11,33 @@ namespace DrewOrbit;
 /// <param name="Hit">The moment everything comes together.</param>
 /// <param name="Name">When the name GODVIEW appears.</param>
 /// <param name="Back">When the logo unravels back into the circle. Past the end for one that doesn't.</param>
-/// <param name="Land">When it starts to fly to the small bar.</param>
+/// <param name="Land">When it starts to fly to the small bar, or shrinks to the spark that jumps there.</param>
 /// <param name="Root">The lowest note, in hertz.</param>
+/// <param name="Says">One sentence for the settings.</param>
 /// <param name="Ready">Only finished openings can be chosen.</param>
-internal sealed record Opening(string Id,string Title,string Heard,int Mode,float Hit,float Name,float Back,float Land,float End,double Root,float Rays=.9f,bool Ready=true)
+internal sealed record Opening(string Id,string Title,string Heard,int Mode,float Hit,float Name,float Back,float Land,float End,double Root,float Rays=.9f,string Says="",bool Ready=true)
 {
     /// <summary>The last picture is gone.</summary>
     internal float Over=>End+.32f;
-    /// <summary>The small bar starts to show.</summary>
-    internal float Arrives=>End-.12f;
+    /// <summary>The small bar starts to show: out of the flash of the spark, or as the flight ends.</summary>
+    internal float Arrives=>Jumps?Land+Strikes+.06f:End-.12f;
+    /// <summary>Drawn with thousands of threads.</summary>
+    internal bool Threads=>Mode is >=0 and not Glassy;
+    /// <summary>Breaks a picture of the real screen into pieces and puts it together again.</summary>
+    internal bool Glass=>Mode==Glassy;
+    /// <summary>Every piece is back in its place.</summary>
+    internal float Whole=>End-.05f;
+    /// <summary>The picture shrinks to a spark, and the spark jumps to the small bar.</summary>
+    internal bool Jumps=>Mode<0;
+    /// <summary>The desktop can be seen again, so clicks belong to it.</summary>
+    internal float Free=>Jumps?Land+Shrinks:Glass?End:Back+1.25f;
+    internal const int Glassy=6;
+    /// <summary>After Land: how long the picture shrinks, and when its spark reaches the bar. Openings.hlsl has the same numbers.</summary>
+    internal const float Shrinks=.50f,Strikes=.66f;
 }
 
 /// <summary>One way the small bar and the menu open and close.</summary>
-internal sealed record MenuStyle(string Id,string Title,string Heard,bool Ready=true);
+internal sealed record MenuStyle(string Id,string Title,string Heard,string Says="",bool Ready=true);
 
 /// <summary>Every opening and menu style. A new one is a row here, its drawing (Openings.hlsl or
 /// MenuDrawing.cs) and its sound (OpeningScore.cs).</summary>
@@ -31,18 +45,25 @@ internal static class Openings
 {
     internal const string None="none",Mix="mix";
     internal static readonly Opening[] All=[
-        new("threads","The threads","(?:light )?threads?|vortex",0,2.95f,3.2f,4.2f,5.62f,6.4f,61.7),
-        new("eclipse","The eclipse","eclipse",1,2.85f,3.1f,4.15f,5.57f,6.35f,49),
-        new("streams","Two streams","(?:two )?streams?",2,2.95f,3.2f,4.2f,5.62f,6.4f,55),
-        new("voice","Your voice","(?:your|my) voice|voice",3,2.95f,3.2f,4.2f,5.62f,6.4f,58.3),
-        new("galaxies","Two galaxies","(?:two )?galax(?:y|ies)",4,3.05f,3.3f,4.3f,5.72f,6.5f,46.2),
-        new("rings","The rings","rings?",5,3.25f,3.5f,4.5f,5.92f,6.7f,51.9),
-        new("eye","The eye","eyes?",-1,2.55f,2.85f,99,4.45f,5.25f,55,1.2f),
+        new("glass","The glass","(?:(?:broken|shattered|shattering|cracked|breaking) )?glass|(?:broken|shattered|shattering|cracked|breaking) screen|(?:shattering|shards)",Opening.Glassy,1.75f,2.1f,3.85f,3.95f,5.05f,49,Says:"Your screen breaks into pieces and heals"),
+        new("deep","The deep","deep(?: sea| water| ocean)?|jelly ?fish|(?:sea |deep sea )?creature(?: of light)?|ocean",7,2.95f,3.25f,4.3f,5.72f,6.5f,46.2,.7f,Says:"A creature of light swims up from the dark"),
+        new("threads","The threads","(?:light )?threads?|vortex",0,2.95f,3.2f,4.2f,5.62f,6.4f,61.7,Says:"Threads of light spin into the logo"),
+        new("eclipse","The eclipse","eclipse",1,2.85f,3.1f,4.15f,5.57f,6.35f,49,Says:"Light falls around a black circle"),
+        new("streams","Two streams","(?:two )?streams?",2,2.95f,3.2f,4.2f,5.62f,6.4f,55,Says:"Two streams of light climb around each other"),
+        new("voice","Your voice","(?:your|my) voice|voice",3,2.95f,3.2f,4.2f,5.62f,6.4f,58.3,Says:"A circle of light speaks"),
+        new("galaxies","Two galaxies","(?:two )?galax(?:y|ies)",4,3.05f,3.3f,4.3f,5.72f,6.5f,46.2,Says:"Two galaxies fall into each other"),
+        new("rings","The rings","rings?",5,3.25f,3.5f,4.5f,5.92f,6.7f,51.9,Says:"Rings lock together one by one"),
+        new("eye","The eye","eyes?",-1,2.55f,2.85f,99,4.30f,5.65f,55,1.2f,Says:"An eye opens, and a spark jumps to the bar"),
     ];
     internal static readonly MenuStyle[] Menus=[
-        new("line","Light line","(?:light )?lines?|blade(?: of light)?"),
-        new("circle","The circle","circles?"),
-        new("weave","Threads","threads?|weav(?:e|ing)"),
+        new("line","Light line","(?:light )?lines?|blade(?: of light)?","A blade of light draws it"),
+        new("circle","The circle","circles?","The circle flies in and bursts open"),
+        new("weave","Threads","threads?|weav(?:e|ing)","Fine threads weave it together"),
+        new("glitch","Glitch","glitch(?:y|es|ing)?","Slices jump and snap into place"),
+        new("liquid","Liquid","liquid|(?:water )?drops?|water","A drop falls, splashes and spreads"),
+        new("star","Star gate","star ?gates?|stars?","The star turns and opens"),
+        new("tiles","Tiles","tiles?|(?:small )?squares","Small tiles flip over in a wave"),
+        new("bolt","Lightning","lightning(?: bolts?)?|bolts?(?: of lightning)?|thunder","A bolt of lightning switches it on"),
     ];
     internal static IEnumerable<Opening> Offered=>All.Where(o=>o.Ready);
     internal static IEnumerable<MenuStyle> OfferedMenus=>Menus.Where(m=>m.Ready);
@@ -52,6 +73,14 @@ internal static class Openings
     /// <summary>What plays now. Null plays nothing. A mix never repeats the last one when there is another.</summary>
     internal static Opening? Next(string choice,string last,int dice)=>choice==Mix?Pick([..Offered],o=>o.Id!=last,dice):Find(choice);
     internal static MenuStyle? NextMenu(string choice,string last,int dice)=>choice==Mix?Pick([..OfferedMenus],m=>m.Id!=last,dice):FindMenu(choice);
+    /// <summary>The one after this in the list, and after the last one the first.</summary>
+    internal static Opening After(OpeningChoice now){
+        var all=Offered.ToArray();string id=Find(now.Start)!=null?now.Start:now.Last;
+        return all[(Array.FindIndex(all,o=>o.Id==id)+1)%all.Length];
+    }
+    /// <summary>"The next menu style": the one after this in the list, and the first after the last.</summary>
+    internal const string Following="next";
+    internal static string MenuAfter(string id){var all=OfferedMenus.ToArray();return all[(Array.FindIndex(all,m=>m.Id==id)+1)%all.Length].Id;}
     static T? Pick<T>(T[] all,Func<T,bool> fresh,int dice) where T:class{
         var some=all.Where(fresh).ToArray();if(some.Length==0)some=all;
         return some.Length==0?null:some[(int)((uint)dice%(uint)some.Length)];
@@ -75,8 +104,8 @@ public sealed record OpeningChoice(string Start="threads",string Menu="line",boo
 /// light line" and "surprise me with openings". Fixed wording, no model. Null when the words are about something else.</summary>
 internal static class OpeningRequest
 {
-    internal enum Kind{Start,Menu,Play,Sound,ListStarts,ListMenus,UnknownStart,UnknownMenu}
-    /// <param name="Value">An Id, "none", "mix", "on" or "off". For Play: an Id, or empty for the chosen one.</param>
+    internal enum Kind{Start,Menu,Play,Next,Sound,ListStarts,ListMenus,UnknownStart,UnknownMenu}
+    /// <param name="Value">An Id, "none", "mix", "next", "on" or "off". For Play: an Id, or empty for the chosen one.</param>
     internal readonly record struct Ask(Kind Kind,string Value="");
 
     const RegexOptions Plainly=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
@@ -113,6 +142,9 @@ internal static class OpeningRequest
         if(start && Is(q,$"(?:play|show(?: me)?|run|replay|start|watch|preview|let me see|do) (?:the |your |my )?(?:opening|intro)(?: animation| film| video)?(?: again| once more)?"))return new(Kind.Play);
         if(Is(q,$"(?:no|without(?: an?)?|skip|remove|disable|stop|turn off|switch off|get rid of|don't (?:play|show|use)|never (?:play|show)) (?:any )?{the}(?: any ?more)?|(?:turn|switch) {the} off|{the} off|{Change} {the} (?:to )?(?:none|nothing|off)"))return new(kind,Openings.None);
         if(Is(q,$"surprise me (?:with|on) (?:the |your |my |different )?{thing}|(?:{Use} |play |show )?(?:a different|a random|a new|random|different|mixed) {thing}(?: (?:each|every) time.*)?|{Change} {the} (?:(?:to|be) )?(?:{Mixed})|(?:mix|shuffle|randomi[sz]e) {the}|{the} (?:{Mixed})"))return new(kind,Openings.Mix);
+        // "Next opening": the one after the chosen one, and it plays at once.
+        const string following=@"(?:next|following)(?: one)?";
+        if(start && Is(q,$"(?:(?:{Use}|play|show(?: me)?|go to|try|preview|skip to|move to) )?(?:the |your |my )?(?:next|following) {thing}|{Change} {the} to (?:the )?{following}|{the} (?:the )?{following}"))return new(Kind.Next);
         // "Change the opening to the rings", "use the rings opening", "play the rings opening".
         var m=Regex.Match(q,$"^(?:{Change} {the} (?:to|into|as) (?<n>.+)|{Use} (?:the |your )?(?<n>.+?) (?:as|for) {the}|{Use} (?:the |your )?(?<n>.+?) {thing}|{the} (?:to|should be|is) (?<n>.+)|make {the} (?<n>.+)|(?<n>.+?) {thing}|{the} (?<n>.+))$",Plainly);
         if(start){
@@ -120,8 +152,10 @@ internal static class OpeningRequest
             if(p.Success && Named(p.Groups["n"].Value,true) is {} shown)return new(Kind.Play,shown);
         }
         if(Is(q,$"{Change} {the}"))return new(start?Kind.UnknownStart:Kind.UnknownMenu);
+        if(!start && Is(q,$"(?:show(?: me)?|play|go to) (?:the )?next {thing}"))return new(kind,Openings.Following);
         if(!m.Success)return null;
         string name=m.Groups["n"].Value;
+        if(!start && Is(name,"(?:the )?next(?: one)?"))return new(kind,Openings.Following);
         if(Named(name,start) is {} id)return new(kind,id);
         // A clear wish with a name that doesn't exist. Bare words before "opening" can mean anything, such as "the store's opening".
         return Is(q,$"{Change} {the} (?:to|into|as) .+")?new(start?Kind.UnknownStart:Kind.UnknownMenu):null;
@@ -141,6 +175,7 @@ internal static class OpeningRequest
             Openings.None=>"The menu now opens without effects.",
             Openings.Mix=>"The menu now opens in a different way each time.",
             _=>$"The menu style is now {Middle(Openings.FindMenu(ask.Value)?.Title)}."},
+        Kind.Next=>$"The opening is now {Middle(Openings.Find(now.Start)?.Title)}.",
         Kind.Sound=>ask.Value=="on"?"Opening and menu sounds are on.":"Opening and menu sounds are off.",
         Kind.ListStarts=>"The openings are "+Row(Openings.Offered.Select(o=>Middle(o.Title)))+". You can also say no opening, or a different opening every time.",
         Kind.ListMenus=>"The menu styles are "+Row(Openings.OfferedMenus.Select(o=>Middle(o.Title)))+". You can also say no menu style, or a different menu style every time.",
@@ -162,16 +197,26 @@ internal static class OpeningPath
 {
     internal static float Ease(float a,float b,float x){x=Math.Clamp((x-a)/(b-a),0,1);return x*x*x*(x*(x*6-15)+10);}
     /// <summary>How much of the desktop shows through on the way back.</summary>
-    internal static float Air(Opening o,float t)=>o.Mode<0?0:Ease(o.Back+1.2f,o.Land+.3f,t);
+    internal static float Air(Opening o,float t)=>o.Mode<0 || o.Glass?0:Ease(o.Back+1.2f,o.Land+.3f,t);
     internal static float Rays(Opening o,float t)=>o.Rays*(1+(t>o.Hit?3*MathF.Exp(-(t-o.Hit)*4):0));
+    const float Point=.004f;
     /// <summary>Shift, size and kept edge of the picture. The bar's circle is at x,y with this radius.</summary>
     internal static (float X,float Y,float Size,float Edge) Land(Opening o,float t,float x,float y,float radius,float reach){
-        float q=Ease(o.Land,o.End,t),core=o.Mode<0?.60f:.70f;
-        float size=MathF.Exp(MathF.Log(radius/core)*q),e=Ease(0,.62f,q);
-        float edge=t<o.Land || o.Mode>=0?9:size*MathF.Exp(MathF.Log(reach)*(1-e)+MathF.Log(core)*e);
-        return(x*q,y*MathF.Pow(q,1.25f),size,edge);
+        if(o.Jumps){
+            // Into a point where it stands. The round edge comes in first, so the desktop is back at once.
+            if(t<o.Land)return(0,0,1,9);
+            float k=Math.Clamp((t-o.Land)/Opening.Shrinks,0,1),near=Ease(0,.62f,k),small=MathF.Exp(MathF.Log(Point/.6f)*Ease(.12f,1,k));
+            return(0,0,small,k<1?small*MathF.Exp(MathF.Log(reach)*(1-near)+MathF.Log(.6f)*near):0);
+        }
+        float q=Ease(o.Land,o.End,t);
+        return(x*q,y*MathF.Pow(q,1.25f),MathF.Exp(MathF.Log(radius/.70f)*q),9);
     }
     internal static (float In,float Out) Fade(Opening o,float t)=>(Math.Min(1,t/.28f),1-Ease(o.End-.02f,o.End+.28f,t));
+
+    /// <summary>How much the picture of the real screen covers. It is the same as the screen at both ends, so nothing jumps.</summary>
+    internal static float Cover(Opening o,float t)=>1-Ease(o.End+.04f,o.End+.30f,t);
+    /// <summary>No piece of the glass has left its place: before it breaks, and once all are back.</summary>
+    internal static bool Whole(Opening o,float t)=>t<o.Hit || t>=o.Whole;
 
     internal readonly record struct Display(int X,int Y,int W,int H,double Scale);
     /// <summary>What one display shows: the place of its corner and the step to the next pixel.</summary>

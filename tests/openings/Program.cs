@@ -19,6 +19,10 @@ Means(K.Start,"streams","change the opening to two streams","use the streams ope
 Means(K.Start,"voice","change the opening to your voice","use the voice opening","change the opening to the voice one");
 Means(K.Start,"galaxies","change the opening to two galaxies","use the galaxy opening","change the opening to the one with the galaxies");
 Means(K.Start,"eye","change the opening to the eye","use the eye opening");
+Means(K.Start,"glass","change the opening to the glass","use the glass opening","change the opening to the shattered glass","use the broken screen opening","change the opening to the broken glass");
+Means(K.Start,"deep","change the opening to the deep","use the deep opening","change the opening to the jellyfish","use the jellyfish opening","change the opening to the one with the jellyfish","change the opening to the creature of light");
+Means(K.Next,"","next opening","the next opening","Next opening, please.","play the next opening","show me the next opening","switch to the next opening","change the opening to the next one","go to the next opening","change to the next opening");
+Means(K.Play,"deep","play the jellyfish opening","show me the deep opening");Means(K.Play,"glass","play the shattered glass opening");
 Means(K.Start,"none","no opening","no opening please","turn off the opening","turn the opening off","disable the opening animation","don't show the opening","don't play the opening anymore","stop the opening","change the opening to none","no intro","skip the opening from now on");
 Means(K.Start,"mix","surprise me with openings","surprise me with the opening","a different opening each time","use a different opening every time","a random opening","change the opening to something different every time","change the opening to a surprise","mix the openings","change the opening to a random one each time");
 Means(K.Play,"","play the opening","show me the opening","play the opening again","Play the opening.","can you play the intro","run the opening animation","watch the opening","preview the opening");
@@ -26,16 +30,22 @@ Means(K.Play,"rings","play the rings opening","show me the rings opening","previ
 Means(K.Menu,"line","change the menu style to light line","change the menu style to the light line","use the light line menu style","set the menu animation to light line","use light line for the menu style","menu style light line","change the menu style to line");
 Means(K.Menu,"circle","change the menu style to the circle","use the circle menu style","switch the menu style to circle");
 Means(K.Menu,"weave","change the menu style to threads","use the threads menu style");
+Means(K.Menu,"glitch","change the menu style to the glitch","use the glitchy menu style");
+Means(K.Menu,"liquid","change the menu style to liquid","use the water drop menu style","change the menu style to water");
+Means(K.Menu,"star","change the menu style to the star gate","use the stargate menu style","change the menu style to the star");
+Means(K.Menu,"tiles","change the menu style to tiles","use the tiles menu style","change the menu style to small squares");
+Means(K.Menu,"bolt","change the menu style to lightning","use the lightning bolt menu style","change the menu style to the one with the lightning");
+Means(K.Menu,"next","next menu style","the next menu style please","use the next menu style","switch to the next menu style","change the menu style to the next one","show me the next menu style");
 Means(K.Menu,"none","no menu style","no menu animation","turn off the menu animation","turn the menu effects off","change the menu style to none");
 Means(K.Menu,"mix","surprise me with menu styles","surprise me with the menu style","a different menu style each time","change the menu style to a different one every time","mix the menu styles");
 Means(K.Sound,"off","turn off the opening sounds","turn the menu sounds off","mute the opening","no opening sound","opening and menu sounds off","turn off the sound of the opening","turn off the opening and menu sounds");
 Means(K.Sound,"on","turn on the opening sounds","turn the menu sounds back on","opening sounds on","turn on the opening and menu sounds");
 Means(K.ListStarts,"","what openings are there","which openings do you have","list the openings");
 Means(K.ListMenus,"","what menu styles are there","which menu styles do you have?");
-Means(K.UnknownStart,"","change the opening to the dragon","change the opening");
-Means(K.UnknownMenu,"","change the menu style to the dragon","change the menu style");
+Means(K.UnknownStart,"","change the opening to the dragon","change the opening to the storm","change the opening");
+Means(K.UnknownMenu,"","change the menu style to the dragon","change the menu style to unfold","change the menu style");
 Nothing("open the menu","close the menu","open the start menu","show me the menu","change the style","make it bigger","change the opening hours to nine","what are the opening hours","when is the opening","play the opening of the movie","play the opening song","what is the opening","open the rings","play the rings","use threads","skip the intro of this video","read the opening paragraph","change the opening sentence to hello","open the file menu","no","","turn off the sound","stop","what's on the menu",
-    "type change the opening to the rings","search for opening styles","what do you think of the opening","the grand opening","change the title of the opening to the rings","remind me about the opening","delete the menu","the menu","opening","play the opening theme","is there an opening on friday");
+    "type change the opening to the rings","search for opening styles","what do you think of the opening","the grand opening","change the title of the opening to the rings","remind me about the opening","when is the next opening","next","next one","the storm","play the storm","what is the next opening of the store","open the screen","delete the menu","the menu","opening","play the opening theme","is there an opening on friday");
 foreach(var o in Openings.Offered)foreach(var q in new[]{$"change the opening to {o.Title}",$"use {o.Title} opening",$"play {o.Title} opening"})Check(OpeningRequest.Read(q)?.Value==o.Id,"its own name works: "+q+" "+OpeningRequest.Read(q));
 foreach(var m in Openings.OfferedMenus)foreach(var q in new[]{$"change the menu style to {m.Title}",$"use the {m.Title} menu style".Replace("the The","the")})Check(OpeningRequest.Read(q)==new OpeningRequest.Ask(K.Menu,m.Id),"its own name works: "+q+" "+OpeningRequest.Read(q));
 // The floating answer has its own "change the style".
@@ -43,9 +53,18 @@ foreach(var q in new[]{"change the menu style to threads","use the circle menu s
 foreach(K kind in Enum.GetValues<K>()){
     foreach(var value in kind switch{K.Start=>[..Openings.Offered.Select(o=>o.Id),"none","mix"],K.Menu=>[..Openings.OfferedMenus.Select(o=>o.Id),"none","mix"],K.Sound=>new[]{"on","off"},_=>[""]}){
         string words=OpeningRequest.Reply(new(kind,value),new());
-        Check(kind==K.Play || words.Length>10 && !words.Contains("  ") && !words.Contains(" .") && words[^1] is '.',$"an answer for {kind} {value}: {words}");
+        Check(kind==K.Play || words.Length>10 && !words.Contains("  ") && !words.Contains(" .") && (words[^1] is '.') && !words.Contains("  "),$"an answer for {kind} {value}: {words}");
     }
 }
+
+// "Next" goes through all of them and starts again.
+{var seen=new List<string>();string at="line";for(int i=0;i<Openings.OfferedMenus.Count();i++)seen.Add(at=Openings.MenuAfter(at));
+Check(at=="line" && seen.Distinct().Count()==8,"the next menu style visits all eight: "+string.Join(" ",seen));
+Check(Openings.MenuAfter("none")=="line" && Openings.MenuAfter("mix")=="line","the next one after none or a mix is the first");}
+
+// What the settings show
+foreach(var o in Openings.All)Check(o.Says.Length is >10 and <60 && !o.Says.EndsWith('.'),"a sentence for "+o.Id);
+foreach(var m in Openings.Menus)Check(m.Says.Length is >10 and <60 && !m.Says.EndsWith('.'),"a sentence for "+m.Id);
 
 // The saved choice
 {
@@ -53,6 +72,7 @@ foreach(K kind in Enum.GetValues<K>()){
     Check(normal is {Start:"threads",Menu:"line",Sound:true},"the normal choice is The threads, Light line and sound");
     Check(OpeningChoice.Checked(null)==normal,"nothing saved gives the normal choice");
     Check(OpeningChoice.Checked(new("dragon","dragon",false,"dragon"))==normal with{Sound=false},"unknown names give the normal ones and keep the rest");
+    Check(OpeningChoice.Checked(new("storm","unfold",true,"storm"))==normal,"the two that were taken out give the normal ones");
     Check(OpeningChoice.Checked(new(null!,null!,true,null!))==normal,"missing names give the normal ones");
     foreach(var start in Openings.Offered.Select(o=>o.Id).Append("none").Append("mix"))foreach(var menu in Openings.OfferedMenus.Select(o=>o.Id).Append("none").Append("mix"))foreach(bool sound in new[]{true,false}){
         var choice=new OpeningChoice(start,menu,sound,"threads");
@@ -65,6 +85,11 @@ foreach(K kind in Enum.GetValues<K>()){
         Check(Openings.NextMenu("mix","line",dice) is {Ready:true} m && m.Id!="line","a menu mix changes");
         Check(Openings.Next("none","",dice)==null && Openings.NextMenu("none","",dice)==null && Openings.Next("eye","",dice)?.Id==(Openings.Find("eye")?.Id),"a choice stays");
     }
+    var walk=new OpeningChoice();var met=new List<string>();
+    for(int n=0;n<Openings.Offered.Count();n++){var next=Openings.After(walk);Check(next.Id!=walk.Start,"next is another one");met.Add(next.Id);walk=walk with{Start=next.Id};}
+    Check(met.Distinct().Count()==Openings.Offered.Count() && walk.Start=="threads","next goes through all of them and comes round");
+    Check(Openings.After(new("mix",Last:"deep")).Id=="threads" && Openings.After(new("none")).Id==Openings.All[0].Id,"next after a mix is the one after the last, and there is always one");
+    Check(string.Join(" ",Openings.All.Select(o=>o.Id))=="glass deep threads eclipse streams voice galaxies rings eye","the order of the list");
     Check(Openings.All.Select(o=>o.Id).Distinct().Count()==Openings.All.Length && Openings.Menus.Select(o=>o.Id).Distinct().Count()==Openings.Menus.Length,"every name is used once");
 }
 
@@ -74,10 +99,19 @@ foreach(var o in Openings.All){
     foreach(var (x,y,r) in new[]{(0f,.88f,.075f),(-1.2f,.6f,.05f),(1.6f,-.9f,.1f)}){
         var start=OpeningPath.Land(o,o.Land-.01f,x,y,r,4);var end=OpeningPath.Land(o,o.End,x,y,r,4);
         Check(start is {X:0,Y:0,Size:1},$"{o.Id}: still in the middle before it lands");
-        Check(Math.Abs(end.X-x)<.001 && Math.Abs(end.Y-y)<.001 && Math.Abs(end.Size*(o.Mode<0?.6:.7)-r)<.001,$"{o.Id}: ends on the circle of the small bar: {end}");
+        if(o.Jumps){
+            var gone=OpeningPath.Land(o,o.Land+Opening.Shrinks,x,y,r,4);
+            Check(gone is {X:0,Y:0,Size:<.01f,Edge:0} && end is {X:0,Y:0,Edge:0},$"{o.Id}: shrinks to a point where it is, and only its spark jumps: {gone}");
+            float size=2,rim=99;for(float t=o.Land;t<=o.End;t+=.01f){var at=OpeningPath.Land(o,t,x,y,r,4);Check(at.Size<=size && at.Edge<=rim && float.IsFinite(at.Edge),"it only gets smaller");size=at.Size;rim=at.Edge;}
+            continue;
+        }
+        Check(Math.Abs(end.X-x)<.001 && Math.Abs(end.Y-y)<.001 && Math.Abs(end.Size*.7-r)<.001,$"{o.Id}: ends on the circle of the small bar: {end}");
         float before=9;for(float t=o.Land;t<=o.End;t+=.02f){var at=OpeningPath.Land(o,t,x,y,r,4);Check(at.Size<=before && float.IsFinite(at.Edge),"it only gets smaller");before=at.Size;}
     }
     Check(OpeningPath.Fade(o,0).In==0 && OpeningPath.Fade(o,1)==(1,1) && OpeningPath.Fade(o,o.Over).Out<.001,$"{o.Id}: fades in and out");
+    Check(o.Hit<o.Free && o.Free<=o.End && o.Arrives>o.Land && o.Arrives<o.End,$"{o.Id}: a click leads to its last part, and then clicks go through");
+    Check(OpeningPath.Air(o,o.Free+.5f)>.99 || o.Jumps || o.Glass,$"{o.Id}: the desktop is seen when clicks go through");
+    Check(OpeningPath.Cover(o,0)==1 && OpeningPath.Cover(o,o.Whole)==1 && OpeningPath.Cover(o,o.Over)<.001 && OpeningPath.Whole(o,0) && OpeningPath.Whole(o,o.End) && !OpeningPath.Whole(o,o.Hit),$"{o.Id}: the glass begins and ends whole");
 }
 // Displays beside each other
 {

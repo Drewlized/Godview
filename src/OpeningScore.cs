@@ -11,7 +11,7 @@ internal static class OpeningScore
     /// <summary>16-bit stereo, left and right in turn.</summary>
     internal static short[] Render(Opening o){
         var s=new Synth(o.Over+1.1,o.Id.Length*7919+o.Mode);
-        double h=o.Hit,L=o.Land,E=o.End,root=o.Root;
+        double h=o.Hit,L=o.Land,E=o.End,root=o.Root,there=o.Jumps?L+Opening.Strikes+.04:E;
         // A low hum that grows and drops out just before the hit.
         var hum=s.Env([(.5,.10),(h-.35,.26),(h-.05,.004),(h+.02,.2),(L,.10),(E+.4,0)]);
         foreach(int d in new[]{-9,7})s.Tone(Wave.Saw,[(0,root)],hum,0,E+.5,d,.6,new(Filter.Low,[(0,90),(h-.3,1100),(h-.04,120)],0));
@@ -31,13 +31,40 @@ internal static class OpeningScore
         // An open chord behind the name.
         double[] chord=[2,3,4,4.5,6,8];
         for(int k=0;k<6;k++)s.Tone(k<3?Wave.Triangle:Wave.Sine,[(0,root*chord[k])],s.Env([(h,0),(h+.25+k*.05,.075/(1+k*.25)),(L,.05/(1+k*.3)),(E+.6,0)]),h,E+.7,k%2!=0?4:-4,1);
-        s.Noise(Filter.Band,[(0,500),(L,500),(E-.25,2600),(E,700)],1.1,s.Env([(L-.05,0),(E-.3,.09),(E+.05,0)]),L-.1,E+.1);
-        foreach(var (f,a) in new[]{(root*16,E-.04),(root*24,E+.06)})s.Tone(Wave.Sine,[(0,f)],s.Env([(a,0),(a+.008,.09),(a+.6,0)]),a,a+.7,0,1);
-        return s.Mix(.6,.5);
+        s.Noise(Filter.Band,[(0,500),(L,500),(there-.25,2600),(there,700)],1.1,s.Env([(L-.05,0),(there-.3,.09),(there+.05,0)]),L-.1,there+.1);
+        foreach(var (f,a) in new[]{(root*16,there-.04),(root*24,there+.06)})s.Tone(Wave.Sine,[(0,f)],s.Env([(a,0),(a+.008,.09),(a+.6,0)]),a,a+.7,0,1);
+        return s.Mix(.56,.5);
     }
     static void Own(Synth s,Opening o,double h,double root){
         double[] scale=[1,1.125,1.333,1.5,1.6875,2,2.25,2.667];
+        double Part(double x)=>Math.Abs(Math.Sin(x));
+        void Crack(double a,double v){
+            s.Noise(Filter.High,[(0,1800)],.8,s.Env([(a-.002,0),(a+.002,v),(a+.03,v*.3),(a+.16,0)]),a-.01,a+.2,.9);
+            for(int k=0;k<7;k++){double b=a+.012+k*k*.006;s.Noise(Filter.Band,[(0,3200+k*700)],6,s.Env([(b-.001,0),(b+.001,v*.7),(b+.02,0)]),b-.005,b+.03,.8);}
+            s.Tone(Wave.Sine,[(0,190),(a,190),(a+.1,70)],s.Env([(a-.002,0),(a+.003,v*.9),(a+.15,0)]),a-.01,a+.18,0,.3);
+        }
+        void Ping(double a,double f,double v,double l){
+            s.Tone(Wave.Sine,[(0,f)],s.Env([(a-.002,0),(a+.002,v),(a+l,0)]),a-.004,a+l+.02,0,1.2);
+            s.Tone(Wave.Sine,[(0,f*2.71)],s.Env([(a-.002,0),(a+.002,v*.4),(a+l*.5,0)]),a-.004,a+l*.5+.02,0,1);
+        }
+        void Thunder(double a,double v,double l){
+            s.Noise(Filter.High,[(0,1500)],.6,s.Env([(a-.002,0),(a+.002,v),(a+.05,v*.25),(a+.13,v*.4),(a+.3,0)]),a-.01,a+.32,.8);
+            s.Noise(Filter.Low,[(0,900),(a,900),(a+l,70)],.8,s.Env([(a,0),(a+.05,v*1.5),(a+l*.4,v*.7),(a+l,0)]),a-.005,a+l+.02,.9);
+        }
         switch(o.Id){
+            case "glass":
+                Crack(.45,.35);Crack(1,.6);Crack(h,.7);
+                for(int k=0;k<34;k++){double r=Part(k*91.7),q=Part(k*37.3);Ping(h+.02+r*r*1.1,2300+q*5200,.045*(1-r*.6),.12+q*.35);}
+                // The pieces click back into place.
+                for(int k=0;k<30;k++){double r=Part(k*53.1),q=Part(k*17.9);Ping(o.Whole-.05-r*r*.95,2100+q*4600,.012+.035*(1-r),.08+q*.12);}
+                Crack(o.Whole-.04,.22);
+                break;
+            case "deep":
+                s.Noise(Filter.Low,[(0,260),(h-.3,700),(h,200)],.7,s.Env([(.05,0),(.8,.10),(h-.2,.14),(h,0)]),0,h,.4);
+                for(int k=0;k<4;k++){double a=.10+k*.87*.86;s.Tone(Wave.Sine,[(0,74),(a,74),(a+.22,118),(a+.6,62)],s.Env([(a-.02,0),(a+.14,.24),(a+.62,0)]),a-.03,a+.66,0,.9);}
+                foreach(var (a,f,to,l) in new[]{(.35,330d,520d,1d),(1.5,495,392,.9),(2.15,587,1174,.72)})s.Tone(Wave.Sine,[(0,f),(a,f),(a+l,to)],s.Env([(a-.02,0),(a+l*.35,.075),(a+l,0)]),a-.03,a+l+.05,0,2);
+                for(int k=0;k<22;k++){double a=.2+Part(k*51.3)*2.4,f=500+Part(k*23.9)*900;s.Tone(Wave.Sine,[(0,f),(a,f),(a+.07,f*1.7)],s.Env([(a-.002,0),(a+.01,.028),(a+.08,0)]),a-.004,a+.09,0,1);}
+                break;
             case "threads":
                 double[] notes=[1,1.125,1.5,1.6875,2,2.25];
                 for(int k=0;k<26;k++){double a=.3+k*.088;s.Tone(Wave.Sine,[(0,root*8*notes[k*7%6])],s.Env([(a,0),(a+.012,.028),(a+.32,0)]),a,a+.35,0,1.3);}
@@ -73,6 +100,8 @@ internal static class OpeningScore
             case "eye":
                 s.Noise(Filter.High,[(0,3000)],1,s.Env([(.7,0),(.95,.10),(1.5,0)]),.6,1.6);
                 for(int k=0;k<16;k++){double a=1.2+1.05*Math.Pow(k/16d,.6);s.Tone(Wave.Square,[(0,1900+k*60)],s.Env([(a,0),(a+.004,.035),(a+.03,0)]),a-.01,a+.05,0,.4);}
+                // The spark jumps.
+                Thunder(o.Land+.52,.26,.9);
                 break;
         }
     }
@@ -82,7 +111,7 @@ internal static class OpeningScore
     internal static short[]? Render(MenuStyle style,MenuMoment moment){
         var s=new Synth(.62,style.Id.Length*31+(int)moment);
         void Note(double f0,double f1,double at,double len,double v,Wave w=Wave.Sine)=>s.Tone(w,[(at,f0),(at+len,f1)],s.Env([(at,0),(at+.006,v),(at+len,0)]),at,at+len+.02,0,0);
-        void Air(double f0,double f1,double at,double len,double v)=>s.Noise(Filter.Band,[(at,f0),(at+len,f1)],1.2,s.Env([(at,0),(at+len*.55,v),(at+len,0)]),at,at+len+.02,0);
+        void Air(double f0,double f1,double at,double len,double v,double q=1.2)=>s.Noise(Filter.Band,[(at,f0),(at+len,f1)],q,s.Env([(at,0),(at+len*.55,v),(at+len,0)]),at,at+len+.02,0);
         switch((style.Id,moment)){
             case("line",MenuMoment.Open):Air(700,6500,0,.21,.30);Note(1760,1760,.15,.28,.07);Note(2637,2637,.17,.3,.04);Note(90,60,0,.14,.25);break;
             case("line",MenuMoment.Close):Air(5200,600,0,.15,.22);Note(1318,1318,.09,.14,.05);break;
@@ -93,6 +122,21 @@ internal static class OpeningScore
             case("weave",MenuMoment.Open):for(int i=0;i<5;i++){double f=new double[]{784,988,1175,1568,1976}[i];Note(f,f,i*.032,.24-i*.01,.075,Wave.Triangle);}Air(3000,8000,0,.2,.10);Note(98,98,.1,.24,.16);break;
             case("weave",MenuMoment.Close):for(int i=0;i<3;i++){double f=new double[]{1568,1175,784}[i];Note(f,f,i*.034,.14,.06,Wave.Triangle);}break;
             case("weave",MenuMoment.Show):for(int i=0;i<2;i++){double f=new double[]{988,1568}[i];Note(f,f,i*.05,.2,.07,Wave.Triangle);}Air(2500,6000,0,.12,.07);break;
+            case("glitch",MenuMoment.Open):for(int i=0;i<8;i++){double f=new double[]{320,1900,740,2600,180,1240,3100,520}[i];Note(f,f*(i%2==1?.7:1.3),i*.023,.02,.055,Wave.Square);if(i%2==1)Air(5200,2600,i*.023,.018,.2,.8);}Note(130,55,.18,.16,.36);Note(1480,1480,.19,.18,.05,Wave.Square);break;
+            case("glitch",MenuMoment.Close):for(int i=0;i<5;i++){double f=new double[]{2400,900,1700,420,210}[i];Note(f,f*.6,i*.024,.02,.055,Wave.Square);}Air(4200,800,0,.12,.14);break;
+            case("glitch",MenuMoment.Show):for(int i=0;i<4;i++){double f=new double[]{600,2200,1100,1480}[i];Note(f,f,i*.035,.025,.05,Wave.Square);}Air(5000,2000,.02,.05,.14);break;
+            case("liquid",MenuMoment.Open):Note(900,320,0,.075,.16);Note(180,520,.075,.07,.3);Note(300,760,.12,.06,.16);Note(420,980,.17,.05,.1);Air(700,1900,.075,.18,.24,.9);Note(80,52,.075,.2,.3);break;
+            case("liquid",MenuMoment.Close):Note(520,170,0,.11,.2);Air(1500,600,0,.11,.12,.9);Note(420,1150,.19,.06,.2);break;
+            case("liquid",MenuMoment.Show):Note(420,300,0,.05,.09);Note(1100,380,.05,.045,.13);Air(700,2200,.09,.13,.15,.9);Note(240,800,.09,.07,.24);foreach(var (f,a) in new[]{(700d,.17),(560,.22),(840,.26)})Note(f,f*1.8,a,.035,.06);break;
+            case("star",MenuMoment.Open):Air(1200,9000,0,.19,.16);Note(196,392,0,.2,.2,Wave.Triangle);for(int i=0;i<4;i++){double f=new double[]{1568,2093,2637,3136}[i];Note(f,f,.045+i*.03,.42-i*.05,.05);}Note(98,98,.17,.3,.2);break;
+            case("star",MenuMoment.Close):for(int i=0;i<3;i++){double f=new double[]{3136,2093,1568}[i];Note(f,f,i*.035,.16,.045);}Air(7000,1200,0,.13,.13);break;
+            case("star",MenuMoment.Show):for(int i=0;i<2;i++){double f=new double[]{2093,3136}[i];Note(f,f,i*.05,.32,.055);}Note(196,330,0,.12,.12,Wave.Triangle);break;
+            case("tiles",MenuMoment.Open):for(int i=0;i<13;i++){Air(3200+i*220,2400+i*200,i*.0145,.012,.26,3);Note(700+i*62,700+i*62,i*.0145,.022,.045,Wave.Triangle);}Note(1568,1568,.2,.22,.06);Note(110,80,.17,.12,.22);break;
+            case("tiles",MenuMoment.Close):for(int i=0;i<8;i++){Air(5200-i*330,3000,i*.0145,.012,.22,3);Note(1400-i*90,1400-i*90,i*.0145,.02,.04,Wave.Triangle);}break;
+            case("tiles",MenuMoment.Show):for(int i=0;i<8;i++){Air(3400+i*300,3000,i*.02,.012,.22,3);Note(800+i*80,800+i*80,i*.02,.02,.045,Wave.Triangle);}break;
+            case("bolt",MenuMoment.Open):Air(7000,1500,0,.05,.5,.6);Air(2600,5200,.045,.11,.26,.7);Note(60,60,.04,.16,.13,Wave.Saw);Note(122,118,.04,.13,.07,Wave.Saw);Note(140,42,.14,.24,.5);foreach(double a in new[]{0,.05,.09})Air(6200,3800,.15+a,.018,.2,1);Note(1976,1976,.16,.2,.04);break;
+            case("bolt",MenuMoment.Close):Note(120,48,0,.1,.12,Wave.Saw);Air(4200,900,0,.1,.18,.7);Air(1500,7000,.12,.05,.34,.6);break;
+            case("bolt",MenuMoment.Show):Air(7000,1800,0,.05,.4,.6);Note(120,120,.05,.1,.1,Wave.Saw);Note(110,48,.05,.13,.34);break;
             default:return null;
         }
         return s.Mix(.8,0);

@@ -65,7 +65,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     }
     static int? Level(string words,Func<string,int?> number)=>words switch{
         "max" or "maximum" or "full" or "the max" or "the maximum" or "all the way up"=>100,
-        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest"=>0,
+        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest" or "all the way down"=>0,
         _=>number(words) is >=0 and <=100 and int n?n:null};
     static string Where(Match m)=>m.Groups["scope"].Value switch{"all" or "every" or "both"=>"all","laptop"=>"laptop","external"=>"external",_=>""};
 
@@ -76,7 +76,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         if(!m.Success)m=Regex.Match(q,"^pause "+Player+"$");
         if(m.Success)return new("media","pause",0,app(m)!);
         m=Regex.Match(q,@"^(?:play|resume|unpause|continue|continue playing|keep playing|start) "+Song+"(?: (?:on|in) "+Player+")?$");
-        if(!m.Success)m=Regex.Match(q,"^(?:resume|unpause) "+Player+"$");
+        if(!m.Success)m=Regex.Match(q,"^(?:resume|unpause) "+Player+"$|^(?:turn|put|switch) (?:back )?on "+Song+"$|^(?:turn|put|switch) "+Song+" (?:back )?on$");
         if(m.Success)return new("media","play",0,app(m)!);
         const string piece=@"(?:song|track)";
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|skip to|skip) )?(?:the )?next "+piece+"|skip (?:this |the |that )?"+piece+")(?: (?:on|in) "+Player+")?$");

@@ -30,6 +30,12 @@ public static partial class Desktop{
     // the same display and does not change scaling again.
     // Pause throws on "stop". Once ours is false the person has taken the window
     // or it has left the display, so it is never touched again.
+    /// <summary>Where a window goes when it is put at a spot: its middle there, all of it on that screen.</summary>
+    internal static Rectangle Around(Rectangle window,Point spot,Rectangle work)
+    {
+        int w=Math.Min(window.Width,work.Width),h=Math.Min(window.Height,work.Height);
+        return new(Math.Clamp(spot.X-w/2,work.Left,work.Right-w),Math.Clamp(spot.Y-h/2,work.Top,work.Bottom-h),w,h);
+    }
     internal static void KeepInWorkArea(Rectangle work,Func<Rectangle> read,Action<Rectangle> move,Action pause,Func<Rectangle,bool> ours){
         var now=read();
         for(int i=0,same=0;i<12 && same<4;i++){

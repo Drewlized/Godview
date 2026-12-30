@@ -109,7 +109,7 @@ public partial class Popup
             try{ShowActivated=false;Show();}finally{ShowActivated=activate;}
             MenuArrives(OpeningScore.MenuMoment.Show);
         }
-        if(!Live && session==null)Caption("Right-click for the menu and settings.");
+        if(!Live && session==null)Caption("Right-click for settings.");
     }
     void AskForVoiceSetup(){
         if(mode==4){Caption("Answer the question first.");return;}

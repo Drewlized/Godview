@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Uia=System.Windows.Automation;
 using Forms = System.Windows.Forms;
 using Controls = System.Windows.Controls;
 using Wpf = System.Windows;
@@ -18,7 +19,7 @@ internal static class VirtualPointerTest
     static void WpfTarget()
     {
         var panel=new Controls.Canvas { Width=400, Height=150 };
-        var window=new Wpf.Window { Title="Orbit WPF pointer test", Content=panel, Topmost=true,
+        var window=new Wpf.Window { Title="Godview WPF pointer test", Content=panel, Topmost=true,
             WindowStartupLocation=Wpf.WindowStartupLocation.CenterScreen, SizeToContent=Wpf.SizeToContent.WidthAndHeight };
         var button=new Controls.Button { Content="Activate test", Width=180, Height=45 };
         var decoy=new Controls.Button { Content="Other action", Width=180, Height=45, Visibility=Wpf.Visibility.Hidden };
@@ -36,10 +37,14 @@ internal static class VirtualPointerTest
         var pump=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(15) };
         pump.Tick+=(_,_)=>{
             if(!File.Exists($"pointer-request-{step}"))return;
+            if(step==5){
+                button.Content="Replacement";window.UpdateLayout();
+                File.WriteAllText("pointer-ready-5","replaced");pump.Stop();return;
+            }
             if(step==4){
                 window.Left+=24;
                 window.UpdateLayout();
-                File.WriteAllText("pointer-ready-4","moved");pump.Stop();return;
+                File.WriteAllText("pointer-ready-4","moved");step++;return;
             }
             Controls.Canvas.SetLeft(button,step==0?66:30);
             decoy.Visibility=step==2?Wpf.Visibility.Visible:Wpf.Visibility.Hidden;
@@ -59,7 +64,7 @@ internal static class VirtualPointerTest
     {
         if(WpfFixture){WpfTarget();return;}
 
-        using var form = new Forms.Form { Text = "Orbit pointer test target", StartPosition = Forms.FormStartPosition.CenterScreen, ClientSize = new Size(400, 150), TopMost = true };
+        using var form = new Forms.Form { Text = "Godview pointer test target", StartPosition = Forms.FormStartPosition.CenterScreen, ClientSize = new Size(400, 150), TopMost = true };
         var button = new Forms.Button { Text = "Activate test", Location = new Point(30, 30), Size = new Size(180, 45) };
         button.Click += (_, _) => File.AppendAllText(Path.GetFullPath("virtual-pointer-clicked.txt"), "clicked");
         form.Controls.Add(button);
@@ -75,10 +80,14 @@ internal static class VirtualPointerTest
         int step=0;
         pump.Tick+=(_,_)=>{
             if(!File.Exists($"pointer-request-{step}"))return;
+            if(step==5){
+                button.Text="Replacement";form.Update();
+                File.WriteAllText("pointer-ready-5","replaced");pump.Stop();return;
+            }
             if(step==4){
                 form.Left+=24;
                 form.Update();
-                File.WriteAllText("pointer-ready-4","moved");pump.Stop();return;
+                File.WriteAllText("pointer-ready-4","moved");step++;return;
             }
             button.Left=step==0?original.Left+36:original.Left;
             decoy.Visible=step==2;
@@ -96,7 +105,7 @@ internal static class VirtualPointerTest
 
     // Hosted fixture only. Use the actual foreground capture and handoff checks.
     // No screenshots leave memory. This serial sample excludes the microphone and other displays.
-    static async Task MeasureWindow(IntPtr handle,Action move,string log)
+    static async Task MeasureWindow(IntPtr handle,Action<int> change,string log)
     {
         var reader=new LiveCapture();
         async Task<Desktop.Snapshot> Read(){
@@ -106,7 +115,7 @@ internal static class VirtualPointerTest
             return frame;
         }
         var before=await Read();
-        move();
+        change(4);
         if(Desktop.CurrentLiveFrame(before,handle) || Environment.TickCount64-before.At>=2000)
             throw new Exception("Old frame accepted or move was too slow to isolate geometry");
         var after=await Read();
@@ -129,6 +138,31 @@ internal static class VirtualPointerTest
             long p95=ages[(int)Math.Ceiling(ages.Count*.95)-1];
             File.AppendAllText(log,$"\nCAPTURE target={fps} frames={ages.Count} elapsed_ms={timer.ElapsedMilliseconds} fps={ages.Count/timer.Elapsed.TotalSeconds:F2} age_p95_ms={p95} cpu_ms={(process.TotalProcessorTime-cpu).TotalMilliseconds:F0}");
         }
+
+        var root=Uia.AutomationElement.FromHandle(handle);
+        var button=root.FindFirst(Uia.TreeScope.Descendants,
+            new Uia.PropertyCondition(Uia.AutomationElement.NameProperty,"Activate test"));
+        if(button==null)throw new Exception("Missing pointer reference control");
+        var rect=button.Current.BoundingRectangle;
+        var point=new Point((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2));
+        var original=await Read();
+        if(!Symbols.Describe(point,handle,original).Contains("Activate test"))
+            throw new Exception("Stable reference lost its accessibility label");
+        change(5);
+        Desktop.Snapshot updated=original;
+        for(int i=0;i<20;i++){
+            await Task.Delay(50);
+            updated=await Read();
+            if(button.Current.Name=="Replacement" && updated.Image!=original.Image)break;
+        }
+        if(button.Current.BoundingRectangle!=rect || button.Current.Name!="Replacement" ||
+            updated.Area!=original.Area || updated.Title!=original.Title || updated.Image==original.Image)
+            throw new Exception("Inconclusive in-place change");
+        if(Symbols.Describe(point,handle,original)!="")
+            throw new Exception("New label crossed into an earlier screenshot");
+        if(!Symbols.Describe(point,handle,updated).Contains("Replacement"))
+            throw new Exception("Fresh reference did not recover");
+        File.AppendAllText(log,"\nLABEL stable=1 stale-refused=1 refreshed=1");
     }
 
     internal static void Run()
@@ -206,7 +240,7 @@ internal static class VirtualPointerTest
             if(File.Exists(decoy))throw new Exception("A late action hit the decoy");
             File.WriteAllText(log, "PASS canceled=1 moved=1 covered=1 decoy=0 stable-button=1 stable-toggle=1 OS cursor unchanged");
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"--measure-window-capture")>=0)
-                Task.Run(()=>MeasureWindow(handle,()=>Change(4),log)).GetAwaiter().GetResult();
+                Task.Run(()=>MeasureWindow(handle,Change,log)).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {

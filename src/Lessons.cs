@@ -9,7 +9,7 @@ namespace DrewOrbit;
 // Explicitly taught vocabulary only. No raw transcripts or screen history.
 internal sealed class Lessons(string file){
     static readonly object gate=new();
-    internal static readonly Lessons Mine=new(Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","vocabulary.bin"));
+    internal static readonly Lessons Mine=new(AppPaths.Data("vocabulary.bin"));
     static readonly Regex learn=new(@"^(?:orbit )?(?:remember (?:that )?)?when i say (.{2,55}?) i mean (.{2,95})$");
     static string Clean(string s)=>Regex.Replace(Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N} ]"," "),@"\s+"," ").Trim();
     Dictionary<string,string> Read(){
@@ -49,7 +49,7 @@ internal sealed class Lessons(string file){
         if(q is "show my vocabulary" or "what have you learned" or "list my shortcuts"){
             lock(gate){var entries=Read().Where(p=>!p.Key.StartsWith("#")).Select(p=>p.Key+" → "+p.Value).Take(25).ToArray();return entries.Length==0?"No saved phrases.":string.Join("\n",entries);}
         }
-        if(q=="forget my vocabulary"){lock(gate)File.Delete(file);return "Cleared your Orbit vocabulary.";}
+        if(q=="forget my vocabulary"){lock(gate)File.Delete(file);return "Cleared the words you taught me.";}
         var match=learn.Match(q);
         if(!match.Success)return null;
         string key=match.Groups[1].Value,value=match.Groups[2].Value;
