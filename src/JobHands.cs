@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Automation;
+
+namespace DrewOrbit;
+
+// How a repeated job finds and uses controls. Every press goes through Execute, so the usual
+// checks for a covered, moved or changed control apply here too.
+public static partial class Desktop{
+    internal static List<IntPtr> JobWindows(string app)=>Windows().Where(h=>GetWindow4(h)==IntPtr.Zero && JobApp(h)?.App==app).ToList();
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindow")] static extern IntPtr GetWindowRaw(IntPtr h,uint relation);
+    static IntPtr GetWindow4(IntPtr h)=>GetWindowRaw(h,4); // The owner. A dialog has one.
+    internal static IntPtr JobFront()=>GetForegroundWindow();
+    internal static string JobProgram(IntPtr h){GetWindowThreadProcessId(h,out uint pid);return BrowserImage(pid);}
+
+    sealed record JobTarget(View View,Item Item);
+    internal static JobFound JobFind(IntPtr h,JobStep step,CancellationToken token){
+        InspectFor(h,"",out _);
+        token.ThrowIfCancellationRequested();
+        var view=RequireView(h);
+        // The id is asked only for controls that could be the one.
+        var items=view.Items.Where(i=>i.Kind==step.Role && (Named(i).Trim()==step.Name.Trim() || JobRules.Plain(Named(i))==JobRules.Plain(step.Name) || JobRules.Uncounted(Named(i))==JobRules.Uncounted(step.Name))).Take(40).ToArray();
+        int at=JobRules.Pick(step,items.Select(i=>(i.Kind,Named(i),i.Element.Current.AutomationId??"")).ToArray(),i=>JobAround(h,items[i].Element,Named(items[i])).Near);
+        if(at==-2)return new(JobSight.Many);
+        if(at<0){
+            if(view.Unusable.Any(u=>u.Off && JobRules.Plain(u.Label)==JobRules.Plain(step.Name)))return new(JobSight.Off);
+            JobReveal(h,step);
+            return new(JobSight.None);
+        }
+        var item=items[at];
+        string? text=item.Kind is "Edit" or "ComboBox" && !item.Element.Current.IsPassword?JobText(item.Element,JobRules.MaxWords+1):null;
+        string near=step.Place.Length==0 || step.Do==JobDo.Key?"":JobAround(h,item.Element,Named(item)).Near;
+        return new(JobSight.One,Named(item),JobOn(item.Element),text,new JobTarget(view,item),step.Place.Length==0 || JobRules.SamePlace(step.Place,near)?null:near);
+    }
+    // Scrolls to a control that exists further down. Scrolling changes nothing else.
+    static void JobReveal(IntPtr h,JobStep step){
+        if(step.Name.Length==0)return;
+        var type=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.CheckBox,ControlType.RadioButton,ControlType.TabItem,ControlType.ListItem,ControlType.TreeItem,ControlType.DataItem,ControlType.ComboBox,ControlType.Edit,ControlType.SplitButton}
+            .FirstOrDefault(t=>t.ProgrammaticName=="ControlType."+step.Role);
+        if(type==null)return;
+        var found=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,type),
+            new PropertyCondition(AutomationElement.NameProperty,step.Name),new PropertyCondition(AutomationElement.IsOffscreenProperty,true)));
+        if(found.Count==1 && found[0].TryGetCurrentPattern(ScrollItemPattern.Pattern,out var scroll))((ScrollItemPattern)scroll).ScrollIntoView();
+    }
+    static string JobNumber(JobFound found,out View view){
+        var target=(JobTarget)found.Handle!;
+        view=target.View;
+        return (view.Items.IndexOf(target.Item)+1).ToString();
+    }
+    internal static void JobClick(IntPtr h,JobFound found,CancellationToken token,Action<bool> input){
+        string id=JobNumber(found,out var view);
+        Execute(h,"click",id,0,0,token,true,null,input,view);
+    }
+    // What a double click does: open the row, not only choose it.
+    internal static void JobOpen(IntPtr h,JobFound found,CancellationToken token,Action<bool> input){
+        var item=((JobTarget)found.Handle!).Item;
+        if(!item.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var open))throw Error("That item can’t be opened without a double click.");
+        var view=RequireView(h);
+        InspectionGuard.RequireSame(((JobTarget)found.Handle!).View,view);
+        var p=ActionPoint(item.Element);
+        void Same(){if(!Settled(()=>Unchanged(item) && TopAt(p)==h && Receives(item.Element,p),token))throw Error(Unchanged(item)?Covering(h,p):"That item changed or moved.");}
+        Same();
+        AnnounceIndependent(p,token);
+        input(false);
+        if(!ReferenceEquals(view,RequireView(h)))throw Error("The window changed.");
+        Same();
+        token.ThrowIfCancellationRequested();
+        input(false);
+        ((InvokePattern)open).Invoke();input(true);
+    }
+    // Right before keys are sent. The keyboard must be in the field that was found, or in a part of it.
+    internal static void JobInField(JobFound found){
+        var node=AutomationElement.FocusedElement;
+        for(int i=0;i<5 && node!=null;i++,node=TreeWalker.RawViewWalker.GetParent(node))if(Automation.Compare(node,((JobTarget)found.Handle!).Item.Element))return;
+        throw Error("The keyboard isn’t in that field.");
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern uint GetClipboardSequenceNumber();
+    internal static void JobType(IntPtr h,string words,CancellationToken token,Action<bool> input)=>Execute(h,"type",words,0,0,token,true,null,input);
+    internal static void JobKey(IntPtr h,string key,CancellationToken token,Action<bool> input){
+        if(key is "Enter" or "Ctrl+A" or "Ctrl+F"){Execute(h,"key",key,0,0,token,true,null,input);return;}
+        uint pid=Check(h);
+        if(ProcessName(pid) is "explorer" || JobShell(ProcessName(pid)))throw Error("I don’t press keys in File Explorer.");
+        Focus(h);RequireFocus(h);
+        var focus=AutomationElement.FocusedElement;
+        if(focus==null || focus.Current.IsPassword || !InWindow(h,focus))throw Error("I can’t tell where that key would go.");
+        if(key=="Ctrl+V" && (JobRules.Private(focus.Current.Name) || JobRules.Private(focus.Current.AutomationId)))throw Error("I don’t paste into a private field.");
+        input(false);
+        token.ThrowIfCancellationRequested();RequireFocus(h);
+        if(!Automation.Compare(focus,AutomationElement.FocusedElement))throw Error("The input field changed.");
+        int code=JobKeys.Code(key);
+        Send(Key(17),Key(code),Key(code,2),Key(17,2));
+        input(true);
+    }
+    // The label decides, as everywhere else. A saved name is never proof of what a button does now.
+    internal static bool JobAsks(string role,string label)=>LastingEffect(label) || UnclearCommand(role,label) ||
+        Regex.IsMatch(label,@"(?i)\.(?:exe|msi|msix|bat|cmd|com|ps1|vbs|js|jar|lnk|reg|scr|hta|url)\s*$") || role is "Button" or "MenuItem" or "SplitButton" && JobRules.Private(label);
+}
+
+internal sealed class JobHands:IJobWorld{
+    readonly Popup owner;
+    readonly Func<CancellationToken,Task> checkpoint;
+    readonly Action ready;
+    // The person's last input. Anything newer that isn't Godview's own means they took over.
+    Desktop.Activity idle;
+    IntPtr window;
+    bool maybe;
+    public bool Sent{get;private set;}
+
+    JobHands(Popup owner,Func<CancellationToken,Task> checkpoint,Action ready,Desktop.Activity idle){this.owner=owner;this.checkpoint=checkpoint;this.ready=ready;this.idle=idle;}
+    // Of two windows of one app, the one the person used last counts.
+    internal static async Task<JobHands> Start(Popup owner,IntPtr last,Func<CancellationToken,Task> checkpoint,Action ready,CancellationToken token)=>
+        new(owner,checkpoint,ready,await Desktop.ReadyForRequest(token)){window=last};
+
+    // Windows opened by the job itself may come to the front. The person's input may not.
+    void Quiet(){
+        if(Desktop.InputHeld() || !idle.SameInput(Desktop.Measure()))throw new InputTakeoverException("You took over. I stopped.");
+    }
+    public async Task Hold(CancellationToken token){token.ThrowIfCancellationRequested();Quiet();await checkpoint(token);token.ThrowIfCancellationRequested();Quiet();}
+    public async Task Wait(int ms,CancellationToken token){
+        for(int left=ms;left>0;left-=50){await Task.Delay(Math.Min(50,left),token);Quiet();}
+    }
+    static async Task<T> Off<T>(Func<T> work,CancellationToken token){
+        try{return await Task.Run(work,token);}
+        catch(Exception ex) when(ex is not InvalidOperationException && Desktop.JobGone(ex)){throw new InvalidOperationException("The app didn’t answer.");}
+    }
+
+    readonly HashSet<IntPtr> normal=new();
+    // A window never changes from normal to private, so a clear answer holds for this repeat.
+    bool Private(CancellationToken token){
+        if(normal.Contains(window))return false;
+        if(Desktop.JobPrivateWindow(window,token)==true)return true;
+        normal.Add(window);return false;
+    }
+    bool Front(string app){
+        var h=Desktop.JobFront();
+        if(Desktop.JobApp(h)?.App!=app)return false;
+        window=h;return true;
+    }
+    async Task<bool> Until(Func<bool> done,int ms,CancellationToken token){
+        for(int spent=0;;spent+=150){
+            if(await Off(done,token))return true;
+            if(spent>=ms)return false;
+            await Wait(150,token);
+        }
+    }
+    public async Task<JobWindow> Bring(JobStep step,CancellationToken token){
+        // The window in front counts first: it is what the person looks at, or a dialog of the step before.
+        if(!await Off(()=>Front(step.App),token)){
+            var open=await Off(()=>Desktop.JobWindows(step.App),token);
+            if(open.Count>1 && open.Contains(window))open=[window];
+            if(open.Count>1)return JobWindow.Several;
+            ready();
+            if(open.Count==1){
+                if(!Desktop.JobAllowed(open[0]))return JobWindow.Refused;
+                await Off(()=>{Desktop.Focus(open[0]);return true;},token);
+            }else{
+                string? app=await Off(()=>Apps.CanonicalName(step.AppName),token);
+                if(app==null || app=="G-Helper")return JobWindow.NotOpen;
+                await Off(()=>{Apps.Open(app);return true;},token);
+            }
+            if(!await Until(()=>Front(step.App),12000,token))return JobWindow.NotOpen;
+        }
+        if(!await Off(()=>Desktop.JobAllowed(window),token))return JobWindow.Refused;
+        // Repeating a job never works in a private window, because none was shown there.
+        if(await Off(()=>Private(token),token))return JobWindow.Private;
+        string address=await Off(()=>Desktop.JobAddress(window),token);
+        if(JobRules.PrivatePage(address))return JobWindow.Private;
+        if(JobRules.OnSite(step,address))return JobWindow.Ready;
+        // The step before may still be loading this page.
+        if(step.Do!=JobDo.Go)return await Until(()=>Front(step.App) && JobRules.OnSite(step,Desktop.JobAddress(window)),5000,token)?JobWindow.Ready:JobWindow.Elsewhere;
+        string browser=await Off(()=>Desktop.JobProgram(window),token);
+        if(browser.Length==0 || !Desktop.Browser(window))return JobWindow.Elsewhere;
+        await Hold(token);ready();
+        var start=new ProcessStartInfo(browser){UseShellExecute=false};start.ArgumentList.Add(step.Site);
+        using(Process.Start(start)){}
+        // The same address, or, when the site moved it, at least the same site after a while.
+        bool there=await Until(()=>Front(step.App) && JobRules.Address(Desktop.JobAddress(window))==step.Site,5000,token) ||
+            await Off(()=>Front(step.App) && JobRules.Host(Desktop.JobAddress(window))==JobRules.Host(step.Site),token);
+        if(!there)return JobWindow.Elsewhere;
+        return await Off(()=>Private(token) || JobRules.PrivatePage(Desktop.JobAddress(window)),token)?JobWindow.Private:JobWindow.Ready;
+    }
+    public Task<JobFound> Find(JobStep step,CancellationToken token)=>Off(()=>{
+        // A dialog of the same app may have opened since.
+        if(!Front(step.App) || step.Site.Length>0 && !JobRules.OnSite(step,Desktop.JobAddress(window)))return new JobFound(JobSight.None);
+        try{return Desktop.JobFind(window,step,token);}
+        catch(InvalidOperationException){return new JobFound(JobSight.None);} // Changed while it was read. It is read again.
+    },token);
+    public uint Clip=>Desktop.GetClipboardSequenceNumber();
+    public bool Asks(JobStep step,string label)=>Desktop.JobAsks(step.Role,label);
+
+    // Pressing a control sends no mouse or keyboard input, so any that appears is the person's.
+    void Pressed(bool sent){
+        if(sent){Sent=true;Quiet();return;}
+        Quiet();ready();maybe=true;
+    }
+    void Typed(bool sent){
+        if(sent){Sent=true;return;}
+        Quiet();ready();maybe=true;
+    }
+    public async Task Act(JobStep step,JobFound found,string? words,CancellationToken token){
+        Sent=maybe=false;
+        var h=window;
+        using var clear=await ClearView.Begin(owner,h,token);
+        try{
+            await Task.Run(()=>{
+                if(step.Do==JobDo.Open){Desktop.JobOpen(h,found,token,Pressed);return;}
+                if(step.Do is JobDo.Press or JobDo.Set){Desktop.JobClick(h,found,token,Pressed);return;}
+                if(found.Handle!=null){Desktop.JobClick(h,found,token,_=>{Quiet();ready();});Quiet();Desktop.JobInField(found);}
+                if(step.Do==JobDo.Key){Desktop.JobKey(h,step.Name,token,Typed);return;}
+                if(found.Text is {Length:>0}){Desktop.JobKey(h,"Ctrl+A",token,b=>{if(!b){Quiet();ready();}});idle=Desktop.Measure();}
+                if(found.Handle!=null)Desktop.JobInField(found);
+                Desktop.JobType(h,words!,token,Typed);
+            },token);
+            Sent=true;
+        }catch(Exception ex) when(ex is not (InputTakeoverException or OperationCanceledException) && Desktop.JobGone(ex)){
+            // Godview's own checks say why and come before the input. Anything else can come after it.
+            if(ex.GetType()==typeof(InvalidOperationException))throw;
+            Sent|=maybe;
+            throw new InvalidOperationException("The app didn’t answer.");
+        }finally{
+            // Godview's own keys are input too, so start counting again after them.
+            if(Sent && step.Do is JobDo.Key or JobDo.Fill)idle=Desktop.Measure();
+        }
+    }
+}

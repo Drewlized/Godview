@@ -148,7 +148,7 @@ namespace DrewOrbit
     }
     class WindowsFix { } static class WindowsSettings { internal class Page { } }
     // Kinds of question that patches in waiting add.
-    class WindowsPlan { } class NamedAsk { } class EverydayAsk { } class DirectAsk { }
+    class WindowsPlan { } class NamedAsk { } class EverydayAsk { } class DirectAsk { } class JobOpen { }
     class FileList { internal enum Reply { None } internal (Reply Kind, int File) Choose(string s) => default; }
     static class SpeakerFilter { internal static bool Enabled; }
     class Brain { internal static Func<string, bool, string>? Memories; internal object? Online; }

@@ -830,6 +830,7 @@ public partial class Popup
         }
         if(!final)
         {
+            if(JobListening)return; // Not a request, so nothing is opened or prepared from it.
             ConsiderEarly(words,token);
             if(numberBoard!=null || NumberRequest(cmd) || !check && VideoGoal.Read(words,Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase))!=null)return;
             Predict(words,token);

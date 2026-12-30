@@ -40,6 +40,12 @@ internal sealed class Plans{internal void Reset(){}}
     }
     Task last=Task.CompletedTask;string answer="";
     // Questions from everyday requests, in place of the windows and files they would touch.
+    sealed record JobOpen(string Question);
+    bool jobTurn=>true;bool JobListening=>false;
+    Task<string?> JobAnswer(string q,JobOpen? open,CancellationToken token){
+        if(open==null || WindowsControl.YesNo(Actions.CommandText(q)) is not bool yes)return Task.FromResult<string?>(null);
+        if(yes)Did("job step");return Task.FromResult<string?>(yes?"Done.":"Stopped.");
+    }
     sealed record NamedAsk(string Question);
     Task<string> RunNamedWindow(NamedAsk ask,CancellationToken token){Did("closed");return Task.FromResult("Closed.");}
     // The files stand-in records what would open.
@@ -172,6 +178,7 @@ internal sealed class Plans{internal void Reset(){}}
             if(blocked){Is(p.CodeHint.Text==ClickHint,"approve hint: "+at);p.Click();await p.Settle();Is(step.IsCompletedSuccessfully,"approve by click: "+at);}
             // Every other question that a yes can answer.
             foreach(var (what,say,ask) in new (string,string,Func<Popup,WindowsOpen>)[]{
+                ("a step of a shown job","yes",_=>new(null,0,null,false,Job:new("Send?"))),
                 ("closing an app","yes",_=>new(null,0,null,false,new NamedAsk("Close Word?"))),
                 ("an everyday step","yes",x=>new(null,0,null,false,Each:new("Press Enter?",_=>{x.Did("pressed");return Task.FromResult("Pressed.");}))),
                 ("opening a found file","the first one",_=>new(null,0,null,false,Files:TwoFiles())),
@@ -205,7 +212,7 @@ internal sealed class Plans{internal void Reset(){}}
         }
         SpeakerFilter.Enabled=false;
         // A new kind of question fails here until its answer is tried above.
-        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Card"];
+        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Card","Job"];
         var kinds=typeof(WindowsOpen).GetProperties().Select(p=>p.Name).Where(n=>n!="EqualityContract").ToArray();
         foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
         // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.

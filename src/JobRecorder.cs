@@ -44,6 +44,8 @@ internal sealed class JobRecorder{
     }
     void Yours(string what="",string app="",string name="")=>Add(new(JobDo.Yours,app,name,Name:what));
 
+    // Something the person has to do, such as opening a file from the desktop.
+    internal void Ask(string what){if(Watching)Yours(what);}
     internal void Away(bool on){
         if(away==on)return;
         // Words that are half typed here and half while looking away are not kept.
