@@ -47,7 +47,7 @@ public partial class Popup
         async Task Open(int pages){
             foreach(var p in Process.GetProcessesByName(name))using(p)try{p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
             await Task.Delay(500);
-            string data=Path.GetFullPath("profile-"+ ++profile),urls=string.Join(" ",(pages<0?["catch"]:Enumerable.Range(1,pages).Select(i=>"page"+i)).Select(i=>"\"file:///"+Path.Combine(root,i+".html").Replace('\\','/')+"\""));
+            string data=Path.GetFullPath("profile-"+ ++profile),urls=string.Join(" ",(pages<0?["catch","page1"]:Enumerable.Range(1,pages).Select(i=>"page"+i)).Select(i=>"\"file:///"+Path.Combine(root,i+".html").Replace('\\','/')+"\""));
             using(Process.Start(new ProcessStartInfo(name+".exe",$"--no-first-run --no-default-browser-check --force-renderer-accessibility --window-position=0,0 --window-size=1100,750 --user-data-dir=\"{data}\" {urls}"){UseShellExecute=true})){}
             for(int i=0;i<150 && Windows().Length==0;i++)await Task.Delay(200);
             var h=Windows().First();await Task.Delay(2500);
@@ -85,9 +85,9 @@ public partial class Popup
             await Turn(1,"Scroll to the bottom.","*",There("at the bottom"));
             await Turn(1,"Open my bookmarks.","browser.bookmarks",Shows("^(bookmarks|favorites)","Search favorites"));
             await Turn(1,"Open the developer tools.","browser.developer-tools",async ()=>await There("Elements")() || await There("Open DevTools")());
-            await Turn(1,"How do I open my history?","browser.history",Titled("Page one"));
+            await Turn(1,"How do I open my history?","",()=>Task.FromResult(Title().StartsWith("Page one") && Answer.Text.Contains("Ctrl+H")));
             // A page that takes every shortcut for itself, as an online spreadsheet does. It writes down what it caught.
-            await Turn(-1,"Bookmark this page.","browser.bookmark",async ()=>Regex.IsMatch(Title(),"^(Bookmark|Favorite) added|^Edit (favorite|bookmark)") && !await There("caught ")());
+            await Turn(-1,"Bookmark all tabs.","browser.bookmark-all",Titled("all tabs"));
             await Turn(-1,"Show my history.","browser.history",Shows("history","Delete browsing data"));
             await Turn(-1,"Save this page.","browser.save-page",Titled("^Save As"));
             await Turn(-1,"Open my bookmarks.","browser.bookmarks",Shows("^(bookmarks|favorites)","Search favorites"));

@@ -229,6 +229,8 @@ public static partial class Desktop{
                 controls=KnownSteps.Meant(target.Role,controls.Where(c=>target.Names.Any(n=>target.Starts?Begins(c.Item1,n):Same(c.Item1,n))).ToArray(),c=>c.Item2,target.In.Length>0?null:c=>c.Item3).ToList();
             // A row in Settings and the switch in it can have the same name. Only one of them can be turned on.
             if(target?.Switch==true && controls.Count>1 && controls.Where(c=>switches.Contains(c.Item3)).ToList() is {Count:>0} real)controls=real;
+            // "Details" is not "Details pane" when both are there.
+            if(target is {Role.Length:>0,Starts:false} && controls.Count>1 && controls.Where(c=>target.Names.Any(n=>Words(c.Item1)==Words(n))).ToList() is {Count:>0} same)controls=same;
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);
             var scope=WithMenus(window,area);
             index.PublishControls(scope,0,controls);
@@ -277,7 +279,8 @@ public static partial class Desktop{
         }
         static bool ToAddressBar(nint h,CancellationToken token){
             if(InBrowserBar(h))return true;
-            var page=WebPage(h);
+            // Any page counts here, also a file or one of the browser's own.
+            if(MainDocument(AutomationElement.FromHandle(h)) is not {} page)return false;
             var bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
                 new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().FirstOrDefault(e=>AddressField(h,page,e,false));
             if(bar==null)return false;
@@ -387,7 +390,9 @@ public static partial class Desktop{
                     RequireUnchanged();
                     if(step.Do==KnownDo.Key){
                         var kind=pageHasKeys?BrowserKeyKind.None:BrowserKey(Program,step.Key);
-                        if(kind==BrowserKeyKind.Bar && !ToAddressBar(target.Window,token) || kind==BrowserKeyKind.Find && !InBrowserBar(target.Window)){
+                        bool bar=false;
+                        if(kind==BrowserKeyKind.Bar)try{bar=ToAddressBar(target.Window,token);}catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){}
+                        if(kind==BrowserKeyKind.Bar && !bar || kind==BrowserKeyKind.Find && !InBrowserBar(target.Window)){
                             pageHasKeys=true;throw Error("The page would get that key.");
                         }
                         // Looked at once more in the last moment.
