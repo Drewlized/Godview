@@ -38,7 +38,51 @@ internal static class PlainSpeech{
         @"the (?:volume|sound|brightness|screen) is (?:perfect|fine|good|great|okay|ok|just right)\b.*$|(?!(?:the |my )?(?:mouse|pointer|cursor|video|text|screen|sound|volume)\b)(?:my |the )?\w+ is (?:so|really|pretty|super) (?:slow|fast|annoying|cool|good|nice|weird|funny|crazy)(?: (?:today|lately|now|right now))?$|"+
         @"the (?:word|phrase|line) (?:is|was)\b.*$|(?=\S+[,. ]+\S)(?:(?:uh[- ]huh|mm[- ]?hmm|yeah|yep|yes|okay|ok|right|sure|haha+|cool|nice)[,. ]*)+$)",Opt);
     // A stop inside a remark is still a stop: "I hate that, no, stop".
-    internal static bool Remark(string text)=>text.Length<300 && !Is(text,@"\b(?:stop|cancel|never ?mind|forget (?:it|that)|hold on|hang on|scratch that|no,? wait|wait,? no|quit it|abort)\b") && text.IndexOfAny(['"','\u201c'])<0 && Remarks.IsMatch(Ends(text.Replace('\u2019','\'')));
+    internal static bool Remark(string text)=>text.Length<300 && !Is(text,@"\b(?:stop|cancel|never ?mind|forget (?:it|that)|hold on|hang on|scratch that|no,? wait|wait,? no|quit it|abort)\b") && text.IndexOfAny(['"','\u201c'])<0 && Remarks.IsMatch(Ends(text.Replace('\u2019','\''))) && !Followed(text.Replace('\u2019','\''));
+    // "Not now, open Chrome" and "this was nice, no, forget about it" go on after the remark. What someone else says does not.
+    const string Act=@"(?:(?:(?:left|right|double)[- ]?)?click|press|tap|hit|copy|cut|paste|sort|filter|delete|remove|erase|scroll|undo|redo|save|submit|send|print|close|minimi[sz]e|maximi[sz]e|open|launch|select|highlight|drag|move|rename|type|fix|correct (?:it|that|this|the)|switch|go (?:back|ahead|to|forward|on)|next(?= (?:page|tab|one|slide|song|video|track|window)\b|$)|do (?:it|that|this)|try|refresh|reload|download|install|zoom|turn|(?:un)?mute|pause|play|resume|search|google|start|put|add|change|replace|make (?:it|that|this)|write(?=.* (?:in|into|on|here)\b))\b";
+    static readonly Regex Later=new(@"[,.!?;:]\s*(?:(?:"+Filler+@"|no|and|but)[\s,]+)*"+Act,Opt);
+    static readonly Regex Reported=new(@"^(?:"+Filler+@"[\s,.!?]+)*(?:(?:tell|ask) |hey |go (?:back )?to |in the |the (?:word|phrase|line) |(?:i|we|he|she|they) might\b|(?:no[, ]+)*i(?:'m| am| was).* (?:talking|speaking) )",Opt);
+    static bool Followed(string text)=>Is(text,@"[,.!?;:]\s*(?:no[, ]+)?(?:(?:quit|pause)(?: (?:it|that|this))?|(?<=no[, ]+)not (?:that|this)(?: one)?|forget about (?:it|that|this))[\s.!?]*$") || (Later.IsMatch(text) || Asks(text)) && !Reported.IsMatch(text);
+
+    // Questions about the world, remarks about the last answer and things in the house. A model may answer
+    // them. It may not turn them into a click, a page or a key.
+    const string Computer=@"\b(?:open|file|files|folder|folders|document|download\w*|app|apps|program|window|windows|tab|tabs|page|pages|screen|monitor|display|desktop|setting|settings|wi-?fi|internet|network|bluetooth|volume|sound|speakers?|microphone|mic|camera|battery|brightness|computer|pc|laptop|keyboard|mouse|printer|browser|chrome|edge|website|site|link|button|video|videos|youtube|google|song|songs|music|playing|spotify|email|emails|inbox|clipboard|screenshot|update|updates|version|installed|running|disk|drive|storage|memory|ram|cpu|password|this|that|these|those|here|it|timer|timers|alarm|alarms|reminder|reminders|godview|undo|show|search|find|messages?|calendar|meetings?|maps|chat|spreadsheet|column|cell|chart|table|paragraph|picture|photo|error|cart)\b";
+    static readonly Regex World=new("^(?:"+Filler+@"[\s,.!?]+)*(?:what(?:'s|s| is| are| was| were| day| time| kind| year)|who(?:'s|s| is| was)|how (?:old|many|tall|far|soon|big|long|hot|cold)|do i need|do you (?:know|think|like|have)|are you|can you really|when(?:'s|s| is| was| do| does| will)|is it|will (?:it|i|the)|should i|are there|how expensive|any funny|does (?:the|a)|did (?:the|a)|(?:tell|describe|explain)\b(?! (?:you|him|her|them|mom|dad))|find out|information (?:on|about)|make me (?:laugh|smile)|can (?:i|you) (?:guarantee|tell|say|speak|explain|describe|have the)|do i|did i|i (?:just )?(?:cleaned|bought|went|saw|ate|cooked|made|finished)|would (?:much|you say)|will you check the details|how would you|what (?:movies|do you do))\b",Opt);
+    const string Topic=@"\b(?:weather|forecast|temperature|rain(?:ing|coat)?|snow(?:ing)?|windy|sunny|humidity|stock price|share price|exchange rate|joke|recipe|horoscope|lottery|traffic)\b";
+    static readonly Regex AboutAnswer=new("^(?:(?:"+Filler+@"|sorry|but|ah+|thanks|thank you|appreciated|i (?:really )?(?:think|guess|believe|feel)|that|this)[\s,.!?]+)*(?:"+
+        @"(?:it|that|this)(?:'s|s| is| was) (?:(?:so|very|really|a|an|just|not|quite|totally|absolutely) )*(?:amazing|wonderful|excellent|perfect|fantastic|awesome|helpful|great|good|nice|right|correct|wrong|incorrect|unimportant|useless|useful|brilliant)\b.*|(?:is |was )?(?:a )?(?:great|good|wonderful|excellent|amazing|nice|fantastic) (?:job|work|answer)\b.*|"+
+        @"your (?:answer|response|reply|work|job) (?:is|was)\b.*|(?:dammit|damn|ugh|no|yes|yeah)?[, ]*(?:wrong|right|correct|incorrect|bad|good|great) (?:answer|response|reply|guess)|(?:yes |yeah )?(?:you )?got (?:it|that|your|my)\b.*|you(?: are|'re)? (?:my |a |the )?(?:hero|star|genius|legend|best)\b.*|for your (?:answer|help|response|reply|work)\b.*|you(?:'ve| have|'re| are|'ll)? (?:did|done|do|got|gotten|get|didn't|did not|haven't|messed|made|misunderstood|understood|wrong|right|so|very|the best)\b.*|"+
+        @"(?:repeat|confirm|check(?: and confirm)?) (?:(?:the|my|your|that) )?(?:last )?(?:command|question|answer|sentence|thing)?(?: (?:i|you|one)\b.*)?|(?:say|tell me|speak|repeat|check|replay) (?:(?:that|it|this|the details|what you (?:have )?said|the last (?:one|thing|sentence|answer)\b.*?) )?(?:one|once)? ?(?:again|more|more again|once more|once again|please)?|tell me that (?:again|once (?:again|more))|(?:speak|repeat) the last (?:one|thing|sentence|answer)\b.*|(?:shut|hush) (?:up|off)|be quiet|(?:it|that|this)(?:'s|s| is) (?:confirmed|ok|okay|fine|all)\b.*|(?:thanks|thank you)\b(?!.*\b(?:open|close|turn|set|play|go|search)\b).*|good ?(?:night|morning|evening|bye))$",Opt);
+    static readonly Regex House=new(@"^(?:the )?lights? (?:on|off)$|^(?:turn|switch|dim|brighten|start|run|set|brew|make|change|increase|decrease|lower|raise|put|initiate|activate|boil|preheat|replace)\b(?!.*\b(?:screen|monitor|display|desktop|page|pc|computer|laptop|keyboard|night light|flashlight|light mode|dark mode|live tv|app|settings|theme|mode|fan control|fan speed (?:in|on|with|using)|g-?helper|playlist|macro|scene|photo|picture|image|chart|show|song|file|folder|timer|report|text|slide|cell|column|layer|with)\b).*\b(?:(?:the|my|all|these|those|kitchen|bedroom|bathroom|yellow|blue|red|white|hall|living room|of) (?:\w+ )?lights?|lights?(?: on| off)?$|lights? in|lamps?|(?:the|my) tv|television|coffee|tea|kettle|oven|dishwasher|washing machine|dryer|fan|lighting|light (?:intensity|colou?r)|colou?r of (?:the )?lights?|color from|thermostat|heating|heater|air conditioning|air ?con|vacuum|roomba|robot cleaner|(?:wemo|smart) (?:plug|socket)|(?:this|the|my) (?:room|kitchen|bedroom|house|plug|socket))\b",Opt);
+    // After a thanks or a word of praise, only more talk is talk. "Thanks, now read this page" is a request.
+    static readonly Regex Praise=new("^(?:(?:"+Filler+@"|sorry|but|ah+|no|yes|yeah|appreciated|i (?:really )?(?:think|guess|believe|feel))[\s,.!?]+)*(?:thanks|thank you|(?:it|that|this)(?:'s|s| is| was) (?:(?:so|very|really|a|an|just|not|quite|totally|absolutely) )*(?:amazing|wonderful|excellent|perfect|fantastic|awesome|helpful|great|good|nice|right|correct|wrong|incorrect|useless|useful|brilliant|fine|ok|okay|confirmed)|(?:a )?(?:great|good|wonderful|excellent|amazing|nice|fantastic) (?:job|work|answer|morning|evening)|you(?:'re| are) (?:so |very )?(?:right|wrong|great|the best)|you (?:did|got) (?:it|that)(?: (?:right|wrong))?|i (?:just )?(?:cleaned|bought|went|saw|ate|cooked|made|finished)\b[^,.!?]*[,.!?])(?=[\s,.!?]|$|(?<=[,.!?]))[\s,.!?]*",Opt);
+    const string Soft=@"^(?:for|so|very|really|a|an|the|and|but|that|that's|it|it's|its|this|i|i'm|i'll|i've|i'd|you|your|you're|my|we|he|she|they|is|was|are|to|of|in|on|at|as|about|because|since|if|when|what|what's|how|who|why|where|god ?view|good|great|nice|wonderful|perfect|awesome|excellent|cool|right|correct|wrong|much|again(?=$)|anyway|today|a lot|buddy|mate|friend|sir|dear|answer|response|reply(?! to)|job|work|idea|thought|one|enough|all|bye|morning|evening|night|no|yes|yeah|not|thanks|thank|google$|alexa|siri|everyone|there|indeed|too|sweet|love|appreciate\w*|well|done|help\w*ful|smart|information|info|question|advice|news)\b";
+    static bool Asks(string text){
+        for(int i=0;i<4;i++){
+            var m=Praise.Match(text);
+            if(!m.Success || m.Length==0)return false;
+            // "That was a nice scroll down animation": the praise is not over yet.
+            if(Is(m.Value,@"\b(?:is|was|'s) (?:\w+ )*?an? .*\w\s+$"))return false;
+            if(Is(text[m.Length..],"^(?:now |please )*like (?:this|that|the|my|it)\\b"))return true;
+            text=Ends(Swap(text[m.Length..],"^(?:"+Filler+@"(?=[\s,.!?]|$)[\s,.!?]*)+",""));
+            if(text.Length==0)return false;
+            if(!Is(text,Soft))return true;
+        }
+        return false;
+    }
+    internal static bool Talk(string said){
+        if(said.Length>200 || said.IndexOfAny(['"','\u201c'])>=0)return false;
+        string text=Ends(said.Replace('\u2019','\'')),core=Swap(Core(text),"^godview[, ]+","");
+        if(core.Length==0)return false;
+        // "Click on the recipe", "thanks, now click Save", "that's wrong go back": a request, whatever else is said.
+        if(Asks(text))return false;
+        bool house=House.IsMatch(core);
+        if(Later.IsMatch(text) || !house && Is(core,"^"+Act) || Is(text,@"\b(?:now|then|and) "+Act) && !house && !World.IsMatch(core))return false;
+        if(Is(core,"^do you (?:think|know if) (?:you|we) (?:can|could)\b"))return false;
+        if((AboutAnswer.IsMatch(core) || AboutAnswer.IsMatch(text)) && Is(text,@"(?<!\b(?:the|a|an|my|your|to|for) )\b"+Act))return false;
+        return (World.IsMatch(core) || World.IsMatch(text)) && !Is(Swap(core,@"\bis it\b","is"),Computer) || Is(core,Topic) && !Is(Swap(core,@"\b(?:it|this|that)\b",""),Computer) || AboutAnswer.IsMatch(core) || AboutAnswer.IsMatch(text) || house || Is(core,"^(?:here's|this is) (?:an? |my )?(?:email address|phone number)$");
+    }
 
     static string[]? Changed(string? found,string said,string text="")=>found!=null?
         Ends(found).Equals(Ends(said),StringComparison.OrdinalIgnoreCase)?null:[found]:null;
@@ -46,9 +90,9 @@ internal static class PlainSpeech{
     static bool Dictates(string text)=>Is(text,@"^(?:type|dictate|insert|write|copy|rename|say|send|reply|answer|remind|tell|message|text|email|note)\b");
 
     // ---- Words around a request ----------------------------------------------------------
-    const string Filler=@"(?:um+|uh+|er+m*|hmm+|mm+|okay|ok|alright|all right|right|so|like|well|yeah|yep|yo|hey|hi|dude|bro|man|bruh|girl|guys|basically|literally|honestly|anyway|anyways|now|then|please|just|maybe|cool|you know what|you know|come on|look(?=,)|listen(?=,)|let's see|let me see(?=,)|oh|i mean|i guess|go ahead and|for real|real quick)";
-    const string Ask=@"(?:(?:can|could|would|will) (?:you|we|u)(?: guys)?(?: maybe)?|i(?:'m| am) (?:gonna|going to) need you to|i (?:just |really )?(?:want|need|would like|wanna have|have to have) you to|i'd (?:really )?(?:like|love|appreciate it if) you (?:to|could|would)|(?:it would|it'd) be (?:great|nice|good|cool|awesome) if you (?:could|would)|(?:what|the thing|all) i (?:want|need)(?: (?:you to do|from you))?(?: right now)? is(?: for you to)?|(?:i think |maybe )?(?:you|we) (?:should|can|could|may)(?: (?:probably|maybe|now))?|let's|let us|do me a favou?r and|if you (?:can|could|don't mind)|(?:when|whenever) you(?:'re| are) (?:ready|done|free)|(?:when|whenever|if) you (?:get|have) (?:a|the) (?:chance|second|sec|minute|moment|time)|i (?:want|need|have) to|i wanna|i gotta|time to)";
-    const string Tail=@"(?:please|thanks?(?: (?:you|a lot|so much))*(?: very much)?|and thank you|real quick|really quick|quickly|right now|now|already|for me|for a (?:second|sec|minute|bit)|man|bro|dude|bruh|buddy|i guess|i think|if you can|if you could|if that's (?:okay|ok|fine|possible)|or (?:something|whatever)|you know|okay|ok|yeah|again|too|then|will you|would you|could you|can you)";
+    const string Filler=@"(?:um+|uh+|er+m*|hmm+|mm+|(?:hey )?god ?view|okay|ok|alright|all right|right|so|like|well|yeah|yep|yo|hey|hi|dude|bro|man|bruh|girl|guys|basically|literally|honestly|anyway|anyways|now|then|please|just|maybe|cool|you know what|you know|come on|look(?=,)|listen(?=,)|let's see|let me see(?=,)|oh|i mean|i guess|go ahead and|for real|real quick)";
+    const string Ask=@"(?:(?:can|could|would|will) (?:you|we|u)(?: guys)?(?: maybe)?|i(?:'m| am) (?:gonna|going to) need you to|i (?:just |really )?(?:want|need|would like|wanna have|have to have) you to|i(?:'d| would) (?:really )?(?:like|love|appreciate it if) you (?:to|could|would)|i(?:'d| would) (?:really )?(?:like|love) to|(?:it would|it'd) be (?:great|nice|good|cool|awesome) if you (?:could|would)|(?:what|the thing|all) i (?:want|need)(?: (?:you to do|from you))?(?: right now)? is(?: for you to)?|(?:i think |maybe )?(?:you|we) (?:should|can|could|may)(?: (?:probably|maybe|now))?|let's|let us|help me(?: to)?|do me a favou?r and|if you (?:can|could|don't mind)|(?:when|whenever) you(?:'re| are) (?:ready|done|free)|(?:when|whenever|if) you (?:get|have) (?:a|the) (?:chance|second|sec|minute|moment|time)|i (?:want|need|have) to|i wanna|i gotta|time to)";
+    const string Tail=@"(?:please|thanks?(?: (?:you|a lot|so much))*(?: very much)?|and thank you|real quick|really quick|quickly|immediately|right away|right now|now|already|for me|for a (?:second|sec|minute|bit)|man|bro|dude|bruh|buddy|i guess|i think|if you can|if you could|if that's (?:okay|ok|fine|possible)|or (?:something|whatever)|you know|okay|ok|yeah|again|too|then|will you|would you|could you|can you)";
     static string Core(string text){
         string s=Ends(text);
         for(int i=0;i<12;i++){
@@ -75,7 +119,10 @@ internal static class PlainSpeech{
     const string Search=@"(?:search|searched|such|serge|surge)";
 
     // The whole request in the rules' own words, or null when it is anything else.
-    internal static string? Whole(string text,Func<string,string?> name){
+    // "We should close this tab" and "you could press enter" think aloud. Opening something then is harmless. These are not.
+    static readonly Regex Musing=new(@"\b(?:we (?:should|could|can|may|might|ought to|have to|need to)|(?<!\bif )you (?:should|could|might)|i (?:have|need|ought) to|i gotta|i should|time to)\b",Opt);
+    internal static string? Whole(string text,Func<string,string?> name)=>Request(text,name) is {} found && !(Careful.IsMatch(found) && Musing.IsMatch(text))?found:null;
+    static string? Request(string text,Func<string,string?> name){
         string raw=Swap(Core(text),@"\b(?:no|know) pad$","notepad"),s=Ends(raw).ToLowerInvariant();
         if(s.Length==0 || Is(s,@"\b(?:don't|do not|never|not|no|didn't|won't|without|instead)\b") && !Lookup(s))return null;
         if(text.TrimEnd().EndsWith('?') && !Is(text,@"\b(?:can|could|would|will) (?:you|we|u)\b|\bplease\b"))return null;
@@ -86,20 +133,53 @@ internal static class PlainSpeech{
         if(Try(@"(?:go|switch|jump|move|skip|change|get|take me|bring me)(?: (?:back|over))? (?:to|too) (?:the )?(?<n>"+Ordinal+@") (?:tab|tap|top|tabs)").Success)return "go to the "+m.Groups["n"].Value.Replace("forth","fourth")+" tab";
         if(Try(@"(?:go|switch|jump|move|get|take me) (?:to|too) (?:tab|tap)(?: number)? (?<n>"+Count+")").Success)return "go to tab "+m.Groups["n"].Value;
         if(Try(@"(?:open|opened|opening|make|create|give me|start|get me)(?: up)? (?:a |another )?(?:new|knew) (?:tab|tap)").Success)return "open a new tab";
-        if(Try(@"(?:close|clothes) (?:this|these|the|that) (?:tab|tap)").Success)return "close this tab";
+        if(Try(@"(?:close|clothes) (?:this|these|the) (?:tab|tap)").Success)return "close this tab";
         if(Try(@"(?:scroll|scrolled|stroll|scrawl|school) (?<all>all the way )?(?:back )?(?<way>down|dawn|town|up|op)(?: (?:the|this) page)?"+Little).Success){
             string way=m.Groups["way"].Value is "up" or "op"?"up":"down";
             if(m.Groups["all"].Success)return "scroll all the way "+way;
             return "scroll "+way+(Is(s," (?:a (?:little|tiny|bit)|slightly)")?" a little":"");
         }
         const string sound=@"(?:it|that|this|the (?:volume|volumes|sound|audio|music)|volume)";
+        // "Bring it back" and "bring it up again" are about a window.
+        if(Is(s,"^bring (?:it|that|this)\\b"))return null;
         if(Try("(?:turn|turned|crank|bring|put) "+sound+@" (?:back )?(?<way>up|app|down|dawn)"+Little+@"|(?:turn|turned|crank|bring) (?<way>up|down) (?:the )?(?:volume|sound|audio|music)"+Little+@"|(?:the )?volume (?<way>up|down)").Success)
             return "turn the volume "+(m.Groups["way"].Value is "up" or "app"?"up":"down");
         if(Try(@"(?:make|play) (?:it|that|the (?:music|sound)) (?:a (?:little|bit) (?:bit )?)?(?<way>louder|quieter|softer)").Success)return "turn the volume "+(m.Groups["way"].Value=="louder"?"up":"down");
         if(Try(@"(?:set|said|put|turn|change|make|bring|keep)(?: (?:up|down))? (?:the |my )?(?<what>volume|sound|brightness|brightest|bright)(?: (?:up|down))?(?: (?:to|at|two|too|on))?(?: (?:about|around|like|maybe))? (?<n>"+Number+@")(?: ?%| percent)?").Success)
             return "set the "+(m.Groups["what"].Value.StartsWith("bright")?"brightness":"volume")+" to "+Spelled(m.Groups["n"].Value);
         if(Try(@"(?<un>un ?)?(?:mute|mewt)(?: (?:it|everything|the (?:sound|volume|computer|pc|audio)|my (?:computer|pc)))?").Success)return m.Groups["un"].Success?"unmute":"mute the computer";
-        if(Try(@"(?:go|take me|bring me|bring it) (?:back|bag)(?: (?:one|a) page| to (?:the|that) (?:last|previous) page)?").Success)return "go back";
+        // Other people's words for the sound: "raise the speaker volume", "mute sound from speakers".
+        const string speakers=@"(?:(?:the |my |your |this |some )?(?:(?:music|audio|sound|speakers?|system|computer|pc|laptop|media) )?(?:volumes?|sounds?|audio|speakers?|music system)(?: level)?(?: control)?(?: (?:of|on|from|for|in) (?:the |my |your |this )?(?:music|audio|sound|speakers?|system|computer|pc|laptop|song|itunes|spotify|(?:music |media )?player))?)";
+        const string much=Little+@"(?: by (?:a |one |two |three |a few |a couple of )?(?:levels?|steps?|notch(?:es)?|bars?))?";
+        if(Try("(?:(?<way>increase|raise|rise|boost|up|amplify)|lower|reduce|decrease|drop) "+speakers+@"(?: (?:up|down))?"+much+"|(?:(?:get|be|make it|a (?:little|bit)) )?(?:(?<way>louder)|quieter)").Success)return "turn the volume "+(m.Groups["way"].Success?"up":"down");
+        if(Try("(?:turn|bring|put|move|crank|pump|adjust) "+speakers+" (?:back )?(?:(?<way>up)|down)"+much+"(?: (?:on|in) (?:the |my )?(?:(?:music |media )?player|spotify|itunes|computer|pc|laptop))?|"+speakers+" (?:(?<way>up|louder)|down|quieter)|(?:turn|bring|move|crank|pump) (?:(?<way>up)|down) "+speakers+much).Success)return "turn the volume "+(m.Groups["way"].Success?"up":"down");
+        if(Try("(?:(?:turn|set|put|bring|lower|raise|increase|decrease|reduce|change) "+speakers+"(?: (?:up|down))?|"+speakers+@" (?:should|must|needs to) (?:be|go|increase|decrease)(?: (?:up|down))?) (?:to|at) (?<n>"+Number+@")(?: ?%| percent)?").Success)return "set the volume to "+Spelled(m.Groups["n"].Value);
+        if(Try("(?:sound|audio|volume|speakers?) off|(?:turn|switch|shut) off "+speakers+"|(?:turn|switch) "+speakers+" off|(?:set|go|switch)(?: (?:it|this))? (?:to|on) mute|go silent").Success)return "mute the computer";
+        if(Try("(?:change|open|go to|show me|get me to) (?:the |my )?(?:audio|sound|volume) settings?").Success)return "open sound settings";
+        if(Try("(?:open|go to|show me|take me to|get me to) (?:the |my )?settings?").Success)return "open settings";
+        if(Try("(?:mute|silence|quiet) "+speakers+"|(?:turn|set|change|put|switch) "+speakers+" (?:(?:to|on|onto) )?(?:mute|silent|silence)").Success)return "mute the computer";
+        // The music that is playing: "start the next song", "skip to next podcast", "resume audiobook".
+        const string piece=@"(?:song|track|tune|podcast|episode)",of=@"(?: (?:of|in|on) (?:the |this |my )?(?:podcast|playlist|album|show|series))?";
+        if(Try(@"(?:(?:(?:go|move|skip|jump|switch|change|continue|advance)(?: ahead| on| over| forward)?(?: (?:to|onto))?|play|start|put on|hit|give me|let me hear|get) )?(?:(?:the|my) )?next "+piece+@"(?: on (?:the )?(?:track|list))?"+of+"|skip (?:this |the |that )?"+piece+"|(?:go|move|skip) (?:forward|ahead) (?:one|a) "+piece).Success)return "next song";
+        if(Try(@"(?:(?:go|move|skip|jump|switch)(?: back)?(?: (?:to|onto))?|play|put on|hit|give me) (?:(?:the|my) )?(?:previous|last) "+piece+of+"|previous "+piece+of+"|(?:go|skip) back (?:one|a) "+piece).Success)return "previous song";
+        if(Try(@"(?:pause|stop) (?:(?:the|my|this|that) )?(?:audio ?book|podcast|episode|playback|playlist|album)").Success)return "pause the music";
+        if(Try(@"(?:resume|continue|unpause|keep playing|continue playing)(?: playing)? (?:(?:the|my|this|that) )?(?:music|song|track|podcast|audio ?book|playback|story|playlist|album)(?: (?:playback|in (?:the |my )?audio ?book))?").Success)return "resume the music";
+        // "Play old fashioned Christmas music". "Play my playlist", "play it" and "play the next one" mean something that is there.
+        const string play=@"(?:play|put on|start playing|let me hear|(?:i (?:want to|wanna) )?(?:hear|listen(?: to)?))(?: (?:me|us|for me|for us))?";
+        if(Try(play+@" (?:music|some (?:music|songs|tunes))").Success)return "resume the music";
+        // "Put on headphones", "listen to me" and "hear me out" are about music only when they say so.
+        const string tune=@"\b(?:music|songs?|tunes?|albums?|jazz|rock|pop|hip[ -]?hop|rap|classical|country|blues|metal|reggae|techno|lo-?fi|soul|punk|disco|folk|beats|piano|guitar|violin|soundtrack|hits|symphony|concerto|orchestra)\b|\S by \S";
+        // What is on the screen can be played too: "play voice message", "play slides", "play faster".
+        const string shown=@"^(?:both|everything|nicely|safe|hard|rough|demo|tutorial|attached\b.*|(?:lesson|part|level|chapter|step|section|page) \S+|.*'s videos?|here|there|faster|slower|louder|quieter|backwards?|reverse|nice|fair|selected\b.*|steam|netflix|hulu|vlc|twitch|disney(?: plus)?|(?:golf|tennis|football|soccer|basketball|baseball|hockey|volleyball|catch|tag|ball|house|dolls|dress up|hide and seek|doctor|outside|inside)(?: (?:with|at|in|outside|today|later)\b.*)?)$|\bwith (?:me|him|her|them|us|dad|mom|mum|(?:the|my|your|his|her|our) \w+)$|\b(?:slides?|presentations?|recordings?|voice ?(?:messages?|mails?|notes?|memos?)|clips?|animations?|attachments?|gifs?)\b|\b(?:messages?|trailers?|previews?|files?)$";
+        if(Try(play+@" (?<x>(?!(?:the|my|our|your|this|that|these|those|it|its|them|more|another|next|previous|last|first|second|third|all|any|again|with|number|video|videos|track|me|you|him|her|what|dead|along|dumb|around|to|about|a|an|one|two|three|in|on|at|from|back)\b)\S.*)").Success &&
+           Words(m.Groups["x"].Value).Length<=9 && !Is(m.Groups["x"].Value,shown) && (Is(s,"^(?:start )?play") || Is(m.Groups["x"].Value,tune)) &&
+           !Is(m.Groups["x"].Value,@"\b(?:games?|chess|solitaire|checkers|minesweeper|poker|cards|tetris|sudoku|roblox|minecraft|fortnite|audio ?books?|playlists?|favou?rites?|lights?|movie|film|episode|full ?screen|slideshow|sound|volume)\b|\b(?:on|in|from|with|using|at) (?:spotify|you ?tube|netflix|apple|amazon|vlc|full|my|the|this|slow|double|half)\b|\b(?:and|then|for|to|instead)$|\b(?:after|before|when|while|until|once|later|tomorrow|tonight|minutes?|hours?)\b|,") &&
+           name(m.Groups["x"].Value)==null){
+            string title=Ends(Swap(raw,"^"+play+@" (?:some (?=\S+ \S))?","")).Trim('\'');
+            // A title that reads like a question would be answered instead of played.
+            return Is(title,@"^(?:why|what|who|how|when|where|is|are|do|does|did|can|could|should|would|will)\b")?"search YouTube for "+title:"play "+title+" on YouTube";
+        }
+        if(Try(@"(?:go|take me|bring me) (?:back|bag)(?: (?:one|a) page| to (?:the|that) (?:last|previous) page)?").Success)return "go back";
         if(Try(@"(?:go|take me|move) forwards?(?: (?:one|a) page)?").Success)return "go forward";
         if(Try(@"(?:minimi[sz]e|hide) (?:everything|all|it all|all (?:of )?(?:the|my|these) windows|all windows)|show me (?:the|my) desktop|show (?:the|my) desktop").Success)return "show the desktop";
         if(Try(@"(?:press|hit|push) (?:the )?(?<key>escape|enter|space|spacebar)(?: key| button)?").Success)return "press "+m.Groups["key"].Value;
@@ -135,7 +215,7 @@ internal static class PlainSpeech{
             if(!m.Success)continue;
             string x=Payload(m.Groups["x"].Value),site=m.Groups["site"].Value.ToLowerInvariant();
             // "Search YouTube history" and "look on Google Maps" name something else.
-            if(x.Length<2 || Is(x,@"^(?:it|this|that|them|these|those|something|chrome|maps|docs|drive|photos|play|calendar|music|history|settings|studio)$|^(?:chrome|maps|docs|drive|photos|calendar)\b"))return null;
+            if(x.Length<2 || Is(x,@"^(?:(?:it|this|that|them|these|those)(?: up)?|and\b.*|something|chrome|maps|docs|drive|photos|play|calendar|music|history|settings|studio)$|^(?:chrome|maps|docs|drive|photos|calendar)\b"))return null;
             return "search "+(site.StartsWith("you")?"YouTube":site.StartsWith("wiki")?"Wikipedia":"Google")+" for "+x;
         }
         var g=Regex.Match(s,@"^(?:google|goggle)(?:,? (?:google|goggle))*,? (?<x>.+)$",Opt);
@@ -148,6 +228,7 @@ internal static class PlainSpeech{
         // The reason for a search is not part of it. "Why ... because" is a question about one.
         if(!Is(x,@"^(?:why|what|is|does)\b"))x=Swap(x,@"^(?<x>\S+ \S.*?),? (?:because|cause|'cause|so (?:that )?(?:i|we)) (?:i|we|my|it|he|she|they|the)\b.*$","${x}");
         // "Some nights" and "like a virgin" are titles. Of "some lofi beats" two words are left.
+        x=Swap(x,@"(?<=\S) and (?:see|tell me|show me|check) what\b.*$","");
         for(int i=0;i<3;i++)x=Ends(Swap(Swap(x,@"^(?:(?:some|something like|like(?! an?\b)|for)[ ,]+(?=\S+ \S)|(?:um+|uh+)[ ,]+(?=\S))",""),@"(?<=\S)(?<!\b(?:for|say|says|saying|mean|means|spell|called|word|about|please)),? (?:please|real quick|for me|thank you|thanks)$",""));
         return x;
     }
@@ -179,6 +260,9 @@ internal static class PlainSpeech{
     // ---- Started again: "go to, go to the third tab" --------------------------------------------
     internal static string Restart(string text,Func<string,string?> name){
         if(text.Length>300 || text.IndexOfAny(['"','\u201c'])>=0 || Content(text))return text;
+        // A recognizer often drops the comma of "No, Edge" and "No, open Edge".
+        var bare=Regex.Match(text,@"^\s*(?<no>no|nope|wait|sorry|actually|oops) (?<x>(?:(?:the|i (?:said|meant|mean)|make (?:it|that)) )?(?<n>[^,.!?]+?)(?: instead| please)?)[.!]*\s*$",Opt);
+        if(bare.Success && (Named(bare.Groups["n"].Value,name)!=null || Is(bare.Groups["n"].Value,@"^(?:open|turn|scroll|play|mute|set|search|go) \S") && Whole(bare.Groups["n"].Value,name)!=null))text=bare.Groups["no"].Value+", "+bare.Groups["x"].Value;
         text=Corrections(text,name);
         var parts=Regex.Split(text.Trim(),@"\s*(?:[,.\u2026]+|\s[-\u2014\u2013]+)(?:\s+|$)").Where(p=>p.Length>0).ToList();
         parts.RemoveAll(p=>parts.Count>1 && Is(p,@"^(?:um+|uh+|erm+|hmm+)$"));
@@ -200,6 +284,8 @@ internal static class PlainSpeech{
         text=Swap(text,@"(?<=\S), that's (?:way )?too (?:much|loud|quiet|low|high|bright|dark)[,.]+ (?=\S)",", no, ");
         text=Swap(text,no+@" (?:let's (?:say|do|try|go with)|let me (?:use|try|do)|i(?:'d| would) rather have) (?=\S)","${no} ");
         text=Swap(text,@",? (?:or )?(?:on second thoughts?|(?:or )(?:actually )?you know what)[,.]+ (?=\S)",", no wait, ");
+        // "Search and play workout music": the search is how to find it.
+        text=Swap(text,@"^(?<lead>(?:please |can you |could you )*)search(?: (?:the (?:web|internet)|online|you ?tube))? and (?=(?:play|put on|show|display|find|open)\b)","${lead}");
         text=Swap(text,@"(?<=\btab\b.*\b(?:open|make) a new )one\b","tab");
         text=Swap(text,@"(?<=\bit )(?:louder|quieter|softer)"+no+@" (?=(?:louder|quieter|softer)\b)","");
         // "Turn it down. Sorry, I was talking to my computer."
@@ -249,8 +335,8 @@ internal static class PlainSpeech{
     }
 
     // ---- A request with a reason or a remark to someone else ------------------------------------------
-    const string Told=@"\b(?:said|says|say|saying|told|tells|tell (?:him|them|you)|asked|asks|typed|types|wrote|reads|called|means?|word|words|phrase|command|example|lyrics?|video|if|when|whenever|after|before|until|till|once|unless|tomorrow|yesterday|later|tonight|next week|remember|remind|forget|imagine|suppose|pretend|should|would|might|maybe|wonder|how|why|joke|joking|kidding|goes|went|yells?|yelled|yelling|shouts?|shouted|shouting|screams?|screamed|keeps?|kept|repeats?|repeating|telling|label(?:l?ed)?|labels|instructions?|steps?|rules?|quot(?:e|es|ing))\b|\b(?:is|are|was|were|he's|she's|it's|they're|all|i'm) like\b";
-    const string TakesBack=@"^(?:no|nope|nah|don't|do not|never ?mind|wait|stop|cancel|not (?:yet|now|that|this|it|really)|actually|my (?:bad|mistake)|oops|whoops|rather|or|and|but|then|also|instead|except|unless|if|when|after|before|i mean|i meant|sorry|scratch|forget|undo)\b(?!,? i was (?:talking|speaking))|\b(?:changed my mind|never ?mind|forget (?:it|that|about)|(?:it's|that's|we're|i'm) (?:fine|good|okay|ok|enough|wrong)\b|don't (?:do|need (?:you|it to))|(?:don't|do not) think so|(?:guess|hope|think|believe) not\b|hope you|you wish|take (?:that|it) back|still (?:need|want|using|reading|have)|not (?:done|finished|ready|sure|what)|bad idea|stupid|dumb|a mistake|too early|joking|quoting|got you|oh no|hold on|hang on|(?:didn't|don't|did not|do not) (?:want|mean|say|ask)|i'd rather|not yet|just kidding|i said)";
+    const string Told=@"\b(?:said|says|say|saying|told|tells|tell (?:him|them|you)|asked|asks|typed|types|wrote|reads|called|means?|word|words|phrase|command|example|lyrics?|video|if|when|whenever|after|before|until|till|once|unless|tomorrow|yesterday|later|tonight|next week|remember|remind|forget|imagine|suppose|pretend|should|would|might|maybe|wonder|how|why|joke|joking|kidding|goes|went|yells?|yelled|yelling|shouts?|shouted|shouting|screams?|screamed|screaming|sang|sings?|singing|the line|(?:he|she|they|people|everyone) go|keeps?|kept|repeats?|repeating|telling|label(?:l?ed)?|labels|instructions?|steps?|rules?|quot(?:e|es|ing))\b|\b(?:is|are|was|were|he's|she's|it's|they're|all|i'm) like\b";
+    const string TakesBack=@"^(?:no|nope|nah|don't|do not|never ?mind|wait|stop|cancel|not (?:yet|now|that|this|it|really)|actually|my (?:bad|mistake)|oops|whoops|rather|or|and|but|then|also|instead|except|unless|if|when|after|before|i mean|i meant|sorry|scratch|forget|undo)\b(?!,? i was (?:talking|speaking))|\b(?:changed my mind|never ?mind|forget (?:it|that|about)|(?:it's|that's|we're|i'm) (?:fine|good|okay|ok|enough|wrong)\b|don't (?:do|need (?:you|it to))|(?:don't|do not) think so|(?:guess|hope|think|believe) not\b|hope you|you wish|take (?:that|it) back|still (?:need|want|using|reading|have)|not (?:done|finished|ready|sure|what)|bad idea|stupid|dumb|a mistake|too early|joking|quoting|got you|oh no|hold on|hang on|my ass|be the day|that's (?:the|my|what)\b|crazy|yeah,? right|as if|no way|in your dreams|but (?:keep|leave|don't|not|do not)|(?:didn't|don't|did not|do not) (?:want|mean|say|ask)|i'd rather|not yet|just kidding|i said)";
     const string Doing=@"^(?:open|close|type|write|click|press|play|pause|scroll|go|turn|set|put|make|search|find|google|move|copy|paste|send|call|read|show|delete|save|select|drag|reply|email|create|add|remove|start|resume|mute|unmute|minimi[sz]e|maximi[sz]e|download|install|book|buy|order|switch|change|use|try|do|keep|leave)\b";
     static string? Around(string text,Func<string,string?> name){
         // Whole sentences: one request, and the rest is for someone else.
@@ -287,10 +373,11 @@ internal static class PlainSpeech{
         around="";
         // "Scroll down because I want to read the rest".
         var m=Regex.Match(text,@"^(?<do>.+?),? (?:because|cause|'cause|since|so (?:that )?(?=(?:i|we|he|she|they|it|my|the)\b))\b(?<why>.+)$",Opt);
-        if(m.Success && Whole(m.Groups["do"].Value,name) is {} reasoned && !Is(m.Groups["why"].Value,@"\b(?:never ?mind|forget it|changed my mind|stupid|dumb|crazy|bad)\b"))return reasoned;
+        if(m.Success)around=text[m.Groups["do"].Length..].Trim(' ',',');
+        if(m.Success && Whole(m.Groups["do"].Value,name) is {} reasoned && !Is(m.Groups["why"].Value,@"\b(?:never ?mind|forget it|changed my mind|stupid|dumb|crazy|bad)\b") && !Is(m.Groups["why"].Value,TakesBack) && !Is(m.Groups["why"].Value,Told))return reasoned;
         // "My eyes hurt so set the brightness to twenty", "I'm bored, so open YouTube".
         foreach(Match so in Regex.Matches(text,@",?\s+(?:and |but )?(?:so|anyway|anyways)\b,?\s+",Opt).Reverse())
-            if(Whole(text[(so.Index+so.Length)..],name) is {} after)return Lead(text[..so.Index])?after:null;
+            if(Whole(text[(so.Index+so.Length)..],name) is {} after){around=text[..so.Index];return Lead(around)?after:null;}
         for(int comma=text.LastIndexOf(", ",StringComparison.Ordinal);comma>0;comma=text.LastIndexOf(", ",comma-1,StringComparison.Ordinal)){
             string before=text[..comma],after=text[(comma+2)..];
             if(Whole(after,name) is {} last){around=before;return Lead(before)?last:null;}

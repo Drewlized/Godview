@@ -19,7 +19,8 @@ foreach(var (q,want) in new[]{
     ("set a timer called tea for four minutes","Timer [tea] 30 14:34:00"),("Set a timer for an hour and a half","Timer [] 30 16:00:00"),("set a timer for one and a half hours","Timer [] 30 16:00:00"),
     ("set a timer for 1 hour and 20 minutes","Timer [] 30 15:50:00"),("set a timer for half an hour","Timer [] 30 15:00:00"),("set a half hour timer","Timer [] 30 15:00:00"),("start a timer for a quarter of an hour","Timer [] 30 14:45:00"),
     ("set a timer for forty five minutes","Timer [] 30 15:15:00"),("set a timer for forty-five seconds","Timer [] 30 14:30:45"),("give me a couple of minutes timer","Timer [] 30 14:32:00"),("set a timer for a couple of minutes","Timer [] 30 14:32:00"),
-    ("set an alarm for 7 am","Timer [Alarm] 31 07:00:00"),("wake me up at half past six tomorrow morning","Timer [Alarm] 31 06:30:00"),("wake me in 20 minutes","Timer [Alarm] 30 14:50:00"),
+    ("set an alarm for 7 am","Timer [Alarm] 31 07:00:00"),("wake me up at half past six tomorrow morning","Timer [Alarm] 31 06:30:00"),("new alarm for six am","Timer [Alarm] 31 06:00:00"),("set a wake up call for ten am","Timer [Alarm] 31 10:00:00"),("set my alarm for Friday at 6 pm","Timer [Alarm] 01 18:00:00"),("turn on an alarm for 3:30 pm today","Timer [Alarm] 30 15:30:00"),("wake me in 20 minutes","Timer [Alarm] 30 14:50:00"),
+    ("set an alarm for Wednesday at 9 pm","Timer [Alarm] 30 21:00:00"),("set an alarm for Wednesday at nine","Timer [Alarm] 30 21:00:00"),("set an alarm for Wednesday at 1 pm","Timer [Alarm] 06 13:00:00"),("set an alarm for Thursday at 9 pm","Timer [Alarm] 31 21:00:00"),("set an alarm for next Wednesday at 9 pm","limit"),
     ("set a timer","when"),("set a reminder","when"),("remind me later","when"),
     ("Remind me in ten minutes to call Sam","Reminder [call Sam] 30 14:40:00"),("remind me to call Sam in ten minutes.","Reminder [call Sam] 30 14:40:00"),("In ten minutes, remind me to call Sam","Reminder [call Sam] 30 14:40:00"),
     ("remind me at five to pick up Mia","Reminder [pick up Mia] 30 17:00:00"),("remind me to pick up Mia at 5:15 p.m.","Reminder [pick up Mia] 30 17:15:00"),("Could you remind me about the oven in 25 minutes","Reminder [the oven] 30 14:55:00"),
@@ -42,7 +43,7 @@ var paris=TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");var eve=new DateTi
 Check(DelayRequest.Read("remind me tomorrow at 8 am to vote",eve,paris).Request!.Due==new DateTimeOffset(2026,3,29,8,0,0,TimeSpan.FromHours(2)),"a clock change keeps the spoken hour");
 Check(DelayRequest.Read("remind me tomorrow at 2:30 am to vote",eve,paris).Request!.Due==new DateTimeOffset(2026,3,29,3,30,0,TimeSpan.FromHours(2)),"an hour that does not exist moves to the next one");
 
-foreach(var (q,want) in new[]{("what are you waiting for?","list"),("Show me my timers","list"),("how much time is left on the timer","list"),("how long is left","list"),("do I have any reminders","list"),("what timers do I have","list"),
+foreach(var (q,want) in new[]{("what are you waiting for?","list"),("Show me my timers","list"),("when does my alarm go off","list"),("have I set any alarms for the morning","list"),("my alarms","list"),("what alarms are coming up","list"),("how much time is left on the timer","list"),("how long is left","list"),("do I have any reminders","list"),("what timers do I have","list"),
     ("cancel all my timers","cancel-all Timer"),("cancel everything that's waiting","cancel-all"),("delete all reminders","cancel-all Reminder"),("cancel all waiting requests","cancel-all"),
     ("cancel the timer","cancel [] Timer"),("stop the timer please","cancel [] Timer"),("cancel the pasta timer","cancel [pasta] Timer"),("cancel the reminder to call Sam","cancel [call sam] Reminder"),("cancel my last reminder","cancel [] Reminder"),
     ("keep my timers after a restart","keep"),("don't keep reminders after a restart","forget"),("forget my reminders after a restart","forget"),
@@ -90,5 +91,6 @@ try{
     File.WriteAllBytes(file,[1,2,3]);bool bad=false;try{store.Load();}catch(Exception){bad=true;}Check(bad,"a damaged file is reported");
     store.TurnOff();Check(!File.Exists(file) && Directory.GetFiles(Path.GetDirectoryName(file)!).Length==0,"turning it off deletes it");
 }finally{Directory.Delete(folder,true);}
+Check(DelayCommand.Read("Is the alarm going off in the video")==null && DelayCommand.Read("is my alarm set")?.Action=="list","an alarm in a video is not one of ours");
 Console.WriteLine($"Waiting checks: {passed} passed, {failed} failed.");
 return failed==0?0:1;

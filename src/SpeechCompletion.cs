@@ -148,7 +148,7 @@ public partial class Popup{
         }
         // What was said around the request goes. A second and third request wait for the first.
         string[] next=[];
-        if(!answering && PlainSpeech.Read(words,PlainName) is {Length:>0} plain){words=plain[0];next=plain[1..];Flow(id,"request found in the sentence");}
+        if(!answering && PlainSpeech.Read(words,PlainName) is {Length:>0} plain && !OnVideoPage(plain)){words=plain[0];next=plain[1..];Flow(id,"request found in the sentence");}
         priorSpeech=next.Length>0?next[^1]:words;priorAt=Now;
         TakeBackOpened(words,turn.Kind==SpokenRepair.Kind.Replace);
         NoteOpening(next.Length>0?"":words);
@@ -162,6 +162,9 @@ public partial class Popup{
         Run(words,fromMic:id>=0,point:point,turn:id);
         foreach(var later in next)if(session!=null)QueueSpeech(later,null,id);else Run(later,fromMic:id>=0,point:null,turn:id);
     }
+    // On a YouTube page, "play X" can name a video that is in view.
+    partial void KnownVideoPage(ref bool yes);
+    bool OnVideoPage(string[] plain){bool yes=false;if(plain.Length==1 && plain[0].StartsWith("play ",StringComparison.Ordinal))KnownVideoPage(ref yes);return yes;}
     partial void Answering(ref bool answering);
     partial void NoteOpening(string words);
     partial void KeepOpened();

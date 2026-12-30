@@ -228,7 +228,7 @@ Examples:
         if(kept.Count>1 && (kept.Any(x=>x.StartsWith("problem ",StringComparison.Ordinal)) || kept.Count(x=>x.StartsWith("settings ",StringComparison.Ordinal))>1))return null;
         bool problem=kept[0].StartsWith("problem ",StringComparison.Ordinal);
         // A question or a report never acts. "Why is there no sound" may still open its checklist, which only asks.
-        if(SpokenRepair.IsConversation(text) && !(problem && Regex.IsMatch(said,@"^(?:why|is|are)\b")))return null;
+        if((SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)) && !(problem && Regex.IsMatch(said,@"^(?:why|is|are)\b")))return null;
         if(problem)return kept[0];
         if(kept.Any(x=>!Requests(text,x)))return null;
         if(!Covers(text,kept.Count) && !kept.Any(x=>x.EndsWith(" restart",StringComparison.Ordinal)))return null;
