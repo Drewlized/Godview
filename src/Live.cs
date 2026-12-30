@@ -255,7 +255,7 @@ public partial class Popup
             Status.Text=pausedTask!=null?"Mic on · Paused":mode switch{2=>Orb.Acting?"Mic on · Acting":"Mic on · Thinking",3=>"Mic on · Speaking",4=>"Mic on · Review",_=>"Listening · "+voice.Language.ToUpperInvariant()};
             var engine=recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result:null;
             var health=engine?.Health;
-            string state=health?.State(Now)??"Starting mic";
+            string state=engine==null?"Getting ready":health?.State(Now)??"Starting mic";
             string detail=health?.Details(engine!.Dropped)??"Waiting for the first microphone packet";
             if(mode is 0 or 1 && state!="Listening" && pausedTask==null){
                 Status.Text=state;
@@ -310,22 +310,31 @@ public partial class Popup
         using var mic=new CancellationTokenSource();
         live=mic;micMuted=false;
         var token=mic.Token;
+        long pressed=Now;
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         if(keepTask)KeepTaskWithMic();
         else{
-        Home("Listening…","Live mic and all displays · Esc stops");
+        Home("Getting ready…","You can start talking · Esc stops");
         State(1,"Live mic");
-        Caption("Live mic and all displays  ·  Esc stops");
+        Caption("Getting ready  ·  you can start talking");
         }
+        Flow(phrase,"live voice started");
         try
         {
             _=brain.WakeIfResting();
             var engineLoad=StartRecognizer();
             if(!check)_=ObserveWindow(token);
-            var engine=await engineLoad.WaitAsync(token);
-            token.ThrowIfCancellationRequested();
             RefreshPill();CheckNumbers();
             if(check)CaptureLive();
+            void Ready(){
+                if(token.IsCancellationRequested || live!=mic)return;
+                Flow(phrase,$"can hear after {Now-pressed}ms");
+                RefreshPill();
+                if(heard=="" && session==null && mode==1){
+                    Home("Listening…","Live mic and all displays · Esc stops");State(1,"Live mic");
+                    Caption("Live mic and all displays  ·  Esc stops");
+                }
+            }
             await streamLock.WaitAsync(token);
             try
             {
@@ -336,7 +345,7 @@ public partial class Popup
                 bool CurrentAttempt()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
                 await Task.Run(async ()=>{
                     try{
-                        await engine.Listen(voice,(words,final,samples)=>{
+                        await Streaming.Listen(engineLoad,voice,(words,final,samples)=>{
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
                         },v=>{
@@ -345,14 +354,15 @@ public partial class Popup
                         },token,samples=>{
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,token))EarlyDecode(samples,token);});
-                        }).ConfigureAwait(false);
+                        },()=>Dispatcher.InvokeAsync(Ready)).ConfigureAwait(false);
                     }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
                 },token);
                 break;
-                }catch(Exception ex)when(!token.IsCancellationRequested && (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or NAudio.MmException){
+                }catch(Exception ex)when(!token.IsCancellationRequested && !engineLoad.IsFaulted && (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or NAudio.MmException){
                     // Count only failures close together. Hours apart they are separate events.
                     if(Now-listening>30000)attempt=0;
                     DropDraft();heard="";earlyDone="";phrase++;
+                    Flow(phrase,"microphone reconnecting "+ex.GetType().Name);
                     Caption("Reconnecting microphone…");
                     await Task.Delay(MicRetries[Math.Min(attempt,MicRetries.Length-1)],token);
                 }
@@ -364,6 +374,7 @@ public partial class Popup
         catch(Exception ex)
         {
             if(live!=mic)return;
+            Flow(phrase,"live voice failed "+ex.GetType().Name);
             if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+ex.Message);return;}
             StopSession();
             Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
@@ -543,7 +554,9 @@ public partial class Popup
     readonly Queue<string> turnLog=new();
     internal void Flow(int id,string stage){
         lock(turnLog){while(turnLog.Count>=256)turnLog.Dequeue();turnLog.Enqueue($"{Environment.TickCount64}ms {id} {stage}");}
+        if(!check && !fieldMode)(steps??=new(Path.Combine(Folder,"voice-steps.log"))).Add(id,stage);
     }
+    StepLog? steps;
     
     void ResetTurns(){
         ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
@@ -585,7 +598,7 @@ public partial class Popup
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
     {
         if(token.IsCancellationRequested)return;
-        if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length:"interim characters="+words.Length);
+        if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);
         if(draft!=null && !draft.Matches(LivePlanner.Key(words))){
             DropDraft();
@@ -841,8 +854,11 @@ public partial class Popup
         if(b.Length==0)return true;
         var terms=a.Split(' ',StringSplitOptions.RemoveEmptyEntries);
         var other=b.Split(' ',StringSplitOptions.RemoveEmptyEntries);
-        return terms.Length<=2 && other.Length<=2 && !terms.Intersect(other).Any();
+        return terms.Length<=2 && other.Length<=2 && !terms.Intersect(other).Any() && !SameSound(string.Concat(terms),string.Concat(other));
     }
+    // "You tube" live and "Open YouTube" afterwards are one request. Spaces and a lost first word don't matter.
+    static bool SameSound(string live,string decoded)=>
+        Math.Min(live.Length,decoded.Length)>=4 && (decoded.Contains(live,StringComparison.Ordinal) || live.Contains(decoded,StringComparison.Ordinal));
     // Compare complete utterances. Never strip prefixes, objects, negation or clause boundaries.
     static string RepairKind(string text)=>text.Trim().TrimEnd('.', '!', ',').TrimEnd().ToLowerInvariant() switch {
         "the stop"=>"stop",
@@ -952,7 +968,12 @@ public partial class Popup
                     return;
                 }
                 if(!string.IsNullOrWhiteSpace(refined) && IsEcho(refined) && !Intent.MicCheck(refined)){Flow(id,"offline echo rejected");return;}
-                if(owner==null && StraySpeech(streaming,refined)){Flow(id,"unconfirmed speech skipped");predictions.Reset();return;}
+                if(owner==null && StraySpeech(streaming,refined)){
+                    Flow(id,"unconfirmed speech skipped");predictions.Reset();
+                    // Say what was heard, so nobody has to wonder whether it listened.
+                    if(id==phrase && heard=="" && session==null && VideoGoal.Clean(refined).Length>3)Caption("I heard “"+refined.Trim()+"”, but I wasn’t sure.");
+                    return;
+                }
                 if(!string.IsNullOrWhiteSpace(refined) && !IsEcho(refined)){
                     if(TakenBack(words,streaming,refined,id))return;
                     if(ConflictingPolarity(words,refined)){
