@@ -652,6 +652,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 .GetAwaiter().GetResult().Length==0,"Conflicting accessible label stops before image decode");
             bool StableVideoLayout(Desktop.WebLink captionLink,Desktop.WebLink previewLink) =>
                 Desktop.SameCardLayout([captionLink],[previewLink,captionLink],["lake view"],[cardA.Box],[textA.Box]);
+            var smallerPreview=cardA with{Box=new(-220,150,160,80)};
+            bool PreviewLayout(params Desktop.WebLink[] links) =>
+                Desktop.SameCardLayout([textA],links,["lake view"],[cardA.Box],[textA.Box]);
+            Assert(PreviewLayout(cardA,textA,cardA with{Title="Lake preview"}),"Coincident accessibility anchors share the original crop");
+            Assert(!PreviewLayout(cardA,textA,smallerPreview) && !PreviewLayout(smallerPreview,textA,cardA),
+                "A smaller same-destination preview invalidates either enumeration order");
+            Assert(!Desktop.SameCardLayout([textA],[cardA,textA,smallerPreview],["lake view"],[],[textA.Box]),
+                "Missing crop evidence cannot validate a nonempty selection");
             Assert(StableVideoLayout(textA,cardA),"Stable left display video retains caption and thumbnail");
             Assert(!StableVideoLayout(textA with{Box=new(-457,314,190,26)},cardA),"One pixel caption shift invalidates card");
             Assert(!StableVideoLayout(textA,cardA with{Box=new(-500,151,260,130)}),"One pixel thumbnail shift invalidates card");
