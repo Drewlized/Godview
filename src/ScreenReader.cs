@@ -57,7 +57,7 @@ internal static class ScreenReader
         token.ThrowIfCancellationRequested();
         // Without the controls nobody knows which words belong to a password.
         if(seen==null)throw new InvalidOperationException("The controls could not be read.");
-        var secrets=seen.Where(c=>c.Secret).Select(c=>c.Box).ToArray();
+        (seen,var secrets)=ScreenSecrets.Hide(seen,words);
         words=words.Where(w=>!secrets.Any(s=>s.IntersectsWith(w.Box))).ToArray();
         if(!Desktop.Current(view))throw new InvalidOperationException("The active window changed.");
         return new(view,ScreenNotes.Build(view.Title,view.Area,seen,words),digest,words,secrets);
@@ -91,7 +91,7 @@ internal static class ScreenReader
             if(box.IsEmpty || double.IsInfinity(box.Width) || box.Width<2 || box.Height<2)continue;
             string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
             // Never even hold what a password box contains. "Show password" can turn it into an ordinary box.
-            bool secret=c.IsPassword || kind=="Edit" && SecretName.IsMatch(c.Name??"");
+            bool secret=c.IsPassword || kind=="Edit" && ScreenSecrets.Name.IsMatch(c.Name??"");
             string value=secret?"":e.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string??"";
             // A whole document as one value has no rows. The picture's words have them.
             if(value.Length>200 || value.Contains('\n')){value="";if(kind=="Edit")kind="Document";}
@@ -103,6 +103,5 @@ internal static class ScreenReader
         }
         return list.ToArray();
     }
-    static readonly System.Text.RegularExpressions.Regex SecretName=new(@"\b(?:pass ?(?:word|code|phrase)|pin|cvv|cvc|security code|contraseña|passwort|mot de passe|senha)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     static string Cut(string? s)=>s==null?"":s.Length>1500?s[..1500]+"…":s;
 }
