@@ -140,7 +140,7 @@ public partial class Popup{
             }
             if(!Live)Feature.Act("mic off");
             string acts=Acts();
-            bool ok=want.Length==0?acts!="" || Answer.Text!="" || !Live || captions.Count>2:acts.Contains(want,StringComparison.OrdinalIgnoreCase);
+            bool ok=want.Length==0?acts!="" || Answer.Text!="" || !Live || captions.Count>2:want.Split(" or ").Any(w=>acts.Contains(w,StringComparison.OrdinalIgnoreCase));
             Expect(ok,$"«{said}»",$"[{acts}] after {first} ms · answer «{Answer.Text}» · live={Live} late={WavMic.Late-late}");
             Note((ok?"ok   ":"LOST ")+said);
             Note("    shown: "+string.Join(" | ",captions.TakeLast(7)));

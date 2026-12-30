@@ -11,7 +11,8 @@ Click the next button. | plan
 Search Google for the weather in Miami. | did:keys 17+76
 Can you hear me? |
 Hey, can you open my downloads? | Downloads
-Close this tab. | asks
+# It closes when both readings agree, and asks when they do not.
+Close this tab. | asks or did:closed tab
 What is on my screen? |
 Go back. | did:went back
 Play some music on YouTube. |

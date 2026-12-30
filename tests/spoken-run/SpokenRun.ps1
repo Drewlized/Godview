@@ -63,6 +63,8 @@ try{
     Set-Stub 'Desktop.cs' 'public static IntPtr RequestedTarget(string q,IntPtr fallback)' 'return fallback;'
     Set-Stub 'Presence.cs' 'internal static Activity Measure()' 'return new(Feature.Input,new Point(5,5),FakeWindow.Handle);'
     Set-Once 'QuietInput.cs' 'internal static bool InputHeld()=>' 'internal static bool InputHeld()=>!Feature.On && '
+    # A private desktop has no picture to compare just before the click.
+    Set-Stub 'PageLinks.cs' 'int[] DispatchPixels()' 'return [0];'
     Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
     # Planning and effects.
     Set-Stub 'Operator.cs' 'public static async Task<Proposal> Next(' 'Feature.Act("plan");return await Feature.Next(token);'
