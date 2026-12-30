@@ -49,7 +49,18 @@ public static partial class Desktop
         MouseEar? ear;
         public IDisposable? Listen(Point at)=>ear=MouseEar.Start(at);
         public Point? Taken()=>ear?.Tally.Taken;
-        public bool Pressed()=>ear?.Tally.Pressed==true;
+        public bool Pressed(bool right)=>ear?.Tally.Pressed(Physical(right)?2:1)==true;
+        [StructLayout(LayoutKind.Sequential)] struct ThreadState{public int Size,Flags;public nint Active,Focus,Capture,Menu,MoveSize,Caret;public int Left,Top,Right,Bottom;}
+        [DllImport("user32.dll",EntryPoint="GetGUIThreadInfo")] static extern bool ReadThread(uint thread,ref ThreadState state);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="GetClassNameW")] static extern int KindOf(nint h,System.Text.StringBuilder name,int n);
+        // Windows' own drag holds the mouse with a hidden window of its own in the program where it began.
+        public bool Dragging(nint window){
+            var from=source!=0?source:window;var state=new ThreadState{Size=Marshal.SizeOf<ThreadState>()};
+            if(from==0 || !ReadThread(GetWindowThreadProcessId(from,out _),ref state) || state.Capture==0)return false;
+            var kind=new System.Text.StringBuilder(64);KindOf(state.Capture,kind,64);
+            MouseTrace?.Invoke("drag held by "+kind);
+            return kind.ToString()=="CLIPBRDWNDCLASS";
+        }
         [DllImport("user32.dll",EntryPoint="PostMessageW")] static extern bool Post(nint h,uint message,nint a,nint b);
         nint source; // The exact part that was pressed. Its own thread runs the drag.
         public nint Under(Point p){
@@ -114,7 +125,7 @@ public static partial class Desktop
             int buttons=BitConverter.ToUInt16(data,28),dx=BitConverter.ToInt32(data,36),dy=BitConverter.ToInt32(data,40);
             // A pen or a remote desktop names a place too. The check of the position sees those.
             if(place)dx=dy=0;
-            if(dx!=0 || dy!=0 || device && buttons!=0)Tally.Theirs(dx,dy,device && buttons!=0);
+            if(dx!=0 || dy!=0 || device && buttons!=0)Tally.Theirs(dx,dy,device && buttons!=0,((buttons&3)!=0?1:0)|((buttons&12)!=0?2:0));
         }
         public void Dispose(){
             if(id!=0)PostThreadMessage(id,0x12,0,0);
@@ -302,12 +313,25 @@ public static partial class Desktop
             if(!Path.Exists(Arrival))return null;
             if(!Path.Exists(File))return $"Moved “{Name}”"+To;
             // Both are there. That is a finished copy only when it is new and nobody is writing it any more.
-            if(Directory.Exists(Arrival))return Before==null?$"Copied “{Name}”"+To:null;
+            if(Directory.Exists(Arrival))return Before==null && Whole(File,Arrival)?$"Copied “{Name}”"+To:null;
             if(Before is {} old && Read(Arrival) is {} now && now==old)return null;
             try{using var whole=new FileStream(Arrival,FileMode.Open,FileAccess.Read,FileShare.Read);}
             catch(Exception e)when(e is IOException or UnauthorizedAccessException){return null;}
             return Read(File)?.Size==Read(Arrival)?.Size?$"Copied “{Name}”"+To:null;
         }
+    }
+    // A folder that is still being copied is there from the first moment. Every file must be there, and nobody may be writing it.
+    static bool Whole(string from,string to){
+        try{
+            int n=0;
+            foreach(string file in Directory.EnumerateFiles(from,"*",SearchOption.AllDirectories)){
+                if(++n>2000)return false;
+                var copy=new FileInfo(Path.Combine(to,Path.GetRelativePath(from,file)));
+                if(!copy.Exists || copy.Length!=new FileInfo(file).Length)return false;
+                using var done=new FileStream(copy.FullName,FileMode.Open,FileAccess.Read,FileShare.Read);
+            }
+            return Directory.EnumerateDirectories(from,"*",SearchOption.AllDirectories).All(d=>Directory.Exists(Path.Combine(to,Path.GetRelativePath(from,d))));
+        }catch(Exception e)when(e is IOException or UnauthorizedAccessException){return false;}
     }
     /// <summary>Null when this isn't a file and a folder in File Explorer. A name that is already there is remembered, so it isn't taken for the new one.</summary>
     internal static DropWatch? WatchDrop(IntPtr h,string value,string to){

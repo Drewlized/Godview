@@ -22,7 +22,7 @@ internal static class BeforeAfter
     internal static string Of(JobReport report){
         if(!On)return "";
         var files=report.Changes.Where(c=>c.Kind is "move" or "copy" or "recycle" or "move-drive").ToArray();
-        if(files.Length>=Many){
+        if(files.Length>=Many && files.Select(c=>c.Kind=="move-drive"?"move":c.Kind).Distinct().Count()==1){
             var from=files.Select(c=>Parent(c.From)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             string where=from.Length==1?Folder(from[0]):$"{from.Length} folders, such as {Folder(from[0])}";
             // Some copies and some moves can only be one kind here, because one job does one thing.
@@ -32,7 +32,7 @@ internal static class BeforeAfter
         // Only what replaced something is worth comparing. An empty cell that was filled is not a surprise.
         var changed=cells.SelectMany(Cells).ToArray();
         if(changed.Length<Many || changed.All(c=>c.Before==""))return "";
-        var one=changed.First(c=>c.Before!="");
+        if(changed.FirstOrDefault(c=>c.Before!="" && !Dated(c.Before) && !Dated(c.After)) is not {Cell:not null} one)return "";
         return $" For example, {one.Cell} was {Value(one.Before)} and is now {Value(one.After)}.";
     }
     /// <summary>For the end of the reply about a text. Each place is shown with a word on both sides.</summary>
@@ -50,7 +50,7 @@ internal static class BeforeAfter
         return first==then || then==""?$" The text had {Words(before)} words and now has {Words(after)}.":$" The text began with {Quote(first)}. Now it begins with {Quote(then)}.";
     }
     /// <summary>For a question about cells that are not empty. The first one, so the person can see whether these are the right ones.</summary>
-    internal static string Now(string cell,string text)=>On && text!=""?$"{cell} is {Value(text)} now. ":"";
+    internal static string Now(string cell,string text)=>On && text!="" && !Dated(text)?$"{cell} is {Value(text)} now. ":"";
     /// <summary>For a question about many files.</summary>
     internal static string From(string[] paths){
         if(!On || paths.Length<Many)return "";
@@ -75,7 +75,7 @@ internal static class BeforeAfter
         foreach(var s in steps.Where(s=>s.Kind=="move" && s.From!=null && s.To!=null && Same(s.From,s.To)))said.Add($"{Name(s.From!)} is now called {Name(s.To!)}.");
         foreach(var s in steps.Where(s=>s.Kind=="cells" && s.From!=null && s.To!=null))
             if(sheet?.Invoke(s.From!,s.To!) is {} change && Cells(change).ToArray() is {Length:>0} cells){
-                foreach(var c in cells.OrderBy(c=>c.Before=="").Take(3))said.Add($"{c.Cell} was {Value(c.Before)} and is now {Value(c.After)}.");
+                foreach(var c in cells.OrderBy(c=>c.Before=="").Take(3))said.Add(Dated(c.Before) || Dated(c.After)?$"{c.Cell} has another number or date.":$"{c.Cell} was {Value(c.Before)} and is now {Value(c.After)}.");
                 if(cells.Length>3)said.Add(cells.Length==4?"One more cell changed.":$"{cells.Length-3} more cells changed.");
             }
         foreach(var s in steps.Where(s=>s.Kind=="text" && s.Before!=null && s.After!=null && s.Before!=s.After)){
@@ -89,6 +89,8 @@ internal static class BeforeAfter
         return string.Join(" ",said.Take(4))+(said.Count>4?$" {said.Count-4} more changes.":"");
     }
 
+    // Excel keeps a date as a number such as 46022. Showing that would say nothing.
+    static bool Dated(string value)=>Regex.IsMatch(value,@"^[2-6]\d{4}(?:\.\d+)?$");
     static IEnumerable<(string Cell,string Before,string After)> Cells(JobChange c){
         if(c.Before is not {} before || c.After is not {} after || Area.Parse(c.To[(c.To.LastIndexOf('!')+1)..]) is not {} area)yield break;
         for(int r=0;r<Math.Min(before.Length,after.Length);r++)

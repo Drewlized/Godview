@@ -177,6 +177,16 @@ public static partial class Desktop
             if(Environment.TickCount64>=end)return false;
         }
     }
+    /// <summary>Waits for a click of the person. Typing and the arrow keys are not one.</summary>
+    internal static async Task<bool> Clicked(long end,CancellationToken token){
+        static bool Down()=>Pressed(1)<0 || Pressed(2)<0;
+        while(Down() && Environment.TickCount64<end)await Task.Delay(20,token);
+        for(bool down=false;Environment.TickCount64<end;await Task.Delay(20,token)){
+            if(Down())down=true;else if(down)return true;
+        }
+        return false;
+    }
+    [DllImport("user32.dll",EntryPoint="GetAsyncKeyState")] static extern short Pressed(int key);
     static TextPatternRange Choose(TextSpot spot,string text,int start,int length,Action ready,CancellationToken token){
         var pattern=Texts(spot);
         var range=RangeAt(pattern,text,start,length)??throw Error("I couldn’t find the exact place in this app, so I changed nothing.");
@@ -286,8 +296,10 @@ public static partial class Desktop
         catch(Exception e)when(typed){
             // Whatever went wrong, "undo that" must still know what was typed.
             if(did.Count>0)Remember(spot,plan.Before,ours,did,plain);
+            // Also after "stop": a part that is there twice must not be a surprise.
+            if(put!=null && did.Count==1)return "I stopped halfway, so that part is there twice now. Say “undo that” to take it back.";
             if(!TextGone(e) || e is OperationCanceledException or InputTakeoverException || did.Count==0)throw;
-            return put!=null?"I stopped halfway, so that part is there twice now. Say “undo that” to take it back.":$"I made {did.Count} of {plan.Changes.Length} changes and then had to stop. Say “undo that” to put them back.";
+            return $"I made {did.Count} of {plan.Changes.Length} changes and then had to stop. Say “undo that” to put them back.";
         }
         Remember(spot,plan.Before,text,did,plain);
         return plan.Done;
@@ -316,10 +328,17 @@ public static partial class Desktop
                 }
                 if(did.Any(d=>d.Old.Contains('\n')) && !TakesLines(spot))return "the app didn’t take the old text";
                 // Each change is taken back on its own, so everything between them keeps its look, and later words stay.
-                int todo=did.Count;
+                int todo=did.Count;string kept=after; // How it was right after each step, without anything of theirs.
                 foreach(var step in Enumerable.Reverse(did)){
                     todo--;string was=now;
-                    int at=step.Start+shift;string want=now[..at]+step.Old+now[(at+step.New.Length)..];
+                    int at=step.Start+shift;
+                    // They changed the new words themselves. Then taking them back would leave a mixture.
+                    bool Letter(string t,int i)=>i>=0 && i<t.Length && char.IsLetterOrDigit(t[i]);
+                    if(at<0 || at+step.New.Length>now.Length || now.Substring(at,step.New.Length)!=step.New || step.New!="" && now!=kept &&
+                        (Letter(step.New,step.New.Length-1) && Letter(now,at+step.New.Length) && !Letter(kept,step.Start+step.New.Length) || Letter(step.New,0) && Letter(now,at-1) && !Letter(kept,step.Start-1)))
+                        return todo+1<did.Count?"you changed those words since, so only a part is back":"you changed those words since";
+                    kept=kept[..step.Start]+step.Old+kept[(step.Start+step.New.Length)..];
+                    string want=now[..at]+step.Old+now[(at+step.New.Length)..];
                     Choose(spot,now,at,step.New.Length,()=>{},ct);Last(spot,now,at,step.New.Length,hands,()=>{},ct);
                     TypeOver(spot,step.Old);hands.Sent();
                     if(!Wait(()=>SameText(now=AllText(spot),want),1500+step.Old.Length*4)){
@@ -409,7 +428,8 @@ public static partial class Desktop
             good=Wait(()=>Now()==want,700);
             if(!good && was!=null && Now()==was)break;
         }
-        if(hands.Theirs)return "You were typing there too, so I stopped. Please check the text.";
+        // Moving the mouse meanwhile changes nothing here. Only a text that is no longer the same does.
+        if(hands.Theirs && (!good || AllText(spot)!=plan.Before))return "You were typing there too, so I stopped. Please check the text.";
         if(AllText(spot)!=plan.Before || good && !Around().SequenceEqual(around)){
             for(int i=0;i<pressed;i++){RequireSpot(spot,ready,token);hands.Check();Press('Z',true);hands.Sent();Thread.Sleep(120);}
             return "This app changed more than I wanted, so I pressed undo in it. Please check the text.";

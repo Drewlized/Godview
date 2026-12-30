@@ -171,6 +171,15 @@ Check(MouseWords.OnlyShows(MouseWords.RealName("invoice.pdf", onDisk)!) == false
     Check(m.IsDown && m.Releases == before && m.At == new Point(1400, 500), "A late release never ends a press of the person's own");
     m = new(rest) { RefusePress = true }; Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); Thread.Sleep(150);
     Check(m.Releases == 0 && m.Presses == 0, "After a press that Windows refused nothing is let go, because nothing was held");
+    Fake Owed(bool own=false, int stuck2 = 0) { var o = new Fake(rest) { OwnDrag = own, StuckReleases = stuck2 }; o.Before = n => { if (n == 200) o.Locked = true; }; Try(() => MouseGesture.Drag(o, begin, end, () => { }, Yes, default)); o.Before = null; return o; }
+    m = Owed(); m.Turn(); Thread.Sleep(30); m.Locked = false; for (int i = 0; i < 100 && m.IsDown; i++) Thread.Sleep(5);
+    Check(!m.IsDown, "Turning the wheel or another button doesn't end the release that is still owed");
+    m = Owed(stuck2: 5); m.Locked = false; for (int i = 0; i < 800 && m.IsDown; i++) Thread.Sleep(5);
+    Check(!m.IsDown && m.Releases == 6, $"A button that stays down is let go again and again, not only three times ({m.Releases})");
+    m = Owed(own: true); m.At = new(1500, 200); m.Locked = false; for (int i = 0; i < 100 && m.IsDown; i++) Thread.Sleep(5); Thread.Sleep(20);
+    Check(m.Cancelled == 0 && m.ReleasedAt == begin && m.At == new Point(1500, 200), "A program with its own kind of drag gets no Esc. After the lock the item goes back to its start, and the pointer to the person");
+    m = Owed(own: true); m.CoverAt = begin; m.At = new(1500, 200); m.Locked = false; for (int i = 0; i < 100 && m.IsDown; i++) Thread.Sleep(5);
+    Check(!m.IsDown && m.ReleasedAt != begin, "Never onto another window that lies over the start by then");
     // Esc could close a dialog while no drag has begun.
     int early2 = 0; for (int at = 1; at < 60; at++) { m = new(rest); bool shut = false; m.Before = n => { if (n == at && !shut) { shut = true; m.Window = 2; } }; Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); if (m.Cancelled != 0 && m.Trail.All(p => Math.Abs(p.X - begin.X) < 5 && Math.Abs(p.Y - begin.Y) < 5)) early2++; }
     Check(early2 == 0, "Before the item has really moved, no Esc is sent");
@@ -184,6 +193,8 @@ Check(!MouseWords.SendsAway("trip") && !MouseWords.SendsAway("photos"), "An ordi
     using var one = new HeldMouse(new Fake(home), default, watching: false);
     Check(Try(() => new HeldMouse(new Fake(home), default, watching: false)) is InvalidOperationException && Try(() => MouseGesture.Click(new Fake(home), from, 2, false, () => { }, default)) is InvalidOperationException, "Only one part of GODVIEW uses the mouse at a time");
     one.Dispose(); Check(Try(() => new HeldMouse(new Fake(home), default, watching: false).Dispose()) == null, "And the next one can, once it is done");
+    var lost = new HeldMouse(new Fake(home), default, watching: false); Try(() => lost.Press(from, () => throw new InvalidOperationException("gone")));
+    Check(Try(() => new HeldMouse(new Fake(home), default, watching: false).Dispose()) == null, "One that failed doesn't block the next one"); lost.Dispose();
     var m = new Fake(home); using var drop = new HeldMouse(m, default, watching: false); drop.Press(from, () => { }, back: true); drop.To(to, 80);
     Check(Try(() => drop.Release()) is InvalidOperationException && m.ReleasedAt == from && m.Cancelled == 1, "Something that can be dropped is never let go without a look at the place");
 }
@@ -279,7 +290,9 @@ sealed class Fake(Point home) : IMouseWire
     internal void Hand(Point p, bool button = false) { tally?.Theirs(p.X - At.X, p.Y - At.Y, button); At = p; }
     public IDisposable? Listen(Point at) { tally = Deaf ? null : new(at); return null; }
     public Point? Taken() => tally?.Taken;
-    public bool Pressed() => tally?.Pressed == true;
+    public bool Pressed(bool right) => tally?.Pressed(right ? 2 : 1) == true;
+    internal bool OwnDrag; public bool Dragging(nint window) => !OwnDrag && Cancelled == 0 && IsDown;
+    internal void Turn() => tally?.Theirs(0, 0, true, 0);
     // The person presses their own button. Windows shows one state for both.
     internal void Press(Point p) { Hand(p, true); IsDown = true; }
 }

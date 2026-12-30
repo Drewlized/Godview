@@ -76,6 +76,8 @@ internal static class UndoLog
             return (job,job!=null && ReferenceEquals(job,latest));
         }
     }
+    /// <summary>Nothing was asked after this job.</summary>
+    internal static bool IsLatest(UndoJob job){lock(gate)return ReferenceEquals(job,latest);}
     /// <summary>The last job that changed something, also when none of it can be put back.</summary>
     internal static UndoJob? LastChange(){lock(gate)return jobs.LastOrDefault(j=>j.Steps.Length>0);}
 }

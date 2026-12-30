@@ -40,7 +40,7 @@ foreach (string line in new[] { "\n", "\r", "\r\n" }) {
 // A part that moves is never gone.
 {
     var (s, d) = Open(Text); using var stop = new CancellationTokenSource(); d.AfterSend = _ => stop.Cancel();
-    Same(Do("move the last paragraph to the top", s, null, stop.Token) + d.Flat, "OperationCanceledException" + Twice, "Stop in the middle of a move leaves it in both places"); d.AfterSend = null; Same(Undo() + d.Flat, "undone" + Text, "And undo takes one away");
+    Same(Do("move the last paragraph to the top", s, null, stop.Token) + d.Flat, "I stopped halfway, so that part is there twice now. Say “undo that” to take it back." + Twice, "Stop in the middle of a move leaves it in both places"); d.AfterSend = null; Same(Undo() + d.Flat, "undone" + Text, "And undo takes one away");
     (s, d) = Open(Text); d.IgnoreSelectFrom = 2; Check(Do("move the last paragraph to the top", s).Contains("there twice now") && d.Flat == Twice, "When the app stops helping, it says what is there now");
     (s, d) = Open(Text); d.AfterSend = x => AutomationElement.FocusedElement = new() { D = x }; Check(Do("move the last paragraph to the top", s).Contains("there twice now") && d.Flat == Twice, "When the cursor leaves");
     (s, d) = Open("Hi there.\nBye now.", "\r\n", "chatapp"); d.EnterSends = true; Do("move the last line to the top", s); Check(d.Flat == "Bye now.\nHi there." && d.Sent.Count == 0, "In a chat a new line never sends the message");
@@ -55,6 +55,13 @@ foreach (string line in new[] { "\n", "\r", "\r\n" }) {
     (s, d) = Open("Hi. Bye."); Do("delete the last sentence", s); d.Title = "Other"; Check(Undo() == "another text is open there now" && d.Flat == "Hi.", "A short text in another window title gets nothing");
     (s, d) = Open(Text); Do("replace towel with hat", s); using var stop = new CancellationTokenSource(); stop.Cancel(); Check(Undo(stop.Token) == "stopped" && d.Flat == Hat, "Stop ends an undo too");
     (s, d) = Open(Text); Do("replace towel with hat", s); d.AfterSend = x => { x.AfterSend = null; x.S = x.E = x.T.Length; x.PersonTypes(" NEW"); }; Same(Undo() + d.Flat, "undone" + Text + " NEW", "Typing during an undo stays");
+}
+// They change the new words themselves before saying "undo that".
+{
+    var (s, d) = Open(Text); Do("replace towel with hat", s); int at = d.T.IndexOf("hat") + 3; d.S = d.E = at; d.PersonTypes("s"); string mine = d.Flat;
+    Check(Undo() != "undone" && d.Flat == mine, "A new word that they made longer is left alone");
+    (s, d) = Open("Buy milk. Buy eggs.\n\nBuy bread and butter."); Do("replace every buy with get", s); at = d.T.IndexOf("Get eggs"); d.S = at; d.E = at + 3; d.PersonTypes("Take"); mine = d.Flat;
+    Check(Undo() != "undone" && d.Flat.Contains("Take eggs"), "One of three that they changed keeps their word");
 }
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

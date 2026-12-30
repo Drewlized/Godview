@@ -112,21 +112,25 @@ internal sealed class HeldMouse:IDisposable
     // The first reason stays the reason. The button goes up before anyone hears about it.
     Exception End(Exception e){
         fault??=e;
-        button?.Abort();button?.Dispose();button=null;
+        GiveBack();
         return fault;
+    }
+    // After a mistake nothing more can be done with this one, so the mouse is free for others, also when it isn't disposed.
+    void GiveBack(){
+        button?.Abort();button?.Dispose();button=null;
+        if(moved && !hand.Theirs){
+            // If the person has the mouse, it stays where they put it, also when a step of ours had covered that.
+            if(wire.Taken() is {} theirs)wire.Send(theirs,null,false);
+            else if(MouseGesture.Near(wire.Where(),hand.At) && !wire.Others(null))wire.Send(home,null,false);
+        }
+        moved=false;turn.Dispose();
     }
     public void Dispose(){
         watch?.Dispose();
         lock(gate){
             if(ended)return;
-            button?.Abort();button?.Dispose();button=null;
-            ended=true;
-            // If the person has the mouse, it stays where they put it, also when a step of ours had covered that.
-            if(moved && !hand.Theirs){
-                if(wire.Taken() is {} theirs)wire.Send(theirs,null,false);
-                else if(MouseGesture.Near(wire.Where(),hand.At) && !wire.Others(null))wire.Send(home,null,false);
-            }
+            GiveBack();ended=true;
         }
-        listening?.Dispose();turn.Dispose();
+        listening?.Dispose();
     }
 }

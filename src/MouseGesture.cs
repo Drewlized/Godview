@@ -28,8 +28,10 @@ internal interface IMouseWire
     void Cancel(nint window);
     /// <summary>Where the person has the mouse, once they used it since Listen. Otherwise null.</summary>
     Point? Taken();
-    /// <summary>Whether the person pressed or let go of a button of their own mouse since Listen.</summary>
-    bool Pressed();
+    /// <summary>Whether the person pressed or let go of this same button on their own mouse since Listen. The wheel and the other buttons end nothing.</summary>
+    bool Pressed(bool right);
+    /// <summary>Whether Windows' own drag is running in the program behind this window. Only then does Esc have something to end.</summary>
+    bool Dragging(nint window);
 }
 
 /// <summary>There is one mouse. Whoever moves it for GODVIEW holds this until they are done.</summary>
@@ -53,17 +55,18 @@ internal sealed class MouseTally(Point at)
 {
     internal const int Enough=8;
     readonly object gate=new();
-    Point last=at;long x,y;Point? taken;bool pressed;
+    Point last=at;long x,y;Point? taken;int pressed;
     internal void Own(Point p){lock(gate)last=p;}
-    internal void Theirs(int dx,int dy,bool button){
+    /// <param name="which">1 for the left button and 2 for the right one. Neither for the wheel and all others.</param>
+    internal void Theirs(int dx,int dy,bool button,int which=1){
         lock(gate){
-            pressed|=button;
+            if(button)pressed|=which;
             x+=dx;y+=dy;last=new(last.X+dx,last.Y+dy);
             if(taken!=null || button || Math.Abs(x)>Enough || Math.Abs(y)>Enough)taken=last;
         }
     }
     internal Point? Taken{get{lock(gate)return taken;}}
-    internal bool Pressed{get{lock(gate)return pressed;}}
+    internal bool Pressed(int which){lock(gate)return (pressed&which)!=0;}
 }
 
 /// <summary>Where GODVIEW left the pointer, and whether the person has taken it since.</summary>
@@ -90,7 +93,7 @@ internal sealed class HeldButton:IDisposable
     readonly Hand hand;
     readonly nint began;
     static object? debt; // The release that Windows hasn't taken yet. A newer press ends an older debt.
-    bool held,dragging;
+    bool held,dragging,ended;
 
     /// <param name="safe">Where an unfinished drag is let go: back where it began, so nothing lands on the way.
     /// Null for drawing, where the line just ends.</param>
@@ -174,9 +177,11 @@ internal sealed class HeldButton:IDisposable
         }
     }
     void Undrag(){
-        if(!dragging)return;
+        // A program can start its drag a moment late, so this is asked again before a late release.
+        if(!dragging || !wire.Dragging(began))return;
         wire.Cancel(began);
         wire.Wait(60);
+        ended=true;
     }
     // True when the button is up. A locked PC says that no button is down, so only a release that Windows really took counts.
     bool Up(Func<Point?> to,int tries){
@@ -184,29 +189,34 @@ internal sealed class HeldButton:IDisposable
             if(!wire.Send(to(),false,right) || wire.Where()==null)continue;
             // Windows can take a few ms to show it. Another release is only right when this one had no effect.
             for(int look=0;look<10;look++){
-                if(!wire.Down(right) || wire.Pressed())return true;
+                if(!wire.Down(right) || wire.Pressed(right))return true;
                 wire.Wait(5);
             }
         }
         return false;
     }
     // A locked PC or an administrator question takes no input. The release is still owed, however long that lasts.
-    // It names no place, so it never pulls the pointer away, and a drag has had its Esc before.
+    // It names no place, so it never pulls the pointer away. Only for a program that drags in its own way and doesn't know Esc,
+    // the release goes back to where the item was, and the pointer is given back at once.
     void Owe(){
         var mine=new object();Volatile.Write(ref debt,mine);
         _=Task.Run(()=>{
             using var listening=wire.Listen(hand.At);
-            for(int sent=0;sent<3 && Volatile.Read(ref debt)==mine;){
+            for(int sent=0,round=0;sent<300 && Volatile.Read(ref debt)==mine;round++){
                 // Their own click has already ended what GODVIEW held.
-                if(wire.Pressed())return;
-                if(wire.Send(null,false,right) && wire.Where()!=null){
+                if(wire.Pressed(right))return;
+                Undrag();
+                Point? start=dragging && !ended && safe is {} begin && began!=0 && wire.Under(begin)==began?safe:null,theirs=wire.Where();
+                if(wire.Send(start,false,right) && wire.Where()!=null){
+                    if(start!=null && theirs!=null)wire.Send(theirs,null,right);
                     sent++;
                     for(int look=0;look<10;look++){
                         if(!wire.Down(right))return;
                         wire.Wait(5);
                     }
                 }
-                wire.Wait(100);
+                // Quick at first. A button that stays down is asked for again and again, but slowly.
+                wire.Wait(sent>=3?2000:round>=100?500:100);
             }
         });
     }

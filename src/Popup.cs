@@ -596,6 +596,7 @@ public partial class Popup : Window
             }
             // Before the floating answer, but only for text that is selected or named: "make it bold", "delete the last sentence".
             if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On && await EditTurn(q,fromMic || spoken,target,token) is string editReply){
+                if(session!=null && session!=current)return; // They asked for something else meanwhile.
                 predictions.Reset();TraceStep("text edit");
                 Thread(q,editReply);if(Live)Caption(editReply);return;
             }
@@ -612,7 +613,7 @@ public partial class Popup : Window
                 Thread(q,panelReply);if(Live)Caption(panelReply);return;
             }
             // Only right after a job of GODVIEW's own. Otherwise "what changed?" is about something else.
-            if(!check && !fieldMode && !conversationOnly && request!=1 && BeforeAfter.On && BeforeAfter.Asks(Actions.CommandText(q)) && UndoLog.LastChange() is {} lately && UndoLog.Clock()-lately.At<TimeSpan.FromMinutes(10) &&
+            if(!check && !fieldMode && !conversationOnly && request!=1 && BeforeAfter.On && BeforeAfter.Asks(Actions.CommandText(q)) && UndoLog.LastChange() is {} lately && UndoLog.IsLatest(lately) && UndoLog.Clock()-lately.At<TimeSpan.FromMinutes(10) &&
                 BeforeAfter.Tell(lately,(book,cells)=>DirectTurns.Log.All.LastOrDefault(r=>r.Changes.Any(c=>c.From==book && c.To==cells))?.Changes.Last(c=>c.From==book && c.To==cells)) is string compared){
                 windowsPrivate=true;predictions.Reset();TraceStep("before and after");
                 Thread(q,compared);if(Live)Caption(compared);return;
@@ -1335,7 +1336,7 @@ public partial class Popup : Window
             if(act=="stop")return "Stopped · "+value;
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
             if(job.Refuse(act,desc) is {} limit)return limit;
-            if(!job.MayRepeat(act,value,desc))return "I stopped before repeating the last action.";
+            if(!job.MayRepeat(act,value,desc) || !LongerJobs.On && act!="scroll" && steps.LastOrDefault()==desc)return "I stopped before repeating the last action.";
             if(evidence!=null){
                 if(!DraftEvidence.AllowedDraftStep(act,value,desc))
                     return "I stopped before an unverified draft action. Please review the draft.";

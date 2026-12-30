@@ -46,13 +46,17 @@ internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",stri
 
         // Replace. Quotes make both sides exact.
         var change=Regex.Match(q,@"^(?<verb>replace|change|swap|correct)(?<every> (?:every|each|all(?: of)?(?: the)?))? (?:the (?:word|words|phrase|name) )?(?<from>[""“][^""“”]+[""”]|.+?)(?<every> everywhere)? (?<by>with|by|to|for|into) (?:the (?:word|words|phrase|name) )?(?<to>[""“][^""“”]+[""”]|.+?)(?<every>,? (?:everywhere|every time|throughout|in the whole (?:text|document|page)))?(?<here>,? (?:in (?:the |this |my )?(?:text|document|note|message|email|letter)|here))?$",Options);
+        // "Everywhere but not in the last paragraph" is more than one place. Half of that would be wrong.
+        if(change.Success && !change.Groups["to"].Value.StartsWith('"') && !change.Groups["to"].Value.StartsWith('“') &&
+            Regex.IsMatch(change.Groups["to"].Value,@",? (?:but|except|besides|apart from|other than|excluding|leaving out|unless)\b|,? not (?:in|on|the)\b|,? (?:at|on|to) (?:the )?(?:very )?(?:top|bottom|start|beginning|end)[.!?]*$",Options))return null;
         if(change.Success){
             string verb=change.Groups["verb"].Value.ToLowerInvariant(),by=change.Groups["by"].Value.ToLowerInvariant(),raw=change.Groups["to"].Value;
+            raw=Regex.Replace(raw,@"(?<=.),? instead[.!?]*$","",Options);
             bool quoted=change.Groups["from"].Value[0] is '"' or '“',exact=raw[0] is '"' or '“' && raw[^1] is '"' or '”';
             string from=Unquote(change.Groups["from"].Value);
             // "… in the last paragraph" is where to look, not a part of the new words.
             EditPart? within=null;
-            var place=Regex.Match(raw,@"^(?<to>[""“][^""“”]+[""”]|.+?),? (?:in|of|from|on) (?<place>(?:the|this|that|my|line|paragraph|sentence)\b.+?)$",Options);
+            var place=Regex.Match(raw,@"^(?<to>[""“][^""“”]+[""”]|.+?),? (?:only |just )?(?:in|of|from|on) (?<place>(?:the|this|that|my|line|paragraph|sentence)\b.+?)$",Options);
             if(!(raw[0] is '"' or '“' && exact && raw.IndexOfAny(['"','”'],1)==raw.Length-1) && place.Success && ReadPart(place.Groups["place"].Value.TrimEnd('.','!','?')) is {Unit:not ("words" or "all")} area){
                 within=area;raw=place.Groups["to"].Value;exact=raw[0] is '"' or '“';
             }
@@ -60,13 +64,15 @@ internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",stri
             if(!exact){
                 to=Regex.Replace(to,polite?@"[?.]+$":@"(?<=\p{L})\.$","");
                 // More than one request in a sentence. A half that is typed as text would be worse than none.
-                if(Regex.IsMatch(to,@",? (?:and|then|and then) (?:(?:also|please) )?(?:send|save|close|print|delete|remove|erase|make|replace|change|move|put|select|copy|open|undo|read|fix|say|type|press|click)\b|,? and .+ (?:with|by|to) ",Options))return null;
+                if(Regex.IsMatch(to,@",? (?:and|then|and then) (?:(?:also|please) )?(?:send|save|close|print|delete|remove|erase|make|replace|change|move|put|select|copy|open|undo|read|fix|say|type|press|click|bold|italici[sz]e|underline|highlight|capitali[sz]e)\b|,? and .+ (?:with|by|to) ",Options))return null;
                 if(Regex.IsMatch(to,@"^(?:nothing|an? empty (?:space|string|word)|blank)$",Options))to="";
             }
             // "Change the volume to 30" and "swap to the other window" are not about text, unless the words are quoted.
             bool sure=quoted || exact || verb=="replace" && by is "with" or "by" || change.Groups["here"].Success || within!=null;
             if(!sure && !(verb is "change" or "correct" && by=="to"))return null;
             if(from.Length is 0 or >200 || to.Length>400)return null;
+            // "Replace word towel with hat". The word itself is meant.
+            if(!quoted && Regex.Match(from,@"^(?:the )?(?:words?|phrase|name) (?<words>.+)$",Options) is {Success:true} called)from=Unquote(called.Groups["words"].Value);
             var whole=quoted?null:ReadPart(from);
             if(whole!=null){
                 if(whole.Unit=="all" || within!=null && whole.In!=null)return null;
@@ -80,13 +86,14 @@ internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",stri
                     var literal=Regex.Match(to,@"^(?:say|read) (?<words>.+)$",Options);
                     if(literal.Success)to=Unquote(literal.Groups["words"].Value);
                     // "To a shorter version", "to Spanish": how it should become, not the words to type.
-                    else if(Describes(to) || verb!="replace" && whole.Unit is not ("title" or "word" or "words"))return null;
+                    else if(Describes(to) && !(whole.Unit=="title" && Regex.IsMatch(to,@"^(?:summary|list|table|poem|joke|question|questions|photos?|pictures?|images?|language|voice|style|words)$",Options)) || verb!="replace" && whole.Unit is not ("title" or "word" or "words"))return null;
                     if(to=="")return new(EditAct.Delete,whole);
                 }
                 return new(EditAct.Replace,whole,"",to,Exact:exact);
             }
             if(!quoted && Regex.IsMatch(from,@"\b(?:volume|brightness|wallpaper|background|theme|settings?|monitor|display|screen|window|tab|speed|colou?r|font|size|style|mode|microphone|speaker|language|password|file|folder|icon)\b",Options))return null;
-            if(!exact && !quoted && verb!="replace" && Describes(to))return null;
+            // "Change red to blue" is about two words of one kind. "Change it to blue" is about a look.
+            if(!exact && !quoted && verb!="replace" && Describes(to) && !Describes(from))return null;
             return new(EditAct.Replace,new("words",0,from),from,to,change.Groups["every"].Success,Within:within,Exact:exact,Sure:sure);
         }
 
@@ -149,6 +156,8 @@ internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",stri
         }
         // "The word very", and any words in quotes.
         var said=Regex.Match(q,@"^(?:the )?(?:words?|phrase|name) (?<words>.{1,200})$|^[""“](?<words>[^""“”]{1,200})[""”]$",Options);
+        if(said.Success && !Regex.IsMatch(q,@"[""”]$") && Regex.Match(said.Groups["words"].Value,@"^(?<words>.+?),? (?:in|of|from) (?<place>(?:the|this|that)\b.+)$",Options) is {Success:true} there &&
+            ReadPart(there.Groups["place"].Value) is {In:null,Unit:not ("words" or "all" or "this" or "word")} area)return new("words",0,Unquote(there.Groups["words"].Value),area);
         if(said.Success && Unquote(said.Groups["words"].Value) is {Length:>0} exact)return new("words",0,exact);
         // "The sentence about the beach".
         var about=Regex.Match(q,@"^the (?<unit>sentence|paragraph|line) (?:about|with|that (?:says|has|mentions|starts with|begins with)|starting with|containing) (?<words>.{2,120})$",Options);
@@ -280,10 +289,13 @@ internal static class TextEdit
     internal static List<Piece> Words(string text,Piece within)=>
         Regex.Matches(text.Substring(within.Start,within.Length),@"[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200C\u200D]*(?:['’\-.,:@/_][\p{L}\p{N}][\p{L}\p{M}\p{N}\u200C\u200D]*)*").Select(m=>new Piece(within.Start+m.Index,m.Length)).ToList();
 
+    // Japanese, Chinese and Thai have no spaces between words, so there the letters around it say nothing.
+    const string Unspaced=@"\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uF900-\uFAFF",Letters=@"\p{L}\p{M}\p{N}_-["+Unspaced+"]";
+    static bool Spaced(char c)=>char.IsLetterOrDigit(c) && !Regex.IsMatch(c.ToString(),"["+Unspaced+"]");
     /// <summary>Every place where exactly these words stand, not inside a longer word. "Can" is not in "can’t", but "Sam" is in "Sam’s".</summary>
-    internal static List<Piece> Find(string text,string words)=>Regex.Matches(text,(char.IsLetterOrDigit(words[0])?@"(?<![\p{L}\p{M}\p{N}_]|\p{L}['’])":"")+
+    internal static List<Piece> Find(string text,string words)=>Regex.Matches(text,(Spaced(words[0])?@"(?<!["+Letters+@"]|\p{L}['’])":"")+
         string.Join(@"\s+",words.Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(w=>Regex.Replace(Regex.Escape(w),"['’]","['’]")))+
-        (char.IsLetterOrDigit(words[^1])?@"(?![\p{L}\p{M}\p{N}_]|['’](?!s\b)\p{L})":""),RegexOptions.IgnoreCase|RegexOptions.CultureInvariant).Select(m=>new Piece(m.Index,m.Length)).ToList();
+        (Spaced(words[^1])?@"(?!["+Letters+@"]|['’](?!s\b)\p{L})":""),RegexOptions.IgnoreCase|RegexOptions.CultureInvariant).Select(m=>new Piece(m.Index,m.Length)).ToList();
 
     static string Name(EditPart p)=>p.Unit switch{
         "title"=>"the title","all"=>"the whole text","this"=>"the selected text","words"=>$"“{Clip(p.Words)}”",
@@ -304,6 +316,7 @@ internal static class TextEdit
             var (place,why)=Locate(text,area,cursor,selected);
             if(place is not {} inside)return (null,why);
             var there=Find(text,part.Words).Where(f=>f.Start>=inside.Start && f.End<=inside.End).ToArray();
+            if(there.Length>1 && there.Where(f=>selected>0?f.Start>=cursor && f.End<=cursor+selected:cursor>=f.Start && cursor<=f.End).ToArray() is [var clicked])return (clicked,null);
             return there.Length==1?(there[0],null):(null,there.Length==0?$"I can’t find “{Clip(part.Words)}” in {Name(area)}.":$"“{Clip(part.Words)}” is there {there.Length} times. Click on the one you mean.");
         }
         var whole=Trim(text,0,text.Length);
