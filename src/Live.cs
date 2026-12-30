@@ -43,6 +43,7 @@ public partial class Popup
     readonly LiveCapture liveCapture=new();
     readonly LiveCapture.WindowStats windowStats=new();
     IntPtr frameTarget;
+    long soundAt;
     readonly VisualMemory moments=new();
     Desktop.Pointing? spokenPoint;
     Point dragOrigin;
@@ -338,6 +339,7 @@ public partial class Popup
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
                         },v=>{
+                            if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
                             if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
                         },token,samples=>{
                             var stamp=StampDelivery();
@@ -390,6 +392,7 @@ public partial class Popup
         if(h!=frameTarget)moments.Clear();
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
         previous=h;
+        if(!LivePictures.Due(frameTarget!=h,heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
         long generation=liveCapture.Generation;
         bool CurrentCapture()=>live==source && generation==liveCapture.Generation && !standby &&
             mode!=4 && numberBoard==null && Desktop.Target(previous)==h;
