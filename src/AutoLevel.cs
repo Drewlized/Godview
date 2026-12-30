@@ -18,7 +18,7 @@ internal sealed class AutoLevel
     int count;
     internal float Gain=>gain;
     // Off until it's shown that a TV or a call across the room never gets loud enough to count.
-    internal static bool On;
+    internal static bool On=false;
     /// <summary>The level of the person's own voice before any change, or 0 while it isn't known.</summary>
     internal float Usual{get;private set;}
     internal readonly string Device;
