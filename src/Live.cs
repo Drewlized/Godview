@@ -231,7 +231,7 @@ public partial class Popup
         }
         public void Push(string text)
         {
-            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
+            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || popup.Quiet || text.Length<=sent || text.Contains('`'))return;
             var next=text[sent..];
             int n=Boundary(next);
             if(n==0)return;
@@ -242,7 +242,7 @@ public partial class Popup
             if(playback==null)
             {
                 popup.State(3,"Speaking");popup.FollowWords(part);
-                playback=popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader);
+                playback=popup.SayAloud(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader,true);
             }
             else chunks.Writer.TryWrite(part);
         }
@@ -252,7 +252,7 @@ public partial class Popup
             popup.echo=text;
             if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
             chunks.Writer.TryComplete();
-            try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
+            try{await playback;}finally{if(popup.echo==text)popup.echoEnd=popup.Quiet?0:Now+1200;}
         }
     }
     static bool Sensitive(string q)=>PrivateText.Mentions(q);
