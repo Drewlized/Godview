@@ -1,0 +1,27 @@
+name: Task history with several things
+on:
+  push:
+    branches: [windows-tests/task-history]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-task-history
+  cancel-in-progress: true
+jobs:
+  history:
+    name: ${{ matrix.part }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['-Only history', '-Parts', '-Only bar']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: pwsh -NoProfile -File tests/history-watch-hold/FeatureTrial.ps1 ${{ matrix.part }} -Trace; exit $LASTEXITCODE
