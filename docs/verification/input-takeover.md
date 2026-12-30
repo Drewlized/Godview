@@ -28,5 +28,15 @@ were simulated at helper level. No physical mouse, keyboard or microphone was
 used, and the live application was not run. Any detected takeover clears the
 whole queue, including movement while a newly opened window is being placed.
 
+## Repeated "go back"
+
+"Oh, go, go back, back" was already read as one reversal, without a test.
+Restarted forms such as "back, go back" and "go ba, go back" were not, and
+went to the model. At 8a0fdb955bf0b83db77a4ae9db46f1f8f41f03f1 Desktop.RecoveryRequest
+accepts them. Offline.ps1 passes 297 checks, including six restarted requests
+and eight phrases that must not count, such as "oh, don't go back". These are
+text checks. Speech recognition may split the phrase into two requests, which
+was not tested. "Go, uh, back" still needs a recent page change to act on.
+
 P0-14 remains open. Next inject physical input before and during a delayed
-action on a disposable desktop, and test the repeated "go back" correction.
+action on a disposable desktop, and test a correction split across two phrases.

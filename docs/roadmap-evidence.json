@@ -670,7 +670,19 @@
     ],
     "result": "A detected takeover stops the task and clears queued requests. The end-to-end case failed at 2d97ca7 and passes here.",
     "limitations": "Private desktop with simulated input. No physical mouse, keyboard, microphone or live application run.",
-    "evidence": "docs/verification/input-takeover.md"
+    "evidence": "docs/verification/input-takeover.md",
+    "additionalEvidence": [
+      {
+        "scope": "fixture",
+        "revision": "8a0fdb955bf0b83db77a4ae9db46f1f8f41f03f1",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Six stuttered or restarted go back requests count as one reversal and eight other phrases do not.",
+        "limitations": "Text only. No speech recognition or browser run, and phrases split across two requests are untested.",
+        "evidence": "docs/verification/input-takeover.md"
+      }
+    ]
   },
   "P0-10": {
     "status": "in-progress",
