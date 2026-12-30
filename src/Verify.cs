@@ -129,7 +129,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
     async Task Verify()
     {
         string result=Path.GetFullPath("verification.txt");
-        File.WriteAllText(result,"Drew Orbit • local checks\n");
+        File.WriteAllText(result,"Godview • local checks\n");
         void Log(string text)=>File.AppendAllText(result,text+Environment.NewLine);
         void Assert(bool valid,string name)
         {
