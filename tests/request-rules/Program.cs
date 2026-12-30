@@ -64,6 +64,22 @@ Check(Equals(Tab(@"C:\Users\a\Pictures and 1 more tab - File Explorer", docs, pi
 Check(Equals(Tab("Documents and 1 more tab - File Explorer", docs, (docs.Item1, @"D:\Documents")), -1), "Two tabs with the same folder name are refused");
 Check(Equals(Tab("Something else", docs), 0), "A single tab is unchanged");
 
+// Apps that show their content in Microsoft's web window.
+Check(Equals(Call("Desktop", "AppPage", "whatsapp.root", "msedgewebview2", true, false), true), "A web page inside the app's own window belongs to the app");
+Check(Equals(Call("Desktop", "AppPage", "olk", "msedgewebview2", false, true), true), "A web page the app started itself belongs to the app");
+Check(Equals(Call("Desktop", "AppPage", "ms-teams", "msedgewebview2", false, false), false), "Another app's web page is refused");
+Check(Equals(Call("Desktop", "AppPage", "ms-teams", "chrome", true, true), false), "Another program inside the window is refused");
+Check(Equals(Call("Desktop", "AppPage", "msedgewebview2", "msedgewebview2", true, true), false), "A web process never vouches for another one");
+if (Method("Desktop", "AppPage") != null)
+{
+    var parentRule = app.GetType("DrewOrbit.Desktop", true)!.GetMethods(Any).Single(m => m.Name == "StartedBy" && m.GetParameters().Length == 4);
+    var at = new DateTime(2026, 12, 30, 12, 0, 0);
+    bool Started(uint host, uint parent, int age) => (bool)parentRule.Invoke(null, [host, parent, at, at.AddSeconds(age)])!;
+    Check(Started(40, 40, 2), "The app that started the web process is its parent");
+    Check(!Started(40, 41, 2) && !Started(40, 0, 2), "A different or unknown parent is refused");
+    Check(!Started(40, 40, -2), "A reused process number is refused");
+}
+
 object? Strip(double[] page, params double[][] boxes)
 {
     if (Method("Desktop", "StripTabs") is not { } m) return "missing StripTabs";
