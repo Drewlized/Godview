@@ -20,7 +20,9 @@ internal static class PersonalApps
     static string Parent(string path)=>path.LastIndexOf('\\') is >0 and var at?path[..at]:"";
     static string Letters(string s)=>Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]","");
     static readonly Regex risky=new(@"install|unins|setup|update|reset|powershell|terminal|cmd\.exe|bash|admin|helper|remove|repair|regedit|script|compiler|console|debug|system32|"+
-        @"(?:^|\\)(?:temp|tmp|cache|downloads?|packages|windowsapps|startup|inetcache)(?:\\|$)|\\(?:python|node|electron|javaw?|ruby|perl|php|curl|git|ssh)\w*\.exe$",Loose);
+        @"(?:^|\\)(?:temp|tmp|cache|downloads?|packages|windowsapps|startup|inetcache|user data)(?:\\|$)|\\(?:python|node|electron|javaw?|ruby|perl|php|curl|ssh|pwsh)\w*\.exe$|"+
+        // Words typed into these would run as commands.
+        @"\\(?:git(?:-\w+)?|deno|bun|hyper|wt|alacritty|wezterm(?:-gui)?|kitty|warp|tabby|conemu\w*|cmder|mintty|putty|nu)\.exe$",Loose);
 
     /// <summary>
     /// The program to start for a Start menu entry, or null. Homes: AppData\Local and AppData\Roaming.
@@ -32,6 +34,8 @@ internal static class PersonalApps
         string? home=homes.Where(h=>h.Length>3).Select(h=>h.TrimEnd('\\')).FirstOrDefault(h=>target.StartsWith(h+"\\",Same));
         if(home==null)return null;
         string inside=target[(home.Length+1)..],program=target;
+        // Windows reads "Temp." and "DOWNLO~1" as other folders.
+        if(Regex.IsMatch(inside,@"[. ]\\|~\d"))return null;
         // The common "Update.exe --processStart Discord.exe" starter. Its own words are never passed on.
         if(Last(target).Equals("Update.exe",Same)){
             var starts=Regex.Match((arguments??"").Trim(),@"^--processStart[ =]""?(?<exe>[\p{L}\p{N} ._-]{1,60}\.exe)""?$",Loose);
@@ -42,7 +46,7 @@ internal static class PersonalApps
         if(!program.EndsWith(".exe",Same) || !inside.Contains('\\') || risky.IsMatch(inside))return null;
         string name=Letters(title),file=Letters(Last(program)[..^4]);
         if(name.Length<2 || file.Length<2 || !name.Contains(file,StringComparison.Ordinal) && !file.Contains(name,StringComparison.Ordinal))return null;
-        return registered.Any(r=>Folder(r,home) is {} folder && program.StartsWith(folder+"\\",Same))?program:null;
+        return registered.Any(r=>Folder(r,home) is {} folder && program.StartsWith(folder+"\\",Same) && program[(folder.Length+1)..].Count(c=>c=='\\')<=2)?program:null;
     }
     // "C:\...\Spotify\Spotify.exe" /uninstall, C:\...\Zoom\bin\Zoom.exe,0 or just the folder. It must be the app's own folder.
     static string? Folder(string value,string home)

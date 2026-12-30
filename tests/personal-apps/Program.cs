@@ -57,6 +57,14 @@ foreach (string arguments in new[] { "", "--processStart evil.exe", "--processSt
     Check(Find("Discord", Local + @"\Discord\Update.exe", arguments, Local + @"\Discord") == null, "the starter with: " + arguments);
 Check(Find("Discord", Local + @"\Discord\deeper\Update.exe", "--processStart Discord.exe", Local + @"\Discord") == null, "the starter in another place");
 
+foreach (string folder in new[] { @"\Temp.\Spotify", @"\Temp \Spotify", @"\Packages.\a", @"\DOWNLO~1\Spotify", @"\Google\Chrome\User Data\Default" })
+    Check(Find("Spotify", Local + folder + @"\Spotify.exe", "", Local + folder, Local + @"\Google\Chrome") == null, "another spelling or a data folder: " + folder);
+foreach (var (title, file) in new[] { ("pwsh 7", "pwsh"), ("Deno", "deno"), ("Bun", "bun"), ("Hyper", "Hyper"), ("wt", "wt"), ("Alacritty", "alacritty"), ("WezTerm", "wezterm-gui"), ("kitty", "kitty"), ("Warp", "warp"), ("Git", "git") })
+    Check(Find(title, Local + @"\Programs\Own\" + file + ".exe", "", Local + @"\Programs\Own") == null, "a program that takes commands: " + file);
+Check(Find("Tool", Local + @"\Tool\a\b\c\Tool.exe", "", Local + @"\Tool") == null, "too deep in the app's folder");
+Check(Find("1Password", Local + @"\1Password\app\8\1Password.exe", "", Local + @"\1Password") != null, "1Password, two folders deep");
+Check(Find("GitHub Desktop", Local + @"\GitHubDesktop\GitHubDesktop.exe", "", Local + @"\GitHubDesktop") != null, "GitHub Desktop is no command program");
+
 // ---- After an update ----
 string old = Local + @"\Discord\app-1.0.9219\Discord.exe";
 Check(PersonalApps.SameApp(old, Local + @"\Discord\app-1.0.9300\Discord.exe"), "the next version is the same app");

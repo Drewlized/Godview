@@ -259,6 +259,7 @@ public static class Apps
         using (var verified = VerifyHelper()) if (verified != null) result.Add(Helper);
         var roots = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.LocalApplicationData }
             .Select(x => Environment.GetFolderPath(x)).Where(Path.IsPathFullyQualified).ToArray();
+        var own = new List<App>();
         string[]? registered = null;
         string[] homes = [Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)];
         dynamic? shell = null, folder = null, entries = null;
@@ -295,7 +296,7 @@ public static class Apps
                         else if(Known.FirstOrDefault(x=>x.Name.Equals(title,StringComparison.OrdinalIgnoreCase)) is var known && known?.Target.StartsWith("Microsoft",StringComparison.OrdinalIgnoreCase)!=true &&
                             PersonalApps.Program(title,item.ExtendedProperty("System.Link.TargetParsingPath") as string,item.ExtendedProperty("System.Link.Arguments") as string,
                                 homes,registered??=PersonalApps.Registered(),PersonalApps.Newest) is string installed && File.Exists(installed))
-                            result.Add(known==null?new(title,installed):known with{Target=installed});
+                            own.Add(known==null?new(title,installed):known with{Target=installed});
                         continue;
                     }
                     if (item.ExtendedProperty("System.Link.TargetParsingPath") is not string path) continue;
@@ -305,6 +306,8 @@ public static class Apps
                 catch (COMException) { }
                 finally { if (item != null) Marshal.ReleaseComObject((object)item); }
             }
+            // The first of two equal names counts. An app in AppData never takes the place of one in Program Files or the Store.
+            result.AddRange(own);
         }
         catch (Exception e) { Debug.WriteLine($"AppsFolder unavailable: {e.Message}"); }
         finally
