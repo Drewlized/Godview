@@ -121,9 +121,9 @@ internal static class ModelDownloads
     {
         var token=source.Token;
         long size=ModelInstaller.ComponentBytes(id);
-        long bytes=ModelInstaller.PartialBytes(id),last=-1;
+        long bytes=ModelInstaller.PartialBytes(id);
         double speed=0;
-        var clock=Stopwatch.StartNew();
+        var meter=new TransferMeter();
         bool entered=false;
         Status result;
         void Report(ModelInstaller.Progress p)
@@ -132,13 +132,10 @@ internal static class ModelDownloads
             if(p.Stage=="Downloading")
             {
                 bytes=Math.Clamp(p.Completed,0,size);
-                if(last<0||bytes<last){clock.Restart();speed=0;last=bytes;}
-                else if(clock.ElapsedMilliseconds>=400)
-                {
-                    speed=(bytes-last)/clock.Elapsed.TotalSeconds;
-                    clock.Restart();last=bytes;
-                }
+                meter.Add(bytes,Environment.TickCount64);
+                speed=meter.Speed;
             }
+            else if(p.Stage=="Reconnecting")meter.Clear();
             else if(p.Stage is "Verifying" or "Extracting" or "Installing" or "Installed")bytes=size;
             double progress=p.Total>0?Math.Clamp((double)p.Completed/p.Total,0,1):-1;
             lock(gate)if(states[id].Stage!="Cancelling")

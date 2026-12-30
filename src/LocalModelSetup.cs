@@ -59,9 +59,20 @@ internal sealed class LocalModelSetup
             var step=steps[i];
             string prefix=$"{i+1}/{steps.Length} · {step.Name} · ";
             status(prefix+"Checking files…");
+            var meter=new TransferMeter();
+            string item="";long before=0,size=0;
             await install(step,p=>{
-                string amount=p.Total>1?$" · {p.Completed/1048576d:N0} / {p.Total/1048576d:N0} MiB":"";
-                status(prefix+p.Stage+" "+p.Item+amount);
+                // A model is two or more files. Show how far the whole model is.
+                if(p.Item!=item){before+=size;size=0;item=p.Item;}
+                if(p.Stage is "Downloading" or "Reconnecting" or "Connecting"){
+                    size=Math.Max(size,p.Total);
+                    if(p.Stage=="Downloading")meter.Add(before+p.Completed,Environment.TickCount64);else meter.Clear();
+                    status(prefix+p.Stage+" · "+meter.Describe(Math.Min(before+p.Completed,step.Bytes),step.Bytes));
+                    return;
+                }
+                meter.Clear();
+                if(p.Stage is "Verifying" or "Checking a copy on this PC")size=Math.Max(size,p.Total);
+                status(prefix+(p.Total>1?$"{p.Stage} {p.Item} · {TransferMeter.Amount(p.Completed,p.Total)}":p.Stage+" "+p.Item));
             },token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
         }
