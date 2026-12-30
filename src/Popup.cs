@@ -479,6 +479,11 @@ public partial class Popup : Window
             };
             if(!secondLook)throw new InvalidOperationException(reason);
         }
+        await Ask(question,text,button,token,click);
+    }
+    async Task Ask(string question,string text,string button,CancellationToken token,bool click=false)
+    {
+        token.ThrowIfCancellationRequested();
         State(4,"Review");floatingWords?.Hide();CutReply();clickOnly=click;
         Thread(question,text);
         reviewCode=Live && !click?++nextReview:0;
@@ -1598,6 +1603,29 @@ public partial class Popup : Window
                     string? issue=await Task.Run(()=>Desktop.BindDraft(h,evidence,goal,value),token);
                     if(issue!=null)return issue;
                 }
+            }
+            // A place seen only in the picture. It is always shown and asked, also with automatic actions on.
+            if(act=="click" && value.Length==0){
+                if(evidence!=null)return "I stopped before an unverified draft action. Please review the draft.";
+                Flow(traceId,"picture spot reading");
+                var spot=await Task.Run(()=>Desktop.ReadSpot(h,x,y,goal,token),token);
+                token.ThrowIfCancellationRequested();
+                if(spot.Problem!=null)return "Stopped · "+spot.Problem;
+                idle.RequireUnchanged();
+                MarkTarget(spot.Image,x,y);
+                await Ask(goal,step+"\n\n"+(spot.Label.Length>0?"Click “"+spot.Label+"”, marked in the picture?":"Click the marked spot? I can’t read a name there.")+
+                    "\nThis app doesn’t offer it as a button, so I’d use your mouse for one click.","Allow step",token);
+                await TaskCheckpoint(token);
+                State(2,"Acting");HistoryStep(traceId,desc);
+                using(await ClearView.Begin(this,h,token))
+                    await Task.Run(()=>Desktop.ClickSpot(h,spot,token,RequireReadyToDispatch),token);
+                Flow(traceId,"picture spot clicked");
+                idle=Desktop.Measure();
+                steps.Add(desc);
+                if(!Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.DirectLabel(goal).Length>0))
+                    return "I clicked the marked spot once. Check that it did what you wanted.";
+                await Task.Delay(240,token);
+                continue;
             }
             string? destination=act=="click" && !Operator.Sequence(goal)?await Task.Run(()=>Desktop.LinkDestination(h,value),token):null;
             var mouse=plan.Mouse?await Task.Run(()=>Desktop.JudgeMouse(h,act,value,plan.To,goal,gesture),token):null;
