@@ -14,8 +14,8 @@ function Once($file,$old,$new,$times=1){
 }
 Once 'LabelSurface.cs' 'SetWindowDisplayAffinity(Handle,17)' 'SetWindowDisplayAffinity(Handle,ReplyDemo.Affinity)' 3
 # Only lets the recording ask whether a reply is still being written.
-Once 'FloatingReply.cs' '    internal bool Visible=>Now.Visible;' '    internal bool Writing=>Ask(s=>s.Writing);internal Rectangle? CrossAt=>Ask(s=>s.CrossAt);internal (int Page,int Of,string Words) PageNow=>Ask(s=>s.PageNow);internal bool Visible=>Now.Visible;'
-Once 'ReplyStage.cs' '    internal void HideCross()' '    internal Rectangle? CrossAt=>cross.Visible?cross.Bounds:null;internal (int Page,int Of,string Words) PageNow=>(page+1,pages.Length,pages.Length==0?"":string.Join(" ",pages[page].Select(r=>r.Text)));
+Once 'FloatingReply.cs' '    internal bool Visible=>Now.Visible;' '    internal bool Writing=>Ask(s=>s.Writing);internal Rectangle? CrossAt=>Ask(s=>s.CrossAt);internal bool Drawn=>Ask(s=>s.Drawn);internal (int Page,int Of,string Words) PageNow=>Ask(s=>s.PageNow);internal bool Visible=>Now.Visible;'
+Once 'ReplyStage.cs' '    internal void HideCross()' '    internal bool Drawn=>plate.Visible || dot.Visible || marks.Visible;internal Rectangle? CrossAt=>cross.Visible?cross.Bounds:null;internal (int Page,int Of,string Words) PageNow=>(page+1,pages.Length,pages.Length==0?"":string.Join(" ",pages[page].Select(r=>r.Text)));
     internal void HideCross()'
 Once 'OwnOverlay.cs' 'affinity==0x11 &&' '(affinity==0x11 || ReplyDemo.Seen) &&'
 Once 'Popup.cs' '    if(args.Contains("--virtual-pointer-target"))' '    if(ReplyDemo.Backdrop(args))return;if(ReplyDemo.Out!=null)ReplyDemo.Motion();

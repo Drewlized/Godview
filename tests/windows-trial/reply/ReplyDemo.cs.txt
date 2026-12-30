@@ -58,6 +58,7 @@ public partial class Popup{
             await Task.Delay(4000);SetMini(true);await Task.Delay(1200);
             log.WriteLine($"mode {Environment.GetEnvironmentVariable("REPLYDEMO_MODE")} reduced {LabelSurface.Reduced} allowed {FloatAllowed} screen {F.Screen.PrimaryScreen!.Bounds}");
             LabelSurface.Reduced=false;
+            {var q=Process.GetCurrentProcess();var u=q.TotalProcessorTime;await Task.Delay(4000);q.Refresh();log.WriteLine($"processor before any reply: {(q.TotalProcessorTime-u).TotalMilliseconds/40:F1}% of one core");}
             if(mode=="extra")await ReplyDemoExtra(Say,s=>log.WriteLine(s),Clean,Written,Short);
             else if(!ReplyDemo.Seen){
                 // The app as it is: a copy of the screen must not hold the reply.
@@ -144,7 +145,8 @@ public partial class Popup{
                 while(Now-began<20000 && (window=Mine())==null)await Task.Delay(30);
                 if(window==null){Say(false,"the browser opened no window");return;}
                 nint h=window.MainWindowHandle;ReplyDemo.ShowWindow(h,3);ReplyDemo.SetForegroundWindow(h);began=Now;long gone=-1;
-                while(Now-began<9000){if(floating?.Visible!=true){gone=Now-began;break;}await Task.Delay(20);}
+                while(Now-began<9000){if(floating?.Drawn!=true){gone=Now-began;break;}await Task.Delay(20);}
+                await Task.Delay(300);if(gone>=0)Say(floating?.Visible!=true,"the app knows that the answer has gone");
                 window.Refresh();note($"window title “{window.MainWindowTitle}”, in front {ReplyDemo.GetForegroundWindow()==h}, seen as private {Desktop.ReplyPrivate(h)}");
                 if(hidden)Say(gone>=0 && gone<=3000,gone<0?"the answer stayed over the private window for 9 seconds":$"the answer went after {gone} ms");
                 else Say(gone<0,gone<0?"the answer stays over a normal window":$"the answer went after {gone} ms, though the window is not private");
