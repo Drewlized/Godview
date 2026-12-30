@@ -819,10 +819,12 @@ public static partial class Desktop
     }
     // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
     // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
+    // The toolbar itself, and the menus that it opens.
+    static bool ExplorerArea(string name)=>name is "InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge" or "Microsoft.UI.Content.PopupWindowSiteBridge";
     static bool ToolbarOfExplorer(AutomationElement node,AutomationElement area,Point p){
-        if(ProcessName((uint)node.Current.ProcessId)!="explorer" || area.Current.ClassName is not ("InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge"))return false;
+        if(ProcessName((uint)node.Current.ProcessId)!="explorer" || !ExplorerArea(area.Current.ClassName))return false;
         var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
-        if(name.ToString() is not ("InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge"))return false;
+        if(!ExplorerArea(name.ToString()))return false;
         return Inside(node,area);
     }
     static bool Inside(AutomationElement node,AutomationElement owner){
