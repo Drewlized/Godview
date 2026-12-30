@@ -62,6 +62,8 @@ internal static class ActivitySummary{
         "several requests"=>"Found several requests in one sentence",
         "everyday words"=>"Put your words into the usual ones",
         "negative instruction removed a later part"=>"Dropped a later part because you said not to",
+        "continued after takeover"=>"Continued the task that stopped when you took over",
+        "takeover continue declined"=>"Couldn’t continue the interrupted task yet",
         "negative instruction held"=>"Held a possible negative instruction",
         "end"=>"Turn ended",
         "follow-up"=>"Used your last requests to understand this one",
