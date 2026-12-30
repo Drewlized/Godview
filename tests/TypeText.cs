@@ -14,6 +14,10 @@ static class TypeText
 {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint h);
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out uint pid);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a,uint b,bool on);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(nint h);
     [DllImport("user32.dll")] static extern bool ShowWindow(nint h,int how);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out Sides r);
@@ -41,12 +45,16 @@ static class TypeText
         return found;
     }
     static bool Front(nint h){
-        SystemParametersInfo(0x2001,0,0,0);ShowWindow(h,9);
-        for(int i=0;i<8 && GetForegroundWindow()!=h;i++){
-            SetForegroundWindow(h);Thread.Sleep(150);
-            if(GetForegroundWindow()!=h && GetWindowRect(h,out var r)){SetCursorPos(r.L+200,r.T+12);mouse_event(2,0,0,0,0);mouse_event(4,0,0,0,0);Thread.Sleep(200);}
+        SystemParametersInfo(0x2001,0,0,0);
+        for(int i=0;i<6;i++){
+            if(GetForegroundWindow()==h)return true;
+            ShowWindow(h,9);SetForegroundWindow(h);Thread.Sleep(300);if(GetForegroundWindow()==h)return true;
+            uint mine=GetCurrentThreadId(),other=GetWindowThreadProcessId(GetForegroundWindow(),out _);
+            AttachThreadInput(mine,other,true);BringWindowToTop(h);SetForegroundWindow(h);AttachThreadInput(mine,other,false);Thread.Sleep(300);if(GetForegroundWindow()==h)return true;
+            GetWindowRect(h,out var r);SetCursorPos((r.L+r.R)/2,(r.T+r.B)/2);mouse_event(2,0,0,0,0);mouse_event(4,0,0,0,0);Thread.Sleep(400);
         }
-        return GetForegroundWindow()==h;
+        Log("NOTE in front is "+Class(GetForegroundWindow())+" “"+Title(GetForegroundWindow())+"”");
+        return false;
     }
     static string Read(string want){
         string now="";
@@ -90,10 +98,12 @@ static class TypeText
     [STAThread] static void Main(){
         try{
             string file=Path.GetFullPath("typing-note.txt");File.WriteAllText(file,"");
-            using(Process.Start(new ProcessStartInfo("notepad.exe","\""+file+"\""){UseShellExecute=true})){}
+            // Windows 11 has its own Notepad behind this name. The old one is still in the Windows folder.
+            string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Microsoft\WindowsApps\notepad.exe");
+            using(Process.Start(new ProcessStartInfo(File.Exists(own)?own:"notepad.exe","\""+file+"\""){UseShellExecute=false})){}
             nint h=Window(w=>Title(w).Contains("typing-note") && Class(w)=="Notepad"),edit=0;Thread.Sleep(2500);
-            if(h!=0)EnumChildWindows(h,(c,_)=>{if(Class(c) is "Edit" or "RichEditD2DPT")edit=c;return edit==0;},0);
-            Log("NOTE Notepad's box: "+(edit==0?"none":Class(edit)));
+            if(h!=0){EnumChildWindows(h,(c,_)=>{if(Class(c)=="RichEditD2DPT" && IsWindowVisible(c))edit=c;return edit==0;},0);if(edit==0)EnumChildWindows(h,(c,_)=>{if(Class(c)=="Edit")edit=c;return edit==0;},0);}
+            Log("NOTE Notepad's box: "+(edit==0?"none":Class(edit))+", Windows' own Notepad "+File.Exists(own));
             if(edit==0)Check(false,"Notepad opens");
             else{
                 Front(h);Set(edit,"");Send(edit,7,0,0);
