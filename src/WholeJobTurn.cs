@@ -32,6 +32,8 @@ public partial class Popup
                 // "The details from my note in Notepad": Notepad is where the words come from, not where they go.
                 !(found.Why=="app" && (act=="click" || job.Notes.Count>0)))answer=Desktop.JobStep.Ask;
             Flow(traceId,$"job step {act} {answer} {why} {found.Why}");
+            // Nobody named it, and it does more than show something. One yes for ordinary steps doesn't cover that.
+            if(act=="click" && found.Look!=SecondCheck.Look.Fine && (WholeJob.Acts(facts.Target) || facts.Kind is "CheckBox" or "RadioButton" || facts.Kind=="Button" && Desktop.InSettings(h)))answer=Desktop.JobStep.Ask;
             if(act=="click")pressed.Add(facts.Target);
         }
         if(act=="type" && job.Unseen(value,goal) is {} number){desc=$"I haven’t seen “{number}” in any window of this job. Type it anyway";answer=Desktop.JobStep.Ask;}

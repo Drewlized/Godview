@@ -112,6 +112,8 @@ var proof=Activator.CreateInstance(app.GetType("DrewOrbit.DraftEvidence",true)!,
 string? Fact(string f)=>(string?)proof.GetType().GetMethod("Value",BindingFlags.Instance|Any)!.Invoke(proof,[f]);
 proof.GetType().GetMethod("Observe",BindingFlags.Instance|Any)!.Invoke(proof,["Text: Guest for June\nText: Name: Maria Example\nText: Email: maria@example.com\nText: Phone: 555 0142\nText: Mobile: 555 0143\nText: City: Lisbon\nText: Arrival: 14 June\nText: Color: red\nText: Color: blue\n"]);
 foreach(var (f,want) in new[]{("Name","Maria Example"),("Name *","Maria Example"),("E-mail address","maria@example.com"),("Phone","555 0142"),("Phone number","555 0142"),("City","Lisbon"),("Arrival","14 June"),("Color",(string?)null),("Company",null),("Departure",null)})Check(Fact(f)==want,$"field {f} gave {Fact(f)}");
+foreach(string label in "Like|Tweet|Report this post|Update now|Print|Enter|Add to cart|Add Milk to basket|Go".Split('|'))Check((bool)Call("WholeJob","Acts",label)!,"asks unless it was named: "+label);
+foreach(string label in "File|Home|System|Next|Maria Example|Clipboard|Google Search|Goods|Likelihood".Split('|'))Check(!(bool)Call("WholeJob","Acts",label)!,"only shows something: "+label);
 bool Name(string n)=>(bool)Call("Desktop","GoodFileName",n)!;
 foreach(string n in new[]{"My House","Packing list","notes.txt","Año 2026","v1.2"})Check(Name(n),"A good file name: "+n);
 foreach(string n in new[]{"","a/b","..\\x","C:x","run.bat","a.exe","x.lnk","con","nul.txt","end.","what?"," x"})Check(!Name(n),"Not a file name: "+n);

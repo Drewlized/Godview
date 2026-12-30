@@ -115,6 +115,9 @@ internal static class WholeJob
         text.Split(',') is not {Length:>2} items || items.Any(i=>i.Trim().Length is 0 or >60)?text:
         string.Join("\n",items.Select(i=>Regex.Replace(i.Trim(),"^and ","",Loose)));
 
+    /// <summary>Buttons that change something for other people, on a website or on the PC, and have no word of their own in the general rules.</summary>
+    internal static bool Acts(string label)=>Regex.IsMatch(label.Trim(),@"^(?:like|love|dislike|react|rate|tweet|retweet|repost|report|flag|print|enter|go|go live|update|upgrade|connect|poke|wave|invite|add friend|add (?:.+ )?to (?:the |my |your )?(?:cart|basket|bag|wish ?list|favou?rites))\b",Loose);
+
     static bool Asks(string text)=>!WindowsControl.OnlyAsks(text) && !SpokenRepair.IsConversation(text) && !Intent.IsDiscussion(text);
 
     /// <summary>One answer for the whole sentence is not enough.</summary>
