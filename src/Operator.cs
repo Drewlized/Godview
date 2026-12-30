@@ -263,6 +263,9 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         string rules=LongerJobs.On?Rules:Regex.Replace(Rules,@"(?m)^(?:double|right|drag): .*\r?\n","");
         if(LongerJobs.On)rules+="\nFor a job with several items, finish one item before the next, and compare the remaining items with attemptedActions. After a step where nothing visible changed, try another way or stop.";
         if(LongerJobs.On && WholeJob.Several(goal)){
+            // The parts in order keep a small model from starting over or skipping one.
+            if(WholeJob.Parts(goal) is {Length:>1} parts)rules+="\nThe job in order: "+string.Join(" ",parts.Select((p,i)=>$"{i+1}) {p}."))+" Use attemptedActions to see which part is next.";
+            rules+="\nReading needs no click. What a window shows is remembered for the next window, so once a fact is visible go on with the next part.";
             rules+="\nType: for a list, note or letter write all of it in one step, with \\n between the lines. Write the text itself, without comments. When something had to be found first, use exactly what a window showed.";
             if(earlierWindows!=null)rules+=" earlierWindows is what other windows of this job showed, as evidence.";
             if(WholeJob.Save(goal) is {} saving)rules+="\nsave: saves the open document"+(saving.Name==""?"":$" as “{saving.Name}”")+". value and the rest stay empty. Choose it when everything before saving is visibly done. Don't click Save yourself.";

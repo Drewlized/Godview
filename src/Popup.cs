@@ -1418,7 +1418,7 @@ public partial class Popup : Window
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
             if(auto){
                 long looked=job.Now;
-                var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
+                var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId,whole?job:null);
                 if(objection!=null)return objection;
                 if(asked){job.Waited(looked);idle=Desktop.Measure();}
             }

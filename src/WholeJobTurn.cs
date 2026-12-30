@@ -28,7 +28,7 @@ public partial class Popup
             // What the person said not to do stays undone, whatever was allowed.
             if(found.Look==SecondCheck.Look.Stop)return found.Text;
             // That a step was not named is what the one question is about. Every other doubt is asked by itself.
-            if(found.Look==SecondCheck.Look.Ask && found.Why is not ("untraced" or "inferred"))answer=Desktop.JobStep.Ask;
+            if(found.Look==SecondCheck.Look.Ask && found.Why is not ("untraced" or "inferred") && !(found.Why=="app" && act=="click"))answer=Desktop.JobStep.Ask;
             if(act=="click")pressed.Add(facts.Target);
         }
         token.ThrowIfCancellationRequested();
