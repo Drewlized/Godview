@@ -137,8 +137,9 @@ public partial class Popup : Window
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);});
         voice.Transcribing+=()=>Dispatcher.BeginInvoke(()=> {if(mode==1 && session!=null){Home("Transcribing…","Microphone off"); State(2,"Transcribing");}});
         clock.Tick+=(_,_)=>{
+            if(!Live)CloseStaleNumbers();
             if(!IsVisible && !Live && session==null){
-                if(DateTime.UtcNow-hidden>TimeSpan.FromSeconds(75)){
+                if(numberBoard==null && DateTime.UtcNow-hidden>TimeSpan.FromSeconds(75)){
                     brain.Release();
                     clock.Stop();
                 }

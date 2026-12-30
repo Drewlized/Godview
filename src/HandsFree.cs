@@ -74,6 +74,10 @@ public partial class Popup
         if(mode==4 && reviewCode!=0 && Now>=expires){
             EndTurn();Caption("Review expired. Ask again.");return;
         }
+        CloseStaleNumbers();
+    }
+    // Labels cover other apps, so they expire with the microphone off too.
+    void CloseStaleNumbers(){
         if(numberBoard!=null && (Now-shownAt>60000 || !Desktop.BoardValid(numberBoard))){
             ClearNumbers();Caption("Numbers closed · ask to show them again");
         }
