@@ -13,6 +13,18 @@ Check(Desktop.MatchGuide([..controls,new("Save")],"Store",()=>"Save")==null);
 Check(Desktop.MatchGuide(controls,"Store")==null);
 Console.WriteLine("PASS 6 guide decisions");
 
+var reviewed=new { Window=7, Title="Editor" };
+var replaced=new { Window=7, Title="Editor" };
+InspectionGuard.RequireSame(reviewed,reviewed);
+InspectionGuard.RequireSame(null,replaced);
+foreach(object? stale in new object?[]{replaced,null}){
+    try{
+        InspectionGuard.RequireSame(reviewed,stale);
+        throw new Exception("Stale inspection accepted");
+    }catch(InvalidOperationException){}
+}
+Console.WriteLine("PASS inspection identity, replacement, invalidation and optional binding");
+
 namespace DrewOrbit{
     public static partial class Desktop{
         internal sealed record Choice(string Label);

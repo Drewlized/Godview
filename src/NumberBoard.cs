@@ -38,10 +38,17 @@ public static partial class Desktop
     }
     internal static bool BoardValid(Board b)=>Target(b.Window)==b.Window && Name(b.Window)==b.Title &&
         GetWindowRect(b.Window,out var r) && Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom)==b.Area && !IsIconic(b.Window);
+    internal static bool GuideStillValid(Board board,Choice choice){
+        try{
+            var item=ResolveItem(board.Window,choice.Id.ToString(),0,0,board.State);
+            return item!=null && Unchanged(item) && BoardValid(board);
+        }catch(InvalidOperationException){return false;}
+        catch(System.Windows.Automation.ElementNotAvailableException){return false;}
+    }
     internal static bool Choose(Board b,Choice c){
         if(!BoardValid(b) || !b.Items.Contains(c))throw Error("The window changed. Ask for numbers again.");
         lock(viewLock){generation++;current=(View)b.State;}
-        var item=ResolveItem(b.Window,c.Id.ToString(),0,0);
+        var item=ResolveItem(b.Window,c.Id.ToString(),0,0,b.State);
         if(item==null || !Unchanged(item))throw Error("That control changed. Ask for numbers again.");
         if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(System.Windows.Automation.SelectionItemPattern.Pattern,out _))return false;
         if(item.Kind=="Image")return !Sensitive(item.Label);

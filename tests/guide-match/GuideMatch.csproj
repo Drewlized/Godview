@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/GuideMatch.cs" />
+    <Compile Include="../../src/InspectionGuard.cs" />
   </ItemGroup>
 </Project>

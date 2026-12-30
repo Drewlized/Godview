@@ -71,6 +71,10 @@ public partial class Popup{
         if(match==null){
             var msg=await Numbers("show numbers",h,ct);teachTarget=label;return msg;
         }
+        bool fresh=await Task.Run(()=>Desktop.GuideStillValid(board,match),ct)
+            .WaitAsync(TimeSpan.FromSeconds(2),ct);
+        ct.ThrowIfCancellationRequested();
+        if(!fresh || !Desktop.BoardValid(board))return "That control changed. Ask again.";
         guideArrow=new GuideOverlay(match.Bounds,match.Label);guideArrow.Show();
         return "I marked "+match.Label+" with an arrow.";
     }

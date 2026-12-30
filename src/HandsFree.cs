@@ -117,7 +117,7 @@ public partial class Popup
                 idle.RequireUnchanged();
                 await Task.Run(()=>{
                     if(!Desktop.BoardValid(board))throw new InvalidOperationException("The window changed. Ask for numbers again.");
-                    Desktop.Execute(board.Window,"click",id,0,0,token,true,checkInput:after=>{
+                    Desktop.Execute(board.Window,"click",id,0,0,token,true,expectedView:board.State,checkInput:after=>{
                         if(after)idle.RequireInput(Desktop.Measure(),true);
                         else idle.RequireUnchanged();
                     });

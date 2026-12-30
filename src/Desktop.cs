@@ -662,9 +662,10 @@ public static partial class Desktop
         return view;
     }
 
-    static Item? ResolveItem(IntPtr hwnd,string value,int x,int y)
+    static Item? ResolveItem(IntPtr hwnd,string value,int x,int y,object? expectedView=null)
     {
         var view=RequireView(hwnd);
+        InspectionGuard.RequireSame(expectedView,view);
         if(string.IsNullOrWhiteSpace(value))
         {
             if(x<0 || y<0 || x>1000 || y>1000) throw Error("Click outside the window.");
@@ -951,7 +952,7 @@ public static partial class Desktop
             if(GetAsyncKeyState(k)<0) throw Error("Release modifier keys first.");
     }
 
-    public static void Execute(IntPtr hwnd,string action,string value,int x,int y,CancellationToken token=default,bool showPointer=false,object? draftOwner=null,Action<bool>? checkInput=null)
+    public static void Execute(IntPtr hwnd,string action,string value,int x,int y,CancellationToken token=default,bool showPointer=false,object? draftOwner=null,Action<bool>? checkInput=null,object? expectedView=null)
     {
         token.ThrowIfCancellationRequested();
         void CheckLink(){
@@ -971,7 +972,8 @@ public static partial class Desktop
             throw Error("The draft changed during review. Please select the field again.");
         if(action=="click")
         {
-            var item=ResolveItem(hwnd,value,x,y);
+            InspectionGuard.RequireSame(expectedView,view);
+            var item=ResolveItem(hwnd,value,x,y,view);
             if(item!=null)
             {
                 var a=item.Element;
