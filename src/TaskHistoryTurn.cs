@@ -61,8 +61,12 @@ public partial class Popup{
     }
     void HistoryTrace(int turn)=>HistoryChange(turn,id=>pastTasks.Trace(id));
     // Recorded before input is sent, so an interrupted step counts as possibly done.
-    void HistoryStep(int turn,string description)=>HistoryChange(turn,id=>
-        pastTasks.Add(id,TaskHistoryRules.Step(description,text=>Sensitive(text) || Desktop.Sensitive(text))));
+    void HistoryStep(int turn,string description){
+        var step=TaskHistoryRules.Step(description,text=>Sensitive(text) || Desktop.Sensitive(text));
+        // Typing records itself. A click or a key can change something that nobody can see.
+        if(!step.Repeatable && step.Text!="Typed text")UndoLog.Add(new("none",char.ToLowerInvariant(step.Text[0])+step.Text[1..]));
+        HistoryChange(turn,id=>pastTasks.Add(id,step));
+    }
     void HistoryComplete(int turn)=>HistoryChange(turn,id=>pastTasks.Finish(id,TaskOutcome.Complete));
     // The first ending counts. A completed task stays complete.
     void HistoryEnded(int turn,TaskOutcome outcome=TaskOutcome.Ended){

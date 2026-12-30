@@ -54,6 +54,8 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
             if(before==(on?RadioPower.On:RadioPower.Off))return name+" is already "+state+".";
             token.ThrowIfCancellationRequested();
             var (accepted,now)=await Send(wifi,on);
+            if(now==(on?RadioPower.On:RadioPower.Off))UndoLog.Add(new("setting","turned "+name+" "+state,To:wifi?"wifi":"bluetooth",Before:on?"off":"on",After:state,
+                Why:on?"turns "+name+" off, which can disconnect what uses it":null){Asks=on});
             return now==(on?RadioPower.On:RadioPower.Off)?name+" is "+state+".":
                 (accepted?"I asked Windows to turn "+name+" "+state+", but it still reports "+Say(now)+".":"Windows didn’t turn "+name+" "+state+". It reports "+Say(now)+".");
         }finally{radioTurn.Release();}
@@ -106,11 +108,11 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
     internal string Brightness(WindowsControl request,IntPtr window,CancellationToken token)
     {
         bool read=request.Action=="read";
-        var levels=new List<int>();var problems=new List<string>();
+        var levels=new List<int>();var problems=new List<string>();int at=-1;
         var screens=hardware.Screens(request.Scope,window,token);
         try{
             foreach(var screen in screens){
-                token.ThrowIfCancellationRequested();
+                at++;token.ThrowIfCancellationRequested();
                 if(screen.Read() is not int now)continue;
                 if(read){levels.Add(now);continue;}
                 // A step never makes the screen too dark to read. Only a named level can, and that asks first.
@@ -126,7 +128,10 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
                 }
                 if(after==null)problems.Add($"I asked for {wanted}%, but couldn’t read the brightness afterwards.");
                 else if(Math.Abs(after.Value-wanted)>5)problems.Add((sent?$"I asked for {wanted}%, but ":"The change wasn’t accepted, and ")+$"a screen still reads {after}%.");
-                else levels.Add(after.Value);
+                else{
+                    levels.Add(after.Value);
+                    if(after!=now)UndoLog.Add(new("setting",$"changed the brightness from {now}% to {after}%",To:$"{request.Scope}|{window}|{at}|{screens.Count}",Before:now.ToString(),After:after.ToString()));
+                }
             }
         }finally{foreach(var screen in screens)screen.Dispose();}
         if(levels.Count==0 && problems.Count==0)return request.Scope=="laptop"?"This PC has no built-in screen that accepts brightness changes.":
@@ -134,6 +139,27 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         string all=string.Join(", ",levels.Distinct().Select(x=>x+"%"));
         string said=levels.Count==0?"":read?"Brightness is "+all+".":levels.Count==1?"Brightness now reads "+all+".":$"Brightness on {levels.Count} screens now reads {all}.";
         return string.Join(" ",problems.Prepend(said).Where(x=>x!=""));
+    }
+
+    /// <summary>Null when it was put back. Anything the person changed since is left alone.</summary>
+    internal async Task<string?> RadioBack(UndoStep step,CancellationToken token)
+    {
+        bool wifi=step.To=="wifi";
+        if(await State(wifi)!=(step.After=="on"?RadioPower.On:RadioPower.Off))return "it changed since";
+        await SetRadio(wifi,step.Before=="on",token);
+        return await State(wifi)==(step.Before=="on"?RadioPower.On:RadioPower.Off)?null:"Windows didn’t change it";
+    }
+    internal string? BrightnessBack(UndoStep step,CancellationToken token)
+    {
+        var place=step.To!.Split('|');int at=int.Parse(place[2]),wanted=int.Parse(step.Before!);
+        var screens=hardware.Screens(place[0],(IntPtr)long.Parse(place[1]),token);
+        try{
+            if(screens.Count!=int.Parse(place[3]))return "the screens changed since";
+            if(screens[at].Read() is not int now || Math.Abs(now-int.Parse(step.After!))>1)return "it changed since";
+            screens[at].Write(wanted);
+            for(int i=0;i<5;i++){Thread.Sleep(Tick);if(screens[at].Read() is int level && Math.Abs(level-wanted)<=5)return null;}
+            return "the screen didn’t change";
+        }finally{foreach(var screen in screens)screen.Dispose();}
     }
 
     /// <summary>Null means no app offers a media session for this request, so the existing button route can try.</summary>

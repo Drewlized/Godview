@@ -586,6 +586,11 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
             }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && await UndoTurn(q,token) is string undoReply){
+                predictions.Reset();TraceStep("undo job");
+                Thread(q,undoReply);if(Live)Caption(undoReply);return;
+            }
+            UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
             if(discussingName)predictions.Reset();
