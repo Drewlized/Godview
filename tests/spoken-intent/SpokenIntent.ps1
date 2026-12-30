@@ -51,6 +51,10 @@ try{
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && request!=1 && HistoryTurn' '!conversationOnly && request!=1 && HistoryTurn'
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn' '!conversationOnly && !discussingName && request!=1 && WatchTurn'
     }
+    # No other app plays sound here.
+    if(Test-Path "$work/VoiceTrust.cs"){
+        Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio)=>' "static bool SoundWithin(float[] audio)=>SpokenProbe.Window!=0?false:"
+    }
     # One ordinary browser window, with no page, pointer or video.
     Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return SpokenProbe.Window;'
     Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return SpokenProbe.Browsing?"Example Domain - Google Chrome":"Notes - Notepad";'
