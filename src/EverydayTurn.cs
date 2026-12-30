@@ -8,7 +8,7 @@ namespace DrewOrbit;
 public partial class Popup
 {
     /// <summary>One step that waits for a clear yes on the next turn.</summary>
-    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run);
+    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false);
     // A page change this app made a moment ago. "Undo that" still means that page first.
     Desktop.PageStep? undoPage;
 
