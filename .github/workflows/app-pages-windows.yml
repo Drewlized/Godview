@@ -21,3 +21,6 @@ jobs:
         with:
           name: app-pages-windows
           path: artifacts/app-pages
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: Get-ChildItem artifacts/app-pages -Recurse -File -Include *.txt,*.log | ForEach-Object { "==== $($_.Name)"; Get-Content $_ -Encoding utf8; "==== end" }
