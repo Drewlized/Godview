@@ -42,6 +42,9 @@ public partial class Popup
     }
     partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();}
     partial void DropWaitingParts();
+    /// <summary>"Yes, and close Chrome": keeps the second request until the first is through. False when nothing can keep it.</summary>
+    bool KeepRest(string first,string more){bool kept=false;KeepForAfter(first,more,ref kept);return kept;}
+    partial void KeepForAfter(string first,string more,ref bool kept);
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     // The request behind the open question, so "yeah, close it" can be told apart from a new request.
     string windowsRequest="",askedAbout="";
@@ -71,11 +74,13 @@ public partial class Popup
         // "Yes, and close Chrome" is a yes and a request of its own.
         if(open.Direct is {YesNo:true,Sends:false} && DirectYes.AndThen(q) is {} more){
             var before=DirectTurns.Log.Last;
+            string asked=askedAbout;
             string? first=await WindowsTurn("yes",target,open,token);
             if(first==null)return first;
-            if(WindowsQuestionOpen)return $"I left “{more}” alone for now. {first}";
+            if(WindowsQuestionOpen)return KeepRest(asked,more)?first:$"{first} I left “{more}” alone for now.";
             if(DirectTurns.Log.Last is {Complete:false} tried && !ReferenceEquals(tried,before))return $"{first} I left “{more}” alone, because that didn’t all work.";
-            return first+" "+(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token)??$"I left “{more}” alone for now.");
+            if(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token) is {} rest)return first+" "+rest;
+            return KeepRest(asked,more)?first:$"{first} I left “{more}” alone for now.";
         }
         string cmd=ReplyTo(open,Actions.CommandText(q));
         // "Okay" only repeats the question. It is still about the same request.
