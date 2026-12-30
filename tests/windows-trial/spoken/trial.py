@@ -75,7 +75,7 @@ def wait_window(test,seconds=12):
     return 0
 APPS={"notepad":lambda w:w[0]=="notepad.exe" and w[1]=="Notepad","paint":lambda w:w[0]=="mspaint.exe" and w[1]=="MSPaintApp","calculator":lambda w:w[2]=="Calculator",
  "google chrome":lambda w:w[0]=="chrome.exe","chrome":lambda w:w[0]=="chrome.exe","microsoft edge":lambda w:w[0]=="msedge.exe","file explorer":lambda w:w[1]=="CabinetWClass","settings":lambda w:w[2]=="Settings" and w[1]=="ApplicationFrameWindow",
- "downloads":lambda w:w[1]=="CabinetWClass" and w[2].startswith("Downloads"),"snipping tool":lambda w:"snippingtool" in w[0],"spotify":lambda w:w[0]=="spotify.exe"}
+ "downloads":lambda w:w[1]=="CabinetWClass" and w[2].startswith("Downloads"),"snipping tool":lambda w:"snippingtool" in w[0],"spotify":lambda w:w[0]=="spotify.exe","discord":lambda w:w[0]=="discord.exe"}
 
 # ---- browser, watched through its own debugging port, which the app never uses
 class Browser:
@@ -413,7 +413,7 @@ def clean(keep):
     if ep:
         try:ep.SetMute(0,None)
         except Exception:pass
-    kill("notepad.exe","mspaint.exe","win32calc.exe","systemsettings.exe","msedge.exe","snippingtool.exe","practice.exe","spotify.exe","firefox.exe","calculatorapp.exe","wordpad.exe")
+    kill("notepad.exe","mspaint.exe","win32calc.exe","systemsettings.exe","msedge.exe","snippingtool.exe","practice.exe","spotify.exe","discord.exe","firefox.exe","calculatorapp.exe","wordpad.exe")
     for h,w in windows().items():
         if h not in keep and w[0] not in("chrome.exe",):
             try:win32gui.PostMessage(h,win32con.WM_CLOSE,0,0)
@@ -427,6 +427,18 @@ def prepare():
         # The app only lists Start menu programs that live in Program Files.
         home=pathlib.Path(os.environ["ProgramFiles"])/n;home.mkdir(exist_ok=True);shutil.copy(DUMMY/(n+".exe"),home)
         s=shell.CreateShortcut(str(menu/f"{n}.lnk"));s.TargetPath=str(home/(n+".exe"));s.Save()
+    if "PERSONAL" in os.environ.get("VERSION",""):
+        # The same programs where they really install themselves: in the person's own folder. "PERSONAL:1" also adds the entry an installer leaves behind.
+        import winreg
+        (menu/"Spotify.lnk").unlink();shutil.rmtree(pathlib.Path(os.environ["ProgramFiles"])/"Spotify");csc=r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+        spotify=pathlib.Path(os.environ["APPDATA"])/"Spotify";discord=pathlib.Path(os.environ["LOCALAPPDATA"])/"Discord";spotify.mkdir(exist_ok=True);(discord/"app-1.0.1").mkdir(parents=True,exist_ok=True)
+        shutil.copy(DUMMY/"Spotify.exe",spotify);subprocess.run([csc,"/nologo","/target:winexe",f"/out:{discord/'app-1.0.1'/'Discord.exe'}",str(here/"Dummy.cs")],check=True)
+        (OUT/"Update.cs").write_text('using System;using System.IO;using System.Diagnostics;class U{static void Main(string[] a){if(a.Length==2&&a[0]=="--processStart")Process.Start(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"app-1.0.1",Path.GetFileName(a[1])));}}')
+        subprocess.run([csc,"/nologo","/target:winexe",f"/out:{discord/'Update.exe'}",str(OUT/"Update.cs")],check=True)
+        for n,target,arguments,place in(("Spotify",spotify/"Spotify.exe","",spotify),("Discord",discord/"Update.exe","--processStart Discord.exe",discord)):
+            s=shell.CreateShortcut(str(menu/f"{n}.lnk"));s.TargetPath=str(target);s.Arguments=arguments;s.Save()
+            if "PERSONAL:1" in os.environ["VERSION"]:
+                with winreg.CreateKey(winreg.HKEY_CURRENT_USER,rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{n}") as key:winreg.SetValueEx(key,"DisplayName",0,winreg.REG_SZ,n);winreg.SetValueEx(key,"InstallLocation",0,winreg.REG_SZ,str(place))
     folder=win32com.client.Dispatch("Shell.Application").NameSpace("shell:AppsFolder");end=time.time()+40
     while time.time()<end and not any(x.Name=="Spotify" for x in folder.Items()):time.sleep(1)
     print("stand-in Spotify in the app list:",any(x.Name=="Spotify" for x in folder.Items()))
