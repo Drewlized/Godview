@@ -40,7 +40,7 @@ try{
         icacls.exe $out /grant "*$($account.SID.Value):(OI)(CI)M" | Out-Null
         if($LASTEXITCODE){throw 'Cannot prepare the result folder'}
         (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
-        $start=[Diagnostics.ProcessStartInfo]::new("$work/app/DrewOrbit.exe")
+        $start=[Diagnostics.ProcessStartInfo]::new("$work/app/Godview.exe")
         $start.UseShellExecute=$false;$start.LoadUserProfile=$true;$start.UserName=$id;$start.Domain=[Environment]::MachineName
         $start.PasswordInClearText=$password;$start.WorkingDirectory=$out;$start.ArgumentList.Add('--verify-typed-paint')
         $p=[Diagnostics.Process]::Start($start)
