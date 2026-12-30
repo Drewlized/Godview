@@ -1,0 +1,23 @@
+name: Apps that draw their own buttons on real windows
+on:
+  push:
+    branches: [windows-tests/drawn-app]
+permissions:
+  contents: read
+jobs:
+  drawn:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/drawn-app/DrawnTrial.ps1 -DisposableSession
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: drawn-app-windows
+          path: artifacts/drawn-app
