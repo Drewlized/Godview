@@ -17,3 +17,11 @@ node tools/roadmap.cjs --check
 ```
 
 The consistency check validates IDs, status fields and required evidence references. It does not execute the recorded tests or establish that the behavior works. Run the relevant application checks and inspect their results before changing a checkbox. The roadmap workflow checks consistency on relevant changes.
+
+## Find Windows targeting evidence
+
+For a push, pass the full commit SHA and explicit event `push` to the GitHub connector's `fetch_commit_workflow_runs`. If the response is empty, cross-check [main Actions history](https://github.com/Drewlized/Godview/actions?query=branch%3Amain) by head SHA, event and workflow path. For manual runs use `workflow_dispatch`. An empty filtered lookup alone cannot establish a missing run.
+
+At `d6c1f8e0bbe303106485e0079a05833dcbc8d6d5` the connector returned zero results with event omitted and two with push specified. [The targeting job](https://github.com/Drewlized/Godview/actions/runs/52743236922/job/163241453416) passed 207 offline checks including one-pixel movements. Check the path filter in [the workflow](../.github/workflows/card-targeting-offline.yml) before expecting a new run.
+
+For current runs read both job conclusions and logs. The offline job reports synthetic two-card timings in milliseconds, exact decisions and cache hits. The Chrome job requires an empty hosted session and temporary account. Record the destination and click count for the stable page and each acknowledged change. A green build alone cannot verify dispatch. Keep physical multi-display and microphone acceptance separate.
