@@ -14,6 +14,9 @@ internal sealed record LivePlan(string Do,string Start,string Press,string Me,st
 {
     /// <summary>Whether the person spoke of pressing letters or keys. Otherwise the mouse is used. The model has no say in this.</summary>
     internal bool Keys {get;init;}
+    /// <summary>Something that keeps moving while the person talks. It never comes from the model.</summary>
+    internal GlideRequest? Glide {get;init;}
+    internal static LivePlan For(GlideRequest glide)=>new("glide","","","","","","","",""){Glide=glide};
     internal const string Instructions=
         "You turn a request into one short plan for a helper that watches one window, hears its sound and reacts fast. "+
         "It can do only these jobs:\n"+

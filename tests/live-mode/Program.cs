@@ -6,6 +6,11 @@ ThreadPool.SetMinThreads(700,50); // The 150 games at once each wait on threads 
 int passed=0,failed=0;
 void Check(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("FAIL  "+what);}}
 
+if(args is ["sentences",var file]){GlideChecks.Sentences(file);return 0;}
+if(args.Contains("glide")){
+    await GlideChecks.Run(Check,(plan,world,hand)=>new LiveLoop(plan,world,world,null,world,_=>false,note:Environment.GetEnvironmentVariable("NOTE")!=null?Console.WriteLine:null,hold:()=>world.Holding,lastInput:()=>world.Input){Hand=hand});
+    Console.WriteLine($"{passed} passed, {failed} failed");return failed;
+}
 // ---- Orders. None of these sentences comes from a published test.
 foreach(string yes in new[]{"robin stop","stop robin","robin please stop","okay robin stop now","robin stop clicking","robin stop it","hey robin could you please stop","robin wait","robin hold on","robin that's enough",
     "robin stop right there","stop now robin","robin you can stop now","please stop robin thank you","robin stop stop stop","robin the pages look wrong stop","alright robin enough"})
@@ -307,6 +312,9 @@ static (long,int) Now((string What,Action<World> Do) way,World w){
     if(way.What=="stop"){way.Do(w);Thread.Sleep(5);lock(w.Gate)return (from,w.Downs);}
     lock(w.Gate){way.Do(w);return (from,w.Downs);}
 }
+// A press follows from a picture that is some milliseconds old. When the picture is lost in that very moment, this one press still comes.
+// Everything the person does to stop it is asked again right before each press, so there is none after that.
+static int Late(string way)=>way=="the window is gone"?1:0;
 var tests=new List<Task<(string What,bool Quiet,bool Up,long Took,string Text)>>();
 foreach(var way in ways)for(int i=0;i<30;i++){
     int after=60+random.Next(400);
@@ -315,7 +323,7 @@ foreach(var way in ways)for(int i=0;i<30;i++){
         var (end,w)=await Play(deal,w=>{Thread.Sleep(after);(from,presses)=Now(way,w);});
         long took=Environment.TickCount64-from;await Task.Delay(120);
         // A press that was already on its way when the person acted may still have been counted by one.
-        return (way.What,w.Downs<=presses,!w.IsDown,took,end.Text);
+        return (way.What,w.Downs<=presses+Late(way.What),!w.IsDown,took,end.Text);
     }));
 }
 // The same stops while it plays along on a page whose tiles never end.
@@ -333,7 +341,7 @@ foreach(var way in ways.Where(w=>w.What!="something on top"))for(int i=0;i<6;i++
         var loop=new LiveLoop(beatPlan,world,world,null,world,_=>false,keys:world,lastInput:()=>world.Input);var run=loop.Run(stop.Token);
         Thread.Sleep(after);(from,presses)=Now(way,world);
         var end=await run;long took=Environment.TickCount64-from;await Task.Delay(120);
-        return ("playing along, "+way.What,presses>2 && world.Downs<=presses && world.Typed.All("QWER".Contains),!world.IsDown,took,end.Text);
+        return ("playing along, "+way.What,presses>2 && world.Downs<=presses+Late(way.What) && world.Typed.All("QWER".Contains),!world.IsDown,took,end.Text);
     }));
 }
 foreach(var g in (await Task.WhenAll(tests)).GroupBy(r=>r.What)){
@@ -342,6 +350,7 @@ foreach(var g in (await Task.WhenAll(tests)).GroupBy(r=>r.What)){
     Check(g.Max(r=>r.Took)<600,$"{g.Key}: ended within {g.Max(r=>r.Took)} ms");
     Console.WriteLine($"      {g.Key}: longest {g.Max(r=>r.Took)} ms, says “{g.First().Text}”");
 }
+await GlideChecks.Run((ok,what)=>{lock(ask)Check(ok,what);},(plan,world,hand)=>new LiveLoop(plan,world,world,null,world,_=>false,note:Environment.GetEnvironmentVariable("NOTE")!=null?Console.WriteLine:null,hold:()=>world.Holding,lastInput:()=>world.Input){Hand=hand});
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
 

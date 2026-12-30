@@ -1,10 +1,11 @@
 #Requires -Version 7
 # Moves the real mouse, presses Esc and plays quiet tones. Only for a disposable computer. Godview refuses programs that run as
 # administrator, so the trial runs as a temporary ordinary user, which is removed at the end. The app's source is used unchanged.
+# -Glide tries slow scrolling, zooming and sliders in Edge and in a window of its own.
 # -Capture compares two ways of taking the picture instead. Windows starts its capture service only for the person who is signed in, so
 # this one runs as the runner's own account. That one is an administrator, so the copy used for it, and only that copy, skips this one rule.
-param([switch]$DisposableSession,[switch]$BuildOnly,[switch]$Capture)
-$last=if($Capture){'PASS capture trial'}else{'PASS live trial'}
+param([switch]$DisposableSession,[switch]$BuildOnly,[switch]$Capture,[switch]$Glide)
+$last=if($Capture){'PASS capture trial'}elseif($Glide){'PASS glide trial'}else{'PASS live trial'}
 $ErrorActionPreference='Stop'
 if(!$BuildOnly -and (!$DisposableSession -or ![Environment]::UserInteractive)){throw 'Use only an isolated interactive Windows runner.'}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
@@ -42,6 +43,7 @@ try{
         if($LASTEXITCODE){throw 'Cannot prepare the result folder'}
         (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
         $start=[Diagnostics.ProcessStartInfo]::new("$work/app/DrewOrbit.exe")
+        if($Glide){$start.ArgumentList.Add('glide')}
         $start.UseShellExecute=$false;$start.LoadUserProfile=$true;$start.UserName=$id;$start.Domain=[Environment]::MachineName
         $start.PasswordInClearText=$password;$start.WorkingDirectory=$out
         $p=[Diagnostics.Process]::Start($start)

@@ -44,7 +44,8 @@ internal sealed partial class LiveLoop
         using var life=CancellationTokenSource.CreateLinkedTokenSource(token);
         front=mouse.Front();pointer=mouse.Where()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         started=useful=actedAt=Now;inputAt=lastInput?.Invoke()??0;
-        var side=new List<Task>{Task.Run(()=>ReadControls(life.Token),CancellationToken.None)};
+        // Something that only keeps moving presses no control, so it needs no list of them.
+        var side=new List<Task>{plan.Glide!=null?Task.CompletedTask:Task.Run(()=>ReadControls(life.Token),CancellationToken.None)};
         if(hearing!=null)side.Add(Task.Run(()=>Listen(life.Token),CancellationToken.None));
         try{return await Task.Run(()=>Work(life.Token),CancellationToken.None);}
         catch(InputTakeoverException e){return new(e.Message,false,e);}
@@ -67,7 +68,7 @@ internal sealed partial class LiveLoop
             }
             if(!begun)return new($"I don’t see “{plan.Start}” in this window.",false);
         }
-        LiveSkill skill=plan.Do switch{"repeat"=>new RepeatSkill(this),"recall"=>new RecallSkill(this),"match"=>new MatchSkill(this),"beat"=>new BeatSkill(this),_=>new FollowSkill(this)};
+        LiveSkill skill=plan.Glide is {} glide?new GlideSkill(this,glide):plan.Do switch{"repeat"=>new RepeatSkill(this),"recall"=>new RecallSkill(this),"match"=>new MatchSkill(this),"beat"=>new BeatSkill(this),_=>new FollowSkill(this)};
         while(true){
             long began=Now;
             Guard(token);
@@ -79,7 +80,8 @@ internal sealed partial class LiveLoop
                 note?.Invoke($"heard{(next.Final?"":" so far")}: {next.Text}");
                 skill.Heard(next);
             }
-            skill.See(frame,token);
+            if(over==null)skill.See(frame,token);
+            if(over!=null)return over;
             if(Now-useful>Idle)return new(presses>1?"It looks finished, so I stopped.":"Nothing I was waiting for happened, so I stopped.",presses>1);
             if(Now-started>Longest)return new("I’ve been at it for half an hour, so I stopped. Ask again to go on.",false);
             int left=(int)(Pace-(Now-began));if(left>0)mouse.Wait(left);

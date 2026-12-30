@@ -106,6 +106,12 @@ static partial class LiveTrial
                 try{return CaptureTrial();}catch(Exception e){Log("FAIL capture trial · "+e.ToString().ReplaceLineEndings(" "));return 1;}
             }
             if(args[0]=="--moving")Moving(args[1],new(int.Parse(args[2]),int.Parse(args[3]),int.Parse(args[4]),int.Parse(args[5])));
+            if(args[0]=="--glide")GlideWindow();
+            if(args[0]=="glide"){
+                AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
+                Task.Run(GlideAll).GetAwaiter().GetResult();
+                Log($"{passed} passed, {failed} failed, {skipped} not tested");Log((failed==0?"PASS":"FAIL")+" glide trial");return failed;
+            }
             if(args[0]=="--tone")Tone(double.Parse(args[1],System.Globalization.CultureInfo.InvariantCulture));
             return 0;
         }

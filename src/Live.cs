@@ -336,6 +336,11 @@ public partial class Popup
                 bool CurrentAttempt()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
                 await Task.Run(async ()=>{
                     try{
+                        engine.QuickOn=()=>glide!=null && voice.Language=="en";
+                        engine.QuickSaid=words=>{
+                            var stamp=StampDelivery();
+                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && glide!=null && AcceptDelivery(stamp,token))GlideHears(words,false,true);});
+                        };
                         await engine.Listen(voice,(words,final,samples)=>{
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
@@ -587,6 +592,7 @@ public partial class Popup
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length:"interim characters="+words.Length);
         Hearing(words,final);
+        if(LiveModeOn && voice.Language=="en" && GlideHears(words,final))return;
         if(draft!=null && !draft.Matches(LivePlanner.Key(words))){
             DropDraft();
             Flow(phrase,"revised transcript discarded provisional decode");
