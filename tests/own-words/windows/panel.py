@@ -35,8 +35,7 @@ def settings():
         c=named("Settings","ButtonControl",6)
         click(c,"the settings button",1.5)
 try:
-    launch(14);print("bar",words("PillTitle"),"|",words("CardText"));say("turn off following windows animations");say("turn off less motion")
-    settings();check(bool(panel()),"the settings open");picture("1-front")
+    launch(14);print("bar",words("PillTitle"),"|",words("CardText"));say("turn off following windows animations");say("open your settings");check(bool(panel()),"the settings open");picture("1-front")
     click(named("Look",part=True,kind="ButtonControl"),"Look");picture("2-look")
     click(named("Orb",part=True,kind="ButtonControl"),"Orb",4);picture("3-orbs")
     first=["The eye","Jellyfish","Star cloud","Swarm"];seen={}
