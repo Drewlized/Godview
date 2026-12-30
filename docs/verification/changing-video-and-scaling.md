@@ -33,6 +33,25 @@ The browser fixture scales only a disposable Chrome process. It checks the measu
 
 This rule only works when the sign or qualifier is recognized. A dropped minus sign or an unqualified timestamp is still ambiguous. Other languages and natural footage remain unmeasured.
 
+## Passing Windows matrix
+
+[Run 52748674149](https://github.com/Drewlized/Godview/actions/runs/52748674149) on `d3515d6fea3ddd0def9bf38065d633bef0495cc5` passed all three jobs.
+
+- [Offline](https://github.com/Drewlized/Godview/actions/runs/52748674149/job/163259812435) reported 243 checks and passed the separate motion, mixed-scale, grid, progress and mutation assertions. All four motion blocks had 24 exact decisions and zero cache hits. Serial block medians were 151.975 and 152.236 ms, compared with 88.599 and 81.690 ms paired. Serial p95 values were 176.890 and 163.580 ms, compared with 167.846 and 153.181 ms paired.
+- [Standard Chrome](https://github.com/Drewlized/Godview/actions/runs/52748674149/job/163259812259) verified two destinations and eight abstentions, including movement, changed titles, competing links, duration swaps and independent captions.
+- [Scaled Chrome](https://github.com/Drewlized/Godview/actions/runs/52748674149/job/163259811653) verified four destinations and four abstentions. Neither browser job reported a wrong or unverified action.
+
+| Effective content scale | Browser scale | Page transform | Measured width in physical pixels | Stable clicks | Moving peer clicks |
+|---|---|---|---:|---:|---:|
+| 125% | 125% | 1.0 | 301 | 1 | 0 |
+| 150% | 125% | 1.2 | 361 | 1 | 0 |
+| 175% | 125% | 1.4 | 421 | 1 | 0 |
+| 200% | 125% | 1.6 | 481 | 1 | 0 |
+
+Both links reported the same width at each setting. The test permits two physical pixels of rounding on a 240 CSS-pixel link. Each stable case opened /videos/lake. Moving the unselected link blocked every dispatch.
+
+Earlier launches with a fully scaled browser could not fit the 1024 × 720 work area or returned covered or blank windows. The final fixture isolates standard and scaled cases on separate runners, keeps the browser at 125% on small hosts and scales only local test content for the remaining factor. It keeps the production visibility guards intact. The Windows window DPI was 96 throughout. No physical monitor setting changed.
+
 ## Next physical check
 
 Use a dedicated test machine with two already configured displays and no personal sessions. Record device bounds, orientation and actual window DPI before and after each transition. Use only disposable local video links and synthetic imagery. Keep the CI harness restricted to hosted machines. On the hardware build, place the local page on a negative-origin portrait screen, move it across the display seam while a selection is pending, and then repeat after a fresh observation on the second screen. Compare actual link rectangles to native capture pixels. Require no dispatch on stale geometry, no input on a clipped competitor and one verified destination on each stable screen. Record each resolution and scale with the hit log. Do not change monitor settings to simulate coverage.
