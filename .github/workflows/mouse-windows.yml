@@ -1,7 +1,7 @@
 name: Mouse, long jobs and Paint on real windows
 on:
   push:
-    branches: [windows-tests/longer-tasks]
+    branches: [windows-tests/text-and-mouse]
 permissions:
   contents: read
 concurrency:
