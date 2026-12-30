@@ -4,7 +4,6 @@ using System.Numerics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Threading.Channels;
 using System.Text.RegularExpressions;
 using SherpaOnnx;
 using NAudio.Wave;
@@ -54,6 +53,8 @@ internal sealed class Streaming : IDisposable
         readonly System.Collections.Generic.List<float> recorded=new();
         string last="";
         readonly Action<float[]?>? pause;
+        /// <summary>Reading is catching up. The early second reading waits, because it needs the same processor.</summary>
+        internal bool Behind;
         int quiet, endpoint=-1, voiced;bool pending;
         readonly Func<float[],Task<float>>? completion;
         Task<float>? probability;
@@ -85,7 +86,7 @@ internal sealed class Streaming : IDisposable
                 if(pending){pending=false;probability=null;pause?.Invoke(null);}
             }else{
                 quiet+=block.Length;
-                if((pause!=null || completion!=null) && !pending && quiet>=2240 && last!="" && recorded.Count>=6400){
+                if((pause!=null || completion!=null) && !pending && !Behind && quiet>=2240 && last!="" && recorded.Count>=6400){
                     pending=true;
                     var buffer=near.Mine(recorded.ToArray());
                     if(buffer.Length>=6400){probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
@@ -176,7 +177,6 @@ internal sealed class Streaming : IDisposable
         Listen(Task.FromResult(this),voice,callback,meter,token,pause);
     // The microphone opens while the speech model is still loading. What is said meanwhile waits
     // in the queue and is read as soon as the model is ready.
-    const int Waiting=1250,Behind=64; // 40 seconds of sound, then 2.
     // How long the sound now being read has waited, in milliseconds.
     internal static volatile int Late;
     internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
@@ -206,11 +206,13 @@ internal sealed class Streaming : IDisposable
             string deviceName="Windows default";
             if(index>=0){try{deviceName=WaveInEvent.GetCapabilities(index).ProductName;}catch(NAudio.MmException){deviceName="Selected microphone";}}
             var engine=load.IsCompletedSuccessfully?load.Result:null;
-            bool level=engine!=null; // True once the queue has caught up with the microphone.
             var health=new MicHealth(deviceName,stereo?48000:16000,engine?.Dropped??0);
-            using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=32,NumberOfBuffers=5};
+            using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=SpeechBacklog.PacketMs,
+                // Windows keeps recording into these when a busy PC delays the callback. Five held only 160 ms.
+                NumberOfBuffers=32};
             // A missing packet invalidates this utterance; never concatenate audio across a gap.
-            var queue=Channel.CreateBounded<(float[] pcm,long at)>(new BoundedChannelOptions(Waiting){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
+            var queue=new SpeechBacklog();
+            var order=new PacketOrder(mic.NumberOfBuffers);
             var clean=new MicrophoneFilter(voice.OutputReference);
             var loudness=engine?.Level is {} known && known.Device==deviceName?known:AutoLevel.For(deviceName);
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -220,7 +222,7 @@ internal sealed class Streaming : IDisposable
             long lastPacket=0;
             void Fail(Exception error)
             {
-                if(Interlocked.CompareExchange(ref failure,error,null)==null)queue.Writer.TryComplete(error);
+                if(Interlocked.CompareExchange(ref failure,error,null)==null)queue.End(error);
             }
             void RequireCurrent()
             {
@@ -240,33 +242,36 @@ internal sealed class Streaming : IDisposable
                     if(retired || ct.IsCancellationRequested || !route.Current() || Volatile.Read(ref failure)!=null)return;
                     try
                     {
-                        int count=e.BytesRecorded;
-                        if(count<0 || count>e.Buffer.Length || count%(stereo?4:2)!=0)
+                        if(e.BytesRecorded<0 || e.BytesRecorded>e.Buffer.Length || e.BytesRecorded%(stereo?4:2)!=0)
                             throw new IOException("Invalid microphone packet.");
-                        if(count==0)return;
+                        if(e.BytesRecorded==0)return;
                         Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
-                        if(health.TooLoud(e.Buffer.AsSpan(0,count),Environment.TickCount64))Volatile.Read(ref engine)?.TooLoud?.Invoke();
-                        float gain=Math.Clamp(voice.Gain,.25f,4f);
-                        float[] block=converter?.Convert(e.Buffer.AsSpan(0,count),gain)??new float[count/2];
-                        if(converter==null)
-                        {
-                            float scale=gain/32768f;
-                            for(int i=0;i<block.Length;i++)block[i]=Math.Clamp(BitConverter.ToInt16(e.Buffer,i*2)*scale,-1,1);
-                        }
-                        if(block.Length==0)return;
-                        if(!health.Observe(block,Environment.TickCount64))
-                            throw new IOException("Microphone audio was interrupted. Please try again.");
-                        var current=Volatile.Read(ref engine);
-                        current?.Observe?.Invoke(block);
-                        if(Volatile.Read(ref level) && queue.Reader.Count>=Behind || !queue.Writer.TryWrite((block,voice.OutputReference.Position)))
-                        {
-                            if(current!=null)Interlocked.Increment(ref current.Dropped);
-                            Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
-                        }
+                        foreach(var (bytes,count) in order.Take(e.Buffer,e.BytesRecorded,Environment.TickCount64))Packet(bytes,count);
                     }
                     catch(Exception error){Fail(error);}
                 }
             };
+            void Packet(byte[] bytes,int count)
+            {
+                if(health.TooLoud(bytes.AsSpan(0,count),Environment.TickCount64))Volatile.Read(ref engine)?.TooLoud?.Invoke();
+                float gain=Math.Clamp(voice.Gain,.25f,4f);
+                float[] block=converter?.Convert(bytes.AsSpan(0,count),gain)??new float[count/2];
+                if(converter==null)
+                {
+                    float scale=gain/32768f;
+                    for(int i=0;i<block.Length;i++)block[i]=Math.Clamp(BitConverter.ToInt16(bytes,i*2)*scale,-1,1);
+                }
+                if(block.Length==0)return;
+                if(!health.Observe(block,Environment.TickCount64))
+                    throw new IOException("Microphone audio was interrupted.");
+                var current=Volatile.Read(ref engine);
+                current?.Observe?.Invoke(block);
+                if(!queue.Add(block,voice.OutputReference.Position))
+                {
+                    if(current!=null)Interlocked.Increment(ref current.Dropped);
+                    Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
+                }
+            }
             mic.RecordingStopped+=(_,e)=>{
                 lock(callbacks)
                 {
@@ -300,19 +305,19 @@ internal sealed class Streaming : IDisposable
                 });
                 reader.Level=loudness;reader.Health=health;reader.CaptureRate=mic.WaveFormat.SampleRate;
                 ready?.Invoke();
-                await foreach(var chunk in queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+                await queue.Read((pcm,at)=>
                 {
                     RequireCurrent();
                     long now=Environment.TickCount64;
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
-                    loudness.Apply(chunk.pcm,chunk.at!=0);
-                    var rms=clean.Process(chunk.pcm,chunk.at);
+                    loudness.Apply(pcm,at!=0);
+                    var rms=clean.Process(pcm,at);
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();
-                    Late=queue.Reader.Count*32;
-                    feed.Push(chunk.pcm);
-                    if(!level && queue.Reader.Count<8)Volatile.Write(ref level,true);
-                }
+                    Late=queue.Waiting*SpeechBacklog.PacketMs;
+                    feed.Behind=queue.Behind;
+                    feed.Push(pcm);
+                },ct).ConfigureAwait(false);
                 RequireCurrent();
                 throw new IOException("Microphone disconnected. Check Audio devices.");
             }
