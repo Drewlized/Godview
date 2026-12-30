@@ -26,7 +26,7 @@ public partial class Popup
                 return Actions.Volume.Read().Text;
             },token);
         }
-        return null;
+        return await CloseTurn(q,target,token);
     }
     // Automatic actions off always waits for the button. Otherwise a question waits for a spoken or typed yes.
     async Task<string> Everyday(string q,string? question,string summary,string button,Func<CancellationToken,Task<string>> run,CancellationToken token)
