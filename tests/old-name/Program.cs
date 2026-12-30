@@ -63,6 +63,26 @@ try{
     Directory.Delete(P(home.New,"memory-v2.bin.part"));File.WriteAllText(P(home.New,"vocabulary.bin.part"),"cut off");
     home=new(pc,twice);Check(home.CarryOver()==null && File.ReadAllText(P(home.Folder,"vocabulary.bin"))=="words","the next start finishes it");
 
+    // Cut off, and then the old folder was used: settings changed there, something was forgotten, a model came and one went.
+    foreach(bool twiceCut in new[]{false,true}){
+        string cut=twiceCut?", cut off twice":"";
+        pc=Fresh();Put(P(pc,"Drew Orbit","zz-last.json"),"last");home=new(pc,twice);Put(P(home.New,"mine.txt"),"mine");
+        void Cut(string at){Directory.CreateDirectory(P(home.New,at));home=new(pc,twice);Check(home.CarryOver()!=null && home.Folder==home.Old && File.Exists(P(home.New,"preferences.json")),"cut off after most copies"+cut);Directory.Delete(P(home.New,at));}
+        Cut("audio.json.part");
+        Put(P(home.Old,"preferences.json"),"changed");File.Delete(P(home.Old,"memory-v2.bin"));File.Delete(P(home.Old,"References","a.ref"));
+        File.Delete(P(home.Old,"Models","voice","asr.onnx"));Big(P(home.Old,"Models","engine","model-2B.gguf"),2);
+        if(twiceCut){Put(P(home.Old,"References","new.ref"),"new");Cut(P("References","new.ref.part"));Put(P(home.Old,"preferences.json"),"changed again");}
+        before=Shot(home.Old);home=new(pc,twice);
+        Check(home.CarryOver()==null && home.Folder==home.New && File.ReadAllText(P(home.New,"preferences.json"))==(twiceCut?"changed again":"changed"),"the settings changed in between come along"+cut);
+        Check(!File.Exists(P(home.New,"memory-v2.bin")) && !File.Exists(P(home.New,"References","a.ref")),"what was forgotten in between doesn't come back"+cut);
+        Check(File.Exists(P(home.New,"Models","engine","model-2B.gguf")) && !File.Exists(P(home.New,"Models","voice","asr.onnx")) && File.Exists(P(home.New,"Models","engine","model-4B.gguf")),"the models are those of now"+cut);
+        Check(Same(before,home.Old) && File.ReadAllText(P(home.New,"mine.txt"))=="mine","the old folder and other files stay as they are"+cut);
+        Check(!File.Exists(P(home.New,"Carrying over.txt")),"the list is gone at the end"+cut);
+    }
+    // Somebody deletes the note later. The new folder was in use, so its files are the newer ones.
+    File.WriteAllText(P(home.New,"preferences.json"),"used");File.Delete(P(home.New,"About this folder.txt"));
+    home=new(pc,twice);Check(home.CarryOver()==null && File.ReadAllText(P(home.New,"preferences.json"))=="used","without the note, files that were in use stay");
+
     // No second name on this disk.
     pc=Fresh();home=new(pc,(_,_)=>throw new IOException("no"));
     Check(home.CarryOver()!=null && home.Folder==home.New && home.Models==P(home.Old,"Models"),"without second names the models are used where they are");
