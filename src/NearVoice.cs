@@ -11,6 +11,8 @@ internal sealed class NearVoice
     // Softer than half the person's voice may be somebody else. Softer than Still is no talk at all.
     const double Soft=.5,Still=.02,Least=.15,Most=.45;
     readonly float[] recent=new float[160],sorted=new float[160];int count; // The last five seconds.
+    // The soft start and end of the person's own words lie within a quarter second of a loud part of them.
+    const int Own=8;readonly bool[] own=new bool[160];
     readonly float[] top=new float[6];int blocks;
     double before;int hold;bool behind;
     /// <summary>The person's usual loudness, or 0 while it isn't known.</summary>
@@ -29,8 +31,14 @@ internal sealed class NearVoice
         for(int i=0;i<top.Length;i++)if(rms>top[i]){Array.Copy(top,i,top,i+1,top.Length-1-i);top[i]=(float)rms;break;}
         before*=1-.011*block.Length/16000; // Halves in a minute.
         // Between a person's words a room is still. Behind another voice it isn't.
-        double voice=Voice;int soft=0,talk=0,n=Math.Min(count,recent.Length);
-        for(int i=0;i<n;i++)if(recent[i]<voice*Soft){sorted[soft++]=recent[i];if(recent[i]>Math.Max(.0009,voice*Still))talk++;}
+        double voice=Voice;int soft=0,talk=0,n=Math.Min(count,recent.Length),oldest=count>recent.Length?count%recent.Length:0;
+        // Only sound away from the person's own words can show another voice. Alone in a quiet room, the soft
+        // parts of a long sentence would otherwise look like somebody talking behind them.
+        double loud=Math.Max(voice*Soft,.0015);int since=Own+1;
+        for(int j=0;j<n;j++){since=recent[(oldest+j)%recent.Length]>=loud?0:since+1;own[j]=since<=Own;}
+        since=Own+1;
+        for(int j=n-1;j>=0;j--){since=recent[(oldest+j)%recent.Length]>=loud?0:since+1;if(since<=Own)own[j]=true;}
+        for(int j=0;j<n;j++){float r=recent[(oldest+j)%recent.Length];if(r<voice*Soft && !own[j]){sorted[soft++]=r;if(r>Math.Max(.0009,voice*Still))talk++;}}
         behind=soft>=16 && talk>=soft*(behind?.45:.6);
         if(behind){
             // Talk rises and falls. A fan or a hum stays the same, and soft speech over it still counts.
