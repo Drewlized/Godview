@@ -25,6 +25,7 @@ internal sealed class JobRecorder{
     string before="",last="";
     int fieldStep=-1,left,dragged;
     bool cleared,addressTyped,away,pasting,mixed;
+    long changed=long.MinValue; // When the last change of the text was seen.
     JobPlace place;
     string site="",siteApp="",mark="";
     long pressed=long.MinValue/2;
@@ -163,7 +164,7 @@ internal sealed class JobRecorder{
     static string Short(string name)=>name.Trim().Length==0?"it":"“"+(name.Length>60?name[..59]+"…":name.Trim())+"”";
 
     // Called a few times a second with the field that has the keyboard, or null.
-    internal void Field(SeenField? f){
+    internal void Field(SeenField? f,long at=long.MinValue){
         if(!Watching){DropField();return;}
         if(f==null || field==null || f.Key!=field.Key)EndField();
         if(f==null)return;
@@ -187,11 +188,13 @@ internal sealed class JobRecorder{
         // What a paste or cut did is that step's work. Words that hold pasted text are not the person's own.
         if(pasting){pasting=false;mixed=true;before=last=text;fieldStep=-1;return;}
         if(text.Length==0 && last.Length>0){cleared=true;mixed=false;last="";words.Remove(fieldStep);return;} // Sent, or emptied. The last letters may have been missed.
-        cleared=false;last=text;
+        cleared=false;last=text;changed=at;
         NoteField();
     }
     // The step is made while typing, so a key such as Enter comes after it.
+    int typed0; // Changes of the text before the last one, in this step.
     void NoteField(){
+        typed0=fieldStep<0?0:typed0+1;
         if(field is not {} f)return;
         if(f.Role=="Document"){if(fieldStep<0){if(f.Browser)Arrived(f.App);Yours("write in the document",f.App,f.AppName);fieldStep=0;}return;}
         if(fieldStep<0){
@@ -222,7 +225,13 @@ internal sealed class JobRecorder{
         if(where.Role=="Document" && key=="Enter")return;
         if(where.Browser && where.Page)Arrived(where.App);
         pressed=at;
-        if(key is "Ctrl+V" or "Ctrl+X")pasting=true;
+        if(key is "Ctrl+V" or "Ctrl+X"){
+            // What it did can be seen before the key itself is told. Then that change was no typing.
+            if(field!=null && changed>=at){
+                if(fieldStep>=0 && fieldStep==steps.Count-1 && steps[fieldStep].Do==JobDo.Fill){words.Remove(fieldStep);if(typed0==0)steps.RemoveAt(fieldStep);}
+                mixed=true;before=last;fieldStep=-1;changed=long.MinValue;
+            }else pasting=true;
+        }
         // Place is the field the key went to, so repeating it can go there first.
         bool typed=where.Role is "Edit" or "ComboBox";
         Add(new(JobDo.Key,where.App,where.AppName,typed?where.Role:"",key,typed?where.Id:"",typed?JobRules.Partner(where.Name):"",Site:On(where.App,where.Browser && where.Page),Mark:MarkOf(where.App,where.Browser && where.Page,typed?where.Name:""),Box:where.Box));

@@ -317,6 +317,15 @@ foreach(var (old,next,other,want) in new[]{
   w=new World{NoCopy=true};Is((await Play(new(Job(K("Ctrl+C"),K("Ctrl+V"))),w)).Why,JobStop.Approve,"nothing was copied");}
  Is(await One(K("Ctrl+S")),JobStop.Approve,"saving");Is(await One(K("Enter","Gone")),JobStop.Stuck,"a key never goes to another field");}
 
+{ // A paste that is seen before its key is told
+    SeenField N(string t)=>new("n","chrome","Chrome","Edit","Notes","n","",t);SeenPress Where()=>new("chrome","Chrome","Edit","Notes","n");
+    foreach(bool late in new[]{false,true}){
+        var e=New();e.Field(N(""),100);if(!late)e.Key("Ctrl+V",Where(),200);e.Field(N("first words"),260);if(late)e.Key("Ctrl+V",Where(),200);e.Press(new("chrome","Chrome","Button","Preview"),PressKind.Left,900);
+        var d=e.Finish();Is(string.Join(" ",d.Steps.Select(s=>s.Do+s.Name)),"KeyCtrl+V PressPreview Show","pasted words are no typing, late "+late);Is(d.Words.Count,0,"and are not kept");
+        e=New();e.Field(N(""),100);e.Field(N("to "),150);e.Field(N("to y"),190);if(!late)e.Key("Ctrl+V",Where(),200);e.Field(N("to y first words"),260);if(late)e.Key("Ctrl+V",Where(),200);
+        d=e.Finish();Check(d.Steps.Count>=2 && d.Steps[0].Do==JobDo.Fill && d.Steps[1].Do==JobDo.Key,"typing before it stays a step, late "+late+": "+string.Join(" ",d.Steps.Select(s=>s.Do+s.Name)));Check(d.Words.Values.All(w=>!w.Contains("first")),"without the pasted words");
+    }
+}
 // Windows
 foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Several,JobStop.Ready),(JobWindow.Private,JobStop.Yours),(JobWindow.Refused,JobStop.Stuck),(JobWindow.Elsewhere,JobStop.Ready)}){
     var w=new World("One"){Window=state};var r=await Play(new(Job(P("One"))),w);Check(r.Why==why && w.Did=="","window "+state+": "+r.Text);}
