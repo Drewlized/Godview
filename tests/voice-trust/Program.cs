@@ -61,6 +61,11 @@ partial class Popup{
     static void RefreshPill(){}
     static string OfferFiles(FileList list)=>"Which one should I open?";
     void StopSaid(string words)=>Cancel(this,EventArgs.Empty);
+    // The small card and its Yes button.
+    Action? cardYes;
+    void Notice(string text,string more,string button,Action yes)=>cardYes=yes;
+    void ClearCard()=>cardYes=null;
+    static void ConsiderEarly(string words,CancellationToken token){}
     // The review card.
     sealed class Part{internal string Text="";internal object? Content;internal Visibility Visibility=Visibility.Collapsed;internal bool? IsChecked;internal void Hide(){}}
     readonly Part CodeHint=new(),Approve=new(),ConfirmRow=new(),Navigate=new(){IsChecked=true};readonly Part? floatingWords=null;
@@ -192,6 +197,21 @@ partial class Popup{
         // Anyone may stop, whatever the profile says.
         var other=Open();other.mode=2;other.session=new();await other.Say("stop");Is(other.live==null,"stop by another voice");
         SpeakerFilter.Same=true;SpeakerFilter.Enabled=false;
+
+        // A close heard two ways asks "Close Chrome?". A yes over another sound can't answer it.
+        foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
+            string at=room+(trained?", trained voice":", no profile");bool blocked=room!=Room.Quiet && !trained;
+            async Task<Popup> Heard(){
+                SpeakerFilter.Enabled=trained;Hear(room);var p=Open();p.decoded="close chrome tab";
+                p.OnWords("close chrome",true,new float[16000],p.live!.Token);await p.Settle();
+                Is(p.heardOpen!=null && p.ran.Count==0,"unsure close asks: "+at);Hear(room);return p;
+            }
+            var h=await Heard();await h.Say("yes");
+            Is(h.ran.Contains("close chrome tab")!=blocked && (h.heardOpen!=null)==blocked,"yes to an unsure close: "+at);
+            if(blocked){Is(h.caption==ClickHint,"unsure close hint: "+at);h.cardYes!();await h.Settle();Is(h.ran.Contains("close chrome tab"),"unsure close by click: "+at);}
+            h=await Heard();await h.Say("no");Is(h.ran.Count==0 && h.heardOpen==null,"no to an unsure close: "+at);
+        }
+        SpeakerFilter.Enabled=false;
 
         // Push to talk. Readings stop while the words are decoded.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both)foreach(int decoding in new[]{0,50,250,600,3000}){
