@@ -31,7 +31,7 @@ public partial class Popup
 
     void SetupWaiting()
     {
-        SetupWatchFor();
+        SetupNewParts();
         waitClock=new(()=>WaitTick());
         Closed+=(_,_)=>{waitClock?.Stop();waitBoard?.Close();waitBoard=null;};
         try{waiting.Load(waitingFile.Load());}
