@@ -46,7 +46,7 @@ public partial class Popup
         // The app the person was in stays the one that requests are about.
         previous=Desktop.Target(previous);
         panelTrouble="";
-        var opened=panel=new SettingsPanel(PanelPages(),PanelTrouble,false,ReducedMotion,page);
+        var opened=panel=new SettingsPanel(PanelPages(),PanelTrouble,BarLook.Light,ReducedMotion,page);
         opened.Leaving+=()=>panelLeft=Now;
         opened.Fresh+=()=>panelTrouble="";
         opened.SourceInitialized+=(_,_)=>PlacePanel(opened);
@@ -126,6 +126,7 @@ public partial class Popup
                 new ChoiceRow("Pointer speed",Enum.GetNames<PointerPace>(),()=>Desktop.Pace.ToString(),v=>{if(PointerPaceRequest.Saved(v) is {} pace)SavePace(pace);},"How fast Godview’s own pointer moves when it clicks for you")]),
             MemoryPage(),
             new("Look",()=>ListenEdges.IsChecked==true?"Glow on":"Glow off",[
+                ..BarRows(),
                 new SwitchRow("Glow while listening",()=>ListenEdges.IsChecked==true,v=>{ListenEdges.IsChecked=v;Look();},"A thin light around the screen"),
                 new SwitchRow("Moving glow",()=>AnimateEdges.IsChecked==true,v=>{AnimateEdges.IsChecked=v;Look();},"A steady glow uses less of the graphics card"),
                 new SwitchRow("Less motion",()=>Motion.IsChecked==true,v=>{Motion.IsChecked=v;Look();}),

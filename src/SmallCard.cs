@@ -15,7 +15,7 @@ public partial class Popup
     bool cardNote,cardReview,cardReady,boxPlaced;
     Action? cardAction;
     bool CardOpen=>mini && (cardNote || cardReview || boxOpen);
-    double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
+    double SmallHeight=>(BarLook.Plain?BarLook.Tall:miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
 
     void CardFor(string question,string answer){
         cardAction=null;
