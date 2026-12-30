@@ -15,6 +15,7 @@ public partial class Popup{
     CancellationTokenSource? firstTask;
     bool Live=>live!=null;
     const string ClickHint="Another app is playing sound. Click to approve.";
+    bool clickOnly;
     TaskCompletionSource? pausedTask,possibleStop,consent;
     Task? checkingEndpoint;
     Task speakerTail=Task.CompletedTask;

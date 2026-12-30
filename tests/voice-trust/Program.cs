@@ -41,8 +41,14 @@ partial class Popup{
     sealed class Shelf(Popup owner){internal string? Open(FoundFile file){owner.Did("open "+file.FileName);return null;}}
     Shelf files=>new(this);
     void Did(string what){lock(Done)Done.Add(what);}
-    static Task<string?> NamedWindowTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
-    static Task<string?> CloseReply(string q,string cmd,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
+    // Word is open and closes without a question of its own.
+    async Task<string?> NamedWindowTurn(string q,IntPtr target,CancellationToken token,bool click=false){
+        if(q!="close word")return null;
+        if(click)await Review(q,"Close Word?","Close",token,true);
+        Did("closed");return "Closed.";
+    }
+    static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
+    internal static Action? Closing;
     static Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     static Task<string> FilesTurn(string q,FileRequest wanted,CancellationToken token)=>throw new NotSupportedException();
     static Task<bool?> NamesSomethingElse(string q,string cmd,CancellationToken token)=>Task.FromResult<bool?>(false);
@@ -146,8 +152,10 @@ partial class Popup{
             foreach(var (what,say,ask) in new (string,string,Func<Popup,WindowsOpen>)[]{
                 ("closing an app","yes",_=>new(null,0,null,false,new NamedAsk("Close Word?"))),
                 ("an everyday step","yes",x=>new(null,0,null,false,Each:new("Press Enter?",_=>{x.Did("pressed");return Task.FromResult("Pressed.");}))),
-                ("opening a found file","the first one",_=>new(null,0,null,false,Files:TwoFiles()))}){
-                Hear(room);p=Open();p.Ask(ask(p),45);await p.Say(say);
+                ("opening a found file","the first one",_=>new(null,0,null,false,Files:TwoFiles())),
+                ("naming the app to close","word",_=>new(null,0,null,false,CloseWhat:true)),
+                ("closing this window","this window",_=>new(null,0,null,false,CloseWhat:true))}){
+                Hear(room);p=Open();var owner=p;Closing=()=>owner.Did("closed");p.Ask(ask(p),45);await p.Say(say);
                 Is((p.Done.Count>0)!=blocked && p.Card==blocked,what+": "+at);
                 if(blocked){p.Click();await p.Settle();Is(p.Done.Count>0,what+" by click: "+at);}
                 Hear(room);p=Open();p.Ask(ask(p),45);await p.Say("no");
@@ -167,6 +175,18 @@ partial class Popup{
             // The function that early opening will call.
             Hear(room);Is(p.TrustsVoice(new float[8000],SpeakerFilter.Matches(new float[8000]))!=blocked,"early opening: "+at);
         }
+        SpeakerFilter.Enabled=false;
+        // A new kind of question fails here until its answer is tried above.
+        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click"];
+        var kinds=typeof(WindowsOpen).GetProperties().Select(p=>p.Name).Where(n=>n!="EqualityContract").ToArray();
+        foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
+        // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.
+        foreach(var reply in new[]{"yes","yeah","the second one","word"})Is(ClickFirst(new(null,7,null,false,Click:true),reply)!=null,"an unknown question needs a click for "+reply);
+        Is(ClickFirst(new(null,7,null,false,Click:true),"no")==null,"an unknown question can be refused");
+        Is(ClickFirst(nothingOpen with{Click=true},"yes")==null,"no question, no card");
+        // Automatic actions switched off after the question: a yes over sound still can't press anything.
+        Hear(Room.Playing);var off=Open();off.Ask(new(null,0,null,false,Each:new("Press Enter?",_=>{off.Did("pressed");return Task.FromResult("Pressed.");})),45);
+        off.Navigate.IsChecked=false;await off.Say("yes");Is(off.Done.Count==0 && off.Card,"a yes over sound with automatic actions off");
         SpeakerFilter.Enabled=true;SpeakerFilter.Same=false;Hear(Room.Playing);
         Is(!Open().TrustsVoice(new float[8000],SpeakerFilter.Matches(new float[8000])),"early opening: trained, other voice");
         // Anyone may stop, whatever the profile says.
@@ -226,6 +246,8 @@ partial class Popup{
         OtherSound.Check(()=>throw new InvalidOperationException());Is(OtherSound.Within(1),"a failed reading counts as sound");
         // Switching the microphone back on during a task keeps the click.
         Hear(Room.Playing);var back=Open();_=back.Ask(true);back.KeepTaskWithMic();Is(back.reviewCode==0 && back.CodeHint.Text==ClickHint,"the microphone does not turn a click card into a spoken one");
+        // The button first clears the hint, as TurnMicOff does.
+        back.live=null;back.reviewCode=0;back.CodeHint.Text="";back.live=new();back.KeepTaskWithMic();Is(back.reviewCode==0,"off and on again does not either");
         Hear(Room.Quiet);back=Open();_=back.Ask(false);back.KeepTaskWithMic();Is(back.reviewCode!=0,"an ordinary card can be approved by voice again");
         // The click card goes away by itself.
         Hear(Room.Quiet);var late=Open();_=late.Ask(true);Is(late.reviewCode==0 && late.expires>Now,"click card has a time limit");
@@ -272,6 +294,7 @@ static class VisualMemory{internal static bool Reference(string q)=>false;}
 sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null;}
 static class AppKnowledge{internal static string SpeechName(string q)=>q;}
 public static partial class Desktop{
+    internal static string CloseRequested(IntPtr h,string what,CancellationToken t){Popup.Closing?.Invoke();return "Closed.";}
     internal static Pointing? PointNow()=>null;
     internal static bool RequiresQueuePoint(string q)=>false;
     internal static bool NeedsControlIdentity(string q)=>false;
