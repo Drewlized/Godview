@@ -58,7 +58,7 @@ maximize Word > maximize:Word | again > -
 search Google for cats > search:Google:cats | and dogs are nice too > -
 open Gmail > site:Gmail | delete that > -
 open Gmail > site:Gmail | reply to it > -
-open Word > app:Word | print it > -
+open Word > app:Word | print it > -/key:Ctrl+P
 open Notepad > app:Notepad | !front Chrome | close it > tab:close/?Close
 minimize Word > minimize:Word | !gone Word | undo that > -
 move Word to the second monitor > move:Word:2 | !screens 1 | move it back > -
