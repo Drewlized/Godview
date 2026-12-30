@@ -295,7 +295,7 @@ def bed_sound(case):
             x=array.array("h");x.frombytes(f.read_bytes());loud=[i for i in range(0,len(x),48) if abs(x[i])>250];joined.extend(x[loud[0]:loud[-1]])
         beds[key]=joined.tobytes();print("second voice",key,round(len(joined)/48000,1),"s")
     return beds[key]
-beds={};BED_TEXT={}
+beds={};BED_TEXT={};SETUP=os.environ.get("VERSION","").split("=")[2:]  # after a version: ROOM:1 = noise of a normal room, NOLEAD:1 = no talk before the request
 def second_voice(case,runs,cancels,answer):
     """Sorts what GODVIEW took as requests: the person's words, the person's words with other talk in them, or only other talk."""
     said=plain(" ".join(case["say"])).split();other=set(plain(BED_TEXT[case["bed"]]).split())-set(said);out=dict(own=[],mixed=[],other=[],misheard=[])
@@ -326,7 +326,8 @@ def play(case,app,b):
     if scene=="settings":post("/settings");time.sleep(1.2)
     if not h or (scene!="settings" and not front(h)):return dict(r,result="test problem",cause="the test window did not come to the front")
     time.sleep(.25);a=facts(br,note);url0=None;mark=app.count();spoken=[];bed="second" in case
-    if bed:post(f"/bed?gain={case['second']}",bed_sound(case));time.sleep(4)
+    if "ROOM:1" in SETUP:post("/noise?v=0.0025")  # about -60 dB
+    if bed:post(f"/bed?gain={case['second']}",bed_sound(case));time.sleep(0 if "NOLEAD:1" in SETUP else 4)
     r["scene"]=scene
     def state():return hook(f"/state?since={mark}")
     def words():
@@ -384,7 +385,7 @@ def play(case,app,b):
     if len(met)==len(want) and want:r["ms"]=int(max(met.values())-ended)
     if bed:
         post("/bed?gain=0");k=second_voice(case,texts("run"),texts("cancel"),r["answer"]);r.update(second=case["second"],bed=case["bed"],**{"n_"+x:len(y) for x,y in k.items()},taken={x:y for x,y in k.items() if y},met=len(met)==len(want),extra=[x[:100] for x in extra][:6])
-        r["missed"]=not k["own"] and not k["mixed"]
+        r["missed"]=not k["own"] and not k["mixed"] and not r["met"]
         r["cause"]="other talk taken as a request" if k["other"] else "mixed with other talk" if k["mixed"] else "missed" if r["missed"] else "" if r["met"] and not extra else "did something else too" if extra else "action failed"
         r["result"]="fail" if r["cause"] else "pass";return r
     # A correction said a second later can't undo what was already done. That is neither right nor wrong.
