@@ -176,7 +176,7 @@ public partial class Popup : Window
             tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
         }
         else hot=true;
-        SetupHoldToTalk();
+        SetupHoldToTalk();SetupSteering();
         if(!check && !fieldMode)SetupWaiting();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
@@ -253,6 +253,7 @@ public partial class Popup : Window
             e.Handled=true;
             if(Options.IsVisible) CloseOptions();
             else if(Live || session!=null || attach!=0) Cancel(s,e);
+            else if(boxOpen)ShowBox(false);
             else Dismiss(s,e);
         }
         if(e.Key==Key.Enter && Input.IsKeyboardFocused){e.Handled=true;if(Input.Text.Trim().Length!=0)TalkClick(s,e);}
@@ -264,6 +265,7 @@ public partial class Popup : Window
     void SetMini(bool on)
     {
         if(mini==on)return;
+        ShowBox(false);
         mini=on;if(!on)floatingWords?.Hide();
         PlaceReview(on);
         Height=on?SmallHeight:552;if(on)VisualOptions();
@@ -318,7 +320,7 @@ public partial class Popup : Window
             if(ListeningCue.Enabled)_=ListeningCue.Play(voice,lastListening);
         }
         if(next==4)liveCapture.Invalidate();
-        mode=Orb.Mode=SmallOrb.Mode=next;
+        mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
         Orb.Input=SmallOrb.Input=0;
@@ -334,15 +336,18 @@ public partial class Popup : Window
         if(MicIcon==null)return;
         bool has=Input.Text.Trim().Length>0;
         Placeholder.Visibility=VisibleIf(Input.Text.Length==0);
-        MicIcon.Text=has?"\uE74A":Live?"\uE71A":mode==1?"\uE73E":"\uE720";
-        Talk.ToolTip=has?"Send · Enter":Live?"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
+        MicIcon.Text=has?"\uE74A":Live && session==null?"\uE71A":mode==1?"\uE73E":"\uE720";
+        Talk.ToolTip=has?"Send · Enter":Live?session!=null?"Turn the microphone off · the task goes on":"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
         Art.ToolTip=Live?"Stop live voice":mode==1?"Finish listening":"Talk to Godview";
     }
     void CoreClick(object s,MouseButtonEventArgs e){if(ReviewTarget.IsVisible && !mini)return;if(Live)Cancel(s,e);else if(mode==1) voice.Finish();else Run(null);}
     void TalkClick(object s,RoutedEventArgs e)
     {
         var text=Input.Text.Trim();
-        if(text.Length>0 && !mini){Input.Clear();Run(text);}
+        // The small bar's own button never sends text and never only mutes.
+        bool box=boxOpen && s!=PillMic;
+        if(text.Length>0 && (!mini || box)){Input.Clear();if(!SteerTyped(text)){ShowBox(false);Run(text);}}
+        else if(MicSwitch(box))return;
         else if(Live || mini && mode is 2 or 3)Cancel(s,e);
         else if(mode==1)voice.Finish();else Run(null);
     }
@@ -366,7 +371,7 @@ public partial class Popup : Window
         b.Background=selected?Brush("#17364B"):Brush("#00000000");
         b.Foreground=Brush(selected?"#83F6FF":"#A4B8CD");
     }
-    void Cancel(object? s,RoutedEventArgs e){StopSession();ClearCard();Home();}
+    void Cancel(object? s,RoutedEventArgs e){StopSession();ShowBox(false);ClearCard();Home();}
     void StopSession()
     {
         pendingChoice=null;
@@ -527,7 +532,7 @@ public partial class Popup : Window
             }
             if(single!=text){Flow(turn,"collapsed repeats");text=single;}
         }
-        if(!fromMic)ResetTurns();
+        if(!fromMic && turn==0)ResetTurns();
         if(!loaded || modal || Options.IsVisible)return;
         // A click on the microphone must not drop or change a question that is waiting for an answer.
         if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
@@ -541,9 +546,9 @@ public partial class Popup : Window
         int request=attach;
         EndTurn();Attach(request);ClearCard();
         using var current=new CancellationTokenSource();
-        session=current;
+        session=current;SteerableTask(text);
         var token=current.Token;
-        int traceId=turn>0?turn:-(++typedId);
+        int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         TraceStep(fromMic?"speech dispatched":"request");
         bool spoken=text==null;
@@ -1172,10 +1177,12 @@ public partial class Popup : Window
             await TaskCheckpoint(token);
             Proposal plan;
             using(var view=await ClearView.Begin(this,h,token))
-                try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,view.Dispose);}
+                try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);});}
                 // A slow app can fail after the person takes over. The takeover
                 // decides what happens next, so queued requests stay cleared.
-                catch(Exception) when(!token.IsCancellationRequested){idle.RequireUnchanged();throw;}
+                catch(Exception) when(!token.IsCancellationRequested){await TaskCheckpoint(token);idle.RequireUnchanged();throw;}
+                finally{Thinking(false);}
+            await TaskCheckpoint(token);
             idle.RequireUnchanged();
             token.ThrowIfCancellationRequested();
             var (act,value,x,y)=plan;
