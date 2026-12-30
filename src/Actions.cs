@@ -45,7 +45,7 @@ public static class Actions
             cmd=rest;
         }
         // Preserve the exact payload for dictation, queries and clipboard text.
-        if(Regex.IsMatch(cmd,@"^(?:copy|dictate|type|insert|search|google)\b",flags))return cmd;
+        if(Regex.IsMatch(cmd,@"^(?:(?:copy|dictate|type|insert|search|google)\b|put (?:this|the following) (?:on|in) (?:my |the )?clipboard\b)",flags))return cmd;
         cmd=Regex.Replace(cmd,@"[.?!,]+$","");
         for(int i=0;i<5;i++){
             // A desktop suffix scopes a local text lookup. Removing it can
