@@ -473,7 +473,7 @@ public static partial class Desktop
         }
         catch{return false;}
     }
-    public static volatile float PointerSpeed=1;
+    internal static volatile PointerPace Pace=PointerPace.Normal;
     internal static Action<Point,bool>? PointerFeedback;
     internal static void AnnounceIndependent(Point target,CancellationToken token){
         token.ThrowIfCancellationRequested();
@@ -486,36 +486,41 @@ public static partial class Desktop
     static readonly object pointerLock=new();
     static Point? lastPointer;
     static long lastPointerTime;
-    internal static Point MotionSample(Monitor[] layout,Point start,Point end,double elapsed){
-        double t=Math.Clamp(elapsed,0,1);
-        if(t>=1)return end;
-        double k=t*t*t*(10+t*(-15+6*t));
-        return Project(layout,new Point((int)Math.Round(start.X+k*(end.X-start.X)),(int)Math.Round(start.Y+k*(end.Y-start.Y))));
+    internal static PointerGlide Glide(Monitor[] layout,Func<Rectangle,double> scale,Point start,Point end,PointerPace pace){
+        var scales=layout.Select(m=>(m.Bounds,Scale:scale(m.Bounds))).ToArray();
+        return new(start,end,pace,p=>Project(layout,p),p=>scales.FirstOrDefault(m=>m.Bounds.Contains(p)).Scale is >0 and var s?s:1);
     }
+    // Draws the assistant's arrow on its way to a target. It never moves the real mouse, so nothing here can look
+    // like the person's input. The caller checks its target again afterwards, because the screen can change meanwhile.
     static void MovePointer(IntPtr h,Point end,CancellationToken token){
+        token.ThrowIfCancellationRequested();
         var layout=Monitors();
         if(!layout.Any(s=>s.Bounds.Contains(end)))throw Error("Display unavailable.");
+        Point? Cursor()=>GetCursorPos(out var now)?now:null;
+        Point mouse=Cursor()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
+        var watch=new PointerGlide.Watch(mouse,InputHeld());
         Point start;
-        lock(pointerLock){
-            if(lastPointer is Point last && Environment.TickCount64-lastPointerTime<6500 && layout.Any(m=>m.Bounds.Contains(last)))start=last;
-            else{
-                var monitor=layout.First(m=>m.Bounds.Contains(end)).Bounds;
-                start=Project(layout,new Point(end.X+(end.X+110<monitor.Right?96:-96),end.Y+(end.Y+80<monitor.Bottom?68:-68)));
-            }
-        }
-        var distance=Math.Sqrt(Math.Pow(end.X-start.X,2)+Math.Pow(end.Y-start.Y,2));
-        double duration=distance<2 || LabelSurface.Reduced?0:Math.Clamp((74+Math.Sqrt(distance)*2.9)/Math.Clamp(PointerSpeed,.5f,2f),60,340);
+        // Continue from where the arrow was last seen. After a pause it leaves from the real mouse, where the person is
+        // looking. "Click this" is already at the mouse, so it has no trip to show.
+        lock(pointerLock)start=Math.Abs((long)mouse.X-end.X)<=3 && Math.Abs((long)mouse.Y-end.Y)<=3?end:
+            lastPointer is Point last && Environment.TickCount64-lastPointerTime<6500 && layout.Any(m=>m.Bounds.Contains(last))?last:Project(layout,mouse);
+        var glide=Glide(layout,LabelSurface.ScaleAt,start,end,PointerFeedback==null?PointerPace.Instant:Pace);
         var clock=Stopwatch.StartNew();
         Point? previous=null;
+        bool arrived=false;
         while(true){
             token.ThrowIfCancellationRequested();
-            double t=duration==0?1:clock.Elapsed.TotalMilliseconds/duration;
-            bool done=t>=1;
-            var point=MotionSample(layout,start,end,t);
-            if(done || point!=previous)PointerFeedback?.Invoke(point,done);
+            if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+            double elapsed=clock.Elapsed.TotalMilliseconds;
+            bool done=elapsed>=glide.Duration;
+            var point=glide.At(elapsed);
+            if(done?!arrived:point!=previous){
+                PointerFeedback?.Invoke(point,done);
+                lock(pointerLock){lastPointer=point;lastPointerTime=Environment.TickCount64;}
+            }
             token.ThrowIfCancellationRequested();
-            if(done){lock(pointerLock){lastPointer=end;lastPointerTime=Environment.TickCount64;}return;}
-            previous=point;
+            if(done && elapsed>=glide.Duration+glide.Rest)return;
+            arrived=done;previous=point;
             token.WaitHandle.WaitOne(8);
         }
     }

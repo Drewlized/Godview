@@ -244,7 +244,8 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(Separate(away) && !Separate(away,held:true) && !Separate(away,verified:false) &&
                 !Separate(away with{Window=11}) && !Separate(away with{Cursor=new System.Drawing.Point(120,200)}) &&
                 !Separate(away with{At=165}),"Only verified movement outside the active browser is eligible for independent named links");
-            var pathSamples=Enumerable.Range(0,101).Select(i=>Desktop.MotionSample(screens,pointerStart,pointerEnd,i/100.0)).ToArray();
+            var glide=Desktop.Glide(screens,_=>1,pointerStart,pointerEnd,PointerPace.Normal);
+            var pathSamples=Enumerable.Range(0,101).Select(i=>glide.At(glide.Duration*i/100)).ToArray();
             Assert(pathSamples.First()==pointerStart && pathSamples.Last()==pointerEnd &&
                 pathSamples.All(p=>screens.Any(m=>m.Bounds.Contains(p))) && pathSamples.Distinct().Count()>60,
                 "Assistant arrow crosses mixed displays and reaches the exact physical hotspot");

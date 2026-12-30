@@ -577,6 +577,10 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("screen watch");
                 Thread(q,watchReply);if(Live)Caption(watchReply);return;
             }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn(q) is string paceReply){
+                predictions.Reset();TraceStep("pointer speed");
+                Thread(q,paceReply);if(Live)Caption(paceReply);return;
+            }
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
             bool? glowRequest=appearanceAllowed?GlowRequest(q):null;
             var moodTask=appearanceAllowed && glowRequest==null ? MoodIntent.Resolve(brain,q,serious,token) : Task.FromResult(MoodIntent.Choice.Other);

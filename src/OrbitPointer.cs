@@ -5,19 +5,38 @@ using Forms=System.Windows.Forms;
 namespace DrewOrbit;
 internal sealed class OrbitPointer : LabelSurface {
     readonly Forms.Timer refresh=new(){Interval=200};
-    readonly Bitmap sprite=new(23,23,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-    internal static readonly Point Hotspot=new(2,2);
+    Bitmap? sprite;
+    double size;
     public OrbitPointer(){
-        Size=sprite.Size;
-        using var graphics=Graphics.FromImage(sprite);
-        Draw(graphics,0,false);
         refresh.Tick+=(_,_)=>{refresh.Stop();Hide();};
     }
     internal void Track(Point p,bool atTarget){
         refresh.Stop();
-        if(!ShowGlyph(sprite,new Point(p.X-Hotspot.X,p.Y-Hotspot.Y)))return;
-        refresh.Interval=atTarget?380:180;
+        // Same visible size on every display.
+        double scale=ScaleAt(new Rectangle(p,new Size(1,1)));
+        if(sprite==null || scale!=size){
+            // Hiding drops the picture that the layer keeps for the old size.
+            Hide();sprite?.Dispose();
+            sprite=Sprite(scale);size=scale;
+        }
+        int tip=(int)Math.Round(2*scale);
+        if(!ShowGlyph(sprite,new Point(p.X-tip,p.Y-tip)))return;
+        // Stay long enough on the target to show what was pressed.
+        refresh.Interval=atTarget?900:250;
         refresh.Start();
+    }
+    static Bitmap Sprite(double scale){
+        int side=(int)Math.Ceiling(23*scale);
+        var image=new Bitmap(side,side,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using var graphics=Graphics.FromImage(image);
+        graphics.ScaleTransform((float)scale,(float)scale);
+        Draw(graphics,0,false);
+        return image;
+    }
+    // Position and size come from Track. The size Windows suggests on another display would undo them.
+    protected override void WndProc(ref Forms.Message m){
+        if(m.Msg==0x02E0){m.Result=0;return;}
+        base.WndProc(ref m);
     }
     internal static void Draw(Graphics g,int elapsed,bool settled){
         using var shape=new GraphicsPath();
@@ -38,5 +57,5 @@ internal sealed class OrbitPointer : LabelSurface {
         g.SmoothingMode=SmoothingMode.AntiAlias;
         g.FillPath(body,shape);g.DrawPath(outline,shape);
     }
-    protected override void Dispose(bool disposing){if(disposing){refresh.Dispose();sprite.Dispose();}base.Dispose(disposing);}
+    protected override void Dispose(bool disposing){if(disposing){refresh.Dispose();sprite?.Dispose();}base.Dispose(disposing);}
 }

@@ -202,8 +202,13 @@
        <Button Content="Hand tracking and camera" BorderBrush="#2B435A" Click="Camera" Foreground="#94EFFF" Height="38" FontSize="12" Padding="3,4" Margin="0,0,4,0"/>
        <Button Content="Local memory" BorderBrush="#2B435A" Click="OpenMemory" Foreground="#94EFFF" Height="38" Margin="4,0,0,0" ToolTip="Private notes and opt-in preferences for local replies"/>
       </UniformGrid>
-      <DockPanel Margin="1,14,0,10"><TextBlock x:Name="PointerLabel" VerticalAlignment="Center" Width="154" FontSize="13" Foreground="#B8CDDF"/>
-       <Slider x:Name="PointerSpeed" Minimum=".5" Maximum="2" TickFrequency=".25" IsSnapToTickEnabled="True" Value="1" ValueChanged="PointerChanged" VerticalAlignment="Center" ToolTip="Godview cursor movement only"/></DockPanel>
+      <StackPanel Margin="1,14,0,10"><TextBlock x:Name="PointerLabel" Text="Pointer speed" FontSize="13" Foreground="#B8CDDF" Margin="0,0,0,5" ToolTip="How fast Godview’s own pointer glides to a target. Your mouse speed is a Windows setting."/>
+       <UniformGrid x:Name="PaceGrid" Columns="4">
+        <Button Content="Slow" Tag="Slow" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed slow" ToolTip="About two seconds across the screen"/>
+        <Button Content="Normal" Tag="Normal" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed normal" ToolTip="About one second across the screen"/>
+        <Button Content="Fast" Tag="Fast" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed fast" ToolTip="A short glide"/>
+        <Button Content="Instant" Tag="Instant" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed instant" ToolTip="No glide"/>
+       </UniformGrid></StackPanel>
       <Border Background="#111E2E" CornerRadius="10" Padding="10,7">
        <Grid><TextBlock x:Name="StyleHint" Text="Reply style, e.g. Keep answers brief" IsHitTestVisible="False" FontSize="13" Foreground="#93AABC" VerticalAlignment="Center"/>
         <TextBox x:Name="ReplyStyle" ToolTip="Saved locally. Used only for chat and screen answers." Foreground="White" FontSize="13" MaxLength="160" BorderThickness="0" CaretBrush="#83F6FF" TextChanged="ReplyChanged" Background="Transparent"/>

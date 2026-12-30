@@ -11,7 +11,7 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null);
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null);
     private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
@@ -52,8 +52,7 @@ public partial class Popup
         Navigate.IsChecked=p.Version<2 || p.Auto;savedReferencePreference=p.Web;OnlineReference.IsChecked=false;
         brain.Model=SavedModel(p);
         ApplyProfile(string.IsNullOrEmpty(p.Profile) && (brain.Model is "27B" or "8B" || p.Version==0)?"Balanced":p.Profile,brain.Model);
-        PointerSpeed.Value=Math.Clamp(p.MouseSpeed,.5,2);
-        PointerChanged(this,new());ReplyStyle.Text=p.Reply??"";
+        ReplyStyle.Text=p.Reply??"";
         brain.Use(null);
         ModelInfo();
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
@@ -98,7 +97,7 @@ public partial class Popup
             };
             persistenceCloseGuardAttached=true;
         }
-        SetLook();GlowButtons(); SoundIcon();
+        RestorePace(p);SetLook();GlowButtons(); SoundIcon();
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
@@ -162,7 +161,7 @@ public partial class Popup
         }
         if(source is System.Windows.Controls.Primitives.RangeBase range)
         {
-            if(range.Name is not ("PointerSpeed" or "Radius" or "Speed"))return;
+            if(range.Name is not ("Radius" or "Speed"))return;
             preferencesRecoveryAuthorized=true;return;
         }
     }
@@ -186,7 +185,7 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true);
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString());
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {
@@ -508,12 +507,6 @@ public partial class Popup
         Sample.Content="Preview "+name.Split(" · ")[0];
         Sample.IsEnabled=true;
     }
-    void PointerChanged(object? s,RoutedEventArgs e)
-    {
-        if(PointerSpeed==null || PointerLabel==null)return;
-        Desktop.PointerSpeed=(float)PointerSpeed.Value;
-        PointerLabel.Text="Pointer speed   "+PointerSpeed.Value.ToString("0.00")+"×";
-    }
     void ReplyChanged(object? s,RoutedEventArgs e)
     {
         if(ReplyStyle==null || StyleHint==null)return;
@@ -653,7 +646,7 @@ public partial class Popup
     {
         bool still=StillMotion;
         Orb.Serious=SmallOrb.Serious=PreviewCore.Serious=serious;
-        LabelSurface.Reduced=ReducedMotion;
+        LabelSurface.Reduced=ReducedMotion;ApplyPace();
         Orb.Theme=theme;Orb.Halo=Spark.IsChecked==true;Orb.Reduced=ReducedMotion;
         Orb.Still=SmallOrb.Still=PreviewCore.Still=still;
         SmallOrb.Theme=theme;SmallOrb.Halo=Orb.Halo;SmallOrb.Reduced=Orb.Reduced;SmallOrb.Floating=true;
