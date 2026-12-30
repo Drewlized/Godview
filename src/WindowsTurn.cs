@@ -19,7 +19,8 @@ public partial class Popup
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null);
+    // Card shows (true) or closes (false) a question that only its own button can answer.
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,Action<bool>? Card=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -32,15 +33,16 @@ public partial class Popup
     }
     // A reply spoken before the question was asked can't be its answer.
     partial void DropLateWindowsAnswer(long spokenAt){
-        if(spokenAt<=windowsAskedAt)windowsOpen=nothingOpen;
+        if(spokenAt<=windowsAskedAt){windowsOpen.Card?.Invoke(false);windowsOpen=nothingOpen;}
         if(spokenAt<=heardOpen?.Asked)heardOpen=null;
     }
-    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;}
+    partial void DropWindowsQuestion(){windowsOpen.Card?.Invoke(false);windowsOpen=nothingOpen;heardOpen=null;}
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
-    void Ask(WindowsOpen open,int seconds){windowsOpen=open;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
+    void Ask(WindowsOpen open,int seconds){windowsOpen.Card?.Invoke(false);windowsOpen=open;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
+        windowsOpen.Card?.Invoke(false);
         windowsOpen=nothingOpen;windowsPrivate=false;
         return open;
     }
