@@ -137,6 +137,8 @@ public partial class Popup
                 if(intent.Kind is "site" or "app" or "search" or "youtube")
                     launchMessage+=await Desktop.PositionLaunch(intent.Kind switch{"search"=>"Google","youtube"=>"YouTube",_=>intent.Value},q,token,RequireReadyToDispatch,beforeLaunch,stage=>Flow(traceId,stage));
                 return launchMessage;
+            case "windows":
+                return await WindowsChoice(intent.Value,q,target,token,traceId);
             case "art":
                 return await MakeImage(q,intent.Value,token);
             case "navigation":
