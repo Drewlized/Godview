@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace DrewOrbit;
 
 // What GODVIEW did with each thing it heard, kept on this PC so a bad session can be
-// explained afterwards. Times, states and reasons only: never sound, words or titles.
+// explained afterwards. Times, states, reasons and a blocking program's name: never sound, words or titles.
 internal sealed class StepLog
 {
     internal const int Limit=400_000;
@@ -15,9 +15,22 @@ internal sealed class StepLog
     readonly Channel<string> lines=Channel.CreateBounded<string>(new BoundedChannelOptions(2000){SingleReader=true,FullMode=BoundedChannelFullMode.DropWrite});
     readonly Task writer;
     internal StepLog(string file){this.file=file;writer=Task.Run(Write);}
-    internal void Add(int turn,string stage){
-        if(stage.StartsWith("window sample",StringComparison.Ordinal))return; // Every five seconds, about pictures.
-        if(stage.Length>120)stage=stage[..120];
+    // Only steps that start with a known word are kept, so a new one that carries a title or a site stays out.
+    static readonly System.Collections.Generic.HashSet<string> known=[..("Back Orbit app appearance asked browser cancelled can click collapsed copy correction dictated disabled "+
+        "dispatch earlier early echo end endpoint error feed floating focus follow-up fresh full heard ignored: independent installed intent interim interruption "+
+        "language launch link live local matched microphone negation negative noise observation offline overlay page paint pointer question queued refined repeat "+
+        "request response revised route screen self-repair settings speaker speech stopped streaming tab target task thumbnail toolbar uncertain unconfirmed "+
+        "uncorroborated unresolved verified voice waiting window windows").Split(' ')];
+    internal static string? Kept(string stage){
+        if(stage.StartsWith("window sample",StringComparison.Ordinal))return null; // Every five seconds, about pictures.
+        string first=stage.Split(' ')[0];
+        if(!known.Contains(first))return "other step";
+        // These two go on with the site and the place of the click.
+        if(first=="dispatch" || first=="verified" && stage!="verified page")return first;
+        return stage.Length>120?stage[..120]:stage;
+    }
+    internal void Add(int turn,string step){
+        if(Kept(step) is not {} stage)return;
         lines.Writer.TryWrite($"{DateTime.Now:MM-dd HH:mm:ss.fff} {turn} {stage.Replace('\r',' ').Replace('\n',' ')}{Environment.NewLine}");
     }
     async Task Write(){

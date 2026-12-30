@@ -52,10 +52,12 @@ internal sealed class Streaming : IDisposable
         readonly Func<float[],Task<float>>? completion;
         Task<float>? probability;
         double floor=.00055;
+        const int Missed=6400;
         // The decoder can signal an endpoint during a long syllable or the pause
         // before a qualification. Require a matching acoustic gap as well.
         static int Gap(string words)
         {
+            if(words=="")return Missed; // The second chance below needs this much quiet. Closing sooner lost a short "stop".
             if(Regex.IsMatch(words,@"(?i)\b(and|then|also|but|next|except|please|after|before|or|to|the|with|for|on|instead|actually|uh|um)$"))return 14400;
             if(Regex.IsMatch(words,@"(?i)\b(then|click|type|check|enable|disable|change|select|choose|leave|apply|turn on|turn off)\b") && words.Split(' ').Length>=6)return 12800;
             return words.Split(' ').Length>=9?9600:5120;
@@ -91,6 +93,8 @@ internal sealed class Streaming : IDisposable
         int checkedAt; string pendingText="";
         bool speech;
         internal int Suppressed;
+        // Tells the step log about sound that never became a sentence.
+        internal static Action<string>? Ignored;
         bool Speech(bool final){
             if(speech)return true;
             if(recorded.Count<2048 || (!final && recorded.Count-checkedAt<2560))return false;
@@ -121,12 +125,16 @@ internal sealed class Streaming : IDisposable
             bool silent=quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=16000;
             if(!silent && !noiseTimeout && recorded.Count<24*16000)return;
-            if(!Speech(true)){Suppressed++;pause?.Invoke(null);}
+            if(!Speech(true)){
+                Suppressed++;pause?.Invoke(null);
+                if(voiced>=3072)Ignored?.Invoke($"feed not speech voiced={voiced/16}ms "+StepLog.Level(recorded.ToArray()));
+            }
             else if(pendingText!="")update(pendingText,true,recorded.ToArray());
-            else if(voiced>=3072 && recorded.Count>=8000 && quiet>=6400){
+            else if(voiced>=3072 && recorded.Count>=8000 && quiet>=Missed){
                 // A missed short utterance gets a second chance via offline ASR.
                 update("",true,recorded.ToArray());
             }
+            else Ignored?.Invoke($"feed too short voiced={voiced/16}ms quiet={quiet/16}ms length={recorded.Count/16}ms "+StepLog.Level(recorded.ToArray()));
             speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";recorded.Clear();pending=false;quiet=0;endpoint=-1;voiced=0;
 
         }
@@ -136,7 +144,9 @@ internal sealed class Streaming : IDisposable
         Listen(Task.FromResult(this),voice,callback,meter,token,pause);
     // The microphone opens while the speech model is still loading. What is said meanwhile waits
     // in the queue and is read as soon as the model is ready.
-    const int Waiting=512,Behind=64;
+    const int Waiting=1250,Behind=64; // 40 seconds of sound, then 2.
+    // How long the sound now being read has waited, in milliseconds.
+    internal static volatile int Late;
     internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
     {
         var route=voice.CaptureRoute();
@@ -264,6 +274,7 @@ internal sealed class Streaming : IDisposable
                     var rms=clean.Process(chunk.pcm,chunk.at);
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();
+                    Late=queue.Reader.Count*32;
                     feed.Push(chunk.pcm);
                     if(!level && queue.Reader.Count<8)Volatile.Write(ref level,true);
                 }

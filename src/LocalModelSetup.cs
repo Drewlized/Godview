@@ -9,6 +9,8 @@ namespace DrewOrbit;
 // model that Brain.SelectSize can pick for the profile.
 internal sealed class LocalModelSetup
 {
+    // The large model fills most of a 16 GB graphics card. Off until its memory use is proven safe.
+    internal static bool LargeInBalanced=>false;
     internal enum Scope { Profile, Runtime, Model }
     internal sealed record Step(string Name,string? Suffix,long Bytes);
     readonly Step[] steps;
@@ -27,7 +29,7 @@ internal sealed class LocalModelSetup
             Scope.Model=>[Vision(model)],
             Scope.Profile=>profile switch{
                 "Gaming" when model=="2B"=>[runtime,Vision("2B")],
-                "Balanced" when model=="4B"=>Brain.LargeInBalanced?[runtime,Vision("4B"),Vision("27B")]:[runtime,Vision("4B")],
+                "Balanced" when model=="4B"=>LargeInBalanced?[runtime,Vision("4B"),Vision("27B")]:[runtime,Vision("4B")],
                 "Maximum" when model=="27B"=>[runtime,Vision("27B")],
                 "Manual"=>[runtime,Vision(model)],
                 _=>throw new ArgumentException("Select a supported local profile.")
