@@ -41,6 +41,13 @@ Check("open the the third tab tab", Kind.Rewritten, "open the third tab");
 // "Not now" puts the request off.
 foreach (string s in new[]{"open notepad, not now", "open notepad, not yet", "open notepad not now", "close the window, not right now"})
     Check(s, Kind.Withdrawn);
+// Taking it back at the end, with or without the pause in the transcript.
+foreach (string s in new[]{"Click Library and scrap that.", "Click Library and Scrap That.", "click library, scrap that", "click library then click photos and scratch that",
+    "open notepad and never mind", "open notepad but forget it", "scroll down, call it off"})
+    Check(s, Kind.Withdrawn);
+foreach (string s in new[]{"play smile and never mind", "search for smile and forget it", "google how to scrap that", "open the order and cancel it", "open scrap that",
+    "type click library and scrap that", "click scrap that", "open the folder and scrap the old one", "how do I click library and scrap that"})
+    Check(s, Kind.Same);
 Check("play not today by bts", Kind.Same);
 Check("google why not now", Kind.Same);
 Check("open the third tab, not the second", Kind.Rewritten, "open the third tab");

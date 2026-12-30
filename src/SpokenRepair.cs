@@ -246,7 +246,10 @@ internal static partial class SpokenRepair{
         }
         string clean=Tidy(text);
         if(Regex.Match(clean,@"^(?<said>.+?)[,.;!?]\s*(?:and |but )?(?<back>[^,.;!?]+)[.!?]*$",Opt) is {Success:true} ending && Command(clean) &&
-           Is(ending.Groups["back"].Value,@"^(?:please )?(?:never ?mind|forget (?:it|that)|(?:cancel|stop)(?: (?:it|that))?|don'?t(?: do (?:it|that))?)$"))return new(Kind.Withdrawn,"");
+           Is(ending.Groups["back"].Value,@"^(?:please )?(?:never ?mind|forget (?:it|that)|(?:cancel|stop)(?: (?:it|that))?|(?:scrap|scratch|drop|skip) that|call (?:it|that) off|don'?t(?: do (?:it|that))?)$"))return new(Kind.Withdrawn,"");
+        // "Click Library and scrap that" is heard without its pause. "Cancel it" may mean the order that was opened, so it isn't here.
+        if(!lookup && !Is(clean,"^"+Polite+Media+@"\b") && Regex.Match(clean,@"^(?<said>.+?) (?:and|but) (?:scrap that|scratch that|never ?mind(?: (?:that|it))?|forget (?:it|that))[.!?]*$",Opt) is {Success:true} dropped &&
+           Command(dropped.Groups["said"].Value))return new(Kind.Withdrawn,"");
         // "Open Notepad, not now" puts it off. Without a pause those words may end a title.
         if(Command(clean) && !lookup && Is(clean,"(?:[,.;!?]"+(Is(clean,"^"+Polite+Media+@"\b")?"":"|\\w")+@")\s+(?:but )?not "+Timing+"[.!?]*$"))return new(Kind.Withdrawn,"");
         // "The sixth tab, not the sixth, the fifth" takes back what was just said and names its replacement.
