@@ -24,6 +24,7 @@ public partial class Popup{
         data=>ProtectedData.Unprotect(data,null,DataProtectionScope.CurrentUser));
     JobWatch? jobWatch;
     JobSign? jobSign;
+    bool jobHid;
     DispatcherTimer? jobClock;
     string jobName="";
     long jobStarted;
@@ -44,7 +45,7 @@ public partial class Popup{
         if(StopWords(Actions.CommandText(q).TrimEnd('.','?','!')))return null;
         try{
             if(jobWatch!=null)return JobWatching(q);
-            if(asked.Job==null && !JobAsked(q))return null;
+            if(asked.Job==null && !JobAsked(q)){jobLast=default;return null;}
             jobTurn=true;
             // A new job request is never the answer to another open question.
             try{return await WindowsTurn(q,target,asked.Job==null?nothingOpen:asked,token);}finally{jobTurn=false;}
@@ -55,15 +56,26 @@ public partial class Popup{
             if(windowsOpen.Job==null && !token.IsCancellationRequested)NameJob();
         }
     }
+    // "Do the same with the Smith file" means the job that was just shown or repeated, and only right after it.
+    Guid jobLast;
+    long jobLastUntil;
+    void JobIsLast(ShownJob job){jobLast=job.Id;jobLastUntil=Now+JobIdleMinutes*60000L;}
+    JobWant? JobWanted(string q,IReadOnlyList<string> names)=>JobWith.Read(q,names) is {} want && (want.Job.Length>0 || jobLast!=default && Now<=jobLastUntil)?want:null;
+    internal IExplorer JobExplorer=>explorer;
     static readonly IReadOnlyList<string> noNames=Array.Empty<string>();
     IReadOnlyList<string> JobNames(){
         try{return jobs.List().Select(j=>j.Name).ToList();}
         catch(Exception ex) when(StorageProblem(ex)){return noNames;}
     }
-    bool JobAsked(string q)=>JobPhrases.Maybe(q) && JobPhrases.Read(q,JobNames()).Ask!=JobAsk.None;
+    bool JobAsked(string q){
+        if(!JobPhrases.Maybe(q))return false;
+        var names=JobNames();
+        return JobPhrases.Read(q,names).Ask!=JobAsk.None || JobWanted(q,names)!=null;
+    }
 
     async Task<string?> JobAnswer(string q,JobOpen? open,CancellationToken token){
         if(open!=null && await JobReplyTo(q,open,token) is string answer)return answer;
+        if(JobPhrases.Maybe(q) && JobWanted(q,JobNames()) is {} want)return await JobFor(q,want,token);
         var (ask,name,to)=JobPhrases.Read(q,JobNames());
         switch(ask){
             case JobAsk.Watch:return JobStart(name);
@@ -86,11 +98,38 @@ public partial class Popup{
                 if(waiting.Sent)waiting.GoOn(false);
                 return await JobPlay(q,waiting,token);
             case JobAsk.Run when jobs.Find(name) is {} job:
+                // A job with a file is about the one that is selected now.
+                if(JobSlots.Files(job).Length>0)return await JobFor(q,new(job.Name,true,0,[],true),token,true);
                 // Everything the job may do is shown before the first step when automatic actions are off.
                 if(Navigate.IsChecked!=true)await Review(q,"Do “"+job.Name+"”?\n"+JobRules.List(job),"Do it",token);
                 return await JobPlay(q,new(job),token);
             default:return null;
         }
+    }
+    // One repeat for each file or name. Anything that isn't clear ends it here, before the first step.
+    async Task<string> JobFor(string q,JobWant want,CancellationToken token,bool plain=false){
+        if((want.Job.Length>0?jobs.Find(want.Job):jobs.Find(jobLast)) is not {} job)return "I don’t have that job any more.";
+        var (part,at,why)=JobSlots.Changing(job,want.File);
+        if(part is JobVaries.None or JobVaries.Several)return why;
+        var runs=new List<ShownRun>();
+        if(part==JobVaries.File){
+            ExplorerView[] views;
+            try{views=await DirectTurns.Sta(explorer.Views).WaitAsync(TimeSpan.FromSeconds(15),token);}
+            catch(InvalidOperationException ex) when(ex.GetType()==typeof(InvalidOperationException)){return ex.Message;}
+            catch(Exception ex) when(ex is TimeoutException or COMException or InvalidCastException or UnauthorizedAccessException){return "Windows didn’t let me look at File Explorer. I did nothing.";}
+            var (paths,unclear)=JobFileWork.Pick(want,views,previous,job.Steps.First(s=>s.File?.Item==at).File!.At);
+            if(paths.Length==0)return plain?"“"+job.Name+"” needs a file. Select it in File Explorer and say “do my "+job.Name+" job” again.":unclear;
+            if(plain && paths.Length>1)return $"{paths.Length} files are selected. Say “do my {job.Name} job for these {paths.Length}”, or select only one.";
+            foreach(string path in paths)runs.Add(new(job,[path],JobFileWork.Name(path)));
+        }else{
+            if(want.Unclear)return $"I’m not sure if “{want.Names[0]} and {want.Names[1]}” is one or two. Say them one at a time.";
+            if(want.Names.Length>JobFileWork.Most)return $"I do up to {JobFileWork.Most} at a time.";
+            if(want.Names.Any(n=>!JobRules.Typeable(n)))return "I can’t use that name.";
+            foreach(string name in want.Names)runs.Add(new(JobSlots.With(job,at,name),null,"“"+name+"”"));
+        }
+        for(int i=0;i<runs.Count;i++){runs[i].Number=i+1;runs[i].Total=runs.Count;if(i>0)runs[i-1].Then=runs[i];}
+        if(Navigate.IsChecked!=true)await Review(q,"Do “"+job.Name+"” for "+string.Join(", ",runs.Select(r=>r.Item))+"?\n"+JobRules.List(job),"Do it",token);
+        return await JobPlay(q,runs[0],token);
     }
     static string JobSteps(int n)=>n==1?"1 step":n+" steps";
 
@@ -105,6 +144,8 @@ public partial class Popup{
             jobWatch=JobWatch.Make(()=>Dispatcher.BeginInvoke(JobSignText));
         }catch(Exception ex) when(ex is InvalidOperationException or System.ComponentModel.Win32Exception){sign?.Close();return ex.Message;}
         jobSign=sign;
+        // The sign says it all and has the buttons. The bar would only cover what the person wants to press.
+        if(!Live && IsVisible){jobHid=true;hidden=DateTime.UtcNow;Hide();}
         jobClock??=new(){Interval=TimeSpan.FromMilliseconds(500)};
         jobClock.Tick-=JobTick;jobClock.Tick+=JobTick;jobClock.Start();
         JobSignText();
@@ -131,12 +172,15 @@ public partial class Popup{
     JobRecorder.Draft? EndWatching(){
         var draft=jobWatch?.Finish();
         jobWatch=null;jobClock?.Stop();
+        if(jobHid){jobHid=false;try{ShowBar();}catch(InvalidOperationException){}} // It may be closing.
         var sign=jobSign;jobSign=null;sign?.Close();
         return draft;
     }
     string JobDone(string before){
         if(EndWatching() is not {} draft)return "I wasn’t watching.";
         string missed=draft.LeftOut==0?"":draft.LeftOut==1?" One click wasn’t on anything I could name, so it isn’t in the job.":$" {draft.LeftOut} clicks weren’t on anything I could name, so they aren’t in the job.";
+        if(JobSlots.Files(new(Guid.Empty,"",default,draft.Steps)).Length>1)
+            return before+"You used different files for different steps, and I can repeat a job for only one file at a time. I saved nothing. Show me again with one file."+missed;
         if(draft.Steps.All(s=>s.Do==JobDo.Yours))return before+"I didn’t see a step that I could repeat, so I saved nothing."+missed;
         string list="\n\n"+JobRules.List(new(Guid.Empty,"",default,draft.Steps));
         jobDraft=draft;
@@ -176,17 +220,18 @@ public partial class Popup{
     string JobSave(string name,JobRecorder.Draft draft,string note)=>
         jobs.Add(name,draft.Steps,DateTimeOffset.UtcNow) is {} job?JobSaved(job,draft,note):"You already have a job called “"+name+"”.";
     string JobSaved(ShownJob job,JobRecorder.Draft draft,string note){
-        DropDraftJob();
-        string use="Say “do my "+job.Name+" job” when you want it.";
+        DropDraftJob();JobIsLast(job);
+        string use=JobUse(job);
         if(draft.Words.Count==0)return "I saved it as “"+job.Name+"”."+note+" "+use;
         Ask(new(null,0,null,false,Job:new(JobQuestion.Keep,draft,Job:job)),120);
         var fields=draft.Words.Keys.Order().Select(i=>JobRules.Field(job.Steps[i])).Distinct().ToArray();
         return $"I saved it as “{job.Name}”.{note} You typed in {string.Join(" and ",fields.Take(3))}{(fields.Length>3?" and more":"")}. Should I keep those words, or ask you each time?\n\n"+
             string.Join("\n",draft.Words.OrderBy(w=>w.Key).Select(w=>JobRules.Field(job.Steps[w.Key])+": “"+w.Value+"”"));
     }
+    static string JobUse(ShownJob job)=>JobSlots.Files(job).Length>0?"Select another file and say “do my "+job.Name+" job”, or “do the same for these” for several.":"Say “do my "+job.Name+" job” when you want it.";
     // Stop, Esc, quitting and the settings windows end all of it.
     void ForgetJobs(){
-        jobWaiting=null;
+        jobWaiting=null;jobLast=default;
         if(jobWatch!=null)EndWatching();
         DropDraftJob();
     }
@@ -228,7 +273,7 @@ public partial class Popup{
                 return yes==false?"Okay. I kept it.":jobs.Delete(open.Job!.Id)?"I deleted “"+open.Job.Name+"”.":"That job is already gone.";
         }
         var run=open.Run!;
-        string Ended()=>"Okay. I stopped before step "+(run.At+1)+" of “"+run.Job.Name+"”.";
+        string Ended()=>"Okay. I stopped before step "+(run.At+1)+" of “"+run.Job.Name+"”"+(run.Item.Length>0?" for "+run.Item:"")+"."+(run.Total>1?$" {run.Number-1} of {run.Total} are done.":"");
         switch(open.Why){
             case JobStop.Fill:
                 if(JobPhrases.SaysLeaveEmpty(q)){run.Skip();break;}
@@ -263,14 +308,18 @@ public partial class Popup{
     async Task<string> JobPlay(string q,ShownRun run,CancellationToken token){
         UndoLog.Begin(""); // "Undo that" may not mean the job before this one.
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
-        jobWaiting=run;jobWaitingUntil=Now+JobIdleMinutes*60000L;
+        jobWaiting=run;jobWaitingUntil=Now+JobIdleMinutes*60000L;JobIsLast(run.Job);
         State(2,"Acting");
         var hands=await JobHands.Start(this,previous,TaskCheckpoint,RequireReadyToDispatch,token);
         while(true){
-            var reply=await run.Go(hands,(i,step)=>{Flow(0,$"job step {i+1} of {run.Job.Steps.Count}");Caption($"Step {i+1} of {run.Job.Steps.Count} · {step}");},token);
+            var reply=await run.Go(hands,(i,step)=>{Flow(0,$"job step {i+1} of {run.Job.Steps.Count}");Caption((run.Total>1?$"{run.Number} of {run.Total} · ":"")+$"Step {i+1} of {run.Job.Steps.Count} · {step}");},token);
             token.ThrowIfCancellationRequested();
             Flow(0,"job "+reply.Why);
-            if(reply.Why==JobStop.Finished){jobWaiting=null;return reply.Text;}
+            if(reply.Why==JobStop.Finished && run.Then is {} next){
+                next.Before=[..run.Before,(run.Item,run.Whole)];
+                jobWaiting=run=next;continue;
+            }
+            if(reply.Why==JobStop.Finished){jobWaiting=null;return run.Total>1?run.All(reply.Text):reply.Text;}
             // With automatic actions off, a step that asks needs its button, as everywhere else.
             if(reply.Why==JobStop.Approve && Navigate.IsChecked!=true){
                 await Review(q,reply.Text,"Allow step",token);

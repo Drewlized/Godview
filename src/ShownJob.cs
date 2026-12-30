@@ -8,12 +8,13 @@ namespace DrewOrbit;
 // A job the person showed once. It says which controls were used and what for. There is
 // no place in it for a screen position, a picture, a key that was typed or a window title.
 // Values are saved, so only append.
-internal enum JobDo{Press,Open,Set,Fill,Key,Go,Show,Yours}
+internal enum JobDo{Press,Open,Set,Fill,Key,Go,Show,Yours,File}
 // Role and Name are how Windows describes the control. Id and Place only tell two alike apart.
 // Words: what to type. Null means ask each time. On: the state a check box was left in.
+// Slot: a later step uses the words of this field, as "{customer}" in its name. Starts: the name is only the beginning.
 // Site: a web address without anything after "?" or "#". For a control inside a page, only which site it was on.
 internal sealed record JobStep(JobDo Do,string App,string AppName,string Role="",string Name="",string Id="",
-    string Place="",string? Words=null,bool? On=null,string Site="");
+    string Place="",string? Words=null,bool? On=null,string Site="",FileStep? File=null,string Slot="",bool Starts=false);
 internal sealed record ShownJob(Guid Id,string Name,DateTimeOffset Saved,List<JobStep> Steps);
 
 internal static class JobRules{
@@ -93,8 +94,9 @@ internal static class JobRules{
         string name=Exact(step.Name),bare=Uncounted(step.Name);
         var all=Enumerable.Range(0,seen.Count).Where(i=>seen[i].Role==step.Role).ToArray();
         var fit=all.Where(i=>seen[i].Name.Trim()==step.Name.Trim()).ToArray();
-        if(fit.Length==0 && name.Length>0)fit=all.Where(i=>Exact(seen[i].Name)==name).ToArray();
-        if(fit.Length==0 && bare.Length>0 && step.Do!=JobDo.Open)fit=all.Where(i=>Uncounted(seen[i].Name)==bare).ToArray();
+        if(step.Starts)fit=name.Length<2?[]:all.Where(i=>Regex.IsMatch(Exact(seen[i].Name),"^"+Regex.Escape(name)+@"(?![\p{L}\p{M}\p{N}])")).ToArray() is {Length:>0} words?words:all.Where(i=>Exact(seen[i].Name).StartsWith(name,StringComparison.Ordinal)).ToArray();
+        else if(fit.Length==0 && name.Length>0)fit=all.Where(i=>Exact(seen[i].Name)==name).ToArray();
+        if(fit.Length==0 && bare.Length>0 && step.Do!=JobDo.Open && !step.Starts)fit=all.Where(i=>Uncounted(seen[i].Name)==bare).ToArray();
         if(fit.Length>1 && step.Id.Length>0 && fit.Where(i=>seen[i].Id==step.Id).ToArray() is {Length:>0} same)fit=same;
         if(fit.Length>1 && step.Place.Length>0)fit=fit.Where(i=>SamePlace(step.Place,place(i))).ToArray() is {Length:>0} near?near:fit;
         return fit.Length==1?fit[0]:fit.Length==0?-1:-2;
@@ -112,12 +114,20 @@ internal static class JobRules{
             "Ctrl+N"=>"Open a new window","Ctrl+T"=>"Open a new tab","Ctrl+P"=>"Open Print",_=>"Press "+s.Name},
         JobDo.Go=>"Go to "+Host(s.Site),
         JobDo.Show=>"Bring up "+s.AppName,
+        JobDo.File=>File(s.File!),
         _=>s.Name.Length>0?"You: "+s.Name:"You do a private part"};
+    internal static string Folder(string path)=>Quoted(path.TrimEnd('\\','/').Split('\\','/')[^1]);
+    static string File(FileStep f){
+        string it="the "+(f.Item==1?"":f.Item==2?"second ":f.Item==3?"third ":f.Item+"th ")+"file";
+        return f.How switch{
+            "rename"=>"Rename "+it+(f.New.Length>0?" to "+Quoted(NameShape.Part.Replace(f.New,"…")):", and ask you for the name"),
+            "move"=>"Move "+it+" to "+Folder(f.To),"copy"=>"Copy "+it+" to "+Folder(f.To),"recycle"=>"Move "+it+" to the Recycle Bin",_=>"Open "+it};
+    }
     internal static string Field(JobStep s)=>s.Name.Length>0?Quoted(s.Name):"the text field";
 
     // Shown before saving and in the list. Numbers are the ones that questions use.
     internal static string List(ShownJob job)=>string.Join("\n",job.Steps.Select((s,i)=>
-        $"{i+1}. {Say(s)}"+(s.Do is JobDo.Yours or JobDo.Go or JobDo.Show || i>0 && job.Steps[i-1].App==s.App?"":" in "+s.AppName)));
+        $"{i+1}. {Say(s)}"+(s.Do is JobDo.Yours or JobDo.Go or JobDo.Show or JobDo.File || i>0 && job.Steps[i-1].App==s.App?"":" in "+s.AppName)));
 
     // A damaged or hand-made file must not bring in a step that recording would never write.
     internal static bool Valid(ShownJob? job)=>job!=null && job.Id!=Guid.Empty && JobPhrases.Name(job.Name)==job.Name &&
@@ -126,7 +136,10 @@ internal static class JobRules{
         s.Name.Length<=300 && s.AppName.Length<=80 && (s.Words==null || s.Do==JobDo.Fill && Typeable(s.Words)) &&
         (s.Site=="" || Address(s.Site)==s.Site) && (s.Do!=JobDo.Go || s.Site!="") && (s.Site=="" || s.Do is not (JobDo.Show or JobDo.Yours)) && (s.Do!=JobDo.Set || s.On!=null) &&
         (s.Do!=JobDo.Key || JobKeys.Names.Contains(s.Name)) && (s.Do is not (JobDo.Press or JobDo.Open or JobDo.Set) || s.Name.Trim().Length>0) &&
-        (s.Do switch{JobDo.Yours or JobDo.Key or JobDo.Show or JobDo.Go=>true,JobDo.Fill=>!Private(s.Name) && !PrivateName(s.Name),_=>!PrivateName(s.Name)}) && !PrivateName(s.Place);
+        (s.Do==JobDo.File)==(s.File!=null) && (s.File==null || Valid(s.File)) && s.Slot!=null && (s.Slot=="" || s.Do==JobDo.Fill && Regex.IsMatch(s.Slot,"^[a-z][a-z0-9_]{0,23}$")) && (!s.Starts || JobSlots.Uses(s.Name)) &&
+        (s.Do switch{JobDo.Yours or JobDo.Key or JobDo.Show or JobDo.Go or JobDo.File=>true,JobDo.Fill=>!Private(s.Name) && !PrivateName(s.Name),_=>!PrivateName(s.Name)}) && !PrivateName(s.Place);
+    static bool Valid(FileStep f)=>f.How is "rename" or "move" or "copy" or "recycle" or "open" && f.Item is >0 and <=9 && f.At is {Length:<=400} && f.To is {Length:<=400} && f.From is {Length:<=300} && f.New is {Length:<=300} &&
+        (f.How is "move" or "copy")==(f.To.Length>0) && (f.How=="rename" || f.From.Length+f.New.Length==0) && !f.New.Any(c=>char.IsControl(c) || "\\/:*?\"<>|".Contains(c));
     internal static bool Typeable(string words)=>words.Length is >0 and <=MaxWords && !Regex.IsMatch(words,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]");
 }
 
@@ -182,7 +195,7 @@ internal static class JobPhrases{
     }
 
     // Cheap, so that the saved names are read only for words that could be about a job.
-    internal static bool Maybe(string text)=>Regex.IsMatch(text,@"\b(?:jobs?|routine|watch|learn|record|remember|show|do|redo|repeat|perform)\b",Options);
+    internal static bool Maybe(string text)=>Regex.IsMatch(text,@"\b(?:jobs?|routine|same|watch|learn|record|remember|show|do|redo|repeat|perform)\b",Options);
     internal static (JobAsk Ask,string Name,string To) Read(string text,IReadOnlyList<string> names){
         string q=Request(text);
         if(q.Length==0 || q.Length>160)return (JobAsk.None,"","");

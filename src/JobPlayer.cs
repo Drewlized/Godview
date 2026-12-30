@@ -27,6 +27,11 @@ internal interface IJobWorld{
     Task Act(JobStep step,JobFound found,string? words,CancellationToken token);
     // Changes whenever anything is copied. Never what was copied.
     uint Clip{get;}
+    // One step with one file. Why is null when it worked and was seen afterwards. Path is where the file is now.
+    Task<(string? Why,string Path)> File(FileStep step,string path,string? name,CancellationToken token);
+    // The same file after the person renamed or moved it, or null.
+    string? FileId(string path);
+    string? FileNow(string id);
     Task Wait(int ms,CancellationToken token);
 }
 
@@ -35,13 +40,22 @@ internal sealed record JobReply(JobStop Why,string Text);
 
 // One repeat of one job. It lives only in memory, stops at each question, and goes on from the
 // same step afterwards. It never sends a step again unless the person says "try again".
-internal sealed class ShownRun(ShownJob job){
+// Files and Item: what this repeat is for. Item is shown to the person, such as the name of the file.
+internal sealed class ShownRun(ShownJob job,string[]? files=null,string item=""){
     internal const int FindMs=8000,LookMs=250,CheckMs=2000;
     readonly HashSet<int> skipped=new(),unsure=new();
     bool sent;
     uint? copied;
     string? approved,words;
     bool replace;
+    // What was typed in a field, for the later steps that depend on it.
+    readonly Dictionary<string,string> values=new(StringComparer.Ordinal);
+    readonly string[] files=files?.ToArray()??[];
+    readonly string?[] ids=new string?[files?.Length??0];
+    internal string Item=>item;
+    // The same job for the next one. A stop, a "no" or a question that nobody answers ends all of them.
+    internal ShownRun? Then{get;set;}
+    internal int Number{get;set;}=1;internal int Total{get;set;}=1;
     internal ShownJob Job=>job;
     internal int At{get;private set;}
     // Set by the answer to the open question. Each one counts for one step and one label.
@@ -58,7 +72,7 @@ internal sealed class ShownRun(ShownJob job){
     // After other work, nothing that was approved before still counts.
     internal void Reset(){approved=words=Asked=null;replace=false;}
 
-    string Where=>$"Step {At+1} of {job.Steps.Count}: ";
+    string Where=>(Total>1?$"{Number} of {Total}, {item}. ":"")+$"Step {At+1} of {job.Steps.Count}: ";
     static string Field(JobStep s)=>JobRules.Field(s);
     JobReply Stuck(string why)=>new(JobStop.Stuck,Where+why+" Do that step yourself and say “continue”, or say “try again”.");
 
@@ -85,6 +99,11 @@ internal sealed class ShownRun(ShownJob job){
 
     async Task<JobReply?> One(IJobWorld world,JobStep step,CancellationToken token){
         await world.Hold(token);
+        if(step.Do==JobDo.File)return await Files(world,step.File!,token);
+        if(step.Do!=JobDo.Yours && step.Do!=JobDo.Go && JobSlots.Uses(step.Name) && job.Steps.Take(At).Any(s=>s.Slot.Length>0)){
+            if(JobSlots.Put(step.Name,values) is not {} name)return Stuck("it depends on words that weren’t given.");
+            step=step with{Name=name};
+        }
         if(step.Do==JobDo.Yours)return new(JobStop.Yours,Where+(step.Name.Length>0?"please "+step.Name+". Then say “continue”.":"this part is private, so I didn’t learn it. Do it yourself, then say “continue”."));
         switch(await world.Bring(step,token)){
             case JobWindow.NotOpen:return Stuck("I couldn’t open "+step.AppName+".");
@@ -167,8 +186,31 @@ internal sealed class ShownRun(ShownJob job){
         }
         return null;
     }
+    // Renaming and moving are done as Windows does them, without pressing anything, and looked at afterwards.
+    async Task<JobReply?> Files(IJobWorld world,FileStep step,CancellationToken token){
+        int n=step.Item-1;
+        if(n>=files.Length)return Stuck("I don’t know which file you mean.");
+        if(ids[n] is {} id && world.FileNow(id) is {} now)files[n]=now;
+        string path=files[n];ids[n]??=world.FileId(path);
+        string shown="“"+path.TrimEnd('\\','/').Split('\\','/')[^1]+"”";
+        string? name=null;
+        if(step.How=="rename"){
+            name=words??JobSlots.NewName(step,path,values);
+            if(name==null)return new(JobStop.Fill,Where+"what should I call "+shown+"?");
+        }
+        // A question about this very file, every time.
+        if(step.How=="recycle" && Ask("Move "+shown+" to the Recycle Bin") is {} ask)return ask;
+        await world.Hold(token);
+        string? why;
+        try{(why,files[n])=await world.File(step,path,name,token);}
+        finally{sent|=world.Sent;}
+        if(why==null){ids[n]=step.How=="recycle"?null:world.FileId(files[n]);return null;}
+        words=null;sent=false; // It says itself that it wasn't done, so trying again is safe.
+        return Stuck(why);
+    }
     async Task<JobReply?> FillIn(IJobWorld world,JobStep step,CancellationToken token){
         string? text=words??step.Words;
+        if(text!=null && step.Slot.Length>0)values[step.Slot]=text;
         if(text==null)return new(JobStop.Fill,Where+"what should I put in "+Field(step)+"?");
         var found=await Look(world,step,token);
         if(found.Sight!=JobSight.One)return Missing(step,found);
@@ -180,14 +222,25 @@ internal sealed class ShownRun(ShownJob job){
         return new(JobStop.Stuck,Where+"I typed in "+Field(step)+", but I can’t see the words there. Check it, then say “continue”.");
     }
 
+    string For=>item.Length==0?"":" for "+item;
+    // Skipped or not confirmed steps are never lost among several.
+    internal bool Whole=>skipped.Count==0 && unsure.Count==0;
+    // The ones of the same request that are finished, and whether every step of them was done and seen.
+    internal (string Item,bool Whole)[] Before{get;set;}=[];
+    internal string All(string last){
+        var every=Before.Append((Item:item,Whole)).ToArray();
+        int open=every.Count(e=>!e.Whole),check=last.IndexOf(" The last step was “",StringComparison.Ordinal);
+        return $"I did “{job.Name}” for {(open==0?"all ":"")}{every.Length}: {string.Join(", ",every.Take(6).Select(e=>e.Item))}{(every.Length>6?$" and {every.Length-6} more":"")}."+
+            (open>0?$" In {open} of them you did a step or I couldn’t confirm one.":"")+(check>=0?last[check..]:"");
+    }
     string Ending(){
         int total=job.Steps.Count;
         int yours=skipped.Count,mine=total-yours-unsure.Count;
         var last=job.Steps[^1];
-        string text=mine==total?$"I did {(total==1?"the one step":"all "+total+" steps")} of “{job.Name}”.":
-            $"That was “{job.Name}”. I did {mine} of {total} steps"+(yours>0?$", and {yours} {(yours==1?"was":"were")} yours":"")+(unsure.Count>0?$". I couldn’t confirm {unsure.Count}":"")+".";
+        string text=mine==total?$"I did {(total==1?"the one step":"all "+total+" steps")} of “{job.Name}”{For}.":
+            $"That was “{job.Name}”{For}. I did {mine} of {total} steps"+(yours>0?$", and {yours} {(yours==1?"was":"were")} yours":"")+(unsure.Count>0?$". I couldn’t confirm {unsure.Count}":"")+".";
         // Only these were looked at afterwards. For a press nothing says what the app did with it.
-        if(!skipped.Contains(total-1) && !unsure.Contains(total-1) && last.Do is not (JobDo.Set or JobDo.Fill or JobDo.Show or JobDo.Go or JobDo.Yours))
+        if(!skipped.Contains(total-1) && !unsure.Contains(total-1) && last.Do is not (JobDo.Set or JobDo.Fill or JobDo.Show or JobDo.Go or JobDo.Yours or JobDo.File))
             text+=" The last step was “"+JobRules.Say(last)+"”. Check that it did what you wanted.";
         return text;
     }

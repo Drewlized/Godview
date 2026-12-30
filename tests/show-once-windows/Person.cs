@@ -56,7 +56,10 @@ static class TrialPerson{
             Send(new Input{Data=new(){Mouse=new(){X=(int)((at*65536L+GetSystemMetrics(0)-1)/GetSystemMetrics(0)),Y=(int)((down*65536L+GetSystemMetrics(1)-1)/GetSystemMetrics(1)),Flags=0x8001}}});
             Thread.Sleep(12);
         }
-        if(!GetCursorPos(out var now) || Math.Abs(now.X-x)>2 || Math.Abs(now.Y-y)>2)throw new Exception($"The mouse is at {now.X},{now.Y}, not at {x},{y}");
+        // Windows is behind now and then.
+        var now=default(Spot);
+        for(int i=0;i<40;i++){if(GetCursorPos(out now) && Math.Abs(now.X-x)<=2 && Math.Abs(now.Y-y)<=2)return;Thread.Sleep(25);if(i%10==9)SetCursorPos(x,y);}
+        throw new Exception($"The mouse is at {now.X},{now.Y}, not at {x},{y}");
     }
     static void Click(bool right=false,int times=1){
         for(int i=0;i<times;i++){Send(Button(right?8u:2u));Thread.Sleep(45);Send(Button(right?16u:4u));Thread.Sleep(70);}
@@ -79,15 +82,17 @@ static class TrialPerson{
         }
     }
     static AutomationElement? Find(string title,string role,string name,int ms){
-        for(long until=Environment.TickCount64+ms;;Thread.Sleep(150)){
+        long begun=Environment.TickCount64;
+        for(long until=begun+ms;;Thread.Sleep(150)){
             try{
-                var h=Window(title);
+                var h=Window(title);bool scroll=Environment.TickCount64-begun>2500;
                 if(h!=0)foreach(var place in Places(h)){
                     Condition what=name.EndsWith('*') || name==""?Condition.TrueCondition:new PropertyCondition(AutomationElement.NameProperty,name);
                     foreach(AutomationElement e in AutomationElement.FromHandle(place).FindAll(TreeScope.Descendants,what)){
                         if(role!="" && !role.Split('|').Contains(Role(e)) || name.EndsWith('*') && !e.Current.Name.StartsWith(name[..^1],StringComparison.OrdinalIgnoreCase))continue;
                         var r=e.Current.BoundingRectangle;
                         if(!e.Current.IsOffscreen && !r.IsEmpty && r.Width>1 && r.Height>1)return e;
+                        if(scroll && e.TryGetCurrentPattern(ScrollItemPattern.Pattern,out var s))((ScrollItemPattern)s).ScrollIntoView();
                     }
                 }
             }catch(Exception x) when(x is ElementNotAvailableException or COMException or InvalidOperationException or ArgumentException){}
@@ -115,7 +120,7 @@ static class TrialPerson{
             case "ready":for(int i=0;i<200 && GetShellWindow()==0;i++)Thread.Sleep(250);Thread.Sleep(int.Parse(a[1]));return GetShellWindow()!=0?"yes":"no";
             case "screen":return GetSystemMetrics(0)+"x"+GetSystemMetrics(1);
             case "start":{
-                var info=new ProcessStartInfo(a[1]){UseShellExecute=a[1].Contains(':') && !System.IO.Path.IsPathRooted(a[1])};
+                var info=new ProcessStartInfo(a[1]){UseShellExecute=true}; // Not a child: what it prints must not mix with the answers here.
                 foreach(string more in a.Skip(2))info.ArgumentList.Add(more);
                 using(Process.Start(info)){}return "";}
             case "window":{
@@ -129,12 +134,17 @@ static class TrialPerson{
             case "titles":return string.Join(" | ",Windows().Select(h=>Title(h)+" ["+Kind(h)+"]").Where(t=>!t.StartsWith(" [")));
             case "close":{foreach(var h in Windows().Where(h=>Title(h).Contains(a[1],StringComparison.OrdinalIgnoreCase)))PostMessage(h,0x10,0,0);Thread.Sleep(700);return "";}
             case "click":Point(Need(a));Click();Thread.Sleep(650);return "";
+            // One more file with the Ctrl key held, and a file dropped on a folder.
+            case "also":Point(Need(a));Send(Stroke(17,0,0));Thread.Sleep(60);Click();Send(Stroke(17,0,2));Thread.Sleep(650);return "";
+            case "drag":{
+                var to=Need([a[0],a[1],a[4],a[5]]).Current.BoundingRectangle;Point(Need(a[..4]));
+                Send(Button(2));Thread.Sleep(300);Move((int)(to.X+Math.Min(to.Width/2,70)),(int)(to.Y+to.Height/2));Thread.Sleep(500);Send(Button(4));Thread.Sleep(1200);return "";}
             case "double":Point(Need(a));Click(false,2);Thread.Sleep(900);return "";
             case "right":Point(Need(a));Click(true);Thread.Sleep(650);return "";
             case "wiggle":{GetCursorPos(out var p);for(int i=0;i<int.Parse(a[1]);i++){Send(new Input{Data=new(){Mouse=new(){X=i%2==0?9:-9,Y=4,Flags=1}}});Thread.Sleep(20);}return "";}
             case "type":foreach(char c in a[1]){Send(Stroke(0,c,4),Stroke(0,c,6));Thread.Sleep(38);}Thread.Sleep(500);return "";
             case "key":{
-                ushort key=a[1] switch{"Enter"=>13,"Esc"=>27,"Tab"=>9,_=>(ushort)a[1][^1]};bool ctrl=a[1].StartsWith("Ctrl+");
+                ushort key=a[1] switch{"Enter"=>13,"Esc"=>27,"Tab"=>9,"F2"=>113,"Delete"=>46,_=>(ushort)a[1][^1]};bool ctrl=a[1].StartsWith("Ctrl+");
                 if(ctrl)Send(Stroke(17,0,0));Thread.Sleep(30);Send(Stroke(key,0,0));Thread.Sleep(60);Send(Stroke(key,0,2));Thread.Sleep(30);if(ctrl)Send(Stroke(17,0,2));
                 Thread.Sleep(600);return "";}
             case "has":return Find(a[1],a[2],a[3],int.Parse(a[4]))!=null?"yes":"no";

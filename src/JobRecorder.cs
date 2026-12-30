@@ -22,7 +22,7 @@ internal sealed class JobRecorder{
     readonly Dictionary<int,string> words=new();
     SeenField? field;
     string before="",last="";
-    int fieldStep=-1,left;
+    int fieldStep=-1,left,dragged;
     bool cleared,addressTyped,away,pasting,mixed;
     JobPlace place;
     string site="",siteApp="";
@@ -46,6 +46,26 @@ internal sealed class JobRecorder{
 
     // Something the person has to do, such as opening a file from the desktop.
     internal void Ask(string what){if(Watching)Yours(what);}
+    // Something happened to a file that the person had selected. How they did it, by dragging, a menu or keys,
+    // is not worth keeping, so the presses in File Explorer that led to it go.
+    internal void File(FileStep did){
+        if(!Watching)return;
+        dragged=0;
+        if(field?.App=="explorer")EndField();
+        int end=steps.Count;
+        while(end>0 && steps[end-1].App!="explorer")end--;
+        // What came after belongs to another app, and stays after it.
+        if(end==0 || steps.FindLastIndex(s=>s.Do==JobDo.File)>=end)end=steps.Count;
+        int from=end;
+        while(from>0 && steps[from-1] is {App:"explorer",Do:not JobDo.File})from--;
+        int moved=1-(end-from);
+        if(steps.Count+moved>JobRules.MaxSteps)return;
+        var kept=words.ToArray();words.Clear();
+        foreach(var (at,text) in kept)if(at<from)words[at]=text;else if(at>=end)words[at+moved]=text;
+        steps.RemoveRange(from,end-from);
+        if(fieldStep>=end)fieldStep+=moved;
+        steps.Insert(from,new(JobDo.File,"explorer","File Explorer",File:did));
+    }
     internal void Away(bool on){
         if(away==on)return;
         // Words that are half typed here and half while looking away are not kept.
@@ -104,7 +124,8 @@ internal sealed class JobRecorder{
         }else if(c.Browser)Arrived(c.App);
         if(c.Secret || JobRules.PrivateName(c.Name) || JobRules.PrivateName(c.Near)){Yours("",c.App,c.AppName);return;}
         if(kind==PressKind.Right){Yours("right-click "+(JobRules.Content(c.Role,c.Name)?"the one you need":Short(c.Name)),c.App,c.AppName);return;}
-        if(kind==PressKind.Drag){left++;return;}
+        // Dragging a file is known by where the file went. If nothing is seen to have moved, it counts as left out.
+        if(kind==PressKind.Drag){if(c.App=="explorer")dragged++;else left++;return;}
         if(JobRules.Content(c.Role,c.Name)){pressed=at;Yours(c.Role is "ListItem" or "DataItem" or "TreeItem"?"choose the one you need in the list":"press the link you need",c.App,c.AppName);return;}
         if(c.Name.Trim().Length==0){Yours("press the button without a name",c.App,c.AppName);return;}
         if(c.Role is "Slider" or "Spinner"){Yours("set "+Short(c.Name),c.App,c.AppName);return;}
@@ -204,7 +225,7 @@ internal sealed class JobRecorder{
             steps.Add(new(JobDo.Show,front,frontName));
         else if(steps.Count==0 && Watching && pending is {} p)Went(p.App,p.Address);
         // A private part at the very end asks for nothing any more, but it says what is missing.
-        var draft=new Draft(steps.ToList(),words.Where(w=>w.Key<steps.Count && steps[w.Key].Do==JobDo.Fill).ToDictionary(w=>w.Key,w=>w.Value),left);
+        var draft=new Draft(JobSlots.Link(steps,words),words.Where(w=>w.Key<steps.Count && steps[w.Key].Do==JobDo.Fill).ToDictionary(w=>w.Key,w=>w.Value),left+dragged);
         words.Clear();
         return draft;
     }

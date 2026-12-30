@@ -57,7 +57,8 @@ internal sealed class JobSign:Window{
     internal void Say(string state,int steps,bool looking){
         text.Text=state+" · "+(steps==1?"1 step":steps+" steps");
         dot.Fill=looking?red:grey;
-        away.Content=state=="Not looking"?"Keep watching":"Look away";
+        string label=state=="Not looking"?"Keep watching":"Look away";
+        away.Content=label;AutomationProperties.SetName(away,label);
     }
     // At the top of the screen where the person works, above other windows that stay on top.
     internal void Follow(){

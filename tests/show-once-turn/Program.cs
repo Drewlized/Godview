@@ -64,6 +64,67 @@ async Task<Popup> Taught(params JobStep[] steps){
     try{await p.Turn("yes");Check(false,"must not go on");}catch(OperationCanceledException){}
     Is(p.Reviews[^1].Split(':')[0],"Allow step","automatic actions off meanwhile: only the button allows it");Is(JobHands.Did.Count,before,"not sent");
 }
+{ // The same job for other files
+    string root=Directory.CreateTempSubdirectory("show-once-files").FullName,inbox=Path.Combine(root,"Scans"),to=Path.Combine(root,"Invoices");Directory.CreateDirectory(inbox);Directory.CreateDirectory(to);
+    string At(string n)=>Path.Combine(inbox,n);void Put(params string[] all){foreach(string n in all)File.WriteAllText(At(n),n);}
+    string There()=>string.Join("|",Directory.GetFiles(to).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    JobStep Of(FileStep f)=>new(JobDo.File,"explorer","File Explorer",File:f);
+    JobStep[] steps=[Of(new("rename",1,inbox,"","scan {1}","{1^} invoice")),Of(new("move",1,inbox,to))];
+    var p=New();JobHands.Files=p.explorer;p.previous=7;JobWatch.Next=()=>Draft(steps);
+    void Pick(params string[] n)=>p.explorer.Open=[new(7,inbox,"Scans",n.Select(At).ToArray())];
+    await p.Turn("watch me do this");await p.Turn("done");Has(await p.Turn("invoice"),"Select another file","says how to use it");
+    Put("scan_jones.pdf","scan_lee.pdf","scan_kim.pdf","scan_smith_a.pdf","scan_smith_b.pdf","scan_ana.pdf","letter.pdf","scan_bo.pdf");
+    Pick("scan_jones.pdf","scan_lee.pdf");
+    Has(await p.Turn("do the same for these five"),"You said 5, but 2 files are selected","the number has to fit");Is(There(),"","nothing done");
+    Has(await p.Turn("do the same for these two"),"for all 2: “scan_jones.pdf”, “scan_lee.pdf”","two files");Is(There(),"Jones invoice.pdf|Lee invoice.pdf","renamed and moved");Is(DirectTurns.Done.Count,4,"undo hears of every change");
+    Pick();Has(await p.Turn("Do that with the Kim file."),"I did all 2 steps of “invoice” for “scan_kim.pdf”","by name");Check(File.Exists(Path.Combine(to,"Kim invoice.pdf")),"it is there");
+    Has(await p.Turn("do that with the Smith file"),"2 files fit “Smith”","two fit: it stops");Has(await p.Turn("do that with the Peter file"),"no file with “Peter”","none fits");Has(await p.Turn("do my invoice job"),"needs a file","no file chosen");
+    Pick("scan_ana.pdf");Has(await p.Turn("do my invoice job"),"for “scan_ana.pdf”","the one that is selected");
+    Pick("scan_bo.pdf","letter.pdf");Has(await p.Turn("do my invoice job"),"2 files are selected","two are not one");Has(await p.Turn("do my invoice job for these"),"2 of 2, “letter.pdf”. Step 1 of 2: what should I call","only the odd one asks");Is(p.Waiting,"Run Fill","waits");
+    Has(await p.Turn("Otto letter"),"for all 2","and goes on");Check(File.Exists(Path.Combine(to,"Otto letter.pdf")) && File.Exists(Path.Combine(to,"Bo invoice.pdf")),There());
+    Put("scan_jones.pdf","scan_mo.pdf");Pick("scan_jones.pdf","scan_mo.pdf");Has(await p.Turn("do my invoice job for these two"),"1 of 2, “scan_jones.pdf”. Step 2 of 2","a name that is taken stops it");Check(File.Exists(At("Jones invoice.pdf")) && File.Exists(At("scan_mo.pdf")),"nothing is overwritten, and the next one waits");
+    Has(await p.Turn("no"),"0 of 2 are done","no ends all of them");Is(await p.Turn("continue"),null,"nothing left");Check(File.Exists(At("scan_mo.pdf")),"untouched");
+    Is(await p.Turn("what time is it"),null,"something else");Is(await p.Turn("do the same for these two"),null,"“the same” now means something else");
+    p.Navigate.IsChecked=false;p.Allow=false;Pick("scan_mo.pdf");try{await p.Turn("do my invoice job for this file");}catch(OperationCanceledException){}Has(p.Reviews[^1],"“scan_mo.pdf”","automatic actions off: the card names the file");Check(File.Exists(At("scan_mo.pdf")),"and waits for its button");
+    p.Navigate.IsChecked=true;JobWatch.Next=()=>Draft(Of(new("recycle",1,inbox)));await p.Turn("watch me do this");await p.Turn("done");await p.Turn("clean up");Put("a.txt","b.txt");Pick("a.txt","b.txt");
+    Has(await p.Turn("do the same for these two"),"“a.txt” to the Recycle Bin?","deleting asks");Has(await p.Turn("yes"),"“b.txt” to the Recycle Bin?","for each file");Check(!File.Exists(At("a.txt")) && File.Exists(At("b.txt")),"one yes, one file");Has(await p.Turn("no"),"1 of 2 are done","no");Check(File.Exists(At("b.txt")),"kept");
+    JobWatch.Next=()=>Draft(Of(new("move",1,inbox,to)),Of(new("move",2,inbox,to)));await p.Turn("watch me do this");Has(await p.Turn("done"),"only one file at a time","two different files");Check(p.Store.List().Count==2,"not saved");
+    Directory.Delete(to,true);Put("scan_mo.pdf");Pick("scan_mo.pdf");Has(await p.Turn("do my invoice job"),"“Invoices” isn’t there any more","the folder is gone");Directory.Delete(root,true);
+}
+{ // What happened to the files while a job is shown
+    string root=Directory.CreateTempSubdirectory("show-once-seen").FullName,a=Path.Combine(root,"a"),b=Path.Combine(root,"b");Directory.CreateDirectory(a);Directory.CreateDirectory(b);
+    string In(string folder,string n){string p=Path.Combine(folder,n);return p;}
+    var sight=new Sight();
+    string Make(string n,string text="words"){string p=In(a,n);File.WriteAllText(p,text+n);sight.Add(p);return p;}
+    string Told(IEnumerable<FileStep> all)=>string.Join("|",all.Select(f=>$"{f.How} {f.Item} {Path.GetFileName(f.To)} {f.From}>{f.New}".Replace("  "," ")));
+    var began=DateTime.UtcNow.AddSeconds(-5);
+    var w=new JobFiles(sight,began);
+    string one=Make("scan_smith.txt"),other=Make("notes.txt");
+    Is(Told(w.See([other])),"","only selected");Is(Told(w.See([one])),"","another one");
+    sight.Move(one,In(a,"Smith invoice.txt"));Is(Told(w.Check()),"rename 1 scan {1}>{1^} invoice","renamed, and the first that something happens to is number 1");Is(Told(w.Check()),"","told once");
+    sight.Move(In(a,"Smith invoice.txt"),In(b,"Smith invoice.txt"));Is(Told(w.Check()),"move 1 b >","then moved");
+    Is(w.Opened("Smith invoice")?.Item,1,"opened, without its ending");Is(w.Opened("elsewhere"),null,"not a followed file");
+    string untouched=Make("other.txt");sight.Move(untouched,In(b,"other.txt"));Is(Told(w.Check()),"","what other programs do to other files is not told");
+    // Two at once
+    w=new(sight,began);string[] two=[Make("x.txt"),Make("y.txt")];w.See(two);foreach(string p in two)sight.Move(p,In(b,Path.GetFileName(p)));Is(Told(w.Check()),"move 1 b >","two files moved at once are one step");
+    // A copy, and a copy with a number
+    w=new(sight,began);one=Make("copy me.txt");w.See([one]);string twin=In(b,"copy me.txt");File.Copy(one,twin);File.SetLastWriteTimeUtc(twin,File.GetLastWriteTimeUtc(one));sight.Add(twin);Is(Told(w.See([twin])),"copy 1 b >","copied");
+    sight.Move(twin,In(b,"copy me (2).txt"));Is(Told(w.Check()),"rename 1 {1}>{1} (2)","what follows is about the copy");
+    // The bin
+    w=new(sight,began);one=Make("old.txt");w.See([one]);File.Delete(one);sight.Move(one,@"C:\$Recycle.Bin\S-1\$RABC.txt");Is(Told(w.Check()),"recycle 1 >","deleted");Is(w.Any,false,"no longer followed");
+    // Looked away
+    w=new(sight,began);one=Make("private.txt");w.See([one]);w.Forget();sight.Move(one,In(b,"private.txt"));Is(Told(w.Check()),"","what happened while looking away isn’t told");
+    w=new(sight,began);w.See(Enumerable.Range(0,101).Select(n=>In(a,n+".txt")).ToArray());Is(w.Any,false,"too many are not followed");
+    Directory.Delete(root,true);
+}
+{ // The same job for other names
+    var p=await Taught(Fill("Customer"),Press("Show Miller"));await p.Turn("ask me");
+    Has(await p.Turn("do that with Smith"),"for “Smith”","one name");Is(string.Join("|",JobHands.Did),"Fill Customer=Smith|Press Show Miller","typed");
+    JobHands.Fields.Clear();JobHands.Did.Clear();Has(await p.Turn("do my report job for Smith, Jones and Lee"),"Customer” already has words","asks before it replaces words");Has(await p.Turn("yes"),"3 of 3","each time");Has(await p.Turn("yes"),"for all 3: “Smith”, “Jones”, “Lee”","three");Is(JobHands.Did.Count(d=>d.StartsWith("Fill")),3,"three times");
+    Has(await p.Turn("do that with Smith and Sons"),"one or two","a doubt stops it");Has(await p.Turn("do that with the Smith file"),"doesn’t use a file","no file in it");
+    p=await Taught(Press("Refresh"));Has(await p.Turn("do that with Smith"),"Nothing in “report” changes","nothing to change");
+    await p.Turn("stop");Is(await p.Turn("do that with Smith"),null,"after stop");
+}
 { // Automatic actions off
     var p=await Taught(Press("Refresh"),Press("Send"));JobHands.Risky=s=>s.Name=="Send";p.Navigate.IsChecked=false;
     p.Allow=false;try{await p.Turn("do my report job");}catch(OperationCanceledException){}

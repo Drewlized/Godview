@@ -13,8 +13,15 @@ namespace DrewOrbit{
     }
     static class Actions{internal static string CommandText(string t)=>System.Text.RegularExpressions.Regex.Replace(t.Trim(),@"(?i)^(?:please|okay,?) (?=.)","");}
     static class SpokenRepair{internal static string Unquote(string t)=>t.Trim('“','”','"');}
-    sealed class WindowsControl{internal static bool? YesNo(string c)=>c.ToLowerInvariant().Trim('.','!') switch{"yes" or "yeah" or "do it" or "sure"=>true,"no" or "nope" or "no thanks"=>false,_=>null};}
-    static class WindowsSettings{internal sealed class Page;}
+    sealed class WindowsControl{internal static bool OnlyAsks(string c)=>false;internal static bool Unclear(string c)=>false;internal static bool? YesNo(string c)=>c.ToLowerInvariant().Trim('.','!') switch{"yes" or "yeah" or "do it" or "sure"=>true,"no" or "nope" or "no thanks"=>false,_=>null};}
+    static class WindowsSettings{internal sealed class Page;internal static string RequestWords(string t)=>Words(t);internal static string Words(string t)=>System.Text.RegularExpressions.Regex.Replace(t.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();}
+    static class DirectTurns{internal static Func<string,string?>? StampOf;internal static List<JobReport> Done=new();internal static void Finish(JobReport r)=>Done.Add(r);internal static Task<T> Sta<T>(Func<T> f)=>Task.Run(f);}
+    // Real folders on this computer, with a selection that the test chooses.
+    sealed class Shelf:IExplorer{
+        internal List<ExplorerView> Open=new();
+        public ExplorerView[] Views()=>Open.ToArray();public string[] Order(ExplorerView v)=>[];public string? Sort(ExplorerView v,string c,bool d)=>null;public string? Show(ExplorerView v,string h)=>null;
+        public void Mark(ExplorerView v,string p,bool on,bool c){}public void Clear(ExplorerView v){}public string Recycle(string p){File.Delete(p);return "";}public string? Place(string n)=>null;
+    }
     static class UndoLog{internal static void Begin(string t){}}
     sealed class Box{public bool? IsChecked=true;}
     sealed class Label{public string Text="";}
@@ -55,11 +62,15 @@ namespace DrewOrbit{
         public bool Asks(JobStep s,string l)=>Risky(s);
         public Task Act(JobStep s,JobFound f,string? w,CancellationToken t){Did.Add(s.Do+" "+s.Name+(w==null?"":"="+w));if(w!=null)Fields[s.Name]=w;Sent=true;return Task.CompletedTask;}
         public Task Wait(int ms,CancellationToken t)=>Task.CompletedTask;
+        internal static IExplorer? Files;
+        public Task<(string? Why,string Path)> File(FileStep f,string path,string? name,CancellationToken t)=>JobFileWork.Do(Files!,f,path,name,()=>t.ThrowIfCancellationRequested());
+        public string? FileId(string path)=>null;public string? FileNow(string id)=>null;
     }
     public partial class Popup{
         internal static string Folder="";
-        internal Box Navigate=new(),Speak=new();internal Label Question=new();internal Ball Orb=new(),SmallOrb=new();internal Speaker voice=new();internal Queue Dispatcher=new();
+        internal Box Navigate=new(),Speak=new();internal Shelf explorer=new();internal Label Question=new();internal Ball Orb=new(),SmallOrb=new();internal Speaker voice=new();internal Queue Dispatcher=new();
         internal bool Live,cancelKey;internal IntPtr handle,previous;internal List<int> pendingTurns=new();internal int speakerPending;internal string heard="",echo="";internal long echoEnd;
+        internal bool IsVisible=true;DateTime hidden;void Hide()=>IsVisible=false;void ShowBar()=>IsVisible=true;
         internal long Clock;long Now=>Clock;
         internal List<string> Captions=new(),Threads=new(),Flows=new(),Reviews=new();
         internal bool Allow=true;
@@ -94,4 +105,13 @@ namespace DrewOrbit{
         internal bool Listening=>JobListening;internal string Waiting=>windowsOpen.Job is {} j?j.Kind+(j.Kind==JobQuestion.Run?" "+j.Why:""):"";
         internal void Tick()=>jobClock?.Fire();internal JobStore Store=>jobs;internal bool Watching=>jobWatch!=null;
     }
+}
+
+// The number of each file, as Windows would keep it. The test moves the files itself.
+sealed class Sight:DrewOrbit.IFileSight{
+    readonly Dictionary<string,string> at=new();int next;
+    internal void Add(params string[] paths){foreach(string p in paths)at[p]="id"+ ++next;}
+    internal void Move(string from,string to){if(File.Exists(from))File.Move(from,to);string id=at[from];at.Remove(from);at[to]=id;}
+    public string? Id(string p)=>at.GetValueOrDefault(p);
+    public string? Where(string id)=>at.FirstOrDefault(x=>x.Value==id).Key;
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Interop;
@@ -29,6 +30,9 @@ internal sealed class JobWatch:IDisposable{
     readonly CancellationTokenSource stop=new();
     readonly object gate=new();
     readonly JobRecorder recorder=new();
+    readonly JobFiles files=new(new WindowsFiles(),DateTime.UtcNow);
+    readonly IExplorer shell=new ExplorerShell();
+    long filed;
     readonly HwndSource source;
     readonly Action changed;
     readonly bool swapped=GetSystemMetrics(23)!=0;
@@ -55,7 +59,7 @@ internal sealed class JobWatch:IDisposable{
     internal string State=>Ask(r=>r.State);
     internal bool Looking=>Ask(r=>r.Watching);
     internal bool Full=>Ask(r=>r.Full);
-    internal void Away(bool on){lock(gate){turn++;Tell(r=>r.Away(on));}changed();}
+    internal void Away(bool on){lock(gate){turn++;files.Forget();Tell(r=>r.Away(on));}changed();}
     void Tell(int since,Action<JobRecorder> tell){lock(gate)if(since==turn)Tell(tell);}
     void Tell(Action<JobRecorder> tell){lock(gate){if(!stop.IsCancellationRequested){tell(recorder);looking=recorder.Watching;}}}
 
@@ -127,6 +131,10 @@ internal sealed class JobWatch:IDisposable{
                     var press=d.Seen;
                     if(press is {Role:"CheckBox" or "Button"} && d.On!=null){stop.Token.WaitHandle.WaitOne(200);press=press with{On=d.On()};}
                     Tell(e.Turn,r=>r.Press(press,kind,d.Down.Time));changed();
+                    if(d.App.Item1=="explorer"){
+                        filed=0;
+                        if(kind==PressKind.Double && press is {Role:"ListItem" or "DataItem"} row){Files(d.Window);filed=0;Tell(e.Turn,r=>{if(files.Opened(row.Name) is {} open)r.File(open);});}
+                    }
                     page=default; // It may have led to another page.
                 }catch(Exception ex) when(Desktop.JobGone(ex)){}
                 catch(OperationCanceledException){return;}
@@ -163,6 +171,16 @@ internal sealed class JobWatch:IDisposable{
         if(was!=looking)changed();
         return looking?app:null;
     }
+    // What happened to the files that were selected in File Explorer.
+    void Files(IntPtr h){
+        bool folder=Desktop.FolderWindow(h);
+        if(Environment.TickCount64-filed<350 || !folder && !files.Any)return;
+        filed=Environment.TickCount64;int since=turn;
+        string[] chosen=[];
+        if(folder)try{chosen=DirectTurns.Sta(()=>shell.Views().FirstOrDefault(v=>v.Window==h)?.Selected??[]).WaitAsync(TimeSpan.FromSeconds(3),stop.Token).GetAwaiter().GetResult();}
+            catch(Exception ex) when(Desktop.JobGone(ex) || ex is InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or UnauthorizedAccessException){}
+        lock(gate)if(since==turn && looking && !stop.IsCancellationRequested)foreach(var did in files.See(chosen))recorder.File(did);
+    }
     bool Private(IntPtr h){
         GetWindowThreadProcessId(h,out uint pid);
         var key=(h,pid);
@@ -179,6 +197,7 @@ internal sealed class JobWatch:IDisposable{
         if(pid==(uint)Environment.ProcessId)return;
         if(Enter(h) is not {} app){hover=null;focus=default;Tell(r=>r.Field(null));return;}
         int count=Count,since=turn;
+        Files(h);
         var (field,where)=Desktop.JobFocus(h,app);
         focus=(h,where,Environment.TickCount64);
         Tell(since,r=>r.Field(field));
@@ -202,6 +221,7 @@ internal sealed class JobWatch:IDisposable{
     // Stops at once. A read that is still waiting for another app can't add anything any more.
     internal JobRecorder.Draft Finish(){
         lock(gate){
+            if(looking)foreach(var did in files.Check())recorder.File(did);
             var draft=recorder.Finish();
             Dispose();
             return draft;

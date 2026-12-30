@@ -62,7 +62,9 @@ public partial class Popup{
         void Skip(string why){skipped++;Log("SKIP "+part+" · "+why);}
         using var pages=new PracticePages();
         Process? person=null;
+        string looking="";
         async Task<string> Person(params string[] a){
+            if(a[0] is "click" or "double" or "window")looking=a[1];
             person!.StandardInput.WriteLine(JsonSerializer.Serialize(a));person.StandardInput.Flush();
             string? line=await person.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60));
             string reply=JsonSerializer.Deserialize<string>(line??throw new Exception("the person stopped"))!;
@@ -93,7 +95,7 @@ public partial class Popup{
             Check(jobSign==null && jobWatch==null,"nothing watches after “done”");
             if(reply.Contains("Should I keep those words"))await Say(words??"ask me");
             var job=jobs.Find(name);
-            string steps=job==null?"nothing saved":string.Join(" > ",job.Steps.Select(s=>s.Do+(s.Name==""?"":" "+s.Name)+(s.Do==JobDo.Go?" "+Regex.Replace(s.Site,@":\d+",""):"")+(s.On==null?"":s.On==true?" on":" off")));
+            string steps=job==null?"nothing saved":string.Join(" > ",job.Steps.Select(s=>s.Do+(s.File is {} file?$" {file.How} {file.Item} {Path.GetFileName(file.To)} {file.From}>{file.New}":s.Name==""?"":" "+s.Name)+(s.Do==JobDo.Go?" "+Regex.Replace(s.Site,@":\d+",""):"")+(s.On==null?"":s.On==true?" on":" off")));
             Check(Regex.IsMatch(steps,"^"+expected+"$"),"it learned the steps",steps);
             if(job!=null)foreach(var s in job.Steps)Log($"  step {s.Do} role={s.Role} name={s.Name} id={s.Id} group={s.Place} app={s.App}");
             return job;
@@ -120,10 +122,12 @@ public partial class Popup{
         }
         async Task Part(string name,Func<Task> run){
             part=name;Log("== "+name);
+            // A menu that the part before left open would take the first click.
+            if(person!=null){await Person("key","Esc");await Person("key","Esc");}
             try{await run();}
             catch(Exception e){
                 Check(false,"it can be tried",e.GetType()==typeof(Exception) || e is InvalidOperationException?e.Message:e.ToString());
-                try{Log("  screen: "+await Person("titles"));}catch{}
+                try{Log("  screen: "+await Person("titles"));if(looking!="")Log("  there: "+await Person("dump",looking));}catch{}
             }finally{ForgetJobs();Cancel(this,new());DropWindowsQuestion();await Task.Delay(200);}
         }
         try{
@@ -197,7 +201,7 @@ public partial class Popup{
             // --- File Explorer
             async Task Explorer(){
                 await Person("close","Older");await Person("close","Papers");await Person("close","made-up folder");
-                await Person("start",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"/separate,"+work);
+                await Person("start",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),work);
                 await Person("window","made-up folder","20000");
             }
             await Part("6 File Explorer folders",async()=>{
@@ -318,7 +322,68 @@ public partial class Popup{
                 Check(jobs.Find("secret")==null,"nothing was saved");
                 await Person("close","Practice tools");
             });
-            await Part("17 The file",()=>{
+            // --- The same job with something else in it
+            string scans=Path.Combine(work,"Scans"),invoices=Path.Combine(work,"Invoices");
+            string There(string folder)=>string.Join(", ",Directory.GetFiles(folder).Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal));
+            async Task Files(params string[] names){
+                Directory.CreateDirectory(scans);Directory.CreateDirectory(invoices);Directory.CreateDirectory(Path.Combine(scans,"Done"));
+                foreach(string n in names)File.WriteAllText(Path.Combine(scans,n+".txt"),"practice "+n);
+                foreach(string open in new[]{"Older","Papers","Invoices","Scans","made-up folder"})await Person("close",open);
+                await Person("start",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),scans);
+                await Person("window","Scans","20000");await Task.Delay(700);
+            }
+            async Task Select(params string[] names){for(int i=0;i<names.Length;i++)await Person(i==0?"click":"also","Scans","ListItem",names[i]+"*");}
+            await Part("17 Rename a file and move it, then the same for others",async()=>{
+                await Files("scan_smith","scan_jones","scan_lee","scan_kim","scan_ana","scan_bo","scan_mo");
+                await Teach("invoice",async()=>{
+                    await Select("scan_smith");await Person("key","F2");await Person("key","Ctrl+A");await Person("type","Smith invoice");await Person("key","Enter");
+                    await Select("Smith invoice");await Person("key","Ctrl+X");await Person("start",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),invoices);
+                    await Person("window","Invoices","15000");await Person("key","Ctrl+V");await Task.Delay(1000);
+                },"File rename 1  scan \\{1\\}>\\{1\\^\\} invoice > File move 1 Invoices >");
+                Check(There(invoices)=="Smith invoice","showing it moved the file",There(invoices));
+                await Person("close","Invoices");await Person("window","Scans","5000");
+                await Select("scan_jones","scan_lee");
+                string reply=await Say("do the same for these five");
+                Check(reply.Contains("You said 5, but 2 files are selected") && There(invoices)=="Smith invoice","a wrong number stops it",reply);
+                Finished(await Say("do the same for these two"));
+                Check(There(invoices)=="Jones invoice, Lee invoice, Smith invoice","both are renamed and moved",There(invoices));
+                await Person("window","Scans","5000");
+                Finished(await Say("do that with the Kim file"));
+                Check(There(invoices).Contains("Kim invoice"),"the Kim file too",There(invoices));
+                reply=await Say("do that with the Peter file");
+                Check(reply.Contains("no file with “Peter”"),"a file that isn’t there stops it",reply);
+                await Files("scan_smith_a","scan_smith_b");
+                reply=await Say("do that with the Smith file");
+                Check(reply.Contains("2 files fit “Smith”"),"two that fit stop it",reply);
+                await Select("scan_ana","scan_bo","scan_mo");
+                Finished(await Say("do my invoice job for these three"));
+                Check(new[]{"Ana","Bo","Mo"}.All(n=>There(invoices).Contains(n+" invoice")),"by its name, for three",There(invoices));
+            });
+            await Part("18 A file dropped on a folder",async()=>{
+                await Files("first","second");
+                await Teach("put away",async()=>{await Person("drag","Scans","ListItem","first*","ListItem","Done");},"File move 1 Done >");
+                Finished(await Say("do that with the second file"));
+                Check(There(Path.Combine(scans,"Done"))=="first, second","both are in the folder",There(Path.Combine(scans,"Done")));
+            });
+            await Part("19 Deleting asks for each file",async()=>{
+                await Files("old one","old two","old three");
+                await Teach("clean up",async()=>{await Select("old one");await Person("key","Delete");await Task.Delay(800);if(await Person("title","Delete File")!="")await Person("key","Enter");await Task.Delay(800);},"File recycle 1.*");
+                Check(!File.Exists(Path.Combine(scans,"old one.txt")),"showing it deleted the file");
+                await Select("old three","old two");
+                string reply=await Say("do the same for these two");
+                Check(reply.Contains("Recycle Bin?") && There(scans).Contains("old three") && There(scans).Contains("old two"),"it asks first",reply);
+                reply=await Say("yes");
+                Check(reply.Contains("Recycle Bin?") && There(scans).Contains("old three")!=There(scans).Contains("old two"),"one yes is for one file",reply);
+                reply=await Say("no");
+                Check(reply.Contains("1 of 2 are done"),"“no” leaves the other one",reply);
+            });
+            await Part("20 The order job for other names",async()=>{
+                if(jobs.Find("order")==null){Skip("needs the job of part 9");return;}
+                pages.Hits.Clear();await Page("blank");
+                Finished(await Say("do my order job for Smith, Jones and Lee"));
+                foreach(string n in new[]{"Smith","Jones","Lee"})Check(await Hit("order "+n+" true"),"the page got "+n,string.Join(", ",pages.Hits));
+            });
+            await Part("21 The file",()=>{
                 var again=new JobStore(Path.Combine(Folder,"shown-jobs.bin"),b=>System.Security.Cryptography.ProtectedData.Protect(b,null,System.Security.Cryptography.DataProtectionScope.CurrentUser),b=>System.Security.Cryptography.ProtectedData.Unprotect(b,null,System.Security.Cryptography.DataProtectionScope.CurrentUser));
                 Check(again.List().Count==jobs.List().Count && again.List().Count>0,"all jobs are there after a restart",again.List().Count.ToString());
                 string raw=Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(Folder,"shown-jobs.bin")));

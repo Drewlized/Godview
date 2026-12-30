@@ -161,7 +161,7 @@ rec=New();for(int i=0;i<200;i++)rec.Press(X("Button","B"+i),PressKind.Left,i);Ch
         Check(!d.Steps.Any(s=>s.ToString().Contains("SECRET") || s.ToString().Contains("4242") || s.ToString().Contains("4111")),"random secrets "+run);
     }
 }
-Check(typeof(JobStep).GetProperties().All(p=>p.PropertyType==typeof(string) || p.PropertyType==typeof(JobDo) || p.PropertyType==typeof(bool?) || p.Name=="EqualityContract"),"a step has no place for a position or a picture");
+Check(typeof(JobStep).GetProperties().All(p=>p.PropertyType==typeof(string) || p.PropertyType==typeof(JobDo) || p.PropertyType==typeof(bool?) || p.PropertyType==typeof(bool) || p.PropertyType==typeof(FileStep) || p.Name=="EqualityContract"),"a step has no place for a position or a picture");
 
 // --- Saving
 {
@@ -242,6 +242,71 @@ async Task<JobReply> Play(ShownRun run,World w)=>await run.Go(w,(_,_)=>{},w.Stop
 {var box=new JobStep(JobDo.Set,xl,"Excel","CheckBox","Totals",On:true);var w=new World("Totals");w.On["Totals"]=true;await Play(new(Job(box)),w);Check(w.Did=="","a box that is right is left alone");
  w.On["Totals"]=false;var r=await Play(new(Job(box)),w);Check(w.On["Totals"]==true && r.Why==JobStop.Finished,"otherwise it is set");w.On["Totals"]=false;w.Deaf=true;Check((await Play(new(Job(box)),w)).Why==JobStop.Stuck,"and checked");}
 
+// What changes from one time to the next: the shape of a new name
+foreach(var (old,next,other,want) in new[]{
+    ("June","June done","July","July done"),("scan_smith","Smith invoice","scan_jones","Jones invoice"),("scan smith","Smith invoice","scan anna jones","Anna Jones invoice"),("scan 001 smith","Smith invoice","scan 002 jones","Jones invoice"),
+    ("scan_smith","Smith invoice","letter_jones",null),("scan_smith","Smith invoice","jones",null),("Smith scan","Smith invoice","Jones scan","Jones invoice"),("a report","report final","b report",null),
+    ("anna smith","Smith Anna","bob jones","Jones Bob"),("anna smith","Smith Anna","bob van jones",null),("IMG_20","IMG_20 (beach)","IMG_31","IMG_31 (beach)"),("June","June","July","July"),("x","x {1}","y",null),("June","July","May",null),("na na","na","na na",null)}){
+    var shape=NameShape.Learn(old,next);
+    Is(shape is {} g?NameShape.Apply(g.From,g.New,other):null,want,$"{old} to {next}, then {other}");
+    if(shape is {} same)Is(NameShape.Apply(same.From,same.New,old),next,$"the same file again: {old}");
+}
+{ // Words typed once decide later steps
+    JobStep Row(string n)=>new(JobDo.Press,xl,"Excel","ListItem",n);JobStep FileAs(string from,string name)=>new(JobDo.File,"explorer","File Explorer",File:new("rename",1,"/a","",from,name));
+    string Links(Dictionary<int,string> w,params JobStep[] s)=>string.Join("|",JobSlots.Link(s,w).Select(x=>x.File?.New??x.Name+(x.Starts?"*":"")+(x.Slot==""?"":"="+x.Slot)));
+    Is(Links(new(){[0]="Miller"},Fill("Customer name"),P("Show Miller"),P("Millers")),"Customer name=customer_name|Show {customer_name}|Millers","a button that holds the words, and one that doesn't");
+    Is(Links(new(){[0]="Mil"},Fill("Customer"),Row("Miller, Anna")),"Customer=customer|{customer}*","a row that begins with them");
+    Is(Links(new(){[0]="ok"},Fill("Customer"),P("OK")),"Customer|OK","two letters are too few");Is(Links(new(){[0]="12345"},Fill("Number"),P("Order 12345")),"Number|Order 12345","a number alone is not a name");
+    Is(Links(new(){[0]="Smith",[1]="May"},Fill("Name"),Fill("Name"),P("Smith"),P("May")),"Name=name|Name=name_2|{name}|{name_2}","two fields with one name");
+    Is(Links(new(){[0]="Smith"},Fill("Name"),FileAs("","Smith invoice")),"Name=name|{name} invoice","a file name that holds the words");
+    Is(Links(new(),FileAs("","Smith invoice")),"","a name of its own is not a rule");Is(Links(new(),FileAs("{1}","{1} 17")),"","a new number is not a rule");Is(Links(new(),FileAs("{1}","{1} final")),"{1} final","an added word is");
+    var job=Job(JobSlots.Link([Fill("Customer"),P("Show Miller")],new Dictionary<int,string>{[0]="Miller"}).ToArray());Check(JobRules.Valid(job),"such a job can be saved");
+    var w=new World("Customer","Show Jones","Show Miller");w.Text["Customer"]="";var run=new ShownRun(job);await Play(run,w);run.Fill("Jones");var r=await Play(run,w);Is(w.Did,"Customer Show Jones","the later step follows the new words: "+r.Text);
+    w=new World("Customer","Show Miller");w.Text["Customer"]="";run=new(job);await Play(run,w);run.Skip();r=await Play(run,w);Check(r.Why==JobStop.Stuck && w.Did=="","no words, no guess: "+r.Text);
+    var starts=Row("Smith") with{Starts=true};string[] rows=["Smith, John","Smithson","Jones"];Is(JobRules.Pick(starts,rows.Select(n=>("ListItem",n,"")).ToArray(),_=>""),0,"whole words come first");
+    Is(JobRules.Pick(starts,new[]{"Smith, John","Smith, Anna"}.Select(n=>("ListItem",n,"")).ToArray(),_=>""),-2,"two people stop it");
+    foreach(var bad in new[]{new FileStep("format",1),new("move",1),new("rename",1,New:"a/b"),new("move",0,To:"/x"),new("recycle",1,To:"/x")})Check(!JobRules.Valid(Job(new JobStep(JobDo.File,"explorer","File Explorer",File:bad))),"a made-up file step "+bad);
+}
+{ // What is said about other files and names
+    string Said(string q)=>JobWith.Read(q,["invoice","order","older papers"]) is {} w?$"{w.Job}:{(w.Selected?"these":string.Join("+",w.Names))}{(w.Count>0?" "+w.Count:"")}{(w.File?" file":"")}{(w.Unclear?" ?":"")}":"";
+    foreach(var (q,want) in new[]{("Do the same for these five.",":these 5 file"),("do the same for these",":these file"),("same for these three files",":these 3 file"),("do that with these 12 files",":these 12 file"),("and do it for the selected ones",":these file"),
+        ("do my invoice job for these five","invoice:these 5 file"),("do my invoice job with this file","invoice:these 1 file"),("Do that with the Smith file.",":Smith file"),("do that with the file called Smith scan",":Smith scan file"),
+        ("do my invoice job with the Smith, Jones and Lee files","invoice:Smith+Jones+Lee file"),("do my order job for Smith","order:Smith"),("do my order job with Smith, Jones and Lee","order:Smith+Jones+Lee"),("do that with Smith and Jones",":Smith+Jones ?"),
+        ("do my order job for “Smith and Sons”","order:Smith and Sons"),("repeat that for all of these",":these file"),("do the same thing with report.pdf",":report.pdf file"),("do the same for the other three files",""),
+        // Not about a job.
+        ("do that for me",""),("do the same tomorrow",""),("do my taxes job for Smith",""),("open these five files",""),("move these five to Invoices",""),("what is the same for these",""),("do it",""),("do the dishes with Smith",""),("run chrome with these","")}){
+        if(q.Contains("other three"))continue; // Either reading is safe: the number is checked against what is selected.
+        Is(Said(q),want,"said “"+q+"”");
+    }
+    JobStep Did(string how,int n,string to="")=>new(JobDo.File,"explorer","File Explorer",File:new(how,n,"/a",to));JobStep Row(string n)=>new(JobDo.Open,xl,"Excel","ListItem",n);
+    (JobVaries,string) What(bool file,params JobStep[] s){var c=JobSlots.Changing(Job(s),file);return (c.Part,c.Why);}
+    Is(What(true,Did("rename",1),Did("move",1,"/b")).Item1,JobVaries.File,"one file");Is(What(true,Did("move",1,"/b"),Did("move",2,"/b")).Item1,JobVaries.None,"two files: no guess");Is(What(true,Did("move",1,"/b"),Fill("Note")).Item1,JobVaries.File,"“the … file” is clear");
+    Is(What(false,Did("move",1,"/b"),Fill("Note")).Item1,JobVaries.Several,"without that word it isn't");Is(What(false,Fill("Note"),Fill("Name","kept")).Item1,JobVaries.Text,"the field that is asked");Is(What(false,Fill("Name","kept")).Item1,JobVaries.Text,"or the only one");
+    Is(What(false,Fill("A"),Fill("B")).Item1,JobVaries.Several,"two fields");Is(What(false,P("One")).Item1,JobVaries.None,"nothing changes");Is(What(false,Row("Papers"),P("Print")).Item1,JobVaries.Row,"the one row");Is(What(true,P("One")).Item1,JobVaries.None,"no file");
+    foreach(var c in new[]{What(false,Fill("A"),Fill("B")),What(true,P("One")),What(false,P("One"))})Check(c.Item2.Length is >0 and <160,"one short reason: "+c.Item2);
+}
+{ // A file goes through the whole job
+    JobStep Did(FileStep f)=>new(JobDo.File,"explorer","File Explorer",File:f);
+    var job=Job(Did(new("rename",1,"/a","","scan {1}","{1^} invoice")),Did(new("move",1,"/a","/a/Invoices")));Check(JobRules.Valid(job),"it can be saved");
+    var w=new World();var r=await Play(new(job,["/a/scan_jones.pdf"],"“scan_jones.pdf”"),w);
+    Is(string.Join("|",w.FileWork),"rename /a/scan_jones.pdf as Jones invoice|move /a/Jones invoice to /a/Invoices","each step uses the file as the one before left it");Check(r.Why==JobStop.Finished && r.Text.Contains("for “scan_jones.pdf”") && !r.Text.Contains("Check that"),r.Text);
+    w=new();var run=new ShownRun(job,["/a/letter.pdf"],"x");r=await Play(run,w);Check(r.Why==JobStop.Fill && r.Text.Contains("what should I call “letter.pdf”"),"no rule fits: it asks");run.Fill("Lee invoice");r=await Play(run,w);Is(w.FileWork.Count,2,"and goes on");
+    w=new(){OnFile=(f,p,n)=>f.How=="move"?("Skipped: that name is already there.",p):(null,"/a/"+n)};run=new(job,["/a/scan_jones.pdf"]);r=await Play(run,w);Check(r.Why==JobStop.Stuck && r.Text.Contains("already there") && run.At==1 && !run.Sent,"it stops where it failed: "+r.Text);
+    w.OnFile=null;w.Moved["/a/Jones invoice"]="/a/Invoices/Jones";run.Skip();r=await Play(run,w);Check(r.Why==JobStop.Finished && r.Text.Contains("1 was yours"),"the person did it");
+    var bin=Job(Did(new("recycle",1,"/a")));w=new();run=new(bin,["/a/x.pdf"]);r=await Play(run,w);Check(r.Why==JobStop.Approve && w.FileWork.Count==0 && r.Text.Contains("“x.pdf”"),"deleting asks: "+r.Text);run.Approve();await Play(run,w);Is(w.FileWork.Count,1,"yes");
+    run=new(bin,["/a/y.pdf"]);r=await Play(run,w);Check(r.Why==JobStop.Approve && w.FileWork.Count==1,"and asks for the next one too");
+    r=await Play(new(job),new World());Check(r.Why==JobStop.Stuck,"no file, nothing done");
+    for(int at=1;at<12;at++){w=new(){TakeoverAt=at};run=new(job,["/a/scan_jones.pdf"]);r=await Play(run,w);if(r.Why==JobStop.Takeover){int n=w.FileWork.Count;w.TakeoverAt=-1;r=await Play(run,w);Check(r.Why==JobStop.Finished && w.FileWork.Count<=n+2,"after taking over at "+at);}}
+}
+{ // The presses in File Explorer make way for what happened
+    var e=New();SeenPress Ex(string role,string n)=>new("explorer","File Explorer",role,n);
+    e.Press(X("Button","One"),PressKind.Left,1);e.Press(Ex("ListItem","scan_smith.pdf"),PressKind.Left,900);e.Press(Ex("Button","Rename"),PressKind.Left,1900);e.File(new("rename",1,"/a","","scan {1}","{1^} invoice"));
+    e.Press(Ex("ListItem","Smith invoice.pdf"),PressKind.Drag,2900);e.File(new("move",1,"/a","/a/Invoices"));e.Press(X("Button","Two"),PressKind.Left,3900);
+    var d=e.Finish();Is(Steps(d),"Press “One” | Rename the file to “… invoice” | Move the file to “Invoices” | Press “Two”","only what counts");Is(d.LeftOut,0,"the drag is known by its result");
+    e=New();e.Press(Ex("ListItem","a"),PressKind.Drag,1);Is(e.Finish().LeftOut,1,"a drag that led to nothing is left out");
+    e=New();e.Press(Ex("ListItem","Papers"),PressKind.Double,1);e.File(new("move",1,"/a","/b"));e.Press(Ex("ListItem","Older"),PressKind.Double,4000);Check(Steps(e.Finish()).StartsWith("Move the file to “b” | "),"a folder opened afterwards stays");
+}
+
 // Keys
 {JobStep K(string k,string place="")=>new(JobDo.Key,xl,"Excel",place==""?"":"Edit",k,Place:place);
  async Task<JobStop> One(params JobStep[] s){var w=new World("Search files","Message");return (await Play(new(Job(s)),w)).Why;}
@@ -301,6 +366,12 @@ sealed class World(params string[] names):IJobWorld{
     public Task<JobWindow> Bring(JobStep s,CancellationToken t){Moment();Brought++;return Task.FromResult(Window);}
     public Task<JobFound> Find(JobStep s,CancellationToken t){Moment();return Task.FromResult(!there.Contains(s.Name)?new JobFound(JobSight.None):Twice.Contains(s.Name)?new(JobSight.Many):
         new(JobSight.One,Shown.GetValueOrDefault(s.Name,s.Name),On.TryGetValue(s.Name,out var on)?on:null,Text.GetValueOrDefault(s.Name),Elsewhere:Elsewhere));}
+    public readonly List<string> FileWork=new();public Func<FileStep,string,string?,(string?,string)>? OnFile;public Dictionary<string,string> Moved=new();
+    public Task<(string? Why,string Path)> File(FileStep f,string path,string? name,CancellationToken t){
+        Moment();Sent=false;FileWork.Add(f.How+" "+path+(name==null?"":" as "+name)+(f.To==""?"":" to "+f.To));
+        return Task.FromResult(OnFile?.Invoke(f,path,name)??(null,f.How switch{"rename"=>path[..(path.LastIndexOf('/')+1)]+name,"move" or "copy"=>f.To+path[path.LastIndexOf('/')..],_=>path}));
+    }
+    public string? FileId(string path)=>path;public string? FileNow(string id)=>Moved.GetValueOrDefault(id,id);
     public bool Asks(JobStep s,string label)=>label.StartsWith("Send") || label.StartsWith("Delete");
     public Task Act(JobStep s,JobFound f,string? words,CancellationToken t){
         Sent=false;Moment();

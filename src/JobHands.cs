@@ -56,6 +56,7 @@ public static partial class Desktop{
         string id=JobNumber(found,out var view);
         Execute(h,"click",id,0,0,token,true,null,input,view);
     }
+    internal static bool JobOldMenu(JobFound found)=>found.Handle is JobTarget t && t.Item.Element.Current.FrameworkId=="Win32";
     // What a double click does: open the row, not only choose it.
     internal static void JobOpen(IntPtr h,JobFound found,CancellationToken token,Action<bool> input){
         var item=((JobTarget)found.Handle!).Item;
@@ -108,7 +109,7 @@ internal sealed class JobHands:IJobWorld{
     // The person's last input. Anything newer that isn't Godview's own means they took over.
     Desktop.Activity idle;
     IntPtr window;
-    bool maybe;
+    bool maybe,menu;
     public bool Sent{get;private set;}
 
     JobHands(Popup owner,Func<CancellationToken,Task> checkpoint,Action ready,Desktop.Activity idle){this.owner=owner;this.checkpoint=checkpoint;this.ready=ready;this.idle=idle;}
@@ -193,9 +194,26 @@ internal sealed class JobHands:IJobWorld{
     public uint Clip=>Desktop.GetClipboardSequenceNumber();
     public bool Asks(JobStep step,string label)=>Desktop.JobAsks(step.Role,label);
 
+    readonly WindowsFiles sight=new();
+    public string? FileId(string path)=>sight.Id(path);
+    public string? FileNow(string id)=>sight.Where(id);
+    public Task<(string? Why,string Path)> File(FileStep step,string path,string? name,CancellationToken token){
+        Sent=false;
+        return JobFileWork.Do(owner.JobExplorer,step,path,name,()=>{token.ThrowIfCancellationRequested();Quiet();ready();});
+    }
     // Pressing a control sends no mouse or keyboard input, so any that appears is the person's.
     void Pressed(bool sent){
-        if(sent){Sent=true;Quiet();return;}
+        if(sent){
+            Sent=true;
+            // To open an old kind of menu, Windows itself presses Alt and a letter. That isn't the person,
+            // unless the mouse moved too or a key stays down.
+            if(menu){
+                for(int i=0;i<20 && Desktop.InputHeld();i++)Thread.Sleep(15);
+                var now=Desktop.Measure();
+                if(Math.Abs(now.Cursor.X-idle.Cursor.X)<=3 && Math.Abs(now.Cursor.Y-idle.Cursor.Y)<=3)idle=now;
+            }
+            Quiet();return;
+        }
         Quiet();ready();maybe=true;
     }
     void Typed(bool sent){
@@ -203,11 +221,12 @@ internal sealed class JobHands:IJobWorld{
         Quiet();ready();maybe=true;
     }
     public async Task Act(JobStep step,JobFound found,string? words,CancellationToken token){
-        Sent=maybe=false;
+        Sent=maybe=menu=false;
         var h=window;
         using var clear=await ClearView.Begin(owner,h,token);
         try{
             await Task.Run(()=>{
+                menu=step.Role=="MenuItem" && Desktop.JobOldMenu(found);
                 if(step.Do==JobDo.Open){Desktop.JobOpen(h,found,token,Pressed);return;}
                 if(step.Do is JobDo.Press or JobDo.Set){Desktop.JobClick(h,found,token,Pressed);return;}
                 if(found.Handle!=null){Desktop.JobClick(h,found,token,_=>{Quiet();ready();});Quiet();Desktop.JobInField(found);}
