@@ -19,6 +19,12 @@ internal sealed class DisplayPhrase{
 
     internal static bool Searchable(string key)=>key.Length>=2 || (key.Length==1 && char.IsDigit(key[0]));
 
+    // A dropped sign can turn a negative amount into a convincing exact hit.
+    // Require corroboration for a number starting with a digit, including
+    // decimal amounts and percentages. Keep the small-text fallback for names.
+    internal static bool NeedsAgreement(string key)=>
+        key.Length>0 && char.IsDigit(key[0]) && !key.Any(char.IsLetter);
+
     static bool Joins(string left,string right){
         if(left.Length==0 || right.Length==0)return false;
         char a=left[^1],b=right[0];

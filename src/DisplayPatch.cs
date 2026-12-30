@@ -7,6 +7,13 @@ namespace DrewOrbit;
 // Only visible BGR bytes participate. A partial bitmap lock can retain the
 // parent image's stride, while a fresh crop has its own row padding.
 internal static class DisplayPatch{
+    internal static Rectangle Context(RectangleF box,Size image,Point center){
+        if(Crop(box,image,center).IsEmpty)return Rectangle.Empty;
+        // Include neighboring glyphs, e.g. a sign or unit added outside the
+        // recognized ink while another display is still being read.
+        return Crop(RectangleF.Inflate(box,Math.Clamp(box.Height,4,64),2),image,center);
+    }
+
     internal static Rectangle Crop(RectangleF box,Size image,Point center){
         if(!float.IsFinite(box.Left) || !float.IsFinite(box.Top) ||
            !float.IsFinite(box.Right) || !float.IsFinite(box.Bottom) || box.IsEmpty)

@@ -109,6 +109,10 @@ Check(DisplayPatch.Crop(new(-2.5f,170.4f,13.7f,20),image,new(4,176))==new Rectan
 Check(DisplayPatch.Crop(new(310,20,5,10),image,new(306,25)).IsEmpty,"center outside crop");
 Check(DisplayPatch.Crop(new(float.NaN,0,10,10),image,new(4,5)).IsEmpty,"invalid geometry");
 Check(DisplayPatch.Crop(new(320,0,10,10),image,new(319,5)).IsEmpty,"padded OCR outside monitor");
+Check(DisplayPatch.Context(new(50,10,60,20),image,new(80,20))==new Rectangle(30,8,100,24),"recheck neighboring signs and units");
+Check(DisplayPatch.Context(new(0,0,20,10),image,new(8,5))==new Rectangle(0,0,30,12),"clip context to screen");
+Check(DisplayPatch.Context(default,image,new(0,0)).IsEmpty,"never expand a missing hit");
+Check(DisplayPatch.Context(new(10,10,20,10),image,new(6,12)).IsEmpty,"context cannot rescue invalid OCR geometry");
 byte[] Samples(byte[] data,int start,int stride){
     var pin=GCHandle.Alloc(data,GCHandleType.Pinned);
     try{return DisplayPatch.Rows(IntPtr.Add(pin.AddrOfPinnedObject(),start),stride,new Size(1,2));}
@@ -188,6 +192,10 @@ Check(Hits("Print queue","Print","queue:")=="0-1","ordinary label punctuation");
 Check(Hits("错误","错误","错误")=="0-0,1-1","duplicate Unicode labels remain ambiguous");
 Check(Hits("7","17","7","70")=="1-1" && DisplayPhrase.Searchable("7"),"single exact digit");
 Check(!DisplayPhrase.Searchable("") && !DisplayPhrase.Searchable("x"),"empty and single letter remain rejected");
+foreach(string amount in new[]{"425","7","4.25","425%","12:30"})
+    Check(DisplayPhrase.NeedsAgreement(DisplayPhrase.Key(amount)),"read at both scales "+amount);
+foreach(string label in new[]{"-425","Print queue","3D model","C++",""})
+    Check(!DisplayPhrase.NeedsAgreement(DisplayPhrase.Key(label)),"retain exact single scale "+label);
 foreach(var alias in new[]{"middle","center","centre"})
     Check(ScreenLookup.Parse($"find total on the {alias} screen")==new ScreenLookup("total",alias+" screen"),"OCR scope "+alias);
 var matchSnapshot=new Desktop.SearchSnapshot(displays,10000);

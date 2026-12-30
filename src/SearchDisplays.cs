@@ -38,6 +38,7 @@ public static partial class Desktop{
                 "displays "+string.Join(", ",selected.Select(m=>m.Number));
             return (Rectangle.Empty,$"I couldn’t read that label on {where}.");
         }
+        if(matches.Any(s=>s.x==-3))return (Rectangle.Empty,"I couldn’t confirm that number at both text sizes. Try zooming in.");
         if(matches.Length>1 || matches[0].x==-2)return (Rectangle.Empty,"More than one match on display "+string.Join(", ",matches.Select(s=>s.m.Number))+".");
         var hit=matches[0];var bounds=hit.m.Bounds;
         // Another monitor may finish much later. Recheck the actual phrase,

@@ -74,7 +74,7 @@ internal static class DetailReader {
             using(var g=Graphics.FromImage(image))capture(g);
             var match=await ReadCore(image,DisplayPhrase.Key(label),token,false,null,display:true).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            var crop=DisplayPatch.Crop(match.MatchBounds,size,new Point(match.X,match.Y));
+            var crop=DisplayPatch.Context(match.MatchBounds,size,new Point(match.X,match.Y));
             var pixels=crop.IsEmpty?Array.Empty<byte>():ReadDisplayPatch(image,crop);
             return (match.X,match.Y,crop,pixels);
         },token);
@@ -89,6 +89,7 @@ internal static class DetailReader {
         token.ThrowIfCancellationRequested();
         var engine=OcrEngine.TryCreateFromUserProfileLanguages()??throw new InvalidOperationException("Windows needs an OCR language pack.");
         RectangleF? hit=null;
+        int matchedScales=0;
         var lines=new List<string>();
         bool search=display?DisplayPhrase.Searchable(label):label.Length>=2;
         foreach(int scale in search?new[]{1,2}:new[]{detail?2:1}){
@@ -149,6 +150,7 @@ internal static class DetailReader {
                                (tile.Right<input.Width && span.Right>=tile.Right-2) ||
                                (tile.Bottom<input.Height && span.Bottom>=tile.Bottom-2))break;
                             if(hit is {} old && !Same(old,span))return new(string.Join("\n",lines),-2,-2);
+                            matchedScales|=scale;
                             hit??=span;
                             break;
                         }
@@ -159,6 +161,9 @@ internal static class DetailReader {
         token.ThrowIfCancellationRequested();
         string text=string.Join("\n",lines);
         if(hit is not {} r)return new(text,-1,-1);
+        // Overlapping tiles from the same pass are not independent readings.
+        if(display && matchedScales!=(1|2) && DisplayPhrase.NeedsAgreement(label))
+            return new(text,-3,-3);
         return new(text,Math.Clamp((int)(r.Left+r.Width/2),0,input.Width-1),
             Math.Clamp((int)(r.Top+r.Height/2),0,input.Height-1),r);
     }
