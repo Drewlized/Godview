@@ -17,6 +17,7 @@ internal sealed class World
         internal int Screen=screen;internal bool Min,Max;internal Rectangle Area=new((screen-1)*1920+100+(int)(h%4)*330,120+(int)(h%3)*160,300,240);internal string Page=browser?"Example Domain":"Notes";
     }
     internal static World Now=new();
+    internal static bool Floats;
     internal static long Shift;
     internal static long Ticks=>Environment.TickCount64+Interlocked.Read(ref Shift);
     internal readonly List<Win> All=[];
@@ -119,7 +120,7 @@ public partial class Popup
         using var log=new StreamWriter("verification.txt"){AutoFlush=true};
         try{
             // The person takes about this long before the next request. The longer pause is past the time for corrections.
-            foreach(string file in new[]{"conversations","fresh","pointing"})foreach(int pause in new[]{6,20}){
+            foreach(string file in new[]{"conversations","fresh","answer","pointing"})foreach(int pause in new[]{6,20}){
                 if(!File.Exists("../"+file+".txt"))continue;
                 string group="";int n=0;
                 foreach(string line in File.ReadLines("../"+file+".txt")){
@@ -161,6 +162,7 @@ public partial class Popup
             }
             var part=turn.Split(" > ");string want=part[1];
             World.Shift+=pause*1000L;
+            World.Floats=judged+seen.Count>0;
             SpokenProbe.Effects.Clear();SpokenProbe.Models.Clear();Answer.Text="";
             if(live==null){live=mic;}
 #if POINTING
