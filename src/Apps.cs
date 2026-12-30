@@ -190,7 +190,7 @@ public static class Apps
         lock(launching){
             started=(name,Environment.TickCount64);
             // The finished sentence tries again and reports the problem.
-            try{Launch(name);}catch(Exception){started=null;}
+            try{Launch(name);Note(name);}catch(Exception){started=null;}
         }
     }
     internal static void ForgetEarly()=>_=Task.Run(()=>{lock(launching)started=null;});
@@ -201,7 +201,14 @@ public static class Apps
             return early is {} e && e.Name.Equals(exactName,StringComparison.OrdinalIgnoreCase) && Environment.TickCount64-e.At<20000;
         }
     }
-    public static void Open(string exactName){if(!TakeEarly(exactName))Launch(exactName);}
+    public static void Open(string exactName){if(!TakeEarly(exactName)){Launch(exactName);Note(exactName);}}
+    // The apps that Godview itself really started lately, and when. The app that replaces a wrong one starts
+    // before the wrong one is looked for, so one name is not enough.
+    static readonly List<(string Name,long At)> launched=[];
+    internal static void Note(string name){lock(launched){launched.RemoveAll(l=>Environment.TickCount64-l.At>60000);launched.Add((Proper(name),Environment.TickCount64));}}
+    internal static bool Started(string name,long since){lock(launched)return launched.Any(l=>l.At>=since && l.Name.Equals(Proper(name),StringComparison.OrdinalIgnoreCase));}
+    // "Chrome", "chrome" and "Google Chrome" are one app.
+    static string Proper(string name)=>Intent.CanonicalApp(name)??name;
     static void Launch(string exactName)
     {
         var app = Installed.FirstOrDefault(x => string.Equals(x.Name, exactName, StringComparison.OrdinalIgnoreCase))

@@ -133,7 +133,7 @@ public static class Actions
             };
             if (!found)
                 return new($"I couldn’t find {name} on this PC.");
-            run = () => Open(path);
+            run = () => { Open(path); Apps.Note(name); };
             return new($"Opening {name}.");
         }
 

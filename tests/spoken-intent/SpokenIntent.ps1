@@ -87,6 +87,11 @@ try{
         Set-Stub 'NamedWindows.cs' 'internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow request)' 'return request.App.ToLowerInvariant() is "spotify" or "notepad" or "word"?(new FoundWindow(7,1,"x",request.App.ToLowerInvariant(),1,false),null):null;'
         Set-Stub 'NamedWindows.cs' 'internal static WindowOutcome ApplyNamed(' 'ct.ThrowIfCancellationRequested();return new(SpokenProbe.Act("window:"+request.Kind+":"+w.Name,"Done with "+w.Name+"."));'
     }
+    # Nothing really opens, so there is nothing to close again.
+    if(Test-Path "$work/JustOpenedTurn.cs"){
+        Set-Stub 'JustOpenedTurn.cs' 'internal static HashSet<nint> OpenWindows()' 'return [1];'
+        Set-Stub 'JustOpenedTurn.cs' 'internal static bool CloseAdded(' 'return true;'
+    }
     # One ordinary browser window, with no page, pointer or video.
     Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return SpokenProbe.Window;'
     Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return SpokenProbe.Browsing?"Example Domain - Google Chrome":"Notes - Notepad";'

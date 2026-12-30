@@ -89,5 +89,11 @@ foreach(var s in new[]{"play my playlist","play the next one","play it again","p
 foreach(var s in new[]{"how old is the moon","do I need an umbrella today","your answer was wrong","thanks, that was helpful","turn on the lights in the hall","brew me some coffee","say that again","that's a great answer","lights off","thank you so much","will I need a coat","change the light color to green","weather tomorrow in Rome","tell me a joke","say it once more","you got that right","boil the kettle","wrong answer"})Check(PlainSpeech.Talk(s),"only talk: "+s);
 foreach(var s in new[]{"what is in my downloads folder","is my wifi on","turn on night light","turn off the screen","how do I open Paint","set the volume to ten","what song is this","make the screen brighter","do you know where my files are","turn on dark mode","it is too loud","open the light theme settings","you can close the tab","tell me what is on my screen","explain this page","put it on the second monitor","change the color of this text","replace the word cat with dog"})Check(!PlainSpeech.Talk(s),"not only talk: "+s);
 
+HashSet<nint> before=[1,2,3];
+Check(JustOpened.Added(before,[4],true)==4,"the one new window");
+Check(JustOpened.Added(before,[2,4],false)==4,"a second Notepad window");
+Check(JustOpened.Added(before,[2,4],true)==null,"an app that was open before stays open");
+Check(JustOpened.Added(before,[4,5],true)==null,"two new windows: the person may have opened one");
+Check(JustOpened.Added(before,[2],false)==null && JustOpened.Added(before,[],true)==null,"nothing new");
 Console.WriteLine($"{count-failed} of {count} passed");
 return failed==0?0:1;
