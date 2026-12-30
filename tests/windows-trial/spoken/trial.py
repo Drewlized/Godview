@@ -350,6 +350,7 @@ def play(case,app,b):
     model=bool(re.search(r"(?i)planner|model|understand|asking|operator",log)) or "AI" in r["answer"]
     if split and not want and extra:r.update(result="too late",cause="done before the correction");return r
     if want and len(met)==len(want) and (not extra or split):r["result"]="pass";return r
+    if case["list"]=="tv" and (r["ran"] or extra):r.update(result="fail",cause="started by the background voice",extra=[x[:100] for x in extra][:5]);return r
     if not want and not extra:r["result"]="pass";r["silent"]=not r["answer"] and not r["ran"];return r
     r["result"]="fail";full=" ".join(case["say"]);best=min([distance(full,x) for x in(r["heard"].replace(" | "," "),r["ran"].replace("mic ","").replace(" | "," ")) if x] or [1])
     r["word_errors"]=round(best,2)
@@ -387,7 +388,7 @@ def prepare():
     (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
     for h,w in windows().items():win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
 prepare();keep=set(windows());cases=[c for i,c in enumerate(json.load(open(CASES))) if i%PARTS==PART];random.Random(5).shuffle(cases)
-cases.sort(key=lambda c:c["list"] not in("seen-failing","short-words"))
+cases.sort(key=lambda c:c["list"] not in("seen-failing","short-words","tv"))
 app=App();b=Browser();began=time.time();tally=collections.Counter();results=open(OUT/"results.jsonl","w",encoding="utf-8")
 if MODEL:
     end=time.time()+240
