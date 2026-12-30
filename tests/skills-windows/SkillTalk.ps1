@@ -41,6 +41,7 @@ for($i=1;$i -le 9;$i++){Set-Content -Encoding utf8 "$files/page$i.html" @"
 <div id=bar><p id=z></p><p id=l></p><p id=s>at the top</p></div><h1>Page $($names[$i-1])</h1><p>Pancakes with milk. Pancakes with syrup. Pancakes again.</p><p><a id=a href="page$(($i % 9)+1).html">Onward</a></p>
 <script>const n=(+sessionStorage.n||0)+1;sessionStorage.n=n;l.textContent='loaded '+n;const f=()=>z.textContent='zoom '+Math.round(devicePixelRatio*100);f();onresize=f;onscroll=()=>s.textContent=scrollY<5?'at the top':scrollY+innerHeight>document.documentElement.scrollHeight-5?'at the bottom':'between';a.focus()</script></html>
 "@}
+Set-Content -Encoding utf8 "$files/catch.html" '<!doctype html><meta charset=utf-8><title>Catcher</title><p id=c>nothing yet</p><textarea id=t autofocus>words</textarea><script>t.focus();addEventListener("keydown",e=>{if((e.ctrlKey||e.key[0]=="F")&&!["Control","Shift"].includes(e.key)){e.preventDefault();c.textContent="caught "+e.key}},true)</script>'
 $env:TALK_FILES=$files;$env:TALK_BROWSER=$Browser
 Push-Location $work
 try{
