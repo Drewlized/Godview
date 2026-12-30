@@ -73,7 +73,8 @@
       ],
       "how": "Choose the three dots, Extensions, then Manage extensions. Each one has its own switch.",
       "source": "extensions",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "chrome.translate",
@@ -123,7 +124,8 @@
       ],
       "how": "Press Shift+Alt+N and choose the other tab.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "chrome.help",
@@ -136,7 +138,8 @@
       ],
       "how": "Press F1.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "chrome.pin",
