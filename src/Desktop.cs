@@ -1242,8 +1242,9 @@ public static partial class Desktop
                 // The checks before this can take several tries. A stop, the person's own input or
                 // another mail under the same title may have come in the meantime.
                 void LastLook(){
-                    if(Sensitive(item.Label) && view.Page is {} page && CurrentPage(hwnd)!=page)
-                        throw Error("The page changed before I clicked. Please ask again.",StopReason.TargetChanged);
+                    if(Sensitive(item.Label) && view.Page is {} page && CurrentPage(hwnd) is var current && current!=page)
+                        throw Error(current==null?"I couldn’t check the page right before the click, so I didn’t click. Please ask again.":
+                            "The page changed before I clicked. Please ask again.",StopReason.TargetChanged);
                     BeforeInput();
                 }
                 void CheckIndependentTarget(Action<Action>? activate=null)
