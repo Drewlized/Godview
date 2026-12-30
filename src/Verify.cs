@@ -543,6 +543,21 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             memory.Push(new(1,5,"Window",bounds,9900,"new"));
             memory.Clear();
             Assert(memory.Near(1,9900,9990)==null,"Stopping clears visual history");
+            foreach(int hz in new[]{5,6,7,8,9,10}){
+                var history=new VisualMemory();
+                int missing=0;
+                for(int at=1000;at<=16000;at+=1000/hz){
+                    history.Push(new(1,5,"Window",bounds,at,"frame"));
+                    if(history.Count>12 || history.Near(1,at,at)?.At!=at)missing++;
+                    if(at<6000)continue;
+                    for(int age=0;age<=5000;age+=50)
+                        if(history.PointFrame(pin with{At=at-age},at,false,false)==null)missing++;
+                }
+                Assert(missing==0,"Twelve frames retain five-second pointer coverage at "+hz+" fps");
+                history.Push(new(1,5,"Changed",bounds,16100,"changed"));
+                Assert(history.Count==1 && history.PointFrame(pin with{At=16000},16100,false,false)==null,
+                    "Dense history cannot survive a title change at "+hz+" fps");
+            }
             var activity=new Desktop.Activity(300,new(21,42),7);
             Assert(activity.Same(activity with{Cursor=new(23,41)}) && !activity.Same(activity with{At=303,Cursor=new(23,41)}) && !activity.Same(activity with{At=304,Cursor=new(25,41)}),"Small pointer jitter tolerated without accepting continued drift");
             Assert(activity.Same(activity) && !activity.Same(activity with{At=301}) && !activity.Same(activity with{Window=9}) && !activity.Same(activity with{Cursor=new(120,45)}),"Typing, focus and pointer takeover invalidate pending actions");

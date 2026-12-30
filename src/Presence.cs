@@ -143,7 +143,9 @@ public static partial class Desktop
 
 internal sealed class VisualMemory
 {
-    readonly Queue<Desktop.Snapshot> frames=new();
+    const int Capacity=12;
+    readonly List<Desktop.Snapshot> frames=new(Capacity);
+    internal int Count=>frames.Count;
     internal static bool Reference(string q)=>Regex.IsMatch(q,@"(?i)\b(this|that|these|those|here|there|cursor|pointer|pointing|hovering|under my mouse|a second ago|just now)\b");
     internal static bool PointCurrent(Desktop.Pointing point,long now)=>now>=point.At && now-point.At<=5000;
     internal Desktop.Snapshot? PointFrame(Desktop.Pointing point,long now,bool online,bool permitted){
@@ -159,17 +161,28 @@ internal sealed class VisualMemory
     }
     internal void Clear()=>frames.Clear();
     internal void Prune(long now){
-        while(frames.Count>0 && now-frames.Peek().At>6000)frames.Dequeue();
+        while(frames.Count>0 && now-frames[0].At>6000)frames.RemoveAt(0);
     }
     internal void Push(Desktop.Snapshot frame){
         if(frames.Count>0){
-            var last=System.Linq.Enumerable.Last(frames);
+            var last=frames[^1];
             if(frame.At<=last.At)return;
             if(last.Window!=frame.Window || last.Process!=frame.Process || last.Area!=frame.Area || last.Title!=frame.Title)Clear();
         }
         Prune(frame.At);
-        while(frames.Count>=12)frames.Dequeue();
-        frames.Enqueue(frame);
+        if(frames.Count==Capacity){
+            // A FIFO at 10 fps forgets the start of a five-second utterance.
+            // Thin the oldest dense segment first. Keep both sides of a stall
+            // if removing a sample would leave a gap beyond two pointer tolerances.
+            int discard=0;
+            for(int i=1;i<frames.Count;i++){
+                long before=frames[i-1].At;
+                long after=i+1<frames.Count?frames[i+1].At:frame.At;
+                if(frames[i].At-before<500 && after-before<=700){discard=i;break;}
+            }
+            frames.RemoveAt(discard);
+        }
+        frames.Add(frame);
     }
     internal Desktop.Snapshot? Near(IntPtr h,long at,long now){
         Prune(now);
