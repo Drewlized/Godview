@@ -32,6 +32,8 @@ internal static class UndoDirect
             case "table-row":return new("none","added a row to a table in "+from,Why:"delete the row in Excel");
             case "table-column":return new("none","added a column to a table in "+from,Why:"delete the column in Excel");
             case "filter":return new("none","changed a filter in "+from,Why:"say “clear the filter” to see every row");
+            case "office" when c.Undo is {} undo:
+                return undo.Back is {} back?new("document",undo.Did,c.From,c.To){Back=token=>DirectTurns.Office(back,token)}:new("none",undo.Did,Why:undo.Why);
             case "workbook":return new("none","made a workbook",Why:"delete it yourself if you don’t want it");
             default:return new("none","one other change");
         }

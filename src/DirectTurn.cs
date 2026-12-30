@@ -23,6 +23,10 @@ internal static class DirectTurns
         token.ThrowIfCancellationRequested();
         try{return ExcelJobs.PutBack(Excel(),change);}catch(InvalidOperationException e){return e.Message.TrimEnd('.');}
     });
+    internal static Task<string?> Office(Func<string?> back,CancellationToken token)=>Sta(()=>{
+        token.ThrowIfCancellationRequested();
+        try{return back();}catch(InvalidOperationException e){return e.Message.TrimEnd('.');}
+    });
     // File Explorer and Excel both need a thread of this kind. A new one for each step keeps the window responsive.
     internal static Task<T> Sta<T>(Func<T> work)
     {
@@ -37,7 +41,7 @@ internal static class DirectTurns
 public partial class Popup
 {
     /// <summary>A question about files or cells. It waits in WindowsOpen like every other question.</summary>
-    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,string Before)
+    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,IOfficeJobs? Office,string Before)
     {
         internal bool YesNo=>Step.Choices==null && Step.Named==null;
         internal string Button=>Step.Button;
@@ -47,6 +51,7 @@ public partial class Popup
     }
     IExplorer explorer=new ExplorerShell();
     ISheets sheets=new ExcelApp();
+    Func<FrontApp,nint,IOfficeJobs> office=Office.Jobs;
 
     // Null means the words belong to another route.
     async Task<string?> DirectTurn(string q,string cmd,IntPtr target,WindowsOpen open,CancellationToken token)
@@ -76,20 +81,26 @@ public partial class Popup
                 if(DirectYes.AndMore(cmd) && DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)==null)return DirectQuestion(ask with{Before=""});
             }
         }
-        if(Intent.IsDiscussion(q))return null;
         if(DirectRequest.Read(cmd,DirectFront(target),DateTime.Now) is not {} request)return null;
+        // "Add a point saying don't wait" is a request, whatever the point says.
+        if(Intent.IsDiscussion(q) && !request.Office.Any(o=>o.EndsInText))return null;
+        // The person's own text keeps its last word and mark. "Thanks" and "?" are cut from every other request.
+        if(request.Office.Any(o=>o.EndsInText) && q.IndexOf(cmd,StringComparison.Ordinal) is >=0 and var from && DirectRequest.Read(q[from..].Trim(),DirectFront(target),DateTime.Now) is {} whole)request=whole;
         // "Sort by date?" asks about it. Counting and reading are questions anyway.
-        if(WindowsControl.OnlyAsks(q) && (request.Files.Any(f=>f.Verb!=FileVerb.Count) || request.Sheets.Any(s=>s.Verb is not (SheetVerb.Read or SheetVerb.Formula or SheetVerb.Stat or SheetVerb.Size or SheetVerb.Sheets))))return null;
+        if(WindowsControl.OnlyAsks(q) && (request.Files.Any(f=>f.Verb!=FileVerb.Count) || request.Sheets.Any(s=>s.Verb is not (SheetVerb.Read or SheetVerb.Formula or SheetVerb.Stat or SheetVerb.Size or SheetVerb.Sheets)) || request.Office.Any(o=>!o.OnlyReads && !o.EndsInText)))return null;
         windowsPrivate=true;
         nint front=target;
         ExplorerJobs? files=request.Files.Length>0?new(explorer,front):null;ExcelJobs? cells=request.Sheets.Length>0?new(sheets,front):null;
-        var job=new DirectAsk(DirectStep.Other,request,0,files,cells,"");
+        IOfficeJobs? program=request.Office.Length>0?office(request.Office[0].App,front):null;
+        var job=new DirectAsk(DirectStep.Other,request,0,files,cells,program,"");
         if(request.Doubt is {} name)return DirectQuestion(job with{Step=new(){Question=$"Is {ExcelJobs.Quote(name)} the whole name? I would do it now, not later.",
-            Yes=()=>files!=null?files.Prepare(request.Files[0]):cells!.Prepare(request.Sheets[0])}});
+            Yes=()=>files!=null?files.Prepare(request.Files[0]):cells!=null?cells.Prepare(request.Sheets[0]):program!.Prepare(request.Office[0])}});
         return await DirectRun(q,job,null,token);
     }
+    /// <summary>The request ends in the person's own text, such as a message.</summary>
+    static bool EndsInText(string cmd,IntPtr target)=>DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)?.Office.Any(o=>o.EndsInText)==true;
     static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
-        "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,_=>FrontApp.Other};
+        "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,"winword"=>FrontApp.Word,"powerpnt"=>FrontApp.PowerPoint,_=>FrontApp.Other};
     /// <summary>
     /// What a click must confirm before this reply counts, when another app was playing sound. Null when the reply
     /// answers nothing. The click rule asks for it once that rule is part of the app.
@@ -131,7 +142,7 @@ public partial class Popup
         for(int i=job.At;i<job.Request.Count;i++){
             State(2,"Looking");
             int at=i;
-            var look=next??(()=>job.Files!=null?job.Files.Prepare(job.Request.Files[at]):job.Sheets!.Prepare(job.Request.Sheets[at]));
+            var look=next??(()=>job.Files!=null?job.Files.Prepare(job.Request.Files[at]):job.Sheets!=null?job.Sheets.Prepare(job.Request.Sheets[at]):job.Office!.Prepare(job.Request.Office[at]));
             next=null;
             var step=await Safely(look,token);
             if(step.NotMine)return said==""?null:said+"I couldn’t tell what the next part means, so I stopped there.";
