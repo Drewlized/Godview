@@ -123,7 +123,7 @@ try{
     Set-Stub 'Playback.cs' 'async Task<string> Playback(' 'await TaskCheckpoint(token);return SpokenProbe.Act(SpokenProbe.Video(goal),"Playing.");'
     Set-Stub 'Intent.cs' 'public string Launch(string utterance="")' 'return SpokenProbe.Act(SpokenProbe.Launched(this),"Opening.");'
     Set-Stub 'Apps.cs' 'public static void Open(string exactName)' 'SpokenProbe.Act("app:"+exactName);return;'
-    Set-Stub 'Actions.cs' 'private static void Open(string path)' 'SpokenProbe.Act("path:"+path);return;'
+    Set-Stub 'Actions.cs' 'private static void Open(string path)' 'SpokenProbe.Act(SpokenProbe.Opened(path));return;'
     Set-Once 'Actions.cs' 'public static void Apply(string? mode, int percent) =>' 'public static void Apply(string? mode, int percent) { if(SpokenProbe.Window!=0)SpokenProbe.Act(SpokenProbe.Volume(mode,percent)); else Unused(mode,percent); } static void Unused(string? mode, int percent) =>'
     Set-Stub 'Actions.cs' 'public static Reply Read()' 'return new("Volume.");'
     Set-Stub 'PublicLibrary.cs' 'public static async Task<Entry?> Fetch(' 'await Task.CompletedTask;return null;'
