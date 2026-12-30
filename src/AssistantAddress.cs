@@ -18,7 +18,7 @@ internal static class AssistantAddress {
     internal static string Body(string raw){
         string text=raw;
         for(int i=0;i<4;i++){
-            string next=Named(Begun(text));
+            string next=NameBody(Begun(text));
             if(next==text)break;
             text=next;
         }
@@ -29,11 +29,22 @@ internal static class AssistantAddress {
         if(!m.Success)return raw;
         string body=m.Groups["body"].Value;
         if(Impatient.IsMatch(body) || Lead.IsMatch(body))return body;
-        if(!Request.IsMatch(body))return raw;
+        // "Oh my god, stop, you closed everything" is a stop. The rest is talk.
+        if(Regex.IsMatch(body,@"^(?:stop|cancel)(?: (?:it|that))?\s*[,.!…]",Rules))return "stop";
+        if(!Request.IsMatch(body) || Complaint(body))return raw;
         // "Dude, turn signals are annoying" is talk. A question or something to look up may hold those words.
         return Statement.IsMatch(body) && !Regex.IsMatch(body,@"^(?:what|where|why|how|who|when|which|tell|explain|search|look up|type|write|say|can|could|would|will|do|did|are)\b",Rules)?raw:body;
     }
-    static string Named(string raw){
+    // "I told you to close it and you closed everything" tells what went wrong. It asks for nothing.
+    static readonly Regex Politely=new(@"\b(?:(?:can|could|would|will|did|do|are|if|want|need|like|thank|what|where|as|that) you\b(?: (?:can|could|want|need|see|like|think|have|know))?)",Rules);
+    static bool Complaint(string body)=>
+        Regex.IsMatch(Politely.Replace(body," "),@"\byou(?:['’](?:re|ve|d))?\b|\b(?:it|that|this|nothing|everything) (?:did|does|is|was|went|just|never|still|keeps?|kept|happen(?:s|ed)|work(?:s|ed)|opened|closed|broke)\b|\b(?:did|does|do|was|is|wo|ca|has)n['’]?t\b(?<!^don['’]?t)|\bdid (?:nothing|not)\b|\b(?:yesterday|earlier|last time|before that|(?:minutes?|hours?|days?) ago|(?:two|three|four|five|ten|many|several|\d+) times)\b",Rules);
+    /// <summary>Begins the way requests begin. The text is already without a name or a lead-in.</summary>
+    internal static bool Asks(string request)=>!Complaint(request) && !Regex.IsMatch(request,@"^(?:no|never|don['’]?t|do not)\b",Rules) &&
+        (Request.IsMatch(request) || More.IsMatch(request));
+    static readonly Regex More=new(@"^(?:refresh|reload|next|previous|skip|rewind|fast forward|forward|back|replay|repeat|restart|lock|sleep|unplug|remind|add|delete|remove|download|install|uninstall|empty|quit|kill|shut|dim|brighten|google|describe|summari[sz]e|translate|remember|forget|count|compare|fix|run|use|watch|wait|put|get|send|pull|fill|submit|compose|reply|louder|quieter|full ?screen|scroll|page (?:up|down)|call|email|create|new|sort|select|pin|unpin|join|connect|disconnect|is|are|does|did|do)\b",Rules);
+    internal static bool Named(string raw)=>NameBody(raw)!=raw;
+    static string NameBody(string raw){
         var likely=Likely.Match(raw);
         if(likely.Success)return Plain.IsMatch(likely.Groups["body"].Value)?likely.Groups["body"].Value:raw;
         var m=Lead.Match(raw);

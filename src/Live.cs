@@ -492,6 +492,9 @@ public partial class Popup
         return tokens.Count(t=>spoken.Contains(t))>tokens.Length*.72;
     }
     static bool StopWords(string text)=>StopRequest.Is(text) || Regex.IsMatch(Actions.CommandText(text),@"(?i)^(?:stop(?: it| listening| talking| now| that)?|stob|stopper|cancel(?: that)?|never mind|nevermind|end (?:conversation|voice|session)|go to sleep|quiet|be quiet)$");
+    // Any request can close Settings. While another app plays sound, only a short one or one with GODVIEW's name.
+    static bool AsksForSomething(string text,bool otherSound)=>!Intent.IsDiscussion(text) &&
+        AssistantAddress.Asks(Actions.CommandText(text)) && (!otherSound || AssistantAddress.Named(text) || Actions.CommandText(text).Split(' ').Length<=4);
     static bool KnownAction(string text)
     {
         string cmd=Actions.CommandText(text);
