@@ -453,10 +453,13 @@ internal sealed class Brain : IDisposable
             }
         }}
     };
+    /// <summary>One plan in a fixed shape. The local model can't answer in any other.</summary>
+    internal Task<string> Shaped(string instructions,string prompt,object shape,CancellationToken token)
+        => Generate(prompt,null,_=>{},token,instructions,goal:prompt,shape:shape);
     public Task<string> Route(string instructions, string prompt, CancellationToken token)
         => Generate(prompt,null,_=>{},token,instructions,true);
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false)
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,object? shape=null)
     {
         bool adaptive=Online==null && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
@@ -466,7 +469,7 @@ internal sealed class Brain : IDisposable
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
             if(Online==null)wanted=Suited(wanted);
-            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly);
+            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,shape);
         }finally{if(adaptive)switching.Release();}
     }
 
@@ -526,7 +529,7 @@ internal sealed class Brain : IDisposable
             writer.WriteStringValueSegment(remaining,true);
         }
     }
-    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false)
+    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,object? shape=null)
     {
         var remote=Online;
         if(offlineOnly && remote!=null)throw new OperationCanceledException("Local vision is no longer selected.");
@@ -599,7 +602,7 @@ internal sealed class Brain : IDisposable
         byte[] Serialize(){
             messages.Add(BuildUserMessage(prompt,preferences,picture));
             return planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=1,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
-                JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=0,temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
+                JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=0,temperature=0.0,max_tokens=210,stream=true,response_format=shape??(route?RouteFormat:new {type="json_object"})});
         }
         var payloadBuild=Stopwatch.StartNew();
         var payload=picture==null?Serialize():await Task.Run(Serialize,token);

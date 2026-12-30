@@ -1,0 +1,21 @@
+name: Live mode on real windows
+on:
+  push:
+    branches: [windows-tests/live-mode]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-live-mode
+  cancel-in-progress: true
+jobs:
+  live:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession
