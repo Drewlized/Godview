@@ -15,7 +15,7 @@ public static partial class Desktop
         if(q.Length>120 || Intent.IsDiscussion(q) || q.IndexOfAny(['"','“','”'])>=0)return null;
         string s=Words(Actions.CommandText(q));
         s=Regex.Replace(s,@"^(?:(?:um+|uh+|please|just|can you|could you|would you|let s|go ahead and|i want to|i want you to) )+| (?:please|for me|now|right now|thanks)$","");
-        if(Regex.IsMatch(s,@"\b(?:and|then|or|not|don t|never|except|without|unless|if|instead|all|every|everything|both|other windows?|tabs?|folder|file)\b"))return null;
+        if(Regex.IsMatch(s,@"\b(?:then|or|not|don t|never|except|without|unless|if|instead|all|every|everything|both|other windows?|tabs?|folder|file)\b"))return null;
         string? display=null;
         var place=Regex.Match(s,@"^(?:move|bring|put|send|shift|drag|throw) (?<app>.+?)(?: over)? (?:to|onto|on) (?<display>(?:the |my )?(?:[a-z0-9]+ ){0,2}(?:screen|monitor|display|laptop)(?: (?:number )?[a-z0-9]+)?)$");
         string kind,app;
@@ -29,6 +29,8 @@ public static partial class Desktop
         }
         else return null;
         app=Regex.Replace(Regex.Replace(app,@"^(?:(?:the|my) )+",""),@"(?: (?:window|app|application|program))+$","");
+        // "Close Command and Conquer". Any other "and" is a second request.
+        if(Regex.IsMatch(app,@"\band\b") && !(Apps.CatalogReady && Apps.Has(app)))return null;
         if(app.Length<2 || app.Split(' ').Length>4 || Regex.IsMatch(app,@"^(?:it|this|that|them|these|those|down|off|up|(?:down|off) .*|full ?screen.*|window|browser|app|application|program|settings|(?:this|that|current|active|open|last|minimi[sz]ed) .*)$"))return null;
         return new(kind,app,display);
     }
