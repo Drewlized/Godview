@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
 
 namespace DrewOrbit;
@@ -67,6 +68,7 @@ static class Engine{
         if(args.Contains("--list-devices")){File.AppendAllText(Log,"scan\n");Console.WriteLine("  Vulkan0: NVIDIA Test (16000 MiB, 16000 MiB free)");return 0;}
         string card=args[Array.IndexOf(args,"-dev")+1],model=args[Array.IndexOf(args,"-m")+1];
         File.AppendAllText(Log,$"{model} {card} {(args.Contains("99")?"full":"other")} [{Environment.GetEnvironmentVariable("GGML_VK_VISIBLE_DEVICES")}]\n");
+        File.WriteAllText(Path.Combine(Dir,"slots"),args[Array.IndexOf(args,"-np")+1]);
         // A second engine alive at the same time is what must never happen.
         FileStream? alone=null;
         try{alone=new FileStream(Path.Combine(Dir,"alive"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
@@ -105,6 +107,7 @@ static class Engine{
                 string top=text[..head],body=text[(head+4)..];
                 var length=System.Text.RegularExpressions.Regex.Match(top,@"(?i)\ncontent-length: *(\d+)");
                 if(length.Success?body.Length<int.Parse(length.Groups[1].Value):top.Contains("chunked",StringComparison.OrdinalIgnoreCase) && !body.EndsWith("0\r\n\r\n",StringComparison.Ordinal))continue;
+                if(System.Text.RegularExpressions.Regex.Match(body,"\"id_slot\":(\\d+)") is {Success:true} slot)File.WriteAllText(Path.Combine(Dir,"slot"),slot.Groups[1].Value);
                 return top.Split(' ')[1].Split('?')[0];
             }
         }catch(IOException){return null;}

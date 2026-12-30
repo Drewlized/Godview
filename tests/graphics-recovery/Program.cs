@@ -141,6 +141,17 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     holder.Kill();holder.WaitForExit();brain.Model="4B";Brain.BusyMs=0;brain.Release();
     Check(await Ask()=="Hello." && Last().Contains("Vulkan0"),"the card is used again when that copy is gone");
 }
+{
+    // Each kind of request keeps its own slot, so its instructions are read once.
+    async Task<string> Slots(string model){
+        brain.Model=model;string used="";
+        foreach(var ask in new Func<Task>[]{()=>brain.Ask("Hi",null,_=>{},default),()=>brain.Plan("Plan.","Hi",null,default),()=>brain.Route("Route.","Hi",default),()=>brain.RouteWindows("Windows.","Hi",default)}){
+            await ask();used+=File.ReadAllText(Path.Combine(dir,"slot"));}
+        return File.ReadAllText(Path.Combine(dir,"slots"))+": "+used;
+    }
+    Check(await Slots("4B")=="4: 1023","chat, planner and both routers have a slot each");
+    Check(await Slots("27B")=="2: 1000","27B keeps its two slots");
+}
 brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
 return 0;
