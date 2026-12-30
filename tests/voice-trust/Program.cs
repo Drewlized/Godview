@@ -14,6 +14,7 @@ partial class Popup{
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;
     bool standby,decodeFailed;
+    const int MostReading=12;
     int mode,phrase,matching,speakerPending,speechEpoch,reviewCode;
     string heard="",echo="",earlyDone="",lastLive="",stopPrefix="",caption="",decoded="";
     long echoEnd,issuedAt,holdStarted;
@@ -75,6 +76,12 @@ partial class Popup{
     int? pointedAt;
     sealed class Page{internal bool IsVisible;internal string Password="";}
     readonly Page Options=new(),CloudKey=new();object? network;readonly bool fieldMode=false;bool saves=true;
+    sealed class Remote{internal string Secret="saved key";}
+    sealed class Brain{internal object Online=new Remote();}
+    readonly Brain brain=new();
+    sealed class Onset{internal void Known(){}}
+    readonly Onset onset=new();
+    static string? ScreenWords(string quick,bool final)=>quick;
     void CloseOptions(){CloudKey.Password="";if(saves)Options.IsVisible=false;}
     static void SetMini(bool small){}
     // One sentence that waited for the speech model.
@@ -131,7 +138,50 @@ partial class Popup{
     bool Card=>mode==4 && consent is {Task.IsCompleted:false};
     void Click(){reviewCode=0;consent!.TrySetResult();}
 
+    // Words that were on their way while a task ended or began.
+    static async Task WordsDuringAChange(){
+        foreach(var (words,begins,runs,stops) in new[]{
+            ("open notepad",false,true,false),("scroll down",true,true,false),("stop",true,false,true),("come on, stop",true,false,true),
+            ("don't open notepad",false,false,false),("don't open notepad",true,false,false),("yes",false,false,false),("yes, close it",true,false,false),
+            ("no",true,false,false),("the second one",false,false,false),("actually open notepad",false,false,false)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};
+            if(!begins){p.session=new();p.mode=2;}
+            var stamp=p.StampDelivery();
+            if(begins){p.session=new();p.mode=2;}else p.EndTurn();
+            var task=p.session;var token=p.live!.Token;p.decoded=words;
+            p.DeliverWords(stamp,words,true,new float[16000],token);
+            await p.Settle(20);
+            bool kept=p.ran.Count>0 || p.pendingTurns.Count>0;
+            Is(kept==runs && (task==null || task.IsCancellationRequested==stops),$"late “{words}” begins={begins}: kept={kept}, stopped={task?.IsCancellationRequested}");
+        }
+        // After a stop, nothing older counts. A question is never answered by older words.
+        foreach(bool question in new[]{false,true}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};var stamp=p.StampDelivery();
+            if(question){p.session=new();p.mode=4;}else p.ResetTurns();
+            p.decoded="open notepad";
+            p.DeliverWords(stamp,"open notepad",true,new float[16000],p.live!.Token);await p.Settle(20);
+            Is(p.ran.Count==0 && p.pendingTurns.Count==0,"older words are dropped, question="+question);
+        }
+    }
+    // A busy PC delivers words long after they were said.
+    static async Task WordsTooLate(){
+        foreach(var (waited,asked,off) in new[]{(400,1000,true),(8000,1000,false)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};
+            await p.Say("turn off Wi-Fi");Clock.Skip(asked);
+            await p.SayLate("yes",waited);await p.Settle(20);
+            Is(p.Done.Exists(x=>x.Contains("off",StringComparison.OrdinalIgnoreCase))==off,$"a yes from {waited} ms ago, asked {asked} ms ago: "+string.Join(",",p.Done));
+        }
+        foreach(var (words,waited,runs) in new[]{("close this tab",8000,false),("close this tab",2000,true),("open notepad",30000,true),("delete it",9000,false),("scroll down",9000,true)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};await p.SayLate(words,waited);await p.Settle(20);
+            Is((p.ran.Count>0)==runs,$"“{words}” {waited} ms late: ran={p.ran.Count}, {p.caption}");
+        }
+    }
     static async Task Main(){
+        await WordsDuringAChange();await WordsTooLate();
         // The question asked before Wi-Fi goes off.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
             string at=room+(trained?", trained voice":", no profile");bool blocked=room!=Room.Quiet && !trained;
@@ -319,7 +369,7 @@ partial class Popup{
         Point(3500);
         await p.SayLate("click this",1750);Is(p.pointedAt==100,"pointer from 1.75 s ago: "+p.pointedAt);
         await p.SayLate("click that one",1200);Is(p.pointedAt==900,"pointer from 1.2 s ago: "+p.pointedAt);
-        await p.SayLate("click here",60000);Is(p.pointedAt==100,"older than the first reading: "+p.pointedAt);
+        await p.SayLate("click here",60000);Is(p.pointedAt==900 && p.caption.Contains("too late"),"a minute late is skipped: "+p.pointedAt);
         await p.SayLate("click this now",0);Is(p.pointedAt==3500,"live words use the pointer of now: "+p.pointedAt);
         Desktop.Pointer=null;
         // The same words twice are two requests when they waited, and one double reading when they did not.
@@ -347,11 +397,11 @@ partial class Popup{
             Is(past || !saved || p.caption!="","it says why: "+words);
             return past;
         }
-        foreach(var known in new[]{"open YouTube","open Chrome","volume up","scroll down"}){
+        foreach(var known in new[]{"open YouTube","open Chrome","volume up","scroll down","show me more"}){
             Is(Past(known,true),"closes Settings: "+known);
             Is(!Past(known,true,"sk-half-typed") && !Past(known,true,testing:true) && !Past(null,false,"sk-half-typed"),"never while a key is there: "+known);
         }
-        foreach(var talk in new[]{"and now the weather","he said open the door","buy it now","yes","show me more","don't open YouTube"})Is(!Past(talk,true),"leaves Settings open: "+talk);
+        foreach(var talk in new[]{"and now the weather","he said open the door","buy it now","yes","don't open YouTube"})Is(!Past(talk,true),"leaves Settings open: "+talk);
         Is(Past(null,false) && Past("what time is it",false),"the microphone button and typing close Settings");
         Is(!Past("open YouTube",true,saved:false),"stays open when the settings could not be saved");
         // The live words and the full reading.

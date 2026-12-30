@@ -98,9 +98,9 @@
       var separate="WindowsOpen TakeReply(bool fromMic,int turn){"+popup.Substring(line,popup.IndexOf('\n',line)-line)+"return windowsAsked;}\n";
       // The part of Run that decides whether words may close Settings.
       int gate=popup.IndexOf("if(Options.IsVisible){",StringComparison.Ordinal),close=popup.IndexOf("Flow(turn,\"settings closed for a request\");",gate,StringComparison.Ordinal);
-      separate+="bool PastSettings(string? text,bool fromMic,int turn){"+popup.Substring(gate,close-gate).Replace("return;","return false;")+"}return true;}\n";
+      separate+="bool PastSettings(string? text,bool fromMic,int turn){var windowsAsked=TakeReply(fromMic,turn);"+popup.Substring(gate,close-gate).Replace("return;","return false;")+"}return true;}\n";
       // The real rules for a repeated request and for stray speech, beside the stand-ins that the other checks use.
-      all+=Cut("Live.cs","internal static bool SuppressRepeat(").Replace("SuppressRepeat(","RealRepeat(")+Cut("Live.cs","internal static bool StraySpeech(").Replace("StraySpeech(","RealStray(")+Cut("Live.cs","static bool SameSound(")+Cut("Live.cs","async Task RecoverMissed(")+Cut("Live.cs","static bool ShortRequest(string text)=>")+Cut("Live.cs","bool NeedsSecondReader(");
+      all+=Cut("Live.cs","internal static bool SuppressRepeat(").Replace("SuppressRepeat(","RealRepeat(")+Cut("Live.cs","internal static bool StraySpeech(").Replace("StraySpeech(","RealStray(")+Cut("Live.cs","static bool SameSound(")+Cut("Live.cs","async Task RecoverMissed(")+Cut("Live.cs","static bool ShortRequest(string text)=>")+Cut("Live.cs","bool NeedsSecondReader(")+Cut("Live.cs","static bool AsksForSomething(");
       File.WriteAllText(Target,all+separate+"}\n");
     ]]></Code></Task>
   </UsingTask>
