@@ -38,12 +38,14 @@ public static partial class Desktop{
         var work=System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea;
         bool zoom=IsZoomed(h);
         ct.ThrowIfCancellationRequested();
+        // From the restore onward, every exit must ask for maximized again. A slow
+        // app handles both requests in order, even after this method gave up.
+        try{
         if(zoom){
             ShowWindowAsync(h,9);
             if(!SpinWait.SpinUntil(()=>!IsZoomed(h),650))return "Windows did not restore that window.";
             Thread.Sleep(100);b=Bounds(h);
         }
-        try{
         var sourceWork=System.Windows.Forms.Screen.FromRectangle(b).WorkingArea;
         var fitted=FitOnDisplay(b,sourceWork,work);
         if(fitted.IsEmpty)return "The display has no usable work area.";
