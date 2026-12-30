@@ -239,28 +239,36 @@ public sealed class Voice : IDisposable
 
     // Compute a speech boundary over short overlapping windows. This rejects keyboard taps,
     // allows brief natural pauses, and retains the start of speech before detection.
-    internal sealed class Endpoint : IDisposable
+    internal class SpeechGate : IDisposable
     {
         readonly WhisperVadFactory vad;
-        readonly WhisperVadProcessor detector;
-        readonly float[] samples = new float[Rate * 30];
-        int count, next = Rate / 5, first = -1, last;
-        public Endpoint()
+        protected readonly WhisperVadProcessor detector;
+        public SpeechGate()
         {
             string model=AssetPath("ggml-silero-v6.2.0.bin");
             if(!ModelInstaller.VerifyVad())throw new FileNotFoundException("The verified Silero speech gate is missing or damaged. Open Audio settings and install speech models.",model);
             try{vad=WhisperVadFactory.FromPath(model);}
             catch(Exception error) when(error is IOException or InvalidDataException or ArgumentException)
             {throw new InvalidDataException("The local speech gate could not load its verified VAD model. Reinstall speech models in Audio settings.",error);}
-            detector = vad.CreateBuilder().WithThreads(1).WithUseGpu(false)
-                .WithMinSpeechDuration(TimeSpan.FromMilliseconds(110))
-                .WithThreshold(.41f).WithSpeechPadding(TimeSpan.FromMilliseconds(40)).Build();
+            try{
+                detector = vad.CreateBuilder().WithThreads(1).WithUseGpu(false)
+                    .WithMinSpeechDuration(TimeSpan.FromMilliseconds(110))
+                    .WithThreshold(.41f).WithSpeechPadding(TimeSpan.FromMilliseconds(40)).Build();
+            }catch{vad.Dispose();throw;}
         }
 
         internal bool ContainsSpeech(ReadOnlySpan<float> data){
             foreach(var segment in detector.DetectSpeech(data.Length>32000?data[^32000..]:data))return true;
             return false;
         }
+        public void Dispose(){try{detector.Dispose();}finally{vad.Dispose();}}
+    }
+
+    // Only manual capture needs a private recording. Live speech owns its PCM in Feed.
+    internal sealed class Endpoint : SpeechGate
+    {
+        readonly float[] samples = new float[Rate * 30];
+        int count, next = Rate / 5, first = -1, last;
         public bool Add(ReadOnlySpan<short> pcm)
         {
             int n = Math.Min(pcm.Length, samples.Length - count);
@@ -292,7 +300,6 @@ public sealed class Voice : IDisposable
             samples.AsSpan(first, len).CopyTo(result);
             return result;
         }
-        public void Dispose() { detector.Dispose(); vad.Dispose(); }
     }
 
     async Task<float[]> Capture(Action<float> level, TaskCompletionSource done, CancellationToken ct, int device,Func<bool> current)

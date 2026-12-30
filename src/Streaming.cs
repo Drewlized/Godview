@@ -85,9 +85,11 @@ internal sealed class Streaming : IDisposable
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
             completion=engine.Completion;this.pause=pause;
-            decoder=engine.decoder;stream=decoder.CreateStream();update=callback;
+            decoder=engine.decoder;update=callback;
+            try{stream=decoder.CreateStream();}
+            catch{gate.Dispose();throw;}
         }
-                readonly Voice.Endpoint gate=new();
+        readonly Voice.SpeechGate gate=new();
         int checkedAt; string pendingText="";
         bool speech;
         internal int Suppressed;
@@ -130,7 +132,7 @@ internal sealed class Streaming : IDisposable
             speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";recorded.Clear();pending=false;quiet=0;endpoint=-1;voiced=0;
 
         }
-        public void Dispose(){stream.Dispose();gate.Dispose();}
+        public void Dispose(){try{stream.Dispose();}finally{gate.Dispose();}}
     }
     public async Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)
     {

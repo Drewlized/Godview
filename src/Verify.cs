@@ -380,6 +380,21 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     }finally{session=inProgress;}
                     if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_AUDIO_RETRY")=="1"){
                         using var retryRecognizer=new Streaming();
+                        // Warm up native state and the shared model verification buffer first.
+                        using(new Streaming.Feed(retryRecognizer,(_,_,_)=>{})){}
+                        var liveAllocations=new long[5];
+                        for(int iteration=0;iteration<liveAllocations.Length;iteration++){
+                            long allocated=GC.GetAllocatedBytesForCurrentThread();
+                            using var freshFeed=new Streaming.Feed(retryRecognizer,(_,_,_)=>{});
+                            liveAllocations[iteration]=GC.GetAllocatedBytesForCurrentThread()-allocated;
+                        }
+                        Array.Sort(liveAllocations);
+                        Log($"Warm feed managed bytes median={liveAllocations[2]}");
+                        Assert(liveAllocations[2]<1024*1024,"Live listener avoids manual recording and model-sized allocations");
+                        using(var manualGate=new Voice.Endpoint()){
+                            Assert(!manualGate.Add(new short[512]) && manualGate.Finish().Length==0,
+                                "Manual speech gate retains silence rejection");
+                        }
                         foreach(var (line,required) in new[]{("Please turn the sound off","mute"),("Please turn the sound back on","unmute")}){
                             var retryPcm=Voice.WindowsVoice(line,1,16000);
                             var blocks=new float[((retryPcm.Length/2+35200+511)/512)*512];
