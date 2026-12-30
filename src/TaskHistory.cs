@@ -81,6 +81,9 @@ internal static class TaskHistoryRules{
             string kind=click.Groups["kind"].Value,label=click.Groups["label"].Value;
             return new(Clicked(kind,label),kind=="TabItem" && !sensitive(label));
         }
+        // Opening or dropping something twice is never safe to repeat.
+        if(Regex.Match(description,@"^(?<what>Double-click|Right-click|Drag|Draw)\b") is {Success:true} mouse)
+            return new(mouse.Groups["what"].Value switch{"Drag"=>"Dragged an item","Draw"=>"Drew in Paint",var click2=>click2+"ed an item"},false);
         if(description.StartsWith("Click ",StringComparison.Ordinal))return new("Clicked a point",false);
         if(description.StartsWith("Type ",StringComparison.Ordinal))return new("Typed text",false);
         if(description.StartsWith("Open ",StringComparison.Ordinal))
