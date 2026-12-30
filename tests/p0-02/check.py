@@ -54,6 +54,7 @@ with TemporaryDirectory() as directory:
         section(setup, "static Config ReadConfig()", "public static void Restore"),
         section(setup, "void Refresh(", "void Notice("),
         section(setup, "internal static int WordEdits(", "// Each sample is"),
+        section(voice, "readonly SemaphoreSlim whisperGate", "int closing;"),
         section(voice, "internal async Task<string> Decode(", "async Task<string> VerifyWhisper("),
         section(voice, "async Task<string> ProcessWhisper(", "static async Task<string> ReadWhisper("),
         section(voice, "readonly object selectionLock", "public double Speed"),

@@ -102,6 +102,11 @@ class Voice
             try{v.ResolveDevice!(true,0);Check(false,"damaged settings selected mapper");}
             catch(IOException){Check(true,"damaged settings block microphone fallback");}
         }
+        await v.whisperGate.WaitAsync();
+        try{
+            Check(await v.CaptionOutput(new float[16000],default)==null && v.contexts.Count==0,
+                "caption skips busy microphone without starting a decoder");
+        }finally{v.whisperGate.Release();}
         var first=v.ChosenWhisper("tiny.en","en");
         Check(ReferenceEquals(first,v.ChosenWhisper("tiny.en","en")),"same model reused");
         var second=v.ChosenWhisper("small.en","en");
