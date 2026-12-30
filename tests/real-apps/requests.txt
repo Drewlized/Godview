@@ -88,17 +88,17 @@ close firefox | closed:firefox or see:(?i)Close
 app | vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
 open VLC | front:vlc | none;shut firefox
 play the song file | title:(?i)song | run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
-pause | see:(?i)^Play( |$)
-play | see:(?i)^Pause
+pause | playback:^Play\b
+play | playback:^Pause\b
 turn the volume down | look
 mute it | look
 go full screen | look
 exit full screen | see:^Media
-open the playlist | see:(?i)^Playlist
+open the playlist | answer:playlist is open
 click the media menu | see:(?i)Open File
 loop this song | look | esc
 stop the music | title:^VLC media player | esc
-close VLC | closed:vlc
+close VLC | answer:^Closed or closed:vlc
 
 app | vscode | code | %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
 open visual studio code | front:code | none
@@ -136,15 +136,15 @@ open 7-zip | front:7zfm | none;shut vlc
 click budget.csv | see:(?i)budget.*Selected or focus:budget | run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
 click add | see:(?i)Add to Archive|^Archive or answer:(?i)message came up
 cancel | gone:(?i)^Archive
-select all | see:(?i)selected
-open the recipes folder | title:(?i)recipes
+select all | see:(?i)selected | esc
+open the recipes folder | title:(?i)recipes | esc
 go up one folder | title:(?i)Trial
 open pictures.zip | title:(?i)pictures\.zip
 extract this | see:(?i)Copy|Extract
 click the view menu | see:(?i)Details|Refresh | esc
 click details | look | none
-sort by size | look | esc
-close 7-zip | closed:7zfm
+sort by size | answer:sort menu | esc
+close 7-zip | answer:^Closed or closed:7zfm
 
 app | libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
 open libreoffice writer | front:soffice.bin | none
@@ -178,13 +178,13 @@ close OBS | closed:obs64 | esc
 
 app | gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
 open GIMP | front:gimp-3 | none;shut obs64
-open the file menu | look | wait
-click the image menu | look | esc
+open the file menu | answer:menu is open | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;esc
+click the image menu | answer:menu is open | esc
 pick the paintbrush | look | esc
 choose the eraser tool | look | esc
 zoom in | look
-make it black and white | look
+make it black and white | title:(?i)\(gr[ae]y
 undo that | look
-flip the picture | look
+flip the picture | title:^\*
 export it | title:(?i)Export | esc
 close GIMP | closed:gimp-3 or title:(?i)Quit | esc

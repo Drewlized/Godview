@@ -39,6 +39,8 @@ public static partial class Desktop
     internal static ProgramWay? PlanProgram(nint h,ProgramCommand c,CancellationToken ct)
     {
         if(h==0)return null;
+        // After a search its small window is in front. The next search belongs to the program behind it.
+        if(c.Act==ProgramAct.Find && OwnerOf(h,4) is not 0 and var owner && IsWindowVisible(owner) && Regex.IsMatch(Name(h),"^(?:Find|Replace|Search)\\b"))h=owner;
         uint pid;string process;
         try{
             pid=Check(h);process=ProcessName(pid);
@@ -50,6 +52,8 @@ public static partial class Desktop
         var way=new ProgramWay(h,pid,app,process,c);
         // A Save as window that is already open only needs the name.
         if(c.Act==ProgramAct.SaveAs && SaveBox(h)!=null)return way with{Dialog=true};
+        if(PlanMenuWalk(way,process) is {} walk)return walk;
+        if(MenuWalk.Media(c.Act) || MenuWalk.Picture(c.Act) || ProgramCommand.OnlyArchiver(c.Act) && process!="7zfm")return null;
         // In a dialog the program's shortcuts are off or mean something else.
         if(OwnerOf(h,4)!=0 || AutomationClass(h)=="#32770")return null;
         if(c.Act==ProgramAct.CopyAll)return way;
@@ -86,7 +90,7 @@ public static partial class Desktop
                 nint sub=SubMenu(menu,i);
                 if(sub!=0){if(depth<4)Walk(sub,depth+1);continue;}
                 var text=new StringBuilder(200);
-                if(MenuText(menu,(uint)i,text,text.Capacity,0x400)>0 && ProgramCommand.EntryFits(way.Command.Act,text.ToString()))found.Add((menu,i,MenuId(menu,i),text.ToString()));
+                if(MenuText(menu,(uint)i,text,text.Capacity,0x400)>0 && ProgramCommand.EntryFits(way.Command.Act,text.ToString(),way.Command.Text))found.Add((menu,i,MenuId(menu,i),text.ToString()));
             }
         }
         Walk(bar,0);
@@ -189,7 +193,7 @@ public static partial class Desktop
         // The entry has to be the one that was read.
         var text=new StringBuilder(200);
         MenuText(way.Menu,(uint)way.Place,text,text.Capacity,0x400);
-        if(Check(way.Handle)!=way.Process || MenuId(way.Menu,way.Place)!=way.Entry || !ProgramCommand.EntryFits(way.Command.Act,text.ToString()))throw Error("That menu changed. I pressed nothing.");
+        if(Check(way.Handle)!=way.Process || MenuId(way.Menu,way.Place)!=way.Entry || !ProgramCommand.EntryFits(way.Command.Act,text.ToString(),way.Command.Text))throw Error("That menu changed. I pressed nothing.");
         // The message a program gets when somebody picks the entry.
         if(!PostCommand(way.Handle,0x111,(nint)way.Entry,0))throw Error("Windows blocked that menu entry.");
     }
@@ -198,6 +202,7 @@ public static partial class Desktop
     {
         if(way.Refusal.Length>0)return way.Refusal;
         nint h=way.Handle;var act=way.Command.Act;
+        if(PlanMenuWalk(way,way.Program)!=null)return WalkMenus(way,ct,guard);
         if(act==ProgramAct.CopyAll)return CopyAll(way,ct,guard);
         if(act==ProgramAct.Find)return FindText(way,ct,guard);
         bool zooms=act is ProgramAct.ZoomIn or ProgramAct.ZoomOut or ProgramAct.ZoomReset || way.Program is "notepad" or "notepad++" && act is ProgramAct.TextBigger or ProgramAct.TextSmaller;
@@ -222,6 +227,9 @@ public static partial class Desktop
             if(other!=0 && (OwnerOf(other,4)!=0 || AutomationClass(other)=="#32770"))return $"{way.App} opened a window with a question. I left the answer to you.";
             seen=other!=0 && act!=ProgramAct.CloseTab || other==0 && Name(h)!=title;
         }
+        else if(act==ProgramAct.UpFolder && Until(()=>Name(h)!=title,1500,ct))return $"Went up to {Name(h)}.";
+        else if(act==ProgramAct.Extract && Until(()=>Opened(way)!=0,2500,ct))return $"{way.App} asks where to put the files. Choose there.";
+        else if(act==ProgramAct.SortBy)return $"I chose “{way.Command.Text}” in {way.App}’s sort menu.";
         if(act is ProgramAct.TextBigger or ProgramAct.TextSmaller && !zooms)return $"I {how} in {way.App} to make the selected text {(more?"bigger":"smaller")}. I couldn’t check the result.";
         return ProgramCommand.Said(act,way.App,seen,how);
     }
