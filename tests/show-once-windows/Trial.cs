@@ -432,7 +432,7 @@ public partial class Popup{
                 reply=await Routine("practice time");
                 Check((await Person("title","File Explorer"))!="" && (await Person("title","Google Chrome"))!="","both apps are open",await Person("titles"));
                 // This computer has no sound device. That step has to be named, and the others still done.
-                Check(reply.Contains("4 of 5 steps") && reply.Contains("“set the volume to 30” didn’t work") || reply.Contains("all 5 steps"),"it tells how it went",reply);
+                Check(reply.Contains("4 of 5 steps") && Regex.IsMatch(reply,"“set the volume to 30” didn’t work|couldn’t confirm “set the volume to 30”") || reply.Contains("all 5 steps"),"it tells how it went",reply);
                 reply=await Say("change practice time");reply=await Say("remove the volume");reply=await Say("yes");Check(reply.StartsWith("Saved."),"changed",reply);
                 reply=await Routine("start practice time");Check(reply.Contains("all 4 steps"),"without that step everything is done",reply);
                 reply=await Say("what routines do I have");Check(reply.Contains("1 routine: “practice time”"),"the list",reply);

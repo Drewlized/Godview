@@ -24,6 +24,9 @@ Update-Source Popup.cs '        clock.Start();
         GetReadyToHear();
         // These are off until the person turns them on.
         if(Environment.GetCommandLineArgs().Contains("--show-once-trial")){NewParts.Jobs=NewParts.Routines=true;_=RunJobTrial();}'
+# What a step really answered, so that a step the routine couldn't confirm can be understood.
+Update-Source RoutineTurn.cs '            var (how,why)=RoutineRun.Read(routineSaid??Answer.Text);' '            System.IO.File.AppendAllText("verification.txt","  step · "+step+" · "+Regex.Replace(routineSaid??Answer.Text,"[\r\n]+"," / ")+"\n");
+            var (how,why)=RoutineRun.Read(routineSaid??Answer.Text);'
 if($ThisAccount){
     # Without User Account Control every program of this account counts as an administrator's.
     Update-Source Desktop.cs '    static bool StandardUser(uint pid)' '    static bool StandardUser(uint pid)=>true;
