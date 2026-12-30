@@ -1007,7 +1007,8 @@ public partial class Popup
                 if(!StillOwned(owner,epoch,token))return;
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.
                 var names=Apps.SpokenNames();
-                refined=CloseName.Command(CloseName.Fix(refined,names),streaming);streaming=words=CloseName.Fix(streaming,names);
+                string named=CloseName.Fix(streaming,names);
+                refined=CloseName.Broken(refined,streaming,named,names)?named:CloseName.Command(CloseName.Fix(refined,names),streaming);streaming=words=named;
                 decoded=refined;
                 if(string.IsNullOrWhiteSpace(refined) && owner==null){
                     Flow(id,"full transcript empty");predictions.Reset();
