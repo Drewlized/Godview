@@ -15,7 +15,7 @@ public static partial class Desktop{
         if(Regex.IsMatch(text,@"(?i)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|^(?:this|that|it|something|here)$|\b(?:in|into|on) (?:the |this |my )?(?:\w+ ){0,2}(?:field|editor|box|document|notepad|browser|bar)\b|\band (?:then|click|send|press|submit|hit)\b"))return null;
         return text;
     }
-    internal static bool InsertFocused(IntPtr h,string text,CancellationToken ct){
+    internal static bool InsertFocused(IntPtr h,string text,CancellationToken ct,bool look=false){
         if(h==0 || GetForegroundWindow()!=h)return false;
         var pid=Check(h);
         if(ProcessName(pid) is "explorer" or "searchhost" or "searchapp" or "startmenuexperiencehost")return false;
@@ -28,6 +28,7 @@ public static partial class Desktop{
             if(((ValuePattern)v).Current.IsReadOnly)return false;
         }else if(a.Current.ControlType!=ControlType.Edit && ProcessName(pid) is not ("notepad" or "winword" or "wordpad"))return false;
         if(a.TryGetCurrentPattern(TextPattern.Pattern,out var pattern) && ((TextPattern)pattern).GetSelection().Any(r=>r.GetText(1).Length>0))return false;
+        if(look)return true; // Only asked whether the cursor is in a text box.
         var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
         ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(!InWindow(h,a) || !Automation.Compare(a,AutomationElement.FocusedElement))throw Error("Focus changed before typing.");
