@@ -20,15 +20,17 @@ internal static class ScreenQuestion
     static readonly Regex Machine=new(@"\b(?:battery|volume|brightness|disk space|storage space|ip address|graphics card|processor|cpu|gpu|ram|windows version|my computer|my pc|this pc|this computer|this laptop)\b",I);
     // "Do that again", "when you're done, close this tab" and "what does it say, then close it" want something done.
     const string Verbs=@"(?:click|tap|press|open|close|launch|start|type|write|paste|scroll|switch|move|drag|delete|send|play|pause|turn|search|google|create|make|draw|remind|remember|set|install|uninstall|download|minimi[sz]e|maximi[sz]e|save|copy|email|print|share|reply|do|go|put|fix|change|add|remove)";
-    static readonly Regex Request=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait)[, ]+)*(?:do (?:this|that|it|them|these|those|the same)(?= (?:again|for|with|in|on|to|here|now|please|then|later|first|instead|once|every|before|after|and|too|yourself)\b|[?.!,]*$)|have (?:this|that|it|them|these|those|the|my|all)\b.*\w(?:ed|en|sent|shut|done|put|set|made)\b(?! (?:yet|already|me|you|us|to)\b)|(?:when|where)(?:ever)? (?:you|i|we|this|that|it|the|he|she|they)\b.*,)|(?:,|\band)? ?\bthen,? (?:please )?(?:you )?"+Verbs+@"\b|\band (?:please )?"+Verbs+@" (?:it|this|that|them|these|those|the|my|me)\b",I);
+    static readonly Regex Request=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait)[, ]+)*(?:do (?:this|that|it|them|these|those|the same)(?= (?:again|for|with|in|on|to|here|now|please|then|later|first|instead|once|every|before|after|and|too|yourself)\b|[?.!,]*$)|have (?:this|that|it|them|these|those|the|my|all)\b(?!.*\bbeen\b).*\b(?:closed|opened|sent|deleted|moved|saved|printed|copied|shared|removed|installed|uninstalled|turned|minimi[sz]ed|maximi[sz]ed|shut|played|paused|started|emailed)\b|(?:when|where)(?:ever)? (?:you|i|we|this|that|it|the|he|she|they)\b.*,)|(?:,|\band)? ?\bthen,? (?:please )?(?:you )?"+Verbs+@"\b|\band (?:please )?"+Verbs+@" (?:it|this|that|them|these|those|the|my|me)\b",I);
+    // "What is this? Close it." The second sentence would be lost.
+    static readonly Regex Next=new(@"[.?!;]\s+(?:(?:if (?:it is|it isn[’']?t|so|not|yes|no)|and|then|please|now|ok|okay)[, ]+)*"+Verbs+@"\b",I);
     static readonly Regex OwnSteps=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait)[, ]+)*(?:how (?:do|can|would|should) i|where (?:do|can|should|would) i|what happens|should i|why)\b",I);
     static readonly Regex Sum=new(@"\b\d[\d.,]* ?(?:times|plus|minus|divided by|multiplied by|x|\*|\+|percent of|% of) ?\d",I);
     internal enum Sort{No,Maybe,Yes}
     internal static Sort About(string q){
         q=q.Trim();
-        if(q.Length is <5 or >300 || !Asking.IsMatch(q) || Elsewhere.IsMatch(q) || Sum.IsMatch(q) || Request.IsMatch(q) && !OwnSteps.IsMatch(q))return Sort.No;
+        if(q.Length is <5 or >300 || !Asking.IsMatch(q) || Elsewhere.IsMatch(q) || Sum.IsMatch(q) && !Here.IsMatch(q) || Next.IsMatch(q) || Request.IsMatch(q) && !OwnSteps.IsMatch(q))return Sort.No;
         if(Acting.IsMatch(q) && !AboutActing.IsMatch(q))return Sort.No;
-        if(Regex.IsMatch(q,@"^(?:(?:can|could|would|will) you|do you|are you|have you)\b",I) && !Regex.IsMatch(q,@"\b(?:read|explain|describe|summari[sz]e|tell me|translate|see|identify)\b",I))return Sort.No;
+        if(Regex.IsMatch(q,@"^(?:(?:can|could|would|will) you|do you|are you|have you)\b",I) && !Regex.IsMatch(q,@"\b(?:read|explain|describe|summari[sz]e|tell me|translate|see|seen|identify)\b",I))return Sort.No;
         if(Here.IsMatch(q))return Sort.Yes;
         return Machine.IsMatch(q) && !Regex.IsMatch(q,@"\bwhich\b",I)?Sort.No:Sort.Maybe;
     }
