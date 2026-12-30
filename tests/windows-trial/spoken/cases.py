@@ -40,4 +40,9 @@ if any(c["list"]=="second-voice" for c in cases):
         i,*say=line.split("\t")
         for v,(engine,voice) in enumerate([("libritts",311),("libritts",42)]):  # neither voice speaks a request of this list in the same case
             cases.append(dict(id=f"bed-{i}-{v}",list="bed",group="bed",scene="none",say=say,want=[],held=False,engine=engine,voice=voice,speed=1,level="bed",db=-20))
+plan=json.load(open(here/"plan.json"))
+if plan.get("only"):
+    # A small round: a fixed set of cases, and the plain requests a person makes first in a quiet room.
+    keep=set(plan["only"]);first=[dict(c,list="plain",id="plain-"+c["id"]) for c in cases if c["id"] in set(plan.get("plain",[]))]
+    cases=[c for c in cases if c["id"] in keep or c["list"]=="bed"]+first
 json.dump(cases,open(sys.argv[2],"w"),indent=0);print(len(cases),"cases,",skipped,"left out because these computers can't show the result")

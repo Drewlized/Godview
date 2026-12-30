@@ -438,10 +438,8 @@ def prepare():
     folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit";folder.mkdir(exist_ok=True)
     (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
     for h,w in windows().items():win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
-prepare();keep=set(windows());every=json.load(open(CASES));BED_TEXT.update({int(c["id"].split("-")[1]):" ".join(c["say"]) for c in every if c["list"]=="bed"});every=[c for c in every if c["list"]!="bed"];cases=[c for i,c in enumerate(every) if i%PARTS==PART];random.Random(5).shuffle(cases)
+prepare();keep=set(windows());every=json.load(open(CASES));BED_TEXT.update({int(c["id"].split("-")[1]):" ".join(c["say"]) for c in every if c["list"]=="bed"});PLAIN=[c for c in every if c["list"]=="plain"];every=[c for c in every if c["list"] not in("bed","plain")];cases=[c for i,c in enumerate(every) if i%PARTS==PART];random.Random(5).shuffle(cases)
 cases.sort(key=lambda c:c["list"] not in("seen-failing","short-words","tv"))
-levels=json.loads(os.environ.get("PLAN") or "{}").get("levels")
-if levels:cases=[c for c in every if c.get("second") in levels];cases=[c for i,c in enumerate(cases) if i%PARTS==PART];random.Random(5).shuffle(cases);cases.sort(key=lambda c:len(" ".join(c["say"]).split())>2)
 FRESH="FRESH:1" in SETUP   # GODVIEW starts anew before every case and has never heard this person
 KNOWN="KNOWN:1" in SETUP   # after every start the person first makes plain requests in a quiet room, until GODVIEW knows how loud they are
 def meet():
@@ -451,7 +449,7 @@ def usual():
 def plain_first():
     said=0
     for text in("Scroll down.","Open Notepad.","Scroll up.","Open a new tab.","Open Calculator.","Scroll down a little bit."):
-        c=dict(next(c for c in every if c["say"]==[text] and c.get("second")));c.pop("second");c.update(list="quiet",id=c["id"])
+        c=dict(next(c for c in PLAIN if c["say"]==[text]));c.pop("second",None);c.update(list="quiet",id=c["id"])
         clean(keep);time.sleep(.35);app.listen();time.sleep(.5);r=play(c,app,b);said+=r["result"]=="pass";print("@Q "+json.dumps(dict(say=text,result=r["result"],cause=r.get("cause"),heard=r.get("heard"),usual=usual())))
         if said>=3 and usual()[1] is not False:break
 # "=BUSY:1" after a version keeps every processor core busy, as a build or a game would. Only these helpers are ended.
