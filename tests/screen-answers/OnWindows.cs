@@ -35,6 +35,8 @@ static class ScreensOnWindows{
                 clock.Restart();
                 var seen=await ScreenReader.Read(window,null,default);o["ms"]=clock.ElapsedMilliseconds;
                 clock.Restart();var parts=(ScreenNotes.Control[])read.Invoke(null,[(IntPtr)window,CancellationToken.None])!;o["controlMs"]=clock.ElapsedMilliseconds;
+                parts=ScreenSecrets.Hide(parts,seen.Words).Controls; // As Read does it. What the model gets is checked too.
+                if(line.Contains("password") || line.Contains("shown") || line.Contains("no-name") || line.Contains("ordinary"))o["notes"]=seen.Notes.Text("");
                 // The page's corner, so that places can be compared with the made-up page.
                 var page=AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"RootWebArea"))?.Current.BoundingRectangle??default;
                 if(page.IsEmpty || page.Width<1)throw new Exception("no page");
