@@ -66,6 +66,32 @@ internal static class RouteProbe {
         }
         return wrong==0 && mute>0 && unmute>0 ? 0 : 1;
     }
+    // Diagnostic only. Preserve the full PCM and shift its start by whole capture packets.
+    static int Onset(string directory,HashSet<string> ids){
+        using var engine=new Streaming();
+        foreach(int packets in new[]{0,5,15,30}){
+            int mute=0,unmute=0,wrong=0,ends=0;
+            foreach(var id in ids.Order(StringComparer.Ordinal)){
+                if(id.Contains('_') || !(id.EndsWith("03") || id.EndsWith("05")))continue;
+                var pcm=File.ReadAllBytes(Path.Combine(directory,id+".pcm"));
+                if(pcm.Length%4!=0 || pcm.Length>16000*4*30)throw new InvalidDataException();
+                var data=new float[(packets+(pcm.Length/4+32000+511)/512)*512];
+                Buffer.BlockCopy(pcm,0,data,packets*512*4,pcm.Length);
+                var finals=new List<string>();
+                using var feed=new Streaming.Feed(engine,(words,done,_)=>{if(done)finals.Add(words);});
+                for(int i=0;i<data.Length;i+=512)feed.Push(data.AsSpan(i,512).ToArray());
+                ends+=finals.Count;
+                var op=finals.Count==1?Intent.MuteRequest(finals[0]):null;
+                if(op!=null){
+                    if(op!=(id.EndsWith("03")?"mute":"unmute"))wrong++;
+                    else if(op=="mute")mute++;else unmute++;
+                }
+                Console.WriteLine($"ONSET {packets*32} {id} [{string.Join("|",finals)}]");
+            }
+            Console.WriteLine($"STREAM ONLY lead_ms={packets*32} endpoints={ends} mute={mute}/8 unmute={unmute}/8 wrong={wrong}");
+        }
+        return 0;
+    }
     static async Task<int> Main(string[] args){
         AppPaths.UseIsolatedLocalDataRoot(Path.Combine(AppContext.BaseDirectory,"Fixture"));
         var missing=new HashSet<string>{"silence"};
@@ -73,6 +99,7 @@ internal static class RouteProbe {
         foreach(string prefix in new[]{"","noise"})
         foreach(string speaker in new[]{"awb","kal16","rms","slt"})
         for(int i=0;i<(group==""?16:10);i++)missing.Add($"{group}{prefix}{speaker}{i:00}");
+        if(args is [_, "synthetic", "onset"])return Onset(args[0],missing);
         if(Directory.Exists(args[0]))return await Replay(args[0],missing,args.Length==3?args[2]:null);
         int rows=0,mute=0,unmute=0,wrong=0;
         foreach(var line in File.ReadLines(args[0])){

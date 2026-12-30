@@ -474,6 +474,17 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                         Assert(session==null && pendingTurns.Count==0 && PillText.Text.Contains("active window changed"),
                             "A queued scroll with lost focus cannot start a replacement task");
                     }finally{session=inProgress;}
+                    var delayedScroll=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    draft=delayedScroll.Task;
+                    var staleWindow=new Desktop.Snapshot((nint)11,5,"Retired fixture",new System.Drawing.Rectangle(0,0,100,100),Now,"",96);
+                    var priorIssued=issuedAt;
+                    var staleScroll=FinalizeWords("scroll down",new float[8000],++phrase,audioStream.Token,null,speechEpoch,
+                        arrivalTarget:staleWindow);
+                    Assert(!staleScroll.IsCompleted,"Window command waits for speech refinement");
+                    delayedScroll.SetResult("scroll down");
+                    await staleScroll;
+                    Assert(issuedAt==priorIssued && pendingTurns.Count==0 && session==inProgress && PillText.Text.Contains("active window changed"),
+                        "Late scroll cannot bind to a replacement window or suppress a fresh retry");
                     if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_AUDIO_RETRY")=="1"){
                         Task<Streaming>? loading=null;
                         int starts=0;
@@ -580,6 +591,8 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
             var midpoint=history.Push(beginning with {At=1500,Image="middle"});
             var ending=history.Push(beginning with {At=2000,Image="last"});
+            Assert(!WindowAction("Describe all three screens") && WindowAction("click the button on monitor two"),
+                "Display descriptions need no foreground action target but monitor clicks do");
             Assert(WindowFollowUp("scroll down") && WindowFollowUp("click the button") && WindowFollowUp("refresh the page") &&
                 !WindowFollowUp("tell me about biology"),"Queued window requests are distinct from general conversation");
             Assert(SameFollowUpTarget(beginning,ending) && !SameFollowUpTarget(null,ending) &&

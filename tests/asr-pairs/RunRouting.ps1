@@ -1,6 +1,7 @@
 #Requires -Version 7
 param([string]$TranscriptLog,[string]$PcmFolder,[string]$VoiceRoot,[string]$WhisperFile,
-    [ValidateSet('tiny.en','small.en','large-v3-turbo')][string]$DiagnosticPrimary,[switch]$LocalRuntime)
+    [ValidateSet('tiny.en','small.en','large-v3-turbo')][string]$DiagnosticPrimary,[switch]$LocalRuntime,[switch]$DiagnosticOnset)
+if($DiagnosticOnset -and (!$PcmFolder -or $DiagnosticPrimary)){throw 'Onset diagnostics require PCM and no primary override'}
 if($DiagnosticPrimary -and !$PcmFolder){throw 'Primary diagnostics require synthetic PCM'}
 $ErrorActionPreference='Stop'
 if([bool]$TranscriptLog -eq [bool]$PcmFolder){throw "Choose one frozen log or PCM directory"}
@@ -23,6 +24,7 @@ if($VoiceRoot -or $WhisperFile){
     Copy-Item -LiteralPath (Join-Path (Split-Path $WhisperFile) "ggml-silero-v6.2.0.bin") -Destination "$probe/app/voice"
     $arguments+='synthetic'
     if($DiagnosticPrimary){$arguments+=$DiagnosticPrimary}
+    if($DiagnosticOnset){$arguments+='onset'}
 }
 & "$probe/app/DrewOrbit.exe" @arguments
 exit $LASTEXITCODE
