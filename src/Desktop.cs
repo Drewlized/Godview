@@ -1143,7 +1143,8 @@ public static partial class Desktop
         if(label.Length==0 || label==QuotedName(goal) && LiteralName(goal).Length>0)return LiteralName(goal).Length==0?"":LiteralTarget(RequireView(h),goal);
         if(Regex.IsMatch(label,@"^(?:image|photo|picture|thumbnail)$")){
             var images=RequireView(h).Items.Where(i=>i.Kind=="Image").OrderByDescending(i=>i.Rect.Width*i.Rect.Height).ToArray();
-            if(images.Length==0){clarification="I couldn’t find an accessible image on this part of the page.";return "";}
+            // A drawn app lists no picture. The look at the screen can still find one.
+            if(images.Length==0)return "";
             if(images.Length>1 && images[0].Rect.Width*images[0].Rect.Height<images[1].Rect.Width*images[1].Rect.Height*2){
                 var biggest=images.Where(i=>i.Rect.Width*i.Rect.Height*2>=images[0].Rect.Width*images[0].Rect.Height).ToArray();
                 if(Settle(RequireView(h),goal,biggest,out clarification) is not {} chosen)return "";
