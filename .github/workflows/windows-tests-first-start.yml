@@ -29,7 +29,7 @@ jobs:
           Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
           $at='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
           "Microphones for apps before: $((Get-ItemProperty $at -ErrorAction SilentlyContinue).Value)"
-          New-Item -Force $at | Out-Null; Set-ItemProperty $at Value Allow
+          foreach($k in $at,"$at\NonPackaged",$at.Replace("HKLM","HKCU"),($at.Replace("HKLM","HKCU")+"\NonPackaged")){New-Item -Force $k | Out-Null; Set-ItemProperty $k Value Allow}
           Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
       - name: How loud sound arrives
         shell: pwsh
