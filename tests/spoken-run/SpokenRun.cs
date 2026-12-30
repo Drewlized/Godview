@@ -97,7 +97,7 @@ public partial class Popup{
         var lines=File.ReadAllLines("../../lines.txt").Where(x=>x.Length>0 && x[0]!='#').ToArray();
         await Until(()=>Apps.CatalogReady,20000);
         SetMini(true);
-        if(from==0)await StartCases();
+        if(from==0 && lines[0].StartsWith("Open Notepad."))await StartCases();
         long start=Now;BeginLive();
         bool ready=await Until(()=>recognizer is {IsCompletedSuccessfully:true} r && r.Result.Health!=null,40000);
         Note($"listening after {Now-start} ms ready={ready}");
@@ -108,7 +108,7 @@ public partial class Popup{
             if(!Live){Note("live voice had ended; starting it again");BeginLive();await Until(()=>recognizer!.Result.Health!=null,20000);await Task.Delay(900);}
             lock(Feature.Effects)Feature.Effects.Clear();
             lock(turnLog)turnLog.Clear();
-            Answer.Text="";var captions=new List<string>();long first=0;
+            Answer.Text="";Caption("");var captions=new List<string>();long first=0;
             int late=WavMic.Late;WavMic.Play(sound);
             for(long end=Now+sound.Length/16+4200;Now<end;await Task.Delay(15)){
                 string c=PillText.Text;if(captions.Count==0 || captions[^1]!=c)captions.Add(c);
