@@ -32,6 +32,18 @@ public partial class Popup
         return load;
     }
     Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
+    // Loads the speech models shortly after the window is there, so the first press of the
+    // microphone can hear at once. Nothing listens yet. They stay loaded after the first use
+    // anyway, so this only brings that memory forward, and only when plenty is free.
+    async void GetReadyToHear(){
+        try{
+            await Task.Delay(1500);
+            bool Free(int megabytes)=>EngineRest.FreeMemoryMiB() is int free && free>=megabytes;
+            if(Dispatcher.HasShutdownStarted || Edition.MicrophoneTaken || speechSetupNeeded || !Free(4096))return;
+            await StartRecognizer();
+            if(Free(4096))await Task.Run(voice.LoadCommandModel);
+        }catch(Exception){} // The microphone button reports a real problem.
+    }
     readonly SemaphoreSlim streamLock=new(1);
     long captureAttempt;
     readonly SemaphoreSlim decodeLock=new(1);
@@ -102,6 +114,7 @@ public partial class Popup
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);
+        if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
         if(!check && !Intent.IsDiscussion(q)){
             bool youtube=VideoContext(target);
             if(intent.Kind=="youtube" || intent.Kind=="search" && youtube &&
@@ -329,6 +342,7 @@ public partial class Popup
             if(!check)_=FollowPointer(engineLoad,token);
             if(!check)_=ObserveWindow(token);
             RefreshPill();CheckNumbers();
+            _=Task.Run(voice.LoadCommandModel);
             if(check)CaptureLive();
             void Ready(){
                 if(engineLoad.IsCompletedSuccessfully){
@@ -591,7 +605,7 @@ public partial class Popup
     StepLog? steps;
     
     void ResetTurns(){
-        ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
+        ReleaseStopHold();speechEpoch++;DropParts();ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
@@ -805,6 +819,7 @@ public partial class Popup
             else if(samples.Length>4800 && session==null)_=CheckWake(Refine(samples,token),++phrase,token);
             return;
         }
+        if(final && AnswersSecondLook(words,samples,token))return;
         if(mode==4 && final && reviewCode!=0 && samples.Length>=4800 &&
            Regex.IsMatch(words,@"(?i)^(?:please )?(?:confirm|approve)\b")){
             if(!TrustsVoice(samples,SpeakerFilter.Enabled)){CodeHint.Text=ClickHint;return;}
@@ -959,7 +974,7 @@ public partial class Popup
     };
     // A pause preview can predate the word that changes the user's intent.
     // For close/delete actions compare the two complete endpoint readings.
-    static bool NeedsCompleteSpeech(string text)=>Regex.IsMatch(text,
+    static bool NeedsCompleteSpeech(string text)=>PhraseGuard.Lasting(text) || Regex.IsMatch(text,
         @"\b(?:close|delete|remove|erase|discard|uninstall)\b|\bempty\s+(?:the\s+)?(?:trash|recycle bin)\b",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 

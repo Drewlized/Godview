@@ -49,7 +49,7 @@ public partial class Popup
         var final=Actions.CommandText(refined).ToLowerInvariant();
         if(MatchesReview(first,expected) && MatchesReview(final,expected))
             ReviewWords(refined,true,true);
-        else CodeHint.Text="Say “approve this step”";
+        else CodeHint.Text=secondLook?"Say “yes” or “no”":"Say “approve this step”";
     }
     void Park(bool value){
         ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();CutReply();DropReplyAsk();

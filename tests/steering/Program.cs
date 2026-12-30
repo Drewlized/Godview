@@ -31,6 +31,7 @@ public partial class Popup{
     readonly List<(string Words,bool Mic,int Turn)> runs=[];
     static bool StopWords(string words)=>words.Trim().TrimEnd('.','!').ToLowerInvariant() is "stop" or "cancel" or "never mind" or "stop listening";
     void AbortUnresolved(TaskCompletionSource waiting,string reason)=>pendingTurns.Clear();
+    void CutReply(){}
     void Caption(string text)=>caption=text;
     void Flow(int id,string stage){}
     void State(int value,string label)=>mode=value;

@@ -29,16 +29,19 @@ public partial class Popup
     partial void AnswerWindowsTurn(string words,ref string prior)
     {
         if(windowsOpen!=nothingOpen && Now<windowsOpenUntil && (WindowsControl.YesNo(words)==false || windowsOpen.Files?.Choose(words).Kind>FileList.Reply.None))prior="";
-        // "No, the other one" answers the question about the best guess.
-        if(PickOpen && ReadPick(pick!,words)!=(BestChoice.Reply.None,null))prior="";
+        AnswerPick(words,ref prior);
     }
+    // The question about the best guess, in ChooseControl.cs.
+    partial void AnswerPick(string words,ref string prior);
+    partial void DropPick(long spokenAt);
     // A reply spoken before the question was asked can't be its answer.
     partial void DropLateWindowsAnswer(long spokenAt){
         if(spokenAt<=windowsAskedAt)windowsOpen=nothingOpen;
         if(spokenAt<=heardOpen?.Asked)heardOpen=null;
-        if(spokenAt<=pick?.Asked)pick=null;
+        DropPick(spokenAt);
     }
-    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;pick=null;}
+    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();}
+    partial void DropWaitingParts();
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     // The request behind the open question, so "yeah, close it" can be told apart from a new request.
     string windowsRequest="",askedAbout="";
@@ -50,7 +53,8 @@ public partial class Popup
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
-    void ForgetWindowsTurn(){DropWindowsQuestion();windowsFix=null;}
+    partial void DropParts();
+    void ForgetWindowsTurn(){DropParts();DropWindowsQuestion();windowsFix=null;}
 
     // "Yeah, close it" after "Close Spotify?" is a yes to that question, never a request to close the window in front.
     string ReplyTo(WindowsOpen open,string cmd)=>
@@ -96,6 +100,8 @@ public partial class Popup
         }
         if(open.CloseWhat && await CloseReply(q,cmd,target,token,open.Click) is string closing)return closing;
         if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
+        // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
+        if(open.Files!=null)DropParts();
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
         if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted)return await FilesTurn(q,wanted,token);
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
@@ -210,6 +216,7 @@ public partial class Popup
             State(2,"Acting");
             windows.OpenPage(page.Page.Uri);
             results.Add(WindowsSettings.Opening(page));
+            if(plan.Next is {} next){Ask(new(null,0,[next],false),45);results.Add("Settings shows one page at a time. Say “"+next.Title+"” for the other one.");}
         }
         return string.Join(" ",results);
     }
