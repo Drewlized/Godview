@@ -176,6 +176,7 @@ public partial class Popup : Window
             tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
         }
         else hot=true;
+        SetupHoldToTalk();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
         Restore();
@@ -527,7 +528,7 @@ public partial class Popup : Window
             ShowAudio(true);
             return;
         }
-        if(text==null && Follow.IsChecked==true){BeginLive();return;}
+        if(text==null && Follow.IsChecked==true && !hold.Active){BeginLive();return;}
         var target=previous=Desktop.Target(previous);
         int request=attach;
         EndTurn();Attach(request);
@@ -558,9 +559,17 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
+                predictions.Reset();TraceStep("task history");
+                Thread(q,historyReply);if(Live)Caption(historyReply);return;
+            }
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
             if(discussingName)predictions.Reset();
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn(q) is string watchReply){
+                predictions.Reset();TraceStep("screen watch");
+                Thread(q,watchReply);if(Live)Caption(watchReply);return;
+            }
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
             bool? glowRequest=appearanceAllowed?GlowRequest(q):null;
             var moodTask=appearanceAllowed && glowRequest==null ? MoodIntent.Resolve(brain,q,serious,token) : Task.FromResult(MoodIntent.Choice.Other);
@@ -594,6 +603,7 @@ public partial class Popup : Window
             }
             string answer;
             bool read=true;
+            if(!conversationOnly && !discussingName && request!=1)HistoryBegin(traceId,originalRequest);
             State(2,"Thinking");
             var toolbar=!check && !discussingName && !conversationOnly && request!=1 && Navigate.IsChecked==true
                 ?Desktop.ToolbarIntent(q):null;
@@ -1024,7 +1034,7 @@ public partial class Popup : Window
             }
             }
             token.ThrowIfCancellationRequested();
-            TraceStep("response");Thread(q,answer);
+            TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
             if(Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
@@ -1041,9 +1051,10 @@ public partial class Popup : Window
                 finally{if(echo==answer)echoEnd=Now+1200;}
             }
         }
-        catch(Exception) when(token.IsCancellationRequested){TraceStep("cancelled");}
+        catch(Exception) when(token.IsCancellationRequested){TraceStep("cancelled");HistoryEnded(traceId,TaskOutcome.Stopped);}
         catch(InputTakeoverException ex)
         {
+            HistoryEnded(traceId,TaskOutcome.Stopped);
             bool queued=pendingTurns.Count>0;
             if(!EndForTakeover(current))return;
             TraceStep("input takeover");
@@ -1053,11 +1064,12 @@ public partial class Popup : Window
         }
         catch(Exception ex)
         {
-            TraceStep("error "+ex.GetType().Name);
+            TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
             Thread(text??"Voice input",ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?"I couldn’t choose a safe step. Try naming the exact control.":ex.Message);
         }
         finally
         {
+            HistoryEnded(traceId);
             if(session==current)
             {
                 TraceStep("end");await FinishWithSpeech(current);
@@ -1121,6 +1133,7 @@ public partial class Popup : Window
                 return "Do you want the current tab reloaded or a control inside the page?";
         }
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
+        HistoryTrace(traceId);
         var steps=new List<string>();bool routineApproved=false;
         var evidence=DraftEvidence.IsDraft(goal)?new DraftEvidence():null;
         int verifiedDraftFields=0;
@@ -1144,6 +1157,7 @@ public partial class Popup : Window
             token.ThrowIfCancellationRequested();
             var (act,value,x,y)=plan;
             if(act=="click")Flow(traceId,"click proposed");
+            if(act=="done" && (evidence==null || verifiedDraftFields>0))HistoryComplete(traceId);
             if(evidence!=null && act=="done")
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
@@ -1181,6 +1195,7 @@ public partial class Popup : Window
             await TaskCheckpoint(token);
             idle.RequireUnchanged();
             State(2,"Acting");
+            HistoryStep(traceId,desc);
             bool independentDispatch=false;
             if(act=="open"){
                 new Intent("app",value).Launch();
@@ -1217,10 +1232,11 @@ public partial class Popup : Window
                 Flow(traceId,"click checking destination");
                 bool arrived=await Task.Run(()=>Desktop.Arrived(h,destination,token),token);
                 Flow(traceId,arrived?"click destination verified":"click destination unconfirmed");
+                if(arrived)HistoryComplete(traceId);
                 return arrived?"Opened the linked page.":"I clicked once but could not verify the destination.";
             }
 
-            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc)))return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";
+            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";}
             await Task.Delay(act=="open"?110:240,token);
             if(act is "open" or "switch")
             {

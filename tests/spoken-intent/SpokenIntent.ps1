@@ -46,6 +46,11 @@ try{
         Copy-Item "$PSScriptRoot/WindowsStub.cs" $work
         Set-Once 'WindowsTurn.cs' 'IWindowsHardware windows=new WindowsHardware();' 'IWindowsHardware windows=new SpokenWindows();'
     }
+    # History and watch phrases are skipped in this field mode. Let them compete for every request here.
+    if((Get-Code 'Popup.cs').Contains('HistoryTurn(ref q)')){
+        Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && request!=1 && HistoryTurn' '!conversationOnly && request!=1 && HistoryTurn'
+        Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn' '!conversationOnly && !discussingName && request!=1 && WatchTurn'
+    }
     # One ordinary browser window, with no page, pointer or video.
     Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return SpokenProbe.Window;'
     Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return SpokenProbe.Browsing?"Example Domain - Google Chrome":"Notes - Notepad";'

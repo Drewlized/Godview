@@ -187,6 +187,16 @@ public sealed class Voice : IDisposable
     public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : DefaultVoice; }
     public event Action? Transcribing;
     public void Finish() => manual?.TrySetResult();
+    // While a talk key is held, pauses do not end the recording. The length limit still does.
+    internal volatile bool Held;
+    // Ends only the recording started with this token. An earlier recording that is still
+    // being recognized must never be mistaken for it, or the new one would stay open.
+    internal bool FinishFor(CancellationToken owner)
+    {
+        if(manual is not {} take || take.Task.AsyncState is not CancellationToken mine || mine!=owner)return false;
+        take.TrySetResult();
+        return true;
+    }
 
     internal Func<float[],bool>? AcceptSpeaker;
     public async Task<string> ListenAsync(Action<float> level, CancellationToken token)
@@ -198,11 +208,14 @@ public sealed class Voice : IDisposable
         bool Current() { lock(selectionLock)return binding==route; }
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token, binding.Token);
         var ct = linked.Token;
+        bool held = Held;
         await audio.WaitAsync(ct).ConfigureAwait(false);
-        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(token,TaskCreationOptions.RunContinuationsAsynchronously);
         manual = finish;
         try
         {
+            // The talk key was released while this waited its turn. Never open the microphone.
+            if(held && !Held)return "";
             return await Task.Run(async () =>
             {
                 // A device error must never redirect recording to the default microphone.
@@ -245,6 +258,7 @@ public sealed class Voice : IDisposable
         readonly WhisperVadProcessor detector;
         readonly float[] samples = new float[Rate * 30];
         int count, next = Rate / 5, first = -1, last;
+        internal bool Full => count == samples.Length;
         public Endpoint()
         {
             string model=AssetPath("ggml-silero-v6.2.0.bin");
@@ -346,7 +360,7 @@ public sealed class Voice : IDisposable
                         for (int i = 0; i < pcm.Length; ++i)
                             pcm[i] = (short)Math.Clamp(pcm[i] * gain, short.MinValue, short.MaxValue);
                     level(Meter(pcm));
-                    if (detector.Add(pcm)) done.TrySetResult();
+                    if (detector.Add(pcm) && (!Held || detector.Full)) done.TrySetResult();
                 }
                 catch (Exception error) { done.TrySetException(error); }
             }

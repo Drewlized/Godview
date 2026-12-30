@@ -56,6 +56,7 @@ public partial class Popup
             if(!Live){if(!IsVisible)Show();CloseOptions();BeginLive();}
             return;
         }
+        if(action is "--hide" or "--stop")StopWatches();
         if(action=="--hide"){Dismiss(this,new());return;}
         if(action=="--stop"){Cancel(this,new());return;}
         if(action=="--settings")
