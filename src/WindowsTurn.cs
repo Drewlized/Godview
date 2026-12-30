@@ -150,7 +150,7 @@ public partial class Popup
         if(open==nothingOpen with{Click=true} || WindowsControl.YesNo(cmd)==false)return null;
         if(open.Direct is {} files)return DirectClick(files,cmd);
         if(open.Files!=null || open.CloseWhat || open.Fix || open.Pages!=null || open.Each is {OnlyWords:true})return null;
-        (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):null;
+        (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):open.Window==-1?("Undo my last job?","Undo"):null;
         if(known==null)return ("Is this your answer? “"+cmd+"”","Continue");
         return WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?known:null;
     }
