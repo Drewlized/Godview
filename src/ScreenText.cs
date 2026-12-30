@@ -46,14 +46,16 @@ internal static class ScreenText
         var scene=JsonSerializer.Serialize(SceneWords(words,frame.Width,frame.Height,goal));
         return words.Count>MostWords?scene+$" Only {MostWords} of {words.Count} words are listed. The rest are in the picture.":scene;
     }
-    internal static async Task<(string text,int x,int y)> Read(string encoded,string label,CancellationToken token=default){
+    internal static async Task<(string text,int x,int y)> Read(string encoded,string label,CancellationToken token=default)=>
+        (await ReadAll(encoded,label,token).ConfigureAwait(false)).Found;
+    static async Task<((string text,int x,int y) Found,System.Drawing.RectangleF[]? Twins)> ReadAll(string encoded,string label,CancellationToken token){
         token.ThrowIfCancellationRequested();
         using var bytes=new MemoryStream(Convert.FromBase64String(encoded));
         using var frame=new System.Drawing.Bitmap(bytes);
         var result=await DetailReader.Read(frame,label,token).ConfigureAwait(false);
         if(label.Length<2 && string.IsNullOrWhiteSpace(result.Text))
             result=await DetailReader.Read(frame,label,token,true).ConfigureAwait(false);
-        return result.Normalized(frame.Size);
+        return (result.Normalized(frame.Size),result.Twins);
     }
     internal static async Task<Proposal?> Locate(IntPtr h,string goal,string image,CancellationToken token){
         var label=Desktop.DirectLabel(goal);
@@ -61,8 +63,11 @@ internal static class ScreenText
         try{
             image=Operator.Capture(h,true);
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(3600);
-            var result=await Read(image,label,deadline.Token).WaitAsync(deadline.Token);
-            if(result.x==-2)return new Proposal("stop","I see more than one match. Say “show numbers” to choose.",0,0);
+            var (result,twins)=await ReadAll(image,label,deadline.Token).WaitAsync(deadline.Token);
+            if(result.x==-2){
+                if(twins==null || Desktop.SettleText(h,goal,label,twins) is not {} spot)return new Proposal("stop","I see “"+label+"” in more than one place. Point at the one you want and say “click this”.",0,0);
+                result=(result.text,spot.X,spot.Y);
+            }
             if(result.x<0)return null;
             var id=Desktop.GroundPoint(h,result.x,result.y,goal);
             return id!=""?new Proposal("click",id,0,0):new Proposal("click","",result.x,result.y){Image=image};

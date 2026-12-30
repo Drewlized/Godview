@@ -29,13 +29,18 @@ public partial class Popup
     partial void AnswerWindowsTurn(string words,ref string prior)
     {
         if(windowsOpen!=nothingOpen && Now<windowsOpenUntil && (WindowsControl.YesNo(words)==false || windowsOpen.Files?.Choose(words).Kind>FileList.Reply.None))prior="";
+        AnswerPick(words,ref prior);
     }
+    // The question about the best guess, in ChooseControl.cs.
+    partial void AnswerPick(string words,ref string prior);
+    partial void DropPick(long spokenAt);
     // A reply spoken before the question was asked can't be its answer.
     partial void DropLateWindowsAnswer(long spokenAt){
         if(spokenAt<=windowsAskedAt)windowsOpen=nothingOpen;
         if(spokenAt<=heardOpen?.Asked)heardOpen=null;
+        DropPick(spokenAt);
     }
-    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;}
+    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);}
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     // The request behind the open question, so "yeah, close it" can be told apart from a new request.
     string windowsRequest="",askedAbout="";
@@ -126,8 +131,11 @@ public partial class Popup
             return WindowsSettings.Opening(settings);
         }
         if(WindowsSettings.Several(cmd,browser) is {} several){
-            Ask(new(null,0,several,false),45);
-            return "Those are separate Settings pages: "+string.Join(", ",several.Select(p=>p.Title))+". Which one should I open first?";
+            // Opening a page changes nothing, so the first one opens and the rest wait for their name.
+            await AllowWindowsStep(q,"Open "+several[0].Title+" in Settings?","Open",token);
+            windows.OpenPage(several[0].Uri);
+            Ask(new(null,0,several[1..],false),45);
+            return WindowsSettings.Opening(new(several[0],false,true))+" "+string.Join(" and ",several[1..].Select(p=>p.Title))+(several.Length>2?" have their own pages":" has its own page")+". Say “"+several[1].Title+"” to go there.";
         }
         if(WindowsControl.Parse(cmd,Actions.SpokenNumber) is {} control){
             // "Bluetooth on?" asks about the state. "Can you turn it on?" is a request.
@@ -204,6 +212,7 @@ public partial class Popup
             State(2,"Acting");
             windows.OpenPage(page.Page.Uri);
             results.Add(WindowsSettings.Opening(page));
+            if(plan.Next is {} next){Ask(new(null,0,[next],false),45);results.Add("Settings shows one page at a time. Say “"+next.Title+"” for the other one.");}
         }
         return string.Join(" ",results);
     }
