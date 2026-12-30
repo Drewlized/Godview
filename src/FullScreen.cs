@@ -30,7 +30,8 @@ internal static class FullScreen{
 
     // The person talked, typed or pressed a key for Godview. It may show what it does, and for a minute what comes of it.
     internal const int Moment=8000,Task=60000;
-    internal static bool Talking(long since,bool busy)=>since>=0 && (since<Moment || busy && since<Task);
+    // An open question stays in sight until it is closed. Otherwise a "yes" to somebody in the room could answer it unseen.
+    internal static bool Talking(long since,bool busy,bool asks=false)=>asks || since>=0 && (since<Moment || busy && since<Task);
 
     // The bar stays where the pointer is, or goes to a display without a film. -1 when there is none.
     internal static int Home(int pointer,int last,IReadOnlyList<Rectangle> displays,IReadOnlyCollection<Rectangle> quiet){
