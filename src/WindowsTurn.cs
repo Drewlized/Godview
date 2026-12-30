@@ -74,9 +74,9 @@ public partial class Popup
             var before=DirectTurns.Log.Last;
             string? first=await WindowsTurn("yes",target,open,token);
             if(first==null)return first;
-            if(WindowsQuestionOpen)return $"“{more}” has to wait, so ask me again after this. {first}";
+            if(WindowsQuestionOpen)return $"I left “{more}” alone for now. {first}";
             if(DirectTurns.Log.Last is {Complete:false} tried && !ReferenceEquals(tried,before))return $"{first} I left “{more}” alone, because that didn’t all work.";
-            return first+" "+(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token)??$"“{more}” needs a look at the screen, so say that part again.");
+            return first+" "+(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token)??$"I left “{more}” alone for now.");
         }
         string cmd=ReplyTo(open,Actions.CommandText(q));
         // "Okay" only repeats the question. It is still about the same request.

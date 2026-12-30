@@ -480,6 +480,10 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     w=new("Filters");w.Opened["Filters"]=true;await Play(new(Job(P("Filters"))),w);Is(w.Did,"Filters","a job from before presses as before");
     var e=New();e.Press(X("Button","Filters") with{Opens=true,Box="main"},PressKind.Left,1);var kept=e.Finish().Steps[0];Check(kept is {Do:JobDo.Press,On:true,Box:"main"} && JobRules.Valid(Job(kept)) && JobRules.Say(kept)=="Press “Filters”","how it is kept: "+kept);
 }
+{ // Windows keeps another app in front
+    var w=new World("Apply"){Window=JobWindow.Behind};var run=new ShownRun(Job(P("Apply")));var r=await Play(run,w);Check(r.Why==JobStop.Ready && w.Did=="" && r.Text.Contains(" once, then say “continue”"),"it says what to click: "+r.Text);
+    w.Window=JobWindow.Ready;run.GoOn(false);r=await Play(run,w);Is(w.Did,"Apply","and does the same step then: "+r.Text);
+}
 { // An unexpected box in between
     JobStep In(JobStep s,string box="main")=>s with{Box=box};string options=JobRules.Box("Options"),error=JobRules.Box("Error");Check(options.Length==8 && options!=error && options==JobRules.Box("Options "),"a box is only a number");
     var w=new World("OK","Two"){InFront="Update available"};var run=new ShownRun(Job(In(P("OK")),In(P("Two"))));var r=await Play(run,w);

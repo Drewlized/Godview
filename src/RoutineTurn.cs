@@ -217,7 +217,7 @@ public partial class Popup{
             ShownJob? saved;
             if(making.Old is {} old)saved=jobs.Change(old,old with{Steps=next,Saved=DateTimeOffset.UtcNow})?jobs.Find(old.Id):null;
             else saved=jobs.Add(making.Name,next,DateTimeOffset.UtcNow);
-            if(saved==null)return $"“{making.Name}” was changed meanwhile, so I left it. Please say it again.";
+            if(saved==null)return $"“{making.Name}” was changed meanwhile, so I left it.";
             RoutineChanged(saved.Id);JobIsLast(saved);
             return $"Saved. Say “{saved.Name}” when you want it.";
         }else{

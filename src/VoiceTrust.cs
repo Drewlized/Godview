@@ -26,6 +26,7 @@ public partial class Popup
     readonly HashSet<int> clickTurns=new();
     /// <summary>Keeps when the sentence was said, for "move this over there".</summary>
     partial void NotePhrase(int id,float[] samples);
+    partial void SoundCame(float[] samples,long at);
     void StampTurn(int id,float[] audio)
     {
         clickTurns.RemoveWhere(x=>x<id-32);

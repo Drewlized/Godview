@@ -367,6 +367,7 @@ public partial class Popup
                 await Task.Run(async ()=>{
                     try{
                         await engine.Listen(voice,(words,final,samples)=>{
+                            if(final)SoundCame(samples,engine.PacketAt);
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
                         },v=>{

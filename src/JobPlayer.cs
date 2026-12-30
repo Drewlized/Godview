@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
-internal enum JobWindow{Ready,NotOpen,Several,Private,Refused,Elsewhere}
+internal enum JobWindow{Ready,NotOpen,Several,Behind,Private,Refused,Elsewhere}
 // Near: not there, but one control has nearly the same name.
 internal enum JobSight{One,None,Many,Off,Near}
 // Elsewhere: the group it is in now, when that is not the one that was shown.
@@ -162,6 +162,7 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
         switch(await world.Bring(step,token)){
             case JobWindow.NotOpen:return Stuck("I couldn’t open "+step.AppName+".");
             case JobWindow.Several:return new(JobStop.Ready,Where+step.AppName+" has more than one window. Click the one to use, then say “continue”.");
+            case JobWindow.Behind:return new(JobStop.Ready,Where+"Windows keeps another app in front. Click "+step.AppName+" once, then say “continue”.");
             case JobWindow.Private:return new(JobStop.Yours,Where+"this window is private, so I don’t work in it. Do that step yourself, then say “continue”.");
             case JobWindow.Refused:return Stuck("I can’t work in "+step.AppName+".");
             // Opening it once more would only add another tab.

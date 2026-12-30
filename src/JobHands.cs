@@ -73,6 +73,14 @@ public static partial class Desktop{
     }
     internal static bool JobMenuOpen(IntPtr h)=>JobMenus(h).Count>0;
     // Only by the way that lets Godview's own stop key step aside.
+    // Windows sometimes lets only the program that was used last change what is in front. Then the window can still
+    // take the keyboard itself. False: it stays behind, and the person has to click it.
+    internal static bool JobForward(IntPtr h){
+        try{Focus(h);return true;}
+        catch(InvalidOperationException e) when(StopReasons.Of(e)==StopReason.WindowsRefused){}
+        try{AutomationElement.FromHandle(h).SetFocus();}catch(Exception e) when(JobGone(e)){}
+        return SpinWait.SpinUntil(()=>GetForegroundWindow()==h && !IsIconic(h),500);
+    }
     internal static void JobEscape(IntPtr h,Action<Action> escape)=>escape(()=>{RequireFocus(h);Send(Key(27),Key(27,2));});
     internal static void JobFold(IntPtr h){
         foreach(AutomationElement a in AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem)))
@@ -231,7 +239,7 @@ internal sealed class JobHands:IJobWorld{
             ready();
             if(open.Count==1){
                 if(!Desktop.JobAllowed(open[0]))return JobWindow.Refused;
-                await Off(()=>{Desktop.Focus(open[0]);return true;},token);
+                if(!await Off(()=>Desktop.JobForward(open[0]),token))return JobWindow.Behind;
             }else{
                 string? app=await Off(()=>Apps.CanonicalName(step.AppName),token);
                 if(app==null || app=="G-Helper")return JobWindow.NotOpen;

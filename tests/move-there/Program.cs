@@ -122,4 +122,20 @@ foreach(bool known in new[]{true,false}){
     Console.WriteLine($"{(known?"word times":"guessed")+", all "+all,-26}{allRight*100.0/all,7:F1}%{"",8}{allWrong*100.0/all,7:F1}%");
     Is(allWrong*100.0/all<(known?1.0:1.0),"wrong moves stay rare");
 }
+// ---- A file and a folder a few rows apart in the same window ----
+foreach(int rows in new[]{1,2,3,5,12})foreach(int travel in new[]{250,400,650}){
+    var trail=new PointTrail();long t=100_000;var file=new Point(500,600);int away=rows*24;
+    for(long x=t;x<t+2400;x+=33){
+        double f=Math.Clamp((x-t-900)/(double)travel,0,1);f=f*f*(3-2*f);
+        trail.Add(x,new(file.X+(int)Bell(0,1),file.Y-(int)(away*f)+(int)Bell(0,1)),()=>Under(file));
+    }
+    var got=PointedWords.Match(trail.Since(t),new("this",t+600,t+850,150),new("there",t+1300,t+1650,150),t+400,t+2400);
+    Is(got.This is {} one && got.There is {} two && Math.Abs(one.Spot.Y-file.Y)<=11 && got.Sure && Math.Abs(two.Spot.Y-file.Y+away)<=11,$"{rows} rows apart in {travel} ms: {got.This} -> {got.There}");
+}
+// ---- Another window comes up under a mouse that stays still ----
+{
+    var trail=new PointTrail();long t=100_000;
+    for(long x=t;x<t+3000;x+=33){long at=x;trail.Add(x,new(500,500),()=>new(at<t+1000?1:2,new(500,500),default,0,1,""));}
+    Is(trail.Since(t).Length==2 && trail.Since(t)[^1].Under!.Window==2,"a new window under a still mouse is seen");
+}
 Console.WriteLine($"{checks-bad} of {checks} checks passed");return bad==0?0:1;

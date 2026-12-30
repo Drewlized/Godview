@@ -120,7 +120,7 @@ public partial class Popup{
             case JobAsk.Rename when jobs.Find(name) is {} old:
                 if(JobPhrases.Name(to) is not {} next)return "I can’t use that name. Try a short one.";
                 if(RoutineText.Is(old)){if(await RoutineName(old,next,token) is string no)return no;RoutineChanged(old.Id);}
-                return jobs.Change(old,old with{Name=next})?"“"+old.Name+"” is now called “"+next+"”.":"That job just changed. Please say it again.";
+                return jobs.Change(old,old with{Name=next})?"“"+old.Name+"” is now called “"+next+"”.":"That job just changed, so I left its name.";
             case JobAsk.GoOn:
                 if(jobWaiting is not {} waiting || Now>jobWaitingUntil || name.Length>0 && JobRules.Plain(name)!=JobRules.Plain(waiting.Job.Name))return "No job is waiting to go on.";
                 if(jobs.Find(waiting.Job.Id)==null){jobWaiting=null;return JobGone;}

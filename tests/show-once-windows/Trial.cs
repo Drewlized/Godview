@@ -492,7 +492,10 @@ public partial class Popup{
                     await Person("key","Ctrl+A");await Person("type",note);await Person("click","Open","Button|SplitButton","Open");await Person("window","June","6000");
                 },"Press File > Press Open.* > (?:Key Ctrl\\+A > )?Fill File name:.* > Press Open");
                 await Explorer();await Person("click","made-up folder","ListItem","July*");
-                string reply=await Say("do that again with this other file");Finished(reply);
+                string reply=await Say("do that again with this other file");
+                // File Explorer was clicked last, and Windows may not let another program change that. The person clicks, as asked.
+                if(reply.Contains("Click Notepad once")){Log("  Notepad stayed behind");await Person("click","June","StatusBar|Edit|Document","");reply=await Say("continue");}
+                Finished(reply);
                 for(int i=0;i<20 && await Person("title","July")=="";i++)await Task.Delay(200);
                 Check(await Person("title","July")!="","Notepad has the other file",await Person("titles"));
                 await Person("close","July");
