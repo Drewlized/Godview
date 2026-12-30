@@ -22,46 +22,62 @@ public static partial class Desktop{
     internal static async Task<(Rectangle area,string text)> LocateScreen(string label,CancellationToken ct,Monitor[]? fixture=null,Action<Graphics,Rectangle>? draw=null,string? scope=null,Action<SearchSnapshot>? onMatch=null){
         var layout=fixture??Monitors();
         var selected=SearchLayout(layout,scope);
-        var results=await Task.WhenAll(selected.Select(m=>Task.Run(async()=>{
+        Task<DetailReader.DisplayRead> Scan(Monitor m,DetailReader.DisplayRead? prior=null)=>Task.Run(async()=>{
             var a=m.Bounds;
-            var hit=await DetailReader.ReadDisplay(a.Size,g=>{
+            return await DetailReader.ReadDisplay(a.Size,g=>{
                 if(draw!=null)draw(g,a);
                 else g.CopyFromScreen(a.Location,Point.Empty,a.Size);
-            },label,ct).ConfigureAwait(false);
-            return(m,hit.x,hit.y,hit.crop,hit.pixels);
-        },ct)));
+            },label,ct,prior).ConfigureAwait(false);
+        },ct);
+        var results=await Task.WhenAll(selected.Select(m=>Scan(m)));
         ct.ThrowIfCancellationRequested();
         if(fixture==null && !layout.SequenceEqual(Monitors()))throw Error("Display layout changed. Ask again.");
-        var matches=results.Where(s=>s.x!=-1).ToArray();
+        var matches=Enumerable.Range(0,results.Length).Where(i=>results[i].X!=-1).ToArray();
         if(matches.Length==0){
             string where=scope==null?"any display":selected.Length==1?$"display {selected[0].Number}":
                 "displays "+string.Join(", ",selected.Select(m=>m.Number));
             return (Rectangle.Empty,$"I couldn’t read that label on {where}.");
         }
-        if(matches.Any(s=>s.x==-3))return (Rectangle.Empty,"I couldn’t confirm that number at both text sizes. Try zooming in.");
-        if(matches.Length>1 || matches[0].x==-2)return (Rectangle.Empty,"More than one match on display "+string.Join(", ",matches.Select(s=>s.m.Number))+".");
-        var hit=matches[0];var bounds=hit.m.Bounds;
-        // Another monitor may finish much later. Recheck the actual phrase,
-        // not a cached frame or a few pixels at its center.
+        if(matches.Any(i=>results[i].X==-3))return (Rectangle.Empty,"I couldn’t confirm that number at both text sizes. Try zooming in.");
+        int index=matches[0];
+        var hit=results[index];
+        if(matches.Length>1 || hit.X==-2)return (Rectangle.Empty,"More than one match on display "+string.Join(", ",matches.Select(i=>selected[i].Number))+".");
+        var bounds=selected[index].Bounds;
+        // A new popup can repeat the label anywhere, even on a previously
+        // blank monitor. Re-read changed displays once and keep the original
+        // candidate only if it remains unique at its original position.
         const string changed="That text changed while I was looking. Please ask again.";
-        if(hit.crop.IsEmpty)return (Rectangle.Empty,changed);
-        var source=hit.crop.Location;
-        source.Offset(bounds.Location);
-        using var fresh=new Bitmap(hit.crop.Width,hit.crop.Height,PixelFormat.Format24bppRgb);
+        if(hit.Crop.IsEmpty)return (Rectangle.Empty,changed);
         long recapturedAt=Environment.TickCount64;
+        var latest=await Task.WhenAll(selected.Select((m,i)=>Scan(m,results[i])));
+        ct.ThrowIfCancellationRequested();
+        if(fixture==null && !layout.SequenceEqual(Monitors()))throw Error("Display layout changed. Ask again.");
+        if(latest.Where((s,i)=>s.X!=results[i].X || s.Y!=results[i].Y).Any())return (Rectangle.Empty,changed);
+        if(latest.Where((s,i)=>!ReferenceEquals(s,results[i])).Any()){
+            // A changed display required OCR. The original target may have
+            // disappeared while waiting for that slower second read.
+            recapturedAt=Environment.TickCount64;
+            if(!SamePatch(hit,bounds,draw))return (Rectangle.Empty,changed);
+            ct.ThrowIfCancellationRequested();
+        }
+        onMatch?.Invoke(new SearchSnapshot(layout,recapturedAt));
+        int x=bounds.Left+hit.X,y=bounds.Top+hit.Y;
+        return (new Rectangle(x-4,y-4,8,8),$"I found {label} on display {selected[index].Number}.");
+    }
+
+    static bool SamePatch(DetailReader.DisplayRead hit,Rectangle bounds,Action<Graphics,Rectangle>? draw){
+        var source=hit.Crop.Location;
+        source.Offset(bounds.Location);
+        using var fresh=new Bitmap(hit.Crop.Width,hit.Crop.Height,PixelFormat.Format24bppRgb);
         using(var g=Graphics.FromImage(fresh)){
             if(draw==null)g.CopyFromScreen(source,Point.Empty,fresh.Size);
             else{
-                g.TranslateTransform(-hit.crop.Left,-hit.crop.Top);
+                g.TranslateTransform(-hit.Crop.Left,-hit.Crop.Top);
                 draw(g,bounds);
             }
         }
         var currentPixels=DetailReader.ReadDisplayPatch(fresh,new Rectangle(Point.Empty,fresh.Size));
-        ct.ThrowIfCancellationRequested();
-        if(!hit.pixels.AsSpan().SequenceEqual(currentPixels))return (Rectangle.Empty,changed);
-        onMatch?.Invoke(new SearchSnapshot(layout,recapturedAt));
-        int x=bounds.Left+hit.x,y=bounds.Top+hit.y;
-        return (new Rectangle(x-4,y-4,8,8),$"I found {label} on display {hit.m.Number}.");
+        return hit.Pixels.AsSpan().SequenceEqual(currentPixels);
     }
 }
 public partial class Popup{

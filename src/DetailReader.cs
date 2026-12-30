@@ -67,16 +67,37 @@ internal static class DetailReader {
     internal static Task<Result> Read(Bitmap input,string label,CancellationToken token,bool detail=false,List<Word>? observations=null)=>
         lanes.Run(()=>ReadCore(input,label,token,detail,observations),token);
 
-    internal static Task<(int x,int y,Rectangle crop,byte[] pixels)> ReadDisplay(
-        Size size,Action<Graphics> capture,string label,CancellationToken token)=>
+    internal sealed record DisplayRead(int X,int Y,Rectangle Crop,byte[] Pixels,byte[] Digest);
+
+    // A transient per-request fingerprint lets unchanged monitors skip a
+    // second OCR pass without holding full desktop images across awaits.
+    static unsafe byte[] Fingerprint(Bitmap image,CancellationToken token){
+        var bits=image.LockBits(new Rectangle(Point.Empty,image.Size),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
+        try{
+            using var hash=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            for(int y=0;y<bits.Height;y++){
+                token.ThrowIfCancellationRequested();
+                hash.AppendData(new ReadOnlySpan<byte>((byte*)bits.Scan0+y*bits.Stride,checked(bits.Width*3)));
+            }
+            return hash.GetHashAndReset();
+        }finally{image.UnlockBits(bits);}
+    }
+
+    internal static Task<DisplayRead> ReadDisplay(
+        Size size,Action<Graphics> capture,string label,CancellationToken token,DisplayRead? prior=null)=>
         lanes.Run(async()=>{
             using var image=new Bitmap(size.Width,size.Height,PixelFormat.Format24bppRgb);
             using(var g=Graphics.FromImage(image))capture(g);
+            var digest=Fingerprint(image,token);
+            if(prior!=null && digest.AsSpan().SequenceEqual(prior.Digest))return prior;
+            if(prior!=null && !prior.Crop.IsEmpty &&
+               !prior.Pixels.AsSpan().SequenceEqual(ReadDisplayPatch(image,prior.Crop)))
+                return new DisplayRead(-1,-1,Rectangle.Empty,[],digest);
             var match=await ReadCore(image,DisplayPhrase.Key(label),token,false,null,display:true).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             var crop=DisplayPatch.Context(match.MatchBounds,size,new Point(match.X,match.Y));
             var pixels=crop.IsEmpty?Array.Empty<byte>():ReadDisplayPatch(image,crop);
-            return (match.X,match.Y,crop,pixels);
+            return new DisplayRead(match.X,match.Y,crop,pixels,digest);
         },token);
 
     internal static byte[] ReadDisplayPatch(Bitmap image,Rectangle crop){
@@ -149,7 +170,9 @@ internal static class DetailReader {
                             if((tile.Left>0 && span.Left<=tile.Left+2) || (tile.Top>0 && span.Top<=tile.Top+2) ||
                                (tile.Right<input.Width && span.Right>=tile.Right-2) ||
                                (tile.Bottom<input.Height && span.Bottom>=tile.Bottom-2))break;
-                            if(hit is {} old && !Same(old,span))return new(string.Join("\n",lines),-2,-2);
+                            if(hit is {} old && !Same(old,span) &&
+                               !(display && matchedScales==1 && scale==2 && DisplayPatch.SameCenter(old,span)))
+                                return new(string.Join("\n",lines),-2,-2);
                             matchedScales|=scale;
                             hit??=span;
                             break;

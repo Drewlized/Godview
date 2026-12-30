@@ -7,6 +7,13 @@ namespace DrewOrbit;
 // Only visible BGR bytes participate. A partial bitmap lock can retain the
 // parent image's stride, while a fresh crop has its own row padding.
 internal static class DisplayPatch{
+    // Deskew can inflate the height of a long word at one OCR scale.
+    // Only reconcile coincident centers and comparable widths across scales.
+    internal static bool SameCenter(RectangleF a,RectangleF b)=>
+        Math.Abs(a.Left+a.Right-b.Left-b.Right)<=3 && Math.Abs(a.Top+a.Bottom-b.Top-b.Bottom)<=3 &&
+        Math.Min(a.Width,b.Width)>=.85f*Math.Max(a.Width,b.Width) &&
+        Math.Min(a.Height,b.Height)>=.5f*Math.Max(a.Height,b.Height);
+
     internal static Rectangle Context(RectangleF box,Size image,Point center){
         if(Crop(box,image,center).IsEmpty)return Rectangle.Empty;
         // Include neighboring glyphs, e.g. a sign or unit added outside the

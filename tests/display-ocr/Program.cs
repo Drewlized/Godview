@@ -31,7 +31,7 @@ foreach(int size in new[]{16,24,36,48}){
             g.DrawString(shown,font,Brushes.Black,100,100);
         });
         times.Add(clock.Elapsed.TotalMilliseconds);
-        bool good=expected && new Rectangle(panel.Left+100,100,160,80).Contains(area.X+4,area.Y+4);
+        bool good=expected && !area.IsEmpty && new Rectangle(panel.Left+100,100,160,80).Contains(area.X+4,area.Y+4);
         string decision;
         if(good){hit++;decision="hit";}
         else if(!area.IsEmpty){wrong++;decision="WRONG";}
@@ -43,7 +43,7 @@ foreach(int size in new[]{16,24,36,48}){
 times.Sort();
 Console.WriteLine($"hits={hit} wrong={wrong} misses={miss} rejected={reject} p50={times[(times.Count-1)/2]:F2} p95={times[(int)Math.Ceiling(.95*times.Count)-1]:F2} ms");
 int stale=0;
-foreach(string change in new[]{"stable","prefix","suffix","far","move"}){
+foreach(string change in new[]{"stable","prefix","suffix","far","move","duplicate"}){
     int draws=0;
     using var font=new Font("Arial",36,GraphicsUnit.Pixel);
     var (area,message)=await Find("425",(g,r)=>{
@@ -55,10 +55,29 @@ foreach(string change in new[]{"stable","prefix","suffix","far","move"}){
             case "prefix":g.DrawString("-",font,Brushes.Black,86,100);break;
             case "suffix":g.DrawString("%",font,Brushes.Black,164,100);break;
             case "far":g.FillRectangle(Brushes.Gray,470,30,15,15);break;
+            case "duplicate":g.DrawString("425",font,Brushes.Black,380,150);break;
         }
     });
     bool ok=draws>=2 && area.IsEmpty==(change is not ("stable" or "far"));
     Console.WriteLine($"{change} {(ok?"PASS":"FAIL")} {message}");
+    if(!ok)stale++;
+}
+monitors=Array.CreateInstance(monitor,2);
+monitors.SetValue(Activator.CreateInstance(monitor,1,"LEFT",panel,true),0);
+monitors.SetValue(Activator.CreateInstance(monitor,2,"RIGHT",new Rectangle(0,0,640,300),false),1);
+foreach(string change in new[]{"stable","duplicate","unrelated","late removal"}){
+    int left=0,right=0;
+    var (area,message)=await Find("PLUTO",(g,r)=>{
+        using var font=new Font("Arial",36,GraphicsUnit.Pixel);
+        g.Clear(Color.White);
+        if(r.Left<0){
+            if(Interlocked.Increment(ref left)<3 || change!="late removal")
+                g.DrawString("PLUTO",font,Brushes.Black,100,100);
+        }else if(Interlocked.Increment(ref right)>1 && change!="stable")
+            g.DrawString(change=="duplicate"?"PLUTO":"VENUS",font,Brushes.Black,180,120);
+    });
+    bool ok=right==2 && left>=2 && (change is "duplicate" or "late removal"?area.IsEmpty:panel.Contains(area));
+    Console.WriteLine($"Two displays {change} {(ok?"PASS":"FAIL")} {message}");
     if(!ok)stale++;
 }
 return wrong>0 || stale>0 || hit==0?1:0;

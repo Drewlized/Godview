@@ -112,6 +112,9 @@ Check(DisplayPatch.Crop(new(320,0,10,10),image,new(319,5)).IsEmpty,"padded OCR o
 Check(DisplayPatch.Context(new(50,10,60,20),image,new(80,20))==new Rectangle(30,8,100,24),"recheck neighboring signs and units");
 Check(DisplayPatch.Context(new(0,0,20,10),image,new(8,5))==new Rectangle(0,0,30,12),"clip context to screen");
 Check(DisplayPatch.Context(default,image,new(0,0)).IsEmpty,"never expand a missing hit");
+Check(DisplayPatch.SameCenter(new(106,107,59,26),new(103,98,66,46)),"two scales with deskew inflation");
+Check(!DisplayPatch.SameCenter(new(106,107,59,26),new(103,110,66,46)),"separate rows");
+Check(!DisplayPatch.SameCenter(new(106,107,59,26),new(90,98,90,46)),"different label widths");
 Check(DisplayPatch.Context(new(10,10,20,10),image,new(6,12)).IsEmpty,"context cannot rescue invalid OCR geometry");
 byte[] Samples(byte[] data,int start,int stride){
     var pin=GCHandle.Alloc(data,GCHandleType.Pinned);
