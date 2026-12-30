@@ -99,7 +99,8 @@ internal sealed class Brain : IDisposable
     long used=Environment.TickCount64;
     int running;
     // The engine rests after 180 seconds. A test can shorten both.
-    internal static int RestAfterMs=170_000,ReturnAfterMs=20_000;
+    internal static int RestAfterMs=170_000,ReturnAfterMs=20_000,CloseMs=10_000,OthersMs=45_000,BusyMs=600_000;
+    long returnAt;
     // Kept for the life of the app, because a disposed Brain can be used again.
     public Brain(){_=GraphicsGuard.Started;GraphicsGuard.Changed+=GraphicsChanged;}
     void GraphicsChanged(){lock(lifecycle)if(GraphicsGuard.Paused && placed.Card!=null)Release("graphics driver problem");}
@@ -213,7 +214,7 @@ internal sealed class Brain : IDisposable
     async Task Replace(CancellationToken token){
         HttpClient http;int seen;var spot=placed;bool back;
         lock(lifecycle){
-            spot=placed;back=spot.Parked && !GraphicsGuard.Paused;
+            spot=placed;back=spot.Parked && !GraphicsGuard.Paused && Environment.TickCount64>=returnAt;
             long idle=Environment.TickCount64-Volatile.Read(ref used);
             if(!Ready || client is not {} current || running>0 || idle<(back?ReturnAfterMs:RestAfterMs) || !back && !(spot.Fixed && spot.Card!=null))return;
             http=current;seen=generation;
@@ -227,7 +228,7 @@ internal sealed class Brain : IDisposable
         lock(lifecycle){
             // Balanced routes every spoken request with 4B, so waking 27B would only delay it.
             if(Online!=null || !Ready || client is not {} http || Profile=="Balanced" && ActiveModel!="4B")return Task.FromResult(false);
-            if(placed.Parked && !GraphicsGuard.Paused)return Task.Run(async()=>{
+            if(placed.Parked && !GraphicsGuard.Paused && Environment.TickCount64>=returnAt)return Task.Run(async()=>{
                 await Replace(CancellationToken.None).ConfigureAwait(false);
                 await Prepare().ConfigureAwait(false);
                 return true;
@@ -259,22 +260,34 @@ internal sealed class Brain : IDisposable
             var prior=retirement;
             return startup=Task.Run(async ()=>{
                 // Cancel only this wait. The prior process still owns its pins.
-                await prior.WaitAsync(TimeSpan.FromSeconds(10),token).ConfigureAwait(false);
+                bool gone=true;
+                try{await prior.WaitAsync(TimeSpan.FromMilliseconds(CloseMs),token).ConfigureAwait(false);}
+                catch(TimeoutException){gone=false;}
                 token.ThrowIfCancellationRequested();
-                using var turn=await GraphicsTurn.Take(token).ConfigureAwait(false);
-                await Start(request,chosen,gaming,token).ConfigureAwait(false);
+                // The old engine can't be closed, so the driver is stuck. Leave the card alone.
+                if(!gone && !GraphicsGuard.Paused)GraphicsGuard.EngineLost();
+                if(GraphicsGuard.Paused && Suited(chosen)!=chosen)throw new IOException(GraphicsGuard.AskAgain);
+                // Work on the processor needs no turn, so nothing that is stuck can hold it up.
+                GraphicsTurn? turn=null;
+                bool card=!gaming && !GraphicsGuard.Paused;
+                try{
+                    if(card)try{turn=await GraphicsTurn.Take(token,others:TimeSpan.FromMilliseconds(OthersMs)).ConfigureAwait(false);}
+                    // Another copy keeps the card. A small model still works on the processor.
+                    catch(IOException)when(GraphicsPause.Lighter(chosen,_=>true)==chosen){card=false;returnAt=Environment.TickCount64+BusyMs;}
+                    await Start(request,chosen,gaming,card,token).ConfigureAwait(false);
+                }finally{turn?.Dispose();}
                 Volatile.Write(ref used,Environment.TickCount64);
             },token);
         }
     }
 
-    async Task Start(int request,string model,bool gaming,CancellationToken ct)
+    async Task Start(int request,string model,bool gaming,bool card,CancellationToken ct)
     {
         var trace=new StartupTrace(model);
         string outcome="failed";
         try{
-            try{await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);}
-            catch(PortTakenException){await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);}
+            try{await StartCore(request,model,gaming,card,ct,trace).ConfigureAwait(false);}
+            catch(PortTakenException){await StartCore(request,model,gaming,card,ct,trace).ConfigureAwait(false);}
             outcome="ready";
         }
         catch(OperationCanceledException){outcome="canceled";RetireFailedStartup(request);throw;}
@@ -288,7 +301,7 @@ internal sealed class Brain : IDisposable
 
     void RetireFailedStartup(int expected){lock(lifecycle)if(generation==expected)StopWorker();}
 
-    async Task StartCore(int request,string model,bool gaming,CancellationToken ct,StartupTrace trace)
+    async Task StartCore(int request,string model,bool gaming,bool card,CancellationToken ct,StartupTrace trace)
     {
         string runtime=ModelStore.EngineRuntimeDirectory;
         if(!File.Exists(Path.Combine(runtime,"llama-server.exe")))
@@ -328,7 +341,7 @@ internal sealed class Brain : IDisposable
         int? reported=null,budget=null;
         string adapter="";
         var hardwareDiscovery=Stopwatch.StartNew();
-        bool parked=GraphicsGuard.Paused && !gaming && model!=ModelSafety.Qwen4Cpu;
+        bool parked=(!card || GraphicsGuard.Paused) && !gaming && model!=ModelSafety.Qwen4Cpu;
         if(!gaming && !parked && model!=ModelSafety.Qwen4Cpu)try{
             ct.ThrowIfCancellationRequested();
             var scan=Process.Start(new ProcessStartInfo(Path.Combine(runtime,"llama-server.exe"),"--list-devices"){WorkingDirectory=runtime,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true});
@@ -348,7 +361,7 @@ internal sealed class Brain : IDisposable
         bool crowded=device!="none" && GraphicsPause.Crowded(AdapterBudget.Limit(reported,budget));
         if(crowded)device="none";
         trace.HardwareDiscoveryMs=hardwareDiscovery.Elapsed.TotalMilliseconds;
-        lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=parked?"CPU · "+GraphicsGuard.Notice:crowded?"CPU · Graphics memory is nearly full":device=="none"?"CPU":$"{device} {adapter}"+
+        lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=parked?"CPU · "+(GraphicsGuard.Paused?GraphicsGuard.Notice:"The graphics card is in use"):crowded?"CPU · Graphics memory is nearly full":device=="none"?"CPU":$"{device} {adapter}"+
             (reported.HasValue?$" · Vulkan free {reported} MiB":"")+
             (budget.HasValue?$" · DXGI headroom {budget} MiB":"")+" at startup";}
         // Weight size excludes KV cache, projector scratch and desktop allocations.
