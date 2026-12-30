@@ -20,6 +20,8 @@
     <Compile Include="$(Godview)/src/SpeechCompletion.cs"/>
     <Compile Include="$(Godview)/src/SpeechDraft.cs"/>
     <Compile Include="$(Godview)/src/SpokenRepair.cs"/>
+    <Compile Include="$(Godview)/src/SpokenDictation.cs"/>
+    <Compile Include="$(Godview)/src/HeardRequest.cs"/>
     <Compile Include="$(Godview)/src/WindowsTurn.cs"/>
     <Compile Include="$(Godview)/src/WindowsControls.cs"/>
     <Compile Include="$(Godview)/src/WindowsProblems.cs"/>
@@ -58,6 +60,7 @@
       foreach(var head in new[]{
           "bool IsEcho(string words)",
           "static bool StopWords(string text)",
+          "static bool StopsSound(",
           "static bool KnownAction(string text)",
           "void DropDraft()",
           "string NoSpeech=>",
