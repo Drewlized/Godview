@@ -79,8 +79,8 @@ try{
     Set-Once 'Streaming.cs' $push ('{long t0=Environment.TickCount64;'+$push+'t0=Environment.TickCount64-t0;if(t0>400)WavMic.Trouble($"reading took {t0} ms, {'+$count+'} packets wait");}')
     # What it learned about how loud the person is.
     if(Test-Path "$work/HeardOnce.cs"){
-        $learn=[regex]::Match((Get-Content "$work/HeardOnce.cs" -Raw),'level\.Understood\(samples[^;\r\n]*\);').Value
-        if($learn){Set-Once 'HeardOnce.cs' $learn ($learn+'WavMic.Learned($"{level.Loudness(samples):0.00000} usual {level.Usual:0.00000} sure {level.Sure}");')}
+        $learnLine=[regex]::Match((Get-Content "$work/HeardOnce.cs" -Raw),'level\.Understood\(samples[^;\r\n]*\);').Value
+        if($learnLine){Set-Once 'HeardOnce.cs' $learnLine ($learnLine+'WavMic.Learned($"{level.Loudness(samples):0.00000} usual {level.Usual:0.00000} sure {level.Sure}");')}
     }
     # What GODVIEW took as a request, in its own words.
     Set-Once 'Popup.cs' 'TraceStep(fromMic?"speech dispatched":"request");' 'if(fromMic)WavMic.Took(text??"");TraceStep(fromMic?"speech dispatched":"request");'

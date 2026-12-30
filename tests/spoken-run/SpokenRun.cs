@@ -197,7 +197,7 @@ public partial class Popup{
             Expect(ok,$"«{said}»",$"[{acts}] after {first} ms · answer «{Answer.Text}» · live={Live} late={WavMic.Late-late}");
             Note((ok?"ok   ":"LOST ")+said);
             Sides();
-            if(WavMic.Behind>0)Note($"SAID|{(ok?1:0)}|{said}|{string.Join("|",WavMic.TakeAll())}");
+            Note($"SAID|{(ok?1:0)}|{said}|{string.Join("|",WavMic.TakeAll())}");
             Note("    shown: "+string.Join(" | ",captions.TakeLast(7)));
             lock(turnLog)foreach(var line in turnLog.Where(x=>!x.Contains("interim") && !x.Contains("capture") && !x.Contains("window sample")))Note("    "+line);
         }
