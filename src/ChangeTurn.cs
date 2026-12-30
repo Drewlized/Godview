@@ -123,7 +123,7 @@ public partial class Popup
         long bytes=ModelBytesMissing(profile,size);
         if(bytes==0)return null;
         string text=$"The {name} AI isn’t on this PC yet. It’s a download of {bytes/1e9:F1} GB. Until it’s here, I keep the AI I have.";
-        WhenFree(()=>Notice("",text,"Get it",()=>FetchAi(profile,size)),overNote:true);
+        Offer("",text,"Get it",()=>FetchAi(profile,size));
         return text;
     }
     static bool Big(string model)=>model is "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu;
@@ -284,9 +284,11 @@ public partial class Popup
     }
     string Again(Part part){lastChange=null;return Change(new(part,part!=Part.AskFirst)).Result??"";}
     string ByClick(string title,string text,string button,Action open){
-        WhenFree(()=>Notice(title,text,button,open),overNote:true);
+        Offer(title,text,button,open);
         return text;
     }
+    // The button is on the small bar. Behind the open menu nobody would find it.
+    void Offer(string title,string text,string button,Action action)=>WhenFree(()=>{SetMini(true);Notice(title,text,button,action);},overNote:true);
 
     async Task<string> OtherMicrophone(string name){
         ListItem[] all=await AudioSetup.Microphones();
@@ -304,7 +306,7 @@ public partial class Popup
         Changed("which microphone I use",now,()=>AudioSetup.SavedMicrophone,id=>{if(!Listens(id))panelTrouble=AudioTrouble;},"I listen with the microphone from before.");
         // The new one may hear nothing, so going back also has a button.
         var mine=lastChange;
-        WhenFree(()=>Notice("Microphone","I listen with "+pick.Name+" now. It was "+before+".","Put it back",()=>{if(lastChange==mine)Caption(mine!.Value.Back().Say);}),overNote:true,still:()=>mine!=null && lastChange==mine);
+        WhenFree(()=>{SetMini(true);Notice("Microphone","I listen with "+pick.Name+" now. It was "+before+".","Put it back",()=>{if(lastChange==mine)Caption(mine!.Value.Back().Say);}),overNote:true,still:()=>mine!=null && lastChange==mine);
         return "I listen with "+pick.Name+" now.";
     }
     // Listening goes on with the new microphone. It never stops without a word.

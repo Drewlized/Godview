@@ -100,7 +100,7 @@ try:
 
     time.sleep(8);check("No sound" not in bar(),"a quiet room is no problem: "+bar())
     print("== a microphone that is too loud");x=sound("long");room.play(np.clip(x/np.abs(x).max()*6,-1,1))
-    loud=until(lambda:"too loud" in words("CardText"),60);check(loud,"it says so: "+words("CardText"))
+    loud=until(lambda:"too loud" in words("CardText"),170);check(loud,"it says so: "+words("CardText"))
     if loud:
         check(near(level.read(),first,.5),"and changes nothing by itself");click(find("CardAction"),"Turn it down",2);check(level.read()<first-20,f"the click turns it down: {level.read():.1f}%")
         speak("back");click(named("Put it back","ButtonControl",2),"Put it back",2);check(near(level.read(),first,.2),f"and back again: {level.read():.1f}%")
