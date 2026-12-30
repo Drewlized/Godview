@@ -57,6 +57,7 @@ try{
         Set-Stub 'KeyRequest.cs' 'internal static string PressKey(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("key:"+key.Said,"Pressed.");'
     }
     if((Get-Code 'Actions.cs').Contains('internal static int Current()')){Set-Stub 'Actions.cs' 'internal static int Current()' 'return 50;'}
+    if(Test-Path "$work/CloseRequest.cs"){Set-Stub 'CloseRequest.cs' 'internal static FoundWindow? FrontToClose(nint h)' 'return null;'}
     # History and watch phrases are skipped in this field mode. Let them compete for every request here.
     if((Get-Code 'Popup.cs').Contains('HistoryTurn(ref q)')){
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && request!=1 && HistoryTurn' '!conversationOnly && request!=1 && HistoryTurn'

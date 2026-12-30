@@ -177,6 +177,11 @@ public partial class Popup
             // Volume amounts. The imitation speaker is at 50%.
             foreach(var (words,want) in new[]{("Turn it up to 60.","volume:60"),("Volume down by 20.","volume:30"),("Half volume.","volume:50")}){Fresh();await Turn(words);Is(Effects==want,words+" sets the level");}
             Fresh();await Turn("Max volume.");Is(Effects=="" && Answer.Text.Contains("can be loud"),"a loud level asks");await Turn("Yes.");Is(Effects=="volume:100","yes sets it");
+            // Closing.
+            Fresh();await Turn("Shut it down.");Is(Effects=="" && Answer.Text.Contains("What should I close?"),"shut it down asks what to close");
+            await Turn("Yes.");Is(Effects=="" && Answer.Text.Contains("What should I close?"),"yes is not an answer to that");
+            await Turn("This window.");Is(Effects=="close:window","this window closes it");
+            Fresh();await Turn("Shut down the computer.");Is(Effects=="" && Answer.Text.Contains("Start, then Power"),"Windows is never shut down");
             log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
         }catch(Exception e){log.WriteLine("FAIL harness "+e);Environment.ExitCode=1;}
     }
