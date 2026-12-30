@@ -86,24 +86,49 @@ public partial class Popup{
         Caption("Queued requests expired. Please repeat the sequence.");
         return true;
     }
+    // The last spoken request. A correction may name only the part that changes.
+    string priorSpeech="";
+    long priorAt;
+    bool replacementExpected;
+    // Stop everything pending, but remember what a bare target would replace.
+    void TakeBackSpeech(){
+        string prior=priorSpeech;
+        ResetTurns();
+        EndTurn();
+        priorSpeech=prior;priorAt=Now;replacementExpected=prior.Length>0;
+    }
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
-        var correction=Regex.Match(words,@"^(?:actually|no[, ]+i meant|correction|scratch that|instead)\b",
-            RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-        if(correction.Success){
-            ResetTurns();
-            EndTurn();
-            words=Regex.Replace(words[correction.Length..],@"^[\s,:]+","");
+        bool active=session!=null && mode==2;
+        // A pause before the target is short. A finished request stays correctable a little longer.
+        string prior=Now-priorAt<=(SpokenRepair.Dangling(priorSpeech)?8000:12000) || active && !SpokenRepair.Dangling(priorSpeech)?priorSpeech:"";
+        var turn=SpokenRepair.Resolve(words,prior,active,replacementExpected);
+        replacementExpected=false;
+        switch(turn.Kind){
             // A retraction without a replacement must never become a new request.
-            if(Regex.IsMatch(words,@"^[\s,:.!?;…—–-]*$")){
-                Flow(id,"correction without replacement");
+            case SpokenRepair.Kind.Withdrawn:
+            case SpokenRepair.Kind.Unclear:
+                TakeBackSpeech();
+                Flow(id,turn.Kind==SpokenRepair.Kind.Withdrawn?"correction without replacement":"correction unclear");
                 if(Live)State(1,"Listening");
-                Caption("Request cleared. What should I do next?");
+                Caption(turn.Kind==SpokenRepair.Kind.Withdrawn?"Request cleared. What should I do next?":
+                    "I’m not sure what to change, so I stopped. Please say the whole request.");
                 return;
-            }
-            // Strip sentence delimiters only when followed by whitespace.
-            words=Regex.Replace(words,@"^(?:[.!?;…—–]+\s+)+","");
+            case SpokenRepair.Kind.Unfinished:
+                priorSpeech=turn.Text;priorAt=Now;
+                Flow(id,"waiting for the rest of the request");
+                Caption(turn.Text+"… go on");
+                return;
+            case SpokenRepair.Kind.Replace:
+                ResetTurns();
+                EndTurn();
+                break;
         }
+        if(turn.Kind!=SpokenRepair.Kind.Same){
+            words=turn.Text;
+            Flow(id,turn.Kind==SpokenRepair.Kind.Replace?"earlier request replaced":"self-repair applied");
+        }
+        priorSpeech=words;priorAt=Now;
         if(session!=null && mode==2){
             QueueSpeech(words,point,id);
             return;

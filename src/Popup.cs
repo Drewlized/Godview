@@ -546,6 +546,10 @@ public partial class Popup : Window
                 text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token);
                 token.ThrowIfCancellationRequested();
                 if(string.IsNullOrWhiteSpace(text)){Home("I didn’t catch that","Try again, or type below");return;}
+                var said=SpokenRepair.Resolve(text);
+                if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}
+                if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I’m not sure what you meant","Please say the whole request");return;}
+                text=said.Text;
             }
             ReferenceLink.Visibility=Visibility.Collapsed;ReferenceLink.Tag=null;
             string q=AssistantAddress.Body(text!.Trim());

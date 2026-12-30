@@ -9,6 +9,9 @@ public static partial class Desktop{
         var m=Regex.Match(Actions.CommandText(q),@"(?i)^(?:type|dictate|insert)(?: this text| the following| here| this:)?[: ,]+(.{1,800})$");
         if(!m.Success)return null;
         string text=m.Groups[1].Value.Trim();
+        // Quotation marks around the whole payload make all of it literal.
+        if(SpokenRepair.Unquote(text) is var literal && literal!=text)
+            return Regex.IsMatch(literal,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]")?null:literal;
         if(Regex.IsMatch(text,@"(?i)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|^(?:this|that|it|something|here)$|\b(?:in|into|on) (?:the |this |my )?(?:\w+ ){0,2}(?:field|editor|box|document|notepad|browser|bar)\b|\band (?:then|click|send|press|submit|hit)\b"))return null;
         return text;
     }

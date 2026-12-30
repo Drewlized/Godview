@@ -196,6 +196,7 @@ public static class Actions
             return new($"Send this search to Google in your browser?\n\n{value}",
                 () => Open("https://www.google.com/search?q=" + Uri.EscapeDataString(value)), "Search");
 
+        value=SpokenRepair.Unquote(value);
         var editor = Target.Read(previousWindow);
         if (editor is not { IsEditor: true })
             return new("For direct insertion, place the cursor in Notepad and reopen Orbit with the shortcut. Or say “copy” followed by your text.");

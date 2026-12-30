@@ -831,6 +831,28 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     session==null && possibleStop==null && lastDelivery==finalDelivery.Sequence,
                     "Stamped final cancels before queue advancement: "+interruption);
             }
+            foreach(var (said,meant) in new[]{("no refresh",""),("no problem",""),("search for no wait times",""),("type I love it, I mean it",""),
+                ("open the tab about no wait recipes",""),("open the second, I mean the third tab","Open the third tab"),("Um so like open Paint","open Paint")})
+                Assert(SpokenRepair.Resolve(said).Text.Equals(meant==""?said:meant,StringComparison.OrdinalIgnoreCase),"Repair changes only what was corrected: "+said);
+            Assert(SpokenRepair.Resolve("No, the third.","open the second tab").Text=="open the third tab" &&
+                SpokenRepair.Resolve("No, the third.").Kind==SpokenRepair.Kind.Same &&
+                SpokenRepair.Resolve("Do not open it. Open it.").Kind==SpokenRepair.Kind.Unclear,
+                "A bare replacement needs an earlier request, and a contradiction asks");
+            {
+                using var correcting=new CancellationTokenSource();
+                session=correcting;State(2,"Acting");
+                pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
+                DeliverWords(StampDelivery(),"no wait, the",false,[],default);
+                bool waits=false;
+                try{RequireReadyToDispatch();}catch(InvalidOperationException){waits=true;}
+                Assert(waits && session==correcting && pendingTurns.Count==1,"Input waits while a correction is being spoken");
+                DeliverWords(StampDelivery(),"nobody else",false,[],default);
+                Assert(possibleStop==null && session==correcting,"Speech that is not a correction releases the wait");
+                DeliverWords(StampDelivery(),"No.",true,[],default);
+                await Task.Delay(30);
+                Assert(correcting.IsCancellationRequested && session==null && pendingTurns.Count==0 && possibleStop==null,
+                    "A spoken no withdraws pending work and leaves no wait behind");
+            }
             foreach(string changed in new[]{"focus","held","before","during","pointer"}){
                 using var takingOver=new CancellationTokenSource();
                 session=takingOver;State(2,"Acting");

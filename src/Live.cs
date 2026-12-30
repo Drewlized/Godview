@@ -505,7 +505,7 @@ public partial class Popup
     }
     
     void ResetTurns(){
-        ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();
+        ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();priorSpeech="";replacementExpected=false;
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
@@ -573,7 +573,13 @@ public partial class Popup
             _=ExpireStopHold(possibleStop=new(TaskCreationOptions.RunContinuationsAsynchronously));
             return;
         }
-        if(!StrongHold && !string.IsNullOrWhiteSpace(words))ReleaseStopHold();
+        // Pending input waits while a correction is still being spoken or decoded.
+        bool repairing=mode==2 && session!=null && SpokenRepair.Interrupts(words);
+        if(!StrongHold && !repairing && !string.IsNullOrWhiteSpace(words))ReleaseStopHold();
+        if(repairing && possibleStop==null){
+            holdOwner=session;stopPrefix="";holdStarted=Now;
+            _=ExpireStopHold(possibleStop=new(TaskCreationOptions.RunContinuationsAsynchronously));
+        }
         if(StrongHold && final && string.IsNullOrWhiteSpace(words))return;
         bool verifySpeaker=SpeakerFilter.Enabled;
         // Keep refinements ordered even without a voice profile during an active task.
@@ -707,7 +713,7 @@ public partial class Popup
         }
         bool pauseRequest=Regex.IsMatch(cmd,@"^(?:(?:no|actually)[, ]+)?(?:wait|hold on|stop talking|quiet|be quiet|pause|that's wrong|wrong one)$");
         if(pauseRequest && (cmd!="pause" || mode==3 && !Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase)) && final){
-            ResetTurns();EndTurn();State(1,"Listening");earlyDone="";phrase++;Caption("Listening…");return;
+            TakeBackSpeech();State(1,"Listening");earlyDone="";phrase++;Caption("Listening…");return;
         }
         if(IsEcho(words) && !Intent.MicCheck(words) && !StopWords(words) && !Regex.IsMatch(words,@"(?i)^(?:hey )?(?:drew )?orbit\b")){if(final){Flow(phrase,"echo skipped");heard="";phrase++;predictions.Reset();DropDraft();}return;}
         if(!final && mode==3 && Regex.IsMatch(cmd,@"^(?:stop|quiet|wait|hold on)$")){
@@ -926,6 +932,7 @@ public partial class Popup
             }
             words=AppKnowledge.SpeechName(words);
             SubmitSpeech(words,reference,id);
+            if(!StrongHold)ReleaseStopHold();
         }catch(Exception)when(token.IsCancellationRequested){}
         catch{if(id==phrase && StillOwned(owner,epoch,token)){predictions.Reset();Caption("I missed that. Please say it again.");}}
     }

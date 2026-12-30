@@ -111,6 +111,9 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         string kind=root.TryGetProperty("kind",out var k)?k.ToString().Trim().ToLowerInvariant():"";
         string value=root.TryGetProperty("value",out var v)?v.ToString().Trim():"";
         if(partial && kind!="app")return new("chat");
+        // A question about an action, or a report of one, never performs it.
+        if(kind is not ("chat" or "see" or "search") && !(kind=="system" && value.ToLowerInvariant() is "time" or "date") &&
+           SpokenRepair.IsConversation(text))return new("chat");
         // Reuse the checked view executor. The model can nominate descriptive
         // words, never a destination URL, an element ID or click coordinates.
         if(kind=="link")return new("view","visible-link:"+Desktop.SupportedTitle(text,value));
@@ -163,7 +166,8 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             _=>false
         };
     }
-    internal static bool IsDiscussion(string text)=>
+    internal static bool IsDiscussion(string text)=>Discusses(SpokenRepair.OutsideQuotes(text));
+    static bool Discusses(string text)=>
         Regex.IsMatch(text,@"(?i)^\s*(?:(?:well|hey|um+|so|god ?view|orbit|okay|actually)[\s,.!?]+)*(?:(?:should|must|may) (?:i|we)\b|do you (?:think|recommend|suggest)\b|would (?:it be (?:wise|safe|a good idea)|you recommend)\b)") ||
         Regex.IsMatch(text,
         @"(?i)\b(no (?:me |quiero que |vayas a )?(?:abras|abra|abrir|busques|busque|entres|hagas clic|reproduzcas)|cómo (?:puedo )?abrir|i (?:enjoy|love|like|hate|dislike) (?:using |playing )?(?!to |it when )[^,?!]+$|how (could|can|would|do|did|should) (i|one|we|someone)|how to|explain how|don(?:['’]|\s+)?t|do\s+not|doesn['’]?t|shouldn['’]?t|never (open|start|launch|click|press)|would happen if|instead of|not to|didn['’]?t want|stop opening|example of|if i (say|ask|said)|when i (say|ask|said))\b");
