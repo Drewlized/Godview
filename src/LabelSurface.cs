@@ -190,7 +190,7 @@ internal unsafe class LabelSurface:F.Form {
     protected bool ShowPicture(nint picture,Size size,Point where,Rectangle? dirty,byte alpha){
         if(!Send(picture,size,where,Visible?dirty:null,alpha) && !Send(picture,size,where,null,alpha)){Hide();return false;}
         if(!Visible){
-            SetWindowDisplayAffinity(Handle,17);Show();
+            SetWindowDisplayAffinity(Handle,Hide17);Show();
             if(!Send(picture,size,where,null,alpha)){Hide();return false;}
         }
         return true;
