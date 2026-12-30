@@ -28,13 +28,19 @@ internal sealed class OrbRest{
 internal sealed class RenderGate(Action<Action> post,Action join,Action leave){
     int changed,posted;
     volatile bool running;
-    bool shown,failed;
+    bool shown,failed,paused;
     internal bool Running=>running;
     internal void Show(bool on){
         shown=on;
         if(on)Start();else Stop();
     }
     internal void Fail(){failed=true;Stop();}
+    // The last picture stays. Afterwards the next one is always drawn.
+    internal void Pause(bool on){
+        if(paused==on)return;
+        paused=on;
+        if(on)Stop();else{Interlocked.Exchange(ref changed,1);Start();}
+    }
     internal void Wake(){
         // A full fence, paired with the one in Rest. A change is either seen by
         // the picture being drawn or starts the next one. It is never lost.
@@ -50,7 +56,7 @@ internal sealed class RenderGate(Action<Action> post,Action join,Action leave){
         if(Volatile.Read(ref changed)!=0)Start();
     }
     void Start(){
-        if(running || !shown || failed)return;
+        if(running || !shown || failed || paused)return;
         running=true;join();
     }
     void Stop(){
