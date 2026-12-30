@@ -8,6 +8,11 @@ public static partial class Desktop{
     // including negative virtual-desktop origins. Never scale these by WPF DPI.
     internal sealed record Monitor(int Number,string Device,Rectangle Bounds,bool Primary);
 
+    internal sealed record SearchSnapshot(Monitor[] Layout,long RecapturedAt){
+        internal bool IsCurrent(Monitor[] current,long now)=>
+            CanReusePanels(Layout,current,now-RecapturedAt);
+    }
+
     // Two devices can occupy the same rectangle across a display change.
     // Bind a cached frame to the entire numbered layout used for its captions.
     internal static bool CanReusePanels(Monitor[] captured,Monitor[] requested,long ageMs)=>
