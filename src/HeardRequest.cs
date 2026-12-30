@@ -9,11 +9,16 @@ namespace DrewOrbit;
 // readings of a close or delete request disagree, one short question names what was heard.
 internal static class HeardRequest
 {
-    static readonly HashSet<string> filler=[..("please the a an my um uh er okay ok hey godview orbit just can could would will you now for me"+" ").Split(' ')];
     static readonly Dictionary<string,string> numbers="one two three four five six seven eight nine ten".Split(' ').Select((w,i)=>(w,i)).ToDictionary(p=>p.w,p=>(p.i+1).ToString());
-    static string Key(string text)=>string.Concat(Regex.Split(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+")
-        .Where(w=>!filler.Contains(w)).Select(w=>numbers.GetValueOrDefault(w,w)));
-    // Punctuation, politeness, articles, spacing and number words never matter. Any other word does.
+    static string Key(string text){
+        string key=Regex.Replace(text.Trim().TrimEnd('.','!',',','?').ToLowerInvariant().Replace('’','\''),@"[\s,]+"," ").Trim();
+        key=Regex.Replace(key,@"^(?:(?:please|hey|godview|orbit|um|uh|er|okay|ok|just|(?:can|could|would|will) you) )+","");
+        key=Regex.Replace(key,@"(?: (?:please|for me))+$","");
+        key=Regex.Replace(key,@"^(close|delete|remove|erase|discard|uninstall|empty) (?:the|a|an) (?=\S)","$1 ");
+        // Keep word boundaries, signs and internal punctuation. “Tab 1 2” is not “tab 12”.
+        key=Regex.Replace(key,@"\b(chat gpt|you tube|note pad)\b",m=>m.Value.Replace(" ",""));
+        return string.Join(" ",key.Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(w=>numbers.GetValueOrDefault(w,w)));
+    }
     internal static bool Same(string first,string final)=>Key(first) is {Length:>0} key && key==Key(final);
     internal static bool Negative(string text)=>Regex.IsMatch(text,
         @"^(?:\W*(?:hey|orbit|godview|please|um|uh|no|actually|just|okay)\b)*\W*(?:i\s+)?(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)\b",RegexOptions.IgnoreCase);
@@ -121,6 +126,13 @@ public partial class Popup
         heardOpen=null;negativeUntil=0;ClearCard();
         SubmitSpeech(open.Words,open.Point,open.Turn);
     }
+    static bool Approves(HeardOpen question,string words)=>
+        WindowsControl.YesNo(words)==true || HeardRequest.Agrees(words,question.Words) || HeardRequest.Same(words,question.Words);
+
+    // A reply belongs to the question at arrival, even if a later one has identical text.
+    bool StaleApproval(HeardOpen? original,string words)=>heardOpen is {} current &&
+        !ReferenceEquals(original,current) && Approves(current,words);
+
     // Any reply closes the question, so a later "yes" to something else can never approve it.
     bool AnswerHeard(string words,int id){
         if(heardOpen is not {} open)return false;
@@ -132,7 +144,7 @@ public partial class Popup
         if(current && clickTurns.Contains(id) && WindowsControl.YesNo(words)==true){
             Caption(ClickHint);Flow(id,"heard request needs a click");return true;
         }
-        if(current && (WindowsControl.YesNo(words)==true || HeardRequest.Same(words,open.Words) && !clickTurns.Contains(id))){
+        if(current && Approves(open,words) && !clickTurns.Contains(id)){
             Flow(id,"heard request confirmed");AcceptHeard();return true;
         }
         heardOpen=null;ClearCard();

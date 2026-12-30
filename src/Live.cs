@@ -703,6 +703,7 @@ public partial class Popup
     int speakerPending;
     async Task CheckSpeaker(Task prior,string words,float[] samples,CancellationToken token,int epoch,
         SpeechDraft? prepared,Desktop.Pointing? point,int ticket,bool verifySpeaker,CancellationTokenSource? owner,TaskCompletionSource? held,long revision){
+        var questionAtArrival=heardOpen;
         try{
             await prior; // A canceled follower must not report the queue drained ahead of its predecessor.
             if(!StillOwned(owner,epoch,token))return;
@@ -741,6 +742,7 @@ public partial class Popup
                 return;
             }
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
+            if(StaleApproval(questionAtArrival,words)){Flow(ticket,"stale queued confirmation");return;}
             Task completion=Task.CompletedTask;
             var nextPartial=new SpeechPartial(heard,draft);var nextPoint=spokenPoint;
             draft=SpeechDraft.Take(ref prepared);spokenPoint=point;
@@ -956,6 +958,7 @@ public partial class Popup
     {
         try
         {
+            var questionAtDecode=heardOpen;
             string streaming=words,decoded="";
             if(samples.Length>=4800)
             {
@@ -966,6 +969,10 @@ public partial class Popup
                 finally{precomputed?.Release();}
                 if(!StillOwned(owner,epoch,token))return;
                 decoded=refined;
+                if(questionAtDecode!=null && ReferenceEquals(questionAtDecode,heardOpen) &&
+                   WindowsControl.YesNo(streaming)==false && !StopWords(refined) && !IsEcho(streaming)){
+                    AnswerHeard("no",id);return;
+                }
                 if(string.IsNullOrWhiteSpace(refined) && owner==null){
                     Flow(id,"full transcript empty");predictions.Reset();
                     if(id==phrase && heard=="" && KnownAction(words))
@@ -973,6 +980,19 @@ public partial class Popup
                     return;
                 }
                 if(!string.IsNullOrWhiteSpace(refined) && IsEcho(refined) && !Intent.MicCheck(refined)){Flow(id,"offline echo rejected");return;}
+                if(heardOpen is {} pending && !StopWords(refined) && !StopWords(streaming)){
+                    if(StaleApproval(questionAtDecode,streaming) || StaleApproval(questionAtDecode,refined)){
+                        Flow(id,"stale decoded confirmation");return;
+                    }
+                    if(WindowsControl.YesNo(refined)==false){
+                        AnswerHeard("no",id);return;
+                    }
+                    if(Approves(pending,streaming)!=Approves(pending,refined)){
+                        heardOpen=null;ClearCard();predictions.Reset();
+                        Caption("I couldn’t confirm that. Please repeat the full request.");
+                        Flow(id,"confirmation disagreement");return;
+                    }
+                }
                 if(owner==null && StraySpeech(streaming,refined)){Flow(id,"unconfirmed speech skipped");predictions.Reset();return;}
                 if(!string.IsNullOrWhiteSpace(refined) && !IsEcho(refined)){
                     if(TakenBack(words,streaming,refined,id))return;
