@@ -394,10 +394,10 @@ public partial class Popup
         catch(Exception ex)
         {
             if(live!=mic)return;
-            if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+ex.Message);return;}
+            if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+MicrophoneWords(ex));return;}
             StopSession();
-            Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
-            Notice("Voice unavailable",ex.Message,"Audio settings",()=>ShowAudio(false));
+            Thread("Voice unavailable",MicrophoneWords(ex)+" Check the microphone in Settings → Audio devices.");
+            Notice("Voice unavailable",MicrophoneWords(ex),"Audio settings",()=>ShowAudio(false));
             MicrophoneTrouble(ex);
         }
         finally{if(live==mic)StopSession();}

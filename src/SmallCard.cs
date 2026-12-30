@@ -30,6 +30,7 @@ public partial class Popup
     }
     void FillCard(string title,string text,int lifetime){
         CloseNews();
+        startCard=null;
         CardTitle.Text=title;CardTitle.ToolTip=title;
         CardText.Text=text.Trim();CardScroll.ScrollToTop();
         CardAction.Visibility=Visibility.Collapsed;
@@ -50,10 +51,10 @@ public partial class Popup
         cardAction=action;CardAction.Content=button;CardAction.Visibility=Visibility.Visible;
         Caption(text);SyncCard();
     }
-    void ClearCard(){cardTimer.Stop();cardNote=false;cardAction=null;SyncCard();}
+    void ClearCard(){cardTimer.Stop();cardNote=false;cardAction=null;startCard=null;SyncCard();}
     void CloseCard(object s,RoutedEventArgs e){
         if(newsOpen){CloseNews();return;}
-        if(cardNote || !boxOpen){ClearCard();return;}
+        if(cardNote || !boxOpen){StartDeclined();ClearCard();return;}
         Input.Clear();
         if(Desktop.Typing.Open)_=FinishTyping();else ShowBox(false);
     }
@@ -117,7 +118,8 @@ public partial class Popup
         if(mode==4){Caption("Answer the question first.");return;}
         if(!mini && IsVisible){ShowAudio(true);return;} // Pressed inside the open menu.
         ShowBar();
-        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>ShowAudio(true));
+        if(startFilesOn){setupHidden=false;NoteCard("My speech files are still coming. You can type to me now.");return;}
+        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>GetFiles(false,false));
     }
     // Going back to another app folds the menu away. Unsent text and open
     // settings stay where they are.

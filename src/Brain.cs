@@ -206,10 +206,12 @@ internal sealed class Brain : IDisposable
     }
     // Balanced prefers the large model for details. Without it on disk, the everyday model answers instead of an error.
     internal string Available(string wanted,Func<string,bool> present)=>
-        Profile=="Balanced" && wanted=="27B" && !present("27B") && present("4B")?"4B":wanted;
+        Profile=="Balanced" && wanted=="27B" && (!LargeAllowed || !present("27B") && present("4B"))?"4B":wanted;
+    /// <summary>The person allowed the very large model for hard questions. Without that, Balanced never loads it: it fills most of a 16 GB graphics card.</summary>
+    internal bool LargeAllowed {get;set;}
     internal string SelectSize(string request,bool route,bool image,bool multi){
         if(Profile!="Balanced")return Model;
-        if(route)return "4B";
+        if(route || !LargeAllowed)return "4B";
         if(multi && image)return "27B";
         request=UserWords(request,image);
         bool detailed=request.Length>420 || System.Text.RegularExpressions.Regex.IsMatch(request,
