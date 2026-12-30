@@ -209,7 +209,7 @@ public partial class Popup
         if(!Live || standby || point==null || point.Window!=target)return missed;
         var frame=moments.PointFrame(point,Now,provider!=null,brain.OnlineVision);
         if(frame==null || !Desktop.Current(frame))return missed;
-        var marked=await Task.Run(()=>Desktop.MarkReference(frame,point),token)
+        var marked=await Task.Run(()=>Desktop.PointerView(frame,point,provider==null),token)
             .ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding);
         token.ThrowIfCancellationRequested();
         string details="";
@@ -219,7 +219,7 @@ public partial class Popup
         if(!Live || standby || !ReferenceEquals(provider,brain.Online) || provider!=null && !brain.OnlineVision ||
             !moments.Retains(frame,point,Now) || !Desktop.Current(frame))return missed;
         Thread(q,provider==null?"Reading the marked window locally…":"Sharing the marked window with "+provider.Model+"…");
-        return await brain.Ask(q+"\n"+Desktop.PointerHint(point)+details,marked,
+        return await brain.Ask(q+"\n"+marked.Hint+details,marked.Image,
             s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
     }
     // Begin speaking a stable first sentence while the rest of the reply

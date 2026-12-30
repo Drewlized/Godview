@@ -629,6 +629,24 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Log($"Post-gap level echo={residual:F5} unrelated={nearby:F5}");
             outputHistory.Clear();
             Assert(!outputHistory.Copy(1536,refSamples,out _),"Cleared playback positions cannot supply a microphone reference");
+            foreach(bool tall in new[]{false,true}){
+                int width=tall?1080:1920,height=tall?1920:1080;
+                using var white=new System.Drawing.Bitmap(width,height);
+                using(var surface=System.Drawing.Graphics.FromImage(white))surface.Clear(System.Drawing.Color.White);
+                using var raw=new MemoryStream();
+                white.Save(raw,System.Drawing.Imaging.ImageFormat.Png);
+                var areaAtSpeech=new System.Drawing.Rectangle(-1920,-80,width,height);
+                var sample=new Desktop.Snapshot(1,5,"Pointer",areaAtSpeech,1000,Convert.ToBase64String(raw.ToArray()),144);
+                var edge=new Desktop.Pointing(1,new(areaAtSpeech.Right-5,areaAtSpeech.Bottom-6),areaAtSpeech,1000,5,144);
+                var composed=Desktop.PointerView(sample,edge,true);
+                using var stream=new MemoryStream(Convert.FromBase64String(composed.Image));
+                using var pointerImage=new System.Drawing.Bitmap(stream);
+                var marker=pointerImage.GetPixel(pointerImage.Width-22,pointerImage.Height-6);
+                double ratio=(double)pointerImage.Width*pointerImage.Height/(width*height);
+                Assert(ratio is >.45 and <.46 && marker.R>marker.G+60 && composed.Hint.Contains(tall?"Right":"Bottom"),
+                    "Pointer crop preserves edge target and overview on negative-origin "+(tall?"portrait":"landscape"));
+                Log($"Pointer pixels {width}x{height} to {pointerImage.Width}x{pointerImage.Height} ratio={ratio:F4}");
+            }
             var history=new VisualMemory();
             var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
             var midpoint=history.Push(beginning with {At=1500,Image="middle"});
