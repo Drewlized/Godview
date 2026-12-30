@@ -1604,7 +1604,7 @@ public partial class Popup : Window
                     if(issue!=null)return issue;
                 }
             }
-            // A place seen only in the picture. It is always shown and asked, also with automatic actions on.
+            // A place seen only in the picture. It is shown and asked, unless its name is clear, harmless and what was asked for.
             if(act=="click" && value.Length==0){
                 if(evidence!=null)return "I stopped before an unverified draft action. Please review the draft.";
                 Flow(traceId,"picture spot reading");
@@ -1612,8 +1612,10 @@ public partial class Popup : Window
                 token.ThrowIfCancellationRequested();
                 if(spot.Problem!=null)return "Stopped · "+spot.Problem;
                 idle.RequireUnchanged();
-                MarkTarget(spot.Image,x,y);
-                await Ask(goal,step+"\n\n"+(spot.Label.Length>0?"Click “"+spot.Label+"”, marked in the picture?":"Click the marked spot? I can’t read a name there.")+
+                // A clear, harmless name the person asked for, such as "Library", needs no question.
+                bool plain=spot.Plain && Navigate.IsChecked==true;
+                if(!plain)MarkTarget(spot.Image,x,y);
+                if(!plain)await Ask(goal,step+"\n\n"+(spot.Label.Length>0?"Click “"+spot.Label+"”, marked in the picture?":"Click the marked spot? I can’t read a name there.")+
                     "\nThis app doesn’t offer it as a button, so I’d use your mouse for one click.","Allow step",token);
                 await TaskCheckpoint(token);
                 State(2,"Acting");HistoryStep(traceId,desc);
