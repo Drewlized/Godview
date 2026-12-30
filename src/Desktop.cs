@@ -551,19 +551,20 @@ public static partial class Desktop
         }
     }
     public static string Inspect(IntPtr hwnd)=>InspectCore(hwnd,false);
-    internal static string VisibleLabels(IntPtr hwnd)=>InspectCore(hwnd,true);
+    internal static string VisibleLabels(IntPtr hwnd,CancellationToken stop)=>InspectCore(hwnd,true,stop:stop);
     internal static string InspectFor(IntPtr hwnd,string goal)=>InspectCore(hwnd,false,goal);
-    static string InspectCore(IntPtr hwnd,bool preview,string goal="")
+    static string InspectCore(IntPtr hwnd,bool preview,string goal="",CancellationToken stop=default,Action<View>? isolated=null)
     {
+        stop.ThrowIfCancellationRequested();
         long request=0;
-        if(!preview)lock(viewLock){request=++generation;current=null;}
+        if(!preview && isolated==null)lock(viewLock){request=++generation;current=null;}
         uint pid=Check(hwnd);
         if(IsIconic(hwnd)) throw Error("Restore the target app before inspecting it.");
         var view=new View(hwnd,pid,Name(hwnd),Bounds(hwnd),GetDpiForWindow(hwnd),Monitors(),new());
         var notes=new List<string>();var states=new Dictionary<int,string>();
         var sb=new StringBuilder().AppendLine("Target: "+view.Title)
             .AppendLine($"Captured window: {Label(view.Layout,view.Bounds)} ({view.Bounds.Width} × {view.Bounds.Height} pixels). Display count: {view.Layout.Length}.")
-            .AppendLine(preview?"":WindowList());
+            .AppendLine(preview || isolated!=null?"":WindowList());
         var timer=Stopwatch.StartNew();
         try
         {
@@ -577,13 +578,16 @@ public static partial class Desktop
             var root=AutomationElement.FromHandle(hwnd);
             if(ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera"){
                 using(cache.Activate()){
+                    stop.ThrowIfCancellationRequested();
                     var doc=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Cast<AutomationElement>().FirstOrDefault(d=>!d.Cached.IsOffscreen);
                     if(doc!=null){
                         var types=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.ComboBox,ControlType.Edit,ControlType.CheckBox,ControlType.RadioButton,ControlType.Image,ControlType.TabItem,ControlType.MenuItem,ControlType.TreeItem,ControlType.ListItem,ControlType.Slider,ControlType.Text,ControlType.SplitButton};
                         var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new OrCondition(types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()));
                         var area=doc.Cached.BoundingRectangle;
                         var items=new List<Item>();
+                        stop.ThrowIfCancellationRequested();
                         foreach(AutomationElement a in doc.FindAll(TreeScope.Descendants,filter)){
+                            stop.ThrowIfCancellationRequested();
                             var c=a.Cached;var rect=c.BoundingRectangle;
                             if(c.IsPassword||!c.IsEnabled||rect.IsEmpty||rect.Width<3||rect.Height<3||!area.Contains(rect.Left+rect.Width/2,rect.Top+rect.Height/2))continue;
                             string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
@@ -609,14 +613,17 @@ public static partial class Desktop
                     }
                 }
             }
+            stop.ThrowIfCancellationRequested();
             var pending=new Queue<AutomationElement>();
-            pending.Enqueue(AutomationElement.FromHandle(hwnd));
+            pending.Enqueue(root);
             int visited=0;
             while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
             {
+                stop.ThrowIfCancellationRequested();
                 var parent=pending.Dequeue();
                 for(var a=walker.GetFirstChild(parent,cache);a!=null;a=walker.GetNextSibling(a,cache))
                 {
+                    stop.ThrowIfCancellationRequested();
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
                     if(c.IsPassword || c.IsOffscreen) continue;
@@ -639,6 +646,8 @@ public static partial class Desktop
         }
         catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException)
         { sb.AppendLine("Some controls unavailable. Use the image."); }
+        stop.ThrowIfCancellationRequested();
+        if(isolated!=null){isolated(view);return "";}
         if(preview){
             if(view.Title!=Name(hwnd) || view.Bounds!=Bounds(hwnd))return "";
             return string.Join(" | ",view.Items.Where(i=>i.Kind is "TabItem" or "MenuItem" or "Button" or "ComboBox" or "Hyperlink")
@@ -653,9 +662,9 @@ public static partial class Desktop
         return DescribeView(view,sb,notes,goal,states);
     }
 
-    static View RequireView(IntPtr hwnd)
+    static View RequireView(IntPtr hwnd)=>ValidateView(hwnd,current);
+    static View ValidateView(IntPtr hwnd,View? view)
     {
-        var view=current;
         if(view==null || view.Window!=hwnd || view.Pid!=Check(hwnd) || Name(hwnd)!=view.Title || Bounds(hwnd)!=view.Bounds ||
             GetDpiForWindow(hwnd)!=view.Dpi || !view.Layout.SequenceEqual(Monitors()))
             throw Error("The window changed since inspection. Try again.");

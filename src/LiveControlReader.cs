@@ -16,16 +16,20 @@ internal sealed class LiveControlReader : IDisposable
             FullMode=BoundedChannelFullMode.DropOldest
         },dropped=>dropped.Result.TrySetResult(""));
 
-    readonly Func<IntPtr,string> readLabels;
+    readonly Func<IntPtr,CancellationToken,string> readLabels;
     internal LiveControlReader(Func<IntPtr,string>? read=null){
-        readLabels=read??Desktop.VisibleLabels;
+        readLabels=read==null?Desktop.VisibleLabels:(h,_)=>read(h);
         var worker=new Thread(Read){IsBackground=true,Name="Godview visible controls"};
         worker.SetApartmentState(ApartmentState.MTA);
         worker.Start();
     }
 
     internal async Task<string> Observe(Desktop.Snapshot frame,CancellationToken session){
-        if(session.IsCancellationRequested)return "";
+        long age=Environment.TickCount64-frame.At;
+        if(session.IsCancellationRequested || age is <0 or >=900)return "";
+        using var expiry=CancellationTokenSource.CreateLinkedTokenSource(session);
+        expiry.CancelAfter(TimeSpan.FromMilliseconds(900-age));
+        session=expiry.Token;
         var done=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         // Native UIA can outlive this view. Release speech waiters immediately.
         using var retirement=session.Register(static state=>((TaskCompletionSource<string>)state!).TrySetResult(""),done);
@@ -41,7 +45,7 @@ internal sealed class LiveControlReader : IDisposable
             string labels="";
             try{
                 if(Current()){
-                    var value=readLabels(job.Frame.Window);
+                    var value=readLabels(job.Frame.Window,job.Session);
                     if(Current())labels=value;
                 }
             }catch(Exception){ /* An inaccessible provider leaves this observation unknown. */ }

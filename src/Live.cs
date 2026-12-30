@@ -626,8 +626,9 @@ public partial class Popup
     static bool WindowAction(string words)=>Desktop.AtPointer(words) || Desktop.ScrollRequest(words)!=null ||
         Desktop.ToolbarIntent(words)!=null ||
         Regex.IsMatch(words,@"(?i)\b(?:click|tap|press|paste|select|drag|scroll|type|close|reload|refresh|this tab|this window)\b");
-    static bool WindowFollowUp(string words)=>WindowAction(words) || ChatNeedsWindow(words) ||
-        ChangeQuestion(Actions.CommandText(words).ToLowerInvariant());
+    static bool WindowFollowUp(string words)=>WindowAction(words) ||
+        (!Desktop.DisplayQuestion(words) && (ChatNeedsWindow(words) ||
+        ChangeQuestion(Actions.CommandText(words).ToLowerInvariant())));
     static bool SameFollowUpTarget(Desktop.Snapshot? saved,Desktop.Snapshot? active)=>
         saved!=null && active!=null && saved.SameWindow(active) && active.At-saved.At is >=0 and <=15000;
     async Task FinishWithSpeech(CancellationTokenSource owner){
@@ -1099,7 +1100,7 @@ public partial class Popup
                 Flow(id,"repeat suppressed");return;
             }
             words=AppKnowledge.SpeechName(words);
-            bool bound=WindowAction(words) || (WindowFollowUp(words) && !Desktop.DisplayQuestion(words));
+            bool bound=WindowFollowUp(words);
             if(bound && !SameFollowUpTarget(arrivalTarget,Desktop.ForegroundIdentity())){
                 predictions.Reset();
                 Caption("The active window changed. Please repeat the request in the intended window.");

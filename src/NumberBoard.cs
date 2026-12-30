@@ -17,9 +17,33 @@ public static partial class Desktop
         internal int Pages=>(Items.Length+23)/24;
         internal Choice[] Page(int page)=>Items.Skip(page*24).Take(24).ToArray();
     }
-    internal static Board NumberControls(IntPtr h){
-        Inspect(h);
-        var view=RequireView(h);
+    static int numbering;
+    internal static async Task<Board> NumberControlsAsync(IntPtr h,CancellationToken token){
+        token.ThrowIfCancellationRequested();
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        var stop=deadline.Token;
+        if(Interlocked.CompareExchange(ref numbering,1,0)!=0)
+            throw Error("Still reading controls. Try again shortly.");
+        // A timed-out native provider retains its slot but cannot publish an action view.
+        var work=Task.Run(()=>{
+            try{return NumberControls(h,stop);}
+            finally{Volatile.Write(ref numbering,0);}
+        });
+        _=work.ContinueWith(t=>{_=t.Exception;},CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted|TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
+        try{
+            var result=await work.WaitAsync(stop).ConfigureAwait(false);
+            stop.ThrowIfCancellationRequested();
+            return result;
+        }catch(OperationCanceledException)when(stop.IsCancellationRequested && !token.IsCancellationRequested){
+            throw new TimeoutException("Reading controls took too long. Try again.");
+        }
+    }
+    static Board NumberControls(IntPtr h,CancellationToken stop){
+        View? snapshot=null;
+        InspectCore(h,false,stop:stop,isolated:v=>snapshot=v);
+        var view=ValidateView(h,snapshot);
         var items=new List<Choice>();
         for(int i=0;i<view.Items.Count;i++){
             var item=view.Items[i];var r=item.Rect;
