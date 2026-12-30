@@ -120,7 +120,9 @@ public partial class Popup
                     var time=Stopwatch.StartNew();foreach(var s in said){await Say(s);await Task.Delay(60);}
                     await Done();long took=time.ElapsedMilliseconds;await Task.Delay(250);string got=await get();
                     // A slow computer shows typed letters later.
-                    for(int i=0;i<50 && got.TrimEnd('\n')!=L(want).TrimEnd('\n');i++){await Task.Delay(250);got=await get();}
+                    var late=Stopwatch.StartNew();string last=got;long moved=0;
+                    while(got.TrimEnd('\n')!=L(want).TrimEnd('\n') && late.ElapsedMilliseconds-moved<8000 && late.ElapsedMilliseconds<90000){await Task.Delay(250);got=await get();if(got!=last){last=got;moved=late.ElapsedMilliseconds;}}
+                    if(moved>3000)Log($"NOTE {app}: {name}, the app showed the last letters {moved/1000.0:0.0} s after the end");
                     if(got.TrimEnd('\n')!=L(want).TrimEnd('\n') && Disturbed(name)){once=true;continue;}
                     Check(got.TrimEnd('\n')==L(want).TrimEnd('\n'),app+": "+name,(got.TrimEnd('\n')==L(want)?"":"["+got+"] wanted ["+L(want)+"] ")+Regex.Replace(PillText.Text,@"\s+"," "));
                 }catch(Exception e){Check(false,app+": "+name,e.GetType().Name+": "+e.Message);}

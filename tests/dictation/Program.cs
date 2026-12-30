@@ -127,7 +127,8 @@ foreach(var (q,rest,once) in new (string,string?,bool)[]{
     ("Can you write this down for me? Buy milk and eggs.","Buy milk and eggs.",false),("Type what I'm saying.","",false),("Start writing here.","",false),
     ("Answer him that I'm coming at six.","I'm coming at six.",true),("Tell her that she can come at noon.","you can come at noon.",true),("Reply to them saying thanks for the help.","thanks for the help.",true),
     ("Start writing a letter to my boss.",null,false),("Write this down in my notes.",null,false),("Dictate hello",null,false),("Tell him about the meeting.",null,false),("Tell me that again.",null,false),("What is dictation?",null,false),
-    ("Answer him on WhatsApp that I'm late.",null,false),("Write an email to Anna.",null,false),("Take a screenshot.",null,false),("Tell her I love her.","I love you.",true)}){
+    ("Answer him on WhatsApp that I'm late.",null,false),("Write an email to Anna.",null,false),("Take a screenshot.",null,false),("Tell her I love her.","I love you.",true),("Write her name in the box.",null,false),("Tell her mother that I called.",null,false),("Tell them now.",null,false),("Put that down before you hurt somebody.",null,false),
+    ("Tell her I said happy birthday, I'll ring her tonight.","I said happy birthday, I'll ring you tonight.",true),("Tell her that her car is ready.","your car is ready.",true),("Tell her thanks for the cake.","thanks for the cake.",true)}){
     var s=DictationStart.Of(q);Is(s?.Text??"-",rest??"-",q);if(s!=null)True(s.Value.Once==once,"once: "+q);}
 // Into a box.
 {

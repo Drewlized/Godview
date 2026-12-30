@@ -317,8 +317,8 @@ internal static class DictationStart
     const RegexOptions Any=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     const string Lead=@"^(?:(?:please|okay|ok|now|and|so|hey|alright|can you|could you|would you|will you|i want you to|i['’]d like you to|i want to|i['’]d like to|let me|let['’]?s)[, ]+)*";
     static readonly Regex open=new(Lead+@"(?:(?:start|begin|do|turn on|switch on|take) (?:a |the |my |some )?(?:dictating|dictation|dictation mode|writing|typing|writing down)|(?:dictate|dictation|dictation mode))(?: now| here| please| for me| in here| in(?:to)? (?:this|the) (?:box|field|text box|window|document|note))*(?:$|[.!?]+$|[.:,!?]+\s+(?<rest>.+)$)",Any|RegexOptions.Singleline);
-    static readonly Regex down=new(Lead+@"(?:(?:write|take|type|jot|note|put) (?:this|the following|that) down|(?:write|type|note) (?:down )?(?:what|everything|whatever) (?:i say|i['’]?m saying|i am saying|i tell you|i['’]?m going to say)|(?:write|type) (?:this|the following|down the following)(?=\s*(?:[:.,]|$)))(?: now| here| please| for me)*(?:$|[.!?]+$|[.:,!?]*\s+(?<rest>.+)$)",Any|RegexOptions.Singleline);
-    static readonly Regex reply=new(Lead+@"(?:answer|reply to|respond to|tell|write(?: back)?(?: to)?|text|message) (?<who>him|her|them)(?: back)?(?:,? that|,? saying|,? to say)?[:,]? (?<rest>.+)$",Any|RegexOptions.Singleline);
+    static readonly Regex down=new(Lead+@"(?:(?:write|take|type|jot|note) (?:this|the following|that) down|put this down (?:in writing|as text)|(?:write|type|note) (?:down )?(?:what|everything|whatever) (?:i say|i['’]?m saying|i am saying|i tell you|i['’]?m going to say)|(?:write|type) (?:this|the following|down the following)(?=\s*(?:[:.,]|$)))(?: now| here| please| for me)*(?:$|[.!?]+$|[.:,!?]*\s+(?<rest>.+)$)",Any|RegexOptions.Singleline);
+    static readonly Regex reply=new(Lead+@"(?:answer|reply to|respond to|tell|write(?: back)?(?: to)?|text|message) (?<who>him|her|them)(?: back)?(?<link>,? that|,? saying|,? to say)?(?<link>[:,])? (?<rest>.+)$",Any|RegexOptions.Singleline);
 
     /// <summary>Null when it doesn't ask for dictation. Once is a single message, after which GODVIEW listens for requests again.</summary>
     internal static (string Text,bool Once)? Of(string q){
@@ -332,6 +332,9 @@ internal static class DictationStart
         if(reply.Match(q) is {Success:true} r){
             string rest=r.Groups["rest"].Value.Trim(),who=r.Groups["who"].Value.ToLowerInvariant();
             if(Regex.IsMatch(rest,@"^(?:to|about|how|when|where|why|what|who|if|whether|on|in|via|with|an? |the |something|anything|this|it)\b|\b(?:and (?:send|press|click|open)|on (?:whatsapp|slack|discord|teams|messenger|instagram|telegram))\b",Any))return null;
+            if(Regex.IsMatch(rest,@"^(?:now|again|later|please|back|off|apart|down)[.!?]*$",Any))return null;
+            // "Write her name" and "tell her mother" are about something of hers.
+            if(who=="her" && !r.Groups["link"].Success && !Regex.IsMatch(rest,@"^(?:i|we|you|he|she|they|it|there|that|my|our|yes|yeah|no|okay|ok|sure|sorry|thanks|thank|hi|hello|hey|happy|good|congrat\w*|please|see|can|could|do|don['’]?t|are|is|will|let|come|call|great|nice|well|maybe|not|never|just)(?:['’]\w+)?\b",Any))return null;
             return (Toward(rest,who),true);
         }
         return null;
@@ -342,7 +345,7 @@ internal static class DictationStart
         string Say(string s,string pattern,string to)=>Regex.Replace(s,pattern,to,Any);
         text=Say(text,$@"\b{he}['’]s\b",text.Contains("been")?"you've":"you're");text=Say(text,$@"\b{he} is\b","you are");text=Say(text,$@"\b{he} was\b","you were");text=Say(text,$@"\b{he} has\b","you have");
         text=Say(text,$@"\b{he}['’](re|ll|ve|d)\b","you'$1");text=Say(text,$@"\b{he}\b","you");
-        if(who=="her")return Say(Say(text,@"\bher\b(?=\s+[a-z])","your"),@"\bher\b","you");
+        if(who=="her")return Say(Say(text,@"\bher\b(?=\s+(?!(?:tonight|today|tomorrow|yesterday|now|later|soon|again|back|at|on|in|to|by|for|with|from|about|after|before|when|if|and|or|but|so|that|up|off|out|over|there|here|the|an?|as|because|while|until|this|next|every|please)\b)[a-z])","your"),@"\bher\b","you");
         return Say(Say(text,$@"\b{his}\b","your"),$@"\b{him}\b","you");
     }
 }
