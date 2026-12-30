@@ -28,10 +28,4 @@ jobs:
       - shell: pwsh
         run: |
           if ('${{ matrix.version }}' -eq 'main') { git rm -rqf src; git checkout -q 0139d33b -- src; if ($LASTEXITCODE) { throw 'No main' } }
-          $bad = 0
-          foreach ($i in 1..4) { foreach ($t in 'Obstruction', 'TakeoverTrial') {
-            $o = @(pwsh -NoProfile -File "tests/$t.ps1" 2>&1); $c = $LASTEXITCODE; if ($c) { $bad++ }
-            Write-Host "@A ${{ matrix.version }} $t $i exit $c"
-            $o | Where-Object { "$_" -cmatch '^FAIL' } | Select-Object -First 4 | ForEach-Object { Write-Host "@F $("$_".Substring(0, [Math]::Min(300, "$_".Length)))" }
-          } }
-          exit [int]($bad -gt 0)
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Again.ps1 -Minutes 20; exit $LASTEXITCODE
