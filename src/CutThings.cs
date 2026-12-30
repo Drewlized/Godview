@@ -45,8 +45,8 @@ internal static class CutThings
         """;
 
     // A condition, a choice, a correction, a negation, a later time, or words that belong to somebody else.
-    static readonly Regex never=new(@"\b(?:not|\w+n[’']t|dont|cannot|never|nope|without|unless|except|if|when|whenever|until|till|or|once|as (?:soon|long|far) as|the (?:moment|minute|second|instant)(?! (?:one|tab|video|link))|by the time|in case|before|after (?!that\b|you[’']?(?:ve)? )|during|while (?!you[’']?re at it|that)|myself|themselves|himself|herself|yourself|by hand|instead of|rather|actually|wait|hold on|i mean|i meant|scratch that|forget|later|tomorrow|tonight|yesterday|same time|"+
-        @"said|says|saying|told|asked|asks|asking|wrote|writes|written|reads|goes|named|titled|called|lyrics|quote|supposed|used to|was going to|going to ask|would have|could have|should|always|usually|sometimes|every|everyone|remember|imagine|pretend|explain|teach|tutorial|step|steps|example|as in|"+
+    static readonly Regex never=new(@"\b(?:not|\w+n[’']t|dont|cannot|never|nope|without|unless|except|if|when|whenever|until|till|or|once|as (?:soon|long|far) as|the (?:moment|minute|second|instant)(?! (?:one|tab|video|link))|by the time|in case|before|after (?!that\b|you[’']?(?:ve)? )|during|while (?!you[’']?re at it|that)|myself|themselves|himself|herself|yourself|by hand|instead of|rather|actually|wait|hold on|i mean|i meant|scratch that|forget|later|soon|next (?:week|month|year|time)|in (?:a|an|\w+) (?:second|sec|minute|moment|hour|bit)s?|according|reckons?|makes|made|apart|besides|excluding|save for|tomorrow|tonight|yesterday|same time|"+
+        @"said|says|saying|told|asked|asks|asking|wrote|writes|written|reads|goes|named|titled|called|lyrics|quote|supposed|used to|was going to|going to ask|would have|could have|should|always|usually|sometimes|every|everyone|remember|imagine|pretend|explain|translat\w*|spell|teach|tutorial|step|steps|example|as in|"+
         @"why|how|who|whose|whether|allowed|possible|difference|which|hate|joke|dream\w*|story|poem|password)\b|[?""“”]",Loose);
     // "I just hit undo and then save": what somebody did or does is a story. "Can you open" is a request.
     static readonly Regex did=new(@"\b(?:i|we|he|she|they|(?<!\b(?:can|could|would|will|do|if) )you) (?:just |already |accidentally |then |also )?(?:hit|press\w*|click\w*|open\w*|clos\w+|shut|sav\w+|turn\w*|undo|undid|delet\w+|mut\w+|paus\w+|play\w*|launch\w*|put|print\w*|typ\w+|switch\w*|mov\w+|think|thought)\b",Loose);
@@ -115,6 +115,7 @@ internal static class CutThings
             if(taken[i])continue;
             int end=i;while(end<all.Length && !taken[end])end++;
             string rest=sentence[words[i].Index..(words[end-1].Index+words[end-1].Length)];
+            if(i>0 && !After.IsMatch(rest) || i==0 && someone.IsMatch(rest))return null;
             if(!Talk(rest,end<all.Length) || i>0 && Regex.IsMatch(rest,@"\b(?:them|those)\b",Loose))return null;
             i=end;
         }
@@ -145,8 +146,15 @@ internal static class CutThings
         }
         return null;
     }
+    // "Close everything apart from Chrome": what follows a request directly belongs to it, unless it begins as something new.
+    static readonly Regex After=new(@"^(?:and|then|also|plus|so|because|cause|cos|coz|since|as well|too|i|i[’']\w+|it[’']?s|it is|he|she|he[’']s|she[’']s|they[’']re|there[’']s|my|the \w+(?: \w+)? (?:is|are|has|have)|we|we[’']re|thanks|thank|please|okay|ok|um+|uh+|er+m?|like|yeah|cheers|now|real|right now|oh|no (?:other changes|rush|hurry|worries)|if you (?:could|can|would|don[’']t mind)|\w+[’']s (?:on|at|in|coming|waiting|here|calling)|for (?:me|my|a sec|a second|a minute|a bit|now)|you know|while)\b",Loose);
+    // "Sarah can you pull up the report": said to Sarah.
+    static readonly Regex someone=new(@"^(?:(?:um+|uh+|so|okay|ok|oh|and|well|hey|hi|yo) )*(?!(?:um+|uh+|er+m?|so|okay|ok|oh|and|well|hey|hi|yo|now|then|also|please|right|alright|yeah|yes|yep|hello|god ?view|computer|orbit|buddy|man|mate|dude|bro|maybe|actually|anyway|first|quick|quickly|just|there|here|but|because|cause|cos|thanks|great|cool|good|perfect|nice|fine|sorry|hmm+|mm+|like|plus|today|tired|bored)\b)[a-z]+,? (?:can|could|would|will) you\b",Loose);
+    // "And answer Sam" in between is a request that the model left out, whatever its verb is.
+    static readonly Regex left=new(@"^(?:(?:and|then|plus|also|um+|uh+) )+(?!(?:i|you|we|he|she|they|it|there|here|this|that|these|those|because|cause|cos|coz|so|since|as|while|is|are|was|all|both|for|with|at|in|on|of|to|and|but|like|then|than|thanks|thank|love|bye|hey|hi|well|what|damn|god|oh|not|see|my|the|a|an|our|your|his|her|their|please|just|maybe|um+|uh+|er+m?|okay|ok|yeah|now|also|plus|too|right|real|really|quickly|quick|some|someone|somebody|people|everything|nothing|today|can|could|would|will|let|lets|let[’']s|\w+[’'](?:s|re|m|ll|ve|d))\b)[a-z]+ [\w’']+",Loose);
     static bool Talk(string rest,bool more)
     {
+        if(left.IsMatch(rest))return false;
         string said=Regex.Replace(rest,harmless," so ",Loose);
         said=SeveralThings.Around(Regex.Replace(said.Trim(),@"^first\b|\bfirst(?: of all)?$|\b(?:honestly|seriously|finally|obviously|anyway)$|\byou can(?: now)?$|^let me$|\bfor a (?:sec|second|minute|moment|bit)\b","",Loose));
         if(said.Length==0)return true;
