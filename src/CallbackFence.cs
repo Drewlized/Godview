@@ -38,6 +38,7 @@ partial class Popup {
         try{
             if(final && samples.Length>0)receipts.GetOrCreateValue(samples).Late=waited;
             bool taken=false;
+            DropHush(words,final,ref taken);
             DropOwnLine(words,final,samples,token,ref taken);
             if(!taken)OnWords(words,final,samples,token);
         }finally{late=0;}
@@ -101,6 +102,7 @@ partial class Popup {
         return cmd.Trim().Contains(' ') && !StopWords(words) && WindowsControl.YesNo(cmd)==null && SpokenRepair.Resolve(words).Kind==SpokenRepair.Kind.Same &&
             !Regex.IsMatch(cmd,@"^(?:(?:pause|resume|hold|continue|cancel|stop|keep|wait|no|not|don['’]?t|do not|actually|instead|yes|yeah|ok|okay|the (?:first|second|third|fourth|last|other)|that|this)\b)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     }
+    partial void DropHush(string words,bool final,ref bool taken);
     partial void DropOwnLine(string words,bool final,float[] samples,CancellationToken token,ref bool taken);
     // Feed creates one fresh array per endpoint. Weak keys avoid retaining the audio.
     sealed class EndpointReceipt { public CancellationToken Stream; public bool OtherSound; public int Late; }
