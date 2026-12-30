@@ -21,6 +21,16 @@ foreach (var (q, browser, app2) in new[] { ("close it", true, false), ("close th
     Check(Equals(Call("Desktop", "ClosesTab", goal, false), app2), $"“{q}” elsewhere closes the {(app2 ? "tab" : "window")}");
 }
 
+foreach (var (same, minimized, held, quiet, ok, what) in new[] {
+    (true, false, false, 700u, true, "A quiet PC lets the browser on the named display come forward"),
+    (true, false, false, 699u, false, "Recent typing or clicking keeps the other app in front"),
+    (true, false, true, 5000u, false, "A held key or button keeps the other app in front"),
+    (false, false, false, 5000u, false, "Switching apps after asking keeps the new app in front"),
+    (true, true, false, 5000u, false, "A minimized browser is not brought forward") })
+    Check(Equals(Call("Desktop", "BringForward", same, minimized, held, quiet), ok), what);
+foreach (var (q, named) in new[] { ("open the second link on my left monitor", true), ("scroll down on display 2", true), ("open the second link", false), ("scroll down", false), ("don't scroll on my left monitor", false) })
+    Check((Call("Desktop", "RequestedMonitor", q) != null) == named, $"“{q}” {(named ? "names" : "does not name")} a display");
+
 object? Tab(string title, params (string, string)[] tabs) => Call("Desktop", "VisibleExplorerTab", title, tabs);
 (string, string) docs = ("Documents", @"C:\Users\a\Documents"), work = ("Documents 2024", @"D:\Documents 2024"), pics = ("Pictures", @"C:\Users\a\Pictures");
 Check(Equals(Tab("Pictures and 1 more tab - File Explorer", docs, pics), 1), "The visible Explorer tab is found");
