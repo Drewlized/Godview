@@ -1,0 +1,37 @@
+name: Windows tests, two tests again
+on:
+  push:
+    branches: [windows-tests/moved-button-repeat]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-moved-button-repeat
+  cancel-in-progress: true
+jobs:
+  again:
+    name: again-${{ matrix.version }}-${{ matrix.round }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [this, main]
+        round: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.version }}' -eq 'main') { git rm -rqf src; git checkout -q 0139d33b -- src; if ($LASTEXITCODE) { throw 'No main' } }
+          $bad = 0
+          foreach ($i in 1..4) { foreach ($t in 'Obstruction', 'TakeoverTrial') {
+            $o = @(pwsh -NoProfile -File "tests/$t.ps1" 2>&1); $c = $LASTEXITCODE; if ($c) { $bad++ }
+            Write-Host "@A ${{ matrix.version }} $t $i exit $c"
+            $o | Where-Object { "$_" -cmatch '^FAIL' } | Select-Object -First 4 | ForEach-Object { Write-Host "@F $("$_".Substring(0, [Math]::Min(300, "$_".Length)))" }
+          } }
+          exit [int]($bad -gt 0)
