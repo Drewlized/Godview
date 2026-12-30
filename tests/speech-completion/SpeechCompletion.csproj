@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/SpeechCompletion.cs" />
+    <Compile Include="../../src/Pointing.cs" />
   </ItemGroup>
 </Project>
