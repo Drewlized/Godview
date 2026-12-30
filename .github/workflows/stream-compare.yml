@@ -57,6 +57,12 @@ jobs:
           foreach ($name in 'encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx','decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx','joiner-epoch-99-avg-1-chunk-16-left-128.onnx','tokens.txt') {
             Move-Item "models/all/$name" models/current
           }
+          $final = (Get-Content src/speech-models.txt | Where-Object { ($_ -split ' ')[2] -eq 'parakeet' }) -split ' '
+          curl.exe -fsSL --retry 3 $final[4] -o final.tar.bz2
+          if ($LASTEXITCODE -or (Get-FileHash final.tar.bz2).Hash -ne $final[0]) { throw 'final model' }
+          New-Item -ItemType Directory models/final | Out-Null
+          tar.exe -xjf final.tar.bz2 -C models/final --strip-components 1
+          if ($LASTEXITCODE) { throw 'final model extraction' }
           $base = 'https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25/resolve/237e551abd7a411ef92d3595454d9f6ab5fe7d6c'
           $files = @{
             'encoder.int8.onnx' = '71111f61b18e1e65e01e369434a5c0434868d2f44892742ae54240600c681209'
@@ -72,7 +78,7 @@ jobs:
         run: |
           dotnet run --project tests/stream-compare -c Release -- --self-test
           if ($LASTEXITCODE) { throw 'self-test' }
-          dotnet run --project tests/stream-compare -c Release -- inputs models/current models/nemotron-160ms | Tee-Object log.txt
+          dotnet run --project tests/stream-compare -c Release -- inputs models/current models/nemotron-160ms --final models/final | Tee-Object log.txt
           if ($LASTEXITCODE) { Get-Content log.txt -Tail 5 | ForEach-Object { Write-Host "::error::$_" }; throw 'comparison' }
           # Annotations are readable without signing in.
           Get-Content log.txt | Where-Object { $_ -like 'RESULT*' } | ForEach-Object { Write-Host "::notice title=Live speech::$_" }
