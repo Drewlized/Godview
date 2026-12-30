@@ -14,7 +14,9 @@ jobs:
       matrix:
         apps: ['notepad,paint,settings,edge,firefox,vlc,7-zip','explorer,vscode,notepad++,libreoffice,obs,gimp']
     runs-on: windows-2025
-    timeout-minutes: 75
+    timeout-minutes: 130
+    env:
+      REAL_MODEL: 2B
     steps:
       - uses: actions/checkout@v4
         with:

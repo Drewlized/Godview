@@ -324,6 +324,7 @@ Check(Equals(Call("Desktop", "ClickComplete", "choose the eraser tool", "Click B
     string Look(string q, string label) { var f = second.GetMethod("Examine", Any)!.Invoke(null, [q, Activator.CreateInstance(step, "click", label, "Button", "obs64", "OBS"), null, "", false])!; return f.GetType().GetProperty("Look")!.GetValue(f)!.ToString()!; }
     foreach (var (q, label) in new[] { ("start recording", "Start Recording"), ("stop recording", "Stop Recording"), ("turn on studio mode", "Studio Mode"), ("turn off studio mode", "Studio Mode"), ("loop this song", "Loop"), ("use the eraser tool", "Eraser"), ("add", "Add") })
         Check(Look(q, label) == "Fine", $"The second look agrees with “{q}”: {Look(q, label)}");
+    Check(((string)second.GetMethod("Examine", Any)!.Invoke(null, ["click the format menu", Activator.CreateInstance(step, "click", "Format", "MenuItem", "soffice.bin", "Untitled"), null, "", false])!.ToString()!).Contains("Fine") && Look("format the drive", "Format") != "Fine", "The format menu opens, a disk is not formatted");
 }
 // One item in the list or tree of the program in front.
 object? Listed(string q) => Method("ListItemRequest", "Read")!.Invoke(null, [q]);

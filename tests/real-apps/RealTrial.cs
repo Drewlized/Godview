@@ -34,12 +34,6 @@ internal static class RealTrial
         try{
             AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
             SystemParametersInfo(0x2001,0,0,0); // Lets this test bring windows forward.
-            // The smallest model of the real program, from its own pinned download. Slow on a computer without a graphics card.
-            if(Environment.GetEnvironmentVariable("REAL_MODEL")=="2B"){
-                var clock=Stopwatch.StartNew();
-                ModelInstaller.InstallEngineRuntimeAsync(null,default).GetAwaiter().GetResult();ModelSafety.Install("-2B").GetAwaiter().GetResult();
-                Log($"MODEL 2B installed in {clock.ElapsedMilliseconds/1000} s");
-            }
             Popup.StartReal();
         }catch(Exception e){Log("FAIL harness "+e);}
         Log("END real programs");
@@ -171,19 +165,30 @@ public partial class Popup
     }
     async Task RunReal(){
         await Task.Delay(1500);
-        if(Environment.GetEnvironmentVariable("REAL_MODEL")=="2B"){
-            brain.SetProfile("Gaming","2B");
-            var clock=Stopwatch.StartNew();
-            try{RealTrial.Log($"MODEL says “{RealTrial.Cut(await brain.Ask("Say hello.",null,_=>{},default),60)}” after {clock.ElapsedMilliseconds} ms · {brain.Backend}");}
-            catch(Exception e){RealTrial.Log("MODEL failed: "+e.Message);}
-        }
         Speak.IsChecked=false;Follow.IsChecked=false;Navigate.IsChecked=true;ListenEdges.IsChecked=false;
         for(long end=Now+30000;!Apps.CatalogReady && Now<end;)await Task.Delay(100);
         RealTrial.Log("installed list ready: "+Apps.CatalogReady);
         int passed=0,total=0,unsure=0;
-        foreach(var (who,start,asks) in RealTrial.Plan()){
+        // First everything without the model. Then the requests that needed it, with the smallest one on the processor.
+        var later=new List<(string Process,string Start,RealTrial.Ask[] Asks)>();long deadline=long.MaxValue;
+        for(int round=1;round<=2;round++){
+        if(round==2){
+            RealTrial.Log($"SUM all: {passed} of {total}, {unsure} needed the AI model");
+            if(Environment.GetEnvironmentVariable("REAL_MODEL")!="2B" || later.Count==0)return;
+            deadline=Now+60*60000;passed=total=unsure=0;
+            try{
+                var clock=Stopwatch.StartNew();
+                await Task.Run(async()=>{await ModelInstaller.InstallEngineRuntimeAsync(null,default);await ModelSafety.Install("-2B");});
+                RealTrial.Log($"MODEL 2B installed in {clock.ElapsedMilliseconds/1000} s");clock.Restart();
+                brain.SetProfile("Gaming","2B");
+                RealTrial.Log($"MODEL answered “{RealTrial.Cut(await brain.Ask("Say hello.",null,_=>{},default),60)}” after {clock.ElapsedMilliseconds} ms · {brain.Backend}");
+            }catch(Exception e){RealTrial.Log("MODEL could not start: "+e.GetType().Name+" "+RealTrial.Cut(e.Message,300));return;}
+        }
+        foreach(var (who,start,asks) in round==1?RealTrial.Plan():later.ToArray()){
             int own=0;
+            var missed=new List<RealTrial.Ask>();
             foreach(var ask in asks){
+                if(Now>deadline){RealTrial.Log($"SKIPPED [{ask.App}] “{ask.Words}”: no time left");continue;}
                 total++;
                 try{
                     foreach(string step in ask.Before.Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))await Task.Run(()=>{
@@ -229,8 +234,8 @@ public partial class Popup
                     if(before!=null)try{change=(await Task.Run(()=>Desktop.SeeChange(front,before,-1000,-1000,default))).ToString();}catch(Exception){change="window gone";}
                     
                     string[] steps;lock(turnLog)steps=turnLog.ToArray();
-                    var now=RealTrial.GetForegroundWindow();bool needsModel=answer.Contains("llama.cpp");if(needsModel)unsure++;else if(ok){passed++;own++;}
-                    RealTrial.Log($"{(needsModel?ok?"MODEL (already so)":"MODEL":ok?"PASS":ask.Expect=="look"?"LOOK":"FAIL")} [{ask.App}] “{ask.Words}”{help} · {took} ms · says “{RealTrial.Cut(answer,220)}”"+(questions.Count>0?" · ASKED "+string.Join(" + ",questions):"")+$" · screen {change}");
+                    var now=RealTrial.GetForegroundWindow();bool needsModel=answer.Contains("llama.cpp");if(needsModel){unsure++;missed.Add(ask);}else if(ok){passed++;own++;}
+                    RealTrial.Log($"{(round==2?"2B ":"")}{(needsModel?ok?"MODEL (already so)":"MODEL":ok?"PASS":ask.Expect=="look"?"LOOK":"FAIL")} [{ask.App}] “{ask.Words}”{help} · {took} ms · says “{RealTrial.Cut(answer,220)}”"+(questions.Count>0?" · ASKED "+string.Join(" + ",questions):"")+$" · screen {change}");
                     if(!ok){
                         RealTrial.Log($"  wanted {ask.Expect} · in front “{RealTrial.Cut(was,60)}” → {RealTrial.ProcessOf(now)} “{RealTrial.Cut(RealTrial.Title(now),60)}” · focus {await Task.Run(RealTrial.Focus)}");
                         RealTrial.Log("  steps: "+RealTrial.Cut(string.Join(" > ",steps.Select(x=>Regex.Replace(x,@"^\d+ms -?\d+ ","").Trim())),420));
@@ -238,8 +243,10 @@ public partial class Popup
                     }
                 }catch(Exception e){RealTrial.Log($"FAIL [{ask.App}] “{ask.Words}” · harness {e.GetType().Name}: {e.Message}");}
             }
-            RealTrial.Log($"SUM {asks.FirstOrDefault()?.App}: {own} of {asks.Length}");
+            RealTrial.Log($"SUM{(round==2?" 2B":"")} {asks.FirstOrDefault()?.App}: {own} of {asks.Length}");
+            if(round==1 && missed.Count>0)later.Add((who,start,missed.ToArray()));
         }
-        RealTrial.Log($"SUM all: {passed} of {total}, {unsure} needed the AI model, which this run doesn't have");
+        }
+        RealTrial.Log($"SUM 2B all: {passed} of {total}");
     }
 }
