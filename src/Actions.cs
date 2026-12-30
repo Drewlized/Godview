@@ -311,6 +311,13 @@ public static class Actions
             return decade >= 0 && parts.Length <= 2 && ones is >= 0 and <= 9 ? (decade + 2) * 10 + ones : null;
         }
 
+        internal static int Current()
+        {
+            int now = 0;
+            WithEndpoint(endpoint => { endpoint.GetMasterVolumeLevelScalar(out float level); now = (int)Math.Round(level * 100); });
+            return now;
+        }
+
         public static Reply Read()
         {
             string result = "";
