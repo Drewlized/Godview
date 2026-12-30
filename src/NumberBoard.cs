@@ -18,7 +18,9 @@ public static partial class Desktop
         internal Choice[] Page(int page)=>Items.Skip(page*24).Take(24).ToArray();
     }
     static int numbering;
-    internal static async Task<Board> NumberControlsAsync(IntPtr h,CancellationToken token){
+    internal static Task<Board> NumberControlsAsync(IntPtr h,CancellationToken token)=>
+        ReadBoard(ct=>NumberControls(h,ct),token);
+    static async Task<T> ReadBoard<T>(Func<CancellationToken,T> read,CancellationToken token){
         token.ThrowIfCancellationRequested();
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(5));
@@ -27,7 +29,7 @@ public static partial class Desktop
             throw Error("Still reading controls. Try again shortly.");
         // A timed-out native provider retains its slot but cannot publish an action view.
         var work=Task.Run(()=>{
-            try{return NumberControls(h,stop);}
+            try{return read(stop);}
             finally{Volatile.Write(ref numbering,0);}
         });
         _=work.ContinueWith(t=>{_=t.Exception;},CancellationToken.None,
@@ -68,10 +70,19 @@ public static partial class Desktop
                 throw Error("The numbered controls changed. Ask for numbers again.");
         }
     }
-    internal static (bool ordinary,long revision) Choose(Board b,Choice c,CancellationToken token){
-        token.ThrowIfCancellationRequested();
+    internal static async Task<(bool ordinary,long revision,string description)> ChooseAsync(Board b,Choice c,CancellationToken token){
         long observed;
         lock(viewLock)observed=generation;
+        var result=await ReadBoard(ct=>CheckChoice(b,c,ct),token).ConfigureAwait(false);
+        lock(viewLock){
+            token.ThrowIfCancellationRequested();
+            if(observed!=generation)throw Error("The view changed. Ask for numbers again.");
+            current=(View)b.State;
+            return (result.ordinary,++generation,result.description);
+        }
+    }
+    static (bool ordinary,string description) CheckChoice(Board b,Choice c,CancellationToken token){
+        token.ThrowIfCancellationRequested();
         if(!BoardValid(b) || !b.Items.Contains(c))throw Error("The window changed. Ask for numbers again.");
         var view=ValidateView(b.Window,(View)b.State);
         var item=ResolveInView(view,c.Id.ToString(),0,0);
@@ -82,12 +93,11 @@ public static partial class Desktop
             return OrdinaryClick(item.Kind,item.Label,"click "+item.Label,true,item.Element.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern,out _));
         }
         bool ordinary=Ordinary();
-        lock(viewLock){
-            token.ThrowIfCancellationRequested();
-            if(observed!=generation)throw Error("The view changed. Ask for numbers again.");
-            current=view;
-            return (ordinary,++generation);
-        }
+        token.ThrowIfCancellationRequested();
+        if(!BoardValid(b))throw Error("The window changed. Ask for numbers again.");
+        string target=b.Title;
+        if(view.Layout.Length>1)target+=" · "+DisplayLabel(b.Window);
+        return (ordinary,DescribeClick(item,target));
     }
 }
 

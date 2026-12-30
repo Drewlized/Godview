@@ -911,6 +911,7 @@ public static partial class Desktop
         catch { return false; }
     }
 
+    static string DescribeClick(Item item,string target)=>$"Click {item.Kind} “{item.Label}” in {target}";
     public static string Describe(IntPtr hwnd,string action,string value,int x,int y)
     {
         if(action=="switch") return "Switch to "+Name(Resolve(value));
@@ -920,7 +921,7 @@ public static partial class Desktop
         if(action=="click")
         {
             var item=ResolveItem(hwnd,value,x,y);
-            return item==null ? $"Click {x/10m}%, {y/10m}% in {target}" : $"Click {item.Kind} “{item.Label}” in {target}";
+            return item==null ? $"Click {x/10m}%, {y/10m}% in {target}" : DescribeClick(item,target);
         }
         return action switch
         {

@@ -101,11 +101,10 @@ public partial class Popup
             if(index>=page.Length)return "Choose a visible number.";
             var item=page[index];var learnFrom=teachTarget;ClearNumbers();
             var idle=await Desktop.ReadyForRequest(token);
-            var (ordinary,revision)=await Task.Run(()=>Desktop.Choose(board,item,token),token).WaitAsync(token);
+            var (ordinary,revision,desc)=await Desktop.ChooseAsync(board,item,token);
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
             string id=item.Id.ToString();
-            string desc=Desktop.Describe(board.Window,"click",id,0,0);
             Desktop.RequireChoice(board,revision);
             if(!ordinary || Navigate.IsChecked!=true){
                 await Review(cmd,desc,"Allow step",token);

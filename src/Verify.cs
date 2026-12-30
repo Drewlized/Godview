@@ -739,7 +739,8 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                             Assert(window!=0 && Desktop.Name(window)=="Orbit pointer test target","Private capture target is ready");
                             var numbered=await Desktop.NumberControlsAsync(window,viewTest.Token);
                             var activate=numbered.Items.First(x=>x.Label=="Activate test");
-                            var choice=await Task.Run(()=>Desktop.Choose(numbered,activate,viewTest.Token));
+                            var choice=await Desktop.ChooseAsync(numbered,activate,viewTest.Token);
+                            Assert(choice.description.Contains("Activate test"),"Numbered review describes the validated snapshot");
                             await Desktop.NumberControlsAsync(window,viewTest.Token);
                             Desktop.RequireChoice(numbered,choice.revision);
                             Desktop.Forget();
