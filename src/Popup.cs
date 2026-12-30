@@ -551,6 +551,7 @@ public partial class Popup : Window
         var token=current.Token;
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
+        void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
         TraceStep(fromMic?"speech dispatched":"request");
         bool spoken=text==null;
         var speechTurn=new SpeechTurn(this,token);
@@ -1089,7 +1090,7 @@ public partial class Popup : Window
             HistoryEnded(traceId,TaskOutcome.Stopped);
             bool queued=pendingTurns.Count>0;
             if(!EndForTakeover(current))return;
-            TraceStep("input takeover");
+            TraceStep("input takeover");RecordStop(ex);
             string message=ex.Message+(queued?" I cleared queued requests.":"");
             Thread(text??"Voice input",message);
             if(Live)Caption(message);
@@ -1097,6 +1098,7 @@ public partial class Popup : Window
         catch(Exception ex)
         {
             TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
+            if(ex is InvalidOperationException)RecordStop(ex);
             Thread(text??"Voice input",ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message);
         }
         finally

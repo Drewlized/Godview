@@ -129,7 +129,7 @@ public static partial class Desktop{
             return site?.Timeout() ?? " I could not verify a matching window to move.";
         }catch(OperationCanceledException){throw;}
         // The launch was already requested. Say so when placement yields.
-        catch(InputTakeoverException){throw new InputTakeoverException("I asked Windows to open "+name+". You took over before I could place its window. I stopped.");}
+        catch(InputTakeoverException e){throw new InputTakeoverException("I asked Windows to open "+name+", but stopped before placing its window. "+e.Message,e.Cause);}
         catch(InvalidOperationException e){return " Placement stopped. "+e.Message;}
         catch(Exception){return " I could not verify placement. Check the window before retrying.";}
     }

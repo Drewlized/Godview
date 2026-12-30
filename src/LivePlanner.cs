@@ -146,7 +146,7 @@ public partial class Popup
             }
             token.ThrowIfCancellationRequested();
             if(NeedsFreshTarget(observed.Kind,window,Desktop.Target(previous)))
-                throw new InputTakeoverException("The active window changed. Which window should I use?");
+                throw new InputTakeoverException("The active window changed. Which window should I use?",StopReason.NotInFront);
             return observed;
         }catch(OperationCanceledException) when(owner.IsCancellationRequested && !running.IsCancellationRequested){
             // Only the microphone was switched off. The request still stands.
