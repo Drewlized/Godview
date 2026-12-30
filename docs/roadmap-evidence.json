@@ -1,9 +1,31 @@
 {
+  "P0-01": {
+    "status": "in-progress",
+    "revision": "e42055568f4d4019446222e45254fd1031bbf291",
+    "scope": "fixture",
+    "checks": [
+      "dotnet run --project tests/site-launch"
+    ],
+    "result": "Five timeout categories and bounded stage logging passed",
+    "limitations": "Typed and live Windows navigation and failed click pending",
+    "evidence": "docs/verification/site-and-guide.md"
+  },
   "P0-04": {
     "status": "in-progress",
     "revision": "711bafbf35d58fc83bec6c78f970562df920cbf0",
     "scope": "fixture",
     "evidence": "docs/verification/visual-context-and-timing.md"
+  },
+  "P0-07": {
+    "status": "in-progress",
+    "revision": "24200011bbca1e7ee8e81259c6fdffcae7250380",
+    "scope": "fixture",
+    "checks": [
+      "dotnet run --project tests/guide-match"
+    ],
+    "result": "Six guide decisions passed",
+    "limitations": "Substitute scorer, no physical targeting checks",
+    "evidence": "docs/verification/site-and-guide.md"
   },
   "P0-16": {
     "status": "in-progress",
