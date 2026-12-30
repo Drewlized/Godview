@@ -29,6 +29,10 @@ partial class Popup{
     void Flow(int id,string stage){}
     void CutReply(){}void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
+    void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
+    bool BarShowsWords=>false;static bool BarHides(string words)=>false;static bool ScreenHides(string words)=>false;void BarHears(string words,bool careful=false,bool whole=false){}
+    static string Tidy(string quick)=>quick;
+    static bool ExactOn=>false;
     void Home(string? a=null,string? b=null)=>caption=a??"";
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
@@ -111,7 +115,9 @@ partial class Popup{
     readonly IntPtr previous=0;readonly bool mini=true;long seenAt;object? numberBoard;
     readonly dynamic ThreadPane=null!,Question=null!,Answer=null!;
     internal enum Visibility{Visible,Collapsed}
-    static bool StraySpeech(string live,string decoded)=>false;
+    // Off for most checks, like the repeat rule. On, the app's own rule for a reading that only one reader caught.
+    static bool StraySpeech(string live,string decoded)=>Strays && RealStray(live,decoded);
+    static bool Strays;
     static string? ScreenWords(string quick,bool final)=>quick;
     sealed class Remote{internal string? Secret;}sealed class Models{internal object? Online;}readonly Models brain=new();
     static string? SelectionConflict(string live,string decoded)=>null;
@@ -355,6 +361,25 @@ partial class Popup{
             }
         }
         SpeakerFilter.Enabled=false;
+
+        // A clear yes that the careful reader took for one other word. Nothing runs on one reading, and the question
+        // stays, so the next yes still answers it. Nobody has to say the whole request again.
+        Strays=true;
+        foreach(string misheard in new[]{"Guess.","Jess.","S."}){
+            Hear(Room.Quiet);var p=Open();p.decoded="close chrome tab";
+            p.OnWords("close chrome",true,new float[16000],p.live!.Token);await p.Settle();
+            p.decoded=misheard;p.OnWords("yes",true,new float[16000],p.live!.Token);await p.Settle();
+            Is(p.ran.Count==0 && p.heardOpen!=null,$"a yes misheard as “{misheard}” keeps the question, ran={string.Join(",",p.ran)}");
+            await p.Say("yes");Is(p.ran.Contains("close chrome tab"),$"the next yes after “{misheard}” answers it, ran={string.Join(",",p.ran)}");
+        }
+        // A request of its own in the careful reading still closes the question and goes on. It never counts as the yes.
+        {
+            Hear(Room.Quiet);var p=Open();p.decoded="close chrome tab";
+            p.OnWords("close chrome",true,new float[16000],p.live!.Token);await p.Settle();
+            p.decoded="Yes, and open Paint.";p.OnWords("yes",true,new float[16000],p.live!.Token);await p.Settle();
+            Is(p.heardOpen==null && p.ran.Count==1 && p.ran[0]=="Yes, and open Paint.","a request of its own closes the question and goes on, ran="+string.Join(",",p.ran));
+        }
+        Strays=false;
 
         // A refused close or delete that still waits behind another task. Only it and what follows it go.
         foreach(var (working,waiting,said,left,runs) in new[]{
