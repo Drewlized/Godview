@@ -1299,7 +1299,8 @@ public partial class Popup : Window
                     if(issue!=null)return issue;
                 }
             }
-            // A place seen only in the picture. It is shown and asked, unless its name is clear, harmless and what was asked for.
+            // A place seen only in the picture. It is shown and asked, unless its name is clear, harmless and what was asked for,
+            // or it is an icon that was named without knowing the request, fits it, stands there once and does nothing lasting.
             if(act=="click" && value.Length==0){
                 if(evidence!=null)return "I stopped before an unverified draft action. Please review the draft.";
                 Flow(traceId,"picture spot reading");
@@ -1308,9 +1309,13 @@ public partial class Popup : Window
                 if(spot.Problem!=null)return "Stopped · "+spot.Problem;
                 idle.RequireUnchanged();
                 // A clear, harmless name the person asked for, such as "Library", needs no question.
-                bool plain=spot.Plain && Navigate.IsChecked==true;
+                bool icon=plan.Seen!=null && plan.Image!=null;
+                if(icon && !await Task.Run(()=>Desktop.StillShows(plan.Image!,spot),token))return "Stopped · "+Desktop.SpotChanged;
+                bool plain=(spot.Plain || icon && plan.Sure && spot.Label.Length==0) && Navigate.IsChecked==true;
+                if(icon)Flow(traceId,plain?"icon spot sure":"icon spot shown");
                 if(!plain)MarkTarget(spot.Image,x,y);
-                if(!plain)await Ask(goal,step+"\n\n"+(spot.Label.Length>0?"Click “"+spot.Label+"”, marked in the picture?":"Click the marked spot? I can’t read a name there.")+
+                if(!plain && icon)await Ask(goal,Spot.Question(plan.Seen!,false),"Click it",token);
+                else if(!plain)await Ask(goal,step+"\n\n"+(spot.Label.Length>0?"Click “"+spot.Label+"”, marked in the picture?":"Click the marked spot? I can’t read a name there.")+
                     "\nThis app doesn’t offer it as a button, so I’d use your mouse for one click.","Allow step",token);
                 await TaskCheckpoint(token);
                 State(2,"Acting");HistoryStep(traceId,desc);
@@ -1325,7 +1330,7 @@ public partial class Popup : Window
                 idle=Desktop.Measure();
                 steps.Add(desc);
                 if(!Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.DirectLabel(goal).Length>0))
-                    return PictureProof.Clicked(spot.Label,change);
+                    return PictureProof.Clicked(spot.Label.Length>0?spot.Label:icon?plan.Seen!:"",change);
                 // The next step would build on a click that did nothing.
                 if(change is PictureProof.Change.None or PictureProof.Change.OtherWindow)return "Stopped · "+PictureProof.Clicked(spot.Label,change);
                 await Task.Delay(240,token);
@@ -1340,7 +1345,12 @@ public partial class Popup : Window
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
-            if(!auto){
+            if(!auto && !said && plan.Seen!=null && !Desktop.LastingEffect(desc)){
+                Flow(traceId,"other words matched");
+                await Ask(goal,Spot.Question(plan.Seen,true),"Click it",token);
+                idle=Desktop.Measure();
+            }
+            else if(!auto){
                 if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
                     Flow(traceId,"click needs a yes");

@@ -17,7 +17,7 @@ public static partial class Desktop
 {
     internal sealed record Spot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null,bool Plain=false);
     const string RiskySpot="That could change, send or pay for something, or it asks for something private. Please click it yourself.";
-    const string SpotChanged="That spot looks different now. I didn’t click. Please ask again.";
+    internal const string SpotChanged="That spot looks different now. I didn’t click. Please ask again.";
     static Spot Refused(string why)=>new("",0,0,"",[],"",why);
 
     internal static async Task<Spot> ReadSpot(IntPtr h,int x,int y,string goal,CancellationToken token){
@@ -119,6 +119,13 @@ public static partial class Desktop
             result[row*PictureSpot.Across+column]=(byte)(sum/(cell*cell));
         }
         return result;
+    }
+
+    // The place was judged in an earlier picture of the same window. Is it still what was judged?
+    internal static bool StillShows(string judged,Spot spot){
+        using var a=new MemoryStream(Convert.FromBase64String(judged));using var before=new Bitmap(a);
+        using var b=new MemoryStream(Convert.FromBase64String(spot.Image));using var now=new Bitmap(b);
+        return before.Size==now.Size && PictureSpot.Same(Patch(before,spot.X,spot.Y),spot.Patch);
     }
 
     internal static void ClickSpot(IntPtr h,Spot spot,CancellationToken token,Action ready){

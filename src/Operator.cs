@@ -17,6 +17,11 @@ internal sealed record Proposal(string Action, string Value, int X, int Y)
     public string? Image { get; init; }
     // The inspected view that owns a control ID. Execute refuses any other view.
     public object? View { get; init; }
+    // What the model thinks was meant: a control by its name, or what is at a spot in Image. The words alone don't
+    // confirm it, so the person does.
+    public string? Seen { get; init; }
+    // The model named the same thing at that spot without being told what was asked for.
+    public bool Sure { get; init; }
 }
 internal static class Operator
 {
@@ -335,6 +340,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         if(!sequence && steps.Count==0 && observed.image!=null && Locate!=null && Desktop.DirectLabel(goal)!=""){
             var location=await Task.Run(()=>Locate(h,goal,observed.image,token),token);
             if(location!=null)return location;
+            if(await Spot.Find(brain,h,goal,observed.image,observed.seen,token) is {} spot)return spot;
         }
         if((steps.Count==0 || steps[^1].StartsWith("Click TabItem ",StringComparison.OrdinalIgnoreCase)) && TabStep(goal,observed.seen.Items,steps.Count) is {} local)
             return local with { View=observed.seen.View };
