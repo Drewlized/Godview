@@ -206,7 +206,7 @@ internal static class CardDrift
             var area = screen.WorkingArea;
             // On small hosted desktops a 2x Chrome window cannot always fit.
             // Retain the whole-window safety check. Measure actual UIA pixels.
-            int browserScale=area.Width<1280 && (scalePercent is 150 or 200)?125:scalePercent;
+            int browserScale=area.Width<1280 && scalePercent>100?125:scalePercent;
             string pageScale=(scalePercent/(double)browserScale).ToString(System.Globalization.CultureInfo.InvariantCulture);
             void Cleanup(Process chrome, string profile){
                 if (!chrome.HasExited) chrome.Kill(true);
