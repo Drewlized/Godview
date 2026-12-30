@@ -50,7 +50,7 @@ internal class LabelSurface:F.Form {
         path.AddArc(6,6,d,d,180,90);path.AddArc(w-6-d,6,d,d,270,90);
         path.AddArc(w-6-d,h-6-d,d,d,0,90);path.AddArc(6,h-6-d,d,d,90,90);path.CloseFigure();
         for(int i=5;i>=1;i--){using var soft=new Pen(Color.FromArgb(8,0,0,0),i*2);g.DrawPath(soft,path);}
-        using var black=new SolidBrush(Color.FromArgb(244,2,3,5));
+        using var black=new SolidBrush(Color.Black);
         using var hairline=new Pen(Color.FromArgb(43,255,255,255));
         g.FillPath(black,path);g.DrawPath(hairline,path);
         if(state>=0){
@@ -149,6 +149,7 @@ internal class LabelSurface:F.Form {
         }
         return true;
     }
+    protected void DropGlyph()=>Free();
     void Free(){if(dc!=0){SelectObject(dc,prior);DeleteObject(bits);DeleteDC(dc);dc=bits=prior=0;}}
     protected override void Dispose(bool disposing){if(disposing){pulse.Dispose();Free();}base.Dispose(disposing);}
 }
