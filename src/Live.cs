@@ -807,7 +807,7 @@ public partial class Popup
             return "I heard two volume levels. Please repeat the exact percentage.";
         if(Desktop.ScrollRequest(streaming) is {} direction && Desktop.ScrollRequest(decoded) is {} otherDirection &&
            direction!=otherDirection)return "I heard two directions. Should I scroll up or down?";
-        if(streaming.Contains(':') && decoded.Contains(':')){
+        if(Regex.IsMatch(decoded,@"(?i):|\b(?:minute|second)s?\b")){
             int earlier=Desktop.RequestedLength(streaming);
             int later=Desktop.RequestedLength(decoded);
             if(earlier>0 && later>0 && earlier!=later)

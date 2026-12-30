@@ -20,7 +20,7 @@ public static partial class Desktop
         return Regex.IsMatch(s,@"^(?:(?:um|uh|just|can we|could we|i want to|i d like to|i would like to|let s) )*(?:play|watch|put on|open|show me|choose|pick|click(?: on)?|i d like|i want|i would like)\b") &&
             Regex.IsMatch(s,@"\b(?:thumbnail|clip|video|one|preview)\b") &&
             (Regex.IsMatch(s,@"\b(?:one|video|thumbnail|clip|preview) (?:with|showing|that has|that shows|where you see|featuring|that looks like|depicting)\b|\b(?:blue|red|orange|green|pink|purple|violet|yellow|white|black|teal|gold|gray|grey|logo|icon|symbol) (?:one|thumbnail|clip|video|preview)\b") ||
-             Regex.IsMatch(speech,@"\b\d{1,2}:\d\d\b"));
+             Regex.IsMatch(speech,@"\b\d{1,2}:\d\d\b") || CardDurationEvidence.SpokenDuration(speech));
     }
     // A duration may be a child text run even when the parent link has a different accessible name.
     // Keep it tied to that link. Never click on an arbitrary number found elsewhere in the window.
@@ -35,9 +35,26 @@ public static partial class Desktop
     }
     internal static int RequestedLength(string speech){
         int seconds=ClipLength(speech);
-        if(seconds<=0)return -1;
-        var phrase=Words(Actions.CommandText(clipTime.Replace(speech," length ")));
-        return Regex.IsMatch(phrase,@"^(?:(?:just|please|can we|i d like to|i want to|let s) )*(?:show me|play|watch|choose|pick|open|put on|click(?: on)?|i d like|i want) (?:the )?(?:length (?:long )?(?:video|one|clip|preview)|(?:video|one|clip|preview) (?:that s |with |lasting )?length)(?: please| for me)?$")?seconds:-1;
+        string phrase;
+        if(seconds>0)phrase=Words(Actions.CommandText(clipTime.Replace(speech," length ")));
+        else{
+            seconds=SpokenSeconds(speech,out phrase);
+            if(seconds<=0)return -1;
+        }
+        return Regex.IsMatch(phrase,@"^(?:(?:just|please|can we|i d like to|i want to|let s) )*(?:show me|play|watch|choose|pick|open|put on|click(?: on)?|i d like|i want) (?:the )?(?:length (?:long )?(?:video|one|clip|preview)|(?:video|one|clip|preview) (?:that s |that is |with |lasting )?length(?: long)?)(?: please| for me)?$")?seconds:-1;
+    }
+    // "Three minutes and fifteen seconds" is one length. Decimals, a second
+    // length and seconds past 59 beside minutes stay unclear.
+    static int SpokenSeconds(string speech,out string phrase){
+        phrase="";
+        if(speech.Length>210 || !CardDurationEvidence.SpokenDuration(speech) || Regex.IsMatch(speech,@"[:%/+]|\d[.,]\d|(?:^|\s)-\d"))return -1;
+        string words=Words(Actions.CommandText(speech));
+        var match=CardDurationEvidence.SpokenLength.Match(words);
+        if(!match.Success || match.NextMatch().Success)return -1;
+        int minutes=Actions.SpokenNumber(match.Groups["m"].Value)??0,remainder=Actions.SpokenNumber(match.Groups["s"].Value)??0;
+        if(minutes>0 && remainder>=60)return -1;
+        phrase=words[..match.Index]+"length"+words[(match.Index+match.Length)..];
+        return minutes*60+remainder;
     }
     static int[] CardLabels(WebLink[] cards,IEnumerable<WebLink> links,CancellationToken ct){
         var labels=new int[cards.Length];

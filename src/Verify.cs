@@ -943,6 +943,20 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 try{Actions.Volume.ApplyLevel(.4f,_=>levelWrites++,()=>observed);}catch(InvalidOperationException){refused=true;}
                 Assert(refused && levelWrites==before+1,"Unconfirmed level is reported and never retried: "+observed);
             }
+            foreach(var (words,seconds) in new[]{("play the three-minute fifteen-second clip",195),("show me the video that is two minutes and forty five seconds long",165),
+                ("play the ninety second video",90),("Play the 3 minute 15 second clip.",195),("could you play the twelve minute one please",720)})
+                Assert(Desktop.VisualCardRequest(words) && Desktop.RequestedLength(words)==seconds && !CardDurationEvidence.NeedsClarification(words,seconds),
+                    "Spoken clip seconds "+seconds+" from "+words);
+            foreach(var unclear in new[]{"play the 2.5 minute clip","play the green three minute clip","play the two minute seventy second clip"})
+                Assert(Desktop.VisualCardRequest(unclear) && Desktop.RequestedLength(unclear)==-1 && CardDurationEvidence.NeedsClarification(unclear,-1),
+                    "Unclear clip seconds is asked about: "+unclear);
+            foreach(var other in new[]{"play the second video","play the video about ten minute meals","play the five minute crafts video","show me a five minute video",
+                "skip to three minutes","play the video called ninety second workout","wait ten seconds","play the last minute one"})
+                Assert(!Desktop.VisualCardRequest(other) && Desktop.RequestedLength(other)==-1 && !CardDurationEvidence.NeedsClarification(other,-1),
+                    "Not a clip seconds: "+other);
+            Assert(SelectionConflict("play the three minute clip","play the 3:00 clip")==null && SelectionConflict("play the three minute clip","play the 3:10 clip")!=null &&
+                SelectionConflict("play the fifteen second clip","play the fifty second clip")!=null && SelectionConflict("play the second video","play the second video now")==null,
+                "Spoken lengths and time labels must agree");
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");

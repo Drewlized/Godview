@@ -15,10 +15,25 @@ internal static class CardDurationEvidence
     // Never truncate fractional times or ignore a second, malformed clock.
     static readonly Regex UnsupportedClock = new(@"\d\s*[：∶]\s*\d|\d\s*:\s*:\s*\d|\d\s*:\s*\d+[.,]\d|\d[.,]\d+\s*:\s*\d");
 
+    // Spoken lengths, matched against lowercase words without punctuation.
+    const string Count = @"(?:[0-9]{1,3}|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?: (?:one|two|three|four|five|six|seven|eight|nine))?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)";
+    const string Length = $@"(?:(?<m>{Count}) minutes?(?: (?:and )?(?<s>{Count}) seconds?)?|(?<s>{Count}) seconds?)";
+    const string Card = "(?:video|clip|one|preview|thumbnail)";
+    internal static readonly Regex SpokenLength = new($@"\b{Length}\b", RegexOptions.CultureInvariant);
+    // The length must describe the card itself. "The video about ten minute
+    // meals" is a title, "play the second video" is a position, and "a five
+    // minute video" asks for any video of that length.
+    static readonly Regex SpokenCard = new(
+        $@"(?<!\ban? )\b{Length}(?: long)? {Card}\b(?! (?:about|of|on|by|from|called|titled|named)\b)|\b{Card} (?:that s |that is |with |lasting )?{Length}(?: long)?(?: please| for me)?$",
+        RegexOptions.CultureInvariant);
+    internal static bool SpokenDuration(string goal) =>
+        (goal.Contains("minute", StringComparison.OrdinalIgnoreCase) || goal.Contains("second", StringComparison.OrdinalIgnoreCase)) &&
+        SpokenCard.IsMatch(Regex.Replace(goal.ToLowerInvariant(), @"[^\p{L}\p{N}]+", " ").Trim());
+
     // A time mixed with another constraint, or an invalid time, is not a
     // visual-only request. Never let a model guess which duration was meant.
     internal static bool NeedsClarification(string goal, int requested) =>
-        UnsupportedClock.IsMatch(goal) || requested <= 0 && Regex.IsMatch(goal, @"\d\s*:\s*\d");
+        UnsupportedClock.IsMatch(goal) || requested <= 0 && (Regex.IsMatch(goal, @"\d\s*:\s*\d") || SpokenDuration(goal));
 
     // Retry only a completely blank crop. A malformed or competing label
     // is evidence, even when another scale might return a usable time.
