@@ -713,16 +713,16 @@ public partial class Popup : Window
                 // Another request closes that question.
                 if(windowsAsked.Own!=null)windowsAsked=windowsAsked with{Own=null};
             }
-            if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
+            if(!check && !fieldMode && !conversationOnly && request!=1){
                 // Only right after a change of GODVIEW's own. Otherwise "what changed?" is about something else.
                 if(BeforeAfter.On && BeforeAfter.Asks(Actions.CommandText(q)) && UndoLog.LastChange() is {} lately && UndoLog.IsLatest(lately) && UndoLog.Clock()-lately.At<TimeSpan.FromMinutes(10) && BeforeAfter.Tell(lately) is string compared){
                     windowsPrivate=true;predictions.Reset();TraceStep("before and after");
                     Thread(q,compared);if(Live)Caption(compared);return;
                 }
-                // Right after a job with files or cells, "undo that" never takes back an older text edit. WindowsTurn answers it.
-                bool aboutJob=DirectYes.TakeBack(Actions.CommandText(q)) && DirectTurns.Log.At>(UndoLog.LastChange()?.At??default);
-                if(!aboutJob && await UndoTurn(q,token) is string undoReply){
-                    predictions.Reset();TraceStep("undo text edit");
+                // With its question open, "undo it" is the answer.
+                if(windowsAsked.Window!=undoQuestion.Window && await UndoTurn(q,token) is string undoReply){
+                    predictions.Reset();TraceStep("undo job");
+                    if(mine){bool ignored=true;undoReply=PartAnswered(undoReply,false,ref ignored);}
                     Thread(q,undoReply);if(Live)Caption(undoReply);return;
                 }
                 UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
