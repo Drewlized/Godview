@@ -224,6 +224,16 @@
         ],
         "limitations": "Generated images on one Windows computer. No desktop capture, unusual fonts or other languages.",
         "evidence": "docs/verification/display-symbols.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "6a8c040cd1fafac3a7622baeeea5a208856932fe",
+        "checks": [
+          "pwsh -NoProfile -File tests/Obstruction.ps1"
+        ],
+        "result": "A window picture is allowed with covers up to a quarter of its area. Those parts are blacked out and must stay unchanged during the copy.",
+        "limitations": "Masking was tested on a bitmap, not a real screen copy.",
+        "evidence": "docs/verification/named-controls.md"
       }
     ]
   },
@@ -401,6 +411,19 @@
         "result": "A missing window picture is reported to the planner. Partly covered WinForms and WPF buttons are clicked at an exposed point. 30 checks pass.",
         "limitations": "Private desktop and an HTTP stub. No real model, no successful capture, and dialogs that appear after planning are not rechecked.",
         "evidence": "docs/verification/browser-obstructions.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "6a8c040cd1fafac3a7622baeeea5a208856932fe",
+        "checks": [
+          "pwsh -NoProfile -File tests/Grounding.ps1",
+          "pwsh -NoProfile -File tests/Obstruction.ps1",
+          "pwsh -NoProfile -File tests/TabStep.ps1",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "In 100 named-control trials 96 are right, 2 are wrong clicks, 1 is missed and 1 is refused. Before the fix 59 were right and 8 were wrong clicks.",
+        "limitations": "Developed against these trials, so this is not a held-out score. Private desktop without a real pointer, browser or picture. A plain WPF cover with no automation element still causes both wrong clicks.",
+        "evidence": "docs/verification/named-controls.md"
       }
     ]
   },
