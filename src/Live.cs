@@ -319,6 +319,7 @@ public partial class Popup
         }
         try
         {
+            _=brain.WakeIfResting();
             var engineLoad=StartRecognizer();
             if(!check)_=ObserveWindow(token);
             var engine=await engineLoad.WaitAsync(token);
