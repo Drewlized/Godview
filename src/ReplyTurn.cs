@@ -186,7 +186,7 @@ public partial class Popup{
     // Stop also takes back an open question about the reply.
     void DropReplyAsk(){replyHome.Forget();askedColor=0;lastFloat=null;}
     void EndReply(){var old=floating;floating=null;ringWatch=null;old?.Dispose();}
-    void NewReplyTurn(){Desktop.CheckPrivate();replyActed=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();}
+    void NewReplyTurn(){Desktop.CheckPrivate();replyActed=replyChanged=replyTold=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();}
     void PointReply(string q,Desktop.Pointing? point){
         if(!VisualMemory.AskAboutPoint(q) || point==null || Now-point.At>10000)return;
         replyPoint=point;

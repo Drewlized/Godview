@@ -3,6 +3,7 @@
 Copy-Item ($env:CONVERSATION_LIST ? $env:CONVERSATION_LIST : "$PSScriptRoot/conversations.txt") $work/conversations.txt
 if(!$env:CONVERSATION_LIST -and (Test-Path "$PSScriptRoot/fresh.txt")){Copy-Item "$PSScriptRoot/fresh.txt" $work}
 if(!$env:CONVERSATION_LIST -and (Test-Path "$work/PointTurn.cs")){Copy-Item "$PSScriptRoot/pointing.txt" $work}
+if(!$env:CONVERSATION_LIST -and (Test-Path "$work/ReplyChangeTurn.cs")){Copy-Item "$PSScriptRoot/answer.txt" $work}
 # A second stand-in goes in front of the plain one, so it is the one that counts.
 Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return World.Now.Front;'
 Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return World.Now.Title(hwnd);'
@@ -27,6 +28,17 @@ Set-Stub 'Intent.cs' 'public string Launch(string utterance="")' 'return SpokenP
 Set-Once 'StudioTasks.cs' '"app:Paint":"paint:"+shape,"Drew.")' '"app:Paint":"paint:"+shape,(shape==""?"Paint is":"Opened "+shape+" in Paint")+(shape==""?" open on Display 1.":" on Display 1. Saved."))'
 if((Get-Code 'Desktop.cs').Contains('WindowFact? ReadWindow(')){Set-Stub 'Desktop.cs' 'internal static WindowFact? ReadWindow(' 'return World.Now.Fact(h);'}
 elseif(Test-Path "$work/ConversationTurn.cs"){Set-Stub 'ConversationTurn.cs' 'internal static WindowFact? ReadWindow(' 'return World.Now.Fact(h);'}
+# A pretend floating answer: every reply is up in big letters until the next request, as in the small view.
+if((Get-Code 'ReplyChangeTurn.cs').Contains('bool FloatsNow=>')){
+    Set-Once 'ReplyChangeTurn.cs' 'bool FloatsNow=>floating?.Visible==true;' 'bool FloatsNow=>World.Floats;'
+    Set-Once 'ReplyChangeTurn.cs' 'lastFloat=null;floating?.Clear();return "";' 'World.Floats=false;SpokenProbe.Act("answer:"+change.Kind);return "";'
+    Set-Stub 'ReplyChangeTurn.cs' 'string Restyle(' 'SpokenProbe.Act("answer:"+change.Kind+(change.Value==""?"":":"+change.Value));World.Floats=true;return note;'
+    Set-Stub 'ReplySettings.cs' 'bool SaveReply(ReplyChoice choice)' 'return true;'
+    # The probe runs as a trial, and a trial has no floating answer.
+    $gate=[regex]'!fieldMode(\)\{\s+if\(!conversationOnly && request!=1 && ReplyChangeTurn\()'
+    if($gate.Matches((Get-Code 'Popup.cs')).Count -ne 1){throw 'Update the probe: the floating answer in Popup.cs'}
+    $code['Popup.cs']=$gate.Replace($code['Popup.cs'],'true$1')
+}
 # The clock can be moved on between turns.
 foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
     if($file.Name -in 'Harness.cs','WindowsStub.cs','FilesStub.cs','Flow.cs','World.cs'){continue}
