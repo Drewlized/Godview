@@ -43,13 +43,21 @@ public static partial class Desktop
         internal bool Matches(nint window,uint pid,string tab,string url,long now)=>
             Window==window && Pid==pid && Tab.Length>0 && Tab==tab && After==url && Before!=After && now-Time is >=0 and <=45000;
     }
+    internal readonly record struct TabBox(double Left,double Top,double Right,double Bottom);
+    static TabBox BoxOf(AutomationElement e){var r=e.Current.BoundingRectangle;return new(r.Left,r.Top,r.Right,r.Bottom);}
+    // Browser tabs sit above the page, or beside it in a vertical tab layout. Tabs inside the page overlap it.
+    internal static T[] StripTabs<T>(System.Collections.Generic.IEnumerable<T> tabs,Func<T,TabBox> bounds,TabBox page)
+    {
+        var all=tabs.Select(t=>(Tab:t,Box:bounds(t))).Where(t=>t.Box.Right>t.Box.Left).ToArray();
+        var above=all.Where(t=>t.Box.Bottom<=page.Top).ToArray();
+        return (above.Length>0?above:all.Where(t=>t.Box.Right<=page.Left || t.Box.Left>=page.Right)).Select(t=>t.Tab).ToArray();
+    }
     static string CurrentTabKey(nint h,AutomationElement page)
     {
         try{
-            var top=page.Current.BoundingRectangle.Top;
-            var tab=Controls(AutomationElement.FromHandle(h),ControlType.TabItem)
-                .SingleOrDefault(t=>!t.Current.IsOffscreen && t.Current.BoundingRectangle.Bottom<=top &&
-                    t.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true);
+            var tab=StripTabs(Controls(AutomationElement.FromHandle(h),ControlType.TabItem).Where(t=>!t.Current.IsOffscreen),
+                    BoxOf,BoxOf(page))
+                .SingleOrDefault(t=>t.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true);
             return tab==null?"":string.Join(".",tab.GetRuntimeId());
         }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return "";}
     }

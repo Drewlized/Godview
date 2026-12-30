@@ -61,9 +61,8 @@ public static partial class Desktop{
         if(string.IsNullOrEmpty(key))return "I couldn't verify the Wikipedia tab.";
         var id=doc.GetRuntimeId();
         string[] Strip(AutomationElement page){
-            double top=page.Current.BoundingRectangle.Top;
-            return Controls(AutomationElement.FromHandle(h),ControlType.TabItem)
-                .Where(t=>!t.Current.BoundingRectangle.IsEmpty && t.Current.BoundingRectangle.Bottom<=top)
+            return StripTabs(Controls(AutomationElement.FromHandle(h),ControlType.TabItem),
+                    BoxOf,BoxOf(page))
                 .Select(t=>string.Join(".",t.GetRuntimeId())).ToArray();
         }
         var tabs=Strip(doc);

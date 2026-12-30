@@ -89,10 +89,8 @@ public static partial class Desktop
     // Snapshot only the browser tab strip, excluding tab widgets inside websites.
     static (string[] Keys,string Selected) TabStrip(nint h){
         var page=WebPage(h);
-        double ceiling=page.Current.BoundingRectangle.Top;
-        var tabs=Controls(AutomationElement.FromHandle(h),ControlType.TabItem)
-            .Where(t=>!t.Current.IsOffscreen && !t.Current.BoundingRectangle.IsEmpty &&
-                t.Current.BoundingRectangle.Bottom<=ceiling).ToArray();
+        var tabs=StripTabs(Controls(AutomationElement.FromHandle(h),ControlType.TabItem).Where(t=>!t.Current.IsOffscreen),
+            BoxOf,BoxOf(page));
         var selected=tabs.Where(t=>t.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true).ToArray();
         return (tabs.Select(t=>string.Join(".",t.GetRuntimeId())).ToArray(),
             selected.Length==1?string.Join(".",selected[0].GetRuntimeId()):"");

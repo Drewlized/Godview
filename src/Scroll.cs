@@ -184,9 +184,8 @@ public static partial class Desktop
         var page=visible.FirstOrDefault(x=>x.Cached.ControlType==ControlType.Document &&
             Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https");
         if(page==null || page.Current.IsOffscreen)throw Error("The scroll page is no longer visible.");
-        double top=page.Current.BoundingRectangle.Top;
-        var selected=visible.Where(x=>x.Cached.ControlType==ControlType.TabItem &&
-            x.Current.BoundingRectangle.Bottom<=top).Take(2).ToArray();
+        var selected=StripTabs(visible.Where(x=>x.Cached.ControlType==ControlType.TabItem),
+            BoxOf,BoxOf(page));
         if(selected.Length!=1 || selected[0].Current.IsOffscreen ||
            selected[0].GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is not true)
             throw Error("I couldn't verify the active scroll tab.");
