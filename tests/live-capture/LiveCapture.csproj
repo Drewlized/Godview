@@ -12,6 +12,7 @@
     <Compile Include="../../src/PanelLayout.cs" />
     <Compile Include="../../src/ScreenLookup.cs" />
     <Compile Include="../../src/DisplayPatch.cs" />
+    <Compile Include="../../src/VisibleCapture.cs" />
     <Compile Include="../../src/OcrSlots.cs" />
   </ItemGroup>
 </Project>
