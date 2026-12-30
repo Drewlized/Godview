@@ -44,12 +44,18 @@ internal static class SecondCheck
         bool payload=action is "search" or "youtube" or "type";
         var target=Meaningful(action=="key"?["enter","send","submit","post"]:Split(step.Target));
 
+        // "Click don't allow" names a button. It refuses nothing.
+        bool label=action=="click" && q.NamesRefusal(step.Target);
         // 1. The person said not to.
-        if(!payload && (target.Any(q.Forbidden) || q.ForbidsIt(action)))
+        if(!payload && !label && (target.Any(q.Forbidden) || q.ForbidsIt(action)))
             return new(Look.Stop,action=="key"?"You said not to send it, so I left it there.":$"You said not to, so I left {Quote(step.Target)} alone.","","negated");
         if(action=="type" && q.OnlyRefused(Split(step.Target)))return new(Look.Stop,$"You said not to type {Quote(step.Target)}, so I left it out.","","negated");
         // "No abras Chrome" and "öffne Chrome nicht". Without a full reading, a short question is safer than a guess.
-        if(!payload && q.MayRefuse && (action!="click" || target.Any(q.Says)))return Ask(step,"negated");
+        if(!payload && !label && q.MayRefuse && (action!="click" || target.Any(q.Says)))return Ask(step,"negated");
+        // "Settings" on the way to dark mode. The first check allows these views for any task, and a question
+        // about each of them would stall it. Only "not that", the opposite and the wrong app count here.
+        if(action=="click" && between.Contains(string.Join(' ',Split(step.Target))) && step.Kind is "" or "Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox" && !(q.AsksWhat && target.Any(q.Says)))
+            return Reverses(q,step.Target)?Ask(step,"opposite"):WrongApp(q,step,target) ?? fine;
         // 2. A question about something, or someone else's words, is not a request for it.
         if(action is not ("search" or "youtube")){
             if(q.IsQuestion)return Ask(step,"question");
@@ -59,17 +65,13 @@ internal static class SecondCheck
         if(!payload && action!="key" && action!="open" && Opposite(q,step.Target))return Ask(step,"opposite");
         if(action=="open" && q.OnlyCloses(target))return Ask(step,"opposite");
         // 4. Right window. An app that was named must be the one that receives the input.
-        if(action is "click" or "type" or "key" && q.AppFor(target) is {} app && !app.Owns(step))
-            return new(Look.Ask,action switch{
-                "click"=>$"Press {Quote(step.Target)} in {Place(step)}, not {app.Shown}?",
-                "type"=>$"Type it in {Place(step)}, not {app.Shown}?",
-                _=>$"Press Enter in {Place(step)}, not {app.Shown}?"},action=="type"?"Type":"Press","app");
+        if(action is "click" or "type" or "key" && WrongApp(q,step,target) is {} other)return other;
 
         switch(action){
             case "open":
             case "site":
                 if(!q.English)return fine; // The first check stands alone for languages this one can't read.
-                if(q.Remark)return Ask(step,"inferred");
+                if(q.Remark && !q.Answers(step.Target) && (Names(new Request(q.Plain),step.Target) || !Means(q,step.Target)))return Ask(step,"inferred");
                 if(q.Later || q.Undecided(step.Target))return Ask(step,"unsettled");
                 if(Names(new Request(q.Plain),step.Target))return fine;
                 if(q.Refers && Names(new Request(recent),step.Target))return fine;
@@ -78,10 +80,10 @@ internal static class SecondCheck
             case "search":
             case "youtube":
                 var source=new Request(q.Raw+" "+recent);
-                var lost=target.Where((w,i)=>!source.Says(w) && !(i>0 && source.Says(target[i-1]+w)) && !(i+1<target.Length && source.Says(w+target[i+1]))).ToArray();
+                var lost=target.Where((w,i)=>!source.Says(w) && !source.Heard(w) && !(w.Length==4 && w.StartsWith("202",StringComparison.Ordinal)) && !(i>0 && source.Says(target[i-1]+w)) && !(i+1<target.Length && source.Says(w+target[i+1]))).ToArray();
                 // Speech is often misheard, so a corrected word may differ. Numbers, addresses and
                 // a mostly different text came from somewhere else.
-                return lost.Length==0 || lost.Length*2<target.Length && !lost.Any(w=>w.Any(char.IsDigit)) && !step.Target.Contains('@')?fine:Ask(step,"untraced");
+                return lost.Length==0 || lost.Length*2<=target.Length && !lost.Any(w=>w.Any(char.IsDigit)) && !step.Target.Contains('@')?fine:Ask(step,"untraced");
             case "navigation":
                 if(!q.English || q.Refers || target.Any(q.Says) || Means(q,step.Target) || step.Target.StartsWith("scroll ",StringComparison.OrdinalIgnoreCase) || step.Target.StartsWith("page ",StringComparison.OrdinalIgnoreCase))return fine;
                 return Ask(step,"untraced");
@@ -97,6 +99,20 @@ internal static class SecondCheck
                 return Ask(step,"untraced");
             default:return fine;
         }
+    }
+
+    static Finding? WrongApp(Request q,Step step,string[] target)=>q.AppFor(target) is not {} app || app.Owns(step)?null:
+        new(Look.Ask,step.Action switch{
+            "click"=>$"Press {Quote(step.Target)} in {Place(step)}, not {app.Shown}?",
+            "type"=>$"Type it in {Place(step)}, not {app.Shown}?",
+            _=>$"Press Enter in {Place(step)}, not {app.Shown}?"},step.Action=="type"?"Type":"Press","app");
+    // Views that change nothing and can be closed again.
+    static readonly HashSet<string> between=new("settings|options|more options|preferences|menu|navigation menu|open menu|more|show more|see more|filter|filters|show filters|sort|sort by|details|library|expand|collapse|comments|find|search|sidebar|preview|chapters|history".Split('|'),StringComparer.Ordinal);
+    /// <summary>"Hide the filters" and "Show filters". "Show more" on the way to hiding something is no opposite.</summary>
+    static bool Reverses(Request q,string target)
+    {
+        var rest=Meaningful(Split(target)).Where(w=>w is not ("show" or "hide" or "expand" or "collapse" or "more")).ToArray();
+        return Opposite(q,target) && (rest.Length>0?rest.Any(q.Says):!Split(target).Contains("more"));
     }
 
     static Finding Ask(Step step,string why)=>step.Action switch{
@@ -172,11 +188,24 @@ internal static class SecondCheck
         }
         /// <summary>A word for "not" in another common language. "No" counts only before a Spanish, Portuguese or Italian verb.</summary>
         internal bool MayRefuse=>All.Any(foreignNo.Contains) || All.Zip(All.Skip(1)).Any(p=>p.First=="no" && noVerbs.Contains(p.Second));
+        /// <summary>The words that seem to refuse are the name of the button itself.</summary>
+        internal bool NamesRefusal(string target)
+        {
+            var words=Split(target);
+            return words.Any(w=>w is "dont" or "not" or "no" or "never" || foreignNo.Contains(w)) && (" "+string.Join(' ',All)+" ").Contains(" "+string.Join(' ',words)+" ",StringComparison.Ordinal) &&
+                All.TakeWhile(w=>w!=words[0]).Any(w=>w is "click" or "press" or "tap" or "hit" or "choose" or "select" or "pick");
+        }
+        /// <summary>"No, not that one, Chrome": the name alone is the whole answer.</summary>
+        internal bool Answers(string name)=>clauses.Count>0 && clauses[^1].Length<=3 && !clauses[^1].Any(states.Contains) && Names(new Request(string.Join(' ',clauses[^1])),name) && (clauses.Count>1 || refusedParts.Count>0);
+        /// <summary>A name that speech recognition spelled by its sound, such as "Leepa" for "Lipa".</summary>
+        internal bool Heard(string word)=>word.Length>=4 && !word.Any(char.IsDigit) && All.Any(w=>w.Length>=4 && w[0]==word[0] && w[^1]==word[^1] && !small.Contains(w) && Distance(w,word)<=2);
         internal bool Says(string word)=>All.Any(w=>Alike(w,word)) || word.Length>=5 && string.Concat(All).Contains(word,StringComparison.Ordinal);
         internal bool Has(string phrase)=>(" "+string.Join(' ',All)+" ").Contains(" "+phrase+" ",StringComparison.Ordinal);
 
+        /// <summary>What follows the verb, written together.</summary>
+        internal string After(string verb)=>string.Concat(All.SkipWhile(w=>w!=verb).Skip(1));
         string[] Start=>All.SkipWhile(w=>lead.Contains(w)).ToArray();
-        bool Wants=>Has("can you") || Has("could you") || Has("would you") || Has("will you") || Has("can i get") || Has("can i have") || Has("can we") || Has("could we") || Has("lets") || All.Contains("please");
+        bool Wants=>Has("can you") || Has("could you") || Has("would you") || Has("will you") || Has("can i get") || Has("can i have") || Has("can we") || Has("could we") || Has("lets") || Has("do you mind") || Has("are you able to") || Has("is it possible to") || Has("any chance you") || All.Contains("please");
         internal bool IsQuestion
         {
             get{
@@ -199,6 +228,8 @@ internal static class SecondCheck
             }
             return false;
         }
+        /// <summary>"What does the Settings button do" is about the button.</summary>
+        internal bool AsksWhat=>Has("what does") || Has("what do") || Has("how does") || Has("how do") || Has("why does") || Has("why is");
         /// <summary>Four or more words with nothing that asks for anything, such as "Chrome is so slow today".</summary>
         internal bool Remark
         {
@@ -219,7 +250,7 @@ internal static class SecondCheck
             get{
                 for(int i=0;i<All.Length;i++){
                     string next=i+1<All.Length?All[i+1]:"";
-                    if(All[i] is "tomorrow" or "tonight" or "later" or "unless" || All[i] is "when" or "once" or "after" && next is not ("" or "you" or "that" or "this" or "possible"))return true;
+                    if(All[i] is "tomorrow" or "tonight" or "later" or "unless" || All[i] is "when" or "once" or "after" && next is not ("" or "you" or "youre" or "youve" or "that" or "this" or "possible"))return true;
                 }
                 return false;
             }
@@ -323,9 +354,19 @@ internal static class SecondCheck
             else if(c is not ('\'' or '’'))b.Append(' ');
         }
         s=b.Replace("do not","dont").ToString();
-        return s.Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(w=>numbers.GetValueOrDefault(w,w)).ToArray();
+        var said=s.Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(w=>numbers.GetValueOrDefault(w,w)).ToList();
+        // "Twenty five" is typed as 25.
+        for(int i=0;i<said.Count;i++){
+            int ten=Array.IndexOf(tens,said[i]);
+            if(ten<0)continue;
+            bool unit=i+1<said.Count && said[i+1].Length==1 && said[i+1][0] is >='1' and <='9' || i+1<said.Count && said[i+1]=="one";
+            said[i]=(ten+2)+(unit?said[i+1]=="one"?"1":said[i+1]:"0");
+            if(unit)said.RemoveAt(i+1);
+        }
+        return said.ToArray();
     }
-    static readonly Dictionary<string,string> numbers=new(){["zero"]="0",["two"]="2",["three"]="3",["four"]="4",["five"]="5",["six"]="6",["seven"]="7",["eight"]="8",["nine"]="9",["ten"]="10"};
+    static readonly Dictionary<string,string> numbers=new(){["zero"]="0",["two"]="2",["three"]="3",["four"]="4",["five"]="5",["six"]="6",["seven"]="7",["eight"]="8",["nine"]="9",["ten"]="10",["eleven"]="11",["twelve"]="12",["thirteen"]="13",["fourteen"]="14",["fifteen"]="15",["sixteen"]="16",["seventeen"]="17",["eighteen"]="18",["nineteen"]="19"};
+    static readonly string[] tens="twenty thirty forty fifty sixty seventy eighty ninety".Split(' ');
     static string[] Meaningful(string[] words)=>words.Where(w=>!small.Contains(w)).ToArray();
     static bool Same(string a,string b)=>a.Trim().Equals(b,StringComparison.OrdinalIgnoreCase);
     static string Stem(string w)
@@ -388,6 +429,8 @@ internal static class SecondCheck
         if(q.All.Any(w=>Alike(w,words[0])))return true;
         string joined=string.Concat(words),initials=string.Concat(words.Select(w=>w[0])),said=string.Concat(q.All);
         return joined.Length>=4 && said.Contains(joined,StringComparison.Ordinal) || words[0].Length>=5 && said.Contains(words[0],StringComparison.Ordinal) ||
+            // "Open this cord" and "open spot if I" are Discord and Spotify by sound. "VS Code" and "GTA" are short names.
+            words.Length==1 && joined.Length>=6 && q.After("open") is {Length:>=6} sound && Distance(sound,joined)<=2 || words.Length>=3 && q.Has(initials[..^1]+" "+words[^1]) || initials.Length>=4 && q.Has(initials[..3]) ||
             initials.Length>=3 && (q.Has(initials) || q.Has(string.Join(' ',initials.ToCharArray()))) || words[0].Length is 3 or 4 && q.Has(string.Join(' ',words[0].ToCharArray()));
     }
     static bool Opposite(Request q,string target)
@@ -427,11 +470,11 @@ internal static class SecondCheck
         ["Notepad"]=W("note|notes|jot|write|text|scribble|list|editor|blank"),["Calculator"]=W("calc|math|maths|calculate|sum|add|multiply|divide|percent|numbers|work out"),
         ["Paint"]=W("draw|drawing|sketch|doodle|canvas"),["File Explorer"]=W("file|files|folder|folders|documents|drive"),["Snipping Tool"]=W("screenshot|snip|screen shot|capture"),
         ["Clock"]=W("alarm|timer|stopwatch|time"),["Photos"]=W("picture|pictures|photo|image|images"),["Pictures"]=W("photo|photos|images"),["Settings"]=W("setting|preferences|options|control panel"),
-        ["Sound settings"]=W("audio|speakers|headphones|microphone"),["Display settings"]=W("screen|monitor|resolution|brightness"),["Bluetooth settings"]=W("pair|headphones"),["Network settings"]=W("wifi|wi fi|internet|connection|ethernet"),
+        ["Sound settings"]=W("audio|speakers|headphones|microphone|mic|hear|sound"),["Display settings"]=W("screen|monitor|resolution|brightness|dark|dim|bright"),["Bluetooth settings"]=W("pair|headphones"),["Network settings"]=W("wifi|wi fi|internet|connection|ethernet"),
         ["Volume mixer"]=W("mixer|volume"),["Power settings"]=W("battery|sleep|power"),["Mouse settings"]=W("pointer|cursor|mouse"),["Camera settings"]=W("webcam|camera"),
         ["Downloads"]=W("downloaded"),["Music"]=W("songs|tunes"),["Videos"]=W("movies|clips"),["Spotify"]=W("music|songs|playlist|tunes|song"),["Media Player"]=W("music|video|songs"),["VLC media player"]=W("video|movie"),
         ["OBS Studio"]=W("record|stream|streaming|recording"),["CapCut"]=W("edit|editor|editing"),["Steam"]=W("games|game"),["Epic Games Launcher"]=W("games|game"),["Microsoft Store"]=W("store|get an app"),["Sound Recorder"]=W("record|recording|voice"),["ChatGPT"]=W("gpt|codex"),["Phone Link"]=W("phone"),
-        ["YouTube"]=W("videos|video|watch"),["Gmail"]=W("mail|email|emails|inbox"),["Google Maps"]=W("maps|map|directions"),["Google Drive"]=W("drive"),["Netflix"]=W("movie|show|series"),["Google"]=W("search"),
+        ["YouTube"]=W("videos|video|watch"),["Gmail"]=W("mail|email|emails|inbox"),["Google Maps"]=W("maps|map|directions"),["Google Drive"]=W("drive"),["Netflix"]=W("movie|show|series|watch"),["Google"]=W("search"),
         ["back"]=W("return|previous|before|earlier|undo|last page"),["forward"]=W("ahead|next"),["next tab"]=W("tab|over"),["previous tab"]=W("tab|over"),["new tab"]=W("tab|fresh|blank|another"),["find"]=W("search|look|locate|where"),
         ["zoom in"]=W("bigger|larger|closer|enlarge|zoom|cant read|tiny|small"),["zoom out"]=W("smaller|zoom|further|shrink|huge|too big"),
         ["play"]=W("hear|listen|resume|continue|unpause|music|song|watch|start|going"),["pause"]=W("stop|break|intermission|hold|quiet|halt|freeze|silence"),
