@@ -671,7 +671,19 @@
     ],
     "result": "Tab then control requests resolve from typed controls. 16 WPF fixture checks pass; 12 behaviors failed at 2d97ca7.",
     "limitations": "No Chrome run and no dispatched tab click. In-page tabs, WinForms tabs and slow activation remain untested.",
-    "evidence": "docs/verification/tab-identity.md"
+    "evidence": "docs/verification/tab-identity.md",
+    "additionalEvidence": [
+      {
+        "scope": "fixture",
+        "revision": "a49b5d933b1948ab2d3c5786ad4eadddc48fe3ac",
+        "checks": [
+          "pwsh -NoProfile -File tests/TabStep.ps1"
+        ],
+        "result": "A tab that becomes active up to two seconds after the click is accepted. Renamed, inactive and stopped cases do not proceed. 21 checks pass.",
+        "limitations": "WPF fixture on a private desktop. Chrome timing is unmeasured.",
+        "evidence": "docs/verification/tab-identity.md"
+      }
+    ]
   },
   "P2-01": {
     "status": "in-progress",
