@@ -527,6 +527,12 @@ public partial class Popup
         if(echo.Length==0 || Now>echoEnd && mode!=3 && !voice.RecentOutput)return false;
         string[] tokens=Regex.Split(words.ToLowerInvariant(),@"\W+").Where(x=>x.Length>1).ToArray();
         if(tokens.Length==0)return true;
+        // Shared words spread across an answer are not evidence that the
+        // speaker played this interruption. Keep single-word echo suppression.
+        if(mode==3 && tokens.Length>1 && PlaybackHush(Actions.CommandText(words).ToLowerInvariant())){
+            static string Phrase(string s)=>" "+Regex.Replace(s.ToLowerInvariant(),@"\W+"," ").Trim()+" ";
+            return Phrase(echo).Contains(Phrase(words),StringComparison.Ordinal);
+        }
         var spoken=Regex.Split(echo.ToLowerInvariant(),@"\W+").ToHashSet();
         if(spoken.Contains("cancelled") || spoken.Contains("canceled")){
             spoken.Add("cancelled");spoken.Add("canceled");
@@ -538,9 +544,12 @@ public partial class Popup
     // A streaming stop can arrive twice, as a partial and then as its endpoint.
     // Only silence the speaking turn. Explicit session-ending words stay separate.
     long hushDeadline;
-    static bool PlaybackHush(string cmd)=>cmd is "stop" or "stop it" or "stop talking" or "stop speaking"
+    static bool PlaybackHush(string cmd){
+        if(cmd.EndsWith(" please",StringComparison.Ordinal))cmd=cmd[..^7].TrimEnd(' ',',');
+        return cmd is "stop" or "stop it" or "stop talking" or "stop speaking"
         or "quiet" or "be quiet" or "wait" or "wait a second" or "wait a moment" or "wait a minute"
-        or "hold on" or "hold up" or "hold on a second" or "hold on a moment" or "hang on";
+        or "hold on" or "hold up" or "hold on a second" or "hold on a moment" or "hang on" or "pause speaking" or "pause talking";
+    }
     bool HushPlayback(string words,bool final){
         bool pending=hushDeadline!=0 && Now<=hushDeadline && session==null && mode==1;
         if(final || !pending)hushDeadline=0;

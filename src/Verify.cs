@@ -145,7 +145,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                         EndTurn();
                         captureInput=default;
                     }
-                    foreach(string hush in new[]{"stop","stop talking","wait a second","hold on a moment","please stop speaking","hang on"}){
+                    foreach(string hush in new[]{"stop","stop talking","wait a second","hold on a moment","please stop speaking","hang on","stop talking please","pause speaking"}){
                         using var reply=new CancellationTokenSource();
                         session=reply;State(3,"Speaking");echo="The answer is four.";echoEnd=Now+1400;
                         OnWords(hush,false,[],liveTest.Token);
@@ -220,6 +220,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     session=finalOnly;State(3,"Speaking");
                     OnWords("stop",true,[],liveTest.Token);
                     Assert(finalOnly.IsCancellationRequested && Live && mode==1,"Final-only stop leaves live listening on");
+                    using(var sharedWords=new CancellationTokenSource()){
+                        session=sharedWords;State(3,"Speaking");echo="Hold the button. Turn it on when ready.";echoEnd=Now+1400;
+                        OnWords("hold on",true,[],liveTest.Token);
+                        Assert(sharedWords.IsCancellationRequested && Live && mode==1,
+                            "Scattered playback words cannot mask a spoken hold on");
+                    }
                     using var playing=new CancellationTokenSource();
                     session=playing;State(3,"Speaking");echo="Wait a second while I read that.";echoEnd=Now+1400;
                     OnWords("wait a second",false,[],liveTest.Token);
@@ -601,6 +607,28 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 SpeechTurn.Boundary("完成。下一步")==3 && SpeechTurn.Boundary(new string('文',160))==129 &&
                 Voice.SpeechParts("完成。下一步！").SequenceEqual(new[]{"完成。","下一步！"}),
                 "Streamed and rendered sentences agree across abbreviations and CJK");
+            var outputHistory=new PlaybackReference();
+            var writer16=new PlaybackReference.Writer(outputHistory,16000);
+            var refSamples=new float[PlaybackReference.HistorySamples];
+            short[] packet16=Enumerable.Range(0,512).Select(i=>(short)(i%2==0?9000:-9000)).ToArray();
+            writer16.AddAt(packet16,1000);
+            writer16.AddAt(packet16,1032);
+            Assert(outputHistory.Copy(1024,refSamples,out int pad) && pad==9216 &&
+                refSamples[^513]!=0,"Contiguous playback keeps both packets");
+            writer16.AddAt(packet16,1672);
+            Assert(!outputHistory.Copy(1024,refSamples,out _) &&
+                outputHistory.Copy(1536,refSamples,out pad) && pad==9728 &&
+                refSamples.Take(pad).All(x=>x==0) && refSamples[pad]==0 && refSamples[^1]!=0,
+                "A gap covering the echo window retires old positions and resampler state");
+            var knownEcho=new float[512];
+            for(int i=1;i<knownEcho.Length;i++)knownEcho[i]=packet16[i-1]/32768f;
+            var nearSpeech=Enumerable.Range(0,512).Select(i=>.15f*MathF.Sin(i*.18f)).ToArray();
+            float residual=new MicrophoneFilter(outputHistory).Process(knownEcho,1536);
+            float nearby=new MicrophoneFilter(outputHistory).Process(nearSpeech,1536);
+            Assert(residual<.001f && nearby>.05f,"Post-gap filter suppresses matching output and preserves unrelated synthetic audio");
+            Log($"Post-gap level echo={residual:F5} unrelated={nearby:F5}");
+            outputHistory.Clear();
+            Assert(!outputHistory.Copy(1536,refSamples,out _),"Cleared playback positions cannot supply a microphone reference");
             var history=new VisualMemory();
             var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
             var midpoint=history.Push(beginning with {At=1500,Image="middle"});

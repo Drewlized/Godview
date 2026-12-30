@@ -1181,20 +1181,35 @@ internal sealed class PlaybackReference
 {
     readonly float[] ring=new float[32768];
     readonly object gate=new();
-    long written, lastSound=long.MinValue/2;
+    internal const int HistorySamples=10240;
+    const int HistoryMs=HistorySamples*1000/16000;
+    long written, firstValid, lastWrite=long.MinValue/2, lastSound=long.MinValue/2;
+    int continuity;
     internal bool Recent=>Environment.TickCount64-Interlocked.Read(ref lastSound)<550;
     internal long Position=>Recent?Interlocked.Read(ref written):0;
     internal void Clear(){
-        lock(gate){Array.Clear(ring);Interlocked.Exchange(ref lastSound,long.MinValue/2);}
+        lock(gate){
+            Array.Clear(ring);
+            Retire();
+        }
     }
-    internal bool Copy(long end,float[] buffer){
+    void Retire(){
+        firstValid=written;
+        continuity++;
+        Interlocked.Exchange(ref lastSound,long.MinValue/2);
+    }
+    internal bool Copy(long end,float[] buffer,out int padding){
+        padding=0;
         if(end<=0)return false;
         lock(gate){
-            if(end>written || written-end+buffer.Length>ring.Length)return false;
-            int index=(int)(end-buffer.Length)&(ring.Length-1);
-            int n=Math.Min(buffer.Length,ring.Length-index);
-            ring.AsSpan(index,n).CopyTo(buffer);
-            ring.AsSpan(0,buffer.Length-n).CopyTo(buffer.AsSpan(n));
+            if(end<=firstValid || end>written || written-end+buffer.Length>ring.Length)return false;
+            int count=(int)Math.Min(buffer.Length,end-firstValid);
+            padding=buffer.Length-count;
+            buffer.AsSpan(0,padding).Clear();
+            int index=(int)(end-count)&(ring.Length-1);
+            int n=Math.Min(count,ring.Length-index);
+            ring.AsSpan(index,n).CopyTo(buffer.AsSpan(padding));
+            ring.AsSpan(0,count-n).CopyTo(buffer.AsSpan(padding+n));
             return true;
         }
     }
@@ -1204,10 +1219,18 @@ internal sealed class PlaybackReference
         float prior,filtered;
         // Input rates are all 16 kHz or higher. Use integer time units for
         // drift-free linear interpolation across callback boundaries.
-        internal void Add(ReadOnlySpan<short> pcm)
+        int observed;
+        internal void Add(ReadOnlySpan<short> pcm)=>AddAt(pcm,Environment.TickCount64);
+        internal void AddAt(ReadOnlySpan<short> pcm,long now)
         {
             if(pcm.Length==0)return;
             lock(sink.gate){
+                // Never splice a stale reply into a fresh echo search window.
+                if(now-sink.lastWrite>=HistoryMs && sink.written>sink.firstValid)sink.Retire();
+                sink.lastWrite=Math.Max(now,sink.lastWrite);
+                if(observed!=sink.continuity){
+                    phase=0;prior=filtered=0;observed=sink.continuity;
+                }
                 long at=sink.written;
                 bool audible=false;
                 foreach(short s in pcm){

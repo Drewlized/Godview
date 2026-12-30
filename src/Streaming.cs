@@ -317,8 +317,8 @@ internal sealed class Streaming : IDisposable
 // at an unknown output-to-microphone delay and subtract just that component.
 internal sealed class MicrophoneFilter(PlaybackReference source)
 {
-    readonly float[] reference=new float[10240];
-    readonly float[] energy=new float[10241];
+    readonly float[] reference=new float[PlaybackReference.HistorySamples];
+    readonly float[] energy=new float[PlaybackReference.HistorySamples+1];
     float dc;
     float floor=.00065f, minimum=float.MaxValue;
     int age, hold;
@@ -360,16 +360,19 @@ internal sealed class MicrophoneFilter(PlaybackReference source)
         }
         float power=Dot(mic,mic,0);
         float reduction=1;
-        if(mic.Length>=160 && power>1e-7f*mic.Length && source.Copy(at,reference)){
-            for(int j=0;j<reference.Length;j++)energy[j+1]=energy[j]+reference[j]*reference[j];
-            int peak=Match(mic,power,0,reference.Length-mic.Length,.50f);
+        if(mic.Length>=160 && power>1e-7f*mic.Length && source.Copy(at,reference,out int padding)){
+            // A partially overlapping packet can still contain the start of speech.
+            int first=Math.Max(0,padding-mic.Length+1);
+            Array.Clear(energy,first,padding-first+1);
+            for(int j=padding;j<reference.Length;j++)energy[j+1]=energy[j]+reference[j]*reference[j];
+            int peak=Match(mic,power,first,reference.Length-mic.Length,.50f);
             if(peak>=0){
                 float initial=power;
                 power=Dot(mic,mic,0);
                 // A few local projections cover fractional delays, coloration
                 // and early reflections. Keep unrelated near speech audible.
                 for(int tap=0;tap<5 && power>initial*.001f;tap++){
-                    if(Match(mic,power,peak-1024,peak+1024,.39f)<0)break;
+                    if(Match(mic,power,Math.Max(first,peak-1024),peak+1024,.39f)<0)break;
                     power=Dot(mic,mic,0);
                 }
                 float unexplained=power/initial;
