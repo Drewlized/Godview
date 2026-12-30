@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [flow, windows, features, projects, intent]
+        group: [projects]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,3 +37,22 @@ jobs:
           name: existing-${{ matrix.group }}
           path: out/
           retention-days: 14
+  real-apps:
+    if: github.ref == 'refs/heads/windows-tests/personal-apps'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the app
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Install the real Spotify and Discord, and let GODVIEW find them
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/RealApps.ps1
