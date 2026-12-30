@@ -143,6 +143,8 @@ internal static class BulkControls {
     }
     // Where a slow selection or expansion spends its time: in the app's own answer,
     // or in the checks this program makes around it.
+    // The app always clicks with its visible pointer. "off" leaves it out, as an earlier version of this test did.
+    static readonly bool pointer=Environment.GetEnvironmentVariable("GODVIEW_BULK_POINTER")!="off";
     static void Actions(string kind,nint h){
         foreach(var (type,name) in new[]{("TabItem",kind=="win32"?"Page 2":"Display"),("TreeItem","Branch 4"),("ListItem",kind=="win32"?"Line 3":"Entry 3"),
             ("ListItem","File 3"),("RadioButton","Pick two"),("CheckBox","Choice"),("Button","Press me"),("ComboBox",""),("MenuItem","Edit")}){
@@ -154,7 +156,7 @@ internal static class BulkControls {
             if(type is "Button")File.Delete("pressed");
             var clock=Stopwatch.StartNew();
             string end="done";
-            try{Desktop.Execute(h,"click",id.ToString(),0,0);}catch(Exception e){end=e.Message;}
+            try{Desktop.Execute(h,"click",id.ToString(),0,0,default,pointer);}catch(Exception e){end=e.Message;}
             long whole=clock.ElapsedMilliseconds;
             bool state=type=="Button"?SpinWait.SpinUntil(()=>File.Exists("pressed"),1000)
                 :type=="CheckBox"?((TogglePattern)element.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState==ToggleState.On
@@ -212,7 +214,7 @@ internal static class BulkControls {
                 if(id==0){Check(false,$"{kind} {type} was found");return;}
                 var element=Desktop.ElementOf(id);
                 bool did=false;string end="done";
-                try{Desktop.Execute(h,"click",id.ToString(),0,0,default,false,null,after=>{if(!after && !did){did=true;change(h,element);}});}catch(Exception e){end=e.Message;}
+                try{Desktop.Execute(h,"click",id.ToString(),0,0,default,pointer,null,after=>{if(!after && !did){did=true;change(h,element);}});}catch(Exception e){end=e.Message;}
                 bool acted=type=="Button"?SpinWait.SpinUntil(()=>File.Exists("pressed"),500)
                     :((TogglePattern)element.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState==ToggleState.On;
                 Log($"STOP {kind} {type}, {what}: {end}, acted {acted}");
@@ -240,8 +242,8 @@ internal static class BulkControls {
             (scene=="chrome-flat"?"<div role=list>"+string.Concat(Enumerable.Range(0,5000).Select(i=>$"<button>Press {i}</button>"))+"</div>":""));
         var start=new ProcessStartInfo(exe){UseShellExecute=false};
         foreach(var a in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check","--disable-background-networking","--disable-component-update",
-            "--disable-sync","--disable-extensions","--disable-gpu","--mute-audio","--disable-breakpad","--host-resolver-rules=MAP * ~NOTFOUND","--force-renderer-accessibility",
-            "--window-position=10,10","--window-size=1000,720",new Uri(page).AbsoluteUri}.Concat(Enumerable.Range(0,scene=="chrome-tabs"?19:0).Select(_=>"about:blank")))start.ArgumentList.Add(a);
+            "--disable-sync","--disable-extensions","--disable-gpu","--mute-audio","--disable-breakpad","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1","--force-renderer-accessibility",
+            "--window-position=10,10","--window-size=1000,720",scene=="chrome-stop"?Serve(Changing):new Uri(page).AbsoluteUri}.Concat(Enumerable.Range(0,scene=="chrome-tabs"?19:0).Select(_=>"about:blank")))start.ArgumentList.Add(a);
         using var chrome=Process.Start(start)!;
         try{
             nint h=0;
@@ -255,6 +257,55 @@ internal static class BulkControls {
             if(!chrome.HasExited){chrome.Kill(true);chrome.WaitForExit(10000);}
             for(int i=0;i<10;i++)try{Directory.Delete(profile,true);break;}catch(Exception e)when(e is IOException or UnauthorizedAccessException){Thread.Sleep(300);}
         }
+    }
+    // One web page with a button, a check box and a link. Buttons named "zz" change it at the last moment.
+    const string Changing="""
+<!doctype html><meta charset=utf-8><title>Bulk page</title><style>#t>*{position:absolute;top:60px}</style><p id=s>count 0</p>
+<div id=t></div><div style="position:absolute;top:320px"><button onclick="go('rename')">zz rename</button><button onclick="go('move')">zz move</button><button onclick="go('off')">zz off</button>
+<button onclick="go('hide')">zz hide</button><button onclick="go('title')">zz title</button><button onclick="go('mail')">zz mail</button><button onclick="go('cover')">zz cover</button><button onclick="reset()">zz reset</button></div>
+<script>let n=0;const t=document.getElementById('t'),up=()=>document.getElementById('s').textContent='count '+(++n);
+function reset(){document.title='Bulk page';history.replaceState(0,'','/mail/1');n=-1;up();
+t.innerHTML='<button style="left:20px">Press me</button><button style="left:160px">Delete</button><label style="left:300px"><input type=checkbox> Choice</label><a href="#there" style="left:440px">Go on</a>';
+t.querySelectorAll('button,a,input').forEach(e=>e.addEventListener('click',up));}
+function go(w){if(w=='title')document.title='Bulk page two';if(w=='mail')history.pushState(0,'','/mail/2');
+if(w=='cover'){t.insertAdjacentHTML('beforeend','<div role=dialog aria-label=Notice style="left:0;top:40px;width:700px;height:90px;background:#ddd">Wait</div>')}
+t.querySelectorAll('button,a,label').forEach(e=>{const c=e.querySelector('input')||e;if(w=='rename'){if(c==e)e.textContent='Other';else e.lastChild.textContent=' Other'}if(w=='move')e.style.top='160px';if(w=='hide')e.style.visibility='hidden';
+if(w=='off'){if(e.tagName=='A')e.removeAttribute('href');else c.disabled=true}});}
+reset();</script>
+""";
+    static void ChangingPage(nint h){
+        var root=AutomationElement.FromHandle(h);
+        AutomationElement? Find(Func<string,bool> name)=>root.FindAll(TreeScope.Descendants,Condition.TrueCondition).Cast<AutomationElement>().FirstOrDefault(e=>{try{return name(e.Current.Name);}catch(ElementNotAvailableException){return false;}});
+        void Press(string name){
+            var b=Find(n=>n==name)??throw new Exception("No "+name);var r=b.Current.BoundingRectangle;
+            using var q=QuietAction.For(b,new((int)(r.X+r.Width/2),(int)(r.Y+r.Height/2)),InvokePattern.Pattern);
+            if(q!=null)q.Run();else ((InvokePattern)b.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            Thread.Sleep(250);
+        }
+        foreach(var (type,name) in new[]{("Button","Press me"),("Button","Delete"),("CheckBox","Choice"),("Hyperlink","Go on")})
+            foreach(var what in new[]{"nothing","rename","move","off","hide","cover","title","mail"}){
+                try{
+                    Press("zz reset");
+                    int id=0;for(int i=0;i<6 && id==0;i++){Desktop.Inspect(h);id=Desktop.Locate(type,name);if(id==0)Thread.Sleep(200);}
+                    if(id==0){Check(false,$"chrome {name} was found");continue;}
+                    bool did=false;string end="done";long lost=0;var clock=Stopwatch.StartNew();
+                    try{Desktop.Execute(h,"click",id.ToString(),0,0,default,pointer,null,after=>{if(!after && !did){did=true;if(what!="nothing"){long at=clock.ElapsedMilliseconds;Press("zz "+what);lost=clock.ElapsedMilliseconds-at;}}});}catch(Exception e){end=e.Message;}
+                    long took=clock.ElapsedMilliseconds-lost;Thread.Sleep(300);
+                    bool acted=Find(n=>n.StartsWith("count ",StringComparison.Ordinal))?.Current.Name!="count 0";
+                    Log($"STOP chrome {type} {name}, {what}: {end}, acted {acted}, {took} ms");
+                    if(what=="nothing")Check(acted && end=="done",$"chrome {name} works when nothing changes");
+                    // Only a button such as Delete looks at the address again. Other pages change theirs all the time.
+                    else if(what!="mail" || name=="Delete")Check(did && !acted && end!="done",$"chrome {name} stops: {what}");
+                }catch(Exception e){Check(false,$"chrome {name} {what} "+e);}
+            }
+    }
+    static string Serve(string page){
+        var http=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);http.Start();
+        _=Task.Run(async()=>{while(true)try{
+            using var c=await http.AcceptTcpClientAsync();var s=c.GetStream();_=await s.ReadAsync(new byte[8192]);
+            var body=Encoding.UTF8.GetBytes(page);await s.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"));await s.WriteAsync(body);
+        }catch(System.IO.IOException){}});
+        return "http://127.0.0.1:"+((System.Net.IPEndPoint)http.LocalEndpoint).Port+"/mail/1";
     }
     // One kind of control, by search and by filtering one whole-tree request.
     static void Finds(nint h){
@@ -338,7 +389,7 @@ internal static class BulkControls {
         }
     }
     static readonly Dictionary<string,Action<nint>> pages=new(){["chrome"]=h=>Compare("chrome",h,Runs),["chrome-find"]=Finds,["chrome-read"]=h=>Production("chrome",h),
-        ["chrome-app"]=h=>Reader("chrome-app",h),["chrome-flat"]=h=>Reader("chrome-flat",h),["chrome-busy"]=Busy,["chrome-cards"]=Cards,["chrome-tabs"]=Tabs};
+        ["chrome-app"]=h=>Reader("chrome-app",h),["chrome-flat"]=h=>Reader("chrome-flat",h),["chrome-busy"]=Busy,["chrome-cards"]=Cards,["chrome-tabs"]=Tabs,["chrome-stop"]=ChangingPage};
     // Finding the selected browser tab, which guards ask for again and again.
     static void Tabs(nint h){
         var page=AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document));

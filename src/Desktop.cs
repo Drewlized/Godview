@@ -1237,7 +1237,14 @@ public static partial class Desktop
                         throw Error("A matching control changed before activation. Inspect again.");
                     CheckLink();
                     if(item.Kind!="Image")RecheckPoint();
-                    token.ThrowIfCancellationRequested();
+                    LastLook();
+                }
+                // The checks before this can take several tries. A stop, the person's own input or
+                // another mail under the same title may have come in the meantime.
+                void LastLook(){
+                    if(Sensitive(item.Label) && view.Page is {} page && CurrentPage(hwnd)!=page)
+                        throw Error("The page changed before I clicked. Please ask again.",StopReason.TargetChanged);
+                    BeforeInput();
                 }
                 void CheckIndependentTarget(Action<Action>? activate=null)
                 {
@@ -1259,8 +1266,7 @@ public static partial class Desktop
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
                         Validate();
-                        CheckLink();
-                        token.ThrowIfCancellationRequested();
+                        LastLook();
                     }
                     if(activate==null)CommitCheck();
                     else activate(CommitCheck);

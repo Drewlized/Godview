@@ -9,13 +9,13 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    name: ${{ matrix.group }}
+    name: ${{ matrix.part }}
     runs-on: windows-2025
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        group: [flow, windows]
+        part: [clicks, existing]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,9 +23,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - shell: pwsh
+      - if: matrix.part == 'clicks'
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/BulkControls.ps1 -ScriptArgs "-Scenes 'act-wpf,act-forms,act-win32,chrome-stop,stop-wpf,stop-forms'"
+      - if: matrix.part == 'existing'
+        shell: pwsh
         run: |
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
           if ($LASTEXITCODE) { throw 'Build failed' }
-      - shell: pwsh
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
+          "foreach(`$g in 'windows','flow'){ & `$PSScriptRoot/Existing.ps1 -Group `$g }" | Set-Content tests/windows-trial/Both.ps1
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Both.ps1
