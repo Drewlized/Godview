@@ -304,7 +304,7 @@ public static partial class Desktop
             try{
                 for(int i=0;;i++){
                     if(GetForegroundWindow()!=h)return false;
-                    if(Still(target,end))return true;
+                    if(Still(target,end) || ReferenceEquals(view,RequireView(h)) && Unchanged(target) && TopAt(end)==h && ListAnswersFor(target.Element,end))return true;
                     if(i is 0 or 5)MouseTrace?.Invoke($"look {i} place unchanged {Unchanged(target)} was {target.Rect} now {target.Element.Current.BoundingRectangle} top {TopAt(end)==h} hit {ReceivesNow(target.Element,end)} at {end}: {HitTrail(end)}");
                     if(i==9)return false;
                     if(token.WaitHandle.WaitOne(80))return false;
@@ -322,6 +322,15 @@ public static partial class Desktop
             return found.Count<4;
         },IntPtr.Zero);
         return found.ToArray();
+    }
+    // While something hangs over a row, File Explorer's details view answers with the list instead of the row.
+    // Then the place still counts when the list is the one that holds the row, and no other row is at that point.
+    static bool ListAnswersFor(AutomationElement row,Point p){
+        if(!row.Current.IsEnabled || row.Current.IsOffscreen || !row.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
+        var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+        if(hit==null || hit.Current.ControlType!=ControlType.List && hit.Current.ControlType!=ControlType.DataGrid || !Inside(row,hit))return false;
+        var kind=new PropertyCondition(AutomationElement.ControlTypeProperty,row.Current.ControlType);
+        return hit.FindAll(TreeScope.Descendants,kind).Cast<AutomationElement>().Where(r=>r.Current.BoundingRectangle.Contains(p.X,p.Y)).ToArray() is [var only] && Automation.Compare(only,row);
     }
     static string HitTrail(Point p){
         var trail=new List<string>();
