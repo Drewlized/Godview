@@ -36,6 +36,9 @@ public partial class Popup{
         Expect(mini && SmallCard.IsVisible && Approve.IsVisible && Approve.ActualHeight>10,"the approval is visible beside the small bar",(mini,SmallCard.IsVisible,Approve.IsVisible));
         var bounds=Approve.TransformToAncestor(this).TransformBounds(new Rect(Approve.RenderSize));
         Expect(bounds.Bottom<=ActualHeight && bounds.Right<=ActualWidth,"the whole approve button is inside the window",bounds);
+        string asked=CardText.Text;Run(null);AskForVoiceSetup();
+        await Task.Delay(100);
+        Expect(mode==4 && CardText.Text==asked && Approve.IsVisible,"the microphone does not change or drop a waiting question",CardText.Text);
         // The bar steps aside for a check and returns with the approval still there.
         var h=new WindowInteropHelper(this).Handle;
         await Task.Run(()=>OwnBar.StepAside(h));

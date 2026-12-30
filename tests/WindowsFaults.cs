@@ -294,6 +294,18 @@ internal static class WindowsFaults{
         Check(!start.SameInput(new(1016,spot,5)),"input with a pointer that does not move is a takeover");
         Check(!Desktop.SeparateMotion(start,new(1016,spot,5),new Rectangle(0,0,100,100),false,true),"a held pointer is never treated as harmless movement");
         Check(start.SameInput(new(1000,spot,5)),"no input is not a takeover");
+        // A hand resting on the mouse during the arrow's trip.
+        Desktop.Activity After(uint at,int dx)=>new(at,new(960+dx,540),5);
+        Desktop.TripWatch.Begin(start);
+        Check(Desktop.TripWatch.Next(After(1016,1),false,true)&&Desktop.TripWatch.Next(After(1030,-2),false,true)&&start.SameInput(After(1030,-2)),"tiny verified movements during a trip are a resting hand");
+        Check(!start.SameInput(After(1050,0)),"input after the last reading is a takeover");
+        Check(!new Desktop.Activity(1001,spot,5).SameInput(After(1030,0)),"the allowance belongs to one starting moment");
+        foreach(var (why,dx,held,move) in new[]{("a larger movement",4,false,true),("a held button or key",0,true,true),("a key or wheel",0,false,false)}){
+            Desktop.TripWatch.Begin(start);Desktop.TripWatch.Next(After(1016,1),false,true);
+            bool kept=Desktop.TripWatch.Next(After(1030,dx),held,move);
+            Desktop.TripWatch.Next(After(1040,0),false,true);
+            Check(!kept&&!start.SameInput(After(1040,0)),why+" during a trip is a takeover, also when tiny movements follow");
+        }
         string stopped="";
         try{InspectionGuard.RequirePointer(spot,null);}catch(InputTakeoverException e){stopped=e.Message;}
         Check(stopped!="","an unreadable pointer stops the task: "+stopped);

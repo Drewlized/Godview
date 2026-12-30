@@ -475,9 +475,10 @@ public static partial class Desktop
     }
     internal static volatile PointerPace Pace=PointerPace.Normal;
     internal static Action<Point,bool>? PointerFeedback;
-    internal static void AnnounceIndependent(Point target,CancellationToken token){
+    // A caller with its own rule about the person's input passes it as ownCheck. It then replaces the general one.
+    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null){
         token.ThrowIfCancellationRequested();
-        if(PointerFeedback!=null)MovePointer(0,target,token);
+        if(PointerFeedback!=null)MovePointer(0,target,token,ownCheck);
         token.ThrowIfCancellationRequested();
     }
     internal static void RequirePointerIdle(bool held){
@@ -492,13 +493,14 @@ public static partial class Desktop
     }
     // Draws the assistant's arrow on its way to a target. It never moves the real mouse, so nothing here can look
     // like the person's input. The caller checks its target again afterwards, because the screen can change meanwhile.
-    static void MovePointer(IntPtr h,Point end,CancellationToken token){
+    static void MovePointer(IntPtr h,Point end,CancellationToken token,Action? ownCheck=null){
         token.ThrowIfCancellationRequested();
         var layout=Monitors();
         if(!layout.Any(s=>s.Bounds.Contains(end)))throw Error("Display unavailable.");
         Point? Cursor()=>GetCursorPos(out var now)?now:null;
         Point mouse=Cursor()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         var watch=new PointerGlide.Watch(mouse,InputHeld());
+        TripWatch.Begin(Measure());
         Point start;
         // Continue from where the arrow was last seen. After a pause it leaves from the real mouse, where the person is
         // looking. "Click this" is already at the mouse, so it has no trip to show.
@@ -510,7 +512,9 @@ public static partial class Desktop
         bool arrived=false;
         while(true){
             token.ThrowIfCancellationRequested();
-            if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+            TripWatch.Read();
+            if(ownCheck!=null)ownCheck();
+            else if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
             double elapsed=clock.Elapsed.TotalMilliseconds;
             bool done=elapsed>=glide.Duration;
             var point=glide.At(elapsed);

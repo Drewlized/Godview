@@ -429,7 +429,7 @@ public static partial class Desktop
         if(request.Copies){checkpoint?.Invoke();Validate();if(replyTo!=null)CheckChoices(PageCandidates(page,ct));}
         if(request.Operation=="label")return string.IsNullOrWhiteSpace(name)?new("The link has no readable label."):new("Copied the link text.",name);
         if(request.Operation=="address")return new("Copied the link address.",chosen.Url);
-        AnnounceIndependent(p,ct);
+        AnnounceIndependent(p,ct,independent?()=>GuardLinkInput(start,bounds,true,false):null);
         activationPixels=DispatchPixels();
         VerifySelection();
         checkpoint?.Invoke();

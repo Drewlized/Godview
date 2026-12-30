@@ -40,6 +40,7 @@ public partial class Popup
     }
     // One message with one button, for a problem that needs a settings page.
     void Notice(string title,string text,string button,Action action){
+        if(mode==4){Caption("Answer the question first.");return;} // Never replace the words beside an Approve button.
         cardReview=false;cardNote=true;
         FillCard(title,text,45000);
         cardAction=action;CardAction.Content=button;CardAction.Visibility=Visibility.Visible;
@@ -50,7 +51,8 @@ public partial class Popup
     void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard();action?.Invoke();}
     void CaptionClick(object s,MouseButtonEventArgs e){
         if(mode==4 || PillText.ToolTip is not string {Length:>SmallBar.Caption} full)return;
-        cardReview=false;cardNote=true;
+        if(cardReview)return;
+        cardNote=true;
         FillCard("",full,SmallBar.Lifetime(full,false));SyncCard();
     }
     void SyncCard(){
@@ -93,6 +95,7 @@ public partial class Popup
         if(!Live && session==null)Caption("Right-click for the menu and settings.");
     }
     void AskForVoiceSetup(){
+        if(mode==4){Caption("Answer the question first.");return;}
         if(!mini && IsVisible){ShowAudio(true);return;} // Pressed inside the open menu.
         ShowBar();
         Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>ShowAudio(true));

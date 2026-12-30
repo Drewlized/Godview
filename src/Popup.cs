@@ -339,7 +339,7 @@ public partial class Popup : Window
         Talk.ToolTip=has?"Send · Enter":Live?"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
         Art.ToolTip=Live?"Stop live voice":mode==1?"Finish listening":"Talk to Godview";
     }
-    void CoreClick(object s,MouseButtonEventArgs e){if(ReviewTarget.IsVisible)return;if(Live)Cancel(s,e);else if(mode==1) voice.Finish();else Run(null);}
+    void CoreClick(object s,MouseButtonEventArgs e){if(ReviewTarget.IsVisible && !mini)return;if(Live)Cancel(s,e);else if(mode==1) voice.Finish();else Run(null);}
     void TalkClick(object s,RoutedEventArgs e)
     {
         var text=Input.Text.Trim();
@@ -529,6 +529,8 @@ public partial class Popup : Window
         }
         if(!fromMic)ResetTurns();
         if(!loaded || modal || Options.IsVisible)return;
+        // A click on the microphone must not drop or change a question that is waiting for an answer.
+        if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
         if(text==null && !check && !fieldMode && MissingSpeech())
         {
             AskForVoiceSetup();

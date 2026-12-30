@@ -41,10 +41,36 @@ public static partial class Desktop
         }
         start.RequireInput(now,dispatched);
     }
+    // A hand resting on the mouse moves it a pixel or so. While the arrow travels, every new input is
+    // read within a few milliseconds. Only when all of them were tiny movements does the trip still
+    // count as no input. Any key, button, wheel, larger movement or unread moment stops the task as before.
+    internal static class TripWatch{
+        sealed record Trip(uint From,uint To,Point Start);
+        static volatile Trip? last;
+        internal static bool OnlyRested(uint at,Point start,Activity next)=>
+            last is {} trip && trip.From==at && trip.To==next.At && trip.Start==start && Near(start,next.Cursor);
+        internal static bool Near(Point a,Point b)=>Math.Abs((long)a.X-b.X)<=3 && Math.Abs((long)a.Y-b.Y)<=3;
+        internal static void Begin(Activity first)=>last=new(first.At,first.At,first.Cursor);
+        // False once anything other than a tiny verified movement happened. It stays false for this trip.
+        internal static bool Next(Activity now,bool held,bool verifiedMove){
+            if(last is not {} trip)return false;
+            if(!held && now.At==trip.To && Near(trip.Start,now.Cursor))return true;
+            if(held || !verifiedMove || !Near(trip.Start,now.Cursor)){last=null;return false;}
+            last=trip with{To=now.At};
+            return true;
+        }
+        internal static void Read(){
+            if(last==null)return;
+            var now=Measure();bool moved=MovementAt(now);
+            // The pointer can move between reading the time and the place.
+            for(int i=0;i<2 && !moved && now.At!=last?.To;i++){now=Measure();moved=MovementAt(now);}
+            Next(now,InputHeld(),moved);
+        }
+    }
     internal readonly record struct Activity(uint At,Point Cursor,IntPtr Window)
     {
         internal bool SameInput(Activity next){
-            if(At!=next.At)return false;
+            if(At!=next.At && !TripWatch.OnlyRested(At,Cursor,next))return false;
             if(Cursor==next.Cursor)return true;
             // Compare with the original anchor, never accumulate small moves.
             return Math.Abs((long)Cursor.X-next.Cursor.X)<=3 && Math.Abs((long)Cursor.Y-next.Cursor.Y)<=3
