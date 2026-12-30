@@ -59,9 +59,11 @@ internal sealed class Plans{internal void Reset(){}}
     }
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     // A question about files or cells. The real ones are tried in tests/direct-apps.
-    sealed record DirectAsk(string Question);
+    sealed record DirectAsk(string Question,bool YesNo=true);
+    static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
     Task<string?> DirectTurn(string q,string cmd,IntPtr target,WindowsOpen open,CancellationToken token){
+        if(q=="delete these files"){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?")),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
         if(open.Direct==null || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
         Did("recycled");return Task.FromResult<string?>("Moved.");
     }
@@ -189,6 +191,14 @@ internal sealed class Plans{internal void Reset(){}}
             Hear(room);p=Open();await p.Say("turn off wi-fi");Hear(room);await p.Say("yeah, turn it off");
             Is(p.Done.Contains("wifi off")!=blocked && p.Card==blocked,"request said back: "+at);
             if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("wifi off"),"request said back, by click: "+at);}
+            Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, delete them");
+            Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"yes, delete them: "+at);
+            if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("recycled"),"yes, delete them, by click: "+at);}
+            // The words of a file name are no answer.
+            Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("close word");
+            Is(!p.Done.Contains("recycled"),"a file name can't be said back as a yes: "+at);
+            Hear(room);p=Open();p.Ask(new(null,-1,null,false),45);await p.Say("yeah, undo it");
+            Is(p.Done.Contains("undone")!=blocked && p.Card==blocked,"yeah, undo it: "+at);
             // A suggestion only repeats words, so it needs no card.
             Hear(room);p=Open();p.Ask(new(null,0,null,false,Each:new("The closest thing is “mute”.",_=>Task.FromResult("I only suggested it."),OnlyWords:true)),45);await p.Say("yes");
             Is(!p.Card && p.answer.StartsWith("I only"),"a suggestion has no card: "+at);

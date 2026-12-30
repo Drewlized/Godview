@@ -55,6 +55,9 @@ public partial class Popup
     string ReplyTo(WindowsOpen open,string cmd)=>
         open.Named is {} n?HeardRequest.Agrees(cmd,n.Question)?"yes":cmd:
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
+        // Only against the request. The question can name files, and those are other people's words.
+        open.Direct is {YesNo:true} && HeardRequest.Agrees(cmd,askedAbout)?"yes":
+        open.Window==undoQuestion.Window && HeardRequest.Agrees(cmd,"undo my last job")?"yes":
         open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
