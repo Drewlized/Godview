@@ -25,6 +25,32 @@ internal static class HeardRequest
     internal static bool Refuses(string text)=>refusal.IsMatch(text);
     // Nothing is named, so it means whatever is happening now.
     internal static bool RefusesThis(string text)=>Regex.IsMatch(text,@"\b(?:it|this|that|them|anything|everything)\b|\b(?:close|delete|remove|erase|discard|uninstall|empty)\W*$",RegexOptions.IgnoreCase);
+    static string[] Plain(string text)=>Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+"," ").Trim(),@"\b(?:wi fi|why fi)\b","wifi")
+        .Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(w=>w switch{"quit" or "exit" or "shut"=>"close","erase" or "remove"=>"delete","switch"=>"turn","hit" or "tap" or "push"=>"press",_=>w}).ToArray();
+    const string YesWords="yes|yeah|yep|yup|sure|correct|absolutely|definitely|go ahead(?: and)?";
+    // A reply that agrees by repeating the question: "Yeah, close it", "yes, turn it off", "sure, go ahead".
+    // Every word must belong to the question. Anything else is a request of its own.
+    internal static bool Agrees(string reply,params string[] asked){
+        if(reply.Length>90 || WindowsControl.OnlyAsks(reply))return false;
+        string said=string.Join(' ',Plain(reply));
+        if(Regex.IsMatch(said,@"\b(?:no|nope|nah|not|dont|never|wait|hold|instead|actually|but|also|and then|or|stop|cancel)\b"))return false;
+        string lead=Regex.Match(said,@"^(?:(?:"+YesWords+@"|ok|okay|alright|all right|right|please|just|come on|now|can you|could you|you can|i said|orbit|godview)(?: |$))*").Value.Trim();
+        bool yes=Regex.IsMatch(lead,@"\b(?:"+YesWords+@")\b");
+        string rest=Regex.Replace(" "+said[lead.Length..].Trim()+" ",@"(?: (?:please|now|then|already|for me|thanks|thank you|yes|yeah))+ $"," ").Trim();
+        if(rest.Length==0)return Regex.IsMatch(lead,@"\b(?:yes|go ahead)\b");
+        if(rest is "do it" or "do that")return true;
+        var words=rest.Split(' ');
+        bool pointed=words.Any(w=>w is "it" or "that" or "them" or "both");
+        var named=words.Where(w=>w is not ("it" or "that" or "them" or "both" or "the" or "a" or "my") && !(w=="down" && words.Contains("close"))).ToArray();
+        if(!yes && !pointed)return false; // The same request again, not an answer.
+        foreach(var question in asked.Select(Plain).Where(q=>q.Length>0)){
+            if(named.Any(w=>!question.Contains(w)))continue;
+            // One of two things was named, so it is not a yes to both.
+            if(!pointed && question.Contains("and") && question.Any(w=>w is not ("the" or "a" or "my" or "please" or "and") && !named.Contains(w)))continue;
+            if(named.Length==0?yes:yes || named[0]==question.FirstOrDefault(w=>w is not ("please" or "can" or "could" or "you" or "just" or "hey" or "okay" or "ok" or "so")))return true;
+        }
+        return false;
+    }
     internal static string Question(string text){
         string cmd=Regex.Replace(Actions.CommandText(text).Trim(),@"^(?:(?:please|just|okay|(?:can|could|would|will) you)[\s,]+)+","",RegexOptions.IgnoreCase);
         cmd=Regex.Replace(cmd.TrimEnd('.','!','?',',',' '),@"[\s,]+please$","",RegexOptions.IgnoreCase);
@@ -77,6 +103,7 @@ public partial class Popup
     bool AnswerHeard(string words,int id){
         if(heardOpen is not {} open)return false;
         bool current=Now-open.Asked<=HeardMs;
+        if(HeardRequest.Agrees(words,open.Words))words="yes"; // "Yeah, close it" means what was asked, not the window in front.
         if(current && WindowsControl.Heard(Actions.CommandText(words)) && WindowsControl.YesNo(words)==null){Caption(HeardRequest.Question(open.Words));return true;}
         // Over another app's sound a spoken yes can't close anything. The question stays, and its button works.
         // The whole request said again is a new request. It is checked like any other below.
