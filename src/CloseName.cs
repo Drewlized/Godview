@@ -46,7 +46,7 @@ internal static class CloseName
         string key=Letters(m.Groups["name"].Value);
         return key.Length>=4 && names.Any(n=>Letters(n)==key) && Alike(heard,full)>=.65;
     }
-    static readonly string[] commands=["next","back","skip","previous","new tab","next tab","previous tab","go back","go forward","go home","scroll up","scroll down","mute","unmute","pause","play","next video","previous video","volume up","volume down","turn it up","turn it down","refresh","reload","full screen","minimize","maximize","undo","redo","copy","paste","select all","take a screenshot","press enter","zoom in","zoom out","show desktop","open settings"];
+    static readonly string[] commands=["next","back","skip","previous","new tab","next tab","previous tab","go back","go forward","go home","scroll up","scroll down","mute","unmute","pause","play","next video","previous video","volume up","volume down","turn it up","turn it down","refresh","reload","full screen","minimize","maximize","undo","undo that","redo","redo that","maximize it","minimize it","restore it","copy","copy that","paste","paste it","save","save it","select all","take a screenshot","press enter","zoom in","zoom out","show desktop","open settings"];
     // Two bad readings of the same short command can still point at one command together, as "New tables"
     // and "new tabit" do at "new tab". Closing and deleting are never guessed.
     internal static string Command(string full,string live){

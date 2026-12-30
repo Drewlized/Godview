@@ -45,6 +45,9 @@ internal sealed class NearVoice
         if(!behind || hold>0)return block;
         return Array.ConvertAll(block,v=>v*.03f);
     }
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<float[],object> cut=new();
+    /// <summary>This sound stood out clearly from another voice behind it.</summary>
+    internal static bool StoodOut(float[] sound)=>cut.TryGetValue(sound,out _);
     /// <summary>The sentence without what only the softer voice said. Empty when the person said nothing.</summary>
     internal float[] Mine(float[] sound){
         if(!behind)return sound;
@@ -54,14 +57,15 @@ internal sealed class NearVoice
         double limit=Limit;
         // A sentence of the person's own has at least 0.13 s near their usual loudness.
         if(level.Count(l=>l>=Math.Max(limit,Voice*.5))<4)return [];
-        // Soft beginnings and endings of a word sit within 0.16 s of its loud part.
-        const int Near=5;
-        var open=new bool[n];
-        for(int i=0;i<n;i++)if(level[i]>=limit)for(int k=Math.Max(0,i-Near);k<=Math.Min(n-1,i+Near);k++)open[k]=true;
+        // Soft beginnings and endings of a word sit within 0.16 s of its loud part. The farther ones are turned down a little.
+        const int Near=5,Whole=2;
+        var open=new bool[n];var gains=new float[n];Array.Fill(gains,.03f);
+        for(int i=0;i<n;i++)if(level[i]>=limit)for(int k=Math.Max(0,i-Near);k<=Math.Min(n-1,i+Near);k++){open[k]=true;gains[k]=Math.Max(gains[k],Math.Abs(k-i)<=Whole?1:.4f);}
         int first=Array.IndexOf(open,true),last=Array.LastIndexOf(open,true);
         int from=Math.Max(0,first-5)*Block,to=Math.Min(sound.Length,(last+8)*Block);
         var kept=new float[to-from];double gain=0;
-        for(int i=from;i<to;i++){double want=i/Block<n && open[i/Block]?1:.03;gain+=(want-gain)*.01;kept[i-from]=(float)(sound[i]*gain);}
+        for(int i=from;i<to;i++){double want=i/Block<n?gains[i/Block]:.03;gain+=(want-gain)*.01;kept[i-from]=(float)(sound[i]*gain);}
+        cut.Add(kept,this);
         return kept;
     }
     /// <summary>The sentence is over.</summary>

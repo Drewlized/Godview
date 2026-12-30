@@ -121,6 +121,8 @@ internal sealed class Streaming : IDisposable
         {
             recorded.AddRange(buffer);
             bool mine=WatchPause(buffer);
+            // The person goes on, so an end that was seen in the softer voice before them doesn't count.
+            if(mine && near.Behind && quiet==0)endpoint=-1;
             if(recorded.Count>16000*28)recorded.RemoveRange(0,16000);
             stream.AcceptWaveform(16000,near.Quieted(buffer,mine));
             while(decoder.IsReady(stream))
@@ -146,6 +148,8 @@ internal sealed class Streaming : IDisposable
             if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
                last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
                 gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);
+            // Soft ends of words drown in the other voice, so a pause seems to begin sooner than it does.
+            if(near.Behind)gap+=2400;
             bool silent=quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
             if(!silent && !noiseTimeout && recorded.Count<24*16000)return;
@@ -171,7 +175,7 @@ internal sealed class Streaming : IDisposable
             // Without live words the wait can also run out in the middle of a word. That word starts the next sentence.
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
             recorded.RemoveRange(0,recorded.Count-keep);
-            near.End(speech && said.Length>0);
+            if(keep<=4800)near.End(speech && said.Length>0);
             speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
