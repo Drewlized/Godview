@@ -29,7 +29,7 @@ Check this page before work. Update the evidence record after verification and r
 ## P1
 
 - [ ] **P1-01 · Multilingual speech** — Open
-- [ ] **P1-02 · Annotations and live feedback** — Open
+- [ ] **P1-02 · Annotations and live feedback** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md)
 - [ ] **P1-03 · Display geometry** — Open
 - [ ] **P1-04 · Camera control** — Open
 - [ ] **P1-05 · Grounded planning and adaptation** — Open
