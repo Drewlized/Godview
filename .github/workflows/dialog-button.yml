@@ -1,0 +1,41 @@
+name: dialog-button
+on:
+  push:
+    branches: [windows-tests/dialog-button]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-dialog-button
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [new, before]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - if: matrix.part == 'new'
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/dialog-button/DialogButton.ps1 -Minutes 8
+          $a=$LASTEXITCODE
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/window-reasons/WindowReasons.ps1 -Minutes 8
+          $b=$LASTEXITCODE
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/Obstruction.ps1 -Minutes 8
+          "dialog-button $a, window-reasons $b, obstruction $LASTEXITCODE"
+          if($a -or $b -or $LASTEXITCODE){exit 1}
+      - if: matrix.part == 'before'
+        shell: pwsh
+        run: |
+          git worktree add before 3b6ded4
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/dialog-button/DialogButton.ps1 -ScriptArgs '-Source before/src -Report' -Minutes 8
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script before/tests/Obstruction.ps1 -Minutes 8
