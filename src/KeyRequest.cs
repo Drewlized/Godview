@@ -111,7 +111,7 @@ public static partial class Desktop
             "applicationframehost"=>Regex.Split(title,@"\s[-–—]\s")[^1] is {Length:>0} name?Clean(name,40):"this app",
             _=>Apps.CanonicalName(process) ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(process.Replace('-',' ').Replace('_',' '))};
     /// <summary>Presses exactly the named key. The window, and after a question the focused control, must still be the same.</summary>
-    internal static string PressKey(KeyRequest key,KeyTarget seen,bool asked,CancellationToken ct,Action guard)
+    internal static string PressKey(KeyRequest key,KeyTarget seen,bool asked,CancellationToken ct,Action guard,Action<Action>? escape=null)
     {
         if(key.Key=='V' && key.Ctrl && CountClipboardFormats()==0)return "The clipboard is empty.";
         Focus(seen.Handle);RequireFocus(seen.Handle);
@@ -131,7 +131,9 @@ public static partial class Desktop
             down.Add(Key(key.Key,extended));down.Add(Key(key.Key,extended|2));
             if(key.Shift)down.Add(Key(16,2));
             if(key.Ctrl)down.Add(Key(17,2));
-            Send(down.ToArray());
+            // GODVIEW's own stop key has to step aside, or the app never gets this one.
+            if(key.Key==27 && escape!=null)escape(()=>Send(down.ToArray()));
+            else Send(down.ToArray());
             if(key.Times>1)ct.WaitHandle.WaitOne(40);
         }
         return "Pressed "+key.Said+" in "+now.App+".";
