@@ -29,7 +29,8 @@ internal static class CardDurationEvidence
         string caption=await read(scale).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         if(scale==3 && string.IsNullOrWhiteSpace(caption)){
-            caption=await read(2).ConfigureAwait(false);
+            // Native pixels avoid resampling the same thin glyphs twice.
+            caption=await read(1).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
         }
         return Read(caption);

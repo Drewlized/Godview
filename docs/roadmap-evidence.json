@@ -202,7 +202,21 @@
     "status": "in-progress",
     "revision": "923e7e27bdbedda253cf6f2411dd3f4b31b9593b",
     "evidence": "docs/verification/display-and-card-ocr.md",
-    "scope": "fixture"
+    "scope": "fixture",
+    "additionalEvidence": [
+      {
+        "status": "in-progress",
+        "revision": "004f8f1dd0bd67a8b8f805e186bbcbd0d52de209",
+        "scope": "fixture",
+        "evidence": "docs/verification/card-retry.md",
+        "checks": [
+          "dotnet run --project tests/card-consensus -c Release",
+          "Windows card job 163246937019"
+        ],
+        "result": "Eight crop decisions, three cancellation boundaries and 625 synthetic cases passed. Windows missed the initial duration.",
+        "limitations": "Fixed-size OCR regression unresolved at this revision. Chrome evidence is scoped to a separate earlier fixture."
+      }
+    ]
   },
   "P0-11": {
     "status": "in-progress",

@@ -92,7 +92,7 @@ internal static class CardDrift
             if (path == "/change") html = mutate ? "yes" : "no";
             else if (path == "/applied") { applied = true; html = "ok"; }
             else if (path is "/lake" or "/other" or "/videos/lake" or "/videos/other") html = "<title>Destination "+path+"</title>Arrived";
-            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap") {
+            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/peer") {
                 html = """
                 <title>Fixture PATH</title>
                 <style>body{margin:40px}a{display:inline-block;width:240px;height:130px}</style>
@@ -112,6 +112,12 @@ internal static class CardDrift
                   if(await (await fetch('/change',{cache:'no-store'})).text()!=='yes'){setTimeout(poll,30);return;}
                   const a=document.querySelector('a');
                   if(location.pathname==='/swap')draw('7:42','3:15');
+                  else if(location.pathname==='/peer'){
+                    const other=document.querySelectorAll('a')[1];
+                    const targetY=a.getBoundingClientRect().top, peerY=other.getBoundingClientRect().top;
+                    other.style.transform='translateY(40px)';
+                    if(a.getBoundingClientRect().top!==targetY || other.getBoundingClientRect().top!==peerY+40)return;
+                  }
                   else if(location.pathname==='/rename')a.setAttribute('aria-label','Different lake');
                   else a.style.transform='translateY(40px)';
                   await fetch('/applied',{cache:'no-store'});
@@ -155,7 +161,7 @@ internal static class CardDrift
         var screens=Screen.AllScreens;
         bool requireMultiple=args.Contains("--require-multiple");
         if(requireMultiple && screens.Length<2)throw new Exception("At least two active extended displays are required");
-        var modes=new[]{"stable","move","late-move","rename","swap"};
+        var modes=new[]{"stable","move","late-move","rename","swap","peer"};
         foreach (var screen in screens)
         foreach (string mode in modes)
         {
@@ -234,6 +240,8 @@ internal static class CardDrift
                     result=Desktop.ActivateCard(view,index,timeout.Token,()=>{
                         Isolated();
                         if(++guardCalls==2 && (mode is "late-move" or "swap"))Change();
+                        // After the initial visual checks, while preparing dispatch.
+                        if(guardCalls==4 && mode=="peer")Change();
                     },printed:printed).Message;
                 } catch (InvalidOperationException ex) { result = ex.Message; }
                 long totalMs=actionClock.ElapsedMilliseconds;

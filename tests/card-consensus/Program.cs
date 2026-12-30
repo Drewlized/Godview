@@ -62,7 +62,7 @@ Console.WriteLine($"Synthetic 256 KiB frame comparison p50/p95/p99 (100ns ticks)
 async Task Crop(string first,int expected,int calls,int scale=3,string second="7:12"){
     int readsAtScale=0;
     var observed=await ReadCrop(scale,zoom=>{
-        Assert(zoom==(readsAtScale==0?scale:2));
+        Assert(zoom==(readsAtScale==0?scale:1));
         return Task.FromResult(readsAtScale++==0?first:second);
     },default);
     Assert(observed==expected && readsAtScale==calls);
