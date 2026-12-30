@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using Forms=System.Windows.Forms;
 namespace DrewOrbit;
 internal sealed class FollowCaption:LabelSurface{
@@ -12,8 +13,12 @@ internal sealed class FollowCaption:LabelSurface{
         int i=words.LastIndexOf(' ',82);
         return words[..(i>=48?i:82)]+"…";
     }
-    internal void Present(string words,int state){
-        var area=Forms.Screen.PrimaryScreen?.WorkingArea??Rectangle.Empty;
+    readonly CaptionPlace place=new();
+    internal void Present(string words,int state,nint window){
+        var screens=Forms.Screen.AllScreens;
+        string name=place.Choose(window==0?null:Forms.Screen.FromHandle(window).DeviceName,
+            Forms.Screen.PrimaryScreen?.DeviceName??"",screens.Select(s=>s.DeviceName).ToArray(),Visible,state);
+        var area=screens.FirstOrDefault(s=>s.DeviceName==name)?.WorkingArea??Rectangle.Empty;
         if(area.Width<150 || area.Height<110)throw new InvalidOperationException();
         string text=Short(words,state);
         double scale=ScaleAt(area);
@@ -50,7 +55,7 @@ public partial class Popup{
     bool CaptionsAllowed=>mini && Live && !check && !standby && mode!=4 && IsVisible && !modal;
     void ShowWords(string text,int state){
         
-        try{(floatingWords??=new FollowCaption()).Present(text,state);}
+        try{(floatingWords??=new FollowCaption()).Present(text,state,Desktop.Target(previous));}
         catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException){
             floatingWords?.Dispose();floatingWords=null;Flow(phrase,"floating caption unavailable");
         }
