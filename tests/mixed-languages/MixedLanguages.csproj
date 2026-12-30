@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Reads the made-up speech with the app's own Whisper settings: ReadWhisper is taken from src/Voice.cs as it stands. -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup><PackageReference Include="Whisper.net" Version="1.9.6"/><PackageReference Include="Whisper.net.Runtime" Version="1.9.6"/></ItemGroup>
+  <Target Name="TakeFromTheApp" BeforeTargets="CoreCompile">
+    <PropertyGroup><Voice>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/Voice.cs'))</Voice>
+      <Reader>$([System.Text.RegularExpressions.Regex]::Match($(Voice),'static async Task.string. ReadWhisper\([\s\S]*?\r?\n    \}').Value)</Reader></PropertyGroup>
+    <Error Condition="'$(Reader)'==''" Text="ReadWhisper was not found in src/Voice.cs"/>
+    <WriteLinesToFile File="$(IntermediateOutputPath)Reader.g.cs" Overwrite="true" Lines="using System.Text%3Busing System.Text.RegularExpressions%3Busing Whisper.net%3Bpartial class Program{const int Rate=16000%3B$([MSBuild]::Escape($(Reader)))}"/>
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)Reader.g.cs"/></ItemGroup>
+  </Target>
+</Project>

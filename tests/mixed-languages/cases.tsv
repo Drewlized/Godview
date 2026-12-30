@@ -1,0 +1,15 @@
+# id	parts (language:words, joined in one voice)	words that must be heard, | for either
+mix-youtube	en:Open YouTube|es:y busca recetas de paella	youtube;busca;recetas;paella
+mix-can-you	es:Puedes abrir|en:YouTube|es:por favor	puedes;abrir;youtube
+mix-chrome	es:Abre|en:Google Chrome	abre;chrome
+mix-weather	en:Search Google for|es:el tiempo en Madrid	search;google;tiempo;madrid
+mix-button-es	en:Click on|es:Guardar cambios	click;guardar;cambios
+mix-button-en	es:Haz clic en|en:Save changes	clic;save;changes
+mix-type	en:Type|es:hola, nos vemos mañana	type;hola;vemos;mañana
+mix-close	es:Cierra la ventana|en:and open Notepad	cierra;ventana;open;notepad
+mix-french	fr:Ouvre|en:File Explorer|fr:s'il te plaît	ouvre;file;explorer
+mix-play	en:Play|fr:La vie en rose|en:on YouTube	play;vie;rose;youtube
+mix-portuguese	pt:Procura|en:cheap flights|pt:para Lisboa	procura;cheap;flights;lisboa
+mix-italian	it:Apri|en:Spotify|it:e metti un po' di musica	apri;spotify;musica
+only-english	en:Open Notepad and type hello	open;notepad;hello
+only-spanish	es:Abre la calculadora y pon el volumen al cincuenta	abre;calculadora;volumen

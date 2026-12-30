@@ -10,7 +10,7 @@ concurrency:
 jobs:
   displays:
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,9 +26,27 @@ jobs:
           foreach ($percent in 100, 125, 150, 175) {
             "=== $percent%"
             ./many/DrewOrbit.exe --arrange $percent
-            if ($LASTEXITCODE) { "Windows did not take $percent%"; continue }
+            if ($LASTEXITCODE) { "Windows did not take $percent%"; $bad++; continue }
             pwsh -NoProfile -File ./tests/windows-trial/AsUser.ps1 tests/many-displays/Run.ps1 -Minutes 4
             if ($LASTEXITCODE) { $bad++ }
           }
           exit $bad
+        shell: pwsh
+  session:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -v q -o app
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet publish tests/real-session/RealSession.csproj -c Release -v q -o session
+          exit $LASTEXITCODE
+        shell: pwsh
+      - run: ./tests/windows-trial/AsUser.ps1 tests/real-session/Run.ps1 -Minutes 9
         shell: pwsh

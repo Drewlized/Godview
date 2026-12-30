@@ -200,13 +200,13 @@ internal static class ManyDisplays{
                     var plan=Operator.Next(null!,"click weekly report",h,[],default).GetAwaiter().GetResult();if(plan.Action!="click")return plan.Action+" "+plan.Value;
                     Desktop.Describe(h,"click",plan.Value,0,0);Desktop.Execute(h,"click",plan.Value,0,0,default,true,expectedView:plan.View);return "";});
                 Rest(250);string heard=child.Ask("heard "+kind);Check(how=="" && heard==".button;",$"{at}: “click weekly report” presses it once {(heard==".button;" && how==""?"":"- "+how+" "+heard)}");
-                // A place in a picture, as the vision model gives it: thousandths of the window.
-                child.Ask($"show {kind} {Spot(s).X} {Spot(s).Y} {Spot(s).Width} {Spot(s).Height}");Rest(250);
-                foreach(var (x,y) in new[]{(700,600),(250,850)}){
-                    var e=Edges(h);var want=new Point(e.X+e.Width*x/1000,e.Y+e.Height*y/1000);string before=child.Ask("heard "+kind);
-                    how=Off(()=>{Desktop.Inspect(h);Desktop.Describe(h,"click","",x,y);Desktop.Execute(h,"click","",x,y);return "";});
-                    Rest(250);heard=child.Ask("heard "+kind)[before.Length..];var n=heard.Split(' ',';');
-                    Check(n.Length>2 && Math.Abs(int.Parse(n[1])-want.X)<=2 && Math.Abs(int.Parse(n[2])-want.Y)<=2,$"{at}: a click at {x},{y} of the picture lands there, wanted {want.X},{want.Y}, got “{heard}”");
+                // A place in a picture, as the vision model gives it: thousandths of the window. Three spots on the button.
+                child.Ask($"show {kind} {Spot(s).X} {Spot(s).Y} {Spot(s).Width} {Spot(s).Height}");Rest(250);client=Client(h);
+                foreach(var (x,y) in new[]{(76,76),(145,90),(214,104)}){
+                    var e=Edges(h);int px=(int)Math.Round((client.X-e.X+x*s.Scale)*1000/e.Width),py=(int)Math.Round((client.Y-e.Y+y*s.Scale)*1000/e.Height);string before=child.Ask("heard "+kind);
+                    how=Off(()=>{Desktop.Inspect(h);Desktop.Describe(h,"click","",px,py);Desktop.Execute(h,"click","",px,py);return "";});
+                    Rest(250);heard=child.Ask("heard "+kind)[before.Length..];
+                    Check(heard=="button;",$"{at}: a click at {px},{py} of the picture presses the button there {(heard=="button;"?"":"- "+heard)}");
                 }
             }catch(Exception e){Check(false,$"{at}: {e.GetType().Name} {e.Message}");}
         }
