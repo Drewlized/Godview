@@ -18,8 +18,19 @@ public partial class Popup
             await open;
         }finally{secondLook=false;}
     }
+    /// <summary>An app that the request doesn't name and this job didn't open is asked about once.</summary>
+    async Task<(string? Text,bool Asked)> AllowApp(string goal,IntPtr h,string act,LongTask job,CancellationToken token){
+        if(act is "open" or "scroll")return (null,false);
+        string app=await Task.Run(()=>Desktop.JobApp(h),token);
+        if(h==0 || app=="")return ("Stopped · I can’t tell which app that is.",false);
+        if(job.Knows(app) || WholeJob.NamesApp(goal,app))return (null,false);
+        long asked=job.Now;string title=Desktop.Name(h);
+        await AskInJob(goal,$"Go on in “{title}”? You didn’t name this app.","Allow app",token);
+        job.Waited(asked);job.Allow(app);
+        return (null,true);
+    }
     /// <summary>A step the person did not name. Null when it may be done now, or why not.</summary>
-    async Task<string?> AllowJobStep(string goal,IntPtr h,string act,string value,string desc,string step,List<string> pressed,LongTask job,CancellationToken token,int traceId){
+    async Task<string?> AllowJobStep(string goal,IntPtr h,string act,string value,string desc,string step,List<string> pressed,LongTask job,CancellationToken token,int traceId,bool form=false){
         var (answer,why)=await Task.Run(()=>Desktop.JudgeJobStep(h,act,value,desc),token);
         if(answer==Desktop.JobStep.Leave)return "Stopped · "+why;
         if(act is not ("scroll" or "switch")){
@@ -37,6 +48,10 @@ public partial class Popup
             if(act=="click")pressed.Add(facts.Target);
         }
         if(act=="type" && job.Unseen(value,goal) is {} number){desc=$"I haven’t seen “{number}” in any window of this job. Type it anyway";answer=Desktop.JobStep.Ask;}
+        // A page must not be able to talk the model into sending words of another window away. Typing in the address bar is sending too.
+        if(act=="type" && Desktop.Browser(h) && job.Brought(value,goal,h) && !(form && job.Notes.Count>0 && job.Start(h) && WholeJob.FillsForm(goal))){
+            desc="This may come from another window, and it goes into a web page. "+desc;answer=Desktop.JobStep.Ask;
+        }
         token.ThrowIfCancellationRequested();
         long asked=job.Now;
         if(answer==Desktop.JobStep.Ask){await AskInJob(goal,step+"\n\n"+desc+"?","Allow step",token);job.Waited(asked);}
@@ -79,7 +94,8 @@ public partial class Popup
     async Task<string> WholeTurn(string q,IntPtr target,CancellationToken token,int traceId){
         var job=new LongTask();
         // "With the details from my note in Notepad": the window that was named is read, and stays where it is.
-        foreach(var (window,title,text) in await Task.Run(()=>Desktop.NamedNotes(q,target),token)){
+        // Not with an online model: a note would leave the PC without a question.
+        if(brain.Online==null)foreach(var (window,title,text) in await Task.Run(()=>Desktop.NamedNotes(q,target),token)){
             string lines=string.Join("\n",text.Split('\n').Select(l=>l.Trim()).Where(l=>l!="").Select(l=>"Text: "+l));
             job.Read(window,title,lines,DraftEvidence.Filter,q);job.Notes.Add(lines);
         }
@@ -91,6 +107,22 @@ public partial class Popup
             if(front==0 || !Desktop.InSettings(front))return "Settings didn’t open in front, so I stopped.";
             await Task.Delay(900,token); // The page fills in a moment after the window.
             string did=$"Open the “{page.Title}” page in Settings";job.Did("open",did);previous=front;
+            if(WholeJob.Turns(q) is {} turn){
+                (string Id,bool On,object? View)? there=null;
+                for(int i=0;i<8 && there==null;i++){there=await Task.Run(()=>Desktop.SwitchNamed(front,turn.Name,q),token);if(there==null)await Task.Delay(300,token);}
+                string what=char.ToUpper(turn.Name[0])+turn.Name[1..],way=turn.On?"on":"off";
+                if(there is {} found){
+                    if(found.On==turn.On)return $"{what} is already {way}.";
+                    return await Operate(q,front,token,traceId,done:[did],going:job,first:new Proposal("click",found.Id,0,0){View=found.View},
+                        finished:async()=>{
+                            for(int i=0;i<10;i++){
+                                if((await Task.Run(()=>Desktop.SwitchNamed(front,turn.Name,q),token))?.On==turn.On)return $"{what} is {way} now.";
+                                await Task.Delay(200,token);
+                            }
+                            return $"Stopped · I pressed it, but I can’t see that {turn.Name} is {way}. Please check it.";
+                        });
+                }
+            }
             return await Operate(q,front,token,traceId,done:[did],going:job);
         }
         if(WholeJob.OpensAfterReading(q) is {} next && target!=0 && PartApp(next) is {} app){
@@ -98,6 +130,20 @@ public partial class Popup
             string tree=await Task.Run(()=>Desktop.Inspect(target,token),token);
             job.Read(target,Desktop.Name(target),tree,DraftEvidence.Filter,q);
             return await Operate(q,target,token,traceId,going:job,first:new("open",app,0,0));
+        }
+        // The search itself needs no model and no hunt for the right box.
+        if(WholeJob.LooksUp(q) is {} words && !Desktop.Sensitive(words)){
+            if(Navigate.IsChecked!=true)await Review(q,$"Search Google for “{words}”?","Search",token);
+            await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");Thread(q,$"Searching for “{words}”…");
+            string before=target==0?"":Desktop.Name(target);
+            new Intent("search",words).Launch(q);
+            var found=target;
+            for(int i=0;i<60 && !(Desktop.Browser(found) && (found!=target || Desktop.Name(found)!=before));i++){await Task.Delay(150,token);found=Desktop.Target(0);}
+            if(!Desktop.Browser(found) || found==target && Desktop.Name(found)==before)return "The search page didn’t open in front, so I stopped.";
+            await Task.Delay(1500,token); // The answers come a moment after the window.
+            string searched=$"Search Google for “{words}”";
+            job.Did("open",searched);job.Worked(found,Desktop.JobApp(found),false);previous=found;
+            return await Operate(q,found,token,traceId,done:[searched],going:job);
         }
         return await Operate(q,target,token,traceId,going:job,first:FirstStep(q));
     }

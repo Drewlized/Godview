@@ -981,7 +981,7 @@ public partial class Popup : Window
             }
             else if(orbitMark!=null){State(2,"Acting");answer=await Desktop.RenderMark(orbitMark,token);read=false;}
             else if(!check && !conversationOnly && DraftEvidence.IsDraft(q) && !Intent.IsDiscussion(q)){
-                answer=await Operate(q,target,token,traceId);
+                answer=await (LongerJobs.On && WholeJob.Several(q)?WholeTurn(q,target,token,traceId):Operate(q,target,token,traceId));
             }
             else if(!check && !conversationOnly && shellIcon && point!=null){
                 if(Navigate.IsChecked!=true)await Review(q,"Open the installed program at your pointer?","Open",token);
@@ -1013,7 +1013,7 @@ public partial class Popup : Window
                 answer=await Uncovered(target,token,()=>Desktop.RunTabWork(target,tabTask,token,RequireReadyToDispatch));
             }
             else if(!check && !conversationOnly && Navigate.IsChecked==true && Desktop.Browser(target) && Operator.Sequence(q)){
-                answer=await Operate(q,target,token,traceId);
+                answer=await (LongerJobs.On && WholeJob.Several(q)?WholeTurn(q,target,token,traceId):Operate(q,target,token,traceId));
             }
             else if(!check && !conversationOnly && Navigate.IsChecked==true && Desktop.Browser(target) && Desktop.WebGoal(cmd,Desktop.Name(target)) is {} query){
                 State(2,"Acting");answer=await Uncovered(target,token,()=>Desktop.GoogleInTab(target,query.text,query.photos,token,TraceStep));
@@ -1333,7 +1333,7 @@ public partial class Popup : Window
         }
         return await Operate(q,point.Window,token,traceId,anchor:point);
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,Proposal? first=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,Proposal? first=null,Func<Task<string>>? finished=null)
     {
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
@@ -1362,6 +1362,8 @@ public partial class Popup : Window
         // "Open Notepad, write a list and save it": the ordinary steps in between get one yes.
         bool whole=LongerJobs.On && Navigate.IsChecked==true && intended==null && WholeJob.Several(goal);
         var saving=whole?WholeJob.Save(goal):null;
+        int missed=0;
+        if(whole)job.Began(h,Desktop.JobApp(h));
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
         // "Double-click this" is bound to where the person pointed, like "click this".
         bool atPoint=Desktop.AtPointer(goal) || gesture is {Pointed:true};
@@ -1401,6 +1403,7 @@ public partial class Popup : Window
             if(whole && saving!=null && !job.Saved && Desktop.Saves(h) && steps.Count>0 && (act is "save" or "done" ||
                 act=="click" && Regex.IsMatch(await Task.Run(()=>Desktop.Describe(h,act,value,x,y),token),"^Click \\w+ “(?:save(?: as)?\\b"+(steps.Any(s=>s.StartsWith("Type “"))?"|file”":"")+")",RegexOptions.IgnoreCase))){
                 bool last=act=="done" || saving.Last;
+                if(!job.MaySave(h))return $"Stopped · “{Desktop.Name(h)}” isn’t the document I worked in, so I didn’t save it.";
                 var kept=await SaveStep(goal,saving,h,step,token);
                 if(!kept.Saved)return "Stopped · "+kept.Text;
                 job.Saved=true;job.Did("save",kept.Text);steps.Add(kept.Text);
@@ -1430,6 +1433,11 @@ public partial class Popup : Window
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
+            if(whole){
+                var (lost,answered)=await AllowApp(goal,act=="switch"?await Task.Run(()=>Desktop.SwitchTo(value),token):h,act,job,token);
+                if(lost!=null)return lost;
+                if(answered)idle=Desktop.Measure();
+            }
             if(!auto && mouse!=null){
                 long asked=job.Now;
                 bool rest=mouse.Place!="" && MouseWords.Several(goal);
@@ -1439,7 +1447,7 @@ public partial class Popup : Window
                 idle=Desktop.Measure();
             }
             else if(!auto && whole){
-                if(await AllowJobStep(goal,h,act,value,desc,step,pressed,job,token,traceId) is {} left)return left;
+                if(await AllowJobStep(goal,h,act,value,desc,step,pressed,job,token,traceId,evidence!=null) is {} left)return left;
                 idle=Desktop.Measure();
             }
             else if(!auto){
@@ -1478,7 +1486,7 @@ public partial class Popup : Window
             }
             else
             {
-                bool fade=act is "click" or "scroll" || plan.Mouse;
+                bool fade=act is "click" or "scroll" || plan.Mouse,sent=false;
                 var exposed=fade?await ClearView.Begin(this,h,token):null;
                 try
                 {
@@ -1495,6 +1503,7 @@ public partial class Popup : Window
                             return;
                         }
                         Desktop.Execute(h,act,value,x,y,token,true,evidence,dispatched=>{
+                            sent=true; // From here on it may have been pressed.
                             if(act=="click")Flow(traceId,dispatched?"click input returned":"click before input");
                             if(!dispatched){idle.RequireUnchanged();RequireReadyToDispatch();}
                             else{idle.RequireInput(Desktop.Measure(),true);independentDispatch=true;}
@@ -1503,12 +1512,24 @@ public partial class Popup : Window
                         if(evidence!=null && act=="type")verifiedDraftFields++;
                     },token);
                 }
+                // A page that was still loading moved the button away, and nothing was pressed. Look again instead of ending the job.
+                catch(InvalidOperationException e) when(whole && act=="click" && !sent && !plan.Mouse && missed<2 && !token.IsCancellationRequested){
+                    missed++;Flow(traceId,"click missed, looking again");
+                    if(act=="click" && pressed.Count>0)pressed.RemoveAt(pressed.Count-1);
+                    steps.Add($"Could not press it, nothing changed: {desc}. {e.Message}");
+                    exposed?.Dispose();exposed=null;
+                    await Task.Delay(500,token);
+                    idle.RequireUnchanged();
+                    continue;
+                }
                 finally {exposed?.Dispose();}
             }
             var afterDispatch=Desktop.Measure();
             if(independentDispatch || plan.Mouse)idle.RequireInput(afterDispatch,true);
             idle=afterDispatch;
             steps.Add(desc);job.Did(act,desc);
+            if(whole && act=="type")job.Worked(h,Desktop.JobApp(h),Desktop.Saves(h));
+            else if(whole && act=="click" && desc.StartsWith("Click TabItem ",StringComparison.Ordinal))job.Turned(h);
             if(destination!=null){
                 Flow(traceId,"click checking destination");
                 bool arrived=await Task.Run(()=>Desktop.Arrived(h,destination,token),token);
@@ -1543,6 +1564,7 @@ public partial class Popup : Window
                 idle.RequireInput(Desktop.Measure(),true);
                 idle=Desktop.Measure();
             }
+            if(finished!=null && i==0){string end=await finished();HistoryComplete(traceId);return end;}
             if(act is "open" or "switch")
             {
                 var next=Desktop.Target(0);
@@ -1562,6 +1584,7 @@ public partial class Popup : Window
                 }
                 idle.RequireInput(Desktop.Measure(),true);
                 h=previous=next;
+                if(whole && act=="open")job.Worked(h,Desktop.JobApp(h),Desktop.Saves(h));
                 idle=Desktop.Measure();
             }
         }

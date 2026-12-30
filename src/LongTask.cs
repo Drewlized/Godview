@@ -119,6 +119,30 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     /// <summary>The person said yes to the ordinary steps of this job. Never covers sending, buying, deleting or a private box.</summary>
     internal bool Allowed{get;set;}
     internal bool Saved{get;set;}
+    IntPtr start;
+    readonly HashSet<IntPtr> own=new(),sources=new();
+    readonly HashSet<string> apps=new(StringComparer.OrdinalIgnoreCase);
+    bool document; // This job opened or typed in a document of its own.
+    /// <summary>The window in front when the job began.</summary>
+    internal void Began(IntPtr window,string app){if(start==0){start=window;Allow(app);}}
+    internal bool Start(IntPtr window)=>start!=0 && start==window;
+    /// <summary>The job opened this window or typed in it.</summary>
+    internal void Worked(IntPtr window,string app,bool saves){own.Add(window);document|=saves;Allow(app);}
+    /// <summary>Another tab came to the front there, so it can show another document of the person now.</summary>
+    internal void Turned(IntPtr window){own.Remove(window);if(start==window)start=-1;}
+    /// <summary>Only the document that this job worked in. The one in front at the start counts until the job has its own.</summary>
+    internal bool MaySave(IntPtr window)=>own.Contains(window) || !document && Start(window);
+    internal void Allow(string app){if(app!="")apps.Add(app);}
+    internal bool Knows(string app)=>apps.Contains(app);
+    static readonly Regex plainWords=new("^(?:a|an|the|of|in|on|at|for|to|and|or|with)$",RegexOptions.CultureInvariant);
+    static IEnumerable<string> Spoken(string text)=>Regex.Matches(text.ToLowerInvariant(),@"[\p{L}\p{N}]+").Select(m=>m.Value);
+    /// <summary>Whether a text holds a word that the request doesn't.</summary>
+    internal static bool Unsaid(string value,string goal){
+        var said=Spoken(goal).ToHashSet();
+        return Spoken(value).Any(w=>!said.Contains(w) && !plainWords.IsMatch(w));
+    }
+    /// <summary>Text the person didn't say, after another window was read. It may come from there.</summary>
+    internal bool Brought(string value,string goal,IntPtr window)=>sources.Any(s=>s!=window) && Unsaid(value,goal);
     readonly List<(IntPtr Window,string Title,string Text)> windows=new();
     /// <summary>What a window of this job showed last, so that a name found there can be used in the next one. Buttons and IDs are left out.</summary>
     internal void Read(IntPtr window,string title,string tree,Func<string,string>? clean=null,string goal=""){
@@ -135,7 +159,7 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
             text=(kept.Length>0?kept+"\n":"")+text;text=text[..Math.Min(text.Length,1800)];
         }
         windows.RemoveAll(w=>w.Window==window);
-        if(text.Length>0)windows.Add((window,title,text));
+        if(text.Length>0){windows.Add((window,title,text));sources.Add(window);}
         if(windows.Count>4)windows.RemoveAt(0);
     }
     string numbers="";

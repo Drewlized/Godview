@@ -104,6 +104,23 @@ internal static class WholeJob
         var path=Regex.Match(parts[1],@"^(?:go|head|switch) (?:in)?to (?<path>.+)$|^(?:open|click|select|choose) (?<path>.+)$",Loose);
         return path.Success?Regex.Split(path.Groups["path"].Value,@"\s*(?:,|>|\bthen\b|\band\b)\s*",Loose).LastOrDefault(p=>p.Trim().Length>0)?.Trim():null;
     }
+    /// <summary>"Look up how high Mount Everest is on Wikipedia and write it in Notepad": what to search for first. Null when the first part means something in front.</summary>
+    internal static string? LooksUp(string text){
+        if(Parts(text) is not {Length:>1} parts)return null;
+        var look=Regex.Match(parts[0],"^"+Polite+@"(?:look up|google|search (?:google |the web |the internet |online |wikipedia )?for)\s+(?<what>.+?)(?<where> (?:on|in|with|using) (?:google|wikipedia|the (?:web|internet)|bing)| online)?$",Loose);
+        if(!look.Success || Regex.IsMatch(look.Groups["what"].Value,@"\b(?:this|here|my|our|these|that)\b| (?:on|in|from) [\w.]+$",Loose))return null;
+        string what=look.Groups["what"].Value.Trim().Trim('"','“','”');
+        return what.Length is <2 or >150?null:what+(parts[0].Contains("wikipedia",StringComparison.OrdinalIgnoreCase) && !what.Contains("wikipedia",StringComparison.OrdinalIgnoreCase)?" Wikipedia":"");
+    }
+    /// <summary>"Open Settings, go to System, then Clipboard and turn on clipboard history": the switch, when it is all that is left on that page.</summary>
+    internal static (string Name,bool On)? Turns(string text)=>SettingsPath(text)!=null && !Limited(text) && Parts(text) is {Length:3} parts &&
+        Regex.Match(parts[2],@"^(?:turn|switch) (?<way>on|off) (?:the |my )?(?<name>.+)$|^(?:turn|switch) (?:the |my )?(?<name>.+) (?<way>on|off)$",Loose) is {Success:true} m && !Regex.IsMatch(m.Groups["name"].Value,"^(?:it|this|that|them)$",Loose)?
+        (m.Groups["name"].Value,m.Groups["way"].Value.Equals("on",StringComparison.OrdinalIgnoreCase)):null;
+    /// <summary>The frame of a window and of a browser is not part of a job. A small model likes to press the first button it sees.</summary>
+    internal static string WithoutFrame(string tree,string goal,bool browser)=>Regex.Replace(tree,@"(?m)^\d+ (?:Button|MenuItem|SplitButton|TabItem) (?<name>Minimize|Maximize|Restore"+
+        (browser?@"|New Tab|File|View site information|Extensions|Bookmark this tab|You|Chrome|Google Chrome|Search tabs|Tab search|Side panel|Customize and control Google Chrome|Settings and more|Not secure":"")+@")\b(?=\s*(?:\[|\r?$)).*\r?\n?",
+        m=>Regex.IsMatch(goal,@"\b"+Regex.Escape(m.Groups["name"].Value)+@"\b",Loose)?m.Value:"");
+
     /// <summary>"Find Maria's number on this page, then open Notepad …": the first part is only reading what is in front. Gives the part that opens something.</summary>
     internal static string? OpensAfterReading(string text)=>Parts(text) is {Length:>2} parts &&
         Regex.IsMatch(parts[0],"^"+Polite+@"(?:find|look (?:at|for|up)|read|check|get|note|see)\b.*(?:\b(?:on|in|from) (?:this|the|that) (?:page|window|site|website|web ?page|document|screen|file|list|table)|\bhere)$",Loose) &&
@@ -117,6 +134,16 @@ internal static class WholeJob
 
     /// <summary>Buttons that change something for other people, on a website or on the PC, and have no word of their own in the general rules.</summary>
     internal static bool Acts(string label)=>Regex.IsMatch(label.Trim(),@"^(?:like|love|dislike|react|rate|tweet|retweet|repost|report|flag|print|enter|go|go live|update|upgrade|connect|poke|wave|invite|add friend|add (?:.+ )?to (?:the |my |your )?(?:cart|basket|bag|wish ?list|favou?rites))\b",Loose);
+
+    /// <summary>"The details from my note" and a form: the person named both ends.</summary>
+    internal static bool FillsForm(string goal)=>Regex.IsMatch(goal,@"\b(?:form|fields|boxes)\b|\bfill (?:in|out)\b",Loose);
+    /// <summary>Whether the request names this app, such as Word for winword.</summary>
+    internal static bool NamesApp(string goal,string app)=>Regex.IsMatch(goal,@"\b(?:"+app.ToLowerInvariant() switch{
+        "winword"=>"word","powerpnt"=>"power ?point","mspaint"=>"paint","msedge"=>"edge|browser","chrome" or "firefox" or "brave" or "opera" or "vivaldi"=>Regex.Escape(app)+"|browser",
+        "explorer"=>"explorer|folders?|downloads|files",
+        "code"=>"vs ?code|visual studio code",
+        var other when other.Length>2=>Regex.Escape(other),
+        _=>"(?!)"}+@")\b",Loose);
 
     static bool Asks(string text)=>!WindowsControl.OnlyAsks(text) && !SpokenRepair.IsConversation(text) && !Intent.IsDiscussion(text);
 

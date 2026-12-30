@@ -19,7 +19,7 @@ public static partial class Desktop
     internal static (JobStep Answer,string Why) JudgeJobStep(IntPtr h,string act,string value,string desc){
         try{
             if(act=="open")return (Apps.NeedsReview(value)?JobStep.Ask:JobStep.Go,"");
-            if(act is "switch" or "scroll")return (JobStep.Go,"");
+            if(act is "switch" or "scroll")return (JobStep.Go,""); // Going on in another app is asked by itself, once for each app.
             var view=RequireView(h);string process=ProcessName(view.Pid);
             if(act=="click"){
                 if(ResolveItem(h,value,0,0) is not {} item || !Unchanged(item))return (JobStep.Ask,"no single control");
@@ -60,9 +60,18 @@ public static partial class Desktop
         TypeOver(spot,TextEdit.Flat(value));
     }
 
+    /// <summary>The program behind a window. Windows shows many of its own apps through one program, so there the title counts too.</summary>
+    internal static string JobApp(IntPtr h){
+        try{
+            GetWindowThreadProcessId(h,out uint pid);
+            string process=pid==0?"":ProcessName(pid);
+            return process=="applicationframehost"?Name(h):process;
+        }catch(ArgumentException){return "";}
+    }
+    internal static IntPtr SwitchTo(string value){try{return Resolve(value);}catch(Exception e)when(TextGone(e)){return 0;}}
     /// <summary>The text of the other editor windows, when the request names a note or a document.</summary>
     internal static (IntPtr Window,string Title,string Text)[] NamedNotes(string goal,IntPtr front){
-        var asks=Regex.Match(goal,@"\b(?:from|in|with|using|of) (?:my|the|this|that) (?:(?:\w+ ){0,2}?)(?<what>notes?|note ?pad|document|word)\b|\b(?:from|in) (?<what>notepad|word)\b",RegexOptions.IgnoreCase);
+        var asks=Regex.Match(goal,@"\b(?:from|with|using) (?:my|the|this|that) (?:(?:\w+ ){0,2}?)(?<what>notes?|note ?pad|document|word)\b|\b(?:from|in) (?<what>notepad|word)\b",RegexOptions.IgnoreCase);
         if(!asks.Success)return [];
         bool word=Regex.IsMatch(asks.Groups["what"].Value,"^(?:document|word)$",RegexOptions.IgnoreCase);
         var found=new List<(IntPtr,string,string)>();
@@ -82,6 +91,19 @@ public static partial class Desktop
         }catch(Exception e)when(TextGone(e)){return null;}
     }
 
+    /// <summary>The one switch with this name in the window. Also gives the view that its number belongs to.</summary>
+    internal static (string Id,bool On,object? View)? SwitchNamed(IntPtr h,string name,string goal){
+        try{
+            InspectFor(h,goal,out var seen);
+            var view=RequireView(h);string want=Words(name);
+            var found=new List<(string,bool,object?)>();
+            for(int i=0;i<view.Items.Count;i++){
+                if(Words(view.Items[i].Label)!=want || !view.Items[i].Element.TryGetCurrentPattern(TogglePattern.Pattern,out var t))continue;
+                found.Add(((i+1).ToString(),((TogglePattern)t).Current.ToggleState==ToggleState.On,seen.View));
+            }
+            return found.Count==1?found[0]:null;
+        }catch(Exception e)when(TextGone(e)){return null;}
+    }
     /// <summary>The empty boxes of a form, in order. Read only, private and filled boxes are left out.</summary>
     internal static (string Id,string Label,bool Focused)[] BlankFields(IntPtr h){
         var view=RequireView(h);var blank=new List<(string,string,bool)>();

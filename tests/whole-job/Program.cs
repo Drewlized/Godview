@@ -131,6 +131,34 @@ Check(On("Unseen","14 June, 5 towels","")==null && On("Unseen","The year 2026","
 On("Read",(IntPtr)9,"Long",string.Concat(Enumerable.Range(0,200).Select(i=>$"Text: filler line {i} about something\n"))+"Text: Zebra Example\nText: 555 0777\n",null!,"Find Zebra on this page");
 Check(((string)On("Earlier",(IntPtr)2)!).Contains("555 0777"),"a long page keeps the line that was asked for");
 
+// Only the document this job worked in is saved, and only apps that were named or opened here go on without a question.
+object? New()=>Activator.CreateInstance(app.GetType("DrewOrbit.LongTask",true)!,BindingFlags.Instance|Any,null,new object?[]{null,true},null)!;
+job=New()!;
+On("Began",(IntPtr)1,"winword");On("Began",(IntPtr)5,"excel");
+Check((bool)On("MaySave",(IntPtr)1)! && !(bool)On("MaySave",(IntPtr)5)!,"the document in front at the start");
+On("Worked",(IntPtr)3,"chrome",false);
+Check((bool)On("MaySave",(IntPtr)1)!,"a browser is no document of its own");
+On("Worked",(IntPtr)2,"notepad",true);
+Check((bool)On("MaySave",(IntPtr)2)! && !(bool)On("MaySave",(IntPtr)1)! && !(bool)On("MaySave",(IntPtr)4)!,"only the job's own document");
+On("Turned",(IntPtr)2);Check(!(bool)On("MaySave",(IntPtr)2)!,"another tab can be another document");
+Check((bool)On("Knows","notepad")! && (bool)On("Knows","winword")! && !(bool)On("Knows","excel")! && !(bool)On("Knows","")!,"apps of this job");
+job=New()!;
+Check(!(bool)On("Brought","anything at all","search",(IntPtr)1)!,"nothing was read elsewhere");
+On("Read",(IntPtr)2,"Notes","Text: the garage code is blue",null!,"");
+Check((bool)On("Brought","garage code blue","search for the height of Mount Everest",(IntPtr)1)!,"text of another window");
+Check(!(bool)On("Brought","height of the Mount Everest","Search for the height of Mount Everest",(IntPtr)1)! && !(bool)On("Brought","garage code blue","x",(IntPtr)2)!,"the person's own words, and the window itself");
+foreach(var (q,a,want) in new[]{("type it in Word","winword",true),("a word about it","chrome",false),("open Excel","excel",true),("put it in my Downloads","explorer",true),("look it up in the browser","chrome",true),("write a list","discord",false),("write it","",false),("say hi on Discord","discord",true)})
+    Check((bool)Call("WholeJob","NamesApp",q,a)! == want,"names the app: "+q+" / "+a);
+Check((bool)Call("WholeJob","FillsForm","Fill in this form with the details from my note")! && !(bool)Call("WholeJob","FillsForm","Look up what my note says")!,"a form was named");
+
+foreach(var (q,want) in new[]{("Look up how high Mount Everest is on Wikipedia and write it in Notepad","how high Mount Everest is Wikipedia"),("Search for pancake recipes and write the first one in Notepad","pancake recipes"),("Search for red shoes on Amazon and open the first one",(string?)null),("Look up my order on this page and write it down",null),("Look up the weather",null)})
+    Check(One("LooksUp",q)==want,"Search first: "+q+" gave "+One("LooksUp",q));
+Check(Call("WholeJob","Turns","Open Settings, go to System, then Clipboard and turn on clipboard history") is ValueTuple<string,bool> sw && sw==("clipboard history",true),"the last switch");
+Check(Call("WholeJob","Turns","Open Settings, go to Bluetooth and turn it off")==null,"“it” is no name");
+string tree="1 Button Minimize [row 1/5]\n2 Button File [row 1/5]\n3 Button Files [row 2/5]\n4 DataItem Maria Example\n5 TabItem New Tab [row 1/5]\n";
+Check((string)Call("WholeJob","WithoutFrame",tree,"write her number",true)! == "3 Button Files [row 2/5]\n4 DataItem Maria Example\n","no frame buttons: "+Call("WholeJob","WithoutFrame",tree,"write her number",true));
+Check(((string)Call("WholeJob","WithoutFrame",tree,"open a new tab and minimize it",false)!).Contains("Minimize") && ((string)Call("WholeJob","WithoutFrame",tree,"x",false)!).Contains("2 Button File"),"a named one stays, and File in an app stays");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 
