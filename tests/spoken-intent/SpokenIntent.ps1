@@ -121,7 +121,7 @@ try{
     Set-Stub 'WindowActions.cs' 'internal static string CloseRequested(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act(goal is "tab" or "browser tab"?"tab:close":"close:"+goal,"Closed.");'
     Set-Stub 'DirectInput.cs' 'internal static bool InsertFocused(' 'ct.ThrowIfCancellationRequested();SpokenProbe.Act("type:"+text);return true;'
     Set-Stub 'DirectInput.cs' 'internal static bool AccessibleClick(' 'SpokenProbe.Act("click");return true;'
-    Set-Stub 'WorkDisplay.cs' 'internal static string Place(IntPtr h,string q,CancellationToken ct)' 'return SpokenProbe.Act("place:"+q,"Moved.");'
+    Set-Stub 'WorkDisplay.cs' 'internal static string Place(IntPtr h,string q,' 'return SpokenProbe.Act("place:"+q,"Moved.");'
     Set-Stub 'StudioTasks.cs' 'internal static string PaintWork(' 'return SpokenProbe.Act(shape==""?"app:Paint":"paint:"+shape,"Drew.");'
     Set-Stub 'StudioTasks.cs' 'internal static string Shot(' 'return SpokenProbe.Act("screenshot","Saved.");'
     Set-Stub 'FineControl.cs' 'internal static string SetSlider(' 'return SpokenProbe.Act("slider:"+label+":"+percent,"Moved.");'
