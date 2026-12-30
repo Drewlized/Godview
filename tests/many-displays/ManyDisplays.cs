@@ -16,7 +16,7 @@ namespace DrewOrbit;
 //   --arrange n only on a throwaway computer: sets the display to 1920x1080 with n% scaling
 //   --window    the made-up program that is used as the target
 //   --look      changes nothing and shows nothing: reads the displays of this PC, for a PC that is in use
-//   --hidden    for a PC that is in use: reads the displays, then moves and presses made-up windows on a desktop nobody sees
+//   --hidden    for a PC that is in use: reads the places and scaling of the displays (no picture of them, unless --pictures), then moves and presses made-up windows on a desktop nobody sees
 //   (nothing)   everything
 internal static class ManyDisplays{
     static int passed,failed;
@@ -166,11 +166,11 @@ internal static class ManyDisplays{
             var s=seen.FirstOrDefault(x=>x.Device==d.Name);string at=$"{d.Box.Width}x{d.Box.Height} at {d.Box.X},{d.Box.Y}, {d.Percent}%";
             Check(s!=null && s.Bounds==d.Box,$"{at}: the app has the same place and real size ({s?.Bounds})");
             Check(s!=null && Math.Abs(s.Scale*100-d.Percent)<1,$"{at}: the app has the same scaling ({s?.Scale*100:0}%)");
-            if(s==null)continue;
+            if(s==null || noPictures)continue;
             var (image,_)=Wait(Desktop.FullView("read display "+s.Number,0,default));using var b=Picture(image);
             Check(b.Size==d.Box.Size,$"{at}: a picture of it has every pixel ({b.Width}x{b.Height})");
         }
-        if(real.Count>1){
+        if(real.Count>1 && !noPictures){
             var (image,info)=Wait(Desktop.FullView("read all my screens",0,default));using var b=Picture(image);
             Check(real.Count>6 || info.Split("desktop origin").Length-1==real.Count,$"one picture has all {real.Count} displays");
         }
@@ -182,7 +182,7 @@ internal static class ManyDisplays{
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern nint CreateDesktopW(string name,nint device,nint mode,uint flags,uint access,nint security);
     [DllImport("user32.dll")] static extern bool CloseDesktop(nint h);
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool CreateProcessW(string exe,StringBuilder line,nint a,nint b,bool inherit,uint flags,nint env,string? dir,ref Startup s,out Started p);
-    static bool unseen;
+    static bool unseen,noPictures;
     static int Hidden(){
         string log=Path.Combine(Path.GetTempPath(),"many-displays-"+Guid.NewGuid().ToString("N")+".txt"),name="ManyDisplays"+Guid.NewGuid().ToString("N");
         nint desk=CreateDesktopW(name,0,0,0,0x1ff,0);if(desk==0){Say("Windows gave no hidden desktop.");return 1;}
@@ -274,7 +274,7 @@ internal static class ManyDisplays{
     }
     [STAThread] static int Main(string[] args){
         if(args.Contains("--window")){Window();return 0;}
-        if(args.Contains("--hidden")){F.Application.EnableVisualStyles();Desktop.Pace=PointerPace.Fast;AppPaths.UseIsolatedLocalDataRoot(Path.Combine(Path.GetTempPath(),"many-displays-none"));Look();int seen=failed;Say($"{passed} checks of the displays, {failed} failed. Now the hidden part.");return Hidden()+seen;}
+        if(args.Contains("--hidden")){noPictures=!args.Contains("--pictures");F.Application.EnableVisualStyles();Desktop.Pace=PointerPace.Fast;AppPaths.UseIsolatedLocalDataRoot(Path.Combine(Path.GetTempPath(),"many-displays-none"));Look();int seen=failed;Say($"{passed} checks of the displays, {failed} failed. Now the hidden part.");return Hidden()+seen;}
         if(args.Contains("--unseen")){unseen=true;Console.SetOut(new StreamWriter(args[^1]){AutoFlush=true});}
         if(args.Contains("--arrange"))return Arrange(int.Parse(args[^1]));
         F.Application.EnableVisualStyles();SynchronizationContext.SetSynchronizationContext(null);

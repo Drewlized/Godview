@@ -10,7 +10,7 @@ concurrency:
 jobs:
   displays:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,8 +30,8 @@ jobs:
             pwsh -NoProfile -File ./tests/windows-trial/AsUser.ps1 tests/many-displays/Run.ps1 -Minutes 4
             if ($LASTEXITCODE) { $bad++ }
             if ($percent -eq 150) {
-              '=== 150%, hidden'
-              pwsh -NoProfile -File ./tests/windows-trial/AsUser.ps1 tests/many-displays/Run.ps1 -ScriptArgs --hidden -Minutes 4
+              '=== 150%, the check for a PC that is in use'
+              pwsh -NoProfile -File ./tests/windows-trial/AsUser.ps1 tests/on-a-real-pc/Check.ps1 -Minutes 8
               if ($LASTEXITCODE) { $bad++ }
             }
           }
