@@ -19,10 +19,11 @@ internal sealed class Streaming : IDisposable
     internal static Func<bool>? PartialVoice;
     readonly OnlineRecognizer decoder;
     internal Func<float[],Task<float>>? Completion;
-    public Streaming()
+    public Streaming():this(ModelStore.VoiceAsset){}
+    internal Streaming(Func<string,string> resolve)
     {
         var cfg=new OnlineRecognizerConfig();
-        string FileAt(string n)=>ModelStore.VoiceAsset(Path.Combine("stream",n));
+        string FileAt(string n)=>resolve(Path.Combine("stream",n));
         cfg.ModelConfig.Transducer.Encoder=FileAt("encoder.int8.onnx");
         cfg.ModelConfig.Transducer.Decoder=FileAt("decoder.int8.onnx");
         string joiner=FileAt("joiner.int8.onnx");

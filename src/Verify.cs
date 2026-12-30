@@ -445,6 +445,8 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     !Intent.SupportsAudio(negativeAudio,"mute") && !Intent.SupportsAudio(negativeAudio,"unmute"),
                     "No audio change for "+negativeAudio);
             }
+            foreach(var refused in new[]{"Turn on the sound?","Don't turn off the audio","Turn off the sound and open mail","Turn off the sound in Chrome","Say turn on the audio"})
+                Assert(Intent.MuteRequest(refused)==null && SoundRequest.Resolve(refused)==null,"Reject indirect audio change "+refused);
             foreach(var positive in new[]{"mute","unmute"}){
                 var explicitRequest=positive+" the speakers";
                 var naturalRequest=positive=="mute"?"Turn the sound off":"Turn the sound back on";
@@ -476,13 +478,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                         Task<Streaming>? loading=null;
                         int starts=0;
                         using var resumeLoad=new ManualResetEventSlim(false);
+                        var missingTokens=Path.GetFullPath(Guid.NewGuid()+".missing");
                         Streaming Load(){
-                            if(Interlocked.Increment(ref starts)==1)throw new FileNotFoundException("fixture speech pack absent");
-                            if(!resumeLoad.Wait(TimeSpan.FromSeconds(5)))throw new TimeoutException("Recognizer fixture stalled");
-                            return new Streaming();
+                            if(Interlocked.Increment(ref starts)>1 && !resumeLoad.Wait(TimeSpan.FromSeconds(5)))throw new TimeoutException("Recognizer fixture stalled");
+                            return new Streaming(name=>starts==1 && name.EndsWith("tokens.txt") ? missingTokens : ModelStore.VoiceAsset(name));
                         }
                         try{await StartRecognizer(ref loading,Load);Assert(false,"First missing speech pack ignored");}
-                        catch(FileNotFoundException){Assert(starts==1,"Live startup reports a missing speech pack");}
+                        catch(FileNotFoundException ex){Assert(starts==1 && ex.FileName==missingTokens,"Live startup reports a missing speech pack");}
                         var retrying=StartRecognizer(ref loading,Load);
                         Assert(ReferenceEquals(retrying,StartRecognizer(ref loading,Load)),"Overlapping listeners share the retry");
                         try{
@@ -508,7 +510,8 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                             Assert(!manualGate.Add(new short[512]) && manualGate.Finish().Length==0,
                                 "Manual speech gate retains silence rejection");
                         }
-                        foreach(var (line,required) in new[]{("Please turn the sound off","mute"),("Please turn the sound back on","unmute")}){
+                        foreach(var (line,required) in new[]{("Please turn the sound off","mute"),("Please turn the sound back on","unmute"),
+                            ("Turn off the sound","mute"),("Turn on the sound","unmute"),("Turn off the audio","mute"),("Turn on the audio","unmute")}){
                             var retryPcm=Voice.WindowsVoice(line,1,16000);
                             var blocks=new float[((retryPcm.Length/2+35200+511)/512)*512];
                             for(int j=0;j<retryPcm.Length/2;j++)blocks[3200+j]=BitConverter.ToInt16(retryPcm,j*2)/32768f;
@@ -518,6 +521,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                             }
                             Assert(finals.Count==1,"One live endpoint for the displayed "+required+" retry");
                             var packet=finals.Single();
+                            Log($"Native request {line} streamed [{packet.words}]");
                             await FinalizeWords(packet.words,packet.audio,++phrase,audioStream.Token,null,speechEpoch,inProgress);
                             // Consume the queued request here. Never execute an audio command in verification.
                             Assert(pendingTurns.Count==1 && pendingTurns.TryDequeue(out var queuedAudio) &&
@@ -680,6 +684,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     Assert(!snapping && CaptureLabel.Text=="Reading…","Late failure cannot overwrite the new window status");
                     await RefreshFrame(_=>focus,(h,_)=>Task.FromResult(Frame(h,"recovered")),TimeSpan.FromSeconds(1));
                     Assert(moments.Near(22,Now,Now)?.Image=="recovered" && CaptureLabel.Text.StartsWith("All · "),"Next capture restores current frame and display label");
+                    latestView=Frame(22,"expired") with {At=Now-2100};
+                    frameAt=Now;
+                    await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    Assert(latestView==null && CaptureLabel.Text=="Reading…" && See.ToolTip.ToString()!.EndsWith("Reading…"),
+                        "Expired image clears display identity from label and tooltip");
+                    await RefreshFrame(_=>0,Block,TimeSpan.Zero);
+                    Assert(CaptureLabel.Text=="No window" && See.ToolTip.ToString()!.EndsWith("No window"),"Lost focus clears display tooltip");
                     focus=11;
                     heldFrame=new(TaskCreationOptions.RunContinuationsAsynchronously);
                     var pendingFrame=RefreshFrame(_=>focus,Block,TimeSpan.FromSeconds(3));

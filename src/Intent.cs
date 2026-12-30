@@ -35,6 +35,10 @@ internal sealed record Intent(string Kind,string Value="")
         if(cmd is "mute" or "unmute")return text.Contains('?')?null:cmd;
         var target=Regex.Match(cmd,@"\A(?<action>mute|unmute) (?:(?:the|my) )?(?:(?:(?:system|computer|pc|windows) )?(?:audio|volume|speakers?|sound)|computer|music|headphones|it)\z");
         if(target.Success)return target.Groups["action"].Value;
+        if(!text.Contains('?')){
+            if(cmd is "turn off the sound" or "turn off the audio")return "mute";
+            if(cmd is "turn on the sound" or "turn on the audio")return "unmute";
+        }
         return cmd switch{
             "silence it" or "silence the audio" or "turn the sound off" or "turn sound off" or "turn the audio off" or "turn audio off"=>"mute",
             "turn the sound on" or "turn sound on" or "turn the audio on" or "turn audio on" or

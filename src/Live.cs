@@ -437,13 +437,20 @@ public partial class Popup
         }
         var source=live;
         moments.Prune(Now);
-        if(latestView is {} oldFrame && Now-oldFrame.At>=2000)ClearObservation();
+        void ShowCapture(string status){
+            CaptureLabel.Text=status;
+            See.ToolTip="Read the next window without acting · "+status;
+        }
+        if(latestView is {} oldFrame && Now-oldFrame.At>=2000){
+            ClearObservation();
+            ShowCapture("Reading…");
+        }
         var h=target(previous);
         if(h!=frameTarget){
             InvalidateView(h);
-            CaptureLabel.Text=h==0?"No window":"Reading…";
+            ShowCapture(h==0?"No window":"Reading…");
         }
-        if(h==0){CaptureLabel.Text="No window";return;}
+        if(h==0){ShowCapture("No window");return;}
         previous=h;
         if(snapping || Now-frameAt<170)return;
         int revision=viewRevision;
@@ -456,13 +463,12 @@ public partial class Popup
             var frame=await worker.WaitAsync(timeout,source.Token);
             if(!CurrentView())return;
             if(frame.Window!=h || Now-frame.At is <0 or >=2000){
-                ClearObservation();moments.Clear();CaptureLabel.Text="No image";return;
+                ClearObservation();moments.Clear();ShowCapture("No image");return;
             }
             var observed=moments.Push(frame);frameAt=observed.At;ObserveView(observed);
-            CaptureLabel.Text="All · "+Desktop.DisplayLabel(h);
-            See.ToolTip="Read the next window without acting · "+CaptureLabel.Text;
+            ShowCapture("All · "+Desktop.DisplayLabel(h));
         }catch{
-            if(CurrentView()){ClearObservation();moments.Clear();frameAt=Now;CaptureLabel.Text="No image";}
+            if(CurrentView()){ClearObservation();moments.Clear();frameAt=Now;ShowCapture("No image");}
         }finally{
             // A timed-out wait does not terminate native capture. Keep the slot until it exits.
             if(worker!=null)await ((Task)worker).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
