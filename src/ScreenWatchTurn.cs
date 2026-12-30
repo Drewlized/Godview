@@ -143,6 +143,6 @@ public partial class Popup{
     void TellWatch(string message){
         if(IsVisible && !WatchMustWait)Caption(message);
         watchQuiet=DateTimeOffset.UtcNow+TimeSpan.FromSeconds(12);
-        tray?.ShowBalloonTip(6000,"Godview",message,Forms.ToolTipIcon.Info);
+        Announce(message,IsVisible && !WatchMustWait);
     }
 }
