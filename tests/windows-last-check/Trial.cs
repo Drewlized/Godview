@@ -59,6 +59,12 @@ static class Trial {
     }
     [STAThread]
     static int Main(string[] a) {
+        // A window that stays open would keep the output open, and the whole job would wait for it.
+        try { return Run(a); }
+        catch (Exception e) { Console.WriteLine("FAIL the trial broke off at: " + stage + ". " + e); return 2; }
+        finally { foreach (var p in children.Values) try { p.Kill(); } catch { } }
+    }
+    static int Run(string[] a) {
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") throw new InvalidOperationException("Use the disposable Windows CI job.");
         Watch();
         var app = Assembly.LoadFrom(Path.GetFullPath(a[0])); string exe = Path.GetFullPath(a[1]); require = a[2] == "require";
@@ -102,7 +108,7 @@ static class Trial {
                 Console.WriteLine($"     {what} takes {whole:0} ms, at {clockAll.Elapsed.TotalSeconds:0} s");
                 int stopped = 0, before = 0, late = 0, tries = 24; double worst = 0; var words = new Dictionary<string, int>();
                 for (int i = 0; i < tries; i++) {
-                    At($"{what}, try {i + 1}"); Fresh(); long clicked = 0; double wait = whole * i / tries;
+                    At($"{what}, try {i + 1}"); Fresh(); long clicked = 0; double wait = 40 + whole * i / tries;
                     var person = new Thread(() => { var c = Stopwatch.StartNew(); while (c.Elapsed.TotalMilliseconds < wait) Thread.SpinWait(200); Click(); clicked = Stopwatch.GetTimestamp(); });
                     person.Start(); said = run(); person.Join(); Thread.Sleep(80);
                     words[said] = words.GetValueOrDefault(said) + 1;

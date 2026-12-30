@@ -14,7 +14,7 @@ static class Window1 {
         double N(int i) => double.Parse(a[i]);
         bool cover = a[0] == "cover";
         var window = new Window { Left = N(1), Top = N(2), Width = N(3), Height = N(4), Title = cover ? "Trial cover" : "Trial pages", WindowStartupLocation = WindowStartupLocation.Manual };
-        if (cover) { window.Topmost = true; window.ShowActivated = false; window.Background = Brushes.Orange; }
+        if (cover) { window.Topmost = true; window.ShowActivated = false; window.Background = Brushes.Orange; window.Content = new Border(); } // Without content Windows never says it is drawn.
         else {
             var tabs = new TabControl();
             foreach (var name in new[] { "Music", "Pictures", "Letters" }) {
