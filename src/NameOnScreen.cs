@@ -22,6 +22,13 @@ public static partial class Desktop {
             RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         return m.Success?Words(m.Groups[1].Value):"";
     }
+    // The name for the reply after the press: quoted words as they were written, else the name that was asked for.
+    internal static string ClickedName(string goal){
+        var m=Regex.Match(goal,"[\"\u201c]([^\"\u201c\u201d]{2,72})[\"\u201d]");
+        if(m.Success && QuotedName(goal).Length>0)return m.Groups[1].Value;
+        string label=DirectLabel(goal);
+        return label.Length>0?label:LiteralName(goal);
+    }
     // The name these words would be if they are nothing else: "click don't save", or "don't save" alone.
     // Alone, only a name that starts with "don't" counts, and "don't do that" is never a name.
     internal static string NameLikeTalk(string words,out bool alone){
