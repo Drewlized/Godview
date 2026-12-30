@@ -18,7 +18,8 @@ public partial class Popup
 
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false);
+    // Click: the reply came while another app played sound, so it can't approve by itself.
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -53,20 +54,29 @@ public partial class Popup
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return pending.Warning;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
                 if(!agreed)return "Okay. Nothing was changed.";
-                await AllowWindowsStep(q,pending.Summary,pending.Button,token);
+                await AllowWindowsStep(q,pending.Summary,pending.Button,token,open.Click);
                 return await RunWindowsPlan(pending,open.Window,token);
             }
         }
         if(open.Named is {} named){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return named.Question;}
-            if(WindowsControl.YesNo(cmd) is bool close)return close?await RunNamedWindow(named,token):"Okay. I left it open.";
+            if(WindowsControl.YesNo(cmd) is bool close){
+                if(!close)return "Okay. I left it open.";
+                if(open.Click)await Review(q,named.Question,"Continue",token,true);
+                return await RunNamedWindow(named,token);
+            }
         }
         if(open.Each is {} each){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
-            if(WindowsControl.YesNo(cmd) is bool agreed)return agreed?await each.Run(token):"Okay. I left it alone.";
+            if(WindowsControl.YesNo(cmd) is bool agreed){
+                if(!agreed)return "Okay. I left it alone.";
+                // With automatic actions off, the step has its own button.
+                if(open.Click && !each.OnlyWords && Navigate.IsChecked==true)await Review(q,each.Question,"Continue",token,true);
+                return await each.Run(token);
+            }
         }
         if(open.CloseWhat && await CloseReply(q,cmd,target,token) is string closing)return closing;
-        if(open.Files is {} list && await FileReply(q,cmd,list,token) is string reply)return reply;
+        if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
         if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted)return await FilesTurn(q,wanted,token);
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
@@ -86,7 +96,8 @@ public partial class Popup
             // Straight after a step, short replies such as "next" or "yes" belong to it.
             // After any other request, only its full name brings the list back, and
             // a step that asks first is asked again.
-            if(open.Fix && fix.Reply(cmd) is {} turn)return await RunFixTurn(q,fix,turn,"",token);
+            bool approves=fix.Asking && WindowsProblems.Read(cmd,true)==WindowsProblems.Answer.Yes;
+            if(open.Fix && fix.Reply(cmd) is {} turn)return await RunFixTurn(q,fix,turn,"",token,open.Click && approves);
             if(!open.Fix && WindowsSettings.Words(cmd) is ("next step" or "continue the fix" or "continue fixing" or "next fix"))return await RunFixTurn(q,fix,fix.Resume(),"",token);
         }
         if(WindowsProblems.Match(cmd) is {} problem)return await StartWindowsFix(q,problem,token);
@@ -169,18 +180,18 @@ public partial class Popup
         }
         return string.Join(" ",results);
     }
-    async Task<string> RunFixTurn(string q,WindowsFix fix,FixTurn turn,string facts,CancellationToken token)
+    async Task<string> RunFixTurn(string q,WindowsFix fix,FixTurn turn,string facts,CancellationToken token,bool click=false)
     {
         string result="";
         if(turn.Run is {} step){
             // Only three things ever run here: open a listed Settings page, unmute, or restart a radio.
             // Closing apps, deleting files and administrator work always stay with the person.
             if(step.Page!=null){
-                await AllowWindowsStep(q,"Open this Settings page?\n\n"+step.Do,"Open",token);
+                await AllowWindowsStep(q,"Open this Settings page?\n\n"+step.Do,"Open",token,click);
                 windows.OpenPage(step.Page);
             }
             else if(step.Act!=null){
-                await AllowWindowsStep(q,step.Do+" "+step.Warn,"Continue",token);
+                await AllowWindowsStep(q,step.Do+" "+step.Warn,"Continue",token,click);
                 result=step.Act switch{
                     "unmute"=>Unmute(),
                     "wifi-restart"=>await WindowsWork.RestartRadio(true,token),
@@ -248,9 +259,9 @@ public partial class Popup
                 :await WindowsWork.SetRadio(control.Kind=="wifi",control.Action=="on",token)};
     }
     // With automatic actions off, every action needs the button, also after a spoken yes.
-    async Task AllowWindowsStep(string q,string question,string button,CancellationToken token)
+    async Task AllowWindowsStep(string q,string question,string button,CancellationToken token,bool click=false)
     {
-        if(Navigate.IsChecked!=true)await Review(q,question,button,token);
+        if(click || Navigate.IsChecked!=true)await Review(q,question,button,token,click);
         await TaskCheckpoint(token);
         RequireReadyToDispatch();
         State(2,"Acting");
