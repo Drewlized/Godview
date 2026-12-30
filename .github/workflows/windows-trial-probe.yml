@@ -1,0 +1,27 @@
+name: Windows trial probe
+on:
+  push:
+    branches: ["windows-tests/probe"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - shell: pwsh
+        run: pip install --only-binary=:all: uiautomation pywin32 pillow comtypes psutil 2>&1 | Select-Object -Last 2
+      - shell: pwsh
+        run: python tests/windows-trial/probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-${{ matrix.os }}
+          path: out/
+          retention-days: 3
