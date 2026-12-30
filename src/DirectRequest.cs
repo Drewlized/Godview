@@ -1,0 +1,41 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace DrewOrbit;
+
+/// <summary>Up to four steps from one sentence.</summary>
+internal sealed record DirectRequest(FileJob[] Files)
+{
+    /// <summary>
+    /// A name that ends in a later time or a condition, such as "Taxes tomorrow". It may be the name, or the person may
+    /// want to wait, so it needs a question. A name in quotes is what it says.
+    /// </summary>
+    internal string? Doubt{get;init;}
+    /// <summary>The words of each step, so that a yes is compared with the step that was asked about.</summary>
+    internal string[] Parts{get;init;}=[];
+    static readonly Regex Later=new(@"(?<=\S),? (?:tomorrow|tonight|later(?: on)?|afterwards?|soon|eventually|next (?:week|month|year|time)|(?:this|tomorrow) (?:evening|afternoon|morning|weekend)|(?:on |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:at|around|by) (?:\d.*|noon|midnight)|in (?:an?|\d+|a few|\w+) (?:seconds?|minutes?|hours?|days?|weeks?)|(?:but )?not (?:yet|now)|(?:but |and )?(?:only )?(?:if|unless|until|till|once|when|whenever|while|after|before|as soon as) .+)$",RegexOptions.IgnoreCase);
+    DirectRequest Doubted(string cmd)
+    {
+        var names=Files.SelectMany(f=>f.Names.Append(f.Dest.Replace("@new:","")));
+        return this with{Doubt=names.FirstOrDefault(n=>Later.IsMatch(n) && !Regex.IsMatch(cmd,"[\"“]\\s*"+Regex.Escape(n)+"\\s*[.,]?[\"”]",RegexOptions.IgnoreCase))};
+    }
+    internal int Count=>Files.Length;
+    internal static DirectRequest? Read(string cmd,FrontApp front,DateTime now)
+    {
+        // "Sort by date and then select the first three". Every part has to be clear, or none is taken.
+        foreach(var parts in Splits(cmd)){
+            if(parts.Select(p=>ExplorerRequest.Read(p,front,now)).ToArray() is {} files && files.All(f=>f!=null))return new DirectRequest(files!){Parts=parts}.Doubted(cmd);
+        }
+        return null;
+    }
+    static readonly Regex Joint=new(@"(?:,? and then|,? then|,? and|,) (?=(?:move|copy|put|drag|delete|recycle|sort|order|select|deselect|rename|show|make|create|clear|call|name)\b)",RegexOptions.IgnoreCase);
+    static IEnumerable<string[]> Splits(string cmd)
+    {
+        var parts=Joint.Split(cmd).Select(p=>p.Trim()).ToArray();
+        // A name such as "Copy and Move" could look like two requests, so quotes keep a sentence whole.
+        if(parts.Length is >1 and <=4 && cmd.IndexOfAny(['"','“','”'])<0)yield return parts;
+        yield return [cmd];
+    }
+}
