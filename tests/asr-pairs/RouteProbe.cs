@@ -16,8 +16,8 @@ internal static class RouteProbe {
         if(supported.Length>1)throw new Exception("Ambiguous adjustment");
         return supported.FirstOrDefault()??"";
     }
-    static async Task<int> Replay(string directory,HashSet<string> missing){
-        using var voice=new Voice();
+    static async Task<int> Replay(string directory,HashSet<string> missing,string? primary){
+        using var voice=new Voice{WhisperModel=primary??"default"};
         using var stream=new Streaming();
         int mute=0,unmute=0,wrong=0,rows=0,ends=0;
         var timings=new List<double>();
@@ -25,6 +25,7 @@ internal static class RouteProbe {
             string id=Path.GetFileNameWithoutExtension(path);
             if(!missing.Remove(id))throw new Exception("Unexpected fixture");
             var expected=id.Contains('_')?"":id.EndsWith("03")?"mute":id.EndsWith("05")?"unmute":"";
+            if(primary!=null && expected=="")continue;
             var bytes=File.ReadAllBytes(path);
             if(bytes.Length%4!=0 || bytes.Length>16000*4*30)throw new Exception("Invalid PCM");
             var samples=new float[((bytes.Length/4+32000+511)/512)*512];
@@ -40,6 +41,10 @@ internal static class RouteProbe {
                 string answer=await voice.Decode(data,default,rejectBareAudio:Intent.MuteRequest(words)==null);
                 timings.Add(timer.Elapsed.TotalMilliseconds);
                 if(expected!="")Console.WriteLine($"PAIR {id} [{words}] [{answer}]");
+                if(primary!=null){
+                    action=Route(answer);
+                    continue;
+                }
                 if(words=="" || data.Length<4800 || Popup.AudioConflict(words,answer) || Popup.StraySpeech(words,answer))continue;
                 string proposed=Route(Popup.ChooseSpeech(words,answer));
                 if(proposed!="")action=action==""?proposed:"multiple";
@@ -53,7 +58,12 @@ internal static class RouteProbe {
         if(missing.Count!=0 || timings.Count==0)throw new Exception("Incomplete corpus or missing endpoints");
         timings.Sort();
         double P(double p)=>timings[(int)Math.Ceiling(p*timings.Count)-1];
-        Console.WriteLine($"LIVE rows={rows} endpoints={ends} mute={mute}/8 unmute={unmute}/8 wrong={wrong} decode_ms p50={P(.5):F1} p95={P(.95):F1} p99={P(.99):F1} peak_MB={Process.GetCurrentProcess().PeakWorkingSet64/1048576}");
+        var scope=primary==null?"LIVE":"DIAGNOSTIC positives only "+primary;
+        Console.WriteLine($"{scope} rows={rows} endpoints={ends} mute={mute}/8 unmute={unmute}/8 wrong={wrong} decode_ms p50={P(.5):F1} p95={P(.95):F1} p99={P(.99):F1} peak_MB={Process.GetCurrentProcess().PeakWorkingSet64/1048576}");
+        if(primary!=null){
+            Console.WriteLine(voice.LastWhisper);
+            return rows==16 && ends==16 ? 0 : 2;
+        }
         return wrong==0 && mute>0 && unmute>0 ? 0 : 1;
     }
     static async Task<int> Main(string[] args){
@@ -63,7 +73,7 @@ internal static class RouteProbe {
         foreach(string prefix in new[]{"","noise"})
         foreach(string speaker in new[]{"awb","kal16","rms","slt"})
         for(int i=0;i<(group==""?16:10);i++)missing.Add($"{group}{prefix}{speaker}{i:00}");
-        if(Directory.Exists(args[0]))return await Replay(args[0],missing);
+        if(Directory.Exists(args[0]))return await Replay(args[0],missing,args.Length==3?args[2]:null);
         int rows=0,mute=0,unmute=0,wrong=0;
         foreach(var line in File.ReadLines(args[0])){
             var match=Regex.Match(line,@"^TRIAL (\w+) \[(.*)\]$");
