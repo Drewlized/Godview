@@ -33,9 +33,10 @@ public static partial class Desktop{
             var hit=SettledHit(p,token);
             if(hit==null)return false;
             if(Receives(link,p))return true; // Only the first answer was wrong.
-            if(!OnPage(hit,page))return false;
-            bool same=SameAddressLink(hit,url);
-            if(!same && !PlainLayer(hit,page,p))return false;
+            bool unseen=Contains(hit,link,page);
+            if(!unseen && !OnPage(hit,page))return false;
+            bool same=!unseen && SameAddressLink(hit,url);
+            if(!same && !unseen && !PlainLayer(hit,page,p))return false;
             bool dialog=page.FindFirst(TreeScope.Descendants,new AndCondition(
                 new PropertyCondition(AutomationElement.IsDialogProperty,true),
                 new PropertyCondition(AutomationElement.IsOffscreenProperty,false)))!=null;
@@ -56,16 +57,17 @@ public static partial class Desktop{
             if(!words)return false;
 
             double share=1;bool followed=true;int spots=0;
-            if(!same){
+            if(unseen){
+                var around=LookAround(h,link,hit,page,visible,p,token);
+                if(around==null || !LayerRule.OneCard(around.Value) &&
+                   !(LayerRule.WholePage(around.Value) && SpotsAnswering(h,hit,visible,token)==LayerRule.SpotCount))return false;
+            }else if(!same){
                 var layer=Rectangle.Intersect(Pixels(hit.Current.BoundingRectangle),visible);
                 share=(double)layer.Width*layer.Height/Math.Max(1,(double)visible.Width*visible.Height);
                 followed=LayerRule.NeedsSpots(share) && Followed(hit,page,visible,token);
-                if(!followed && LayerRule.NeedsSpots(share))foreach(var spot in LayerRule.Spots(visible)){
-                    if(!OpenAt(h,spot) || SettledHit(spot,token,1) is not {} there || !Automation.Compare(there,hit))break;
-                    spots++;
-                }
+                if(!followed && LayerRule.NeedsSpots(share))spots=SpotsAnswering(h,hit,visible,token);
             }
-            if(!LayerRule.Allow(new(true,dialog,words,same,!same,share,followed,spots)))return false;
+            if(!unseen && !LayerRule.Allow(new(true,dialog,words,same,!same,share,followed,spots)))return false;
             // The spots can take over a second. Nothing may have moved meanwhile.
             if(link.Current.BoundingRectangle!=box || link.Current.Name!=name || Val(link)!=url || Val(WebPage(h))!=address ||
                !OpenAt(h,p) || SettledHit(p,token) is not {} last || !Automation.Compare(last,hit))return false;
@@ -75,6 +77,71 @@ public static partial class Desktop{
             System.ComponentModel.Win32Exception or TimeoutException){return false;}
     }
 
+    static int SpotsAnswering(IntPtr h,AutomationElement hit,Rectangle visible,CancellationToken token){
+        int spots=0;
+        foreach(var spot in LayerRule.Spots(visible)){
+            if(!OpenAt(h,spot) || SettledHit(spot,token,1) is not {} there || !Automation.Compare(there,hit))break;
+            spots++;
+        }
+        return spots;
+    }
+    // The browser named only something around the link: the page, or a part of it.
+    static bool Contains(AutomationElement hit,AutomationElement link,AutomationElement page)=>
+        Above(link,page).Any(up=>Automation.Compare(up,hit));
+    // Everything around an element, up to and including its page. Empty for another page or a frame.
+    static System.Collections.Generic.List<AutomationElement> Above(AutomationElement node,AutomationElement page){
+        var found=new System.Collections.Generic.List<AutomationElement>();
+        for(var at=TreeWalker.RawViewWalker.GetParent(node);at!=null && found.Count<64;at=TreeWalker.RawViewWalker.GetParent(at)){
+            found.Add(at);
+            if(at.Current.ControlType==ControlType.Document)return Automation.Compare(at,page)?found:new();
+        }
+        return new();
+    }
+    static LayerRule.Around? LookAround(IntPtr h,AutomationElement link,AutomationElement hit,AutomationElement page,Rectangle visible,Point p,CancellationToken token){
+        var own=Pixels(link.Current.BoundingRectangle);
+        var all=page.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
+                new OrCondition(new[]{ControlType.Hyperlink,ControlType.Button,ControlType.Edit,ControlType.CheckBox,ControlType.ComboBox,ControlType.MenuItem,ControlType.TabItem}
+                    .Append(ControlType.Text).Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray())))
+            .Cast<AutomationElement>().Take(1500).ToArray();
+        int place=Array.FindIndex(all,e=>Automation.Compare(e,link));
+        if(place<0)return null;
+        int before=-1;
+        var near=new System.Collections.Generic.List<(AutomationElement Element,Rectangle Box)>();
+        for(int i=0;i<all.Length;i++){
+            var box=Pixels(all[i].Current.BoundingRectangle);
+            if(box.Width<3 || box.Height<3 || !visible.Contains(Middle(box)) || own.IntersectsWith(box))continue;
+            if(i<place)before=near.Count;
+            near.Add((all[i],box));
+        }
+        // Not something above the page, and not hidden by this layer.
+        bool Free(int i){
+            if(i<0 || i>=near.Count || !OpenAt(h,Middle(near[i].Box)) || SettledHit(Middle(near[i].Box),token,1) is not {} there || Automation.Compare(there,hit))return false;
+            return Within(there,near[i].Element) || Within(near[i].Element,there);
+        }
+        bool neighbours=Free(before) && Free(before+1);
+        var items=near.Where(e=>e.Element.Current.ControlType!=ControlType.Text).ToArray();
+        var parts=Above(link,page).SkipLast(1).ToArray();
+        int blocked=0,reached=0,beside=0,other=0;
+        var covered=own;
+        var open=new System.Collections.Generic.List<Point>();
+        foreach(int i in LayerRule.Sample(items.Select(e=>e.Box).ToArray(),p)){
+            var (element,box)=items[i];
+            var at=Middle(box);
+            if(!OpenAt(h,at) || SettledHit(at,token,1) is not {} there)return null;
+            if(Automation.Compare(there,hit)){blocked++;covered=Rectangle.Union(covered,box);continue;}
+            open.Add(at);
+            if(!Within(there,element)){other++;continue;}
+            reached++;
+            if(parts.Length>0 && Above(element,page).Any(a=>parts.Any(part=>Automation.Compare(a,part))))beside++;
+        }
+        covered=Rectangle.Intersect(covered,visible);
+        return new(blocked,reached,beside,other,(double)covered.Width*covered.Height/Math.Max(1,(double)visible.Width*visible.Height),open.Any(covered.Contains),neighbours);
+    }
+    static bool Within(AutomationElement? node,AutomationElement owner){
+        for(int up=0;node!=null && up<12;up++,node=TreeWalker.RawViewWalker.GetParent(node))if(Automation.Compare(node,owner))return true;
+        return false;
+    }
+    static Point Middle(Rectangle r)=>new(r.Left+r.Width/2,r.Top+r.Height/2);
     static bool OpenAt(IntPtr h,Point p)=>TopAt(p)==h;
     static Rectangle Pixels(System.Windows.Rect r)=>r.IsEmpty?Rectangle.Empty:
         Rectangle.FromLTRB((int)Math.Ceiling(r.Left),(int)Math.Ceiling(r.Top),(int)Math.Floor(r.Right),(int)Math.Floor(r.Bottom));

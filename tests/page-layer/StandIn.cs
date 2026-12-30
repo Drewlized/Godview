@@ -8,14 +8,14 @@ public readonly record struct Rect(double Left,double Top,double Width,double He
 }
 namespace System.Windows.Automation{
 using DrewOrbit;
-public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane}
+public enum ControlType{Button,Hyperlink,Text,Document,Group,Pane,Edit,CheckBox,ComboBox,MenuItem,TabItem,Image}
 public enum TreeScope{Descendants}
 public class ElementNotAvailableException:Exception{}
-public class Condition{} public class PropertyCondition(object id,object value):Condition{public object Id=id,Value=value;} public class AndCondition(params Condition[] all):Condition{public Condition[] All=all;}
+public class Condition{} public class PropertyCondition(object id,object value):Condition{public object Id=id,Value=value;} public class OrCondition(params Condition[] all):Condition{public Condition[] All=all;} public class AndCondition(params Condition[] all):Condition{public Condition[] All=all;}
 public class InvokePattern{public static object Pattern=new();}
 public static class Automation{public static bool Compare(AutomationElement? a,AutomationElement? b)=>ReferenceEquals(a,b);}
 public class AutomationElement{
-    public static object IsDialogProperty=new(),IsOffscreenProperty=new();
+    public static object IsDialogProperty=new(),IsOffscreenProperty=new(),ControlTypeProperty=new();
     public AutomationElement Current=>this;
     public string Name="",HelpText="",Url="";public bool IsEnabled=true,IsOffscreen,IsPassword,IsKeyboardFocusable,Dialog,Solid,PassThrough,Hidden,NoInvoke;public int Z;
     public ControlType ControlType=ControlType.Group;public Rect BoundingRectangle;
@@ -25,6 +25,10 @@ public class AutomationElement{
     public AutomationElement Add(AutomationElement kid){kid.Up=this;Kids.Add(kid);return this;}
     public bool TryGetCurrentPattern(object p,out object v){v=this;return !NoInvoke;}
     public AutomationElement? FindFirst(TreeScope s,Condition c)=>All().Skip(1).FirstOrDefault(x=>x.Dialog&&!x.IsOffscreen);
+    public IEnumerable<object> FindAll(TreeScope s,Condition c)=>All().Skip(1).Where(e=>!e.Hidden&&e.Fits(c));
+    bool Fits(Condition c)=>c switch{AndCondition a=>a.All.All(Fits),OrCondition o=>o.All.Any(Fits),
+        PropertyCondition p when p.Id==ControlTypeProperty=>Equals(p.Value,ControlType),PropertyCondition p when p.Id==IsOffscreenProperty=>Equals(p.Value,IsOffscreen),
+        PropertyCondition p when p.Id==IsDialogProperty=>Equals(p.Value,Dialog),_=>false};
     public IEnumerable<AutomationElement> All()=>Kids.SelectMany(k=>k.All()).Prepend(this);
     internal static AutomationElement? Truth(double x,double y){
         AutomationElement? top=null;
@@ -69,8 +73,8 @@ public static partial class Desktop{
     internal static bool Browser(nint h)=>true;internal static bool InWindow(nint h,AutomationElement e)=>true;
     static bool Sensitive(string s)=>s.Contains("password");static bool LastingEffect(string s)=>s.StartsWith("Delete");static bool UnclearCommand(string k,string s)=>false;
     static string Val(AutomationElement e)=>e.Url;static AutomationElement WebPage(nint h)=>Page;
-    static Rectangle Bounds(nint h)=>new(0,0,1000,800);
-    static nint TopAt(Point p)=>Foreign.Contains(p)?2:1;
+    static Rectangle Bounds(nint h)=>new(0,0,1000,800);static nint GetAncestor(nint h,int k)=>h;
+    static nint WindowFromPoint(Point p)=>Foreign.Contains(p)?2:1;static nint TopAt(Point p)=>WindowFromPoint(p);
 }
 internal static class DetailReader{internal readonly record struct Result(string Text);
     internal static Task<Result> Read(Bitmap b,string label,CancellationToken t,bool detail){Desktop.Reads++;return Task.FromResult(new Result(b.Words));}}
