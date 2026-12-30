@@ -73,7 +73,7 @@ public partial class Popup
     bool BarShowsWords=>mini && IsVisible;
     string? waitingRequest,oldCaption;
     void BarBegins(string request){
-        waitsForAi=false;lastHeard="";waitingRequest=null;
+        TalksNow();waitsForAi=false;lastHeard="";waitingRequest=null;
         oldCaption=PillText.Text;quietUntil=0; // What stood under the bar belongs to an earlier request.
         if(check || !lookingForSecret && SecretKnown){ShowDoing(request);return;}
         // "Doing it" shows at once, and the words follow when they may.
