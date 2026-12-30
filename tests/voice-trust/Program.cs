@@ -196,12 +196,14 @@ partial class Popup{
         }
         SpeakerFilter.Enabled=false;
         // A new kind of question fails here until its answer is tried above.
-        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct"];
+        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Card"];
         var kinds=typeof(WindowsOpen).GetProperties().Select(p=>p.Name).Where(n=>n!="EqualityContract").ToArray();
         foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
         // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.
         foreach(var reply in new[]{"yes","yeah","the second one","word"})Is(ClickFirst(new(null,7,null,false,Click:true),reply)!=null,"an unknown question needs a click for "+reply);
         Is(ClickFirst(new(null,-1,null,false,Click:true),"yes") is ("Undo my last job?","Undo") && ClickFirst(new(null,-1,null,false,Click:true),"open chrome")==null,"undoing a job needs a click for yes only");
+        // Only the button on a card answers it. tests/personal-memory tries every way of saying yes.
+        bool? shown=null;var asked=Open();asked.Ask(new(null,0,null,false,Card:x=>shown=x),45);await asked.Say("yes");Is(shown==false && asked.Done.Count==0,"a yes never answers a card, and its question closes it");
         Is(ClickFirst(new(null,7,null,false,Click:true),"no")==null,"an unknown question can be refused");
         Is(ClickFirst(nothingOpen with{Click=true},"yes")==null,"no question, no card");
         // Automatic actions switched off after the question: a yes over sound still can't press anything.
