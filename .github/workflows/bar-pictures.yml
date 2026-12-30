@@ -1,0 +1,19 @@
+name: Bar pictures
+on:
+  push:
+    branches: [windows-tests/clicks-and-bar-3]
+permissions:
+  contents: read
+jobs:
+  bar:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: dotnet run --project tests/listening-bar
+      - shell: pwsh
+        run: ./tests/BarPictures.ps1

@@ -1,11 +1,11 @@
 name: visible-actions
 on:
   push:
-    branches: [windows-tests/visible-actions-main]
+    branches: [windows-tests/clicks-and-bar-3]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-visible-actions-main
+  group: windows-tests-clicks-and-bar-3
   cancel-in-progress: true
 jobs:
   test:
