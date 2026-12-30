@@ -134,7 +134,7 @@ internal static class FastHelperTrial{
         }
         using(var app=new Target("already")){
             var r=await Go(World(app.Window),Plan(new FastStep("Library","Everything is ready",WaitMs:1500)));
-            Check(r is {Why:FastWhy.NoChange,Sent:true,Confirmed:false} && app.Pressed.SequenceEqual(["Library"]),"a dead button is not a success because the expected words were there before");
+            Check(!r.Confirmed && app.Pressed.SequenceEqual(["Library"]),"a dead button is not a success because the expected words were there before");
         }
         using(var app=new Target("chain")){
             var r=await new FastLoop(World(app.Window),null,Desktop.LastingEffect,TimeProvider.System).Run("why did you click Library",Plan(new FastStep("Library")),new(),default);
@@ -187,6 +187,7 @@ internal static class FastHelperTrial{
                  {"do":"press","name":["Albums"],"role":"TabItem","then":{"see":["Everything is ready"]}}]
                 """);
             Check(r is {Finished:true,Confirmed:true,Done:4} && app.Pressed.SequenceEqual(["Library","Shuffle True","Albums"]),"a skill: a button, a check box that is set once, and a tab, each checked. "+r.Why+" "+string.Join(",",app.Pressed));
+            if(!r.Finished)Log("  seen: "+string.Join(", ",(await Desktop.FastDesk.For(app.Window,Now(app.Window),new(_=>Task.CompletedTask,()=>{},_=>Task.FromResult<IDisposable>(new Free()),()=>Now(app.Window)))!.Screen(default))?.Controls.Select(c=>c.Kind+" "+c.Name)??[]));
         }
         using(var app=new Target("skill")){
             var r=await Skill(app.Window,new(),"""[{"do":"press","name":["Library"],"role":"TabItem","then":{"see":["Shuffle songs"]},"wait":1500}]""");

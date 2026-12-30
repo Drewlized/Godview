@@ -27,7 +27,7 @@ public static partial class Desktop{
         // The kinds that the screen index reads, and text for what should appear.
         static readonly ControlType[] kinds=[ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,
             ControlType.ListItem,ControlType.TreeItem,ControlType.Hyperlink,ControlType.RadioButton,ControlType.CheckBox,ControlType.Text];
-        sealed record Checked(KnownStep Step,FastSeen At,string Id,object? View,nint Window,string Text);
+        sealed record Checked(KnownStep Step,FastSeen At,string Id,object? View,nint Window,string Text,bool Menu=false);
         readonly nint window;
         readonly FastHost host;
         readonly Func<Activity> measure;
@@ -39,8 +39,10 @@ public static partial class Desktop{
         nint active;
         internal Activity Idle=>idle;
         internal nint Active=>active;
+        // Why the last reading or press did not work. For tests and the log.
+        internal string Trouble{get;private set;}="";
+        bool Passes(Exception e){if(!Passing(e))return false;Trouble=e.GetType().Name+": "+e.Message;return true;}
 
-        // Null unless ORBIT_FAST_HELPER=1.
         internal static FastDesk? For(nint h,Activity idle,FastHost host)=>h!=0?new(h,idle,host):null;
         // Requests such as "click Library, then Photos", done without an AI model. Has its own switch.
         internal static readonly bool PressesOn=Environment.GetEnvironmentVariable("ORBIT_DIRECT_PRESSES")=="1";
@@ -66,9 +68,15 @@ public static partial class Desktop{
             active=front;
             return true;
         }
+        // The window at the end of the line of owners. GetAncestor skips owners of windows that are no pop-ups.
+        internal static nint OwnerOf(nint h){
+            for(int i=0;i<16 && GetWindow(h,4) is var next && next!=0;i++)h=next;
+            return h;
+        }
+        [DllImport("user32.dll")] static extern nint GetWindow(nint h,uint which);
         // A window with a title bar that belongs to this one, such as "Create PivotTable".
         static bool DialogOf(nint owner,nint top){
-            if(top==0 || !IsWindowVisible(top) || GetAncestor(top,3)!=owner)return false;
+            if(top==0 || !IsWindowVisible(top) || OwnerOf(top)!=owner)return false;
             GetWindowThreadProcessId(owner,out uint a);GetWindowThreadProcessId(top,out uint b);
             return a==b;
         }
@@ -86,7 +94,7 @@ public static partial class Desktop{
         public async Task<FastSeen> Find(FastTarget target,CancellationToken token){
             Seen? seen=null;
             try{seen=await reader.TryRead(stop=>Read(stop,target,null),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
-            catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){}
+            catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){}
             if(seen==null)return new(SceneMatch.Stale);
             var names=target.Starts?seen.Names.Where(n=>target.Names.Any(t=>Begins(n,t))).Distinct():target.Names;
             return FastSeen.Join(names.Select(n=>{
@@ -103,7 +111,7 @@ public static partial class Desktop{
             if(!SameWindow())return null;
             var found=new List<FastControl>();
             try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;}
-            catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){return null;}
+            catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){return null;}
             return new(Program,Name(active),found);
         }
         string Program{get{GetWindowThreadProcessId(window,out uint pid);return ProcessName(pid);}}
@@ -196,14 +204,14 @@ public static partial class Desktop{
                     if(step.Do is KnownDo.Double or KnownDo.Right){
                         return FastMay.Person; // Until the real mouse is part of the app. See longer-tasks.
                     }
-                    ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0));
+                    ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0),item.Kind=="MenuItem");
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
                     string label=Shown(item);
                     // An answer such as OK can be agreed to. What changes, sends or removes something is the person's.
                     return Both(Desktop.Automatic(target,"click",id,purpose)?FastMay.Go:
                         LastingEffect(label) && !FastScope.Answer(label) || FormatsDisk(item.Kind,label) || UnclearCommand(item.Kind,label)?FastMay.Person:FastMay.Ask,Facts(target,"click",id));
                 },token).WaitAsync(TimeSpan.FromMilliseconds(CheckMs),token).ConfigureAwait(false);
-            }catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){ready=null;return FastMay.Lost;}
+            }catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){ready=null;return FastMay.Lost;}
         }
         static FastMay MayFill(View view,Item item,string words){
             var c=item.Element.Current;
@@ -229,7 +237,7 @@ public static partial class Desktop{
                         here[0].TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pick)?((SelectionItemPattern)pick).Current.IsSelected:null;
                     return (on,step.Do==KnownDo.Fill?Written(here[0]):null);
                 },token).WaitAsync(TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);
-            }catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){return (null,null);}
+            }catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){return (null,null);}
         }
 
         public async Task<bool> Act(KnownStep step,FastSeen at,CancellationToken token){
@@ -247,7 +255,8 @@ public static partial class Desktop{
                     host.RequireReady();near=true;
                 }else{
                     sent=true;
-                    if(step.Do is KnownDo.Key or KnownDo.Fill)Typed();
+                    // Windows opens the menus of older programs with keys of its own.
+                    if(step.Do is KnownDo.Key or KnownDo.Fill || target.Menu)Typed();
                     else idle.RequireInput(measure(),true);
                 }
             }
@@ -262,9 +271,9 @@ public static partial class Desktop{
                 },token).ConfigureAwait(false);
             }
             // Refused before input was near, so nothing was sent.
-            catch(Exception e) when(!near && !token.IsCancellationRequested && Passing(e)){return false;}
+            catch(Exception e) when(!near && !token.IsCancellationRequested && Passes(e)){return false;}
             // Sent, and only its result is unclear. The loop looks for that itself.
-            catch(Exception e) when(sent && !token.IsCancellationRequested && Passing(e)){}
+            catch(Exception e) when(sent && !token.IsCancellationRequested && Passes(e)){}
             // Anything else is unknown and ends the task.
             var after=measure();
             // The real mouse moved for these, and MouseAct watched the person itself.

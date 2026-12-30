@@ -25,12 +25,21 @@ Check(cases.Select(c=>c.Id).Distinct().Count()==cases.Length,"every request has 
 int doubts=0,without=0;
 foreach(var c in cases){
     var draft=Draft(c);
+    if(draft.Doubts.Length>0 && c.Mean==null){Check(false,c.Id+" "+c.Say+" asks for "+draft.Doubts[0].Pick.Name);}
     if(draft.Doubts.Length>0){doubts++;draft=FastPlanning.Settle(draft,c.Right(draft));}
     else if(draft.No==FastNo.None)without++;
     var (plan,no)=Finish(c,draft);
     string got=plan==null?no.ToString():string.Join(" > ",plan.Steps.Select(s=>s.Label)),want=c.Want==null?c.No!:string.Join(" > ",c.Want);
     Check(got==want && (c.Mean!=null)==(Draft(c).Doubts.Length>0),$"{c.Id} “{c.Say}”: {got}"+(got==want?"":$", expected {want}, asked the model: {Draft(c).Doubts.Length>0}"));
 }
+foreach(var (say,name) in new[]{("click recent","Resent"),("click latest","Latent"),("click message","Massage"),("click replay","Repley")}){
+    var odd=FastPlanning.Draft(say,new("music","Music",[new(name,"Button")]),[],Lasting);
+    Check(odd.Doubts.Length==1 && FastPlanning.Finish(say,new("music","Music",[new(name,"Button")]),odd,[],Lasting).Plan==null,$"“{say}” is not “{name}” without a question to the model");
+}
+foreach(var (say,name) in new[]{("click colours","Colors"),("click organise","Organize"),("click picture","Pictures"),("click favourites","Favorites")})
+    Check(FastPlanning.Draft(say,new("music","Music",[new(name,"Button")]),[],Lasting) is {No:FastNo.None,Doubts.Length:0},$"“{say}” is “{name}”");
+foreach(string say in new[]{"click library then albums I changed my mind","click library then albums, I've changed my mind","click library then the one that my sister sent"})
+    Check(FastPlanning.Draft(say,new("music","Music",[new("Library","Button"),new("Albums","Button")]),[],Lasting).No==FastNo.NotOnlyPresses,$"“{say}” presses nothing");
 Console.WriteLine($"{cases.Length} requests: {without} planned without a model, {doubts} asked one, {cases.Length-without-doubts} went back at once.");
 
 foreach(var (part,label,near) in new[]{("recent","Recent songs",true),("network","Network & internet",true),("inbox","Inbox (12)",true),("library","Your Library",true),("harbor","Slow Harbour",true),("photo","Photos",true),
