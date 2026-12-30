@@ -92,7 +92,7 @@ internal static class PointerPaceRequest
         $"^(?<more>slow|speed) (?:down|up) {Things} (?:speed|movement|motion)$",
         $"^(?<more>lower|reduce|decrease|raise|increase) {Things} speed$",
         $"^(?:you (?:still )?(?:move|are moving) {Things}|{Things}(?: (?:speed|is|still|just|moves|goes|moving|going))+) (?:(?:way|much|a bit|a little) )?too (?<too>fast|quick|quickly|slow|slowly)$",
-        $"^(?:dont|do not) (?:move|glide|slide) {Things} (?:so|that|too) (?<too>fast|quick|quickly)$",
+        $"^(?:dont|do not|stop) (?:move|glide|slide|moving|gliding|sliding) {Things} (?:so|that|too) (?<too>fast|quick|quickly)$",
     }.Select(x=>new Regex(x,RegexOptions.CultureInvariant)).ToArray();
 
     /// <summary>The pace to use from now on, or null when the words are about something else.</summary>

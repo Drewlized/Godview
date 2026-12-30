@@ -48,7 +48,7 @@ public sealed class Voice : IDisposable
             // rather than accumulating native model weights across settings changes.
             foreach(var previous in chosenModels.Values) previous.Dispose();
             chosenModels.Clear();
-            chosenModels[id]=chosen=WhisperFactory.FromPath(path);
+            chosenModels[id]=chosen=WhisperFactory.FromPath(path,new WhisperFactoryOptions{UseGpu=false}); // The card has room for one model.
         }
         return chosen;
     }
@@ -703,6 +703,11 @@ public sealed class Voice : IDisposable
         return new OfflineTts(config);
     }
 
+    // The English command model loads when the first command ends, unless it is ready before.
+    internal void LoadCommandModel(){
+        if(Language!="en" || WhisperModel!="default" || !ModelInstaller.ComponentPresent("parakeet"))return;
+        try{_=Recognizer();}catch(Exception){} // The first command reports a real problem.
+    }
     public Task WarmupAsync() => Task.Run(() =>
     {
         try{_=Recognizer();}catch{}

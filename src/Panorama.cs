@@ -11,6 +11,7 @@ public static partial class Desktop{
     static Dictionary<Rectangle,Bitmap> panels=new();
     static Dictionary<Rectangle,Bitmap> spare=new();
     static Monitor[] sampledLayout=[];
+    static HashSet<Rectangle> partlyHidden=new();
     static long sampled;
     static int sampling,epoch;
     internal static int FrameRate=6;
@@ -29,7 +30,7 @@ public static partial class Desktop{
     }
     static void ClearFrames(){
         foreach(var b in panels.Values)b.Dispose();panels.Clear();
-        foreach(var b in spare.Values)b.Dispose();spare.Clear();sampledLayout=[];sampled=0;cadence.Reset();
+        foreach(var b in spare.Values)b.Dispose();spare.Clear();sampledLayout=[];partlyHidden=new();sampled=0;cadence.Reset();
     }
     internal static void DropPanels(){
         PanelReader.Clear();
@@ -44,6 +45,7 @@ public static partial class Desktop{
             var fresh=new Dictionary<Rectangle,Bitmap>();
             try{
                 var layout=Monitors();
+                var before=ProtectedAreas();
                 foreach(var display in layout){
                     if(ct.IsCancellationRequested || version!=Volatile.Read(ref epoch))return;
                     var a=display.Bounds;
@@ -61,6 +63,15 @@ public static partial class Desktop{
                     }
                     g.CopyFromScreen(a.Location,Point.Empty,a.Size);
                 }
+                // Black out protected windows before anything can use these pictures.
+                var hidden=before.Concat(ProtectedAreas()).ToArray();
+                var touched=new HashSet<Rectangle>();
+                foreach(var (area,picture) in fresh){
+                    var parts=ScreenMask.On(area,hidden);
+                    if(parts.Length==0)continue;
+                    using var g=Graphics.FromImage(picture);
+                    Blacken(g,parts);touched.Add(area);
+                }
                 bool sameLayout=layout.SequenceEqual(Monitors());
                 lock(frameGate){
                     if(ct.IsCancellationRequested || version!=epoch)return;
@@ -72,20 +83,26 @@ public static partial class Desktop{
                     if(fresh.Count==0){timings.SkipExpired();return;}
                     long completed=Environment.TickCount64;
                     if(!timings.TryPublish(started,completed,sampled))return;
-                    (spare,panels,fresh)=(panels,fresh,spare);sampledLayout=layout;sampled=started;
+                    (spare,panels,fresh)=(panels,fresh,spare);sampledLayout=layout;sampled=started;partlyHidden=touched;
                     cadence.Record(completed);
                 }
             }catch(Exception){lock(frameGate){if(version==epoch){epoch++;ClearFrames();timings.Fail();}}}
             finally{foreach(var b in fresh.Values)b.Dispose();Volatile.Write(ref sampling,0);}
         });
     }
-    static void Latest(Graphics dc,Rectangle area,Monitor[] layout){
+    // Returns true when a protected window was blacked out.
+    static bool Latest(Graphics dc,Rectangle area,Monitor[] layout){
         lock(frameGate){
             if(CanReusePanels(sampledLayout,layout,Environment.TickCount64-sampled) && panels.TryGetValue(area,out var frame)){
-                dc.DrawImageUnscaled(frame,0,0);return;
+                dc.DrawImageUnscaled(frame,0,0);return partlyHidden.Contains(area);
             }
         }
+        var before=ProtectedAreas();
+        HiddenCover.Settle();
         dc.CopyFromScreen(area.Location,Point.Empty,area.Size);
+        var parts=ScreenMask.On(area,before.Concat(ProtectedAreas()));
+        Blacken(dc,parts);
+        return parts.Length>0;
     }
     internal static IntPtr AtCursor(IntPtr fallback){
         if(!GetCursorPos(out var p))return fallback;

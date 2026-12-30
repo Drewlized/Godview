@@ -1,0 +1,94 @@
+using System.Globalization;
+using DrewOrbit;
+
+// Usage: dotnet run --project tests/waiting [-- <file with one phrase per line>]
+// Timers, reminders and delayed actions: the words, the clock, stopping, and what is kept. Nothing is started or shown.
+int failed=0,passed=0;
+void Check(bool ok,string name){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+name);}}
+var zone=TimeZoneInfo.CreateCustomTimeZone("test",TimeSpan.FromHours(-5),"test","test");
+var now=new DateTimeOffset(2026,12,30,14,30,0,TimeSpan.FromHours(-5)); // Wednesday, 2:30 in the afternoon.
+if(args.Length>0){
+    foreach(string line in File.ReadLines(args[0])){var (r,p)=DelayRequest.Read(line,now,zone);var c=DelayCommand.Read(line);if(r!=null||p!=null||c!=null)Console.WriteLine($"{(r!=null?r.Kind+" ["+r.Text+"] "+r.Due.ToString("MM-dd HH:mm:ss"):p!=null?"ASKS":c!.Action+" "+c.Name)}: {line}");}
+    return 0;
+}
+string Show(string q){var (r,p)=DelayRequest.Read(q,now,zone);return r!=null?$"{r.Kind} [{r.Text}] {TimeZoneInfo.ConvertTime(r.Due,zone):dd HH:mm:ss}":p==null?"none":p==DelayRequest.AskTime?"when":"limit";}
+
+foreach(var (q,want) in new[]{
+    ("Set a timer for ten minutes.","Timer [] 30 14:40:00"),("set a ten minute timer","Timer [] 30 14:40:00"),("Can you start a 5-minute timer please?","Timer [] 30 14:35:00"),
+    ("timer for 90 seconds","Timer [] 30 14:31:30"),("set a pasta timer for twelve minutes","Timer [pasta] 30 14:42:00"),("set a timer for 12 minutes for the pasta","Timer [pasta] 30 14:42:00"),
+    ("set a timer called tea for four minutes","Timer [tea] 30 14:34:00"),("Set a timer for an hour and a half","Timer [] 30 16:00:00"),("set a timer for one and a half hours","Timer [] 30 16:00:00"),
+    ("set a timer for 1 hour and 20 minutes","Timer [] 30 15:50:00"),("set a timer for half an hour","Timer [] 30 15:00:00"),("set a half hour timer","Timer [] 30 15:00:00"),("start a timer for a quarter of an hour","Timer [] 30 14:45:00"),
+    ("set a timer for forty five minutes","Timer [] 30 15:15:00"),("set a timer for forty-five seconds","Timer [] 30 14:30:45"),("give me a couple of minutes timer","Timer [] 30 14:32:00"),("set a timer for a couple of minutes","Timer [] 30 14:32:00"),
+    ("set an alarm for 7 am","Timer [Alarm] 31 07:00:00"),("wake me up at half past six tomorrow morning","Timer [Alarm] 31 06:30:00"),("wake me in 20 minutes","Timer [Alarm] 30 14:50:00"),
+    ("set a timer","when"),("set a reminder","when"),("remind me later","when"),
+    ("Remind me in ten minutes to call Sam","Reminder [call Sam] 30 14:40:00"),("remind me to call Sam in ten minutes.","Reminder [call Sam] 30 14:40:00"),("In ten minutes, remind me to call Sam","Reminder [call Sam] 30 14:40:00"),
+    ("remind me at five to pick up Mia","Reminder [pick up Mia] 30 17:00:00"),("remind me to pick up Mia at 5:15 p.m.","Reminder [pick up Mia] 30 17:15:00"),("Could you remind me about the oven in 25 minutes","Reminder [the oven] 30 14:55:00"),
+    ("remind me in an hour","Reminder [] 30 15:30:00"),("remind me tomorrow at nine to send the invoice","Reminder [send the invoice] 31 09:00:00"),("remind me tomorrow at three to stretch","Reminder [stretch] 31 15:00:00"),
+    ("remind me at noon to eat","Reminder [eat] 31 12:00:00"),("remind me at 2 to eat","Reminder [eat] 31 02:00:00"),("remind me at quarter to three to stretch","Reminder [stretch] 30 14:45:00"),("remind me to stretch at 16:05","Reminder [stretch] 30 16:05:00"),
+    ("set a reminder for 5 pm to stretch","Reminder [stretch] 30 17:00:00"),("set a reminder in two hours to stretch","Reminder [stretch] 30 16:30:00"),("remind me that the meeting starts at 4 in one hour","Reminder [the meeting starts at 4] 30 15:30:00"),
+    ("remind me to call Sam","when"),("remind me what this app does","none"),("remind me in 30 days to renew","limit"),
+    ("Pause the music in ten minutes.","Action [Pause the music] 30 14:40:00"),("in ten minutes pause the music","Action [pause the music] 30 14:40:00"),("In 10 minutes, can you open Notepad?","Action [open Notepad] 30 14:40:00"),
+    ("open YouTube at nine tonight","Action [open YouTube] 30 21:00:00"),("turn the wifi off in half an hour","Action [turn the wifi off] 30 15:00:00"),("wait five minutes and then pause the music","Action [pause the music] 30 14:35:00"),
+    ("pause the music ten minutes from now","Action [pause the music] 30 14:40:00"),("mute after 30 seconds","Action [mute] 30 14:30:30"),("please open Spotify at 3 pm","Action [open Spotify] 30 15:00:00"),("tonight at nine open Netflix","Action [open Netflix] 30 21:00:00"),
+    // Not for later.
+    ("pause the music","none"),("don't pause the music in ten minutes","none"),("in ten minutes don't pause the music","none"),("how do I cook rice in ten minutes","none"),("search for a workout in ten minutes","none"),("play Gone in 60 seconds","none"),
+    ("type I will be there in ten minutes","none"),("set the brightness at 20","none"),("set volume at 5","none"),("skip ahead 30 seconds","none"),("what happens in ten minutes","none"),("watch the video at 5","none"),("\"set a timer for ten minutes\"","none"),
+    ("if it rains open the weather in ten minutes","none"),("tell Sam I am coming in ten minutes","none"),("open the timer app","none"),("start the timer","none"),("is the shop open at nine","none")})
+    Check(Show(q)==want,$"“{q}” → {want}, got {Show(q)}");
+Check(Show("play music in ten minutes")=="Action [play music] 30 14:40:00","music is an action, not a title");
+
+// A clock change must not move or lose a time.
+var paris=TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");var eve=new DateTimeOffset(2026,3,28,20,0,0,TimeSpan.FromHours(1));
+Check(DelayRequest.Read("remind me tomorrow at 8 am to vote",eve,paris).Request!.Due==new DateTimeOffset(2026,3,29,8,0,0,TimeSpan.FromHours(2)),"a clock change keeps the spoken hour");
+Check(DelayRequest.Read("remind me tomorrow at 2:30 am to vote",eve,paris).Request!.Due==new DateTimeOffset(2026,3,29,3,30,0,TimeSpan.FromHours(2)),"an hour that does not exist moves to the next one");
+
+foreach(var (q,want) in new[]{("what are you waiting for?","list"),("Show me my timers","list"),("how much time is left on the timer","list"),("how long is left","list"),("do I have any reminders","list"),("what timers do I have","list"),
+    ("cancel all my timers","cancel-all Timer"),("cancel everything that's waiting","cancel-all"),("delete all reminders","cancel-all Reminder"),("cancel all waiting requests","cancel-all"),
+    ("cancel the timer","cancel [] Timer"),("stop the timer please","cancel [] Timer"),("cancel the pasta timer","cancel [pasta] Timer"),("cancel the reminder to call Sam","cancel [call sam] Reminder"),("cancel my last reminder","cancel [] Reminder"),
+    ("keep my timers after a restart","keep"),("don't keep reminders after a restart","forget"),("forget my reminders after a restart","forget"),
+    ("cancel","none"),("stop","none"),("cancel the meeting","none"),("what is on my screen","none"),("stop watching the screen","none"),("cancel the download","none"),("delete the file","none")}){
+    var c=DelayCommand.Read(q);string got=c==null?"none":(c.Action+(c.Action=="cancel"?$" [{c.Name}]":"")+(c.Kind!=null?" "+c.Kind:""));Check(got==want,$"“{q}” → {want}, got {got}");}
+
+// Stopping.
+WaitingList With(params (string Q,int Ago)[] what){var l=new WaitingList();foreach(var (q,ago) in what){var made=now.AddMinutes(-ago);l.Add(DelayRequest.Read(q,made,zone).Request!,made);}return l;}
+string Titles(IEnumerable<WaitingItem> i)=>string.Join("|",i.Select(x=>x.Title).Order());
+var three=With(("set a tea timer for 60 minutes",30),("pause the music in an hour",20),("remind me in an hour to call Sam",10));
+Check(Titles(three.Stop(true,now))=="Pause the music" && three.Items.Count==2,"“stop” drops waiting actions and keeps older timers and reminders");
+Check(three.Stop(true,now).Length==0 && three.Stop(false,now).Length==0 && three.Items.Count==2,"with several older ones, “cancel that” guesses nothing");
+three.Add(DelayRequest.Read("set a timer for 9 minutes",now,zone).Request!,now);
+Check(Titles(three.Stop(false,now.AddMinutes(1)))=="Timer","“cancel that” drops the one just made");
+var single=With(("set a timer for 60 minutes",30));Check(single.Stop(false,now).Length==1,"“cancel that” works on the only one");
+var ring=With(("set a tea timer for 60 minutes",30),("pause the music in an hour",1));ring.Items.First(i=>i.Kind==DelayKind.Timer).State=WaitingState.Ringing;
+Check(Titles(ring.Stop(true,now))=="Timer: tea" && ring.Items.Count==1,"“stop” at a ringing timer only silences it");
+var named=With(("set a pasta timer for 12 minutes",1),("set a timer for ten minutes",1),("remind me in an hour to call Sam",1));
+Check(Titles(named.Named(new("cancel","pasta",DelayKind.Timer)))=="Timer: pasta" && named.Named(new("cancel","ten minute",DelayKind.Timer)).Length==1 && named.Named(new("cancel","",DelayKind.Timer)).Length==2 && named.Named(new("cancel","call Sam",DelayKind.Reminder)).Length==1 && named.Named(new("cancel","rice",DelayKind.Timer)).Length==0,"a name or a length picks one");
+
+// When the time comes.
+var item=With(("pause the music in ten minutes",0)).Items[0];var bell=With(("set a timer for ten minutes",0)).Items[0];
+Check(WaitingList.Next(item,now.AddMinutes(9.9),true)==WaitingStep.None && WaitingList.Next(item,now.AddMinutes(10),true)==WaitingStep.Run,"an action runs at its time, not before");
+Check(WaitingList.Next(item,now.AddMinutes(12),false)==WaitingStep.None && WaitingList.Next(item,now.AddMinutes(12),true)==WaitingStep.Run,"a busy app holds it");
+Check(WaitingList.Next(item,now.AddMinutes(16),true)==WaitingStep.Missed && WaitingList.Next(item,now.AddHours(9),false)==WaitingStep.Missed,"after sleep or a long task it is not done late");
+Check(WaitingList.Next(bell,now.AddHours(9),false)==WaitingStep.Ring,"a timer rings even when late or busy");
+item.State=WaitingState.Asking;item.Since=now;Check(WaitingList.Next(item,now.AddMinutes(9),true)==WaitingStep.None && WaitingList.Next(item,now.AddMinutes(11),true)==WaitingStep.Missed,"an unanswered question ends without acting");
+
+var culture=CultureInfo.GetCultureInfo("de-DE");
+Check(WaitingList.Left(TimeSpan.FromSeconds(9.2))=="10 s" && WaitingList.Left(TimeSpan.FromSeconds(125))=="2:05" && WaitingList.Left(TimeSpan.FromMinutes(25))=="25 min" && WaitingList.Left(TimeSpan.FromMinutes(125))=="2 h 5 min","time left reads well");
+Check(WaitingList.Long(TimeSpan.FromMinutes(80))=="1 hour 20 minutes" && WaitingList.Long(TimeSpan.FromMinutes(10))=="10 minutes" && WaitingList.Long(TimeSpan.FromSeconds(1))=="1 second","and in a sentence");
+Check(WaitingList.Clock(now.AddHours(20),now,zone,culture)=="tomorrow at 10:30" && WaitingList.Clock(now.AddHours(1),now,zone,culture)=="at 15:30","the clock time follows the PC's format");
+Check(new WaitingList().Text(now,zone,culture)=="Nothing is waiting." && named.Text(now,zone,culture).Split('\n').Length==3,"the list names each one");
+
+// Storage is off until it is turned on, and off means deleted.
+string folder=Directory.CreateTempSubdirectory("godview-waiting-").FullName,file=Path.Combine(folder,"sub","waiting.bin");
+byte[] Flip(byte[] d)=>d.Select(b=>(byte)(b^0x5A)).ToArray();
+try{
+    var store=new WaitingStore(file,Flip,Flip);store.Save(named.Items);
+    Check(!store.Enabled && !File.Exists(file) && store.Load().Length==0,"nothing is written before it is turned on");
+    store.TurnOn(named.Items);var asking=With(("open YouTube in ten minutes",0));asking.Items[0].State=WaitingState.Asking;
+    Check(new WaitingStore(file,Flip,Flip).Load().Select(i=>i.Title).SequenceEqual(named.Items.Select(i=>i.Title)),"turned on, a restart brings them back");
+    Check(!File.ReadAllText(file).Contains("pasta"),"the file goes through the encryption step");
+    store.Save(asking.Items);Check(store.Load().Length==0,"a question that was open is not kept");
+    File.WriteAllBytes(file,[1,2,3]);bool bad=false;try{store.Load();}catch(Exception){bad=true;}Check(bad,"a damaged file is reported");
+    store.TurnOff();Check(!File.Exists(file) && Directory.GetFiles(Path.GetDirectoryName(file)!).Length==0,"turning it off deletes it");
+}finally{Directory.Delete(folder,true);}
+Console.WriteLine($"Waiting checks: {passed} passed, {failed} failed.");
+return failed==0?0:1;

@@ -89,6 +89,7 @@ internal static class Symbols{
                 guess=Read(crop);
             }else{
                 using var b=new Bitmap(bounds.Width,bounds.Height);
+                HiddenCover.Settle();
                 using(var g=Graphics.FromImage(b))g.CopyFromScreen(bounds.Location,Point.Empty,b.Size);
                 guess=Read(b);
             }
