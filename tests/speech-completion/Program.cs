@@ -20,8 +20,9 @@ public partial class Popup{
         if(words!=expected || !fromMic || turn!=5)throw new Exception("lost queued request");
         dispatches++;
     }
-    string caption="",expected="next";
+    string caption="",said="",expected="next";
     void Caption(string text)=>caption=text;
+    void NotHeard(HearReason why,string? words=null){caption=BarStory.Text(why);said=words??"";}
     void Flow(int id,string stage){}
     void ResetTurns()=>ClearQueuedSpeech();
     void CutReply(){}
@@ -135,7 +136,7 @@ public partial class Popup{
             };
             await p.FinishWithSpeech(owner);
             Check(scenario=="stable"?p.dispatches==1 && p.pendingTurns.Count==1:
-                p.dispatches==0 && p.pendingTurns.Count==0 && p.caption.Contains("point again") && p.lastLive=="",
+                p.dispatches==0 && p.pendingTurns.Count==0 && p.caption==BarStory.Text(HearReason.PointerMoved) && p.lastLive=="",
                 "queued pointer "+scenario);
         }
         Desktop.Observation=null;
@@ -144,7 +145,7 @@ public partial class Popup{
         full.QueueSpeech("third",null,7);
         full.Now=200;
         full.QueueSpeech("fourth",null,8);
-        Check(full.pendingTurns.Count==3 && full.caption.Contains("didn’t add"),"full queue explicitly declines fourth");
+        Check(full.pendingTurns.Count==3 && full.caption==BarStory.Text(HearReason.QueueFull),"full queue explicitly declines fourth");
         Check(full.lastLive=="third" && full.issuedAt==100,"rejection preserves repeat filter");
         Check(full.pendingTurns.Peek()==("next",pointer,100L,5),"head retains pointing context and timestamp");
         await full.FinishWithSpeech(full.session!);
@@ -154,7 +155,7 @@ public partial class Popup{
         Check(full.lastLive=="fourth" && full.issuedAt==200 && full.pendingTurns.Last().id==9,"retry after capacity release");
         full.Now=15101;
         full.QueueSpeech("dependent step",null,10);
-        Check(full.pendingTurns.Count==0 && full.caption.Contains("expired"),"expired full queue rejects dependent continuation");
+        Check(full.pendingTurns.Count==0 && full.caption==BarStory.Text(HearReason.QueueExpired),"expired full queue rejects dependent continuation");
         Check(full.lastLive=="" && full.issuedAt==0,"expired sequence can be repeated");
         full.QueueSpeech("fourth",null,11);
         Check(full.pendingTurns.Count==1 && full.pendingTurns.Peek().id==11,"fresh repeat after expiry");
@@ -200,7 +201,7 @@ public partial class Popup{
             bool success=action is "resume" or "pause again";
             Check(p.dispatches==(success?1:0) && p.ends==(action=="replace"?0:1) &&
                 p.pendingTurns.Count==(action=="replace"?1:0),"completion "+action);
-            if(action=="timeout")Check(p.caption.Contains("timed out"),"timeout feedback");
+            if(action=="timeout")Check(p.caption==BarStory.Text(HearReason.ComputerBusy),"timeout feedback");
             if(action=="replace")p.session!.Dispose();
         }
 
@@ -263,7 +264,7 @@ public partial class Popup{
             p.pausedTask.SetResult();
             await done.WaitAsync(TimeSpan.FromSeconds(2));
             Check(p.ends==1 && p.dispatches==(state=="fresh"?1:0),"queue admission "+state);
-            if(state=="expired")Check(p.caption.Contains("expired") && p.pendingTurns.Count==0,"expired request cleared");
+            if(state=="expired")Check(p.caption==BarStory.Text(HearReason.QueueExpired) && p.pendingTurns.Count==0,"expired request cleared");
             if(state=="held stop")Check(p.caption=="task ended","unresolved stop owns completion");
         }
     }

@@ -63,9 +63,10 @@ public partial class Popup{
             ClearQueuedSpeech();
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
-            string said=ex is OperationCanceledException?"":ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.";
-            PartsCutOff(ref said);
-            if(said.Length>0)Caption(said.TrimStart());
+            string done="";PartsCutOff(ref done);
+            if(ex is not OperationCanceledException)
+                NotHeard(ex is TimeoutException?HearReason.ComputerBusy:HearReason.CheckFailed);
+            if(done.Length>0)Caption(done.TrimStart());
             return;
         }
         if(session!=owner)return;
@@ -86,9 +87,10 @@ public partial class Popup{
         // Speech goes stale quickly. A typed request waits for a longer task.
         foreach(var item in pendingTurns)expired|=now-item.at>(item.id<0?TypedLifetimeMs:15000);
         if(!expired)return false;
+        string oldest=pendingTurns.Peek().words;
         // Later steps may depend on the expired one. Keep the sequence together.
         ClearQueuedSpeech();
-        Caption("Queued requests expired. Please repeat the sequence.");
+        NotHeard(HearReason.QueueExpired,oldest);
         return true;
     }
     // The last spoken request. A correction may name only the part that changes.
@@ -130,7 +132,7 @@ public partial class Popup{
                 Flow(id,turn.Kind==SpokenRepair.Kind.Withdrawn?"correction without replacement":"correction unclear");
                 if(Live)State(1,"Listening");
                 Caption(turn.Kind==SpokenRepair.Kind.Withdrawn?"Request cleared. What should I do next?":
-                    "I’m not sure what to change, so I stopped. Please say the whole request.");
+                    "I wasn’t sure what to change, so I stopped.");
                 return;
             case SpokenRepair.Kind.Unfinished:
                 DropWindowsQuestion();
@@ -164,7 +166,7 @@ public partial class Popup{
         }
         if(pendingTurns.Count>=3){
             Flow(id,"follow-up declined at capacity");
-            Caption("Three tasks queued. I didn’t add that request. Please repeat it later.");
+            NotHeard(HearReason.QueueFull,words);
             return;
         }
         if(point!=null && Desktop.NeedsControlIdentity(words))
@@ -195,7 +197,7 @@ public partial class Popup{
             lastLive="";
             issuedAt=0;
             Flow(next.id,"queued pointer unavailable or changed");
-            Caption("The pointer or window changed. Please point again and repeat the request.");
+            NotHeard(HearReason.PointerMoved,next.words);
             return;
         }
         DropLateWindowsAnswer(next.at);
