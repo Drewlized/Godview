@@ -28,9 +28,9 @@ public static partial class Desktop{
                 var doc=Controls(root,ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen)?.Current.BoundingRectangle;
                 bool native=process is "explorer" or "notepad";
                 if(!native && doc==null)continue;
-                foreach(var t in Controls(root,ControlType.TabItem)){
-                    var r=t.Current.BoundingRectangle;
-                    if(r.IsEmpty || (native?r.Bottom>root.Current.BoundingRectangle.Top+170:r.Bottom>doc!.Value.Top))continue;
+                var all=Controls(root,ControlType.TabItem).Where(t=>!t.Current.BoundingRectangle.IsEmpty);
+                double nativeLimit=root.Current.BoundingRectangle.Top+170;
+                foreach(var t in native?all.Where(t=>t.Current.BoundingRectangle.Bottom<=nativeLimit).ToArray():StripTabs(all,BoxOf,BoxOf(doc!.Value))){
                     var name=TabName(t.Current.Name);
                     var key=" "+Words(name)+" ";var title=Words(goal);
                     int score=Words(name)==title?3:key.StartsWith(" "+title+" ")?2:key.Contains(" "+title+" ")?1:0;

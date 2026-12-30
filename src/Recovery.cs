@@ -44,7 +44,8 @@ public static partial class Desktop
             Window==window && Pid==pid && Tab.Length>0 && Tab==tab && After==url && Before!=After && now-Time is >=0 and <=45000;
     }
     internal readonly record struct TabBox(double Left,double Top,double Right,double Bottom);
-    static TabBox BoxOf(AutomationElement e){var r=e.Current.BoundingRectangle;return new(r.Left,r.Top,r.Right,r.Bottom);}
+    static TabBox BoxOf(AutomationElement e)=>BoxOf(e.Current.BoundingRectangle);
+    static TabBox BoxOf(System.Windows.Rect r)=>new(r.Left,r.Top,r.Right,r.Bottom);
     // Browser tabs sit above the page, or beside it in a vertical tab layout. Tabs inside the page overlap it.
     internal static T[] StripTabs<T>(System.Collections.Generic.IEnumerable<T> tabs,Func<T,TabBox> bounds,TabBox page)
     {

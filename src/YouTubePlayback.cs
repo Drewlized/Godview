@@ -46,7 +46,7 @@ public static partial class Desktop
                 var root=AutomationElement.FromHandle(h);
                 var area=Controls(root,ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen)?.Current.BoundingRectangle;
                 if(area==null)continue;
-                var tab=Controls(root,ControlType.TabItem).FirstOrDefault(t=>!t.Current.BoundingRectangle.IsEmpty && t.Current.BoundingRectangle.Bottom<=area.Value.Top &&
+                var tab=StripTabs(Controls(root,ControlType.TabItem).Where(t=>!t.Current.BoundingRectangle.IsEmpty),BoxOf,BoxOf(area.Value)).FirstOrDefault(t=>
                     Regex.IsMatch(t.Current.Name,@"(?i)(?:^| - )YouTube(?:$| - |,|$)"));
                 if(tab==null || !tab.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select))continue;
                 ct.ThrowIfCancellationRequested();Focus(h);ct.ThrowIfCancellationRequested();
