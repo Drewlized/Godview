@@ -24,8 +24,26 @@ public partial class Popup
         }catch{return 1;}
         finally{scoring.Release();}
     }
-    readonly Lazy<Task<Streaming>> recognizer=new(()=>Task.Run(()=>new Streaming{Completion=Completion}));
+    // Only the owning dispatcher starts or retires a load. A caller cancelling
+    // its wait must neither cancel the shared native load nor poison the next try.
+    Task<Streaming>? recognizer;
     readonly SemaphoreSlim streamLock=new(1);
+    static Task<Streaming> StartRecognizer(ref Task<Streaming>? load,Func<Streaming> create){
+        if(load==null || load.IsFaulted || load.IsCanceled)load=Task.Run(create);
+        return load;
+    }
+    void RetireRecognizer(){
+        var load=recognizer;
+        recognizer=null;
+        if(load==null)return;
+        _=Task.Run(async ()=>{
+            try{
+                var engine=await load.ConfigureAwait(false);
+                await streamLock.WaitAsync().ConfigureAwait(false);
+                try{engine.Dispose();}finally{streamLock.Release();}
+            }catch(Exception ex){Flow(0,"recognizer shutdown "+ex.GetType().Name);}
+        });
+    }
     long captureAttempt;
     readonly SemaphoreSlim decodeLock=new(1);
     CancellationTokenSource? live;
@@ -271,7 +289,7 @@ public partial class Popup
         if(standby){PillTitle.Text="Standby";Status.Text="Mic on · screen paused";PillDot.Fill=Brush("#F9BB71");}
         else if(Live){
             Status.Text=pausedTask!=null?"Mic on · Paused":mode switch{2=>Orb.Acting?"Mic on · Acting":"Mic on · Thinking",3=>"Mic on · Speaking",4=>"Mic on · Review",_=>"Listening · "+voice.Language.ToUpperInvariant()};
-            var engine=recognizer.IsValueCreated && recognizer.Value.IsCompletedSuccessfully?recognizer.Value.Result:null;
+            var engine=recognizer is {IsCompletedSuccessfully:true} ready?ready.Result:null;
             var health=engine?.Health;
             string state=health?.State(Now)??"Starting mic";
             string detail=health?.Details(engine!.Dropped)??"Waiting for the first microphone packet";
@@ -334,7 +352,9 @@ public partial class Popup
         Caption("Live mic and all displays  ·  Esc stops");
         try
         {
-            var engine=await recognizer.Value.WaitAsync(token);
+            var load=StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
+            var engine=await load.WaitAsync(token);
+            token.ThrowIfCancellationRequested();
             CaptureLive();
             if(!check)_=ObservePanels(token);
             await streamLock.WaitAsync(token);
