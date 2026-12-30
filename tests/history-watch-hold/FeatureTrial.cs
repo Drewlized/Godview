@@ -121,7 +121,7 @@ internal static class Feature{
         foreach(var (phase,folder,abrupt) in new[]{
             ("history-first","history",true),("history-second","history",true),("history-third","history",true),("history-fourth","history",false),("history-outcomes","outcomes",false),
             ("watch","watch",false),("watch-close","watch",false),
-            ("hold","hold",false),("hold-fallback","hold",false),("hold-close","hold",false),("early","early",false)}){
+            ("hold","hold",false),("hold-fallback","hold",false),("hold-close","hold",false),("early","early",false),("bar","bar",false)}){
             if(!phase.StartsWith(only))continue;
             bool kill=abrupt;
             Directory.CreateDirectory(folder);
@@ -240,6 +240,7 @@ public partial class Popup{
                 case "hold-fallback":await HoldFallback();break;
                 case "hold-close":await HoldClose();break;
                 case "early":await EarlyPhase();break;
+                case "bar":await BarPhase();break;
             }
         }catch(Exception e){Expect(false,"harness",e);}
         lock(turnLog)foreach(var line in turnLog.TakeLast(60))Note("    "+line);

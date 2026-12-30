@@ -3,14 +3,14 @@
 # startup and its real window procedure, on a private desktop with a temporary profile.
 # No microphone, speaker, screen capture, model, program, tray icon or shortcut is used:
 # those calls are replaced by recorders. Windows encryption and window affinity are real.
-param([ValidateSet('All','history','watch','hold','early')][string]$Only='All',[string]$Source,[switch]$Trace)
+param([ValidateSet('All','history','watch','hold','early','bar')][string]$Only='All',[string]$Source,[switch]$Trace)
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path "$PSScriptRoot/../..").Path
 if(!$Source){$Source=Join-Path $project 'src'}
 $work=Join-Path $project ('artifacts/feature-'+[guid]::NewGuid().ToString('N').Substring(0,10))
 New-Item -ItemType Directory -Path $work | Out-Null
 Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $work
-Copy-Item "$PSScriptRoot/../PrivateDesktop.ps1","$PSScriptRoot/FeatureTrial.cs" $work
+Copy-Item "$PSScriptRoot/../PrivateDesktop.ps1","$PSScriptRoot/FeatureTrial.cs","$PSScriptRoot/BarTrial.cs" $work
 $code=@{}
 function Get-Code($file){if(!$code.ContainsKey($file)){$code[$file]=[IO.File]::ReadAllText("$work/$file")};$code[$file]}
 # Every replacement must match exactly once, so a renamed call fails loudly instead of running for real.
@@ -82,7 +82,7 @@ try{
     Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Feature.On?Task.CompletedTask:'
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name
-        if($file.Name -ne 'FeatureTrial.cs'){
+        if($file.Name -notin 'FeatureTrial.cs','BarTrial.cs'){
             $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
             $s=[regex]::Replace($s,'(?<![\w.])(?:System\.Diagnostics\.)?Process\.Start\(','Feature.NoStart(')
             $s=$s.Replace("var source=capture=new WaveInEvent{","var source=capture=Feature.NoDevice<WaveInEvent>()??new WaveInEvent{").Replace("using var mic=new WaveInEvent{","using var mic=new FakeMic{").Replace("new WaveOutEvent {","Feature.NoDevice<WaveOutEvent>()??new WaveOutEvent {")
@@ -94,7 +94,7 @@ try{
         $build=dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app
         if($LASTEXITCODE){$build | Select-String 'error' | Select-Object -First 20 | Out-Host;throw 'Build failed'}
         $log=@()
-        foreach($group in $(if($Only -eq 'All'){'history','watch','hold','early'}else{$Only})){
+        foreach($group in $(if($Only -eq 'All'){'history','watch','hold','early','bar'}else{$Only})){
             Set-Content only.txt $group -NoNewline
             $before=@(Get-ChildItem -Directory run-*).FullName
             powershell.exe -NoProfile -File ./PrivateDesktop.ps1 | Out-Null
@@ -104,6 +104,7 @@ try{
             if($Trace -and (Test-Path "$run/trace.txt")){Get-Content "$run/trace.txt" -Encoding utf8}
             if($part[-1] -ne 'END OF FEATURE TRIAL'){throw "Run incomplete: $group"}
         }
+        if($Trace){Get-ChildItem run-*/*/*.png | Copy-Item -Destination (New-Item -ItemType Directory -Force (Join-Path $project "artifacts/pictures"))}
         $failed=@($log -match '^FAIL').Count
         "Passed $(@($log -match '^PASS').Count), failed $failed"
         if($failed){exit 1}
