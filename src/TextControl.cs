@@ -101,14 +101,23 @@ public static partial class Desktop
         range.MoveEndpointByRange(TextPatternRangeEndpoint.End,end,TextPatternRangeEndpoint.Start);
         string wanted=text.Substring(start,length),got=TextEdit.Flat(range.GetText(-1));
         if(got==wanted)return range;
-        // Next to an empty line some pages measure one line end too few or too many. Leave the extra ones out.
-        for(int i=0;i<3 && got.Length>length && wanted!="";i++){
-            if(got[0]=='\n' && got.AsSpan(1).StartsWith(wanted.TrimEnd('\n')))range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,1);
-            else if(got[^1]=='\n' && got.StartsWith(wanted))range.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,-1);
-            else break;
-            got=TextEdit.Flat(range.GetText(-1));
-            if(got==wanted)return range;
+        // Next to an empty line some pages measure one line end too few or too many. Then look for the words themselves:
+        // the same words can be in the text more often, so count how many of them come before.
+        TextPatternRange? Words(string words,int at){
+            var rest=pattern.DocumentRange.Clone();
+            for(int from=0;;){
+                int next=text.IndexOf(words,from,StringComparison.Ordinal);
+                if(next<0 || next>at || rest.FindText(words,false,false) is not {} hit)return null;
+                if(next==at)return hit;
+                from=next+words.Length;
+                rest.MoveEndpointByRange(TextPatternRangeEndpoint.Start,hit,TextPatternRangeEndpoint.End);
+            }
         }
+        string first=wanted.Split('\n')[0],last=wanted.Split('\n')[^1];
+        if(first!="" && Words(first,start) is {} head)range.MoveEndpointByRange(TextPatternRangeEndpoint.Start,head,TextPatternRangeEndpoint.Start);
+        if(last!="" && Words(last,start+length-last.Length) is {} tail)range.MoveEndpointByRange(TextPatternRangeEndpoint.End,tail,TextPatternRangeEndpoint.End);
+        got=TextEdit.Flat(range.GetText(-1));
+        if(got==wanted)return range;
         EditTrace?.Invoke($"part {start}+{length}: got “{got}”");
         return null;
     }
@@ -251,7 +260,6 @@ public static partial class Desktop
                 string was=now;
                 if(!Wait(()=>(now=AllText(spot))!=was,400))break;
                 now=Calm(spot,now);
-                EditTrace?.Invoke($"undo {i}: {now.Length} characters");
                 // An app with only one step of undo brings the change back with the next one.
                 if(!SameText(now,want) && !seen.Add(now) || now.Length>before.Length+after.Length)break;
             }
