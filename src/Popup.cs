@@ -1677,7 +1677,7 @@ public partial class Popup : Window
                 return arrived?"Opened the linked page.":"I clicked once but could not verify the destination.";
             }
 
-            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);string note=await Task.Run(()=>Desktop.MessageAfter(h,token),token);if(note!="")windowsPrivate=true;return (Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".")+(note==""?"":" "+note);}
+            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);string note=await Task.Run(()=>Desktop.MessageAfter(h,token),token);if(note!="")windowsPrivate=true;return (Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.ClickedName(purpose)+".")+(note==""?"":" "+note);}
             await Desktop.FastWatch.Settle(watch,act=="open"?110:240,token);
             if(plan.Mouse){
                 if(act=="drag" && drop==null && await Task.Run(()=>Desktop.InExplorer(h),token))
