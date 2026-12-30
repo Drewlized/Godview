@@ -45,7 +45,8 @@ internal static class SoundRequest{
     // "Fifteen" and "fifty" sound alike. When both recognizers heard an exact
     // level or a direction, they must agree. One missing reading is no conflict.
     internal static bool Disagree(string streaming,string decoded){
-        static string? Meaning(string words)=>
+        static string? Meaning(string words)=>VolumeRequest.Read(words)?.ToString()??Level(words);
+        static string? Level(string words)=>
             Actions.Volume.DirectLevel(Actions.CommandText(words).ToLowerInvariant()) is int n?"set volume to "+n+"%":Resolve(words);
         return Meaning(streaming) is {} first && Meaning(decoded) is {} last && first!=last;
     }

@@ -100,5 +100,17 @@ Check(new[]{"paste","undo","redo","cut that"}.All(q=>Asks(q,"File Explorer",fiel
 Check(new[]{"paste","undo","press escape","press space","select all","save this"}.All(q=>Asks(q)==null),"ordinary editing keys don't ask");
 Check(Call("Desktop","CloseGoal","dismiss this")==null,"“dismiss this” closes no tab or window");
 
+// Volume amounts, from a speaker at 50%.
+object? Volume(string q)=>Call("VolumeRequest","Read",Spoken(q));
+string Loudness(string q,int from=50){var v=Volume(q);return v is null?"":v is string s?s:v.GetType().GetMethod("Target",Any|BindingFlags.Instance)!.Invoke(v,[from])!.ToString()!+(v.GetType().GetMethod("Question",Any|BindingFlags.Instance)!.Invoke(v,[from])!=null?" asks":"");}
+foreach(var (q,want) in new[]{("turn it up to 50","50"),("turn it up to 60%","60"),("turn the volume down to 20","20"),("volume up by 20","70"),("turn the volume down by 10 percent","40"),("turn it down by ten","40"),("increase the volume by 5","55"),("lower the volume by thirty","20"),
+    ("max volume","100 asks"),("full volume","100 asks"),("set the volume to max","100 asks"),("turn the volume all the way up","100 asks"),("turn it up all the way","100 asks"),("half volume","50"),("set volume to half","50"),("turn it up halfway","50"),("turn the volume all the way down","0"),("minimum volume","0"),
+    ("turn it down a lot","30"),("turn it up a lot","70"),("volume up by 40","90 asks"),("set volume to 85","85 asks"),("set the volume to 100","100 asks"),("turn it down by 80","0")})
+    Check(Loudness(q)==want,$"“{q}” gives {want}, got “{Loudness(q)}”");
+Check(Loudness("set volume to 85",90)=="85","going down to a loud level doesn't ask");
+foreach(string q in new[]{"set volume to 40","volume up","turn it down","mute","turn the volume up a little","don't turn it up to 50","turn it up to 500","turn the volume up by -20","what is the max volume","how do I get max volume","turn the brightness up by 20","turn it up to 11 on the oven","full screen","half","max","make it full","set the timer to 50","volume 5 of the series","turn down the offer by 10","set the slider to 50","the max","turn it up to 50?"})
+    Check(Loudness(q)=="",$"“{q}” is not a volume amount, got “{Loudness(q)}”");
+Check(Call("SoundRequest","Disagree","turn it up to 15","turn it up to 50") is true && Call("SoundRequest","Disagree","turn it up to 50","turn it up to 50") is false,"two readings of an amount must agree");
+
 Console.WriteLine($"Everyday request checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
