@@ -179,6 +179,7 @@ public partial class Popup : Window
         SetupHoldToTalk();SetupSteering();
         if(!check)WatchOtherSound();
         if(!check && !fieldMode)WatchCard();
+        if(!check && !fieldMode)WatchCalls();
         if(!check && !fieldMode)SetupWaiting();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
@@ -319,7 +320,7 @@ public partial class Popup : Window
     {
         if(next==1 && !check && !fieldMode && (live??session) is {IsCancellationRequested:false} source && lastListening!=source.Token){
             lastListening=source.Token;
-            if(ListeningCue.Enabled)_=ListeningCue.Play(voice,lastListening);
+            if(ListeningCue.Enabled)_=PlayCue(lastListening);
         }
         if(next==4)liveCapture.Invalidate();
         if(next==2){floating?.HideCross();if(label=="Acting"){replyActed=true;replyChanged=replyTold=false;}}
@@ -623,6 +624,7 @@ public partial class Popup : Window
                 target=previous=Desktop.Target(previous);
                 SameWindow(partList!,target);
             }
+            BeginCallTurn(q);
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
@@ -631,8 +633,8 @@ public partial class Popup : Window
                 if(windowsAsked.Ask==null && ReplyAgain(q) is string again){
                     predictions.Reset();TraceStep("reply goes on");
                     replyTold=true; // Now "make it bigger" is about the answer.
-                    ForgetReplies();Thread(q,again);
-                    if(Speak.IsChecked!=true)return;
+                    ForgetReplies();await InCallNow();Thread(q,ForCall(again,true));
+                    if(Speak.IsChecked!=true || !await MaySpeak(token))return;
                     try{await ReadAloud(again,token);}
                     catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";}
                     return;
@@ -712,6 +714,10 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && ReplyPlaceTurn(ref q) is string placeReply){
                 predictions.Reset();TraceStep("reply display");
                 Thread(q,placeReply);if(Live)Caption(placeReply);return;
+            }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && CallTurn(q) is string callReply){
+                predictions.Reset();TraceStep("quiet in calls");
+                Thread(q,callReply);if(Live)Caption(callReply);return;
             }
             onlySuggested=false;
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
@@ -1208,7 +1214,7 @@ public partial class Popup : Window
             // From here the part is over. Talking while the answer is read aloud must not end the sentence.
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
+            TraceStep("response");Thread(q,ForCall(answer,read));HistoryEnded(traceId);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
@@ -1217,7 +1223,7 @@ public partial class Popup : Window
                 try{await speechTurn.Finish(answer);}
                 catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";}
             }
-            else if(read && Speak.IsChecked==true && pendingTurns.Count==0 && speakerPending==0 && heard=="")
+            else if(read && Speak.IsChecked==true && pendingTurns.Count==0 && speakerPending==0 && heard=="" && await MaySpeak(token))
             {
                 try{await ReadAloud(answer,token);}
                 catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";return;}

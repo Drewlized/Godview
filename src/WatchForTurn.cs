@@ -171,7 +171,7 @@ public partial class Popup{
     }
     void WatchForEnd(WatchRun run,string text){
         watchFor.Remove(run);WatchForChanged();
-        TellWaiting(text);System.Media.SystemSounds.Asterisk.Play();
+        TellWaiting(text);Chime(System.Media.SystemSounds.Asterisk);
     }
     // Showing or opening never lands in the middle of the person's own work.
     bool WatchHandsStill{
