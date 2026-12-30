@@ -34,7 +34,7 @@ static class TypeText
     delegate bool Each(nint h,nint x);
     struct Sides{public int L,T,R,B;}
     internal static bool Keys; // What GODVIEW did before: always keys.
-    static int passed,failed;
+    static int passed,failed,disturbed;
     static void Log(string s){Console.WriteLine(s);File.AppendAllText("verification.txt",s+Environment.NewLine);}
     static void Check(bool ok,string name){if(ok)passed++;else failed++;Log((ok?"PASS ":"FAIL ")+name);}
     static string Class(nint h){var s=new StringBuilder(128);GetClassName(h,s,128);return s.ToString();}
@@ -89,7 +89,10 @@ static class TypeText
                         if(way=="spoken text"){if(!Desktop.InsertFocused(h,want,default))throw new Exception("refused");}
                         else Desktop.Execute(h,"type",want,0,0);
                         worst=Math.Max(worst,time.ElapsedMilliseconds);
-                        string got=Read(want);if(got==want)right++;else odd=got;
+                        string got=Read(want);
+                        // Another program came in front. That says nothing about typing.
+                        if(got!=want && GetForegroundWindow()!=h && disturbed++<6){Log("NOTE again, in front is “"+Title(GetForegroundWindow())+"”");i--;continue;}
+                        if(got==want)right++;else odd=got;
                     }catch(Exception e){odd=e.GetType().Name+": "+e.Message;}
                 }
                 string line=$"{name}, {way}, {length} letters: {right} of {tries} exact, at most {worst} ms"+(odd==""?"":" ["+(odd.Length>60?odd[..60]+"…":odd)+"]");
@@ -98,8 +101,8 @@ static class TypeText
     }
     [STAThread] static void Main(){
         try{
-            // TypeText.ps1 has opened the note. On an ARM computer this program would get the old Notepad.
-            nint h=Window(w=>Title(w).Contains("typing-note") && Class(w)=="Notepad"),edit=0;Thread.Sleep(2500);
+            // TypeText.ps1 has opened an empty Notepad.
+            nint h=Window(w=>Class(w)=="Notepad"),edit=0;Thread.Sleep(2500);
             if(h!=0){EnumChildWindows(h,(c,_)=>{if(Class(c)=="RichEditD2DPT" && IsWindowVisible(c))edit=c;return edit==0;},0);if(edit==0)EnumChildWindows(h,(c,_)=>{if(Class(c)=="Edit")edit=c;return edit==0;},0);}
             Log("NOTE Notepad's box: "+(edit==0?"none":Class(edit))+""+(h==0?"":", program "+Process.GetProcessById((int)Owner(h)).MainModule?.FileName));
             if(edit==0)Check(false,"Notepad opens");
