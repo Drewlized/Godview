@@ -23,7 +23,7 @@ internal static class SecretWords
     internal static bool Identity(string line)=>identity.IsMatch(line);
     internal static bool NearLink(string line)=>Any(line) || entryLink.IsMatch(line);
     // Whoever holds such an address may get in without a password.
-    static readonly Regex key=new(@"[?&#/;.](?:[\w-]*(?:token|magic|reset|passw(?:or)?d|pwd|otp|verif\w*|confirm\w*|activat\w*|auth\w*|sso|login|signin|sign-in|session|ticket|signature)[\w-]*|code|key|sig|invite)(?=[=/?&#-]|$)",Options);
+    static readonly Regex key=new(@"[?&#/;.](?:[\w-]*(?:token|magic|reset|passw(?:or)?d|pwd|otp|verif\w*|activat\w*|signature|session_?id|log-?in|sign-?in)[\w-]*|confirm(?:ation)?(?:[-_]\w+)*|(?:\w+[-_])?auth(?:[-_]?\w*key|enticat\w*|orize)?|sso|code|key|sig|invite)(?=[=/?&#-]|$)|[?&]ticket=",Options);
     internal static bool OpensAccount(string url)=>key.IsMatch(url);
 
     // "482913 is your code" is often the title of the email. Say only that much.
