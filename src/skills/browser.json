@@ -384,8 +384,7 @@
       ],
       "how": "Press Ctrl+F and type it. Enter goes to the next place.",
       "source": "chrome",
-      "checked": "part",
-      "tested": "github"
+      "checked": "part"
     },
     {
       "id": "browser.find-next",
