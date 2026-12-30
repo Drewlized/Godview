@@ -24,8 +24,26 @@ public partial class Popup
         }catch{return 1;}
         finally{scoring.Release();}
     }
-    readonly Lazy<Task<Streaming>> recognizer=new(()=>Task.Run(()=>new Streaming{Completion=Completion}));
+    // Only the owning dispatcher starts or retires a load. A caller cancelling
+    // its wait must neither cancel the shared native load nor poison the next try.
+    Task<Streaming>? recognizer;
     readonly SemaphoreSlim streamLock=new(1);
+    static Task<Streaming> StartRecognizer(ref Task<Streaming>? load,Func<Streaming> create){
+        if(load==null || load.IsFaulted || load.IsCanceled)load=Task.Run(create);
+        return load;
+    }
+    void RetireRecognizer(){
+        var load=recognizer;
+        recognizer=null;
+        if(load==null)return;
+        _=Task.Run(async ()=>{
+            try{
+                var engine=await load.ConfigureAwait(false);
+                await streamLock.WaitAsync().ConfigureAwait(false);
+                try{engine.Dispose();}finally{streamLock.Release();}
+            }catch(Exception ex){Flow(0,"recognizer shutdown "+ex.GetType().Name);}
+        });
+    }
     long captureAttempt;
     readonly SemaphoreSlim decodeLock=new(1);
     CancellationTokenSource? live;
@@ -82,11 +100,25 @@ public partial class Popup
         VisualMemory.AskAboutPoint(q) ||
         Regex.IsMatch(q,@"(?i)\b(?:screen|display|monitor|window|webpage|cursor|highlighted|checkbox|dialog|button|icon|toolbar|screenshot|taskbar|sidebar|popup)\b") ||
         Regex.IsMatch(q,@"(?i)\b(?:(?:this|that|the|current|active|my|visible|selected) (?:page|tab|menu|image|picture|error|warning|selection|option|text|logo|symbol|field|link|file|notification|chart)|(?:look at|read|describe|inspect|see|summari[sz]e|identify) (?:it|this|that|these|those)|(?:what|which|where).{0,50} (?:shown|visible|showing|selected|looking at))\b");
+    // Keep implicit references local and answer-only. An explicit action still
+    // follows the normal intent, confirmation and target checks.
+    static bool QuestionAboutHere(string q)=>Regex.IsMatch(q,
+        @"(?ix)\b(?:
+            (?:what|where|which|how|why)\b.{0,72}\b(?:here|on\s+this\s+one|in\s+front\s+of\s+me|i(?:'m|\s+am)\s+seeing) |
+            (?:explain|help\s+me\s+with|walk\s+me\s+through|make\s+sense\s+of)\s+(?:what\s+i(?:'m|\s+am)\s+seeing|this\s+part|what(?:'s|\s+is)\s+happening\s+here)
+        )\b");
     async Task<string> Understand(string q,IntPtr target,int request,SpeechTurn spoken,CancellationToken token,Desktop.Pointing? point,int traceId=0,Intent? resolved=null)
     {
         bool auto=Navigate.IsChecked==true;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
-        var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
+        bool here=Live && !standby && brain.Online==null && QuestionAboutHere(q);
+        if(request==0 && resolved==null && !visual && !here && AnswerDirectly(q)){
+            predictions.Reset();
+            token.ThrowIfCancellationRequested();
+            Flow(traceId,"direct conversation");
+            return await brain.Ask(q,null,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
+        }
+        var intent=request==1 || visual || (here && AnswerDirectly(q)) || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);
@@ -143,21 +175,22 @@ public partial class Popup
                 return await Operate(q,target,token);
         }
         string? picture=null;
-        if(intent.Kind=="see" || Live && intent.Kind=="chat" && ChatNeedsWindow(q) && (brain.Online==null || brain.OnlineVision) && Desktop.Viewable(target))
+        if(intent.Kind=="see" || Live && intent.Kind=="chat" && (ChatNeedsWindow(q) || here && brain.Online==null) && (brain.Online==null || brain.OnlineVision) && Desktop.Viewable(target))
         {
             if(!Live && request!=1 && Navigate.IsChecked!=true)await Review(q,"Use a local snapshot of “"+Desktop.Name(target)+"”?","Read window",token);
             if(intent.Kind=="see")Thread(q,"Reading the window…");
-            var anchor=Live && point!=null && point.Window==target && VisualMemory.AskAboutPoint(q) && brain.Online==null ? point : null;
-            var snapshot=Live?moments.Near(target,anchor?.At??Now,Now):null;
-            if(anchor!=null && snapshot==null && Desktop.Viewable(target)){
-                try{snapshot=await Task.Run(()=>Desktop.CaptureMoment(target),token).WaitAsync(TimeSpan.FromSeconds(2),token);}
-                catch(Exception)when(!token.IsCancellationRequested){}
-            }
-            if(snapshot!=null && (anchor==null || snapshot.Area==anchor.Area) && Desktop.Current(snapshot)){
+            if(Live && point!=null && VisualMemory.AskAboutPoint(q) && !Desktop.DisplayQuestion(q) && !Desktop.AllViews(q))
+                return await AskAtPoint(q,target,point,spoken,token,true);
+            var snapshot=Live?moments.Near(target,Now,Now):null;
+            if(snapshot!=null && Desktop.Current(snapshot)){
                 picture=snapshot.Image;
-                if(anchor!=null && anchor.Area.Contains(anchor.Cursor)){
-                    picture=await Task.Run(()=>Desktop.MarkReference(snapshot,anchor),token);
-                    q=q+"\n"+Desktop.PointerHint(anchor)+await Task.Run(()=>Symbols.Describe(anchor.Cursor,target),token).WaitAsync(TimeSpan.FromSeconds(2),token);
+                // Never wait for a slow accessibility provider on the speech path.
+                if(brain.Online==null && liveControls is {} scene && scene.Labels.IsCompletedSuccessfully &&
+                    scene.Frame.SameWindow(snapshot) && ReferenceEquals(scene.Frame.Image,picture) &&
+                    CurrentControls(scene,target) && scene.Labels.Result is {Length:>0} labels){
+                    token.ThrowIfCancellationRequested();
+                    return await brain.AskWithControls(q,labels,picture,
+                        s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
                 }
             }
             if(picture==null){
@@ -165,7 +198,29 @@ public partial class Popup
                 catch(Exception)when(intent.Kind=="chat" && !token.IsCancellationRequested){}
             }
         }
+        if(here && picture!=null)return await brain.AskLocalWindow(q,picture,
+            s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
         return await brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
+    }
+    async Task<string> AskAtPoint(string q,IntPtr target,Desktop.Pointing? point,SpeechTurn spoken,CancellationToken token,bool describe=false){
+        const string missed="I missed the view at your pointer. Please point again and ask.";
+        var provider=brain.Online;
+        if(provider!=null && !brain.OnlineVision)return "Window sharing is off for this provider.";
+        if(!Live || standby || point==null || point.Window!=target)return missed;
+        var frame=moments.PointFrame(point,Now,provider!=null,brain.OnlineVision);
+        if(frame==null || !Desktop.Current(frame))return missed;
+        var marked=await Task.Run(()=>Desktop.PointerView(frame,point,provider==null),token)
+            .ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding);
+        token.ThrowIfCancellationRequested();
+        string details="";
+        if(describe && provider==null && Now-frame.At<=350 && moments.Retains(frame,point,Now) && Desktop.Current(frame))
+            details=await Task.Run(()=>Symbols.Describe(point.Cursor,target),token).WaitAsync(TimeSpan.FromSeconds(2),token);
+        token.ThrowIfCancellationRequested();
+        if(!Live || standby || !ReferenceEquals(provider,brain.Online) || provider!=null && !brain.OnlineVision ||
+            !moments.Retains(frame,point,Now) || !Desktop.Current(frame))return missed;
+        Thread(q,provider==null?"Reading the marked window locally…":"Sharing the marked window with "+provider.Model+"…");
+        return await brain.AskPointer(q,marked.Hint+details,marked.Image,
+            s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token,provider==null);
     }
     // Begin speaking a stable first sentence while the rest of the reply
     // is still streaming. Keep one playback device and one audio buffer.
@@ -177,36 +232,51 @@ public partial class Popup
         public bool Active=>playback!=null;
         internal static int Boundary(string text)
         {
-            var m=Regex.Match(text,@"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<=[.!?])\s+");
-            if(m.Success)return m.Index+m.Length;
+            var m=Voice.SentenceBreaks.Match(text);
+            int stop=m.Success?m.Index+m.Length:0;
+            if(stop is >0 and <=140)return stop;
             if(text.Length>=68){
-                var pause=Regex.Match(text,@"^.{28,78}?[,;:]\s+");
+                var pause=Regex.Match(text,@"^.{28,90}?(?:[,;:]\s+|[，；、،])");
                 if(pause.Success)return pause.Length;
             }
-            return 0;
+            if(text.Length>=140){
+                int space=text.LastIndexOf(' ',129,70);
+                if(space>=0)return space+1;
+                // Long unpunctuated CJK answers need not wait for the entire reply.
+                for(int i=128;i>=60;i--){
+                    if(text[i] is >= '\u4e00' and <= '\u9fff' or >= '\u3040' and <= '\u30ff' &&
+                       char.GetUnicodeCategory(text[i+1]) is not (System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.SpacingCombiningMark))
+                        return i+1;
+                }
+            }
+            return stop;
         }
         public void Push(string text)
         {
-            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
-            var next=text[sent..];
-            int n=Boundary(next);
-            if(n==0)return;
-            string part=next[..n].Trim();
-            if(part.Length==0)return;
-            popup.echo=text;popup.echoEnd=Now+1450;
-            sent+=n;
-            if(playback==null)
-            {
-                popup.State(3,"Speaking");popup.FollowWords(part);
-                playback=popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader);
+            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('\u0060'))return;
+            while(sent<text.Length){
+                var next=text[sent..];
+                int n=Boundary(next);
+                if(n==0)return;
+                string part=next[..n].Trim();
+                sent+=n;
+                if(part.Length==0)continue;
+                popup.echo=text;popup.echoEnd=Now+1450;
+                if(playback==null)
+                {
+                    popup.State(3,"Speaking");popup.FollowWords(part);
+                    playback=popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader);
+                }
+                else chunks.Writer.TryWrite(part);
             }
-            else chunks.Writer.TryWrite(part);
         }
         public async Task Finish(string text)
         {
             if(playback==null)return;
+            Push(text);
             popup.echo=text;
-            if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
+            if(!token.IsCancellationRequested && popup.Speak.IsChecked==true && sent<text.Length)
+                chunks.Writer.TryWrite(text[sent..].Trim());
             chunks.Writer.TryComplete();
             try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
         }
@@ -225,7 +295,7 @@ public partial class Popup
         if(standby){PillTitle.Text="Standby";Status.Text="Mic on · screen paused";PillDot.Fill=Brush("#F9BB71");}
         else if(Live){
             Status.Text=pausedTask!=null?"Mic on · Paused":mode switch{2=>Orb.Acting?"Mic on · Acting":"Mic on · Thinking",3=>"Mic on · Speaking",4=>"Mic on · Review",_=>"Listening · "+voice.Language.ToUpperInvariant()};
-            var engine=recognizer.IsValueCreated && recognizer.Value.IsCompletedSuccessfully?recognizer.Value.Result:null;
+            var engine=recognizer is {IsCompletedSuccessfully:true} ready?ready.Result:null;
             var health=engine?.Health;
             string state=health?.State(Now)??"Starting mic";
             string detail=health?.Details(engine!.Dropped)??"Waiting for the first microphone packet";
@@ -234,7 +304,7 @@ public partial class Popup
                 PillTitle.Text=state+(brain.Online!=null?" · "+(brain.CloudNotice??brain.Online.Provider):"");
                 PillDot.Fill=Brush("#FFBD7A");
             }
-            Status.ToolTip=detail+"\n"+CaptureLabel.Text+" · "+Desktop.FrameStatus;
+            Status.ToolTip=detail+"\n"+CaptureLabel.Text+" · "+Desktop.FrameStatus+"\n"+ObservationStatus();
             PillMic.ToolTip="End live voice · Esc\n"+detail;
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
@@ -271,14 +341,14 @@ public partial class Popup
         predictions.Reset();DropDraft();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
-        moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;
+        InvalidateView(0);spokenPoint=null;echo="";echoEnd=0;quietUntil=0;
     }
     async void BeginLive()
     {
         if(Live)return;
         _=Prepare();
         int selection=attach;
-        StopSession();Attach(selection);
+        StopSession(keepPlayback:true);Attach(selection);
         using var mic=new CancellationTokenSource();
         live=mic;
         var token=mic.Token;
@@ -288,35 +358,43 @@ public partial class Popup
         Caption("Live mic and all displays  ·  Esc stops");
         try
         {
-            var engine=await recognizer.Value.WaitAsync(token);
+            var load=StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
+            var engine=await load.WaitAsync(token);
+            token.ThrowIfCancellationRequested();
             CaptureLive();
             if(!check)_=ObservePanels(token);
             await streamLock.WaitAsync(token);
             try
             {
                 for(int attempt=0;!token.IsCancellationRequested;attempt++){
-                try{
-                long attemptId=Interlocked.Increment(ref captureAttempt);
-                bool CurrentAttempt()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
-                await Task.Run(async ()=>{
+                    using var connection=CancellationTokenSource.CreateLinkedTokenSource(token);
+                    var input=captureInput=connection.Token;
+                    long attemptId=Interlocked.Increment(ref captureAttempt);
+                    bool CurrentAttempt()=>!input.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
                     try{
-                        await engine.Listen(voice,(words,final,samples)=>{
-                            var stamp=StampDelivery();
-                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
-                        },v=>{
-                            if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
-                        },token,samples=>{
-                            var stamp=StampDelivery();
-                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,token))EarlyDecode(samples,token);});
-                        }).ConfigureAwait(false);
-                    }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
-                },token);
-                break;
-                }catch(Exception ex)when(!token.IsCancellationRequested && attempt<2 && ex is IOException or NAudio.MmException){
-                    DropDraft();heard="";earlyDone="";phrase++;
-                    Caption("Reconnecting microphone…");
-                    await Task.Delay(360,token);
-                }
+                        await Task.Run(async ()=>{
+                            try{
+                                await engine.Listen(voice,(words,final,samples)=>{
+                                    var stamp=StampDelivery();
+                                    if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,input);});
+                                },v=>{
+                                    if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
+                                },input,samples=>{
+                                    var stamp=StampDelivery();
+                                    if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,input))EarlyDecode(samples,input);});
+                                }).ConfigureAwait(false);
+                            }finally{
+                                Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);
+                                // Revoke work already dispatched to speaker, review and recognition
+                                // checks before their continuations can enter a replacement stream.
+                                await connection.CancelAsync().ConfigureAwait(false);
+                            }
+                        },token);
+                        break;
+                    }catch(Exception ex)when(!token.IsCancellationRequested && attempt<2 && ex is IOException or NAudio.MmException){
+                        if(!PrepareReconnect())return;
+                        await Task.Delay(360,token);
+                    }finally{if(captureInput==input)captureInput=default;}
                 }
             }
             finally{streamLock.Release();}
@@ -329,6 +407,16 @@ public partial class Popup
         }
         finally{if(live==mic)StopSession();}
     }
+    bool PrepareReconnect(){
+        if(StrongHold && session==holdOwner){
+            AbortUnresolved(possibleStop!,"microphone disconnected");
+            return false;
+        }
+        ResetTurns();predictions.Reset();DropDraft();
+        heard=earlyDone="";spokenPoint=null;phrase++;
+        Caption("Reconnecting microphone…");
+        return true;
+    }
     async Task ObservePanels(CancellationToken token){
         try{while(!token.IsCancellationRequested){
             if(!standby && live?.Token==token)Desktop.SamplePanels(token);
@@ -339,24 +427,62 @@ public partial class Popup
     {
         RefreshPill();
         CheckNumbers();
-        if(snapping || live==null || mode==4 || standby || numberBoard!=null)return;
+        var prior=latestView;
+        await RefreshFrame(Desktop.Target,(h,ct)=>Task.Run(()=>Desktop.CaptureMoment(h,previous:prior,live:true),ct),TimeSpan.FromSeconds(3));
+    }
+    int viewRevision;
+    void InvalidateView(IntPtr target){
+        // Returning to the same HWND cannot restore the prior speech context.
+        predictions.Reset();
+        routeView?.Cancel();
+        viewRevision++;ClearObservation();moments.Clear();frameTarget=target;frameAt=0;
+    }
+    async Task RefreshFrame(Func<IntPtr,IntPtr> target,Func<IntPtr,CancellationToken,Task<Desktop.Snapshot>> capture,TimeSpan timeout)
+    {
+        if(live==null || standby)return;
+        if(mode==4 || numberBoard!=null){
+            if(frameTarget!=0)InvalidateView(0);
+            return;
+        }
         var source=live;
-
         moments.Prune(Now);
-        if(liveControls!=null && Now-liveControls.At>4000)liveControls=null;
-        var h=Desktop.Target(previous);
-        if(h!=frameTarget)moments.Clear();
-        if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
+        void ShowCapture(string status){
+            CaptureLabel.Text=status;
+            See.ToolTip="Read the next window without acting · "+status;
+        }
+        if(latestView is {} oldFrame && Now-oldFrame.At>=2000){
+            ClearObservation();
+            ShowCapture("Reading…");
+        }
+        var h=target(previous);
+        if(h!=frameTarget){
+            InvalidateView(h);
+            ShowCapture(h==0?"No window":"Reading…");
+        }
+        if(h==0){ShowCapture("No window");return;}
         previous=h;
-        if(frameTarget==h && Now-frameAt<170)return;
+        if(snapping || Now-frameAt<170)return;
+        int revision=viewRevision;
+        bool CurrentView()=>live==source && !source.IsCancellationRequested && !standby && mode!=4 &&
+            numberBoard==null && revision==viewRevision && target(previous)==h;
         snapping=true;
-        try
-        {
-            var frame=await Task.Run(()=>Desktop.CaptureMoment(h)).WaitAsync(TimeSpan.FromSeconds(3),source.Token);
-            if(!standby && live==source && Desktop.Target(previous)==h && Now-frame.At<2000){
-                moments.Push(frame);frameTarget=h;frameAt=frame.At;CaptureLabel.Text="All · "+Desktop.DisplayLabel(h);See.ToolTip="Read the next window without acting · "+CaptureLabel.Text;
+        Task<Desktop.Snapshot>? worker=null;
+        try{
+            worker=capture(h,source.Token);
+            var frame=await worker.WaitAsync(timeout,source.Token);
+            if(!CurrentView())return;
+            if(frame.Window!=h || Now-frame.At is <0 or >=2000){
+                ClearObservation();moments.Clear();ShowCapture("No image");return;
             }
-        }catch{if(live==source){moments.Clear();frameTarget=h;frameAt=Now;CaptureLabel.Text="No image";}}finally{snapping=false;}
+            var observed=moments.Push(frame);frameAt=observed.At;ObserveView(observed);
+            ShowCapture("All · "+Desktop.DisplayLabel(h));
+        }catch{
+            if(CurrentView()){ClearObservation();moments.Clear();frameAt=Now;ShowCapture("No image");}
+        }finally{
+            // A timed-out wait does not terminate native capture. Keep the slot until it exits.
+            if(worker!=null)await ((Task)worker).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            snapping=false;
+        }
     }
     CancellationTokenSource? draftCancel;
     Task<string>? draft;
@@ -370,16 +496,18 @@ public partial class Popup
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
+        // A short preview can end before a negation or an audio target.
+        if(Intent.MuteRequest(heard)!=null)return;
         draftCancel=CancellationTokenSource.CreateLinkedTokenSource(token);
         draftHypothesis=LivePlanner.Key(heard);
-        draft=Refine(samples,draftCancel.Token);
+        draft=Refine(samples,draftCancel.Token,rejectBareAudio:true);
         if(session==null)_=PreviewTranscript(draft,phrase,draftCancel.Token);
     }
-    async Task<string> Refine(float[] samples,CancellationToken token)
+    async Task<string> Refine(float[] samples,CancellationToken token,Action? audioCandidate=null,bool rejectBareAudio=false)
     {
         try{
             await decodeLock.WaitAsync(token);
-            try {return await Task.Run(()=>voice.Decode(samples,token),token);}
+            try {return await Task.Run(()=>voice.Decode(samples,token,audioCandidate,rejectBareAudio),token);}
             finally{decodeLock.Release();}
         }catch(OperationCanceledException)when(token.IsCancellationRequested){return "";}
         catch(Exception ex){Flow(phrase,"local decode failed "+ex.GetType().Name);return "";}
@@ -389,7 +517,7 @@ public partial class Popup
         token.ThrowIfCancellationRequested();
         if(preview!=null){
             string text=await preview.WaitAsync(token);
-            if(!string.IsNullOrWhiteSpace(text))return text;
+            if(!string.IsNullOrWhiteSpace(text) && Intent.MuteRequest(text)==null)return text;
         }
         token.ThrowIfCancellationRequested();
         return await full().WaitAsync(token);
@@ -399,6 +527,12 @@ public partial class Popup
         if(echo.Length==0 || Now>echoEnd && mode!=3 && !voice.RecentOutput)return false;
         string[] tokens=Regex.Split(words.ToLowerInvariant(),@"\W+").Where(x=>x.Length>1).ToArray();
         if(tokens.Length==0)return true;
+        // Shared words spread across an answer are not evidence that the
+        // speaker played this interruption. Keep single-word echo suppression.
+        if(mode==3 && tokens.Length>1 && PlaybackHush(Actions.CommandText(words).ToLowerInvariant())){
+            static string Phrase(string s)=>" "+Regex.Replace(s.ToLowerInvariant(),@"\W+"," ").Trim()+" ";
+            return Phrase(echo).Contains(Phrase(words),StringComparison.Ordinal);
+        }
         var spoken=Regex.Split(echo.ToLowerInvariant(),@"\W+").ToHashSet();
         if(spoken.Contains("cancelled") || spoken.Contains("canceled")){
             spoken.Add("cancelled");spoken.Add("canceled");
@@ -407,6 +541,29 @@ public partial class Popup
         if(tokens.Length==1 && tokens[0] is "pause" or "resume" or "play" or "next" or "back")return false;
         return tokens.Count(t=>spoken.Contains(t))>tokens.Length*.72;
     }
+    // A streaming stop can arrive twice, as a partial and then as its endpoint.
+    // Only silence the speaking turn. Explicit session-ending words stay separate.
+    long hushDeadline;
+    static bool PlaybackHush(string cmd){
+        if(cmd.EndsWith(" please",StringComparison.Ordinal))cmd=cmd[..^7].TrimEnd(' ',',');
+        return cmd is "stop" or "stop it" or "stop talking" or "stop speaking"
+        or "quiet" or "be quiet" or "wait" or "wait a second" or "wait a moment" or "wait a minute"
+        or "hold on" or "hold up" or "hold on a second" or "hold on a moment" or "hang on" or "pause speaking" or "pause talking";
+    }
+    bool HushPlayback(string words,bool final){
+        bool pending=hushDeadline!=0 && Now<=hushDeadline && session==null && mode==1;
+        if(final || !pending)hushDeadline=0;
+        if(!Live || standby || (!pending && (mode!=3 || session==null)))return false;
+        string cmd=Actions.CommandText(words).ToLowerInvariant();
+        if(!PlaybackHush(cmd))return false;
+        if(pending)return true;
+        if(IsEcho(words))return true;
+        ResetTurns();predictions.Reset();EndTurn();State(1,"Listening");
+        heard=earlyDone="";spokenPoint=null;phrase++;DropDraft();Caption("Listening…");
+        if(!final)hushDeadline=Now+4000;
+        return true;
+    }
+
     static bool StopWords(string text)=>Regex.IsMatch(Actions.CommandText(text),@"(?i)^(?:stop(?: it| listening| talking| now| that)?|stob|stopper|cancel(?: that)?|never mind|nevermind|end (?:conversation|voice|session)|go to sleep|quiet|be quiet)$");
     static bool KnownAction(string text)
     {
@@ -421,6 +578,7 @@ public partial class Popup
         lastInterruption=Now;
         bool accepted=await Task.Run(()=>SpeakerFilter.Allow(audio));
         if(!ct.IsCancellationRequested && accepted && mode==3 && session==previousTurn && !IsEcho(text)){
+            if(HushPlayback(text,false))return;
             EndTurn();State(1,"Listening");Caption("Listening…");
         }
     }
@@ -479,8 +637,16 @@ public partial class Popup
         lock(turnLog){while(turnLog.Count>=256)turnLog.Dequeue();turnLog.Enqueue($"{Environment.TickCount64}ms {id} {stage}");}
     }
     
-    void ResetTurns(){ReleaseStopHold();speechEpoch++;pendingTurns.Clear();}
-    readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
+    void ResetTurns(){hushDeadline=0;ReleaseStopHold();speechEpoch++;pendingTurns.Clear();}
+    readonly Queue<(string words,Desktop.Pointing? point,long at,int id,Desktop.Snapshot? target)> pendingTurns=new();
+    static bool WindowAction(string words)=>Desktop.AtPointer(words) || Desktop.ScrollRequest(words)!=null ||
+        Desktop.ToolbarIntent(words)!=null ||
+        Regex.IsMatch(words,@"(?i)\b(?:click|tap|press|paste|select|drag|scroll|type|close|reload|refresh|this tab|this window)\b");
+    static bool WindowFollowUp(string words)=>WindowAction(words) ||
+        (!Desktop.DisplayQuestion(words) && (ChatNeedsWindow(words) ||
+        ChangeQuestion(Actions.CommandText(words).ToLowerInvariant())));
+    static bool SameFollowUpTarget(Desktop.Snapshot? saved,Desktop.Snapshot? active)=>
+        saved!=null && active!=null && saved.SameWindow(active) && active.At-saved.At is >=0 and <=15000;
     async Task FinishWithSpeech(CancellationTokenSource owner){
         if(session!=owner)return;
         // Preserve ownership only for finals already being verified. Partial speech
@@ -501,11 +667,22 @@ public partial class Popup
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
         if(!Live || standby || session!=null || !pendingTurns.TryDequeue(out var next))return;
         if(Now-next.at>15000){pendingTurns.Clear();Caption("That request expired. Please repeat.");return;}
-        Run(next.words,fromMic:true,point:next.point,turn:next.id);
+        if(ChangedChoice(next.words,next.target)){
+            pendingTurns.Clear();predictions.Reset();
+            Caption("The numbers changed. Please repeat the choice.");return;
+        }
+        bool bound=WindowFollowUp(next.words) || NumberedChoice(next.words);
+        if(bound && !SameFollowUpTarget(next.target,Desktop.ForegroundIdentity())){
+            pendingTurns.Clear();predictions.Reset();
+            Caption("The active window changed. Please repeat the request in the intended window.");
+            return;
+        }
+        Run(next.words,fromMic:true,point:next.point,turn:next.id,queuedTarget:bound?next.target:null);
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
         CancellationTokenSource? owner,string language,bool verify,Desktop.Pointing? point){
         long start=Now;
+        var arrivalTarget=Desktop.ForegroundIdentity();
         bool sleeping=standby;
         bool Valid()=>StillOwned(owner,epoch,token) && voice.Language==language && standby==sleeping;
         try{
@@ -527,7 +704,7 @@ public partial class Popup
             }
             var previousPoint=spokenPoint;
             spokenPoint=point;
-            try{OnWords(normalized,true,Array.Empty<float>(),token);}
+            try{OnWords(normalized,true,Array.Empty<float>(),token,arrivalTarget);}
             finally{if(spokenPoint==point)spokenPoint=previousPoint;}
         }catch(OperationCanceledException)when(token.IsCancellationRequested){}
         catch(Exception ex){
@@ -535,10 +712,15 @@ public partial class Popup
             if(Valid())Caption("I could not check that phrase. Please repeat.");
         }finally{speakerPending--;}
     }
-    void OnWords(string words,bool final,float[] samples,CancellationToken token)
+    void OnWords(string words,bool final,float[] samples,CancellationToken token,Desktop.Snapshot? translatedTarget=null)
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length:"interim characters="+words.Length);
+        // Ignore isolated near matches while conversing. Keep fail-closed stops for work and approvals.
+        if(!standby && mode is (1 or 3) && Actions.CommandText(words).ToLowerInvariant() is ("stob" or "stopper")){
+            if(final){heard="";spokenPoint=null;hushDeadline=0;DropDraft();predictions.Reset();}
+            return;
+        }
         if(draft!=null && draftHypothesis!=null && draftHypothesis!=LivePlanner.Key(words)){
             DropDraft();
             Flow(phrase,"revised transcript discarded provisional decode");
@@ -548,7 +730,7 @@ public partial class Popup
                 if(speakerPending>=3){Caption("Speech is ahead of decoding. Please pause.");return;}
                 if(session==null)Caption("Transcribing · "+voice.Language);
                 speakerPending++;
-                speakerTail=OtherLanguage(speakerTail,samples,token,speechEpoch,mode==2?session:null,voice.Language,SpeakerFilter.Enabled,standby?null:Desktop.PointNow());
+                speakerTail=OtherLanguage(speakerTail,samples,token,speechEpoch,mode==2?session:null,voice.Language,SpeakerFilter.Enabled,standby?null:moments.RememberPoint(Desktop.PointNow()));
             }
             return;
         }
@@ -577,7 +759,7 @@ public partial class Popup
             if(!final){
                 if(mode==3 && words.Split(' ').Length>=2)_=HearOverSpeech(words,samples,token);
                 if(standby || mode==4 || session!=null)return;
-                if(heard.Length==0)spokenPoint=Desktop.PointNow();
+                if(heard.Length==0)spokenPoint=moments.RememberPoint(Desktop.PointNow());
                 heard=words;Caption("Checking voice…");return;
             }
             // Own the draft and pointing context at arrival, before any asynchronous check.
@@ -587,7 +769,7 @@ public partial class Popup
             }
             var prepared=draft;var source=draftCancel;
             draft=null;draftCancel=null;
-            var point=spokenPoint??Desktop.PointNow();spokenPoint=null;
+            var point=spokenPoint??moments.RememberPoint(Desktop.PointNow());spokenPoint=null;
             var held=StrongHold?possibleStop:null;
             speakerPending++;
             var currentTask=mode==2?session:null;
@@ -597,7 +779,12 @@ public partial class Popup
             return;
         }
         if(final)matching++;
-        HandleWords(words,final,samples,token);
+        if(!HushPlayback(words,final)){
+            // Translation already awaited recognition. A missing original target
+            // must remain missing even if another window has since gained focus.
+            var target=final && voice.Language=="en" && !check ? Desktop.ForegroundIdentity() : translatedTarget;
+            HandleWords(words,final,samples,token,arrivalTarget:target);
+        }
     }
     static bool CanResumeAfterPrefix(string key,string prefix){
         if(key=="resume")return true;
@@ -611,6 +798,8 @@ public partial class Popup
     int speakerPending;
     async Task CheckSpeaker(Task prior,string words,float[] samples,CancellationToken token,int epoch,
         Task<string>? prepared,CancellationTokenSource? source,Desktop.Pointing? point,int ticket,bool verifySpeaker,CancellationTokenSource? owner,TaskCompletionSource? held,long revision){
+        var arrival=session;
+        var arrivalTarget=check?null:Desktop.ForegroundIdentity();
         try{
             await prior; // A canceled follower must not report the queue drained ahead of its predecessor.
             if(!StillOwned(owner,epoch,token))return;
@@ -645,12 +834,15 @@ public partial class Popup
                    !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel")Cancel(this,new());
                 return;
             }
+            // A verified endpoint must still see the speaking owner before generic interruption clears it.
+            if(arrival!=session && PlaybackHush(Actions.CommandText(words).ToLowerInvariant()))return;
+            if(HushPlayback(words,true))return;
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
             Task completion=Task.CompletedTask;
             var nextDraft=draft;var nextSource=draftCancel;var nextPoint=spokenPoint;
             draft=prepared;draftCancel=source;source=null;spokenPoint=point;
             try{
-                HandleWords(words,true,samples,token,t=>completion=t,owner);
+                HandleWords(words,true,samples,token,t=>completion=t,owner,arrivalTarget);
             }finally{
                 DropDraft();
                 if(token.IsCancellationRequested || epoch!=speechEpoch){
@@ -668,7 +860,7 @@ public partial class Popup
             source?.Cancel();source?.Dispose();
         }
     }
-    void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null)
+    void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null,Desktop.Snapshot? arrivalTarget=null)
     {
         if(token.IsCancellationRequested)return;
         // A prefix can still become a noun or discussion. Only mute speech on barge-in.
@@ -723,8 +915,9 @@ public partial class Popup
             Home("Listening…","Live mic and all displays · Esc stops");
             State(1,"Live mic");
         }
-        if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
-            spokenPoint=Desktop.PointNow();
+        if(!check && track==null && !(final && voice.Language!="en" && samples.Length==0) &&
+           (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
+            spokenPoint=moments.RememberPoint(Desktop.PointNow());
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
         heard=words;seenAt=Now;
         if(session==null)
@@ -744,7 +937,7 @@ public partial class Popup
         }
         heard="";int id=++phrase;
         var reference=spokenPoint;spokenPoint=null;
-        var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner);track?.Invoke(completion);
+        var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner,arrivalTarget);track?.Invoke(completion);
     }
     async Task RecoverMissed(float[] samples,int id,CancellationToken token)
     {
@@ -804,6 +997,14 @@ public partial class Popup
     // numbers. In particular, 1.4M and "one point four million" must agree.
     internal static string? SelectionConflict(string streaming,string decoded){
         if(LivePlanner.Key(streaming)==LivePlanner.Key(decoded) || StopWords(decoded))return null;
+        if(CardDurationEvidence.HasDuration(streaming) || CardDurationEvidence.HasDuration(decoded)){
+            int initial=Desktop.RequestedLength(streaming),final=Desktop.RequestedLength(decoded);
+            if(initial!=final)return "I couldn’t confirm the video length. Please repeat the exact duration.";
+        }
+        if(SoundRequest.Disagree(streaming,decoded))
+            return "I couldn’t confirm the volume change. Please repeat the direction or exact percentage.";
+        if(ChoiceIndex(streaming) is int heardIndex && ChoiceIndex(decoded) is int decodedIndex && heardIndex!=decodedIndex)
+            return "I heard two different numbers. Please repeat the number you want.";
         if(Desktop.ScrollRequest(streaming) is {} direction && Desktop.ScrollRequest(decoded) is {} otherDirection &&
            direction!=otherDirection)return "I heard two directions. Should I scroll up or down?";
         if(!Regex.IsMatch(decoded,@"(?i)\b(video|clip|one|thumbnail|link|article|result)s?\b"))return null;
@@ -828,7 +1029,17 @@ public partial class Popup
         var scroll=Desktop.ScrollRequest(current);
         return scroll==null || Desktop.ScrollRequest(streaming)!=scroll || Desktop.ScrollRequest(decoded)!=scroll;
     }
-    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null)
+    internal static bool AudioConflict(string streaming,string decoded){
+        if(StopWords(decoded))return false;
+        string? first=Intent.MuteRequest(streaming),last=Intent.MuteRequest(decoded);
+        return first!=last;
+    }
+    void HoldAudio(int id){
+        predictions.Reset();
+        Flow(id,"audio request not confirmed");
+        if(id==phrase && heard=="")Caption("Audio unchanged. Say “please turn the sound off” or “please turn the sound back on”.");
+    }
+    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null,Desktop.Snapshot? arrivalTarget=null)
     {
         try
         {
@@ -839,10 +1050,17 @@ public partial class Popup
                 var precomputed=draft;
                 draftCancel=null;draft=null;
                 string refined;
-                try{refined=await ConfirmTranscript(precomputed,()=>Refine(samples,token),token);}
+                bool audioCandidate=false;
+                try{
+                    refined=await ConfirmTranscript(precomputed,
+                        ()=>Refine(samples,token,()=>audioCandidate=true,rejectBareAudio:Intent.MuteRequest(streaming)==null),token);
+                }
                 finally{source?.Dispose();}
                 if(!StillOwned(owner,epoch,token))return;
                 decoded=refined;
+                if((audioCandidate && string.IsNullOrWhiteSpace(decoded)) || AudioConflict(streaming,decoded)){
+                    HoldAudio(id);return;
+                }
                 if(string.IsNullOrWhiteSpace(refined) && owner==null){
                     Flow(id,"full transcript empty");predictions.Reset();
                     if(id==phrase && heard=="" && KnownAction(words))
@@ -864,7 +1082,10 @@ public partial class Popup
                     Flow(id,words==decoded?"full transcript selected":"streaming transcript retained");
                 }
             }
-            else DropDraft();
+            else{
+                DropDraft();
+                if(!check && voice.Language=="en" && Intent.MuteRequest(words)!=null){HoldAudio(id);return;}
+            }
             Flow(id,"refined characters="+words.Length);
             if(!StillOwned(owner,epoch,token) || (IsEcho(words) && !Intent.MicCheck(words)))return;
             var repair=RepairKind(decoded);
@@ -907,6 +1128,15 @@ public partial class Popup
                 Flow(id,"repeat suppressed");return;
             }
             words=AppKnowledge.SpeechName(words);
+            if(ChangedChoice(words,arrivalTarget)){
+                predictions.Reset();Caption("The numbers changed. Please repeat the choice.");return;
+            }
+            bool bound=WindowFollowUp(words) || NumberedChoice(words);
+            if(bound && !SameFollowUpTarget(arrivalTarget,Desktop.ForegroundIdentity())){
+                predictions.Reset();
+                Caption("The active window changed. Please repeat the request in the intended window.");
+                return;
+            }
             issuedAt=Now;lastLive=words;
             if(Regex.IsMatch(words,@"(?i)^(?:actually|no[, ]+i meant|correction|scratch that|instead)\b")){
                 ResetTurns();EndTurn();
@@ -914,9 +1144,9 @@ public partial class Popup
             }
             if(session!=null && mode==2){
                 if(pendingTurns.Count>=3){Caption("Three tasks queued. Please pause.");return;}
-                pendingTurns.Enqueue((words,reference,Now,id));Caption("Next · "+words);return;
+                pendingTurns.Enqueue((words,reference,Now,id,arrivalTarget));Caption("Next · "+words);return;
             }
-            Run(words,fromMic:true,point:reference,turn:id);
+            Run(words,fromMic:true,point:reference,turn:id,queuedTarget:bound?arrivalTarget:null);
         }catch(Exception)when(token.IsCancellationRequested){}
         catch{if(id==phrase && !token.IsCancellationRequested){predictions.Reset();Caption("I missed that. Please say it again.");}}
     }

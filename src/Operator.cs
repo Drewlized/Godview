@@ -46,9 +46,29 @@ internal static class Operator
             if(image.GetPixel(i*image.Width/13,j*image.Height/11)!=first)return false;
         return true;
     }
-    // Only the chosen top-level window, never the entire display or clipboard.
-    public static string Capture(IntPtr h,bool native=false)
+    // Compare captured source pixels, not lossy JPEG bytes. The digest is kept
+    // only with the live observation and never authorizes a desktop action.
+    static unsafe string PixelDigest(Bitmap image)
     {
+        var bits=image.LockBits(new Rectangle(Point.Empty,image.Size),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
+        try{
+            int pitch=checked(3*bits.Width);
+            var origin=(byte*)bits.Scan0;
+            if(bits.Stride==pitch)
+                return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    new ReadOnlySpan<byte>(origin,checked(pitch*bits.Height))));
+            using var hash=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            for(int y=0;y<bits.Height;y++)
+                hash.AppendData(new ReadOnlySpan<byte>(origin+y*bits.Stride,pitch));
+            return Convert.ToHexString(hash.GetHashAndReset());
+        }finally{image.UnlockBits(bits);}
+    }
+
+    // Only the chosen top-level window, never the entire display or clipboard.
+    public static string Capture(IntPtr h,bool native=false)=>Capture(h,native,null,false,out _);
+    internal static string Capture(IntPtr h,bool native,Desktop.Snapshot? previous,bool live,out string? digest)
+    {
+        digest=null;
         if(h==0 || !IsWindowVisible(h) || IsIconic(h) || !GetWindowRect(h,out var r) || !Desktop.Viewable(h))
             throw new InvalidOperationException("Focus the app you want to share and reopen Orbit.");
         int w=r.R-r.L,ht=r.B-r.T;
@@ -77,6 +97,11 @@ internal static class Operator
             if(GetForegroundWindow()!=h || !Uncovered(h,region) || Blank(b))throw new InvalidOperationException("That window returned an empty image.");
         }
         if(!GetWindowRect(h,out var after) || !r.Equals(after) || IsIconic(h))throw new InvalidOperationException("The window moved. Try again.");
+        if(live && !native){
+            try{digest=PixelDigest(b);}catch(Exception ex)when(ex is System.Security.Cryptography.CryptographicException or NotSupportedException){digest=null;}
+            if(digest!=null && previous!=null && previous.Area.Width==w && previous.Area.Height==ht && previous.Digest==digest)
+                return previous.Image;
+        }
         float scale=native?1:Math.Min(1,1920f/Math.Max(w,ht));
         using var resized=scale<1?new Bitmap(b,Math.Max(1,(int)(w*scale)),Math.Max(1,(int)(ht*scale))):null;
         using var stream=new MemoryStream();

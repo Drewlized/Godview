@@ -30,7 +30,8 @@ with TemporaryDirectory() as directory:
     (root / "PlaybackFixture.cs").write_text(playback.replace("// PLAYBACK", "\n".join([
         section(voice, "static readonly string[] SpeakerNames", "public double Speed"),
         section(voice, "sealed class Metered", "static OfflineTts LoadKokoro"),
-        section(voice, "internal Func<IWaveProvider", "// Send only plain text")
+        section(voice, "internal static readonly Regex SentenceBreaks=", "internal static string PrepareSpeech("),
+        section(voice, "internal static IEnumerable<string> WindowsParts(", "// Send only plain text")
     ])), encoding="utf-8")
     streaming = (src / "Streaming.cs").read_text(encoding="utf-8")
     stream_fixture = Path(__file__).with_name("StreamingFixture.cs").read_text(encoding="utf-8")
@@ -54,6 +55,7 @@ with TemporaryDirectory() as directory:
         section(setup, "static Config ReadConfig()", "public static void Restore"),
         section(setup, "void Refresh(", "void Notice("),
         section(setup, "internal static int WordEdits(", "// Each sample is"),
+        section(voice, "readonly SemaphoreSlim whisperGate", "int closing;"),
         section(voice, "internal async Task<string> Decode(", "async Task<string> VerifyWhisper("),
         section(voice, "async Task<string> ProcessWhisper(", "static async Task<string> ReadWhisper("),
         section(voice, "readonly object selectionLock", "public double Speed"),

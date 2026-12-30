@@ -66,7 +66,7 @@ public partial class Popup{
     async Task<string> PointGuide(string label,IntPtr h,CancellationToken ct){
         HideGuide();
         if(label.Length<2)return await Numbers("show numbers",h,ct);
-        var board=await Task.Run(()=>Desktop.NumberControls(h),ct).WaitAsync(TimeSpan.FromSeconds(5),ct);
+        var board=await Desktop.NumberControlsAsync(h,ct);
         var match=Desktop.MatchGuide(board.Items,label);
         ct.ThrowIfCancellationRequested();
         if(!Desktop.BoardValid(board))return "The window changed. Ask again.";

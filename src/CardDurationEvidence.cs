@@ -13,8 +13,28 @@ internal static class CardDurationEvidence
 
     // A time mixed with another constraint, or an invalid time, is not a
     // visual-only request. Never let a model guess which duration was meant.
+    const string DurationNumber=@"(?:[0-9]{1,2}|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?: (?:one|two|three|four|five|six|seven|eight|nine))?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)";
+    internal static readonly Regex SpokenLength=new(
+        $@"\b(?:(?<m>{DurationNumber}) minutes?(?: (?:and )?(?<s>{DurationNumber}) seconds?)?|(?<s>{DurationNumber}) seconds?)\b");
+    internal static bool HasDuration(string goal) =>
+        Regex.IsMatch(goal, @"(?i)\d\s*:\s*\d|\b(?:minutes?|seconds)\b") ||
+        goal.Contains("second",StringComparison.OrdinalIgnoreCase) &&
+        SpokenLength.IsMatch(Regex.Replace(goal.ToLowerInvariant(),@"[-\s]+"," "));
     internal static bool NeedsClarification(string goal, int requested) =>
-        requested <= 0 && Regex.IsMatch(goal, @"\d\s*:\s*\d");
+        requested <= 0 && HasDuration(goal);
+
+    // An uncertain label may still be resolved by pixels. A conflict cannot.
+    internal static bool CanMatch(int[] labels,int requested){
+        if(requested<=0 || labels.Length is 0 or >12)return false;
+        int hits=0;
+        bool missing=false;
+        foreach(int value in labels){
+            if(value==Missing)missing=true;
+            else if(value<=0)return false;
+            else if(value==requested && ++hits>1)return false;
+        }
+        return hits==1 || missing;
+    }
 
     internal static int Read(string text)
     {

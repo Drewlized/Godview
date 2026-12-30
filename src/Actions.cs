@@ -159,8 +159,7 @@ public static class Actions
             "unmute audio" or "unmute the volume" or "unmute volume" or "unmute computer" or "unmute speakers" or "unmute the speakers" => "unmute",
             _ => null
         };
-        var level = Regex.Match(cmd, @"^(?:set |change |turn )?(?:the )?(?:system )?volume (?:to |at )?([a-z\d-]+(?: [a-z]+)?)(?: ?%| percent)?$");
-        if (level.Success && Volume.Percent(level.Groups[1].Value) is int percent)
+        if (Volume.DirectLevel(cmd) is int percent)
         {
             if (percent > 100) return new("Choose a volume between 0 and 100 percent.");
             if (percent >= 80) return new($"Set system volume to {percent}%?", () => Volume.Apply(null, percent), "Set volume");
@@ -169,6 +168,7 @@ public static class Actions
         }
         if (adjustment != null)
         {
+            if(adjustment is ("mute" or "unmute") && !Intent.SupportsAudio(text,adjustment))return null;
             run = () => Volume.Apply(adjustment, 0);
             return new(adjustment switch { "+" => "Volume up.", "-" => "Volume down.", "mute" => "Audio muted.", _ => "Audio unmuted." });
         }
@@ -279,6 +279,11 @@ public static class Actions
     internal static int? SpokenNumber(string text)=>Volume.Percent(text);
     internal static class Volume
     {
+        internal static int? DirectLevel(string cmd){
+            var level = Regex.Match(cmd, @"^(?:set |change |turn )?(?:the )?(?:system )?volume (?:to |at )?([a-z\d-]+(?: [a-z]+)?)(?: ?%| percent)?$");
+            return level.Success?Percent(level.Groups[1].Value):null;
+        }
+
         public static int? Percent(string words)
         {
             words = words.Replace(" percent", "");
@@ -307,14 +312,35 @@ public static class Actions
             return new(result);
         }
 
+        internal static void ApplyMute(bool requested,Action<bool> write,Func<bool> read)
+        {
+            // Read the same endpoint once. A competing user change must not trigger a retry.
+            write(requested);
+            if(read()!=requested)
+                throw new InvalidOperationException("I could not verify the speaker mute state. Check the output before trying again.");
+        }
+
+        internal static void ApplyLevel(float requested,Action<float> write,Func<float> read){
+            if(!float.IsFinite(requested))throw new InvalidOperationException("Invalid speaker level.");
+            float target=Math.Clamp(requested,0f,1f);
+            write(target);
+            float observed=read();
+            // Allow endpoint rounding within one percentage point. Never fight a user change.
+            if(!float.IsFinite(observed) || observed is <0 or >1 || Math.Abs(observed-target)>.010001f)
+                throw new InvalidOperationException("I couldn’t verify the new volume. Check the speaker level.");
+        }
+
         public static void Apply(string? mode, int percent) => WithEndpoint(endpoint =>
         {
-            if (mode is "mute" or "unmute") endpoint.SetMute(mode == "mute" ? 1 : 0, IntPtr.Zero);
+            if (mode is "mute" or "unmute")
+                ApplyMute(mode=="mute",value=>endpoint.SetMute(value?1:0,IntPtr.Zero),
+                    ()=>{endpoint.GetMute(out int muted);return muted!=0;});
             else
             {
                 endpoint.GetMasterVolumeLevelScalar(out float level);
                 var next = mode switch { "+" => level + .05f, "-" => level - .05f, _ => percent / 100f };
-                endpoint.SetMasterVolumeLevelScalar(Math.Clamp(next, 0f, 1f), IntPtr.Zero);
+                ApplyLevel(next,value=>endpoint.SetMasterVolumeLevelScalar(value,IntPtr.Zero),
+                    ()=>{endpoint.GetMasterVolumeLevelScalar(out float actual);return actual;});
             }
         });
 

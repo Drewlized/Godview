@@ -36,6 +36,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
         public WaveFormat OutputWaveFormat=>source.WaveFormat;
         public float Volume{get;set;}
         public int Samples;
+        public readonly TaskCompletionSource Audible=new(TaskCreationOptions.RunContinuationsAsynchronously);
         public void Init(IWaveProvider provider){}
         public void Pause(){PlaybackState=PlaybackState.Paused;}
         public void Play(){
@@ -45,7 +46,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 while(PlaybackState==PlaybackState.Playing){
                     int n=source.Read(block,0,block.Length);
                     if(n==0)break;
-                    if(block.Any(b=>b!=0))Samples+=n/2;
+                    if(block.Any(b=>b!=0)){Samples+=n/2;Audible.TrySetResult();}
                     await Task.Delay(3);
                 }
                 Stop();
@@ -86,7 +87,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
         }
         log.WriteLine("PASS model switching");
     }
-    async Task Verify()
+    async Task Verify(bool offline=false)
     {
         string result=Path.GetFullPath("verification.txt");
         File.WriteAllText(result,"Drew Orbit • local checks\n");
@@ -113,6 +114,141 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             var start=Stopwatch.StartNew();
             Assert(new[]{"Can you refresh the website?","Give this site a quick refresh","Would you mind reloading the page?","Load the page again"}.All(x=>Desktop.ToolbarIntent(x)=="reload"),"Current-page requests go to the browser toolbar");
             Assert(new[]{"Refresh my memory","Do not refresh that tab","Reload twice","Refresh this page and post it","Should I reload?"}.All(x=>Desktop.ToolbarIntent(x,true)==null),"No inferred reload for discussion, negation or multiple actions");
+            using(var liveTest=new CancellationTokenSource()){
+                live=liveTest;
+                try{
+                    using(var oldInput=CancellationTokenSource.CreateLinkedTokenSource(liveTest.Token))
+                    using(var newInput=CancellationTokenSource.CreateLinkedTokenSource(liveTest.Token)){
+                        captureInput=oldInput.Token;
+                        int priorEpoch=speechEpoch;
+                        Assert(StillOwned(null,priorEpoch,oldInput.Token),"Current microphone attempt owns its recognition");
+                        pendingTurns.Enqueue(("scroll down",null,Now,phrase,null));
+                        heard="scroll";earlyDone="preview";
+                        using var activeReply=new CancellationTokenSource();
+                        session=activeReply;State(3,"Speaking");
+                        var pendingStamp=StampDelivery();
+                        var priorCheck=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        speakerPending++;
+                        var delayedInput=CheckSpeaker(priorCheck.Task,"hang on",[],oldInput.Token,priorEpoch,
+                            null,null,null,++matching,false,null,null,holdRevision);
+                        await oldInput.CancelAsync();
+                        Assert(!StillOwned(null,priorEpoch,oldInput.Token) && !liveTest.IsCancellationRequested,
+                            "A disconnected input revokes in-flight recognition before retry");
+                        Assert(PrepareReconnect() && pendingTurns.Count==0 && heard=="" && earlyDone=="",
+                            "Reconnect clears queued and partial input without ending live mode");
+                        captureInput=newInput.Token;
+                        Assert(!AcceptDelivery(pendingStamp,newInput.Token) && AcceptDelivery(StampDelivery(),newInput.Token) &&
+                            !CurrentStream(oldInput.Token) && Live,"Replacement input accepts only its own fresh callbacks");
+                        priorCheck.SetResult();await delayedInput;
+                        Assert(!activeReply.IsCancellationRequested && session==activeReply && speakerPending==0,
+                            "A delayed final from the failed connection cannot interrupt replacement input");
+                        EndTurn();
+                        captureInput=default;
+                    }
+                    foreach(string hush in new[]{"stop","stop talking","wait a second","hold on a moment","please stop speaking","hang on","stop talking please","pause speaking"}){
+                        using var reply=new CancellationTokenSource();
+                        session=reply;State(3,"Speaking");echo="The answer is four.";echoEnd=Now+1400;
+                        OnWords(hush,false,[],liveTest.Token);
+                        Assert(reply.IsCancellationRequested && session==null && mode==1 && Live,"Partial silences playback: "+hush);
+                        OnWords(hush,true,[],liveTest.Token);
+                        Assert(Live && !liveTest.IsCancellationRequested && mode==1 && session==null,"Endpoint keeps microphone live: "+hush);
+                    }
+                    if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_INTERRUPT")=="1"){
+                        using var interruptVoice=new Voice{SystemVoice=true};
+                        const string sentence="The active window changed. Please repeat the request in the intended window. ";
+                        string longReply=string.Concat(Enumerable.Repeat(sentence,3));
+                        SilentPlayer? completeSink=null;
+                        int players=0;
+                        interruptVoice.TestPlayer=provider=>{players++;return completeSink=new SilentPlayer(provider);};
+                        using(var completeSpeech=new CancellationTokenSource(TimeSpan.FromSeconds(15))){
+                            await interruptVoice.SpeakAsync(longReply,_=>{},completeSpeech.Token);
+                            Assert(players==1 && completeSink!=null && completeSink.Samples>Voice.WindowsVoice(sentence).Length/2,
+                                "Windows voice plays multiple phrases through one silent output");
+                        }
+                        double[] timings=new double[32];
+                        for(int i=0;i<timings.Length;i++){
+                            using var output=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                            session=output;State(3,"Speaking");echo="The answer is four.";
+                            long stoppedAt=0;
+                            var ready=new TaskCompletionSource<SilentPlayer>(TaskCreationOptions.RunContinuationsAsynchronously);
+                            interruptVoice.TestPlayer=provider=>{
+                                var player=new SilentPlayer(provider);
+                                player.PlaybackStopped+=(_,_)=>stoppedAt=Stopwatch.GetTimestamp();
+                                ready.SetResult(player);
+                                return player;
+                            };
+                            var stream=System.Threading.Channels.Channel.CreateUnbounded<string>();
+                            var playback=interruptVoice.SpeakAsync(echo,_=>{},output.Token,stream.Reader);
+                            var interruptSink=await ready.Task.WaitAsync(output.Token);
+                            await interruptSink.Audible.Task.WaitAsync(output.Token);
+                            long began=Stopwatch.GetTimestamp();
+                            DeliverWords(StampDelivery(),"stop",false,[],liveTest.Token);
+                            timings[i]=Stopwatch.GetElapsedTime(began,stoppedAt).TotalMilliseconds;
+                            Assert(stoppedAt>=began && output.IsCancellationRequested && interruptSink.PlaybackState==PlaybackState.Stopped &&
+                                PillText.Text=="Listening…" && Live,"Streaming PCM stopped and listening caption restored");
+                            DeliverWords(StampDelivery(),"stop",true,[],liveTest.Token);
+                            try{await playback.WaitAsync(TimeSpan.FromSeconds(2));}
+                            catch(OperationCanceledException)when(output.IsCancellationRequested){}
+                            Assert(Live && mode==1 && session==null,"Streaming stop endpoint is idempotent");
+                        }
+                        Array.Sort(timings);
+                        Log($"Callback to silent player stopped ms n={timings.Length} p50={timings[15]:F3} p95={timings[30]:F3} p99={timings[31]:F3}");
+                    }
+                    using(var verified=new CancellationTokenSource()){
+                        session=verified;State(3,"Speaking");echo="The answer is four.";
+                        speakerPending++;
+                        await CheckSpeaker(Task.CompletedTask,"hang on",[],liveTest.Token,speechEpoch,null,null,null,++matching,false,null,null,holdRevision);
+                        Assert(verified.IsCancellationRequested && Live && mode==1 && session==null && PillText.Text=="Listening…","Ordered final silences speech without running a new request");
+                    }
+                    using(var original=new CancellationTokenSource())
+                    using(var replacement=new CancellationTokenSource()){
+                        session=original;State(3,"Speaking");
+                        var gate=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        speakerPending++;
+                        var delayed=CheckSpeaker(gate.Task,"hang on",[],liveTest.Token,speechEpoch,null,null,null,++matching,false,null,null,holdRevision);
+                        EndTurn();session=replacement;State(3,"Speaking");
+                        gate.SetResult();await delayed;
+                        Assert(!replacement.IsCancellationRequested && session==replacement && mode==3,"Delayed hush cannot cancel replacement playback");
+                        EndTurn();
+                    }
+                    using(var guarded=new CancellationTokenSource()){
+                        session=guarded;State(2,"Acting");
+                        Assert(StopWords("stob") && StopWords("stopper"),"Action stop safeguards preserved");
+                        EndTurn();
+                    }
+                    using var finalOnly=new CancellationTokenSource();
+                    session=finalOnly;State(3,"Speaking");
+                    OnWords("stop",true,[],liveTest.Token);
+                    Assert(finalOnly.IsCancellationRequested && Live && mode==1,"Final-only stop leaves live listening on");
+                    using(var sharedWords=new CancellationTokenSource()){
+                        session=sharedWords;State(3,"Speaking");echo="Hold the button. Turn it on when ready.";echoEnd=Now+1400;
+                        OnWords("hold on",true,[],liveTest.Token);
+                        Assert(sharedWords.IsCancellationRequested && Live && mode==1,
+                            "Scattered playback words cannot mask a spoken hold on");
+                    }
+                    using var playing=new CancellationTokenSource();
+                    session=playing;State(3,"Speaking");echo="Wait a second while I read that.";echoEnd=Now+1400;
+                    OnWords("wait a second",false,[],liveTest.Token);
+                    Assert(!playing.IsCancellationRequested && mode==3,"Playback echo does not interrupt itself");
+                    OnWords("stopper",true,[],liveTest.Token);
+                    OnWords("stob",true,[],liveTest.Token);
+                    Assert(!playing.IsCancellationRequested && Live && mode==3 && !StopWords("do not stop"),"Near matches and negation do not stop listening");
+                    OnWords("stop",false,[],liveTest.Token);
+                    OnWords("stop listening",true,[],liveTest.Token);
+                    Assert(!Live && liveTest.IsCancellationRequested,"Explicit stop listening still ends the microphone session");
+                }finally{EndLive();EndTurn();}
+            }
+            using(var brokenStream=new CancellationTokenSource())
+            using(var blockedTask=new CancellationTokenSource()){
+                live=brokenStream;session=holdOwner=blockedTask;State(2,"Acting");
+                possibleStop=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                stopPrefix="stop";
+                var waiting=TaskCheckpoint(blockedTask.Token);
+                Assert(!waiting.IsCompleted && !PrepareReconnect() && blockedTask.IsCancellationRequested && !Live,
+                    "A lost microphone during stop confirmation cancels the held action");
+                try{await waiting;Assert(false,"Lost stop confirmation released an action");}
+                catch(OperationCanceledException){Assert(true,"Pending action checkpoint observes cancellation on disconnect");}
+            }
             Assert(Desktop.UniqueBrowser([])==0 && Desktop.UniqueBrowser([0,11,11])==11,"Only one distinct browser is a safe fallback");
             foreach(nint[] candidates in new nint[][]{[11,22],[22,11],[11,11,0,22]}){
                 bool ambiguous=false;
@@ -154,6 +290,59 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(Desktop.PageIntent("I would like to watch the second one") is {Kind:"video",Index:2} &&
                 Desktop.PageIntent("I would not like to watch the second one")==null,"Ordinary viewing language preserves negation");
             var screens=new Desktop.Monitor[]{new(1,"DISPLAY1",new(0,0,2560,1440),true),new(2,"DISPLAY2",new(-2560,0,2560,1600),false),new(3,"DISPLAY3",new(2560,-1269,1440,3440),false)};
+            var pairLayout=new Desktop.Monitor[]{new(1,"L",new(-80,0,80,60),false),new(2,"R",new(0,0,80,60),true)};
+            using(var leftSample=new System.Drawing.Bitmap(80,60,System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+            using(var rightSample=new System.Drawing.Bitmap(80,60,System.Drawing.Imaging.PixelFormat.Format32bppRgb)){
+                var sourceSet=new System.Collections.Generic.Dictionary<System.Drawing.Rectangle,System.Drawing.Bitmap>{
+                    [pairLayout[0].Bounds]=leftSample,[pairLayout[1].Bounds]=rightSample};
+                var copies=new System.Drawing.Bitmap?[2];
+                leftSample.SetPixel(20,20,System.Drawing.Color.Red);
+                try{
+                    Assert(!Desktop.CopyPanelSet(pairLayout,copies,pairLayout,sourceSet,375,default) &&
+                        !Desktop.CopyPanelSet(pairLayout,copies,[pairLayout[0],pairLayout[1] with {Device="replacement"}],sourceSet,1,default) &&
+                        copies.All(b=>b==null),"Expired or replaced monitors reject the entire sample");
+                    Assert(Desktop.CopyPanelSet(pairLayout,copies,pairLayout,sourceSet,374,default),"Complete display sample accepted within freshness budget");
+                    leftSample.SetPixel(20,20,System.Drawing.Color.Blue);
+                    Assert(copies[0]!.GetPixel(20,20).R==255,"Recycled display buffers cannot alter an in-flight view");
+                }finally{foreach(var copy in copies)copy?.Dispose();}
+                using var cancelDraw=new CancellationTokenSource();
+                int drawn=0;
+                try{
+                    await Desktop.Compose("describe all monitors",pairLayout,null,(_,_)=>{drawn++;cancelDraw.Cancel();},cancelDraw.Token);
+                    Assert(false,"Cancelled panels were published");
+                }catch(OperationCanceledException){Assert(drawn==1,"Cancellation stops before the next panel");}
+            }
+            if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_CAPTURE")=="1"){
+                await Task.Run(async ()=>{
+                    PanelReader.Clear();
+                    using var sample=new System.Drawing.Bitmap(800,280,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+                    using var font=new System.Drawing.Font("Arial",86);
+                    void PaintLabel(string label){
+                        using var canvas=System.Drawing.Graphics.FromImage(sample);
+                        canvas.Clear(System.Drawing.Color.DarkBlue);
+                        canvas.DrawString(label,font,System.Drawing.Brushes.White,65,65);
+                    }
+                    using(var surface=System.Drawing.Graphics.FromImage(sample)){
+                        surface.Clear(System.Drawing.Color.DarkBlue);
+                        using var small=new System.Drawing.Font("Arial",42);
+                        surface.DrawString("OCEAN",small,System.Drawing.Brushes.White,60,20);
+                        surface.DrawString("FOREST",small,System.Drawing.Brushes.White,60,155);
+                    }
+                    var rows=await PanelReader.Read(sample,default);
+                    Assert(rows.Contains('\n') && rows.Contains("FOREST",StringComparison.OrdinalIgnoreCase),"Windows OCR preserves distinct display rows");
+                    PaintLabel("OCEAN");
+                    var ocean=await PanelReader.Read(sample,default);
+                    int hits=PanelReader.Hits;
+                    var again=await PanelReader.Read(sample,default);
+                    Assert(ocean.Contains("OCEAN",StringComparison.OrdinalIgnoreCase) && again==ocean && PanelReader.Hits==hits+1,
+                        "Identical screen pixels reuse a verified OCR result");
+                    PaintLabel("FOREST");
+                    var forest=await PanelReader.Read(sample,default);
+                    Assert(forest.Contains("FOREST",StringComparison.OrdinalIgnoreCase) && PanelReader.Hits==hits+1,
+                        "Changed screen pixels force fresh OCR");
+                    PanelReader.Clear();
+                });
+            }
             var pointerStart=new System.Drawing.Point(-1120,1200);
             var pointerEnd=new System.Drawing.Point(3997,-1200);
             var startInput=new Desktop.Activity(165,new System.Drawing.Point(50,50),431);
@@ -213,6 +402,21 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 using var g=System.Drawing.Graphics.FromImage(tile);g.Clear(System.Drawing.Color.Black);
                 Assert(Symbols.Read(tile)==null,"Blank controls cannot identify a symbol");
             }
+            Assert(Desktop.VisualCardRequest("play the three-minute fifteen-second clip") &&
+                Desktop.RequestedLength("play the three-minute fifteen-second clip")==195 &&
+                Desktop.RequestedLength("show me the video that is two minutes and forty five seconds long")==165 &&
+                Desktop.RequestedLength("play the ninety second video")==90 &&
+                !Desktop.VisualCardRequest("play the second video") &&
+                Desktop.RequestedLength("play the 2.5 minute clip")==-1 &&
+                Desktop.RequestedLength("play the green three minute clip")==-1 &&
+                Desktop.RequestedLength("play the two minute seventy second clip")==-1 &&
+                Desktop.RequestedLength("skip to three minutes")==-1 &&
+                SelectionConflict("play the three minute clip","play the 3:00 clip")==null &&
+                SelectionConflict("play the three minute clip","play the 3:10 clip")!=null,
+                "Spoken durations agree with time labels without dropping constraints");
+            Assert(CardDurationEvidence.CanMatch([-1,120],195) && CardDurationEvidence.CanMatch([195,120],195) &&
+                !CardDurationEvidence.CanMatch([195,195],195) && !CardDurationEvidence.CanMatch([100,120],195) &&
+                !CardDurationEvidence.CanMatch([-2,195],195),"Only solvable duration sets advance to pixel verification");
             Assert(Desktop.RequestedLength("Show me the 07:12 clip")==432 && Desktop.RequestedLength("Play the 7:12 video")==432 &&
                 Desktop.ClipLength("Duration 01:10:55")==4255,"Time labels identify a video without requiring image inference");
             Assert(Desktop.RequestedLength("Skip to 07:12")==-1 && Desktop.RequestedLength("Play the green 07:12 video")==-1 &&
@@ -251,6 +455,135 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(SoundRequest.Resolve("Could you make this a little quieter?")=="volume down" && SoundRequest.Resolve("Please turn it down a bit.")=="volume down" && SoundRequest.Resolve("Set the system volume to thirty five percent")=="set volume to 35%","Conversational volume route without playback changes");
             Assert(SoundRequest.Resolve("Can you hear me?")==null && SoundRequest.Resolve("Don't turn the volume up")==null && SoundRequest.Resolve("Open Windows volume settings")==null,"No inferred mixer change from a question or negation");
             Assert(Desktop.SliderGoal("move the zoom slider to forty percent")==("zoom",40),"Spoken slider percentage");
+            foreach(bool requestedMute in new[]{true,false}){
+                bool simulatedMute=!requestedMute;
+                int attempts=0;
+                Actions.Volume.ApplyMute(requestedMute,v=>{attempts++;simulatedMute=v;},()=>simulatedMute);
+                Assert(simulatedMute==requestedMute && attempts==1,"Verified simulated speaker state "+requestedMute);
+                bool mismatch=false;
+                try{Actions.Volume.ApplyMute(requestedMute,_=>attempts++,()=>!requestedMute);}
+                catch(InvalidOperationException){mismatch=true;}
+                Assert(mismatch && attempts==2,"Readback mismatch never retries or claims success "+requestedMute);
+            }
+            Assert(SoundRequest.Resolve("Please turn the sound off.")=="mute" &&
+                SoundRequest.Resolve("Please turn the sound back on.")=="unmute","Both displayed retry phrases resolve in the direct sound route");
+            foreach(var negativeAudio in new[]{"Mute button.","Can you mute?","Unmute?","The mute.","And mute.","Stay mute.","Quote unmute.",
+                "Do not unmute","Undo mute","mute my microphone","mute and then unmute","say mute","mute the speakers if I ask","I said unmute"}){
+                Actions.Plan(negativeAudio,0,out var proposed);
+                Assert(proposed==null && SoundRequest.Resolve(negativeAudio)==null &&
+                    !Intent.SupportsAudio(negativeAudio,"mute") && !Intent.SupportsAudio(negativeAudio,"unmute"),
+                    "No audio change for "+negativeAudio);
+            }
+            foreach(var refused in new[]{"Turn on the sound?","Don't turn off the audio","Turn off the sound and open mail","Turn off the sound in Chrome","Say turn on the audio"})
+                Assert(Intent.MuteRequest(refused)==null && SoundRequest.Resolve(refused)==null,"Reject indirect audio change "+refused);
+            Assert(SelectionConflict("volume 15","set volume to fifty percent")!=null &&
+                SelectionConflict("raise volume","lower the volume")!=null &&
+                SelectionConflict("set the volume to fifteen","volume up")!=null &&
+                SelectionConflict("volume 35","set volume to thirty five percent")==null &&
+                SelectionConflict("volume 35","stop")==null,"Volume hypotheses agree on quantity and direction or abstain");
+            var high=Actions.Plan(SoundRequest.Resolve("set the volume to eighty percent")!,0,out var autoHigh);
+            Assert(high?.Confirm!=null && high.Button=="Set volume" && autoHigh==null,"Conversational high volume requires explicit review");
+            int levelWrites=0;
+            float simulatedLevel=0;
+            Actions.Volume.ApplyLevel(1.04f,v=>{simulatedLevel=v;levelWrites++;},()=>simulatedLevel);
+            Assert(simulatedLevel==1 && levelWrites==1,"Speaker level clamps and verifies once");
+            try{Actions.Volume.ApplyLevel(.4f,_=>levelWrites++,()=>.2f);Assert(false,"Unverified level accepted");}
+            catch(InvalidOperationException){Assert(levelWrites==2,"Competing volume change fails without retry");}
+            foreach(var positive in new[]{"mute","unmute"}){
+                var explicitRequest=positive+" the speakers";
+                var naturalRequest=positive=="mute"?"Turn the sound off":"Turn the sound back on";
+                Actions.Plan(explicitRequest,0,out var proposed);
+                Assert(proposed!=null && SoundRequest.Resolve(explicitRequest)==positive && SoundRequest.Resolve(naturalRequest)==positive &&
+                    !AudioConflict(explicitRequest,explicitRequest+".") && AudioConflict(explicitRequest,"") &&
+                    AudioConflict("don't "+positive,positive) && AudioConflict(positive,"and mute") &&
+                    !AudioConflict(positive,"stop"),"Confirmed speaker request and preserved interruption for "+positive);
+            }
+            Assert(AudioConflict("turn the sound off","turn the sound back on") && AudioConflict("unmute","mute") &&
+                AudioConflict("mute","unmute"),"Audio polarity cannot change across decoders");
+            Assert(await ConfirmTranscript(Task.FromResult("mute"),()=>Task.FromResult("mute button"),default)=="mute button",
+                "Provisional audio request requires the complete utterance");
+            using(var audioStream=new CancellationTokenSource())
+            using(var inProgress=new CancellationTokenSource()){
+                live=audioStream;session=inProgress;State(2,"Acting");
+                try{
+                    await FinalizeWords("unmute",new float[8000],++phrase,audioStream.Token,null,speechEpoch,inProgress);
+                    Assert(!inProgress.IsCancellationRequested && pendingTurns.Count==0 && PillText.Text.Contains("please turn the sound back on"),
+                        "Unverified audio cannot queue behind an active task and offers an explicit retry");
+                    pendingTurns.Enqueue(("scroll down",null,Now,phrase,null));
+                    session=null;
+                    try{
+                        ContinueSpeech();
+                        Assert(session==null && pendingTurns.Count==0 && PillText.Text.Contains("active window changed"),
+                            "A queued scroll with lost focus cannot start a replacement task");
+                    }finally{session=inProgress;}
+                    var delayedScroll=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    draft=delayedScroll.Task;
+                    var staleWindow=new Desktop.Snapshot((nint)11,5,"Retired fixture",new System.Drawing.Rectangle(0,0,100,100),Now,"",96);
+                    var priorIssued=issuedAt;
+                    var staleScroll=FinalizeWords("scroll down",new float[8000],++phrase,audioStream.Token,null,speechEpoch,
+                        arrivalTarget:staleWindow);
+                    Assert(!staleScroll.IsCompleted,"Window command waits for speech refinement");
+                    delayedScroll.SetResult("scroll down");
+                    await staleScroll;
+                    Assert(issuedAt==priorIssued && pendingTurns.Count==0 && session==inProgress && PillText.Text.Contains("active window changed"),
+                        "Late scroll cannot bind to a replacement window or suppress a fresh retry");
+                    if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_AUDIO_RETRY")=="1"){
+                        Task<Streaming>? loading=null;
+                        int starts=0;
+                        using var resumeLoad=new ManualResetEventSlim(false);
+                        var missingTokens=Path.GetFullPath(Guid.NewGuid()+".missing");
+                        Streaming Load(){
+                            if(Interlocked.Increment(ref starts)>1 && !resumeLoad.Wait(TimeSpan.FromSeconds(5)))throw new TimeoutException("Recognizer fixture stalled");
+                            return new Streaming(name=>starts==1 && name.EndsWith("tokens.txt") ? missingTokens : ModelStore.VoiceAsset(name));
+                        }
+                        try{await StartRecognizer(ref loading,Load);Assert(false,"First missing speech pack ignored");}
+                        catch(FileNotFoundException ex){Assert(starts==1 && ex.FileName==missingTokens,"Live startup reports a missing speech pack");}
+                        var retrying=StartRecognizer(ref loading,Load);
+                        Assert(ReferenceEquals(retrying,StartRecognizer(ref loading,Load)),"Overlapping listeners share the retry");
+                        try{
+                            await retrying.WaitAsync(new CancellationToken(true));
+                            Assert(false,"Cancelled speech startup continued");
+                        }catch(OperationCanceledException){Assert(!retrying.IsCompleted,"Cancelling a waiter does not abort shared speech startup");}
+                        finally{resumeLoad.Set();}
+                        using var retryRecognizer=await retrying;
+                        Assert(starts==2 && ReferenceEquals(retrying,StartRecognizer(ref loading,Load)),
+                            "Repaired speech starts without restarting and keeps one resident recognizer");
+                        // Warm up native state and the shared model verification buffer first.
+                        using(new Streaming.Feed(retryRecognizer,(_,_,_)=>{})){}
+                        var liveAllocations=new long[5];
+                        for(int iteration=0;iteration<liveAllocations.Length;iteration++){
+                            long allocated=GC.GetAllocatedBytesForCurrentThread();
+                            using var freshFeed=new Streaming.Feed(retryRecognizer,(_,_,_)=>{});
+                            liveAllocations[iteration]=GC.GetAllocatedBytesForCurrentThread()-allocated;
+                        }
+                        Array.Sort(liveAllocations);
+                        Log($"Warm feed managed bytes median={liveAllocations[2]}");
+                        Assert(liveAllocations[2]<1024*1024,"Live listener avoids manual recording and model-sized allocations");
+                        using(var manualGate=new Voice.Endpoint()){
+                            Assert(!manualGate.Add(new short[512]) && manualGate.Finish().Length==0,
+                                "Manual speech gate retains silence rejection");
+                        }
+                        foreach(var (line,required) in new[]{("Please turn the sound off","mute"),("Please turn the sound back on","unmute"),
+                            ("Turn off the sound","mute"),("Turn on the sound","unmute"),("Turn off the audio","mute"),("Turn on the audio","unmute")}){
+                            var retryPcm=Voice.WindowsVoice(line,1,16000);
+                            var blocks=new float[((retryPcm.Length/2+35200+511)/512)*512];
+                            for(int j=0;j<retryPcm.Length/2;j++)blocks[3200+j]=BitConverter.ToInt16(retryPcm,j*2)/32768f;
+                            var finals=new System.Collections.Generic.List<(string words,float[] audio)>();
+                            using(var retryFeed=new Streaming.Feed(retryRecognizer,(words,done,data)=>{if(done)finals.Add((words,data));})){
+                                for(int j=0;j<blocks.Length;j+=512)retryFeed.Push(blocks.AsSpan(j,512).ToArray());
+                            }
+                            Assert(finals.Count==1,"One live endpoint for the displayed "+required+" retry");
+                            var packet=finals.Single();
+                            Log($"Native request {line} streamed [{packet.words}]");
+                            await FinalizeWords(packet.words,packet.audio,++phrase,audioStream.Token,null,speechEpoch,inProgress);
+                            // Consume the queued request here. Never execute an audio command in verification.
+                            Assert(pendingTurns.Count==1 && pendingTurns.TryDequeue(out var queuedAudio) &&
+                                SoundRequest.Resolve(queuedAudio.words)==required && session==inProgress,
+                                "Streaming and final speech agree on "+required+" retry without device output");
+                        }
+                    }
+                }finally{EndLive();EndTurn();}
+            }
             var testSlider=new System.Windows.Controls.Slider{Minimum=-50,Maximum=150,Value=0};
             var testPeer=new System.Windows.Automation.Peers.SliderAutomationPeer(testSlider);
             var rangeProvider=(System.Windows.Automation.Provider.IRangeValueProvider)testPeer.GetPattern(System.Windows.Automation.Peers.PatternInterface.RangeValue)!;
@@ -279,16 +612,377 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(GestureFilter.Direction(new(.18,.42),true,true).X>.81 && GestureFilter.Direction(new(.18,.42),true,true).Y>.57 && GestureFilter.Direction(new(.18,.42),false,false)==new Point(.18,.42),"Both camera direction corrections and unmodified mapping");
             var memory=new VisualMemory();
             var bounds=new System.Drawing.Rectangle(-1920,12,1480,800);
-            var pin=new Desktop.Pointing(1,new(-1000,500),bounds,1080);
-            memory.Push(new(1,5,"Window",bounds,1000,"before"));
-            memory.Push(new(1,5,"Window",bounds,1510,"after"));
+            var pin=new Desktop.Pointing(1,new(-1000,500),bounds,1080,5,96);
+            memory.Push(new(1,5,"Window",bounds,1000,"before",96));
+            memory.Push(new(1,5,"Window",bounds,1510,"after",96));
             Assert(memory.Near(1,pin.At,1690)?.Image=="before","Speech selects earlier image on negative-origin display");
             Assert(memory.Near(2,pin.At,1690)==null && memory.Near(1,3000,3100)==null,"Stale and wrong-window references discarded");
             Assert(pin.Matches(1,new(-1001,500),bounds,1400) && !pin.Matches(1,new(-980,500),bounds,1400) && !pin.Matches(2,pin.Cursor,bounds,1400),"Pointer drift and window changes prevent stale clicks");
+            var exact=memory.PointFrame(pin,1690,false,false)!;
+            Assert(exact!=null && memory.Retains(exact,pin,1690) && !memory.Retains(exact,pin,6081),"Pointer frame expires with its speech reference");
+            Assert(memory.PointFrame(pin,1690,true,false)==null && memory.PointFrame(pin,1690,true,true)!=null,"Pointing respects provider window sharing");
+            Assert(memory.PointFrame(pin with {Area=new(-1920,12,1700,900)},1690,false,false)==null,"Changed window geometry rejects the old pointer");
+            Assert(memory.PointFrame(pin with {Dpi=144},1690,false,false)==null && memory.PointFrame(pin with {Process=7},1690,false,false)==null,"Same rectangle cannot substitute a different DPI or process");
             Assert(memory.Near(1,1510,7800)==null,"Old frames expire");
-            memory.Push(new(1,5,"Window",bounds,9900,"new"));
+            memory.Push(new(1,5,"Window",bounds,9900,"new",96));
             memory.Clear();
             Assert(memory.Near(1,9900,9990)==null,"Stopping clears visual history");
+            Assert(ChangeQuestion("what moved") && ChangeQuestion("what just moved on my screen") &&
+                !ChangeQuestion("click what moved"),"Motion requests remain descriptive");
+            Assert(Streaming.Feed.AdjustGap(5120,.1f)==19200 &&
+                !Streaming.Feed.Ready(16000,16000,48000,19200) &&
+                Streaming.Feed.Ready(19200,19200,51200,19200) &&
+                Streaming.Feed.Ready(5120,0,12000,5120) &&
+                Streaming.Feed.Ready(0,0,384000,19200),"Incomplete turns retain the full adaptive gap without extending the hard cap");
+            var crowded=string.Join(" | ",Enumerable.Range(1,23).Select(i=>"Unrelated option "+i))+" | Export invoice";
+            var reduced=RelevantControls("please export the invoice",crowded);
+            Assert(reduced.StartsWith("Export invoice") && reduced.Length<=320 &&
+                Intent.DirectRoute("can you hear me")?.Kind=="chat","Relevant controls survive compression and mic checks skip inference");
+            Log($"Live controls chars {crowded.Length} to {reduced.Length}");
+            Assert(SpeechTurn.Boundary("Ask Prof. Smith about it, i.e. the first page")==0 &&
+                SpeechTurn.Boundary("完成。下一步")==3 && SpeechTurn.Boundary(new string('文',160))==129 &&
+                Voice.SpeechParts("完成。下一步！").SequenceEqual(new[]{"完成。","下一步！"}),
+                "Streamed and rendered sentences agree across abbreviations and CJK");
+            var outputHistory=new PlaybackReference();
+            var writer16=new PlaybackReference.Writer(outputHistory,16000);
+            var refSamples=new float[PlaybackReference.HistorySamples];
+            short[] packet16=Enumerable.Range(0,512).Select(i=>(short)(i%2==0?9000:-9000)).ToArray();
+            writer16.AddAt(packet16,1000);
+            writer16.AddAt(packet16,1032);
+            Assert(outputHistory.Copy(1024,refSamples,out int pad) && pad==9216 &&
+                refSamples[^513]!=0,"Contiguous playback keeps both packets");
+            writer16.AddAt(packet16,1672);
+            Assert(!outputHistory.Copy(1024,refSamples,out _) &&
+                outputHistory.Copy(1536,refSamples,out pad) && pad==9728 &&
+                refSamples.Take(pad).All(x=>x==0) && refSamples[pad]==0 && refSamples[^1]!=0,
+                "A gap covering the echo window retires old positions and resampler state");
+            var knownEcho=new float[512];
+            for(int i=1;i<knownEcho.Length;i++)knownEcho[i]=packet16[i-1]/32768f;
+            var nearSpeech=Enumerable.Range(0,512).Select(i=>.15f*MathF.Sin(i*.18f)).ToArray();
+            float residual=new MicrophoneFilter(outputHistory).Process(knownEcho,1536);
+            float nearby=new MicrophoneFilter(outputHistory).Process(nearSpeech,1536);
+            Assert(residual<.001f && nearby>.05f,"Post-gap filter suppresses matching output and preserves unrelated synthetic audio");
+            Log($"Post-gap level echo={residual:F5} unrelated={nearby:F5}");
+            outputHistory.Clear();
+            Assert(!outputHistory.Copy(1536,refSamples,out _),"Cleared playback positions cannot supply a microphone reference");
+            foreach(bool tall in new[]{false,true}){
+                int width=tall?1080:1920,height=tall?1920:1080;
+                using var white=new System.Drawing.Bitmap(width,height);
+                using(var surface=System.Drawing.Graphics.FromImage(white))surface.Clear(System.Drawing.Color.White);
+                using var raw=new MemoryStream();
+                white.Save(raw,System.Drawing.Imaging.ImageFormat.Png);
+                var areaAtSpeech=new System.Drawing.Rectangle(-1920,-80,width,height);
+                var sample=new Desktop.Snapshot(1,5,"Pointer",areaAtSpeech,1000,Convert.ToBase64String(raw.ToArray()),144);
+                var edge=new Desktop.Pointing(1,new(areaAtSpeech.Right-5,areaAtSpeech.Bottom-6),areaAtSpeech,1000,5,144);
+                var composed=Desktop.PointerView(sample,edge,true);
+                using var stream=new MemoryStream(Convert.FromBase64String(composed.Image));
+                using var pointerImage=new System.Drawing.Bitmap(stream);
+                var marker=pointerImage.GetPixel(pointerImage.Width-22,pointerImage.Height-6);
+                double ratio=(double)pointerImage.Width*pointerImage.Height/(width*height);
+                Assert(ratio is >.45 and <.46 && marker.R>marker.G+60 && composed.Hint.Contains(tall?"Right":"Bottom"),
+                    "Pointer crop preserves edge target and overview on negative-origin "+(tall?"portrait":"landscape"));
+                Log($"Pointer pixels {width}x{height} to {pointerImage.Width}x{pointerImage.Height} ratio={ratio:F4}");
+            }
+            var chatTurns=new System.Collections.Generic.List<(string q,string a)>();
+            string pointerQuestion="What is this icon?";
+            string shortQuestion=Brain.RequestText(pointerQuestion+"\nCompare "+new string('x',500),pointerQuestion,false);
+            Brain.RememberTurn(chatTurns,shortQuestion,"A folder",6);
+            Brain.RememberTurn(chatTurns,shortQuestion,"A folder",6);
+            Assert(chatTurns.Count==1 && chatTurns[0].q==pointerQuestion && !Brain.DetailedRequest(shortQuestion),
+                "Pointer annotations stay out of history and complexity scoring, exact repeat coalesced");
+            Brain.RememberTurn(chatTurns,"explain the report","start"+new string('x',6000)+"end",6);
+            Assert(chatTurns.Count==1 && chatTurns[0].a.StartsWith("start") && chatTurns[0].a.EndsWith("end") &&
+                chatTurns[0].a.Contains("[Middle omitted]") && chatTurns[0].q.Length+chatTurns[0].a.Length<=5500,
+                "Long reply preserves bounded follow-up context");
+            Assert(Brain.BalancedSize("compare these",true,false,true)=="27B" &&
+                Brain.BalancedSize("compare these",true,false,false)=="4B" &&
+                Brain.BalancedSize("open it",true,false,true)=="4B","Detailed routing reuses only a ready large model");
+            var panelText=string.Join("\n",Enumerable.Repeat("Unrelated settings",70))+"\nGPU load\n92 percent\n"+new string('x',800);
+            var evidenceRows=Desktop.ScreenEvidence(panelText,"what is the GPU load on my display",64,default);
+            Assert(evidenceRows.Length<=64 && evidenceRows.Contains("GPU load\n92 percent") &&
+                Desktop.ScreenEvidence(new string('x',500)+" GPU 17%", "GPU",48,default).Contains("GPU 17%"),
+                "Display evidence retains late short labels and adjacent values within budget");
+            Log($"Panel evidence chars {panelText.Length} to {evidenceRows.Length}");
+            var history=new VisualMemory();
+            var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
+            var midpoint=history.Push(beginning with {At=1500,Image="middle"});
+            var ending=history.Push(beginning with {At=2000,Image="last"});
+            Assert(!WindowAction("Describe all three screens") && WindowAction("click the button on monitor two"),
+                "Display descriptions need no foreground action target but monitor clicks do");
+            Assert(WindowFollowUp("scroll down") && WindowFollowUp("click the button") && WindowFollowUp("refresh the page") &&
+                !WindowFollowUp("tell me about biology"),"Queued window requests are distinct from general conversation");
+            Assert(SameFollowUpTarget(beginning,ending) && !SameFollowUpTarget(null,ending) &&
+                !SameFollowUpTarget(beginning,ending with {Window=2}) && !SameFollowUpTarget(beginning,ending with {Process=7}) &&
+                !SameFollowUpTarget(beginning,ending with {Title="Another tab"}) && !SameFollowUpTarget(beginning,ending with {Dpi=144}) &&
+                !SameFollowUpTarget(beginning,ending with {At=16001}),"Queued actions reject missing, switched, retitled, scaled or expired targets");
+            Assert(history.Middle(beginning,ending)==midpoint && history.Middle(beginning,ending with {Dpi=144})==null,
+                "Motion requires matching window and scale throughout");
+            Assert(history.RecentChange(1,2010,pin with {At=1500}).After==midpoint &&
+                history.RecentChange(1,2010,pin with {At=500}).After==null,"Missing speech frame cannot select a later change");
+            var recall=new VisualMemory();
+            for(int n=0;n<=30;n++)recall.Push(beginning with {At=1000+170*n,Image=$"frame {n}"});
+            var interval=ChangeInterval("what changed on my screen in the last three seconds");
+            var comparison=recall.RecentChange(1,6100,null,interval);
+            Assert(interval==3000 && recall.Count==12 && comparison.Before!=null && comparison.After!=null &&
+                Math.Abs(comparison.After.At-comparison.Before.At-interval)<=350 &&
+                !ChangeQuestion("click what changed in the last three seconds") &&
+                history.RecentChange(1,2010,null,4000).Before==null,"Timed visual recall respects interval, capacity and missing samples");
+            var motionHistory=new VisualMemory();
+            motionHistory.Push(beginning);
+            var useful=motionHistory.Push(midpoint with {At=1400});
+            motionHistory.Push(beginning with {At=1500});
+            motionHistory.Push(ending);
+            Assert(motionHistory.Middle(beginning,ending)==useful,"Skip duplicate motion midpoint in favor of an informative frame");
+            Assert(ChoiceStillVisible(beginning,999,1) && !ChoiceStillVisible(beginning,1000,1) &&
+                !ChoiceStillVisible(beginning,1001,null) && !ChoiceStillVisible(beginning,999,2) &&
+                !ChoiceStillVisible(null,999,1),"Speech cannot select a replacement, retired or wrong-window number board");
+            Assert(SelectionConflict("select number twelve","select number two")!=null &&
+                SelectionConflict("choose three","select number 3")==null &&
+                SelectionConflict("choose three","stop")==null,"Conflicting spoken numbers require clarification and stop remains available");
+            var timed=new VisualMemory();
+            var oldView=timed.Push(beginning);
+            var midView=timed.Push(midpoint with {At=1750});
+            var spokenView=timed.Push(ending with {At=2500});
+            var speechPin=pin with {At=2580};
+            timed.RememberPoint(speechPin);
+            for(int n=1;n<=22;n++)timed.Push(ending with {At=2500+170*n,Image=$"animation {n}"});
+            var capturedPair=timed.RecentChange(1,6250,speechPin);
+            Assert(timed.Count==12 && ReferenceEquals(capturedPair.After,spokenView) &&
+                ReferenceEquals(capturedPair.Before,oldView) && timed.Middle(oldView,spokenView)==midView &&
+                timed.Near(1,6250,6250)?.Image=="animation 22","Speech comparison survives 22 updates while current view advances within 12 frames");
+            Assert(timed.PointFrame(speechPin,6250,true,false)==null && timed.PointFrame(speechPin,6250,true,true)==spokenView,
+                "Reserved speech pixels still require sharing permission");
+            for(int n=23;n<=29;n++)timed.Push(ending with {At=2500+170*n,Image=$"animation {n}"});
+            Assert(timed.PointFrame(speechPin,7480,false,false)==spokenView && timed.PointFrame(speechPin,7581,false,false)==null,
+                "Pointer memory covers slow recognition and expires at the original deadline");
+            timed.Push(ending with {At=7600,Process=99});
+            Assert(timed.Count==1 && !timed.Retains(spokenView,speechPin,7480),"Process replacement drops reserved frames");
+            using(var texture=new System.Drawing.Bitmap(64,64)){
+                var rng=new Random(31);
+                for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+                    int tone=rng.Next(256);
+                    texture.SetPixel(x,y,System.Drawing.Color.FromArgb(tone,tone,tone));
+                }
+                Desktop.Snapshot MotionSample(int x,int y,long at,bool duplicate=false,bool twins=false){
+                    using var bitmap=new System.Drawing.Bitmap(640,360);
+                    using(var g=System.Drawing.Graphics.FromImage(bitmap)){
+                        g.Clear(System.Drawing.Color.DimGray);
+                        if(twins){
+                            foreach(int shift in new[]{0,40})
+                                g.DrawImage(texture,new System.Drawing.Rectangle(x+shift,y,32,32),0,0,32,32,System.Drawing.GraphicsUnit.Pixel);
+                        }else if(x>=0)g.DrawImageUnscaled(texture,x,y);
+                        if(duplicate)for(int shift=16;shift<=96;shift+=16)g.DrawImageUnscaled(texture,x+shift,y);
+                    }
+                    using var jpeg=new MemoryStream();
+                    bitmap.Save(jpeg,System.Drawing.Imaging.ImageFormat.Jpeg);
+                    return beginning with {Image=Convert.ToBase64String(jpeg.ToArray()),At=at};
+                }
+                var motionA=MotionSample(80,96,1000);
+                var motionB=MotionSample(96,96,1250);
+                var motionC=MotionSample(112,96,1500);
+                var evidence=await SideBySide(motionA,motionB,motionC,default);
+                Assert(evidence.Clues.Contains("shifted right") && evidence.Image.Length>0,"JPEG comparison carries verified motion into local prompt");
+                var retreat=await SideBySide(motionC with {At=1000},motionB,motionA with {At=1500},default);
+                Assert(retreat.Clues.Contains("shifted left"),"Reverse motion follows measured direction");
+                var lost=await SideBySide(motionA,motionB,MotionSample(-1,96,1500),default);
+                var jump=await SideBySide(motionA,motionB,MotionSample(96,128,1500),default);
+                Assert(!lost.Clues.Contains("shifted ") && !jump.Clues.Contains("shifted "),"Occlusion and direction changes reject extrapolation");
+                var repeated=await SideBySide(MotionSample(80,96,1000,true),MotionSample(96,96,1250,true),MotionSample(112,96,1500,true),default);
+                Assert(!repeated.Clues.Contains("shifted "),"Repeating detail cannot establish motion");
+                var twins=await SideBySide(MotionSample(80,96,1000,twins:true),MotionSample(96,96,1250,twins:true),MotionSample(112,96,1500,twins:true),default);
+                Assert(!twins.Clues.Contains("shifted "),"Identical nearby objects have ambiguous correspondence");
+                using var streamA=new MemoryStream(Convert.FromBase64String(motionA.Image));
+                using var streamB=new MemoryStream(Convert.FromBase64String(motionB.Image));
+                using var streamC=new MemoryStream(Convert.FromBase64String(motionC.Image));
+                using var aFrame=new System.Drawing.Bitmap(streamA);
+                using var bFrame=new System.Drawing.Bitmap(streamB);
+                using var cFrame=new System.Drawing.Bitmap(streamC);
+                var roi=ChangeArea(aFrame,cFrame,default);
+                Assert(roi==ChangeArea(aFrame,cFrame,default,false),"Vectorized and scalar change regions agree");
+                double TileTime(bool simd){
+                    long start=Stopwatch.GetTimestamp();
+                    for(int i=0;i<16;i++)ChangeArea(aFrame,cFrame,default,simd);
+                    return Stopwatch.GetElapsedTime(start).TotalMilliseconds/16;
+                }
+                Log($"Change area 640x360 vector256={System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated} scalar={TileTime(false):F3} ms optimized={TileTime(true):F3} ms");
+                Assert(WindowMotion.Estimate(aFrame,bFrame,cFrame,roi,250,1001,default)=="","Long observation gaps reject motion");
+                var durations=new double[50];
+                int correct=0;
+                for(int sample=0;sample<durations.Length;sample++){
+                    long at=Stopwatch.GetTimestamp();
+                    if(WindowMotion.Estimate(aFrame,bFrame,cFrame,roi,250,250,default)=="right")correct++;
+                    durations[sample]=Stopwatch.GetElapsedTime(at).TotalMilliseconds;
+                }
+                Array.Sort(durations);
+                Assert(correct==durations.Length,"Repeatable local motion estimate");
+                Log($"Motion 640x360 n=50 p50={durations[24]:F3} p95={durations[47]:F3} p99={durations[49]:F3} ms");
+                using var interrupted=new CancellationTokenSource();
+                interrupted.Cancel();
+                try{await SideBySide(motionA,motionB,motionC,interrupted.Token);Assert(false,"Comparison ignored cancellation");}
+                catch(OperationCanceledException){Assert(true,"Cancelled comparison does not publish a track");}
+            }
+            using(var viewTest=new CancellationTokenSource()){
+                var savedPrevious=previous;
+                live=viewTest;
+                try{
+                    nint focus=11;
+                    int started=0;
+                    var heldFrame=new TaskCompletionSource<Desktop.Snapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    Task<Desktop.Snapshot> Block(nint h,CancellationToken ct){started++;return heldFrame.Task;}
+                    Desktop.Snapshot Frame(nint h,string image)=>new(h,5,"Fixture",bounds,Now,image,96);
+                    var timeout=RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    Assert(snapping && CaptureLabel.Text=="No image","Timeout reports loss while the capture worker is outstanding");
+                    focus=22;
+                    for(int tick=0;tick<100;tick++)await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    Assert(started==1 && frameTarget==22 && CaptureLabel.Text=="Reading…","100 busy ticks track focus without starting overlapping captures");
+                    heldFrame.SetException(new InvalidOperationException("Late capture failure"));
+                    await timeout;
+                    Assert(!snapping && CaptureLabel.Text=="Reading…","Late failure cannot overwrite the new window status");
+                    await RefreshFrame(_=>focus,(h,_)=>Task.FromResult(Frame(h,"recovered")),TimeSpan.FromSeconds(1));
+                    Assert(moments.Near(22,Now,Now)?.Image=="recovered" && CaptureLabel.Text.StartsWith("All · "),"Next capture restores current frame and display label");
+                    latestView=Frame(22,"expired") with {At=Now-2100};
+                    frameAt=Now;
+                    await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    Assert(latestView==null && CaptureLabel.Text=="Reading…" && See.ToolTip.ToString()!.EndsWith("Reading…"),
+                        "Expired image clears display identity from label and tooltip");
+                    await RefreshFrame(_=>0,Block,TimeSpan.Zero);
+                    Assert(CaptureLabel.Text=="No window" && See.ToolTip.ToString()!.EndsWith("No window"),"Lost focus clears display tooltip");
+                    focus=11;
+                    heldFrame=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var pendingFrame=RefreshFrame(_=>focus,Block,TimeSpan.FromSeconds(3));
+                    predictions.Forecast("open the browser",focus,"",viewTest.Token,
+                        _=>Task.FromResult(new Intent("app","Chrome")),true);
+                    focus=22;await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    focus=11;await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
+                    heldFrame.SetResult(Frame(11,"obsolete"));await pendingFrame;
+                    Assert(await predictions.Take("open the browser",11,"",default)==null,
+                        "Focus away and back revokes the pending prediction even for the original HWND");
+                    Assert(moments.Near(11,Now,Now)==null && moments.Near(22,Now,Now)==null,"Focus away and back invalidates an in-flight image");
+                    const string delayedWords="show the next page";
+                    var delayedChoice=new TaskCompletionSource<Intent>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    predictions.Forecast(delayedWords,11,ContextKey(11),viewTest.Token,_=>delayedChoice.Task,true);
+                    var routing=RouteSpoken(delayedWords,11,viewTest.Token);
+                    Assert(!routing.IsCompleted,"Final speech waits for the owned forecast");
+                    InvalidateView(22);InvalidateView(11);
+                    await Task.WhenAny(routing,Task.Delay(500));
+                    Assert(routing.IsCompleted,"Retired view releases final without waiting for inference");
+                    delayedChoice.SetResult(new Intent("navigation","forward"));
+                    try{await routing;Assert(false,"Delayed navigation escaped view invalidation");}
+                    catch(InvalidOperationException ex) when(ex.Message.Contains("active window changed")){
+                        Assert(true,"Owned navigation prediction rejected before fallback after focus returns");
+                    }
+                    heldFrame=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    pendingFrame=RefreshFrame(_=>focus,Block,TimeSpan.FromSeconds(3));
+                    Park(true);Park(false);
+                    heldFrame.SetResult(Frame(11,"pre-standby"));await pendingFrame;
+                    Assert(moments.Near(11,Now,Now)==null && frameTarget==0,"Wake does not restore a pre-standby image");
+                    if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_CAPTURE")=="1"){
+                        using var fixture=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--virtual-pointer-target"){UseShellExecute=false})!;
+                        try{
+                            for(int i=0;i<100 && fixture.MainWindowHandle==0;i++){await Task.Delay(50);fixture.Refresh();}
+                            var window=fixture.MainWindowHandle;
+                            Assert(window!=0 && Desktop.Name(window)=="Orbit pointer test target","Private capture target is ready");
+                            var numbered=await Desktop.NumberControlsAsync(window,viewTest.Token);
+                            var activate=numbered.Items.First(x=>x.Label=="Activate test");
+                            var choice=await Desktop.ChooseAsync(numbered,activate,viewTest.Token);
+                            Assert(choice.description.Contains("Activate test"),"Numbered review describes the validated snapshot");
+                            await Desktop.NumberControlsAsync(window,viewTest.Token);
+                            Desktop.RequireChoice(numbered,choice.revision);
+                            Desktop.Forget();
+                            bool rejected=false;
+                            try{Desktop.RequireChoice(numbered,choice.revision);}
+                            catch(InvalidOperationException){rejected=true;}
+                            Assert(rejected,"Isolated board scan preserves choice and retired generation rejects reuse");
+                            using(var releaseProvider=new ManualResetEventSlim())
+                            using(var retired=new CancellationTokenSource()){
+                                var entered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                                int reads=0;
+                                using var reader=new LiveControlReader(_=>{
+                                    if(Interlocked.Increment(ref reads)!=1)return "fresh";
+                                    entered.TrySetResult();
+                                    releaseProvider.Wait(TimeSpan.FromSeconds(5));
+                                    return "obsolete";
+                                });
+                                var view=await Task.Run(()=>Desktop.CaptureMoment(window));
+                                var blocked=reader.Observe(view,retired.Token);
+                                try{
+                                    await entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                                    var expiring=reader.Observe(view with {At=Now-820},default);
+                                    Assert(await expiring.WaitAsync(TimeSpan.FromMilliseconds(500))=="" && reads==1,
+                                        "Queued labels expire without waiting for the native provider");
+                                    var waiting=reader.Observe(view,default);
+                                    var newest=reader.Observe(view,default);
+                                    Assert(await waiting.WaitAsync(TimeSpan.FromSeconds(1))=="","Only the newest pending UIA view survives");
+                                    var startCancel=Stopwatch.GetTimestamp();
+                                    retired.Cancel();
+                                    Assert(await blocked.WaitAsync(TimeSpan.FromSeconds(1))=="" && !newest.IsCompleted,
+                                        "Revoked UIA view releases the caller while the provider is still blocked");
+                                    Log($"UIA retirement ms={Stopwatch.GetElapsedTime(startCancel).TotalMilliseconds:F3}");
+                                    releaseProvider.Set();
+                                    Assert(await newest.WaitAsync(TimeSpan.FromSeconds(2))=="fresh" && reads==2 && blocked.Result=="",
+                                        "Late UIA labels stay discarded and the next read recovers");
+                                }finally{releaseProvider.Set();}
+                            }
+                            var times=new double[32];
+                            for(int i=0;i<times.Length;i++){
+                                frameAt=0;moments.Clear();
+                                var began=Stopwatch.GetTimestamp();
+                                await RefreshFrame(_=>window,(h,ct)=>Task.Run(()=>Desktop.CaptureMoment(h),ct),TimeSpan.FromSeconds(3));
+                                times[i]=Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+                                var shot=moments.Near(window,Now,Now)??throw new Exception("No current fixture frame: "+CaptureLabel.Text);
+                                using var data=new MemoryStream(Convert.FromBase64String(shot.Image));
+                                using var pixels=new System.Drawing.Bitmap(data);
+                                if(shot.Process!=fixture.Id || !Desktop.Current(shot) || pixels.Width!=shot.Area.Width || pixels.Height!=shot.Area.Height ||
+                                    !Enumerable.Range(1,9).Any(y=>pixels.GetPixel(pixels.Width/4,pixels.Height*y/10)!=pixels.GetPixel(pixels.Width*3/4,pixels.Height*y/10)))
+                                    throw new Exception("Unexpected fixture image");
+                            }
+                            Array.Sort(times);
+                            Log($"Capture to label ms n=32 p50={times[15]:F3} p95={times[30]:F3} p99={times[31]:F3}");
+                            Assert(CaptureLabel.Text.StartsWith("All · "),"Private window fixture pixels and capture label verified");
+                            var current=moments.Near(window,Now,Now)!;
+                            var area=current.Area;
+                            var cursor=new System.Drawing.Point(area.Left+area.Width/2,area.Top+area.Height/2);
+                            var reference=new Desktop.Pointing(window,cursor,area,current.At,current.Process,current.Dpi);
+                            var turn=new SpeechTurn(this,viewTest.Token);
+                            var oldPoint=reference with {At=current.At-351};
+                            var retry=await AskAtPoint("What is this icon?",window,oldPoint,turn,viewTest.Token);
+                            Assert(retry.Contains("point again"),"A current window cannot substitute for missed speech-time pixels");
+                            Assert(moments.PointFrame(reference,Now,false,false)==current,"Exact fixture pointer resolves before marking");
+                            var reading=AskAtPoint("What is this icon?",window,reference,turn,viewTest.Token);
+                            InvalidateView(0);
+                            Assert((await reading).Contains("point again"),"Clearing the view during marking prevents inference");
+                            var lastFrame=current;
+                            for(int display=1;display<=System.Windows.Forms.Screen.AllScreens.Length;display++){
+                                if(fixture.HasExited || !Desktop.Current(lastFrame))throw new Exception("Fixture ownership changed");
+                                var moved=await Task.Run(()=>Desktop.Place(window,"move it to display "+display,viewTest.Token));
+                                var positioned=await Task.Run(()=>Desktop.CaptureMoment(window));
+                                Log($"Fixture display {display} dpi={positioned.Dpi} area={positioned.Area} {moved}");
+                                Assert(Desktop.DisplayLabel(window)=="Display "+display && positioned.Process==fixture.Id &&
+                                    Desktop.Current(positioned) && positioned.Dpi>0 && moved.Contains("display "+display+"."),
+                                    "Verified physical fixture placement and capture on display "+display);
+                                if(lastFrame.Area!=positioned.Area)
+                                    Assert(!Desktop.Current(lastFrame),"Previous fixture view invalid after monitor move");
+                                var rect=positioned.Area;
+                                var center=new System.Drawing.Point(rect.Left+rect.Width/2,rect.Top+rect.Height/2);
+                                var anchor=new Desktop.Pointing(window,center,rect,positioned.At,positioned.Process,positioned.Dpi);
+                                var delayed=new VisualMemory();
+                                delayed.Push(positioned);
+                                delayed.RememberPoint(anchor);
+                                for(int tick=1;tick<=24;tick++)delayed.Push(positioned with {At=positioned.At+200*tick});
+                                var retained=delayed.PointFrame(anchor,positioned.At+4800,false,false);
+                                Assert(ReferenceEquals(retained,positioned),"Delayed speech retains original private desktop image on display "+display);
+                                using var jpeg=new MemoryStream(Convert.FromBase64String(Desktop.MarkReference(retained!,anchor)));
+                                using var annotated=new System.Drawing.Bitmap(jpeg);
+                                var pink=annotated.GetPixel(annotated.Width/2+17,annotated.Height/2);
+                                Assert(pink.R>pink.G+60 && pink.B>pink.G+20,"Pointer annotation lands at center on display "+display);
+                                lastFrame=positioned;
+                            }
+                        }finally{
+                            if(!fixture.HasExited && (!fixture.CloseMainWindow() || !fixture.WaitForExit(2000)))fixture.Kill();
+                        }
+                    }
+                }finally{EndLive();EndTurn();previous=savedPrevious;}
+            }
             var activity=new Desktop.Activity(300,new(21,42),7);
             Assert(activity.Same(activity with{Cursor=new(23,41)}) && !activity.Same(activity with{At=303,Cursor=new(23,41)}) && !activity.Same(activity with{At=304,Cursor=new(25,41)}),"Small pointer jitter tolerated without accepting continued drift");
             Assert(activity.Same(activity) && !activity.Same(activity with{At=301}) && !activity.Same(activity with{Window=9}) && !activity.Same(activity with{Cursor=new(120,45)}),"Typing, focus and pointer takeover invalidate pending actions");
@@ -378,6 +1072,60 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 !Desktop.MatchesMedia(new(Age:"10d"),"110 days ago"),"Posted time and unit checks");
             Assert(Desktop.PageIntent("Play the video with 1.4 million views or 7 million views")==null &&
                 Desktop.PageIntent("Don't open the video with 4 million views")==null,"Conflicting and negated metadata abstention");
+            PlaybackPanel.Segment[] excerpts=[new(5000,"old topic",false),new(42000,"current topic",true),new(49000,"new detail",false)];
+            var excerpt=PlaybackPanel.CaptionContext("summarize the last ten seconds",excerpts,50000);
+            Assert(excerpt.Direct==null && !excerpt.Evidence.Contains("old topic") && excerpt.Evidence.Contains("current topic") &&
+                excerpt.Evidence.Contains("Gap before") && excerpt.Evidence.Contains("ended 1s ago"),"Caption reasoning uses timed evidence and marks missing speech");
+            Assert(AboutPlayback("repeat the last caption") && PlaybackPanel.CaptionContext("repeat the last caption",excerpts,50000).Direct!.Contains("new detail") &&
+                PlaybackPanel.CaptionContext("explain the last five seconds",excerpts,60000).Evidence=="" &&
+                PlaybackPanel.CaptionContext("summarize the last minute",excerpts,50000).Direct!=null,
+                "Exact caption replay bypasses inference and out-of-range requests abstain");
+            // Synthetic PCM through the same caption pump, without opening a device.
+            using(var cancel=new CancellationTokenSource(TimeSpan.FromSeconds(5))){
+                var listener=new PlaybackListener(voice);
+                var packet=Enumerable.Repeat((byte)24,24000).ToArray();
+                void Send()=>listener.Append(null,new WaveInEventArgs(packet,packet.Length));
+                var publishing=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var rendered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                int calls=0;
+                float[]? captionPcm=null;
+                Task<string?> Decode(float[] pcm,CancellationToken token){
+                    captionPcm=pcm;
+                    return Task.FromResult<string?>(++calls==2?null:"sample");
+                }
+                bool sawCaptionGap=false;
+                Task Publish(long at,string status,string words,bool gap){
+                    if(gap && words=="sample")sawCaptionGap=true;
+                    publishing.TrySetResult();
+                    return rendered.Task;
+                }
+                Send();
+                var firstFlush=listener.Flush();
+                Assert(firstFlush==listener.Flush(),"Concurrent caption questions share one flush");
+                var pump=listener.Pump(Decode,Publish,Task.Delay(Timeout.Infinite,cancel.Token),cancel.Token);
+                try{
+                    await publishing.Task.WaitAsync(cancel.Token);
+                    Assert(!firstFlush.IsCompleted && listener.Flush()==firstFlush,"Caption flush shares in-flight publication without duplicating work");
+                    rendered.SetResult();
+                    Assert(await firstFlush.WaitAsync(cancel.Token) && calls==1,"First question drains sub-window audio");
+                    Send();
+                    Assert(!await listener.Flush().WaitAsync(cancel.Token) && !await listener.Flush().WaitAsync(cancel.Token),
+                        "Mic priority prevents answers from stale captions");
+                    Send();
+                    Assert(await listener.Flush().WaitAsync(cancel.Token) && calls==3 && sawCaptionGap,"Fresh playback restores caption answers and marks the missed segment");
+                    listener.Append(null,new WaveInEventArgs(packet,4000));
+                    Assert(!await listener.Flush().WaitAsync(cancel.Token) && calls==3,"Short audio never substitutes older captions");
+                    Send();
+                    Assert(await listener.Flush().WaitAsync(cancel.Token) && captionPcm?.Length==14000,"Short packet retained for next decode");
+                }finally{
+                    rendered.TrySetResult();
+                    cancel.Cancel();
+                    try{await pump;}catch(OperationCanceledException){}
+                    listener.Close();
+                }
+                Assert(captionPcm!=null && captionPcm.All(x=>x==0) && !await listener.Flush(),"Stopped caption pump clears audio and rejects requests");
+            }
+            if(offline){Log("END OF OFFLINE SUBSET");return;}
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");
@@ -596,7 +1344,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             string clean=await Task.Run(()=>Voice.FinalSpeech(audio[..length],default));
             Assert(clean.Contains("chrome",StringComparison.OrdinalIgnoreCase),"Parakeet   "+clean+"   "+rec.ElapsedMilliseconds+" ms");
             int ticks=0,first=0,end=0;
-            var online=await recognizer.Value;
+            var online=await StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
             string spoken="";
             int earlyAt=0;
             bool consumed=false;

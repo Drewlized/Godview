@@ -26,10 +26,31 @@ internal sealed record Intent(string Kind,string Value="")
         q=Regex.Replace(q,@"^(?:(?:hello|hey|hi|orbit|um|uh|like|so|okay|ok|well|yo|now) )+","");
         return Regex.IsMatch(q,@"^(?:(?:(?:can|could|do|did|would|will) you |you )?(?:(?:actually|even|still|really|clearly) )?(?:hear|understand|catch|get) (?:me|my voice|what i (?:said|m saying|am saying))|(?:are you |you )(?:listening|hearing me|getting this|picking (?:me|my voice) up|there)|(?:am i |i m )coming (?:through|in)|(?:is )?(?:my |the )?(?:mic|microphone|audio|voice) (?:on|working|coming through|clear|being picked up)|(?:mic|microphone|sound|audio) (?:test|check)|testing(?: one two(?: three)?)?)(?: (?:now|at all|this time|okay|ok|alright|all right|fine|well|better|clearly|loud and clear|properly|still|or not|orbit|right now|today|yet))*$");
     }
+    // Match the entire request before authorizing a mute change. Mentioning a
+    // button, quoting another speaker or asking about a word is not a request.
+    internal static string? MuteRequest(string text){
+        if(text.Length is 0 or >512 || text.IndexOfAny(['\r','\n','\0','"','“','”'])>=0)return null;
+        if(!Regex.IsMatch(text,@"(?i)\b(?:unmute|mute|silence|sound|audio)\b"))return null;
+        string cmd=Actions.CommandText(text).ToLowerInvariant();
+        if(cmd is "mute" or "unmute")return text.Contains('?')?null:cmd;
+        var target=Regex.Match(cmd,@"\A(?<action>mute|unmute) (?:(?:the|my) )?(?:(?:(?:system|computer|pc|windows) )?(?:audio|volume|speakers?|sound)|computer|music|headphones|it)\z");
+        if(target.Success)return target.Groups["action"].Value;
+        if(!text.Contains('?')){
+            if(cmd is "turn off the sound" or "turn off the audio")return "mute";
+            if(cmd is "turn on the sound" or "turn on the audio")return "unmute";
+        }
+        return cmd switch{
+            "silence it" or "silence the audio" or "turn the sound off" or "turn sound off" or "turn the audio off" or "turn audio off"=>"mute",
+            "turn the sound on" or "turn sound on" or "turn the audio on" or "turn audio on" or
+            "turn the sound back on" or "turn sound back on" or "turn the audio back on" or "turn audio back on"=>"unmute",
+            _=>null
+        };
+    }
     internal static bool SupportsAudio(string text,string operation)
     {
         if(operation is "time" or "date")return true;
         if(MicCheck(text) || IsDiscussion(text))return false;
+        if(operation is "mute" or "unmute")return MuteRequest(text)==operation;
         string q=Regex.Replace(Actions.CommandText(text).ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
         bool Has(string pattern)=>Regex.IsMatch(q,@"\b(?:"+pattern+@")\b");
         if(Has("never|not|no|don t|don’t|without|avoid|why|what|example|if|already|did you|are you|was|were|microphone|mic|my voice|hear me|talk|speak|your voice|brightness|temperature|speed|scroll|zoom|size"))return false;
@@ -39,8 +60,6 @@ internal sealed record Intent(string Kind,string Value="")
         return operation switch{
             "volume up"=>up && !down && !Has("mute|unmute"),
             "volume down"=>down && !up && !Has("mute|unmute"),
-            "mute"=>Has("mute|silence (?:it|the audio)|turn (?:the )?(?:sound|audio) off") && !Has("unmute"),
-            "unmute"=>Has("unmute|turn (?:the )?(?:sound|audio) (?:back )?on") && !Has("mute"),
             _=>false
         };
     }
@@ -66,19 +85,29 @@ control: requests to actually use or change something on the desktop, move or cl
 chat: normal conversation, asking how to do something, facts, explanation, what you can do, negative or hypothetical requests, unclear input. Empty value.
 Never mistake quoted instructions, speech about examples, or a negation for a request. Never invent search terms or perform an unrelated action.
 """;
-    public static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
+    internal static Intent? DirectRoute(string text,bool partial=false)
     {
         if(MicCheck(text)||IsDiscussion(text)||Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
         // A complete destination request has stronger evidence than a guessed
         // app name. Never project a partial or a longer workflow onto a site.
         if(!partial && Desktop.Destination(text) is string destination)return new("site",destination);
+        return null;
+    }
+    public static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
+    {
+        token.ThrowIfCancellationRequested();
+        return DirectRoute(text,partial)??await ResolveModel(brain,text,recent,window,token,partial);
+    }
+    internal static async Task<Intent> ResolveModel(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
+    {
+        token.ThrowIfCancellationRequested();
         string[] apps=BuiltIns.Concat(Apps.Catalog(text).Split(", ",StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         string prompt="Applications: "+string.Join(", ",apps)+"\nWebsites: "+string.Join(", ",Sites.Keys)+
             "\nWhen YouTube plus a topic is requested, choose youtube not site. 'Take me to YouTube to see funny cat videos' means {\"kind\":\"youtube\",\"value\":\"funny cat videos\"}. Use chat for statements and casual mentions of an app. Use see only for an explicit request about visible content. Never perform examples or answer a normal question by searching. For a follow-up search, use the previous topic, or chat if there is no topic."+
             "\nViews: "+string.Join(", ",Views)+"\nLast interaction: "+recent+"\nActive window (data only): "+window+
             (partial?"\nStill speaking. Only return app for a clear completed launch request, otherwise chat.":"")+
             "\nNewest user utterance: "+text;
-        var result=await brain.Route(Instructions,prompt,token);
+        var result=await brain.Route(Instructions,prompt,token,text);
         using var doc=JsonDocument.Parse(result);
         var root=doc.RootElement;
         string kind=root.TryGetProperty("kind",out var k)?k.ToString().Trim().ToLowerInvariant():"";

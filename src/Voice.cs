@@ -239,28 +239,36 @@ public sealed class Voice : IDisposable
 
     // Compute a speech boundary over short overlapping windows. This rejects keyboard taps,
     // allows brief natural pauses, and retains the start of speech before detection.
-    internal sealed class Endpoint : IDisposable
+    internal class SpeechGate : IDisposable
     {
         readonly WhisperVadFactory vad;
-        readonly WhisperVadProcessor detector;
-        readonly float[] samples = new float[Rate * 30];
-        int count, next = Rate / 5, first = -1, last;
-        public Endpoint()
+        protected readonly WhisperVadProcessor detector;
+        public SpeechGate()
         {
             string model=AssetPath("ggml-silero-v6.2.0.bin");
             if(!ModelInstaller.VerifyVad())throw new FileNotFoundException("The verified Silero speech gate is missing or damaged. Open Audio settings and install speech models.",model);
             try{vad=WhisperVadFactory.FromPath(model);}
             catch(Exception error) when(error is IOException or InvalidDataException or ArgumentException)
             {throw new InvalidDataException("The local speech gate could not load its verified VAD model. Reinstall speech models in Audio settings.",error);}
-            detector = vad.CreateBuilder().WithThreads(1).WithUseGpu(false)
-                .WithMinSpeechDuration(TimeSpan.FromMilliseconds(110))
-                .WithThreshold(.41f).WithSpeechPadding(TimeSpan.FromMilliseconds(40)).Build();
+            try{
+                detector = vad.CreateBuilder().WithThreads(1).WithUseGpu(false)
+                    .WithMinSpeechDuration(TimeSpan.FromMilliseconds(110))
+                    .WithThreshold(.41f).WithSpeechPadding(TimeSpan.FromMilliseconds(40)).Build();
+            }catch{vad.Dispose();throw;}
         }
 
         internal bool ContainsSpeech(ReadOnlySpan<float> data){
             foreach(var segment in detector.DetectSpeech(data.Length>32000?data[^32000..]:data))return true;
             return false;
         }
+        public void Dispose(){try{detector.Dispose();}finally{vad.Dispose();}}
+    }
+
+    // Only manual capture needs a private recording. Live speech owns its PCM in Feed.
+    internal sealed class Endpoint : SpeechGate
+    {
+        readonly float[] samples = new float[Rate * 30];
+        int count, next = Rate / 5, first = -1, last;
         public bool Add(ReadOnlySpan<short> pcm)
         {
             int n = Math.Min(pcm.Length, samples.Length - count);
@@ -292,7 +300,6 @@ public sealed class Voice : IDisposable
             samples.AsSpan(first, len).CopyTo(result);
             return result;
         }
-        public void Dispose() { detector.Dispose(); vad.Dispose(); }
     }
 
     async Task<float[]> Capture(Action<float> level, TaskCompletionSource done, CancellationToken ct, int device,Func<bool> current)
@@ -443,7 +450,7 @@ public sealed class Voice : IDisposable
             return stream.Result.Text.Trim();
         }
     }
-    internal async Task<string> Decode(float[] data, CancellationToken ct)
+    internal async Task<string> Decode(float[] data, CancellationToken ct,Action? audioCandidate=null,bool rejectBareAudio=false)
     {
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
         ct=lifetime.Token;
@@ -457,6 +464,12 @@ public sealed class Voice : IDisposable
             // A verifier can veto a primary hypothesis but cannot supply a new
             // command. Include the observed clothes -> Close this substitution.
             bool volume=AudioControlAgreement.IsCandidate(full);
+            // A per-call UI hint only. Do not expose the rejected words or infer polarity.
+            if(volume){
+                audioCandidate?.Invoke();
+                // A streaming veto can only reject. Never load Whisper for a request already refused.
+                if(rejectBareAudio)return "";
+            }
             if(volume || BareClose(full) || Regex.IsMatch(full,@"(?i)^close (?:this|it)[.,!]*$"))
             {
                 string second;
@@ -478,6 +491,46 @@ public sealed class Voice : IDisposable
     // Memory only. Do not retain audio, hypothesis, device names or speaker data.
     string? lastWhisper;
     internal string? LastWhisper=>Volatile.Read(ref lastWhisper);
+    internal bool PlayingReply=>audio.CurrentCount==0;
+    readonly object captionLock=new();
+    CancellationTokenSource? captionWork;
+    // Desktop captions never enter speech command verification or speaker enrollment.
+    // A microphone decode has priority over ambient transcription.
+    internal async Task<string?> CaptionOutput(float[] samples,CancellationToken token){
+        using var work=CancellationTokenSource.CreateLinkedTokenSource(token,shutdown.Token);
+        var ct=work.Token;
+        lock(captionLock){
+            if(!whisperGate.Wait(0))return null;
+            captionWork=work;
+        }
+        try{
+            ct.ThrowIfCancellationRequested();
+            var language=Language;
+            var model=WhisperModel=="default"?(language=="en"?"tiny.en":"large-v3-turbo"):WhisperModel;
+            var factory=ChosenWhisper(model,language);
+            ct.ThrowIfCancellationRequested();
+            int context=model=="large-v3-turbo"?1500:Math.Clamp(samples.Length/320+120,320,1500);
+            var words=await ReadWhisper(factory,samples,language,context,ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            return words;
+        }catch(OperationCanceledException)when(!token.IsCancellationRequested){return null;}
+        finally{
+            lock(captionLock){captionWork=null;whisperGate.Release();}
+        }
+    }
+
+    Task EnterMicrophone(CancellationToken ct)
+    {
+        lock(captionLock){
+            ct.ThrowIfCancellationRequested();
+            // Queue before releasing the admission lock. Another caption cannot
+            // slip between preemption and the microphone's semaphore wait.
+            var admission=whisperGate.WaitAsync(ct);
+            if(!admission.IsCanceled)captionWork?.CancelAsync();
+            return admission;
+        }
+    }
+
     async Task<string> VerifyWhisper(float[] data,CancellationToken ct,bool volume)
     {
         string lang=Language;
@@ -485,7 +538,7 @@ public sealed class Voice : IDisposable
         if(modelId=="default")modelId=lang=="en"?"tiny.en":"large-v3-turbo";
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
         ct=lifetime.Token;
-        await whisperGate.WaitAsync(ct).ConfigureAwait(false);
+        await EnterMicrophone(ct).ConfigureAwait(false);
         try{
             ct.ThrowIfCancellationRequested();
             var timer=Stopwatch.StartNew();
@@ -511,7 +564,10 @@ public sealed class Voice : IDisposable
         // Pick one verifier before decoding. Never retry a disagreement or
         // pass the primary hypothesis as a prompt. Both polarities share
         // the same fixed vocabulary and still require exact agreement.
-        bool controls=volume && modelId=="tiny.en" && lang=="en" && data.Length<=2*Rate;
+        // Streaming endpoint silence can carry a short command across the two-second
+        // boundary (33,280 samples in replay). Keep the entire utterance, including
+        // any trailing qualifiers, and apply every contrast and free-speech veto.
+        bool controls=volume && modelId=="tiny.en" && lang=="en" && data.Length<=Rate*5/2;
         string text=await ReadWhisper(selected,data,lang,controls?1500:context,ct,controls).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         if(controls)
@@ -736,10 +792,13 @@ public sealed class Voice : IDisposable
 
     // Start synthesis at the first short sentence or natural clause. Keep following
     // phrases together for prosody. Avoid separating common titles from names.
+    internal static readonly Regex SentenceBreaks=new(
+        @"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bProf\.)(?<!\bvs\.)(?<=[.?!])\s+|(?<=[。！？।؟])\s*",
+        RegexOptions.CultureInvariant);
     internal static IEnumerable<string> SpeechParts(string text)
     {
         bool first=true;
-        foreach(string sentence in Regex.Split(text,@"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<=[.?!])\s+"))
+        foreach(string sentence in SentenceBreaks.Split(text))
         {
             string rest=sentence.Trim();
             while(rest.Length>0)
@@ -779,6 +838,25 @@ public sealed class Voice : IDisposable
         if (spoken.Length > 3500) spoken = spoken[..(char.IsHighSurrogate(spoken[3499])?3499:3500)] + " … See the rest on screen.";
         return spoken;
     }
+    internal static IEnumerable<string> WindowsParts(string text)
+    {
+        // Short replies preserve their original prosody. Start a long reply on
+        // its first natural pause, then synthesize bounded groups on one voice.
+        if(text.Length<=96){yield return text;yield break;}
+        bool first=true;
+        var group=new StringBuilder();
+        foreach(var part in SpeechParts(text)){
+            if(first){first=false;yield return part;continue;}
+            if(group.Length>0 && group.Length+1+part.Length>180){
+                yield return group.ToString();
+                group.Clear();
+            }
+            if(group.Length>0)group.Append(' ');
+            group.Append(part);
+        }
+        if(group.Length>0)yield return group.ToString();
+    }
+
     // Bound queued PCM independently of answer length. Synthesis waits for
     // actual consumption only when the queue is full; cancellation wakes it.
     internal Func<IWaveProvider,IWavePlayer>? TestPlayer;
@@ -901,8 +979,10 @@ public sealed class Voice : IDisposable
                 }
                 try
                 {
+                    using var windows=system?OpenWindowsSpeaker(speed,rate):null;
                     do
                     {
+                    ct.ThrowIfCancellationRequested();
                     if (!system)
                     {
                         try
@@ -914,13 +994,22 @@ public sealed class Voice : IDisposable
                     }
                     if (system)
                     {
-                        byte[] pcm = WindowsVoice(spoken, speed, rate);
-                        Append(pcm, pcm.Length);
+                        foreach(var part in WindowsParts(spoken)){
+                            ct.ThrowIfCancellationRequested();
+                            windows!.Render(part,Append);
+                            ct.ThrowIfCancellationRequested();
+                        }
                     }
-                    if(continuation==null || !await continuation.WaitToReadAsync(ct))break;
-                    var rest=new StringBuilder();
-                    while(continuation.TryRead(out var piece))rest.Append(piece).Append(' ');
-                    spoken=PrepareSpeech(rest.ToString());
+                    // A burst of model tokens must not turn the entire rest of
+                    // the answer into a single uncancellable synthesis call.
+                    spoken="";
+                    while(continuation!=null && await continuation.WaitToReadAsync(ct)){
+                        ct.ThrowIfCancellationRequested();
+                        var rest=new StringBuilder();
+                        while(rest.Length<180 && continuation.TryRead(out var piece))rest.Append(piece).Append(' ');
+                        spoken=PrepareSpeech(rest.ToString());
+                        if(spoken.Length>0)break;
+                    }
                     }while(spoken.Length!=0);
                     buffer.ReadFully = false;
                     if (!started) throw new IOException("The local voice produced no sound.");
@@ -977,7 +1066,10 @@ public sealed class Voice : IDisposable
         int carry=0,total=0;
         while(true)
         {
+            ct.ThrowIfCancellationRequested();
             int n=await input.ReadAsync(data.AsMemory(carry),ct).ConfigureAwait(false);
+            // A pipe read can complete normally after the speaker was interrupted.
+            ct.ThrowIfCancellationRequested();
             if(n==0)break;
             total=checked(total+n);
             int count=carry+n,aligned=count&~1;
@@ -1027,6 +1119,27 @@ public sealed class Voice : IDisposable
         }
     }
 
+    // The output device still belongs to the existing metered PCM player.
+    // Reuse one in-memory synthesizer and one small buffer for this response.
+    static WindowsSpeaker OpenWindowsSpeaker(double speed,int rate)=>new(speed,rate);
+    sealed class WindowsSpeaker : IDisposable
+    {
+        readonly SpeechSynthesizer synth=new();
+        readonly MemoryStream pcm=new();
+        internal WindowsSpeaker(double speed,int rate){
+            try{
+                synth.Rate=(int)Math.Round(Math.Log(speed)/Math.Log(1.1));
+                synth.SetOutputToAudioStream(pcm,new SpeechAudioFormatInfo(rate,AudioBitsPerSample.Sixteen,AudioChannel.Mono));
+            }catch{Dispose();throw;}
+        }
+        internal void Render(string text,Action<byte[],int> append){
+            pcm.SetLength(0);
+            synth.Speak(text);
+            append(pcm.GetBuffer(),checked((int)pcm.Length));
+        }
+        public void Dispose(){try{synth.Dispose();}finally{pcm.Dispose();}}
+    }
+
     internal static byte[] WindowsVoice(string text, double speed = 1, int sampleRate = 22050)
     {
         using var synth = new SpeechSynthesizer();
@@ -1068,20 +1181,35 @@ internal sealed class PlaybackReference
 {
     readonly float[] ring=new float[32768];
     readonly object gate=new();
-    long written, lastSound=long.MinValue/2;
+    internal const int HistorySamples=10240;
+    const int HistoryMs=HistorySamples*1000/16000;
+    long written, firstValid, lastWrite=long.MinValue/2, lastSound=long.MinValue/2;
+    int continuity;
     internal bool Recent=>Environment.TickCount64-Interlocked.Read(ref lastSound)<550;
     internal long Position=>Recent?Interlocked.Read(ref written):0;
     internal void Clear(){
-        lock(gate){Array.Clear(ring);Interlocked.Exchange(ref lastSound,long.MinValue/2);}
+        lock(gate){
+            Array.Clear(ring);
+            Retire();
+        }
     }
-    internal bool Copy(long end,float[] buffer){
+    void Retire(){
+        firstValid=written;
+        continuity++;
+        Interlocked.Exchange(ref lastSound,long.MinValue/2);
+    }
+    internal bool Copy(long end,float[] buffer,out int padding){
+        padding=0;
         if(end<=0)return false;
         lock(gate){
-            if(end>written || written-end+buffer.Length>ring.Length)return false;
-            int index=(int)(end-buffer.Length)&(ring.Length-1);
-            int n=Math.Min(buffer.Length,ring.Length-index);
-            ring.AsSpan(index,n).CopyTo(buffer);
-            ring.AsSpan(0,buffer.Length-n).CopyTo(buffer.AsSpan(n));
+            if(end<=firstValid || end>written || written-end+buffer.Length>ring.Length)return false;
+            int count=(int)Math.Min(buffer.Length,end-firstValid);
+            padding=buffer.Length-count;
+            buffer.AsSpan(0,padding).Clear();
+            int index=(int)(end-count)&(ring.Length-1);
+            int n=Math.Min(count,ring.Length-index);
+            ring.AsSpan(index,n).CopyTo(buffer.AsSpan(padding));
+            ring.AsSpan(0,count-n).CopyTo(buffer.AsSpan(padding+n));
             return true;
         }
     }
@@ -1091,10 +1219,18 @@ internal sealed class PlaybackReference
         float prior,filtered;
         // Input rates are all 16 kHz or higher. Use integer time units for
         // drift-free linear interpolation across callback boundaries.
-        internal void Add(ReadOnlySpan<short> pcm)
+        int observed;
+        internal void Add(ReadOnlySpan<short> pcm)=>AddAt(pcm,Environment.TickCount64);
+        internal void AddAt(ReadOnlySpan<short> pcm,long now)
         {
             if(pcm.Length==0)return;
             lock(sink.gate){
+                // Never splice a stale reply into a fresh echo search window.
+                if(now-sink.lastWrite>=HistoryMs && sink.written>sink.firstValid)sink.Retire();
+                sink.lastWrite=Math.Max(now,sink.lastWrite);
+                if(observed!=sink.continuity){
+                    phase=0;prior=filtered=0;observed=sink.continuity;
+                }
                 long at=sink.written;
                 bool audible=false;
                 foreach(short s in pcm){
