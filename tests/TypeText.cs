@@ -50,6 +50,8 @@ static class TypeText
         for(int i=0;i<6;i++){
             if(GetForegroundWindow()==h)return true;
             if(Class(GetForegroundWindow())=="Windows.UI.Core.CoreWindow"){Tap(27);Thread.Sleep(400);}
+            // A window that opened by itself is only made small, never closed.
+            else if(i>0)ShowWindow(GetForegroundWindow(),6);
             ShowWindow(h,9);SetForegroundWindow(h);Thread.Sleep(300);if(GetForegroundWindow()==h)return true;
             uint mine=GetCurrentThreadId(),other=GetWindowThreadProcessId(GetForegroundWindow(),out _);
             AttachThreadInput(mine,other,true);BringWindowToTop(h);SetForegroundWindow(h);AttachThreadInput(mine,other,false);Thread.Sleep(300);if(GetForegroundWindow()==h)return true;
@@ -94,6 +96,9 @@ static class TypeText
                         // Another program came in front. That says nothing about typing.
                         if(got!=want && GetForegroundWindow()!=h && disturbed++<15){Log("NOTE again, in front is “"+Title(GetForegroundWindow())+"”");i--;continue;}
                         if(got==want)right++;else odd=got;
+                    }catch(InputTakeoverException) when(GetForegroundWindow()!=h && disturbed++<15){
+                        // GODVIEW rightly stops when another window comes in front.
+                        Log("NOTE stopped, in front is “"+Title(GetForegroundWindow())+"”");i--;
                     }catch(Exception e){odd=e.GetType().Name+": "+e.Message;}
                 }
                 string line=$"{name}, {way}, {length} letters: {right} of {tries} exact, at most {worst} ms"+(odd==""?"":" ["+(odd.Length>60?odd[..60]+"…":odd)+"]");
