@@ -63,6 +63,54 @@ internal static class CardTiming
         if(duplicate>=0 || wrong!=0)throw new Exception("Unsafe grid duration evidence");
     }
 
+    static async Task Motion(Action<string> log)
+    {
+        // Moving bars and a changing luminance ramp make every card crop unique.
+        // Alternate the requested duration so a stale answer selects the wrong card.
+        using var frame=new Bitmap(480,100);
+        using var font=new Font("Arial",26,FontStyle.Bold,GraphicsUnit.Pixel);
+        string Render(int n){
+            using(var g=Graphics.FromImage(frame)){
+                g.Clear(Color.Black);
+                for(int i=0;i<2;i++){
+                    using var color=new SolidBrush(Color.FromArgb(30+n*3,55+i*30,100+n));
+                    g.FillRectangle(color,i*240,0,48,100);
+                    g.FillRectangle(Brushes.SteelBlue,i*240+(n*7+i*5)%36,0,10,100);
+                    g.DrawString(((n+i)&1)==0?"3:15":"7:42",font,Brushes.White,i*240+95,28);
+                }
+            }
+            using var stream=new MemoryStream();
+            frame.Save(stream,ImageFormat.Png);
+            return Convert.ToBase64String(stream.ToArray());
+        }
+        int[] labels=[-1,-1];
+        PanelReader.Clear();
+        var ms=new double[24];
+        int exact=0,wrong=0,miss=0;
+        var area=new Rectangle(-240,-100,480,100);
+        Rect[] boxes=[new(-240,-100,240,100),new(0,-100,240,100)];
+        await Desktop.PrintedDuration(Render(25),area,boxes,labels,195,default);
+        int hits=PanelReader.Hits, bitmaps=PanelReader.BitmapAllocations;
+        long allocated=GC.GetTotalAllocatedBytes(true);
+        using var process=Process.GetCurrentProcess();
+        var cpu=process.TotalProcessorTime;
+        for(int n=0;n<ms.Length;n++){
+            string png=Render(n);
+            long start=Stopwatch.GetTimestamp();
+            var read=await Desktop.PrintedDuration(png,area,boxes,labels,195,default);
+            int pick=CardDurationEvidence.Select(labels,read,195,default);
+            ms[n]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            if(pick<0)miss++;
+            else if(pick==(n&1) && read[pick]==195 && read[1-pick]==462)exact++;
+            else wrong++;
+        }
+        double cpuMs=(process.TotalProcessorTime-cpu).TotalMilliseconds;
+        long bytes=GC.GetTotalAllocatedBytes(true)-allocated;
+        Array.Sort(ms);
+        log(FormattableString.Invariant($"MOTION n=24 exact={exact} abstain={miss} wrong={wrong} hits={PanelReader.Hits-hits} bitmaps={PanelReader.BitmapAllocations-bitmaps} median_ms={(ms[11]+ms[12])/2:F3} p95_ms={ms[22]:F3} cpu_ms={cpuMs:F1} allocated={bytes}"));
+        if(wrong>0 || PanelReader.Hits!=hits)throw new Exception("Unsafe motion selection or repeated crop");
+    }
+
     internal static async Task Run(Action<string> log)
     {
         using var frame=new Bitmap(480,100);
@@ -149,6 +197,7 @@ internal static class CardTiming
             await Expect("8:35","7:12",1);
             await Expect("7:12","7:12",CardDurationEvidence.Conflict);
             await Expect("7:12","",CardDurationEvidence.Conflict);
+            await Motion(log);
             await Grid(log);
         }finally{PanelReader.Clear();}
     }
