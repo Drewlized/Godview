@@ -11,7 +11,7 @@ internal sealed class Input48 {
     const float Follow=1f/960,Audible=1e-6f,Step=1f/480;
     const int Settle=2400;
     float leftWeight=.5f,rightWeight=.5f,leftPower,rightPower,middlePower;
-    int opposed;
+    int opposed,inverted;
     bool single,useRight;
     float Mix(float left,float right){
         float middle=(left+right)*.5f;
@@ -21,12 +21,18 @@ internal sealed class Input48 {
         float loud=Math.Max(leftPower,rightPower);
         if(loud>Audible){
             bool change=single?middlePower>loud*.16f:middlePower<loud*.04f;
-            opposed=change?opposed+1:0;
-            if(opposed>=Settle){
-                opposed=0;single=!single;
+            if(!change)opposed=0;
+            else if(Math.Max(left*left,right*right)>Audible)opposed++;
+            // Waiting 50 ms for an almost perfect cancellation erases short onsets.
+            // Require 2 ms of actual opposing signal, not a decaying peak in silence.
+            // Keep the slow hysteresis for ordinary stereo and return to the mix.
+            if(single || middlePower>=loud*.005f)inverted=0;
+            else if(left*right < -Audible)inverted++;
+            if(opposed>=Settle || inverted>=96){
+                inverted=opposed=0;single=!single;
                 if(single)useRight=rightPower>leftPower;
             }
-        }
+        }else inverted=opposed=0;
         leftWeight=Toward(leftWeight,!single?.5f:useRight?0:1);
         rightWeight=Toward(rightWeight,!single?.5f:useRight?1:0);
         return left*leftWeight+right*rightWeight;

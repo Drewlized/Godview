@@ -3,14 +3,18 @@ namespace DrewOrbit;
 // Answers GODVIEW's questions through the app's own turn-taking code. Fixed texts
 // stand in for the two recognizers. No window, microphone, model or input.
 partial class Popup{
-    internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult("");}
+    internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal string Third="";internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult(Third);internal Task<string> FirstReading(float[] pcm,CancellationToken t)=>Task.FromResult("");internal readonly Output OutputReference=new();}
+    internal sealed class Output{internal long LastSound=long.MinValue/2;}
+    internal sealed class Engine{internal AutoLevel? Level;}
+    static readonly Engine Heard=new();readonly Task<Engine>? recognizer=Task.FromResult(Heard);readonly SemaphoreSlim decodeLock=new(1,1);
     static class PhraseGuard{internal static bool Lasting(string s)=>false;} // Has its own test.
-internal sealed class Plans{internal void Reset(){}}
+    internal sealed class Plans{internal void Reset(){}}
     readonly Ears voice=new();readonly Plans predictions=new();
     static readonly bool check=false;
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;
     bool standby,decodeFailed;
+    const int MostReading=12;
     // The second check has its own test.
     readonly bool secondLook=false;bool AnswersSecondLook(string words,float[] samples,CancellationToken t)=>false;
     int mode,phrase,matching,speakerPending,speechEpoch,reviewCode;
@@ -28,8 +32,11 @@ internal sealed class Plans{internal void Reset(){}}
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
     void StopSession(){ResetTurns();live?.Cancel();live=null;EndTurn();}
+    // No question about a best guess is open in these checks.
+    sealed record OpenPick(long Asked);OpenPick? pick=null;bool PickOpen=>pick!=null;partial void DropPick(long at){pick=null;}static (BestChoice.Reply,int?) ReadPick(OpenPick open,string words)=>(BestChoice.Reply.None,null);
     void Cancel(object s,EventArgs e)=>StopSession();
     void Run(string text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0){
+        pointedAt=point?.Cursor.X;
         var asked=TakeReply(fromMic,turn);EndTurn();var current=session=new();mode=2;ran.Add(text);
         last=Finish();
         async Task Finish(){
@@ -69,7 +76,16 @@ internal sealed class Plans{internal void Reset(){}}
     Action? cardYes;
     void Notice(string text,string more,string button,Action yes)=>cardYes=yes;
     void ClearCard()=>cardYes=null;
+    readonly VoiceOnset onset=new();
     static void ConsiderEarly(string words,CancellationToken token){}
+    // The place the last request points at, and the Settings page around the code from Run.
+    int? pointedAt;
+    sealed class Page{internal bool IsVisible;internal string Password="";}
+    readonly Page Options=new(),CloudKey=new();object? network;readonly bool fieldMode=false;bool saves=true;
+    void CloseOptions(){CloudKey.Password="";if(saves)Options.IsVisible=false;}
+    static void SetMini(bool small){}
+    // One sentence that waited for the speech model.
+    async Task SayLate(string words,int waited){decoded=words;DeliverWords(StampDelivery(),words,true,new float[16000],live!.Token,waited);await Settle();}
     // The review card.
     sealed class Part{internal string Text="";internal object? Content;internal Visibility Visibility=Visibility.Collapsed;internal bool? IsChecked;internal void Hide(){}}
     readonly Part CodeHint=new(),Approve=new(),ConfirmRow=new(),Navigate=new(){IsChecked=true};readonly Part? floatingWords=null;
@@ -83,8 +99,11 @@ internal sealed class Plans{internal void Reset(){}}
     readonly dynamic ThreadPane=null!,Question=null!,Answer=null!;
     internal enum Visibility{Visible,Collapsed}
     static bool StraySpeech(string live,string decoded)=>false;
+    static string? ScreenWords(string quick,bool final)=>quick;
+    sealed class Remote{internal string? Secret;}sealed class Models{internal object? Online;}readonly Models brain=new();
     static string? SelectionConflict(string live,string decoded)=>null;
-    static bool SuppressRepeat(string a,string b,long c,string d,string e,bool f,bool g)=>false;
+    static bool SuppressRepeat(string a,string b,long c,string d,string e,bool f,bool g)=>Repeats && RealRepeat(a,b,c,d,e,f,g);
+    static bool Repeats;
     static bool NumberRequest(string q)=>false;
     static bool Wake(string q)=>false;
     static bool SleepMic(string q)=>false;
@@ -93,7 +112,6 @@ internal sealed class Plans{internal void Reset(){}}
     static void ObserveControls(IntPtr window){}
     static void Park(bool sleep)=>throw new NotSupportedException();
     static Task HearOverSpeech(string words,float[] pcm,CancellationToken t)=>throw new NotSupportedException();
-    static Task RecoverMissed(Task<string> decode,int id,CancellationToken t)=>throw new NotSupportedException();
     static Task CheckWake(Task<string> decode,int id,CancellationToken t)=>throw new NotSupportedException();
 
     static int passed,failed;
@@ -122,7 +140,50 @@ internal sealed class Plans{internal void Reset(){}}
     bool Card=>mode==4 && consent is {Task.IsCompleted:false};
     void Click(){reviewCode=0;consent!.TrySetResult();}
 
+    // Words that were on their way while a task ended or began.
+    static async Task WordsDuringAChange(){
+        foreach(var (words,begins,runs,stops) in new[]{
+            ("open notepad",false,true,false),("scroll down",true,true,false),("stop",true,false,true),("come on, stop",true,false,true),
+            ("don't open notepad",false,false,false),("don't open notepad",true,false,false),("yes",false,false,false),("yes, close it",true,false,false),
+            ("no",true,false,false),("the second one",false,false,false),("actually open notepad",false,false,false)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};
+            if(!begins){p.session=new();p.mode=2;}
+            var stamp=p.StampDelivery();
+            if(begins){p.session=new();p.mode=2;}else p.EndTurn();
+            var task=p.session;var token=p.live!.Token;p.decoded=words;
+            p.DeliverWords(stamp,words,true,new float[16000],token);
+            await p.Settle(20);
+            bool kept=p.ran.Count>0 || p.pendingTurns.Count>0;
+            Is(kept==runs && (task==null || task.IsCancellationRequested==stops),$"late “{words}” begins={begins}: kept={kept}, stopped={task?.IsCancellationRequested}");
+        }
+        // Sound was left out on a busy PC, and maybe a "don't" with it. The rest is no request, no answer and no change to
+        // a task. Only a whole "stop" counts, and a whole "no" to a question. decoded is what the careful reader says.
+        foreach(var (words,decoded,mode,stops) in new[]{
+            ("close this tab","Close this tab.",1,false),("close this tab","Close this tab.",2,false),("","Close this tab.",1,false),("open notepad","Open Notepad.",1,false),
+            ("yes","Yes.",4,false),("no","No.",4,true),("close this tab","Close this tab.",4,false),
+            ("stop","Stop.",2,true),("","Stop.",2,true),("top","Stop.",2,true),("don't","Don't.",4,true),("stop the music","Stop the music.",2,false)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new(),mode=mode};if(mode!=1)p.session=new();if(mode==4)p.consent=new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var task=p.session;var asked=p.consent;var token=p.live!.Token;p.decoded=decoded;
+            foreach(bool final in Both)p.DeliverWords(p.StampDelivery(),words,final,final?new float[16000]:Array.Empty<float>(),token,2500,true);
+            await p.Settle(20);
+            bool ended=task?.IsCancellationRequested==true || asked is {Task.IsCanceled:true};
+            Is(p.ran.Count==0 && p.pendingTurns.Count==0 && p.heard=="" && asked is not {Task.IsCompletedSuccessfully:true} && ended==stops,
+                $"half a sentence “{words}”/“{decoded}” mode={mode}: ran={p.ran.Count}, waiting={p.pendingTurns.Count}, shown=“{p.heard}”, ended={ended}");
+        }
+        // After a stop, nothing older counts. A question is never answered by older words.
+        foreach(bool question in new[]{false,true}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};var stamp=p.StampDelivery();
+            if(question){p.session=new();p.mode=4;}else p.ResetTurns();
+            p.decoded="open notepad";
+            p.DeliverWords(stamp,"open notepad",true,new float[16000],p.live!.Token);await p.Settle(20);
+            Is(p.ran.Count==0 && p.pendingTurns.Count==0,"older words are dropped, question="+question);
+        }
+    }
     static async Task Main(){
+        await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
             string at=room+(trained?", trained voice":", no profile");bool blocked=room!=Room.Quiet && !trained;
@@ -218,6 +279,12 @@ internal sealed class Plans{internal void Reset(){}}
             Is(h.ran.Contains("close chrome tab")!=blocked && (h.heardOpen!=null)==blocked,"yes to an unsure close: "+at);
             if(blocked){Is(h.caption==ClickHint,"unsure close hint: "+at);h.cardYes!();await h.Settle();Is(h.ran.Contains("close chrome tab"),"unsure close by click: "+at);}
             h=await Heard();await h.Say("no");Is(h.ran.Count==0 && h.heardOpen==null,"no to an unsure close: "+at);
+            // "The “Save” in the toolbar?" is a question too. A no in either reading never becomes a yes to it.
+            foreach(var (live,full,taken) in new[]{("no","Yes.",false),("nope","Yeah.",false),("no","Mm.",false),("yes","Yes.",true),("the one in notes","The one in notes.",true)}){
+                SpeakerFilter.Enabled=trained;Hear(room);var g=Open();g.pick=new(Now);g.decoded=full;
+                g.OnWords(live,true,new float[16000],g.live!.Token);await g.Settle();
+                Is(taken?g.caption!="Okay. Nothing was changed.":g.ran.Count==0 && g.pick==null && g.caption=="Okay. Nothing was changed.",$"best guess heard as “{live}” and “{full}”: {at}, ran={string.Join(",",g.ran)}, “{g.caption}”");
+            }
         }
         SpeakerFilter.Enabled=false;
 
@@ -293,8 +360,86 @@ internal sealed class Plans{internal void Reset(){}}
         Hear(Room.Quiet);var late=Open();_=late.Ask(true);Is(late.reviewCode==0 && late.expires>Now,"click card has a time limit");
         // Ordinary requests still run while a video plays.
         Hear(Room.Playing);var plain=Open();await plain.Say("turn on wi-fi");Is(plain.Done.Contains("wifi on"),"an ordinary request still runs");
+        await WhileLoading();
+        await OneReader();
         Console.WriteLine($"{passed} passed, {failed} failed");
         Environment.Exit(failed==0?0:1);
+    }
+    // Words that the live reader missed and only the full reading caught.
+    static async Task OneReader(){
+        // What it learns is written to a file, which must not be the one of the GODVIEW on this PC.
+        AppPaths.UseIsolatedLocalDataRoot(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"godview-voice-trust"));
+        async Task Once(Popup p,string words,string third="",float loud=0){p.decoded=words;p.voice.Third=third;p.OnWords("",true,Enumerable.Repeat(loud,16000).ToArray(),p.live!.Token);await p.Settle();}
+        foreach(var yes in new[]{"yes please","go ahead","yes, turn it off","sure, go ahead"})foreach(var room in Enum.GetValues<Room>()){
+            Hear(room);var p=Open();await p.Say("turn off wi-fi");Hear(room);await Once(p,yes,yes);
+            Is(p.Done.Contains("wifi off")==(room==Room.Quiet),$"a yes that one reader caught needs a click over other sound: {yes}, {room}");
+        }
+        foreach(var known in new[]{"pause","mute","new tab","minimize chrome"}){
+            Hear(Room.Quiet);Heard.Level=new(.001f);var p=Open();await Once(p,known,"",.001f);Is(p.ran.Count==1,"runs in a quiet room in the known voice: "+known);
+            Heard.Level=new(.01f);p=Open();await Once(p,known,"",.001f);Is(p.ran.Count==0,"a much softer voice than the known one does nothing: "+known);
+            Hear(Room.Playing);Heard.Level=new(.001f);p=Open();await Once(p,known,"",.001f);Is(p.ran.Count==0,"the known voice over other sound needs a second reader: "+known);Hear(Room.Quiet);
+            Heard.Level=null;p=Open();await Once(p,known);Is(p.ran.Count==0,"a voice it doesn't know yet needs a second reader: "+known);
+            Hear(Room.Playing);p=Open();await Once(p,known);Is(p.ran.Count==0,"over other sound it needs a second reader: "+known);
+            Hear(Room.Playing);p=Open();await Once(p,known,known);Is(p.ran.Count==1,"and runs when that one agrees: "+known);
+        }
+        foreach(var talk in new[]{"he went to the store","and then we went to paris","turn off wi-fi"})foreach(var room in new[]{Room.Quiet,Room.Playing}){
+            Hear(room);var p=Open();await Once(p,talk);Is(p.ran.Count==0,$"half heard talk starts nothing: {talk}, {room}");
+            p=Open();await Once(p,talk,talk);Is(p.ran.Count==(room==Room.Quiet || talk.StartsWith("turn")?1:0),$"two readers caught it, and over a video only a request runs: {talk}, {room}");
+        }
+        foreach(var risky in new[]{"close it","delete the file","quit word","exit chrome"}){Hear(Room.Quiet);var p=Open();await Once(p,risky,risky);Is(p.ran.Count==0 && p.caption.EndsWith('?'),"asks first: "+risky);}
+    }
+    // What was said while the speech model was still loading.
+    static async Task WhileLoading(){
+        // "Click this" means the place where the pointer was when it was said.
+        static void Point(int x)=>Desktop.Pointer=new((IntPtr)7,new(x,50),new(0,0,4000,900),0,9,"Page");
+        Hear(Room.Quiet);var p=Open();var load=new TaskCompletionSource();
+        Point(100);var follow=p.FollowPointer(load.Task,p.live!.Token);
+        await Task.Delay(700);Point(900);await Task.Delay(700);Point(2000);await Task.Delay(700);load.SetResult();await follow;
+        Point(3500);
+        await p.SayLate("click this",1750);Is(p.pointedAt==100,"pointer from 1.75 s ago: "+p.pointedAt);
+        await p.SayLate("click that one",1200);Is(p.pointedAt==900,"pointer from 1.2 s ago: "+p.pointedAt);
+        await p.SayLate("click here",60000);Is(p.pointedAt==900 && p.caption.Contains("too late"),"a minute late is skipped: "+p.pointedAt);
+        await p.SayLate("click this now",0);Is(p.pointedAt==3500,"live words use the pointer of now: "+p.pointedAt);
+        Desktop.Pointer=null;
+        // The same words twice are two requests when they waited, and one double reading when they did not.
+        Repeats=true;
+        Hear(Room.Quiet);p=Open();await p.SayLate("next song",1500);await p.SayLate("next song",1100);
+        Is(p.ran.Count==2,"said twice while waiting: "+p.ran.Count);
+        Hear(Room.Quiet);p=Open();await p.SayLate("next song",0);await p.SayLate("next song",0);
+        Is(p.ran.Count==1,"a double reading of live words runs once: "+p.ran.Count);
+        Repeats=false;
+        // Another app's sound counts for as long as the words waited: the yes was said over it.
+        foreach(var (waited,blocked) in new[]{(0,false),(4000,true)}){
+            Hear(Room.Quiet);p=Open();await p.Say("turn off wi-fi");
+            Clock.Skip(1000);Meter(true);for(int i=0;i<5;i++){Clock.Skip(1000);Meter(false);}
+            await p.SayLate("yes",waited);
+            Is(p.Done.Contains("wifi off")!=blocked && p.Card==blocked,$"a yes that waited {waited} ms, over a sound that ended 5 s ago");
+        }
+        // A stop that waited still stops.
+        Hear(Room.Playing);p=Open();var busy=p.session=new();p.mode=2;await p.SayLate("stop",3000);Is(busy.IsCancellationRequested,"a stop that waited ends the task");
+        // Settings.
+        bool Past(string? words,bool mic,string key="",bool testing=false,bool saved=true){
+            p=Open();p.Options.IsVisible=true;p.CloudKey.Password=key;p.network=testing?new():null;p.saves=saved;
+            bool past=p.PastSettings(words,mic,1);
+            Is(past!=p.Options.IsVisible,"Settings close exactly when the request goes on: "+words);
+            Is(past || p.CloudKey.Password==key,"the key stays: "+words);
+            Is(past || !saved || p.caption!="","it says why: "+words);
+            return past;
+        }
+        foreach(var known in new[]{"open YouTube","open Chrome","volume up","scroll down","show me more"}){
+            Is(Past(known,true),"closes Settings: "+known);
+            Is(!Past(known,true,"sk-half-typed") && !Past(known,true,testing:true) && !Past(null,false,"sk-half-typed"),"never while a key is there: "+known);
+        }
+        foreach(var talk in new[]{"and now the weather","he said open the door","buy it now","yes","don't open YouTube"})Is(!Past(talk,true),"leaves Settings open: "+talk);
+        Is(Past(null,false) && Past("what time is it",false),"the microphone button and typing close Settings");
+        Is(!Past("open YouTube",true,saved:false),"stays open when the settings could not be saved");
+        // The live words and the full reading.
+        foreach(var (live,full) in new[]{("you tube","Open YouTube."),("minimise crown","Minimize Chrome.")})Is(!RealStray(live,full),"one request: "+live);
+        foreach(var (live,full) in new[]{("hello","Delete.")})Is(RealStray(live,full),"stray speech: "+live+" / "+full);
+        // The step log.
+        foreach(var step in new[]{"dispatch {X=10,Y=20} host=mybank.example","verified mybank.example","Secret letter.docx","mybank.example opened"})
+            Is(StepLog.Kept(step) is {} kept && !kept.Contains("bank") && !kept.Contains("Secret") && !kept.Contains("X="),"the step log leaves out: "+step);
+        Is(StepLog.Kept("window sample 3")==null && StepLog.Kept("endpoint samples=16000")=="endpoint samples=16000","ordinary steps stay");
     }
     static FileList TwoFiles()=>new(FileRequest.Read("find the pdf I downloaded today",false,DateTime.Now)!,new([new(@"C:\Users\a\Downloads\one.pdf",DateTime.Now,DateTime.Now),new(@"C:\Users\a\Downloads\two.pdf",DateTime.Now,DateTime.Now)],"",true),0,false);
     async Task Ask(bool click){
@@ -309,7 +454,7 @@ static class SpeakerFilter{internal static bool Enabled,Same=true;internal const
 static class Clock{static long skip;internal static long Now=>Environment.TickCount64+Interlocked.Read(ref skip);internal static void Skip(long ms)=>Interlocked.Add(ref skip,ms);}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
-static class Apps{internal static object? AppRequest(string q)=>null;}
+static class Apps{internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
 interface IWindowsHardware{void OpenPage(string uri);string Sound();void Unmute();}
 sealed class WindowsHardware:IWindowsHardware{
     internal readonly List<string> Done=new();bool muted=true;
@@ -331,11 +476,13 @@ static class Intent{internal static bool IsDiscussion(string q)=>false;internal 
 static class RequestForm{internal static string Normalize(string q)=>q;}
 static class ScreenLookup{internal static object? Parse(string q)=>null;}
 static class VisualMemory{internal static bool Reference(string q)=>false;}
-sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null;}
+sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null;internal static string Clean(string q)=>q.ToLowerInvariant().Trim('.',' ');}
 static class AppKnowledge{internal static string SpeechName(string q)=>q;}
 public static partial class Desktop{
     internal static string CloseRequested(IntPtr h,string what,CancellationToken t){Popup.Closing?.Invoke();return "Closed.";}
-    internal static Pointing? PointNow()=>null;
+    internal static Pointing? Pointer;
+    internal static Pointing? PointNow()=>Pointer is {} p?p with{At=Clock.Now}:null;
+    internal static object? ScrollRequest(string q)=>q.Contains("scroll")?q:null;
     internal static bool RequiresQueuePoint(string q)=>false;
     internal static bool NeedsControlIdentity(string q)=>false;
     static ControlIdentity? ReadControl(Pointing point)=>null;

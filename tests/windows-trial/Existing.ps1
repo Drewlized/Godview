@@ -28,7 +28,7 @@ $groups=@{
 $folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things'
 $dllArg='explorer-tabs','spoken-apps','display-sheet-integration','window-placement','clipboard-mark','desktop'
 # Need models, recordings or a second account. Listed as skipped, never as passed.
-$skip='explorer-tabs','spoken-path','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen'
+$skip='explorer-tabs','busy-listening','spoken-path','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen'
 $rows=@()
 function Invoke-Test($name,$file,$argList,$minutes=12){
   $log="out/logs/$name.log";$watch=[Diagnostics.Stopwatch]::StartNew()
@@ -43,7 +43,7 @@ function Invoke-Test($name,$file,$argList,$minutes=12){
   if($name -like 'SpokenIntent*'){$lines | Where-Object {$_ -cmatch '^(WRONG|MISS|MISSED|MODEL)\b'} | ForEach-Object {Write-Host "@I $name $_"}}
   if($result -ne 'PASS'){
     Write-Host "::group::$name in full"
-    $bad=@($lines | Where-Object {$_ -cmatch 'FAIL|WRONG|MISSED|Exception|error '} | Select-Object -First 60);$bad | ForEach-Object {Write-Host "! $_"}
+    $bad=@($lines | Where-Object {$_ -cmatch '^STEP|FAIL|WRONG|MISSED|Exception|error '} | Select-Object -First 160);$bad | ForEach-Object {Write-Host "! $_"}
     Write-Host '--- end of the log';$lines | Select-Object -Last 150 | ForEach-Object {Write-Host $_};Write-Host '::endgroup::'
   }
 }

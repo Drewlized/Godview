@@ -101,6 +101,24 @@ foreach (string s in new[]{"click never mind", "click forget it", "click on neve
 // Words to type may end like this. It asks and types nothing.
 Check("type hello, scrap that", Kind.Unclear);
 Check("type hello, actually never mind", Kind.Unclear);
+// Without a pause, and the way recognizers write it.
+foreach (string x in new[]{"buy it never mind", "shut down the computer never mind", "mute never mind", "undo never mind", "click library cancel that", "close word, scrap that, don't close word", "scroll down scrap dat",
+    "click library never mine", "open notepad nvm", "send it never mind", "click library, not that", "open the second tab, not that one", "click library, forget it, thanks", "click library, never mind, it's fine",
+    "open mail, forget it, I'll do it myself", "open the folder scrap that", "click library, scrap that, photos, never mind"})
+    Check(x, Kind.Withdrawn);
+Check("play jazz scrap that play rock", Kind.Rewritten, "play rock");
+// Only another name comes after it.
+foreach (string back in new[]{"scrap that", "never mind", "forget it", "I changed my mind", "no, scrap that"})
+{
+    Check("click library, " + back + ", photos", Kind.Rewritten, "click photos");
+    Check("open notepad, " + back + ", chrome", Kind.Rewritten, "open chrome");
+    Check("scroll down, " + back + ", up", Kind.Rewritten, "scroll up");
+}
+Check("set the volume to 20, never mind, 30", Kind.Rewritten, "set the volume to 30");
+Check("close word, scrap that, don't close excel", Kind.Withdrawn);
+// These may be meant as they are.
+foreach (string x in new[]{"open the note don't forget it", "open the one i said never mind", "open crap that", "open the order and cancel that", "click library no thanks", "click the button no thanks"})
+    Check(x, Kind.Same);
 // Said on its own while the request runs.
 foreach (string s in new[]{"scrap that", "Scrap that.", "never mind", "forget it", "oh never mind", "I changed my mind", "no, scrap that"})
     Check(s, Kind.Withdrawn, "", "open chrome", true);
