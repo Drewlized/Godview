@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <NoWarn>CS0649</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Godview Condition="'$(Godview)'==''">../..</Godview>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/>
+    <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
+  </ItemGroup>
+  <!-- Copies the app's own methods into a small host, because Popup needs WPF. -->
+  <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Root ParameterType="System.String" Required="true"/><Target ParameterType="System.String" Required="true"/></ParameterGroup>
+    <Task><Using Namespace="System.IO"/><Code Type="Fragment" Language="cs"><![CDATA[
+      string Cut(string file,string head){
+        var text=File.ReadAllText(Path.Combine(Root,"src",file));
+        int a=text.IndexOf(head,StringComparison.Ordinal);
+        if(a<0)throw new Exception("Not found in "+file+": "+head);
+        int depth=0,i=text.IndexOf('{',a);
+        for(;;i++){if(text[i]=='{')depth++;if(text[i]=='}' && --depth==0)break;}
+        return text.Substring(a,i-a+1)+"\n";
+      }
+      File.WriteAllText(Target,"using System;using System.Linq;using System.Text.RegularExpressions;\nnamespace DrewOrbit;\n"+
+        "static class SpokenText{\n"+Cut("Voice.cs","internal static string PrepareSpeech(")+"}\n"+
+        "sealed class Echoes{\ninternal sealed class Output{internal bool RecentOutput;}\ninternal readonly Output voice=new();internal string echo=\"\";internal long echoEnd;internal int mode;static long Now=>Environment.TickCount64;\ninternal "+
+        Cut("Live.cs","bool IsEcho(string words)")+"}\n");
+    ]]></Code></Task>
+  </UsingTask>
+  <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Root="$(Godview)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+</Project>

@@ -1,0 +1,31 @@
+using System;
+using DrewOrbit;
+
+// Checks what GODVIEW says aloud and how it tells its own voice from the user's.
+int failed=0;
+void Check(bool ok,string what){Console.WriteLine((ok?"PASS ":"FAIL ")+what);if(!ok)failed++;}
+bool Echo(string spoken,string heard)=>new Echoes{echo=spoken,mode=3}.IsEcho(heard);
+
+// Its own sentences, as the recognizers write them. The live one has no punctuation.
+Check(Echo("The window is ready for you.","the window is ready"),"Plain reply is recognized as its own voice");
+Check(Echo("I can open Notepad, or switch tabs for you.","i can open notepad or switch tabs for you"),"Reply with an action word and a comma is its own voice");
+Check(Echo("Say \"open Paint\" and I'll start it.","say open paint and i'll start it"),"Reply with a quoted command is its own voice");
+Check(Echo("Click Save. Then type the name.","click save then type the name"),"Two short sentences are its own voice");
+Check(Echo("你好，我可以帮你查看天气。今天是晴天。","我可以帮你查看天气今天是晴天"),"Chinese reply is its own voice");
+Check(Echo("こんにちは。今日はいい天気ですね。","今日はいい天気ですね今日は"),"Japanese reply is its own voice");
+
+// The user talking over it.
+Check(!Echo("I can open Notepad, or switch tabs for you.","open paint"),"Another command over the reply is the user");
+Check(!Echo("The window is ready for you.","what is the weather in paris"),"A question over the reply is the user");
+Check(!Echo("Choose a number from one to nine.","5"),"A single digit answer is the user");
+Check(!Echo("你好，今天是晴天。","打开记事本"),"Another Chinese request is the user");
+
+void Says(string text,string wanted){var got=SpokenText.PrepareSpeech(text);Check(got==wanted,$"\"{text}\" is read as \"{got}\"");}
+Says("C# is a language.","C# is a language.");
+Says("Press F# on the piano.","Press F# on the piano.");
+Says("5*3 is 15.","5*3 is 15.");
+Says("# Title","Title");
+Says("**Done.** It works.","Done. It works.");
+Says("Use 40% volume.","Use 40 percent volume.");
+Console.WriteLine(failed==0?"ALL PASSED":failed+" FAILED");
+return failed;
