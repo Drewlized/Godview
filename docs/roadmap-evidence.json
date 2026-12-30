@@ -303,5 +303,17 @@
     "result": "Nine synthetic timing cases and 225 Windows offline checks passed.",
     "limitations": "Native provider calls can exceed the polling deadline. Physical scroll latency and pane targeting remain unverified.",
     "evidence": "docs/verification/scroll-settlement.md"
+  },
+  "P0-02": {
+    "status": "in-progress",
+    "revision": "ad34fb8525ac47cdbe58df0ddb086105f12c4851",
+    "scope": "fixture",
+    "checks": [
+      "dotnet run --project tests/mic-health -c Release",
+      "pwsh -NoProfile -File tests/Offline.ps1"
+    ],
+    "result": "Nine synthetic microphone timing cases and 225 Windows offline checks passed.",
+    "limitations": "Callback gaps are an estimate, not proof of lost samples. Physical endpoint and speech accuracy trials remain open.",
+    "evidence": "docs/verification/microphone-packet-gaps.md"
   }
 }
