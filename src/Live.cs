@@ -318,7 +318,7 @@ public partial class Popup
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
-        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
+        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;ForgetScreen();frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
     }
     async void BeginLive(bool keepTask=false)
     {
@@ -886,6 +886,7 @@ public partial class Popup
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
             spokenPoint=SpokenPoint();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
+        if(!check && !final){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;
         var screen=ScreenWords(AppKnowledge.SpeechName(words),final);
         if(session==null && screen!=null)
