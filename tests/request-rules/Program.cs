@@ -259,6 +259,34 @@ Check(AppPart("WebPart", true, false, null) is true && AppPart("WebPart", false,
 Check(AppPart("WebPart", false, false, "Win32") is false, "Word's own document next to a web side bar is not a web page");
 Check(AppPart("NamelessNote", 0) is "" && AppPart("NamelessNote", 1) is string one && one.StartsWith("1 control ") && AppPart("NamelessNote", 7) is string more && more.StartsWith("7 controls "), "Buttons without a name are mentioned");
 
+// Real programs: names, menus, check boxes and fields.
+foreach (var (said, own, same) in new[] { ("gimp", "GIMP 3.2.8", true), ("7-zip", "7-Zip File Manager", true), ("7 zip", "7-Zip File Manager", true), ("notepad plus plus", "Notepad++", true), ("notepad++", "Notepad++", true),
+    ("notepad", "Notepad++", false), ("notepad++", "Notepad", false), ("portal", "Portal 2", false), ("libreoffice", "LibreOffice", true), ("libreoffice", "LibreOffice 26.8.4.1", true), ("obs studio", "OBS Studio (64bit)", true), ("teams", "Microsoft Teams", true), ("", "", false), ("gimp", null, false) })
+    Check(Named("SameProgram", said, own) is bool b && b == same, $"“{said}” and “{own}”: {same}");
+Check(Named("WithoutVersion", "File Manager") is "File Manager" && Named("WithoutVersion", "Half-Life 2") is "Half-Life 2" && Named("WithoutVersion", "GIMP 3.2.8") is "GIMP", "Only a version number is dropped");
+foreach (var (text, name) in new[] { ("LibreOffice", "LibreOffice"), ("VLC media player", "VLC media player"), ("Notepad++", "Notepad++"), ("soffice.bin", ""), ("Setup", ""), ("", ""), ("This is a long sentence about a program", "") })
+    Check(AppPart("PlainDescription", text) as string == name, $"The description “{text}” gives “{name}”");
+Check(AppPart("OpensMenu", "MenuItem", "Playback", "click playback", true, false) is true && AppPart("OpensMenu", "MenuItem", "Delete", "click delete", true, false) is true, "Opening a closed menu needs no question");
+Check(AppPart("OpensMenu", "MenuItem", "Media", "click the media menu", false, true) is true && AppPart("OpensMenu", "MenuItem", "Exit", "click exit", false, true) is false, "On the menu bar only a plain name opens");
+Check(AppPart("OpensMenu", "MenuItem", "Media", "click media", false, false) is false && AppPart("OpensMenu", "Button", "Media", "click media", true, false) is false && AppPart("OpensMenu", "MenuItem", "Media", "don't click media", true, true) is false, "A command, a button or a refusal is not an opening menu");
+foreach (string label in new[] { "Newsletter", "Match case", "Show hidden files", "Gift wrap" }) Check(AppPart("PlainTick", label, "click the " + label + " box") is true, $"“{label}” is ticked at once");
+foreach (string label in new[] { "", "I agree to the terms", "Remember my password", "Allow remote access", "Real-time protection", "Donate 5 dollars", "Delete my files", "Select all", "I am over 18 years old" }) Check(AppPart("PlainTick", label, "click it") is false, $"“{label}” keeps its question");
+Check(AppPart("PlainTick", "Newsletter", "don't click newsletter") is false, "A refusal ticks nothing");
+string Entry(string q) => Method("FieldEntry", "Read")!.Invoke(null, [q]) is { } e ? $"{e.GetType().GetProperty("Text")!.GetValue(e)}|{e.GetType().GetProperty("Field")!.GetValue(e)}" : "";
+foreach (var (q, want) in new[] { ("type Alex in the name field", "Alex|name"), ("Type New York into the city box.", "New York|city"), ("put 12 in the quantity field", "12|quantity"), ("fill in the first name field with Alex", "Alex|first name"), ("type \"it\" in the title field", "it|title"),
+    ("type hunter2 in the password field", ""), ("type 4111 in the card number field", ""), ("type 1234 in the security code box", ""), ("type hello in the text box", ""), ("type cats in the search box", ""), ("type it in the name field", ""), ("type my password in the name field", ""), ("type Alex in the name field and click send", ""), ("don't type Alex in the name field", ""), ("type hello world", "") })
+    Check(Entry(q) == want, $"“{q}” gives “{Entry(q)}”, not “{want}”");
+Check(AppPart("OnThisPage", "search this page for sugar") is true && AppPart("OnThisPage", "search for banana bread recipe") is false, "Only “this page” means the page itself");
+{
+    var act = app.GetType("DrewOrbit.Desktop+Activity", true)!; var own = app.GetType("DrewOrbit.Desktop+MenuInput", true)!;
+    object At(uint t, int x) => Activator.CreateInstance(act, t, new System.Drawing.Point(x, 9), (IntPtr)5)!;
+    bool Own(uint from, int x, object next) => (bool)own.GetMethod("Own", Any)!.Invoke(null, [from, new System.Drawing.Point(x, 9), next])!;
+    void Record(object a, object b, bool held) => own.GetMethod("Record", Any)!.Invoke(null, [a, b, held]);
+    Record(At(10, 4), At(20, 4), false);
+    Check(Own(10, 4, At(20, 4)) && !Own(10, 4, At(21, 4)) && !Own(9, 4, At(20, 4)) && !Own(10, 4, At(20, 40)), "Only the menu's own keys count as GODVIEW's");
+    Record(At(10, 4), At(20, 4), true); Check(!Own(10, 4, At(20, 4)), "A held key is the person's");
+    Record(At(10, 4), At(20, 60), false); Check(!Own(10, 4, At(20, 60)), "A moved pointer is the person's");
+}
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

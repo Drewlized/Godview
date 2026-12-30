@@ -48,6 +48,7 @@ public static class Apps
         new("Adobe Creative Cloud", @"Adobe\Adobe Creative Cloud\ACC\Creative Cloud.exe", "creative cloud"),
         new("4K Video Downloader+", @"4KDownload\4kvideodownloaderplus\4kvideodownloaderplus.exe", "4K video downloader|four K video downloader"),
         new("FileZilla", @"FileZilla FTP Client\filezilla.exe"),
+        new("Visual Studio Code", @"Microsoft VS Code\Code.exe", "VS Code|V S Code|VSCode"),
         new("Rockstar Games Launcher", @"Rockstar Games\Launcher\LauncherPatcher.exe", "Rockstar|Rockstar Games"),
         new("Paint", "Microsoft.Paint_8wekyb3d8bbwe!App", "Microsoft Paint|MS Paint|M S Paint"),
         new("Clock", "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App"),
@@ -90,12 +91,14 @@ public static class Apps
     }
     public static bool NeedsReview(string name)=>name=="G-Helper" || !Known.Any(a=>a.Name.Equals(name,StringComparison.OrdinalIgnoreCase));
     private static App[] Installed => Cache.Value.GetAwaiter().GetResult();
-    private static string Key(string input) => Regex.Replace(input.ToLowerInvariant(), @"[\s'.+\-’]", "");
+    private static string Key(string input) => AppNames.Key(input);
     private static App? Find(string name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 120 || name.Any(char.IsControl)) return null;
         string key = Key(name);
-        return Installed.FirstOrDefault(app => app.Names.Any(alias => Key(alias) == key));
+        return Installed.FirstOrDefault(app => app.Names.Any(alias => Key(alias) == key))
+            // "Paramount" for "Paramount+", but never "Notepad" for "Notepad++".
+            ?? (key.Contains('+') ? null : Installed.Where(app => app.Names.Any(alias => Key(alias) == key + "+")).Take(2).ToArray() is [var one] ? one : null);
     }
 
     internal static bool SameExecutable(string expected,string? observed)=>
@@ -155,6 +158,13 @@ public static class Apps
         var matches=Installed.Where(x=>x.Names.Any(alias=>alias.Equals(text,StringComparison.OrdinalIgnoreCase))).Take(2).ToArray();
         if(matches.Length!=1 || matches[0]==Helper || NeedsReview(matches[0].Name)&&!NamedLaunch(matches[0].Name,text))return null;
         return matches[0].Name;
+    }
+    /// <summary>The everyday name of the installed app with this program file, or null. Never waits for the list.</summary>
+    internal static string? NameOf(string path)
+    {
+        if (path.Length == 0 || !CatalogReady) return null;
+        var own = Installed.Where(a => !a.Packaged && SameExecutable(a.Target, path)).Take(2).ToArray();
+        return own.Length == 1 ? AppNames.WithoutVersion(own[0].Name) : null;
     }
     internal static bool Has(string name)=>Find(name)!=null;
     internal static string? CanonicalName(string name)=>Find(name)?.Name;
@@ -301,7 +311,7 @@ public static class Apps
                         continue;
                     }
                     if (item.ExtendedProperty("System.Link.TargetParsingPath") is not string path) continue;
-                    if (roots.Any(root => string.Equals(Path.Combine(root, desktop.Target), path, StringComparison.OrdinalIgnoreCase)) && File.Exists(path))
+                    if (roots.Append(Path.Combine(roots[^1], "Programs")).Any(root => string.Equals(Path.Combine(root, desktop.Target), path, StringComparison.OrdinalIgnoreCase)) && File.Exists(path))
                         result.Add(desktop with { Target = path });
                 }
                 catch (COMException) { }

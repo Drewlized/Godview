@@ -464,6 +464,15 @@ public partial class Popup : Window
         ConfirmRow.Visibility=Visibility.Collapsed;
         State(2,"Working");
     }
+    async Task<string?> TypeNamedField(FieldEntry entry,IntPtr target,CancellationToken token)
+    {
+        if(target==0)return null;
+        await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");
+        return await Task.Run(async()=>{
+            if(Desktop.TypeInField(target,entry,token,RequireReadyToDispatch) is not {} said)return null;
+            return said!=""?said:(string?)HonestFinish.TypedLine(await Desktop.FieldProof.Start().Settle(entry.Text,250,token));
+        },token);
+    }
     Reply? LocalAction(string q,IntPtr target)
     {
         var cmd=Actions.CommandText(q);
@@ -985,6 +994,16 @@ public partial class Popup : Window
             else if(!check && Navigate.IsChecked==true && Desktop.PageQuery(Actions.CommandText(q)) is string term && Desktop.Browser(target) && (!VideoContext(target) || Regex.IsMatch(Actions.CommandText(q),@"(?i)^(?:search|find|look for) (?:this|the current) (?:site|website|page|tab) (?:for |about )")) && !Regex.IsMatch(cmd,@"^(?:look up|search github for|search the web|search google)")){
                 State(2,"Acting");Thread(q,"Finding this page’s search field…");
                 answer=await Uncovered(target,token,()=>Desktop.InPage(target,term,token));
+                if(answer.StartsWith("I found no accessible search field",StringComparison.Ordinal)){
+                    // No search field: "this page" means the browser's own search. Otherwise the person meant the web.
+                    if(Desktop.OnThisPage(cmd)){
+                        await TaskCheckpoint(token);
+                        answer=await Task.Run(()=>Desktop.FindOnPage(target,term,token,RequireReadyToDispatch),token);
+                    }
+                    else if(!PrivateText.Details(q) && LocalAction(q,target) is {Button:"Search",Confirm:not null} web){
+                        await TaskCheckpoint(token);RequireReadyToDispatch();web.Confirm();answer=web.Text.StartsWith("Search",StringComparison.Ordinal)?"This page has no search field, so I searched the web.":web.Text;
+                    }
+                }
             }
             else if(!check && Navigate.IsChecked==true && Desktop.SliderGoal(cmd) is {} slider){
                 State(2,"Acting");answer=await Uncovered(target,token,()=>Desktop.SetSlider(target,slider.label,slider.percent,token));
@@ -1006,6 +1025,9 @@ public partial class Popup : Window
             }
             else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string drawn && await Task.Run(()=>Desktop.TypeHidden(target,drawn,token,RequireReadyToDispatch),token) is string shown){
                 answer=shown;read=false;
+            }
+            else if(!check && Navigate.IsChecked==true && FieldEntry.Read(q) is {} blank && await TypeNamedField(blank,target,token) is string filled){
+                answer=filled;read=false;
             }
             else if(Navigate.IsChecked==true && Desktop.CloseGoal(cmd) is string closeGoal){
                 State(2,"Acting");

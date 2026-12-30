@@ -250,7 +250,7 @@ public static partial class Desktop
         try{
             if(h==0 || string.IsNullOrWhiteSpace(app))return false;
             GetWindowThreadProcessId(h,out uint pid);
-            return AppWindows.NamesWindow(Words(app),ProcessName(pid),Name(h),AutomationClass(h),Browser(h)) || Apps.MatchesProcess(app,(int)pid);
+            return AppWindows.NamesWindow(Words(app),ProcessName(pid),Name(h),AutomationClass(h),Browser(h)) || ProgramNamed(app,pid);
         }catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return false;}
     }
 
@@ -400,6 +400,23 @@ public static partial class Desktop
         // navigation, media and view controls qualify for immediate invocation.
         return Regex.IsMatch(name,@"^(?:(?:show|view|go to|open|expand|collapse) )?(?:new window|new incognito tab|back to previous page|next page|previous page|refresh|reload|magnify|more options|customize and control google chrome|settings and more|sort options|show filters|search|find|filter|filters|sort|sort by|view|options|settings|preferences|history|library|home|menu|tools|display|audio|sound|video|general|advanced|details|information|next|previous|back|forward|more|expand|collapse|play|pause|all|new tab|zoom in|zoom out|newest|oldest|recent|latest|popular|relevance|today|this week|this month|this year|appearance|help|about|edit|insert|format|file|favorites|bookmarks|downloads|documents|pictures|overview|language|keyboard|mouse|accessibility|notifications|graphics|devices|shorts|music|videos|photos|full screen|fullscreen|theater mode|captions|subtitles|sidebar|playlist|contents|preview|comments|chapters|map|timeline|channels|trending|explore|recommended|feed|results|dashboard|navigation|navigation menu|zoom)(?: menu| panel| tab| list| options| by| page)?$");
     }
+    // Opening a menu changes nothing, whatever the menu is called: "Media", "Playback" or "Layer".
+    // An entry that says it opens and is closed now counts. On the menu bar itself an app may leave
+    // that out, and then a name that does something, such as "Donate", still asks.
+    internal static bool OpensMenu(string kind,string label,string goal,bool closed,bool onBar)=>
+        kind=="MenuItem" && (closed || onBar && !LastingEffect(label) && !UnclearCommand(kind,label)) && !SaidNot(goal);
+    static bool SaidNot(string goal)=>Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t)\b");
+    static bool ClosedMenu(Item item,string goal){
+        if(item.Kind!="MenuItem")return false;
+        bool closed=item.Element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p) &&
+            ((ExpandCollapsePattern)p).Current.ExpandCollapseState==ExpandCollapseState.Collapsed;
+        return OpensMenu(item.Kind,Shown(item),goal,closed,!closed && TreeWalker.ControlViewWalker.GetParent(item.Element)?.Current.ControlType==ControlType.MenuBar);
+    }
+    static bool ClassicMenu(AutomationElement a)=>a.Current.ControlType==ControlType.MenuItem && a.Current.FrameworkId=="Win32";
+    // A check box the person named is ticked at once and can be unticked. Agreements, permissions,
+    // protection and money keep their question.
+    internal static bool PlainTick(string label,string goal)=>label.Length is >0 and <=70 && !SaidNot(goal) && !LastingEffect(label) && !UnclearCommand("CheckBox",label) &&
+        !Regex.IsMatch(Words(label),@"\b(?:agree\w*|accept\w*|terms|conditions|consent\w*|policy|authori[sz]\w*|permi\w*|allow\w*|acknowledge\w*|confirm\w*|certify|declare|understand|years|age|trust\w*|protect\w*|secur\w*|firewall|antivirus|defender|encrypt\w*|admin\w*|password|remember|signed in|log ?in|sign|sync|backup|renew\w*|auto ?pay|pay\w*|charge|bill\w*|donat\w*|insurance|select all|all)\b");
     internal static bool OrdinaryOpen(string name,string goal)
     {
         if(name is not ("Google Chrome" or "Microsoft Edge" or "Notepad" or "Paint" or "Calculator" or "File Explorer" or "Settings" or "Clock" or "Photos" or "Snipping Tool" or "Downloads" or "Documents" or "Pictures" or "Desktop" or "Videos" or "Music" or "Sound settings" or "Display settings" or "Volume mixer" or "Mouse settings" or "Bluetooth settings" or "Network settings" or "Camera settings" or "Power settings"))return false;
@@ -491,7 +508,8 @@ public static partial class Desktop
                (PlaybackLabel(item.Label)!=media || view.Items.Count(i=>i.Kind=="Button" && PlaybackLabel(i.Label)==media)!=1))return false;
             if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _))return false;
             bool toggle=item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out _);
-            if(!OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
+            if(!(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && PlainTick(Named(item),goal)) &&
+               !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)))return false;
             if(pointed)
             {
@@ -1012,7 +1030,7 @@ public static partial class Desktop
             string whole=label.Length>0?label:LiteralName(goal);
             if(whole.Length>0 && whole==Words(clicked))return true;
             if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
-            var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input) )?(?:field|box|input))$","");
+            var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input|tick) )?(?:field|box|input|toggle|switch))$","");
             if(plain!=label && LabelScore(plain,clicked)==4 || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
         }
         return label.Length>0 && match.Success && (LabelScore(label,match.Groups[1].Value)>0 ||
@@ -1093,6 +1111,11 @@ public static partial class Desktop
                 var menus=view.Items.Where(i=>(i.Kind=="MenuItem" || i.Kind is "Button" or "ComboBox" &&
                     i.Element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out _)) && LabelScore(menu,Named(i))==4).ToArray();
                 if(menus.Length>0){ranked=menus.Select(i=>(i,score:4)).ToArray();high=4;}
+            }
+            // "The newsletter box" is the check box Newsletter when no field has that name.
+            if(high<4 && Regex.Match(label,@"^(.{2,}) (?:box|tick ?box|toggle|switch)$") is {Success:true} ticked && !view.Items.Any(i=>Field(i) && LabelScore(ticked.Groups[1].Value,Named(i))==4)){
+                var boxes=view.Items.Where(i=>i.Kind=="CheckBox" && LabelScore(ticked.Groups[1].Value,Named(i))==4).ToArray();
+                if(boxes.Length>0){ranked=boxes.Select(i=>(i,score:4)).ToArray();high=4;}
             }
             var exact=ranked.Where(p=>p.score==4).Select(p=>p.i).ToArray();
             if(direction.Length==0 && exact.All(Field) && FieldTarget(view,goal,label,exact,out var field,out clarification))return field;
@@ -1368,12 +1391,12 @@ public static partial class Desktop
                 if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
                     var menu=(ExpandCollapsePattern)expand;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();MenuInput.Around(ClassicMenu(a),menu.Expand);checkInput?.Invoke(true);return;}
                 }
                 if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
-                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
+                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); MenuInput.Around(ClassicMenu(a),((InvokePattern)invoke).Invoke); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);

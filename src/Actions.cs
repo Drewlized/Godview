@@ -375,7 +375,10 @@ public static class Actions
             try
             {
                 devices = (IDevices)Activator.CreateInstance(Type.GetTypeFromCLSID(new("BCDE0395-E52F-467C-8E3D-C4579291692E"))!)!;
-                devices.GetDefaultAudioEndpoint(0, 1, out device);
+                // Windows answers "element not found" when nothing can play sound.
+                try { devices.GetDefaultAudioEndpoint(0, 1, out device); }
+                catch (COMException e) when (e.HResult == unchecked((int)0x80070490))
+                { throw new InvalidOperationException("Windows has no speaker or headphones connected right now, so there’s no volume to change."); }
                 var iid = typeof(IEndpoint).GUID;
                 device.Activate(ref iid, 23, IntPtr.Zero, out endpoint);
                 use(endpoint);
