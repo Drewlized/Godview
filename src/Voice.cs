@@ -491,6 +491,8 @@ public sealed class Voice : IDisposable
             throw new IOException("Speech recognition failed. Check the selected model.",error);
         }
     }
+    /// <summary>What the main reader alone makes of a sound. The caller must have a second reading that agrees.</summary>
+    internal Task<string> FirstReading(float[] data,CancellationToken ct)=>Task.Run(()=>FinalSpeech(data,ct),ct);
     internal Task<string> Whisper(float[] data, CancellationToken ct)=>VerifyWhisper(data,ct,false);
     // Memory only. Do not retain audio, hypothesis, device names or speaker data.
     string? lastWhisper;
@@ -1093,6 +1095,7 @@ internal sealed class PlaybackReference
     readonly object gate=new();
     long written, lastSound=long.MinValue/2;
     internal bool Recent=>Environment.TickCount64-Interlocked.Read(ref lastSound)<550;
+    internal long LastSound=>Interlocked.Read(ref lastSound);
     internal long Position=>Recent?Interlocked.Read(ref written):0;
     internal void Clear(){
         lock(gate){Array.Clear(ring);Interlocked.Exchange(ref lastSound,long.MinValue/2);}
