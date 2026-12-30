@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
-/// <summary>Where other parts of the app can follow the jobs in File Explorer.</summary>
+/// <summary>Where other parts of the app can follow the jobs in File Explorer and Excel.</summary>
 internal static class DirectTurns
 {
     internal static readonly JobLog Log=new();
@@ -17,7 +17,12 @@ internal static class DirectTurns
     /// <summary>After every job, also one that was stopped or partly failed. Raised on the window's thread.</summary>
     internal static event Action<JobReport>? Finished;
     internal static void Finish(JobReport report){Log.Add(report);Finished?.Invoke(report);}
-    // File Explorer needs a thread of this kind. A new one for each step keeps the window responsive.
+    /// <summary>Puts the old cells back after "cells", "clear" or "sort". Null when it worked, otherwise a plain reason.</summary>
+    internal static Task<string?> PutBack(JobChange change,CancellationToken token)=>Sta(()=>{
+        token.ThrowIfCancellationRequested();
+        try{return ExcelJobs.PutBack(new ExcelApp(),change);}catch(InvalidOperationException e){return e.Message.TrimEnd('.');}
+    });
+    // File Explorer and Excel both need a thread of this kind. A new one for each step keeps the window responsive.
     internal static Task<T> Sta<T>(Func<T> work)
     {
         var done=new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -30,8 +35,8 @@ internal static class DirectTurns
 
 public partial class Popup
 {
-    /// <summary>A question about files. It waits in WindowsOpen like every other question.</summary>
-    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs Files,string Before)
+    /// <summary>A question about files or cells. It waits in WindowsOpen like every other question.</summary>
+    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,string Before)
     {
         internal bool YesNo=>Step.Choices==null && Step.Named==null;
         internal string Button=>Step.Button;
@@ -40,6 +45,7 @@ public partial class Popup
         internal string Asked=>At<Request.Parts.Length?Request.Parts[At]:"";
     }
     IExplorer explorer=new ExplorerShell();
+    ISheets sheets=new ExcelApp();
 
     // Null means the words belong to another route.
     async Task<string?> DirectTurn(string q,string cmd,IntPtr target,WindowsOpen open,CancellationToken token)
@@ -74,26 +80,25 @@ public partial class Popup
         if(Intent.IsDiscussion(q))return null;
         if(DirectRequest.Read(cmd,DirectFront(target),DateTime.Now) is not {} request)return null;
         // "Sort by date?" asks about it. Counting and reading are questions anyway.
-        if(WindowsControl.OnlyAsks(q) && request.Files.Any(f=>f.Verb!=FileVerb.Count))return null;
+        if(WindowsControl.OnlyAsks(q) && (request.Files.Any(f=>f.Verb!=FileVerb.Count) || request.Sheets.Any(s=>s.Verb is not (SheetVerb.Read or SheetVerb.Formula or SheetVerb.Stat or SheetVerb.Size or SheetVerb.Sheets))))return null;
         windowsPrivate=true;
-        var files=new ExplorerJobs(explorer,target);
-        var job=new DirectAsk(DirectStep.Other,request,0,files,"");
-        if(request.Doubt is {} name)return DirectQuestion(job with{Step=new(){Question=$"Is {DirectQuote(name)} the whole name? I would do it now, not later.",
-            Yes=()=>files.Prepare(request.Files[0])}});
+        nint front=target;
+        ExplorerJobs? files=request.Files.Length>0?new(explorer,front):null;ExcelJobs? cells=request.Sheets.Length>0?new(sheets,front):null;
+        var job=new DirectAsk(DirectStep.Other,request,0,files,cells,"");
+        if(request.Doubt is {} name)return DirectQuestion(job with{Step=new(){Question=$"Is {ExcelJobs.Quote(name)} the whole name? I would do it now, not later.",
+            Yes=()=>files!=null?files.Prepare(request.Files[0]):cells!.Prepare(request.Sheets[0])}});
         return await DirectRun(q,job,null,token);
     }
-    // Names come from other people's files, so none of them can look like GODVIEW's own words.
-    static string DirectQuote(string s)=>ExplorerJobs.Show(System.IO.Path.Combine("x",s));
     static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
-        "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,_=>FrontApp.Other};
+        "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,_=>FrontApp.Other};
     /// <summary>
     /// What a click must confirm before this reply counts, when another app was playing sound. Null when the reply
     /// answers nothing. The click rule asks for it once that rule is part of the app.
     /// </summary>
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)
     {
-        if(ask.Step.Choices is {} choices)return DirectStep.Pick(cmd,choices.Select(c=>c.Label).ToArray()) is int at?("Use "+DirectQuote(choices[at].Label)+"?","Continue"):null;
-        if(ask.Step.Named!=null)return ("Is this the name? "+DirectQuote(cmd),"Continue");
+        if(ask.Step.Choices is {} choices)return DirectStep.Pick(cmd,choices.Select(c=>c.Label).ToArray()) is int at?("Use "+ExcelJobs.Quote(choices[at].Label)+"?","Continue"):null;
+        if(ask.Step.Named!=null)return ("Is this the name? "+ExcelJobs.Quote(cmd),"Continue");
         return WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?(ask.Step.Question!,ask.Step.Button):null;
     }
     // The second group needs an object after it, because "Show photos" and "Set lists" are good names.
@@ -116,19 +121,19 @@ public partial class Popup
     /// <summary>Looks first, asks when it has to, and carries on with the later steps only when a step is complete.</summary>
     async Task<string?> DirectRun(string q,DirectAsk job,Func<DirectStep>? next,CancellationToken token)
     {
-        // Everything from here can come from a file, so it stays out of the next model request.
+        // Everything from here can come from a file or a cell, so it stays out of the next model request.
         windowsPrivate=true;
         string said=job.Before;
         for(int i=job.At;i<job.Request.Count;i++){
             State(2,"Looking");
             int at=i;
-            var look=next??(()=>job.Files.Prepare(job.Request.Files[at]));
+            var look=next??(()=>job.Files!=null?job.Files.Prepare(job.Request.Files[at]):job.Sheets!.Prepare(job.Request.Sheets[at]));
             next=null;
             var step=await Safely(look,token);
             if(step.NotMine)return said==""?null:said+"I couldn’t tell what the next part means, so I stopped there.";
             if(step.Reply is {} reply){
                 said+=reply+" ";
-                // A folder that wasn't found must not send the next step to another one.
+                // A sheet that isn't there must not send the next value to the sheet in front.
                 if(i+1<job.Request.Count && !step.Fine)return said+"I stopped there, because the next part depends on it.";
                 continue;
             }
