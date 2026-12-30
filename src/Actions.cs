@@ -193,7 +193,7 @@ public static class Actions
         if (verb.StartsWith("copy", StringComparison.Ordinal) && CopyText.NamesContent(value))
             return new("Select it first, then say “copy this”. To copy your own words, say “copy the following” and then the words.");
         if (verb.StartsWith("copy", StringComparison.Ordinal))
-            return new($"Replace your clipboard with this text?\n\n{value}", () => System.Windows.Clipboard.SetText(value), "Copy");
+            return new($"Replace your clipboard with this text?\n\n{value}", () => CopyText.Put(value), "Copy");
         if (verb.StartsWith("search", StringComparison.Ordinal) || verb == "google")
             return new($"Send this search to Google in your browser?\n\n{value}",
                 () => Open("https://www.google.com/search?q=" + Uri.EscapeDataString(value)), "Search");
