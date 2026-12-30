@@ -75,7 +75,13 @@ public partial class Popup
             return WindowsSettings.Opening(new(chosen,false,true));
         }
         // Existing routes press the real update button and answer microphone checks.
-        if(Desktop.UpdateCheck(q) || Intent.MicCheck(q))return null;
+        if(Intent.MicCheck(q))return null;
+        if(Desktop.UpdateCheck(q)){
+            if(Desktop.InSettings(target) || WindowsSettings.Words(cmd).StartsWith("click ") || WindowsSettings.Words(cmd).StartsWith("press "))return null;
+            await AllowWindowsStep(q,"Open Windows Update in Settings?","Open",token);
+            windows.OpenPage("ms-settings:windowsupdate");
+            return "Opening Windows Update. Say “check for updates” again there, and I’ll press the button.";
+        }
         if(windowsFix is {} fix && Now<windowsFixUntil){
             // Straight after a step, short replies such as "next" or "yes" belong to it.
             // After any other request, only its full name brings the list back, and
