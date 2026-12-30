@@ -624,7 +624,7 @@ public partial class Popup : Window
             bool recover=Desktop.RecoveryRequest(q) || (priorPage!=null && priorPage.Window==target &&
                 Desktop.NavigationGoal(Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant(),"")=="back");
             if(!discussingName && fromMic && !check && !conversationOnly && request!=1 && !recover)q=Desktop.FluentAction(q);
-            TraceStep("route");
+            TraceStep("route");askedOverSound=windowsAsked.Click;
             if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=SpokenSites.Normalize(q);
             string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
             if(StopWords(cmd)){StopSaid(cmd,stopTaken);return;}

@@ -4,12 +4,15 @@ namespace DrewOrbit;
 // stand in for the two recognizers. No window, microphone, model or input.
 partial class Popup{
     internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult("");}
-    internal sealed class Plans{internal void Reset(){}}
+    static class PhraseGuard{internal static bool Lasting(string s)=>false;} // Has its own test.
+internal sealed class Plans{internal void Reset(){}}
     readonly Ears voice=new();readonly Plans predictions=new();
     static readonly bool check=false;
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;
     bool standby,decodeFailed;
+    // The second check has its own test.
+    readonly bool secondLook=false;bool AnswersSecondLook(string words,float[] samples,CancellationToken t)=>false;
     int mode,phrase,matching,speakerPending,speechEpoch,reviewCode;
     string heard="",echo="",earlyDone="",lastLive="",stopPrefix="",caption="",decoded="",workingText="";
     long echoEnd,issuedAt,holdStarted;
