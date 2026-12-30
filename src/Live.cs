@@ -662,7 +662,7 @@ public partial class Popup
                 if(speakerPending>=3){Caption("Speech is ahead of decoding. Please pause.");return;}
                 if(session==null)Caption("Transcribing · "+voice.Language);
                 speakerPending++;
-                speakerTail=OtherLanguage(speakerTail,samples,token,speechEpoch,mode==2?session:null,voice.Language,SpeakerFilter.Enabled,standby?null:Desktop.PointNow());
+                speakerTail=OtherLanguage(speakerTail,samples,token,speechEpoch,mode==2?session:null,voice.Language,SpeakerFilter.Enabled,standby?null:moments.RememberPoint(Desktop.PointNow()));
             }
             return;
         }
@@ -691,7 +691,7 @@ public partial class Popup
             if(!final){
                 if(mode==3 && words.Split(' ').Length>=2)_=HearOverSpeech(words,samples,token);
                 if(standby || mode==4 || session!=null)return;
-                if(heard.Length==0)spokenPoint=Desktop.PointNow();
+                if(heard.Length==0)spokenPoint=moments.RememberPoint(Desktop.PointNow());
                 heard=words;Caption("Checking voice…");return;
             }
             // Own the draft and pointing context at arrival, before any asynchronous check.
@@ -701,7 +701,7 @@ public partial class Popup
             }
             var prepared=draft;var source=draftCancel;
             draft=null;draftCancel=null;
-            var point=spokenPoint??Desktop.PointNow();spokenPoint=null;
+            var point=spokenPoint??moments.RememberPoint(Desktop.PointNow());spokenPoint=null;
             var held=StrongHold?possibleStop:null;
             speakerPending++;
             var currentTask=mode==2?session:null;
@@ -842,8 +842,9 @@ public partial class Popup
             Home("Listening…","Live mic and all displays · Esc stops");
             State(1,"Live mic");
         }
-        if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
-            spokenPoint=Desktop.PointNow();
+        if(!check && track==null && !(final && voice.Language!="en" && samples.Length==0) &&
+           (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
+            spokenPoint=moments.RememberPoint(Desktop.PointNow());
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
         heard=words;seenAt=Now;
         if(session==null)

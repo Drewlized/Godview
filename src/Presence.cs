@@ -156,11 +156,34 @@ public static partial class Desktop
 
 internal sealed class VisualMemory
 {
-    readonly Queue<Desktop.Snapshot> frames=new();
+    const int Capacity=12;
+    readonly List<Desktop.Snapshot> frames=new(Capacity);
+    internal int Count=>frames.Count;
+    // Reserve positions inside the existing history. Do not keep extra images or
+    // let newer pixels silently replace a frame already associated with speech.
+    Desktop.Pointing? speechPoint;
+    long? speechAt,priorAt,middleAt;
+    internal Desktop.Pointing? RememberPoint(Desktop.Pointing? point){
+        ForgetPoint();
+        if(point==null)return null;
+        var frame=PointFrame(point,point.At,false,false);
+        if(frame==null)return point;
+        speechPoint=point;
+        speechAt=frame.At;
+        var (before,after)=RecentChange(point.Window,point.At,point);
+        if(before!=null && after==frame){
+            priorAt=before.At;
+            middleAt=Middle(before,frame)?.At;
+        }
+        return point;
+    }
+    void ForgetPoint(){speechPoint=null;speechAt=priorAt=middleAt=null;}
+    bool Reserved(long at)=>at==speechAt || at==priorAt || at==middleAt;
     internal static bool Reference(string q)=>Regex.IsMatch(q,@"(?i)\b(this|that|these|those|here|there|cursor|pointer|pointing|hovering|under my mouse|a second ago|just now)\b");
     internal Desktop.Snapshot? PointFrame(Desktop.Pointing point,long now,bool online,bool permitted){
         if(online && !permitted || now<point.At || now-point.At>5000)return null;
-        var match=Near(point.Window,point.At,now);
+        var match=point==speechPoint && speechAt is long pinned
+            ?frames.Find(frame=>frame.At==pinned):Near(point.Window,point.At,now);
         return match!=null && point.SameView(match) &&
             Math.Abs(match.At-point.At)<=350?match:null;
     }
@@ -173,22 +196,27 @@ internal sealed class VisualMemory
             Regex.IsMatch(q,@"(?i)\b(?:pointing|hovering|cursor|pointer|under my mouse|icon|logo|symbol|control|button|label|badge|warning|text|image|picture|menu|field|slider|error|does this do|does that do|what is this|what s this|what['’]s this|this mean|that mean)\b");
     }
     Desktop.Snapshot? beforeChange;
-    internal void Clear(){frames.Clear();beforeChange=null;}
+    internal void Clear(){frames.Clear();beforeChange=null;ForgetPoint();}
     internal void Prune(long now){
-        while(frames.Count>0 && now-frames.Peek().At>6000)frames.Dequeue();
+        if(speechPoint!=null && now-speechPoint.At>5000)ForgetPoint();
+        while(frames.Count>0 && now-frames[0].At>6000)frames.RemoveAt(0);
         if(beforeChange!=null && now-beforeChange.At>6000)beforeChange=null;
     }
     internal Desktop.Snapshot Push(Desktop.Snapshot frame){
         if(frames.Count>0){
-            var last=System.Linq.Enumerable.Last(frames);
+            var last=frames[^1];
             if(frame.At<=last.At)return last;
             if(!last.SameWindow(frame))Clear();
             else if(last.Image==frame.Image)frame=frame with {Image=last.Image};
             else if(frame.At-last.At<600)beforeChange=last;
         }
         Prune(frame.At);
-        while(frames.Count>=12)frames.Dequeue();
-        frames.Enqueue(frame);
+        if(frames.Count==Capacity){
+            int oldest=0;
+            while(Reserved(frames[oldest].At))oldest++;
+            frames.RemoveAt(oldest);
+        }
+        frames.Add(frame);
         return frame;
     }
     internal (Desktop.Snapshot? Before,Desktop.Snapshot? After) RecentChange(IntPtr window,long now,Desktop.Pointing? speech=null){

@@ -473,6 +473,24 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 "Motion requires matching window and scale throughout");
             Assert(history.RecentChange(1,2010,pin with {At=1500}).After==midpoint &&
                 history.RecentChange(1,2010,pin with {At=500}).After==null,"Missing speech frame cannot select a later change");
+            var timed=new VisualMemory();
+            var oldView=timed.Push(beginning);
+            var midView=timed.Push(midpoint with {At=1750});
+            var spokenView=timed.Push(ending with {At=2500});
+            var speechPin=pin with {At=2580};
+            timed.RememberPoint(speechPin);
+            for(int n=1;n<=22;n++)timed.Push(ending with {At=2500+170*n,Image=$"animation {n}"});
+            var capturedPair=timed.RecentChange(1,6250,speechPin);
+            Assert(timed.Count==12 && ReferenceEquals(capturedPair.After,spokenView) &&
+                ReferenceEquals(capturedPair.Before,oldView) && timed.Middle(oldView,spokenView)==midView &&
+                timed.Near(1,6250,6250)?.Image=="animation 22","Speech comparison survives 22 updates while current view advances within 12 frames");
+            Assert(timed.PointFrame(speechPin,6250,true,false)==null && timed.PointFrame(speechPin,6250,true,true)==spokenView,
+                "Reserved speech pixels still require sharing permission");
+            for(int n=23;n<=29;n++)timed.Push(ending with {At=2500+170*n,Image=$"animation {n}"});
+            Assert(timed.PointFrame(speechPin,7480,false,false)==spokenView && timed.PointFrame(speechPin,7581,false,false)==null,
+                "Pointer memory covers slow recognition and expires at the original deadline");
+            timed.Push(ending with {At=7600,Process=99});
+            Assert(timed.Count==1 && !timed.Retains(spokenView,speechPin,7480),"Process replacement drops reserved frames");
             using(var texture=new System.Drawing.Bitmap(64,64)){
                 var rng=new Random(31);
                 for(int y=0;y<64;y++)for(int x=0;x<64;x++){
@@ -609,7 +627,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                                 var rect=positioned.Area;
                                 var center=new System.Drawing.Point(rect.Left+rect.Width/2,rect.Top+rect.Height/2);
                                 var anchor=new Desktop.Pointing(window,center,rect,positioned.At,positioned.Process,positioned.Dpi);
-                                using var jpeg=new MemoryStream(Convert.FromBase64String(Desktop.MarkReference(positioned,anchor)));
+                                var delayed=new VisualMemory();
+                                delayed.Push(positioned);
+                                delayed.RememberPoint(anchor);
+                                for(int tick=1;tick<=24;tick++)delayed.Push(positioned with {At=positioned.At+200*tick});
+                                var retained=delayed.PointFrame(anchor,positioned.At+4800,false,false);
+                                Assert(ReferenceEquals(retained,positioned),"Delayed speech retains original private desktop image on display "+display);
+                                using var jpeg=new MemoryStream(Convert.FromBase64String(Desktop.MarkReference(retained!,anchor)));
                                 using var annotated=new System.Drawing.Bitmap(jpeg);
                                 var pink=annotated.GetPixel(annotated.Width/2+17,annotated.Height/2);
                                 Assert(pink.R>pink.G+60 && pink.B>pink.G+20,"Pointer annotation lands at center on display "+display);
