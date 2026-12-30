@@ -102,6 +102,8 @@ internal static partial class Grounding {
             var results=new List<(Trial T,string Verdict)>();
             using var forms=new Fixture("winforms");
             using var wpf=new Fixture("wpf");
+            if(!CheckMovedRisks(forms))throw new Exception("A moved risky button is not asked about");
+            if(Environment.GetEnvironmentVariable("ONLY_RISKS")=="1"){Log("PASS grounding");return;}
             foreach(var t in Trials){
                 var clock=Stopwatch.StartNew();
                 string verdict,detail;
@@ -118,6 +120,26 @@ internal static partial class Grounding {
             if(!leads)throw new Exception("A supporting check failed");
             Log("PASS grounding");
         }catch(Exception e){Log("FAIL "+e);Environment.ExitCode=1;}
+    }
+    // Popup asks first whenever Automatic says no and LastingEffect says yes. Both are read before and after the button moved.
+    static bool CheckMovedRisks(Fixture app){
+        bool ok=true;
+        foreach(var (name,risky) in new[]{("Forecast",false),("Send",true),("Delete report",true),("Buy now",true)}){
+            nint h=nint.Parse(app.Ask("open risk"));string say="click "+name;Proposal plan;
+            try{plan=Operator.Next(null!,say,h,[],default).GetAwaiter().GetResult();}
+            catch(NullReferenceException){plan=new("planner","",0,0);}
+            Log($"     {name}: {plan.Action} {plan.Value}");
+            if(plan.Action!="click"){ok&=Check(risky,name+" is not clicked without the model");continue;}
+            bool before=Desktop.Automatic(h,"click",plan.Value,say);
+            app.Ask("change");
+            string desc=Desktop.Describe(h,"click",plan.Value,0,0);
+            bool after=Desktop.Automatic(h,"click",plan.Value,say),lasting=Desktop.LastingEffect(desc);
+            ok&=Check(before==!risky && after==!risky && lasting==risky,$"{name}: at once before the move {before}, after it {after}, counted as risky {lasting}, \"{desc}\"");
+            // What a yes does when the button moves after the question.
+            try{Desktop.Execute(h,"click",plan.Value,0,0,default,true,expectedView:plan.View);}catch(Exception e){Log("     after a yes: "+e.Message);}
+            Thread.Sleep(300);Log($"     after a yes, pressed: {app.Ask("clicks")}");
+        }
+        return ok;
     }
     static bool Check(bool ok,string what){Log((ok?"PASS ":"FAIL ")+what);return ok;}
     // Browsers leave text inside a link out of the control view. A synthetic link

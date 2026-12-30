@@ -58,14 +58,15 @@ def do(c):
     (D/"tmp").write_text(c);os.replace(D/"tmp",D/"do.txt");return until(lambda:(D/"done.txt").exists(),3)
 def clicks():return (D/"clicks.txt").read_text().split("\n")[:-1] if (D/"clicks.txt").exists() else []
 def view():return hook("/state?since=999999999")["view"]
+until(lambda:view()["local"],180);print("model ready",view()["local"],flush=True)
 def settle():
-    end=time.time()+20;time.sleep(.3)
+    end=time.time()+90;time.sleep(.3)
     while time.time()<end and view()["busy"]:time.sleep(.05)
     time.sleep(1.2);return view()
 moved=0
 try:
     for name in("Forecast","Send","Delete all","Buy now"):
-        for delay in(None,0,.1,.2,.3,.45,.6,.9,1.3):
+        for delay in(None,.3,1.5,3,5,8,12):
             hook("/reset",b" ");do("go");(D/"clicks.txt").unlink(missing_ok=True);front(h);time.sleep(.4)
             t=threading.Timer(delay,do,("move",)) if delay is not None else None
             hook("/type",f"click {name}".encode())
