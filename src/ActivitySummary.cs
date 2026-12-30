@@ -54,6 +54,7 @@ internal static class ActivitySummary{
         "icon spot shown"=>"Showed where an icon without a name seems to be, and asked",
         "icon spot sure"=>"Found an icon without a name and recognized it twice",
         "other words matched"=>"Matched other words to a control, and asked",
+        "teaching drawing"=>"Working out marks to draw over the window",
         "dictated copy"=>"Copying dictated words",
         var s when s.StartsWith("page ")=>"Reading the active page",
         "response"=>"Reply produced",
