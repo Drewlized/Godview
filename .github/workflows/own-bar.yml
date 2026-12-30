@@ -1,0 +1,32 @@
+name: own-bar
+on:
+  push:
+    branches: [windows-tests/own-bar]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-own-bar
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [before, after]
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          if('${{ matrix.version }}' -eq 'before'){ git checkout HEAD~2 -- src/InFront.cs }
+          pwsh -NoProfile -File tests/Obstruction.ps1
+          $code=$LASTEXITCODE
+          Get-ChildItem artifacts -Recurse -Filter verification.txt | ForEach-Object { Get-Content $_ }
+          exit $code
