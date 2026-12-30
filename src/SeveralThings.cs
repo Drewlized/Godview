@@ -80,8 +80,22 @@ internal static class SeveralThings
             // "Open Word, open Word" is one request said twice.
             if(found[i].Part.Opens && found[i].Part==found[i-1].Part && !Linked(found[i].Link))found.RemoveAt(i);
         var parts=Together([..found.Select(f=>f.Part)]);
-        if(parts.Count is <2 or >Most || AlreadyOne(text,parts,app))return null;
+        if(parts.Count is <2 or >Most || AlreadyOne(text,parts,app) || OtherWindow(parts))return null;
         return [..parts];
+    }
+
+    // "Open Chrome and close this window" means the one that is in front now, not Chrome. And after "close Word" nobody
+    // knows which window comes forward, so nothing may be typed, pressed or closed there.
+    static bool OtherWindow(List<SentencePart> parts)
+    {
+        bool opened=false,gone=false;
+        foreach(var part in parts){
+            if(opened && part.NeedsFront && !TakesRest(part) && Regex.IsMatch(part.Text,@"\b(?:this|that|these|those)\b",Loose))return true;
+            if(gone && (part.Kind is PartKind.Type or PartKind.Key or PartKind.Close or PartKind.Front or PartKind.Copy || part.Kind==PartKind.Browse && !Desktop.NewTabGoal(part.Text)))return true;
+            if(part.Opens){opened=true;gone=false;}
+            else if(part.Kind is PartKind.Named or PartKind.Front or PartKind.Windows or PartKind.Close && Regex.IsMatch(part.Text,@"\b(?:close|quit|exit|shut|minimi[sz]e|desktop)\b",Loose) && !Regex.IsMatch(part.Text,@"\btab\b",Loose))gone=true;
+        }
+        return false;
     }
 
     /// <summary>A part, the words between it and the one before, and whether it uses the verb of the one before.</summary>
@@ -320,7 +334,7 @@ internal static class SeveralThings
 
     // ---- What was done ----
 
-    static readonly Regex failed=new(@"\b(?:could ?n.t|could not|can.t|cannot|did ?n.t|did not|does ?n.t|was ?n.t|is ?n.t|are ?n.t|won.t|unable|no longer|declined|failed|unavailable|disabled|not available|not found|not in front|too long|try again|nothing|(?:left|leave) (?:it|the|that|them|those|everything)|may be waiting|may not|kept another|stopped|paused before|is still|is empty|moved to something)\b|"+
+    static readonly Regex failed=new(@"\b(?:could ?n.t|could not|can.t|cannot|did ?n.t|did not|does ?n.t|was ?n.t|is ?n.t|are ?n.t|won.t|has ?n.t|has not|wants to know|unable|no longer|declined|failed|unavailable|disabled|not available|not found|not in front|too long|try again|nothing|(?:left|leave) (?:it|the|that|them|those|everything)|may be waiting|may not|kept another|stopped|paused before|is still|is empty|moved to something)\b|"+
         @"^(?:which|what|where|no|bring|please|click|say|point|focus|select|i (?:need|lost|don.t)|this pc|there.s no|that (?:tab|window|page)|the (?:tab|cursor|page|window|display|active|layout)[\w ]* (?:changed|moved|has))\b|\?\s*$",Loose);
     /// <summary>The answer says that this part was not done, or asks something, so the next part must not run.</summary>
     internal static bool Failed(SentencePart part,string answer)
