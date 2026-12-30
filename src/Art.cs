@@ -111,8 +111,8 @@ internal static class Art
             var (w,h) = Regex.IsMatch(prompt, @"(?i)\b(?:phone wallpaper|vertical|portrait orientation|9[: ]16)\b") ? (720,1280) :
                         Regex.IsMatch(prompt, @"(?i)\b(?:widescreen|horizontal|panoram\w*|wallpaper|16[: ]9|landscape orientation)\b") ? (1280,720) :
                         (1024,1024);
-            string name = $"Orbit {DateTime.Now:yyyy-MM-dd HHmmss} {Guid.NewGuid().ToString("N")[..8]}.png";
-            scratch = Directory.CreateTempSubdirectory("Orbit-art-").FullName;
+            string name = $"Godview {DateTime.Now:yyyy-MM-dd HHmmss} {Guid.NewGuid().ToString("N")[..8]}.png";
+            scratch = Directory.CreateTempSubdirectory("Godview-art-").FullName;
             string raw = Path.Combine(scratch, "frame.png");
             string promptPath = Path.Combine(scratch, "description.txt");
             await File.WriteAllTextAsync(promptPath, prompt, new UTF8Encoding(false), token).ConfigureAwait(false);

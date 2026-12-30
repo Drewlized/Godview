@@ -49,7 +49,7 @@ internal sealed class Lessons(string file){
         if(q is "show my vocabulary" or "what have you learned" or "list my shortcuts"){
             lock(gate){var entries=Read().Where(p=>!p.Key.StartsWith("#")).Select(p=>p.Key+" → "+p.Value).Take(25).ToArray();return entries.Length==0?"No saved phrases.":string.Join("\n",entries);}
         }
-        if(q=="forget my vocabulary"){lock(gate)File.Delete(file);return "Cleared your Orbit vocabulary.";}
+        if(q=="forget my vocabulary"){lock(gate)File.Delete(file);return "Cleared the words you taught me.";}
         var match=learn.Match(q);
         if(!match.Success)return null;
         string key=match.Groups[1].Value,value=match.Groups[2].Value;
