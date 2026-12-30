@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -156,17 +157,31 @@ internal static class MouseGesture
             button.Finish();
         });
     }
-    /// <summary>One line without lifting. An interrupted line ends where it is.</summary>
-    internal static void Stroke(IMouseWire wire,IReadOnlyList<Point> points,Action check,CancellationToken token){
-        if(points.Count<2)throw new ArgumentException("A line needs two points.");
-        Borrow(wire,points[0],check,token,(front,hand)=>{
-            var path=new List<Point>();
-            for(int i=1;i<points.Count;i++)path.AddRange(Path(points[i-1],points[i],14));
-            using var button=new HeldButton(wire,hand,false,null,path.Count*Longest+3000,token);
-            AwaitDown(wire,button,false);
-            foreach(var p in path)Step(wire,button,p,front,token);
-            Pause(wire,button,front,15,token);
-            button.Finish();
+    /// <summary>Draws lines, lifting between them. An interrupted line ends where it is. <paramref name="drawn"/> runs after each one.</summary>
+    internal static void Strokes(IMouseWire wire,IReadOnlyList<Point[]> lines,Action check,Action<int>? drawn,CancellationToken token){
+        if(lines.Count==0 || lines.Any(l=>l.Length<2))throw new ArgumentException("A line needs two points.");
+        Borrow(wire,lines[0][0],check,token,(front,hand)=>{
+            for(int n=0;n<lines.Count;n++){
+                var points=lines[n];
+                if(n>0){
+                    // With the button up, so this leaves no mark.
+                    foreach(var p in Path(hand.At,points[0],60)){
+                        Rest(wire,hand.At,front,0,token);
+                        if(!wire.Send(p,null,false))throw new InvalidOperationException("Windows blocked that action.");
+                        hand.At=p;wire.Wait(Beat);
+                    }
+                    Rest(wire,hand.At,front,20,token);
+                }
+                var path=new List<Point>();
+                for(int i=1;i<points.Length;i++)path.AddRange(Path(points[i-1],points[i],14));
+                using(var button=new HeldButton(wire,hand,false,null,path.Count*Longest+3000,token)){
+                    AwaitDown(wire,button,false);
+                    foreach(var p in path)Step(wire,button,p,front,token);
+                    Pause(wire,button,front,15,token);
+                    button.Finish();
+                }
+                drawn?.Invoke(n);
+            }
         });
     }
 

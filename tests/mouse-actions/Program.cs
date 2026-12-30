@@ -68,11 +68,22 @@ foreach (var (name, act) in kinds) {
 // 5. Drawing.
 {
     var line = Enumerable.Range(0, 60).Select(i => new Point(300 + i * 5, 300 + (int)(40 * Math.Sin(i / 5d)))).ToArray();
-    var m = new Fake(home); MouseGesture.Stroke(m, line, () => { }, default);
+    var m = new Fake(home); MouseGesture.Strokes(m, [line], () => { }, null, default);
     Check(m.PressedAt == line[0] && m.ReleasedAt == line[^1] && line.Skip(1).All(p => m.Trail.Contains(p)) && m.At == home, "A line goes through every point and ends on the last");
     m = new Fake(home); using var c = new CancellationTokenSource(); m.Before = n => { if (n == 150) c.Cancel(); };
-    Try(() => MouseGesture.Stroke(m, line, () => { }, c.Token));
+    Try(() => MouseGesture.Strokes(m, [line], () => { }, null, c.Token));
     Check(!m.IsDown && m.ReleasedAt != line[0] && line.Contains(m.ReleasedAt!.Value), "A stopped line ends where it is, with no stray stroke back");
+}
+{
+    Point[][] lines = [[new(300, 300), new(400, 300)], [new(300, 500), new(400, 500)], [new(700, 300), new(700, 420)]]; int told = 0;
+    var m = new Fake(home); MouseGesture.Strokes(m, lines, () => { }, n => told++, default);
+    Check(m.Presses == 3 && m.Releases == 3 && told == 3 && m.Trail.All(p => p.Y is 300 or 500 || p.X == 700) && m.At == home, "Three lines are three strokes, with nothing drawn between them");
+    int calls = m.Calls, held = 0, lost = 0;
+    for (int at = 1; at <= calls; at++) {
+        m = new Fake(home); bool fired = false; m.Before = n => { if (n == at && !fired) { fired = true; m.At = new(1500, 900); } };
+        var e = Try(() => MouseGesture.Strokes(m, lines, () => { }, null, default)); if (m.IsDown) held++; if (e != null && m.At != new Point(1500, 900)) lost++;
+    }
+    Check(held == 0 && lost == 0, $"Taking the mouse at each of {calls} moments of a drawing lets go and leaves it with you");
 }
 // 6. Exact pixels on displays left of and above the main one.
 foreach (var all in new[] { new Rectangle(0, 0, 1920, 1080), new Rectangle(-2560, -300, 6400, 2460), new Rectangle(0, 0, 7680, 4320) }) {

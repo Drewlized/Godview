@@ -655,6 +655,10 @@ public partial class Popup : Window
             else if(!check && !conversationOnly && !discussingName && request!=1 && MouseWords.Read(cmd) is {} gesture && !Intent.IsDiscussion(q)){
                 answer=await MouseTurn(gesture,q,target,point,token,traceId);
             }
+            else if(!check && !conversationOnly && !discussingName && request!=1 && Desktop.PaintGoal(cmd)==null &&
+                PaintSketch.Read(cmd,Desktop.IsPaint(target)) is {} sketch && !Intent.IsDiscussion(q)){
+                answer=await SketchTurn(sketch,q,target,point,token,TraceStep);read=false;
+            }
             else if(toolbar!=null && (Desktop.Browser(target) || Regex.IsMatch(cmd,@"(?i)\b(?:web ?site|web ?page|browser|page|tab|chrome|edge)\b"))){
                 answer=await RunToolbar(toolbar,target,token,traceId);
                 if(toolbar=="reload"){recentPage=priorPage;restoredLinks=null;}
@@ -1164,6 +1168,33 @@ public partial class Popup : Window
         TraceStep(outcome.Step!=null?"verified page":pageRequest.Copies?"copy response":"link response");
         return answer;
     }
+    // Draws with the mouse in Paint: on a new canvas, or in the open picture when the person said "here".
+    async Task<string> SketchTurn(PaintSketch sketch,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token,Action<string> trace){
+        if(sketch.Ink=="several")return "I can draw in one color at a time for now. Which one?";
+        if(sketch.Here && !Desktop.IsPaint(target))return "Bring your picture in Paint to the front first.";
+        if(sketch.Pointed){
+            point??=Desktop.PointNow();
+            if(point==null || point.Window!=target)return "Point at an empty spot in the picture and ask again.";
+        }
+        cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
+        if(Navigate.IsChecked!=true)await Review(q,$"Draw {sketch.Subject} in Paint with your mouse?","Draw",token);
+        State(2,"Drawing");Thread(q,sketch.Known.Length>0?"Drawing in Paint…":"Planning a simple drawing…");
+        System.Drawing.PointF[][][] drawings;
+        if(sketch.Known.Length>0)drawings=sketch.Known.Select(PaintSketch.Lines).ToArray();
+        else{
+            Thinking(true);
+            try{
+                if(await Operator.SketchLines(brain,sketch.Subject,token) is not {} plan)
+                    return $"I couldn’t plan a drawing of “{sketch.Subject}”. Try something simpler, like a house, a cat or a star.";
+                drawings=[plan];
+            }finally{Thinking(false);}
+        }
+        await TaskCheckpoint(token);
+        var paint=sketch.Here?target:await Task.Run(()=>Desktop.NewPaint(q,token),token);
+        using var view=await ClearView.Begin(this,paint,token);
+        await Desktop.ReadyForRequest(token);
+        return await Task.Run(()=>Desktop.DrawInPaint(paint,sketch,drawings,point?.Cursor,RequireReadyToDispatch,trace,token),token);
+    }
     // "Double-click report", "right-click this" or "drag photo to Trip", in the window in front.
     async Task<string> MouseTurn(MouseWords gesture,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token,int traceId){
         if(!gesture.Pointed && !gesture.Drops.Any(d=>d.From==""))return target==0?"Bring the app forward first.":await Operate(q,target,token,traceId);
@@ -1302,7 +1333,7 @@ public partial class Popup : Window
                         if(act=="click")Flow(traceId,"click validating");
                         if(plan.Mouse){
                             // The real mouse moves here, so the step after it starts from a new measurement.
-                            Desktop.MouseAct(h,act,value,plan.To,token,_=>{idle.RequireUnchanged();RequireReadyToDispatch();},plan.View);
+                            Desktop.MouseAct(h,act,value,plan.To,token,_=>{idle.RequireUnchanged();RequireReadyToDispatch();},plan.View,RequireReadyToDispatch);
                             return;
                         }
                         Desktop.Execute(h,act,value,x,y,token,true,evidence,dispatched=>{

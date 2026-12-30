@@ -275,6 +275,15 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
     }
     // Not "done", so the history doesn't call it complete either.
     static Proposal Unconfirmed(string missing)=>new("stop","I did what I could, but I couldn’t confirm that all of it is done. "+missing,0,0);
+    /// <summary>The lines of a drawing that GODVIEW has no shape for. Null when the model's plan can't be trusted.</summary>
+    internal static async Task<System.Drawing.PointF[][]?> SketchLines(Brain brain,string subject,CancellationToken token){
+        for(int i=0;i<2;i++){
+            var plan=PaintSketch.FromModel(await brain.Plan(PaintSketch.ModelRules,"Subject: "+subject+(i==0?"":"\nUse at most 6 shapes. All numbers from 0 to 100."),null,token,subject));
+            token.ThrowIfCancellationRequested();
+            if(plan!=null)return plan;
+        }
+        return null;
+    }
     static string ActionOf(string json){
         try{
             using var doc=JsonDocument.Parse(json);
