@@ -183,7 +183,7 @@ public static partial class Desktop
     internal static CardView ObserveCards(nint h,CancellationToken ct,int length=-1){
         BrowserFocus(h,ct);
         var idle=Measure();
-        var page=WebPage(h);
+        var page=FirstPage(h,ct,WebPage);
         string url=Val(page),tab=CurrentTabKey(h,page);
         if(tab=="")throw Error("I couldn't verify the current tab.");
         var pageLinks=PageCandidates(page,ct);

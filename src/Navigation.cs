@@ -62,7 +62,7 @@ public static partial class Desktop {
     internal static string FollowResult(IntPtr h,string goal,CancellationToken ct,Action<string>? log=null,bool fixture=false,PageStep? recovery=null,Action<PageStep>? record=null,bool plainBack=false){
         ct.ThrowIfCancellationRequested();
         AutomationElement Here()=>goal=="back"?ReadingPage(h):WebPage(h);
-        var initial=Here();string original=Val(initial);
+        var initial=FirstPage(h,ct,_=>Here());string original=Val(initial);
         if(!fixture)BrowserFocus(h,ct,log);
         var bounds=Bounds(h);
         var currentUrl=new Uri(original);
