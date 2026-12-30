@@ -118,11 +118,59 @@ internal sealed class Brain : IDisposable
     internal static int RestAfterMs=170_000,ReturnAfterMs=20_000,CloseMs=10_000,OthersMs=45_000,BusyMs=600_000;
     long returnAt;
     // Kept for the life of the app, because a disposed Brain can be used again.
-    public Brain(){_=GraphicsGuard.Started;GraphicsGuard.Changed+=GraphicsChanged;}
+    public Brain(){_=GraphicsGuard.Started;GraphicsGuard.Changed+=GraphicsChanged;CardWatch.Changed+=RoomChanged;}
     void GraphicsChanged(){lock(lifecycle)if(GraphicsGuard.Paused && placed.Card!=null)Release("graphics driver problem");}
     // The last closed engine has left the card.
     internal Task Retired {get{lock(lifecycle)return retirement;}}
-    static string Suited(string model)=>GraphicsGuard.Paused?
+    static bool OffCard=>GraphicsGuard.Paused || CardWatch.Aside;
+    /// <summary>The person is speaking, so an answer may be on its way.</summary>
+    internal Func<bool>? Hearing;
+    /// <summary>The microphone is on, so the next question can come at any time.</summary>
+    internal Func<bool>? Listening;
+    /// <summary>One line for the person: the model made room for another program.</summary>
+    internal event Action? SteppedAside;
+    // Counts the engines that were closed to move the model, not because of a fault.
+    int moves;
+    int moving;
+    // Another program needs the card, or it has room again. The model moves between two answers.
+    // Only when the card is nearly full does it leave in the middle of one, which then starts again.
+    internal static int PoliteMs=60_000,HurriedMs=1_500;
+    CardNeed urgent;
+    async void RoomChanged(CardNeed need){
+        // A card that fills up while this waits politely makes it hurry.
+        lock(lifecycle)if(need>urgent)urgent=need;
+        if(Interlocked.Exchange(ref moving,1)!=0)return;
+        bool leave=need!=CardNeed.None,waiting=true;
+        try{
+            long until=Environment.TickCount64+PoliteMs;bool hurried=false;
+            while(true){
+                if(!leave && OffCard)return;
+                lock(lifecycle)if(leave && !hurried && urgent==CardNeed.Now){hurried=true;until=Math.Min(until,Environment.TickCount64+HurriedMs);}
+                bool late=leave && Environment.TickCount64>=until,talking=Hearing?.Invoke()==true;
+                lock(lifecycle){
+                    // It loads right now, or it is already where it should be.
+                    if(leave?placed.Card==null:process!=null && !placed.Parked)return;
+                    if(late || !talking && running==0){
+                        if(leave)CardWatch.Leave();
+                        bool open=process!=null;
+                        if(open)Move();
+                        if(!open)return;
+                        break;
+                    }
+                }
+                await Task.Delay(100).ConfigureAwait(false);
+            }
+            Done();
+            if(leave)SteppedAside?.Invoke();
+            // Loaded again now, the next question doesn't have to wait for it.
+            if(Online==null && (!leave || Listening?.Invoke()==true))await Prepare().ConfigureAwait(false);
+        }catch(Exception e)when(e is not OutOfMemoryException){Debug.WriteLine(e);} // The next request loads the model or says why not.
+        finally{Done();}
+        // Loading again below can take a while. The next change must not wait for that.
+        void Done(){if(!waiting)return;waiting=false;lock(lifecycle)urgent=CardNeed.None;Volatile.Write(ref moving,0);}
+    }
+    void Move(){Interlocked.Increment(ref moves);Release("model moved");}
+    static string Suited(string model)=>OffCard?
         GraphicsPause.Lighter(model,m=>ModelSafety.Required(ModelSafety.Suffix(m)).All(ModelSafety.Present)):model;
     Task retirement=Task.CompletedTask;
     Task? startup;
@@ -232,21 +280,21 @@ internal sealed class Brain : IDisposable
     async Task Replace(CancellationToken token){
         HttpClient http;int seen;var spot=placed;bool back;
         lock(lifecycle){
-            spot=placed;back=spot.Parked && !GraphicsGuard.Paused && Environment.TickCount64>=returnAt;
+            spot=placed;back=spot.Parked && !OffCard && Environment.TickCount64>=returnAt;
             long idle=Environment.TickCount64-Volatile.Read(ref used);
             if(!Ready || client is not {} current || running>0 || idle<(back?ReturnAfterMs:RestAfterMs) || !back && !(spot.Fixed && spot.Card!=null))return;
             http=current;seen=generation;
         }
         if(!back && (!await EngineRest.Resting(http,token).ConfigureAwait(false) ||
             EngineRest.Room(spot.Bytes,true,()=>AdapterBudget.HeadroomMiB(spot.Card!),EngineRest.FreeMemoryMiB)))return;
-        lock(lifecycle)if(seen==generation && running==0)Release("model moved");
+        lock(lifecycle)if(seen==generation && running==0)Move();
     }
     // For the moment that a microphone starts. Never starts or swaps a model.
     internal Task<bool> WakeIfResting(){
         lock(lifecycle){
             // Balanced routes every spoken request with 4B, so waking 27B would only delay it.
             if(Online!=null || !Ready || client is not {} http || Profile=="Balanced" && ActiveModel!="4B")return Task.FromResult(false);
-            if(placed.Parked && !GraphicsGuard.Paused && Environment.TickCount64>=returnAt)return Task.Run(async()=>{
+            if(placed.Parked && !OffCard && Environment.TickCount64>=returnAt)return Task.Run(async()=>{
                 await Replace(CancellationToken.None).ConfigureAwait(false);
                 await Prepare().ConfigureAwait(false);
                 return true;
@@ -287,7 +335,7 @@ internal sealed class Brain : IDisposable
                 if(GraphicsGuard.Paused && Suited(chosen)!=chosen)throw new IOException(GraphicsGuard.AskAgain);
                 // Work on the processor needs no turn, so nothing that is stuck can hold it up.
                 GraphicsTurn? turn=null;
-                bool card=!gaming && !GraphicsGuard.Paused;
+                bool card=!gaming && !OffCard;
                 try{
                     if(card)try{turn=await GraphicsTurn.Take(token,others:TimeSpan.FromMilliseconds(OthersMs)).ConfigureAwait(false);}
                     // Another copy keeps the card. A small model still works on the processor.
@@ -359,7 +407,7 @@ internal sealed class Brain : IDisposable
         int? reported=null,budget=null;
         string adapter="";
         var hardwareDiscovery=Stopwatch.StartNew();
-        bool parked=(!card || GraphicsGuard.Paused) && !gaming && model!=ModelSafety.Qwen4Cpu;
+        bool parked=(!card || OffCard) && !gaming && model!=ModelSafety.Qwen4Cpu;
         if(!gaming && !parked && model!=ModelSafety.Qwen4Cpu)try{
             ct.ThrowIfCancellationRequested();
             var scan=Process.Start(new ProcessStartInfo(Path.Combine(runtime,"llama-server.exe"),"--list-devices"){WorkingDirectory=runtime,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true});
@@ -379,7 +427,7 @@ internal sealed class Brain : IDisposable
         bool crowded=device!="none" && GraphicsPause.Crowded(AdapterBudget.Limit(reported,budget));
         if(crowded)device="none";
         trace.HardwareDiscoveryMs=hardwareDiscovery.Elapsed.TotalMilliseconds;
-        lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=parked?"CPU · "+(GraphicsGuard.Paused?GraphicsGuard.Notice:"The graphics card is in use"):crowded?"CPU · Graphics memory is nearly full":device=="none"?"CPU":$"{device} {adapter}"+
+        lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=parked?"CPU · "+(GraphicsGuard.Paused?GraphicsGuard.Notice:CardWatch.Aside?CardWatch.Notice:"The graphics card is in use"):crowded?"CPU · Graphics memory is nearly full":device=="none"?"CPU":$"{device} {adapter}"+
             (reported.HasValue?$" · Vulkan free {reported} MiB":"")+
             (budget.HasValue?$" · DXGI headroom {budget} MiB":"")+" at startup";}
         // Weight size excludes KV cache, projector scratch and desktop allocations.
@@ -405,6 +453,7 @@ internal sealed class Brain : IDisposable
         HttpClient http;
         int workerId;
         var launched=DateTime.Now;
+        int? cardFree=device=="none"?null:CardWatch.Free(adapter);
         var engineReady=Stopwatch.StartNew();
         try{lock(lifecycle)
         {
@@ -438,6 +487,9 @@ internal sealed class Brain : IDisposable
                     try{worker.Refresh();trace.ReadyWorkingSetBytes=worker.WorkingSet64;}catch(InvalidOperationException){}
                     try{var version=FileVersionInfo.GetVersionInfo(info.FileName);trace.EngineVersion=version.ProductVersion is {Length:>0} product?product:version.FileVersion??"unknown";}catch{}
                     trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;
+                    long size=0;
+                    lock(lifecycle)if(request==generation && device!="none")size=placed.Bytes;
+                    if(size>0)CardWatch.Placed(adapter,size,cardFree);
                     return;
                 }
             }
@@ -510,10 +562,20 @@ internal sealed class Brain : IDisposable
             string request=planner==null && !localFrame?prompt:goal;
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
-            if(Online==null)wanted=Suited(wanted);
-            // Tried on 2026-12-30: 4B says yes to any name that shares a word.
-            if(pick && wanted is ("2B" or "4B"))throw new IOException("This choice needs the 8B model or a larger one.");
-            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,windows,shape);
+            string chosen=wanted;
+            bool begun=false;
+            for(int again=0;;again++){
+                if(Online==null)wanted=Suited(chosen);
+                // Tried on 2026-12-30: 4B says yes to any name that shares a word.
+                if(pick && wanted is ("2B" or "4B"))throw new IOException("This choice needs the 8B model or a larger one.");
+                int seen=Volatile.Read(ref moves);
+                try{return await GenerateCore(prompt,picture,words=>{begun=true;stream(words);},token,planner,route,localFrame,wanted,offlineOnly,windows,shape);}
+                // The model had to move while it answered. Words that are already out can't be taken back.
+                catch(Exception e)when(Online==null && !token.IsCancellationRequested && Volatile.Read(ref moves)!=seen){
+                    if(begun)throw new IOException("Another program needed the graphics card, so I had to stop that answer.",e);
+                    if(again>=2)throw;
+                }
+            }
         }finally{if(adaptive)switching.Release();}
     }
 
@@ -825,6 +887,7 @@ internal sealed class Brain : IDisposable
         }catch(InvalidOperationException){return false;}catch(System.ComponentModel.Win32Exception){return false;}
     }
     void StopWorker(){
+        if(placed.Card!=null)CardWatch.Closed();
         placed=default;
         client?.Dispose();client=null;
         var ending=process;process=null;
