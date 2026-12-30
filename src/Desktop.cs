@@ -491,8 +491,9 @@ public static partial class Desktop
     internal static volatile PointerPace Pace=PointerPace.Normal;
     internal static Action<Point,bool,CancellationToken>? PointerFeedback;
     // A caller with its own rule about the person's input passes it as ownCheck. It then replaces the general one.
-    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null){
+    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null,System.Windows.Rect? area=null){
         token.ThrowIfCancellationRequested();
+        ShowAction?.Invoke(new(ActionKind.Glide,target,ActionNote.Box(area)));
         if(PointerFeedback!=null)MovePointer(0,target,token,ownCheck);
         token.ThrowIfCancellationRequested();
     }
@@ -1244,9 +1245,9 @@ public static partial class Desktop
                         token.ThrowIfCancellationRequested();
                     }
                     Validate();
-                    AnnounceIndependent(p,token);
+                    AnnounceIndependent(p,token,area:item.Rect);
                     // It may have moved while the pointer was on its way. One new look, then no more.
-                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token);}
+                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token,area:item.Rect);}
                     void CommitCheck(){
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
@@ -1295,11 +1296,11 @@ public static partial class Desktop
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
                     if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point));
-                    AnnounceIndependent(point,token);
+                    AnnounceIndependent(point,token,area:item.Rect);
                     if(Follow(view,item) is {} moved){
                         item=moved;point=ActionPoint(a);
                         if(!OwnsPoint(hwnd,item,point) || !Receives(a,point))throw Error("The control is covered. Bring the app forward and try again.");
-                        AnnounceIndependent(point,token);
+                        AnnounceIndependent(point,token,area:item.Rect);
                     }
                     announced=point;
                     token.ThrowIfCancellationRequested();
@@ -1408,6 +1409,7 @@ public static partial class Desktop
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
             }else {BeforeInput();Send(keys);}
+            ShowTyping(hwnd);
             return;
         }
         var (vk,modifier)=value.ToLowerInvariant() switch
