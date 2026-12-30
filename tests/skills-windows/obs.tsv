@@ -1,0 +1,14 @@
+# app	skill	start	words	expect
+obs	obs.studio-on	-	turn on studio mode	
+obs	obs.studio-off	-	turn off studio mode	
+obs	obs.settings	-	open the settings	
+obs	obs.output	-	open the output settings	
+obs	obs.video	-	open the video settings	
+obs	obs.audio	-	open the audio settings	
+obs	obs.hotkeys	-	open the hotkeys	
+obs	obs.service	-	open the stream settings	
+obs	obs.add-source	-	add a source	
+obs	obs.add-scene	-	add a scene	
+obs	obs.wizard	-	open the auto configuration wizard	
+obs	obs.record	-	start recording	
+obs	obs.record-stop	-	stop recording	

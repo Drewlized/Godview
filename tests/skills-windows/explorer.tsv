@@ -1,0 +1,19 @@
+# app	skill	start	words	expect
+explorer	explorer.extensions-on	-	show file extensions	+notes.txt
+explorer	explorer.extensions-off	-	hide file extensions	+notes ; -notes.txt
+explorer	explorer.hidden-on	-	show hidden files	+secret*
+explorer	explorer.hidden-off	-	hide hidden files	-secret*
+explorer	explorer.checkboxes-on	-	show check boxes	
+explorer	explorer.checkboxes-off	-	hide check boxes	
+explorer	explorer.navigation-off	-	hide the navigation pane	
+explorer	explorer.navigation-on	-	show the navigation pane	
+explorer	explorer.compact	-	turn on compact view	
+explorer	explorer.preview	-	show the preview pane	
+explorer	explorer.details	-	show the details pane	
+explorer	explorer.view-extra-large	-	show files as extra large icons	
+explorer	explorer.properties	- Down Down	show the properties of this file	
+explorer	explorer.up	-	go up a folder	title:^Made-up
+explorer	explorer.new-tab	-	open a new folder tab	
+explorer	explorer.options	-	open folder options	title:Folder Options
+explorer	explorer.quick-access	-	pin this folder to quick access	
+explorer	explorer.refresh	-	refresh this folder	

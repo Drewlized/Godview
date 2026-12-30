@@ -1,0 +1,59 @@
+# app	skill	start	words	expect
+settings	settings.text-bigger	-	make the text bigger everywhere	
+settings	settings.scale	-	everything is too small	
+settings	settings.refresh-rate	-	change refresh rate	
+settings	settings.night-light	-	my screen is too blue	
+settings	settings.hdr	-	turn on hdr	
+settings	settings.gpu-app	-	choose gpu for	
+settings	settings.speakers	-	change sound output	
+settings	settings.mic-choose	-	change microphone	
+settings	settings.mixer	-	change volume of one app	
+settings	settings.stop-notifications	-	stop notifications	
+settings	settings.focus	-	set up focus	
+settings	settings.screen-off	-	change when screen turns off	
+settings	settings.battery-saving	-	make battery last longer	
+settings	settings.free-space	-	free space	
+settings	settings.storage-sense	-	clean up temporary files automatically	
+settings	settings.snap	-	stop windows from snapping	
+settings	settings.clipboard-history	-	turn on clipboard history	
+settings	settings.pc-name	-	change name of my computer	
+settings	settings.specs	-	how much ram do i have	
+settings	settings.update	-	is windows up to date	
+settings	settings.pause-updates	-	pause updates	
+settings	settings.remove-update	-	remove update	
+settings	settings.active-hours	-	change active hours	
+settings	settings.pair	-	pair headphones	
+settings	settings.add-printer	-	add printer	
+settings	settings.mouse-speed	-	my mouse is too fast	
+settings	settings.touchpad-scroll	-	my touchpad scrolls the wrong way	
+settings	settings.forget-wifi	-	forget a wi fi	
+settings	settings.hotspot	-	share my internet with my phone	
+settings	settings.network-reset	-	reset network	
+settings	settings.wallpaper	-	change wallpaper	
+settings	settings.dark-windows	-	make windows dark	
+settings	settings.lock-picture	-	change lock screen	
+settings	settings.taskbar-left	-	move start button to the left	
+settings	settings.taskbar-hide	-	automatically hide taskbar	
+settings	settings.start-menu	-	change start menu	
+settings	settings.uninstall	-	uninstall an app	
+settings	settings.default-browser	-	change default browser	
+settings	settings.startup	-	stop apps from starting at startup	
+settings	settings.pin-code	-	change pin	
+settings	settings.new-user	-	add user	
+settings	settings.clock	-	my clock is	
+settings	settings.keyboard-language	-	add language	
+settings	settings.game-mode	-	turn on game mode	
+settings	settings.pointer-size	-	make mouse pointer bigger	
+settings	settings.animations	-	turn off animations	
+settings	settings.color-blind	-	i'm color blind	
+settings	settings.contrast	-	turn on contrast theme	
+settings	settings.mono	-	turn on mono audio	
+settings	settings.caption-style	-	change caption style	
+settings	settings.sticky-keys	-	turn off sticky keys	
+settings	settings.mic-privacy	-	which apps can use my microphone	
+settings	settings.camera-privacy	-	which apps can use my camera	
+settings	settings.location	-	turn on location	
+settings	settings.virus	-	check for viruses	
+settings	settings.lost-laptop	-	find my lost laptop	
+settings	settings.troubleshooters	-	run troubleshooter	
+settings	settings.reset-pc	-	factory reset my pc	

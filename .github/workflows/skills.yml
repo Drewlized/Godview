@@ -1,0 +1,26 @@
+name: App skills in real programs
+on:
+  push:
+    branches: [windows-tests/skills]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-skills
+  cancel-in-progress: true
+jobs:
+  skills:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        plan: [chrome, edge, settings, explorer, obs]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/skills-windows/SkillTrial.ps1 -DisposableSession -Show -Plan ${{ matrix.plan }}
