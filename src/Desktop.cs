@@ -284,6 +284,7 @@ public static partial class Desktop
         if(!StandardUser(pid)) throw Refused(h);
         var b=new StringBuilder(200);
         GetClassName(h,b,b.Capacity);
+        QuickReading.For(b.ToString());
         if(!reading && ProcessName(pid) is ("code" or "cursor" or "devenv" or "codex"))
             throw Error("I can read that app, but can't operate development tools.");
         if(ProtectedApp(ProcessName(pid),b.ToString(),Name(h)))

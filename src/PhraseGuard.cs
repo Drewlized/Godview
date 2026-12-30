@@ -36,7 +36,7 @@ public static partial class Desktop
     {
         try{
             var a=AutomationElement.FocusedElement;
-            return a!=null && InWindow(h,a) && a.TryGetCurrentPattern(TextPattern.Pattern,out var text) && ((TextPattern)text).GetSelection().Any(r=>r.GetText(1).Length>0);
+            return a!=null && InWindow(h,a) && HasSelection(a)==true;
         }catch(Exception ex)when(ex is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return false;}
     }
 }
