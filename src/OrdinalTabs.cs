@@ -236,7 +236,7 @@ public static partial class Desktop{
         var root=AutomationElement.FromHandle(h);
         var frame=root.Current.BoundingRectangle;
         ct.ThrowIfCancellationRequested();
-        var doc=Controls(root,ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen);
+        var doc=MainDocument(root);
         ct.ThrowIfCancellationRequested();
         bool browser=Browser(h);
         if(browser && !test && !SupportedTabDirection(NativeStyle(h,-20)))
@@ -300,7 +300,7 @@ public static partial class Desktop{
             var oldDocument=doc!.GetRuntimeId();
             string oldUrl=Val(doc);
             void VerifyOrder(){
-                var livePage=WebPage(h);
+                var livePage=TabPage(h);
                 if(!oldDocument.SequenceEqual(livePage.GetRuntimeId()) || Val(livePage)!=oldUrl)
                     throw Error("The original tab document changed. I stopped.");
                 // Query the live strip, not the page or the discovery cache.
@@ -364,7 +364,7 @@ public static partial class Desktop{
             ct.ThrowIfCancellationRequested();
             idle.RequireInput(Measure(),true);RequireFocus(h);
             if(!selected.Current.IsSelected)continue;
-            var doc=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(d=>!d.Current.IsOffscreen);
+            var doc=MainDocument(AutomationElement.FromHandle(h));
             if(doc==null || (oldDocument!=null && switching==oldDocument.SequenceEqual(doc.GetRuntimeId())))continue;
             if(key!=CurrentTabKey(h,doc) || TabName(tab.Current.Name)!=title || !selected.Current.IsSelected)continue;
             idle.RequireInput(Measure(),true);RequireFocus(h);ct.ThrowIfCancellationRequested();

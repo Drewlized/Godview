@@ -60,7 +60,7 @@ public static partial class Desktop
         if(verb is not ("reload" or "forward") || !Browser(h))throw Error("Bring the browser tab you want to the front.");
         BrowserFocus(h,ct);
         var idle=Measure();
-        var before=WebPage(h);
+        var before=ReadingPage(h);
         var original=Val(before);
         var bounds=Bounds(h);
         string tab=CurrentTabKey(h,before);
@@ -75,7 +75,7 @@ public static partial class Desktop
         void CheckTab(){
             ct.ThrowIfCancellationRequested();
             RequireFocus(h);
-            var page=WebPage(h);
+            var page=ReadingPage(h);
             if(Bounds(h)!=bounds || !SameDocument(page) || Val(page)!=original || CurrentTabKey(h,page)!=tab)
                 throw Error("The page or tab changed. I stopped before acting.");
             idle.RequireUnchanged(); guard();ct.ThrowIfCancellationRequested();
@@ -119,12 +119,12 @@ public static partial class Desktop
             RequireFocus(h);
             idle.RequireInput(Measure(),true);
             try{
-                var page=WebPage(h);var url=Val(page);
+                var page=ReadingPage(h);var url=Val(page);
                 if(CurrentTabKey(h,page)!=tab)break;
                 if(verb=="reload" ? SameDocument(page) || original!=url : original==url)continue;
                 if(string.IsNullOrWhiteSpace(page.Current.Name) || Regex.IsMatch(page.Current.Name,@"(?i)site can.t be reached|privacy error|access denied|page not found|form resubmission"))break;
                 if(ct.WaitHandle.WaitOne(115))ct.ThrowIfCancellationRequested();
-                var stable=WebPage(h);
+                var stable=ReadingPage(h);
                 if(!Automation.Compare(page,stable) || Val(stable)!=url || CurrentTabKey(h,stable)!=tab ||
                     BrowserButtons(h,stable.Current.BoundingRectangle.Top,"busy").Length>0)continue;
                 RequireFocus(h);ct.ThrowIfCancellationRequested();
