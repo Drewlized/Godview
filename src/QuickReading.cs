@@ -1,24 +1,38 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
+using System.Text.RegularExpressions;
 using System.Windows.Automation;
 
 namespace DrewOrbit;
 
-// .NET's reading library puts its own old translators for classic windows in front of the ones Windows has.
-// They ask an older program for every part, one message at a time: 5 seconds for one look at LibreOffice Writer,
-// against 0.1 with Windows' own. The library sets them once, on its first use, so they are taken out just after.
+// .NET's reading library puts its own old translators for classic windows in front of the ones Windows has, for the
+// whole process. In a few programs they ask for every part one message at a time: 5 seconds for one look at
+// LibreOffice Writer, against 0.1 with Windows' own. Elsewhere the two are equally fast, and the old ones name more.
+// So they are set aside only while GODVIEW works in a program that needs it, and put back after.
 internal static class QuickReading {
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] delegate IntPtr Translate(IntPtr window,int kind);
-    [DllImport("UIAutomationCore.dll")] static extern int UiaRegisterProviderCallback(Translate? translate);
-    // Until this is done GODVIEW reads as before, only slower.
-    internal static Task Start()=>Task.Run(()=>{
-        try{
-            _=AutomationElement.RootElement.Current.ProcessId;
-            UiaRegisterProviderCallback(null);
-        }catch(Exception e) when(e is ElementNotAvailableException or COMException or DllNotFoundException or EntryPointNotFoundException or InvalidOperationException){}
-    });
+    [DllImport("UIAutomationCore.dll")] static extern int UiaRegisterProviderCallback(IntPtr translate);
+    static readonly object turn=new();
+    static Delegate? kept;static IntPtr old;static bool looked,quick;
+    // LibreOffice, Qt programs such as VLC and OBS, and Paint.
+    internal static bool Slow(string kind)=>kind.StartsWith("SAL",StringComparison.Ordinal) || Regex.IsMatch(kind,@"^Qt\d+Q") || kind=="MSPaintApp";
+    internal static void For(string kind){
+        bool want=Slow(kind);
+        lock(turn){
+            if(want==quick)return;
+            try{
+                if(!looked){
+                    looked=true;
+                    // The library's own translators. Without a way to put them back, nothing is changed.
+                    var core=typeof(AutomationElement).Assembly.GetType("MS.Internal.Automation.UiaCoreApi");
+                    if(core?.GetField("_gchandle",BindingFlags.NonPublic|BindingFlags.Static)?.GetValue(null) is GCHandle {IsAllocated:true} handle && handle.Target is Delegate own){kept=own;old=Marshal.GetFunctionPointerForDelegate(own);}
+                }
+                if(old==IntPtr.Zero)return;
+                UiaRegisterProviderCallback(want?IntPtr.Zero:old);quick=want;
+            }catch(Exception e) when(e is DllNotFoundException or EntryPointNotFoundException or TypeInitializationException or FieldAccessException or ArgumentException or InvalidOperationException){}
+        }
+    }
 }
 
 public static partial class Desktop {
