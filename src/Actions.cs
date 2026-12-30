@@ -106,7 +106,7 @@ public static class Actions
                 "settings" or "windows settings" => ("Settings", "ms-settings:"),
                 "display settings" => ("display settings", "ms-settings:display"),
                 "camera settings" => ("camera settings", "ms-settings:camera"),
-                "network settings" => ("network settings", "ms-settings:network"),
+                "network settings" => ("network settings", "ms-settings:network-status"),
                 "wifi settings" or "wi fi settings" => ("Wi-Fi settings", "ms-settings:network-wifi"),
                 "power settings" => ("power settings", "ms-settings:powersleep"),
                 "mouse settings" => ("mouse settings", "ms-settings:mousetouchpad"),
