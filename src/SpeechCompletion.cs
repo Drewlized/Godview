@@ -106,6 +106,9 @@ public partial class Popup{
     partial void StartNextPart(ref bool started);
     partial void PartsCutOff(ref string message);
     partial void SettleEarly(string? finished);
+    /// <summary>True when the last two minutes say what these words are about. See Conversation.</summary>
+    partial void Remembered(string words,ref bool known);
+    static bool NewScreen(string words,string prior){const string screen=@"(?i)\b(?:screen|monitor|display)\b";return Regex.IsMatch(words,screen) && !Regex.IsMatch(prior,screen);}
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
     // Stop everything pending, but remember what a bare target would replace.
@@ -128,6 +131,11 @@ public partial class Popup{
         if(!active)AnswerWindowsTurn(words,ref prior);
         var turn=SpokenRepair.Resolve(words,prior,active,replacementExpected);
         replacementExpected=false;
+        // "No, the second monitor" is clear when it is known what was just opened.
+        // After "open Notepad" it is about the window. "Open the second monitor" is never meant.
+        // Asked only when it matters, because it looks at the open windows.
+        bool known=false;if(!active && turn.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Replace)Remembered(words,ref known);
+        if(known && !active && (turn.Kind==SpokenRepair.Kind.Unclear || turn.Kind==SpokenRepair.Kind.Replace && NewScreen(words,prior)))turn=new(SpokenRepair.Kind.Same,words);
         switch(turn.Kind){
             // A retraction without a replacement must never become a new request.
             case SpokenRepair.Kind.Withdrawn:
