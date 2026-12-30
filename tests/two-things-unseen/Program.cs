@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 if (args.Length < 2) { Console.WriteLine("Usage: TwoThingsUnseen <app folder> <list file>"); return 2; }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 var read = app.GetType("DrewOrbit.SeveralThings", true)!.GetMethod("Read", Any)!;
 var commandText = app.GetType("DrewOrbit.Actions", true)!.GetMethod("CommandText", Any)!;
