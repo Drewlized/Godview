@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace DrewOrbit;
+
+// Why GODVIEW did nothing with what it heard. Each one has a short sentence for the bar.
+internal enum HearReason{
+    TooQuiet,TooLoud,NotSpeech,TooShort,NoWords,ReadingsDiffer,SoundedLikeMe,ComputerBusy,MicrophoneGap,VoiceNotRecognised,AlreadyDoing,Standby,Cancelled,
+    InstalledCopyOpen,MicrophoneInUse,MicrophoneBlocked,MicrophoneLost,CheckFailed,QueueFull,QueueExpired,PointerMoved,Unclear,Unsure,SettingsOpen,WindowWaits
+}
+internal enum BarKind{Listening,Working,Done,Problem,Setup}
+/// <summary>What the bar shows now. Null keeps the text it had before this file existed.</summary>
+internal readonly record struct BarView(BarKind Kind,string Title,bool Level,bool Tail=false);
+internal readonly record struct BarNow(long Time,int Mode,bool Live,bool Standby,string Health,bool AiStarting);
+
+// Decides the bar's words. No windows and no timers, so the tests run it anywhere.
+internal sealed class BarStory
+{
+    internal const int ReasonMs=6000,WordsMs=4000,DoneMs=1600,AmbientMs=2500,AmbientEveryMs=15000,LoudEveryMs=300_000;
+    string words="",doing="",outcome="",reason="",heard="";
+    BarKind outcomeKind,reasonKind;
+    long wordsAt=-WordsMs,outcomeUntil,reasonUntil,ambientAt=-AmbientEveryMs,loudAt=-LoudEveryMs,loudUntil;
+    bool loudWaits;
+    internal bool Working=>doing!="";
+
+    internal static string Text(HearReason reason)=>reason switch{
+        HearReason.TooQuiet=>"The microphone is quiet",
+        HearReason.TooLoud=>"Your microphone is too loud",
+        HearReason.NotSpeech=>"That was background sound",
+        HearReason.TooShort=>"That was too short to hear",
+        HearReason.NoWords=>"I couldn’t make out any words",
+        HearReason.ReadingsDiffer=>"I heard two different things",
+        HearReason.SoundedLikeMe=>"That sounded like my own voice",
+        HearReason.ComputerBusy=>"The PC was too busy to listen",
+        HearReason.MicrophoneGap=>"The microphone paused for a moment",
+        HearReason.VoiceNotRecognised=>"That didn’t sound like you",
+        HearReason.AlreadyDoing=>"Already doing that",
+        HearReason.Standby=>"Paused. Say “Godview, wake up”",
+        HearReason.Cancelled=>"Stopped",
+        HearReason.InstalledCopyOpen=>"Your other Godview has the microphone",
+        HearReason.MicrophoneInUse=>"Another program is using the microphone",
+        HearReason.MicrophoneBlocked=>"Windows is blocking the microphone",
+        HearReason.MicrophoneLost=>"The microphone is unplugged",
+        HearReason.CheckFailed=>"My speech check failed",
+        HearReason.QueueFull=>"Not added. Three jobs are waiting",
+        HearReason.QueueExpired=>"The waiting jobs got too old",
+        HearReason.PointerMoved=>"The mouse moved before I could look",
+        HearReason.Unsure=>"I wasn’t sure about that",
+        HearReason.SettingsOpen=>"I can’t work while Settings is open",
+        HearReason.WindowWaits=>"One of my windows is waiting for you",
+        _=>"I couldn’t tell what to change"
+    };
+    // Codes from Windows audio (AUDCLNT_E_*), the old waveIn calls and the privacy setting.
+    internal static HearReason? Microphone(int code,string message){
+        if(code is unchecked((int)0x8889000A) or unchecked((int)0x88890017) || message.Contains("AlreadyAllocated",StringComparison.Ordinal))return HearReason.MicrophoneInUse;
+        if(code==unchecked((int)0x80070005))return HearReason.MicrophoneBlocked;
+        if(code==unchecked((int)0x88890004) || Regex.IsMatch(message,@"(?i)BadDeviceId|NoDriver|\b(?:moved or disconnected|unplugged)\b"))return HearReason.MicrophoneLost;
+        return null;
+    }
+
+    internal void Hear(string text,long now){
+        text=text.Trim();
+        if(text.Length==0)return;
+        words=text;wordsAt=now;
+        // New words are the news. An old reason must not cover them.
+        reasonUntil=0;outcomeUntil=0;
+    }
+    /// <summary>Private words never show. The level still moves, so it is clear that it listens.</summary>
+    internal void HearPrivate(){words=heard="";reasonUntil=outcomeUntil=0;}
+    internal void Begin(string request,bool hidden){
+        doing=hidden?"Doing it":"Doing it: "+Lower(request.Trim().TrimEnd('.','!'));
+        words="";reasonUntil=0;outcomeUntil=0;
+    }
+    internal void End(){doing="";}
+    /// <summary>The words that GODVIEW answered with decide the ending. "Done" needs an answer that says so.</summary>
+    internal void Answer(string answer,long now){
+        doing="";words="";
+        if(Ending(answer) is not {} end)return;
+        (outcomeKind,outcome)=end;
+        outcomeUntil=now+(outcomeKind==BarKind.Done?DoneMs:ReasonMs);
+    }
+    const string DoneWords="opened|closed|clicked|copied|inserted|moved|switched|pressed|typed|turned|muted|unmuted|paused|resumed|played|saved|added|removed|deleted|renamed|minimized|maximized|restored|scrolled|"+
+        "selected|started|created|cleared|changed|filled|drafted|enabled|disabled|canceled|cancelled|increased|lowered|raised|connected|disconnected|locked|unlocked|finished|completed";
+    internal static (BarKind,string)? Ending(string answer){
+        string first=Regex.Match(answer.Trim(),@"^[^\n]*?(?:[.!?…](?=\s|$)|(?=\n)|$)").Value.Trim();
+        if(first.Length==0 || answer.TrimEnd().EndsWith('?') || first.EndsWith('…'))return null;
+        string plain=answer.Replace('’','\'');
+        if(Regex.IsMatch(plain,@"(?i)^(?:stopped\b|no action|nothing )|\b(?:couldn't|can't|cannot|didn't|won't|wasn't|isn't|unable|not (?:sure|found|available|installed)|failed|unavailable|may have|timed out|took too long)\b"))
+            return (BarKind.Problem,first.TrimEnd('.'));
+        if(first.Length<=90 && Regex.IsMatch(first,@"(?i)^(?:done|sent|set|put|"+DoneWords+@")\b"))return (BarKind.Done,"Done");
+        // "Opening Notepad." is all that is known, so it isn't called done.
+        if(Regex.IsMatch(first,@"(?i)^(?:opening|searching|showing|playing|going|starting|closing|switching)\b") && first.Length<=40 && first.Split(' ').Length<=5)return (BarKind.Done,first.TrimEnd('.'));
+        return null; // An answer to a question. The reply itself shows it.
+    }
+    internal void Why(HearReason why,string? said,long now){
+        // A cough or a video in the room is not news. It shows briefly, and not again for a while.
+        bool ambient=string.IsNullOrWhiteSpace(said) && why is (HearReason.NotSpeech or HearReason.TooShort or HearReason.SoundedLikeMe);
+        if(ambient && (now-ambientAt<AmbientEveryMs || now<reasonUntil || now<outcomeUntil))return;
+        if(ambient)ambientAt=now;
+        reason=Text(why);heard=(said??"").Trim();
+        reasonKind=why==HearReason.AlreadyDoing?BarKind.Working:BarKind.Problem;
+        reasonUntil=now+(why==HearReason.AlreadyDoing?2000:ambient?AmbientMs:ReasonMs);
+        words="";outcomeUntil=0;
+    }
+    /// <summary>The words behind the last reason, for the line under the bar.</summary>
+    internal string? Heard=>heard.Length==0?null:"I heard “"+(heard.Length>70?heard[..69].TrimEnd()+"…":heard)+"”";
+    /// <summary>A setting to change, not a failed request. It waits for a quiet moment and returns only after a while.</summary>
+    internal bool Loud(long now){
+        if(loudWaits || now-loudAt<LoudEveryMs)return false;
+        return loudWaits=true;
+    }
+    internal bool ShowsLoud(long now)=>now<loudUntil;
+    bool LoudNow(long now){
+        if(loudWaits){loudWaits=false;loudAt=now;loudUntil=now+ReasonMs;}
+        return now<loudUntil;
+    }
+    internal void Say(BarKind kind,string title,long now,int ms){(outcomeKind,outcome)=(kind,title);outcomeUntil=now+ms;reasonUntil=0;}
+    internal void Clear(){words=doing=heard="";reasonUntil=outcomeUntil=loudUntil=0;}
+
+    internal BarView? Show(BarNow now,string? setup){
+        bool open=now.Live && !now.Standby || now.Mode==1;
+        if(now.Time<reasonUntil)return new(reasonKind,reason,false);
+        // Speaking, a question that waits, and standby keep their own title.
+        if(now.Mode is 3 or 4 || now.Standby)return null;
+        if(open && words!="" && now.Time-wordsAt<WordsMs)return new(BarKind.Listening,words,true,true);
+        if(now.Mode==2)return new(BarKind.Working,now.AiStarting?"My AI is starting":doing==""?"Doing it":doing,false);
+        if(now.Time<outcomeUntil)return new(outcomeKind,outcome,open);
+        bool starting=now.Live && now.Health is ("Starting mic" or "Getting ready");
+        if(open && !starting && LoudNow(now.Time))return new(BarKind.Problem,Text(HearReason.TooLoud),true);
+        if(open){
+            // Words said now wait for the speech model, so this is no problem.
+            if(starting)return new(BarKind.Setup,"Getting ready",false);
+            string? trouble=now.Live?now.Health switch{"Mic stalled"=>"The microphone stopped","Low input"=>"No sound from the microphone",_=>null}:null;
+            if(trouble!=null)return new(BarKind.Problem,trouble,false);
+            return setup==null?new(BarKind.Listening,"Listening",true):new(BarKind.Setup,setup,true);
+        }
+        return setup==null?null:new(BarKind.Setup,setup,false);
+    }
+    static string Lower(string text){
+        string first=text.Split(' ')[0];
+        return text.Length==0 || first=="I" || first.StartsWith("I’") || first.StartsWith("I'") || first.Skip(1).Any(char.IsUpper)?text:char.ToLowerInvariant(text[0])+text[1..];
+    }
+    /// <summary>The newest words stay in view. Older ones leave at the front.</summary>
+    internal static string Tail(string text,double room,Func<string,double> width){
+        if(width(text)<=room)return text;
+        for(int at=text.IndexOf(' ');at>=0;at=text.IndexOf(' ',at+1))
+            if(width("…"+text[(at+1)..])<=room)return "…"+text[(at+1)..];
+        return text;
+    }
+}
+
+// Four bars that follow the voice. They rise quickly and fall slowly.
+internal sealed class HearMeter
+{
+    internal const double Rest=.2;
+    double level;long at=-1;
+    float input;
+    internal readonly double[] Bars=[Rest,Rest,Rest,Rest];
+    /// <summary>Called from the microphone thread.</summary>
+    internal void Offer(float value)=>System.Threading.Volatile.Write(ref input,float.IsFinite(value)?Math.Clamp(value,0,1):0);
+    internal void Reset(){Offer(0);level=0;at=-1;Array.Fill(Bars,Rest);}
+    /// <summary>Returns false when nothing moved enough to be seen.</summary>
+    internal bool Step(long now){
+        double seconds=at<0?.033:Math.Clamp((now-at)/1000d,0,.25);at=now;
+        double to=System.Threading.Volatile.Read(ref input);
+        level+=(to-level)*(1-Math.Exp(-seconds/(to>level?.05:.18)));
+        bool moved=false;
+        for(int i=0;i<Bars.Length;i++){
+            double next=Rest+(1-Rest)*Math.Min(1,level*(.95+.28*Math.Sin(now/(83d+i*29)+i*2.1)));
+            if(Math.Abs(next-Bars[i])<.03 && !(level<.01 && Bars[i]!=Rest))continue;
+            if(level<.01)next=Rest;
+            moved|=next!=Bars[i];Bars[i]=next;
+        }
+        return moved;
+    }
+}
+
+// Size, speed and time left for the AI model download.
+internal sealed class SetupTally(IReadOnlyList<long> steps)
+{
+    readonly Dictionary<string,long> files=new();
+    readonly Queue<(long At,long Done)> recent=new();
+    int step;
+    internal long Total=>steps.Sum();
+    internal long Done{get;private set;}
+    internal double Speed{get;private set;}
+    internal bool Checking{get;private set;}
+    // "2/3 · 4B · Downloading model-4B.gguf · 1,234 / 2,381 MiB". Separators differ by country.
+    static readonly Regex line=new(@"^(\d+)/\d+ · .+? · (\S.*?)(?: (\S+))? · ([\d\p{Zs}.,'’]+) / ([\d\p{Zs}.,'’]+) MiB$",RegexOptions.CultureInvariant);
+    // The faster downloader counts a whole step and measures its own speed:
+    // "3/3 · 27B · Downloading · 2.10 of 14.07 GB · 8.0 MB/s · about 25 min left".
+    static readonly Regex whole=new(@"^\d+/\d+ · .+? · (\w+)[^·]* · ([\d.]+) of [\d.]+ (GB|MB)(?: · ([\d.]+) MB/s)?",RegexOptions.CultureInvariant);
+    double told;
+    internal void Read(string message,long now){
+        var place=Regex.Match(message,@"^(\d+)/(\d+) · ");
+        if(!place.Success)return;
+        int next=Math.Clamp(int.Parse(place.Groups[1].Value)-1,0,steps.Count-1);
+        if(next!=step){step=next;files.Clear();}
+        told=0;
+        var m=whole.Match(message);
+        if(m.Success){
+            Checking=m.Groups[1].Value=="Verifying";
+            if(!Checking)files[""]=(long)(Number(m.Groups[2].Value)*(m.Groups[3].Value=="GB"?1e9:1e6));
+            told=m.Groups[4].Success?Number(m.Groups[4].Value)*1e6:0;
+        }else if((m=line.Match(message)).Success){
+            static long MiB(string text)=>long.TryParse(string.Concat(text.Where(char.IsAsciiDigit)),out long n)?n*1048576:0;
+            long done=MiB(m.Groups[4].Value),total=MiB(m.Groups[5].Value);
+            // A file is only checked once all of it is here.
+            Checking=m.Groups[2].Value.StartsWith("Verifying",StringComparison.Ordinal);
+            files[m.Groups[3].Value]=Checking?total:done;
+        }
+        static double Number(string text)=>double.TryParse(text,NumberStyles.Float,CultureInfo.InvariantCulture,out double n)?n:0;
+        Note(steps.Take(step).Sum()+Math.Min(steps[step],files.Values.Sum()),now);
+    }
+    internal void Note(long done,long now){
+        Done=Math.Clamp(done,0,Total);
+        if(Checking || recent.Count>0 && Done<recent.Last().Done)recent.Clear();
+        recent.Enqueue((now,Done));
+        while(recent.Count>2 && now-recent.Peek().At>8000)recent.Dequeue();
+        var first=recent.Peek();
+        Speed=now-first.At>=1000?(Done-first.Done)*1000d/(now-first.At):recent.Count<2?0:Speed;
+    }
+    internal string Title=>Checking && Done>=Total?"Checking my AI model":"Setting up my AI: "+Percent(Done,Total)+"%";
+    internal string Line=>Describe(Done,Total,Checking?0:told>0?told:Speed,Checking);
+    internal static int Percent(long done,long total)=>total<=0?0:(int)Math.Min(99,done*100/total);
+    internal static string Describe(long done,long total,double speed,bool checking){
+        string size=$"{done/1e9:F1} of {total/1e9:F1} GB";
+        if(checking)return size+", checking the files";
+        if(speed<20000)return size+", waiting for the server";
+        string pace=speed>=1e6?$"{speed/1e6:F0} MB/s":$"{speed/1e3:F0} KB/s";
+        double minutes=(total-done)/speed/60;
+        string left=minutes<1?"under a minute left":minutes<90?$"{Math.Ceiling(minutes):F0} min left":$"about {Math.Round(minutes/60):F0} hours left";
+        return $"{size}, {pace}, {left}";
+    }
+}

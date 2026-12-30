@@ -20,6 +20,8 @@ partial class Popup{
     async Task<string> Refine(float[] s,CancellationToken t){await Task.Delay(5,t);return decoded;}
     void Flow(int id,string stage){}
     void Caption(string t)=>caption=t;
+    void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
+    bool BarShowsWords=>false;void BarHears(string words){}
     void Home(string? a=null,string? b=null)=>caption=a??"";
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
@@ -311,7 +313,7 @@ static class Intent{internal static bool IsDiscussion(string q)=>false;internal 
 static class RequestForm{internal static string Normalize(string q)=>q;}
 static class ScreenLookup{internal static object? Parse(string q)=>null;}
 static class VisualMemory{internal static bool Reference(string q)=>false;}
-sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null;}
+sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null; internal static string Clean(string text)=>text.Trim();}
 static class AppKnowledge{internal static string SpeechName(string q)=>q;}
 public static partial class Desktop{
     internal static string CloseRequested(IntPtr h,string what,CancellationToken t){Popup.Closing?.Invoke();return "Closed.";}
