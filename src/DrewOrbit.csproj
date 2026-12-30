@@ -20,6 +20,7 @@
     <EmbeddedResource Include="free-models.txt" LogicalName="free-models.txt"/>
     <EmbeddedResource Include="settings.tsv" LogicalName="settings.tsv"/>
     <EmbeddedResource Include="skills/*.json" LogicalName="skills/%(Filename)%(Extension)"/>
+    <EmbeddedResource Include="creative/blender-job.py" LogicalName="creative/blender-job.py"/>
     <EmbeddedResource Include="windows-problems.json" LogicalName="windows-problems.json"/>
     <EmbeddedResource Include="creative/gimp-image.py" LogicalName="creative/gimp-image.py"/>
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3"/>
