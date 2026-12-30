@@ -57,8 +57,11 @@ internal static class TrialHook
     internal static double Noise=.0004;
     sealed class Clip(string id,short[] pcm){
         internal readonly string Id=id;internal readonly short[] Pcm=pcm;internal int At;
-        internal readonly int First=Array.FindIndex(pcm,x=>Math.Abs((int)x)>Math.Max(40,pcm.Max(y=>Math.Abs((int)y))/25)),
-            Last=Array.FindLastIndex(pcm,x=>Math.Abs((int)x)>Math.Max(40,pcm.Max(y=>Math.Abs((int)y))/25));
+        // The loudest sample is read once. Reading it again for every sample took longer than the sentence itself.
+        readonly int loud=Math.Max(40,pcm.Max(y=>Math.Abs((int)y))/25);
+        internal int First=>first??=Array.FindIndex(Pcm,x=>Math.Abs((int)x)>loud);
+        internal int Last=>last??=Array.FindLastIndex(Pcm,x=>Math.Abs((int)x)>loud);
+        int? first,last;
     }
     static readonly ConcurrentQueue<Clip> clips=new();
     internal static short NextSample(){
@@ -140,7 +143,8 @@ public partial class Popup
 {
     internal void TrialListen(){if(!Live)TaskAction("--talk");}
     internal void TrialReset(){StopSession();ClearCard();Home();Thread("","");}
-    internal void TrialSettings()=>TaskAction("--settings");
+    // Opening Settings ends listening, so start it again behind the open page, as a person with Settings open does.
+    internal void TrialSettings(){TaskAction("--settings");if(!Live)BeginLive();}
     internal void TrialType(string text)=>Run(text);
     internal object TrialState(){
         string[] log;lock(turnLog)log=turnLog.TakeLast(60).ToArray();

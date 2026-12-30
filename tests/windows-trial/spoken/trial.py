@@ -115,7 +115,12 @@ class Browser:
         end=time.time()+5;s.h=0
         while time.time()<end and not s.h:
             s.h=next((h for h,w in windows().items() if w[0]=="chrome.exe" and h not in before),0);time.sleep(.05)
-        s.ids=ids;time.sleep(.3);return s.h
+        s.ids=ids;end=time.time()+4
+        while time.time()<end:
+            with lock:ys=[int(q["v"]) for _,q in seen if q.get("g")==s.g and q["k"]=="y" and q["p"]==f"/t/{start}"]
+            if ys and ys[-1]>=2400:break
+            time.sleep(.05)
+        time.sleep(.2);return s.h
     def stop(s):
         try:s.ws.close()
         except Exception:pass
@@ -258,7 +263,7 @@ def satisfied(want,got,start,uri_ok):
             if x+rest.lower() in got:return x+rest.lower()
         return None
     if kind in("scroll","page","volume","word"):return want if want in got else None
-    if kind=="window":return want.lower() if want.lower() in got else None
+    if kind=="window":return next((g for g in got if g in(want.lower(),want.lower().replace(":chrome",":google chrome"))),None)
     if kind=="path":return next((g for g in got if g in("app:settings","front:settings")),None) if uri_ok else None
     if kind=="site":return next((g for g in got if g.startswith(("url:","title:")) and rest.lower() in g.lower()),None)
     if kind=="search":
@@ -269,6 +274,7 @@ def related(g,want,start):
     if g.startswith(("front:","word:")):return True
     kinds={w.partition(":")[0] for w in want}
     if "volume" in kinds and g.startswith("volume:"):return True
+    if "window" in kinds and g.startswith("scroll:"):return True  # a page moves when its window goes away
     if kinds&{"site","search"} and (g.startswith(("url:","title:","tab:new")) or g in("app:google chrome","app:microsoft edge")):return True
     if "path" in kinds and g=="app:settings":return True
     if "tab:close" in want and g.startswith("tab:"):return True
@@ -319,7 +325,7 @@ def play(case,app,b):
             v=state()
             if sum(e[2]=="speech-end" for e in v["events"])>n:break
             time.sleep(.04)
-    ended=[e[1] for e in v["events"] if e[2]=="speech-end"][-1];met={};last=None;hard=ended+(75000 if MODEL else 22000);settle=None
+    ended=[e[1] for e in v["events"] if e[2]=="speech-end"][-1];met={};last=None;hard=ended+(50000 if MODEL else 22000);settle=None
     while True:
         z=facts(br,note);got=effects(a,z,br,start,url0);now=tick()
         if "word" in kinds:got.update(words())
@@ -337,7 +343,9 @@ def play(case,app,b):
             if now-settle>1100:break
         elif not busy and now-ended>(4200 if v["view"]["live"] else 2500):
             idle=[e[1] for e in v["events"]];
-            if now-max(idle or [0])>2200:break
+            live=[e[1] for e in v["events"] if e[2]=="live-final"];careful=[e[1] for e in v["events"] if e[2]=="careful"]
+            waiting=live and (not careful or careful[-1]<live[-1]-3000) and now-live[-1]<12000  # the careful reading is still to come
+            if now-max(idle or [0])>2200 and not waiting:break
         if now>hard:break
         time.sleep(.06)
     ev=v["events"];texts=lambda kk:[e[3] for e in ev if e[2]==kk]
