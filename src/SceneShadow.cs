@@ -138,7 +138,9 @@ public static partial class Desktop{
                 foreach(var r in parts)for(int y=r.Top;y<r.Bottom;y++)
                     seen.Slice(y*row+r.Left*4,r.Width*4).CopyTo(eye.Pixels.AsSpan(y*row+r.Left*4));
                 if(parts.Count>0)changed=now;
-                index.Changed(parts.Select(r=>Placed(r,area)).ToArray(),now);
+                var places=parts.Select(r=>Placed(r,area)).ToArray();
+                index.Changed(places,now);
+                FastWatch.Seen(places);
             }finally{frame.UnlockBits(bits);}
             return eye.Change.Restless(watched).Select(r=>Placed(r,area)).ToArray();
         }
