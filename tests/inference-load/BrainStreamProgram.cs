@@ -182,6 +182,15 @@ using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCod
     catch(OperationCanceledException){rejected=true;}
     Check(rejected,"deadline during final buffered callback cannot report success");
 }
+// Sixty chunks, 20 seconds apart: 20 minutes in all, never silent for the limit.
+foreach(var (chunks,gap,finishes) in new[]{(12,20,true),(2,101,false),(60,20,false)}){
+    var steps=new SteppedClock();
+    var slow=new SteppedStream(chunks,()=>steps.Advance(TimeSpan.FromSeconds(gap)));
+    using var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(slow)}));
+    bool ended=false;
+    try{ended=(await Brain.Complete(client,[],null,default,timeProvider:steps)).Length>0;}catch(OperationCanceledException){}
+    Check(ended==finishes,$"{chunks} pieces {gap} seconds apart {(finishes?"finish":"stop at the limit")}");
+}
 await MeasureScreenPipeline();
 async Task MeasureScreenPipeline(){
     var bytes=new byte[1024*1024];
@@ -304,4 +313,32 @@ sealed class HeldContext:SynchronizationContext{
     public int Count=>queued.Count;
     public override void Post(SendOrPostCallback d,object? state)=>queued.Enqueue((d,state));
     public void Drain(){while(queued.TryDequeue(out var item))item.Callback(item.State);}
+}
+sealed class SteppedClock:TimeProvider{
+    long now;readonly List<Due> timers=new();
+    public override long TimestampFrequency=>TimeSpan.TicksPerSecond;
+    public override long GetTimestamp()=>now;
+    internal void Advance(TimeSpan by){now+=by.Ticks;foreach(var t in timers.ToArray())t.Fire(now);}
+    public override ITimer CreateTimer(TimerCallback callback,object? state,TimeSpan dueTime,TimeSpan period){
+        var timer=new Due(this,callback,state);timer.Change(dueTime,period);timers.Add(timer);return timer;
+    }
+    sealed class Due(SteppedClock owner,TimerCallback callback,object? state):ITimer{
+        long at=long.MaxValue;
+        public bool Change(TimeSpan dueTime,TimeSpan period){at=dueTime<TimeSpan.Zero?long.MaxValue:owner.now+dueTime.Ticks;return true;}
+        internal void Fire(long time){if(time<at)return;at=long.MaxValue;callback(state);}
+        public void Dispose()=>at=long.MaxValue;
+        public ValueTask DisposeAsync(){Dispose();return ValueTask.CompletedTask;}
+    }
+}
+sealed class SteppedStream(int chunks,Action wait):MemoryStream{
+    int sent;
+    public override bool CanRead=>true;
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default){
+        if(sent>chunks)return ValueTask.FromResult(0);
+        if(sent>0)wait();
+        token.ThrowIfCancellationRequested();
+        string line=sent<chunks?"data: {\"choices\":[{\"delta\":{\"content\":\"w"+sent+" \"}}]}\n":"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\ndata: [DONE]\n";
+        sent++;
+        return ValueTask.FromResult(Encoding.UTF8.GetBytes(line,buffer.Span));
+    }
 }

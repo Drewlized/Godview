@@ -324,6 +324,7 @@ internal sealed class Brain : IDisposable
             worker = process = Process.Start(info) ?? throw new IOException("Could not start the local engine.");
             verifiedFiles=modelPin.Transfer();
             workerId=worker.Id;
+            EngineJob.Bind(worker);
             try{worker.PriorityClass=ProcessPriorityClass.BelowNormal;}catch(System.ComponentModel.Win32Exception){}
             http = client = new HttpClient(new HttpClientHandler { UseProxy=false,AllowAutoRedirect=false })
             {
@@ -608,7 +609,10 @@ internal sealed class Brain : IDisposable
         DecodeTiming? decode=null;
         int contentChunks=0,outputCharacters=0;
         string outcome="failed";
-        using var deadline = new CancellationTokenSource(timeout??TimeSpan.FromSeconds(100),timeProvider??TimeProvider.System);
+        // The limit is on silence. An answer that keeps arriving is not stuck.
+        var clock=timeProvider??TimeProvider.System;long opened=clock.GetTimestamp();
+        var patience=timeout??TimeSpan.FromSeconds(100);
+        using var deadline = new CancellationTokenSource(patience,clock);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token,deadline.Token);
         try{
         using var req=new HttpRequestMessage(HttpMethod.Post,endpoint)
@@ -642,6 +646,7 @@ internal sealed class Brain : IDisposable
                     firstContentMs??=total.Elapsed.TotalMilliseconds;
                     contentChunks++;
                     outputCharacters+=chunk.Length;
+                    if(clock.GetElapsedTime(opened)<TimeSpan.FromMinutes(8))deadline.CancelAfter(patience);
                 }
                 answer.Append(chunk);
                 if(report!=null && answer.Length>16 && ".!?".Contains(answer[answer.Length-1])){
