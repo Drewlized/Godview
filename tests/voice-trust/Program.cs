@@ -9,6 +9,7 @@ partial class Popup{
     static readonly Engine Heard=new();readonly Task<Engine>? recognizer=Task.FromResult(Heard);readonly SemaphoreSlim decodeLock=new(1,1);
     static class PhraseGuard{internal static bool Lasting(string s)=>false;} // Has its own test.
     internal sealed class Plans{internal void Reset(){}}
+    internal bool Keeps;internal string? Kept;partial void KeepForAfter(string first,string more,ref bool kept){if(Keeps){Kept=more;kept=true;}}
     readonly Ears voice=new();readonly Plans predictions=new();
     void KeepEarlyAnswer(string words){} void ObserveScreen(string words){} // Reading ahead for questions about the screen.
     static readonly bool check=false;
@@ -286,6 +287,10 @@ partial class Popup{
                 Hear(room);p=Open();p.Ask(new(null,0,null,false,Direct:new("Move?",Button:button,Asked:"delete these files")),45);
                 string? told=await p.WindowsTurn("yes, and turn on bluetooth",1,p.TakeWindowsTurn(),default);
                 Is(!p.Done.Contains("bluetooth on") && told!.Contains("“turn on bluetooth”"),"the rest is named and waits: "+button+", "+at+": "+told);
+                Is(!told.Contains("ask me again") && !told.Contains("say that"),"nobody has to say it again: "+button);
+                Hear(room);p=Open();p.Keeps=true;p.Ask(new(null,0,null,false,Direct:new("Move?",Button:button,Asked:"delete these files")),45);
+                told=await p.WindowsTurn("yes, and turn on bluetooth",1,p.TakeWindowsTurn(),default);
+                Is(button=="Twice"?p.Kept=="turn on bluetooth" && !told!.Contains("bluetooth"):p.Kept==null && told!.Contains("I left “turn on bluetooth” alone"),"kept for after the open question, not after a job that failed: "+button+", "+at+": "+told);
             }
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, and close that one too");
             Is(p.Done.Count==0,"yes, and something about the question itself: "+at);
