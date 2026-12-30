@@ -429,6 +429,7 @@ public partial class Popup : Window
         Art.IsHitTestVisible=false;
     }
     const string ClickHint="Another app is playing sound. Click to approve.";
+    bool clickOnly;
     async Task Review(string question,string text,string button,CancellationToken token,bool click=false)
     {
         token.ThrowIfCancellationRequested();
@@ -442,7 +443,7 @@ public partial class Popup : Window
             };
             throw new InvalidOperationException(reason);
         }
-        State(4,"Review");floatingWords?.Hide();
+        State(4,"Review");floatingWords?.Hide();clickOnly=click;
         Thread(question,text);
         reviewCode=Live && !click?++nextReview:0;
         expires=Now+45000;

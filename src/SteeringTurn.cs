@@ -89,7 +89,7 @@ public partial class Popup{
         prior?.Cancel();
         liveControls=null;liveCapture.Invalidate();moments.Clear();frameTarget=0;CaptureLabel.Text="";
         // A spoken approval is no longer possible. The button remains.
-        reviewCode=0;CodeHint.Text="";
+        reviewCode=0;CodeHint.Text=mode==4 && clickOnly?ClickHint:"";
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         Typing(null,null);RefreshPill();SyncEdges();
         Flow(phrase,"microphone muted");
@@ -112,7 +112,7 @@ public partial class Popup{
         if(mode==4 && consent!=null){
             expires=Now+45000;
             // A step that needs a click still needs it after the microphone comes back.
-            if(CodeHint.Text!=ClickHint){reviewCode=++nextReview;CodeHint.Text="Say “approve this step”";}
+            if(!clickOnly){reviewCode=++nextReview;CodeHint.Text="Say “approve this step”";}
         }
         Typing(null,null);RefreshPill();
         Caption("Mic on · the task goes on · Esc stops");
