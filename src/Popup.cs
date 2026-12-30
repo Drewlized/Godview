@@ -486,7 +486,7 @@ public partial class Popup : Window
             var path=await DrewOrbit.Art.Generate(prompt,token,MakeRoom);
             token.ThrowIfCancellationRequested();
             if(!check)using(Process.Start(new ProcessStartInfo(path){UseShellExecute=true})){}
-            return "Saved your image to Pictures, in the Drew Orbit folder.";
+            return "Saved your image to Pictures, in the "+Edition.Pictures+" folder.";
         }
         finally{if(!check && !token.IsCancellationRequested)_=Prepare();}
     }

@@ -118,7 +118,7 @@ internal static class Operator
     public static string Capture(IntPtr h,bool native=false)
     {
         if(h==0 || !IsWindowVisible(h) || IsIconic(h) || !GetWindowRect(h,out var r) || !Desktop.Viewable(h))
-            throw new InvalidOperationException("Focus the app you want to share and reopen Orbit.");
+            throw new InvalidOperationException("Focus the app you want to share and reopen Godview.");
         int w=r.R-r.L,ht=r.B-r.T;
         if(w<8 || ht<8 || (long)w*ht>48000000) throw new InvalidOperationException("Resize that window and try again.");
         using var b=new Bitmap(w,ht,PixelFormat.Format24bppRgb);
