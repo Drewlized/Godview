@@ -51,7 +51,11 @@ public static partial class Desktop
     {
         var all=tabs.Select(t=>(Tab:t,Box:bounds(t))).Where(t=>t.Box.Right>t.Box.Left).ToArray();
         var above=all.Where(t=>t.Box.Bottom<=page.Top).ToArray();
-        return (above.Length>0?above:all.Where(t=>t.Box.Right<=page.Left || t.Box.Left>=page.Right)).Select(t=>t.Tab).ToArray();
+        var beside=all.Where(t=>t.Box.Right<=page.Left || t.Box.Left>=page.Right).ToArray();
+        // A vertical list can start higher than the page does. Its first tabs still line up with the rest.
+        var lower=beside.Where(t=>t.Box.Bottom>page.Top).ToArray();
+        bool column=lower.Length>0 && above.All(t=>beside.Contains(t) && lower.Any(l=>Math.Abs(l.Box.Left-t.Box.Left)<=2 && Math.Abs(l.Box.Right-t.Box.Right)<=2));
+        return (column?beside:above).Select(t=>t.Tab).ToArray();
     }
     static string CurrentTabKey(nint h,AutomationElement page)
     {

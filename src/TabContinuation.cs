@@ -24,7 +24,7 @@ public static partial class Desktop
         string? tool=ToolbarIntent(rest);
         // There is no pointer anchor on a page we haven't visited yet.
         if(tool==null && (link==null || link.Point || link.Copies))return null;
-        return new(new(title,n,null,false),link,tool);
+        return new(new(title,n,null,false,n==0?TabWay.Any:WayToTab(lead)),link,tool);
     }
 }
 public partial class Popup

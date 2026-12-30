@@ -54,7 +54,8 @@ try{
     # Let a second utterance arrive while the first request waits at its first checkpoint.
     Set-Once 'Live.cs' 'async Task TaskCheckpoint(CancellationToken ct){' 'async Task TaskCheckpoint(CancellationToken ct){await SpokenProbe.Hold(ct);'
     # Effects.
-    Set-Stub 'OrdinalTabs.cs' 'internal static string ChooseTab(IntPtr h,int index,CancellationToken ct,bool test=false,Action? before=null)' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Tab(index),"Tab.");'
+    $switch=(Test-Path "$work/VerticalTabs.cs") ? 'SwitchTab(IntPtr h,int index,TabWay way,CancellationToken ct' : 'ChooseTab(IntPtr h,int index,CancellationToken ct'
+    Set-Stub 'OrdinalTabs.cs' "internal static string $switch,bool test=false,Action? before=null)" 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Tab(index),"Tab.");'
     Set-Stub 'TabFocus.cs' 'internal static string FocusNamedTab(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("tab-named:"+goal,"Tab.");'
     Set-Stub 'TabWork.cs' 'internal static string RunTabWork(' 'ct.ThrowIfCancellationRequested();SpokenProbe.Act(task.Index==0?"tab-named:"+task.Title:SpokenProbe.Tab(task.Index));if(task.Query!=null)SpokenProbe.Act("page-search:"+task.Query);verified?.Invoke(()=>{});return "Tab.";'
     Set-Stub 'Desktop.cs' 'public static void Navigate(IntPtr h,string value,CancellationToken token)' 'token.ThrowIfCancellationRequested();SpokenProbe.Act(SpokenProbe.Nav(value));return;'

@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Automation;
 namespace DrewOrbit;
 public static partial class Desktop{
-    internal sealed record TabTask(string Title,int Index,string? Query,bool Submit);
+    internal sealed record TabTask(string Title,int Index,string? Query,bool Submit,TabWay Way=TabWay.Any);
     internal static TabTask? TabWork(string speech){
         if(Intent.IsDiscussion(speech))return null;
         string q=Actions.CommandText(speech);
@@ -18,7 +18,7 @@ public static partial class Desktop{
         if(!task.Success)return new(title,0,null,false);
         string term=Regex.Replace(task.Groups[3].Value,@"(?i) (?:in|into) (?:the |its )?search (?:box|field|bar)$","").Trim();
         if(term=="" || Sensitive(term) || Regex.IsMatch(term,@"(?i)\b(?:then|and (?:click|open|send|press|submit|buy|delete|type)|password|secret|token|clipboard|passcode|private)\b|[\p{Cc}\p{Cf}@]|\d{5}"))return null;
-        return new(title,index,term,!Regex.IsMatch(task.Groups[2].Value,"(?i)^(type|enter)$"));
+        return new(title,index,term,!Regex.IsMatch(task.Groups[2].Value,"(?i)^(type|enter)$"),index==0?TabWay.Any:WayToTab(lead));
     }
     internal static string RunTabWork(IntPtr h,TabTask task,CancellationToken ct,Action? before=null,Action<Action>? verified=null){
         BrowserFocus(h,ct);
@@ -29,22 +29,27 @@ public static partial class Desktop{
         var frame=root.Current.BoundingRectangle;
         var cache=tabProperties??=CreateTabProperties();
         AutomationElement[] tabs;
+        bool column;
+        var oldBox=BoxOf(old);
         using(cache.Activate()){
-            tabs=Controls(root,ControlType.TabItem).Where(t=>!t.Cached.IsOffscreen &&
-                !t.Cached.BoundingRectangle.IsEmpty && t.Cached.BoundingRectangle.Bottom<=top)
-                .OrderBy(t=>t.Cached.BoundingRectangle.Left).ToArray();
+            tabs=BrowserTabs(Controls(root,ControlType.TabItem).Where(t=>!t.Cached.IsOffscreen && !t.Cached.BoundingRectangle.IsEmpty),oldBox,out column);
         }
-        var row=tabs.Select(Stamp).ToArray();
-        if(!SupportedTabDirection(NativeStyle(h,-20)) || !HorizontalTabs(row,frame.Left,frame.Right,top) ||
-           row.Count(t=>t.Selected)!=1)return "I need one complete tab row with a single selection.";
+        var row=tabs.Select(t=>column?ColumnStamp(t):Stamp(t)).ToArray();
+        if(!SupportedTabDirection(NativeStyle(h,-20)) || !column && !HorizontalTabs(row,frame.Left,frame.Right,top) ||
+           row.Count(t=>t.Selected)!=1)return column?UnclearColumn:"I need one complete tab row with a single selection.";
+        if(WrongWay(task.Way,column) is string direction)return direction;
         int selected=Array.FindIndex(row,t=>t.Selected);
-        var strip=TreeWalker.ControlViewWalker.GetParent(tabs[selected]);
+        bool scrolls=false;
+        var strip=column?ColumnStrip(tabs[selected],tabs.Length,root,old,out scrolls):TreeWalker.ControlViewWalker.GetParent(tabs[selected]);
         if(strip==null)return "I couldn't identify the tab strip.";
+        if(column && ColumnProblem(row,oldBox,BoxOf(frame),scrolls) is string problem)return problem;
+        if(column && Controls(strip,ControlType.TabItem).Count()!=tabs.Length)return HiddenTabs;
+        bool Inside(AutomationElement t)=>column?StripTabs(new[]{BoxOf(t)},b=>b,oldBox).Length==0:t.Current.BoundingRectangle.Bottom>top;
         string originalUrl=Val(old);
         void CheckRow(int active){
             ct.ThrowIfCancellationRequested();
             using(cache.Activate()){
-                var current=Controls(strip,ControlType.TabItem).Select(Stamp).ToArray();
+                var current=ReadTabs(strip,column);
                 if(!SupportedTabDirection(NativeStyle(h,-20)) || current.Length!=row.Length ||
                     current.Where((item,i)=>item!=(row[i] with { Selected=i==active })).Any())
                     throw Error("The tab strip changed. I stopped.");
@@ -74,13 +79,13 @@ public static partial class Desktop{
         if(!pick.Current.IsSelected){
             var p=ActionPoint(tab);
             if(!tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
-               tab.Current.BoundingRectangle.Bottom>top || GetAncestor(WindowFromPoint(p),2)!=h || !Receives(tab,p))
+               Inside(tab) || GetAncestor(WindowFromPoint(p),2)!=h || !Receives(tab,p))
                 return "The tab is covered or moved. I stopped.";
             AnnounceIndependent(p,ct);
             void Stable(){
                 Guard();CheckRow(selected);
                 if(Val(old)!=originalUrl || !tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
-                    tab.Current.BoundingRectangle.Bottom>top || GetAncestor(WindowFromPoint(p),2)!=h ||
+                    Inside(tab) || GetAncestor(WindowFromPoint(p),2)!=h ||
                     !Receives(tab,p) || !Automation.Compare(old,WebPage(h)))throw Error("The tab changed. I stopped.");
             }
             SelectBrowserTab(h,tab,pick,Stable,ct);
