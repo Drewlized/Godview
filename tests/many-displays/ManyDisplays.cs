@@ -222,7 +222,7 @@ internal static class ManyDisplays{
                 if(unseen)continue;
                 // A place in a picture, as the vision model gives it: thousandths of the window. Three spots on the button.
                 child.Ask($"show {kind} {Spot(s).X} {Spot(s).Y} {Spot(s).Width} {Spot(s).Height}");Rest(250);client=Client(h);
-                var own=child.Ask("button "+kind).Split(' ').Select(double.Parse).ToArray();double real=s.Scale*96/own[4];
+                var own=child.Ask("button "+kind).Split(' ').Select(double.Parse).ToArray();double real=kind=="unaware"?s.Scale:s.Scale*96/own[4];
                 foreach(var (x,y) in new[]{(.1,.2),(.5,.5),(.9,.8)}.Select(q=>((own[0]+own[2]*q.Item1)*real,(own[1]+own[3]*q.Item2)*real))){
                     var e=Edges(h);int px=(int)Math.Round((client.X-e.X+x)*1000/e.Width),py=(int)Math.Round((client.Y-e.Y+y)*1000/e.Height);string before=child.Ask("heard "+kind);
                     how=Off(()=>{Desktop.Inspect(h);string id=Desktop.GroundPoint(h,px,py,"click weekly report");if(id=="")return "no control there";Desktop.Execute(h,"click",id,0,0,default,true);return "";});

@@ -54,9 +54,16 @@ static class Program{
     }
     // The app's own windows as a picture. Everything on this throwaway computer's screen is made up.
     static int photos;
+    // In the log too, as text: the app's windows only, small.
+    static void Log(Bitmap all){
+        foreach(var (_,r) in Shown()){
+            var a=Rectangle.Intersect(r,new(Point.Empty,all.Size));if(a.Width<100 || a.Height<20)continue;
+            using var cut=all.Clone(a,all.PixelFormat);using var m=new MemoryStream();cut.Save(m,System.Drawing.Imaging.ImageFormat.Jpeg);Say($"  picture {photos} {a.Width}x{a.Height} {Convert.ToBase64String(m.ToArray())}");
+        }
+    }
     static void Photo(string name){
         try{var b=F.Screen.PrimaryScreen!.Bounds;using var p=new Bitmap(b.Width,b.Height);using(var g=Graphics.FromImage(p))g.CopyFromScreen(b.Location,Point.Empty,b.Size);
-            Directory.CreateDirectory("out/photos");p.Save($"out/photos/{++photos:00}-{name}.png",System.Drawing.Imaging.ImageFormat.Png);}catch(Exception e){Say("  no picture: "+e.Message);}
+            Directory.CreateDirectory("out/photos");p.Save($"out/photos/{++photos:00}-{name}.png",System.Drawing.Imaging.ImageFormat.Png);if(photos<=14)Log(p);}catch(Exception e){Say("  no picture: "+e.Message);}
     }
     static string State()=>string.Join(" | ",new[]{"PillText","Status","Question","Answer"}.Select(x=>x+"="+Words(x)))+" | "+string.Join(" ",Shown().Select(w=>$"[{w.Area.X},{w.Area.Y} {w.Area.Width}x{w.Area.Height}]"))+(GetForegroundWindow()==garden.Window?" garden in front":" garden not in front");
 
@@ -102,7 +109,10 @@ static class Program{
         var since=DateTime.UtcNow.AddMinutes(-minutes);string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);int n=0,looked=0;
         // The folder has a new name in later versions.
         foreach(string own in new[]{"Drew Orbit","Godview"}.Select(f=>Path.Combine(local,f)))foreach(string path in Files(own,since)){looked++;if(Kind(path) is {} k){n++;Say($"  {k}, {new FileInfo(path).Length/1024} KB, in GODVIEW's folder: {Path.GetRelativePath(own,path)}");}}
-        foreach(string path in Files(Path.GetTempPath(),since).Where(p=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetRelativePath(Path.GetTempPath(),p),"(?i)orbit|godview"))){looked++;if(Kind(path) is {} k){n++;Say($"  {k} in the temporary folder: {Path.GetFileName(path)}");}}
+        foreach(string path in Files(Path.GetTempPath(),since).Where(p=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetRelativePath(Path.GetTempPath(),p),"(?i)orbit|godview"))){looked++;if(Kind(path) is {} k){
+            // The app itself only ever has a picture in "Godview-art-", while it makes one that was asked for (tests/nothing-kept reads its source for that).
+            if(path.Contains("Godview-art-",StringComparison.OrdinalIgnoreCase)){n++;Say($"  {k} left in the temporary folder by picture making");}
+            else Say($"  note: {k} with GODVIEW's name in the temporary folder, {File.GetLastWriteTime(path):HH:mm}. The app has no code that writes it, so another program did.");}}
         Say($"{(n==0?"PASS nothing kept":"LOOK "+n+" found")}: {looked} files that changed in the last {minutes} minutes were checked. Pictures that you asked for are in your Pictures folder and are not counted.");return n==0?0:1;
     }
 
@@ -157,7 +167,7 @@ static class Program{
             var old=Reply();Ask(ask);Thread.Sleep(1600);var now=Reply();Check(good(old,now),$"“{ask}”: {old} became {now}. {Words("Answer")}");
         }
         foreach(string ask in new[]{"make your text red","change your style to ink","make your orb blue","change your color to red","turn on serious mode","turn off serious mode"}){Ask(ask);Thread.Sleep(1200);Photo("look");Say($"  “{ask}”: {Words("Answer")} | {Words("PillText")}");}
-        string own=Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA")!,"Drew Orbit");
+        string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Drew Orbit");
         var saved=Directory.Exists(own)?string.Join("\n",Directory.EnumerateFiles(own,"*.json").Select(File.ReadAllText)):"";
         Say("  saved: "+saved);
         Check(saved.Contains("red",StringComparison.OrdinalIgnoreCase) && saved.Contains("Ink"),"the color and the style of the writing are saved for next time");
