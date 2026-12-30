@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [flow, windows, features, projects]
+        group: [flow, windows, features, projects, intent]
     steps:
       - uses: actions/checkout@v4
         with:
