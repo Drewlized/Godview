@@ -403,6 +403,15 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(previews==1 && await planner.Take("open the browser but don't go there",7,"",default)==null,"Preview revoked by late negation without dispatch");
             planner.Forecast("open the browser",7,"",default,ct=>Task.FromResult(new Intent("app","Chrome")),true);
             Assert(await planner.Take("open the browser and search for wildlife",7,"",default)==null,"Incomplete request cannot preempt follow-up");
+            foreach(var literal in new[]{new Intent("search","US"),new Intent("youtube","US"),new Intent("view","visible-link:US")}){
+                void PrepareLiteral()=>planner.Forecast("find US",1,"",default,ct=>Task.FromResult(literal),true);
+                PrepareLiteral();
+                Assert(await planner.Take("find us",1,"",default)==null,"Final case correction invalidates "+literal.Kind);
+                PrepareLiteral();
+                Assert(await planner.Take("find US!",1,"",default)==null,"Final punctuation invalidates "+literal.Kind);
+                PrepareLiteral();
+                Assert(await planner.Take("find US",1,"",default)==literal,"Exact literal retained for "+literal.Kind);
+            }
             void Prime()=>planner.Forecast("could you get my browser",1,"",default,ct=>Task.FromResult(new Intent("app","Google Chrome")),true);
             Prime();
             Assert((await planner.Take("Could you get my browser?",1,"",default))?.Value=="Google Chrome","Reuse matching live prediction");

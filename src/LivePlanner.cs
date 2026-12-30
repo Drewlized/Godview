@@ -19,7 +19,7 @@ internal sealed class LivePlanner
         return Regex.IsMatch(Actions.CommandText(words),
             @"(?i)^(?:open|launch|start|show|click|drag|type|find|search|scroll|switch|select|move|read|save)\s+\S.{1,100}$");
     }
-    sealed record Ticket(string Words,IntPtr Window,string History,CancellationTokenSource Cancel,Task<Intent?> Work,TaskCompletionSource Commit,CancellationToken Session);
+    sealed record Ticket(string Transcript,string Words,IntPtr Window,string History,CancellationTokenSource Cancel,Task<Intent?> Work,TaskCompletionSource Commit,CancellationToken Session);
     Ticket? pending;
     internal static string Key(string words)=>Regex.Replace(words.Trim().TrimEnd('?','!','.',','),@"\s+"," ").ToLowerInvariant().Replace('’','\'');
     public void Reset(){
@@ -34,7 +34,7 @@ internal sealed class LivePlanner
         if(live.IsCancellationRequested || key.Length<6)return;
         var cancel=CancellationTokenSource.CreateLinkedTokenSource(live);
         var commit=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        pending=new(key,window,previous,cancel,Plan(cancel.Token),commit,live);
+        pending=new(text,key,window,previous,cancel,Plan(cancel.Token),commit,live);
         async Task<Intent?> Plan(CancellationToken ct){
             try{
                 // Wait for a stable prefix. The matching final wakes the worker immediately.
@@ -62,6 +62,12 @@ internal sealed class LivePlanner
             try{
                 var result=await active.Work.WaitAsync(TimeSpan.FromSeconds(30),token);
                 token.ThrowIfCancellationRequested();
+                // Normalized keys tolerate ASR formatting for fixed app names. They
+                // cannot establish that a literal query or link title is unchanged.
+                if(result is {Kind:"search" or "youtube"} ||
+                   result is {Kind:"view"} && result.Value.StartsWith("visible-link:",StringComparison.Ordinal)){
+                    if(!string.Equals(active.Transcript,words,StringComparison.Ordinal))return null;
+                }
                 return active.Cancel.IsCancellationRequested?null:result;
             }
             catch(TimeoutException){active.Cancel.Cancel();throw new TimeoutException("The local request took too long. Try a smaller model in Settings.");}
