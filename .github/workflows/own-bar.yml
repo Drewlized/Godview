@@ -25,8 +25,7 @@ jobs:
           dotnet-version: 10.0.x
       - shell: pwsh
         run: |
-          if('${{ matrix.version }}' -eq 'before'){ git checkout HEAD~2 -- src/InFront.cs }
-          pwsh -NoProfile -File tests/Obstruction.ps1
+          if('${{ matrix.version }}' -eq 'before'){ git checkout HEAD~3 -- src/InFront.cs }
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/Obstruction.ps1 -Minutes 10
           $code=$LASTEXITCODE
-          Get-ChildItem artifacts -Recurse -Filter verification.txt | ForEach-Object { Get-Content $_ }
           exit $code
