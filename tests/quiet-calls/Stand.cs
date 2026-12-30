@@ -10,9 +10,10 @@ namespace DrewOrbit{
         internal static IReadOnlyCollection<string> Programs(int flow){Interlocked.Increment(ref Reads);return Read(flow);}
     }
     static class ListeningCue{internal static int Played;internal static Task Play(Voice v,CancellationToken t){Played++;return Task.CompletedTask;}}
+    class SpokenReply{}
     class Voice{
         internal int Started,Finished;internal bool Broken;
-        internal async Task SpeakAsync(string text,Action<float> level,CancellationToken token,ChannelReader<string>? more){Started++;if(Broken)throw new IOException("no sound");await Task.Delay(4000,token);Finished++;}
+        internal async Task SpeakAsync(string text,Action<float> level,CancellationToken token,ChannelReader<string>? more,SpokenReply? told=null){Started++;if(Broken)throw new IOException("no sound");await Task.Delay(4000,token);Finished++;}
     }
     class Switch{public bool? IsChecked=true;public event Action<object,EventArgs>? Click;}
     class Tray{internal int Shown;internal void ShowBalloonTip(int ms,string title,string text,System.Windows.Forms.ToolTipIcon icon)=>Shown++;}
@@ -47,7 +48,7 @@ namespace DrewOrbit{
         internal async Task<bool> End(string q,string answer,CancellationToken token){
             Thread(q,ForCall(answer,true));
             if(!await MaySpeak(token))return false;
-            mode=3;await SayAloud(answer,_=>{},token);return true;
+            mode=3;return await SayAloud(answer,_=>{},token);
         }
         internal Task Stream(string part)=>SayAloud(part,_=>{},default,null,true);
         internal void Watch()=>WatchCalls();

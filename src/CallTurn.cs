@@ -69,14 +69,14 @@ public partial class Popup
         if(!Quiet)return heard=="" && pendingTurns.Count==0;
         ShowUnspoken();return false;
     }
-    /// <summary>Speaks until the end or until a call begins.</summary>
-    async Task SayAloud(string text,Action<float> level,CancellationToken token,System.Threading.Channels.ChannelReader<string>? more=null,bool look=false){
+    /// <summary>Speaks until the end or until a call begins. False when words were left out.</summary>
+    async Task<bool> SayAloud(string text,Action<float> level,CancellationToken token,System.Threading.Channels.ChannelReader<string>? more=null,bool look=false,SpokenReply? told=null){
         if(look && !aloud)await InCallNow();
         token.ThrowIfCancellationRequested();
         using var sound=CancellationTokenSource.CreateLinkedTokenSource(token);
         speaking=sound;
         try{
-            if(!Quiet){await voice.SpeakAsync(text,level,sound.Token,more);voicePart.Worked();return;}
+            if(!Quiet){await voice.SpeakAsync(text,level,sound.Token,more,told);voicePart.Worked();return true;}
             ShowUnspoken();
         }
         catch(OperationCanceledException) when(sound.IsCancellationRequested && !token.IsCancellationRequested){}
@@ -84,6 +84,7 @@ public partial class Popup
         finally{if(speaking==sound)speaking=null;}
         // Nothing is spoken now, so new words don't have to interrupt anything.
         if(!token.IsCancellationRequested && mode==3)State(2,"Answering in text");
+        return false;
     }
 
     async Task PlayCue(CancellationToken token){if(!await InCallNow())await ListeningCue.Play(voice,token);}

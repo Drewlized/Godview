@@ -97,7 +97,7 @@ Check(!read,"the outputs are not read when only a recorder listens");
     int finished=p.voice.Finished;var clock=System.Diagnostics.Stopwatch.StartNew();
     var speaking=p.End("long","A long reply.",default);await Task.Delay(100);
     Check(p.voice.Started==started+1 && p.Screen[^1]=="A long reply.","it is speaking");
-    OtherSound.Read=talking;await speaking;await Task.Delay(50);
+    OtherSound.Read=talking;Check(!await speaking,"a reply that a call cuts off counts as not finished, so “go on” can continue it");await Task.Delay(50);
     Check(p.voice.Finished==finished && clock.ElapsedMilliseconds<3000 && p.Screen[^1]=="A long reply.\n"+Line,$"it stops {clock.ElapsedMilliseconds} ms in and shows everything");
 
     // Errors, a hanging reading, the switch, and stopping.

@@ -25,5 +25,6 @@ internal static class Marks{
     }
     internal static async Task Install(){
         foreach(string part in new[]{"vad","zipformer-en","parakeet"}){await ModelInstaller.InstallComponentAsync(part,null,CancellationToken.None);Console.WriteLine("installed "+part);}
+        await ModelInstaller.InstallWhisperAsync("tiny.en",null,CancellationToken.None); // Without it, a click on the program waits for the setup and loads nothing.
     }
 }

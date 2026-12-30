@@ -19,6 +19,18 @@ public static partial class Desktop{
     static int privateChecking;
     static (IntPtr,uint) WindowKey(IntPtr h){GetWindowThreadProcessId(h,out uint pid);return (h,pid);}
     static bool KnownPrivate(IntPtr h){lock(privateKnown)return privateKnown.TryGetValue(WindowKey(h),out var known) && known.Private;}
+    // For questions about the screen, which are read before the question has ended. No proof
+    // that a browser window is normal counts as private. Asked once for each window.
+    internal static async Task<bool> MayBePrivate(IntPtr h,CancellationToken token){
+        if(!Browser(h))return false;
+        if(privateTitle.IsMatch(Name(h)))return true;
+        var key=WindowKey(h);
+        lock(privateKnown)if(privateKnown.TryGetValue(key,out var known) && Environment.TickCount64<=known.Again && (known.Private || known.Again==long.MaxValue))return known.Private;
+        var answer=await PrivateCheck(h,ProcessName(key.Item2),"",Name(h),token,screenSigns);
+        if(answer!=PrivateWindow.Answer.Unsure)lock(privateKnown)privateKnown[key]=(answer==PrivateWindow.Answer.Private,long.MaxValue);
+        return answer!=PrivateWindow.Answer.Normal;
+    }
+    static readonly BoundedReader screenSigns=new();
     // Called when a request starts. Costs nothing when every window is known.
     internal static async void CheckPrivate(){
         if(Interlocked.Exchange(ref privateChecking,1)!=0)return;

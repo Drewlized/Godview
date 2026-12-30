@@ -10,9 +10,9 @@ S1	Watches the desktop as live video	other	tests/live-capture/Program.cs
 S2	Reacts quickly to a visual change	windows	Show a target at a random time, 20 times. Record cue to verified click.
 S4	Sees other monitors	rules	Choosing a display by words, at negative positions too. Capture needs real displays.
 S5	Uses anything visible as input	windows	Show a changing number in a video and ask for its value five times.
-A1	Clicks, types, scrolls and moves between apps	rules	Planner actions only
-A2	Finishes long jobs	rules	Step limit only. A 35-file sort needs Windows.
-A3	Works in creative apps	windows	In Paint, draw between two named points and compare the saved picture.
+A1	Clicks, types, scrolls and moves between apps	rules	Planner actions and words. tests/mouse-actions runs the gestures.
+A2	Finishes long jobs	rules	Step limit only. tests/long-task runs whole jobs. A 35-file sort needs Windows.
+A3	Works in creative apps	rules	Words only. On Windows, draw a red star and a house in Paint and compare the picture.
 A4	Builds spreadsheets and documents	windows	Fill a 5 by 4 table from a text file and compare every cell.
 A5	Finds the right file or tab from context	other	tests/tab-identity/Chrome.cs
 A6	Plays simple games	windows	Play 2048 for 20 moves. Every move must match a visible key press.
