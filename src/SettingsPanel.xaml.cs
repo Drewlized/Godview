@@ -39,7 +39,7 @@ public partial class SettingsPanel : Window
         Paint(light);
         Rail.Visibility=Layout==SettingsLayout.Side?Visibility.Visible:Visibility.Collapsed;
         CloseButton.Click+=(_,_)=>Leave();
-        BackButton.Click+=(_,_)=>{string from=page;bool keys=ByKeyboard;Go("");if(keys)Focus(from);};
+        BackButton.Click+=(_,_)=>{string from=page;bool keys=ByKeyboard;Go(Above(page));if(keys)Focus(from);};
         PreviewKeyDown+=(_,e)=>{
             if(capture!=null){e.Handled=true;Pressed(e.Key==Key.System?e.SystemKey:e.Key==Key.ImeProcessed?e.ImeProcessedKey:e.Key);return;}
             if(e.Key!=Key.Escape || Dropped)return;
@@ -48,7 +48,7 @@ public partial class SettingsPanel : Window
         PreviewKeyUp+=(_,e)=>{if(capture==null)return;e.Handled=true;Released();};
         rest.Tick+=(_,_)=>Settle();
         Closed+=(_,_)=>{closed=closing=true;Settle();};
-        foreach(var p in pages){
+        foreach(var p in pages.Where(p=>p.Under=="")){
             var name=new RadioButton{Content=p.Name,Style=(Style)FindResource("Side"),GroupName="pages",Tag=p.Name};
             name.Checked+=(_,_)=>{if(!drawing)Go(p.Name);};
             Names.Children.Add(name);
@@ -68,10 +68,14 @@ public partial class SettingsPanel : Window
         foreach(var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())foreach(var more in Inside(child))yield return more;
     }
 
+    bool painted;
     internal void Paint(bool light){
         void Set(string key,string color){var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));b.Freeze();Resources[key]=b;}
-        Set("Back",light?"#FFFFFF":"#000000");Set("Ink",light?"#06222E":"#FFFFFF");Set("Soft",light?"#49626D":"#B3BABD");
-        Set("Control",light?"#E3EEF2":"#222627");Set("Rule",light?"#CBDDE4":"#2D3335");Set("Accent",light?"#C9125C":"#FF5C99");
+        // The look of GODVIEW's window. These are the only places with colors.
+        Set("Back",light?"#FFFFFF":"#000000");Set("Ink",light?"#06222E":"#FFFFFF");Set("Soft",light?"#49626D":"#A4ADB1");
+        Set("Control",light?"#E3EEF2":"#16191B");Set("Rule",light?"#CBDDE4":"#1C2022");Set("Hover",light?"#CBDDE4":"#1B1F21");
+        // The chosen orb decides the accent. On white only a darker one can be read.
+        Set("Accent",light?"#0B6E80":LookChoices.Accent().One);painted=light;
     }
 
     internal void Go(string name,bool slide=true){
@@ -84,9 +88,11 @@ public partial class SettingsPanel : Window
             refresh.Clear();Rows.Children.Clear();
             bool side=Layout==SettingsLayout.Side;
             Heading.Text=side || page==""?"Settings":page;
-            BackButton.Visibility=side || page==""?Visibility.Collapsed:Visibility.Visible;
-            foreach(RadioButton b in Names.Children)b.IsChecked=(string)b.Tag==page;
-            foreach(var item in page==""?pages.Select(PageLine):pages.First(p=>p.Name==page).Shown.Select(Draw)){
+            string under=Above(page);
+            BackButton.Visibility=page=="" || side && under==""?Visibility.Collapsed:Visibility.Visible;
+            if(side && under!="")Heading.Text=page;
+            foreach(RadioButton b in Names.Children)b.IsChecked=(string)b.Tag==(under==""?page:under);
+            foreach(var item in page==""?pages.Where(p=>p.Under=="").Select(PageLine):pages.First(p=>p.Name==page).Shown.Select(Draw)){
                 if(Rows.Children.Count>0){
                     var rule=new Border{Height=1};rule.SetResourceReference(Border.BackgroundProperty,"Rule");
                     Rows.Children.Add(rule);
@@ -98,9 +104,11 @@ public partial class SettingsPanel : Window
         Notice();
         if(slide)Move(Rows,Shift,TranslateTransform.XProperty,12,.14);
     }
+    string Above(string name)=>pages.FirstOrDefault(p=>p.Name==name)?.Under??"";
     // After something else changed a setting, for example a spoken request.
     internal void Refresh(){
         drawing=true;
+        if(!painted && Resources["Accent"] is SolidColorBrush now && now.Color!=(Color)ColorConverter.ConvertFromString(LookChoices.Accent().One))Paint(false);
         try{foreach(var again in refresh.ToArray())again();}finally{drawing=false;}
         Notice();
     }
@@ -113,6 +121,7 @@ public partial class SettingsPanel : Window
     static bool ByKeyboard=>InputManager.Current.MostRecentInputDevice is KeyboardDevice;
     void Focus(string name){foreach(var b in Rows.Children.OfType<Button>())if((string?)b.Tag==name)b.Focus();}
 
+    FrameworkElement Draw(PageRow row)=>pages.FirstOrDefault(p=>p.Name==row.Name) is {} p?PageLine(p with{Now=row.Now}):Quiet(row.Name);
     FrameworkElement PageLine(SettingsPage p){
         var now=Quiet(p.Now());now.TextWrapping=TextWrapping.NoWrap;now.TextTrimming=TextTrimming.CharacterEllipsis;now.TextAlignment=TextAlignment.Right;now.FontSize=14;now.Margin=new(12,0,0,0);
         refresh.Add(()=>now.Text=p.Now());
@@ -138,6 +147,7 @@ public partial class SettingsPanel : Window
 
     FrameworkElement Draw(SettingRow row)=>row switch{
         SwitchRow r=>Draw(r),ChoiceRow r=>Draw(r),SliderRow r=>Draw(r),ListRow r=>Draw(r),
+        PageRow r=>Draw(r),PicksRow r=>Draw(r.Picks),
         ButtonRow r=>Draw(r),KeysRow r=>Draw(r),WordsRow r=>Draw(r),GlideRow r=>Draw(r),
         _=>Extra?.Invoke(this,row)??throw new NotSupportedException(row.GetType().Name)};
     // A page with its own kind of row draws it itself.

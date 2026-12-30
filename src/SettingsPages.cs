@@ -12,8 +12,17 @@ internal abstract record SettingRow(string Name,string Hint=""){
     // A row for a feature that isn't there stays out of sight.
     internal Func<bool>? Show {get;init;}
     internal bool Visible=>Show?.Invoke()!=false;
+    // Other names people say for it, as "a|b". Its own name always works.
+    internal string Words {get;init;}="";
 }
-internal sealed record SwitchRow(string Name,Func<bool> Get,Action<bool> Set,string Hint=""):SettingRow(Name,Hint);
+// Spoken or typed words ask this first. Only: a spoken "yes" isn't enough, it needs the click.
+internal sealed record AskFirst(string Question,string Button,bool Only=false);
+internal sealed record SwitchRow(string Name,Func<bool> Get,Action<bool> Set,string Hint=""):SettingRow(Name,Hint){
+    internal AskFirst? AskOn {get;init;}
+}
+// A line that opens another page, with what is chosen there now.
+internal sealed record PageRow(string Name,Func<string> Now):SettingRow(Name);
+internal sealed record PicksRow(LookPicks Picks):SettingRow(Picks.Name);
 internal sealed record ChoiceRow(string Name,string[] Options,Func<string> Get,Action<string> Set,string Hint=""):SettingRow(Name,Hint);
 // Set runs while the slider moves. Done runs once, after it rests.
 internal sealed record SliderRow(string Name,double Least,double Most,double Step,Func<double,string> Say,Func<double> Get,Action<double> Set,Action? Done=null):SettingRow(Name);
@@ -26,7 +35,8 @@ internal sealed record KeysRow(string Name,Func<string> Get,Action<OpenShortcut>
 internal sealed record WordsRow(string Name,string Example,int Longest,Func<string> Get,Action<string> Set,Action Done,string Hint=""):SettingRow(Name,Hint);
 internal sealed record GlideRow(Func<double> Seconds):SettingRow("Preview");
 
-internal sealed record SettingsPage(string Name,Func<string> Now,SettingRow[] Rows){
+// Under: the page that leads here. Empty for a page on the front.
+internal sealed record SettingsPage(string Name,Func<string> Now,SettingRow[] Rows,string Under=""){
     internal IEnumerable<SettingRow> Shown=>Rows.Where(r=>r.Visible);
 }
 
@@ -55,6 +65,7 @@ internal static class SettingsWords{
     internal sealed record Ask(bool Open,string Page="");
     static readonly (string Page,string Words)[] pages=[
         ("Replies","repl(?:y|ies)|answers?"),("Voice","voices?|speech|sound|audio|microphone|mic"),("Mouse","mouse|pointer|cursor"),
+        ("New abilities","new abilities|abilities|new things|new features|new ability|features"),("Orb","orbs?|circle|ball"),("Opening","openings?|opening animation|start animation|intro"),("Menu style","menus?|menu styles?"),
         ("Memory","memory|memory and rules"),("Look","look|looks|appearance|colors?|bar"),("More","more|other")];
     // "Open settings" alone means Windows. Godview's own need "your", "Godview" or "panel".
     internal static Ask? Read(string q,bool open){

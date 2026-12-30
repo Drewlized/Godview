@@ -37,6 +37,8 @@ public sealed class OrbitField : Image
     public bool TransparentPanel {get=>transparentPanel;set=>Set(ref transparentPanel,value);}
     // Always moving, for choosing a design in Settings.
     public bool Showcase {get=>showcase;set=>Set(ref showcase,value);}
+    // One of many small pictures: a drawn one gives the graphics card back until it moves again.
+    internal bool Tile {get;init;}
     // Standby keeps the microphone on, but nothing is happening.
     internal bool Parked {get=>parked;set=>Set(ref parked,value);}
     public int Mode {get=>mode;set=>Set(ref mode,value);}
@@ -81,7 +83,7 @@ public sealed class OrbitField : Image
         var dpi=VisualTreeHelper.GetDpi(this);
         var stillFrame=new StillFrame(Input,Mode,Theme,Design,Acting,Serious,Halo,Floating,TransparentPanel,
             ActualWidth,ActualHeight,dpi.DpiScaleX,dpi.DpiScaleY);
-        if(Still && renderedStill==stillFrame){gate.Rest();return;}
+        if(Still && renderedStill==stillFrame){if(Tile){renderer?.Dispose();renderer=null;}gate.Rest();return;}
         if(!Still)renderedStill=null;
         float Ease(float x,float goal,float rate=8)=>Still?goal:goal+(x-goal)*MathF.Exp(-rate*dt);
         if(Held && System.Windows.Input.Mouse.LeftButton!=System.Windows.Input.MouseButtonState.Pressed)Held=false;

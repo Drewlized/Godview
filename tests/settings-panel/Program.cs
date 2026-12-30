@@ -49,6 +49,43 @@ static class Program{
         foreach(var (mods,key) in new (uint,uint)[]{(2,0x43),(0,0x79),(1,0x73),(4,0x41),(8,0x4F),(11,0x4F),(3,0x48),(3,0x4B),(3,0x0D),(3,0x1B),(1,0x20),(3,0x2E)})Is(new OpenShortcut(mods,key).Problem()!=null,$"refused keys {mods}:{key}");
         foreach(var bad in new string?[]{null,"","3","3:","3:79:1","x:y","-3:79","2:67","3: 79"})Is(OpenShortcut.Read(bad)==null,"unreadable keys are ignored: "+bad);
     }
+    // Looks with pictures, on a page that opens from another page.
+    static void Tiles(SettingsLayout layout,string? folder){
+        SettingsPanel.Layout=layout;string at=layout+" tiles";
+        string look="b";int made=0,played=0,moves=0;Border? moves1=null;bool sound=true;
+        var picks=new LookPicks("Orb","orbs?",()=>Enumerable.Range(0,16).Select(i=>new LookPick(((char)('a'+i)).ToString(),"Look "+i,i==3?"The third one":"",()=>{made++;return new Border{Background=Brushes.SteelBlue,Tag=i};},Accent:i==2?"#FFD23F":"")).ToArray(),()=>look,v=>look=v)
+            {Play=_=>played++,Move=(o,on)=>{moves+=on?1:-1;if(on)moves1=(Border)o;},More=[new SwitchRow("Sound",()=>sound,v=>sound=v)]};
+        LookChoices.Orb=picks;
+        SettingsPage[] pages=[new("Look",()=>look,[new PageRow("Orb",()=>look)]),new("Orb",()=>look,[new PicksRow(picks),..picks.More],"Look"),new("Mouse",()=>"",[new GlideRow(()=>.6)])];
+        var p=new SettingsPanel(pages,()=>"",false,false,"Look");p.Left=20;p.Top=20;p.Show();Wait(250);
+        Is(All<TextBlock>(p).Count(t=>t.Text=="Orb")==1,at+": a page under another one isn't on the front");
+        Press(Named<Button>(p,"Orb"));Wait(500);Picture(p,folder,at);
+        Is(p.PageName=="Orb",at+": the line opens its page");
+        var tiles=All<RadioButton>(p).Where(b=>AutomationProperties.GetName(b).StartsWith("Orb, ")).ToArray();
+        Is(tiles.Length==16 && tiles.Single(t=>t.IsChecked==true).Tag as string=="Look 1",at+": the chosen one is marked");
+        Is(made is >0 and <16,at+$": only pictures in view are made, {made} of 16");
+        Is(moves==0,at+": all pictures stand still");
+        tiles[0].RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
+        Is(moves==1 && moves1?.Tag is 0,at+": the one under the mouse moves");
+        tiles[1].RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
+        Is(moves==1 && moves1?.Tag is 1,at+": never two at once");
+        tiles[1].RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseLeaveEvent});
+        Is(moves==0,at+": and it stops when the mouse leaves");
+        tiles[2].IsChecked=true;Wait(50);Is(look=="c",at+": a click chooses");Picture(p,folder,at+" chosen");
+        look="a";p.Refresh();Is(tiles[0].IsChecked==true && tiles[2].IsChecked==false,at+": a change by voice shows");
+        Press(Named<Button>(p,"Play the chosen"));Is(played==1,at+": plays the chosen one");
+        var box=Named<CheckBox>(p,"Sound");box.IsChecked=false;Press(box);Is(!sound,at+": rows below the tiles");
+        All<ScrollViewer>(p).First().ScrollToEnd();Wait(500);Is(made>6,at+$": more pictures come into view, {made}");
+        Press(Named<Button>(p,"Back"));Wait(50);Is(p.PageName=="Look",at+": back leads to the page above");
+        p.Close();LookChoices.Orb=null;
+    }
+    static void Switches(){
+        bool a=false,b=false;
+        NewAbilities.Add(new("One","Says what it does.","first",()=>a,v=>a=v));NewAbilities.Add(new("Two","And this.","",()=>b,v=>b=v));
+        Is(NewAbilities.Now()=="All off","new abilities: all off");a=true;Is(NewAbilities.Now()=="1 on","new abilities: one on");
+        NewAbilities.Add(new("One","Changed.","first",()=>a,v=>a=v));Is(NewAbilities.All.Count==2,"new abilities: adding twice keeps one");
+        Is(NewAbilities.Rows().OfType<SwitchRow>().All(r=>r.AskOn is {Only:false} && r.Hint!=""),"new abilities: each has a sentence and asks before it goes on");
+    }
     [STAThread] static int Main(string[] args){
         string? folder=args.Length>0?Path.GetFullPath(args[0]):null;if(folder!=null)Directory.CreateDirectory(folder);
         Words();Keys();
@@ -112,6 +149,8 @@ static class Program{
             p.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(p)!,0,System.Windows.Input.Key.Escape){RoutedEvent=UIElement.PreviewKeyDownEvent});
             Wait(50);Is(closed,at+": Esc closes");
         }
+        foreach(var layout in new[]{SettingsLayout.List,SettingsLayout.Side})Tiles(layout,folder);
+        Switches();
         Console.WriteLine($"{passed} passed, {failed} failed");
         return failed==0?0:1;
     }
