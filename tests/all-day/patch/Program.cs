@@ -22,7 +22,7 @@ void Stub(string file,string signature,string body){
 
 // The day begins where the normal startup ends. Everything before it is the shipped startup.
 Once("Popup.cs","    if(args.Contains(\"--virtual-pointer-target\"))","    if(Day.Took(args))return;\n    if(args.Contains(\"--virtual-pointer-target\"))");
-var end=Regex.Matches(code["Popup.cs"],@"clock\.Start\(\);(\r?\n    \}\r?\n    async Task Prepare\(\))");
+var end=Regex.Matches(code["Popup.cs"],@"(\r?\n    \}\r?\n    async Task Prepare\(\))");
 if(end.Count!=1)throw new Exception("Update the all-day test: the end of the startup");
 code["Popup.cs"]=code["Popup.cs"].Insert(end[0].Groups[1].Index,"_=DayStart();");
 
