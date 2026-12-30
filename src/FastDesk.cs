@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Automation;
 
@@ -11,7 +12,13 @@ namespace DrewOrbit;
 
 public static partial class Desktop{
     // What the fast loop needs from the app. Measure is replaced only in tests.
-    internal sealed record FastHost(Func<CancellationToken,Task> Checkpoint,Action RequireReady,Func<CancellationToken,Task<IDisposable>> Uncover,Func<Activity>? Measure=null);
+    // Consent returns only after a yes. Saw, Refuse and Did keep the count of the whole job.
+    internal sealed record FastHost(Func<CancellationToken,Task> Checkpoint,Action RequireReady,Func<CancellationToken,Task<IDisposable>> Uncover,Func<Activity>? Measure=null,
+        Func<string,string,CancellationToken,Task>? Consent=null,Action<string>? Tell=null,Action<string>? Saw=null,Func<string,string,string,string?>? Refuse=null,Action<string,string,string>? Did=null,
+        // The second check of what this step has to do with the request. And whether every step needs a question.
+        Func<SecondCheck.Step,FastMay>? Judge=null,bool AskAll=false);
+    // The job has reached one of its own limits. The message is for the person.
+    internal sealed class FastStop(string message):Exception(message);
 
     // One window for the fast loop. It reads names and places of controls through
     // Windows, takes no picture, and presses through the same checks as today.
@@ -20,69 +27,119 @@ public static partial class Desktop{
         // The kinds that the screen index reads, and text for what should appear.
         static readonly ControlType[] kinds=[ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,
             ControlType.ListItem,ControlType.TreeItem,ControlType.Hyperlink,ControlType.RadioButton,ControlType.CheckBox,ControlType.Text];
-        sealed record Checked(string Label,string Id,object? View,Rectangle Box);
+        sealed record Checked(KnownStep Step,FastSeen At,string Id,object? View,nint Window,string Text);
         readonly nint window;
         readonly FastHost host;
         readonly Func<Activity> measure;
         readonly BoundedReader reader=new();
         Activity idle;
         Checked? ready;
+        int personal;
+        // The window that is used now: the one the job began in, or a dialog of it that is in front.
+        nint active;
+        internal Activity Idle=>idle;
+        internal nint Active=>active;
 
         // Null unless ORBIT_FAST_HELPER=1.
-        internal static FastDesk? For(nint h,Activity idle,FastHost host)=>FastWatch.On && h!=0?new(h,idle,host):null;
-        FastDesk(nint h,Activity since,FastHost app){window=h;host=app;measure=app.Measure??Desktop.Measure;idle=since;}
+        internal static FastDesk? For(nint h,Activity idle,FastHost host)=>h!=0?new(h,idle,host):null;
+        // Requests such as "click Library, then Photos", done without an AI model. Has its own switch.
+        internal static readonly bool PressesOn=Environment.GetEnvironmentVariable("ORBIT_DIRECT_PRESSES")=="1";
+        // Skills: steps that are written down beforehand.
+        internal static readonly bool SkillsOn=Environment.GetEnvironmentVariable("ORBIT_SKILLS")=="1";
+        FastDesk(nint h,Activity since,FastHost app){window=active=h;host=app;measure=app.Measure??Desktop.Measure;idle=since;}
 
         public Rectangle Area=>Bounds(window);
         public IDisposable Listen(Action<FastChange> changed)=>new FastWatch(window,changed);
         public Task Hold(CancellationToken token)=>host.Checkpoint(token);
+        public string Title=>Name(active);
         public bool SameWindow(){
             var next=measure();
+            // While a dialog opens or closes, for a moment no window is in front.
+            for(int i=0;next.Window==0 && i<25;i++){Thread.Sleep(10);next=measure();}
+            if(Volatile.Read(ref personal)>0){idle=next;Follow(next.Window);return true;}
             idle.RequireInput(next,false);
-            return next.Window==window || PopupOf(window,next.Window);
+            return Follow(next.Window);
+        }
+        bool Follow(nint front){
+            if(front==window || PopupOf(window,front)){active=window;return true;}
+            if(!DialogOf(window,front))return false;
+            active=front;
+            return true;
+        }
+        // A window with a title bar that belongs to this one, such as "Create PivotTable".
+        static bool DialogOf(nint owner,nint top){
+            if(top==0 || !IsWindowVisible(top) || GetAncestor(top,3)!=owner)return false;
+            GetWindowThreadProcessId(owner,out uint a);GetWindowThreadProcessId(top,out uint b);
+            return a==b;
+        }
+        public IDisposable Person(string what){
+            Interlocked.Increment(ref personal);host.Tell?.Invoke(what);
+            return new Back(this);
+        }
+        sealed class Back(FastDesk desk):IDisposable{public void Dispose(){desk.idle=desk.measure();Interlocked.Decrement(ref desk.personal);}}
+        public async Task Consent(string question,string button,CancellationToken token){
+            if(host.Consent==null)throw new FastStop("That step needs a question that I can’t ask here.");
+            await host.Consent(question,button,token).ConfigureAwait(false);
+            idle=measure();
         }
 
-        public async Task<SceneFind> Find(string label,CancellationToken token){
-            SceneIndex? seen=null;
-            try{seen=await reader.TryRead(stop=>Read(stop,null),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
+        public async Task<FastSeen> Find(FastTarget target,CancellationToken token){
+            Seen? seen=null;
+            try{seen=await reader.TryRead(stop=>Read(stop,target,null),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
             catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){}
-            return seen==null?new(SceneMatch.Stale,Rectangle.Empty,SceneRead.None,0,false):seen.Find(Words(label),Bounds(window),Mine);
+            if(seen==null)return new(SceneMatch.Stale);
+            var names=target.Starts?seen.Names.Where(n=>target.Names.Any(t=>Begins(n,t))).Distinct():target.Names;
+            return FastSeen.Join(names.Select(n=>{
+                var f=seen.Index.Find(Words(n),Bounds(active),Mine);
+                return new FastSeen(f.Match,f.Box,f.Match==SceneMatch.Unique?seen.Controls.FirstOrDefault(c=>Rectangle.Intersect(c.Box,Bounds(active))==f.Box && Same(c.Name,n)).Name??n:"");
+            }).ToArray());
         }
+        // The same words in the control's own name, so that "Anna" is not "Annabel".
+        static bool Begins(string name,string start)=>(Words(name)+" ").StartsWith(Words(start)+" ",StringComparison.Ordinal);
+        static bool Same(string name,string said)=>Words(name)==Words(said) || ControlName(name)==ControlName(said) || Aliases(name).Contains(Words(said));
+        sealed record Seen(SceneIndex Index,List<string> Names,List<(string Name,Rectangle Box)> Controls);
         // For the planner: the controls that are there now. Null when they could not be read.
         internal async Task<FastScreen?> Screen(CancellationToken token){
             if(!SameWindow())return null;
             var found=new List<FastControl>();
-            try{if(await reader.TryRead(stop=>Read(stop,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;}
+            try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;}
             catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){return null;}
-            GetWindowThreadProcessId(window,out uint pid);
-            return new(ProcessName(pid),Name(window),found);
+            return new(Program,Name(active),found);
         }
+        string Program{get{GetWindowThreadProcessId(window,out uint pid);return ProcessName(pid);}}
         // A control can vanish while it is read.
         static bool Passing(Exception e)=>e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException;
         bool Mine(Point p){
             var top=GetAncestor(WindowFromPoint(p),2);
-            if(top==window || PopupOf(window,top))return true;
+            if(top==active || PopupOf(window,top) || PopupOf(active,top))return true;
             // Godview's own bar moves aside before a press.
             GetWindowThreadProcessId(top,out uint pid);
             return pid==Environment.ProcessId;
         }
-        SceneIndex Read(CancellationToken stop,List<FastControl>? list){
+        // Reads names and places. A target narrows it to its kind and group.
+        Seen Read(CancellationToken stop,FastTarget? target,List<FastControl>? list){
+            nint window=active;
             if(!Viewable(window))throw Error("The window is not available.");
             var area=Bounds(window);
             var cache=new CacheRequest{AutomationElementMode=AutomationElementMode.None};
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty})cache.Add(p);
             var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
                 new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsPasswordProperty,false),
-                new OrCondition(kinds.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()));
+                new OrCondition((target is {Role.Length:>0} && Kind(target.Role) is {} only?[only]:kinds).Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()));
             var controls=new List<(string,string,Rectangle)>();
             var text=new List<SceneWord[]>();
+            var roots=new List<AutomationElement>{AutomationElement.FromHandle(window)};
+            if(target is {In.Length:>0})
+                roots=roots[0].FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,target.In,PropertyConditionFlags.IgnoreCase),
+                    new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().ToList();
             using(cache.Activate())
-                foreach(AutomationElement a in AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,filter)){
+                foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>())){
                     stop.ThrowIfCancellationRequested();
                     var c=a.Cached;var r=c.BoundingRectangle;
                     if(string.IsNullOrWhiteSpace(c.Name) || r.IsEmpty || r.Width<2 || r.Height<2)continue;
                     string name=Clean(c.Name,300);
                     var box=Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom));
-                    if(c.ControlType==ControlType.Text)text.Add(name.Split(' ').Select(w=>new SceneWord(w,box)).ToArray());
+                    if(c.ControlType==ControlType.Text && target?.Role!="Text")text.Add(name.Split(' ').Select(w=>new SceneWord(w,box)).ToArray());
                     else{
                         string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
                         controls.Add((name,kind,box));list?.Add(new(name,kind));
@@ -92,41 +149,113 @@ public static partial class Desktop{
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);
             index.PublishControls(area,0,controls);
             index.PublishText(area,0,text);
-            return index;
+            return new(index,controls.Select(c=>c.Item1).ToList(),controls.Select(c=>(c.Item1,c.Item3)).ToList());
         }
+        static ControlType? Kind(string role)=>typeof(ControlType).GetField(role,System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.Static)?.GetValue(null) as ControlType;
 
-        // Today's own search has to find the same control in the same place.
-        public async Task<bool?> Automatic(string label,Rectangle box,CancellationToken token){
+        // By name alone. Read again from the control itself at every step.
+        public FastMay Expected(KnownStep step)=>Least(Named(step));
+        FastMay Least(FastMay may)=>host.AskAll && may==FastMay.Go?FastMay.Ask:may;
+        // The stricter of today's rules and the second check.
+        FastMay Both(FastMay may,SecondCheck.Step facts){
+            may=Least(may);
+            return host.Judge?.Invoke(facts) is {} second && may!=FastMay.Lost && second>may?second:may;
+        }
+        FastMay Named(KnownStep step){
+            if(step.Do==KnownDo.Key)return KeyRule(step.Key);
+            string name=step.Name?.FirstOrDefault()??"";
+            if(step.Do==KnownDo.Fill)return FastMay.Go; // Judged at the field.
+            if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name))return FastMay.Person;
+            return step.Do is KnownDo.Press or KnownDo.Set && OrdinaryClick(step.Role,name,"click "+name,false,step.Do==KnownDo.Set)?FastMay.Go:FastMay.Ask;
+        }
+        // Keys that only move, look, open a panel or change how text looks.
+        static FastMay KeyRule(string key)=>Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
+
+        // Today's own reading has to find the same control in the same place, and today's rules judge it.
+        public async Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token){
             ready=null;
-            string purpose="click "+label;
+            bool key=step.Do==KnownDo.Key;
+            string purpose="click "+at.Label;nint target=active;
             try{
-                return await Task.Run<bool?>(()=>{
-                    InspectFor(window,purpose,out var seen);
+                return await Task.Run(()=>{
+                    string tree=InspectFor(target,purpose,out var seen);
+                    host.Saw?.Invoke(tree);
                     token.ThrowIfCancellationRequested();
-                    string id=DirectClick(window,purpose);
-                    if(!int.TryParse(id,out int number) || current is not {} view || view.Window!=window || number<1 || number>view.Items.Count)return null;
-                    var r=view.Items[number-1].Rect;
-                    if(!r.Contains(box.Left+box.Width/2,box.Top+box.Height/2))return null;
-                    if(!Desktop.Automatic(window,"click",id,purpose))return false;
-                    ready=new(label,id,seen.View,box);
-                    return true;
+                    if(key){
+                        ready=new(step,at,"",null,target,"Press "+step.Key+" in "+Name(target));
+                        return Both(KeyRule(step.Key),new("key",step.Key,"",Program,Name(target)));
+                    }
+                    // The person's own words are looked up the way they are today. A known step also says the kind.
+                    string id=step.Role.Length==0?DirectClick(target,purpose):Number(step,at);
+                    if(!int.TryParse(id,out int number) || current is not {} view || view.Window!=target || number<1 || number>view.Items.Count)return FastMay.Lost;
+                    var item=view.Items[number-1];
+                    if(!item.Rect.Contains(at.Box.Left+at.Box.Width/2,at.Box.Top+at.Box.Height/2))return FastMay.Lost;
+                    if(step.Do is KnownDo.Double or KnownDo.Right){
+                        return FastMay.Person; // Until the real mouse is part of the app. See longer-tasks.
+                    }
+                    ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0));
+                    if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
+                    string label=Shown(item);
+                    // An answer such as OK can be agreed to. What changes, sends or removes something is the person's.
+                    return Both(Desktop.Automatic(target,"click",id,purpose)?FastMay.Go:
+                        LastingEffect(label) && !FastScope.Answer(label) || FormatsDisk(item.Kind,label) || UnclearCommand(item.Kind,label)?FastMay.Person:FastMay.Ask,Facts(target,"click",id));
                 },token).WaitAsync(TimeSpan.FromMilliseconds(CheckMs),token).ConfigureAwait(false);
-            }catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){return null;}
+            }catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){ready=null;return FastMay.Lost;}
+        }
+        static FastMay MayFill(View view,Item item,string words){
+            var c=item.Element.Current;
+            if(c.IsPassword || !c.IsEnabled || c.IsOffscreen)return FastMay.Person;
+            return OrdinaryField(ProcessName(view.Pid),item.Label,item.Label+" "+c.HelpText+" "+c.AutomationId,words)?FastMay.Go:FastMay.Person;
+        }
+        static string Number(KnownStep step,FastSeen at){
+            var middle=new System.Windows.Point(at.Box.Left+at.Box.Width/2,at.Box.Top+at.Box.Height/2);
+            var fits=current?.Items.Select((item,i)=>(item,i)).Where(x=>x.item.Kind==step.Role && x.item.Rect.Contains(middle) && Same(x.item.Full.Length>0?x.item.Full:x.item.Label,at.Label)).ToArray();
+            return fits is {Length:1}?(fits[0].i+1).ToString():"";
         }
 
-        public async Task<bool> Press(string label,Rectangle box,CancellationToken token){
+        public async Task<(bool? On,string? Text)> State(KnownStep step,FastSeen at,CancellationToken token){
+            nint target=active;
+            try{
+                return await Task.Run<(bool?,string?)>(()=>{
+                    if(Kind(step.Role) is not {} kind)return (null,null);
+                    var here=AutomationElement.FromHandle(target).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,kind),
+                        new PropertyCondition(AutomationElement.NameProperty,at.Label),new PropertyCondition(AutomationElement.IsPasswordProperty,false))).Cast<AutomationElement>()
+                        .Where(a=>a.Current.BoundingRectangle is {IsEmpty:false} r && r.Contains(at.Box.Left+at.Box.Width/2,at.Box.Top+at.Box.Height/2)).ToArray();
+                    if(here.Length!=1)return (null,null);
+                    bool? on=here[0].TryGetCurrentPattern(TogglePattern.Pattern,out var toggle)?((TogglePattern)toggle).Current.ToggleState switch{ToggleState.On=>true,ToggleState.Off=>false,_=>null}:
+                        here[0].TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pick)?((SelectionItemPattern)pick).Current.IsSelected:null;
+                    return (on,step.Do==KnownDo.Fill?Written(here[0]):null);
+                },token).WaitAsync(TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);
+            }catch(Exception e) when(!token.IsCancellationRequested && Passing(e)){return (null,null);}
+        }
+
+        public async Task<bool> Act(KnownStep step,FastSeen at,CancellationToken token){
             var target=ready;ready=null;
-            if(target==null || target.Label!=label || target.Box!=box)return false;
+            if(target==null || !ReferenceEquals(target.Step,step) || target.At!=at || target.Window!=active)return false;
+            string act=step.Do switch{KnownDo.Key=>"key",KnownDo.Fill=>"type",KnownDo.Double=>"double",KnownDo.Right=>"right",_=>"click"};
+            if(host.Refuse?.Invoke(act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text) is {} limit)throw new FastStop(limit);
             bool near=false,sent=false;
             using var clear=await host.Uncover(token).ConfigureAwait(false);
             await host.Checkpoint(token).ConfigureAwait(false);
+            void Gate(bool dispatched){
+                if(!dispatched){
+                    RequireUnchanged();
+                    if(active!=target.Window)throw Error("The window changed. I stopped.");
+                    host.RequireReady();near=true;
+                }else{
+                    sent=true;
+                    if(step.Do is KnownDo.Key or KnownDo.Fill)Typed();
+                    else idle.RequireInput(measure(),true);
+                }
+            }
             try{
                 await Task.Run(()=>{
                     RequireUnchanged();
-                    Execute(window,"click",target.Id,0,0,token,true,null,dispatched=>{
-                        if(!dispatched){RequireUnchanged();host.RequireReady();near=true;}
-                        else{sent=true;idle.RequireInput(measure(),true);}
-                    },target.View);
+                    if(step.Do==KnownDo.Key)PressKey(target.Window,step.Key,Gate,token);
+                    else{
+                        Execute(target.Window,"click",target.Id,0,0,token,true,null,Gate,target.View);
+                        if(step.Do==KnownDo.Fill)Write(target.Window,at,step.Text,Gate,token);
+                    }
                 },token).ConfigureAwait(false);
             }
             // Refused before input was near, so nothing was sent.
@@ -135,25 +264,68 @@ public static partial class Desktop{
             catch(Exception e) when(sent && !token.IsCancellationRequested && Passing(e)){}
             // Anything else is unknown and ends the task.
             var after=measure();
-            idle.RequireInput(after,true);
+            // The real mouse moved for these, and MouseAct watched the person itself.
+            // Keys were measured when they were sent.
+            if(step.Do is not (KnownDo.Double or KnownDo.Right))idle.RequireInput(after,true);
             idle=after;
+            host.Did?.Invoke(act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text);
             return true;
+        }
+        // The keys that were just sent count as input for Windows. The mouse and held keys still show
+        // the person. Their next key does too, because everything is measured from here.
+        void Typed(){
+            Thread.Sleep(15);
+            var after=measure();
+            (idle with{At=after.At}).RequireInput(after,true);
+            idle=after;
+        }
+        // What is written in a field. Null when it can't be read, or can't be written in.
+        static string? Written(AutomationElement f){
+            if(f.TryGetCurrentPattern(ValuePattern.Pattern,out var value))return ((ValuePattern)value).Current.IsReadOnly?null:((ValuePattern)value).Current.Value;
+            // The page of a word processor has no value, only text.
+            if(ProcessName((uint)f.Current.ProcessId) is not ("notepad" or "wordpad" or "winword") || !f.TryGetCurrentPattern(TextPattern.Pattern,out var text))return null;
+            return ((TextPattern)text).DocumentRange.GetText(KnownSteps.MostText*4).TrimEnd('\r','\n');
+        }
+        // The field has the keyboard now. Words that were there were agreed to be replaced.
+        static void Write(nint target,FastSeen at,string words,Action<bool> gate,CancellationToken token){
+            AutomationElement Field(){
+                var f=AutomationElement.FocusedElement;
+                var r=f?.Current.BoundingRectangle??System.Windows.Rect.Empty;
+                if(f==null || f.Current.IsPassword || r.IsEmpty || !at.Box.Contains((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2)))throw Error("The field did not take the keyboard. I typed nothing.");
+                return f;
+            }
+            var field=Field();
+            if(Written(field) is not {} was)throw Error("I can’t read that field back, so I typed nothing.");
+            if(was.Length>0){Execute(target,"key","ctrl+a",0,0,token,true,null,gate);gate(true);Field();}
+            Execute(target,"type",words,0,0,token,true,null,gate);gate(true);
+        }
+        // Only keys that the step format allows. Execute knows fewer.
+        static void PressKey(nint target,string key,Action<bool> gate,CancellationToken token){
+            if(!KnownSteps.Allowed(key))throw Error("That key is not one I use.");
+            GetWindowThreadProcessId(target,out uint pid);
+            if(ProcessName(pid) is "explorer" or "searchhost" or "searchapp" or "startmenuexperiencehost")throw Error("Keyboard actions in Windows shell windows are disabled.");
+            Focus(target);RequireFocus(target);
+            var parts=key.Split('+');string last=parts[^1];
+            var held=parts[..^1].Select(p=>p switch{"Ctrl"=>17,"Shift"=>16,_=>18}).ToArray();
+            int vk=last switch{"Enter"=>13,"Tab"=>9,"Esc"=>27,"Space"=>32,"Alt"=>18,"Home"=>36,"End"=>35,"PageUp"=>33,"PageDown"=>34,"Left"=>37,"Right"=>39,"Up"=>38,"Down"=>40,
+                "Plus"=>0xBB,"Minus"=>0xBD,"Comma"=>0xBC,"Period"=>0xBE,"Slash"=>0xBF,_=>last.Length==1?last[0]:111+int.Parse(last[1..])};
+            var focus=AutomationElement.FocusedElement;
+            if(focus==null || focus.Current.IsPassword)throw Error("I can’t tell where that key would go.");
+            if(KnownSteps.Typed(key) && TakesText(focus))throw Error("The keyboard is in a text box, so that key would type a letter. I left it.");
+            int extra=vk is >=33 and <=40?1:0;
+            gate(false);token.ThrowIfCancellationRequested();RequireFocus(target);
+            // One batch, so a stop can't leave Ctrl or Alt down.
+            Send([..held.Select(h=>Key(h,0)),Key(vk,extra),Key(vk,extra|2),..held.Reverse().Select(h=>Key(h,2))]);
+            gate(true);
+        }
+        static bool TakesText(AutomationElement f){
+            var kind=f.Current.ControlType;
+            if(kind==ControlType.Edit || kind==ControlType.ComboBox || kind==ControlType.Spinner)return true;
+            // A web page is a document that can't be written in.
+            return f.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?!((ValuePattern)v).Current.IsReadOnly:kind==ControlType.Document;
         }
         void RequireUnchanged(){
             if(!SameWindow())throw new InputTakeoverException("The active window changed. I stopped.");
         }
     }
-}
-
-public partial class Popup{
-    // Ready for the planner. Nothing calls it yet. Run the loop away from this
-    // window's own thread, because reading controls waits for the other app.
-    Desktop.FastDesk? FastDeskFor(IntPtr h,Desktop.Activity idle)=>Desktop.FastDesk.For(h,idle,new(
-        ct=>Dispatcher.InvokeAsync(()=>TaskCheckpoint(ct)).Task.Unwrap(),
-        RequireReadyToDispatch,
-        async ct=>{
-            var view=await Dispatcher.InvokeAsync(()=>ClearView.Begin(this,h,ct)).Task.Unwrap().ConfigureAwait(false);
-            return new Aside(()=>Dispatcher.InvokeAsync(view.Dispose));
-        }));
-    sealed class Aside(Action end):IDisposable{public void Dispose()=>end();}
 }

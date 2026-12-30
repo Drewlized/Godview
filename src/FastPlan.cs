@@ -12,7 +12,8 @@ internal sealed record FastStep(string Label,string Expect="",bool Gone=false,in
 // The task is over when everything the person asked for was pressed, never because a planner says so.
 internal sealed record FastPlan(IReadOnlyList<FastStep> Steps);
 
-internal enum FastWhy{None,NotAsked,Approval,BadPlan,Ambiguous,NotFound,NoChange,NotConfirmed,Unexpected,WindowChanged,Refused,Repeat,TooManyPlans}
+// Person: only the person does this step. Skipped and AlreadyDone stay inside the loop.
+internal enum FastWhy{None,NotAsked,Approval,BadPlan,Ambiguous,NotFound,NoChange,NotConfirmed,Unexpected,WindowChanged,Refused,Repeat,TooManyPlans,Person,Skipped,AlreadyDone}
 // Sent: a press went out and its result is unknown. Look before pressing again.
 // Confirmed: every step showed what it was expected to show.
 internal readonly record struct FastResult(FastWhy Why,int Done,bool Sent,bool Confirmed){
@@ -24,6 +25,8 @@ internal static class FastScope{
     internal const int MaxSteps=5,LongestWaitMs=30_000;
     // Answers to a question from Windows or an app. A person gives those.
     static readonly Regex Answers=new(@"^(?:ok|okay|yes|yes to all|allow|allow .*|always allow|accept|accept .*|agree|i agree|i accept|approve|approve .*|confirm|confirm .*|continue|continue anyway|proceed|proceed .*|run|run anyway|run as .*|more info|keep|keep .*|trust|trust .*|grant|grant .*|enable|enable .*|sign in|log in|install|install .*|update|update .*|finish|submit|send|apply|save|replace|replace .*|overwrite|aceptar|acepto|permitir|sí|si|continuar|enviar|guardar|instalar|aceitar|sim|salvar|accepter|autoriser|oui|continuer|envoyer|enregistrer|installer|akzeptieren|zulassen|ja|weiter|senden|speichern|installieren|accetta|consenti|sì|continua|invia|salva|installa)$",RegexOptions.CultureInvariant);
+    // Such a label answers a question, so only the person may press it.
+    internal static bool Answer(string label)=>Answers.IsMatch(Words(label));
     internal static string Words(string text)=>
         Regex.Replace(text.Normalize(NormalizationForm.FormKC).ToLowerInvariant(),@"[^\p{L}\p{M}\p{N}]+"," ").Trim();
 
@@ -138,7 +141,7 @@ internal static class FastAsked{
     }
 }
 
-internal enum FastEvent{Planned,Pressed,Confirmed,Changed,HandedBack}
+internal enum FastEvent{Planned,Pressed,Confirmed,Changed,HandedBack,Skipped}
 internal readonly record struct FastNote(FastEvent What,string Label,FastWhy Why);
 // What both helpers know about the task. In memory only, and emptied when it ends.
 internal sealed class FastNotes{

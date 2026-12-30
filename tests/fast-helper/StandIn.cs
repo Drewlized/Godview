@@ -11,7 +11,7 @@ sealed class Desk:IFastWorld{
     internal readonly List<string> Pressed=[];
     internal readonly List<long> PressedAt=[];
     internal readonly List<Rectangle> Boxes=[];
-    internal bool Person,Front=true,AutoRead=true;
+    internal bool Front=true,AutoRead=true;
     internal bool? Allowed=true;
     internal int Looks,Listens,Refuse,Attempts;
     internal int Listening=>ears.Count;
@@ -25,21 +25,53 @@ sealed class Desk:IFastWorld{
         foreach(var ear in ears.ToArray())ear(new(kind,box));
     }
     internal void Show(string name,Rectangle box){controls.Add((name,"Button",box));Tell(box);}
+    internal void Show(string name,string kind,Rectangle box){controls.Add((name,kind,box));Tell(box);}
     internal void Hide(string name){var c=controls.First(c=>c.Name==name);controls.Remove(c);Tell(c.Box);}
     internal void Move(string name,Rectangle box){Hide(name);Show(name,box);}
     internal void Change()=>Tell(new(600,600,10,10));
     internal void Open()=>Tell(new(600,600,10,10),FastSignal.Opened);
     public IDisposable Listen(Action<FastChange> changed){Listens++;ears.Add(changed);return new End(()=>ears.Remove(changed));}
-    public bool SameWindow(){if(Person)throw new InputTakeoverException("The person is using the computer.");return Front;}
+    public bool SameWindow(){if(Person_ && Personal==0)throw new InputTakeoverException("The person is using the computer.");return Front;}
     public Task Hold(CancellationToken token)=>OnHold().WaitAsync(token);
-    public Task<SceneFind> Find(string label,CancellationToken token){Looks++;return Task.FromResult(index.Find(FastScope.Words(label),Area,_=>true));}
-    public Task<bool?> Automatic(string label,Rectangle box,CancellationToken token)=>Task.FromResult(Allowed);
-    public Task<bool> Press(string label,Rectangle box,CancellationToken token){
+    public Task<FastSeen> Find(FastTarget t,CancellationToken token){
+        Looks++;
+        bool Fits((string Name,string Kind,Rectangle Box) c)=>t.Role==""||c.Kind==t.Role;
+        if(t.Starts){
+            var hits=controls.Where(c=>Fits(c) && t.Names.Any(n=>(FastScope.Words(c.Name)+" ").StartsWith(FastScope.Words(n)+" "))).ToArray();
+            return Task.FromResult(FastSeen.Join(hits.Select(c=>new FastSeen(SceneMatch.Unique,c.Box,c.Name))));
+        }
+        return Task.FromResult(FastSeen.Join(t.Names.Select(n=>{
+            var f=index.Find(FastScope.Words(n),Area,p=>t.Role=="" && t.In=="" || controls.Any(c=>c.Box.Contains(p) && Fits(c)) && (In.GetValueOrDefault(SceneIndex.Middle(controls.First(c=>c.Box.Contains(p)).Box),"")==t.In || t.In==""));
+            return new FastSeen(f.Match,f.Box,f.Match==SceneMatch.Unique?controls.FirstOrDefault(c=>c.Box==f.Box).Name??"":"");
+        })));
+    }
+    public string Title{get;set;}="";
+    internal readonly Dictionary<Point,string> In=[];
+    internal Func<KnownStep,FastMay>? Rule;
+    internal readonly Dictionary<string,string> Texts=[];
+    internal readonly Dictionary<string,bool> States=[];
+    internal readonly List<string> Questions=[];
+    internal bool Says=true,Deaf;
+    internal int Personal;
+    public FastMay Expected(KnownStep step)=>Rule?.Invoke(step)??FastMay.Go;
+    public Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token)=>Task.FromResult(Rule?.Invoke(step)??(Allowed switch{true=>FastMay.Go,false=>FastMay.Ask,_=>FastMay.Lost}));
+    public Task<(bool? On,string? Text)> State(KnownStep step,FastSeen at,CancellationToken token)=>
+        Task.FromResult<(bool?,string?)>((States.TryGetValue(at.Label,out bool on)?on:null,Texts.GetValueOrDefault(at.Label)));
+    public async Task Consent(string question,string button,CancellationToken token){
+        Questions.Add(question);await Task.Delay(TimeSpan.FromSeconds(2),Clock,token);
+        if(!Says)throw new OperationCanceledException("No.");
+    }
+    public IDisposable Person(string what){Questions.Add(what);Personal++;return new End(()=>{Personal--;Person_=false;});}
+    internal bool Person_;
+    public Task<bool> Act(KnownStep step,FastSeen at,CancellationToken token){
         token.ThrowIfCancellationRequested();Attempts++;
         if(Refuse-->0)return Task.FromResult(false);
         // What is really there, whatever the loop believes.
-        Pressed.Add(controls.First(c=>c.Box.Contains(SceneIndex.Middle(box))).Name);PressedAt.Add(Clock.Now);Boxes.Add(box);
-        if(On.TryGetValue(label,out var then))then();
+        string name=step.Do==KnownDo.Key?step.Key:controls.First(c=>c.Box.Contains(SceneIndex.Middle(at.Box))).Name;
+        Pressed.Add(name);PressedAt.Add(Clock.Now);Boxes.Add(at.Box);
+        if(!Deaf && step.Do==KnownDo.Fill){Texts[name]=step.Text;Change();}
+        if(!Deaf && step.Do==KnownDo.Set){States[name]=step.On!.Value;Change();}
+        if(On.TryGetValue(name,out var then))then();
         return Task.FromResult(true);
     }
     sealed class End(Action end):IDisposable{public void Dispose()=>end();}

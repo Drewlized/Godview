@@ -1079,6 +1079,11 @@ public partial class Popup : Window
                 answer=await Playback(video,q,target,point,token);
             else if(request==0 && !Intent.IsDiscussion(q) && DrewOrbit.Art.Prompt(q) is string prompt)
                 answer=await MakeImage(q,prompt,token);
+            // "Click Library, then Photos", when both are plain presses in this window. No model is needed to understand it.
+            else if(request!=1 && !conversationOnly && await KnownPresses(q,target,token)){
+                Attach(2);
+                answer=await Operate(q,target,token,traceId);read=true;
+            }
             else if(request==2 || request==0 && (Desktop.AtPointer(q) || Desktop.DirectLabel(q).Length>0) && !Intent.IsDiscussion(q))
             {
                 Attach(2);
@@ -1228,6 +1233,11 @@ public partial class Popup : Window
         int verifiedDraftFields=0;
         var finish=new HonestFinish(goal);
         var idle=await Desktop.ReadyForRequest(token);
+        var job=new LongTask(); // Counts only the known steps below.
+        if(intended==null && await KnownPart(goal,h,idle,steps,pressed,job,token,traceId) is var known){
+            if(known.Answer!=null)return known.Answer;
+            idle=known.Idle;h=known.Window;
+        }
         for(int i=0;i<=8;i++)
         {
             token.ThrowIfCancellationRequested();

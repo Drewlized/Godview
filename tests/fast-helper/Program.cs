@@ -196,7 +196,7 @@ for(int at=0;at<=1500;at+=20){
 Check(true,"“stop” at 76 different moments: ends at once, and nothing is pressed after it");
 for(int at=0;at<=1500;at+=20){
     var desk=Library();int after=-1;
-    desk.Clock.At(at,()=>{desk.Person=true;after=desk.Pressed.Count;});
+    desk.Clock.At(at,()=>{desk.Person_=true;after=desk.Pressed.Count;});
     var e=Thrown(()=>Go(desk,Three()));
     if(!(e is InputTakeoverException && desk.Pressed.Count==after && desk.Listening==0))throw new Exception("FAIL takeover at "+at);
 }
@@ -268,6 +268,111 @@ Check(true,"mouse or keyboard use at 76 different moments: ends as a takeover, a
     Go(desk,Plan(new FastStep("Library")),model);
     Check(model.Asked==1,"and once about a screen that stays the same");
 }
+
+// Known steps: a skill, or any job whose controls are known beforehand
+FastResult Carry(Desk desk,string json,FastNotes? notes=null,CancellationToken token=default,IFastModel? model=null){
+    var steps=KnownSteps.Read("["+json+"]");
+    if(KnownSteps.Problems(steps) is {Count:>0} p)throw new Exception("FAIL the test's own steps: "+string.Join(" ",p));
+    return Play(desk,()=>new FastLoop(desk,model,Lasting,desk.Clock).Carry(steps,true,notes??new(),token));
+}
+static string Press(string name,string more="",string role="Button")=>$$"""{"do":"press","name":["{{name}}"],"role":"{{role}}"{{(more==""?"":","+more)}}}""";
+Desk Sheet(){
+    var desk=new Desk();desk.Show("Insert","TabItem",R(10,10,80,20));
+    desk.On["Insert"]=()=>desk.Clock.At(desk.Clock.Now+200,()=>desk.Show("PivotTable",R(10,50,80,20)));
+    desk.On["PivotTable"]=()=>desk.Clock.At(desk.Clock.Now+400,()=>{desk.Show("Create PivotTable","Text",R(300,10,200,20));desk.Show("OK",R(300,90,80,20));});
+    desk.On["OK"]=()=>{desk.Hide("Create PivotTable");desk.Hide("OK");desk.Show("PivotTable Fields","Text",R(600,10,200,20));};
+    return desk;
+}
+const string pivot="""{"do":"press","name":["Insert"],"role":"TabItem"},{"do":"press","name":["PivotTable"],"role":"Button","then":{"see":["Create PivotTable"]}},{"do":"press","name":["OK"],"role":"Button","then":{"see":["PivotTable Fields"]}}""";
+{
+    var desk=Sheet();var notes=new FastNotes();
+    var r=Carry(desk,pivot,notes);
+    Check(r==new FastResult(FastWhy.None,3,false,true) && desk.Pressed.SequenceEqual(["Insert","PivotTable","OK"]) && desk.Questions.Count==0 && desk.Listening==0,"a skill of three steps, each checked, where today's rules need no question");
+    desk=Sheet();desk.Rule=s=>s.Name![0]=="Insert"?FastMay.Go:FastMay.Ask;
+    r=Carry(desk,pivot);
+    Check(r.Confirmed && desk.Questions.SequenceEqual(["Press “PivotTable”?","Press “OK”?"]) ,"a button that needs a question gets it at the start, and OK only when it is on the screen: "+string.Join(" ",desk.Questions));
+    Check(desk.PressedAt[2]>=desk.PressedAt[1]+2400,"OK is not pressed before the answer");
+    foreach(int no in new[]{0,1}){
+        desk=Sheet();desk.Rule=s=>s.Name![0]=="Insert"?FastMay.Go:FastMay.Ask;
+        if(no==0)desk.Says=false;else desk.On["PivotTable"]+=()=>desk.Says=false;
+        Check(Thrown(()=>Carry(desk,pivot)) is OperationCanceledException && !desk.Pressed.Contains("OK") && (no==1 || desk.Pressed.Count==0) && desk.Listening==0,"“no” ends it there, question "+(no+1));
+    }
+    desk=Sheet();desk.Rule=s=>s.Name![0]=="OK"?FastMay.Person:FastMay.Go;
+    desk.On["PivotTable"]+=()=>desk.Clock.At(desk.Clock.Now+9000,()=>{desk.Person_=true;desk.On["OK"]();});
+    r=Carry(desk,pivot);
+    Check(r is {Why:FastWhy.None,Done:3} && desk.Pressed.SequenceEqual(["Insert","PivotTable"]) && desk.Questions.Single().StartsWith("Press “OK” yourself"),"what only the person may press, they press, and the job sees the result");
+    desk=Sheet();desk.Rule=s=>s.Name![0]=="OK"?FastMay.Person:FastMay.Go;
+    r=Carry(desk,pivot);
+    Check(r is {Why:FastWhy.Person,Done:2,Sent:false} && desk.Clock.Now<33_000,"if they don't, it ends after 30 seconds");
+    desk=Sheet();desk.On["PivotTable"]=()=>desk.Change();
+    r=Carry(desk,pivot);
+    Check(r==new FastResult(FastWhy.NotConfirmed,1,true,false) && desk.Pressed.Count(p=>p=="PivotTable")==1,"a step without its result ends the job, and is not repeated");
+}
+{
+    var desk=new Desk();desk.Show("Unmute",R(10,10,80,20));
+    string mute=Press("Mute","\"unless\":{\"see\":[\"Unmute\"]},\"then\":{\"see\":[\"Unmute\"]}");
+    var notes=new FastNotes();
+    Check(Carry(desk,mute,notes) is {Why:FastWhy.None,Done:1} && desk.Pressed.Count==0 && notes.Read().Single().What==FastEvent.Skipped,"“unless”: what is already so is not done again");
+    desk=new Desk();desk.Show("Mute",R(10,10,80,20));desk.On["Mute"]=()=>{desk.Hide("Mute");desk.Show("Unmute",R(10,10,80,20));};
+    Check(Carry(desk,mute).Confirmed && desk.Pressed.SequenceEqual(["Mute"]),"and otherwise it is");
+}
+{
+    string tip=Press("Got it","\"maybe\":true")+","+Press("Next","\"then\":{\"see\":[\"Page 2\"]}");
+    foreach(bool there in new[]{true,false}){
+        var desk=new Desk();desk.Show("Next",R(10,90,80,20));desk.On["Next"]=()=>desk.Show("Page 2",R(300,90,80,20));
+        if(there){desk.Show("Got it",R(10,10,80,20));desk.On["Got it"]=()=>desk.Hide("Got it");}
+        var r=Carry(desk,tip);
+        Check(r.Finished && desk.Pressed.SequenceEqual(there?["Got it","Next"]:["Next"]) && desk.Clock.Now<1500,there?"a tip that shows is closed":"a tip that doesn't show costs under "+desk.Clock.Now+" ms");
+    }
+}
+{
+    const string dark="""{"do":"set","name":["Dark mode"],"role":"CheckBox","on":true}""";
+    foreach(var (was,deaf) in new[]{(true,false),(false,false),(false,true)}){
+        var desk=new Desk{Deaf=deaf};desk.Show("Dark mode","CheckBox",R(10,10,80,20));desk.States["Dark mode"]=was;
+        var r=Carry(desk,dark);
+        Check(desk.Pressed.Count==(was?0:1) && r==(deaf?new FastResult(FastWhy.NotConfirmed,0,true,false):new FastResult(FastWhy.None,1,false,true)),was?"a switch that is on already is left alone":deaf?"a switch that doesn't change is reported":"a switch is set and read back");
+    }
+    var none=new Desk();none.Show("Dark mode","CheckBox",R(10,10,80,20));
+    Check(Carry(none,dark).Why==FastWhy.Refused && none.Pressed.Count==0,"a switch whose state can't be read is not touched");
+    const string fill="""{"do":"fill","name":["Search"],"role":"Edit","text":"red lamps"}""";
+    foreach(string had in new[]{"","my own words","red lamps"}){
+        var desk=new Desk();desk.Show("Search","Edit",R(10,10,80,20));desk.Texts["Search"]=had;
+        Check(Carry(desk,fill).Confirmed && desk.Texts["Search"]=="red lamps" && desk.Questions.Count==(had=="my own words"?1:0) && desk.Pressed.Count==(had=="red lamps"?0:1),had switch{""=>"an empty field is filled and read back","red lamps"=>"the same words are not written twice",_=>"words that are there are replaced only after a yes"});
+    }
+    var no=new Desk{Says=false};no.Show("Search","Edit",R(10,10,80,20));no.Texts["Search"]="my own words";
+    Check(Thrown(()=>Carry(no,fill)) is OperationCanceledException && no.Texts["Search"]=="my own words","and after a no they stay");
+}
+{
+    var desk=new Desk{Title="Chats"};desk.Show("Anna, see you at 8","ListItem",R(10,10,80,20));desk.Show("Annabel, thanks","ListItem",R(10,50,80,20));desk.On["Anna, see you at 8"]=()=>{desk.Title="Anna - Chats";desk.Change();};
+    var chat=KnownSteps.Fill(KnownSteps.Read("""[{"do":"press","name":["{who}"],"role":"ListItem","match":"starts","then":{"title":["{who}"]}}]"""),new Dictionary<string,string>{["who"]="Anna"})!;
+    var r=Play(desk,()=>new FastLoop(desk,null,Lasting,desk.Clock).Carry(chat,true,new(),default));
+    Check(r.Confirmed && desk.Pressed.SequenceEqual(["Anna, see you at 8"]),"the chat that begins with the name, not Annabel, checked by the window title");
+    desk=new Desk();desk.Show("Anna, see you at 8","ListItem",R(10,10,80,20));desk.Show("Anna Berg, hi","ListItem",R(10,50,80,20));
+    r=Play(desk,()=>new FastLoop(desk,null,Lasting,desk.Clock).Carry(chat,true,new(),default));
+    Check(r.Why==FastWhy.Ambiguous && desk.Pressed.Count==0,"two chats that begin with it: nothing pressed");
+    desk=new Desk();desk.Show("Export","TabItem",R(10,10,80,20));desk.Show("Export","Button",R(10,50,80,20));desk.On["Export"]=()=>desk.Show("Ready",R(300,10,80,20));
+    r=Carry(desk,Press("Export","\"then\":{\"see\":[\"Ready\"]}"));
+    Check(r.Confirmed && desk.Boxes[0].Y==50,"the role tells two with one name apart");
+    desk=new Desk();
+    r=Carry(desk,"""{"do":"key","key":"Ctrl+Shift+B","then":{"unsure":true}}""");
+    Check(r==new FastResult(FastWhy.None,1,false,false) && desk.Pressed.SequenceEqual(["Ctrl+Shift+B"]),"an “unsure” key goes out once, and is never called checked");
+    desk=new Desk();desk.On["F5"]=()=>{desk.Title="Slide Show";desk.Change();};
+    Check(Carry(desk,"""{"do":"key","key":"F5","then":{"title":["Slide show"]}}""").Confirmed,"a key can be checked by the window title");
+    desk=new Desk();desk.Clock.At(3000,()=>desk.Show("Preview",R(10,10,80,20)));
+    Check(Carry(desk,"""{"do":"yours","text":"Choose a file."},{"do":"wait","then":{"see":["Preview"]},"wait":9000}""") is {Why:FastWhy.Person},"a step for the person needs a result to wait for");
+    desk=new Desk();desk.Clock.At(3000,()=>{desk.Person_=true;desk.Show("Preview",R(10,10,80,20));});
+    Check(Carry(desk,"""{"do":"yours","text":"Choose a file.","then":{"see":["Preview"]}}""").Finished && desk.Questions.Single()=="Choose a file.","the person's own step is waited for, and their mouse is no takeover then");
+}
+for(int at=0;at<=1400;at+=20){
+    var desk=Sheet();using var stop=new CancellationTokenSource();int after=-1;
+    desk.Clock.At(at,()=>{stop.Cancel();after=desk.Pressed.Count;});
+    var e=Thrown(()=>Carry(desk,pivot,token:stop.Token));
+    if(!(e is OperationCanceledException && desk.Pressed.Count==after && desk.Listening==0 || e==null && after==-1))throw new Exception("FAIL stop in a skill at "+at);
+    desk=Sheet();after=-1;desk.Clock.At(at,()=>{desk.Person_=true;after=desk.Pressed.Count;});
+    e=Thrown(()=>Carry(desk,pivot));
+    if(!(e is InputTakeoverException && desk.Pressed.Count==after && desk.Listening==0 || e==null && after==-1))throw new Exception("FAIL takeover in a skill at "+at);
+}
+Check(true,"“stop” and the person's own mouse at 71 moments of a skill: nothing is pressed after either");
 
 // With the slower planner
 FastResult Task_(Desk desk,Planner planner,FastNotes notes,CancellationToken token=default,string request=Ask)=>

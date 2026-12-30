@@ -10,7 +10,7 @@
     <Compile Include="../../src/SceneIndex.cs" />
     <Compile Include="../../src/InspectionGuard.cs" />
     <Compile Include="../../src/FastSignals.cs" />
-    <Compile Include="../../src/FastPlan.cs" />
+    <Compile Include="../../src/KnownStep.cs;../../src/FastPlan.cs" />
     <Compile Include="../../src/FastLoop.cs" />
     <Compile Include="../../src/FastPlanner.cs" />
     <Compile Include="../../src/SecondCheck.cs" />
