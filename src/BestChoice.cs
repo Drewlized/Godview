@@ -155,8 +155,12 @@ internal static class BestChoice
         string said=Regex.Replace(words.ToLowerInvariant().Replace("’"," ").Replace("'"," "),@"[^\p{L}\p{N}]+"," ").Trim();
         if(said.Length>70 || order.Length<2)return null;
         // Only these words may stand around a place. "Don't click the left one" or "delete the left one" is a request of its own.
+        bool the=Regex.IsMatch(said,@"\bthe\b"),opens=Regex.IsMatch(said,@"\bopen\b");
+        string noun=Regex.Match(said,@"\b(?:button|link)\b").Value;
         said=Regex.Replace(said,@"^(?:(?:no|nope|yes|yeah|um+|uh+|i mean|i meant|i want|it s|not that one|click|open) )*(?:the )?","");
         said=Regex.Replace(said,@" (?:please|thanks)$","");
+        // "Open the first link" is a request of its own, and a link is no answer when the question is about buttons.
+        if(noun.Length>0 && (opens || order.Any(i=>all[i].Kind!=(noun=="link"?"Hyperlink":"Button"))))return null;
         int? Only(Func<Rectangle,int> edge){
             var ranked=order.OrderBy(i=>edge(all[i].Box)).ToArray();
             return Math.Abs(edge(all[ranked[0]].Box)-edge(all[ranked[1]].Box))>10?ranked[0]:null;
@@ -167,6 +171,8 @@ internal static class BestChoice
         string Plain(string s)=>Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
         match=Regex.Match(said,@"^(?:one |button |link )?(?:in|next to|beside|from|for) (?:the )?(?<at>.+?)(?: one)?$|^(?<at>.+) one$");
         if(!match.Success || match.Groups["at"].Value is not {Length:>2} at)return null;
+        // "Delete one" is a request, even beside a row called "Delete old mail".
+        if(!the && match.Groups["at"].Value is var bare && all.Where((_,i)=>order.Contains(i)).All(c=>Plain(c.Group)!=bare && Plain(c.Row)!=bare || Desktop.LastingEffect(bare)) && !Regex.IsMatch(said,@"^one "))return null;
         // The whole name of the place, or its first words.
         var hits=order.Where(i=>new[]{all[i].Group,all[i].Row}.Any(t=>(Plain(t)+" ").StartsWith(at+" ",StringComparison.Ordinal))).ToArray();
         return hits.Length==1?hits[0]:null;
