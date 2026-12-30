@@ -1,0 +1,78 @@
+using System.Reflection;
+
+// Usage: RequestRules <published app folder>
+// Reads the compiled application's pure rules. No window, browser or input is used.
+int failed = 0;
+void Check(bool ok, string name) { Console.WriteLine((ok ? "PASS " : "FAIL ") + name); if (!ok) failed++; }
+var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "DrewOrbit.dll")));
+const BindingFlags Any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+MethodInfo? Method(string type, string name) => app.GetType("DrewOrbit." + type, true)!.GetMethods(Any).FirstOrDefault(m => m.Name == name);
+object? Call(string type, string name, params object?[] a)
+{
+    try { return Method(type, name) is { } m ? m.Invoke(null, a) : "missing " + name; }
+    catch (TargetInvocationException e) { return "threw " + e.InnerException!.Message; }
+}
+string Command(string q) => ((string)Call("Actions", "CommandText", q)!).TrimEnd('.', '?', '!').ToLowerInvariant();
+
+foreach (var (q, browser, app2) in new[] { ("close it", true, false), ("close this", true, false), ("close that please", true, false), ("close this tab", true, true), ("close the window", false, false), ("close this window", false, false) })
+{
+    var goal = Call("Desktop", "CloseGoal", Command(q));
+    Check(Equals(Call("Desktop", "ClosesTab", goal, true), browser), $"“{q}” in a browser closes the {(browser ? "tab" : "window")}");
+    Check(Equals(Call("Desktop", "ClosesTab", goal, false), app2), $"“{q}” elsewhere closes the {(app2 ? "tab" : "window")}");
+}
+
+object? Tab(string title, params (string, string)[] tabs) => Call("Desktop", "VisibleExplorerTab", title, tabs);
+(string, string) docs = ("Documents", @"C:\Users\a\Documents"), work = ("Documents 2024", @"D:\Documents 2024"), pics = ("Pictures", @"C:\Users\a\Pictures");
+Check(Equals(Tab("Pictures and 1 more tab - File Explorer", docs, pics), 1), "The visible Explorer tab is found");
+Check(Equals(Tab("Documents 2024 and 1 more tab - File Explorer", docs, work), 1), "A longer folder name is not mistaken for a shorter one");
+Check(Equals(Tab(@"C:\Users\a\Pictures and 1 more tab - File Explorer", docs, pics), 1), "A full path in the title bar works");
+Check(Equals(Tab("Documents and 1 more tab - File Explorer", docs, (docs.Item1, @"D:\Documents")), -1), "Two tabs with the same folder name are refused");
+Check(Equals(Tab("Something else", docs), 0), "A single tab is unchanged");
+
+object? Strip(double[] page, params double[][] boxes)
+{
+    if (Method("Desktop", "StripTabs") is not { } m) return "missing StripTabs";
+    var box = app.GetType("DrewOrbit.Desktop+TabBox", true)!;
+    // Left, top, width, height.
+    object Box(double[] r) => Activator.CreateInstance(box, r[0], r[1], r[0] + r[2], r[1] + r[3])!;
+    var source = Array.CreateInstance(box, boxes.Length);
+    for (int i = 0; i < boxes.Length; i++) source.SetValue(Box(boxes[i]), i);
+    var same = typeof(Same<>).MakeGenericType(box).GetMethod("Value")!.CreateDelegate(typeof(Func<,>).MakeGenericType(box, box));
+    var found = (Array)m.MakeGenericMethod(box).Invoke(null, [source, same, Box(page)])!;
+    return string.Join(",", found.Cast<object>().Select(x => Array.IndexOf(source, x)));
+}
+double[] insidePage = [400, 300, 120, 30];
+Check(Equals(Strip([0, 90, 1600, 900], [10, 8, 200, 34], [210, 8, 200, 34], insidePage), "0,1"), "Tabs above the page are used, tabs inside it are not");
+Check(Equals(Strip([240, 90, 1360, 900], [8, 120, 220, 34], [8, 160, 220, 34], insidePage), "0,1"), "Vertical tabs beside the page are used");
+Check(Equals(Strip([0, 90, 1300, 900], [10, 8, 200, 34], [1310, 120, 100, 30]), "0"), "A side panel does not compete with a normal tab row");
+
+foreach (var (q, term) in new[] {
+    ("search google for c++ tutorials", "c++ tutorials"), ("google c# string format", "c# string format"), ("google what is 15% of 80?", "what is 15% of 80"),
+    ("google 5.5 / 2", "5.5 / 2"), ("google हिन्दी समाचार", "हिन्दी समाचार"), ("show me pictures of at&t stores", "at&t stores"),
+    ("search google for red shoes", "red shoes"), ("google red shoes on google", "red shoes") })
+    Check(Call("Desktop", "WebGoal", Command(q), "") is ValueTuple<string, bool> goal && goal.Item1 == term, $"“{q}” searches for “{term}”");
+Check(Call("Desktop", "WebGoal", "google him", "Alan Turing - Google Search") is ValueTuple<string, bool> { Item1: "Alan Turing" }, "“google him” still uses the page title");
+Check(Call("Desktop", "WebGoal", "google my password", "") == null, "Private searches are still left alone");
+
+foreach (var (q, text) in new[] { ("put the following on my clipboard: call me right now", "call me right now"), ("copy the following: call me now", "call me now") })
+    Check(Equals(Call("CopyText", "Literal", q), text), $"“{q}” copies every word");
+
+foreach (var (q, draft) in new[] {
+    ("search google for nba draft results", false), ("google fill dirt prices", false), ("play fill the void", false),
+    ("draft a reply to this email", true), ("fill out this form", true), ("write a draft of a thank you email", true),
+    ("search my notes and fill in the form", true), ("look up the address, then fill it in", true), ("google the address, fill in the form", true) })
+    Check(Equals(Call("DraftEvidence", "IsDraft", q), draft), $"“{q}” is {(draft ? "" : "not ")}form filling");
+
+var folder = Directory.CreateTempSubdirectory("godview-rename-").FullName;
+try
+{
+    Directory.CreateDirectory(Path.Combine(folder, "photos")); Directory.CreateDirectory(Path.Combine(folder, "taken"));
+    // Windows sees "Photos" as already existing. Linux does not, so there this only checks the move itself.
+    Check(Equals(Call("Desktop", "MoveFolder", Path.Combine(folder, "photos"), "Photos"), "Renamed photos to Photos."), "A folder's capitalization can change");
+    Check(Call("Desktop", "MoveFolder", Path.Combine(folder, "Photos"), "taken") is string s && s.Contains("already in use"), "An existing name is still refused");
+}
+finally { Directory.Delete(folder, true); }
+Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
+return failed;
+
+static class Same<T> { public static T Value(T x) => x; }
