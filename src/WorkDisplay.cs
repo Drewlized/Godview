@@ -53,6 +53,9 @@ public static partial class Desktop{
         if(!screens.SequenceEqual(Monitors()))return "The display layout changed. Please choose the display again.";
         if(System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea!=work)return "The display work area changed. Please choose the display again.";
         if(ProcessName(Check(h))!=proc || !SetWindowPos(h,0,fitted.X,fitted.Y,fitted.Width,fitted.Height,0x14))return "Windows didn’t move that window.";
+        KeepInWorkArea(work,()=>Bounds(h),r=>SetWindowPos(h,0,r.X,r.Y,r.Width,r.Height,0x14),()=>{
+            ct.WaitHandle.WaitOne(50);ct.ThrowIfCancellationRequested();
+        },now=>!InputHeld() && Dominant(screens,now)==selected);
         }finally{if(zoom)ShowWindowAsync(h,3);}
         if(zoom && !SpinWait.SpinUntil(()=>IsZoomed(h),700))return "Windows did not restore maximized view.";
         ct.ThrowIfCancellationRequested();Thread.Sleep(120);
