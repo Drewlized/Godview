@@ -59,7 +59,33 @@ public partial class Popup{
         literal.SubmitSpeech("type scratch that",null,5);
         Check(literal.pendingTurns.Peek().words=="type scratch that" && literal.ends==0,"literal dictation");
         var full=new Popup{Now=100};
-        var pointer=new Desktop.Pointing();
+        var pointer=new Desktop.Pointing(1,new(-10,20),new(-1200,0,1200,800),100,5,"Document");
+        Check(pointer.Matches(pointer with{At=8099,Cursor=new(-4,26)}),"negative display and tolerated drift");
+        Check(!pointer.Matches(null) && !pointer.Matches(pointer with{At=99}) && !pointer.Matches(pointer with{At=8100}),"missing, future and expired pointer");
+        Check(!pointer.Matches(pointer with{Process=6}) && !pointer.Matches(pointer with{Title="Other"}),"same handle changed process or title");
+        Check(!pointer.Matches(pointer with{Window=2}) && !pointer.Matches(pointer with{Area=new(-1200,1,1200,800)}),"replaced or moved window");
+        Check(!pointer.Matches(pointer with{Cursor=new(-3,20)}),"seven pixel drift");
+        var edge=pointer with{Cursor=new(-1,20)};
+        Check(!edge.Matches(edge with{Cursor=new(0,20)}),"one pixel outside window");
+        foreach(string scenario in new[]{"stable","missing","lost","changed title","expired","drift","different process"}){
+            var p=new Popup{expected="click that",Now=100};
+            using var owner=p.session!;
+            p.QueueSpeech("click that",scenario=="missing"?null:pointer,5);
+            p.QueueSpeech("dependent",null,6);
+            Desktop.Observation=scenario switch{
+                "lost"=>null,
+                "changed title"=>pointer with{Title="New tab"},
+                "expired"=>pointer with{At=8100},
+                "drift"=>pointer with{Cursor=new(-20,20)},
+                "different process"=>pointer with{Process=10},
+                _=>pointer
+            };
+            await p.FinishWithSpeech(owner);
+            Check(scenario=="stable"?p.dispatches==1 && p.pendingTurns.Count==1:
+                p.dispatches==0 && p.pendingTurns.Count==0 && p.caption.Contains("point again") && p.lastLive=="",
+                "queued pointer "+scenario);
+        }
+        Desktop.Observation=null;
         full.QueueSpeech("next",pointer,5);
         full.QueueSpeech("second",null,6);
         full.QueueSpeech("third",null,7);
@@ -141,4 +167,9 @@ public partial class Popup{
         }
     }
 }
-internal static class Desktop{internal sealed record Pointing;}
+
+public static partial class Desktop{
+    internal static Pointing? Observation;
+    internal static Pointing? PointNow()=>Observation;
+    internal static bool RequiresQueuePoint(string words)=>words=="click that";
+}

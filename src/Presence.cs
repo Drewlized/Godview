@@ -75,22 +75,26 @@ public static partial class Desktop
         GetWindowThreadProcessId(target,out uint pid);
         return frame.CanPublish(target,pid,Name(target),Bounds(target),IsIconic(target),Environment.TickCount64);
     }
-    internal sealed record Pointing(IntPtr Window,Point Cursor,Rectangle Area,long At)
-    {
-        internal bool Matches(IntPtr window,Point cursor,Rectangle area,long now)=>
-            Window==window && Area==area && now>=At && now-At<8000 &&
-            Math.Abs(Cursor.X-cursor.X)<=6 && Math.Abs(Cursor.Y-cursor.Y)<=6;
+    internal sealed partial record Pointing{
         internal void CheckClick(IntPtr window){
-            if(!GetCursorPos(out var p) || !Matches(window,p,Bounds(window),Environment.TickCount64) ||
-               GetAncestor(WindowFromPoint(p),2)!=window)throw Error("Your pointer moved. I stopped before clicking.");
+            if(window!=Window || !Matches(PointNow()))
+                throw Error("The window or pointer changed. I stopped before clicking.");
         }
+    }
+    internal static bool RequiresQueuePoint(string words){
+        string cmd=Actions.CommandText(words).TrimEnd('.','?','!').ToLowerInvariant();
+        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point")return true;
+        // Keep generic playback continuations such as "play it" context based.
+        return Regex.IsMatch(cmd,@"\b(?:this|that|pointing|cursor|here|there)\b") &&
+            VideoGoal.Read(words,true)?.Mode=="pointed";
     }
     internal static Pointing? PointNow()
     {
         if(!GetCursorPos(out var p))return null;
         var h=GetAncestor(WindowFromPoint(p),2);
         if((!Candidate(h) && !IconHost(h)) || !GetWindowRect(h,out var r))return null;
-        return new(h,p,Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom),Environment.TickCount64);
+        if(GetWindowThreadProcessId(h,out uint pid)==0 || pid==0)return null;
+        return new(h,p,Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom),Environment.TickCount64,pid,Name(h));
     }
     internal static Snapshot CaptureMoment(IntPtr window,bool native=false)
     {
@@ -111,7 +115,7 @@ public static partial class Desktop
     }
     internal static string MarkReference(Snapshot frame,Pointing point)
     {
-        if(frame.Window!=point.Window || frame.Area!=point.Area || !frame.Area.Contains(point.Cursor))
+        if(!point.SameWindow(frame.Window,frame.Process,frame.Title,frame.Area))
             throw Error("That reference is no longer available.");
         using var input=new System.IO.MemoryStream(Convert.FromBase64String(frame.Image));
         using var image=new Bitmap(input);
@@ -145,7 +149,7 @@ internal sealed class VisualMemory
     internal Desktop.Snapshot? PointFrame(Desktop.Pointing point,long now,bool online,bool permitted){
         if(online && !permitted || !PointCurrent(point,now))return null;
         var match=Near(point.Window,point.At,now);
-        return match!=null && match.Area==point.Area && point.Area.Contains(point.Cursor) &&
+        return match!=null && point.SameWindow(match.Window,match.Process,match.Title,match.Area) &&
             Math.Abs(match.At-point.At)<=350?match:null;
     }
     internal static bool AskAboutPoint(string q){

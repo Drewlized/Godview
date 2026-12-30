@@ -301,6 +301,21 @@
         "result": "Six destinations and 13 abstentions in 19 Chrome cases. Zero clicks after a competing clock became partial. Five changing badge decisions passed. 96 exact changing-frame decisions, paired medians 107.076 and 88.608 ms vs sequential 113.549 and 108.216 ms.",
         "limitations": "Synthetic dynamic text and disposable Chrome at 96 Windows DPI. Missing qualifiers and physical mixed-DPI transitions remain unverified.",
         "evidence": "docs/verification/changing-video-and-scaling.md"
+      },
+      {
+        "revision": "3636b7084761dc00191a024f7418cdfba5cfde31",
+        "evidence": "docs/verification/queued-pointer.md"
+      },
+      {
+        "revision": "71b4b1dc45d915ebf0e39d2432aa03496a774330",
+        "scope": "Windows hosted Chrome and offline verification",
+        "checks": [
+          "https://github.com/Drewlized/Godview/actions/runs/52750600633",
+          "https://github.com/Drewlized/Godview/actions/runs/52750600589"
+        ],
+        "result": "253 offline checks passed. A second, smaller preview pointing to the selected video prevented dispatch. Six verified destinations and 14 abstentions across 20 Chrome cases.",
+        "limitations": "Distinct previews may trigger conservative rejection even if durations agree. Measure multiline caption false abstentions and physical DPI transitions.",
+        "evidence": "docs/verification/changing-video-and-scaling.md#multiple-previews-for-one-destination"
       }
     ]
   },

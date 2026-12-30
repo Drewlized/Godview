@@ -486,7 +486,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(GestureFilter.Direction(new(.18,.42),true,true).X>.81 && GestureFilter.Direction(new(.18,.42),true,true).Y>.57 && GestureFilter.Direction(new(.18,.42),false,false)==new Point(.18,.42),"Both camera direction corrections and unmodified mapping");
             var memory=new VisualMemory();
             var bounds=new System.Drawing.Rectangle(-1920,12,1480,800);
-            var pin=new Desktop.Pointing(1,new(-1000,500),bounds,1080);
+            var pin=new Desktop.Pointing(1,new(-1000,500),bounds,1080,5,"Window");
             memory.Push(new(1,5,"Window",bounds,1000,"before"));
             memory.Push(new(1,5,"Window",bounds,1510,"after"));
             Assert(memory.PointFrame(pin,1690,false,false)?.Image=="before" &&
@@ -497,11 +497,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 "Pointed frames accept a 350 ms difference and reject 351 ms");
             Assert(!VisualMemory.PointCurrent(pin,1079) && VisualMemory.PointCurrent(pin,6080) &&
                 !VisualMemory.PointCurrent(pin,6081) && memory.PointFrame(pin with{Window=2},1690,false,false)==null &&
+                memory.PointFrame(pin with{Process=6},1690,false,false)==null &&
+                memory.PointFrame(pin with{Title="Changed"},1690,false,false)==null &&
                 memory.PointFrame(pin with{Cursor=new(0,0)},1690,false,false)==null,
                 "Reject future, expired, wrong-window and out-of-bounds points");
             Assert(memory.Near(1,pin.At,1690)?.Image=="before","Speech selects earlier image on negative-origin display");
             Assert(memory.Near(2,pin.At,1690)==null && memory.Near(1,3000,3100)==null,"Stale and wrong-window references discarded");
-            Assert(pin.Matches(1,new(-1001,500),bounds,1400) && !pin.Matches(1,new(-980,500),bounds,1400) && !pin.Matches(2,pin.Cursor,bounds,1400),"Pointer drift and window changes prevent stale clicks");
+            Assert(pin.Matches(pin with{Cursor=new(-1001,500),At=1400}) && !pin.Matches(pin with{Cursor=new(-980,500)}) && !pin.Matches(pin with{Window=2}),"Pointer drift and window changes prevent stale clicks");
             Assert(memory.Near(1,1510,7800)==null,"Old frames expire");
             memory.Push(new(1,5,"Window",bounds,9900,"new"));
             memory.Clear();
@@ -510,6 +512,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(activity.Same(activity with{Cursor=new(23,41)}) && !activity.Same(activity with{At=303,Cursor=new(23,41)}) && !activity.Same(activity with{At=304,Cursor=new(25,41)}),"Small pointer jitter tolerated without accepting continued drift");
             Assert(activity.Same(activity) && !activity.Same(activity with{At=301}) && !activity.Same(activity with{Window=9}) && !activity.Same(activity with{Cursor=new(120,45)}),"Typing, focus and pointer takeover invalidate pending actions");
             Assert(VisualMemory.AskAboutPoint("What does this do?") && VisualMemory.AskAboutPoint("Which button am I pointing to?") && !VisualMemory.AskAboutPoint("Click this button"),"Visual question stays separate from click intent");
+            Assert(Desktop.RequiresQueuePoint("Could you click on that button?") &&
+                Desktop.RequiresQueuePoint("copy the label under my cursor") &&
+                Desktop.RequiresQueuePoint("play this video") &&
+                !Desktop.RequiresQueuePoint("open calculator") &&
+                !Desktop.RequiresQueuePoint("type click that") &&
+                !Desktop.RequiresQueuePoint("play it"),"Only explicit queued pointer actions require the original pointer");
             Assert(Desktop.AtPointer("Open here") && Desktop.AtPointer("Could you click on that button?") && !Desktop.AtPointer("Don't click here"),"Direct pointer phrases");
             Assert(Desktop.OrdinaryClick("Button","Watch trailer","open this",true) && !Desktop.OrdinaryClick("Button","Delete","click here",true) && !Desktop.OrdinaryClick("Button","Subscribe","click here",true),"Explicit harmless pointer targets and protected actions");
             Assert(NumberRequest("show numbers") && ChoiceIndex("select number twelve")==11 && ChoiceIndex("24")==23 && ChoiceIndex("25")==null && ChoiceIndex("I have 3")==null,"Numbered voice selection");
