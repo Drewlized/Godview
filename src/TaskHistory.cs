@@ -44,10 +44,13 @@ internal static class TaskHistoryRules{
         @"|(?<!\b(?:open|launch|start|close|go to|on|in|the) )\bgoogl(?:e|ing)\b(?! (?:search|chrome|maps|drive|docs|sheets|slides|photos|calendar|earth|play)\b)(?: for\b)?|\bgoogle for\b"+
         @"|\blook(?:ing)?\b(?: (?:up|for|into)\b)?|\b(?:find|show) me\b|\b(?:find|browse|research|play|watch|listen to|shop for|buy|order|book)\b"+
         @"|\b(?:pictures?|images?|photos?|videos?|songs?|articles?|pages?|websites?|sites?|info|information|news|results|directions|reviews?) (?:of|for|about|on|to|by)\b|\babout\b",Options);
+    // What was clicked or chosen, what kind of file, and anything called "my" can name a person.
+    static readonly Regex Chosen=new(@"\b(?:click|tap|press|select|choose|pick|hit)\b(?: on\b)?|\bmy\b|\b(?:open|show|get|bring up|pull up|download|launch|print|share|upload|delete|remove|move|run|switch to|go to)\b"+
+        @"(?! (?:the )?(?:photos|notes)(?: app)?\s*(?:$|[,.]|(?:and|then)\b))(?=(?:(?!\b(?:and|then)\b).)*(?:\b(?:files?(?! explorer\b)|documents?|docs?|pdfs?|spreadsheets?|presentations?|folders?|photos?|pictures?|videos?|screenshots?|notes|letters?|contracts?|reports?|invoices?|websites?|site|pages?|chat|conversation)\b|\.\w{2,4}\b))",Options);
     internal static (string Text,bool Whole) Keep(string request){
         string text=Regex.Replace(request,"[\"“”][^\"“”]*(?:[\"“”]|$)","“…”");
         // Whichever comes first, so nothing after it is kept.
-        int cut=new[]{Writing.Match(text),Looking.Match(text)}.Where(m=>m.Success && m.Index+m.Length<text.Length)
+        int cut=new[]{Writing.Match(text),Looking.Match(text),Chosen.Match(text)}.Where(m=>m.Success && m.Index+m.Length<text.Length)
             .Select(m=>m.Index+m.Length).DefaultIfEmpty(-1).Min();
         if(cut>=0)text=text[..cut]+" …";
         if(text.Length>300)text=text[..300]+"…";
@@ -106,7 +109,7 @@ internal static class TaskHistoryRules{
         if(now-task.Updated>TimeSpan.FromHours(12))return (null,$"The last unfinished task is from {task.Updated.LocalDateTime:g}: “{task.Request}” Ask for it again if you still want it.");
         if(!task.Traced)return (null,$"“{task.Request}” stopped early and I didn’t record its steps. Check the result, then ask again if you still want it.");
         if(task.Changed)return (null,$"“{task.Request}” stopped after steps I shouldn’t repeat:\n{string.Join("\n",task.Steps.TakeLast(6))}\nCheck the result, then tell me what is left.");
-        if(!task.Whole)return (null,$"“{task.Request}” stopped early. I don’t save the words you search for or ask me to write, so please ask for it again.");
+        if(!task.Whole)return (null,$"“{task.Request}” stopped early. I don’t save the words you search for, choose or ask me to write, so please ask for it again.");
         return (task.Request,"");
     }
 
