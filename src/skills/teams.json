@@ -22,7 +22,8 @@
       "say": [
         "mute (me|my mic|my microphone|myself|the mic|the microphone|mic|microphone|my audio)",
         "(turn|switch|shut) off (my|the) (mic|microphone)",
-        "(turn|switch|shut) (my|the) (mic|microphone) off"
+        "(turn|switch|shut) (my|the) (mic|microphone) off",
+        "(kill|cut|silence) [my|the] (mic|microphone) [now|real quick]"
       ],
       "steps": [
         {"do": "press", "name": ["Mute mic (Ctrl+Shift+M)", "Mute mic", "Mute (Ctrl+Shift+M)", "Mute"], "role": "Button", "then": {"see": ["Unmute mic (Ctrl+Shift+M)", "Unmute mic", "Unmute (Ctrl+Shift+M)", "Unmute"]}}
@@ -55,13 +56,30 @@
       "asks": "GODVIEW asks before it presses that button."
     },
     {
+      "id": "teams.speaker",
+      "do": "Turn the sound of the meeting off or on",
+      "say": [
+        "(mute|unmute|silence) (the speaker|the speakers|the meeting sound|the sound)",
+        "(turn|switch) [the] (meeting|call) (sound|audio) (off|on)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+U. It works both ways. Your microphone stays as it is.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Shift+U",
+      "needs": "a meeting you are in"
+    },
+    {
       "id": "teams.camera-off",
       "do": "Turn your camera off",
       "say": [
         "(turn|switch) off (my|the) (camera|video|webcam|cam)",
         "(turn|switch) (my|the) (camera|video|webcam|cam) off",
         "(stop|hide|disable) (my|the) (camera|video|webcam|cam)",
-        "stop showing (me|my face)"
+        "stop showing (me|my face)",
+        "hide my face"
       ],
       "steps": [
         {"do": "press", "name": ["Turn camera off (Ctrl+Shift+O)", "Turn camera off"], "role": "Button", "then": {"see": ["Turn camera on (Ctrl+Shift+O)", "Turn camera on"]}}
@@ -98,7 +116,9 @@
       "id": "teams.hand",
       "do": "Raise or lower your hand",
       "say": [
-        "(raise|lower|put up|put down) (my|the) hand"
+        "(raise|lower|put up|put down) (my|the) hand",
+        "[say something|talk|speak|ask something] hand up",
+        "put my hand up"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Shift+K", "then": {"unsure": true}}
@@ -132,7 +152,8 @@
       "say": [
         "(blur|hide|change) (my|the) (background|room) [in this call|in this meeting|behind me]",
         "+open((video effects|background effects|background settings))",
-        "(add|use) a [virtual] background"
+        "(add|use) a [virtual] background",
+        "put (a|the|some) (beach|picture|photo|image|office|forest|library) behind me"
       ],
       "steps": [
         {"do": "press", "name": ["More actions", "More"], "role": "Button", "then": {"see": ["Video effects and settings", "Effects and avatars"]}},
@@ -149,7 +170,9 @@
       "do": "Leave the call",
       "say": [
         "(leave|exit|quit|end|get out of|get me out of) [this|the|my] (meeting|call|teams call|teams meeting)",
-        "hang up [the call|the phone]"
+        "hang up [the call|the phone]",
+        "(drop|get|step) out of (this|the) (call|meeting)",
+        "get me out of here"
       ],
       "steps": [
         {"do": "press", "name": ["Leave (Ctrl+Shift+H)", "Leave", "Hang up (Ctrl+Shift+H)", "Hang up"], "role": "Button", "then": {"gone": ["Leave (Ctrl+Shift+H)", "Leave", "Hang up (Ctrl+Shift+H)", "Hang up"]}}
@@ -180,7 +203,10 @@
       "do": "Make the shared screen bigger",
       "say": [
         "zoom in [on] [the|this] [shared|presentation|screen|shared screen|slides]",
-        "make the (shared screen|presentation|slides) (bigger|larger)"
+        "make the (shared screen|presentation|slides) (bigger|larger)",
+        "(i|we) (can't|cannot) read the (slides|slide|screen|presentation)",
+        "(can't|cannot) read the (slides|slide|screen|presentation) [blow (them|it) up|make (them|it) bigger]",
+        "blow up the (slides|slide|screen|presentation)"
       ],
       "steps": [
         {"do": "key", "key": "Shift+Alt+Plus", "then": {"unsure": true}}
@@ -206,6 +232,21 @@
       "checked": "page",
       "needs": "a shared screen in the meeting",
       "undo": "Alt+Shift+0"
+    },
+    {
+      "id": "teams.share-reset",
+      "do": "Show the shared screen in its normal size",
+      "say": [
+        "(reset|undo) the zoom of the (shared screen|slides|presentation)",
+        "(show|make|put) the (shared screen|presentation|slides) [in|back to|to] [the|its] (normal|original) [size]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+0.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a shared screen in the meeting"
     },
     {
       "id": "teams.new-chat",
@@ -252,6 +293,49 @@
       "checked": "page"
     },
     {
+      "id": "teams.back",
+      "do": "Go back to where you were",
+      "say": [
+        "(go|take me|bring me) back [to] [where i was|the last page|the page before]",
+        "(go|take me) to where i was [before]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Left.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Alt+Right"
+    },
+    {
+      "id": "teams.forward",
+      "do": "Go forward again",
+      "say": [
+        "(go|take me) forward [again]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Right.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Alt+Left"
+    },
+    {
+      "id": "teams.history",
+      "do": "See the places you were in Teams",
+      "say": [
+        "+open((history|history menu|recent places|recent chats and channels))",
+        "where was i [before]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+H.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
       "id": "teams.settings",
       "do": "Open Teams’ settings",
       "say": [
@@ -265,11 +349,56 @@
       "checked": "page"
     },
     {
+      "id": "teams.zoom-in",
+      "do": "Make everything in Teams bigger",
+      "say": [
+        "make (everything|teams|the whole app|the text|the letters) (bigger|larger)",
+        "(everything|teams|the text|everything in teams|the text in teams) is (too|way too|so) (small|tiny)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and the equals key, which also has the plus.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+0"
+    },
+    {
+      "id": "teams.zoom-out",
+      "do": "Make everything in Teams smaller",
+      "say": [
+        "make (everything|teams|the whole app|the text|the letters) smaller",
+        "(everything|teams|the text|everything in teams|the text in teams) is (too|way too|so) (big|large|huge)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and the minus key.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+0"
+    },
+    {
+      "id": "teams.zoom-reset",
+      "do": "Show Teams in its normal size",
+      "say": [
+        "(reset|undo) [the] zoom [level]",
+        "(put|make|show) (teams|everything|the text) [back] [to|in] [its|the] normal [size]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+0.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
       "id": "teams.find-here",
       "do": "Search in this chat",
       "say": [
         "(search|look|find something|find a message) (in|inside|within) (this|the) (chat|channel|conversation)",
-        "search (this|the) (chat|channel|conversation)"
+        "search (this|the) (chat|channel|conversation)",
+        "(find|look for|search for) (that|a|the|this) (word|message|link|file|sentence) (in here|here|in this chat|in this channel)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
@@ -278,6 +407,22 @@
       "source": "keys",
       "checked": "page",
       "needs": "an open chat"
+    },
+    {
+      "id": "teams.filter",
+      "do": "Filter the list of chats",
+      "say": [
+        "(open|show|use) [me] [the] (filter|filters|chat filter)",
+        "filter (my|the) (chats|messages|list|chat list|channels)",
+        "only show [me] [the] unread [ones|chats|messages|stuff]",
+        "(show|see) [me] only [the|my] unread [ones|chats|messages]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+F and choose a filter such as Unread.",
+      "source": "keys",
+      "checked": "part"
     },
     {
       "id": "teams.details",
@@ -309,6 +454,20 @@
       "needs": "an open chat"
     },
     {
+      "id": "teams.all-read",
+      "do": "Mark all messages as read",
+      "say": [
+        "mark (everything|all|all chats|all messages|all of them) [as] read",
+        "(clear|get rid of) [all] [the|my] unread (messages|chats|dots|stuff)"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Press Shift+Esc."}
+      ],
+      "how": "Press Shift+Esc.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
       "id": "teams.reply-last",
       "do": "Reply to the last message",
       "say": [
@@ -318,6 +477,21 @@
         {"do": "key", "key": "Shift+Alt+R", "then": {"unsure": true}}
       ],
       "how": "Press Alt+Shift+R. You write and send it yourself.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open chat"
+    },
+    {
+      "id": "teams.write",
+      "do": "Put the cursor in the message box",
+      "say": [
+        "(go|jump|take me) to the (message box|text box|compose box|typing box)",
+        "(type|write) (a message here|something here)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+R. You write and send it yourself.",
       "source": "keys",
       "checked": "page",
       "needs": "an open chat"
@@ -333,7 +507,7 @@
       ],
       "how": "Press Alt+Shift+O and choose the file. You send it yourself.",
       "source": "keys",
-      "checked": "page",
+      "checked": "part",
       "needs": "an open chat"
     },
     {
@@ -349,7 +523,7 @@
       ],
       "how": "Press Ctrl+Shift+X.",
       "source": "keys",
-      "checked": "page",
+      "checked": "part",
       "needs": "an open chat"
     },
     {
@@ -363,7 +537,7 @@
       ],
       "how": "Press Ctrl+Shift+I before you send it.",
       "source": "keys",
-      "checked": "page",
+      "checked": "part",
       "needs": "a message you are writing"
     },
     {
@@ -380,6 +554,19 @@
       "checked": "page"
     },
     {
+      "id": "teams.help",
+      "do": "Open Teams’ help",
+      "say": [
+        "+open((help|teams help|help page))"
+      ],
+      "steps": [
+        {"do": "key", "key": "F1", "then": {"unsure": true}}
+      ],
+      "how": "Press F1.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
       "id": "teams.meeting",
       "do": "Schedule a meeting",
       "say": [
@@ -392,6 +579,22 @@
       "source": "keys",
       "checked": "page",
       "needs": "the calendar open"
+    },
+    {
+      "id": "teams.calendar",
+      "do": "Open the calendar",
+      "say": [
+        "+open((calendar|teams calendar|schedule|agenda|meetings))",
+        "what's (on my schedule|on my calendar|in my calendar|my schedule) [today]",
+        "what (meetings|calls) do i have [today|next|this week]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+3", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+3, or choose Calendar at the left.",
+      "source": "keys",
+      "checked": "page",
+      "wrong": "Ctrl+3 opens the third app at the left. If you moved Calendar, another one opens."
     },
     {
       "id": "teams.today",
@@ -487,6 +690,34 @@
         {"do": "key", "key": "Alt+Up", "then": {"unsure": true}}
       ],
       "how": "Press Alt+Up in the calendar.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "teams.month-next",
+      "do": "Go to the next month",
+      "say": [
+        "[go|move|switch|jump|flip|skip] [to] [the] next month"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+PageDown in the calendar.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "teams.month-previous",
+      "do": "Go to the previous month",
+      "say": [
+        "[go|move|switch|jump|flip|skip] [back] [to] [the] (previous|last) month"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+PageUp in the calendar.",
       "source": "keys",
       "checked": "page",
       "needs": "the calendar open"
