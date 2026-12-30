@@ -473,7 +473,26 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                             "A queued scroll with lost focus cannot start a replacement task");
                     }finally{session=inProgress;}
                     if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_AUDIO_RETRY")=="1"){
-                        using var retryRecognizer=new Streaming();
+                        Task<Streaming>? loading=null;
+                        int starts=0;
+                        using var resumeLoad=new ManualResetEventSlim(false);
+                        Streaming Load(){
+                            if(Interlocked.Increment(ref starts)==1)throw new FileNotFoundException("fixture speech pack absent");
+                            if(!resumeLoad.Wait(TimeSpan.FromSeconds(5)))throw new TimeoutException("Recognizer fixture stalled");
+                            return new Streaming();
+                        }
+                        try{await StartRecognizer(ref loading,Load);Assert(false,"First missing speech pack ignored");}
+                        catch(FileNotFoundException){Assert(starts==1,"Live startup reports a missing speech pack");}
+                        var retrying=StartRecognizer(ref loading,Load);
+                        Assert(ReferenceEquals(retrying,StartRecognizer(ref loading,Load)),"Overlapping listeners share the retry");
+                        try{
+                            await retrying.WaitAsync(new CancellationToken(true));
+                            Assert(false,"Cancelled speech startup continued");
+                        }catch(OperationCanceledException){Assert(!retrying.IsCompleted,"Cancelling a waiter does not abort shared speech startup");}
+                        finally{resumeLoad.Set();}
+                        using var retryRecognizer=await retrying;
+                        Assert(starts==2 && ReferenceEquals(retrying,StartRecognizer(ref loading,Load)),
+                            "Repaired speech starts without restarting and keeps one resident recognizer");
                         // Warm up native state and the shared model verification buffer first.
                         using(new Streaming.Feed(retryRecognizer,(_,_,_)=>{})){}
                         var liveAllocations=new long[5];
@@ -1090,7 +1109,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             string clean=await Task.Run(()=>Voice.FinalSpeech(audio[..length],default));
             Assert(clean.Contains("chrome",StringComparison.OrdinalIgnoreCase),"Parakeet   "+clean+"   "+rec.ElapsedMilliseconds+" ms");
             int ticks=0,first=0,end=0;
-            var online=await recognizer.Value;
+            var online=await StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
             string spoken="";
             int earlyAt=0;
             bool consumed=false;
