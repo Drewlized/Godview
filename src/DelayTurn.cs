@@ -23,7 +23,7 @@ public partial class Popup
     readonly WaitingStore waitingFile=new(Path.Combine(Folder,"waiting.bin"),
         data=>ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser),
         data=>ProtectedData.Unprotect(data,null,DataProtectionScope.CurrentUser));
-    readonly DispatcherTimer waitClock=new(){Interval=TimeSpan.FromSeconds(1)};
+    SteadyClock? waitClock; // A window timer can wait behind other work, and a reminder would come late.
     WaitingBoard? waitBoard;
     Forms.ToolStripMenuItem? waitMenu;
     (string Text,DelayedAct Act)? dueAct;
@@ -31,8 +31,9 @@ public partial class Popup
 
     void SetupWaiting()
     {
-        waitClock.Tick+=(_,_)=>WaitTick();
-        Closed+=(_,_)=>{waitClock.Stop();waitBoard?.Close();waitBoard=null;};
+        SetupWatchFor();
+        waitClock=new(()=>WaitTick());
+        Closed+=(_,_)=>{waitClock?.Stop();waitBoard?.Close();waitBoard=null;};
         try{waiting.Load(waitingFile.Load());}
         catch(Exception ex) when(StorageProblem(ex)){TellWaiting("I couldn’t read the timers and reminders from before the restart. Please set them again.");}
         KeepWaiting.IsChecked=waitingFile.Enabled;
@@ -54,7 +55,7 @@ public partial class Popup
     {
         try{waitingFile.Save(waiting.Items);}
         catch(Exception ex) when(StorageProblem(ex)){Caption("I couldn’t save what is waiting. It still works until Godview closes.");}
-        if(waiting.Any)waitClock.Start();else waitClock.Stop();
+        if(waiting.Any)waitClock?.Start();else waitClock?.Stop();
         ShowWaiting();
         if(tray?.ContextMenuStrip is not {} menu)return;
         if(waitMenu==null)menu.Items.Insert(0,waitMenu=new("Waiting"));
@@ -66,15 +67,15 @@ public partial class Popup
     }
     void ShowWaiting()
     {
-        if(!waiting.Any){waitBoard?.Hide();return;}
+        if(WaitingRows is {Count:0}){waitBoard?.Hide();return;}
         // The list must not lie over a control that a running task looks for.
         if(session!=null && mode==2){waitBoard?.Hide();return;}
         waitBoard??=new(DropWaiting,ApproveWaiting);
-        waitBoard.Update(waiting.Items,DateTimeOffset.UtcNow);
+        waitBoard.Update(WaitingRows,DateTimeOffset.UtcNow);
     }
     void DropWaiting(WaitingItem item)
     {
-        if(!waiting.Remove(item))return;
+        if(DropWatchFor(item) || !waiting.Remove(item))return;
         if(Asks(item))DropWindowsQuestion();
         WaitingChanged();
         if(session==null && IsVisible)Caption(item.State==WaitingState.Ringing?"Okay.":$"Cancelled “{item.Title}”.");
@@ -272,6 +273,7 @@ public partial class Popup
             note=(gone.Length>0?"Stopped "+string.Join(", ",gone.Select(i=>$"“{i.Title}”"))+". ":"")+
                 (waiting.Any?"Still waiting: "+string.Join(", ",waiting.Items.Select(i=>$"“{i.Title}”"))+". Name one to cancel it, or press its cross.":"");
         }
+        if(!other && StopWatchForWords(words) is string ended)note=(note is null or ""?"":note.Trim()+" ")+ended;
         Cancel(this,new());
         if(note!=null)Thread(words,note.Trim());
     }
