@@ -1,0 +1,105 @@
+# id	group	utterances, separated by ||	expected final actions, separated by +
+# Written before reading the parsers. Every id divisible by 3 is held out: it is never run while fixing.
+# "none" means nothing on the computer may change. The assistant may answer or ask.
+1	pause	Open the... second tab.	tab:2
+2	pause	Can you, um, open Notepad?	app:Notepad
+3	pause	Scroll... scroll down a bit.	scroll:down
+4	pause	Uh, go to the, uh, the last tab.	tab:last
+5	pause	Open a new... tab please.	tab:new
+6	pause	Set the volume to, hmm, thirty percent.	volume:30
+7	pause	Open the || second tab.	tab:2
+8	pause	Can you open || Calculator.	app:Calculator
+9	pause	Scroll down and then || open the first tab.	scroll:down+tab:1
+10	no-wait	Open the second tab, no wait, the third tab.	tab:3
+11	no-wait	Open Notepad, no wait, Calculator.	app:Calculator
+12	no-wait	Scroll down, no wait, scroll up.	scroll:up
+13	no-wait	Turn the volume to twenty, no wait, forty percent.	volume:40
+14	no-wait	Go to the first, wait no, the fourth tab.	tab:4
+15	no-wait	Open Chrome, wait, no, open Edge.	app:Microsoft Edge
+16	no-wait	Close this tab. No wait, don't.	none
+17	no-wait	Open Paint, hold on, actually never mind.	none
+18	no-wait	Mute it, no, sorry, unmute it.	volume:unmute
+19	actually	Open the fifth tab, actually the sixth.	tab:6
+20	actually	Open YouTube, actually open Wikipedia instead.	site:Wikipedia
+21	actually	Actually, open the third tab.	tab:3
+22	actually	Scroll up, actually go down.	scroll:down
+23	actually	Open Notepad. Actually, don't.	none
+24	actually	Open Notepad. Actually, make that Paint.	app:Paint
+25	actually	I actually want to open Calculator.	app:Calculator
+26	actually	Search for cats, actually dogs, on YouTube.	search:YouTube:dogs
+27	actually	Go back, actually go forward.	page:forward
+28	i-mean	Open the second, I mean the third tab.	tab:3
+29	i-mean	Open Word, I mean Notepad.	app:Notepad
+30	i-mean	Scroll up, I mean down.	scroll:down
+31	i-mean	Close, I mean open, a new tab.	tab:new
+32	i-mean	Set volume to fifty, I mean fifteen.	volume:15
+33	i-mean	Switch to the next tab, I mean the previous one.	tab:previous
+34	i-mean	Open Settings, or rather, File Explorer.	app:File Explorer
+35	i-mean	Open the third tab, sorry, the second.	tab:2
+36	negation	Don't open the second tab.	none
+37	negation	Do not scroll.	none
+38	negation	Please don't close this tab.	none
+39	negation	Never mind.	none
+40	negation	Open Notepad but don't type anything.	app:Notepad
+41	negation	Not the second tab, the third tab.	tab:3
+42	negation	Open the third tab, not the second one.	tab:3
+43	negation	I don't want you to open Chrome.	none
+44	negation	Don't open Chrome, open Edge.	app:Microsoft Edge
+45	negation	I said don't scroll down.	none
+46	negation	Don't scroll down, just go to the next tab.	tab:next
+47	negation	You don't need to open Calculator.	none
+48	negation	Open Chrome, no, don't open anything.	none
+49	repeat	Open open the second tab.	tab:2
+50	repeat	Open the the third tab tab.	tab:3
+51	repeat	Scroll down down down.	scroll:down
+52	repeat	Go go back.	page:back
+53	repeat	Can you can you open Notepad?	app:Notepad
+54	repeat	Open the second tab. Open the second tab.	tab:2
+55	filler	Um so like open Paint.	app:Paint
+56	filler	Okay so basically can you just go to the next tab for me?	tab:next
+57	filler	Yeah, uh, close this tab, you know.	tab:close
+58	filler	Hey, could you maybe, like, turn the volume down a little?	volume:down
+59	filler	Alright, let's see, um, open File Explorer.	app:File Explorer
+60	filler	Er, scroll up please, thanks.	scroll:up
+61	split-repair	Open the second tab. || No, the third.	tab:3
+62	split-repair	Open the second tab. || Sorry, I meant the fourth one.	tab:4
+63	split-repair	Open Notepad. || No wait, Calculator.	app:Calculator
+64	split-repair	Scroll down. || No, up.	scroll:up
+65	split-repair	Open the first tab. || Actually, the last one.	tab:last
+66	split-repair	Open Chrome. || No, not Chrome, Edge.	app:Microsoft Edge
+67	split-repair	Set the volume to forty. || I mean fourteen.	volume:14
+68	split-repair	Go to the next tab. || No, don't.	none
+69	split-repair	Open the second tab. || No.	none
+70	split-repair	Open the second tab. || Thanks.	tab:2
+71	split-repair	Open YouTube. || Actually, Wikipedia.	site:Wikipedia
+72	split-repair	What's the second tab? || No, the third.	none
+73	split-repair	Close this tab. || Wait, stop.	none
+74	split-repair	Open the second tab. || Then the third.	tab:2+tab:3
+75	split-repair	Search Google for red shoes. || No, blue shoes.	search:Google:blue shoes
+76	literal	Type "no wait, actually".	type:no wait, actually
+77	literal	Type "open the second tab".	type:open the second tab
+78	literal	Type the words I mean it.	type:I mean it
+79	literal	Write "don't scroll down" in the box.	type:don't scroll down
+80	literal	Type "um, hello there".	type:um, hello there
+81	literal	Type "scroll up, no wait, scroll down" please.	type:scroll up, no wait, scroll down
+82	literal	Search for "no, the third man" on YouTube.	search:YouTube:no, the third man
+83	literal	Type hello, no wait, type goodbye.	type:goodbye
+84	literal	Type quote never mind unquote.	type:never mind
+85	question	Why did you open the second tab?	none
+86	question	How do I open a new tab?	none
+87	question	What happens if I close this tab?	none
+88	question	Did you scroll down?	none
+89	question	Is the third tab open?	none
+90	question	Should I open Notepad or Calculator?	none
+91	question	What does scroll down mean?	none
+92	question	Can you open more than one tab at once?	none
+93	question	Where's the volume button?	none
+94	question	Could you tell me how to close a tab?	none
+95	question	Who said open the second tab?	none
+96	question	Was I supposed to open Settings?	none
+97	report	I opened the second tab already.	none
+98	report	My friend told me to open Paint.	none
+99	report	If I say open Notepad, what will you do?	none
+100	compound	Open Notepad and then, no, just open Paint.	app:Paint
+101	compound	Open the second tab and scroll down, no, up.	tab:2+scroll:up
+102	compound	First open the third tab, then, um, scroll down.	tab:3+scroll:down
