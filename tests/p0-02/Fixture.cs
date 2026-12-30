@@ -39,6 +39,7 @@ class Voice
     CancellationTokenSource shutdown=new();
     SemaphoreSlim audio=new(1);
     TaskCompletionSource? manual;
+    bool Held=false;
     Func<float[],bool>? AcceptSpeaker = null;
     Action? Transcribing = null;
     string primary="", verification="";

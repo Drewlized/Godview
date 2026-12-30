@@ -177,6 +177,12 @@ internal static partial class Grounding {
                     list.SelectedIndexChanged+=(_,_)=>Hit("item-"+list.SelectedItem);
                     form.Controls.Add(list);
                     break;
+                case "risky":
+                    var risky=new Forms.ListBox{Name="choices",Bounds=new(20,20,260,190)};
+                    risky.Items.AddRange(RiskyLabels);risky.Items.AddRange(PlainLabels);
+                    risky.SelectedIndexChanged+=(_,_)=>Hit("item-"+risky.SelectedItem);
+                    form.Controls.Add(risky);
+                    break;
                 case "tabs":
                     var tabs=new Forms.TabControl{Bounds=new(20,20,400,200)};
                     foreach(var n in new[]{"Overview","Reports"})tabs.TabPages.Add(n);

@@ -9,10 +9,12 @@ class CaptureFixture
     Func<bool,int,int>? ResolveDevice;
     static float Meter(ReadOnlySpan<short> pcm) => 0;
 
+    bool Held=false;
     class Endpoint : IDisposable
     {
         public bool Add(ReadOnlySpan<short> pcm) => true;
         public float[] Finish() => [1];
+        public bool Full => false;
         public void Dispose() {}
     }
     record WaveFormat(int Rate,int Bits,int Channels);

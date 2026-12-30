@@ -61,7 +61,8 @@ internal static class Feature{
         Interlocked.Increment(ref Reads);
         int now=Interlocked.Increment(ref Reading);MostReading=Math.Max(MostReading,now);
         try{
-            foreach(var (h,name,mode) in Windows())if(mode!=0x11)lock(Exposed)Exposed.Add(name+" affinity="+mode);
+            // Windows adds this empty input indicator to some processes. It shows no words.
+            foreach(var (h,name,mode) in Windows())if(mode!=0x11 && !name.Contains("UAC_InputIndicatorOverlayWnd") && !name.Contains("UAC Input Indicator"))lock(Exposed)Exposed.Add(name+" affinity="+mode);
             return await Reader(label,token);
         }finally{Interlocked.Decrement(ref Reading);}
     }
