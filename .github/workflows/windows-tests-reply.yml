@@ -1,0 +1,21 @@
+name: Floating reply on real windows
+on:
+  push:
+    branches: [windows-tests/floating-reply-main]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-floating-reply-main
+  cancel-in-progress: true
+jobs:
+  recording:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/windows-trial/reply/Run.ps1
