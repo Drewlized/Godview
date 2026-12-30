@@ -95,7 +95,7 @@ internal static class CardDrift
             else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/peer" or "/symbol" or "/duplicate") {
                 html = """
                 <title>Fixture PATH</title>
-                <style>body{margin:40px}a{display:inline-block;width:240px;height:130px}</style>
+                <style>body{margin:3px;display:flex;gap:2px}a{flex:none;display:inline-block;width:240px;height:130px}</style>
                 <a href="/videos/lake" aria-label="Alpine lake"><canvas width="240" height="130" aria-hidden="true"></canvas></a>
                 <a href="/videos/other" aria-label="Forest trail"><canvas width="240" height="130" aria-hidden="true"></canvas></a>
                 <script>
@@ -116,7 +116,8 @@ internal static class CardDrift
                     const other=document.querySelectorAll('a')[1];
                     const targetY=a.getBoundingClientRect().top, peerY=other.getBoundingClientRect().top;
                     other.style.transform='translateY(40px)';
-                    if(a.getBoundingClientRect().top!==targetY || other.getBoundingClientRect().top!==peerY+40)return;
+                    if(a.getBoundingClientRect().top!==targetY ||
+                       Math.abs(other.getBoundingClientRect().top-peerY-40)>0.05)return;
                   }
                   else if(location.pathname==='/symbol'){
                     // Same URL, geometry, visible pixels and word tokens.
@@ -230,6 +231,11 @@ internal static class CardDrift
                 Place(h,screen);
                 Console.WriteLine($"Display {screen.DeviceName} bounds={screen.Bounds} work={area} dpi={GetDpiForWindow(h)} primary={screen.Primary}");
                 Thread.Sleep(800);
+                // A new Chrome profile can show transient startup UI. Wait before
+                // observation only. Never retry a dispatch or dismiss an overlay.
+                if(!SpinWait.SpinUntil(()=>GetWindowRect(h,out var r) &&
+                    Operator.Uncovered(h,System.Drawing.Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom)),8000))
+                    throw new Exception($"Fixture remained covered at {scalePercent}%");
                 clicks.Clear();
                 string result;
                 bool changed = false;
