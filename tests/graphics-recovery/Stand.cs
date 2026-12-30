@@ -73,19 +73,40 @@ static class Engine{
         catch(IOException){File.AppendAllText(Log,"OVERLAP\n");}
         if(How()=="fail to load")return 3;
         Thread.Sleep(200);
-        var http=new HttpListener();http.Prefixes.Add($"http://127.0.0.1:{args[Array.IndexOf(args,"--port")+1]}/");http.Start();
+        // Not HttpListener: on Linux it can crash when a connection arrives while it starts.
+        var http=new System.Net.Sockets.TcpListener(IPAddress.Loopback,int.Parse(args[Array.IndexOf(args,"--port")+1]));http.Start();
+        var open=new List<System.Net.Sockets.TcpClient>();
         while(true){
-            var c=http.GetContext();string path=c.Request.Url!.AbsolutePath,reply="{}";
+            var c=http.AcceptTcpClient();string? path=Request(c.GetStream());string reply="{}";int status=200;
+            if(path==null){c.Dispose();continue;}
             if(path=="/props")reply=$"{{\"is_sleeping\":{(How()=="resting"?"true":"false")}}}";
             if(path.EndsWith("completions")){
                 if(How()=="die")Environment.Exit(134);
-                if(How()=="hang"){continue;}
-                if(How()=="refuse"){c.Response.StatusCode=400;}
-                if(How()=="compute error"){c.Response.StatusCode=500;reply="{\"error\":{\"code\":500,\"message\":\"Compute error.\"}}";}
+                if(How()=="hang"){open.Add(c);continue;}
+                if(How()=="refuse"){status=400;}
+                if(How()=="compute error"){status=500;reply="{\"error\":{\"code\":500,\"message\":\"Compute error.\"}}";}
                 else if(How()=="late compute error")reply="data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"error\":{\"message\":\"Compute error.\"}}\n\n";
                 else reply="data: {\"choices\":[{\"delta\":{\"content\":\"Hello.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
             }
-            var bytes=Encoding.UTF8.GetBytes(reply);c.Response.OutputStream.Write(bytes);c.Response.Close();
+            var bytes=Encoding.UTF8.GetBytes($"HTTP/1.1 {status} Reply\r\nContent-Length: {Encoding.UTF8.GetByteCount(reply)}\r\nConnection: close\r\n\r\n{reply}");
+            try{c.GetStream().Write(bytes);}catch(IOException){} // The caller gave up.
+            c.Dispose();
         }
+    }
+    // Reads one whole request and returns its path, or null when the caller left.
+    static string? Request(Stream stream){
+        var all=new MemoryStream();var part=new byte[65536];
+        try{
+            while(true){
+                int n=stream.Read(part);if(n==0)return null;
+                all.Write(part,0,n);
+                string text=Encoding.Latin1.GetString(all.GetBuffer(),0,(int)all.Length);
+                int head=text.IndexOf("\r\n\r\n",StringComparison.Ordinal);if(head<0)continue;
+                string top=text[..head],body=text[(head+4)..];
+                var length=System.Text.RegularExpressions.Regex.Match(top,@"(?i)\ncontent-length: *(\d+)");
+                if(length.Success?body.Length<int.Parse(length.Groups[1].Value):top.Contains("chunked",StringComparison.OrdinalIgnoreCase) && !body.EndsWith("0\r\n\r\n",StringComparison.Ordinal))continue;
+                return top.Split(' ')[1].Split('?')[0];
+            }
+        }catch(IOException){return null;}
     }
 }
