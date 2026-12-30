@@ -8,6 +8,10 @@
   <ItemGroup>
     <Compile Include="../../src/WindowCard.cs" />
     <Compile Include="../../src/SecretWords.cs" />
+    <Compile Include="../../src/PrivateWindow.cs" />
+    <Compile Include="../../src/SourceReader.cs" />
+    <Compile Include="../../src/CarriedValue.cs" />
+    <Compile Include="../../src/CrossPlan.cs" />
     <Compile Include="../../src/WindowChoice.cs" />
     <Compile Include="../../src/WindowPick.cs" />
   </ItemGroup>

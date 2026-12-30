@@ -26,14 +26,15 @@ internal sealed record CrossPlan
     CrossPlan(){}
     public override string ToString()=>"plan with "+Blanks.Length+" blanks";
 
-    internal enum Kind{None,Plan,Secret}
+    // Other is a question about a named window that no plan covers.
+    internal enum Kind{None,Plan,Secret,Other}
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     static bool Is(string text,string pattern)=>Regex.IsMatch(text,pattern,Options);
     static readonly string Slot=string.Join("|","(?:due |start |end |departure |arrival |delivery )?(?:dates?|times?)","day","deadline","due date","total(?: amount| price| cost)?","amount(?: due)?","price","cost","balance",
         "e-?mail address","phone(?: number)?","telephone number","link","url","web address","number","code","password","passcode","pin","cvv","address","name","subject","room","location");
     static readonly Regex Named=new("^(?:(?:the|a|an|my|its|their|this|that) )?(?:(?<label>[\\p{L}\\p{N}'& -]{1,50}?) )??(?<slot>"+Slot+")$",Options);
     const string Display=@"(?: (?<place>(?:on|from) (?:the |my )?(?:(?:left|right|middle|center|top|bottom|main|primary|second|third|other|first) (?:screen|display|monitor)|(?:screen|display|monitor) (?:\d|one|two|three|four))))?";
-    const string Secret=@"\b(?:passwords?|passcodes?|pins?|pin (?:code|number)|cvv|cvc|(?:security|verification|one-?time|login|log-?in|sign-?in|2fa|otp|authentication|auth|access|recovery|backup) (?:codes?|number)|(?:credit |debit |bank )?card number|social security(?: number)?|ssn)\b";
+    const string Secret=@"\b(?:passwords?|passcodes?|pins?(?! (?:badges?|boards?|cushions?|it|this|that)\b)|pin (?:code|number)|cvv|cvc|(?:security|verification|one-?time|login|log-?in|sign-?in|2fa|otp|authentication|auth|access|recovery|backup) (?:codes?|number)|(?:credit |debit |bank )?card number|social security(?: number)?|ssn)\b";
 
     internal static Kind Read(string request,out CrossPlan? plan){
         plan=null;
@@ -49,7 +50,7 @@ internal sealed record CrossPlan
         for(;m.Success;m=Longer(q,m,"slots")){
             if(SourceOf(m.Groups["source"].Value) is not {} source)continue;
             var kind=Slots(m.Groups["slots"].Value,out var blanks);
-            if(kind==Kind.Secret)return kind;
+            if(kind==Kind.Secret){plan=new(){Source=source,SourceDisplay=m.Groups["place"].Value};return kind;}
             if(kind==Kind.None)continue;
             plan=new(){Source=source,SourceDisplay=m.Groups["place"].Value,Blanks=blanks};
             return Kind.Plan;
@@ -58,7 +59,7 @@ internal sealed record CrossPlan
         for(;m.Success;m=Longer(q,m,"about")){
             if(SourceOf(m.Groups["source"].Value) is not {} source)continue;
             string about=Clean(m.Groups["about"].Value);
-            if(Is(about,Secret))return Kind.Secret;
+            if(Is(about,Secret)){plan=new(){Source=source,SourceDisplay=m.Groups["place"].Value};return Kind.Secret;}
             if(Is(about,@"^(?:it|this|that|they|these|those)\b"))continue;
             plan=new(){Source=source,SourceDisplay=m.Groups["place"].Value,Blanks=m.Groups["much"].Success?[new(CarryKind.Amount,about)]:
                 m.Groups["day"].Success?[new(CarryKind.Date,about)]:m.Groups["hour"].Success?[new(CarryKind.Time,about)]:[new(CarryKind.Date,about),new(CarryKind.Time,about,true)]};
@@ -84,6 +85,12 @@ internal sealed record CrossPlan
                 plan=new(){Source=source,SourceDisplay=fromPlace,Blanks=blanks,Destination=Clean(into),DestinationDisplay=intoPlace,Title=title};
                 return Kind.Plan;
             }
+        m=Regex.Match(q,@"^(?:(?:what|who|whom|which|where|when|how many|how much|is there|are there|does|did)\b.*? (?:in|on|from|inside) |who (?:sent|wrote|made) )(?<source>(?:the|my) .+?)"+Display+"$",Options);
+        // Only a kind of window, as in "the Outlook email". "What's new in Chrome" is no such question.
+        if(m.Success && !Is(q,@"\b(?:should|could|can|would) (?:i|you|we)\b|\bnew in\b") && SourceOf(m.Groups["source"].Value) is {} named && Is(named,@"\b(?:e-?mail|message|inbox|calendar|document|spreadsheet|sheet|pdf|window|page)$")){
+            plan=new(){Source=named,SourceDisplay=m.Groups["place"].Value};
+            return Kind.Other;
+        }
         return Kind.None;
     }
     // A short word such as "in" can appear twice. Try the later splits too.
@@ -113,14 +120,15 @@ internal sealed record CrossPlan
     static string Clean(string text)=>Regex.Replace(text.Trim(),@"^(?:the|my|a|an|this|that) ","",Options);
     static Kind Slots(string text,out ImmutableArray<Blank> blanks){
         blanks=[];
-        if(Is(text,Secret))return Kind.Secret;
+        // An airline or hotel calls its booking number a confirmation code.
+        if(Is(Regex.Replace(text,@"\b(?:flight|airline|hotel|booking|reservation|order) confirmation codes?\b","",Options),Secret))return Kind.Secret;
         var found=new List<Blank>();
         string shared="";
         foreach(string part in Regex.Split(text,@"\s*,\s*(?:and\s+)?|\s+and\s+",Options)){
             var m=Named.Match(part.Trim());
             if(!m.Success)return Kind.None;
             string slot=m.Groups["slot"].Value.ToLowerInvariant(),label=m.Groups["label"].Value.Trim();
-            if(slot=="code" && !Is(label,@"\b(?:postal|post|zip|area|country|product|item|discount|promo|coupon|booking|reservation|error|dress|tracking|bar|qr)$"))return Kind.Secret;
+            if(slot=="code" && !Is(label,@"\b(?:postal|post|zip|area|country|product|item|discount|promo|coupon|booking|reservation|error|dress|tracking|bar|qr)$|\b(?:flight|airline|hotel|booking|reservation|order) confirmation$"))return Kind.Secret;
             CarryKind kind=slot switch{
                 "total" or "total amount" or "total price" or "total cost" or "amount" or "amount due" or "price" or "cost" or "balance"=>CarryKind.Amount,
                 "email address" or "e-mail address"=>CarryKind.Email,"phone" or "phone number" or "telephone number"=>CarryKind.Phone,
