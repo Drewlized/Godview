@@ -51,6 +51,11 @@ try{
         Copy-Item "$PSScriptRoot/FilesStub.cs" $work
         Set-Once 'FilesTurn.cs' 'IFiles files=new PcFiles();' 'IFiles files=new SpokenFiles();'
     }
+    # No key is sent.
+    if(Test-Path "$work/KeyRequest.cs"){
+        Set-Stub 'KeyRequest.cs' 'internal static KeyTarget ReadKeyTarget(nint h)' 'return new(h,1,"Chrome","1",true,false,false,false,"");'
+        Set-Stub 'KeyRequest.cs' 'internal static string PressKey(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("key:"+key.Said,"Pressed.");'
+    }
     # History and watch phrases are skipped in this field mode. Let them compete for every request here.
     if((Get-Code 'Popup.cs').Contains('HistoryTurn(ref q)')){
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && request!=1 && HistoryTurn' '!conversationOnly && request!=1 && HistoryTurn'
