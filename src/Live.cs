@@ -323,6 +323,8 @@ public partial class Popup
         {
             _=brain.WakeIfResting();
             var engineLoad=StartRecognizer();
+            Streaming.Feed.Ignored=reason=>Dispatcher.InvokeAsync(()=>Flow(phrase+1,reason));
+            if(!check)_=FollowPointer(engineLoad,token);
             if(!check)_=ObserveWindow(token);
             RefreshPill();CheckNumbers();
             if(check)CaptureLive();
@@ -346,8 +348,8 @@ public partial class Popup
                 await Task.Run(async ()=>{
                     try{
                         await Streaming.Listen(engineLoad,voice,(words,final,samples)=>{
-                            var stamp=StampDelivery();
-                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
+                            var stamp=StampDelivery();int waited=Streaming.Late;
+                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token,waited);});
                         },v=>{
                             if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
                             if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
@@ -646,7 +648,7 @@ public partial class Popup
             if(!final){
                 if(mode==3 && words.Split(' ').Length>=2)_=HearOverSpeech(words,samples,token);
                 if(standby || mode==4 || session!=null)return;
-                if(heard.Length==0)spokenPoint=Desktop.PointNow();
+                if(heard.Length==0)spokenPoint=SpokenPoint();
                 heard=words;Caption("Checking voice…");return;
             }
             QueueSpeakerFinal(words,samples,token,verifySpeaker,repairing);
@@ -673,7 +675,7 @@ public partial class Popup
         // A partial arriving during verification belongs to the next endpoint.
         heard="";
         var prepared=SpeechDraft.Take(ref draft);
-        var point=spokenPoint??Desktop.PointNow();spokenPoint=null;
+        var point=spokenPoint??SpokenPoint();spokenPoint=null;
         var held=StrongHold?possibleStop:null;
         speakerPending++;
         var currentTask=mode==2?session:null;
@@ -815,7 +817,7 @@ public partial class Popup
             State(1,"Live mic");
         }
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
-            spokenPoint=Desktop.PointNow();
+            spokenPoint=SpokenPoint();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
         heard=words;seenAt=Now;
         if(session==null)
@@ -857,8 +859,22 @@ public partial class Popup
         return terms.Length<=2 && other.Length<=2 && !terms.Intersect(other).Any() && !SameSound(string.Concat(terms),string.Concat(other));
     }
     // "You tube" live and "Open YouTube" afterwards are one request. Spaces and a lost first word don't matter.
-    static bool SameSound(string live,string decoded)=>
-        Math.Min(live.Length,decoded.Length)>=4 && (decoded.Contains(live,StringComparison.Ordinal) || live.Contains(decoded,StringComparison.Ordinal));
+    // "Minimise crown" and "Minimize Chrome" are one request too: most letters agree.
+    static bool SameSound(string live,string decoded){
+        int shorter=Math.Min(live.Length,decoded.Length),longer=Math.Max(live.Length,decoded.Length);
+        if(shorter>=4 && (decoded.Contains(live,StringComparison.Ordinal) || live.Contains(decoded,StringComparison.Ordinal)))return true;
+        if(shorter<6 || live[0]!=decoded[0])return false;
+        var row=new int[decoded.Length+1];
+        for(int j=0;j<row.Length;j++)row[j]=j;
+        for(int i=1;i<=live.Length;i++){
+            int corner=row[0];row[0]=i;
+            for(int j=1;j<row.Length;j++){
+                int next=Math.Min(Math.Min(row[j],row[j-1])+1,corner+(live[i-1]==decoded[j-1]?0:1));
+                corner=row[j];row[j]=next;
+            }
+        }
+        return row[^1]*5<=longer*2;
+    }
     // Compare complete utterances. Never strip prefixes, objects, negation or clause boundaries.
     static string RepairKind(string text)=>text.Trim().TrimEnd('.', '!', ',').TrimEnd().ToLowerInvariant() switch {
         "the stop"=>"stop",
@@ -1034,7 +1050,7 @@ public partial class Popup
             if(UnconfirmedAction(words,streaming,decoded)){AskHeard(words,reference,id);return;}
             if(SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
             if(Steering.MicrophoneOff(Actions.CommandText(words))){if(!MuteMic(true))Cancel(this,new());return;}
-            if(SuppressRepeat(lastLive,words,Now-issuedAt,streaming,decoded,
+            if(!Waited(samples) && SuppressRepeat(lastLive,words,Now-issuedAt,streaming,decoded,
                 token.CanBeCanceled && samples.Length>=4800 && !check,voice.RecentOutput || mode==3)){
                 Flow(id,"repeat suppressed");return;
             }

@@ -1,0 +1,29 @@
+# Short words, over and over. Losing one now and then is what this looks for.
+Stop. |
+New tab. |
+Stop. |
+Mute. |
+New tab. |
+Stop. |
+Go back. |
+Pause. |
+Stop. |
+New tab. |
+Cancel. |
+Stop. |
+Next. |
+New tab. |
+Stop. |
+Mute. |
+New tab. |
+Stop. |
+Minimize Chrome. | window
+Stop. |
+New tab. |
+Pause. |
+Minimize Chrome. | window
+Stop. |
+New tab. |
+Stop. |
+Next. |
+Stop. |
