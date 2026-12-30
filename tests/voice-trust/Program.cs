@@ -47,6 +47,11 @@ partial class Popup{
         if(click)await Review(q,"Close Word?","Close",token,true);
         Did("closed");return "Closed.";
     }
+    // The answer to "undo my last job?". The real one also needs the undo log.
+    Task<string?> UndoReply(string q,string cmd,WindowsOpen open,CancellationToken token){
+        if(open.Window!=-1 || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
+        Did("undone");return Task.FromResult<string?>("Undone.");
+    }
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     // A question about files or cells. The real ones are tried in tests/direct-apps.
     sealed record DirectAsk(string Question);
@@ -166,6 +171,7 @@ partial class Popup{
                 ("an everyday step","yes",x=>new(null,0,null,false,Each:new("Press Enter?",_=>{x.Did("pressed");return Task.FromResult("Pressed.");}))),
                 ("opening a found file","the first one",_=>new(null,0,null,false,Files:TwoFiles())),
                 ("moving files to the Recycle Bin","yes",_=>new(null,0,null,false,Direct:new("Move 2 files to the Recycle Bin?"))),
+                ("undoing a job","yes",_=>new(null,-1,null,false)),
                 ("naming the app to close","word",_=>new(null,0,null,false,CloseWhat:true)),
                 ("closing this window","this window",_=>new(null,0,null,false,CloseWhat:true))}){
                 Hear(room);p=Open();var owner=p;Closing=()=>owner.Did("closed");p.Ask(ask(p),45);await p.Say(say);
@@ -195,6 +201,7 @@ partial class Popup{
         foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
         // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.
         foreach(var reply in new[]{"yes","yeah","the second one","word"})Is(ClickFirst(new(null,7,null,false,Click:true),reply)!=null,"an unknown question needs a click for "+reply);
+        Is(ClickFirst(new(null,-1,null,false,Click:true),"yes") is ("Undo my last job?","Undo") && ClickFirst(new(null,-1,null,false,Click:true),"open chrome")==null,"undoing a job needs a click for yes only");
         Is(ClickFirst(new(null,7,null,false,Click:true),"no")==null,"an unknown question can be refused");
         Is(ClickFirst(nothingOpen with{Click=true},"yes")==null,"no question, no card");
         // Automatic actions switched off after the question: a yes over sound still can't press anything.
