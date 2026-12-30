@@ -206,9 +206,8 @@ public partial class Popup : Window
             }
             return;
         }
-        // Live recognition and synthesis models are loaded only after an explicit
-        // microphone or speech request; normal shell readiness stays lightweight.
         clock.Start();
+        GetReadyToHear();
     }
     async Task Prepare(){try{await brain.Prepare();}catch{}}
     IntPtr Message(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled)
