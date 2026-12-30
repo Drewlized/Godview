@@ -82,6 +82,22 @@ public static partial class Desktop
         }catch(Exception e)when(TextGone(e)){return null;}
     }
 
+    /// <summary>The empty boxes of a form, in order. Read only, private and filled boxes are left out.</summary>
+    internal static (string Id,string Label,bool Focused)[] BlankFields(IntPtr h){
+        var view=RequireView(h);var blank=new List<(string,string,bool)>();
+        for(int i=0;i<view.Items.Count;i++){
+            var item=view.Items[i];
+            if(item.Kind!="Edit" || string.IsNullOrWhiteSpace(item.Label))continue;
+            try{
+                var now=item.Element.Current;
+                if(now.IsPassword || !now.IsEnabled || !item.Element.TryGetCurrentPattern(ValuePattern.Pattern,out var p) || ((ValuePattern)p).Current is not {IsReadOnly:false,Value:""})continue;
+                string named=Regex.Replace(Regex.Replace(now.Name+" "+now.HelpText+" "+now.AutomationId,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," ");
+                if(!Protected.IsMatch(named))blank.Add(((i+1).ToString(),now.Name??"",now.HasKeyboardFocus));
+            }catch(Exception e)when(TextGone(e)){}
+        }
+        return blank.ToArray();
+    }
+
     static readonly Regex Runs=new(@"\.(?:exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|reg|lnk|url|msi|msix|dll|cpl|jar|inf)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     /// <summary>A name that Windows accepts and that can't be run or lead to another folder.</summary>
     internal static bool GoodFileName(string name)=>name.Length is >0 and <=100 && name.Trim()==name && !name.EndsWith('.') && !Regex.IsMatch(name,@"[\\/:*?""<>|\p{Cc}\p{Cf}]") && !Runs.IsMatch(name) &&

@@ -390,6 +390,14 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         }
         if((steps.Count==0 || steps[^1].StartsWith("Click TabItem ",StringComparison.OrdinalIgnoreCase)) && TabStep(goal,observed.seen.Items,steps.Count) is {} local)
             return local with { View=observed.seen.View };
+        // A form and a note with the same names need no guess: the empty boxes are filled one after the other, and each value is checked again.
+        if(evidence!=null && job is {Notes.Count:>0}){
+            var blanks=await Task.Run(()=>Desktop.BlankFields(h),token);
+            if(blanks.FirstOrDefault(b=>b.Focused) is {Label:not null} here && steps.LastOrDefault()?.StartsWith("Click Edit ")==true && evidence.Value(here.Label) is {} known1)return new Proposal("type",known1,0,0);
+            foreach(var b in blanks)
+                if(evidence.Value(b.Label)!=null && !steps.Any(s=>s.StartsWith($"Click Edit “{b.Label}”")))return new Proposal("click",b.Id,0,0){View=observed.seen.View};
+            if(steps.Any(s=>s.StartsWith("Type ")))return new Proposal("done","",0,0);
+        }
         string? screenText=null;
         // Use visual text for any application when its accessibility tree is sparse.
         // Keep the existing image and control-based route available if OCR is unavailable.

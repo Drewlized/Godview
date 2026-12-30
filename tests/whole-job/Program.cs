@@ -107,6 +107,11 @@ foreach(var (q,want) in new[]{("Find Maria's phone number on this page, then ope
 string L(string g,string t)=>((string)Call("WholeJob","ListLines",g,t)!).Replace("\n","/");
 Check(L("write a packing list","Sunscreen, Beach towel, and Hat")=="Sunscreen/Beach towel/Hat","a list gets lines");
 Check(L("write a letter","Dear Sam, Kim, and Alex")=="Dear Sam, Kim, and Alex" && L("write a list","First a, then b, then c.")=="First a, then b, then c." && L("write a list on one line","a, b, c")=="a, b, c" && L("write milk, eggs, bread in my list","milk, eggs, bread")=="milk, eggs, bread","everything else stays");
+// A form and a note.
+var proof=Activator.CreateInstance(app.GetType("DrewOrbit.DraftEvidence",true)!,true)!;
+string? Fact(string f)=>(string?)proof.GetType().GetMethod("Value",BindingFlags.Instance|Any)!.Invoke(proof,[f]);
+proof.GetType().GetMethod("Observe",BindingFlags.Instance|Any)!.Invoke(proof,["Text: Guest for June\nText: Name: Maria Example\nText: Email: maria@example.com\nText: Phone: 555 0142\nText: Mobile: 555 0143\nText: City: Lisbon\nText: Arrival: 14 June\nText: Color: red\nText: Color: blue\n"]);
+foreach(var (f,want) in new[]{("Name","Maria Example"),("Name *","Maria Example"),("E-mail address","maria@example.com"),("Phone","555 0142"),("Phone number","555 0142"),("City","Lisbon"),("Arrival","14 June"),("Color",(string?)null),("Company",null),("Departure",null)})Check(Fact(f)==want,$"field {f} gave {Fact(f)}");
 bool Name(string n)=>(bool)Call("Desktop","GoodFileName",n)!;
 foreach(string n in new[]{"My House","Packing list","notes.txt","Año 2026","v1.2"})Check(Name(n),"A good file name: "+n);
 foreach(string n in new[]{"","a/b","..\\x","C:x","run.bat","a.exe","x.lnk","con","nul.txt","end.","what?"," x"})Check(!Name(n),"Not a file name: "+n);
