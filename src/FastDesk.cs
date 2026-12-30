@@ -142,6 +142,19 @@ public static partial class Desktop{
             GetWindowThreadProcessId(top,out uint pid);
             return pid==Environment.ProcessId;
         }
+        // Programs with new Windows controls show the explanation of a button in a window of its own.
+        public bool OnlyTip(){
+            nint newest=0;
+            EnumWindows((w,_)=>{if(PopupOf(window,w) || PopupOf(active,w))newest=w;return newest==0;},IntPtr.Zero);
+            if(newest==0)return false;
+            var work=Task.Run(()=>{
+                var tip=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ToolTip);
+                var inside=AutomationElement.FromHandle(newest);
+                return inside.FindFirst(TreeScope.Subtree,tip)!=null && inside.FindFirst(TreeScope.Descendants,new OrCondition(
+                    new[]{ControlType.Button,ControlType.MenuItem,ControlType.Edit,ControlType.ListItem,ControlType.CheckBox,ControlType.Hyperlink}.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()))==null;
+            });
+            try{return work.Wait(500) && work.Result;}catch(AggregateException){return false;}
+        }
         // A menu can reach past the edge of the window that opened it.
         static Rectangle WithMenus(nint owner,Rectangle area){
             int seen=0;
