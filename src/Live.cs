@@ -770,8 +770,8 @@ public partial class Popup
         _=>""
     };
     static bool ConflictingPolarity(string first,string final){
-        const string negative=@"(?i)\b(?:never|not|don['’ ]?t|do n['’]?t|without|avoid)\b";
-        const string action=@"(?i)\b(?:open|launch|go|click|type|search|play|close|save|stop|cancel|send|post|delete|buy|press|move|run|install|download|share|select|change|turn|switch|copy|paste|rename)\b";
+        const string negative=@"(?i)\b(?:never|not|don(?:['’]|\s+)?t|do\s+n['’]?t|without|avoid)\b";
+        const string action=@"(?i)\b(?:"+GuardedAction+@"|volume|louder|quieter)\b";
         return Regex.IsMatch(first,negative) && !Regex.IsMatch(final,negative) && Regex.IsMatch(final,action);
     }
     // A generic, earlier "open this" cannot erase a later title, qualification
@@ -804,6 +804,10 @@ public partial class Popup
     // numbers. In particular, 1.4M and "one point four million" must agree.
     internal static string? SelectionConflict(string streaming,string decoded){
         if(LivePlanner.Key(streaming)==LivePlanner.Key(decoded) || StopWords(decoded))return null;
+        if(Regex.IsMatch(streaming,@"(?i)\b(?:mute|unmute|silence|turn|volume|audio|sound|music|song|speakers?|headphones?|video|movie|playback|louder|louden|quiet|soft|quieter|softer|loud|crank|keep)\b") &&
+           Intent.AudioDirection(streaming) is {} initialAudio &&
+           Intent.AudioDirection(decoded) is {} finalAudio && initialAudio!=finalAudio)
+            return "I heard different audio adjustments. Which one did you mean?";
         if(Desktop.ScrollRequest(streaming) is {} direction && Desktop.ScrollRequest(decoded) is {} otherDirection &&
            direction!=otherDirection)return "I heard two directions. Should I scroll up or down?";
         if(!Regex.IsMatch(decoded,@"(?i)\b(video|clip|one|thumbnail|link|article|result)s?\b"))return null;
@@ -853,7 +857,7 @@ public partial class Popup
                 if(owner==null && StraySpeech(streaming,refined)){Flow(id,"unconfirmed speech skipped");predictions.Reset();return;}
                 if(!string.IsNullOrWhiteSpace(refined) && !IsEcho(refined)){
                     if(ConflictingPolarity(words,refined)){
-                        Caption("I heard conflicting instructions. Please repeat the request.");
+                        predictions.Reset();Caption("I heard conflicting instructions. Please repeat the request.");
                         Flow(id,"negation disagreement");return;
                     }
                     if(SelectionConflict(streaming,decoded) is {} issue){

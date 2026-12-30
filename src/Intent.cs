@@ -29,24 +29,22 @@ internal sealed record Intent(string Kind,string Value="")
     internal static bool SupportsAudio(string text,string operation)
     {
         if(operation is "time" or "date")return true;
-        if(MicCheck(text) || IsDiscussion(text))return false;
+        return AudioDirection(text) is {} direction && direction==operation;
+    }
+    internal static string? AudioDirection(string text)
+    {
+        if(MicCheck(text) || IsDiscussion(text))return null;
         string q=Regex.Replace(Actions.CommandText(text).ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
         bool Has(string pattern)=>Regex.IsMatch(q,@"\b(?:"+pattern+@")\b");
-        if(Has("never|not|no|don t|don’t|without|avoid|why|what|example|if|already|did you|are you|was|were|microphone|mic|my voice|hear me|talk|speak|your voice|brightness|temperature|speed|scroll|zoom|size"))return false;
+        if(Has("never|not|no|don t|don’t|without|avoid|why|what|example|if|already|did you|are you|was|were|microphone|mic|my voice|hear me|talk|speak|your voice|brightness|temperature|speed|scroll|zoom|size"))return null;
         bool audio=Has("volume|audio|sound|music|song|speakers?|headphones?|video|movie|playback");
         bool up=Has("louder|louden|too quiet|too soft") || audio && Has("up|raise|increase|boost|higher|more") || Has("turn (?:it|this|that) up|crank it up");
         bool down=Has("quieter|softer|too loud") || audio && Has("down|lower|decrease|reduce|less|quieten") || Has("turn (?:it|this|that) down|keep it down");
         bool mute=Has("mute|silence (?:it|the audio)|turn (?:the )?(?:sound|audio) off");
         bool unmute=Has("unmute|turn (?:the )?(?:sound|audio) (?:back )?on");
         // One model-selected adjustment must explain the whole request.
-        if((up?1:0)+(down?1:0)+(mute?1:0)+(unmute?1:0)!=1)return false;
-        return operation switch{
-            "volume up"=>up,
-            "volume down"=>down,
-            "mute"=>mute,
-            "unmute"=>unmute,
-            _=>false
-        };
+        if((up?1:0)+(down?1:0)+(mute?1:0)+(unmute?1:0)!=1)return null;
+        return up?"volume up":down?"volume down":mute?"mute":"unmute";
     }
     static readonly string[] Adjustments=["volume up","volume down","mute","unmute","time","date"];
     static readonly string[] Keys=["scroll up","scroll down","page up","page down","next tab","previous tab","new tab","find","zoom in","zoom out","back","forward"];

@@ -457,6 +457,7 @@ public partial class Popup : Window
         }
         finally{if(!check && !token.IsCancellationRequested)_=Prepare();}
     }
+    const string GuardedAction=@"(?:open|click|press|launch|search|start|close|play|send|remove|delete|run|type|submit|post|buy|visit|install|download|switch|select|change|tap|copy|paste|rename|move|enter|save|enable|disable|turn|go|scroll|write|upload|share|maximi[sz]e|minimi[sz]e|restore|reopen|recover|mute|unmute|pause|resume|skip|stop|adjust|raise|lower|increase|decrease|zoom|refresh|drag|drop|double click|right click|cancel|silence|reduce|boost)";
     long negativeUntil;
     bool negativeNeedsVerb;
     CancellationTokenSource? negativeSession;
@@ -466,7 +467,7 @@ public partial class Popup : Window
         negativeUntil=0;negativeSession=null;negativeNeedsVerb=false;
         static string NormalizeTurn(string value)=>Regex.Replace(AssistantAddress.Body(value).ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
         string q=NormalizeTurn(original ?? text);
-        const string action=@"(?:open|click|press|launch|search|start|close|play|send|remove|delete|run|type|submit|post|buy|visit|install|download|switch|select|change|tap|copy|paste|rename|move|enter|save|enable|disable|turn|go|scroll|write|upload|share|maximi[sz]e|minimi[sz]e|restore|reopen|recover|mute|unmute|pause|resume|skip|stop|adjust|raise|lower|increase|decrease|zoom|refresh|drag|drop|double click|right click)";
+        const string action=GuardedAction;
         const string lead=@"^(?:(?:hey|orbit|please|um|uh|no|actually|just|okay|can you|could you|would you|will you) )*";
         Match Negative(string input)=>Regex.Match(input,lead+@"(?:(?:i )?(?:do not|don t|dont)(?: want you to)?|never|not)(?: please)?(?: (?<verb>"+action+@")\b|$)");
         var negative=Negative(q);
