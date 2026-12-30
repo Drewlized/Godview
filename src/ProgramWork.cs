@@ -133,7 +133,20 @@ public static partial class Desktop
             if(a.TryGetCurrentPattern(TogglePattern.Pattern,out var t))return ((TogglePattern)t).Current.ToggleState==ToggleState.On;
             if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s))return ((SelectionItemPattern)s).Current.IsSelected;
         }catch(ElementNotAvailableException){}
-        return null;
+        return OlderState(a);
+    }
+    [StructLayout(LayoutKind.Sequential)] struct OlderPoint{public int X,Y;}
+    [DllImport("oleacc.dll")] static extern int AccessibleObjectFromPoint(OlderPoint at,[MarshalAs(UnmanagedType.Interface)] out Accessibility.IAccessible? found,[MarshalAs(UnmanagedType.Struct)] out object child);
+    // LibreOffice says only through the older interface whether Bold is pressed. The part at that place has to have the same name.
+    static bool? OlderState(AutomationElement a)
+    {
+        try{
+            var box=a.Current.BoundingRectangle;string name=a.Current.Name??"";
+            if(name.Length==0 || box.IsEmpty || a.Current.IsOffscreen)return null;
+            var at=new OlderPoint{X=(int)(box.Left+box.Width/2),Y=(int)(box.Top+box.Height/2)};
+            if(AccessibleObjectFromPoint(at,out var part,out object child)!=0 || part==null || part.get_accName(child)!=name)return null;
+            return part.get_accState(child) is int state?(state&0x18)!=0:null; // Pressed or ticked.
+        }catch(Exception e)when(e is ElementNotAvailableException or COMException or ArgumentException or NotImplementedException or InvalidCastException){return null;}
     }
     static bool? SwitchState(nint h,ProgramAct act)
     {
@@ -219,6 +232,10 @@ public static partial class Desktop
         else if(act is ProgramAct.Print or ProgramAct.ExportPdf or ProgramAct.Export){
             string word=act==ProgramAct.Print?"print":"export|pdf|save";
             seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),$@"(?i)\b(?:{word})"),2500,ct);
+        }
+        else if(act is ProgramAct.InsertTable or ProgramAct.InsertLink){
+            string word=act==ProgramAct.InsertTable?"table":"(?:hyper)?link";
+            seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),$@"(?i)\b{word}\b"),2500,ct);
         }
         else if(act is ProgramAct.NewTab or ProgramAct.NewFile or ProgramAct.NewPicture or ProgramAct.CloseTab){
             // A question about unsaved work also opens a window. That one belongs to the person.
