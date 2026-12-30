@@ -15,7 +15,7 @@ namespace DrewOrbit;
 // no words, so the two parts of the model run here on the ONNX Runtime that sherpa already ships.
 // The prompt, the sound features and the decoding follow sherpa-onnx scripts/cohere_transcribe/v2
 // and kaldi-native-fbank's NeMo features (both Apache-2.0), rewritten in C#.
-internal sealed class CohereReader : IDisposable
+internal sealed class CohereReader : ISpeechReader
 {
     internal const int Rate=16000;
     // The model was made for up to 35 seconds. The listener never keeps more than 28.
@@ -143,6 +143,7 @@ internal sealed class CohereReader : IDisposable
             }finally{before?.Dispose();}
         }catch(OnnxRuntimeException)when(ct.IsCancellationRequested){throw new OperationCanceledException(ct);}
     }
+    string ISpeechReader.Read(float[] pcm,CancellationToken ct)=>Read(pcm,ct);
     string Text(List<int> said){
         var bytes=new List<byte>();
         foreach(int id in said){

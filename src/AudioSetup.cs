@@ -753,6 +753,8 @@ public sealed partial class AudioSetup : Window
         foreach(var model in ModelDownloads.Models)
         {
             string id=model.Id;
+            if(id==ModelInstaller.Cohere)
+                Note($"Recommended for exact words in English. It downloads {Size(ModelInstaller.ComponentBytes(id))} and uses about 1.4 GB of memory while Godview runs. Godview starts using it by itself. Without it, Parakeet writes your words.");
             if(id=="kokoro-int8")
             {
                 Note("2. Optional voices. Windows System works without this pack. After installation, select a Kokoro voice in Settings and play a preview.");
