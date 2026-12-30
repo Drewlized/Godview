@@ -79,13 +79,13 @@ public static partial class Desktop
     }
     // A menu is a small window of its own. The words in its class are those of the two toolkits, GTK and Qt.
     static nint[] OpenMenus(uint process)=>WindowsOfProcess(process).Where(h=>Regex.IsMatch(AutomationClass(h),"^gdk(?:Window|Surface)Temp|QWindow(?:Popup|ToolTip)")&&!AutomationClass(h).Contains("ToolTip")).ToArray();
-    static bool FillsScreen(nint h)
+    static bool MenuFillsScreen(nint h)
     {
         var info=new WalkScreen{Size=Marshal.SizeOf<WalkScreen>()};
         // A maximized window with a hidden taskbar covers the screen too, but it keeps its title bar.
         return (WalkStyle(h,-16)&0xC00000)!=0xC00000 && WalkRect(h,out var r) && WalkInfo(WalkMonitor(h,2),ref info) && r.Left<=info.Whole.Left && r.Top<=info.Whole.Top && r.Right>=info.Whole.Right && r.Bottom>=info.Whole.Bottom;
     }
-    static bool FillsAny(uint process)=>WindowsOfProcess(process).Any(FillsScreen);
+    static bool FillsAny(uint process)=>WindowsOfProcess(process).Any(MenuFillsScreen);
     // A menu opened with the keyboard can become the window in front. It still belongs to the program.
     static bool MenuInFront(ProgramWay way)=>GetForegroundWindow() is var front && (front==way.Handle || OpenMenus(way.Process).Contains(front));
     static void RequireMenu(ProgramWay way){if(!MenuInFront(way))RequireFocus(way.Handle);}
