@@ -460,18 +460,23 @@ public partial class Popup : Window
     long negativeUntil;
     bool negativeNeedsVerb;
     CancellationTokenSource? negativeSession;
-    bool HoldNegatedSpeech(string text,bool spoken){
+    bool HoldNegatedSpeech(string text,bool spoken,string? original=null){
         bool carry=spoken && Now<negativeUntil && ReferenceEquals(live,negativeSession);
         bool needsVerb=carry && negativeNeedsVerb;
         negativeUntil=0;negativeSession=null;negativeNeedsVerb=false;
-        if(!spoken)return false;
-        string q=Regex.Replace(AssistantAddress.Body(text).ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
-        const string action=@"(?:open|click|press|launch|search|start|close|play|send|remove|delete|run|type|submit|post|buy|visit|install|download|switch|select|change|tap|copy|paste|rename|move|enter|save|enable|disable|turn|go|scroll|write|upload|share|maximi[sz]e|minimi[sz]e|restore|reopen|recover)";
+        static string NormalizeTurn(string value)=>Regex.Replace(AssistantAddress.Body(value).ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+        string q=NormalizeTurn(original ?? text);
+        const string action=@"(?:open|click|press|launch|search|start|close|play|send|remove|delete|run|type|submit|post|buy|visit|install|download|switch|select|change|tap|copy|paste|rename|move|enter|save|enable|disable|turn|go|scroll|write|upload|share|maximi[sz]e|minimi[sz]e|restore|reopen|recover|mute|unmute|pause|resume|skip|stop|adjust|raise|lower|increase|decrease|zoom|refresh|drag|drop|double click|right click)";
         const string lead=@"^(?:(?:hey|orbit|please|um|uh|no|actually|just|okay|can you|could you|would you|will you) )*";
-        var negative=Regex.Match(q,lead+@"(?:(?:i )?(?:do not|don t|dont)(?: want you to)?|never|not)(?: please)?(?: (?<verb>"+action+@")\b|$)");
+        Match Negative(string input)=>Regex.Match(input,lead+@"(?:(?:i )?(?:do not|don t|dont)(?: want you to)?|never|not)(?: please)?(?: (?<verb>"+action+@")\b|$)");
+        var negative=Negative(q);
+        if(!negative.Success && original!=null && original!=text){
+            q=NormalizeTurn(text);
+            negative=Negative(q);
+        }
         if(negative.Success){
             bool bare=!negative.Groups["verb"].Success;
-            if(bare || Regex.IsMatch(q,@"\b"+action+@"(?: on| the| any| my| for| to| that| this)?$")){
+            if(spoken && (bare || Regex.IsMatch(q,@"\b"+action+@"(?: on| the| any| my| for| to| that| this)?$"))){
                 negativeUntil=Now+6000;negativeSession=live;negativeNeedsVerb=bare;
             }
             return true;
@@ -531,6 +536,7 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
             if(discussingName)predictions.Reset();
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
@@ -555,7 +561,7 @@ public partial class Popup : Window
             if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=SpokenSites.Normalize(q);
             string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
             if(StopWords(cmd)){Cancel(this,new());return;}
-            if(HoldNegatedSpeech(q,fromMic || spoken)){
+            if(HoldNegatedSpeech(q,fromMic || spoken,originalRequest)){
                 predictions.Reset();TraceStep("negative instruction held");
                 Thread(q,"No action taken.");return;
             }

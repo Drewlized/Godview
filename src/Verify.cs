@@ -273,6 +273,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(Operator.TabStep(tabGoal,"2 TabItem Journal [selected]\n19 Hyperlink Archive",1) is {Action:"click",Value:"19"},"Re-read IDs after tab switch");
             foreach(var changed in new[]{"2 TabItem Journal","2 TabItem Journal [selected]\n8 Button Archive\n7 Button Archive","2 TabItem Journal [selected]","5 TabItem Other [selected]\n9 Button Archive"})
                 Assert(Operator.TabStep(tabGoal,changed,1)?.Action=="stop","Abstain on stale or ambiguous tab evidence");
+            foreach(var phrase in new[]{"Please don t open YouTube","Don’t mute","do not pause","Never right-click Save","could you not lower the volume"})
+                Assert(HoldNegatedSpeech(phrase,false) && negativeUntil==0,"Typed negation holds only this request: "+phrase);
+            Assert(HoldNegatedSpeech("open Paint",false,"don't open Paint") && HoldNegatedSpeech("don't open Paint",false,"other"),
+                "Check negation on both sides of command normalization");
+            Assert(HoldNegatedSpeech("please don't open",true) && HoldNegatedSpeech("YouTube",true)
+                && !HoldNegatedSpeech("open YouTube",true),"Spoken negation holds a split target once");
+            Assert(HoldNegatedSpeech("don't mute",true) && !HoldNegatedSpeech("open Paint",true)
+                && !HoldNegatedSpeech("copy don't mute",false),"Fresh commands and literal content remain eligible");
             Assert(new[]{"No abras YouTube","Por favor, no me abras YouTube","No quiero que abras YouTube","No busques YouTube"}.All(Intent.IsDiscussion),"Spanish negation never enters model routing");
             Assert(new[]{"Me gustaría que me llevaras a YouTube","puedes abrir YouTube","¿puedes abrir YouTube?","Abre YouTube, por favor.","¿Podrías abrirme You Tube para mí?","Ouvre YouTube","Öffne YouTube","打开YouTube","Apri YouTube","Abra YouTube"}.All(q=>Desktop.Destination(SpokenSites.Normalize(q))=="YouTube"),"Multilingual requests reach the YouTube launch route");
             Assert(new[]{"No abras YouTube","Me dijo abre YouTube","¿Cómo abrir YouTube?","abre YouTube y envía algo"}.All(q=>SpokenSites.Normalize(q)==q),"Reject negated, quoted and compound site shortcuts");
