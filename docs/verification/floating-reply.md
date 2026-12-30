@@ -38,7 +38,7 @@ Nothing is drawn, and no timer, picture or window is active, while no reply is s
 
 Every speed, size, color and fade time is in `src/ReplyStyle.cs`.
 
-`Desktop.PrivateWindow` in `src/ReplyTurn.cs` is the only place that decides whether a window is private. It reads the title, which Chrome does not always mark for a private page. A shared check can replace that one method.
+`Desktop.ReplyPrivate` in `src/ReplyTurn.cs` is the only place that decides whether a window is private. It reads the title and the answer of the shared check for private windows, which is asked once for each browser window in the background. Until that check answers, or when it is unsure, only the title counts, because otherwise no reply could stand over a normal Chrome window.
 
 If no place is free of private windows, protected apps and full-screen games, the reply uses the earlier caption or card. The same happens when Windows does not confirm that the reply is left out of screen pictures and lets clicks through.
 
