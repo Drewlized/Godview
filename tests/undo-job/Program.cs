@@ -27,7 +27,9 @@ Check(Pick(UndoAsk.That,false,false,0)==UndoChoice.NotMine,"without a job it sta
 Check(Pick(UndoAsk.That,true,true,1,true)==UndoChoice.NotMine,"after a page change it still goes back a page");
 Check(Pick(UndoAsk.That,true,false,1)==UndoChoice.Which && Pick(UndoAsk.That,true,true,5)==UndoChoice.Which,"after another request, or some minutes, it asks which one");
 Check(Pick(UndoAsk.That,true,false,45)==UndoChoice.NotMine,"after half an hour it no longer means the job");
-Check(Pick(UndoAsk.Job,true,false,600)==UndoChoice.Run && Pick(UndoAsk.Job,false,false,0)==UndoChoice.Nothing,"undo the job always means the job");
+Check(Pick(UndoAsk.Job,true,true,1)==UndoChoice.Run && Pick(UndoAsk.Job,false,false,0)==UndoChoice.Nothing,"undo the job runs straight after the job");
+Check(Pick(UndoAsk.Job,true,false,1)==UndoChoice.Ask && Pick(UndoAsk.Job,true,true,31)==UndoChoice.Ask && Pick(UndoAsk.Job,true,false,600)==UndoChoice.Ask,"an earlier job is named first");
+Check(UndoRequest.Choose(UndoAsk.Job,true,false,TimeSpan.FromMinutes(5),false,true)==UndoChoice.Run,"but not twice");
 
 // Files.
 string root=Directory.CreateTempSubdirectory("undo-job-").FullName;string P(params string[] p)=>Path.Combine([root,..p]);

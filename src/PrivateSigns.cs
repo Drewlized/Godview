@@ -14,10 +14,10 @@ namespace DrewOrbit;
 public static partial class Desktop
 {
     static readonly BoundedReader privateSigns=new();
-    internal static async Task<PrivateWindow.Answer> PrivateCheck(IntPtr h,string process,string kind,string title,CancellationToken token){
+    internal static async Task<PrivateWindow.Answer> PrivateCheck(IntPtr h,string process,string kind,string title,CancellationToken token,BoundedReader? reader=null){
         if(!PrivateWindow.Applies(process,kind))return PrivateWindow.Answer.Normal;
         PrivateWindow.Signs? signs=null;
-        try{signs=await privateSigns.TryRead(stop=>PrivateSigns(h,stop),TimeSpan.FromMilliseconds(1800),token);}
+        try{signs=await (reader??privateSigns).TryRead(stop=>PrivateSigns(h,stop),TimeSpan.FromMilliseconds(1800),token);}
         catch(Exception e) when(!token.IsCancellationRequested && e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException or UnauthorizedAccessException){}
         return PrivateWindow.Judge(process,title,signs??PrivateWindow.None);
     }

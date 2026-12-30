@@ -38,7 +38,9 @@ public partial class Popup
     }
     partial void DropWindowsQuestion(){windowsOpen.Card?.Invoke(false);windowsOpen=nothingOpen;heardOpen=null;}
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
-    void Ask(WindowsOpen open,int seconds){windowsOpen.Card?.Invoke(false);windowsOpen=open;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
+    // The request behind the open question, so "yeah, close it" can be told apart from a new request.
+    string windowsRequest="",askedAbout="";
+    void Ask(WindowsOpen open,int seconds){windowsOpen.Card?.Invoke(false);windowsOpen=open;askedAbout=windowsRequest;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
@@ -47,11 +49,24 @@ public partial class Popup
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
-    void ForgetWindowsTurn(){DropWindowsQuestion();windowsFix=null;}
+    void ForgetWindowsTurn(){DropWindowsQuestion();windowsFix=null;windowPick=null;}
+
+    // "Yeah, close it" after "Close Spotify?" is a yes to that question, never a request to close the window in front.
+    string ReplyTo(WindowsOpen open,string cmd)=>
+        open.Named is {} n?HeardRequest.Agrees(cmd,n.Question)?"yes":cmd:
+        open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
+        // Only against the request. The question can name files, and those are other people's words.
+        open.Direct is {YesNo:true} && HeardRequest.Agrees(cmd,askedAbout)?"yes":
+        open.Window==undoQuestion.Window && HeardRequest.Agrees(cmd,"undo my last job")?"yes":
+        open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
-        string cmd=Actions.CommandText(q);
+        string cmd=ReplyTo(open,Actions.CommandText(q));
+        // "Okay" only repeats the question. It is still about the same request.
+        windowsRequest=open!=nothingOpen && WindowsControl.Unclear(cmd)?askedAbout:q;
+        // "That's enough" ends an open question. It is no remark for the AI model.
+        if(open!=nothingOpen && StopRequest.Enough(cmd)){windowsFix=null;return "Okay. Nothing was changed.";}
         // The one click rule. It runs before any question reads its answer, so a new
         // kind of question is covered without doing anything.
         if(open.Click && ClickFirst(open,cmd) is var (what,button)){

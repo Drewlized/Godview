@@ -36,7 +36,10 @@ internal static class DirectTurns
 public partial class Popup
 {
     /// <summary>A question about files or cells. It waits in WindowsOpen like every other question.</summary>
-    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,string Before);
+    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,string Before)
+    {
+        internal bool YesNo=>Step.Choices==null && Step.Named==null;
+    }
     IExplorer explorer=new ExplorerShell();
     ISheets sheets=new ExcelApp();
 
@@ -52,9 +55,10 @@ public partial class Popup
             }
             else if(ask.Step.Named is {} named){
                 if(WindowsControl.YesNo(cmd)==false)return "Okay. Nothing was changed.";
-                // Another request is not a name.
-                if(Undecided(cmd) is bool wait)return wait?DirectQuestion(ask with{Before=""}):"Okay. Nothing was changed.";
-                if(DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)==null && !Regex.IsMatch(cmd,@"^(?:open|close|play|stop|what|how|why|search|google|go to|turn)\b",RegexOptions.IgnoreCase) && cmd.Length<=80)
+                // "Call it" and quotes leave no doubt. Without them, another request is not a name.
+                bool said=Regex.IsMatch(cmd,"^(?:call it|name it|the name is) .|^[\"“].+[\"”]$",RegexOptions.IgnoreCase);
+                if(!said && Undecided(cmd) is bool wait)return wait?DirectQuestion(ask with{Before=""}):"Okay. Nothing was changed.";
+                if(cmd.Length<=80 && (said || DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)==null && !Command.IsMatch(WindowsSettings.Words(cmd))))
                     return await DirectRun(q,ask with{Before=""},()=>named(Regex.Replace(cmd,"^(?:call it|name it|it['’]s|just|the name is) ","",RegexOptions.IgnoreCase).Trim().Trim('"','“','”','.')),token);
             }
             else{
@@ -74,7 +78,10 @@ public partial class Popup
         windowsPrivate=true;
         nint front=target;
         ExplorerJobs? files=request.Files.Length>0?new(explorer,front):null;ExcelJobs? cells=request.Sheets.Length>0?new(sheets,front):null;
-        return await DirectRun(q,new(DirectStep.Other,request,0,files,cells,""),null,token);
+        var job=new DirectAsk(DirectStep.Other,request,0,files,cells,"");
+        if(request.Doubt is {} name)return DirectQuestion(job with{Step=new(){Question=$"Is {ExcelJobs.Quote(name)} the whole name? I would do it now, not later.",
+            Yes=()=>files!=null?files.Prepare(request.Files[0]):cells!.Prepare(request.Sheets[0])}});
+        return await DirectRun(q,job,null,token);
     }
     static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
         "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,_=>FrontApp.Other};
@@ -88,13 +95,17 @@ public partial class Popup
         if(ask.Step.Named!=null)return ("Is this the name? "+ExcelJobs.Quote(cmd),"Continue");
         return WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?(ask.Step.Question!,ask.Step.Button):null;
     }
+    // The second group needs an object after it, because "Show photos" and "Set lists" are good names.
+    static readonly Regex Command=new(@"^(?:(?:please|now|just|and|then|okay|ok|hey|godview) )*(?:(?:open|close|quit|play|pause|resume|stop|cancel|what|whats|how|why|who|where|search|google|go|turn|scroll|press|hit|type|click|tap|minimi[sz]e|maximi[sz]e|mute|unmute|paste|undo|redo|delete|remove|rename|deselect|refresh|reload|zoom|dim|launch|remind|can you|could you|would you|will you|i want you)\b|(?:volume|brightness) (?:up|down|to)\b|(?:next|previous|new|last|close) (?:tab|page|song|track|window|video)$|(?:show|set|run|check|read|start|write|send|find|save|take|move|make|create|switch|put|copy|cut|select|sort|tell|give|drag|add|restore|lock|skip|restart|shut|share|print) (?:me|it|this|that|these|those|them|the|my|a|an|all|up|down|to|by|everything|back|over|out|off)\b)");
     /// <summary>A reply that is no name: true for "hold on", false for "nothing", null for anything else.</summary>
     internal static bool? Undecided(string reply)
     {
         string q=WindowsSettings.Words(reply);
-        if(Regex.IsMatch(q,"^(?:(?:oh|well|actually|no) )*(?:nothing|none|no name|never ?mind|forget (?:it|that|about it)|skip (?:it|that)|(?:i )?(?:do not|dont|don t) (?:want|need) (?:it|one|a folder|to)|no folder)(?: (?:then|thanks|thank you|please|anymore))*$"))return false;
-        if(WindowsControl.Unclear(reply) || WindowsControl.YesNo(reply)==true)return true;
-        return Regex.IsMatch(q,"^(?:(?:um+|uh+|er+m?|hm+|oh|well|okay|ok|so|yes|yeah) ?)*(?:$|(?:please )?(?:wait|hold on|hang on)(?: (?:a|one|for|let|i|please|up|there|now)\\b.*)?$|(?:just )?(?:give me )?(?:a|one) (?:sec|second|moment|minute)\\b|let me (?:think|see|check)\\b|(?:i )?(?:do not|dont|don t) know\\b|(?:i )?have no idea\\b|no idea$|dunno$|(?:im|i m|i am) not sure\\b|not sure(?: yet)?$|(?:i )?(?:havent|haven t|have not) decided\\b|i(?:m| m| am)? (?:thinking|still thinking)\\b|(?:you (?:choose|pick|decide)|whatever|anything|surprise me)(?: .*)?$)")?true:null;
+        const string start="^(?:(?:um+|uh+|er+m?|hm+|oh|well|okay|ok|so|yes|yeah) ?)*";
+        if(WindowsControl.Unclear(reply) || WindowsControl.YesNo(reply)==true ||
+            Regex.IsMatch(q,start+"(?:$|(?:please )?(?:wait|hold on|hang on)(?: (?:a|one|for|let|i|please|up|there|now)\\b.*)?$|(?:just )?(?:give me )?(?:a|one) (?:sec|second|moment|minute)\\b|let me (?:think|see|check)\\b|(?:i )?(?:do not|dont|don t) know\\b|(?:i )?have no idea\\b|no idea$|dunno$|(?:im|i m|i am) not sure\\b|not sure(?: yet)?$|(?:i )?(?:havent|haven t|have not) decided\\b|i(?:m| m| am)? (?:thinking|still thinking)\\b|(?:you (?:choose|pick|decide)|whatever|anything|surprise me)(?: .*)?$)"))return true;
+        // Better no folder than one called "Don't".
+        return Regex.IsMatch(q,start+"(?:(?:actually|sorry) )*(?:(?:no|nope|nah|not|dont|do not|never|undo|scratch|cancel|stop)\\b|(?:nothing|none|skip|leave|forget)(?: (?:it|that|this|about it|out|it out|for now|then|thanks|thank you|please|anymore))*$|i(?: have|ve)? changed my mind\\b|i (?:do not|dont|don t|didnt|did not)\\b)")?false:null;
     }
     string DirectQuestion(DirectAsk ask)
     {

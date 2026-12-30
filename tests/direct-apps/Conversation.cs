@@ -54,6 +54,7 @@ public partial class Popup
         catch(OperationCanceledException){return Said="(stopped)";}
     }
     internal string? Click(string reply)=>waiting.Direct is {} ask?DirectClick(ask,reply)?.What:null;
+    internal bool? YesNo=>waiting.Direct?.YesNo;
     internal bool Asking=>waiting.Direct!=null;
 }
 static class Conversation
@@ -63,6 +64,7 @@ static class Conversation
         string root="";Popup p=new();FakeExplorer pc=null!;FakeSheets xl=null!;var reports=new List<JobReport>();
         DirectTurns.Finished+=reports.Add;
         string Down(string n)=>Path.Combine(root,"Downloads",n);
+        string Tree()=>string.Join("|",Directory.EnumerateFileSystemEntries(root,"*",SearchOption.AllDirectories).Order());
         void Fresh(bool automatic=true,string app="explorer")
         {
             if(root!="")Directory.Delete(root,true);
@@ -77,6 +79,7 @@ static class Conversation
             Fresh();await p.Say("Delete these files.");check(p.Asking && File.Exists(Down("a.pdf")),"deleting waits");
             check(p.Click("yes")==p.Said && p.Click("okay")==null && p.Click("what time is it")==null,"over other sound only the yes needs a click");
             await p.Say("Okay.");check(p.Asking && File.Exists(Down("a.pdf")),"okay asks again");await p.Say("Yes.");check(!File.Exists(Down("a.pdf")) && !p.Asking && p.Said.StartsWith("Moved"),"yes deletes: "+p.Said);
+            Fresh();await p.Say("Delete these files.");check(p.YesNo==true,"a yes or no question");await p.Say("Make a new folder.");check(p.YesNo==false,"a name is no yes or no");
             Fresh();await p.Say("Delete these files.");await p.Say("No.");await p.Say("Yes.");check(File.Exists(Down("a.pdf")),"no, then yes: nothing");
             Fresh();await p.Say("Delete these files.");await p.Say("What time is it?");await p.Say("Yes.");check(File.Exists(Down("a.pdf")),"yes counts only for the next turn");
             Fresh();await p.Say("Delete these files.");await p.Say("Sort by name.");check(pc.Did.SequenceEqual(["sort:name:up"]) && File.Exists(Down("a.pdf")),"another request replaces the question");
@@ -116,8 +119,19 @@ static class Conversation
                 Fresh();await p.Say("Make a new folder.");int n=Directory.GetDirectories(Down("")).Length;await p.Say(words);check(p.Asking && p.Said=="What should I call the new folder?" && Directory.GetDirectories(Down("")).Length==n,"still thinking: "+words+" "+p.Said);
                 await p.Say("Taxes.");check(Directory.Exists(Down("Taxes")),"the name can still come after "+words);
             }
-            foreach(string words in new[]{"Nothing.","Never mind.","Forget it.","No, never mind.","None.","I don't want one."}){Fresh();await p.Say("Make a new folder.");int n=Directory.GetDirectories(Down("")).Length;await p.Say(words);check(!p.Asking && Directory.GetDirectories(Down("")).Length==n,"no folder: "+words+" "+p.Said);}
-            foreach(string name in new[]{"Waiting list","Nothing Hill","Yes prints","Moments","Not sure yet photos","Okay Corral","Wait times"}){Fresh();await p.Say("Make a new folder.");await p.Say(name+".");check(Directory.Exists(Down(name)),"still a name: "+name+" "+p.Said);}
+            foreach(string words in new[]{"Nothing.","Never mind.","Forget it.","No, never mind.","None.","I don't want one.","Don't.","Don't make it.","No, don't.","No, wait.","Not yet.","Not.","I changed my mind.","Scratch that.","Don't bother.","Leave it out.","Undo that."}){Fresh();await p.Say("Make a new folder.");int n=Directory.GetDirectories(Down("")).Length;await p.Say(words);check(!p.Asking && Directory.GetDirectories(Down("")).Length==n,"no folder: "+words+" "+p.Said);}
+            foreach(string name in new[]{"Waiting list","Nothing Hill","Yes prints","Moments","Okay Corral","Wait times","Notes","Nothing Hill","Show photos","Set lists","Volume 2","Scrolls","New songs","Leave requests","Stopwatch","Typewriters"}){Fresh();await p.Say("Make a new folder.");await p.Say(name+".");check(Directory.Exists(Down(name)),"still a name: "+name+" "+p.Said);}
+            foreach(string words in new[]{"Volume down.","Scroll down.","Press enter.","Type hello.","Minimize this.","Next tab.","Show me my downloads.","Set the volume to 20."}){Fresh();await p.Say("Make a new folder.");int n=Directory.GetDirectories(Down("")).Length;await p.Say(words);check(p.Said=="(not mine)" && !p.Asking && Directory.GetDirectories(Down("")).Length==n,"a command goes to its own route: "+words+" "+p.Said);}
+            foreach(var (words,name) in new[]{("Call it no idea.","no idea"),("“Don't open”","Don't open"),("Name it scroll down.","scroll down")}){Fresh();await p.Say("Make a new folder.");await p.Say(words);check(Directory.Exists(Down(name)),"called by name: "+words+" "+p.Said);}
+            foreach(string words in new[]{"Move these to a folder called Taxes tomorrow.","Move these to a folder called Taxes tonight.","Move these to a new folder called Taxes when it's done.","Copy these to a folder called Taxes if there is room.","Copy these to a folder called Taxes but not yet.","Move these to a folder called Taxes after lunch.","Make a folder called Taxes once I leave.","Make a folder called Taxes later.","Make a folder called Taxes in 5 minutes.","Rename a.pdf to Taxes tomorrow.","Make a folder called Taxes at 5 pm."}){
+                Fresh();string was=Tree();await p.Say(words);check(p.Asking && p.Said.StartsWith("Is “Taxes ") && p.Said.Contains("the whole name?") && Tree()==was,"later or the name? "+words+" "+p.Said);
+                await p.Say("No.");check(!p.Asking && Tree()==was,"no: nothing happens");
+                await p.Say(words);await p.Say("Yes.");check(Tree()!=was && Tree().Contains("Taxes "),"yes: it is the name. "+p.Said);
+            }
+            foreach(string words in new[]{"Copy these to Taxes but not yet.","Move these to Documents after lunch.","Move these to Documents once I leave.","Delete these files after lunch.","Delete these files once I leave."}){Fresh();Directory.CreateDirectory(Down("Taxes"));string was=Tree();await p.Say(words);check(Tree()==was && (p.Said=="(not mine)" || p.Said.Contains("the whole name?")),"not now: "+words+" "+p.Said);}
+            foreach(string words in new[]{"Make a folder called \"Taxes tomorrow\".","Move these to a folder called “Taxes tomorrow”."}){Fresh();await p.Say(words);check(Directory.Exists(Down("Taxes tomorrow")),"quotes leave no doubt: "+p.Said);}
+            foreach(string name in new[]{"After Hours","Tomorrow","Notes 2027"}){Fresh();await p.Say("Make a folder called "+name+".");check(Directory.Exists(Down(name)),"an ordinary name: "+name+" "+p.Said);}
+            Fresh(app:"excel");await p.Say("Add a column called Tax tomorrow.");check(p.Asking && !xl.At.ContainsKey((1,3)),"a new column too: "+p.Said);await p.Say("Yes.");check(xl.At[(1,3)]=="Tax tomorrow","then it is the name");
             Fresh();Directory.CreateDirectory(Down("Old/deep"));File.WriteAllText(Down("Old/deep/a.txt"),"a");pc.Windows[0]=pc.Windows[0] with{Selected=[Down("Old")]};await p.Say("Delete these files.");File.WriteAllText(Down("Old/deep/new.txt"),"later");await p.Say("Yes.");check(File.Exists(Down("Old/deep/new.txt")) && p.Said.Contains("it changed after I asked"),"work added deep in a folder after the question: "+p.Said);
             await p.Say("Delete these files.");File.WriteAllText(Down("Old/deep/a.txt"),"longer");await p.Say("Yes.");check(Directory.Exists(Down("Old")),"or a file in it that changed");
             await p.Say("Delete these files.");await p.Say("Yes.");check(!Directory.Exists(Down("Old")),"an unchanged one goes: "+p.Said);

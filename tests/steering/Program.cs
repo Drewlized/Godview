@@ -18,6 +18,7 @@ public partial class Popup{
     bool clickOnly;
     TaskCompletionSource? pausedTask,possibleStop,consent;
     Task? checkingEndpoint;
+    bool TakenBack(string words,string streaming,string decoded,int id)=>false; // tests/heard-replies reads the real rule.
     Task speakerTail=Task.CompletedTask;
     object? liveControls,spokenPoint;
     object? interruptedTask; // Used once "continue" after a takeover is merged.
@@ -31,6 +32,7 @@ public partial class Popup{
     static bool StopWords(string words)=>words.Trim().TrimEnd('.','!').ToLowerInvariant() is "stop" or "cancel" or "never mind" or "stop listening";
     void AbortUnresolved(TaskCompletionSource waiting,string reason)=>pendingTurns.Clear();
     void Caption(string text)=>caption=text;
+    void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
     void Flow(int id,string stage){}
     void State(int value,string label)=>mode=value;
     void DropDraft(){} void RefreshPill(){} void SyncEdges(){} void Typing(object? a,object? b){}
@@ -39,6 +41,7 @@ public partial class Popup{
     Task FinishTyping(){finished++;return Task.CompletedTask;}
     void BeginLive(bool keep){if(!keep)throw new Exception("the task was not kept");live=new();KeepTaskWithMic();}
     void ResetTurns(){speechEpoch++;ClearQueuedSpeech();priorSpeech="";replacementExpected=false;}
+    void CutReply(){}
     void EndTurn(){
         var ending=session;session=null;ending?.Cancel();
         pausedTask?.TrySetCanceled();pausedTask=null;consent=null;reviewCode=0;mode=0;
@@ -94,9 +97,9 @@ public partial class Popup{
         }
         {
             var p=Working();for(int i=0;i<4;i++)p.Send("open item "+i);
-            Check(p.Kept && p.pendingTurns.Count==3 && p.caption.Contains("didn’t add"),"a full queue says so");
+            Check(p.Kept && p.pendingTurns.Count==3 && p.caption==BarStory.Text(HearReason.QueueFull),"a full queue says so");
             p.Now=11*60*1000;await p.FinishWithSpeech(p.session!);
-            Check(p.runs.Count==0 && p.caption.Contains("expired"),"typed requests also expire");
+            Check(p.runs.Count==0 && p.caption==BarStory.Text(HearReason.QueueExpired),"typed requests also expire");
         }
         {
             var p=Working();p.QueueSpeech("open Paint",null,5);p.Now=10000;p.Send("open Notepad");p.Now=16000;
@@ -182,7 +185,7 @@ public partial class Popup{
             var p=Working();p.QueueSpeech("open Paint",null,5);p.SubmitSpeech(word,null,6);
             Check(p.cancels==1 && p.session==null && p.runs.Count==0,"spoken stop: "+word);
         }
-        foreach(string other in new[]{"stop the music","pause the music","end the call","quit Chrome","cancel my order","cancel my subscription","stop the video","stop the timer","cancel the meeting","end the recording","stop sharing my screen","don't stop the task",
+        foreach(string other in new[]{"stop the music","stop moving the mouse so fast","pause the music","end the call","quit Chrome","cancel my order","cancel my subscription","stop the video","stop the timer","cancel the meeting","end the recording","stop sharing my screen","don't stop the task",
             "don't stop","open the stop page","how do I stop the task in Task Manager","what does abort mean","stop at the second tab","end of the page","quit Photoshop","halt the download","cancel the print job for the report","enough about that, open Paint","stop playing"})
             Check(!Steering.EndsTask(other),"not a stop for the task: "+other);
         foreach(string both in new[]{"stop that and open Notepad","stop, open Notepad","cancel that. Open Notepad","stop the task and then open Notepad","abort, then open Notepad"}){

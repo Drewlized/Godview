@@ -15,13 +15,16 @@ public partial class Popup
     bool cardNote,cardReview,cardReady,boxPlaced;
     Action? cardAction;
     bool CardOpen=>mini && (cardNote || cardReview || boxOpen);
-    double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
+    double SmallHeight=>(BarLook.Plain?BarLook.Tall:miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
 
     void CardFor(string question,string answer){
         cardAction=null;
         cardReview=mode==4;
         bool spoken=Speak.IsChecked==true;
         cardNote=!cardReview && SmallBar.NeedsCard(answer,spoken);
+        // The answer floats. A question keeps its card, so that it can be read in peace.
+        if(cardNote && !SmallBar.Asks(answer) && FloatReply(answer))cardNote=false;
+        else if(!Live && !cardNote && !cardReview)FloatReply(answer);
         if(cardReview || cardNote)FillCard(question,answer,SmallBar.Lifetime(answer,spoken));
         SyncCard();
     }
@@ -54,6 +57,7 @@ public partial class Popup
     }
     void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard();action?.Invoke();}
     void CaptionClick(object s,MouseButtonEventArgs e){
+        if(HideSetupLine())return;
         if(mode==4 || PillText.ToolTip is not string {Length:>SmallBar.Caption} full)return;
         if(cardReview)return;
         cardNote=true;
@@ -104,7 +108,7 @@ public partial class Popup
             bool activate=ShowActivated;
             try{ShowActivated=false;Show();}finally{ShowActivated=activate;}
         }
-        if(!Live && session==null)Caption("Right-click for the menu and settings.");
+        if(!Live && session==null)Caption("Right-click for settings.");
     }
     void AskForVoiceSetup(){
         if(mode==4){Caption("Answer the question first.");return;}

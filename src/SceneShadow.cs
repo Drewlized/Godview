@@ -153,7 +153,7 @@ public static partial class Desktop{
                 if(WindowsInOrder() is {} order){
                     privacy.Keep(order.ToHashSet());
                     ScreenMask.Pane[] panes;
-                    lock(ownerGate)panes=order.Select(h=>Pane(h) is {} pane?pane with{Guarded=!Open(h)}:null).OfType<ScreenMask.Pane>().ToArray();
+                    lock(ownerGate)panes=order.Select(h=>Pane(h,false) is {} pane?pane with{Guarded=!Open(h)}:null).OfType<ScreenMask.Pane>().ToArray();
                     AskNext();
                     return ScreenMask.Hidden(panes);
                 }

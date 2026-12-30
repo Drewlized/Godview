@@ -19,12 +19,21 @@ public static partial class Desktop{
         var a=q.Contains("window")?Bounds(h):monitor!.Bounds;
         if(q.Contains("window") && GetForegroundWindow()!=h)throw Error("The window is not in front.");
         ct.ThrowIfCancellationRequested();using var b=new Bitmap(a.Width,a.Height);
-        using(var g=Graphics.FromImage(b))g.CopyFromScreen(a.Location,Point.Empty,a.Size);
+        HiddenCover.Settle();
+        // The file can be opened, synced or shared later, so it follows the same rule as
+        // a picture that Godview reads.
+        var before=SettledAreas();Rectangle[] parts;
+        ct.ThrowIfCancellationRequested();
+        using(var g=Graphics.FromImage(b)){
+            g.CopyFromScreen(a.Location,Point.Empty,a.Size);
+            parts=ScreenMask.On(a,before.Concat(ProtectedAreas()));
+            Blacken(g,parts);
+        }
         ct.ThrowIfCancellationRequested();if(!layout.SequenceEqual(Monitors()))throw Error("Displays changed.");
         var path=testPath??PictureFile("Screenshot");b.Save(path,ImageFormat.Png);
         using var check=Image.FromFile(path);
         if(check.Size!=b.Size)throw Error("Screenshot verification failed.");
-        return $"Saved {b.Width} × {b.Height} to "+path;
+        return $"Saved {b.Width} × {b.Height} to "+path+(parts.Length>0?". Protected windows are blacked out.":"");
     }
     internal static string? PaintGoal(string q){
         var cleaned=Words(Actions.CommandText(q));
@@ -114,6 +123,7 @@ public static partial class Desktop{
             var area=Bounds(h);area.Inflate(-14,-14);
             if(area.Width<100||area.Height<100)continue;
             using var image=new Bitmap(area.Width,area.Height);
+            HiddenCover.Settle();
             using(var screen=Graphics.FromImage(image))screen.CopyFromScreen(area.Location,Point.Empty,area.Size);
             ct.ThrowIfCancellationRequested();if(GetForegroundWindow()!=h||Bounds(h).Width!=area.Width+28)continue;
             if(BlueDrawing(image,shape=="circle",Math.Max(128,image.Height/6))){trace?.Invoke("paint title and blue pixels verified");return $"Opened {shape} in Paint on {DisplayLabel(h)}. Saved to "+file;}

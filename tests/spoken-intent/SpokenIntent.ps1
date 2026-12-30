@@ -67,6 +67,18 @@ try{
     if(Test-Path "$work/DelayTurn.cs"){
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn' '!conversationOnly && !discussingName && request!=1 && await DelayTurn'
     }
+    # Both readings of a spoken sentence agree, as when the recorder heard it well.
+    if((Get-Code 'Live.cs').Contains('string streaming=words,decoded="";')){Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=SpokenProbe.Window!=0?words:"";'}
+    if((Get-Code 'Popup.cs').Contains('PaceTurn(q)')){Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn' '!conversationOnly && !discussingName && request!=1 && PaceTurn'}
+    # No other app plays sound here.
+    if(Test-Path "$work/VoiceTrust.cs"){
+        Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio)=>' "static bool SoundWithin(float[] audio)=>SpokenProbe.Window!=0?false:"
+    }
+    # Spotify, Notepad and Word are open on the imitation PC.
+    if(Test-Path "$work/NamedWindows.cs"){
+        Set-Stub 'NamedWindows.cs' 'internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow request)' 'return request.App.ToLowerInvariant() is "spotify" or "notepad" or "word"?(new FoundWindow(7,1,"x",request.App.ToLowerInvariant(),1,false),null):null;'
+        Set-Stub 'NamedWindows.cs' 'internal static WindowOutcome ApplyNamed(' 'ct.ThrowIfCancellationRequested();return new(SpokenProbe.Act("window:"+request.Kind+":"+w.Name,"Done with "+w.Name+"."));'
+    }
     # One ordinary browser window, with no page, pointer or video.
     Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return SpokenProbe.Window;'
     Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return SpokenProbe.Browsing?"Example Domain - Google Chrome":"Notes - Notepad";'
@@ -120,8 +132,9 @@ try{
     Set-Stub 'GuideOverlay.cs' 'async Task<string> PointGuide(' 'await Task.CompletedTask;return "Guide.";'
     Set-Stub 'VisualCards.cs' 'async Task<string> PickVisualCard(' 'await Task.CompletedTask;return SpokenProbe.Model("card:"+goal,"Card.");'
     Set-Stub 'Popup.cs' 'async Task<string> Operate(' 'await TaskCheckpoint(token);return SpokenProbe.Model("operate:"+goal,"Planned.");'
-    Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();if(route)return SpokenProbe.Model("route:"+prompt[(prompt.LastIndexOf("Newest user utterance: ",StringComparison.Ordinal)+23)..],SpokenProbe.Proposal);return planner!=null?SpokenProbe.Model("plan","{}"):"Answer.";'
-    Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'
+    Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();if(route)return SpokenProbe.Model("route:"+(prompt.Contains("Newest user utterance: ")?prompt[(prompt.LastIndexOf("Newest user utterance: ",StringComparison.Ordinal)+23)..]:"windows "+prompt),SpokenProbe.Proposal);return planner!=null?SpokenProbe.Model("plan","{}"):"Answer.";'
+    if((Get-Code 'Brain.cs').Contains('public Task Prepare()=>')){Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'}
+    else{Set-Stub 'Brain.cs' 'public Task Prepare()' 'return Task.CompletedTask;'}
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name
         if($file.Name -notin 'Harness.cs','WindowsStub.cs','FilesStub.cs','Flow.cs'){

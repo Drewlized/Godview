@@ -210,6 +210,14 @@
         <Button Content="Fast" Tag="Fast" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed fast" ToolTip="A short glide"/>
         <Button Content="Instant" Tag="Instant" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed instant" ToolTip="No glide"/>
        </UniformGrid></StackPanel>
+      <StackPanel Margin="1,0,0,10"><TextBlock Text="Floating answers" FontSize="13" Foreground="#B8CDDF" Margin="0,0,0,5" ToolTip="How answers write themselves on the screen. You can also say: make it bigger, change the style, make it red, move it there."/>
+       <UniformGrid x:Name="FloatStyles" Columns="2">
+        <Button Content="Trail" Tag="Trail" Click="ChooseFloatStyle" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Floating answer style Trail" ToolTip="No background. A circle writes the words."/>
+        <Button Content="Ink" Tag="Ink" Click="ChooseFloatStyle" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Floating answer style Ink" ToolTip="White words on solid black"/>
+       </UniformGrid>
+       <DockPanel Margin="0,7,0,0"><TextBlock x:Name="FloatSpeedLabel" Width="154" FontSize="13" Foreground="#B8CDDF" VerticalAlignment="Center"/>
+        <Slider x:Name="FloatSpeed" Minimum=".25" Maximum="2" TickFrequency=".05" IsSnapToTickEnabled="True" SmallChange=".05" LargeChange=".25" Value="1" ValueChanged="FloatSpeedChanged" VerticalAlignment="Center" AutomationProperties.Name="Floating answer speed" ToolTip="How fast the circle moves and writes"/></DockPanel>
+      </StackPanel>
       <Border Background="#111E2E" CornerRadius="10" Padding="10,7">
        <Grid><TextBlock x:Name="StyleHint" Text="Reply style, e.g. Keep answers brief" IsHitTestVisible="False" FontSize="13" Foreground="#93AABC" VerticalAlignment="Center"/>
         <TextBox x:Name="ReplyStyle" ToolTip="Saved locally. Used only for chat and screen answers." Foreground="White" FontSize="13" MaxLength="160" BorderThickness="0" CaretBrush="#83F6FF" TextChanged="ReplyChanged" Background="Transparent"/>
@@ -247,8 +255,8 @@
      <ScrollViewer Grid.Row="1" x:Name="ModelsPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <UniformGrid Columns="3" Margin="0,6,0,2" Name="ProfileGrid">
        <Button Content="Gaming" Tag="Gaming" Click="ChooseProfile" ToolTip="2B on CPU • keeps GPU space available for games" Padding="3,6"/>
-       <Button Content="Balanced" Tag="Balanced" Click="ChooseProfile" ToolTip="4B for everyday use • 27B for detailed analysis" Margin="3,0" Padding="3,6"/>
-       <Button Content="Maximum" Tag="Maximum" Click="ChooseProfile" ToolTip="Use Qwen3.8 27B for every AI request" Padding="3,6"/>
+       <Button Content="Balanced" Tag="Balanced" Click="ChooseProfile" ToolTip="4B for everything. No large download" Margin="3,0" Padding="3,6"/>
+       <Button Content="Maximum" Tag="Maximum" Click="ChooseProfile" ToolTip="Optional. Qwen3.8 27B for every AI request, a 14 GB download" Padding="3,6"/>
       </UniformGrid>
       <TextBlock Name="ProfileHint" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,3"/>
       <Border Padding="10" Background="#0E2537" BorderBrush="#275368" BorderThickness="1" CornerRadius="8" Margin="2,4,2,6">
@@ -432,16 +440,22 @@
    </Border>
    <Grid x:Name="Pill" Grid.RowSpan="3" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,0,0,0">
     <Grid.RowDefinitions><RowDefinition Height="153"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <Grid x:Name="MiniArt" Width="238" Height="153" Cursor="Hand" MouseLeftButtonDown="OrbDown" MouseLeftButtonUp="OrbUp" MouseMove="OrbMove" ToolTip="Click to talk · Drag to move · Right-click for options">
+    <Grid x:Name="MiniArt" Width="238" Height="153" Cursor="Hand" MouseLeftButtonDown="OrbDown" MouseLeftButtonUp="OrbUp" MouseMove="OrbMove" ToolTip="Click to talk · Drag to move · Right-click for settings">
      <local:OrbitField x:Name="SmallOrb" Width="238" Height="153" />
     </Grid>
     <Border x:Name="MiniBar" Grid.Row="1" CornerRadius="18" Background="#F10C1422" BorderThickness="1" BorderBrush="#5053697E" Padding="6,0,3,0" Height="36" Margin="0,-8,0,0" HorizontalAlignment="Center">
      <StackPanel Orientation="Horizontal">
       <Ellipse x:Name="PillDot" Fill="#72E8F5" Width="6" Height="6" Margin="5,0,6,0"/>
-      <TextBlock x:Name="PillTitle" MaxWidth="155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="Godview" FontSize="13" Foreground="#ECF6FF" FontWeight="SemiBold" Margin="0,0,5,0"/>
+      <TextBlock x:Name="PillTitle" MaxWidth="155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="Godview" FontSize="13" Foreground="#ECF6FF" FontWeight="SemiBold" Margin="0,0,5,0" AutomationProperties.LiveSetting="Polite"/>
+      <StackPanel x:Name="HearLevel" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center" Margin="2,0,8,0" IsHitTestVisible="False">
+       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" Margin="0,0,2,0" RenderTransformOrigin="0.5,0.5"/>
+       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" Margin="0,0,2,0" RenderTransformOrigin="0.5,0.5"/>
+       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" Margin="0,0,2,0" RenderTransformOrigin="0.5,0.5"/>
+       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" RenderTransformOrigin="0.5,0.5"/>
+      </StackPanel>
       <Button Name="GlowMini" Click="ToggleGlow" FontSize="11" Height="24" Width="63" Padding="2,0" Margin="0,0,4,0"/>
       <TextBlock x:Name="CaptureLabel" MaxWidth="96" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Margin="1,0,8,0" Foreground="#8BCCE1" FontSize="12" VerticalAlignment="Center"/><Button x:Name="PillMic" Content="&#xE720;" Style="{StaticResource Symbol}" FontSize="14" Background="#79EDF6" Foreground="#082334" Width="25" Height="25" Padding="0" Click="TalkClick" ToolTip="Start live voice"/>
-      <Button Style="{StaticResource Symbol}" Content="&#xE70D;" FontSize="11" Width="23" Height="26" Padding="0" ToolTip="Open menu" AutomationProperties.Name="Open menu" Click="Mini"/>
+      <Button x:Name="BarSettings" Style="{StaticResource Symbol}" Content="&#xE713;" FontSize="13" Width="26" Height="26" Padding="0" ToolTip="Settings" AutomationProperties.Name="Settings" Click="TogglePanel"/>
      </StackPanel>
     </Border>
     <Border Grid.Row="2" CornerRadius="14" Margin="0,5,0,0" Padding="13,6" HorizontalAlignment="Center" Background="#ED101A29" x:Name="CaptionPill" Visibility="Collapsed">

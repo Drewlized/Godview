@@ -47,6 +47,8 @@ public static partial class Desktop{
             try{
                 var layout=Monitors();
                 var before=ProtectedAreas();
+                // Just started watching. The next set comes in a moment.
+                if(UnsettledFor()>0){lock(frameGate){timings.SkipExpired();}return;}
                 var unread=shadow?.Unread()??[];
                 foreach(var display in layout){
                     if(ct.IsCancellationRequested || version!=Volatile.Read(ref epoch))return;
@@ -101,7 +103,8 @@ public static partial class Desktop{
                 dc.DrawImageUnscaled(frame,0,0);return partlyHidden.Contains(area);
             }
         }
-        var before=ProtectedAreas();
+        HiddenCover.Settle();
+        var before=SettledAreas();
         dc.CopyFromScreen(area.Location,Point.Empty,area.Size);
         var parts=ScreenMask.On(area,before.Concat(ProtectedAreas()));
         Blacken(dc,parts);

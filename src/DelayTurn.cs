@@ -37,6 +37,7 @@ public partial class Popup
         catch(Exception ex) when(StorageProblem(ex)){TellWaiting("I couldn’t read the timers and reminders from before the restart. Please set them again.");}
         KeepWaiting.IsChecked=waitingFile.Enabled;
         KeepWaiting.Click+=(_,_)=>KeepAfterRestart(KeepWaiting.IsChecked==true);
+        ComingSettings.KeepTimers=new(()=>waitingFile.Enabled,keep=>{string said=KeepAfterRestart(keep);panelTrouble=waitingFile.Enabled==keep?"":said;});
         WaitingChanged();
     }
     string KeepAfterRestart(bool keep)
@@ -66,15 +67,15 @@ public partial class Popup
     }
     void ShowWaiting()
     {
-        if(!waiting.Any){waitBoard?.Hide();return;}
+        if(WaitingRows is {Count:0}){waitBoard?.Hide();return;}
         // The list must not lie over a control that a running task looks for.
         if(session!=null && mode==2){waitBoard?.Hide();return;}
         waitBoard??=new(DropWaiting,ApproveWaiting);
-        waitBoard.Update(waiting.Items,DateTimeOffset.UtcNow);
+        waitBoard.Update(WaitingRows,DateTimeOffset.UtcNow);
     }
     void DropWaiting(WaitingItem item)
     {
-        if(!waiting.Remove(item))return;
+        if(DropWatchFor(item) || !waiting.Remove(item))return;
         if(Asks(item))DropWindowsQuestion();
         WaitingChanged();
         if(session==null && IsVisible)Caption(item.State==WaitingState.Ringing?"Okay.":$"Cancelled “{item.Title}”.");

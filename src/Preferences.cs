@@ -11,7 +11,7 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null);
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,ReplyChoice? Floating=null,string? OpenKeys=null,bool MemoryOff=false,bool PlainBar=false,bool LightPanel=false);
     private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
@@ -97,7 +97,7 @@ public partial class Popup
             };
             persistenceCloseGuardAttached=true;
         }
-        RestorePace(p);SetLook();GlowButtons(); SoundIcon();
+        RestorePace(p);RestoreReply(p);RestoreShortcut(p);RestoreMemory(p);BarLook.Plain=p.PlainBar;BarLook.Light=p.LightPanel;SetLook();GlowButtons(); SoundIcon();
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
@@ -161,7 +161,7 @@ public partial class Popup
         }
         if(source is System.Windows.Controls.Primitives.RangeBase range)
         {
-            if(range.Name is not ("Radius" or "Speed"))return;
+            if(range.Name is not ("Radius" or "Speed" or "FloatSpeed"))return;
             preferencesRecoveryAuthorized=true;return;
         }
     }
@@ -185,7 +185,7 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString());
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,memoryOff,BarLook.Plain,BarLook.Light);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {
@@ -259,7 +259,7 @@ public partial class Popup
         foreach(Button b in ProfileGrid.Children)Mark(b,(string)b.Tag==brain.Profile);
         ProfileHint.Text=brain.Profile switch{
             "Gaming"=>"2B on CPU  ·  Leaves GPU space for games",
-            "Balanced"=>"4B everyday  ·  27B for detail and multi-screen vision",
+            "Balanced"=>"4B for everything  ·  Choose Maximum for the large 27B",
             "Maximum"=>"Fixed 27B  ·  Qwen3.8 for every AI request",
             _ when brain.Model==ModelSafety.Qwen4=>"Qwen4 shares work between RAM and GPU. Images may take 10–25 seconds.",
             _ when brain.Model==ModelSafety.Qwen4Cpu=>"Uses system memory for inference. Expect slower image responses.",
@@ -326,12 +326,13 @@ public partial class Popup
         LocalProgress.Text="";
         status.ToolTip=null;
         status.Text="Checking "+plan.Contents+"…";
-        bool installed=false;
+        bool installed=false,canceled=false;
+        if(complete)SetupBegins(plan);
         try
         {
             var token=cancellation.Token;
             await Task.Run(()=>plan.Install(message=>Dispatcher.BeginInvoke(()=>{
-                if(aiModelInstall==cancellation && !token.IsCancellationRequested)status.Text=message;
+                if(aiModelInstall==cancellation && !token.IsCancellationRequested){status.Text=message;if(complete)SetupSays(message);}
             }),token),token);
             token.ThrowIfCancellationRequested();
             installed=true;
@@ -339,7 +340,7 @@ public partial class Popup
         }
         catch(OperationCanceledException) when(cancellation.IsCancellationRequested)
         {
-            status.Text="Setup cancelled. Retry to resume. Verified files remain installed.";
+            canceled=true;status.Text="Setup cancelled. Retry to resume. Verified files remain installed.";
         }
         catch(Exception error)
         {
@@ -356,6 +357,7 @@ public partial class Popup
             button.Content=original;
             SetInstallationControls(null);
             UpdateModelStatus();
+            if(complete)SetupEnds(installed,canceled,status.Text);
         }
         if(!installed)return;
         ModelInfo();
@@ -610,11 +612,12 @@ public partial class Popup
         Options.Background=skin!=0?System.Windows.Media.Brushes.Transparent:Brush("#080D15");
         if(!mini)PanelRoot.Background=serious?Brush("#090204"):skin==0?Brush(top):
             new System.Windows.Media.LinearGradientBrush(Brush(top).Color,Brush(bottom).Color,62);
-        if(skin!=0 && !serious)MiniBar.Background=Brush("#F5"+top.Substring(1));
+        if(skin!=0 && !serious && !BarLook.Plain)MiniBar.Background=Brush("#F5"+top.Substring(1));
     }
     void ChooseDesign(object s,RoutedEventArgs e){design=int.Parse((string)((Button)s).Tag);SetLook();}
     void ChooseMini(object s,RoutedEventArgs e){miniStyle=int.Parse((string)((Button)s).Tag);SetLook();}
     void VisualOptions(){
+        UndressBar();
         var shapes=new[]{OriginalStyle,HaloStyle,KnotStyle,GyroStyle,Shape4,Shape5,Shape6,Shape7,Shape8,Shape9,Shape10,Shape11};
         var sizes=new[]{ClassicMini,GlassMini,DockMini};
         for(int i=0;i<shapes.Length;i++)Mark(shapes[i],i==design);
@@ -640,6 +643,7 @@ public partial class Popup
             MiniBar.BorderBrush=new System.Windows.Media.LinearGradientBrush(Brush("#FF5245").Color,Brush("#87041F").Color,32);
         }
         MiniBar.Effect=null;
+        DressBar();
         if(mini)Height=SmallHeight;
     }
     void SetLook()

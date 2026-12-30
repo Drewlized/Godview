@@ -29,6 +29,7 @@ public partial class Popup{
     (DateTime Time,long Size) knownStamp;
     IReadOnlyList<MemoryItem> Known(){
         lock(knownGate){
+            if(memoryOff)return [];
             try{
                 var file=new FileInfo(MemoryFile);
                 if(!file.Exists){known=[];knownStamp=default;return known;}
@@ -41,14 +42,23 @@ public partial class Popup{
         }
     }
     void ReadyMemory(){
-        Brain.Memories=(request,planning)=>PersonalMemory.Context(Known(),request,planning);
+        Brain.Memories=(request,planning)=>PersonalMemory.Context(Known(),request,planning,!strangerAsked);
         Intent.OpenSite=OpenInChosenBrowser;
         Closed+=(_,_)=>DropWindowsQuestion();
     }
 
+    // Turned off in the settings panel: nothing is saved or used, and the lines stay.
+    bool memoryOff;
+    const string MemoryIsOff="Memory is off. You can turn it on in my settings, under Memory.";
+    // An untrained voice can be a video. It gets no saved facts unless someone at the PC clicks.
+    volatile bool strangerAsked;
+
     // The waiting question is a WindowsOpen, like every other question. Taking, replacing or
     // dropping it closes the card, so a card on screen always belongs to the open question.
     string? MemoryTurn(ref string request,bool byVoice,ref WindowsOpen open){
+        // Without a trained voice, anyone in the room or in a video could be speaking.
+        bool sure=!byVoice || SpeakerFilter.Enabled;
+        strangerAsked=!sure;
         var card=open.Card;
         // Any other reply is a new request, not an answer to look for further on.
         open=open with{Card=null};
@@ -65,8 +75,9 @@ public partial class Popup{
         var command=PersonalMemory.Parse(request);
         // After any other request, "undo that" is about the other request.
         if(command==null){lastMemory=null;return null;}
-        // Without a trained voice, anyone in the room or in a video could be speaking.
-        bool sure=!byVoice || SpeakerFilter.Enabled;
+        // The off switch covers saving and using. Seeing the list and forgetting still work.
+        if(memoryOff && command.Op==MemoryOp.Ask)return null;
+        if(memoryOff && command.Op==MemoryOp.Remember)return MemoryIsOff+" Nothing was saved.";
         try{
             switch(command.Op){
                 case MemoryOp.Refuse:
@@ -84,10 +95,10 @@ public partial class Popup{
                         items=PersonalMemory.Find(items,command.Text);
                         if(items.Length==0)return "I don’t remember anything about that.";
                     }
-                    return PersonalMemory.Describe(items);
+                    return Tell("Show what I remember?",PersonalMemory.Describe(items),items.Length==0 || sure);
                 }
                 case MemoryOp.Ask:
-                    return PersonalMemory.Value(memory.List(),command.Text) is string value?$"Your {PersonalMemory.Key(command.Text)}: {value}":
+                    return PersonalMemory.Value(memory.List(),command.Text) is string value?Tell($"Show your {PersonalMemory.Key(command.Text)}?",$"Your {PersonalMemory.Key(command.Text)}: {value}",sure):
                         command.Kind=="sure"?"I don’t remember that. Say “remember that my "+command.Text+" is …”.":null;
                 case MemoryOp.ForgetLast:{
                     var last=lastMemory is {} recentOne && Now-recentOne.At<120000?memory.List().FirstOrDefault(i=>i.Id==recentOne.Id):null;
@@ -98,19 +109,16 @@ public partial class Popup{
                 case MemoryOp.Forget:{
                     var found=PersonalMemory.Find(memory.List(),command.Text);
                     if(found.Length==0)return command.Kind=="sure"?"I don’t remember anything like that.":null;
-                    if(found.Length>1)return "Which one should I forget?\n"+string.Join("\n",found.Take(5).Select(i=>PersonalMemory.Shown(i.Text)));
-                    return ForgetMemory(found,sure);
+                    if(found.Length>1)return Tell("Show which entries fit?","Which one should I forget?\n"+string.Join("\n",found.Take(5).Select(i=>PersonalMemory.Shown(i.Text))),sure);
+                    // "Forget the files" often just means never mind. One shared word is not enough to delete.
+                    return ForgetMemory(found,sure && (command.Kind=="sure" || PersonalMemory.Exact(found[0],command.Text)));
                 }
                 case MemoryOp.Clear:{
                     var all=memory.List().Where(i=>i.Kind is PersonalMemory.Fact or PersonalMemory.Rule).ToArray();
                     if(all.Length==0)return "There is nothing to forget.";
                     // This can't be undone, so it always takes a click.
                     string count=all.Length==1?"1 fact or rule":all.Length+" facts and rules";
-                    AskMemory("Forget everything?",count+" will be deleted. Private notes and reply preferences stay.","Forget all",()=>{
-                        int left=all.Count(i=>!memory.Delete(i.Id,i));
-                        lastMemory=null;
-                        return left==0?"I forgot all of it.":"Some entries had changed, so I left them. Ask again to see them.";
-                    });
+                    AskMemory("Forget everything?",count+" will be deleted. Private notes and reply preferences stay.","Forget all",()=>ForgetAll(all)??"I forgot all of it.");
                     return "Click Forget all to delete "+count+".";
                 }
             }
@@ -119,6 +127,16 @@ public partial class Popup{
         return null;
     }
 
+    string Tell(string title,string answer,bool sure){
+        if(sure)return answer;
+        AskMemory(title,"Someone asked for this by voice.","Show",()=>answer);
+        return "Click Show to see it. Train your voice in Settings and I won’t need the click.";
+    }
+    string? ForgetAll(IReadOnlyList<MemoryItem> all){
+        int left=all.Count(i=>!memory.Delete(i.Id,i));
+        lastMemory=null;
+        return left==0?null:"Some entries had changed, so I left them. Ask again to see them.";
+    }
     string SaveMemory(MemoryCommand command){
         // The same gate again, right before writing.
         if(PersonalMemory.Problem(command.Text,command.Kind) is string why)return why;
@@ -174,10 +192,14 @@ public partial class Popup{
     // "Open my editor" becomes "open Notepad", which then passes every normal check.
     string KnownName(string q){
         if(PersonalMemory.Rename(Known(),Actions.CommandText(q)) is not string named)return q;
+        // With an online provider, only what opens on this PC without asking the model. Anything
+        // else goes on in the person's own words, and the saved value stays here.
+        if(brain.Online!=null && !OpensHere(named["open ".Length..]))return q;
         // Keep the saved value out of the next model request.
         windowsPrivate=true;
         return named;
     }
+    static bool OpensHere(string name)=>Intent.DirectApp(name) || Apps.Has(name) || Intent.Sites.ContainsKey(name);
     async Task<string?> OpenKnownFolder(string q,CancellationToken token){
         if(PersonalMemory.FolderRequest(Known(),Actions.CommandText(q)) is not {} wanted)return null;
         string? path;
