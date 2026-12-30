@@ -59,6 +59,10 @@
       {
         "revision": "90ffebb0172febff63a00e8009db11907bf9d942",
         "evidence": "docs/verification/paused-completion.md"
+      },
+      {
+        "revision": "f8c0fafeb93d5639d5345f663b8ffd4296e4210e",
+        "evidence": "docs/verification/speech-queue-capacity.md"
       }
     ]
   },
