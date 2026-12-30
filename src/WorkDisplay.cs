@@ -55,13 +55,6 @@ public static partial class Desktop{
         if(!screens.SequenceEqual(Monitors()))return "The display layout changed. I couldn’t verify the new position.";
         return moved?"Moved to display "+selected.Number+".":"I couldn’t verify the new position.";
     }
-    internal static bool LaunchHost(string expected,string observed){
-        if(!Uri.TryCreate(expected,UriKind.Absolute,out var a)||!Uri.TryCreate(observed,UriKind.Absolute,out var b)
-            || b.Scheme!="https" || !b.IsDefaultPort || b.UserInfo.Length!=0)return false;
-        string host=a.Host.StartsWith("www.")?a.Host.Substring(4):a.Host;
-        return (b.Host==host || b.Host=="www."+host) &&
-            (a.AbsolutePath=="/" || b.AbsolutePath==a.AbsolutePath || b.AbsolutePath.StartsWith(a.AbsolutePath.TrimEnd('/')+"/",StringComparison.Ordinal));
-    }
     internal static string LaunchDisplay(string q)=>RequestedMonitor(q)==null?"primary display":q;
     internal static bool PlacementStillMatches(Monitor[] original,Monitor[] current,Rectangle bounds,Monitor? expected)=>
         expected!=null && original.SequenceEqual(current) && Dominant(current,bounds)==expected;
@@ -73,10 +66,11 @@ public static partial class Desktop{
         catch(COMException){return false;}
     }
     internal static nint[] BrowserFrames()=>Windows().Where(Browser).ToArray();
-    internal static async Task<string> PositionLaunch(string name,string q,CancellationToken token,Action? checkpoint=null,nint[]? previousFrames=null){
+    internal static async Task<string> PositionLaunch(string name,string q,CancellationToken token,Action? checkpoint=null,nint[]? previousFrames=null,Action<string>? trace=null){
         token.ThrowIfCancellationRequested();
         q=LaunchDisplay(q);
         bool website=Intent.Sites.TryGetValue(name,out var expected);
+        var site=website?new SiteLaunch(trace):null;
         if(!website && !Apps.Has(name) && !Intent.DirectApp(name) && name is not ("Downloads" or "Documents" or "Paint" or "Google Chrome" or "Settings" or "Notepad" or "Calculator" or "File Explorer" or "Microsoft Edge"))return " I could not verify that window.";
         try{
             var origin=Measure();var layout=Monitors();
@@ -102,11 +96,12 @@ public static partial class Desktop{
                 };
                 if(!match)continue;
                 if(website){
-                    try{if(!LaunchHost(expected!,Val(WebPage(h))))continue;}
+                    site!.BrowserSeen();
+                    try{if(!site.Matches(expected!,Val(WebPage(h))))continue;}
                     catch(InvalidOperationException){continue;}
                     catch(System.Windows.Automation.ElementNotAvailableException){continue;}
                 }
-                if(!newBackground && Target(0)!=h)continue;
+                if(!newBackground && Target(0)!=h){site?.LostFocus();continue;}
                 var activeDisplay=Dominant(layout,Bounds(h));
                 if(activeDisplay==SelectMonitor(q,layout,activeDisplay)){
                     await Task.Delay(180,token).ConfigureAwait(false);
@@ -114,17 +109,21 @@ public static partial class Desktop{
                     var currentLayout=Monitors();
                     if(!layout.SequenceEqual(currentLayout))return " The display layout changed. I couldn’t verify placement.";
                     if(!PlacementStillMatches(layout,currentLayout,Bounds(h),activeDisplay))continue;
+                    if(website && !newBackground && Target(0)!=h){site!.LostFocus();continue;}
+                    token.ThrowIfCancellationRequested();
+                    trace?.Invoke("launch placement verified");
                     return " Verified on "+DisplayLabel(h)+".";
                 }
                 origin.RequireInput(Measure(),false);
                 if(!layout.SequenceEqual(Monitors()))return " The display layout changed. I left the window in place.";
-                if(!newBackground && Target(0)!=h)continue;
+                if(!newBackground && Target(0)!=h){site?.LostFocus();continue;}
                 if(website && !BrowserShows(h,expected!))continue;
                 origin.RequireInput(Measure(),false);
                 checkpoint?.Invoke();
                 return " "+Place(h,q,token);
             }
-            return " I could not verify a matching window to move.";
+            token.ThrowIfCancellationRequested();
+            return site?.Timeout() ?? " I could not verify a matching window to move.";
         }catch(OperationCanceledException){throw;}
         catch(InvalidOperationException e){return " Placement stopped. "+e.Message;}
         catch(Exception){return " I could not verify placement. Check the window before retrying.";}

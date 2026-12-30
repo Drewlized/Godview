@@ -841,7 +841,7 @@ public partial class Popup : Window
                 await TaskCheckpoint(token);
                 if(namedSite=="YouTube")ClearVideo();
                 TraceStep("site dispatch");answer=new Intent("site",namedSite).Launch(q);
-                answer+=await Desktop.PositionLaunch(namedSite,q,token,RequireReadyToDispatch,beforeLaunch);
+                answer+=await Desktop.PositionLaunch(namedSite,q,token,RequireReadyToDispatch,beforeLaunch,TraceStep);
             }
             else if(direct && Desktop.TabPosition(cmd) is int tabIndex && tabIndex!=0){
                 State(2,"Acting");var tabTarget=Desktop.Viewable(target)?target:Desktop.BrowserTarget(target);

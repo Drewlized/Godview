@@ -1,0 +1,26 @@
+using DrewOrbit;
+
+const string expected="https://www.facebook.com/";
+var log=new List<string>();
+var attempt=new SiteLaunch(log.Add);
+void Check(bool ok){
+    if(!ok)throw new Exception(string.Join(", ",log));
+}
+Check(attempt.Timeout().Contains("visible browser"));
+attempt.BrowserSeen();
+Check(!attempt.Matches(expected,"unreadable"));
+Check(attempt.Timeout().Contains("read a page address"));
+foreach(string address in new[]{"http://facebook.com","https://facebook.com.invalid","https://facebook.com:444","https://secret@facebook.com"})
+    Check(!attempt.Matches(expected,address));
+Check(attempt.Timeout().Contains("confirm the requested site"));
+for(int i=0;i<32;i++)Check(attempt.Matches(expected,"https://facebook.com/private"));
+Check(attempt.Timeout().Contains("expected display"));
+attempt.LostFocus();
+Check(!attempt.Matches(expected,""));
+Check(attempt.Timeout().Contains("lost focus"));
+Check(log.SequenceEqual(new[]{"site timeout Waiting","site observed Browser","site timeout Browser",
+    "site observed Address","site timeout Address","site observed Destination","site timeout Destination",
+    "site observed FocusLost","site timeout FocusLost"}));
+Check(!Desktop.LaunchHost(expected+"help",expected+"helper"));
+Check(Desktop.LaunchHost(expected+"help",expected+"help/topic"));
+Console.WriteLine("PASS site launch diagnostics, bounded trace and destination checks");

@@ -125,7 +125,7 @@ public partial class Popup
                 var launchMessage=intent.Launch(q);
                 Flow(traceId,"launch returned");
                 if(intent.Kind is "site" or "app" or "search" or "youtube")
-                    launchMessage+=await Desktop.PositionLaunch(intent.Kind switch{"search"=>"Google","youtube"=>"YouTube",_=>intent.Value},q,token,RequireReadyToDispatch,beforeLaunch);
+                    launchMessage+=await Desktop.PositionLaunch(intent.Kind switch{"search"=>"Google","youtube"=>"YouTube",_=>intent.Value},q,token,RequireReadyToDispatch,beforeLaunch,stage=>Flow(traceId,stage));
                 return launchMessage;
             case "art":
                 return await MakeImage(q,intent.Value,token);
