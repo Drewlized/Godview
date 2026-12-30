@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- The program file. The project and the namespace keep the old name for now, so that waiting patches still fit. -->
+    <AssemblyName>Godview</AssemblyName>
+    <RootNamespace>DrewOrbit</RootNamespace>
     <!-- What Windows shows for the file: Properties, Task Manager, "Open with". -->
     <Product>Godview</Product>
     <AssemblyTitle>Godview</AssemblyTitle>
