@@ -997,6 +997,10 @@ public partial class Popup
     // numbers. In particular, 1.4M and "one point four million" must agree.
     internal static string? SelectionConflict(string streaming,string decoded){
         if(LivePlanner.Key(streaming)==LivePlanner.Key(decoded) || StopWords(decoded))return null;
+        if(CardDurationEvidence.HasDuration(streaming) || CardDurationEvidence.HasDuration(decoded)){
+            int initial=Desktop.RequestedLength(streaming),final=Desktop.RequestedLength(decoded);
+            if(initial!=final)return "I couldn’t confirm the video length. Please repeat the exact duration.";
+        }
         if(SoundRequest.Disagree(streaming,decoded))
             return "I couldn’t confirm the volume change. Please repeat the direction or exact percentage.";
         if(ChoiceIndex(streaming) is int heardIndex && ChoiceIndex(decoded) is int decodedIndex && heardIndex!=decodedIndex)

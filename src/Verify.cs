@@ -394,6 +394,21 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 using var g=System.Drawing.Graphics.FromImage(tile);g.Clear(System.Drawing.Color.Black);
                 Assert(Symbols.Read(tile)==null,"Blank controls cannot identify a symbol");
             }
+            Assert(Desktop.VisualCardRequest("play the three-minute fifteen-second clip") &&
+                Desktop.RequestedLength("play the three-minute fifteen-second clip")==195 &&
+                Desktop.RequestedLength("show me the video that is two minutes and forty five seconds long")==165 &&
+                Desktop.RequestedLength("play the ninety second video")==90 &&
+                !Desktop.VisualCardRequest("play the second video") &&
+                Desktop.RequestedLength("play the 2.5 minute clip")==-1 &&
+                Desktop.RequestedLength("play the green three minute clip")==-1 &&
+                Desktop.RequestedLength("play the two minute seventy second clip")==-1 &&
+                Desktop.RequestedLength("skip to three minutes")==-1 &&
+                SelectionConflict("play the three minute clip","play the 3:00 clip")==null &&
+                SelectionConflict("play the three minute clip","play the 3:10 clip")!=null,
+                "Spoken durations agree with time labels without dropping constraints");
+            Assert(CardDurationEvidence.CanMatch([-1,120],195) && CardDurationEvidence.CanMatch([195,120],195) &&
+                !CardDurationEvidence.CanMatch([195,195],195) && !CardDurationEvidence.CanMatch([100,120],195) &&
+                !CardDurationEvidence.CanMatch([-2,195],195),"Only solvable duration sets advance to pixel verification");
             Assert(Desktop.RequestedLength("Show me the 07:12 clip")==432 && Desktop.RequestedLength("Play the 7:12 video")==432 &&
                 Desktop.ClipLength("Duration 01:10:55")==4255,"Time labels identify a video without requiring image inference");
             Assert(Desktop.RequestedLength("Skip to 07:12")==-1 && Desktop.RequestedLength("Play the green 07:12 video")==-1 &&
