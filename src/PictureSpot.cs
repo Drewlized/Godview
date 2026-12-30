@@ -9,16 +9,22 @@ namespace DrewOrbit;
 // Rules for a place that can only be seen in the picture. Nothing here reads a window or sends input.
 internal static class PictureSpot
 {
-    internal const int Across=32,Down=16;
-    // Average brightness of a grid around the spot. Small enough to notice another icon,
+    internal const int Across=32,Down=16,Size=Across*Down*3;
+    // Average red, green and blue of a grid around the spot, because a red and a brown icon can be equally bright. Small enough to notice another icon,
     // coarse enough to ignore the noise of a compressed picture.
     internal static bool Same(byte[] before,byte[] now){
-        if(before.Length!=Across*Down || now.Length!=before.Length)return false;
+        if(before.Length!=Size || now.Length!=before.Length)return false;
         int sum=0,most=0;
         for(int i=0;i<before.Length;i++){int d=Math.Abs(before[i]-now[i]);sum+=d;most=Math.Max(most,d);}
         return most<=24 && sum<=3*before.Length;
     }
-    internal static bool Empty(byte[] patch)=>patch.Length==0 || patch.Max()-patch.Min()<10;
+    internal static bool Empty(byte[] patch){
+        for(int colour=0;colour<3 && colour<patch.Length;colour++){
+            var one=patch.Where((_,i)=>i%3==colour);
+            if(one.Max()-one.Min()>=10)return false;
+        }
+        return true;
+    }
 
     // The words drawn at the spot, as one label. Words further along the same line join only when they touch.
     internal static string Label(IReadOnlyList<(string Text,RectangleF Box)> words,PointF spot)=>Joined(Group(words,spot));

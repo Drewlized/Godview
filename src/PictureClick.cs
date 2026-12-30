@@ -107,16 +107,17 @@ public static partial class Desktop
     static byte[] Patch(Bitmap picture,int x,int y)=>Patch(picture,PicturePoint(picture,x,y));
     static byte[] Patch(Bitmap picture,Point at){
         const int cell=4;
-        var result=new byte[PictureSpot.Across*PictureSpot.Down];
+        var result=new byte[PictureSpot.Size];
         for(int row=0;row<PictureSpot.Down;row++)for(int column=0;column<PictureSpot.Across;column++){
-            int sum=0;
+            int red=0,green=0,blue=0;
             for(int i=0;i<cell*cell;i++){
                 int px=Math.Clamp(at.X+(column-PictureSpot.Across/2)*cell+i%cell,0,picture.Width-1);
                 int py=Math.Clamp(at.Y+(row-PictureSpot.Down/2)*cell+i/cell,0,picture.Height-1);
                 var c=picture.GetPixel(px,py);
-                sum+=(c.R*3+c.G*6+c.B)/10;
+                red+=c.R;green+=c.G;blue+=c.B;
             }
-            result[row*PictureSpot.Across+column]=(byte)(sum/(cell*cell));
+            int cellAt=3*(row*PictureSpot.Across+column);
+            result[cellAt]=(byte)(red/(cell*cell));result[cellAt+1]=(byte)(green/(cell*cell));result[cellAt+2]=(byte)(blue/(cell*cell));
         }
         return result;
     }
