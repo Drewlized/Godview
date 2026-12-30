@@ -207,7 +207,7 @@ internal static class PlainSpeech{
         string[] forms=[
             "^"+Search+" "+Site+@"(?:,? (?:for|four))? (?<x>.+)$",
             "^"+look+@"(?: (?:up|me|for))*,? (?:on|in|through) "+Site+@"(?:,? (?:for|four|up))?,? (?<x>.+)$",
-            @"^(?:go|get|hop|head|take me)(?: back)? (?:on|to|onto|into|in) "+Site+@",?(?: and(?: then)?| then| to)? (?:search|look|find|play|put on|pull)(?: (?:up|for|me|some))* (?<x>.+)$",
+            @"^(?:(?:go|get|hop|head|take me)(?: back)? (?:on|to|onto|into|in)|(?:open(?: up)?|launch|visit|pull up|bring up|start)(?=.*\b(?:search|look|find)\b)(?!.*\b(?:and|then|to|,) (?:play|put on|pull)\b)) "+Site+@",?(?: and(?: then)?| then| to)? (?:search|look|find|play|put on|pull)(?: (?:up|for|me|some))* (?<x>.+)$",
             "^(?:on|in) "+Site+",? (?:search|look|find|pull)(?: (?:up|for|me|some))* (?<x>.+)$",
             "^(?:do|make|run) (?:a|an) (?:quick )?"+Site+" search (?:for|on|about) (?<x>.+)$",
             "^"+Site+" search(?: for)? (?<x>.+)$",
@@ -217,7 +217,7 @@ internal static class PlainSpeech{
             if(!m.Success)continue;
             string x=Payload(m.Groups["x"].Value),site=m.Groups["site"].Value.ToLowerInvariant();
             // "Search YouTube history" and "look on Google Maps" name something else.
-            if(x.Length<2 || Is(x,@"^(?:(?:it|this|that|them|these|those)(?: up)?|and\b.*|something|chrome|maps|docs|drive|photos|play|calendar|music|history|settings|studio)$|^(?:chrome|maps|docs|drive|photos|calendar)\b"))return null;
+            if(x.Length<2 || Is(x,@"^(?:(?:it|this|that|them|these|those)(?: up)?|and\b.*|something|chrome|maps|docs|drive|photos|play|calendar|music|(?:my |the )?(?:history|settings|studio|playlists?|subscriptions|liked videos|watch later|channel))$|^(?:chrome|maps|docs|drive|photos|calendar)\b"))return null;
             return "search "+(site.StartsWith("you")?"YouTube":site.StartsWith("wiki")?"Wikipedia":"Google")+" for "+x;
         }
         var g=Regex.Match(s,@"^(?:google|goggle)(?:,? (?:google|goggle))*,? (?<x>.+)$",Opt);

@@ -35,6 +35,8 @@ Finds("close this tap","close this tab");
 Finds("open crome","open Google Chrome");
 Finds("search on YouTube for how to play chess","search YouTube for how to play chess");
 Finds("look up cat videos on YouTube","search YouTube for cat videos");
+foreach(var (q,want) in new[]{("Open YouTube and search for drum lessons","search YouTube for drum lessons"),("open up Google and look up flights to Rome","search Google for flights to Rome"),("launch Wikipedia and find Ada Lovelace","search Wikipedia for Ada Lovelace")})Finds(q,want);
+foreach(var q in new[]{"open YouTube and search","open YouTube and find my history","open Google Chrome and search for shoes","open YouTube and play it","open YouTube and play some lofi beats"})Check(!Said(q).StartsWith("search",StringComparison.OrdinalIgnoreCase),$"“{q}” became “{Said(q)}”");
 Finds("search for how to use Google on YouTube","search YouTube for how to use Google");
 Finds("open Word, no, I'm sorry, Notepad","open Word, no, Notepad");
 Finds("search Google for hotels in Rome, no, on YouTube","search YouTube for hotels in Rome");
