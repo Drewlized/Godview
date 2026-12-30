@@ -1,0 +1,94 @@
+using System.Drawing;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using DrewOrbit;
+
+// "--serve" lets ask.cjs put the made-up screens through Godview's own code: one JSON line in, one out.
+if(args.Contains("--serve")){
+    ScreenNotes? notes=null;Rectangle asked=default;JsonNode c=null!;string q="";
+    while(Console.ReadLine() is string line){
+        var input=JsonNode.Parse(line)!;
+        ScreenQuestion.Step? step;
+        if(input["case"] is {} fresh){
+            c=fresh;q=(string)c["ask"]!;
+            notes=Load(c);
+            var sort=ScreenQuestion.About(q);
+            if(sort==ScreenQuestion.Sort.No){Out(new JsonObject{["do"]="other",["why"]="not about the screen"});continue;}
+            step=ScreenQuestion.First(notes,q,new Point((int)c["mouse"]![0]!,(int)c["mouse"]![1]!),null,new DateTime(2026,12,30));
+        }else{
+            bool picture=(bool)input["picture"]!;
+            var reply=ScreenQuestion.Read((string)input["text"]!,picture);
+            if(reply==null){Out(new JsonObject{["do"]="broken"});continue;}
+            if(reply.End==ScreenQuestion.End.Other && ScreenQuestion.About(q)==ScreenQuestion.Sort.Yes)reply=new(ScreenQuestion.End.Answer,ScreenQuestion.NotHere,true);
+            step=picture?null:ScreenQuestion.Second(notes!,q,reply);
+            if(step==null){
+                var place=reply.Unseen?null:!asked.IsEmpty?(Box:asked,Label:"",Sure:true):picture?null:notes!.Place(reply.Text);
+                Out(new JsonObject{["do"]=reply.End==ScreenQuestion.End.Other?"other":"done",["text"]=reply.Text,["unseen"]=reply.Unseen,["about"]=place is {} p?Box(p.Box):null});
+                continue;
+            }
+        }
+        asked=step is ScreenQuestion.Ask now?now.About:default;
+        Out(step switch{
+            ScreenQuestion.Say s=>new JsonObject{["do"]="done",["text"]=s.Text,["about"]=Box(s.About),["model"]=false},
+            ScreenQuestion.Ask a=>new JsonObject{["do"]="ask",["system"]=a.System,["prompt"]=a.Prompt,["grammar"]=a.Grammar,["crop"]=a.Crop is {} r?Box(r):null},
+            _=>throw new InvalidOperationException()});
+    }
+    return 0;
+}
+static JsonArray Box(Rectangle r)=>new(r.Left,r.Top,r.Right,r.Bottom);
+static void Out(JsonObject o){Console.WriteLine(o.ToJsonString());Console.Out.Flush();}
+static Rectangle R(JsonNode b)=>Rectangle.FromLTRB((int)b[0]!,(int)b[1]!,(int)b[2]!,(int)b[3]!);
+static ScreenNotes Load(JsonNode c)=>ScreenNotes.Build((string)c["title"]!,new Rectangle(0,0,(int)c["width"]!,(int)c["height"]!),
+    c["controls"]!.AsArray().Select(x=>new ScreenNotes.Control((string)x!["role"]!,(string)x["name"]!,(string)x["value"]!,(string)x["help"]!,(bool)x["secret"]!,(bool?)x["toggle"],(bool)x["selected"]!,R(x["box"]!),(bool?)x["dialog"]??(string)x["role"]! =="Window")),
+    c["words"]!.AsArray().Select(x=>new ScreenNotes.Word((string)x!["text"]!,R(x["box"]!))));
+
+if(args.Length==2 && args[0]=="--show"){
+    foreach(var line in File.ReadLines(args[1])){var c=JsonNode.Parse(line)!;Console.WriteLine($"== {c["id"]} {ScreenQuestion.About((string)c["ask"]!)} {c["ask"]}\n{Load(c).Text((string)c["ask"]!)}{ScreenFacts.For(Load(c),(string)c["ask"]!)}");}
+    return 0;
+}
+
+// Without arguments: the rules themselves, without a model.
+int passed=0,failed=0;
+void Is(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("FAILED "+what);}}
+ScreenNotes.Control C(string kind,string name,int x,int y,int w=120,int h=24,string value="",bool secret=false,bool? on=null,bool selected=false,bool dialog=false,string help="")=>new(kind,name,value,help,secret,on,selected,new(x,y,w,h),dialog);
+ScreenNotes Notes(params ScreenNotes.Control[] c)=>ScreenNotes.Build("Test",new(0,0,1000,800),c,[]);
+
+foreach(var q in new[]{"what does this error mean?","which of these is cheaper?","what's this button?","read me that","can you read this to me","explain this error","where do I click to change my password?"})
+    Is(ScreenQuestion.About(q)!=ScreenQuestion.Sort.No,"a screen question: "+q);
+foreach(var q in new[]{"open chrome","can you close this","click this","what time is it","how much battery do I have","could you delete that file","what did you just do","turn it off","play this","move this to the left","send it","search for red shoes","who are you","tell me a joke"})
+    Is(ScreenQuestion.About(q)==ScreenQuestion.Sort.No,"left to the rest: "+q);
+foreach(var q in new[]{"and the other one?","what about the blue one?","why?","and in euros?","are you sure?"})Is(ScreenQuestion.FollowUp(q),"follow-up: "+q);
+foreach(var q in new[]{"close the other one","click it","do the same with Word","and Spotify","what about Word?","where is it?","what did you just do?","which screen is it on?","open the second one"})Is(!ScreenQuestion.FollowUp(q),"no follow-up: "+q);
+
+var secret=ScreenNotes.Build("Test",new(0,0,1000,800),[C("Edit","Password",50,100,300,30,value:"tulip",secret:true)],[new("tulip",new(60,105,60,18)),new("Welcome",new(50,200,90,20))]);
+Is(!secret.Text().Contains("tulip"),"a password is never in the text");Is(secret.Text().Contains("hidden")&&secret.Text().Contains("Welcome"),"but the rest is, and it says that something was left out");
+var black=ScreenNotes.Build("Test",new(0,0,1000,800),[C("Text","Bank balance",500,300)],[new("4,211.90",new(510,340,80,20))],[new(480,280,400,300)]);
+Is(!black.Text().Contains("Bank")&&!black.Text().Contains("4,211"),"nothing from a protected area");
+Is(Notes(C("Button","Close",950,2,44,30),C("Text","Hello there",50,100)).Pieces.Count()==1,"frame buttons are left out");
+Is(Notes(C("Button","Wi-Fi",400,100,40,20,on:false),C("Text","Wi-Fi",50,100,40,20)).Text().Contains("Wi-Fi: off"),"a switch says how it is set");
+
+var box=Notes(C("Window","Oops",300,200,400,200,dialog:true),C("Text","The disk is full.",320,240,200,24),C("Button","OK",320,340,80,30),C("Text","Behind words are here",50,60,200,24));
+Is(box.Text().IndexOf("The disk")<box.Text().IndexOf("Behind words"),"a message box comes first");
+Is(ScreenQuestion.First(box,"read me this error",null) is ScreenQuestion.Say{Text:"The disk is full."},"a message is read without a model");
+Is(ScreenQuestion.First(box,"what does this error mean?",null) is ScreenQuestion.Ask{Crop:null},"an error is answered from text");
+var bare=Notes(C("Button","",100,100,40,40),C("Text","Some words here",50,200),C("Button","Save",200,100,60,40));
+Is(ScreenQuestion.First(bare,"what's this button?",new(120,120)) is ScreenQuestion.Ask{Crop:{Width:<300,Height:<300}},"a button without a name gets a small picture");
+Is(ScreenQuestion.First(bare,"what's this button?",new(230,120)) is ScreenQuestion.Ask{Crop:null,Label:"Save"} named && !named.Grammar.Contains("look"),"a button with a name does not");
+Is(ScreenQuestion.First(Notes(),"what's here?",null) is ScreenQuestion.Ask{Crop:not null},"a window without text gets a picture");
+
+foreach(var (a,b) in new[]{("$9.50","$10.00"),("920 KB","1.4 GB"),("3 h 55 min","4 h"),("9 hours","17 hours"),("2 November 2026","19 December 2026"),("08:45","09:20"),("1.38 kg","1.62 kg"),("800 g","1.2 kg"),("4.2 stars","4.7 stars"),("1,204","1,951"),("9:30 am","1:15 pm"),("6 January","11 January")})
+    Is(ScreenFacts.Read(a) is {} x && ScreenFacts.Read(b) is {} y && x.Kind==y.Kind && x.Amount<y.Amount,$"{a} is less than {b}");
+Is(ScreenFacts.Read("$10 per month")!.Value.Kind!=ScreenFacts.Read("$96 per year")!.Value.Kind,"a month is not compared with a year");
+Is(ScreenFacts.Read("$5 to $9")==null && ScreenFacts.Read("Room 12 is free")==null && ScreenFacts.Read("")==null,"unclear amounts are not compared");
+var shop=Notes(C("Text","Brook",50,100),C("Text","Fern",300,100),C("Text","$34.90",50,150),C("Text","$29.50",300,150));
+Is(ScreenFacts.For(shop,"which is cheaper?").Contains("lowest is Fern"),"the cheaper one is worked out");Is(ScreenFacts.For(shop,"what is this?")=="","only when comparing");
+Is(ScreenFacts.For(Notes(C("Text","Brook",50,100),C("Text","Fern",300,100)),"which is cheaper?").Contains("no prices"),"says when there are no prices");
+Is(shop.Place("The Fern is cheaper at $29.50.") is {Label:"Fern"},"points at the name that was said");Is(shop.Place("Nothing of the kind")==null,"points at nothing otherwise");
+
+Is(ScreenQuestion.Read("ans")==null,"nothing is shown before the first word is complete");
+Is(ScreenQuestion.Read("answer|It is full") is {End:ScreenQuestion.End.Answer,Text:"It is full",Unseen:false},"an answer");
+Is(ScreenQuestion.Read("none|I can’t see a price") is {Unseen:true},"can't be seen");Is(ScreenQuestion.Read("look|") is {End:ScreenQuestion.End.Look},"needs a picture");
+var many=Notes(Enumerable.Range(0,400).Select(i=>C("Text",$"Line {i} with a few plain words in it",50,10+i,300,1)).Append(C("Text","The refund takes five days",50,700,300,1)).ToArray());
+Is(many.Text("how long is a refund?").Length<ScreenNotes.MostLetters+400 && many.Text("how long is a refund?").Contains("five days"),"a long window keeps the lines that matter");
+Console.WriteLine($"{passed} passed, {failed} failed");
+return failed==0?0:1;

@@ -193,6 +193,7 @@ public partial class Popup
         if(Intent.IsDiscussion(heard) && !Intent.IsDiscussion(refined))return;
         Caption(refined);
         if(!mini)Answer.Text=refined;
+        if(AnswerEarly(refined,token))return;
         if(Desktop.Destination(refined)==null && !Regex.IsMatch(Actions.CommandText(refined),@"(?i)^(?:open|launch|start|play|click|press|show|scroll|switch|bring|go|close)\b"))Predict(refined,token,true);
     }
 }
