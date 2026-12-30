@@ -123,10 +123,11 @@ public partial class Popup : Window
                 draw=>Dispatcher.BeginInvoke(DispatcherPriority.Render,draw),
                 (pos,end)=>{
                     if(!IsVisible)return;
-                    try{(ring??=new OrbitPointer()).Track(pos,end);}
+                    try{(ring??=new OrbitPointer()).Track(pos,end);ShowPointerWay(pos,end);}
                     catch(System.ComponentModel.Win32Exception){ring?.Dispose();ring=null;}
                 });
             Desktop.PointerFeedback=frames.Offer;
+            BeginActionShow();
             Closed+=(_,_)=>{frames.Close();Desktop.PointerFeedback=null;ring?.Dispose();};
         }
         previous=Desktop.Target(0);
@@ -1470,6 +1471,8 @@ public partial class Popup : Window
             idle.RequireUnchanged();
             State(2,"Acting");
             HistoryStep(traceId,desc);
+            // The first step of a short request needs no words.
+            if(i>0 || Operator.Sequence(goal))ShowStep(act,value,desc,Desktop.ReplyPrivate(h));
             var drop=act=="drag"?await Task.Run(()=>Desktop.WatchDrop(h,value,plan.To),token):null;
             bool independentDispatch=false;string titleBefore=Desktop.Name(h);
             if(act=="open"){
