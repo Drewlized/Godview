@@ -364,6 +364,7 @@ public partial class Popup : Window
     void StopSession()
     {
         pendingChoice=null;
+        ForgetWindowsTurn();
         lastSpoken=null;
         EndLive();
         EndTurn();
@@ -525,6 +526,7 @@ public partial class Popup : Window
             return;
         }
         if(text==null && Follow.IsChecked==true){BeginLive();return;}
+        var windowsOpen=TakeWindowsTurn();
         var target=previous=Desktop.Target(previous);
         int request=attach;
         EndTurn();Attach(request);
@@ -628,7 +630,7 @@ public partial class Popup : Window
                 recentPage=priorPage;restoredLinks=contextLinks;
                 TraceStep("local appearance");
             }
-            else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,token) is string windowsAnswer){
+            else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsOpen,token) is string windowsAnswer){
                 answer=windowsAnswer;TraceStep("windows request");
             }else{
             var explicitControl=Regex.Match(q,@"^(?:orbit[ ,]+)?(?:control (?:the )?(?:desktop|computer)|desktop control)[, :]+(.+)",RegexOptions.IgnoreCase);

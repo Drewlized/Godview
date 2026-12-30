@@ -1,0 +1,106 @@
+using System;
+using System.Text.RegularExpressions;
+
+namespace DrewOrbit;
+
+/// <summary>
+/// Reads a request for Wi-Fi, Bluetooth, screen brightness or music. Pure code: it changes nothing.
+/// The whole request must match, so a longer or conditional sentence keeps its existing route.
+/// </summary>
+internal sealed record WindowsControl(string Kind,string Action,int Amount=0,string Scope="")
+{
+    // Kind        Action                         Amount        Scope
+    // wifi/bluetooth  on, off, read
+    // brightness  set, change, read              percent       "", laptop, external, all
+    // media       play, pause, next, previous, read            "" or an app name
+
+    const string Radio=@"(?:(?:the|my) )?(?<radio>wifi|bluetooth)";
+    const string Screen=@"(?:the |my |this )?(?:(?<scope>all|every|both|laptop|external|screen|display|monitor|computer|pc)(?: (?:the |my |of my )?(?:screens?|displays?|monitors?))? )?(?:screen )?brightness";
+    const string Bright=@"(?:the |my |this )?(?:(?<scope>all|every|both|laptop|external) )?(?:(?:the |my |of my )?(?:screens?|displays?|monitors?|laptop))";
+    const string Song=@"(?:(?:the|my|this|that|current) )?(?:music|song|track|tune|tunes|playback|podcast|playlist|album)";
+    const string Player=@"(?<app>spotify|vlc|apple music|itunes|tidal|deezer|amazon music|media player)";
+
+    /// <param name="cmd">The person's own words after Actions.CommandText. Never model output or screen text.</param>
+    /// <param name="number">Reads a spoken number, such as Actions.SpokenNumber.</param>
+    internal static WindowsControl? Parse(string cmd,Func<string,int?> number)
+    {
+        if(cmd.Length>90 || cmd.IndexOfAny(new[]{'"','“','”','\n','\r'})>=0)return null;
+        // Words() would erase the sign, so "-5" must not become "5".
+        if(Regex.IsMatch(cmd,@"[-−–]\s*\d|\d[.,]\d"))return null;
+        string q=WindowsSettings.RequestWords(cmd);
+        return ParseRadio(q)??ParseBrightness(q,number)??ParseMedia(q);
+    }
+    static WindowsControl? ParseRadio(string q)
+    {
+        var m=Regex.Match(q,@"^(?:turn|switch|shut) (?:back )?(?<s>on|off) "+Radio+"$");
+        if(!m.Success)m=Regex.Match(q,@"^(?:turn|switch|shut) "+Radio+@" (?:back )?(?<s>on|off)$");
+        if(!m.Success)m=Regex.Match(q,@"^(?<s>enable|disable) "+Radio+"$");
+        if(!m.Success)m=Regex.Match(q,@"^(?<radio>wifi|bluetooth) (?<s>on|off)$");
+        if(m.Success)return new(m.Groups["radio"].Value,m.Groups["s"].Value is "on" or "enable"?"on":"off");
+        m=Regex.Match(q,@"^(?:is|check if|see if) "+Radio+@"(?: is)?(?: turned| switched)? (?:on|off|enabled|disabled)$");
+        return m.Success?new(m.Groups["radio"].Value,"read"):null;
+    }
+    static WindowsControl? ParseBrightness(string q,Func<string,int?> number)
+    {
+        var m=Regex.Match(q,@"^(?:(?:set|change|turn|put|adjust|lower|raise|reduce|increase|decrease|drop|bring|dim) )?(?:(?:up|down) )?"+Screen+@"(?: (?:up|down))? (?:(?:to|at) )?(?<n>[a-z0-9 ]+?)(?: percent)?$");
+        if(m.Success && Level(m.Groups["n"].Value,number) is int level)return new("brightness","set",level,Where(m));
+        m=Regex.Match(q,@"^(?:dim|set|turn|brighten) "+Bright+@" (?:down |up )?(?:to|at) (?<n>[a-z0-9 ]+?)(?: percent)?(?: brightness)?$");
+        if(m.Success && Level(m.Groups["n"].Value,number) is int dimmed)return new("brightness","set",dimmed,Where(m));
+
+        const string by=@"(?: by (?<n>[a-z0-9 ]+?)(?: percent)?)?$";
+        foreach(var (pattern,sign) in new[]{
+            (@"^(?:(?:turn|bring|put) up|increase|raise|boost) "+Screen+by,1),(@"^(?:turn|bring|put) "+Screen+" up"+by,1),(@"^"+Screen+" up"+by,1),
+            (@"^(?:make "+Bright+" (?:brighter|lighter)|brighten "+Bright+")"+by,1),
+            (@"^(?:(?:turn|bring|put) down|decrease|lower|reduce|drop) "+Screen+by,-1),(@"^(?:turn|bring|put) "+Screen+" down"+by,-1),(@"^"+Screen+" down"+by,-1),
+            (@"^(?:make "+Bright+" (?:dimmer|darker)|dim "+Bright+")"+by,-1)}){
+            m=Regex.Match(q,pattern);
+            if(!m.Success)continue;
+            int? step=m.Groups["n"].Success?number(m.Groups["n"].Value):10;
+            return step is >0 and <=100?new("brightness","change",sign*step.Value,Where(m)):null;
+        }
+        m=Regex.Match(q,@"^(?:what is|whats|check|read|tell me|how high is) "+Screen+@"(?: level)?$");
+        return m.Success?new("brightness","read",0,Where(m)):null;
+    }
+    static int? Level(string words,Func<string,int?> number)=>words switch{
+        "max" or "maximum" or "full" or "the max" or "the maximum" or "all the way up"=>100,
+        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest"=>0,
+        _=>number(words) is >=0 and <=100 and int n?n:null};
+    static string Where(Match m)=>m.Groups["scope"].Value switch{"all" or "every" or "both"=>"all","laptop"=>"laptop","external"=>"external",_=>""};
+
+    static WindowsControl? ParseMedia(string q)
+    {
+        string? app(Match m)=>m.Groups["app"].Success?m.Groups["app"].Value:"";
+        var m=Regex.Match(q,@"^(?:pause|stop|stop playing) "+Song+"(?: (?:on|in) "+Player+")?$");
+        if(!m.Success)m=Regex.Match(q,"^pause "+Player+"$");
+        if(m.Success)return new("media","pause",0,app(m)!);
+        m=Regex.Match(q,@"^(?:play|resume|unpause|continue|continue playing|keep playing|start) "+Song+"(?: (?:on|in) "+Player+")?$");
+        if(!m.Success)m=Regex.Match(q,"^(?:resume|unpause) "+Player+"$");
+        if(m.Success)return new("media","play",0,app(m)!);
+        const string piece=@"(?:song|track)";
+        m=Regex.Match(q,@"^(?:(?:(?:play|go to|skip to|skip) )?(?:the )?next "+piece+"|skip (?:this |the |that )?"+piece+")(?: (?:on|in) "+Player+")?$");
+        if(m.Success)return new("media","next",0,app(m)!);
+        m=Regex.Match(q,@"^(?:(?:play|go to|go back to|go back) )?(?:the )?(?:previous|last) "+piece+"(?: (?:on|in) "+Player+")?$");
+        if(m.Success)return new("media","previous",0,app(m)!);
+        m=Regex.Match(q,@"^(?:(?:what|which) (?:song|track|music) is (?:this|that|playing|on)|(?:whats|what is) (?:this|that|the current) (?:song|track)|(?:whats|what is) playing|who sings this(?: song)?|(?:whats|what is) (?:the )?name of (?:this|that) song)(?: on "+Player+")?$");
+        return m.Success?new("media","read",0,app(m)!):null;
+    }
+
+    /// <summary>The question to ask before a change that can cut the person off, or null when none is needed.</summary>
+    internal string? Warning=>(Kind,Action) switch{
+        ("wifi","off")=>"Turning Wi-Fi off can disconnect this PC from the internet, and online AI stops until it is back. Do you want that?",
+        ("bluetooth","off")=>"Turning Bluetooth off disconnects Bluetooth headphones, microphones, mice and keyboards. Do you want that?",
+        ("brightness","set") when Amount<10=>$"At {Amount}% the screen can be too dark to read. Do you want that?",
+        _=>null};
+    internal string Button=>Kind=="brightness"?"Set brightness":Kind=="media"?"Continue":"Turn "+Action;
+    internal string Summary=>Kind switch{
+        "wifi"=>"Turn Wi-Fi "+Action+"?","bluetooth"=>"Turn Bluetooth "+Action+"?",
+        "brightness"=>Action=="set"?$"Set brightness to {Amount}%?":$"Change brightness by {Amount:+0;-0}%?",
+        _=>Action switch{"next"=>"Skip to the next track?","previous"=>"Go to the previous track?","play"=>"Resume the music?",_=>"Pause the music?"}};
+
+    /// <summary>Reads the reply to a question. A null answer means the person moved on.</summary>
+    internal static bool? YesNo(string cmd)=>WindowsSettings.Words(cmd) switch{
+        "yes" or "yeah" or "yep" or "yup" or "sure" or "yes please" or "yes do it" or "yes do that" or "do it" or "do that" or "go ahead" or "yes go ahead" or
+        "ok" or "okay" or "ok do it" or "confirm" or "approve" or "i do" or "yes i do"=>true,
+        "no" or "nope" or "nah" or "no thanks" or "no thank you" or "not now" or "leave it" or "skip" or "skip it" or "skip this" or "skip that"=>false,
+        _=>null};
+}

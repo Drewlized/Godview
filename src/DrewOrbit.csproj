@@ -27,6 +27,7 @@
     <Content Include="wespeaker_en_voxceleb_resnet34.onnx;wespeaker-license.txt;smart-turn-v3.2-cpu.onnx;smart-turn-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
     <PackageReference Include="NAudio.WinMM" Version="2.2.1"/>
     <PackageReference Include="System.Speech" Version="10.0.0"/>
+    <PackageReference Include="System.Management" Version="10.0.0"/>
     <PackageReference Include="Whisper.net" Version="1.9.6"/>
     <PackageReference Include="Whisper.net.Runtime.Vulkan" Version="1.9.6" Condition="'$(GodviewLocal)' == 'true'"/>
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.6"/>

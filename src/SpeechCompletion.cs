@@ -90,10 +90,13 @@ public partial class Popup{
     string priorSpeech="";
     long priorAt;
     bool replacementExpected;
+    partial void TakeBackWindowsTurn();
+    partial void AnswerWindowsTurn(string words,ref string prior);
     // Stop everything pending, but remember what a bare target would replace.
     void TakeBackSpeech(){
         string prior=priorSpeech;
         ResetTurns();
+        TakeBackWindowsTurn();
         EndTurn();
         priorSpeech=prior;priorAt=Now;replacementExpected=prior.Length>0;
     }
@@ -102,6 +105,8 @@ public partial class Popup{
         bool active=session!=null && mode==2;
         // A pause before the target is short. A finished request stays correctable a little longer.
         string prior=Now-priorAt<=(SpokenRepair.Dangling(priorSpeech)?8000:12000) || active && !SpokenRepair.Dangling(priorSpeech)?priorSpeech:"";
+        // "No" to an open Windows question is its answer, not a correction of the request.
+        if(!active)AnswerWindowsTurn(words,ref prior);
         var turn=SpokenRepair.Resolve(words,prior,active,replacementExpected);
         replacementExpected=false;
         switch(turn.Kind){
