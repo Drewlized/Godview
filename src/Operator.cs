@@ -89,10 +89,10 @@ internal static class Operator
     // Fully transparent and click-through: other programs keep such overlays open with nothing on them.
     static bool Invisible(IntPtr h)=>(WindowStyle(h,-20)&0x80020)==0x80020 &&
         GetLayeredWindowAttributes(h,out _,out byte alpha,out uint flags) && (flags&2)!=0 && alpha==0;
-    // A taskbar edge or a notice should not cost the whole picture. Overlapping
-    // covers count twice, which only makes this stricter.
+    // A taskbar edge or a notice should not cost the whole picture. Windows on top of
+    // each other hide the same pixels, so those count once. Every cover is still hidden.
     internal static bool MostlyVisible(Rectangle region,Rectangle[] covers)=>
-        covers.Sum(c=>(long)c.Width*c.Height)*4<=(long)region.Width*region.Height;
+        VisibleCapture.CoveredArea(covers)*4<=(long)region.Width*region.Height;
     // Another window's pixels must never be part of the shared picture.
     internal static void Hide(Graphics g,Point origin,Rectangle[] covers){
         foreach(var c in covers)g.FillRectangle(Brushes.Black,c.Left-origin.X,c.Top-origin.Y,c.Width,c.Height);

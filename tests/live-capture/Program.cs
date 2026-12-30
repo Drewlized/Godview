@@ -279,6 +279,26 @@ foreach(bool after in new[]{false,true}){
 }
 WindowTrial(5,true,"empty");
 
+// Windows on top of each other hide the same pixels. Checked against a count of every pixel.
+{
+    long Counted(System.Drawing.Rectangle[] covers){
+        var hidden=new bool[60,60];long n=0;
+        foreach(var c in covers)for(int x=c.Left;x<c.Right;x++)for(int y=c.Top;y<c.Bottom;y++)if(!hidden[x,y]){hidden[x,y]=true;n++;}
+        return n;
+    }
+    var random=new Random(7);bool same=VisibleCapture.CoveredArea([])==0;
+    for(int i=0;i<2000;i++){
+        var covers=Enumerable.Range(0,random.Next(1,9)).Select(_=>new System.Drawing.Rectangle(random.Next(40),random.Next(40),random.Next(1,20),random.Next(1,20))).ToArray();
+        same&=VisibleCapture.CoveredArea(covers)==Counted(covers);
+    }
+    Check(same,"covered area equals the pixels really covered, 2000 layouts");
+    System.Drawing.Rectangle strip=new(0,0,15,100),other=new(50,0,15,100);
+    bool Shares(params System.Drawing.Rectangle[] covers)=>VisibleCapture.CoveredArea(covers)*4<=100*100;
+    Check(Shares(strip,strip) && Shares(strip,new(5,0,15,100)),"two windows over the same strip still leave most of the window in view");
+    Check(!Shares(strip,other) && !Shares(new System.Drawing.Rectangle(0,0,26,100)),"separate strips and one large cover are still refused");
+    Check(VisibleCapture.CoveredArea([new(-3000,-3000,60000,60000),new(-3000,-3000,60000,60000)])==3600000000,"very large displays do not overflow");
+}
+
 sealed class PausedScheduler:TaskScheduler{
     readonly Queue<Task> tasks=new();
     protected override IEnumerable<Task> GetScheduledTasks()=>tasks.ToArray();
