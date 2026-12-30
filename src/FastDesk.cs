@@ -110,8 +110,12 @@ public static partial class Desktop{
         internal async Task<FastScreen?> Screen(CancellationToken token){
             if(!SameWindow())return null;
             var found=new List<FastControl>();
-            try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;}
-            catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){return null;}
+            // A restless window can lose a control while it is read. Then it is read once more.
+            for(int i=0;;i++){
+                found.Clear();
+                try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;break;}
+                catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){if(i>0 || !SameWindow())return null;}
+            }
             return new(Program,Name(active),found);
         }
         string Program{get{GetWindowThreadProcessId(window,out uint pid);return ProcessName(pid);}}
