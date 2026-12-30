@@ -92,7 +92,7 @@ internal static class CardDrift
             if (path == "/change") html = mutate ? "yes" : "no";
             else if (path == "/applied") { applied = true; html = "ok"; }
             else if (path is "/lake" or "/other" or "/videos/lake" or "/videos/other") html = "<title>Destination "+path+"</title>Arrived";
-            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/peer" or "/symbol" or "/duplicate") {
+            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/peer" or "/symbol" or "/duplicate" or "/caption-stable" or "/caption-move") {
                 html = """
                 <title>Fixture PATH</title>
                 <style>body{margin:3px;display:flex;gap:2px}a{flex:none;display:inline-block;width:240px;height:130px}</style>
@@ -108,10 +108,25 @@ internal static class CardDrift
                   });
                 }
                 draw('3:15','7:42');
+                if(location.pathname.startsWith('/caption-')){
+                  document.querySelector('a').setAttribute('aria-label','Alpine lake, 12K views');
+                  const caption=document.createElement('a');
+                  caption.href='/videos/lake';
+                  caption.id='heading';
+                  caption.textContent='Alpine lake';
+                  caption.style.cssText='position:absolute;left:5px;top:138px;width:220px;height:24px';
+                  document.body.append(caption);
+                }
                 async function poll(){
                   if(await (await fetch('/change',{cache:'no-store'})).text()!=='yes'){setTimeout(poll,30);return;}
                   const a=document.querySelector('a');
                   if(location.pathname==='/swap')draw('7:42','3:15');
+                  else if(location.pathname==='/caption-move'){
+                    const caption=document.querySelector('#heading');
+                    const before=caption.getBoundingClientRect().left;
+                    caption.style.left='10px';
+                    if(caption.getBoundingClientRect().left!==before+5)return;
+                  }
                   else if(location.pathname==='/peer'){
                     const other=document.querySelectorAll('a')[1];
                     const targetY=a.getBoundingClientRect().top, peerY=other.getBoundingClientRect().top;
@@ -133,7 +148,7 @@ internal static class CardDrift
                   else a.style.transform='translateY(40px)';
                   await fetch('/applied',{cache:'no-store'});
                 }
-                if(location.pathname!=='/stable')poll();
+                if(!['/stable','/caption-stable'].includes(location.pathname))poll();
                 </script>
                 """.Replace("PATH",path);
             }
@@ -172,7 +187,7 @@ internal static class CardDrift
         var screens=Screen.AllScreens;
         bool requireMultiple=args.Contains("--require-multiple");
         if(requireMultiple && screens.Length<2)throw new Exception("At least two active extended displays are required");
-        var modes=new[]{"stable","move","late-move","rename","swap","peer","symbol","duplicate"};
+        var modes=new[]{"stable","move","late-move","rename","swap","peer","symbol","duplicate","caption-stable","caption-move"};
         foreach (var screen in screens)
         // Device scale is confined to the disposable browser. This exercises
         // CSS-to-physical UIA mapping, not a change to Windows monitor settings.
@@ -251,18 +266,21 @@ internal static class CardDrift
                 var actionClock=Stopwatch.StartNew();
                 using var timeout = new CancellationTokenSource(15000);
                 try {
-                    var view=Desktop.ObserveCards(h,timeout.Token,195);
+                    bool byTitle=mode is "caption-stable" or "caption-move";
+                    var view=Desktop.ObserveCards(h,timeout.Token,byTitle?-1:195);
                     if(scalePercent!=100){
                         double expected=240*scalePercent/100.0;
                         Console.WriteLine($"SCALE requested={scalePercent} osDpi={GetDpiForWindow(h)} widths={string.Join(",",view.Boxes.Select(b=>b.Width))}");
                         if(view.Boxes.Length!=2 || view.Boxes.Any(b=>Math.Abs(b.Width-expected)>2))
                             throw new Exception("Chrome did not expose the requested physical scale");
                     }
-                    var printed=Desktop.PrintedDuration(view,timeout.Token).GetAwaiter().GetResult();
-                    int index=CardDurationEvidence.Select(view.Labels,printed,195,timeout.Token);
+                    var printed=byTitle?Array.Empty<int>():Desktop.PrintedDuration(view,timeout.Token).GetAwaiter().GetResult();
+                    int index=byTitle?Desktop.ResolveCard(view,"""{"title":"Alpine lake","index":1}"""):
+                        CardDurationEvidence.Select(view.Labels,printed,195,timeout.Token);
+                    if(byTitle)Console.WriteLine($"CAPTION {mode} evidence={view.Captions.Length} index={index}");
                     Console.WriteLine($"OBSERVE {mode} printed={string.Join(",",printed)} index={index}");
-                    if(index!=0 || !printed.SequenceEqual(new[]{195,462}))throw new Exception("Invalid starting evidence");
-                    if(mode is "move" or "rename" or "symbol" or "duplicate")Change();
+                    if(index!=0 || (byTitle?view.Captions.Length!=1:!printed.SequenceEqual(new[]{195,462})))throw new Exception("Invalid starting evidence");
+                    if(mode is "move" or "rename" or "symbol" or "duplicate" or "caption-move")Change();
                     int guardCalls=0;
                     result=Desktop.ActivateCard(view,index,timeout.Token,()=>{
                         Isolated();
@@ -274,7 +292,7 @@ internal static class CardDrift
                 long totalMs=actionClock.ElapsedMilliseconds;
                 Thread.Sleep(800);
                 if (serving.IsFaulted) throw serving.Exception!;
-                bool positive=mode=="stable";
+                bool positive=mode is "stable" or "caption-stable";
                 bool pass=positive
                     ? clicks.Count==1 && clicks.TryPeek(out var hit) && hit=="/hit/videos/lake" &&
                       Title("Destination /videos/lake") && OnDisplay(h,screen) && result.StartsWith("Opened ")
