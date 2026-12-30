@@ -16,6 +16,8 @@ partial class Popup{
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;
     bool standby,decodeFailed;
+    static class readerPart{internal const bool Resting=false;internal static readonly DateTimeOffset Until=default;}
+    static string Soon(TimeSpan wait)=>"";
     const int MostReading=12;
     // The second check has its own test.
     readonly bool secondLook=false;bool AnswersSecondLook(string words,float[] samples,CancellationToken t)=>false;
