@@ -10,7 +10,6 @@ explorer	explorer.navigation-on	-	show the navigation pane	+Namespace Tree Contr
 explorer	explorer.compact	-	turn on compact view	
 explorer	explorer.preview	-	show the preview pane	
 explorer	explorer.details	-	show the details pane	
-explorer	explorer.view-extra-large	-	show files as extra large icons	
 explorer	explorer.properties	- Down Down	show the properties of this file	title:Properties
 explorer	explorer.up	-	go up a folder	title:^Made-up
 explorer	explorer.new-tab	-	open a new folder tab	title:^Home
@@ -20,6 +19,8 @@ explorer	explorer.refresh	-	refresh this folder
 explorer	explorer.rename	- Down Down	rename this file	focus:^Edit
 explorer	explorer.address	-	go to the address bar	focus:Address
 explorer	explorer.search	-	search in this folder	focus:Search
-explorer	explorer.view-list	-	show files as a list	
-explorer	explorer.view-details-view	-	show files in details view	
-explorer	explorer.view-tiles	-	show files as tiles	
+explorer	explorer.view-extra-large	-	show files as extra large icons	off:Details
+explorer	explorer.view-details-view	-	show files in details view	on:Details
+explorer	explorer.view-list	-	show files as a list	off:Details
+explorer	explorer.view-details-view	-	show files in details view	on:Details
+explorer	explorer.view-tiles	-	show files as tiles	off:Details
