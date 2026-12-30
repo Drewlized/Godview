@@ -36,7 +36,7 @@ public partial class Popup
         return true;
     }
     // Called once with the finished request, or null when it was withdrawn or stopped.
-    void SettleEarly(string? finished)
+    partial void SettleEarly(string? finished)
     {
         if(early is not {} started)return;
         early=null;

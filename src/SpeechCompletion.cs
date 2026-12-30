@@ -91,6 +91,7 @@ public partial class Popup{
     long priorAt;
     bool replacementExpected;
     partial void DropWindowsQuestion();
+    partial void SettleEarly(string? finished);
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
     // Stop everything pending, but remember what a bare target would replace.
