@@ -63,6 +63,22 @@ void Run(){
                 sheet.Add(left);sheet.Add(shut);
             }
             Console.WriteLine($"{look.Name,-11} read {read,5} ms, one picture {each:0.0} ms");
+            // Without waiting, and with another orb on the same device in between, the pictures are the same.
+            using(var other=new Gpu(230,148,software)){
+                float[] Of(int design)=>[7.3f,0,0,0,0,0,16*design,1,W,H,0,1,0,0,0,0,0,0,0,0];
+                var elsewhere=new WriteableBitmap(230,148,96,96,PixelFormats.Pbgra32,null);
+                var target=new WriteableBitmap(W,H,96,96,PixelFormats.Pbgra32,null);
+                gpu.Begin(Of(look.Design));other.Render(elsewhere,Of((look.Design+1)%17));
+                Check(gpu.Waiting==1,look.Name+": one picture on its way");
+                var clock=Stopwatch.StartNew();bool came=false;
+                while(!came && clock.ElapsedMilliseconds<5000){came=gpu.Collect(target);if(!came)Thread.Sleep(1);}
+                var data=new byte[W*H*4];target.CopyPixels(data,W*4,0);
+                Check(came && gpu.Waiting==0 && data.AsSpan().SequenceEqual(idle!),look.Name+": the same picture without waiting");
+                Check(!gpu.Collect(target),look.Name+": nothing more to fetch");
+                gpu.Begin(Of(look.Design));gpu.Begin(Of(look.Design));
+                bool full=false;try{gpu.Begin(Of(look.Design));}catch(InvalidOperationException){full=true;}
+                Check(full && gpu.Collect(target,true) && gpu.Waiting==0,look.Name+": never more than two on their way");
+            }
             if(save!=null)Save(look.Id,sheet);
         }catch(Exception e){Check(false,look.Name+": "+e.GetType().Name+" "+e.Message.Split('\n')[0]);}
     }
