@@ -74,6 +74,51 @@ try
     Check(Call("Desktop", "MoveFolder", Path.Combine(folder, "Photos"), "taken") is string s && s.Contains("already in use"), "An existing name is still refused");
 }
 finally { Directory.Delete(folder, true); }
+
+// Every whole way of saying stop ends the current request. Words that only contain "stop" do not.
+foreach (string q in new[] { "Stop.", "Stop, stop, stop.", "Stop right there.", "Stop what you're doing.", "stop whatever you are doing", "Okay stop now.", "I said stop.", "Whoa, stop!", "Can you stop?", "No no, stop it right now please.", "Stop moving the mouse.", "Stop the task.", "Cancel everything.", "Abort.", "Halt.", "Knock it off." })
+    Check(Equals(Call("StopRequest", "Is", q), true), $"“{q}” stops");
+foreach (string q in new[] { "Stop the music.", "Stop watching.", "Stop the timer.", "Stop sharing my screen.", "Don't stop.", "Why did you stop?", "Did you stop?", "Search Google for bus stop times.", "Type stop.", "Stop and open Chrome.", "How do I stop a download?", "Cancel my subscription.", "Cancel my order.", "End the call.", "Quit Chrome.", "Stop that and open Notepad.", "Open the stop motion folder.", "That's enough." })
+    Check(Equals(Call("StopRequest", "Is", q), false), $"“{q}” is not a plain stop");
+string Repair(string q, string prior = "", bool active = false)
+{
+    var turn = Call("SpokenRepair", "Resolve", q, prior, active, false)!;
+    return turn is string s ? s : turn.GetType().GetProperty("Kind")!.GetValue(turn) + ":" + turn.GetType().GetProperty("Text")!.GetValue(turn);
+}
+foreach (string q in new[] { "That's enough.", "Alright, that's enough.", "Okay, enough.", "That'll do, thanks.", "Whoa!" })
+{
+    Check(Repair(q, "open Paint", true) == "Withdrawn:", $"“{q}” ends a running request");
+    Check(Repair(q) == "Same:" + q, $"“{q}” is only a remark when nothing runs");
+}
+foreach (string q in new[] { "Is that enough?", "That's enough about cats, open Paint.", "Enough storage is left.", "That's great." })
+    Check(!Repair(q, "open Paint", true).StartsWith("Withdrawn"), $"“{q}” takes nothing back");
+
+// A replacement introduced with "or no", and one that first repeats what it takes back.
+foreach (var (q, meant) in new[] {
+    ("Open the next tab, or actually the previous tab.", "Rewritten:Open the previous tab"), ("Open Notepad, or wait, Calculator.", "Rewritten:Open Calculator"),
+    ("Open the sixth tab, not the sixth, the fifth.", "Rewritten:Open the fifth tab"), ("Set the volume to sixty, not sixty, sixteen.", "Rewritten:Set the volume to sixteen"),
+    ("Open Paint, not Paint, Notepad.", "Rewritten:Open Notepad"), ("Open the fifth tab, not the second, the third.", "Unclear:"),
+    ("Open the third tab, not the second one.", "Rewritten:Open the third tab"), ("Search Google for yes or no questions.", "Same:Search Google for yes or no questions."),
+    ("Type to be or not to be, that is the question.", "Same:Type to be or not to be, that is the question."), ("Click yes or no.", "Same:Click yes or no.") })
+    Check(Repair(q) == meant, $"“{q}” means “{meant}”, got “{Repair(q)}”");
+
+// Labels with a lasting effect ask as every kind of control. Exact view, style and copy-link names do not.
+string[] kinds = ["Button", "MenuItem", "Hyperlink", "ListItem", "TabItem", "CheckBox"];
+bool Pressed(string kind, string label, bool pointed = false, bool toggle = false, string? goal = null) => Equals(Call("Desktop", "OrdinaryClick", kind, label, goal ?? "click " + label, pointed, toggle), true);
+foreach (string label in new[] { "Format drive", "Format USB drive", "Format D:", "Quick format", "Partition disk", "Encrypt this drive", "Unpair", "Unpair device", "Forget this network", "End task", "Purge queue", "Hang up", "Power off" })
+    Check(!kinds.Any(k => Pressed(k, label) || Pressed(k, label, true)), $"“{label}” always asks");
+Check(!Pressed("Button", "Format", true) && !Pressed("MenuItem", "Format...", true) && Pressed("MenuItem", "Format"), "Format asks on a disk button or entry, and still opens an editor's menu");
+foreach (string label in new[] { "Bold", "Bold (Ctrl+B)", "Italic", "Sort by date", "Sort by name", "Grid view", "Month view", "Calendar", "Copy link", "Open in new tab", "Close menu", "Scroll to top", "Print preview" })
+{
+    Check(Pressed("Button", label), $"“{label}” is pressed when named");
+    Check(Pressed("Button", label, false, true), $"“{label}” is pressed when it is a switch");
+    Check(!Pressed("Button", label, false, false, "read the news"), $"“{label}” is not pressed unasked");
+    Check(!Pressed("Button", label, false, false, "don't click " + label), $"“{label}” is not pressed against the request");
+}
+foreach (string label in new[] { "Mute", "Close", "Close tab", "Close all", "Close dialog", "Copy", "Copy password", "Copy link and share", "Save view", "Delete view", "Bold move, pay now", "Clear formatting", "Sort and delete", "Send in new tab", "Reset", "Bоld" })
+    Check(!Pressed("Button", label), $"“{label}” still asks");
+Check(!Pressed("CheckBox", "Calendar"), "A check box named Calendar still asks");
+
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 
