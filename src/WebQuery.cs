@@ -11,6 +11,9 @@ public static partial class Desktop{
         if(!m.Success||Regex.IsMatch(q,@"\b(?:do not|never|password|private|account|address|security|and then|new tab|credit|card|token|secret|my|email|passcode|pin|instead|code)\b|\d{5}"))return null;
         bool photos=m.Groups[3].Success;
         string term=photos?m.Groups[3].Value:m.Groups[1].Value;
+        // Words drops symbols, so take the search text from the request itself.
+        var raw=Regex.Match(Actions.CommandText(cmd).TrimEnd(' ','.','?','!'),@"(?i)\b(?:(?:search (?:on )?google(?: for)?|google|look up)|(?:pictures?|images?|photos?) (?:of|for))[\s,:]+(.{1,120}?)(?:\s+on google)?$");
+        if(raw.Success && Words(raw.Groups[1].Value)==term)term=raw.Groups[1].Value;
         if(term is "him" or "her" or "them" or "it" or "this" or "that"){
             var current=Regex.Match(title,@"^([\p{L}][\p{L} .'-]{1,75}) - (?:Google Search|Wikipedia)\b");
             if(!current.Success)return null;
