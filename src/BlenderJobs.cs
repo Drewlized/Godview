@@ -164,6 +164,7 @@ internal static class BlenderJobs
         finally{if(open!=file)open.Dispose();file.Position=0;}
     }
 
+    internal static bool Ready=>Blender()!=null;
     static string? Blender()
     {
         if(BlenderProgram!=null)return File.Exists(BlenderProgram)?BlenderProgram:null;

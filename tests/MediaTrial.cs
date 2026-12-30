@@ -69,7 +69,7 @@ public partial class Popup
         bool Said(params string[] words)=>words.All(w=>Answer.Text.Contains(w,StringComparison.OrdinalIgnoreCase)) && !Answer.Text.Contains('\n');
         // Length and size come from Shotcut's own ffprobe, not from the job.
         (double Seconds,string Size) Video(string f){
-            using var p=Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Shotcut","ffprobe.exe")){UseShellExecute=false,RedirectStandardOutput=true,CreateNoWindow=true,ArgumentList={"-v","error","-select_streams","v:0","-show_entries","stream=width,height:format=duration","-of","csv=p=0",f}})!;
+            using var p=Process.Start(new ProcessStartInfo(Environment.GetEnvironmentVariable("MEDIA_PROBE")!){UseShellExecute=false,RedirectStandardOutput=true,CreateNoWindow=true,ArgumentList={"-v","error","-select_streams","v:0","-show_entries","stream=width,height:format=duration","-of","csv=p=0",f}})!;
             var t=p.StandardOutput.ReadToEnd().ReplaceLineEndings("\n").Trim().Split('\n');p.WaitForExit();
             return (double.Parse(t[^1],System.Globalization.CultureInfo.InvariantCulture),t[0].Trim().Trim(','));
         }
@@ -97,6 +97,10 @@ public partial class Popup
                 await Turn(["notes.txt"],"Remove the background from this picture.","a text file chosen",m=>m.Length==0 && Said("Click the picture"));
                 await Turn(["cat.png"],"Don't make this picture brighter.","a no",m=>m.Length==0);
                 await Turn(["cat.png"],"Make this picture brighter and scrap that.","taken back",m=>m.Length==0);
+                string pictures=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);Directory.CreateDirectory(pictures);
+                string[] Titles()=>Directory.GetFiles(pictures,"*.png",SearchOption.AllDirectories);var before=Titles();
+                Fresh();Say("Make a 3D title saying Hello.");await Idle();var titles=Titles().Except(before).ToArray();
+                Is(titles.Length==1 && Untouched() && New().Length==0,"3D title made ["+string.Join(", ",titles.Select(Path.GetFileName))+"]");
                 // Stopped in the middle: nothing half finished stays.
                 Fresh();await Pick("room.blend");Say("Make a turntable video of this Blender file.");
                 await Task.Delay(4000);bool busy=session!=null;Say("Stop.");await Idle(30);await Task.Delay(1500);

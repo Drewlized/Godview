@@ -87,8 +87,9 @@ internal static class VideoWords
     static VideoRequest? Title(string text)
     {
         const RegexOptions any=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-        var three=Regex.Match(text,"^(?:make|create|render) an? 3-?d (?:title|text)(?: (?:saying|that says|with the words?))? (?<t>.+)$",any);
-        if(three.Success)return Words(three.Groups["t"].Value) is string words?new(VideoKind.BlendTitle,Text:words):null;
+        var three=Regex.Match(text,"^(?:(?<b>(?:in|with|using) blender),? )?(?:make|create|render) an? (?<b>blender )?3-?d (?:title|text)(?<b> (?:in|with|using) blender)?(?: (?:saying|that says|with the words?))? (?<t>.+?)(?<b> (?:in|with|using) blender)?$",any);
+        // Format tells that the person named Blender themselves.
+        if(three.Success)return Words(three.Groups["t"].Value) is string words?new(VideoKind.BlendTitle,Text:words,Format:three.Groups["b"].Success?"blender":""):null;
         var m=Regex.Match(text,$"^(?:add|put) (?:an? |the )?title(?: (?:saying|that says|with the words?|called))? (?<t>.+?)(?: (?:for|in|during|on|over) the first (?<a>[a-z0-9.]+(?: [a-z]+){{1,3}}?))?(?: (?:of|to|on|in) {This})?$",any);
         if(!m.Success||Words(m.Groups["t"].Value) is not string say)return null;
         double? time=m.Groups["a"].Success?Seconds(m.Groups["a"].Value.ToLowerInvariant()):4;

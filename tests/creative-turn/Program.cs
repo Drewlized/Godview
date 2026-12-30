@@ -1,8 +1,8 @@
 // Which job a request becomes, from its words and the files that are chosen. Made-up names only.
 using DrewOrbit;
 int bad=0,all=0;
-void Is(string words,string[]? chosen,string want){
-    var p=CreativePlan.Make(words,chosen);
+void Is(string words,string[]? chosen,string want,bool title=true){
+    var p=CreativePlan.Make(words,chosen,title);
     string got=p==null?"-":p.Ask!=""?"ask":(p.Picture?.Kind.ToString()??p.Video!.Kind.ToString())+" "+string.Join(",",p.Files!);
     all++;if(got!=want){bad++;Console.WriteLine($"FAIL “{words}” [{(chosen==null?"no folder":string.Join(",",chosen))}]: {got}, wanted {want}");}
 }
@@ -32,6 +32,14 @@ Is("render this blender file",scene,"BlendPicture room.blend");
 Is("render this blender file",film,"ask");
 Is("make a 3D title saying Hello",null,"BlendTitle ");
 Is("make a 3D title saying Hello",cat,"BlendTitle ");
+// Another program may be meant, or Blender isn't there: only with its name.
+Is("make a 3D title saying Hello",null,"-",false);
+Is("make a 3D title in Blender saying Hello",null,"BlendTitle ",false);
+Is("make a 3D title saying Hello with Blender",null,"BlendTitle ",false);
+Is("in Blender, make a 3D title saying Hello",null,"BlendTitle ",false);
+Is("make a 3D title saying Blender",null,"-",false);
+Is("make this picture brighter",cat,"Brighter cat.png",false);
+Is("render this blender file",scene,"BlendPicture room.blend",false);
 Is("open this picture",cat,"-");
 Is("delete this picture",cat,"-");
 Is("don't make this picture brighter",cat,"-");

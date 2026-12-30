@@ -31,6 +31,15 @@ public static partial class Desktop
         }
         return found.ToArray();
     }
+    /// <summary>A program that can make a title itself is in front. Then "make a 3D title" is about that program. Store apps such as Paint 3D share one name.</summary>
+    internal static bool MakesTitles(IntPtr h)
+    {
+        if(h==IntPtr.Zero)return false;
+        GetWindowThreadProcessId(h,out uint pid);
+        return TitleProgram(ProcessName(pid));
+    }
+    internal static bool TitleProgram(string name)=>name.ToLowerInvariant() is "powerpnt" or "winword" or "excel" or "onenote" or "mspub" or "visio" or "mspaint" or "paintstudio.view" or "applicationframehost"
+        or "photoshop" or "illustrator" or "afterfx" or "shotcut" or "resolve" or "krita" or "inkscape" || name.StartsWith("gimp",StringComparison.OrdinalIgnoreCase) || name.StartsWith("adobe premiere",StringComparison.OrdinalIgnoreCase);
 }
 
 public partial class Popup
@@ -46,7 +55,7 @@ public partial class Popup
         string[]? files;
         try{files=await Task.Run(()=>Desktop.ChosenFiles(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
         catch(Exception e) when(!token.IsCancellationRequested && e is TimeoutException or InvalidOperationException or System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException){files=null;}
-        if(CreativePlan.Make(q,files) is not {} plan)return null;
+        if(CreativePlan.Make(q,files,BlenderJobs.Ready && !Desktop.MakesTitles(target)) is not {} plan)return null;
         if(plan.Ask!="")return plan.Ask;
         await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");
         Flow(traceId,"creative "+(plan.Picture?.Kind.ToString()??plan.Video!.Kind.ToString()));

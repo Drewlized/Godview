@@ -14,11 +14,12 @@ internal sealed record CreativePlan(CreativeRequest? Picture=null,VideoRequest? 
     /// <summary>
     /// Null: these jobs have nothing to do with it, and today's route goes on. Files is null when File Explorer is not in
     /// front. Then "this picture" can be anything on the screen, so only a job that needs no file is taken.
+    /// Title is false when "make a 3D title" may well mean another program. Then Blender has to be named.
     /// </summary>
-    internal static CreativePlan? Make(string request,IReadOnlyList<string>? chosen)
+    internal static CreativePlan? Make(string request,IReadOnlyList<string>? chosen,bool title=true)
     {
         var video=VideoWords.Read(request);
-        if(video?.Kind==VideoKind.BlendTitle)return new(Video:video,Files:[]);
+        if(video?.Kind==VideoKind.BlendTitle)return title || video.Format=="blender"?new(Video:video,Files:[]):null;
         if(chosen==null)return null;
         if(CreativeWords.Read(request) is {} picture){
             if(chosen.Count==1 && ImageJobs.Takes(chosen[0]))return new(Picture:picture,Files:[chosen[0]]);

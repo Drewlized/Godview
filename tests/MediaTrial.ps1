@@ -54,9 +54,11 @@ function Run($phase,$minutes){
 $bad=$false
 '--- before anything is installed';Run 'missing' 4
 foreach($id in 'GIMP.GIMP.3','Meltytech.Shotcut','BlenderFoundation.Blender'){
-    winget install --id $id --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 1
+    winget install --id $id --exact --source winget $(if($id -notlike 'GIMP*'){'--scope','machine'}) --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 1
 }
-$ff="$env:ProgramFiles/Shotcut/ffmpeg.exe"
+$ff=(Get-Item "$env:ProgramFiles/Shotcut/ffmpeg.exe","$env:LOCALAPPDATA/Programs/Shotcut/ffmpeg.exe" -ErrorAction Ignore | Select-Object -First 1).FullName
+if(!$ff){throw 'Shotcut did not install'}
+$env:MEDIA_PROBE=Join-Path (Split-Path $ff) 'ffprobe.exe'
 & $ff -v error -y -f lavfi -i 'testsrc2=s=640x360:r=30:d=8' -f lavfi -i 'sine=440:d=8' -c:v libx264 -pix_fmt yuv420p -c:a aac "$files/film.mp4"
 & $ff -v error -y -f lavfi -i 'smptebars=s=640x360:r=30:d=4' -f lavfi -i 'sine=880:d=4' -c:v libx264 -pix_fmt yuv420p -c:a aac "$files/second.mp4"
 $blender=(Get-ChildItem "$env:ProgramFiles/Blender Foundation" -Recurse -Filter blender.exe | Select-Object -First 1).FullName
