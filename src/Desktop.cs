@@ -115,7 +115,7 @@ public static partial class Desktop
         };
         var chosen=name switch {
             "middle" or "center" or "centre"=>MiddleMonitor(screens),
-            "laptop"=>screens.Length==1?primary:Edge(s=>s.Bounds.Left),
+            "laptop"=>screens.Length==1?primary:LaptopPanel.Find(screens) is (true,var panel)?panel:Edge(s=>s.Bounds.Left),
             "portrait" or "vertical"=>screens.Count(s=>s.Bounds.Height>s.Bounds.Width)==1?screens.First(s=>s.Bounds.Height>s.Bounds.Width):null,
             "primary" or "main"=>primary,"other"=>Other(currentScreen),"secondary"=>Other(primary),
             "left" or "leftmost"=>Edge(s=>s.Bounds.Left),"right" or "rightmost"=>Edge(s=>-s.Bounds.Right),
