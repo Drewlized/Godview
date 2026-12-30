@@ -80,7 +80,9 @@ static class Program{
         internal volatile string Heard="",Typed="";internal nint Window;internal int Enters;internal F.Form Other=null!;
         internal Garden(){
             Text="Garden list";AutoScaleMode=F.AutoScaleMode.None;StartPosition=F.FormStartPosition.Manual;var w=F.Screen.PrimaryScreen!.WorkingArea;Bounds=w; // All of it, so that no window of the computer itself shows: GODVIEW rightly never writes over a protected one.
-            foreach(var (name,right) in new[]{("Red tulip",false),("Blue heron",true)}){
+            
+            // Names that only change a view: GODVIEW asks for a yes before it presses a button it does not know.
+            foreach(var (name,right) in new[]{("List view",false),("Map view",true)}){
                 var b=new F.Button{Text=name,AccessibleName=name,Size=new(120,40),Location=right?new(ClientSize.Width-160,ClientSize.Height-80):new(30,30)};b.Click+=(_,_)=>Heard+=name+";";Controls.Add(b);
             }
             var box=new F.TextBox{Location=new(ClientSize.Width/2,40),Width=200};box.TextChanged+=(_,_)=>Typed=box.Text;Controls.Add(box);
@@ -134,12 +136,12 @@ static class Program{
         if(was==now)Say("  the setting was not found: "+was);File.WriteAllText(own,now);Start();
     }
     static void Typed(){
-        foreach(string name in new[]{"Red tulip","Blue heron","Red tulip"}){garden.Heard="";Ask("click "+name);bool ok=Pressed(name);Check(ok,$"typed “click {name}” presses it once: {garden.Heard}");if(!ok)Say("  "+Reason());}
+        foreach(string name in new[]{"List view","Map view","List view"}){garden.Heard="";Ask("click "+name);bool ok=Pressed(name);Check(ok,$"typed “click {name}” presses it once: {garden.Heard}");if(!ok)Say("  "+Reason());}
         // A finger that stays on Enter must not press Enter in the other program.
-        garden.Heard="";garden.Enters=0;Ask("click Blue heron",400);Check(Pressed("Blue heron"),"with Enter held for 0.4 seconds it still presses once: "+garden.Heard);Check(garden.Enters==0,$"the held Enter does not arrive in the other program ({garden.Enters})");
+        garden.Heard="";garden.Enters=0;Ask("click Map view",400);Check(Pressed("Map view"),"with Enter held for 0.4 seconds it still presses once: "+garden.Heard);Check(garden.Enters==0,$"the held Enter does not arrive in the other program ({garden.Enters})");
         // Somebody who goes on typing after Enter: no letter may arrive in the other program. Whether the click happens is not the point.
         for(int i=0;i<3;i++){
-            garden.Invoke(()=>garden.Clear());Ask("click Red tulip");
+            garden.Invoke(()=>garden.Clear());Ask("click List view");
             foreach(char letter in "and then the blue one please".ToUpperInvariant()){Press(letter);Thread.Sleep(i==0?60:i==1?110:170);}
             Thread.Sleep(1500);Check(garden.Typed=="",$"letters typed right after Enter stay out of the other program ({(i==0?60:i==1?110:170)} ms apart): “{garden.Typed}”, pressed “{garden.Heard}”");
         }
@@ -147,7 +149,7 @@ static class Program{
         // The person goes to another window while the arrow is on its way: no press.
         Ask("make the mouse slow");Thread.Sleep(900);int stopped=0;
         for(int i=0;i<3;i++){
-            garden.Heard="";string to=i%2==0?"Red tulip":"Blue heron";Ask("click "+to);
+            garden.Heard="";string to=i%2==0?"List view":"Map view";Ask("click "+to);
             bool own=Until(()=>GetForegroundWindow()==garden.Window,3000),arrow=Until(()=>Shown().Any(w=>w.Area.Width is >=20 and <=60 && w.Area.Width==w.Area.Height),3000);
             bool changed=false;garden.Invoke(()=>{changed=SetForegroundWindow(garden.Other.Handle);});Thread.Sleep(2500);
             Say($"  other window in front: {changed}, garden was in front: {own}, arrow: {arrow}, pressed: “{garden.Heard}”");if(own && arrow && changed && garden.Heard=="")stopped++;
@@ -156,7 +158,7 @@ static class Program{
         Ask("make the mouse normal");Thread.Sleep(900);
         // Every step with a yes: a real press of the button in GODVIEW's own window.
         Auto(false);
-        foreach(string name in new[]{"Red tulip","Blue heron"}){
+        foreach(string name in new[]{"List view","Map view"}){
             garden.Heard="";Ask("click "+name);AutomationElement? yes=null;
             bool shown=Until(()=>{try{return (yes=Part("Approve")) is {} b && !b.Current.IsOffscreen && b.Current.BoundingRectangle.Width>5;}catch(ElementNotAvailableException){return false;}},6000);
             if(!shown){Check(false,"no question for a yes. "+Reason());continue;}
@@ -168,6 +170,7 @@ static class Program{
     }
     static void Shortcut(){
         var bar=()=>Shown().Any(w=>w.Area.Width>60 && w.Area.Height>20);var times=new List<long>();int opened=0;
+        garden.Invoke(()=>garden.Clear());
         for(int i=0;i<10;i++){
             Tell("--hide");if(!Until(()=>!bar(),4000)){Say("  it did not hide");continue;}
             garden.Front();Thread.Sleep(150);var c=Stopwatch.StartNew();Press(0x11,0x12,0x4F);
@@ -204,11 +207,11 @@ static class Program{
         var took=new Dictionary<string,double>();
         foreach(string pace in new[]{"slow","normal","fast","instant"}){
             Ask($"make the mouse {pace}");Thread.Sleep(900);Photo(pace);string said=Words("Answer");
-            Trip("Red tulip");var a=Trip("Blue heron");var b=Trip("Red tulip");took[pace]=(a.Ms+b.Ms)/2;
+            Trip("List view");var a=Trip("Map view");var b=Trip("List view");took[pace]=(a.Ms+b.Ms)/2;
             Check(a.Pressed && b.Pressed,$"“make the mouse {pace}” ({said}): {a.Ms:0} and {b.Ms:0} ms in {a.Places} and {b.Places} places, each button pressed once {(a.Pressed && b.Pressed?"":a.Said+" | "+b.Said)}");
         }
         Check(took["slow"]>took["normal"]*1.4 && took["normal"]>took["fast"]*1.6 && took["fast"]>took["instant"],$"slow, normal, fast and instant differ: {string.Join(", ",took.Select(t=>$"{t.Key} {t.Value:0} ms"))}");
-        Ask("make the mouse slow");Thread.Sleep(900);Quit();Start();Trip("Red tulip");var later=Trip("Blue heron");
+        Ask("make the mouse slow");Thread.Sleep(900);Quit();Start();Trip("List view");var later=Trip("Map view");
         Check(later.Pressed && later.Ms>took["normal"]*1.4,$"the choice is kept after GODVIEW starts again: {later.Ms:0} ms");
     }
     static void Look(){
@@ -229,7 +232,7 @@ static class Program{
         Check(saved.Contains("\"Colors\":11"),"the color of its circle is saved for next time");
     }
     static void Disk(DateTime start,List<string> changed){
-        foreach(string ask in new[]{"What do you see on my screen?","Read the screen","Where is blue heron?"}){Ask(ask);Thread.Sleep(4000);Photo("asked");Say($"  “{ask}”: {Words("Answer")}");}
+        foreach(string ask in new[]{"What do you see on my screen?","Read the screen","Where is map view?"}){Ask(ask);Thread.Sleep(4000);Photo("asked");Say($"  “{ask}”: {Words("Answer")}");}
         Quit();Thread.Sleep(500);
         string[] roots=[Environment.GetEnvironmentVariable("USERPROFILE")!,Environment.GetEnvironmentVariable("LOCALAPPDATA")!,Environment.GetEnvironmentVariable("APPDATA")!,Environment.GetEnvironmentVariable("TEMP")!,Path.GetDirectoryName(exe)!];
         // The search itself must find one that is really there.
