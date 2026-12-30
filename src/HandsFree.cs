@@ -99,6 +99,9 @@ public partial class Popup
             if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
             liveCapture.Invalidate();
             numberBoard=board;
+            // Numbers asked for right after a name wasn't found: the choice teaches that name.
+            if(missedName!=null && Now-missedAt<60000)teachTarget=missedName;
+            missedName=null;
         }else if(cmd is "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"){
             ClearNumbers();return "Numbers hidden.";
         }else if(numberBoard!=null && cmd is ("next numbers" or "more numbers" or "previous numbers" or "next page" or "previous page")){

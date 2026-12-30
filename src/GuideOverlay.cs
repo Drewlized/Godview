@@ -66,21 +66,22 @@ public static partial class Desktop{
     }
 }
 public partial class Popup{
-    string? teachTarget;
+    string? teachTarget,missedName;
+    long missedAt;
     GuideOverlay? guideArrow;
     void HideGuide(){guideArrow?.Close();guideArrow=null;}
     async Task<string> PointGuide(string label,IntPtr h,CancellationToken ct){
         HideGuide();
-        if(label.Length<2)return await Numbers("show numbers",h,ct);
+        if(label.Length<2)return "What should I point at?";
         var board=await Desktop.ReadNumbers(h,ct);
         ct.ThrowIfCancellationRequested();
         if(board==null)return "I couldn’t list the controls in time. Please try again.";
         if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
         var match=Desktop.MatchGuide(board.Items,label,
             check ? null : ()=>Lessons.Mine.Suggest(label,board.Items.Select(c=>c.Label).ToArray()));
-        if(match==null){
-            var msg=await Numbers("show numbers",h,ct);teachTarget=label;return msg;
-        }
+        // Several fit: an arrow can't do harm, so it goes to the best one.
+        match??=await Task.Run(()=>Desktop.BestGuide(board,label),ct);
+        if(match==null){missedName=label;missedAt=Now;return "I can’t see “"+label+"” in this window.";}
         bool fresh=await Task.Run(()=>Desktop.GuideStillValid(board,match),ct)
             .WaitAsync(TimeSpan.FromSeconds(2),ct);
         ct.ThrowIfCancellationRequested();

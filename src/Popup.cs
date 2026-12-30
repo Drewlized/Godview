@@ -377,7 +377,7 @@ public partial class Popup : Window
     void Cancel(object? s,RoutedEventArgs e){StopSession();ShowBox(false);ClearCard();Home();}
     void StopSession()
     {
-        pendingChoice=null;
+        pendingChoice=null;pick=null;
         SettleEarly(null);
         ForgetWindowsTurn();
         lastSpoken=null;
@@ -588,6 +588,9 @@ public partial class Popup : Window
             }
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
+            // Any words close the question about the best guess, so a later "yes" can't mean it.
+            var picked=check || conversationOnly || discussingName || request!=0?null:TakePick(q);
+            if(picked==null)pick=null;
             if(discussingName)predictions.Reset();
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn(q) is string watchReply){
                 predictions.Reset();TraceStep("screen watch");
@@ -643,7 +646,11 @@ public partial class Popup : Window
             State(2,"Thinking");
             var toolbar=!check && !discussingName && !conversationOnly && request!=1 && Navigate.IsChecked==true
                 ?Desktop.ToolbarIntent(q):null;
-            if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
+            if(picked!=null){
+                predictions.Reset();TraceStep("answer to which one");
+                answer=await picked(token,traceId);
+            }
+            else if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
                Desktop.ContinueOnTab(q) is {} steps && Desktop.Browser(target)){
                 answer=await FollowInTab(steps,target,token,traceId);
             }
@@ -1148,6 +1155,14 @@ public partial class Popup : Window
         var outcome=await Uncovered(target,deadline,()=>Desktop.UsePage(target,pageRequest,point,deadline,Gate,RequireReadyToDispatch,replyTo));
         token.ThrowIfCancellationRequested();
         if(session!=current)throw new OperationCanceledException(token);
+        if(outcome.Several is {} several && !pageRequest.Copies)
+            return AskPick(several.Things,several.Order,0,several.Clues,(n,ct,trace)=>{
+                // The same title can be there twice. Then its place among those counts.
+                string title=Desktop.Words(several.Things[n].Name);
+                bool Same(Candidate c)=>Desktop.Words(c.Name)==title;
+                int place=several.Things.Count(Same)>1?several.Things.Take(n+1).Count(Same):0;
+                return RunPageRequest(target,pageRequest with{Kind="exact",Title=title,Index=place,Point=false},null,null,ct,trace,null);
+            });
         pendingChoice=outcome.Choices;
         if(pendingChoice!=null)_=ForgetChoice(pendingChoice);
         if(outcome.Clipboard is string content){
@@ -1204,6 +1219,8 @@ public partial class Popup : Window
             if(evidence!=null && act=="done")
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
+            // Two or more fit equally well. Ask about the best one instead of showing numbers.
+            if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)return AskDoubt(unsure);
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
             if(i==8)return "Stopped at eight steps. Review the result before continuing.";
             string desc=act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
@@ -1218,13 +1235,17 @@ public partial class Popup : Window
             }
             string? destination=act=="click" && !Operator.Sequence(goal)?await Task.Run(()=>Desktop.LinkDestination(h,value),token):null;
             bool auto=(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose) || act=="open" && Apps.NamedLaunch(value,goal),token);
+            // A yes to "The “Save” in the toolbar?" says which one. What can send, buy, delete or close is still reviewed below.
+            bool said=act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
+            if(!auto && said && Navigate.IsChecked==true && !Desktop.LastingEffect(desc) && !Desktop.LastingEffect(Desktop.DirectLabel(goal)))auto=true;
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
             if(!auto){
-                if(Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
+                if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
-                    Flow(traceId,"click deferred to guide");
+                    Flow(traceId,"click needs a yes");
+                    if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return AskDoubt(known);
                     return await PointGuide(label,h,token);
                 }
                 bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose),token);
@@ -1261,7 +1282,7 @@ public partial class Popup : Window
                             if(!dispatched){idle.RequireUnchanged();RequireReadyToDispatch();}
                             else{idle.RequireInput(Desktop.Measure(),true);independentDispatch=true;}
                         },plan.View);
-                        if(act=="click")Flow(traceId,"click execution returned");
+                        if(act=="click"){Flow(traceId,"click execution returned");Desktop.NoteUsed(h,value);}
                         if(evidence!=null && act=="type")verifiedDraftFields++;
                     },token);
                 }
