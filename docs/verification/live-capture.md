@@ -13,3 +13,13 @@ At 0243145f09b7440e8afc5bdf2af2f8d6bedc8f63, Desktop.SamplePanels records only p
 Context7 surfaced the [.NET wait-only timeout example](https://github.com/dotnet/docs/blob/main/docs/standard/asynchronous-programming-patterns/snippets/coalescing-cancellation-tokens-from-timeouts/csharp/Program.cs). [Microsoft's frame pool guidance](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/screen-capture) describes discarding frames on recreation. GODVIEW retains its existing capture backend. A permanently blocked native call stalls automatic window captures until that worker exits. Cancellation cannot interrupt the native call. Manual capture paths are separate.
 
 Next, on Windows compare the tooltip with counted publications across display hotplug, mixed DPI, standby and a slow capture. Record frame age, skipped sets, processor and memory use and whether any overlay survives the transition. Verify no stale image appears after wake.
+
+## Pointer questions • 9c83ec056491b2ebc2ffa2b8c5f954d9ac9c3584
+
+Popup.Understand now uses VisualMemory.PointFrame for a local live pointer reference. It no longer marks a newly captured image using an old position when the historical frame is missing. Both this route and Popup.Run recheck session generation and VisualMemory.PointCurrent after marking. The provider route also checks that vision sharing is still enabled before requesting an answer.
+
+Eight assertions passed in a temporary Linux .NET harness containing the application VisualMemory class, snapshot and point data and the related Verify.cs assertions. They cover a negative display origin, permission checks, a 350 ms match versus a 351 ms miss, expiration, window and cursor mismatch, drift and clearing. The harness excludes Windows native methods. The application assertions also run in [Windows validation](https://github.com/Drewlized/Godview/actions/runs/52744010068).
+
+Next, point at a transient overlay on a left-hand display and replace the overlay before recognition finishes. Verify the correct historical mark or an explicit request to point again. Disable provider sharing while the mark is being generated and confirm no image is sent. Neither the isolated fixture nor the build proves those UI outcomes.
+
+[Hosted validation at 0243145](https://github.com/Drewlized/Godview/actions/runs/52743624555) passed 213 original offline checks. This run predates the pointer change. Frame rate and hardware utilization still require measurement.

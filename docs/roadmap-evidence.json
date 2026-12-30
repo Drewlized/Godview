@@ -30,9 +30,9 @@
   },
   "P0-04": {
     "status": "in-progress",
-    "revision": "8966c4070d1c84090f347937e764fec6b687177b",
+    "revision": "2a324484c1b02cd6ae635d5269331a1739593fdf",
     "scope": "fixture",
-    "evidence": "docs/verification/speech-and-direction.md",
+    "evidence": "docs/verification/movement-and-cancellation.md",
     "additionalEvidence": [
       {
         "revision": "711bafbf35d58fc83bec6c78f970562df920cbf0",
@@ -41,6 +41,12 @@
       {
         "revision": "0fcdb43f1255b131514ee73aced87801337bf20f",
         "evidence": "docs/verification/literal-speech.md"
+      },
+      {
+        "status": "in-progress",
+        "revision": "8966c4070d1c84090f347937e764fec6b687177b",
+        "scope": "fixture",
+        "evidence": "docs/verification/speech-and-direction.md"
       }
     ]
   },
@@ -52,26 +58,38 @@
   },
   "P0-06": {
     "status": "in-progress",
-    "revision": "0243145f09b7440e8afc5bdf2af2f8d6bedc8f63",
+    "revision": "00ac8bea701e39908c3de7ce49b61726c1f044d9",
     "scope": "fixture",
-    "checks": [
-      "dotnet run --project tests/live-capture"
-    ],
-    "result": "13 capture lifetime and cadence checks passed.",
-    "limitations": "No measured Windows frame rate or physical multi-display tests.",
-    "evidence": "docs/verification/live-capture.md"
+    "evidence": "docs/verification/movement-and-cancellation.md",
+    "additionalEvidence": [
+      {
+        "status": "in-progress",
+        "revision": "0243145f09b7440e8afc5bdf2af2f8d6bedc8f63",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run --project tests/live-capture"
+        ],
+        "result": "13 capture lifetime and cadence checks passed.",
+        "limitations": "No measured Windows frame rate or physical multi-display tests.",
+        "evidence": "docs/verification/live-capture.md"
+      },
+      {
+        "revision": "9c83ec056491b2ebc2ffa2b8c5f954d9ac9c3584",
+        "evidence": "docs/verification/live-capture.md",
+        "scope": "fixture",
+        "checks": [
+          "VisualMemory and Verify.cs pointer assertions in isolated .NET harness"
+        ],
+        "result": "Eight assertions passed including the 350 ms match boundary.",
+        "limitations": "Live overlay and provider revocation trial pending."
+      }
+    ]
   },
   "P0-07": {
     "status": "in-progress",
-    "revision": "a2bbc3a79ec0c2edb99765112f6b1271abf780ea",
+    "revision": "b6d1d23b0e961b0a19e57cdffcc9266198bab149",
     "scope": "fixture",
-    "checks": [
-      "dotnet run --project tests/guide-match",
-      "Windows run 52742268555 at 8cee1a2, pwsh -NoProfile -File tests/Offline.ps1"
-    ],
-    "result": "Six guide decisions passed. Four additional inspection binding cases passed. Windows passed 167 offline checks including five new control cases.",
-    "limitations": "Windows used the production label scorer with fixture controls. No physical targeting checks.",
-    "evidence": "docs/verification/inspection-and-toggle.md",
+    "evidence": "docs/verification/movement-and-cancellation.md",
     "additionalEvidence": [
       {
         "revision": "61bf56d4ed7d1febc0de47d1644bd2423afe69ed",
@@ -123,6 +141,18 @@
         ],
         "result": "Windows x64 Release cross-build on Linux passed with zero warnings and errors. Desktop.Execute.RecheckPoint checks announced focus, coverage and hit after callbacks. InspectionGuard.RequirePointer passed stationary, unavailable and two movement cases. All 14 guide/inspection and 19 control cases passed.",
         "limitations": "On Windows move the cursor, cover the point and change the bound URL during validation. Count dispatches against an unchanged control.",
+        "evidence": "docs/verification/inspection-and-toggle.md"
+      },
+      {
+        "status": "in-progress",
+        "revision": "a2bbc3a79ec0c2edb99765112f6b1271abf780ea",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run --project tests/guide-match",
+          "Windows run 52742268555 at 8cee1a2, pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Six guide decisions passed. Four additional inspection binding cases passed. Windows passed 167 offline checks including five new control cases.",
+        "limitations": "Windows used the production label scorer with fixture controls. No physical targeting checks.",
         "evidence": "docs/verification/inspection-and-toggle.md"
       }
     ]
