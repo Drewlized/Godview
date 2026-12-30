@@ -1,0 +1,87 @@
+name: Live speech model comparison
+on:
+  push:
+    branches: [main]
+    paths: ['tests/stream-compare/**', '.github/workflows/stream-compare.yml']
+permissions:
+  contents: read
+jobs:
+  corpus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -eu
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          pip install -q sherpa-onnx==1.13.8 numpy soundfile
+          # LibriSpeech test-clean, CC BY 4.0. Checksum from openslr.org/12.
+          curl -fsSL --retry 3 https://www.openslr.org/resources/12/test-clean.tar.gz -o clean.tgz
+          curl -fsSL --retry 3 https://www.openslr.org/resources/12/md5sum.txt | grep ' test-clean.tar.gz' | sed 's/test-clean.tar.gz/clean.tgz/' | md5sum -c
+          tar xzf clean.tgz
+          read -r hash _ _ _ url <<< "$(grep ' kokoro-int8 ' src/speech-models.txt)"
+          curl -fsSL --retry 3 "$url" -o kokoro.tar.bz2
+          echo "$hash  kokoro.tar.bz2" | sha256sum -c
+          mkdir kokoro && tar xjf kokoro.tar.bz2 -C kokoro --strip-components 1
+          python3 tests/stream-compare/corpus.py inputs tests/stream-compare/phrases.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stream-inputs
+          path: inputs
+          retention-days: 1
+  compare:
+    needs: corpus
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: stream-inputs
+          path: inputs
+      - name: Verify models
+        shell: pwsh
+        run: |
+          $row = (Get-Content src/speech-models.txt | Where-Object { ($_ -split ' ')[2] -eq 'zipformer-en' }) -split ' '
+          curl.exe -fsSL --retry 3 $row[4] -o current.tar.bz2
+          if ($LASTEXITCODE -or (Get-FileHash current.tar.bz2).Hash -ne $row[0]) { throw 'current model' }
+          mkdir models/all, models/current, models/nemotron-160ms | Out-Null
+          tar.exe -xjf current.tar.bz2 -C models/all --strip-components 1
+          foreach ($name in 'encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx','decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx','joiner-epoch-99-avg-1-chunk-16-left-128.onnx','tokens.txt') {
+            Move-Item "models/all/$name" models/current
+          }
+          $base = 'https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25/resolve/237e551abd7a411ef92d3595454d9f6ab5fe7d6c'
+          $files = @{
+            'encoder.int8.onnx' = '71111f61b18e1e65e01e369434a5c0434868d2f44892742ae54240600c681209'
+            'decoder.int8.onnx' = '0be9702c2f427a2b6bb241d298e0d3836a558de1f5b9fd3018f1cce6e2b3fa98'
+            'joiner.int8.onnx' = 'a35eac38a22ebceb04d230ed7afe0d68f446ba6914a036b97f14fece95967e23'
+            'tokens.txt' = ''
+          }
+          foreach ($name in $files.Keys) {
+            curl.exe -fsSL --retry 3 "$base/$name" -o "models/nemotron-160ms/$name"
+            if ($LASTEXITCODE -or ($files[$name] -and (Get-FileHash "models/nemotron-160ms/$name").Hash -ne $files[$name])) { throw $name }
+          }
+      - shell: pwsh
+        run: |
+          dotnet run --project tests/stream-compare -c Release -- --self-test
+          if ($LASTEXITCODE) { throw 'self-test' }
+          dotnet run --project tests/stream-compare -c Release -- inputs models/current models/nemotron-160ms | Tee-Object log.txt
+          if ($LASTEXITCODE) { Get-Content log.txt -Tail 5 | ForEach-Object { Write-Host "::error::$_" }; throw 'comparison' }
+          # Annotations are readable without signing in.
+          Get-Content log.txt | Where-Object { $_ -like 'RESULT*' } | ForEach-Object { Write-Host "::notice title=Live speech::$_" }
+          foreach ($m in 'current','nemotron-160ms') {
+            $text = (Get-Content log.txt | Where-Object { $_ -like "MISS $m command*" } | Select-Object -First 25) -join '%0A'
+            Write-Host "::notice title=Misses $m::$text"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stream-compare
+          path: stream-compare.json
+          retention-days: 30

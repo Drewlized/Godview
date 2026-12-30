@@ -1,0 +1,94 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using SherpaOnnx;
+
+// Compare live speech models with the settings used by src/Streaming.cs.
+// This measures the live caption model only. The final pass, endpointing and
+// echo filter are not involved.
+if(args is ["--self-test"]){SelfTest();return;}
+var inputs=JsonSerializer.Deserialize<Input[]>(File.ReadAllText(Path.Combine(args[0],"inputs.json")),new JsonSerializerOptions{PropertyNameCaseInsensitive=true})!;
+var results=new Dictionary<string,List<Result>>();
+foreach(string folder in args[1..]){
+    string At(string start)=>Directory.GetFiles(folder,start+"*.onnx").OrderBy(x=>x.Contains("int8")?0:1).First();
+    var cfg=new OnlineRecognizerConfig();
+    cfg.ModelConfig.Transducer.Encoder=At("encoder");
+    cfg.ModelConfig.Transducer.Decoder=At("decoder");
+    // The app loads the full-precision joiner for the current model.
+    cfg.ModelConfig.Transducer.Joiner=Directory.GetFiles(folder,"joiner*.onnx").OrderBy(x=>x.Contains("int8")?1:0).First();
+    cfg.ModelConfig.Tokens=Path.Combine(folder,"tokens.txt");
+    cfg.ModelConfig.NumThreads=3;
+    var loading=Stopwatch.StartNew();
+    using var decoder=new OnlineRecognizer(cfg);
+    string name=Path.GetFileName(folder);
+    Console.WriteLine($"{name}: loaded in {loading.ElapsedMilliseconds} ms");
+    var list=results[name]=new();
+    foreach(var input in inputs){
+        float[] audio=Wave(Path.Combine(args[0],input.File));
+        using var stream=decoder.CreateStream();
+        var clock=new Stopwatch();
+        string text="";double changed=0,slowest=0;
+        // One second of silence lets both models flush their look-ahead.
+        for(int at=0;at<audio.Length+16000;at+=512){
+            var block=new float[512];
+            if(at<audio.Length)Array.Copy(audio,at,block,0,Math.Min(512,audio.Length-at));
+            double before=clock.Elapsed.TotalMilliseconds;
+            clock.Start();
+            stream.AcceptWaveform(16000,block);
+            while(decoder.IsReady(stream))decoder.Decode(stream);
+            string now=decoder.GetResult(stream).Text.Trim();
+            clock.Stop();
+            slowest=Math.Max(slowest,clock.Elapsed.TotalMilliseconds-before);
+            if(now!=text){text=now;changed=(at+512)/16.0;}
+        }
+        list.Add(new(input.Kind,input.Text,text,audio.Length/16000.0,clock.Elapsed.TotalSeconds,changed-audio.Length/16.0,slowest));
+    }
+}
+foreach(var (name,list) in results)foreach(var group in list.GroupBy(x=>x.Kind)){
+    var rows=group.ToArray();
+    int words=rows.Sum(x=>Words(x.Expected).Length),errors=rows.Sum(x=>Distance(Words(x.Expected),Words(x.Heard)));
+    // Losing a negation turns a refusal into an action, so count it apart.
+    int negative=rows.Count(x=>Negative(x.Expected)),lost=rows.Count(x=>Negative(x.Expected) && !Negative(x.Heard));
+    Console.WriteLine($"RESULT {name} {group.Key}: clips={rows.Length} word_errors={errors}/{words} ({100.0*errors/words:0.00}%) "+
+        $"exact={rows.Count(x=>Joined(x.Expected)==Joined(x.Heard))} empty={rows.Count(x=>x.Heard=="")} lost_negation={lost}/{negative} "+
+        $"cpu_per_audio_second={rows.Sum(x=>x.Compute)/rows.Sum(x=>x.Audio+1):0.000} last_word_ms_after_speech_p50={Percentile(rows.Select(x=>x.Lag),.5):0} p95={Percentile(rows.Select(x=>x.Lag),.95):0} slowest_block_ms_p95={Percentile(rows.Select(x=>x.Slowest),.95):0}");
+}
+File.WriteAllText("stream-compare.json",JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true}));
+foreach(var (name,list) in results)foreach(var x in list.Where(x=>x.Kind!="human" && Joined(x.Expected)!=Joined(x.Heard)))
+    Console.WriteLine($"MISS {name} {x.Kind}: {x.Expected} => {x.Heard}");
+
+static double Percentile(IEnumerable<double> values,double p){var v=values.Order().ToArray();return v[Math.Max(0,(int)Math.Ceiling(v.Length*p)-1)];}
+static string[] Words(string text){
+    text=text.ToLowerInvariant().Replace('’','\'').Replace("don't","do not").Replace("you tube","youtube").Replace("note pad","notepad").Replace("ok ","okay ");
+    text=Regex.Replace(text,@"\bmr\.?(?= )","mister");text=Regex.Replace(text,@"\bmrs\.?(?= )","missus");
+    return Regex.Matches(text,@"[a-z0-9']+").Select(m=>m.Value.Trim('\'')).Where(x=>x!="").ToArray();
+}
+static string Joined(string text)=>string.Concat(Words(text));
+static bool Negative(string text)=>Words(text).Any(x=>x is "not" or "never" or "no");
+static int Distance(string[] a,string[] b){
+    var row=Enumerable.Range(0,b.Length+1).ToArray();
+    for(int i=1;i<=a.Length;i++){
+        int corner=row[0];row[0]=i;
+        for(int j=1;j<=b.Length;j++){int above=row[j];row[j]=Math.Min(Math.Min(row[j],row[j-1])+1,corner+(a[i-1]==b[j-1]?0:1));corner=above;}
+    }
+    return row[^1];
+}
+static float[] Wave(string path){
+    var data=File.ReadAllBytes(path);
+    if(BitConverter.ToInt16(data,22)!=1 || BitConverter.ToInt32(data,24)!=16000 || BitConverter.ToInt16(data,34)!=16)throw new InvalidDataException(path);
+    int at=12;while(System.Text.Encoding.ASCII.GetString(data,at,4)!="data")at+=8+BitConverter.ToInt32(data,at+4);
+    int size=BitConverter.ToInt32(data,at+4);var audio=new float[size/2];
+    for(int i=0;i<audio.Length;i++)audio[i]=BitConverter.ToInt16(data,at+8+i*2)/32768f;
+    return audio;
+}
+static void SelfTest(){
+    void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("PASS "+name);}
+    Check(Distance(Words("open the second tab"),Words("OPEN SECOND TAB"))==1,"one missing word");
+    Check(Distance(Words("Go back."),Words("go back"))==0,"case and punctuation ignored");
+    Check(Distance(Words("a b c"),Words(""))==3 && Distance(Words(""),Words("a"))==1,"empty text");
+    Check(Joined("open YouTube")==Joined("OPEN YOU TUBE"),"split brand name");
+    Check(Negative("Don't close this tab") && !Negative("note this now"),"negation");
+    Check(Percentile([3,1,2],.5)==2 && Percentile([1,2,3,4],.95)==4,"nearest rank");
+}
+record Input(string File,string Text,string Kind);
+record Result(string Kind,string Expected,string Heard,double Audio,double Compute,double Lag,double Slowest);
