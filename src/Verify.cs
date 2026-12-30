@@ -615,6 +615,49 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 !Desktop.MatchesMedia(new(Age:"10d"),"110 days ago"),"Posted time and unit checks");
             Assert(Desktop.PageIntent("Play the video with 1.4 million views or 7 million views")==null &&
                 Desktop.PageIntent("Don't open the video with 4 million views")==null,"Conflicting and negated metadata abstention");
+            // Synthetic PCM through the same caption pump, without opening a device.
+            using(var cancel=new CancellationTokenSource(TimeSpan.FromSeconds(5))){
+                var listener=new PlaybackListener(voice);
+                var packet=Enumerable.Repeat((byte)24,24000).ToArray();
+                void Send()=>listener.Append(null,new WaveInEventArgs(packet,packet.Length));
+                var publishing=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var rendered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                int calls=0;
+                float[]? captionPcm=null;
+                Task<string?> Decode(float[] pcm,CancellationToken token){
+                    captionPcm=pcm;
+                    return Task.FromResult<string?>(++calls==2?null:"sample");
+                }
+                Task Publish(long at,string status,string words){
+                    publishing.TrySetResult();
+                    return rendered.Task;
+                }
+                Send();
+                var firstFlush=listener.Flush();
+                Assert(firstFlush==listener.Flush(),"Concurrent caption questions share one flush");
+                var pump=listener.Pump(Decode,Publish,Task.Delay(Timeout.Infinite,cancel.Token),cancel.Token);
+                try{
+                    await publishing.Task.WaitAsync(cancel.Token);
+                    Assert(!firstFlush.IsCompleted,"Caption flush waits for panel publication");
+                    rendered.SetResult();
+                    Assert(await firstFlush.WaitAsync(cancel.Token) && calls==1,"First question drains sub-window audio");
+                    Send();
+                    Assert(!await listener.Flush().WaitAsync(cancel.Token) && !await listener.Flush().WaitAsync(cancel.Token),
+                        "Mic priority prevents answers from stale captions");
+                    Send();
+                    Assert(await listener.Flush().WaitAsync(cancel.Token) && calls==3,"Fresh playback restores caption answers");
+                    listener.Append(null,new WaveInEventArgs(packet,4000));
+                    Assert(!await listener.Flush().WaitAsync(cancel.Token) && calls==3,"Short audio never substitutes older captions");
+                    Send();
+                    Assert(await listener.Flush().WaitAsync(cancel.Token) && captionPcm?.Length==14000,"Short packet retained for next decode");
+                }finally{
+                    rendered.TrySetResult();
+                    cancel.Cancel();
+                    try{await pump;}catch(OperationCanceledException){}
+                    listener.Close();
+                }
+                Assert(captionPcm!=null && captionPcm.All(x=>x==0) && !await listener.Flush(),"Stopped caption pump clears audio and rejects requests");
+            }
             if(offline){Log("END OF OFFLINE SUBSET");return;}
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");

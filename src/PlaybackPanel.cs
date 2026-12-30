@@ -91,7 +91,7 @@ internal sealed class PlaybackPanel : Window
         while(recent.Count>0 && Environment.TickCount64-recent.Peek().At>45000)recent.Dequeue();
         var text=string.Join("\n",recent.Select(x=>x.Text));
         if(text!=captions.Text){captions.Text=text;feed.ScrollToEnd();}
-        ask.IsEnabled=listening!=null && recent.Count>0 && inquiry==null && brain.Online==null;
+        ask.IsEnabled=listening!=null && inquiry==null && brain.Online==null;
         ask.ToolTip=brain.Online!=null?"Select a local model to ask about playback.":"Only the visible transcript is used.";
     }
 
@@ -120,14 +120,14 @@ internal sealed class PlaybackPanel : Window
         Title="● Listening · Computer audio";
         clock.Start();
         try{
-            void Publish(long at,string status,string words){
-                if(session.IsCancellationRequested)return;
-                _=Dispatcher.InvokeAsync(()=>{
-                    if(listening!=session)return;
+            Task Publish(long at,string status,string words){
+                if(session.IsCancellationRequested)return Task.CompletedTask;
+                return Dispatcher.InvokeAsync(()=>{
+                    if(listening!=session || session.IsCancellationRequested)return;
                     state.Text=status;
                     if(words.Length>0)recent.Enqueue((at,words[..Math.Min(800,words.Length)]));
                     Refresh();
-                });
+                }).Task;
             }
             var receiver=listener=new PlaybackListener(voice);
             await Task.Run(()=>receiver.Listen(Publish,session.Token),session.Token);
@@ -146,9 +146,11 @@ internal sealed class PlaybackPanel : Window
         inquiry=work;ask.IsEnabled=false;
         answer.Text="Reading recent captions locally…";
         try{
-            try{await listener.Flush().WaitAsync(TimeSpan.FromMilliseconds(1400),work.Token);}
+            bool current;
+            try{current=await listener.Flush().WaitAsync(TimeSpan.FromMilliseconds(1400),work.Token);}
             catch(TimeoutException){return answer.Text="The latest speech is still being transcribed. Please ask again shortly.";}
             work.Token.ThrowIfCancellationRequested();
+            if(!current)return answer.Text="I missed the latest audio. Please replay that part and ask again.";
             Refresh();
             if(captions.Text.Length==0)return answer.Text="I haven’t picked up clear speech in the last 45 seconds.";
             var result=await brain.ExplainPlayback(prompt.Length==0?"Summarize the recent speech.":prompt,captions.Text,

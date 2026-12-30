@@ -14,14 +14,26 @@ internal sealed class PlaybackListener(Voice voice)
     long lastPacket,ignoreUntil;
     bool overflow;
 
-    TaskCompletionSource? pending;
-    internal Task Flush(){
-        lock(buffer)return (pending??=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+    readonly SemaphoreSlim wake=new(0,1);
+    TaskCompletionSource<bool>? pending;
+    bool closed;
+
+    // A question must observe the decoded segment on the dispatcher before reading captions.
+    internal Task<bool> Flush(){
+        lock(buffer){
+            if(closed)return Task.FromResult(false);
+            if(pending==null){
+                pending=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                if(wake.CurrentCount==0)wake.Release();
+            }
+            return pending.Task;
+        }
     }
 
-    void Append(object? sender,WaveInEventArgs packet){
+    internal void Append(object? sender,WaveInEventArgs packet){
         long now=Environment.TickCount64;
         lock(buffer){
+            if(closed)return;
             if(voice.PlayingReply)ignoreUntil=now+450;
             if(now<ignoreUntil){
                 Reset();
@@ -45,12 +57,12 @@ internal sealed class PlaybackListener(Voice voice)
     }
 
     void Reset(){
-        Array.Clear(buffer);
+        if(count>0)Array.Clear(buffer);
         count=start=0;
         overflow=false;
     }
 
-    public async Task Listen(Action<long,string,string> publish,CancellationToken token){
+    public async Task Listen(Func<long,string,string,Task> publish,CancellationToken token){
         token.ThrowIfCancellationRequested();
         using var device=WasapiLoopbackCapture.GetDefaultLoopbackCaptureDevice();
         using var source=new WasapiLoopbackCapture(device){WaveFormat=new WaveFormat(Rate,16,1)};
@@ -61,38 +73,76 @@ internal sealed class PlaybackListener(Voice voice)
             token.ThrowIfCancellationRequested();
             source.StartRecording();
             using var stop=token.Register(source.StopRecording);
-            publish(Environment.TickCount64,"Listening · "+device.FriendlyName,"");
-            using var timer=new PeriodicTimer(TimeSpan.FromMilliseconds(300));
-            while(await timer.WaitForNextTickAsync(token).ConfigureAwait(false)){
-                if(ended.Task.IsCompleted)throw new InvalidOperationException("Output stopped.");
-                float[] pcm;
-                long at;
-                bool gap;
-                TaskCompletionSource? request;
-                lock(buffer){
-                    at=lastPacket;
-                    request=pending;pending=null;
-                    if(request==null && count<Rate*3.6 && Environment.TickCount64-at<420)continue;
-                    if(count<Rate/2){request?.TrySetResult();if(Environment.TickCount64-at>420)Reset();continue;}
-                    pcm=new float[count];
-                    int first=Math.Min(count,buffer.Length-start);
-                    Array.Copy(buffer,start,pcm,0,first);
-                    Array.Copy(buffer,0,pcm,first,count-first);
-                    gap=overflow;
-                    Reset();
-                }
-                try{
-                    double power=0;
-                    foreach(float value in pcm)power+=value*value;
-                    if(power<pcm.Length*0.00000025)continue;
-                    var words=await voice.CaptionOutput(pcm,token).ConfigureAwait(false);
-                    token.ThrowIfCancellationRequested();
-                    publish(at,words==null?"Mic has priority · skipped a segment":gap?"Listening · gap in captions":"Listening · local captions",words??"");
-                }finally{Array.Clear(pcm);request?.TrySetResult();}
-            }
+            await publish(Environment.TickCount64,"Listening · "+device.FriendlyName,"").ConfigureAwait(false);
+            await Pump(voice.CaptionOutput,publish,ended.Task,token).ConfigureAwait(false);
         }finally{
             source.DataAvailable-=Append;
-            try{source.StopRecording();}finally{lock(buffer){Reset();pending?.TrySetCanceled();pending=null;}}
+            Close();
+            source.StopRecording();
+        }
+    }
+
+    internal void Close(){
+        lock(buffer){
+            closed=true;
+            Reset();
+            pending?.TrySetResult(false);
+            pending=null;
+        }
+    }
+
+    static bool HasSignal(ReadOnlySpan<float> samples){
+        double power=0;
+        foreach(float value in samples)power+=value*value;
+        return power>=samples.Length*0.00000025;
+    }
+
+    internal async Task Pump(Func<float[],CancellationToken,Task<string?>> decode,
+        Func<long,string,string,Task> publish,Task ended,CancellationToken token){
+        bool current=true;
+        while(true){
+            await wake.WaitAsync(300,token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if(ended.IsCompleted)throw new InvalidOperationException("Output stopped.");
+            float[] pcm;
+            long at;
+            bool gap;
+            TaskCompletionSource<bool>? request;
+            lock(buffer){
+                at=lastPacket;
+                request=pending;pending=null;
+                if(request==null && count<Rate*3.6 && Environment.TickCount64-at<420)continue;
+                if(count<Rate/2){
+                    // A short voiced tail cannot be decoded yet. Keep it for the next
+                    // packet, but never silently substitute the preceding sentence.
+                    bool expired=Environment.TickCount64-at>420;
+                    if(count>0 && (expired || request!=null) && HasSignal(buffer.AsSpan(0,count)))
+                        current=false;
+                    request?.TrySetResult(current);
+                    if(expired)Reset();
+                    continue;
+                }
+                pcm=new float[count];
+                int first=Math.Min(count,buffer.Length-start);
+                Array.Copy(buffer,start,pcm,0,first);
+                Array.Copy(buffer,0,pcm,first,count-first);
+                gap=overflow;
+                Reset();
+            }
+            try{
+                if(HasSignal(pcm)){
+                    current=false;
+                    var words=await decode(pcm,token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    if(ended.IsCompleted)throw new InvalidOperationException("Output stopped.");
+                    await publish(at,words==null?"Mic has priority · skipped a segment":gap?"Listening · gap in captions":"Listening · local captions",words??"").ConfigureAwait(false);
+                    current=!string.IsNullOrWhiteSpace(words);
+                }
+                request?.TrySetResult(current);
+            }finally{
+                Array.Clear(pcm);
+                request?.TrySetResult(false);
+            }
         }
     }
 }
