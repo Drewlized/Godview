@@ -21,7 +21,7 @@ function New-Copy([string]$name,[bool]$loadsBeside,[bool]$readsOnce,[bool]$ready
     Set-Once "$src/Popup.cs" "        check=args.Contains(`"--verify`");`n" "        Marks.Now(`"main`");if(args.Contains(`"--install-speech`")){Marks.Install().GetAwaiter().GetResult();return;}`n        check=args.Contains(`"--verify`");`n"
     Set-Once "$src/Popup.cs" "        InitializeComponent();`n" "        Marks.Now(`"window made`");`n        InitializeComponent();Marks.Now(`"window read`");`n"
     Set-Once "$src/Popup.cs" "        Restore();`n        HistoryPrune();`n" "        Marks.Now(`"start`");Restore();Marks.Now(`"settings`");`n        HistoryPrune();`n"
-    Set-Once "$src/Popup.cs" "        clock.Start();`n        GetReadyToHear();`n" "        _=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>Marks.Now(`"shown`"));clock.Start();`n        GetReadyToHear();`n"
+    Set-Once "$src/Popup.cs" "        GetReadyToHear();`n    }`n" "        _=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>Marks.Now(`"shown`"));GetReadyToHear();`n    }`n"
     Set-Once "$src/Streaming.cs" "        var cfg=new OnlineRecognizerConfig();`n" "        Marks.Now(`"reader begins`");var cfg=new OnlineRecognizerConfig();`n"
     Set-Once "$src/Streaming.cs" "        decoder=new OnlineRecognizer(cfg);`n" "        decoder=new OnlineRecognizer(cfg);Marks.Now(`"reader ready`");`n"
     Set-Once "$src/Live.cs" "            _=Task.Run(voice.LoadCommandModel);`n" "            Marks.Now(`"hears`");_=Task.Run(voice.LoadCommandModel);`n"
