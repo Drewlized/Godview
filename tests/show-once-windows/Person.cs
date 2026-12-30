@@ -38,6 +38,14 @@ static class TrialPerson{
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int what,out int value,int size);
 
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h,uint m,out int from,out int to,uint how,uint ms,out IntPtr result);
+    // After word wrap is switched, Notepad's field has no text pattern. The old question works in every such field.
+    static string Marked(AutomationElement e){
+        IntPtr h=e.Current.NativeWindowHandle;
+        if(h==0 || !e.TryGetCurrentPattern(ValuePattern.Pattern,out var v) || SendMessageTimeout(h,0xB0,out int from,out int to,2,2000,out _)==0)return "?";
+        string text=((ValuePattern)v).Current.Value;
+        return from>=0 && from<=to && to<=text.Length?text[from..to]:"?";
+    }
     static string Title(IntPtr h){var b=new StringBuilder(300);GetWindowText(h,b,300);return b.ToString();}
     static string Kind(IntPtr h){var b=new StringBuilder(200);GetClassName(h,b,200);return b.ToString();}
     static List<IntPtr> Windows(){
@@ -151,7 +159,7 @@ static class TrialPerson{
                 Thread.Sleep(600);return "";}
             case "has":return Find(a[1],a[2],a[3],int.Parse(a[4]))!=null?"yes":"no";
             case "text":{var e=Need(a);return e.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?((ValuePattern)v).Current.Value:e.TryGetCurrentPattern(TextPattern.Pattern,out var t)?((TextPattern)t).DocumentRange.GetText(2000):"";}
-            case "selected":{var e=Need(a);return e.TryGetCurrentPattern(TextPattern.Pattern,out var t)?string.Concat(((TextPattern)t).GetSelection().Select(r=>r.GetText(200))):"?";}
+            case "selected":{var e=Need(a);return e.TryGetCurrentPattern(TextPattern.Pattern,out var t)?string.Concat(((TextPattern)t).GetSelection().Select(r=>r.GetText(200))):Marked(e);}
             case "on":{var e=Need(a);return e.TryGetCurrentPattern(TogglePattern.Pattern,out var t)?((TogglePattern)t).Current.ToggleState.ToString():e.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s)?((SelectionItemPattern)s).Current.IsSelected?"On":"Off":"?";}
             case "view":{var e=Need(a);return e.TryGetCurrentPattern(MultipleViewPattern.Pattern,out var v)?((MultipleViewPattern)v).GetViewName(((MultipleViewPattern)v).Current.CurrentView):"?";}
             // Only made-up windows are looked at, and only when something went wrong.

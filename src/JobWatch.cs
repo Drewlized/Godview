@@ -14,6 +14,7 @@ namespace DrewOrbit;
 // are sampled, and not while something private is in front.
 internal sealed class JobWatch:IDisposable{
     [StructLayout(LayoutKind.Sequential)] struct RawDevice{public ushort Page,Usage;public uint Flags;public IntPtr Target;}
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll",SetLastError=true)] static extern bool RegisterRawInputDevices(RawDevice[] devices,uint count,uint size);
     [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr input,uint command,byte[] data,ref uint size,uint header);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);
@@ -135,7 +136,8 @@ internal sealed class JobWatch:IDisposable{
                     last=kind==PressKind.Left?(d.Down.At,d.Down.Time):(default,long.MinValue/2);
                     var press=d.Seen;
                     once=kind==PressKind.Left && press is {Role:"ListItem" or "DataItem" or "TreeItem"}?(d.Window,press):null;
-                    if(press is {Role:"CheckBox" or "Button"} && d.On!=null){stop.Token.WaitHandle.WaitOne(200);press=press with{On=d.On()};}
+                    if(press is {Role:"MenuItem"} && d.On!=null)press=press with{On=d.On()};
+                    else if(press is {Role:"CheckBox" or "Button"} && d.On!=null){stop.Token.WaitHandle.WaitOne(200);press=press with{On=d.On()};}
                     Tell(e.Turn,r=>r.Press(press,kind,d.Down.Time));changed();
                     if(d.App.Item1=="explorer"){
                         filed=0;
@@ -169,10 +171,12 @@ internal sealed class JobWatch:IDisposable{
             }
             if(JobRules.PrivatePage(page.Address))place=JobPlace.Private;
         }
+        // A window that is just closing can't be asked any more. It is gone, not private.
+        if(place!=JobPlace.Open && !IsWindowVisible(h))return null;
         bool was=looking;
         Tell(r=>{
             r.Front(app.App,app.Name,place);
-            if(place==JobPlace.Open && page.Window==h)r.Page(app.App,JobRules.Address(page.Address),Environment.TickCount64);
+            if(place==JobPlace.Open && page.Window==h)r.Page(app.App,JobRules.Address(page.Address),Environment.TickCount64,JobRules.Mark(page.Address));
         });
         if(was!=looking)changed();
         return looking?app:null;

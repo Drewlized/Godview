@@ -13,8 +13,10 @@ internal enum JobDo{Press,Open,Set,Fill,Key,Go,Show,Yours,File,Say}
 // Words: what to type. Null means ask each time. On: the state a check box was left in.
 // Slot: a later step uses the words of this field, as "{customer}" in its name. Starts: the name is only the beginning.
 // Site: a web address without anything after "?" or "#". For a control inside a page, only which site it was on.
+// Mark: eight characters made from the whole address, or from the name of the chat. They tell another page or chat apart,
+// and can't be read back.
 internal sealed record JobStep(JobDo Do,string App,string AppName,string Role="",string Name="",string Id="",
-    string Place="",string? Words=null,bool? On=null,string Site="",FileStep? File=null,string Slot="",bool Starts=false);
+    string Place="",string? Words=null,bool? On=null,string Site="",FileStep? File=null,string Slot="",bool Starts=false,string Mark="");
 internal sealed record ShownJob(Guid Id,string Name,DateTimeOffset Saved,List<JobStep> Steps);
 
 internal static class JobRules{
@@ -55,13 +57,42 @@ internal static class JobRules{
         Regex.IsMatch(text,@"^\s*(?:[A-Z]-?)?\d{3}[ -]?\d{3}\s*$|^\s*\d{4,8}\s*$|\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b|\b\d{3}-\d{2}-\d{4}\b|[•*xX]{3,} ?\d{2,4}\b") ||
         Regex.Matches(text,@"[A-Za-z0-9_\-+/=]{16,}").Any(m=>Regex.IsMatch(m.Value,@"\d") && Regex.IsMatch(m.Value,@"[a-z]") && Regex.IsMatch(m.Value,@"[A-Z]")));
 
+    // One word with letters, and digits or signs. Only for a field without a name, where nothing says what it is for.
+    internal static bool LikePassword(string text)=>Regex.IsMatch(text,@"^(?=\S*\p{L})(?=\S*[\d\p{P}\p{S}])\S{8,}$");
     // Paying is always left to the person, also when they showed it.
-    internal static bool Pays(string label)=>Regex.IsMatch(Plain(label),@"^(?:buy|buy it|buy now|buy .*|pay|pay now|pay .*|purchase|purchase .*|order now|place (?:the |my |your )?order|complete (?:the |my |your )?(?:order|purchase|payment)|check ?out|proceed to checkout|donate.*|subscribe(?: now)?|bid|place bid|transfer|send money|confirm (?:the |my |your )?(?:payment|purchase|order)|comprar.*|pagar.*|acheter.*|payer.*|kaufen|jetzt kaufen|bezahlen|zahlungspflichtig bestellen|kopen|betalen|acquista|paga|購入|支払う|购买|支付|구매|결제|купить|оплатить)$",Options);
+    internal static bool Pays(string label)=>Regex.IsMatch(Plain(label),@"^(?:buy|buy it|buy now|buy .*|pay|pay now|pay .*|purchase|purchase .*|order now|place (?:the |my |your )?order|complete (?:the |my |your )?(?:order|purchase|payment)|check ?out|proceed to checkout|donate.*|subscribe(?: now)?|bid|place bid|transfer|send money|confirm (?:the |my |your )?(?:payment|purchase|order)|comprar.*|pagar.*|acheter.*|payer.*|kaufen|jetzt kaufen|bezahlen|zahlungspflichtig bestellen|kopen|betalen|acquista|paga|購入|支払う|购买|支付|구매|결제|купить|оплатить|(?:apple|google|shop|samsung|amazon) pay|.* (?:and|to) pay(?: .*)?|(?:submit|send|confirm|make|complete|finish|finali[sz]e|place|authori[sz]e)(?: .*)? (?:order|payment|purchase|donation|pay))$",Options);
+
+    // Words that finish something, on top of the ones that ask everywhere else. An ending such as "…" opens a window that asks more,
+    // except for "Format…", and "Format" in a menu bar only opens the menu.
+    internal static bool Lasts(string role,string label){
+        string text=Plain(label);bool more=Regex.IsMatch(label,@"(?:…|\.{2,})\s*$");
+        return Regex.IsMatch(text,@"^(?:re)?format(?: (?:disk|drive|now))?$",Options)?role!="MenuItem" || more || text.Contains(' '):
+            !more && Regex.IsMatch(text,@"^(?:(?:finish|create|archive|generate|merge|book|reserve|schedule|approve|reject|submit|register)(?: .*)?|print(?: (?:now|all|.*copies))?|done and .*)$",Options);
+    }
+
+    // Eight characters made from a text, only to compare. "" for no text.
+    internal static string Hash(string text)=>text.Length==0?"":Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..8].ToLowerInvariant();
+    // Which page it is, with the part after "?". What only says where someone came from is left out.
+    internal static string Mark(string? url){
+        if(!Uri.TryCreate(url,UriKind.Absolute,out var uri) || uri.Scheme is not ("http" or "https") || uri.Host=="")return "";
+        var asked=uri.Query.TrimStart('?').Split('&',StringSplitOptions.RemoveEmptyEntries).Where(p=>!Regex.IsMatch(p,@"^(?:utm_\w+|[a-z]*clid|usp|ref|referrer|source|hl|lang|sid|session\w*|_ga|si|authuser)(?:=|$)",Options)).Order(StringComparer.Ordinal);
+        return Hash(Host(url!)+uri.AbsolutePath.TrimEnd('/')+"?"+string.Join("&",asked)+uri.Fragment.TrimEnd('#'));
+    }
+    // A row, a chat or a long group name is content. This stands for it, so that another one is noticed.
+    internal static string Hidden(string name)=>name.Length==0?"":"#"+Hash(Uncounted(name));
+    internal static bool IsHidden(string place)=>Regex.IsMatch(place,"^#[0-9a-f]{8}$");
+    // "Type a message to Anna" is the field for messages. Who it goes to is not kept.
+    internal static string Partner(string field)=>Regex.Replace(field.Trim(),@"^((?:(?:type|write|send|enter)(?: an?| your)? )?(?:message|reply|bericht|nachricht|mensaje))(?: (?:to|for|aan|an|a) | [#@]).+$","$1",Options);
 
     // Keeps where a page is, never what was asked of it.
     internal static string Address(string? url){
         if(!Uri.TryCreate(url,UriKind.Absolute,out var uri) || uri.Scheme is not ("http" or "https") || uri.UserInfo!="" || uri.Host=="")return "";
-        string path=Regex.IsMatch(uri.AbsolutePath,@"(?i)reset|token|verif|confirm|activat|invit|magic|session|signature|unsubscribe") || uri.AbsolutePath.Length>300?"/":uri.AbsolutePath;
+        string path=Regex.IsMatch(uri.AbsolutePath,@"(?i)reset|token|verif|confirm|activat|invit|magic|session|signature|unsubscribe") || uri.AbsolutePath.Length>300?"/":
+            // Some sites put the words that were looked for in the path.
+            Regex.Replace(uri.AbsolutePath,@"(?i)(?<=^|/)(search|dir|place|find|results|market|s|q)/.+$","");
+        // An e-mail address in a path is somebody, and so is what follows a chat link.
+        path=Regex.Replace(path,@"(?i)(?<=/)[^/]*(?:@|%40)[^/]*\..*$","");
+        if(uri.Host is "wa.me" or "t.me" or "m.me")path="/";
         return uri.GetLeftPart(UriPartial.Authority)+path;
     }
     internal static string Host(string address){
@@ -69,9 +100,17 @@ internal static class JobRules{
         return host.StartsWith("www.",StringComparison.Ordinal)?host[4..]:host;
     }
     // Signing in and paying are never learned, wherever the button is.
-    internal static bool PrivatePage(string? url)=>Uri.TryCreate(url,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https" &&
+    static readonly Regex PrivateHost=new(@"(?:^|\.)(?:bitwarden|1password|lastpass|dashlane|keepersecurity|nordpass|roboform|passbolt|enpass|zoho-?vault|digid|itsme|"+
+        @"chase|wellsfargo|citi|citibank|capitalone|usbank|americanexpress|schwab|fidelity|vanguard|robinhood|coinbase|binance|kraken|revolut|n26|wise|monzo|starling|barclays|hsbc|lloyds|natwest|halifax|santander|bbva|caixabank|sparkasse|comdirect|"+
+        @"ing|rabo|abnamro|snsbank|triodos|bunq|knab|venmo|paypal|klarna|adyen|mollie|ideal)\.[a-z.]+$|(?:^|[.-])(?:pass|passwords|vault|wallet|pay|bankieren)\.|bank(?:ing|ieren)?\.[a-z.]+$|^(?:my)?bank\w*\.|^cash\.app$",Options);
+    static readonly Regex PrivatePath=new(@"(?i)/(?:gp/(?:buy|css)|ap|buy|kassa|afrekenen|kasse|caisse|pagamento|place-?order|inloggen|aanmelden|anmelden|connexion|iniciar-?sesion|session|sessions/new|passwords?|passkeys?|vault|(?:settings|account)/(?:tokens|security|password|billing|payments?|keys|recover\w*)|(?:[^/]+/)*(?:pay|betalen|bezahlen|pagar|payer|register|logon|logon\.\w+|einloggen))(?:$|[/._?-])");
+    // A browser's own pages: only the ones about passwords and payment, and every page of an add-on.
+    static bool PrivateInside(string? url)=>Regex.IsMatch(url??"",@"(?i)^(?:[a-z]+-extension:|(?:chrome|edge|brave|opera|vivaldi|about|firefox):.*(?:password|passkey|autofill|payment|address|login|wallet|credential))");
+    internal static bool PrivatePage(string? url)=>PrivateInside(url) || Uri.TryCreate(url,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https" &&
+        (PrivateHost.IsMatch(uri.Host) || PrivatePath.IsMatch(uri.AbsolutePath)) || PrivateWords(url);
+    static bool PrivateWords(string? url)=>Uri.TryCreate(url,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https" &&
         Regex.IsMatch(uri.Host+uri.AbsolutePath,@"(?i)^(?:accounts?|login|signin|auth|sso|id|idp|pay|payments?|checkout|secure\d*|banking|online-?banking)\.|(?:^|[/._-])(?:log-?in|sign-?in|sign-?up|signon|auth(?:enticate|orize)?|oauth2?|sso|2fa|mfa|otp|password|checkout|payments?|billing|wallet)(?:$|[/._-])|\bpaypal\.|\bstripe\.com|\bklarna\.");
-    internal static bool WebSearch(string address)=>Regex.IsMatch(address,@"(?i)^https?://(?:www\.)?(?:google\.[a-z.]+/search|bing\.com/search|duckduckgo\.com/?$|search\.yahoo\.com/|ecosia\.org/search|startpage\.com/)");
+    internal static bool WebSearch(string address)=>Regex.IsMatch(address,@"(?i)^https?://(?:www\.)?(?:google\.[a-z.]+/search|bing\.com/search|duckduckgo\.com/?$|search\.yahoo\.com/|ecosia\.org/search|startpage\.com/|search\.brave\.com/search|perplexity\.ai/search|(?:html\.)?duckduckgo\.com/|google\.[a-z.]+/maps/(?:search|dir|place))");
 
     // A control inside a page is only used on the site where it was shown.
     internal static string Origin(string address)=>Uri.TryCreate(address,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https"?uri.GetLeftPart(UriPartial.Authority)+"/":"";
@@ -79,6 +118,25 @@ internal static class JobRules{
 
     // A row that holds what someone wrote, such as a message in a list, or a link named by its address.
     // Its name is content, not a name, and it is another one the next time.
+    // In an app or page for messages, every row, and every button or link with more than a few words, is somebody's.
+    static readonly Regex Talk=new(@"^(?:store:)?(?:whatsapp|telegram|discord|slack|teams|ms-teams|microsoft teams|signal|outlook|olk|hxoutlook|mail|thunderbird|messenger|skype|zoom|wechat|viber|line|element|phone link|phoneexperiencehost|messages)\b|"+
+        @"^(?:mail|webmail|outlook|messages|chat|web\.whatsapp|web\.telegram|teams|app\.slack|app\.element|voice)\.|(?:^|\.)(?:messenger|discord|slack|whatsapp|proton|protonmail|tutanota|fastmail|hey|linkedin|instagram)\.[a-z.]+$",Options);
+    internal static bool Talks(string app,string site)=>Talk.IsMatch(app) || site.Length>0 && Talk.IsMatch(Host(site));
+    static int Count(string name)=>Plain(name).Split(' ',StringSplitOptions.RemoveEmptyEntries).Length;
+    internal static bool Content(string role,string name,string app="",string site=""){
+        if(Content(role,name) || name.Length>120 || Regex.IsMatch(name,@"[\w.+-]+@[\w-]+\.\w|^\s*(?:re|fw|fwd|aw|antw|sv)\s*:",Options))return true;
+        bool row=role is "ListItem" or "DataItem" or "TreeItem",files=app is "explorer" || app.StartsWith("store:settings",StringComparison.Ordinal);
+        int words=Count(name);
+        if(Talks(app,site) && (row || words>(role is "Hyperlink" or "TabItem"?2:3)))return true;
+        // A tab in an editor is called after the first line of the text, or after the file.
+        if(role=="TabItem" && (app is "notepad" or "notepad++" or "sublime_text" or "code" or "wordpad" || Regex.IsMatch(name,@"\. (?:un)?modified\.?$",Options)))return true;
+        if(role=="MenuItem" && Regex.IsMatch(name,"[\"“‘].{3,}[\"”’]"))return true;
+        return row && !files && (words>6 || words>2 && Regex.IsMatch(name,@"[:;,?!] |\b\d{1,2}:\d{2}\b") || Regex.IsMatch(name,@"[$€£¥]\s?\d|\d{6,}|\d[\d.,]*\d{3}[.,]\d{2}\b")) ||
+            role is "Button" or "Hyperlink" or "SplitButton" && (words>10 || Regex.IsMatch(name,@"^\s*\d{5,}\s*$") || Regex.IsMatch(name,@"^\D{0,12}\+?\d[\d ()-]{7,}$"));
+    }
+    // Only a short plain label is kept as the name of the group around a control.
+    internal static string Near(string name,string app="",string site="")=>IsHidden(name) || name.Trim().Length==0?name:
+        Count(name)<=4 && !Talks(app,site) && !Content("",name) && !Regex.IsMatch(name,@"[?!:@]|\.\w{2,4}\b|\d{4,}") && !PrivateName(name)?name:Hidden(name);
     internal static bool Content(string role,string name)=>Regex.IsMatch(name,@"(?i)\b(?:https?://|www\.)\S") ||
         role is "ListItem" or "DataItem" or "TreeItem" && (name.Trim().Length>60 || Regex.IsMatch(name,@"\b(?:from|subject|received|sent|unread)\b.*\b(?:subject|received|sent)\b",Options));
 
@@ -96,6 +154,8 @@ internal static class JobRules{
         var fit=all.Where(i=>seen[i].Name.Trim()==step.Name.Trim()).ToArray();
         if(step.Starts)fit=name.Length<2?[]:all.Where(i=>Regex.IsMatch(Exact(seen[i].Name),"^"+Regex.Escape(name)+@"(?![\p{L}\p{M}\p{N}])")).ToArray() is {Length:>0} words?words:all.Where(i=>Exact(seen[i].Name).StartsWith(name,StringComparison.Ordinal)).ToArray();
         else if(fit.Length==0 && name.Length>0)fit=all.Where(i=>Exact(seen[i].Name)==name).ToArray();
+        // The field for messages names the person it goes to.
+        if(fit.Length==0 && step.Role is "Edit" or "Document" && Partner(step.Name+" to x")==step.Name)fit=all.Where(i=>Partner(seen[i].Name).Equals(step.Name,StringComparison.OrdinalIgnoreCase)).ToArray();
         if(fit.Length==0 && bare.Length>0 && step.Do!=JobDo.Open && !step.Starts)fit=all.Where(i=>Uncounted(seen[i].Name)==bare).ToArray();
         if(fit.Length>1 && step.Id.Length>0 && fit.Where(i=>seen[i].Id==step.Id).ToArray() is {Length:>0} same)fit=same;
         if(fit.Length>1 && step.Place.Length>0)fit=fit.Where(i=>SamePlace(step.Place,place(i))).ToArray() is {Length:>0} near?near:fit;
@@ -135,11 +195,13 @@ internal static class JobRules{
         job.Steps is {Count:>0 and <=MaxSteps} && job.Steps.All(Valid) && (job.Steps.All(s=>s.Do==JobDo.Say) || job.Steps.All(s=>s.Do!=JobDo.Say));
     static bool Valid(JobStep? s)=>s!=null && Enum.IsDefined(s.Do) && s.App!=null && s.AppName!=null && s.Role!=null && s.Name!=null && s.Id!=null && s.Place!=null && s.Site!=null &&
         s.Name.Length<=300 && s.AppName.Length<=80 && (s.Words==null || s.Do==JobDo.Fill && Typeable(s.Words)) &&
-        (s.Site=="" || Address(s.Site)==s.Site) && (s.Do!=JobDo.Go || s.Site!="") && (s.Site=="" || s.Do is not (JobDo.Show or JobDo.Yours)) && (s.Do!=JobDo.Set || s.On!=null) &&
+        s.Mark!=null && (s.Mark=="" || Regex.IsMatch(s.Mark,"^[0-9a-f]{8}$")) && (s.Site=="" || Site(s.Site)) && (s.Do!=JobDo.Go || s.Site!="") && (s.Site=="" || s.Do is not (JobDo.Show or JobDo.Yours)) && (s.Do!=JobDo.Set || s.On!=null) &&
         (s.Do!=JobDo.Key || JobKeys.Names.Contains(s.Name)) && (s.Do is not (JobDo.Press or JobDo.Open or JobDo.Set) || s.Name.Trim().Length>0) &&
         (s.Do==JobDo.File)==(s.File!=null) && (s.File==null || Valid(s.File)) && s.Slot!=null && (s.Slot=="" || s.Do==JobDo.Fill && Regex.IsMatch(s.Slot,"^[a-z][a-z0-9_]{0,23}$")) && (!s.Starts || JobSlots.Uses(s.Name)) &&
         (s.Do!=JobDo.Say || s==new JobStep(JobDo.Say,"","",Name:s.Name) && s.Name.Length>2 && s.Name.Trim()==s.Name && Typeable(s.Name) && !PrivateText(s.Name)) &&
         (s.Do switch{JobDo.Say or JobDo.Yours or JobDo.Key or JobDo.Show or JobDo.Go or JobDo.File=>true,JobDo.Fill=>!Private(s.Name) && !PrivateName(s.Name),_=>!PrivateName(s.Name)}) && !PrivateName(s.Place);
+    // A job that was saved by an older version can hold an address that is shortened more by now.
+    static bool Site(string site)=>Uri.TryCreate(site,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https" && uri.UserInfo=="" && uri.Query=="" && uri.Fragment=="" && site.Length<=600;
     static bool Valid(FileStep f)=>f.How is "rename" or "move" or "copy" or "recycle" or "open" && f.Item is >0 and <=9 && f.At is {Length:<=400} && f.To is {Length:<=400} && f.From is {Length:<=300} && f.New is {Length:<=300} &&
         (f.How is "move" or "copy")==(f.To.Length>0) && (f.How=="rename" || f.From.Length+f.New.Length==0) && !f.New.Any(c=>char.IsControl(c) || "\\/:*?\"<>|".Contains(c));
     internal static bool Typeable(string words)=>words.Length is >0 and <=MaxWords && !Regex.IsMatch(words,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]");
@@ -186,13 +248,36 @@ internal static class JobPhrases{
         return names.FirstOrDefault(n=>Words(n)==key);
     }
 
+    // No name and no job: "don't save anything", "I don't want to keep it", "throw it away".
+    internal static bool Drops(string text){
+        string q=Request(text);
+        return Words(text)=="start again" || q.Split(' ').Length<=14 && Regex.IsMatch(q,@"\b(?:dont|do not|not|never|without|wont|cant|shouldnt|rather not|save|keep) (?:(?:want|you|to|have|need|ever|really|even|me|please|going) )*(?:sav(?:e|ing)|keep(?:ing)?(?! (?:watching|looking|recording|going))|stor(?:e|ing)|nothing|remember(?= it$))\b|"+
+            @"^(?:no |oh |actually |sorry |never mind |stop )*(?:forget|discard|delete|scrap|erase|remove|throw(?: away)?|cancel|get rid of|drop|trash)(?: about)?(?: (?:it|this|that|everything|all(?: of it)?|(?:the |this |that )?(?:recording|job|whole thing|watching|learning)|what you saw))?(?: (?:away|all|me))?$|^start (?:over|again)$",Options);
+    }
+    // One to three plain words. Anything else may have been a remark, so it is asked about first.
+    internal static bool PlainName(string name){
+        string q=Words(name);
+        return q.Split(' ').Length<=3 && !Regex.IsMatch(q,@"\b(?:i|im|its|this|that|these|it|you|me|we|dont|do|not|no|wait|what|whats|when|who|how|why|stop|stopping|cancel|undo|nothing|everything|all|never|nevermind|is|are|was|can|please|sorry|hang|hold|sec|second|look|watch|watching|done|continue|okay|yes|private|personal|secret|same|again|mind|know|maybe|later|something|thing|next|back|jobs?|open|close|hello|hey|thanks|discard|forget|delete|drop|search|disturb)\b|^(?:play|pause|mute|unmute|set|turn|start|scroll|read|remind|find|show|tell|call|click|press|go|volume|louder|quieter)\b",Options);
+    }
+    // Said while thinking, not something to type.
+    internal static bool Hesitates(string text)=>Regex.IsMatch(Request(text),@"^(?:um+|uh+|er+|hmm+|well|wait|hold on|hang on|one (?:second|moment|minute)|(?:give me )?(?:a|one) (?:second|sec|moment|minute)|let me (?:think|see|check|look)(?: .*)?|i (?:dont|do not) know(?: yet)?|im not sure(?: yet)?|not sure|what|sorry|pardon|huh|what do you mean|i changed my mind|changed my mind|(?:wait|hold on|hang on) .{1,40}|never mind that)$",Options);
+
+    internal static bool Orders(string text)=>Regex.IsMatch(Request(text),@"^(?:open|close|launch|play|pause|mute|unmute|stop|click|press|scroll|minimize|maximize|switch to|turn (?:on|off|up|down)|volume|go to|go back|search for|look up|show me|tell me|what(?:s| is| are| time)|whats|who is|where is|how do|can you|could you|remind me|set (?:a|the|an))\b",Options);
+
     // While a job is shown. Everything else that is said is left alone.
     internal static JobAsk Watching(string text){
         string q=Request(text);
+        if(q.Length==0 || q.Split(' ').Length>14)return JobAsk.None;
+        // A part that is private is left out. That is not a wish to throw all of it away.
+        bool part=Regex.IsMatch(q,@"\b(?:part|bit|next|second|moment|minute|for now)\b",Options);
+        if(!part && Drops(text))return JobAsk.Forget;
         if(Regex.IsMatch(q,@"^(?:im |i am |were |we are |all |thats |that is )?(?:all )?(?:done|finished|it|all)(?: (?:with (?:it|this|that|the job)|watching|recording|showing(?: you)?))?$|^(?:thats|that is|that was) (?:it|all|all of it|the end|everything|the job|the whole job|how i do it)(?: (?:im )?(?:done|finished))?$|^(?:finish|end|save)(?: (?:it|the job|this job|recording|watching))?$|^(?:you can |you may )?(?:stop|quit)(?: (?:watching|recording|learning))?(?: me| this| it)?$|^(?:job|all) (?:done|finished)$|^(?:the )?end of (?:the )?job$",Options) && q is not ("it" or "all"))return JobAsk.Done;
-        if(Regex.IsMatch(q,@"^(?:forget|discard|delete|scrap)(?: about)? (?:it|this|that|the recording|this job)$|^cancel(?: the)? (?:watching|recording|learning|job)(?: me)?$|^dont (?:save|keep) (?:it|this|that)$",Options))return JobAsk.Forget;
-        if(Regex.IsMatch(q,@"^(?:look away|(?:dont|do not) (?:look|watch|record|learn)(?: (?:at )?(?:this|that|it|now|me))?(?: (?:part|bit|one))?|stop looking|close your eyes|pause|private|this is private|thats private|(?:pause|stop) (?:watching|recording) for a (?:moment|second|minute)|pause (?:watching|recording)|this part is private)$",Options))return JobAsk.Pause;
-        if(Regex.IsMatch(q,@"^(?:look again|(?:you can )?(?:look|watch)(?: again)?|keep watching|continue watching|resume watching|resume recording|go on watching)$",Options))return JobAsk.Resume;
+        if(!part && Regex.IsMatch(q,@"^(?:you can |you may )?(?:stop|quit|end|finish|turn off|no more) (?:the )?(?:watching|recording|learning)(?: me| my screen| this| it)?$|^(?:its|its all|its really|okay|done|and) (?:done|finished)$|^(?:thats )?enough$|^turn it off$",Options))return JobAsk.Done;
+        // Anything that sounds private pauses it. Pausing too often costs one click, and too late can't be undone.
+        if(Regex.IsMatch(q,@"^(?:pause|pause (?:it|this|that|for .*)|(?:pause|stop) (?:the )?(?:watching|recording|learning)(?: .*)?)$|\blook(?:ing)? (?:away|elsewhere|somewhere else|the other way)\b|\b(?:turn away|avert your eyes|(?:no|stop) peeking|close your eyes)\b|"+
+            @"\b(?:private|personal|confidential|secret|passwords?|passcode|pin code|pincode|log in|sign in|credit card)\b|\b(?:dont|do not|stop|never|not) (?:\w+ )?(?:look|watch|record|learn|remember|save|keep|store)(?:ing)?\b(?! (?:the )?(?:music|video|song|movie|timer))",Options))return JobAsk.Pause;
+        // "Look" alone is too easily said by somebody else.
+        if(Regex.IsMatch(q,@"^(?:(?:you can |you may )(?:look|watch)(?: again| now)?|keep (?:watching|looking|recording)|(?:continue|resume|go on) (?:watching|looking|recording))$",Options) || Regex.IsMatch(Words(text),@"\b(?:look|watch) again\b") && q is "look" or "watch")return JobAsk.Resume;
         return JobAsk.None;
     }
 

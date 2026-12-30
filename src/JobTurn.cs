@@ -13,8 +13,8 @@ namespace DrewOrbit;
 
 internal enum JobQuestion{Name,Keep,Delete,Run,Save,Change}
 // One open question about a job. It lives in WindowsOpen, with every other question, so the
-// same rules decide who may answer it and for how long.
-internal sealed record JobOpen(JobQuestion Kind,JobRecorder.Draft? Draft=null,ShownRun? Run=null,JobStop Why=JobStop.Finished,ShownJob? Job=null,bool Again=false,RoutineOpen? Routine=null);
+// same rules decide who may answer it and for how long. Heard: words that wait for a "yes" before they are used.
+internal sealed record JobOpen(JobQuestion Kind,JobRecorder.Draft? Draft=null,ShownRun? Run=null,JobStop Why=JobStop.Finished,ShownJob? Job=null,bool Again=false,RoutineOpen? Routine=null,string? Heard=null);
 
 // Dispatcher-owned. "Watch me do this", "done", a name, and later "do my report job".
 // Replies are shown and spoken here, and never become part of what a model is asked next.
@@ -43,14 +43,26 @@ public partial class Popup{
     // Null means "not mine, carry on". An answer goes through WindowsTurn, where the click rule is.
     async Task<string?> JobTurn(string q,IntPtr target,WindowsOpen asked,CancellationToken token){
         if(StopWords(Actions.CommandText(q).TrimEnd('.','?','!')))return null;
+        bool own=RoutineOwns(token);
+        var runs=routine;
         try{
-            if(jobWatch!=null)return JobWatching(q);
+            if(!own && RoutineHears(q,asked) is string heard)return heard;
+            if(own && !RoutineStepIsJob(q)){jobLast=default;return null;}
+            if(jobWatch!=null)return JobWatching(q,asked.Click);
+            if(!NewParts.Jobs && JobPhrases.Maybe(q) && JobPhrases.Read(q,noNames).Ask is JobAsk.Watch or JobAsk.List)return JobsOff;
             if(asked.Job==null && !JobAsked(q) && !RoutineAsked(q)){jobLast=default;return null;}
             // Another voice in the room, or a video, can say a name. While something else plays, the start needs a click.
-            if(asked is {Job:null,Click:true} && RoutineText.Read(q,RoutineNames()) is {Ask:RoutineAsk.Run or RoutineAsk.GoOn} start)await Review(q,"Start “"+start.Name+"”?","Start",token,true);
+            if(asked.Click && RoutineStarts(q) is {} start){await Review(q,"Start “"+start+"”?","Start",token,true);asked=asked with{Click=false};}
+            // The same for a job, and for changing what one is called.
+            if(asked is {Job:null,Click:true} && JobStarts(q) is {} begin)await Review(q,begin,"Start",token,true);
             jobTurn=true;
             // A new job request is never the answer to another open question.
-            try{return await WindowsTurn(q,target,asked.Job==null?nothingOpen:asked,token);}finally{jobTurn=false;}
+            try{
+                string? answer=await WindowsTurn(q,target,asked.Job==null?nothingOpen:asked,token);
+                // It was no answer to the question of a shown job, so it was something new.
+                if(!own && asked.Job!=null && runs!=null && routine==runs && routineReply==null)RoutineStop();
+                return answer;
+            }finally{jobTurn=false;}
         }catch(Exception ex) when(StorageProblem(ex)){
             return "I couldn’t read or change your saved jobs. Nothing was removed.";
         }finally{
@@ -65,19 +77,30 @@ public partial class Popup{
     JobWant? JobWanted(string q,IReadOnlyList<string> names)=>JobWith.Read(q,names) is {} want && (want.Job.Length>0 || jobLast!=default && Now<=jobLastUntil)?want:null;
     internal IExplorer JobExplorer=>explorer;
     static readonly IReadOnlyList<string> noNames=Array.Empty<string>();
+    const string JobsOff="I can learn a job when you show it once, but that is switched off. Turn on “Learn jobs you show once” in Settings, under More.";
+    // A name that belongs to a part that is switched off means nothing.
     IReadOnlyList<string> JobNames(){
-        try{return jobs.List().Select(j=>j.Name).ToList();}
+        try{return jobs.List().Where(j=>RoutineText.Is(j)?NewParts.Routines:NewParts.Jobs).Select(j=>j.Name).ToList();}
         catch(Exception ex) when(StorageProblem(ex)){return noNames;}
     }
     bool JobAsked(string q){
         if(!JobPhrases.Maybe(q))return false;
         var names=JobNames();
-        return JobPhrases.Read(q,names).Ask!=JobAsk.None || JobWanted(q,names)!=null;
+        var ask=JobPhrases.Read(q,names).Ask;
+        return ask!=JobAsk.None && (NewParts.Jobs || ask is not (JobAsk.Unknown or JobAsk.GoOn or JobAsk.Watch or JobAsk.List)) || NewParts.Jobs && JobWanted(q,names)!=null;
+    }
+    // What another voice must not start. Null for words that change nothing.
+    string? JobStarts(string q){
+        if(!JobPhrases.Maybe(q))return null;
+        var names=JobNames();
+        if(NewParts.Jobs && JobWanted(q,names) is {} want)return want.Job.Length>0?"Do “"+want.Job+"”?":"Do that job again?";
+        var (ask,name,_)=JobPhrases.Read(q,names);
+        return ask switch{JobAsk.Watch when NewParts.Jobs=>"Watch what you do?",JobAsk.Run=>"Start “"+name+"”?",JobAsk.GoOn when NewParts.Jobs=>"Go on with the job?",JobAsk.Rename=>"Rename “"+name+"”?",_=>null};
     }
 
     async Task<string?> JobAnswer(string q,JobOpen? open,CancellationToken token){
         if(open is null or {Routine:not null} && await RoutineAnswer(q,open,token) is string routine)return routine;
-        if(open is {Routine:null} && await JobReplyTo(q,open,token) is string answer)return answer;
+        if(open is {Routine:null} && await JobReplyTo(q,open,token) is string answer){routineReply=WindowsControl.YesNo(Actions.CommandText(q))??true;return answer;}
         if(open is {Routine:null} && await RoutineAnswer(q,null,token) is string other)return other;
         if(JobPhrases.Maybe(q) && JobWanted(q,JobNames()) is {} want)return await JobFor(q,want,token);
         var (ask,name,to)=JobPhrases.Read(q,JobNames());
@@ -95,13 +118,15 @@ public partial class Popup{
                 return "Delete “"+gone.Name+"”? It can’t be brought back.";
             case JobAsk.Rename when jobs.Find(name) is {} old:
                 if(JobPhrases.Name(to) is not {} next)return "I can’t use that name. Try a short one.";
+                if(RoutineText.Is(old)){if(await RoutineName(old,next,token) is string no)return no;RoutineChanged(old.Id);}
                 return jobs.Change(old,old with{Name=next})?"“"+old.Name+"” is now called “"+next+"”.":"That job just changed. Please say it again.";
             case JobAsk.GoOn:
                 if(jobWaiting is not {} waiting || Now>jobWaitingUntil || name.Length>0 && JobRules.Plain(name)!=JobRules.Plain(waiting.Job.Name))return "No job is waiting to go on.";
+                if(jobs.Find(waiting.Job.Id)==null){jobWaiting=null;return JobGone;}
                 waiting.Reset();
                 if(waiting.Sent)waiting.GoOn(false);
                 return await JobPlay(q,waiting,token);
-            case JobAsk.Run when jobs.Find(name) is {} job && RoutineText.Is(job):JobIsLast(job);_=RoutineGo(new(job.Name,job.Steps.Select(s=>s.Name).ToList()));return "";
+            case JobAsk.Run when jobs.Find(name) is {} job && RoutineText.Is(job):return RoutineStart(job);
             case JobAsk.Run when jobs.Find(name) is {} job:
                 // A job with a file is about the one that is selected now.
                 if(JobSlots.Files(job).Length>0)return await JobFor(q,new(job.Name,true,0,[],true),token,true);
@@ -136,6 +161,7 @@ public partial class Popup{
         if(Navigate.IsChecked!=true)await Review(q,"Do “"+job.Name+"” for "+string.Join(", ",runs.Select(r=>r.Item))+"?\n"+JobRules.List(job),"Do it",token);
         return await JobPlay(q,runs[0],token);
     }
+    const string JobGone="That job was deleted, so I won’t go on with it.";
     static string JobSteps(int n)=>n==1?"1 step":n+" steps";
 
     // --- Watching
@@ -154,7 +180,8 @@ public partial class Popup{
         jobClock??=new(){Interval=TimeSpan.FromMilliseconds(500)};
         jobClock.Tick-=JobTick;jobClock.Tick+=JobTick;jobClock.Start();
         JobSignText();
-        return "I’m watching. Do the job, then say “done”. I skip passwords, payments and private windows. Say “look away” for anything else that’s private.";
+        // Only the first sentence is spoken. Words in it can't be told apart from an answer for a moment.
+        return "I’m watching. Say “done” at the end.\n\nI skip passwords, payments and private windows. For anything else that’s private, say “look away” or press the button on the sign.";
     }
     void JobSignText(){if(jobWatch!=null)jobSign?.Say(jobWatch.State,jobWatch.Count,jobWatch.Looking);}
     void JobTick(object? sender,EventArgs e){
@@ -165,8 +192,11 @@ public partial class Popup{
         jobSign.Follow();JobSignText();
     }
     // Everything said meanwhile stays out of the job and isn't carried out.
-    string JobWatching(string q){
-        switch(JobPhrases.Watching(q)){
+    // While another app plays sound, another voice may only make it stop looking.
+    string JobWatching(string q,bool click){
+        var said=JobPhrases.Watching(q);
+        if(click && said is JobAsk.Done or JobAsk.Resume && jobSign!=null)return "Another app is playing sound. Please use the button on the sign.";
+        switch(said){
             case JobAsk.Done:return JobDone("");
             case JobAsk.Forget:ForgetJobs();return "Okay. I stopped watching and saved nothing.";
             case JobAsk.Pause:jobWatch!.Away(true);return "I’m not looking. Say “keep watching” when I can look again.";
@@ -248,7 +278,12 @@ public partial class Popup{
         void Repeat(JobOpen again)=>Ask(new(null,0,null,false,Job:again),120);
         switch(open.Kind){
             case JobQuestion.Name:
-                if(JobPhrases.Watching(q)==JobAsk.Forget || yes==false){DropDraftJob();return "Okay. I saved nothing.";}
+                if(open.Heard is {} heard && yes!=null){
+                    if(yes==true)return jobs.Find(heard) is {} same?Taken(same):JobSave(heard,open.Draft!,"");
+                    Repeat(open with{Heard=null,Again=false});return "What should I call this job then? Or say “don’t save it”.";
+                }
+                if(JobPhrases.Drops(q) || JobPhrases.Watching(q) is JobAsk.Forget or JobAsk.Pause || yes==false){DropDraftJob();return "Okay. I saved nothing.";}
+                string Taken(ShownJob taken){Repeat(open with{Job=taken,Again=false,Heard=null});return "You already have a job called “"+taken.Name+"”. Say “replace it”, or give me another name.";}
                 bool replace=open.Job!=null && (yes==true || JobRules.Plain(cmd) is "replace it" or "replace" or "replace that");
                 string? name=replace?open.Job!.Name:KnownAction(q) || JobAsked(q) || Regex.IsMatch(cmd,@"(?i)^(?:what|who|when|where|why|how|can|could|would|will|is|are|do|does|did|open|show me|tell me)\b")?null:JobPhrases.Name(q);
                 if(name==null){
@@ -256,9 +291,9 @@ public partial class Popup{
                     if(open.Again)return null;
                     Repeat(open with{Again=true});return "I need a short name first, such as “report”. What should I call this job?";
                 }
-                if(!replace && jobs.Find(name) is {} taken){
-                    Repeat(open with{Job=taken,Again=false});return "You already have a job called “"+taken.Name+"”. Say “replace it”, or give me another name.";
-                }
+                if(!replace && jobs.Find(name) is {} other)return Taken(other);
+                // Words that were no name would keep a job that nobody wanted to keep. "Call it ..." can only be a name.
+                if(!replace && !JobPhrases.PlainName(name) && !Regex.IsMatch(cmd,@"(?i)^(?:please )?(?:call|name) (?:it|this)\b")){Repeat(open with{Heard=name});return "Should I call it “"+name+"”?";}
                 if(replace){
                     // One change of the file, so the old steps are never lost without the new ones.
                     var next=open.Job! with{Steps=open.Draft!.Steps,Saved=DateTimeOffset.UtcNow};
@@ -271,23 +306,43 @@ public partial class Popup{
                     return jobs.Change(open.Job,open.Job with{Steps=steps})?"I’ll use those words every time. Say “do my "+open.Job.Name+" job” when you want it.":"That job just changed, so I’ll ask you each time.";
                 }
                 if(yes==false || JobPhrases.SaysAsk(q))return "I’ll ask you each time. Say “do my "+open.Job!.Name+" job” when you want it.";
+                // "Don't save it" can mean the words or the job.
+                if(JobPhrases.Drops(q)){
+                    Ask(new(null,0,null,false,Job:new(JobQuestion.Delete,Job:open.Job)),45);
+                    return "I won’t keep the words. Delete the job “"+open.Job!.Name+"” too?";
+                }
                 if(yes==true && !open.Again){Repeat(open with{Again=true});return "Say “keep them” or “ask me”.";}
                 return null;
             case JobQuestion.Delete:
                 if(yes==null)return null;
-                return yes==false?"Okay. I kept it.":jobs.Delete(open.Job!.Id)?"I deleted “"+open.Job.Name+"”.":"That job is already gone.";
+                if(yes==false)return "Okay. I kept it.";
+                RoutineChanged(open.Job!.Id);
+                if(jobWaiting?.Job.Id==open.Job!.Id)jobWaiting=null;
+                return jobs.Delete(open.Job.Id)?"I deleted “"+open.Job.Name+"”.":"That job is already gone.";
         }
         var run=open.Run!;
+        if(jobs.Find(run.Job.Id)==null){jobWaiting=null;return JobGone;}
         string Ended()=>"Okay. I stopped before step "+(run.At+1)+" of “"+run.Job.Name+"”"+(run.Item.Length>0?" for "+run.Item:"")+"."+(run.Total>1?$" {run.Number-1} of {run.Total} are done.":"");
         switch(open.Why){
             case JobStop.Fill:
+                if(open.Heard is {} meant && yes!=null){
+                    if(yes==true){run.Fill(meant);break;}
+                    Repeat(open with{Heard=null});return "Okay. What should I put in then?";
+                }
                 if(JobPhrases.SaysLeaveEmpty(q)){run.Skip();break;}
                 if(yes==false){jobWaiting=null;return Ended();}
                 string words=q.Trim();
+                // In quotes it is meant as it is.
+                bool exact=SpokenRepair.Unquote(words)!=words;
+                if(!exact && JobPhrases.Hesitates(q)){Repeat(open with{Heard=null});return "Take your time. Say or type what I should put in, or “stop”.";}
                 // Speech ends a short phrase with a period that nobody said.
                 if(words.EndsWith('.') && words.IndexOf('.')==words.Length-1 && words.Split(' ').Length<=6)words=words[..^1];
                 if(SpokenRepair.Unquote(words) is {Length:>0} literal)words=literal;
-                if(!JobRules.Typeable(words)){Ask(new(null,0,null,false,Job:open),600);return "I can type one line of up to "+JobRules.MaxWords+" characters. What should it say?";}
+                if(!JobRules.Typeable(words)){Repeat(open with{Heard=null});return "I can type one line of up to "+JobRules.MaxWords+" characters. What should it say?";}
+                // A request to Godview is rarely what belongs in a field. In quotes it is.
+                if(!exact && (KnownAction(q) || JobAsked(q) || JobPhrases.Orders(q))){
+                    Repeat(open with{Heard=words});return "Should I type “"+words+"” there?";
+                }
                 run.Fill(words);break;
             case JobStop.Approve or JobStop.Replace:
                 if(yes==null)return null;
@@ -297,7 +352,8 @@ public partial class Popup{
                 break;
             default:
                 if(yes==false && !JobPhrases.SaysGoOn(q)){jobWaiting=null;return Ended();}
-                if(JobPhrases.SaysAgain(q)){run.Again();break;}
+                // The step waits only for the right window, so going on means doing it.
+                if(JobPhrases.SaysAgain(q) || open.Why==JobStop.Ready && (JobPhrases.SaysGoOn(q) || yes==true)){run.Again();break;}
                 if(!JobPhrases.SaysGoOn(q)){
                     if(yes!=true)return null;
                     Ask(new(null,0,null,false,Job:open),600);return "Say “continue” to go on, or “try again”.";
@@ -321,7 +377,7 @@ public partial class Popup{
             token.ThrowIfCancellationRequested();
             Flow(0,"job "+reply.Why);
             if(reply.Why==JobStop.Finished && run.Then is {} next){
-                next.Before=[..run.Before,(run.Item,run.Whole)];next.Typed=run.Typed;
+                next.Before=[..run.Before,(run.Item,run.Whole)];next.Typed=run.Typed;next.Agreed=run.Agreed;
                 jobWaiting=run=next;continue;
             }
             if(reply.Why==JobStop.Finished){jobWaiting=null;return run.Total>1?run.All(reply.Text):reply.Text;}
@@ -332,7 +388,7 @@ public partial class Popup{
                 hands=await JobHands.Start(this,previous,TaskCheckpoint,RequireReadyToDispatch,token);
                 continue;
             }
-            Ask(new(null,0,null,false,Job:new(JobQuestion.Run,Run:run,Why:reply.Why)),reply.Why is JobStop.Approve or JobStop.Replace?45:600);
+            Ask(new(null,0,null,false,Job:new(JobQuestion.Run,Run:run,Why:reply.Why)),reply.Why switch{JobStop.Approve or JobStop.Replace=>45,JobStop.Fill=>120,_=>600});
             return reply.Text;
         }
     }

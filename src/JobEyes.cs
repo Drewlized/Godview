@@ -75,13 +75,15 @@ public static partial class Desktop{
     // The nearest named group, and whether the control is part of a web page.
     static (string Near,bool Page) JobAround(IntPtr h,AutomationElement node,string own){
         string near="";
-        bool page=false;
+        bool page=false,row=JobRole(node) is "ListItem" or "DataItem" or "TreeItem";
         var up=TreeWalker.ControlViewWalker.GetParent(node);
         for(int i=0;i<40 && up!=null;i++,up=TreeWalker.ControlViewWalker.GetParent(up)){
             var c=up.Current;
             string role=JobRole(up);
             if(role=="Document"){page=true;break;}
             if(c.NativeWindowHandle==h.ToInt64())break;
+            // "Open" in the row of one order is another button than "Open" in the next. What the row says is not kept.
+            if(near=="" && !row && role is "ListItem" or "DataItem" && Clean(c.Name??"",300) is {Length:>0} line && line!=own)near=JobRules.Hidden(line);
             if(near=="" && role is "Group" or "Pane" or "List" or "Table" or "DataGrid" or "Tree" or "ToolBar" or "Menu" or "Tab" or "Window"){
                 string name=Clean(c.Name??"",300);
                 if(name.Length is >0 and <=60 && name!=own)near=name;
@@ -102,8 +104,10 @@ public static partial class Desktop{
     internal static (SeenPress? Seen,Func<bool?>? On) JobPress(IntPtr h,Point p,(string,string) app){
         var node=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         var seen=JobSee(h,node,app);
-        if(seen is not {Role:"CheckBox" or "Button"})return (seen,null);
+        if(seen is not {Role:"CheckBox" or "Button" or "MenuItem"})return (seen,null);
         var box=JobControl(node)!;
+        // A menu closes when it is pressed, so its tick is read before.
+        if(seen.Role=="MenuItem"){bool? now=JobOn(box);return (seen,now==null?null:()=>!now);}
         // A switch in Settings is a button that can be on or off. One whose name changes with it, such as "Mute", stays a press.
         if(JobOn(box)==null)return (seen,null);
         return (seen,()=>{try{return Clean(box.Current.Name??"",300)==seen.Name?JobOn(box):null;}catch(Exception e) when(JobGone(e)){return null;}});

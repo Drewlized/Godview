@@ -152,17 +152,27 @@ public partial class Popup{
                 await Teach("status bar",async()=>{await Person("click","June.txt","MenuItem","View");await Person("click","June.txt","MenuItem","Status Bar");},"Press View > (?:Press|Set) Status Bar.*");
                 string taught=await Person("has","June.txt","StatusBar","","300");
                 Check(start!=taught,"showing it changed the status bar");
-                Finished(await Do("status bar"));
-                Check(await Person("has","June.txt","StatusBar","","500")==start,"the status bar changed again");
+                // It was shown once how it should end up. A repeat ends there, also when it is that way already.
+                async Task Again(string how){Finished(await Do("status bar"));string now=await Person("has","June.txt","StatusBar","","500");Check(now==taught,how,taught+" then "+now);}
+                bool ticked=jobs.Find("status bar")?.Steps.Any(s=>s.On==true)==true;
+                Log("  taught as "+(ticked?"on":"off or without a tick"));
+                if(ticked)await Again("the status bar is left on when it is on");
+                await Person("click","June.txt","MenuItem","View");await Person("click","June.txt","MenuItem","Status Bar");
+                Check(await Person("has","June.txt","StatusBar","","500")==start,"the person put it back");
+                await Again("the status bar is as it was shown");
             });
             await Part("2 Notepad after its window moved",async()=>{
                 await Notepad();await Person("place","June.txt","40","60","760","480");
                 await Teach("wrap",async()=>{await Person("click","June.txt","MenuItem","Format");await Person("click","June.txt","MenuItem","Word Wrap");},"Press Format > (?:Press|Set) Word Wrap.*");
                 await Person("click","June.txt","MenuItem","Format");string taught=await Person("on","June.txt","MenuItem","Word Wrap");await Person("key","Esc");await Person("key","Esc");
+                bool ticked=jobs.Find("wrap")?.Steps.Any(s=>s.On==true)==true;
+                async Task<string> Wrap(){await Person("click","June.txt","MenuItem","Format");string on=await Person("on","June.txt","MenuItem","Word Wrap");await Person("key","Esc");await Person("key","Esc");return on;}
+                if(ticked){Finished(await Do("wrap"));string still=await Wrap();Check(still==taught,"word wrap is left on when it is on",taught+" then "+still);}
+                await Person("click","June.txt","MenuItem","Format");await Person("click","June.txt","MenuItem","Word Wrap");
                 Log("  now at "+await Person("place","June.txt","330","190","560","400"));
                 Finished(await Do("wrap"));
                 await Person("click","June.txt","MenuItem","Format");string after=await Person("on","June.txt","MenuItem","Word Wrap");await Person("key","Esc");await Person("key","Esc");
-                Check(taught!=after || taught=="?","word wrap changed again",taught+" then "+after);
+                Check(taught==after || taught=="?","word wrap is as it was shown",taught+" then "+after);
             });
             await Part("3 Notepad find, with other words in the field",async()=>{
                 await Notepad();await Person("place","June.txt","40","60","760","480");

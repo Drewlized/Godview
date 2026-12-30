@@ -318,7 +318,7 @@ foreach(var (old,next,other,want) in new[]{
  Is(await One(K("Ctrl+S")),JobStop.Approve,"saving");Is(await One(K("Enter","Gone")),JobStop.Stuck,"a key never goes to another field");}
 
 // Windows
-foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Several,JobStop.Stuck),(JobWindow.Private,JobStop.Yours),(JobWindow.Refused,JobStop.Stuck),(JobWindow.Elsewhere,JobStop.Stuck)}){
+foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Several,JobStop.Ready),(JobWindow.Private,JobStop.Yours),(JobWindow.Refused,JobStop.Stuck),(JobWindow.Elsewhere,JobStop.Ready)}){
     var w=new World("One"){Window=state};var r=await Play(new(Job(P("One"))),w);Check(r.Why==why && w.Did=="","window "+state+": "+r.Text);}
 
 // The person's own mouse, and stop, at every moment of a job with every kind of step.
@@ -337,6 +337,104 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     }
     Check(moments>15,"moments: "+moments);
 }
+// --- The review of 30 December, point by point
+{ // 1 and 7: a yes counts for one window, one page or chat, and only until the job stops
+    var w=new World("Send"){Spot="chat A"};var run=new ShownRun(Job(P("Send")));await Play(run,w);run.Approve();w.TakeoverAt=w.Calls+1;
+    var r=await Play(run,w);Check(r.Why==JobStop.Takeover && w.Did=="","the person takes over right after the yes");w.TakeoverAt=-1;
+    r=await Play(run,w);Check(r.Why==JobStop.Approve && w.Did=="","1: the yes from before the takeover is gone: "+r.Text);
+    run.Approve();w.Spot="chat B";r=await Play(run,w);Check(r.Why==JobStop.Approve && w.Did=="","7: a yes for chat A is not one for chat B");
+    run.Approve();Is((await Play(run,w)).Why,JobStop.Finished,"the same chat");Is(w.Did,"Send","once");
+    w=new("Subject"){TakeoverAt=-1};w.Text["Subject"]="old";run=new(Job(Fill("Subject","new")));await Play(run,w);run.Replace();w.TakeoverAt=w.Calls+1;await Play(run,w);w.TakeoverAt=-1;
+    Is((await Play(run,w)).Why,JobStop.Replace,"1: nor does a yes for replacing words last");
+    // 7: order 17 and order 99
+    string a=JobRules.Mark("https://shop.example/order?id=17"),b=JobRules.Mark("https://shop.example/order?id=99");
+    Check(a.Length==8 && a!=b && a==JobRules.Mark("https://www.shop.example/order/?utm_source=x&id=17"),"a mark tells two orders apart, and not two ways to one");
+    Check(JobRules.Mark("file:///x")=="" && !a.Contains("17"),"no mark without a page");
+    JobStep On(JobStep s)=>s with{Site="https://shop.example/",Mark=a};
+    w=new("Save","Send"){Which=b};run=new(Job(On(P("Save")),On(P("Send"))));r=await Play(run,w);
+    Check(r.Why==JobStop.Approve && w.Did=="Save" && r.Text.Contains("another page than the one you showed me"),"a lasting step on another order says so: "+r.Text);
+    w=new("Subject","Note"){Which=b};w.Text["Subject"]=w.Text["Note"]="";run=new(Job(On(Fill("Subject","x")),On(Fill("Note","y"))));r=await Play(run,w);
+    Check(r.Why==JobStop.Approve && w.Did=="" && r.Text.Contains("another page"),"filling in on another order asks: "+r.Text);run.Approve();r=await Play(run,w);Is(w.Did,"Subject Note","one yes for the fields of that page: "+r.Text);
+    w=new("Subject"){Which=a};w.Text["Subject"]="";Is((await Play(new(Job(On(Fill("Subject","x")))),w)).Why,JobStop.Finished,"the shown page asks nothing");
+}
+{ // 8: slow pages
+    JobStep Web(string n,string mark="")=>P(n,"Button","chrome") with{Site="https://shop.example/",Mark=mark};
+    var w=new World("Next","Export"){Seen="1",Slow=6};var r=await Play(new(Job(Web("Next"),Web("Next"),Web("Export"))),w);
+    Is(string.Join(" ",w.On1),"Next@1 Next@2 Export@3","each press on its own page: "+r.Text);
+    w=new("Next","Export"){Seen="1",Slow=-1};r=await Play(new(Job(Web("Next"),Web("Next"),Web("Export"))),w);
+    Check(r.Why==JobStop.Stuck && w.Did=="Next" && r.Text.Contains("the page didn’t change"),"the page stays: it says so: "+r.Text);
+    w=new("Bold","Export"){Seen="1",Slow=-1};r=await Play(new(Job(Web("Bold"),Web("Export"))),w);Is(r.Why,JobStop.Finished,"a press that changes nothing and another button: it waits a moment and goes on");
+    w=new("Open","Export"){Seen="1",Slow=-1};r=await Play(new(Job(Web("Open","aaaaaaaa"),Web("Export","bbbbbbbb"))),w);Check(r.Why==JobStop.Stuck && w.Did=="Open","a press that led to another page, and now doesn't: "+r.Text);
+    w=new("Plus"){Seen="1",Slow=-1};r=await Play(new(Job(P("Plus"),P("Plus"))),w);Is(w.Did,"Plus Plus","in an ordinary app the same button twice is fine");
+}
+{ // 9: the row is part of the place, without the name in it
+    string smith=JobRules.Hidden("Smith, John"),jones=JobRules.Hidden("Jones");Check(JobRules.IsHidden(smith) && smith!=jones && !smith.Contains("mith"),"a row is only a number");
+    var open=new JobStep(JobDo.Press,xl,"Excel","Button","Open",Place:smith);
+    Is(JobRules.Pick(open,[("Button","Open",""),("Button","Open","")],i=>i==0?jones:smith),1,"the right row of two");
+    var w=new World("Open"){Elsewhere=jones};var r=await Play(new(Job(open)),w);Check(r.Why==JobStop.Approve && w.Did=="" && r.Text.Contains("another row or group") && !r.Text.Contains('#'),"only Jones is there: "+r.Text);
+    var seen=New();seen.Press(X("Button","Open") with{Near="Smith, John: 3 orders open"},PressKind.Left,1);var kept=seen.Finish().Steps[0].Place;Check(JobRules.IsHidden(kept),"what is saved: "+kept);
+}
+{ // 10: "click the one to use"
+    var w=new World("One","Two"){Window=JobWindow.Several};var run=new ShownRun(Job(P("One"),P("Two")));var r=await Play(run,w);Check(r.Why==JobStop.Ready && r.Text.Contains("say “continue”") && !r.Text.Contains("try again"),r.Text);
+    w.Window=JobWindow.Ready;run.Again();r=await Play(run,w);Check(w.Did=="One Two" && r.Text.Contains("all 2 steps"),"nothing is left out: "+r.Text);
+}
+{ // 11: more words for paying, and more that ask
+    foreach(string n in new[]{"Submit order","Confirm and pay","Send payment","Apple Pay","Google Pay","Place your order","Complete purchase","Pay €12.50","Jetzt kaufen","Betalen"})Check(JobRules.Pays(n),"paying: "+n);
+    foreach(string n in new[]{"Order by date","Payments","Sort order","Payroll","Display","Order history","Buyers"})Check(!JobRules.Pays(n),"not paying: "+n);
+    foreach(string n in new[]{"Finish","Create","Create invoice","Print","Archive","Archive all","Submit","Format disk","Merge","Schedule"})Check(JobRules.Lasts("Button",n),"asks: "+n);
+    Check(JobRules.Lasts("Button","Format") && !JobRules.Lasts("MenuItem","Format") && JobRules.Lasts("MenuItem","Format…"),"Format: the menu is harmless, the button isn't");
+    foreach(string n in new[]{"Print…","Print layout","Creator","Next","Bold","Information"})Check(!JobRules.Lasts("Button",n),"doesn't ask: "+n);
+}
+{ // 13: a menu item with a tick
+    var tick=new JobStep(JobDo.Set,xl,"Excel","MenuItem","Word wrap",On:true);var w=new World("Word wrap");w.On["Word wrap"]=true;
+    var r=await Play(new(Job(tick)),w);Check(w.Did=="" && r.Why==JobStop.Finished && w.Closed==1,"it is left ticked and the menu closes: "+r.Text);
+    r=await Play(new(Job(tick with{Do=JobDo.Press,On=null})),w);Check(w.Did=="","also in a job from before");
+    w=new("Word wrap");Is((await Play(new(Job(tick)),w)).Why,JobStop.Finished,"without a tick it is chosen");Is(w.Did,"Word wrap","once");
+    // A slow press, and a new request while it is under way.
+    var gate=new TaskCompletionSource();w=new("One","Two"){Gate=gate.Task};var run=new ShownRun(Job(P("One"),P("Two")));var first=Play(run,w);
+    Check(!first.IsCompleted && run.Sent,"it counts as maybe done");w.Gate=null;run.Reset();run.GoOn(false);r=await Play(run,w);gate.SetResult();bool old=false;try{await first;}catch(OperationCanceledException){old=true;}
+    Check(old && w.Did=="One Two" && r.Text.Contains("couldn’t confirm 1"),"nothing twice: "+w.Did+" "+r.Text);
+}
+{ // 5: whose words they are is not kept
+    foreach(var (role,name,app,site) in new[]{("ListItem","Mum: the test came back","whatsapp",""),("Button","Anna Example said: see you there tonight","teams",""),("Hyperlink","Re: your results","chrome","https://mail.google.com/"),("TabItem","Dear Anna, I am leaving. Modified.","notepad",""),
+        ("ListItem","Anna Example, see you tonight? 14:32, 2 unread messages",xl,""),("Button","someone@mail.example",xl,""),("MenuItem","Undo Typing “dear diary”",xl,""),("ListItem","Balance $12,400.55",xl,""),("Button","482913",xl,"")})Check(JobRules.Content(role,name,app,site),"not kept: "+name);
+    foreach(var (role,name,app,site) in new[]{("Button","Send","whatsapp",""),("Button","New chat","teams",""),("Hyperlink","Compose","chrome","https://mail.google.com/"),("ListItem","Invoices","explorer",""),("ListItem","March 2026",xl,""),("TabItem","Home",xl,""),("Button","2026",xl,""),("MenuItem","Save as…",xl,""),("ListItem","Bluetooth & devices","store:settings","")})Check(!JobRules.Content(role,name,app,site),"kept: "+name);
+    var seen=New();SeenField M(string t)=>new("m","whatsapp","WhatsApp","Edit","Type a message to Anna Example","","",t);seen.Front("whatsapp","WhatsApp",JobPlace.Open);seen.Field(M(""));seen.Field(M("hi"));var s=seen.Finish().Steps[0];
+    Check(s.Name=="Type a message" && s.Mark.Length==8 && !s.ToString().Contains("Anna"),"the field for messages, without the person: "+s);
+    Is(JobRules.Pick(s,[("Edit","Type a message to Bob Example","")],_=>""),0,"and it is found in any chat, where the mark tells them apart");
+}
+{ // 6: pages for passwords and money
+    foreach(var (field,typed,offered) in new[]{("","Sunshine12!",false),("","Week 12",true),("Notes","Sunshine12!",true)}){var r=New();SeenField Typing(string t)=>new("k","app","App","Edit",field,"","",t);r.Field(Typing(""));r.Field(Typing(typed));Is(r.Finish().Words.Count>0,offered,"6: “"+typed+"” in “"+field+"”");}
+    foreach(string u in new[]{"https://vault.bitwarden.com/","https://my.1password.com/","https://passwords.google.com/","chrome://settings/passwords","chrome://password-manager/passwords","edge://wallet/passwords","https://www.chase.com/","https://mijn.ing.nl/","https://digid.nl/inloggen","https://www.amazon.com/gp/buy/spc/handlers/display.html","https://www.amazon.com/ap/signin","https://shop.example/checkout","https://shop.example/bestellen/betalen","https://buy.stripe.com/x","https://github.com/settings/tokens","chrome-extension://abc/popup.html"})Check(JobRules.PrivatePage(u),"private: "+u);
+    foreach(string u in new[]{"https://shop.example/order?id=17","https://www.booking.example/","https://docs.google.com/document/d/1/edit","https://example.com/passport-photos","https://example.com/bankholiday-hours","https://github.com/a/b/issues","chrome://settings/downloads","https://example.com/payroll","https://shopping.example/","https://openai.com/"})Check(!JobRules.PrivatePage(u),"ordinary: "+u);
+    Is(JobRules.Address("https://www.google.com/maps/search/clinic+near+me/@52,4"),"https://www.google.com/maps/","what was looked for is cut");Is(JobRules.Address("https://a.example/u/someone@mail.example/inbox"),"https://a.example/u/","and so is an e-mail address");
+}
+{ // 2 and 3: the broad words
+    foreach(string q in new[]{"don't save anything","I don't want to save it","discard","throw it away","forget the whole thing","no don't save it","actually don't keep it","save nothing","start again","I'm done, don't save it"})Check(JobPhrases.Drops(q) && JobPhrases.Watching(q)==JobAsk.Forget,"2: nothing is kept: "+q);
+    foreach(string q in new[]{"report","save it","keep them","weekly numbers","forget me nots","delete old files"})Check(!JobPhrases.Drops(q),"2: no refusal: "+q);
+    foreach(string q in new[]{"report","weekly numbers","send the invoices"})Check(JobPhrases.PlainName(q),"2: a plain name: "+q);
+    foreach(string q in new[]{"stop watching","this is private","I don't know","hang on a second","I think it's raining","turn it up","play some music","look away","next"})Check(!JobPhrases.PlainName(q),"2: maybe not a name: "+q);
+    foreach(string q in new[]{"wait, this is private","look away for a second","pause the recording","I need to type my password","can you look away","don't watch this part","oh this is private","pause for a moment","stop recording for a minute","close your eyes","hold on, this is personal"})Is(JobPhrases.Watching(q),JobAsk.Pause,"3: "+q);
+    foreach(string q in new[]{"stop the recording","stop watching me","turn off the recording"})Is(JobPhrases.Watching(q),JobAsk.Done,"3: "+q);
+    foreach(string q in new[]{"look","watch","watch this","look at that","open chrome","what a nice day"})Is(JobPhrases.Watching(q),JobAsk.None,"4: means nothing: "+q);
+}
+{ // A file from before the marks still opens, with an address that would be shortened now
+    string dir=Directory.CreateTempSubdirectory("show-once-old").FullName;
+    try{
+        string file=Path.Combine(dir,"jobs.bin");
+        File.WriteAllText(file,"{\"Version\":1,\"Jobs\":[{\"Id\":\""+Guid.NewGuid()+"\",\"Name\":\"don't do it twice\",\"Saved\":\"2026-12-01T10:00:00+00:00\",\"Steps\":[{\"Do\":5,\"App\":\"chrome\",\"AppName\":\"Chrome\",\"Role\":\"\",\"Name\":\"\",\"Id\":\"\",\"Place\":\"\",\"Words\":null,\"On\":null,\"Site\":\"https://example.com/search/advanced\"},{\"Do\":0,\"App\":\"excel\",\"AppName\":\"Excel\",\"Role\":\"Button\",\"Name\":\"Export\",\"Id\":\"\",\"Place\":\"\",\"Words\":null,\"On\":null,\"Site\":\"\"}]}]}");
+        var old=new JobStore(file,b=>b,b=>b).List().Single();Check(old.Steps.Count==2 && old.Steps.All(s=>s.Mark==""),"an old file opens");
+        Is((await Play(new(old),new World("Export"){Which="aaaaaaaa"})).Why,JobStop.Finished,"and asks nothing about pages");
+    }finally{Directory.Delete(dir,true);}
+}
+{ // Whatever Windows says about a control, one odd step never makes the whole job impossible to save
+    var rnd=new Random(5);string[] names=["OK","Pin","PIN code","Show password","4111 1111 1111 1111","","   ","\u200e","•••• 4242",new('n',301),new('n',300),"Pay","https://a.b","Token","Send code 123456","Card"],roles=["Button","Hyperlink","CheckBox","TabItem","MenuItem","ListItem","ComboBox","Edit","Document","Slider","Custom"];
+    string N()=>names[rnd.Next(names.Length)];int bad=0;
+    for(int n=0;n<4000;n++){var r=new JobRecorder();r.Front("a","A",JobPlace.Open);
+        for(int i=0;i<3;i++){string role=roles[rnd.Next(roles.Length)];if(rnd.Next(2)==0)r.Press(new("a","A",role,N(),N(),N()),(PressKind)rnd.Next(3),i);else{string nm=N(),id=N(),ne=N();r.Field(new("k"+i,"a","A","Edit",nm,id,ne,""));r.Field(new("k"+i,"a","A","Edit",nm,id,ne,"hello"));}}
+        var d=r.Finish();if(d.Steps.Count>0 && !JobRules.Valid(new(Guid.NewGuid(),"probe",default,d.Steps)))bad++;}
+    Is(bad,0,"jobs that could not be saved");
+}
 Console.WriteLine($"PASS {passed} show once checks");
 
 // A stand-in for Windows with named controls.
@@ -351,7 +449,11 @@ sealed class World(params string[] names):IJobWorld{
     public JobWindow Window=JobWindow.Ready;
     public CancellationTokenSource Stop=new();
     public int TakeoverAt=-1,StopAt=-1,Calls,Acts,Brought,ActsAfter;
-    public bool Deaf,NoCopy;public string? Elsewhere;public uint Clip{get;set;}
+    public bool Deaf,NoCopy;public string? Elsewhere;
+    // Where a question is asked about, the page or chat in front, and what the window looks like. Slow: looks until a press shows. -1: never.
+    public string Spot="",Which="",Seen="";public int Slow,Closed;public Task? Gate;int wait;public readonly List<string> On1=new();
+    public Task<string> Here(JobFound? f,CancellationToken t)=>Task.FromResult(Spot);public string Mark(JobStep s,JobFound? f)=>Which==""?s.Mark:Which;public string Sight=>Seen;
+    public Task Close(CancellationToken t){Closed++;return Task.CompletedTask;}public uint Clip{get;set;}
     bool over;
     public string Did=>string.Join(" ",did);
     public bool Repeated=>did.Count!=did.Distinct().Count();
@@ -363,7 +465,7 @@ sealed class World(params string[] names):IJobWorld{
         Stop.Token.ThrowIfCancellationRequested();
     }
     public Task Hold(CancellationToken t){Moment();return Task.CompletedTask;}
-    public Task Wait(int ms,CancellationToken t){Moment();foreach(var k in Late.Keys.ToArray())if(--Late[k]<=0){there.Add(k);Late.Remove(k);}return Task.CompletedTask;}
+    public Task Wait(int ms,CancellationToken t){Moment();if(wait>0 && --wait==0)Seen=(int.Parse(Seen)+1).ToString();foreach(var k in Late.Keys.ToArray())if(--Late[k]<=0){there.Add(k);Late.Remove(k);}return Task.CompletedTask;}
     public Task<JobWindow> Bring(JobStep s,CancellationToken t){Moment();Brought++;return Task.FromResult(Window);}
     public Task<JobFound> Find(JobStep s,CancellationToken t){Moment();return Task.FromResult(!there.Contains(s.Name)?new JobFound(JobSight.None):Twice.Contains(s.Name)?new(JobSight.Many):
         new(JobSight.One,Shown.GetValueOrDefault(s.Name,s.Name),On.TryGetValue(s.Name,out var on)?on:null,Text.GetValueOrDefault(s.Name),Elsewhere:Elsewhere));}
@@ -374,13 +476,12 @@ sealed class World(params string[] names):IJobWorld{
     }
     public string? FileId(string path)=>path;public string? FileNow(string id)=>Moved.GetValueOrDefault(id,id);
     public bool Asks(JobStep s,string label)=>label.StartsWith("Send") || label.StartsWith("Delete");
-    public Task Act(JobStep s,JobFound f,string? words,CancellationToken t){
-        Sent=false;Moment();
+    public async Task Act(JobStep s,JobFound f,string? words,CancellationToken t){
+        Sent=false;Moment();On1.Add(s.Name+"@"+Seen);if(Slow>0)wait=Slow;
         if(over && StopAt>0)ActsAfter++;
-        Acts++;Sent=true;if(s.Name is "Ctrl+C" && !NoCopy)Clip++;did.Add(s.Do==JobDo.Key?s.Name:s.Name);
+        Acts++;Sent=true;if(s.Name is "Ctrl+C" && !NoCopy)Clip++;did.Add(s.Name);if(Gate is {} g)await g;
         if(!Deaf && words!=null)Text[s.Name]=words;
         if(!Deaf && s.Do==JobDo.Set)On[s.Name]=s.On==true;
         Moment(); // Taking over just after the input.
-        return Task.CompletedTask;
     }
 }

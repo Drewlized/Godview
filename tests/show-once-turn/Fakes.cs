@@ -14,6 +14,7 @@ namespace DrewOrbit{
     static class Actions{internal static string CommandText(string t)=>System.Text.RegularExpressions.Regex.Replace(t.Trim(),@"(?i)^(?:please|okay,?) (?=.)","");}
     static class SpokenRepair{internal static string Unquote(string t)=>t.Trim('“','”','"');}
     sealed class WindowsControl{internal static bool OnlyAsks(string c)=>false;internal static bool Unclear(string c)=>false;internal static bool? YesNo(string c)=>c.ToLowerInvariant().Trim('.','!') switch{"yes" or "yeah" or "do it" or "sure"=>true,"no" or "nope" or "no thanks"=>false,_=>null};}
+    static class NewParts{internal static bool Jobs=true,Routines=true,Watch=true;}
     static class WindowsSettings{internal sealed class Page;internal static string RequestWords(string t)=>Words(t);internal static string Words(string t)=>System.Text.RegularExpressions.Regex.Replace(t.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();}
     static class DirectTurns{internal static Func<string,string?>? StampOf;internal static List<JobReport> Done=new();internal static void Finish(JobReport r)=>Done.Add(r);internal static Task<T> Sta<T>(Func<T> f)=>Task.Run(f);}
     // Real folders on this computer, with a selection that the test chooses.
@@ -57,7 +58,7 @@ namespace DrewOrbit{
         internal static Task<JobHands> Start(Popup p,IntPtr last,Func<CancellationToken,Task> a,Action b,CancellationToken t)=>Task.FromResult(new JobHands());
         public bool Sent{get;private set;}public uint Clip=>1;
         public Task Hold(CancellationToken t){t.ThrowIfCancellationRequested();if(Taken){Taken=false;throw new InputTakeoverException("You took over.");}return Task.CompletedTask;}
-        public Task<JobWindow> Bring(JobStep s,CancellationToken t)=>Task.FromResult(JobWindow.Ready);
+        internal static JobWindow Window;public Task<JobWindow> Bring(JobStep s,CancellationToken t)=>Task.FromResult(Window);
         public Task<JobFound> Find(JobStep s,CancellationToken t)=>Task.FromResult(See(s));
         public bool Asks(JobStep s,string l)=>Risky(s);
         public Task Act(JobStep s,JobFound f,string? w,CancellationToken t){Did.Add(s.Do+" "+s.Name+(w==null?"":"="+w));if(w!=null)Fields[s.Name]=w;Sent=true;return Task.CompletedTask;}
@@ -69,6 +70,8 @@ namespace DrewOrbit{
     static class AppWindows{internal static readonly Dictionary<string,string[]> Programs=new(){["chrome"]=["chrome"]};}
     static class Apps{internal static HashSet<string> All=new(["obs","discord","spotify"]);internal static bool Has(string n)=>All.Contains(n.ToLowerInvariant());}
     static class Desktop{
+        // The person's own mouse and keyboard. Moves changes with every movement.
+        internal static int Moves;internal sealed record Activity(int At){internal bool SameInput(Activity a)=>At==a.At;}internal static Activity Measure()=>new(Moves);internal static bool InputHeld()=>false;
         internal sealed record NamedWindow(string Kind,string App,string? Display=null);
         internal sealed record FoundWindow(nint Handle);
         internal static readonly HashSet<string> Open=new();
@@ -97,7 +100,8 @@ namespace DrewOrbit{
         }
         Task FinishWithSpeech(CancellationTokenSource s){if(session==s)session=null;return Task.CompletedTask;}
         internal void TakeOver(){routineTakeover=true;Answer.Text="You moved the mouse, so I stopped.";session=null;}
-        internal void Say(string answer){windowsOpen=nothingOpen;Answer.Text=answer;}
+        // An answer to the open question.
+        internal void Say(string answer){routineReply=!answer.StartsWith("Okay.");windowsOpen=nothingOpen;Answer.Text=answer;}
         internal bool Going=>routine!=null;internal bool Quiet=>RoutineQuiet;
         internal async Task<string> End(){for(int i=0,quiet=0;i<800 && quiet<5;i++){quiet=routine!=null || session!=null?0:quiet+1;await Task.Delay(10);}return Threads.Count>0?Threads[^1]:"";}
         internal static string Folder="";
@@ -110,7 +114,8 @@ namespace DrewOrbit{
         sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,JobOpen? Job=null,bool Click=false);
         static readonly WindowsOpen nothingOpen=new(null,0,null,false);
         WindowsOpen windowsOpen=nothingOpen;long windowsOpenUntil;
-        void DropWindowsQuestion()=>windowsOpen=nothingOpen;
+        void DropWindowsQuestion()=>windowsOpen=nothingOpen;string ReplyTo(WindowsOpen open,string cmd)=>cmd;long expires=0;void ResetTurns()=>DropWindowsQuestion();void EndTurn(){session?.Cancel();session=null;}
+        partial void AsksAboutRoutine(ref bool asks);partial void StopsRoutine(string words,ref bool stopped);partial void RoutineTakenBack();
         void Ask(WindowsOpen open,int seconds){windowsOpen=open;windowsOpenUntil=Now+seconds*1000;}
         static bool StorageProblem(Exception ex)=>ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException;
         static bool StopWords(string t)=>t.ToLowerInvariant() is "stop" or "cancel" or "never mind";

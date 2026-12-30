@@ -60,13 +60,53 @@ internal static class RoutineText{
     internal static string? Name(string said)=>JobPhrases.Name(Regex.Replace(said,@"^(?:the words? |my routine |it'?s )","",Options)) is {} name && !Regex.IsMatch(JobRules.Plain(name),
         @"^(?:hello|hi|hey|thanks?(?: you)?|please|continue|next|again|undo(?: that)?|help|wait|what|why|how|go|on|off|up|down|left|right|enter|open|close|play|pause|mute|start|stop.*|cancel.*|never ?mind|maybe|sure|yep|nah|right|routines?)$")?name:null;
 
+    // These words answer something, end something or already ask for something. As a name they would lose that.
+    internal static bool Taken(string name)=>Regex.IsMatch(JobRules.Plain(name),"^(?:"+
+        "(?:number )?(?:one|two|three|four|five|six|seven|eight|nine|ten)|both|none|neither|either|(?:all|both|none|one) of (?:them|it|these|those)|all|everything|nothing|"+
+        "(?:the )?(?:first|second|third|fourth|fifth|last|next|previous|other|left|right)(?: one)?|(?:this|that|these|those)(?: one)?|(?:the )?(?:one|ones)|"+
+        "fine|alright|all right|correct|exactly|absolutely|definitely|certainly|of course|perfect|no way|not (?:now|yet|today|really)|later|"+
+        "(?:hold|hang) on.*|wait.*|(?:just )?(?:a|one) (?:moment|second|minute)|enough|that s (?:enough|wrong|right|it|all|not right)|that is (?:enough|wrong|right)|wrong|no more|"+
+        "go (?:on|ahead|back|away|to sleep)|carry on|keep (?:going|it|them|that|watching|looking)|try again|ask me|look away|leave it.*|drop it|scrap.*|scratch that|forget.*|discard.*|never mind|i changed my mind|"+
+        "finish(?:ed)?|i m done|be quiet|quiet(?: please)?|shut up|silence|louder|quieter|softer|faster|slower|brighter|darker|back|forward|skip|save|send|quit|exit|end|leave|abort|"+
+        "restart|reboot|sleep|lock|log (?:off|out)|sign (?:out|off)|screenshot|dictate|translate|scroll|click|type|search|godview|orbit|hey.*|hello .*|hi .*|excuse me|sorry|oh.*|thank.*|so|well|you know|i (?:mean|see|know|said|think)|"+
+        // Whole requests and questions.
+        "(?:what|who|whose|when|where|why|which|how)(?: .*|s)|(?:is|are|am|was|do|does|did|can|could|would|will|should|have|has) (?:i|you|it|we|they|there|the|my|this|that)(?: .*)?|"+
+        "(?:close|shut|open|delete|remove|send|type|click|scroll|unmute|mute|undo|redo|turn|copy|paste|restart|reboot|tell|email|text|buy|download|install|maximize|minimize|rename|translate|dictate|search) .*|"+
+        "(?:play|pause|resume|show|hide|read|take|make|put|move|bring|set|save|lock|log|sign|skip|repeat|clear|switch|call|write|give|let|watch|keep|find|look|get) (?:it|this|that|them|me|us|the|my|a|an|on|off|up|down|back|out|to|all|everything|volume|brightness)(?: .*)?|skip .*)$",Options);
+    // A step in these words would start a routine, this one or another.
+    internal static bool Starts(string step,IEnumerable<string> names)=>Read(step,names.ToList()).Ask is RoutineAsk.Run or RoutineAsk.GoOn;
+    // Clear enough for one sentence about where routines are switched on.
+    internal static bool Wanted(string text)=>Made(text) is {} made && (made.Body.Length>0 || build.IsMatch(Regex.Replace(text.Trim(),@"\s+"," ")));
+    // "Stop streaming time", "cancel the routine". Null for the name means any routine.
+    internal static bool Stops(string text,string? name){
+        var m=Regex.Match(Trim(Regex.Replace(Trim(text),@"^(?:(?:please|no|okay|ok|hey|wait|godview|orbit|(?:can|could|would|will) you|i want you to),? )+| (?:please|now|right now|again|thanks|thank you)$","",Options)),@"^(?:stop|cancel|end|quit|abort|halt|kill|drop|exit|leave|turn off|don'?t (?:do|run|start|continue|finish)|do not (?:do|run|start|continue|finish))(?: (?:doing|running|with))? (?<what>.+)$",Options);
+        if(!m.Success)return false;
+        string what=JobRules.Plain(Regex.Replace(m.Groups["what"].Value,"^(?:the|my|this|that|your) ","",Options)),bare=Regex.Replace(what,"(?: ?routine)$","");
+        return bare.Length==0 || name!=null && bare==JobRules.Plain(name);
+    }
+    // "Wait" is no new request, but nothing more may happen after it.
+    internal static bool Pauses(string text)=>Regex.IsMatch(JobRules.Plain(text.Replace('’','\'')),"^(?:(?:no|oh|okay|ok|please|actually) )*(?:wait(?: a (?:second|moment|minute))?|hold on|hang on|(?:just )?(?:a|one) (?:second|moment|minute)|that s (?:wrong|not right|not what i (?:want|wanted|said|meant))|that is wrong|wrong(?: one)?)(?: please)?$");
+    // "Continue" without a name.
+    internal static bool GoesOn(string text)=>Regex.IsMatch(Trim(text),@"^(?:please )?(?:continue|go on|carry on|keep going|resume|go ahead)(?: (?:please|with it|with the routine|the routine))?$",Options);
+    // While it asks whether to save. Dropping is always safe, so more words count than for a yes.
+    internal static bool Drops(string text){
+        string q=JobRules.Plain(text.Replace('’','\''));
+        const string it="(?: (?:it|this|that|them|the routine|that routine|this routine|the change|that change|anything))?";
+        return Regex.IsMatch(q,@"\b(?:don ?t|dont|do not|never|not) (?:want to |wanna |bother to )?(?:save|saving|keep|keeping|store|remember|make)\b") ||
+            Regex.IsMatch(q,"^(?:(?:no|nope|nah|yes|yeah|okay|ok|oh|um|uh|well|actually|sorry|please|and|but|wait|then|just|let s) )*(?:"+
+                "(?:scrap|discard|drop|cancel|delete|remove|erase|forget|forget about|scratch|throw away|throw out|stop|lose|ditch|abort|dismiss|undo|leave|skip)"+it+"(?: alone| away| out)?|throw"+it+" (?:away|out)|"+
+                "i (?:(?:ve |have )?changed my mind|don ?t want"+it+"|do not want"+it+")|(?:but )?(?:maybe |perhaps )?(?:not (?:yet|now|today|really|right now|like that|this|that|this time)|later|another time|some other time)|never ?mind"+it+"|"+
+                "(?:that s|thats|that is|it s|its|it is|this is) (?:all )?(?:wrong|not (?:right|it|what i (?:want|wanted|said|meant)))|wrong|"+
+                "wait(?: a (?:second|moment|minute))?|hold on|hang on|one (?:second|moment)|no way|no|nope|nah|no more|enough|that s enough|go back|quit|exit|stop)(?: (?:please|thanks|thank you|now|for now|yet|then|at all))*$");
+    }
+
     internal static (RoutineAsk Ask,string Name,string Text) Read(string text,IReadOnlyList<string> names){
         string raw=Regex.Replace(text.Trim(),@"\s+"," ");
         if(Made(raw) is {} made)return (RoutineAsk.Make,made.Name,made.Body);
-        string q=Regex.Replace(Trim(raw),@"^(?:(?:please|ok(?:ay)?|hey|so|now|godview|orbit|(?:can|could|would|will) you|i want you to|i want to|let'?s|go ahead and),? )+| (?:please|now|for me|thanks|thank you)$","",Options);
+        string q=Regex.Replace(Trim(raw),@"^(?:(?:please|ok(?:ay)?|hey|so|now|godview|orbit|(?:can|could|would|will) you|i want you to|i want to|let'?s|go ahead and),? )+|(?: (?:please|now|for me|thanks|thank you|again|once more|one more time))+$","",Options);
         if(Regex.IsMatch(q,@"^(?:what|which)(?: are)?(?: my)? routines(?: do i have| do you (?:know|have)| are there| have i made| can i (?:say|use))?$|^(?:show|list|tell me)(?: me)?(?: all)?(?: my| the)? routines$|^(?:my routines|do i have(?: any)? routines)$",Options))return (RoutineAsk.List,"","");
         string? Known(string said){
-            string key=JobRules.Plain(Regex.Replace(Regex.Replace(Trim(said),@"^(?:my|the) ","",Options),@" routine$","",Options));
+            string key=JobRules.Plain(Regex.Replace(Regex.Replace(Trim(said),@"^(?:my|the) ","",Options),@" (?:routine|job)$","",Options));
             return names.FirstOrDefault(n=>JobRules.Plain(n)==key)??names.FirstOrDefault(n=>JobRules.Plain(n)==JobRules.Plain(said));
         }
         // The name alone is the usual way. It has to be the whole sentence.
@@ -76,7 +116,7 @@ internal static class RoutineText{
             m=Regex.Match(q,pattern,Options);
             return m.Success && Known(m.Groups["name"].Value) is {} name?(ask,name,m.Groups["text"].Success?Trim(m.Groups["text"].Value):""):null;
         }
-        return With(@"^(?:do|run|start|begin|launch|activate|it'?s|it is|time for|go to|go into) (?<name>.+)$",RoutineAsk.Run)??
+        return With(@"^(?:do|run|start|begin|launch|activate|repeat|redo|perform|play back|it'?s|it is|time for|go to|go into) (?<name>.+)$",RoutineAsk.Run)??
             With(@"^(?:continue|resume|go on with|carry on with|finish)(?: with)? (?<name>.+)$",RoutineAsk.GoOn)??
             With(@"^(?:what (?:does|do) (?<name>.+?) do|what(?:'?s| is) in (?<name>.+)|what happens when i say (?<name>.+)|(?:show|read|tell)(?: me)? (?<name>.+))$",RoutineAsk.Show)??
             With(@"^(?:forget|delete|remove|erase)(?: about)? (?<name>.+)$",RoutineAsk.Delete)??
@@ -230,11 +270,14 @@ internal enum StepEnd{Waiting,Done,Failed,Left,Declined,Unsure}
 
 // One run of one routine. It decides which step comes next and what is said at the end. A step that fails
 // takes only the steps with it that need the same app.
-internal sealed class RoutineRun(string name,IReadOnlyList<string> steps){
+internal sealed class RoutineRun(string name,IReadOnlyList<string> steps,Guid id=default,DateTimeOffset saved=default){
     readonly StepEnd[] ends=new StepEnd[steps.Count];
     readonly string[] why=new string[steps.Count];
     internal string Name=>name;
     internal IReadOnlyList<string> Steps=>steps;
+    internal Guid Id=>id;
+    // False after it was changed, renamed or made again. The old steps are then never done.
+    internal bool Same(ShownJob? job)=>job!=null && job.Id==id && job.Saved==saved && job.Name==name && job.Steps.Select(s=>s.Name).SequenceEqual(steps);
     internal int At{get;private set;}
     internal StepEnd End(int i)=>ends[i];
     static string App(string step)=>JobRules.Plain(RoutineText.About(step));
@@ -259,14 +302,25 @@ internal sealed class RoutineRun(string name,IReadOnlyList<string> steps){
         string first=Regex.Match(a,@"^.*?[.!?](?= |$)").Value is {Length:>0} s?s:a;
         if(Regex.IsMatch(a,@"^Okay\. (?:I (?:left|stopped|won’t)|Nothing)"))return (StepEnd.Declined,"you said no");
         if(Regex.IsMatch(a,@"^(?:I (?:can['’]?t|couldn['’]?t|could not|cannot|don['’]t|didn['’]t)|That (?:isn['’]t|took too long|window|is no longer)|There (?:is|are) no|Windows (?:did not|didn['’]t|declined|kept|blocked|refused)|No (?:action|music|video|app)|Which |What |Those are|The (?:display|local|window|app)\b.*\b(?:changed|not|isn['’]t|didn['’]t)|.{2,40} isn['’]t (?:open|installed)|Stopped · )",RegexOptions.IgnoreCase))return (StepEnd.Failed,first);
-        return Regex.IsMatch(a,@"\b(?:I (?:couldn['’]?t|could not|can['’]?t) (?:verify|confirm|see)|Placement stopped|may be waiting)",RegexOptions.IgnoreCase)?(StepEnd.Unsure,""):(StepEnd.Done,"");
+        string quiet=a; // Names in it can hold any words, also a quoted one inside another.
+        for(string before="";before!=quiet;){before=quiet;quiet=Regex.Replace(quiet,"“(?!…”)(?:[^“”]|“…”)*”","“…”");}
+        string[] said=Regex.Split(quiet,@"(?<=[.!?…])\s+");
+        // The wish was not carried out, although something else may have opened.
+        if(Regex.Match(a,@"[^.!?]*\b(?:I haven['’]t changed anything|(?:it|a screen) still re(?:ports|ads) [^.]+|didn['’]t work: [^.]+|I did \d+ of \d+ steps\b[^.]*)(?:\.|$)",RegexOptions.IgnoreCase) is {Success:true} m)return (StepEnd.Failed,m.Value.Trim());
+        return said.All(s=>known.IsMatch(s)) && said.Any(s=>!aside.IsMatch(s))?(StepEnd.Done,""):(StepEnd.Unsure,"");
     }
+    // The answers of Godview's own rules after something worked. Any other answer counts as not sure.
+    const string Aside=@"If Windows shows a different page, this PC may not support it|The last step was “…”|Check that it did what you wanted";
+    static readonly Regex aside=new("^(?:"+Aside+@")\.$"),known=new("^(?:"+Aside+@"|Done|Here['’]s the desktop|I brought the windows back|(?:System )?volume(?: is| now)? \d+ ?%(?:(?: and|,) (?:un)?muted)?|Volume (?:up|down)|Audio (?:un)?muted|"+
+        @"Opening [^?…]+|Opened [^?…]+|YouTube is open|Verified on [^?…]+|Already on display \d+|Moved to display \d+|(?:Closed|Minimized|Maximized|Restored) [^?…]+|[^?…]{2,60} is already (?:minimized|maximized|open|on|off|playing|paused)|Brought [^?…]+ to the front|"+
+        @"(?:Wi-?Fi|Bluetooth|Night light|Energy saver|Airplane mode|Dark mode) is (?:now )?(?:on|off)|I turned (?:Wi-?Fi|Bluetooth) off and on|It is on again|Brightness now reads \d+%|Brightness on \d+ screens now reads [\d%, ]+|"+
+        @"(?:Playing|Paused)(?: in)? (?:“…”|[^?…]+)|Now [^?…]+|Nothing is playing(?: in [^?…]+)?|I did (?:the one step|all \d+ steps) of “…”(?: for (?:“…”|[^?…]+))?|I did “…” for all \d+: .+)[.!]$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static string Why(string reason){
         reason=reason.TrimEnd('.');
         return reason.Length==0?"":": "+(Regex.IsMatch(reason,@"^(?:I |[A-Z]{2})")?reason:char.ToLowerInvariant(reason[0])+reason[1..]);
     }
     internal string Summary(){
-        int done=ends.Count(e=>e is StepEnd.Done or StepEnd.Unsure);
+        int done=ends.Count(e=>e==StepEnd.Done);
         var all=Enumerable.Range(0,steps.Count).ToArray();
         string text=done==steps.Count?$"“{name}” is done"+(steps.Count>1?$", all {steps.Count} steps.":"."):$"“{name}”: {done} of {steps.Count} steps are done.";
         foreach(int i in all.Where(i=>ends[i]==StepEnd.Failed))text+=$" “{steps[i]}” didn’t work{Why(why[i])}.";

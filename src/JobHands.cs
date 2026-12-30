@@ -20,10 +20,11 @@ public static partial class Desktop{
     internal static string JobProgram(IntPtr h){GetWindowThreadProcessId(h,out uint pid);return BrowserImage(pid);}
 
     sealed record JobTarget(View View,Item Item);
-    internal static JobFound JobFind(IntPtr h,JobStep step,CancellationToken token){
+    internal static JobFound JobFind(IntPtr h,JobStep step,CancellationToken token,Action<string> sight){
         InspectFor(h,"",out _);
         token.ThrowIfCancellationRequested();
         var view=RequireView(h);
+        sight(JobRules.Hash(h+Name(h)+string.Join("|",view.Items.Select(i=>i.Kind+Named(i)))));
         if(step.Role=="MenuItem")JobOpenMenu(h,view);
         // The id is asked only for controls that could be the one.
         var items=view.Items.Where(i=>i.Kind==step.Role && (Named(i).Trim()==step.Name.Trim() || JobRules.Plain(Named(i))==JobRules.Plain(step.Name) || JobRules.Uncounted(Named(i))==JobRules.Uncounted(step.Name))).Take(40).ToArray();
@@ -38,6 +39,31 @@ public static partial class Desktop{
         string? text=item.Kind is "Edit" or "ComboBox" && !item.Element.Current.IsPassword?JobText(item.Element,JobRules.MaxWords+1):null;
         string near=step.Place.Length==0 || step.Do==JobDo.Key?"":JobAround(h,item.Element,Named(item)).Near;
         return new(JobSight.One,Named(item),JobOn(item.Element),text,new JobTarget(view,item),step.Place.Length==0 || JobRules.SamePlace(step.Place,near)?null:near);
+    }
+    // The window, its title without counts and signs for unsaved work, the control, and what is chosen or can be written in.
+    // Two chats in one window differ only there.
+    internal static string JobHere(IntPtr h,JobFound? found,string address){
+        string title=Regex.Replace(JobRules.Uncounted(Name(h)),@"^\s*(?:\(\d+\+?\)|[*•●])\s*|\s*[*•●]\s*$","");
+        var here=new List<string>{h.ToString(),title,address};
+        try{
+            if(found?.Handle is JobTarget t){
+                var c=t.Item.Element.Current;
+                here.Add(t.Item.Kind+"|"+Named(t.Item)+"|"+c.AutomationId+"|"+JobAround(h,t.Item.Element,Named(t.Item)).Near);
+                int rows=0;
+                foreach(var i in t.View.Items){
+                    if(i.Kind is "Edit" or "Document")here.Add(Named(i));
+                    else if(i.Kind is "ListItem" or "DataItem" or "TreeItem" or "TabItem" && rows++<60 && i.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) && ((SelectionItemPattern)s).Current.IsSelected)here.Add(Named(i));
+                }
+            }
+        }catch(Exception e) when(JobGone(e)){here.Add(Guid.NewGuid().ToString());} // Can't be told, so it is asked again.
+        return string.Join("\n",here);
+    }
+    internal static bool JobMenuOpen(IntPtr h)=>JobMenus(h).Count>0;
+    // Only by the way that lets Godview's own stop key step aside.
+    internal static void JobEscape(IntPtr h,Action<Action> escape)=>escape(()=>{RequireFocus(h);Send(Key(27),Key(27,2));});
+    internal static void JobFold(IntPtr h){
+        foreach(AutomationElement a in AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem)))
+            if(a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p) && ((ExpandCollapsePattern)p).Current.ExpandCollapseState==ExpandCollapseState.Expanded){((ExpandCollapsePattern)p).Collapse();return;}
     }
     // An old kind of menu is a window of its own. Windows can call it hidden when it is read through the app.
     static void JobOpenMenu(IntPtr h,View view){
@@ -196,7 +222,7 @@ internal sealed class JobHands:IJobWorld{
         if(!await Off(()=>Desktop.JobAllowed(window),token))return JobWindow.Refused;
         // Repeating a job never works in a private window, because none was shown there.
         if(await Off(()=>Private(token),token))return JobWindow.Private;
-        string address=await Off(()=>Desktop.JobAddress(window),token);
+        string address=page=await Off(()=>Desktop.JobAddress(window),token);
         if(JobRules.PrivatePage(address))return JobWindow.Private;
         if(JobRules.OnSite(step,address))return JobWindow.Ready;
         // The step before may still be loading this page.
@@ -214,13 +240,31 @@ internal sealed class JobHands:IJobWorld{
     }
     public Task<JobFound> Find(JobStep step,CancellationToken token)=>Off(()=>{
         // A dialog of the same app may have opened since.
-        if(!Front(step.App) || step.Site.Length>0 && !JobRules.OnSite(step,Desktop.JobAddress(window)))return new JobFound(JobSight.None);
-        try{return Desktop.JobFind(window,step,token);}
+        if(!Front(step.App) || step.Site.Length>0 && !JobRules.OnSite(step,page=Desktop.JobAddress(window))){Sight="elsewhere";return new JobFound(JobSight.None);}
+        try{return Desktop.JobFind(window,step,token,s=>Sight=s);}
         catch(InvalidOperationException){return new JobFound(JobSight.None);} // Changed while it was read. It is read again.
     },token);
+    public string Sight{get;private set;}="";
+    string page="";
+    public Task<string> Here(JobFound? found,CancellationToken token)=>Off(()=>Desktop.JobHere(window,found,Desktop.JobAddress(window)),token);
+    public string Mark(JobStep step,JobFound? found){
+        if(step.Site.Length>0)return JobRules.Mark(page);
+        string field=found?.Label??"";
+        return JobRules.Partner(field)!=field.Trim()?JobRules.Hash(JobRules.Uncounted(field)):"";
+    }
+    // Leaves a menu as it is. Folding it needs no key. An old kind only knows Escape.
+    public async Task Close(CancellationToken token){
+        await Hold(token);ready();
+        await Off(()=>{Desktop.JobFold(window);return true;},token);
+        for(int i=0;i<4 && await Off(()=>Desktop.JobMenuOpen(window),token);i++){
+            Quiet();
+            await Task.Run(()=>Desktop.JobEscape(window,send=>owner.JobEscape(send,token)),token);
+            await Task.Delay(120,token);idle=Desktop.Measure();
+        }
+    }
     public uint Clip=>Desktop.GetClipboardSequenceNumber();
     // "Cancel" in a small window that belongs to the app only closes it again. In a page it can end an order.
-    public bool Asks(JobStep step,string label)=>Desktop.JobAsks(step.Role,label) && !(step.Role=="Button" && JobRules.Plain(label)=="cancel" && Desktop.JobDialog(window));
+    public bool Asks(JobStep step,string label)=>(Desktop.JobAsks(step.Role,label) || JobRules.Lasts(step.Role,label)) && !(step.Role=="Button" && JobRules.Plain(label)=="cancel" && Desktop.JobDialog(window));
 
     readonly WindowsFiles sight=new();
     public string? FileId(string path)=>sight.Id(path);

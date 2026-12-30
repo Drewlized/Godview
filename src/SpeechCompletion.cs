@@ -98,9 +98,13 @@ public partial class Popup{
     partial void SettleEarly(string? finished);
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
+    partial void AsksAboutRoutine(ref bool asks);
+    partial void StopsRoutine(string words,ref bool stopped);
+    partial void RoutineTakenBack();
     // Stop everything pending, but remember what a bare target would replace.
     void TakeBackSpeech(){
         string prior=priorSpeech;
+        RoutineTakenBack();
         CutReply();
         ResetTurns();
         EndTurn();
@@ -109,6 +113,7 @@ public partial class Popup{
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
         if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}
+        bool stopped=false;StopsRoutine(words,ref stopped);if(stopped)return;
         // Typed requests have negative ids. They also wait behind a step review,
         // and never answer it.
         bool active=session!=null && (mode==2 || id<0 && mode==4);
@@ -116,7 +121,10 @@ public partial class Popup{
         string prior=Now-priorAt<=(SpokenRepair.Dangling(priorSpeech)?8000:12000) || active && !SpokenRepair.Dangling(priorSpeech)?priorSpeech:"";
         // "No" to an open Windows question is its answer, not a correction of the request.
         if(!active)AnswerWindowsTurn(words,ref prior);
-        var turn=SpokenRepair.Resolve(words,prior,active,replacementExpected);
+        // An open question about a routine hears the words as they were said. Only hesitations are taken out.
+        bool asks=false;if(!active)AsksAboutRoutine(ref asks);
+        var turn=asks?SpokenRepair.Resolve(words):SpokenRepair.Resolve(words,prior,active,replacementExpected);
+        if(asks && turn.Kind!=SpokenRepair.Kind.Rewritten)turn=new(SpokenRepair.Kind.Same,words);
         replacementExpected=false;
         switch(turn.Kind){
             // A retraction without a replacement must never become a new request.

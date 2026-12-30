@@ -25,7 +25,7 @@ internal sealed class JobRecorder{
     int fieldStep=-1,left,dragged;
     bool cleared,addressTyped,away,pasting,mixed;
     JobPlace place;
-    string site="",siteApp="";
+    string site="",siteApp="",mark="";
     long pressed=long.MinValue/2;
     string front="",frontName="";
 
@@ -38,6 +38,7 @@ internal sealed class JobRecorder{
 
     void Add(JobStep step){
         if(Full)return;
+        if(step.Name.Length>300 || step.Id.Length>300)step=new(JobDo.Yours,step.App,step.AppName,Name:"press the one you need");
         // One private part is one step, however much happens in it.
         if(step.Do==JobDo.Yours && steps.LastOrDefault() is {Do:JobDo.Yours} same && same.Name==step.Name)return;
         steps.Add(step);
@@ -90,8 +91,10 @@ internal sealed class JobRecorder{
         place=now;front=app;frontName=name;
     }
     // Called whenever the address of the page in front was read.
-    internal void Page(string app,string address,long at){
+    // The page itself is told apart by a mark, because the part after "?" is not kept.
+    internal void Page(string app,string address,long at,string marked=""){
         if(!Watching || address.Length==0)return;
+        mark=marked;
         if(address==site && app==siteApp)return;
         bool caused=siteApp==app && site.Length>0 && at-pressed<CausedMs && !addressTyped;
         bool first=siteApp!=app || site.Length==0;
@@ -126,15 +129,15 @@ internal sealed class JobRecorder{
             if(c.Role is "TabItem" or "ListItem"){addressTyped=true;return;}
         }else if(c.Browser)Arrived(c.App);
         if(c.Secret || JobRules.PrivateName(c.Name) || JobRules.PrivateName(c.Near)){Yours("",c.App,c.AppName);return;}
-        if(kind==PressKind.Right){Yours("right-click "+(JobRules.Content(c.Role,c.Name)?"the one you need":Short(c.Name)),c.App,c.AppName);return;}
+        if(kind==PressKind.Right){Yours("right-click "+(JobRules.Content(c.Role,c.Name,c.App,SiteOf(c.App,c.Page))?"the one you need":Short(c.Name)),c.App,c.AppName);return;}
         // Dragging a file is known by where the file went. If nothing is seen to have moved, it counts as left out.
         if(kind==PressKind.Drag){if(c.App=="explorer")dragged++;else left++;return;}
-        if(JobRules.Content(c.Role,c.Name)){pressed=at;Yours(c.Role is "ListItem" or "DataItem" or "TreeItem"?"choose the one you need in the list":"press the link you need",c.App,c.AppName);return;}
+        if(JobRules.Content(c.Role,c.Name,c.App,SiteOf(c.App,c.Page))){pressed=at;Yours(c.Role is "ListItem" or "DataItem" or "TreeItem"?"choose the one you need in the list":c.Role=="Hyperlink"?"press the link you need":"press the one you need",c.App,c.AppName);return;}
         if(c.Name.Trim().Length==0){Yours("press the button without a name",c.App,c.AppName);return;}
         if(c.Role is "Slider" or "Spinner"){Yours("set "+Short(c.Name),c.App,c.AppName);return;}
         if(JobRules.Pays(c.Name)){Yours("press "+Short(c.Name)+", because I never pay",c.App,c.AppName);return;}
         pressed=at;
-        var step=new JobStep(c.On!=null?JobDo.Set:JobDo.Press,c.App,c.AppName,c.Role,c.Name,c.Id,Near(c.Near),On:c.On,Site:On(c.App,c.Browser && c.Page));
+        var step=new JobStep(c.On!=null?JobDo.Set:JobDo.Press,c.App,c.AppName,c.Role,c.Name,c.Id,JobRules.Near(c.Near,c.App,SiteOf(c.App,c.Page)),On:c.On,Site:On(c.App,c.Browser && c.Page),Mark:MarkOf(c.App,c.Browser && c.Page));
         // The first press of a double click was already noted.
         if(kind==PressKind.Double){
             if(steps.LastOrDefault() is {} prior && prior with{Do=JobDo.Open,On=null}==step with{Do=JobDo.Open,On=null}){
@@ -151,7 +154,9 @@ internal sealed class JobRecorder{
         if(step.Do==JobDo.Press && c.Role is "ListItem" or "DataItem" or "TreeItem" or "RadioButton" or "TabItem" && steps.LastOrDefault()==step)return;
         Add(step);
     }
-    static string Near(string name)=>JobRules.Content("",name)?"":name;
+    string SiteOf(string app,bool page)=>page && app==siteApp?site:"";
+    // Which page, or for the field for messages which chat.
+    string MarkOf(string app,bool page,string field="")=>page && app==siteApp?mark:JobRules.Partner(field)!=field.Trim()?JobRules.Hash(JobRules.Uncounted(field)):"";
     string On(string app,bool page)=>page && app==siteApp?JobRules.Origin(site):"";
     static bool Hidden(string label)=>JobRules.Private(label) || JobRules.PrivateName(label);
     static string Short(string name)=>name.Trim().Length==0?"it":"“"+(name.Length>60?name[..59]+"…":name.Trim())+"”";
@@ -192,10 +197,10 @@ internal sealed class JobRecorder{
             if(f.Browser)Arrived(f.App);
             // Typing on in the same field after choosing a suggestion is still one step.
             if(Full)return;
-            Add(new(JobDo.Fill,f.App,f.AppName,f.Role,f.Name,f.Id,Near(f.Near),Site:On(f.App,f.Browser && f.Page)));fieldStep=steps.Count-1;
+            Add(new(JobDo.Fill,f.App,f.AppName,f.Role,JobRules.Partner(f.Name),f.Id,JobRules.Near(f.Near,f.App,SiteOf(f.App,f.Page)),Site:On(f.App,f.Browser && f.Page),Mark:MarkOf(f.App,f.Browser && f.Page,f.Name)));fieldStep=steps.Count-1;
         }
         // Checked at every reading, because the window can become private at any moment.
-        if(mixed || !JobRules.Typeable(last) || JobRules.PrivateText(last))words.Remove(fieldStep);else words[fieldStep]=last;
+        if(mixed || !JobRules.Typeable(last) || JobRules.PrivateText(last) || f.Name.Trim().Length==0 && JobRules.LikePassword(last))words.Remove(fieldStep);else words[fieldStep]=last;
     }
     void EndField(){
         if(field is {Secret:false,Role:not "Document"} f && fieldStep>=0 && fieldStep<steps.Count && steps[fieldStep].Do==JobDo.Fill){
@@ -219,7 +224,7 @@ internal sealed class JobRecorder{
         if(key is "Ctrl+V" or "Ctrl+X")pasting=true;
         // Place is the field the key went to, so repeating it can go there first.
         bool typed=where.Role is "Edit" or "ComboBox";
-        Add(new(JobDo.Key,where.App,where.AppName,typed?where.Role:"",key,typed?where.Id:"",typed?where.Name:"",Site:On(where.App,where.Browser && where.Page)));
+        Add(new(JobDo.Key,where.App,where.AppName,typed?where.Role:"",key,typed?where.Id:"",typed?JobRules.Partner(where.Name):"",Site:On(where.App,where.Browser && where.Page),Mark:MarkOf(where.App,where.Browser && where.Page,typed?where.Name:"")));
     }
 
     internal sealed record Draft(List<JobStep> Steps,Dictionary<int,string> Words,int LeftOut);

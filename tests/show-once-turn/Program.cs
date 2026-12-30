@@ -10,7 +10,7 @@ JobRecorder.Draft Draft(params JobStep[] s)=>new(s.ToList(),s.Select((x,i)=>(x,i
 string? last=null;
 Popup New(){
     if(last!=null)Directory.Delete(last,true);
-    Popup.Folder=last=Directory.CreateTempSubdirectory("show-once").FullName;JobHands.Did.Clear();JobHands.Fields.Clear();JobHands.Risky=_=>false;JobHands.Taken=false;JobWatch.Refuse=false;JobNameWindow.Last=null;
+    Popup.Folder=last=Directory.CreateTempSubdirectory("show-once").FullName;JobHands.Did.Clear();JobHands.Fields.Clear();JobHands.Risky=_=>false;JobHands.Taken=false;JobWatch.Refuse=false;JobHands.Window=JobWindow.Ready;JobNameWindow.Last=null;
     return new();
 }
 async Task<Popup> Taught(params JobStep[] steps){
@@ -212,6 +212,73 @@ async Task<Popup> Taught(params JobStep[] steps){
     Has(await p.Turn("what jobs do you know"),"couldn’t read","says so");Is(await p.Turn("open the window"),null,"everything else works");
     await p.Turn("watch me");Has(await p.Turn("done"),"What should I call","still asks");Has(await p.Turn("sales"),"couldn’t read","can't save");Check(JobNameWindow.Last is {Open:true},"the new job isn't lost");
     Is(File.ReadAllText(Path.Combine(last!,"shown-jobs.bin")),"broken","the file is left alone");
+}
+{ // The review of 30 December. 1: a yes ends with the stop that came before it was used
+    var p=await Taught(Press("Refresh"),Press("Send"));JobHands.Risky=s=>s.Name=="Send";
+    await p.Turn("do my report job");JobHands.Taken=true;Has(await p.Turn("yes"),"you took over","1: taken over right after the yes");
+    p.Clock+=9*60000;Has(await p.Turn("continue"),"Send","1: it asks again");Is(p.Waiting,"Run Approve","1: and waits");Is(JobHands.Did.Count,1,"1: nothing was sent");
+    Has(await p.Turn("yes"),"I did all 2 steps","1: a new yes counts");
+}
+{ // 2: a refusal is never the name
+    foreach(string no in new[]{"don't save anything","I don't want to save it","discard","this is private","don't keep it","forget the whole thing","look away"}){
+        var p=New();JobWatch.Next=()=>Draft(Press("Refresh"));await p.Turn("watch me do this");await p.Turn("done");
+        Has(await p.Turn(no),"saved nothing","2: "+no);Is(p.Store.List().Count,0,"2: nothing saved after “"+no+"”");Is(p.Waiting,"","2: no question left");
+    }
+    foreach(string odd in new[]{"stop watching","I think it's raining","pause the music"}){
+        var p=New();JobWatch.Next=()=>Draft(Press("Refresh"));await p.Turn("watch me do this");await p.Turn("done");
+        Has(await p.Turn(odd),"Should I call it","2: asks about “"+odd+"”");Is(p.Store.List().Count,0,"2: not saved yet");
+        Has(await p.Turn("no"),"What should I call this job then","2: no");Has(await p.Turn("report"),"I saved it as “report”","2: then a real name");
+    }
+    {var p=New();JobWatch.Next=()=>Draft(Press("Refresh"));await p.Turn("watch me do this");await p.Turn("done");await p.Turn("turn it up");Has(await p.Turn("yes"),"I saved it as “turn it up”","2: yes means it");}
+    {var p=New();JobWatch.Next=()=>Draft(Fill("Month"));await p.Turn("watch me do my report job");await p.Turn("done");Has(await p.Turn("don't save it"),"Delete the job “report” too?","2: regret after a name was given at the start");
+     Has(await p.Turn("yes"),"deleted","2: yes");Is(p.Store.List().Count,0,"2: gone");}
+}
+{ // 2: a name in so many words needs no question
+    var p=New();JobWatch.Next=()=>Draft(Press("Refresh"));await p.Turn("watch me do my find apple job");Has(await p.Turn("done"),"I saved it as “find apple”","2: named at the start");
+    await p.Turn("watch me do this");await p.Turn("done");Has(await p.Turn("call it play my evening list"),"I saved it as “play my evening list”","2: named with “call it”");
+}
+{ // 3: the first sentence holds no words that could be taken for its own echo
+    var p=New();p.Speak.IsChecked=true;JobWatch.Next=()=>Draft(Press("Refresh"));await p.Turn("watch me do this");
+    Check(!System.Text.RegularExpressions.Regex.IsMatch(p.voice.Said[^1],"(?i)look|away|private|watch me|don.t|save|stop"),"3: what is spoken first: "+p.voice.Said[^1]);
+    foreach(string s in new[]{"wait, this is private","look away for a second","pause the recording","I need to type my password"}){await p.Turn(s);Is(JobWatch.Last!.State,"Not looking","3: "+s);await p.Turn("keep watching");Is(JobWatch.Last.State,"Watching","3: again");}
+}
+{ // 4: another voice, from a video or a call
+    var p=New();JobWatch.Next=()=>Draft(Press("Refresh"));
+    p.Allow=false;try{await p.Turn("watch me do this",true);Check(false,"4: must not start");}catch(OperationCanceledException){}
+    Check(!p.Watching && p.Reviews[^1].StartsWith("Start: "),"4: watching starts with a click");p.Allow=true;
+    await p.Turn("watch me do this");await p.Turn("look away",true);Is(JobWatch.Last!.State,"Not looking","4: looking away works for any voice");
+    foreach(string s in new[]{"keep watching","watch","look","you can look again"}){await p.Turn(s,true);Is(JobWatch.Last.State,"Not looking","4: “"+s+"” doesn't undo it");}
+    Has(await p.Turn("done",true),"button on the sign","4: nor does another voice end it");Check(p.Watching,"4: still going");
+    Has(await p.Turn("don't save it",true),"saved nothing","4: throwing it away always works");Check(!p.Watching,"4: ended");
+    p=await Taught(Press("Refresh"));p.Allow=false;
+    foreach(string s in new[]{"do my report job","rename my report job to junk"}){try{await p.Turn(s,true);Check(false,"4: must wait: "+s);}catch(OperationCanceledException){}}
+    Check(JobHands.Did.Count==0 && p.Store.Find("report")!=null,"4: nothing was done or renamed");p.Allow=true;Has(await p.Turn("do my report job",true),"I did the one step","4: after the click");
+}
+{ // 10: continue does the step that was waiting for the right window
+    var p=await Taught(Press("Refresh"),Press("Export"));
+    foreach(string go in new[]{"continue","done","yes","try again"}){JobHands.Did.Clear();JobHands.Window=JobWindow.Several;Has(await p.Turn("do my report job"),"Click the one to use","10: two windows");JobHands.Window=JobWindow.Ready;
+        Has(await p.Turn(go),"I did all 2 steps","10: “"+go+"”");Is(string.Join("|",JobHands.Did),"Press Refresh|Press Export","10: no step is left out");}
+}
+{ // 12: "what should I put in"
+    var p=await Taught(Fill("Month"));await p.Turn("ask me");
+    await p.Turn("do my report job");foreach(string s in new[]{"wait","um","let me think","I changed my mind","hold on"}){Has(await p.Turn(s),"Take your time","12: "+s);Is(p.Waiting,"Run Fill","12: it still waits");}
+    Is(JobHands.Did.Count,0,"12: nothing was typed");
+    Has(await p.Turn("open Spotify"),"Should I type “open Spotify” there?","12: a request");Has(await p.Turn("no"),"What should I put in then","12: no");Is(JobHands.Did.Count,0,"12: not typed");
+    await p.Turn("open Spotify");Has(await p.Turn("yes"),"I did the one step","12: yes");Is(JobHands.Did[^1],"Fill Month=open Spotify","12: typed");
+    JobHands.Fields.Clear();await p.Turn("do my report job");p.Clock+=119000;Has(await p.Turn("“wait here”"),"I did the one step","12: in quotes it is meant");
+    JobHands.Fields.Clear();await p.Turn("do my report job");int n=JobHands.Did.Count;p.Clock+=121000;Is(await p.Turn("a remark to somebody else"),null,"12: after two minutes it is over");Is(JobHands.Did.Count,n,"12: not typed");
+}
+{ // 13: a deleted job doesn't go on
+    var p=await Taught(Press("Refresh"),new(JobDo.Yours,"excel","Excel"),Press("Close"));await p.Turn("do my report job");await p.Turn("delete my report job");await p.Turn("yes");
+    Check((await p.Turn("continue my report job"))?.Contains("I did")!=true,"13: by name");Is(string.Join("|",JobHands.Did),"Press Refresh","13: nothing more was done");
+    p=await Taught(Press("Refresh"),new(JobDo.Yours,"excel","Excel"),Press("Close"));await p.Turn("do my report job");p.Store.Delete(p.Store.Find("report")!.Id);Has(await p.Turn("continue"),"deleted","13: deleted in the window meanwhile");Is(JobHands.Did.Count,1,"13: nothing more");
+}
+{ // The switch
+    var p=await Taught(Press("Refresh"));NewParts.Jobs=false;
+    foreach(string s in new[]{"watch me do this","learn this job","what jobs do you know"}){var a=await p.Turn(s);Has(a,"Settings","off: “"+s+"” says where");Check(!p.Watching && !a!.Contains('\n'),"off: in one line, and nothing starts");}
+    foreach(string s in new[]{"do my report job","do my report","show my report job","delete my report job","rename my report job to junk","continue my report job","do the same for these three files","look away","done"})Is(await p.Turn(s),null,"off: “"+s+"” is not about a job");
+    Check(JobHands.Did.Count==0 && p.Store.Find("report")!=null && p.Reviews.Count==0,"off: nothing happened, and the job is kept");
+    NewParts.Jobs=true;Has(await p.Turn("do my report job"),"I did the one step","on again");
 }
 { // The feature does nothing without these lines in the app.
     var root=AppContext.BaseDirectory;while(!File.Exists(Path.Combine(root,"src","Popup.cs")))root=Path.GetDirectoryName(root)??throw new Exception("no src folder");

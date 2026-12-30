@@ -19,8 +19,11 @@ function Update-Source($file,$old,$new){
 Update-Source Popup.cs '    if(args.Contains("--virtual-pointer-target"))' '    if(args.Contains("--show-once-person")){TrialPerson.Run();return;}
     if(args.Contains("--virtual-pointer-target"))'
 # The end of a normal start, so everything before it is what the person gets too.
-Update-Source Popup.cs 'normal shell readiness stays lightweight.' 'normal shell readiness stays lightweight.
-        if(Environment.GetCommandLineArgs().Contains("--show-once-trial"))_=RunJobTrial();'
+Update-Source Popup.cs '        clock.Start();
+        GetReadyToHear();' '        clock.Start();
+        GetReadyToHear();
+        // These are off until the person turns them on.
+        if(Environment.GetCommandLineArgs().Contains("--show-once-trial")){NewParts.Jobs=NewParts.Routines=true;_=RunJobTrial();}'
 if($ThisAccount){
     # Without User Account Control every program of this account counts as an administrator's.
     Update-Source Desktop.cs '    static bool StandardUser(uint pid)' '    static bool StandardUser(uint pid)=>true;

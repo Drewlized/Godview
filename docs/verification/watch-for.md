@@ -34,4 +34,23 @@ Tell, bring the watched window forward, or open a folder, file, app or site by t
 - `dotnet run --project tests/watch-for-turn -c Release`: the real `WatchForTurn.cs` with stand-ins for Windows and the windows around it.
 - `tests/watch-for-windows`: 13 parts with a made-up download, chat page and progress window. It runs on a hosted Windows desktop from the branch `windows-tests/watch-for`.
 
-`WatchForEyes.cs` needs Windows. It only builds here. No result on Windows is recorded yet.
+`WatchForEyes.cs` and `SteadyClock.cs` need Windows. Here they only build.
+
+## On real Windows
+Hosted Windows (10.0.26100), the real app with real windows, once in an ordinary account that signs in by itself (OwnSession, 1600 x 900) and once in the runner's account (ThisAccount, 1024 x 768). ThisAccount switches off one protection in the test build: the check for administrator programs. OwnSession changes no protection. All windows, files and messages were made up.
+
+| Run | OwnSession | ThisAccount |
+| --- | --- | --- |
+| 52825660474 | 73 passed, 8 failed | 73 passed, 8 failed |
+| 52828207436 | 77 passed, 4 failed | 80 passed, 1 failed |
+| 52831695698 | 81 passed, 0 failed | 81 passed, 0 failed |
+
+What the failures were:
+- A browser that nobody had asked anything yet gave no address at the first question, so the chat was refused. It is asked again for up to two seconds, and refused as before when no address comes.
+- Windows didn't let the app bring the chat to the front. It is now laid above the other windows, and the keyboard stays where it was. The folder of a render was most likely open behind the others for the same reason. The app now looks for the folder's window before it says that it is there. The trial therefore checks what is in sight, no longer which window has the keyboard.
+- Twice a watch of one minute was still there after 75 seconds. The usual window timer had stopped coming. In the last run it did so again in ThisAccount: 3 ticks in 62 seconds, while the window's thread was never away for more than 47 ms. The watch has a clock of its own now and ended on time beside it. Why the usual timer stops is not known.
+- Once the keyboard check began while a closed window was still handing the keyboard on. The trial now waits until that is over.
+
+Times in the last run: a finished download was told after 2.4 to 4.4 seconds, a full bar after 8.9, a closed window after 3.9, the end of one minute after 59.9. An answer in a chat that another window covers was named in ThisAccount. In OwnSession it was noticed only by the number in the title, as "Something new arrived".
+
+Not tried on Windows: a real chat app or a real render program, the click that is needed over other sound, automatic actions switched off, a clock that is set back, and a look that hangs. The rules for these have automatic checks only.

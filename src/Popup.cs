@@ -172,7 +172,8 @@ public partial class Popup : Window
             tray.ContextMenuStrip.Items.Add("Talk",null,(_,_)=>Reveal(true));
             tray.ContextMenuStrip.Items.Add("Stop",null,(_,_)=>TaskAction("--stop"));
             tray.ContextMenuStrip.Items.Add("Stop and hide",null,(_,_)=>TaskAction("--hide"));
-            tray.ContextMenuStrip.Items.Add("My jobs",null,(_,_)=>OpenJobs());
+            var myJobs=tray.ContextMenuStrip.Items.Add("My jobs",null,(_,_)=>OpenJobs());
+            tray.ContextMenuStrip.Opening+=(_,_)=>myJobs.Visible=NewParts.Jobs || NewParts.Routines;
             tray.ContextMenuStrip.Items.Add("Settings",null,(_,_)=>TaskAction("--settings"));
             tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
         }
@@ -578,7 +579,8 @@ public partial class Popup : Window
                 token.ThrowIfCancellationRequested();
                 windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
                 if(string.IsNullOrWhiteSpace(text)){Home("I didn’t catch that","Try again, or type below");return;}
-                var said=SpokenRepair.Resolve(text);
+                // "No, set the volume to 20" answers an open question about a routine.
+                var said=windowsAsked.Job?.Routine!=null?new(SpokenRepair.Kind.Same,text):SpokenRepair.Resolve(text);
                 if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}
                 if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I’m not sure what you meant","Please say the whole request");return;}
                 text=said.Text;
@@ -1156,7 +1158,7 @@ public partial class Popup : Window
                 finally{if(echo==answer)echoEnd=Now+1200;}
             }
         }
-        catch(Exception) when(token.IsCancellationRequested){TraceStep("cancelled");HistoryEnded(traceId,TaskOutcome.Stopped);}
+        catch(Exception) when(token.IsCancellationRequested){routineCut=true;TraceStep("cancelled");HistoryEnded(traceId,TaskOutcome.Stopped);}
         catch(InputTakeoverException ex)
         {
             HistoryEnded(traceId,TaskOutcome.Stopped);

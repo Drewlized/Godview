@@ -4,8 +4,8 @@ using System.Windows.Threading;
 
 namespace DrewOrbit;
 
-// A tick on the window's own thread, once a second. A DispatcherTimer lives on Windows' timer messages, and those
-// only come when nothing else is left in the queue. This one is posted like all other work, so it always gets its turn.
+// A tick on the window's own thread, once a second. On a real Windows desktop a DispatcherTimer was seen to stand still
+// for a minute while that thread kept working (docs/verification/watch-for.md). This one is posted like all other work.
 internal sealed class SteadyClock{
     readonly Dispatcher home=Dispatcher.CurrentDispatcher;
     readonly Timer timer;
