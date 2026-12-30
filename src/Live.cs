@@ -154,6 +154,7 @@ public partial class Popup
                 Attach(2);
                 return await Operate(q,target,token,traceId);
         }
+        if(intent.Kind=="chat" && request==0 && Suggest(q,target,null) is string near)return near;
         string? picture=null;
         if(intent.Kind=="see" || Live && intent.Kind=="chat" && ChatNeedsWindow(q) && (brain.Online==null || brain.OnlineVision) && Desktop.Viewable(target))
         {
