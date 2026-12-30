@@ -30,6 +30,7 @@ public static partial class Desktop{
         return n switch{"first" or "one"=>1,"second" or "two"=>2,"third" or "three"=>3,"fourth" or "four"=>4,"fifth" or "five"=>5,"last"=>-1,_=>int.Parse(n)};
     }
     internal static string? PageQuery(string cmd){
+        if(ScreenLookup.Parse(cmd.TrimEnd('.','?','!'))!=null)return null;
         cmd=Regex.Replace(cmd,@"(?i)^could you (?=search this (?:site|page|website) for )","");
         cmd=Regex.Replace(cmd,@"(?i)^busca (.+) en esta página$","search this page for $1");
         cmd=Regex.Replace(cmd,@"(?i)^¿podrías buscar en este sitio (.+)$","search this site for $1");

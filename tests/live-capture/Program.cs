@@ -118,3 +118,17 @@ Check(!Desktop.CanReusePanels(displays,[left,mainPanel with {Bounds=new(0,0,1080
 Check(!Desktop.CanReusePanels(displays,[mainPanel],1),"monitor disconnected");
 Check(!Desktop.CanReusePanels(displays,displays,375) && !Desktop.CanReusePanels(displays,displays,-1),"expired or future image");
 Check(!Desktop.CanReusePanels([],[],0),"empty snapshot");
+
+Check(ScreenLookup.Parse("find invoice on monitor 2")==new ScreenLookup("invoice","monitor 2"),"numbered display");
+Check(ScreenLookup.Parse("look for the text Save As on my left screen")==new ScreenLookup("Save As","left screen"),"directional display");
+Check(ScreenLookup.Parse("find project 12 on the display number three")==new ScreenLookup("project 12","display number three"),"preserve label digits");
+Check(ScreenLookup.Parse("locate 错误 on screen #4")==new ScreenLookup("错误","screen #4"),"unicode display label");
+Check(ScreenLookup.Parse("find pluto across all three screens")==new ScreenLookup("pluto",null),"preserve all displays");
+Check(ScreenLookup.Parse("find receipt on monitor 0")?.Scope=="monitor 0","invalid number kept for rejection");
+Check(ScreenLookup.Parse("search this page for monitor 2")==null,"page query untouched");
+Check(ScreenLookup.Parse("find \"invoice on display 2\"")==null,"quoted query untouched");
+Check(ScreenLookup.Parse("type find invoice on display 2")==null,"dictation untouched");
+Check(ScreenLookup.Parse("do not find invoice on display 2")==null,"negation untouched");
+Check(ScreenLookup.Parse("show me numbers on monitor 2")==null,"numbered controls untouched");
+Check(ScreenLookup.Parse("show me what is on display 2")==null,"display description untouched");
+Check(ScreenLookup.Parse("highlight the text Export on the second display")==new ScreenLookup("Export","second display"),"explicit highlight");

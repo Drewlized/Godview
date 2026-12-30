@@ -614,6 +614,7 @@ public partial class Popup : Window
             if(explicitControl.Success){request=2;q=explicitControl.Groups[1].Value;}
             if(Desktop.AtPointer(Actions.CommandText(q)))q=Actions.CommandText(q);
             HideGuide();
+            var screenLookup=conversationOnly || request==1 ? null : ScreenLookup.Parse(cmd);
             var guideLabel=Desktop.GuideLabel(cmd);
             var learned=!check && !conversationOnly?Lessons.Mine.Teach(q):null;
             bool direct=!check && !conversationOnly && request!=1 && Navigate.IsChecked==true && !Intent.IsDiscussion(q);
@@ -675,7 +676,7 @@ public partial class Popup : Window
                 else if(!Desktop.Browser(target))target=Desktop.BrowserTarget(target) is var candidate && candidate!=0?candidate:target;
             }
             await TaskCheckpoint(token);
-            if(direct && pageRequest==null && namedSite==null && launchName==null && builtin==null && paint==null &&
+            if(screenLookup==null && direct && pageRequest==null && namedSite==null && launchName==null && builtin==null && paint==null &&
                 !isBrowserLaunch && Desktop.BareLinkTitle(q) is {Length:>0} bareTitle && Desktop.Browser(target)){
                 pageRequest=await Task.Run(()=>Desktop.MatchPageTitle(target,bareTitle,token),token).WaitAsync(TimeSpan.FromMilliseconds(1800),token);
             }
@@ -702,6 +703,10 @@ public partial class Popup : Window
                 }
             }
             else if(request==1 && !conversationOnly){answer=await Understand(q,target,1,speechTurn,token,point,traceId);}
+            else if(screenLookup!=null && !NumberRequest(cmd)){
+                TraceStep("local display search");
+                answer=await FindOnDisplays(screenLookup,token);
+            }
             else if(direct && copyPrevious){
                 answer=lastSpoken is {} last && last.Owner==live && Now-last.Time is >=0 and <60000
                     ?CopyText.Commit(last.Text,"Copied your last request."):"I don’t have a recent voice request to copy. Say “copy the following” and the words.";
@@ -864,11 +869,10 @@ public partial class Popup : Window
                 State(2,"Acting");Thread(q,"Searching inside Wikipedia…");
                 answer=await Uncovered(target,token,()=>Desktop.SearchWiki(target,article,token));
             }
-            else if(!check && Navigate.IsChecked==true && Desktop.PageQuery(Actions.CommandText(q)) is string term && Desktop.Browser(target) && (!VideoContext(target) || Regex.IsMatch(Actions.CommandText(q),@"(?i)^(?:search|find|look for) (?:this|the current) (?:site|website|page|tab) (?:for |about )")) && !Regex.IsMatch(cmd,@"^(?:look up|search github for|search the web|search google)") && Desktop.ScreenTerm(cmd)==null){
+            else if(!check && Navigate.IsChecked==true && Desktop.PageQuery(Actions.CommandText(q)) is string term && Desktop.Browser(target) && (!VideoContext(target) || Regex.IsMatch(Actions.CommandText(q),@"(?i)^(?:search|find|look for) (?:this|the current) (?:site|website|page|tab) (?:for |about )")) && !Regex.IsMatch(cmd,@"^(?:look up|search github for|search the web|search google)")){
                 State(2,"Acting");Thread(q,"Finding this page’s search field…");
                 answer=await Uncovered(target,token,()=>Desktop.InPage(target,term,token));
             }
-            else if(Desktop.ScreenTerm(cmd) is string searchLabel)answer=await FindOnDisplays(searchLabel,token);
             else if(!check && Navigate.IsChecked==true && Desktop.SliderGoal(cmd) is {} slider){
                 State(2,"Acting");answer=await Uncovered(target,token,()=>Desktop.SetSlider(target,slider.label,slider.percent,token));
             }

@@ -103,7 +103,9 @@ public static partial class Desktop
         double.IsFinite(box.Right) && double.IsFinite(box.Bottom) &&
         box.Width>=50 && box.Height>=minHeight && box.Left>=area.Left && box.Top>=area.Top &&
         box.Right<=area.Right && box.Bottom<=area.Bottom;
-    internal static async Task<int[]> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct){
+    internal static Task<int[]> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct) =>
+        ReadDurationBatch(encoded,area,boxes,labels,length,ct,overlap:true);
+    internal static async Task<int[]> ReadDurationBatch(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct,bool overlap){
         ct.ThrowIfCancellationRequested();
         if(length<=0 || boxes.Length is 0 or >12 || labels.Length!=boxes.Length)return [];
         // One unusable competitor invalidates the entire duration decision.
@@ -116,7 +118,7 @@ public static partial class Desktop
         using var image=new Bitmap(data);
         if(image.Size!=area.Size)return [];
         var printed=new int[boxes.Length];
-        for(int i=0;i<boxes.Length;i++){
+        async Task ReadCard(int i){
             ct.ThrowIfCancellationRequested();
             var b=boxes[i];
             var rect=Rectangle.FromLTRB((int)Math.Floor(b.Left)-area.Left,(int)Math.Floor(b.Top)-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
@@ -127,13 +129,31 @@ public static partial class Desktop
                 using(var g=Graphics.FromImage(enlarged)){
                     g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                     g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
-                    g.DrawImage(image,new Rectangle(Point.Empty,enlarged.Size),rect,GraphicsUnit.Pixel);
+                    // A retry can overlap preparation of the next crop. GDI+ shares one source.
+                    lock(image)g.DrawImage(image,new Rectangle(Point.Empty,enlarged.Size),rect,GraphicsUnit.Pixel);
                 }
                 return await PanelReader.Read(enlarged,ct).ConfigureAwait(false);
             }
-            try{printed[i]=await CardDurationEvidence.ReadCrop(zoom,ReadAtScale,ct).ConfigureAwait(false);}
-            catch(InvalidOperationException){return [];}
-            if(printed[i]<=0 || (labels[i]!=-1 && labels[i]!=printed[i]))return [];
+            printed[i]=await CardDurationEvidence.ReadCrop(zoom,ReadAtScale,ct).ConfigureAwait(false);
+        }
+        // At most two small crops at once, matching PanelReader's lane count.
+        // Large crops remain sequential to bound peak temporary bitmap storage.
+        bool Small(int i)=>boxes[i].Width*boxes[i].Height<=120000;
+        for(int i=0;i<boxes.Length;){
+            ct.ThrowIfCancellationRequested();
+            int stop=i+1;
+            if(overlap && stop<boxes.Length && Small(i) && Small(stop))stop++;
+            try{
+                if(stop==i+1)await ReadCard(i).ConfigureAwait(false);
+                else await Task.WhenAll(ReadCard(i),ReadCard(i+1)).ConfigureAwait(false);
+            }catch(InvalidOperationException){
+                ct.ThrowIfCancellationRequested();
+                return [];
+            }
+            // Both tasks have finished using the frame, including on failure.
+            ct.ThrowIfCancellationRequested();
+            for(;i<stop;i++)
+                if(printed[i]<=0 || (labels[i]!=CardDurationEvidence.Missing && labels[i]!=printed[i]))return [];
         }
         return printed;
     }

@@ -2,18 +2,24 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 namespace DrewOrbit;
 public static partial class Desktop{
-    internal static string? ScreenTerm(string cmd){
-        var m=Regex.Match(cmd,@"^(?:find|locate|show me|look for|where is|where s|point to|highlight) (?:the (?:words?|text|title) )?(.+?) (?:anywhere )?(?:on|across|in) (?:all |all of )?(?:my |the )?(?:three |3 )?(?:screens?|monitors?|displays?|desktop)$");
-        return m.Success && m.Groups[1].Value.Length>=2?VideoGoal.Clean(m.Groups[1].Value):null;
+    internal static string? ScreenTerm(string cmd)=>
+        ScreenLookup.Parse(cmd) is {} search ? VideoGoal.Clean(search.Label) : null;
+
+    internal static Monitor[] SearchLayout(Monitor[] layout,string? scope){
+        if(scope==null)return layout;
+        var selected=SelectMonitor(scope,layout,null);
+        if(selected==null)throw Error("Which display should I search?");
+        return [selected];
     }
-    internal static async Task<(Rectangle area,string text)> LocateScreen(string label,CancellationToken ct,Monitor[]? fixture=null,Action<Graphics,Rectangle>? draw=null){
+
+    internal static async Task<(Rectangle area,string text)> LocateScreen(string label,CancellationToken ct,Monitor[]? fixture=null,Action<Graphics,Rectangle>? draw=null,string? scope=null){
         var layout=fixture??Monitors();
-        var results=await Task.WhenAll(layout.Select(m=>Task.Run(async()=>{
+        var selected=SearchLayout(layout,scope);
+        var results=await Task.WhenAll(selected.Select(m=>Task.Run(async()=>{
             var a=m.Bounds;
             var hit=await DetailReader.ReadDisplay(a.Size,g=>{
                 if(draw!=null)draw(g,a);
@@ -24,7 +30,8 @@ public static partial class Desktop{
         ct.ThrowIfCancellationRequested();
         if(fixture==null && !layout.SequenceEqual(Monitors()))throw Error("Display layout changed. Ask again.");
         var matches=results.Where(s=>s.x!=-1).ToArray();
-        if(matches.Length==0)return (Rectangle.Empty,"I couldn’t read that label on any display.");
+        if(matches.Length==0)return (Rectangle.Empty,scope==null?"I couldn’t read that label on any display.":
+            $"I couldn’t read that label on display {selected[0].Number}.");
         if(matches.Length>1 || matches[0].x==-2)return (Rectangle.Empty,"More than one match on display "+string.Join(", ",matches.Select(s=>s.m.Number))+".");
         var hit=matches[0];var bounds=hit.m.Bounds;
         // Another monitor may finish much later. Recheck the actual phrase,
@@ -94,12 +101,14 @@ public partial class Popup{
         finally{owner.Dispose();}
     }
 
-    async Task<string> FindOnDisplays(string term,CancellationToken token){
+    async Task<string> FindOnDisplays(ScreenLookup lookup,CancellationToken token){
+        string term=VideoGoal.Clean(lookup.Label);
+        if(term.Length<2)return "Which words should I find on the display?";
         HideGuide();
         floatingWords?.Hide();
         var result=await RunDisplaySearch(async ct=>{
             await Task.Delay(80,ct);
-            return await Task.Run(()=>Desktop.LocateScreen(term,ct),ct);
+            return await Task.Run(()=>Desktop.LocateScreen(term,ct,scope:lookup.Scope),ct);
         },token);
         token.ThrowIfCancellationRequested();
         if(!result.area.IsEmpty){HideGuide();guideArrow=GuideOverlay.Create(result.area,term);guideArrow?.Show();}

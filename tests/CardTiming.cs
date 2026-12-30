@@ -63,6 +63,45 @@ internal static class CardTiming
         if(duplicate>=0 || wrong!=0)throw new Exception("Unsafe grid duration evidence");
     }
 
+    static async Task MixedScale(Action<string> log)
+    {
+        // Synthetic physical pixels only. A portrait display ends at x=0
+        // beside a landscape display. Never rescale UIA rectangles a second time.
+        int exact=0;
+        foreach(int pct in new[]{125,150,175,200}){
+            int w=240*pct/100,h=120*pct/100;
+            var area=new Rectangle(-w,-h,w+240,h);
+            using var frame=new Bitmap(area.Width,area.Height);
+            using(var g=Graphics.FromImage(frame)){
+                g.Clear(Color.Black);
+                using var face=new Font("Arial",16*pct/100f,FontStyle.Bold,GraphicsUnit.Pixel);
+                using var normal=new Font("Arial",16,FontStyle.Bold,GraphicsUnit.Pixel);
+                g.DrawString("3:15",face,Brushes.White,w/3,h/3);
+                g.DrawString("7:42",normal,Brushes.White,w+80,h-80);
+            }
+            using var stream=new MemoryStream();
+            frame.Save(stream,ImageFormat.Png);
+            string png=Convert.ToBase64String(stream.ToArray());
+            Rect[] boxes=[new(-w+.25,-h+.25,w-.25,h-.25),new(0,-120,239.75,119.75)];
+            int[] labels=[-1,-1];
+            var values=await Desktop.PrintedDuration(png,area,boxes,labels,195,default);
+            int pick=CardDurationEvidence.Select(labels,values,195,default);
+            log($"DPI synthetic={pct}/100 bounds={area} values={string.Join(",",values)} pick={pick}");
+            if(pick==0 && values.SequenceEqual(new[]{195,462}))exact++;
+            else if(pick>=0)throw new Exception("Wrong mixed-scale decision");
+            var first=new Desktop.WebLink(null!,"Lake","https://example.org/videos/a",boxes[0],"thumbnail");
+            var second=first with{Title="Trail",Url="https://example.org/videos/b",Box=boxes[1]};
+            var moved=first with{Box=new(-240,-120,240,120)};
+            if(!Desktop.SameCardLayout([first,second],[first,second],["lake","trail"],boxes,boxes) ||
+               Desktop.SameCardLayout([moved,second],[moved,second],["lake","trail"],boxes,boxes))
+                throw new Exception("Stale display geometry accepted or stable layout lost");
+            boxes[0]=new(-w-.25,-h,w,h);
+            if((await Desktop.PrintedDuration("invalid",area,boxes,labels,195,default)).Length!=0)
+                throw new Exception("Clipped mixed-scale competitor accepted");
+        }
+        if(exact!=4)throw new Exception($"Exact mixed-scale results {exact}/4");
+    }
+
     static async Task Motion(Action<string> log)
     {
         // Moving bars and a changing luminance ramp make every card crop unique.
@@ -84,31 +123,39 @@ internal static class CardTiming
             return Convert.ToBase64String(stream.ToArray());
         }
         int[] labels=[-1,-1];
-        PanelReader.Clear();
-        var ms=new double[24];
-        int exact=0,wrong=0,miss=0;
-        var area=new Rectangle(-240,-100,480,100);
-        Rect[] boxes=[new(-240,-100,240,100),new(0,-100,240,100)];
-        await Desktop.PrintedDuration(Render(25),area,boxes,labels,195,default);
-        int hits=PanelReader.Hits, bitmaps=PanelReader.BitmapAllocations;
-        long allocated=GC.GetTotalAllocatedBytes(true);
-        using var process=Process.GetCurrentProcess();
-        var cpu=process.TotalProcessorTime;
-        for(int n=0;n<ms.Length;n++){
-            string png=Render(n);
-            long start=Stopwatch.GetTimestamp();
-            var read=await Desktop.PrintedDuration(png,area,boxes,labels,195,default);
-            int pick=CardDurationEvidence.Select(labels,read,195,default);
-            ms[n]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            if(pick<0)miss++;
-            else if(pick==(n&1) && read[pick]==195 && read[1-pick]==462)exact++;
-            else wrong++;
+        var frames=Enumerable.Range(0,26).Select(Render).ToArray();
+        int block=0;
+        foreach(bool overlap in new[]{false,true,true,false}){
+            block++;
+            PanelReader.Clear();
+            var ms=new double[24];
+            int exact=0,wrong=0,miss=0;
+            var area=new Rectangle(-240,-100,480,100);
+            Rect[] boxes=[new(-240,-100,240,100),new(0,-100,240,100)];
+            Task<int[]> ReadFrame(string png)=>overlap
+                ? Desktop.PrintedDuration(png,area,boxes,labels,195,default)
+                : Desktop.ReadDurationBatch(png,area,boxes,labels,195,default,overlap:false);
+            await ReadFrame(frames[25]);
+            int hits=PanelReader.Hits, bitmaps=PanelReader.BitmapAllocations;
+            long allocated=GC.GetTotalAllocatedBytes(true);
+            using var process=Process.GetCurrentProcess();
+            var cpu=process.TotalProcessorTime;
+            for(int n=0;n<ms.Length;n++){
+                string png=frames[n];
+                long start=Stopwatch.GetTimestamp();
+                var read=await ReadFrame(png);
+                int pick=CardDurationEvidence.Select(labels,read,195,default);
+                ms[n]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                if(pick<0)miss++;
+                else if(pick==(n&1) && read[pick]==195 && read[1-pick]==462)exact++;
+                else wrong++;
+            }
+            double cpuMs=(process.TotalProcessorTime-cpu).TotalMilliseconds;
+            long bytes=GC.GetTotalAllocatedBytes(true)-allocated;
+            Array.Sort(ms);
+            log(FormattableString.Invariant($"MOTION block={block} overlap={overlap} n=24 exact={exact} abstain={miss} wrong={wrong} hits={PanelReader.Hits-hits} bitmaps={PanelReader.BitmapAllocations-bitmaps} median_ms={(ms[11]+ms[12])/2:F3} p95_ms={ms[22]:F3} cpu_ms={cpuMs:F1} allocated={bytes}"));
+            if(exact!=ms.Length || wrong>0 || PanelReader.Hits!=hits)throw new Exception("Unsafe motion selection or repeated crop");
         }
-        double cpuMs=(process.TotalProcessorTime-cpu).TotalMilliseconds;
-        long bytes=GC.GetTotalAllocatedBytes(true)-allocated;
-        Array.Sort(ms);
-        log(FormattableString.Invariant($"MOTION n=24 exact={exact} abstain={miss} wrong={wrong} hits={PanelReader.Hits-hits} bitmaps={PanelReader.BitmapAllocations-bitmaps} median_ms={(ms[11]+ms[12])/2:F3} p95_ms={ms[22]:F3} cpu_ms={cpuMs:F1} allocated={bytes}"));
-        if(wrong>0 || PanelReader.Hits!=hits)throw new Exception("Unsafe motion selection or repeated crop");
     }
 
     internal static async Task Run(Action<string> log)
@@ -198,6 +245,7 @@ internal static class CardTiming
             await Expect("7:12","7:12",CardDurationEvidence.Conflict);
             await Expect("7:12","",CardDurationEvidence.Conflict);
             await Motion(log);
+            await MixedScale(log);
             await Grid(log);
         }finally{PanelReader.Clear();}
     }

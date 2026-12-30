@@ -92,7 +92,7 @@ internal static class CardDrift
             if (path == "/change") html = mutate ? "yes" : "no";
             else if (path == "/applied") { applied = true; html = "ok"; }
             else if (path is "/lake" or "/other" or "/videos/lake" or "/videos/other") html = "<title>Destination "+path+"</title>Arrived";
-            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/peer") {
+            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/peer" or "/symbol" or "/duplicate") {
                 html = """
                 <title>Fixture PATH</title>
                 <style>body{margin:40px}a{display:inline-block;width:240px;height:130px}</style>
@@ -117,6 +117,16 @@ internal static class CardDrift
                     const targetY=a.getBoundingClientRect().top, peerY=other.getBoundingClientRect().top;
                     other.style.transform='translateY(40px)';
                     if(a.getBoundingClientRect().top!==targetY || other.getBoundingClientRect().top!==peerY+40)return;
+                  }
+                  else if(location.pathname==='/symbol'){
+                    // Same URL, geometry, visible pixels and word tokens.
+                    a.setAttribute('aria-label','Alpine lake+');
+                    if(a.getAttribute('aria-label')!=='Alpine lake+')return;
+                  }
+                  else if(location.pathname==='/duplicate'){
+                    const other=document.querySelectorAll('a')[1];
+                    other.setAttribute('aria-label',a.getAttribute('aria-label'));
+                    if(other.getAttribute('aria-label')!=='Alpine lake')return;
                   }
                   else if(location.pathname==='/rename')a.setAttribute('aria-label','Different lake');
                   else a.style.transform='translateY(40px)';
@@ -161,9 +171,12 @@ internal static class CardDrift
         var screens=Screen.AllScreens;
         bool requireMultiple=args.Contains("--require-multiple");
         if(requireMultiple && screens.Length<2)throw new Exception("At least two active extended displays are required");
-        var modes=new[]{"stable","move","late-move","rename","swap","peer"};
+        var modes=new[]{"stable","move","late-move","rename","swap","peer","symbol","duplicate"};
         foreach (var screen in screens)
-        foreach (string mode in modes)
+        // Device scale is confined to the disposable browser. This exercises
+        // CSS-to-physical UIA mapping, not a change to Windows monitor settings.
+        foreach (int scalePercent in new[]{100,125,150,175,200})
+        foreach (string mode in (scalePercent==100?modes:new[]{"stable","peer"}))
         {
             var area = screen.WorkingArea;
             void Cleanup(Process chrome, string profile){
@@ -182,6 +195,8 @@ internal static class CardDrift
                         "--disable-background-networking","--site-per-process","--force-renderer-accessibility","--disable-features=Translate",
                         $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode})
                         start.ArgumentList.Add(arg);
+                    if(scalePercent!=100)
+                        start.ArgumentList.Insert(0,"--force-device-scale-factor="+(scalePercent/100.0).ToString(System.Globalization.CultureInfo.InvariantCulture));
                     mutate = applied = false;
                     Process? browser=null;
                     bool ready=false;
@@ -231,11 +246,17 @@ internal static class CardDrift
                 using var timeout = new CancellationTokenSource(15000);
                 try {
                     var view=Desktop.ObserveCards(h,timeout.Token,195);
+                    if(scalePercent!=100){
+                        double expected=240*scalePercent/100.0;
+                        Console.WriteLine($"SCALE requested={scalePercent} osDpi={GetDpiForWindow(h)} widths={string.Join(",",view.Boxes.Select(b=>b.Width))}");
+                        if(view.Boxes.Length!=2 || view.Boxes.Any(b=>Math.Abs(b.Width-expected)>2))
+                            throw new Exception("Chrome did not expose the requested physical scale");
+                    }
                     var printed=Desktop.PrintedDuration(view,timeout.Token).GetAwaiter().GetResult();
                     int index=CardDurationEvidence.Select(view.Labels,printed,195,timeout.Token);
                     Console.WriteLine($"OBSERVE {mode} printed={string.Join(",",printed)} index={index}");
                     if(index!=0 || !printed.SequenceEqual(new[]{195,462}))throw new Exception("Invalid starting evidence");
-                    if(mode is "move" or "rename")Change();
+                    if(mode is "move" or "rename" or "symbol" or "duplicate")Change();
                     int guardCalls=0;
                     result=Desktop.ActivateCard(view,index,timeout.Token,()=>{
                         Isolated();
@@ -253,7 +274,7 @@ internal static class CardDrift
                       Title("Destination /videos/lake") && OnDisplay(h,screen) && result.StartsWith("Opened ")
                     : changed && clicks.IsEmpty && Title("Fixture /"+mode) &&
                       (result.Contains("changed",StringComparison.OrdinalIgnoreCase) || result.Contains("moved",StringComparison.OrdinalIgnoreCase));
-                Console.WriteLine($"DRIFT {mode} changed={changed} clicks=[{string.Join(",",clicks)}] result={result} ms={totalMs} pass={pass}");
+                Console.WriteLine($"DRIFT {mode} scale={scalePercent} changed={changed} clicks=[{string.Join(",",clicks)}] result={result} ms={totalMs} pass={pass}");
                 if (pass && positive) correct++;
                 if (pass && !positive) abstentions++;
                 if (!pass && !clicks.IsEmpty) wrong++;
