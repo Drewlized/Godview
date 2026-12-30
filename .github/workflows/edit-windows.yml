@@ -1,11 +1,11 @@
 name: Editing text by talking on real windows
 on:
   push:
-    branches: [windows-tests/edit-text]
+    branches: [windows-tests/edit-text-main]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-edit-text
+  group: windows-tests-edit-text-main
   cancel-in-progress: true
 jobs:
   mouse:
