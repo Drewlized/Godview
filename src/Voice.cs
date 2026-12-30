@@ -703,6 +703,11 @@ public sealed class Voice : IDisposable
         return new OfflineTts(config);
     }
 
+    // The English command model loads when the first command ends, unless it is ready before.
+    internal void LoadCommandModel(){
+        if(Language!="en" || WhisperModel!="default" || !ModelInstaller.ComponentPresent("parakeet"))return;
+        try{_=Recognizer();}catch(Exception){} // The first command reports a real problem.
+    }
     public Task WarmupAsync() => Task.Run(() =>
     {
         try{_=Recognizer();}catch{}
