@@ -70,6 +70,7 @@ partial class Popup{
     Action? cardYes;
     void Notice(string text,string more,string button,Action yes)=>cardYes=yes;
     void ClearCard()=>cardYes=null;
+    readonly VoiceOnset onset=new();
     static void ConsiderEarly(string words,CancellationToken token){}
     // The review card.
     sealed class Part{internal string Text="";internal object? Content;internal Visibility Visibility=Visibility.Collapsed;internal bool? IsChecked;internal void Hide(){}}
