@@ -964,6 +964,10 @@ public static partial class Desktop
             CheckLink(); checkInput?.Invoke(false);
             token.ThrowIfCancellationRequested();
         }
+        void ToggleOnce(TogglePattern pattern,Action validate){
+            ControlTransition.Toggle(()=>pattern.Current.ToggleState,validate,pattern.Toggle,
+                ()=>checkInput?.Invoke(true),token);
+        }
         if(action=="switch"){var target=Resolve(value);BeforeInput();Focus(target);return;}
         if(action is not ("click" or "scroll" or "type" or "key")) throw Error("Unsupported control request.");
         var view=RequireView(hwnd);
@@ -1023,10 +1027,7 @@ public static partial class Desktop
                     return;
                 }
                 if(independent && item.Kind=="CheckBox" && a.TryGetCurrentPattern(TogglePattern.Pattern,out var toggleTarget)){
-                    CheckIndependentTarget();
-                    ((TogglePattern)toggleTarget).Toggle();
-                    checkInput?.Invoke(true);
-                    token.ThrowIfCancellationRequested();
+                    ToggleOnce((TogglePattern)toggleTarget,()=>CheckIndependentTarget());
                     return;
                 }
                 if(independent && item.Kind is ("RadioButton" or "TabItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var selectTarget)){
@@ -1079,7 +1080,7 @@ public static partial class Desktop
                     return;
                 }
                 if(item.Kind is "Edit" or "Document") { Focus(hwnd); BeforeInput(); a.SetFocus(); checkInput?.Invoke(true); return; }
-                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { BeforeInput(); ((TogglePattern)toggle).Toggle(); checkInput?.Invoke(true); return; }
+                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,BeforeInput); return; }
                 if(item.Kind is "ListItem" or "TreeItem" && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
                 { BeforeInput(); ((SelectionItemPattern)selectItem).Select(); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { BeforeInput(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
