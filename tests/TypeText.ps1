@@ -26,6 +26,9 @@ try{
     # A new computer shows a first-use page over everything.
     Get-Process WWAHost,UserOOBEBroker,CloudExperienceHostBroker -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep 3
+    Set-Content typing-note.txt '' -NoNewline
+    Start-Process notepad.exe "`"$work\typing-note.txt`""
+    Start-Sleep 4
     $p=Start-Process ./app/DrewOrbit.exe -PassThru
     if(!$p.WaitForExit(600000)){$p.Kill($true);Write-Warning 'The trial timed out'}
     $lines=Get-Content verification.txt;$lines

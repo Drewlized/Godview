@@ -44,6 +44,7 @@ static class TypeText
         for(var t=Stopwatch.StartNew();t.ElapsedMilliseconds<ms && found==0;Thread.Sleep(200))EnumWindows((h,_)=>{if(IsWindowVisible(h) && test(h))found=h;return found==0;},0);
         return found;
     }
+    static uint Owner(nint h){GetWindowThreadProcessId(h,out uint pid);return pid;}
     static bool Front(nint h){
         SystemParametersInfo(0x2001,0,0,0);
         for(int i=0;i<6;i++){
@@ -97,13 +98,10 @@ static class TypeText
     }
     [STAThread] static void Main(){
         try{
-            string file=Path.GetFullPath("typing-note.txt");File.WriteAllText(file,"");
-            // Windows 11 has its own Notepad behind this name. The old one is still in the Windows folder.
-            string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Microsoft\WindowsApps\notepad.exe");
-            using(Process.Start(new ProcessStartInfo(File.Exists(own)?own:"notepad.exe","\""+file+"\""){UseShellExecute=false})){}
+            // TypeText.ps1 has opened the note. On an ARM computer this program would get the old Notepad.
             nint h=Window(w=>Title(w).Contains("typing-note") && Class(w)=="Notepad"),edit=0;Thread.Sleep(2500);
             if(h!=0){EnumChildWindows(h,(c,_)=>{if(Class(c)=="RichEditD2DPT" && IsWindowVisible(c))edit=c;return edit==0;},0);if(edit==0)EnumChildWindows(h,(c,_)=>{if(Class(c)=="Edit")edit=c;return edit==0;},0);}
-            Log("NOTE Notepad's box: "+(edit==0?"none":Class(edit))+", Windows' own Notepad "+File.Exists(own));
+            Log("NOTE Notepad's box: "+(edit==0?"none":Class(edit))+""+(h==0?"":", program "+Process.GetProcessById((int)Owner(h)).MainModule?.FileName));
             if(edit==0)Check(false,"Notepad opens");
             else{
                 Front(h);Set(edit,"");Send(edit,7,0,0);
