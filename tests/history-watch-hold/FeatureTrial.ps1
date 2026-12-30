@@ -30,6 +30,8 @@ try{
     Set-Once 'Popup.cs' '    if(args.Contains("--virtual-pointer-target"))' '    if(args.Contains("--phase")){StartPhase();return;} if(args.Contains("--verify-typed-paint")){try{Feature.Control();}catch(Exception e){File.WriteAllText("trace.txt","controller: "+e);}return;}
     if(args.Contains("--virtual-pointer-target"))'
     $s=Get-Code 'Popup.cs'
+    # The trial has no speech models to load after the start.
+    $s=[regex]::Replace($s,'(clock\.Start\(\);)\r?\n\s+GetReadyToHear\(\);','$1')
     $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n    \}\r?\n    async Task Prepare\(\))')
     if($end.Count -ne 1){throw 'Update the trial: end of startup'}
     $code['Popup.cs']=$s.Insert($end[0].Groups[1].Index,'await RunPhase();')
