@@ -58,7 +58,7 @@ close this window | look | esc
 
 app | edge | msedge | msedge.exe :: http://127.0.0.1:8123/
 open microsoft edge | front:msedge | none;shut applicationframehost
-click pancakes | title:(?i)Pancakes | run msedge.exe :: http://127.0.0.1:8123/
+click pancakes | title:(?i)Pancakes | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen
 go back | title:(?i)Kitchen
 open a new tab | title:(?i)New tab
 close this tab | title:(?i)Kitchen
@@ -73,7 +73,7 @@ close edge | closed:msedge
 
 app | firefox | firefox | firefox.exe :: http://127.0.0.1:8123/
 open firefox | front:firefox | none
-click pancakes | title:(?i)Pancakes | run firefox.exe :: http://127.0.0.1:8123/
+click pancakes | title:(?i)Pancakes | run firefox.exe :: http://127.0.0.1:8123/;until Kitchen
 go back | title:(?i)Kitchen
 open a new tab | title:(?i)^Mozilla Firefox|New tab
 close this tab | title:(?i)Kitchen

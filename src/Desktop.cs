@@ -1119,6 +1119,11 @@ public static partial class Desktop
                 var tools=view.Items.Where(i=>i.Kind is "Button" or "RadioButton" or "CheckBox" or "MenuItem" or "TabItem" or "ListItem" && NamedPress.ToolNamed(label,ControlName(Named(i)))).ToArray();
                 if(tools.Length>0){ranked=tools.Select(i=>(i,score:4)).ToArray();high=4;}
             }
+            // "The red color" is the entry Red.
+            if(high<4 && Regex.Match(label,"^(.{2,}) colou?r$") is {Success:true} shade){
+                var shades=view.Items.Where(i=>i.Kind is "Button" or "RadioButton" or "ListItem" or "MenuItem" && ControlName(Named(i))==shade.Groups[1].Value).ToArray();
+                if(shades.Length>0){ranked=shades.Select(i=>(i,score:4)).ToArray();high=4;}
+            }
             var exact=ranked.Where(p=>p.score==4).Select(p=>p.i).ToArray();
             if(direction.Length==0 && exact.All(Field) && FieldTarget(view,goal,label,exact,out var field,out clarification))return field;
             if(high<4){
