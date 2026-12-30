@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Automation;
+
+namespace DrewOrbit;
+
+public static partial class Desktop
+{
+    // Pictures stay in memory for this one check. They are never saved, logged or sent.
+    internal sealed record Witness(byte[] First,byte[] Second,string Title,Rectangle Bounds);
+    internal static (byte[] Gray,int Width,int Height) Gray(Bitmap picture){
+        int w=picture.Width,h=picture.Height;
+        var gray=new byte[w*h];
+        var bits=picture.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
+        try{
+            var row=new byte[w*3];
+            for(int y=0;y<h;y++){
+                Marshal.Copy(bits.Scan0+y*bits.Stride,row,0,row.Length);
+                for(int x=0;x<w;x++)gray[y*w+x]=(byte)((row[x*3+2]*3+row[x*3+1]*6+row[x*3])/10);
+            }
+        }finally{picture.UnlockBits(bits);}
+        return (gray,w,h);
+    }
+    static byte[] GridOf(string image){
+        using var bytes=new MemoryStream(Convert.FromBase64String(image));
+        using var picture=new Bitmap(bytes);
+        var (gray,w,h)=Gray(picture);
+        return PictureProof.Grid(gray,w,h);
+    }
+    internal static Witness Watch(IntPtr h,CancellationToken token){
+        var first=GridOf(Operator.Capture(h,true));
+        if(token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
+        return new(first,GridOf(Operator.Capture(h,true)),Name(h),Bounds(h));
+    }
+    /// <summary>Waits up to 1.6 seconds for something to change. Another window or title counts too.</summary>
+    internal static PictureProof.Change SeeChange(IntPtr h,Witness before,int x,int y,CancellationToken token){
+        var best=PictureProof.Change.None;
+        for(long end=Environment.TickCount64+1600;;){
+            if(token.WaitHandle.WaitOne(160))token.ThrowIfCancellationRequested();
+            if(!Candidate(h) || Target(0)!=h && Target(0)!=0 || Name(h)!=before.Title || Bounds(h)!=before.Bounds)return PictureProof.Change.Elsewhere;
+            var now=PictureProof.Compare(before.First,before.Second,GridOf(Operator.Capture(h,true)),x,y);
+            if(now==PictureProof.Change.Elsewhere)return now;
+            if(now>best)best=now;
+            if(Environment.TickCount64>=end)return best;
+        }
+    }
+
+    static async Task<string> WordsOf(string image,CancellationToken token){
+        using var bytes=new MemoryStream(Convert.FromBase64String(image));
+        using var picture=new Bitmap(bytes);
+        using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(3000);
+        try{return (await DetailReader.Read(picture,"",limit.Token).ConfigureAwait(false)).Text;}
+        catch(Exception)when(!token.IsCancellationRequested){return "";}
+    }
+    static bool InHiddenBox(IntPtr h,AutomationElement a){
+        var c=a.Current;
+        bool? readOnly=a.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?((ValuePattern)v).Current.IsReadOnly:null;
+        var box=c.BoundingRectangle;
+        return InWindow(h,a) && !PrivateBox(c.Name+" "+c.HelpText+" "+c.AutomationId) &&
+            PictureProof.HiddenBox(c.ControlType.ProgrammaticName.Replace("ControlType.",""),c.IsOffscreen,box.IsEmpty?0:box.Width,box.IsEmpty?0:box.Height,c.IsPassword,c.IsEnabled,readOnly) &&
+            !(a.TryGetCurrentPattern(TextPattern.Pattern,out var words) && ((TextPattern)words).GetSelection().Any(r=>r.GetText(1).Length>0));
+    }
+    /// <summary>Types into a page that draws its own text. Null when the cursor is not in such a page.</summary>
+    internal static async Task<string?> TypeHidden(IntPtr h,string text,CancellationToken token,Action ready){
+        if(h==0 || GetForegroundWindow()!=h || text.Length is <1 or >800)return null;
+        var pid=Check(h);
+        if(ProcessName(pid) is "explorer" or "searchhost" or "searchapp" or "startmenuexperiencehost")return null;
+        var a=AutomationElement.FocusedElement;
+        if(a==null || !InHiddenBox(h,a))return null;
+        var start=Measure();
+        string before=await WordsOf(Operator.Capture(h,true),token).ConfigureAwait(false);
+        var witness=Watch(h,token);
+        void Write(string part){
+            ready();token.ThrowIfCancellationRequested();RequireFocus(h);
+            if(!Automation.Compare(a,AutomationElement.FocusedElement) || !InHiddenBox(h,a))throw Error("Focus changed before typing.");
+            Send(part.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray());
+        }
+        start.RequireUnchanged();
+        var (first,rest)=PictureProof.Start(text);
+        Write(first);
+        var typed=Measure();
+        // The word itself, or more change than a blinking cursor makes.
+        bool arrived=false;
+        for(long end=Environment.TickCount64+1800;!arrived && Environment.TickCount64<end;){
+            if(token.WaitHandle.WaitOne(160))token.ThrowIfCancellationRequested();
+            string image=Operator.Capture(h,true);
+            arrived=PictureProof.Compare(witness.First,witness.Second,GridOf(image),-1000,-1000)==PictureProof.Change.Elsewhere ||
+                PictureProof.Shows(first,before,await WordsOf(image,token).ConfigureAwait(false));
+        }
+        if(!arrived)return PictureProof.Said(PictureProof.Typed.Nothing,first);
+        if(rest.Length>0){
+            if(InputHeld() || !typed.SameInput(Measure()))throw new InputTakeoverException("You started typing or moved the mouse, so I stopped after “"+first+"”.");
+            Write(rest);
+        }
+        for(int i=0;i<3;i++){
+            if(token.WaitHandle.WaitOne(250))token.ThrowIfCancellationRequested();
+            if(PictureProof.Shows(text,before,await WordsOf(Operator.Capture(h,true),token).ConfigureAwait(false)))return PictureProof.Said(PictureProof.Typed.Seen,first);
+        }
+        return PictureProof.Said(PictureProof.Typed.Unread,first);
+    }
+}

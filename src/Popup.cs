@@ -1032,6 +1032,9 @@ public partial class Popup : Window
             else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string literal && await Task.Run(()=>Desktop.InsertFocused(target,literal,token),token)){
                 answer="Typed.";read=false;
             }
+            else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string drawn && await Task.Run(()=>Desktop.TypeHidden(target,drawn,token,RequireReadyToDispatch),token) is string shown){
+                answer=shown;read=false;
+            }
             else if(Navigate.IsChecked==true && Desktop.CloseGoal(cmd) is string closeGoal){
                 State(2,"Acting");
                 answer=await Task.Run(()=>Desktop.CloseRequested(target,closeGoal,token),token);
@@ -1309,13 +1312,20 @@ public partial class Popup : Window
                     "\nThis app doesn’t offer it as a button, so I’d use your mouse for one click.","Allow step",token);
                 await TaskCheckpoint(token);
                 State(2,"Acting");HistoryStep(traceId,desc);
+                var change=PictureProof.Change.None;
                 using(await ClearView.Begin(this,h,token))
-                    await Task.Run(()=>Desktop.ClickSpot(h,spot,token,RequireReadyToDispatch),token);
+                    await Task.Run(()=>{
+                        var witness=Desktop.Watch(h,token);
+                        Desktop.ClickSpot(h,spot,token,RequireReadyToDispatch);
+                        change=Desktop.SeeChange(h,witness,x,y,token);
+                    },token);
                 Flow(traceId,"picture spot clicked");
                 idle=Desktop.Measure();
                 steps.Add(desc);
                 if(!Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.DirectLabel(goal).Length>0))
-                    return "I clicked the marked spot once. Check that it did what you wanted.";
+                    return PictureProof.Clicked(spot.Label,change);
+                // The next step would build on a click that did nothing.
+                if(change==PictureProof.Change.None)return "Stopped · "+PictureProof.Clicked(spot.Label,change);
                 await Task.Delay(240,token);
                 continue;
             }
