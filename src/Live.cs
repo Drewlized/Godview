@@ -428,6 +428,7 @@ public partial class Popup
     void InvalidateView(IntPtr target){
         // Returning to the same HWND cannot restore the prior speech context.
         predictions.Reset();
+        routeView?.Cancel();
         viewRevision++;ClearObservation();moments.Clear();frameTarget=target;frameAt=0;
     }
     async Task RefreshFrame(Func<IntPtr,IntPtr> target,Func<IntPtr,CancellationToken,Task<Desktop.Snapshot>> capture,TimeSpan timeout)

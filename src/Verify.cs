@@ -592,6 +592,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 Streaming.Feed.Ready(19200,19200,51200,19200) &&
                 Streaming.Feed.Ready(5120,0,12000,5120) &&
                 Streaming.Feed.Ready(0,0,384000,19200),"Incomplete turns retain the full adaptive gap without extending the hard cap");
+            var crowded=string.Join(" | ",Enumerable.Range(1,23).Select(i=>"Unrelated option "+i))+" | Export invoice";
+            var reduced=RelevantControls("please export the invoice",crowded);
+            Assert(reduced.StartsWith("Export invoice") && reduced.Length<=320 &&
+                Intent.DirectRoute("can you hear me")?.Kind=="chat","Relevant controls survive compression and mic checks skip inference");
+            Log($"Live controls chars {crowded.Length} to {reduced.Length}");
             var history=new VisualMemory();
             var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
             var midpoint=history.Push(beginning with {At=1500,Image="middle"});
@@ -740,6 +745,8 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     var routing=RouteSpoken(delayedWords,11,viewTest.Token);
                     Assert(!routing.IsCompleted,"Final speech waits for the owned forecast");
                     InvalidateView(22);InvalidateView(11);
+                    await Task.WhenAny(routing,Task.Delay(500));
+                    Assert(routing.IsCompleted,"Retired view releases final without waiting for inference");
                     delayedChoice.SetResult(new Intent("navigation","forward"));
                     try{await routing;Assert(false,"Delayed navigation escaped view invalidation");}
                     catch(InvalidOperationException ex) when(ex.Message.Contains("active window changed")){

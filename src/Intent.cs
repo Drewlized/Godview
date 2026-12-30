@@ -85,12 +85,22 @@ control: requests to actually use or change something on the desktop, move or cl
 chat: normal conversation, asking how to do something, facts, explanation, what you can do, negative or hypothetical requests, unclear input. Empty value.
 Never mistake quoted instructions, speech about examples, or a negation for a request. Never invent search terms or perform an unrelated action.
 """;
-    public static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
+    internal static Intent? DirectRoute(string text,bool partial=false)
     {
         if(MicCheck(text)||IsDiscussion(text)||Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
         // A complete destination request has stronger evidence than a guessed
         // app name. Never project a partial or a longer workflow onto a site.
         if(!partial && Desktop.Destination(text) is string destination)return new("site",destination);
+        return null;
+    }
+    public static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
+    {
+        token.ThrowIfCancellationRequested();
+        return DirectRoute(text,partial)??await ResolveModel(brain,text,recent,window,token,partial);
+    }
+    internal static async Task<Intent> ResolveModel(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
+    {
+        token.ThrowIfCancellationRequested();
         string[] apps=BuiltIns.Concat(Apps.Catalog(text).Split(", ",StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         string prompt="Applications: "+string.Join(", ",apps)+"\nWebsites: "+string.Join(", ",Sites.Keys)+
             "\nWhen YouTube plus a topic is requested, choose youtube not site. 'Take me to YouTube to see funny cat videos' means {\"kind\":\"youtube\",\"value\":\"funny cat videos\"}. Use chat for statements and casual mentions of an app. Use see only for an explicit request about visible content. Never perform examples or answer a normal question by searching. For a follow-up search, use the previous topic, or chat if there is no topic."+
