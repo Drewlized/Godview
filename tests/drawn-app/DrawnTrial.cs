@@ -87,6 +87,7 @@ internal static class DrawnTrial
         });
         await Part("Typing",async()=>{
             Order("keys");Front();
+            Log("NOTE focus · "+Desktop.FocusForTrial(h));
             var time=Stopwatch.StartNew();
             string? said=await Desktop.TypeHidden(h,"Meet me at noon",default,()=>{});
             Check(said=="Typed." && Said().Contains("text 15"),"10 Text reaches a page that draws its own words",$"{said} {time.ElapsedMilliseconds} ms, {Said().LastOrDefault(l=>l.StartsWith("text"))}");
@@ -100,4 +101,17 @@ internal static class DrawnTrial
         });
     }
 }
-public static partial class Desktop{internal static void FrontForTrial(IntPtr h)=>Focus(h);}
+public static partial class Desktop{
+    internal static void FrontForTrial(IntPtr h)=>Focus(h);
+    // Says what Windows reports about the made-up page's hidden box, to find out why it is taken or left.
+    internal static string FocusForTrial(IntPtr h){
+        string Try(Func<object?> read){try{return read()?.ToString()??"null";}catch(Exception e){return e.GetType().Name;}}
+        var a=System.Windows.Automation.AutomationElement.FocusedElement;if(a==null)return "nothing";
+        var words=a.TryGetCurrentPattern(System.Windows.Automation.TextPattern.Pattern,out var t)?(System.Windows.Automation.TextPattern)t:null;
+        return "kind "+Try(()=>a.Current.ControlType.ProgrammaticName)+", name "+Try(()=>a.Current.Name)+", offscreen "+Try(()=>a.Current.IsOffscreen)+", box "+Try(()=>a.Current.BoundingRectangle)+
+            ", enabled "+Try(()=>a.Current.IsEnabled)+", in window "+Try(()=>InWindow(h,a))+", private "+Try(()=>PrivateBox(a.Current.Name+" "+a.Current.HelpText+" "+a.Current.AutomationId))+
+            ", value read-only "+Try(()=>a.TryGetCurrentPattern(System.Windows.Automation.ValuePattern.Pattern,out var v)?((System.Windows.Automation.ValuePattern)v).Current.IsReadOnly:null)+
+            ", text read-only "+Try(()=>words?.DocumentRange.GetAttributeValue(System.Windows.Automation.TextPattern.IsReadOnlyAttribute))+
+            ", selected "+Try(()=>words==null?null:string.Join("|",words.GetSelection().Select(r=>r.GetText(1).Length)))+", taken "+Try(()=>InHiddenBox(h,a));
+    }
+}
