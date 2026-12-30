@@ -315,6 +315,7 @@ public partial class Popup
             try
             {
                 for(int attempt=0;!token.IsCancellationRequested;attempt++){
+                long listening=Now;
                 try{
                 long attemptId=Interlocked.Increment(ref captureAttempt);
                 bool CurrentAttempt()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
@@ -332,7 +333,9 @@ public partial class Popup
                     }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
                 },token);
                 break;
-                }catch(Exception ex)when(!token.IsCancellationRequested && attempt<2 && ex is IOException or NAudio.MmException){
+                }catch(Exception ex)when(!token.IsCancellationRequested && (attempt<2 || Now-listening>30000) && ex is IOException or NAudio.MmException){
+                    // Count only failures close together. Hours apart they are separate events.
+                    if(Now-listening>30000)attempt=0;
                     DropDraft();heard="";earlyDone="";phrase++;
                     Caption("Reconnecting microphone…");
                     await Task.Delay(360,token);
@@ -400,14 +403,16 @@ public partial class Popup
         draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,source.Token),source);
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }
+    volatile bool decodeFailed;
+    string NoSpeech=>decodeFailed?"The speech model didn’t work. Check it in Settings → Models.":"No clear speech detected. Please repeat.";
     async Task<string> Refine(float[] samples,CancellationToken token)
     {
         try{
             await decodeLock.WaitAsync(token);
-            try {return await Task.Run(()=>voice.Decode(samples,token),token);}
+            try {var text=await Task.Run(()=>voice.Decode(samples,token),token);decodeFailed=false;return text;}
             finally{decodeLock.Release();}
         }catch(OperationCanceledException)when(token.IsCancellationRequested){return "";}
-        catch(Exception ex){Flow(phrase,"local decode failed "+ex.GetType().Name);return "";}
+        catch(Exception ex){decodeFailed=true;Flow(phrase,"local decode failed "+ex.GetType().Name);return "";}
     }
     internal static async Task<string> ConfirmTranscript(Task<string>? preview,Func<Task<string>> full,CancellationToken token)
     {
@@ -517,14 +522,14 @@ public partial class Popup
             await prior;
             if(!Valid())return;
             if(verify && !await Task.Run(()=>SpeakerFilter.Allow(samples),token)){
-                if(Valid())Caption("Listening for your voice");
+                if(Valid())Caption(SpeakerFilter.Waiting);
                 return;
             }
             if(!Valid())return;
             var text=await Refine(samples,token);
             if(!Valid())return;
             Flow(phrase,$"local decode {language} {Now-start}ms");
-            if(string.IsNullOrWhiteSpace(text)){Caption("No clear speech detected. Please repeat.");return;}
+            if(string.IsNullOrWhiteSpace(text)){Caption(NoSpeech);return;}
             if(IsEcho(text))return;
             string normalized=TaskLanguage.Normalize(text,language);
             if(owner==null && session!=null && mode==2 && (StopWords(normalized) || normalized is "pause task" or "resume task")){
@@ -629,7 +634,7 @@ public partial class Popup
             bool ok=!verifySpeaker || await Task.Run(()=>SpeakerFilter.Allow(samples),token);
             if(!StillOwned(owner,epoch,token))return;
             Flow(ticket,ok?"speaker accepted":"speaker rejected");
-            if(!ok){if(!standby && session==null && ticket==matching && heard.Length==0)Caption("Listening for your voice");return;}
+            if(!ok){if(!standby && session==null && ticket==matching && heard.Length==0)Caption(SpeakerFilter.Waiting);return;}
             if(held!=null){
                 if(revision!=holdRevision || possibleStop!=held || session!=owner || owner==null || owner.IsCancellationRequested)return;
                 if(IsEcho(words) || samples.Length<4800)return;
@@ -869,7 +874,7 @@ public partial class Popup
                 if(string.IsNullOrWhiteSpace(refined) && owner==null){
                     Flow(id,"full transcript empty");predictions.Reset();
                     if(id==phrase && heard=="" && KnownAction(words))
-                        Caption("I couldn’t verify the speech. Try again or type the request.");
+                        Caption(decodeFailed?NoSpeech:"I couldn’t verify the speech. Try again or type the request.");
                     return;
                 }
                 if(!string.IsNullOrWhiteSpace(refined) && IsEcho(refined) && !Intent.MicCheck(refined)){Flow(id,"offline echo rejected");return;}

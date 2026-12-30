@@ -16,6 +16,8 @@ internal static class SpeakerFilter
     });
     static volatile float[]? profile;
     public static bool Enabled=>profile!=null;
+    // An unreadable profile still blocks every voice, but it must say so.
+    internal static string Waiting=>profile is {Length:0}?"Your saved voice can’t be read. Train it again in Settings.":"Listening for your voice";
     internal static float[] Extract(float[] input){
         int first=Array.FindIndex(input,x=>Math.Abs(x)>.003f),last=Array.FindLastIndex(input,x=>Math.Abs(x)>.003f);
         if(first<0 || last-first<3500)throw new InvalidDataException("Too little speech.");
