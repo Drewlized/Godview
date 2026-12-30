@@ -70,7 +70,7 @@ public partial class Popup
             if(!Live){CloseOptions();SetMini(true);if(!IsVisible)Show();BeginLive();}
             return;
         }
-        if(action is "--hide" or "--stop")StopWatches();
+        if(action is "--hide" or "--stop"){StopWatches();StopWatchFor();}
         if(action=="--hide"){Dismiss(this,new());return;}
         if(action=="--stop"){StopSaid("stop");return;}
         if(action=="--open"){Reveal(false);return;}
@@ -112,7 +112,7 @@ public partial class Popup
         var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
-        Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);
+        Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);understood=intent;
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
         if(!check && !Intent.IsDiscussion(q)){
             bool youtube=VideoContext(target);
@@ -204,6 +204,7 @@ public partial class Popup
     {
         readonly System.Threading.Channels.Channel<string> chunks=System.Threading.Channels.Channel.CreateUnbounded<string>();
         Task? playback;
+        SpokenReply? reply;
         int sent;
         public bool Active=>playback!=null;
         internal static int Boundary(string text)
@@ -228,6 +229,7 @@ public partial class Popup
         }
         public void Push(string text)
         {
+            if(reply!=null && !token.IsCancellationRequested)reply.Text=text;
             if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
             var next=text[sent..];
             int n=Boundary(next);
@@ -239,17 +241,25 @@ public partial class Popup
             if(playback==null)
             {
                 popup.State(3,"Speaking");popup.FollowWords(part);
-                playback=popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader);
+                reply=popup.StartReply(text,false);
+                playback=Play(part,reply);
             }
             else chunks.Writer.TryWrite(part);
         }
         public async Task Finish(string text)
         {
             if(playback==null)return;
-            popup.echo=text;
+            popup.echo=text;reply!.Text=text;reply.Whole=true;
             if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
             chunks.Writer.TryComplete();
             try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
+        }
+        // Also notes the end when the answer is cut off before Finish.
+        async Task Play(string part,SpokenReply told)
+        {
+            bool done=false;
+            try{await popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader,told);done=true;}
+            finally{told.Over(done,Now);}
         }
     }
     static bool Sensitive(string q)=>Regex.IsMatch(q,@"(?i)@|\b(password|secret|token|credit card|social security|bank|pin code|address|phone number|private|medical)\b|\d{6,}");
@@ -334,7 +344,7 @@ public partial class Popup
         {
             _=brain.WakeIfResting();
             var engineLoad=StartRecognizer();
-            if(!check)_=ObserveWindow(token);
+            if(!check){_=ObserveWindow(token);_=FollowMouse(token);}
             var engine=await engineLoad.WaitAsync(token);
             token.ThrowIfCancellationRequested();
             RefreshPill();CheckNumbers();
@@ -837,7 +847,7 @@ public partial class Popup
             Predict(words,token);
             return;
         }
-        heard="";int id=++phrase;StampTurn(id,samples);
+        heard="";int id=++phrase;StampTurn(id,samples);NotePhrase(id,samples);
         var reference=spokenPoint;spokenPoint=null;
         var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner);track?.Invoke(completion);
     }

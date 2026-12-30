@@ -47,8 +47,9 @@ public static partial class Desktop{
         // Requests such as "click Library, then Photos", done without an AI model. Has its own switch.
         internal static readonly bool PressesOn=Environment.GetEnvironmentVariable("ORBIT_DIRECT_PRESSES")=="1";
         // Skills: steps that are written down beforehand.
-        internal static readonly bool SkillsOn=Environment.GetEnvironmentVariable("ORBIT_SKILLS")=="1";
-        FastDesk(nint h,Activity since,FastHost app){window=active=h;host=app;measure=app.Measure??Desktop.Measure;idle=since;}
+        // On for the ones that were seen working in the real program. ORBIT_SKILLS=0 switches all of it off.
+        internal static readonly bool SkillsOn=Environment.GetEnvironmentVariable("ORBIT_SKILLS")!="0";
+        FastDesk(nint h,Activity since,FastHost app){menusToo=true;window=active=h;host=app;measure=app.Measure??Desktop.Measure;idle=since;}
 
         public Rectangle Area=>Bounds(window);
         public IDisposable Listen(Action<FastChange> changed)=>new FastWatch(window,changed);
@@ -251,8 +252,12 @@ public static partial class Desktop{
             if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name))return FastMay.Person;
             return step.Do is KnownDo.Press or KnownDo.Set && OrdinaryClick(step.Role,name,"click "+name,false,step.Do==KnownDo.Set)?FastMay.Go:FastMay.Ask;
         }
+        // In a browser these only open a list, a new window or a box, find the next match, move a tab or bring back a closed one.
+        // Going back, forward or home is not here: words typed into the page would be lost.
+        internal static bool BrowserKey(string program,string key)=>program is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera" &&
+            Regex.IsMatch(key,@"^(?:Ctrl\+(?:H|J|N|O|S|D|G)|Ctrl\+Shift\+(?:T|O|D|G|M|PageUp|PageDown)|F(?:3|7|12))$",RegexOptions.CultureInvariant);
         // Keys that only move, look, open a panel or change how text looks.
-        static FastMay KeyRule(string key)=>Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
+        FastMay KeyRule(string key)=>BrowserKey(Program,key) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
 
         // Today's own reading has to find the same control in the same place, and today's rules judge it.
         public async Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token){
@@ -438,4 +443,7 @@ public static partial class Desktop{
             if(!SameWindow())throw new InputTakeoverException("The active window changed. I stopped.");
         }
     }
+
+    // Open menus are read too (OpenMenus), once this way of working is in use.
+    static volatile bool menusToo;
 }

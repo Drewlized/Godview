@@ -8,12 +8,28 @@ concurrency:
   group: windows-tests-skills
   cancel-in-progress: true
 jobs:
+  talk:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        script: ["SkillTalk.ps1 -Browser chrome", "SkillTrial.ps1 -Show -Plan explorer", "SkillTalk.ps1 -Browser msedge"]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/skills-windows/${{ matrix.script }} -DisposableSession
   skills:
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        plan: [explorer, obs, chrome, edge, settings]
+        plan: [chrome, edge, settings, obs]
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -24,19 +40,3 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: pwsh -NoProfile -File tests/skills-windows/SkillTrial.ps1 -DisposableSession -Show -Plan ${{ matrix.plan }}
-  creative:
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        kind: [image, video]
-    runs-on: windows-2025
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - run: pwsh -NoProfile -File tests/creative-${{ matrix.kind }}/Trial.ps1 -DisposableSession

@@ -64,6 +64,11 @@ foreach(var s in skills)foreach(string say in s.Say){
 }
 Console.WriteLine($"ways to ask {ways}, longer forms {named}, {clock.ElapsedMilliseconds} ms");
 
+// Without ORBIT_SKILLS=1 only a clear request for a skill that ran in the real program is used.
+foreach(var s in skills)foreach(var mode in Enum.GetValues<SkillMode>())
+    Check(SkillBook.Everything || SkillBook.Ready(s,mode)==(s.Tested!="none" && mode!=SkillMode.Maybe),$"{s.Id} {mode} is used only when it is proven and clear");
+Console.WriteLine($"proven {skills.Count(s=>s.Tested!="none")} of {skills.Length}");
+
 string[] Front(string app)=>app switch{"youtube" or "gmail" or "docs"=>[app,"chrome"],"settings"=>["settings"],_=>[app]};
 string Capital(string s)=>char.ToUpperInvariant(s[0])+s[1..];
 if(args.Contains("--ways"))return Done();

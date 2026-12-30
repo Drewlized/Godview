@@ -49,6 +49,26 @@ Order("F5 puts the date into Notepad",new("notepad",false,false,0,[]),Press("Ref
 Order("the app’s own search comes last",V(C("Find a setting","Edit"),M("Extras")),Press("Night light"),"Open Extras, Search Find a setting");
 Order("an ordinary field is no search",V(C("Playlist name","Edit")),Press("Night light"),"");
 Order("a page: its own menus, not those of the browser",new("msedge",true,false,1,[C("Settings and more",open:false),C("Other page","TabItem"),C("More options",open:false,page:true),C("Search","Edit",page:true)]),Press("Sort by name"),"Page, Open More options");
+// From the second review: places that belong to something else.
+WayView Web(params WayControl[] c)=>new("chrome",true,false,0,c);
+foreach(var (want,own) in new[]{("Previous","Back"),("Home page","Home"),("Options","Settings"),("Favourites","Bookmarks"),("Search","Find")})
+    Order($"a page without “{want}”: the browser’s own “{own}” is no other name for it",Web(C(own),C("Library",page:true)),Press(want),"");
+Order("another name inside the page still counts",Web(C("Settings"),C("Settings",page:true)),Press("Preferences"),"Name Settings");
+foreach(string what in new[]{"History","Downloads","Refresh","Reload","Full screen","Zoom in","Find"})Order($"“{what}” of a page is no shortcut of the browser",Web(C("Library",page:true)),Press(what),"");
+Order("words that only a browser has",Web(),Press("Address bar"),"Key Ctrl+L");
+Order("the browser’s own menu is not opened for a page",Web(C("Settings and more",open:false),C("History",open:false)),Press("Recent"),"");
+Order("“Back” is not “Previous”",V(C("Back")),Press("Previous"),"");
+foreach(string app in new[]{"notepad","explorer","Code","WindowsTerminal","Slack","ms-teams"})
+    Order($"tabs of {app} are other documents",new(app,false,false,0,[C("One","TabItem",picked:true),C("Two","TabItem")]),Press("Budget"),"");
+Order("tabs with the names of files",V(C("letter.txt","TabItem",picked:true),C("taxes.txt","TabItem")),Press("Save"),"");
+Order("tabs that can be closed",V(C("One","TabItem",picked:true),C("Two","TabItem"),C("Close tab")),Press("Save"),"");
+Order("tabs that can be added",V(C("One","TabItem",picked:true),C("Two","TabItem"),C("New Tab")),Press("Save"),"");
+Order("sheets of Excel, and its ribbon",new("EXCEL",false,false,0,[C("Home","TabItem",picked:true),C("Data","TabItem"),C("Costs","TabItem")]),Press("Sort"),"Tab Data");
+foreach(string more in new[]{"More storage","More coins","More like this","Others","More from Anna"})Order($"“{more}” is no menu",V(C(more)),Press("Rename"),"");
+foreach(string more in new[]{"More","More options","More actions","More tools","…"})Order($"“{more}” is a menu",V(C(more)),Press("Rename"),"Open "+more);
+foreach(string field in new[]{"Search","Find","Search all songs","Filter","Type to search"})Order($"“{field}” may look for songs or people",V(C(field,"Edit")),Press("Library"),"");
+foreach(string field in new[]{"Search settings","Search commands","Search box, Find a setting","Tell me what you want to do"})Order($"“{field}” looks for commands",V(C(field,"Edit")),Press("Night light"),"Search "+field);
+
 Order("a yes, OK or Allow is not opened to look",V(C("Allow",open:false),C("Continue",open:false)),Press("Library"),"");
 Order("a drop-down list only for a list item",V(C("Size","ComboBox",open:false)),Press("Large"),"");
 Order("a drop-down list for a list item",V(C("Size","ComboBox",open:false)),Press("Large","ListItem"),"Open Size");

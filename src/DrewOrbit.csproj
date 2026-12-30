@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- What Windows shows for the file: Properties, Task Manager, "Open with". -->
+    <Product>Godview</Product>
+    <AssemblyTitle>Godview</AssemblyTitle>
+    <Company>Godview</Company>
+    <Description>Godview</Description>
     <Version>0.36.0-preview.1</Version>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -17,8 +22,6 @@
     <Compile Include="*.cs" />
     <Content Include="catalog.tsv;symbols.dat;mdi-license.txt;apache-2.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Page Include="Popup.xaml"/>
-    <EmbeddedResource Include="creative/blender-job.py" LogicalName="creative/blender-job.py"/>
-    <EmbeddedResource Include="creative/gimp-image.py" LogicalName="creative/gimp-image.py"/>
     <EmbeddedResource Include="free-models.txt" LogicalName="free-models.txt"/>
     <EmbeddedResource Include="settings.tsv" LogicalName="settings.tsv"/>
     <EmbeddedResource Include="skills/*.json" LogicalName="skills/%(Filename)%(Extension)"/>

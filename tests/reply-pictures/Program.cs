@@ -91,6 +91,14 @@ Console.WriteLine("Frames on the screen: each a second, middle, slowest of twent
 var display=F.Screen.PrimaryScreen!.WorkingArea;
 using(var reply=new FloatingReply(()=>true)){
     var frames=new List<(double At,double Work)>();reply.Measure((at,work)=>{lock(frames)frames.Add((at,work));});
+    // However it goes, the rest of the app knows soon that it has gone.
+    foreach(bool still in new[]{false,true})foreach(int after in new[]{0,1200})foreach(var (how,end) in new(string,Action)[]{("removed",reply.Drop),("stopped",reply.Stop),("cleared",reply.Clear)}){
+        LabelSurface.Reduced=still;
+        bool up=reply.Show("It opens the menu.",new(display,1,null,[],[],new Point(display.Left+50,display.Top+20)),true) && reply.Visible;
+        Thread.Sleep(after);end();var left=Stopwatch.StartNew();while(reply.Visible && left.ElapsedMilliseconds<1500)Thread.Sleep(10);
+        Check(up && !reply.Visible && reply.Where==null,$"{how} after {after} ms{(still?", without movement":"")}: known after {left.ElapsedMilliseconds} ms");
+    }
+    LabelSurface.Reduced=false;
     foreach(string load in new[]{"calm","window busy","all processors busy"})foreach(var look in ReplyStyle.Looks)foreach(double scale in new[]{1,1.25,1.5,2}){
         lock(frames)frames.Clear();
         using var stop=new CancellationTokenSource();

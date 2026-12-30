@@ -1,6 +1,6 @@
 # App skills
 
-A skill says how to do one real task in one app: how people ask for it, which controls or keys do it, how each step is checked, what can go wrong, and where that was read. Skills are data in `src/skills/`, one file per app. They work only with `ORBIT_SKILLS=1`.
+A skill says how to do one real task in one app: how people ask for it, which controls or keys do it, how each step is checked, what can go wrong, and where that was read. Skills are data in `src/skills/`, one file per app. Skills that were seen working in the real program (`"tested": "github"` or `"pc"`) are on, for requests that are clear. `ORBIT_SKILLS=1` also uses the others, as described below, and `ORBIT_SKILLS=0` switches all of it off.
 
 ## What a skill can never do
 

@@ -56,7 +56,7 @@ internal static class KnownWords{
 public partial class Popup{
     // Without an answer the ordinary way goes on, in this window and from this measurement.
     // Tried: what was done to find a control, for the end of the job if today’s way can't find it either.
-    readonly record struct KnownAnswer(string? Answer,Desktop.Activity Idle,IntPtr Window,string Tried="");
+    readonly record struct KnownAnswer(string? Answer,Desktop.Activity Idle,IntPtr Window,string Tried="",bool Looked=false);
 
     // Only a list of at least two presses. One press has its own quick way already.
     bool WordPlan(string goal,IntPtr h)=>Desktop.FastDesk.PressesOn && !check && h!=0 && Navigate.IsChecked==true && FastAsked.Possible(goal) &&
@@ -108,7 +108,7 @@ public partial class Popup{
         if(loop.Solved>0)Flow(traceId,"another way "+loop.Solved);
         // Greyed out is the app's own no, so today's way can't do it either.
         if(!result.Finished && !result.Sent && loop.AppRefuses)return new(loop.Tried+KnownWords.So(done),desk.Idle,desk.Active);
-        return done.Length==0 && !desk.Looked?new(null,idle,h,loop.Tried):new(done.Length==0?null:KnownWords.Presses(result,done),desk.Idle,desk.Active,loop.Tried);
+        return done.Length==0 && !desk.Looked?new(null,idle,h,loop.Tried):new(done.Length==0?null:KnownWords.Presses(result,done),desk.Idle,desk.Active,loop.Tried,desk.Looked);
     }
 
     // Carries out steps that were written down beforehand, in a window that is open and in front.
