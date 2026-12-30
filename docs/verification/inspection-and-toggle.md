@@ -31,3 +31,9 @@ At 500e74566d622da5ccb9cf117d85fa7e37fc08db, Popup.Run and Understand pass their
 Next, run overlapping typed and spoken requests on a disposable Windows profile. In “show task log”, check that cancellation and late callbacks stay with their initiating ID. Exercise a covered target, an ignored list selection and a link whose page never changes. Confirm the failure message and no subsequent action for each. Direct handlers outside Operate still need separate trace coverage.
 
 The combined Linux cross-build at 500e74566d622da5ccb9cf117d85fa7e37fc08db passed with zero warnings and errors using the same command and analyzer setting above.
+
+## Hosted Windows checks
+
+[Run 52741796008](https://github.com/Drewlized/Godview/actions/runs/52741796008) at 231219eea4c4e8cbef47c68601972b4d5b6ac03f and [run 52742174769](https://github.com/Drewlized/Godview/actions/runs/52742174769) at 016a3d6c2b7d0cdda549bb724eb821bd3ce6ae1b each passed 162 original offline checks. [Run 52742268555](https://github.com/Drewlized/Godview/actions/runs/52742268555) at 8cee1a23a029aa368f3ce1b6bf545d0d201db115 passed 167 after adding five checks in Verify.cs. All three runs passed the Windows job and candidate and baseline startup/restart jobs.
+
+The added cases run the application scorer against tied labels and learned aliases, check inspection identity and exercise one-shot selection and three-state toggling with simulated callbacks. They do not exercise live clicks. Reproduce with `pwsh -NoProfile -File tests/Offline.ps1` in the Windows workflow environment.

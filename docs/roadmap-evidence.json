@@ -6,11 +6,18 @@
     "checks": [
       "dotnet run --project tests/site-launch",
       "dotnet run --project tests/control-transition",
-      "Inspect all five Operate calls for explicit turn IDs and review click stage labels"
+      "Inspect all five Operate calls for explicit turn IDs and review click stage labels",
+      "Windows run 52742268555 at 8cee1a2, pwsh -NoProfile -File tests/Offline.ps1"
     ],
-    "result": "Five timeout categories and bounded stage logging passed. Seven toggle cases passed. Five selection cases passed. Planner trace routing checked in source.",
+    "result": "Five timeout categories and bounded stage logging passed. Seven toggle cases passed. Five selection cases passed. Planner trace routing checked in source. Windows passed 167 offline checks including five new control cases.",
     "limitations": "Typed and live Windows navigation and failed click pending",
-    "evidence": "docs/verification/inspection-and-toggle.md"
+    "evidence": "docs/verification/inspection-and-toggle.md",
+    "additionalEvidence": [
+      {
+        "revision": "8cee1a23a029aa368f3ce1b6bf545d0d201db115",
+        "evidence": "docs/verification/inspection-and-toggle.md"
+      }
+    ]
   },
   "P0-04": {
     "status": "in-progress",
@@ -21,6 +28,10 @@
       {
         "revision": "711bafbf35d58fc83bec6c78f970562df920cbf0",
         "evidence": "docs/verification/visual-context-and-timing.md"
+      },
+      {
+        "revision": "0fcdb43f1255b131514ee73aced87801337bf20f",
+        "evidence": "docs/verification/literal-speech.md"
       }
     ]
   },
@@ -35,10 +46,11 @@
     "revision": "a2bbc3a79ec0c2edb99765112f6b1271abf780ea",
     "scope": "fixture",
     "checks": [
-      "dotnet run --project tests/guide-match"
+      "dotnet run --project tests/guide-match",
+      "Windows run 52742268555 at 8cee1a2, pwsh -NoProfile -File tests/Offline.ps1"
     ],
-    "result": "Six guide decisions passed. Four additional inspection binding cases passed.",
-    "limitations": "Substitute scorer, no physical targeting checks",
+    "result": "Six guide decisions passed. Four additional inspection binding cases passed. Windows passed 167 offline checks including five new control cases.",
+    "limitations": "Windows used the production label scorer with fixture controls. No physical targeting checks.",
     "evidence": "docs/verification/inspection-and-toggle.md",
     "additionalEvidence": [
       {
@@ -54,6 +66,10 @@
         ],
         "result": "16 pattern cases and six source checks passed. CardDurationEvidence.Read and NeedsClarification changed in 83b1848e4e6df854edbd2a5b98c9f89fdf53a60c. Offline assertions added in 07e0352cfeaa608437f603e78d862c279e184c19. Desktop.ActivateCard now compares thumbnail geometry and titles in Recheck.",
         "limitations": "No .NET or Windows execution. Run pwsh -NoProfile -File tests/Offline.ps1 then move a thumbnail or rename a card between observation and dispatch in disposable Chrome. Check zero dispatch on changes and one verified navigation for stable controls."
+      },
+      {
+        "revision": "8cee1a23a029aa368f3ce1b6bf545d0d201db115",
+        "evidence": "docs/verification/inspection-and-toggle.md"
       }
     ]
   },
