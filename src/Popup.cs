@@ -329,7 +329,7 @@ public partial class Popup : Window
             if(ListeningCue.Enabled)_=PlayCue(lastListening);
         }
         if(next==4)liveCapture.Invalidate();
-        if(next==2){floating?.HideCross();if(label=="Acting")replyActed=true;}
+        if(next==2){floating?.HideCross();if(label=="Acting"){replyActed=true;replyChanged=replyTold=false;}}
         mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
@@ -632,6 +632,7 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && request!=1){
                 if(windowsAsked.Ask==null && ReplyAgain(q) is string again){
                     predictions.Reset();TraceStep("reply goes on");
+                    replyTold=true; // Now "make it bigger" is about the answer.
                     ForgetReplies();await InCallNow();Thread(q,ForCall(again,true));
                     if(Speak.IsChecked!=true || !await MaySpeak(token))return;
                     try{await ReadAloud(again,token);}
@@ -649,7 +650,7 @@ public partial class Popup : Window
                 }
             }
             if(!check && !fieldMode){
-                if(!conversationOnly && request!=1 && ReplyChangeTurn(q) is string changed){
+                if(!conversationOnly && request!=1 && ReplyChangeTurn(q,turn) is string changed){
                     predictions.Reset();TraceStep("floating answer changed");
                     if(changed!="")SayBeside(q,changed);
                     return;
@@ -1213,7 +1214,7 @@ public partial class Popup : Window
             // From here the part is over. Talking while the answer is read aloud must not end the sentence.
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");Thread(q,ForCall(WithDelay(answer),read));EndWhy(false);HistoryEnded(traceId);
+            TraceStep("response");Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);

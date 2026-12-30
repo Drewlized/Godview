@@ -22,10 +22,12 @@ internal static class CardWatch{
     /// <summary>Raised when the model must leave, and with None when it may return.</summary>
     internal static event Action<CardNeed>? Changed;
 
-    internal static void Placed(string card,long bytes){
+    /// <summary>What the card has free now. Read right before the model loads.</summary>
+    internal static int? Free(string card){using var now=CardMemory.Open(card,()=>{});return now.FreeMiB();}
+    internal static void Placed(string card,long bytes,int? free){
         lock(gate){
             if(memory?.Card!=card){memory?.Dispose();memory=CardMemory.Open(card,Look);}
-            room.Placed(bytes);
+            room.Placed(bytes,free);
             watching=true;timer.Change(EveryMs,EveryMs);
         }
     }

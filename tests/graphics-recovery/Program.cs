@@ -159,13 +159,13 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     var time=new FakeTimeProvider(t0);var room=new CardRoom(time);
     void Later(double seconds)=>time.Advance(TimeSpan.FromSeconds(seconds));
     const long FourB=3L<<30;
-    room.Placed(FourB);room.Look(1200);Later(10);
+    room.Placed(FourB,16000);room.Look(1200);Later(10);
     Check(Enumerable.Range(0,20).All(_=>{Later(2);return room.Look(1100)==CardNeed.None;}),"little room since the start is the model's own doing");
-    room.Placed(FourB);room.Look(9000);Later(3);room.Look(3000);Later(3);room.Look(1200);Later(10);
+    room.Placed(FourB,16000);room.Look(9000);Later(3);room.Look(3000);Later(3);room.Look(1200);Later(10);
     Check(room.Look(1200)==CardNeed.None && room.Look(1100)==CardNeed.None,"what the model takes while it loads is its own doing");
-    room.Placed(FourB);room.Look(1300);Later(10);room.Look(5000);
+    room.Placed(FourB,16000);room.Look(1300);Later(10);room.Look(5000);
     Check(room.Look(1400)==CardNeed.None && room.Look(1400)==CardNeed.Soon,"a resting model gives memory back, and what falls after that is somebody else's");
-    room.Placed(FourB);room.Look(9000);Later(10);
+    room.Placed(FourB,16000);room.Look(9000);Later(10);
     Check(room.Look(1400)==CardNeed.None && room.Look(6000)==CardNeed.None && room.Look(1400)==CardNeed.None,"one low reading is not enough");
     Check(room.Look(1400)==CardNeed.Soon,"two in a row are");
     Check(room.Look(600)==CardNeed.Now,"a nearly full card doesn't wait for a second one");
@@ -175,10 +175,18 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     bool After(double seconds,int? free){bool back=false;for(double t=0;t<seconds && !back;t+=2){Later(2);back=room.Return(free);}return back;}
     Check(!After(600,6100),"it needs room for the model and its reserve");
     Check(!After(50,8000) && !After(2,5000) && !After(50,8000) && After(14,8000) && !room.Aside,"and that for a whole minute without a break");
-    room.Placed(FourB);room.Leave();
+    room.Placed(FourB,16000);room.Leave();
     Check(!After(290,9000) && After(20,9000),"pushed out again soon, it waits at least 5 minutes");
-    room.Placed(FourB);room.Leave();Check(!After(1190,9000) && After(20,9000),"then 20");
-    Later(3600);room.Placed(FourB);room.Leave();Check(After(64,9000),"after a calm hour it starts from the beginning");
+    room.Placed(FourB,16000);room.Leave();Check(!After(1190,9000) && After(20,9000),"then 20");
+    Later(3600);room.Placed(FourB,16000);room.Leave();Check(After(64,9000),"after a calm hour it starts from the beginning");
+    // 27B takes most of a 16 GB card. The desktop uses 1,400 MiB of it.
+    const long TwentySevenB=13421L<<20;const int Empty=16376-1400;
+    Later(3600);room.Placed(TwentySevenB,Empty);room.Look(Empty-13421);Later(10);
+    Check(room.Look(1100)==CardNeed.None && room.Look(1100)==CardNeed.Soon,"beside a large model a game is noticed too");
+    room.Leave();Check(!After(1200,1100+13421),"with the game still there, a large model stays away");
+    Check(After(64,Empty-100),"when the game is closed, a large model comes back");
+    Later(3600);room.Placed(TwentySevenB,null);room.Leave();Check(!After(600,Empty),"without that number it needs its whole reserve");
+    Later(3600);room.Placed(FourB,6000);room.Leave();Check(!After(300,5600) && After(64,5800),"on a card that was half full before, a small model wants no more than there was");
 }
 {
     void Game(int? free){CardWatch.Look(free);}
@@ -200,6 +208,11 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     Check(brain.Ready && Last().Contains("Vulkan0"),"it doesn't move while the person speaks");
     talking=false;await Settled(()=>Last().Contains(" none ") && brain.Ready,"it moves right after, and is ready before the next question");
     open=false;await Home();
+    // It waits politely for the person, and then the card gets full.
+    int polite=Brain.HurriedMs;Brain.HurriedMs=200;talking=true;Game(9000);Wait(10);Game(9000);Game(1200);Game(1200);await Task.Delay(300);
+    Check(brain.Ready && Last().Contains("Vulkan0"),"it waits while the person speaks");
+    var hurry=Stopwatch.StartNew();Game(300);await Settled(()=>CardWatch.Aside,$"a card that gets full meanwhile makes it hurry");
+    Check(hurry.ElapsedMilliseconds<1500,"within its short limit");Brain.HurriedMs=polite;talking=false;await Settled(()=>said>=3,"and it is said");await Home();
     // In the middle of an answer.
     Game(9000);Wait(10);Game(9000);Engine.Behave("slow");var running=Ask();await Task.Delay(300);Game(1200);Game(1200);
     Check(await running=="Hello." && Last().Contains("Vulkan0"),"an answer is finished first");
@@ -222,7 +235,7 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     for(int i=0;i<80;i++){GraphicsGuard.Pause.Report(Bad);} // A long pause, so everything here is on the processor.
     Engine.Behave("ok");brain.Release();Check(await Ask()=="Hello." && Last().Contains(" none "),"the processor answers during the pause");
     Engine.Behave("die");int before=Loads();var tries=new List<string>();for(int i=0;i<3;i++)tries.Add(await Ask());
-    Check(tries[2].Contains("keeps failing") && !tries[1].Contains("keeps failing"),"the third failure in a row gives the model a rest");
+    Check(tries[1].Contains("keeps failing") && !tries[0].Contains("keeps failing") && Loads()==before+2,"a failed question is tried once more by itself, and the third failure in a row gives the model a rest");
     before=Loads();var watch=Stopwatch.StartNew();
     Check((await Ask()).Contains("Simple commands still work") && Loads()==before && watch.ElapsedMilliseconds<100,"during the rest it says so at once and loads nothing");
     Engine.Behave("ok");brain.Listening=()=>true;Wait(21);for(int i=0;i<60 && !brain.Ready;i++)await Task.Delay(50);
@@ -231,6 +244,8 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     GraphicsGuard.Pause.Report(Bad);Brain.Patience=TimeSpan.FromMilliseconds(400);Engine.Behave("hang");before=Loads();
     var said=await Ask();Check(said.Contains("didn’t answer in time") && !brain.Ready,"an engine that says nothing is closed at its time limit");
     Engine.Behave("ok");Brain.Patience=null;Check(await Ask()=="Hello." && Loads()==before+1,"and the next question gets a new one");
+    Engine.Behave("die");before=Loads();brain.Release();var second=Ask();for(int i=0;i<200 && Loads()==before;i++)await Task.Delay(5);Engine.Behave("ok");
+    Check(await second=="Hello.","an engine that stops once is started again, and the same question is answered");
     Engine.Behave("refuse");for(int i=0;i<5;i++)await Ask();Check(!brain.Health.Resting,"refused requests never count");
     Engine.Behave("ok");Engine.Behave("die");brain.Release();for(int i=0;i<3;i++)await Ask();Check(brain.Health.Resting,"a new row of failures rests again");
     Wait(30);Check((await Ask()).Contains("keeps failing")==true,"longer than the first time");Wait(40);Engine.Behave("ok");

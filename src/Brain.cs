@@ -129,15 +129,21 @@ internal sealed class Brain : IDisposable
     int moving;
     // Another program needs the card, or it has room again. The model moves between two answers.
     // Only when the card is nearly full does it leave in the middle of one, which then starts again.
-    internal static TimeSpan? Patience=null;
+    internal static TimeSpan? Patience=null; // The tests don't wait that long.
+    // On the processor a question about a picture can take minutes.
+    static readonly TimeSpan SlowPatience=TimeSpan.FromMinutes(5);
     internal static int PoliteMs=60_000,HurriedMs=1_500;
+    CardNeed urgent;
     async void RoomChanged(CardNeed need){
+        // A card that fills up while this waits politely makes it hurry.
+        lock(lifecycle)if(need>urgent)urgent=need;
         if(Interlocked.Exchange(ref moving,1)!=0)return;
+        bool leave=need!=CardNeed.None,waiting=true;
         try{
-            bool leave=need!=CardNeed.None;
-            long until=Environment.TickCount64+(need==CardNeed.Now?HurriedMs:PoliteMs);
+            long until=Environment.TickCount64+PoliteMs;bool hurried=false;
             while(true){
                 if(!leave && OffCard)return;
+                lock(lifecycle)if(leave && !hurried && urgent==CardNeed.Now){hurried=true;until=Math.Min(until,Environment.TickCount64+HurriedMs);}
                 bool late=leave && Environment.TickCount64>=until,talking=Hearing?.Invoke()==true;
                 lock(lifecycle){
                     // It loads right now, or it is already where it should be.
@@ -152,11 +158,14 @@ internal sealed class Brain : IDisposable
                 }
                 await Task.Delay(100).ConfigureAwait(false);
             }
+            Done();
             if(leave)SteppedAside?.Invoke();
             // Loaded again now, the next question doesn't have to wait for it.
             if(Online==null && (!leave || Listening?.Invoke()==true))await Prepare().ConfigureAwait(false);
         }catch(Exception e)when(e is not OutOfMemoryException){Debug.WriteLine(e);} // The next request loads the model or says why not.
-        finally{Volatile.Write(ref moving,0);}
+        finally{Done();}
+        // Loading again below can take a while. The next change must not wait for that.
+        void Done(){if(!waiting)return;waiting=false;lock(lifecycle)urgent=CardNeed.None;Volatile.Write(ref moving,0);}
     }
     // An engine that keeps failing would be loaded again for every question.
     internal readonly PartHealth Health=new(Clock,3,20,60,300,900);
@@ -452,6 +461,7 @@ internal sealed class Brain : IDisposable
         HttpClient http;
         int workerId;
         var launched=DateTime.Now;
+        int? cardFree=device=="none"?null:CardWatch.Free(adapter);
         var engineReady=Stopwatch.StartNew();
         try{lock(lifecycle)
         {
@@ -466,7 +476,7 @@ internal sealed class Brain : IDisposable
             try{worker.PriorityClass=ProcessPriorityClass.BelowNormal;}catch(System.ComponentModel.Win32Exception){}
             http = client = new HttpClient(new HttpClientHandler { UseProxy=false,AllowAutoRedirect=false })
             {
-                BaseAddress=new Uri($"http://127.0.0.1:{port}/"), Timeout=TimeSpan.FromSeconds(model=="27B"?180:90)
+                BaseAddress=new Uri($"http://127.0.0.1:{port}/"), Timeout=device=="none"?SlowPatience+TimeSpan.FromSeconds(10):TimeSpan.FromSeconds(model=="27B"?180:90)
             };
         }}catch{trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;throw;}
         http.DefaultRequestHeaders.Authorization = new("Bearer",key);
@@ -487,7 +497,7 @@ internal sealed class Brain : IDisposable
                     trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;
                     long size=0;
                     lock(lifecycle)if(request==generation && device!="none")size=placed.Bytes;
-                    if(size>0)CardWatch.Placed(adapter,size);
+                    if(size>0)CardWatch.Placed(adapter,size,cardFree);
                     return;
                 }
             }
@@ -556,7 +566,7 @@ internal sealed class Brain : IDisposable
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
             if(Online==null && Health.Resting)throw new IOException(Rest);
             string chosen=wanted;
-            bool begun=false,paused=GraphicsGuard.Paused;
+            bool begun=false,twice=false,paused=GraphicsGuard.Paused;
             for(int again=0;;again++){
                 if(Online==null)wanted=Suited(chosen);
                 int seen=Volatile.Read(ref moves);
@@ -567,12 +577,18 @@ internal sealed class Brain : IDisposable
                 }
                 // The model had to move while it answered. Words that are already out can't be taken back.
                 catch(Exception e)when(Online==null && !token.IsCancellationRequested && Volatile.Read(ref moves)!=seen){
-                    if(begun)throw new IOException("Another program needed the graphics card, so I had to stop that answer. Please ask again.",e);
+                    if(begun)throw new IOException("Another program needed the graphics card, so I had to stop that answer.",e);
                     if(again>=2)throw;
                 }
                 // A driver problem has its own pause. Then the model runs on the processor, and this counts there.
                 catch(Exception e)when(Online==null && !token.IsCancellationRequested && GraphicsGuard.Paused==paused && Broke(e)){
-                    if(!Health.Failed())throw;
+                    if(!Health.Failed()){
+                        // Nobody has to ask again for a fault of the engine. A second long wait would help nobody.
+                        if(begun || twice || e.InnerException is OperationCanceledException)throw;
+                        twice=true;
+                        lock(lifecycle)if(running==0)Release("the engine stopped");
+                        continue;
+                    }
                     lock(lifecycle)if(running==0)Release("resting after repeated failures");
                     _=ComeBack();
                     throw new IOException(Rest,e);
@@ -731,13 +747,13 @@ internal sealed class Brain : IDisposable
             long? cpuMs=cpuBefore is TimeSpan beforeCpu && cpuAfter is TimeSpan afterCpu?Math.Max(0,(long)(afterCpu-beforeCpu).TotalMilliseconds):null;
             var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter,timing.Decode);
             Volatile.Write(ref latestInference,sample);
-            Stepped?.Invoke(new(loading.Elapsed.TotalMilliseconds,timing.TimeToFirstContentMs??timing.TotalMs,timing.TotalMs,!onCard));
+            Stepped?.Invoke(new(loading.Elapsed.TotalMilliseconds,timing.TimeToFirstContentMs??timing.TotalMs,timing.TotalMs,!onCard,cpuMs));
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
-        },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):Patience,requestContext:()=>RequestContext(requestGeneration,measured),partial:planner==null || screen!=null);
+        },timeout:Patience??(onCard?wanted=="27B"?TimeSpan.FromSeconds(180):null:SlowPatience),requestContext:()=>RequestContext(requestGeneration,measured),partial:planner==null || screen!=null);
         }catch(OperationCanceledException e)when(!token.IsCancellationRequested && CurrentRequest()){
             // Silent until the limit. It would keep the next question waiting just as long.
             lock(lifecycle)if(CurrentRequest())Release("no answer in time");
-            throw new EngineFaultException("The AI model didn’t answer in time, so I’m restarting it. Please ask again.",e);
+            throw new EngineFaultException("The AI model didn’t answer in time, so I’m restarting it.",e);
         }catch(Exception e)when(onCard && !token.IsCancellationRequested){
             // An engine that lost the card fails every later request, so it has to go.
             if(CurrentRequest() && (e is EngineFaultException || await Ended(measured)) && CurrentRequest())GraphicsGuard.EngineLost();

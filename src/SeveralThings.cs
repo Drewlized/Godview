@@ -101,7 +101,7 @@ internal static class SeveralThings
         return null;
     }
     static readonly Regex startsAt=new(@"\b(?:"+Ask+"|"+Starts+@"|fire up|google|dim the|put the)\b",Loose);
-    static readonly Regex talkStarts=new(@"[,.;!\s]+(?=(?:i|i[’'](?:m|ve|ll|d)|it[’']?s|we|we[’']re|he|she|they|he[’']s|she[’']s|they[’']re|there[’']s|thanks|love|(?:the|my|our|this|that)(?: [\w’']+){0,3}? (?:[\w]+[’']s|is|are|just|has|have|needs?|hurts?|walked|came|got|keeps?))\b)",Loose);
+    static readonly Regex talkStarts=new(@"[,.;!\s]+(?=(?:i|i[’'](?:m|ve|ll|d)|it[’']?s|we|we[’']re|he|she|they|he[’']s|she[’']s|they[’']re|there[’']s|thanks|love|(?:the|my|our|this|that)(?: (?!(?:the|my|our|this|that)\b)[\w’']+){0,3}? (?:[\w]+[’']s|is|are|just|has|have|needs?|hurts?|walked|came|got|keeps?))\b)",Loose);
     // A word that rejects, limits, corrects, times, quotes or names something. With one of these the talk may be a part of the request.
     static readonly Regex tells=new(@"\b(?:not|\w+n[’']?t|cannot|never|no|nope|none|without|or|if|when|whenever|while|until|till|unless|except|instead|rather|actually|wait|sorry|mean|meant|but|only|before|after|once|every|each|both|any|later|soon|tomorrow|tonight|yesterday|today|morning|second|seconds|minutes?|hours?|o[’']clock|"+
         @"said|says?|saying|told|tells?|telling|asks?|asked|asking|goes|heard|hears?|saw|seen|sees?|watch|watched|watching|reads?|reading|wrote|writes?|written|called|calls?|named|titled|tries|try|trying|tried|wants?|wanted|wish|hope|should|must|would|could|might|maybe|supposed|remember|forgot|learn\w*|teach\w*|explain\w*|show\w*|step|steps|way|how|why|what|which|who|where|let|lets|make|makes|made|help|helps|helped|keep|keeps|happens?|happened|"+
@@ -135,6 +135,8 @@ internal static class SeveralThings
         for(int i=0;i<3;i++)text=Regex.Replace(Bare(AssistantAddress.Body(text)),@"^(?:first(?: of all| off)?|firstly)[,\s]+(?=\S)","",Loose);
         text=Regex.Replace(text,@"\s+"," ").Trim().TrimEnd('.','!','?',',',' ');
         text=Regex.Replace(text,@"[,\s]+at the end$",m=>Typed(text)?m.Value:"",Loose);
+        // "Play the game and mute the world, I think it was called" is one title.
+        if(Regex.IsMatch(text,@"\bi think\b|\b(?:is|was|it[’']?s) called\b",Loose))return null;
         if(!separator.IsMatch(text) || byHand.IsMatch(text) || WindowsControl.OnlyAsks(sentence))return null;
         var pieces=new List<(int Start,int End,string Join)>();
         int from=0;string join="";

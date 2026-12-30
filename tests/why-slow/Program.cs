@@ -1,4 +1,5 @@
 using DrewOrbit;
+WhySlow.Processors=8;
 int passed=0;
 void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);passed++;Console.WriteLine("PASS "+name);}
 var calm=new PcState(false,false,false,false,30);
@@ -16,6 +17,10 @@ Check(!After(calm with{LowPower=true},20000,false,Card(0,2000,5000)).Contains("b
 Check(After(calm,7000,false,Card(5000,300,1000)).EndsWith("The AI model had to load first, which took 5 seconds."),"loading");
 Check(!After(calm,60000,false,Card(3000,300,1000)).Contains("load first"),"a short load in a long task is not the reason");
 Check(After(calm with{Processor=97},7000,false,Card(0,2000,4000)).Contains("keeping the processor busy"),"a busy processor");
+Check(!After(calm with{Processor=97},10000,false,new ModelStep(0,2000,9000,true,70000)).Contains("other programs"),"Godview’s own model on the processor is not another program");
+Check(After(calm with{Processor=97},10000,false,new ModelStep(0,2000,9000,true,20000)).Contains("Other programs were keeping"),"a small own share leaves the others to blame");
+Check(!After(calm with{Processor=97},10000,false,new ModelStep(0,2000,9000,true)).Contains("other programs"),"nobody is blamed when the model’s share is unknown");
+Check(!After(calm with{Processor=97,Own=60},7000,false).Contains("busy") && !After(calm with{Processor=97,Own=null},7000,false).Contains("busy"),"nor for Godview’s own work");
 Check(!After(calm with{Processor=null},7000,false,Card(0,2000,4000)).Contains("busy"),"an unread processor is not blamed");
 Check(After(calm with{LowPower=true},7000,false,Card(0,2000,5000)).Contains("battery"),"battery");
 Check(After(calm,7000,false,Card(0,2000,5000)).Contains("needed 5 seconds of that. Nothing else"),"the model alone");
@@ -36,5 +41,11 @@ foreach(string q in new[]{"Why was that so slow?","why did that take so long","W
     Check(WhySlow.Asks(q),"asks: "+q);
 foreach(string q in new[]{"why is Chrome so slow","why is my computer so slow","why was the war so long","search for why that took so long","why did you close it","why is the sky blue","what took place in 1945","Why is that button so small?","open the slow one","why did that company fail","why did it work"})
     Check(!WhySlow.Asks(q),"something else: "+q);
+{
+    string Fail(bool failed){var w=new WhySlow();w.Begin(0);w.End(3000,failed,calm);return w.Explain(true);}
+    Check(Fail(false)=="As far as I can tell, that worked. It took 3 seconds.","asked why it failed when it didn’t");
+    Check(Fail(true).StartsWith("That didn’t work"),"asked why it failed when it did");
+    Check(WhySlow.AsksFailure("Why did it fail?") && WhySlow.AsksFailure("why didn't that work") && !WhySlow.AsksFailure("why was that so slow") && !WhySlow.AsksFailure("search for why it did fail"),"which of the two was asked");
+}
 Check(ProcessorUse.Share(50,200)==75 && ProcessorUse.Share(0,0)==null && ProcessorUse.Share(300,200)==0,"share of the processor");
 Console.WriteLine(passed+" checks passed.");

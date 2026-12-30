@@ -42,7 +42,7 @@ if(cards.Count>0){
     Console.WriteLine($"one look {took.Elapsed.TotalMilliseconds/200:0.00} ms");
 }
 // The whole watch, as the engine uses it.
-CardWatch.Placed(cards.Count>0?cards[0].Name:"none",3L<<30);await Task.Delay(5000);
+CardWatch.Placed(cards.Count>0?cards[0].Name:"none",3L<<30,CardWatch.Free(cards.Count>0?cards[0].Name:"none"));await Task.Delay(5000);
 Check("without a number nothing has to leave",!CardWatch.Aside);CardWatch.Closed();
 var use=new ProcessorUse();
 use.Begin();await Task.Delay(1500);double? quiet=use.SinceBegin();

@@ -18,6 +18,7 @@ public partial class Popup
     readonly PartHealth readerPart=new(TimeProvider.System,3,5,30,120,600);
     readonly PartHealth windowPart=new(TimeProvider.System,5,60);
 
+    internal static string Soon(TimeSpan wait)=>wait.TotalSeconds switch{<=10=>"in a few seconds",<=90=>$"in about {Math.Ceiling(wait.TotalSeconds/10)*10:0} seconds",_=>$"in about {Math.Ceiling(wait.TotalMinutes):0} minutes"};
     static readonly int[] MicRests=[15000,30000,60000,120000,300000];
     internal static int MicWait(int attempt)=>attempt<MicRetries.Length?MicRetries[attempt]:MicRests[Math.Min(attempt-MicRetries.Length,MicRests.Length-1)];
     // The microphone works, but what reads it may not. Missing files can't be repaired by trying again.

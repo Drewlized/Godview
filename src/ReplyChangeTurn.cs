@@ -13,7 +13,10 @@ namespace DrewOrbit;
 // so a reply in words comes only when there is something to say.
 public partial class Popup{
     (string Text,long At,Rectangle? Work)? lastFloat;
-    bool replyActed;
+    bool replyActed;   // The last request did something in a program.
+    bool replyChanged; // The last request changed the floating answer.
+    bool replyTold;    // The last request was a question with a long answer.
+    bool FloatsNow=>floating?.Visible==true;
     // The words of an answer are kept for a short while after they have gone, for "make
     // it bigger". An older answer never comes back.
     const long KeepsWords=30000;
@@ -30,15 +33,30 @@ public partial class Popup{
     (string Text,long At,Rectangle? Work)? Recent=>floating?.Closed!=true && lastFloat is {} l && (floating?.Visible==true || Now-l.At<KeepsWords)?l:null;
     long askedColor;
 
+    // "It" is the window of the last requests. It is the answer only right after a change of the answer or a long
+    // answer, or when no window was opened, moved or changed in the last two minutes.
+    ReplyChange.Change? ReadReplyChange(string q,bool showing,bool faded=false,int turn=0){
+        bool acted=replyActed && !replyChanged;
+        var change=ReplyChange.Read(q,showing,acted,faded,replyChanged);
+        // "Your text" and "the answer" need no memory.
+        if(change==null || ReplyChange.Read(q,showing,true,faded)!=null)return change;
+        if(change.Kind==ReplyChange.Kind.Move && TwoPlaces(q,turn))return null;
+        if(change.Kind is not (ReplyChange.Kind.Bigger or ReplyChange.Kind.Smaller or ReplyChange.Kind.NormalSize or ReplyChange.Kind.Move or ReplyChange.Kind.Clear) || acted || replyChanged || replyTold)return change;
+        try{return conversation.Current(LookAround(Desktop.Target(previous)),true)!=null?null:change;}
+        catch(Exception e)when(e is InvalidOperationException or Win32Exception){return null;}
+    }
+
     // Null: not about the answer. Empty: done and visible.
-    string? ReplyChangeTurn(string q){
-        bool visible=floating?.Visible==true;
-        ReplyChange.Change? change=ReplyChange.Read(q,visible || Recent!=null,replyActed,!visible && Desktop.Target(previous)!=0);
+    string? ReplyChangeTurn(string q,int turn=0){
+        bool visible=FloatsNow;
+        ReplyChange.Change? change=ReadReplyChange(q,visible || Recent!=null,!visible && Desktop.Target(previous)!=0,turn);
         // When the answer has gone, "move it" and "remove it" mean something else on the screen.
-        if(!visible && change?.Kind is ReplyChange.Kind.Move or ReplyChange.Kind.Clear)change=ReplyChange.Read(q,visible,replyActed);
+        if(!visible && change?.Kind is ReplyChange.Kind.Move or ReplyChange.Kind.Clear)change=ReadReplyChange(q,visible,turn:turn);
         if(change==null && Now<askedColor && ReplyChange.Color(q) is {} named)change=new(ReplyChange.Kind.Color,named);
         askedColor=0;
         if(change==null)return null;
+        // Once it is gone, "it" is something else again.
+        replyChanged=change.Kind!=ReplyChange.Kind.Clear;
         var next=replyChoice;Func<Size,Point>? spot=null;string? screen=null;bool move=change.Kind==ReplyChange.Kind.Move;string note="";
         switch(change.Kind){
             case ReplyChange.Kind.Clear:lastFloat=null;floating?.Clear();return "";

@@ -23,7 +23,9 @@ static class CardWatch{
     internal static bool Aside=>Room.Aside;
     internal const string Notice="Another program needs the graphics card.";
     internal static event Action<CardNeed>? Changed;
-    internal static void Placed(string card,long bytes){Placings++;Room.Placed(bytes);}
+    internal static int? Before=16000;
+    internal static int? Free(string card)=>Before;
+    internal static void Placed(string card,long bytes,int? free){Placings++;Room.Placed(bytes,free);}
     internal static void Closed()=>Closings++;
     internal static void Leave()=>Room.Leave();
     internal static void Look(int? free){
