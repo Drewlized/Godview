@@ -26,6 +26,7 @@ internal static class RealTrial
     [DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(nint h,StringBuilder text,int size);
     internal static readonly string Files=Environment.GetEnvironmentVariable("REAL_FILES")!;
+    internal static Action<nint,string>? Extra;
     static readonly object gate=new();
     internal static void Log(string text){lock(gate)File.AppendAllText("verification.txt",text.Replace("\r"," ").Replace("\n"," / ")+Environment.NewLine);}
 
@@ -246,6 +247,7 @@ public partial class Popup
                     string[] steps;lock(turnLog)steps=turnLog.ToArray();
                     var now=RealTrial.GetForegroundWindow();bool needsModel=answer.Contains("llama.cpp");if(needsModel){unsure++;missed.Add(ask);}else if(ok){passed++;own++;}
                     RealTrial.Log($"{(round==2?"2B ":"")}{(needsModel?ok?"MODEL (already so)":"MODEL":ok?"PASS":ask.Expect=="look"?"LOOK":"FAIL")} [{ask.App}] “{ask.Words}”{help} · {took} ms · says “{RealTrial.Cut(answer,220)}”"+(questions.Count>0?" · ASKED "+string.Join(" + ",questions):"")+$" · screen {change}");
+                    if(RealTrial.Extra!=null)await Task.Run(()=>RealTrial.Extra(front,ask.Words));
                     if(!ok){
                         RealTrial.Log($"  wanted {ask.Expect} · in front “{RealTrial.Cut(was,60)}” → {RealTrial.ProcessOf(now)} “{RealTrial.Cut(RealTrial.Title(now),60)}” · focus {await Task.Run(RealTrial.Focus)}");
                         RealTrial.Log("  steps: "+RealTrial.Cut(string.Join(" > ",steps.Select(x=>Regex.Replace(x,@"^\d+ms -?\d+ ","").Trim())),420));
