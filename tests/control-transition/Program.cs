@@ -5,6 +5,11 @@ void Trial(string mode,int expectedDispatches,Type? failure=null){
     int sends=0,reads=0,after=0;
     State state=State.Off;
     State Read(){
+        if(mode=="cancel initial")stop.Cancel();
+        if(mode=="cancel recheck" && state==State.Mixed){
+            stop.Cancel();
+            return State.On;
+        }
         if(sends>0){
             reads++;
             if(mode=="gone")throw new IOException();
@@ -13,6 +18,8 @@ void Trial(string mode,int expectedDispatches,Type? failure=null){
         return state;
     }
     void Before(){
+        if(mode=="cancel initial")throw new Exception("Validation after stop");
+        if(mode=="cancel recheck")state=State.Mixed;
         if(mode=="changed")state=State.On;
         if(mode=="cancel")stop.Cancel();
     }
@@ -29,6 +36,8 @@ void Trial(string mode,int expectedDispatches,Type? failure=null){
         throw new Exception(mode,error);
     Console.WriteLine("PASS "+mode);
 }
+Trial("cancel initial",0,typeof(OperationCanceledException));
+Trial("cancel recheck",0,typeof(OperationCanceledException));
 Trial("delayed",1);
 Trial("mixed",1);
 Trial("changed",0,typeof(InvalidOperationException));

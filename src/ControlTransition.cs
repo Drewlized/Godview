@@ -8,9 +8,12 @@ internal static class ControlTransition{
         CancellationToken token) where T:struct,Enum{
         token.ThrowIfCancellationRequested();
         var original=read();
+        token.ThrowIfCancellationRequested();
         before();
         token.ThrowIfCancellationRequested();
-        if(!original.Equals(read()))
+        var current=read();
+        token.ThrowIfCancellationRequested();
+        if(!original.Equals(current))
             throw new InvalidOperationException("The switch changed before I could toggle it. I stopped.");
         token.ThrowIfCancellationRequested();
         DispatchAndVerify(dispatch,after,()=>!original.Equals(read()),token,
