@@ -32,6 +32,8 @@ internal static partial class Spot{
         shows=Regex.Replace(shows.Trim().TrimEnd('.'),@"(?i)^(?:an?|the) ","").Trim();
         return $"I can’t find the {named} for sure, so I didn’t click."+(shows.Length is >0 and <=40?$" The nearest one looks like “{shows}”.":"");
     }
+    // Windows reads round icons standing in a row as "ooo". That is no name for the spot.
+    internal static bool Rings(string label)=>Regex.IsMatch(label,@"^[oO0°•\s]{2,}$");
     internal static string Question(string what,bool named)=>named?$"Do you mean “{what}”?":$"I think this is the {what}, but the app doesn’t name it. Should I click where the ring is?";
     internal static (int X,int Y)? Read(string reply){
         var m=Regex.Match(reply.Trim(),@"^\{""point_2d"": \[(\d{1,4}), (\d{1,4})\]\}$");

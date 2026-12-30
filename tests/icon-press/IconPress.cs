@@ -93,7 +93,7 @@ static class IconPress{
 
     sealed class Drawn:WF.Form{
         readonly string orders,heard;readonly WF.Form cover=new(){FormBorderStyle=WF.FormBorderStyle.None,TopMost=true,ShowInTaskbar=false,StartPosition=WF.FormStartPosition.Manual,BackColor=Color.Beige};
-        bool swapped,risky;int done;
+        bool swapped,risky,open;int done;
         (string Name,Rectangle Box)[] Icons=>[(swapped?"house":"moon",new(612,84,20,20)),("bug",new(644,84,20,20)),("flag",new(676,84,20,20)),(swapped?"moon":"house",new(12,300,20,20)),
             ("gear",new(ClientSize.Width-34,ClientSize.Height-34,20,20)),("star",new(300,420,20,20)),("star",new(Wide?ClientSize.Width-300:300,460,20,20)),("trash can",new(900,84,20,20))];
         internal Drawn(string orders,string heard){
@@ -114,9 +114,10 @@ static class IconPress{
         protected override void OnPaint(WF.PaintEventArgs e){
             var g=e.Graphics;g.Clear(BackColor);using var line=new Pen(Color.Silver);g.DrawRectangle(line,40,60,ClientSize.Width-90,64);
             foreach(var (name,box) in Icons){using var ink=new SolidBrush(Inks.First(i=>i.Name==name).Ink);g.FillEllipse(ink,box);g.FillRectangle(Brushes.White,box.X+8,box.Y+8,4,4);}
+            if(open)g.FillRectangle(Brushes.LightSteelBlue,500,250,300,200); // What an icon opens, so a press can be seen.
             if(risky)g.DrawString("Delete",new Font("Segoe UI",11),Brushes.Black,566-14,82);
         }
-        protected override void OnMouseDown(WF.MouseEventArgs e)=>Say("press "+(Icons.FirstOrDefault(i=>i.Box.Contains(e.Location)).Name??"nothing"));
+        protected override void OnMouseDown(WF.MouseEventArgs e){var on=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location)).Name;Say("press "+(on??"nothing"));if(on!=null){open=!open;Invalidate();}}
     }
 }
 static class MadeUpModel{

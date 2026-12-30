@@ -163,6 +163,7 @@ foreach(var t in new[]{"trash can icon","Delete note","paper plane","Paper airpl
 foreach(var t in new[]{"moon icon","Night mode icon","gear","Text Tool","Camera Icon","box","index","Checklist"})Is(!Spot.Costly(t),"may click: "+t);
 foreach(var (what,shows,same) in new[]{("left arrow","Arrow icon",false),("left arrow","Right arrow",false),("left arrow","Left Arrow Icon",true),("red flag","Flag",false),("zoom in icon","Magnifying glass",false),("second star","Star",false),("2 icon","Number 2",true),("moon icon","Night mode icon",true),("inbox icon","Tray",true)})
     Is(Spot.SameDetail(what,shows)==same,$"{what} seen as {shows}: {(same?"may click":"asks")}");
+foreach(var (t,rings) in new[]{("ooo",true),("OO",true),("o O o",true),("",false),("O",false),("OK",false),("Go",false),("100",false),("Room",false)})Is(Spot.Rings(t)==rings,"round icons read as letters: "+t);
 Is(Spot.Bare("An Accept Icon.")=="Accept" && Spot.Bare("Download symbol icon")=="Download" && Spot.Bare("Moon")=="Moon","the word without icon");
 Is(Spot.Unsure("bug icon","A beetle.")=="I can’t find the bug icon for sure, so I didn’t click. The nearest one looks like “beetle”." && Spot.Unsure("bug icon","")=="I can’t find the bug icon for sure, so I didn’t click.","an unsure spot is explained, not asked about");
 Is(Spot.Around(new(200,100),(900,900),part) is {X:0,Y:0,Width:200,Height:100},"a small window is seen whole");

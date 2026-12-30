@@ -1311,7 +1311,8 @@ public partial class Popup : Window
                 // A clear, harmless name the person asked for, such as "Library", needs no question.
                 bool icon=plan.Seen!=null && plan.Image!=null;
                 if(icon && !await Task.Run(()=>Desktop.StillShows(plan.Image!,spot),token))return "Stopped · "+Desktop.SpotChanged;
-                bool plain=(spot.Plain || icon && plan.Sure && spot.Label.Length==0) && Navigate.IsChecked==true;
+                string reads=icon && Spot.Rings(spot.Label)?"":spot.Label;
+                bool plain=(spot.Plain || icon && plan.Sure && reads.Length==0) && Navigate.IsChecked==true;
                 if(icon)Flow(traceId,plain?"icon spot sure":"icon spot shown");
                 if(!plain)MarkTarget(spot.Image,x,y);
                 if(!plain && icon)await Ask(goal,Spot.Question(plan.Seen!,false),"Click it",token);
@@ -1330,9 +1331,9 @@ public partial class Popup : Window
                 idle=Desktop.Measure();
                 steps.Add(desc);
                 if(!Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.DirectLabel(goal).Length>0))
-                    return PictureProof.Clicked(spot.Label.Length>0?spot.Label:icon?plan.Seen!:"",change);
+                    return PictureProof.Clicked(reads.Length>0?reads:icon?plan.Seen!:"",change);
                 // The next step would build on a click that did nothing.
-                if(change is PictureProof.Change.None or PictureProof.Change.OtherWindow)return "Stopped · "+PictureProof.Clicked(spot.Label,change);
+                if(change is PictureProof.Change.None or PictureProof.Change.OtherWindow)return "Stopped · "+PictureProof.Clicked(reads,change);
                 await Task.Delay(240,token);
                 continue;
             }

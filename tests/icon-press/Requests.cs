@@ -42,7 +42,7 @@ public partial class Popup{
             void Is(bool ok,string what,(string Answer,string Asked,string Pressed,long Ms) r)=>
                 IconPress.Check(ok,what,$"answer «{r.Answer}», question «{r.Asked.ReplaceLineEndings(" ")}», pressed «{r.Pressed}», {r.Ms} ms");
             foreach(string name in new[]{"moon","bug","gear"}){
-                var r=await Request($"click the {name} icon");Is(r.Pressed==name && r.Asked=="" && r.Answer.Contains(name),$"“Click the {name} icon” presses it once without a question",r);}
+                var r=await Request($"click the {name} icon");Is(r.Pressed==name && r.Asked=="" && r.Answer.Contains(name+" icon”, and the window changed"),$"“Click the {name} icon” presses it once without a question",r);}
             var one=await Request("click the star icon");Is(one.Pressed=="star" && one.Asked.Contains("star"),"Two stars: asks, and a yes presses one",one);
             one=await Request("click the star icon",yes:false);Is(one.Pressed=="" && one.Asked!="","Two stars: without a yes nothing is pressed",one);
             one=await Request("click the left moon icon",yes:false);Is(one.Pressed=="" && one.Asked!="","A direction that isn't seen in the icon: asks",one);
