@@ -28,6 +28,7 @@ static class IconPress{
     static string[] Lines(string file){try{return File.ReadAllLines(file);}catch(IOException){return [];}}
     static bool Until(Func<bool> done,int limit){for(var t=Stopwatch.StartNew();t.ElapsedMilliseconds<limit;Thread.Sleep(20))if(done())return true;return done();}
     internal static void Order(string what){int n=Lines(Heard).Count(l=>l=="did "+what);File.AppendAllText(Orders,what+"\n");if(!Until(()=>Lines(Heard).Count(l=>l=="did "+what)>n,4000))throw new Exception("The made-up window didn't "+what);Thread.Sleep(150);}
+    internal static Point Where=>Lines(Heard).LastOrDefault(l=>l.StartsWith("at "))?.Split(' ') is [_,var x,var y]?new(int.Parse(x),int.Parse(y)):default;
     internal static string[] Pressed()=>Lines(Heard).Where(l=>l.StartsWith("press ")).Select(l=>l[6..]).ToArray();
 
     [STAThread]
@@ -95,7 +96,7 @@ static class IconPress{
         readonly string orders,heard;readonly WF.Form cover=new(){FormBorderStyle=WF.FormBorderStyle.None,TopMost=true,ShowInTaskbar=false,StartPosition=WF.FormStartPosition.Manual,BackColor=Color.Beige};
         bool swapped,risky,open;int done;
         (string Name,Rectangle Box)[] Icons=>[(swapped?"house":"moon",new(612,84,20,20)),("bug",new(644,84,20,20)),("flag",new(676,84,20,20)),(swapped?"moon":"house",new(12,300,20,20)),
-            ("gear",new(ClientSize.Width-34,ClientSize.Height-34,20,20)),("star",new(300,420,20,20)),("star",new(Wide?ClientSize.Width-300:300,460,20,20)),("trash can",new(900,84,20,20))];
+            ("gear",new(ClientSize.Width-34,ClientSize.Height-34,20,20)),("star",new(300,420,20,20)),("star",new(Wide?ClientSize.Width-300:300,460,20,20)),("star",new(300,500,20,20)),("trash can",new(900,84,20,20))];
         internal Drawn(string orders,string heard){
             this.orders=orders;this.heard=heard;Text="Made-up drawing";StartPosition=WF.FormStartPosition.Manual;var area=WF.Screen.PrimaryScreen!.WorkingArea;
             Bounds=Wide?area:new(area.X+60,area.Y+60,Math.Min(1700,area.Width-90),Math.Min(900,area.Height-90));BackColor=Color.WhiteSmoke;DoubleBuffered=true;ResizeRedraw=true;
@@ -115,9 +116,11 @@ static class IconPress{
             var g=e.Graphics;g.Clear(BackColor);using var line=new Pen(Color.Silver);g.DrawRectangle(line,40,60,ClientSize.Width-90,64);
             foreach(var (name,box) in Icons){using var ink=new SolidBrush(Inks.First(i=>i.Name==name).Ink);g.FillEllipse(ink,box);g.FillRectangle(Brushes.White,box.X+8,box.Y+8,4,4);}
             if(open)g.FillRectangle(Brushes.LightSteelBlue,500,250,300,200); // What an icon opens, so a press can be seen.
+            // Rows with a word, so that one of several can be picked by what stands beside it.
+            for(int i=0;i<3;i++)g.DrawString(new[]{"Report","Letter","Invoice"}[i],new Font("Segoe UI",11),Brushes.Black,120,420+i*40);
             if(risky)g.DrawString("Delete",new Font("Segoe UI",11),Brushes.Black,566-14,82);
         }
-        protected override void OnMouseDown(WF.MouseEventArgs e){var on=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location)).Name;Say("press "+(on??"nothing"));if(on!=null){open=!open;Invalidate();}}
+        protected override void OnMouseDown(WF.MouseEventArgs e){var (on,at)=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location));Say($"at {at.X} {at.Y}\npress {on??"nothing"}");if(on!=null){open=!open;Invalidate();}}
     }
 }
 static class MadeUpModel{
