@@ -588,6 +588,10 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("pointer speed");
                 Thread(q,paceReply);if(Live)Caption(paceReply);return;
             }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && AbilitiesTurn(q,target)){
+                predictions.Reset();TraceStep("examples");return;
+            }
+            onlySuggested=false;
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
             bool? glowRequest=appearanceAllowed?GlowRequest(q):null;
             var moodTask=appearanceAllowed && glowRequest==null ? MoodIntent.Resolve(brain,q,serious,token) : Task.FromResult(MoodIntent.Choice.Other);
@@ -1025,7 +1029,7 @@ public partial class Popup : Window
             }
             else if(request==0 && cmd is "help" or "show commands" or "what can you do")
             {
-                answer="Describe what you want in your own words. I can bring up apps, search the web, navigate, use controls, draw images, read your active window and answer questions. Click the orb for a live conversation. Say stop or press Esc to end it.";
+                answer=Actions.Help;
             }
             else if(request==0 && Diagnostic(cmd) is string exe)
             {
@@ -1052,8 +1056,9 @@ public partial class Popup : Window
             }
             }
             token.ThrowIfCancellationRequested();
+            if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
             TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
-            if(Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
+            if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
             {
@@ -1083,7 +1088,7 @@ public partial class Popup : Window
         catch(Exception ex)
         {
             TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
-            Thread(text??"Voice input",ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?"I couldn’t choose a safe step. Try naming the exact control.":ex.Message);
+            Thread(text??"Voice input",ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message);
         }
         finally
         {
