@@ -5,7 +5,7 @@ namespace DrewOrbit;
 
 internal static class ModelStore
 {
-    internal static string Root=>Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","Models");
+    internal static string Root=>AppPaths.Models;
     internal static string ManagedVoiceRoot=>Path.Combine(Root,"voice");
     internal static string ManagedEngineRoot=>Path.Combine(Root,"engine");
     internal static string ManagedRuntimeRoot=>Path.Combine(ManagedEngineRoot,"runtime-b13805");

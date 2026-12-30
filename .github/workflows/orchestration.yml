@@ -68,7 +68,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force artifacts/validation | Out-Null
-          $harnessArgs = @('artifacts/program/DrewOrbit.dll')
+          $harnessArgs = @('artifacts/program/Godview.dll')
           if ('${{ github.event_name }}' -eq 'push' -or '${{ inputs.benchmark_checkpoint }}' -eq 'true') { $harnessArgs += '--benchmark-checkpoint' }
           dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- @harnessArgs 2>&1 |
             Tee-Object -FilePath artifacts/validation/orchestration.log

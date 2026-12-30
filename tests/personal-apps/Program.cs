@@ -84,7 +84,7 @@ return failed == 0 ? 0 : 1;
 void StandIn(string folder)
 {
     AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-    var apps = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll")).GetType("DrewOrbit.Apps", true)!;
+    var apps = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll")).GetType("DrewOrbit.Apps", true)!;
     const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     // A name that can't belong to a real app on this PC.
     string tag = "GodviewTry" + Random.Shared.Next(1000, 9999), roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
