@@ -549,11 +549,11 @@ public static partial class Desktop
             current=view;
         }
     }
-    public static string Inspect(IntPtr hwnd)=>InspectCore(hwnd,false);
-    internal static string VisibleLabels(IntPtr hwnd)=>InspectCore(hwnd,true);
-    internal static string InspectFor(IntPtr hwnd,string goal)=>InspectCore(hwnd,false,goal);
-    static string InspectCore(IntPtr hwnd,bool preview,string goal="")
+    public static string Inspect(IntPtr hwnd)=>InspectCore(hwnd,false,"",out _);
+    internal static string VisibleLabels(IntPtr hwnd)=>InspectCore(hwnd,true,"",out _);
+    static string InspectCore(IntPtr hwnd,bool preview,string goal,out SeenControls seen)
     {
+        seen=SeenControls.None;
         long request=0;
         if(!preview)lock(viewLock){request=++generation;current=null;}
         uint pid=Check(hwnd);
@@ -658,6 +658,7 @@ public static partial class Desktop
         {
             if(request!=generation) throw new OperationCanceledException();
             current=view;
+            seen=Seen(view);
         }
         return DescribeView(view,sb,notes,goal,states);
     }

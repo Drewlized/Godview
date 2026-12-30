@@ -1188,7 +1188,7 @@ public partial class Popup : Window
                             if(act=="click")Flow(traceId,dispatched?"click input returned":"click before input");
                             if(!dispatched){idle.RequireUnchanged();RequireReadyToDispatch();}
                             else{idle.RequireInput(Desktop.Measure(),true);independentDispatch=true;}
-                        });
+                        },plan.View);
                         if(act=="click")Flow(traceId,"click execution returned");
                         if(evidence!=null && act=="type")verifiedDraftFields++;
                     },token);
