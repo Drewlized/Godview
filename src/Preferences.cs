@@ -651,7 +651,7 @@ public partial class Popup
         Orb.Still=SmallOrb.Still=PreviewCore.Still=still;
         SmallOrb.Theme=theme;SmallOrb.Halo=Orb.Halo;SmallOrb.Reduced=Orb.Reduced;SmallOrb.Floating=true;
         VisualOptions();
-        ThemeName.Text="Palette   ·   "+new[]{"Aurora","Glacier","Sunset","Tidal","Prism","Eclipse","Solstice","Iris","Polar","Citrus","Rose","Ember","Jade","Pearl","Cobalt"}[theme];
+        ThemeName.Text="Palette   ·   "+LookRequest.Names[theme];
         foreach(Button choice in PaletteGrid.Children){
             bool selected=(string)choice.Tag==theme.ToString();
             choice.BorderBrush=selected?choice.Foreground:Brush("#00000000");

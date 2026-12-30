@@ -53,5 +53,7 @@ jobs:
           dotnet publish tests/real-session/RealSession.csproj -c Release -v q -o session
           exit $LASTEXITCODE
         shell: pwsh
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: pwsh
       - run: ./tests/windows-trial/AsUser.ps1 tests/real-session/Run.ps1 -Minutes 9
         shell: pwsh

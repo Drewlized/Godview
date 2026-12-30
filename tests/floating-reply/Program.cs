@@ -176,6 +176,7 @@ foreach(var (rest,question) in new[]{("show me what this is","What is on display
 {
     void Says(string q,ReplyChange.Kind? kind,string value="",bool showing=true,bool acted=false,bool faded=false){var c=ReplyChange.Read(q,showing,acted,faded);Check(kind==null?c==null:c!=null && c.Kind==kind && c.Value==value,$"“{q}” is {c}");}
     foreach(string q in new[]{"make it bigger","Can you make the text bigger?","make that a little bit larger","bigger","make the font bigger please","increase the font size","even bigger","expand it","make it a lot bigger"})Says(q,ReplyChange.Kind.Bigger);
+    foreach(string q in new[]{"change your style to ink","set your style to the ink","change your answer style to ink"})foreach(bool up in new[]{true,false})Says(q,ReplyChange.Kind.Style,"Ink",up);Says("change your style",ReplyChange.Kind.Style,"",false);
     foreach(string q in new[]{"make it smaller","smaller","make your text smaller","shrink it"})Says(q,ReplyChange.Kind.Smaller);
     Says("make it normal size",ReplyChange.Kind.NormalSize);
     Says("change the style",ReplyChange.Kind.Style);Says("use another style",ReplyChange.Kind.Style);Says("use ink",ReplyChange.Kind.Style,"Ink");Says("use ink",null,"",false);Says("switch to ink",null,"",true,false,true);Says("use the ink style",ReplyChange.Kind.Style,"Ink",false);

@@ -635,6 +635,10 @@ public partial class Popup : Window
                 }
             }
             if(!check && !fieldMode){
+                if(!conversationOnly && request!=1 && LookTurn(q) is string look){
+                    predictions.Reset();TraceStep("own colors");
+                    Thread(q,look);if(Live)Caption(look);return;
+                }
                 if(!conversationOnly && request!=1 && ReplyChangeTurn(q) is string changed){
                     predictions.Reset();TraceStep("floating answer changed");
                     if(changed!="")SayBeside(q,changed);

@@ -43,22 +43,27 @@ static class Program{
     static void Start(){app=Process.Start(new ProcessStartInfo(exe){UseShellExecute=false})!;if(!Until(()=>Shown().Count>0,25000))throw new Exception("The app showed nothing in 25 seconds");Thread.Sleep(2500);}
     static void Tell(string word){using var p=Process.Start(new ProcessStartInfo(exe,word){UseShellExecute=false})!;p.WaitForExit(8000);}
     static void Quit(){Tell("--quit");if(!app.WaitForExit(9000)){Say("  it did not quit by itself");app.Kill();app.WaitForExit(3000);}}
-    // Types a request into the app's own box and sends it.
+    // As a person does it: the shortcut for the small text box, the words, Enter.
     static void Ask(string words){
-        if(Part("Input") is not {} box){Push("Open menu");Thread.Sleep(700);box=Part("Input")??throw new Exception("No text box");}
-        ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(words);Thread.Sleep(80);garden.Front();Thread.Sleep(120);Push("Talk or send");
+        garden.Front();Thread.Sleep(120);
+        if(Part("Input") is not {} box || !box.Current.HasKeyboardFocus){
+            Press(0x11,0x12,0x49);if(!Until(()=>{try{return Part("Input") is {} b && b.Current.HasKeyboardFocus;}catch(ElementNotAvailableException){return false;}},3000))Say("  the text box did not get the keyboard: "+State());
+            box=Part("Input")??throw new Exception("No text box. "+State());
+        }
+        ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(words);Thread.Sleep(80);Press(0x0D);
     }
+    static string State()=>string.Join(" | ",new[]{"PillText","Status","Question","Answer"}.Select(x=>x+"="+Words(x)))+" | "+string.Join(" ",Shown().Select(w=>$"[{w.Area.X},{w.Area.Y} {w.Area.Width}x{w.Area.Height}]"))+(GetForegroundWindow()==garden.Window?" garden in front":" garden not in front");
 
     // ---- a made-up program in front
     sealed class Garden:F.Form{
-        internal volatile string Heard="",Typed="";
+        internal volatile string Heard="",Typed="";internal nint Window;
         internal Garden(){
             Text="Garden list";AutoScaleMode=F.AutoScaleMode.None;StartPosition=F.FormStartPosition.Manual;var w=F.Screen.PrimaryScreen!.WorkingArea;Bounds=new(w.X+20,w.Y+120,w.Width-40,w.Height-140);
             foreach(var (name,right) in new[]{("Red tulip",false),("Blue heron",true)}){
                 var b=new F.Button{Text=name,AccessibleName=name,Size=new(120,40),Location=right?new(ClientSize.Width-160,ClientSize.Height-80):new(30,30)};b.Click+=(_,_)=>Heard+=name+";";Controls.Add(b);
             }
             var box=new F.TextBox{Location=new(ClientSize.Width/2,40),Width=200};box.TextChanged+=(_,_)=>Typed=box.Text;Controls.Add(box);
-            Controls.Add(new F.Label{Text=Secret,AutoSize=true,Location=new(ClientSize.Width/2,100),Font=new("Segoe UI",20)});Shown+=(_,_)=>box.Focus();
+            Controls.Add(new F.Label{Text=Secret,AutoSize=true,Location=new(ClientSize.Width/2,100),Font=new("Segoe UI",20)});Shown+=(_,_)=>{Window=Handle;box.Focus();};
         }
         internal void Front(){Invoke(()=>{for(int i=0;i<10 && GetForegroundWindow()!=Handle;i++){Press(0x87);SetForegroundWindow(Handle);F.Application.DoEvents();Thread.Sleep(30);}});}
     }
@@ -111,14 +116,17 @@ static class Program{
         Start();Tell("--hide");Until(()=>!bar(),4000);garden.Front();Press(0x11,0x12,0x4A);Check(Until(bar,3000),"Ctrl+Alt+J opens it when another program owns Ctrl+Alt+O");
         Tell("--stop");Quit();garden.Invoke(()=>UnregisterHotKey(garden.Handle,7));Start();
     }
+    static int misses;
     static (double Ms,int Places,bool Pressed,string Said) Trip(string name){
-        garden.Heard="";var seen=new List<(long At,Point Spot)>();var c=Stopwatch.StartNew();Ask("click "+name);
+        garden.Heard="";long told=0;var story=new List<string>();var seen=new List<(long At,Point Spot)>();var c=Stopwatch.StartNew();Ask("click "+name);
         while(c.ElapsedMilliseconds<9000){
             var a=Shown().Where(w=>w.Area.Width is >=20 and <=60 && w.Area.Width==w.Area.Height).ToArray();
             if(a.Length==1 && (seen.Count==0 || seen[^1].Spot!=a[0].Area.Location))seen.Add((c.ElapsedMilliseconds,a[0].Area.Location));
             if(garden.Heard!="" && seen.Count>0 && c.ElapsedMilliseconds-seen[^1].At>400)break;
+            if(c.ElapsedMilliseconds>=told+700){told=c.ElapsedMilliseconds;story.Add($"    {told} ms {State()}");}
             Thread.Sleep(2);
         }
+        if(garden.Heard!=name+";" && misses++<2)story.ForEach(Say);
         Thread.Sleep(200);return(seen.Count>1?seen[^1].At-seen[0].At:0,seen.Count,garden.Heard==name+";",Words("Answer"));
     }
     static void Speed(){
@@ -141,10 +149,11 @@ static class Program{
         foreach(var (ask,good) in new(string,Func<Rectangle,Rectangle,bool>)[]{("make your text bigger",(a,b)=>b.Height>a.Height || b.Width>a.Width),("move your answer to the top left",(a,b)=>b.X<200 && b.Y<250),("make your text smaller",(a,b)=>b.Height<a.Height || b.Width<a.Width)}){
             var old=Reply();Ask(ask);Thread.Sleep(1600);var now=Reply();Check(good(old,now),$"“{ask}”: {old} became {now}. {Words("Answer")}");
         }
-        foreach(string ask in new[]{"make your text red","change your style to ink","turn on serious mode","turn off serious mode"}){Ask(ask);Thread.Sleep(1200);Say($"  “{ask}”: {Words("Answer")} | {Words("PillText")}");}
+        foreach(string ask in new[]{"make your text red","change your style to ink","make your orb blue","change your color to red","turn on serious mode","turn off serious mode"}){Ask(ask);Thread.Sleep(1200);Say($"  “{ask}”: {Words("Answer")} | {Words("PillText")}");}
         string own=Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA")!,"Drew Orbit");
         var saved=Directory.Exists(own)?string.Join("\n",Directory.EnumerateFiles(own,"*.json").Select(File.ReadAllText)):"";
-        Check(saved.Contains("red",StringComparison.OrdinalIgnoreCase) && saved.Contains("Ink"),"the color and the style are saved for next time");
+        Check(saved.Contains("red",StringComparison.OrdinalIgnoreCase) && saved.Contains("Ink"),"the color and the style of the writing are saved for next time");
+        Check(saved.Contains("\"Colors\":11"),"the color of its circle is saved for next time");
     }
     static void Disk(DateTime start,List<string> changed){
         foreach(string ask in new[]{"What do you see on my screen?","Read the screen","Where is blue heron?"}){Ask(ask);Thread.Sleep(5000);Say($"  “{ask}”: {Words("Answer")}");}
