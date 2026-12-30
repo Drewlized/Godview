@@ -47,6 +47,10 @@
         "revision": "8966c4070d1c84090f347937e764fec6b687177b",
         "scope": "fixture",
         "evidence": "docs/verification/speech-and-direction.md"
+      },
+      {
+        "revision": "613849f0169bd2b5fe7fcbe565fbc6f50b0737a7",
+        "evidence": "docs/verification/speech-draft-ownership.md"
       }
     ]
   },
