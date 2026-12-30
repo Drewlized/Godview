@@ -174,6 +174,9 @@ public partial class Popup
             await Turn("Okay.");Is(Effects=="","okay does not press Enter");await Turn("Yes.");Is(Effects=="key:Enter","yes presses Enter once");
             await Turn("Yes.");Is(Effects=="key:Enter","a second yes presses nothing");
             Fresh();await Turn("Press enter.");await Turn("What time is it?");await Turn("Yes.");Is(Effects=="","a later yes does not press Enter");
+            // Volume amounts. The imitation speaker is at 50%.
+            foreach(var (words,want) in new[]{("Turn it up to 60.","volume:60"),("Volume down by 20.","volume:30"),("Half volume.","volume:50")}){Fresh();await Turn(words);Is(Effects==want,words+" sets the level");}
+            Fresh();await Turn("Max volume.");Is(Effects=="" && Answer.Text.Contains("can be loud"),"a loud level asks");await Turn("Yes.");Is(Effects=="volume:100","yes sets it");
             log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
         }catch(Exception e){log.WriteLine("FAIL harness "+e);Environment.ExitCode=1;}
     }

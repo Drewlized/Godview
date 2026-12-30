@@ -18,6 +18,14 @@ public partial class Popup
             if(undoPage is {} page && page.Window==target && Environment.TickCount64-page.Time is >=0 and <=45000 && Desktop.RecoveryRequest(q))return null;
             return key.Key is {} wanted?await KeyTurn(q,wanted,target,token):key.Reply;
         }
+        if(VolumeRequest.Read(q) is {} volume && !(Intent.MicCheck(q) || Intent.IsDiscussion(q))){
+            int now=Actions.Volume.Current(),level=volume.Target(now);
+            return await Everyday(q,volume.Question(now),$"Set the volume to {level}%?","Set volume",async ct=>{
+                await TaskCheckpoint(ct);RequireReadyToDispatch();
+                Actions.Volume.Apply(null,level);
+                return Actions.Volume.Read().Text;
+            },token);
+        }
         return null;
     }
     // Automatic actions off always waits for the button. Otherwise a question waits for a spoken or typed yes.
