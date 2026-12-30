@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {part: stop, scenes: "stop-wpf,stop-forms"}
+          - {part: stop, scenes: "stop-forms,stop-wpf"}
           - {part: act, scenes: "act-wpf,act-forms,act-win32,wpf,forms,win32"}
     steps:
       - uses: actions/checkout@v4

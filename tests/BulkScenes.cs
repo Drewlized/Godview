@@ -32,8 +32,18 @@ internal static class BulkScenes {
         else Presentation(kind);
     }
 
+    // WinForms keeps its own copy of a control's words and state, so the program itself has to change them.
+    sealed class OwnForm:Forms.Form{
+        protected override void WndProc(ref Forms.Message m){
+            if(m.Msg!=Change){base.WndProc(ref m);return;}
+            string name=m.LParam==0?"Press me":"Choice";var c=Controls.Cast<Forms.Control>().First(c=>c.Text==name);
+            int what=(int)m.WParam;
+            if(what==1)c.Text="Delete all";else if(what==2)c.Location=new(600,300);else if(what==3)c.Enabled=false;else c.Visible=false;
+            m.Result=1;
+        }
+    }
     static void Native(string kind){
-        using var form=new Forms.Form{Text="Bulk "+kind,Location=new(40,40),ClientSize=new(1000,700),StartPosition=Forms.FormStartPosition.Manual};
+        using var form=new OwnForm{Text="Bulk "+kind,Location=new(40,40),ClientSize=new(1000,700),StartPosition=Forms.FormStartPosition.Manual};
         if(kind=="win32")Common(form);
         else if(kind=="forms-list"){
             var list=new Forms.ListView{Bounds=new(10,10,600,600),View=Forms.View.Details,VirtualMode=true,VirtualListSize=5000};
@@ -124,7 +134,6 @@ internal static class BulkScenes {
             if(few){
                 var press=Put(new Button{Content="Press me"},10,40,120,40);press.Click+=(_,_)=>File.WriteAllText("pressed","");
                 var choice=Put(new CheckBox{Content="Choice"},150,40,120,30);
-                // WPF draws its own controls, so another process has to ask this window to change them.
                 window.SourceInitialized+=(_,_)=>System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).Handle)!
                     .AddHook((nint _,int m,nint what,nint which,ref bool handled)=>{
                         if(m!=Change)return 0;

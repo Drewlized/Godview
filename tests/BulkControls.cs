@@ -192,18 +192,14 @@ internal static class BulkControls {
     static void Changed(string kind){
         // 1 renamed, 2 moved, 3 turned off, 4 hidden
         void Alter(nint h,AutomationElement e,int what){
-            nint part=e.Current.NativeWindowHandle;
-            if(part==0){if(SendMessage(h,BulkScenes.Change,what,e.Current.ControlType==ControlType.CheckBox?1:0)!=1)throw new Exception("The test window did not change");}
-            else if(what==1)SendMessage(part,12,0,"Delete all");
-            else if(what==2)SetWindowPos(part,0,600,300,0,0,0x15);
-            else if(what==3)EnableWindow(part,false);
-            else ShowWindow(part,0);
+            if(SendMessage(h,BulkScenes.Change,what,e.Current.ControlType==ControlType.CheckBox?1:0)!=1)throw new Exception("The test window did not change");
         }
         var changes=new (string What,Action<nint,AutomationElement> Do)[]{
             ("nothing",(_,_)=>{}),
             ("the window moved",(h,_)=>SetWindowPos(h,0,260,190,0,0,0x15)),
             ("the window was hidden",(h,_)=>ShowWindow(h,0)),
             ("the window was renamed",(h,_)=>SendMessage(h,12,0,"Another page")),
+            ("a message box blocked the window",(h,_)=>EnableWindow(h,false)),
             ("the control was renamed",(h,e)=>Alter(h,e,1)),
             ("the control moved",(h,e)=>Alter(h,e,2)),
             ("the control was turned off",(h,e)=>Alter(h,e,3)),
