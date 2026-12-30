@@ -115,7 +115,7 @@ public partial class Popup{
         echo=text;echoEnd=Now+1300;
         still??=text;if(still=="")return; // A line about a slow job already said it.
         var reply=StartReply(still,true);bool done=false;
-        try{await voice.SpeakAsync(still,v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token,told:reply);done=true;}
-        finally{reply.Over(done,Now);if(echo==text)echoEnd=Now+1200;}
+        try{done=await SayAloud(still,v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token,told:reply);}
+        finally{reply.Over(done,Now);if(echo==text)echoEnd=Quiet?0:Now+1200;}
     }
 }
