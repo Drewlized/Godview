@@ -62,12 +62,35 @@ public static partial class Desktop
     }
     internal sealed record CardView(nint Window,string Tab,string Url,int[] Document,Snapshot Frame,
         string[] Keys,string[] Titles,System.Windows.Rect[] Boxes,Activity Idle,int Length,int[] Labels){
+        internal CaptionEvidence[] Captions {get;init;}=[];
         internal System.Windows.Rect[] LinkBoxes {get;init;}=[];
     }
     // Preserve operators and punctuation in the identity used at both
     // observation and dispatch. Only case and spacing may differ.
     internal static string CardTitleKey(string value)=>Regex.Replace(value.Trim(),@"\s+"," ").ToLowerInvariant();
 
+    internal readonly record struct CaptionEvidence(int Index,string Title,System.Windows.Rect Bounds);
+    internal static CaptionEvidence[] CardCaptions(WebLink[] cards,WebLink[] videos){
+        var result=new List<CaptionEvidence>();
+        for(int i=0;i<cards.Length;i++){
+            var card=cards[i];
+            if(!card.Thumbnail)continue;
+            string full=CardTitleKey(card.Title);
+            foreach(var link in videos){
+                if(link.Thumbnail || link.Url!=card.Url || link.Box.Top<card.Box.Bottom ||
+                   link.Box.Top-card.Box.Bottom>Math.Min(48,card.Box.Height/3))continue;
+                double center=link.Box.Left+link.Box.Width/2;
+                if(center<card.Box.Left || center>=card.Box.Right)continue;
+                string title=CardTitleKey(link.Title);
+                if(title.Length<3 || !full.StartsWith(title,StringComparison.Ordinal))continue;
+                // Require a separate label and a recognizable metadata suffix.
+                // Never treat a title continuation such as "Part 2" as metadata.
+                if(!Regex.IsMatch(full[title.Length..],@"^(?:\s+[·|—-]\s+|,\s+)(?:[0-9][0-9.,]*[kmb]? views?\b|(?:\d{1,2}:)?\d{1,2}:[0-5]\d\b)"))continue;
+                result.Add(new(i,title,link.Box));
+            }
+        }
+        return result.ToArray();
+    }
     internal static bool SameCardLayout(WebLink[] cards,WebLink[] videos,string[] titles,
         System.Windows.Rect[] boxes,System.Windows.Rect[] linkBoxes) =>
         cards.Select(c=>c.Box).SequenceEqual(linkBoxes) &&
@@ -91,7 +114,7 @@ public static partial class Desktop
         var boxes=CardBoxes(cards,links);
         idle.RequireUnchanged();ct.ThrowIfCancellationRequested();
         if(!Current(frame) || CurrentTabKey(h,page)!=tab || Val(page)!=url)throw Error("The page changed while I was looking.");
-        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>CardTitleKey(c.Title)).ToArray(),boxes,idle,length,labels){LinkBoxes=cards.Select(c=>c.Box).ToArray()};
+        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>CardTitleKey(c.Title)).ToArray(),boxes,idle,length,labels){LinkBoxes=cards.Select(c=>c.Box).ToArray(),Captions=length>0?[]:CardCaptions(cards,links)};
     }
     // Chrome can expose only the link's aria-label and omit the visible caption.
     // Read each bounded card at native resolution, never treating OCR as a click location.
@@ -159,9 +182,9 @@ public static partial class Desktop
     }
     internal static int ResolveCard(CardView view,string json){
         if(view.Length>0 || view.Keys.Length!=view.Titles.Length)return -1;
-        return ResolveCardTitle(view.Titles,json);
+        return ResolveCardTitle(view.Titles,json,view.Captions);
     }
-    internal static int ResolveCardTitle(string[] titles,string json){
+    internal static int ResolveCardTitle(string[] titles,string json,CaptionEvidence[]? captions=null){
         if(titles.Length is 0 or >36 || json.Length>800)return -1;
         try{
             using var result=JsonDocument.Parse(json);
@@ -172,7 +195,13 @@ public static partial class Desktop
                !root.TryGetProperty("title",out var label) || label.ValueKind!=JsonValueKind.String)return -1;
             string title=CardTitleKey(label.GetString()??"");
             if(Words(title).Length<3 || Sensitive(Words(title)))return -1;
-            return titles[n-1]==title && titles.Count(t=>t==title)==1?n-1:-1;
+            int selected=n-1;
+            if(titles.Where((_,i)=>i!=selected).Contains(title))return -1;
+            if(captions!=null && captions.Any(c=>c.Index!=selected && c.Title==title))return -1;
+            if(titles[selected]==title)return selected;
+            if(captions==null || Sensitive(Words(titles[selected])))return -1;
+            var matches=captions.Where(c=>c.Index==selected).Take(2).ToArray();
+            return matches.Length==1 && matches[0].Title==title?selected:-1;
         }catch(JsonException){return -1;}
         catch(InvalidOperationException){return -1;} // Invalid escaped Unicode.
     }
@@ -215,7 +244,7 @@ public static partial class Desktop
             if(fresh.Frame.Area!=original.Frame.Area || fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
                !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes) ||
                !fresh.LinkBoxes.SequenceEqual(original.LinkBoxes) ||
-               !fresh.Titles.SequenceEqual(original.Titles) || !fresh.Labels.SequenceEqual(original.Labels))
+               !fresh.Captions.SequenceEqual(original.Captions) || !fresh.Titles.SequenceEqual(original.Titles) || !fresh.Labels.SequenceEqual(original.Labels))
                 throw Error("The video choices changed. I stopped before clicking.");
             // Only identical encoded frames at the same origin with identical
             // crops can reuse pixel evidence. Always recheck live UIA and activity.
@@ -236,6 +265,7 @@ public static partial class Desktop
             var ordered=OrderedLinks(videos);
             if(Val(doc)!=original.Url || !doc.GetRuntimeId().SequenceEqual(original.Document) || CurrentTabKey(h,doc)!=original.Tab ||
                !ChoiceKeys(ordered).SequenceEqual(original.Keys) ||
+               original.Length<=0 && !CardCaptions(ordered,videos).SequenceEqual(original.Captions) ||
                !SameCardLayout(ordered,videos,original.Titles,original.Boxes,original.LinkBoxes) ||
                original.Length>0 && !CardLabels(ordered,links,ct).SequenceEqual(original.Labels))
                 throw Error("The selected video changed.");

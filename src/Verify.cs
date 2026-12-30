@@ -608,6 +608,19 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 "Preserve title operators and abstain on ambiguous or malformed model JSON");
             var cardA=new Desktop.WebLink(null!,"Preview","https://example.org/videos/a",new(-500,150,260,130),"thumbnail");
             var textA=cardA with{Title="Lake view",Box=new(-458,314,190,26),Id=""};
+            var enriched=cardA with{Title="Lake View · 12K views"};
+            var headings=Desktop.CardCaptions([enriched],[enriched,textA]);
+            var enrichedKey=Desktop.CardTitleKey(enriched.Title);
+            Assert(Desktop.ResolveCardTitle([enrichedKey],lakeChoice,headings)==0 &&
+                Desktop.ResolveCardTitle([enrichedKey],lakeChoice)==-1,"Independent caption grounds a title with view metadata");
+            Assert(Desktop.CardCaptions([enriched],[textA with{Url="https://example.org/videos/ad"}]).Length==0 &&
+                Desktop.CardCaptions([enriched],[textA with{Box=new(-190,314,160,26)}]).Length==0 &&
+                Desktop.CardCaptions([enriched with{Title="Lake View Part 2"}],[textA]).Length==0,
+                "Adjacent advertisements and title fragments cannot supply caption evidence");
+            Assert(!headings.SequenceEqual(Desktop.CardCaptions([enriched],[textA with{Box=new(-457,314,190,26)}])) &&
+                Desktop.ResolveCardTitle([enrichedKey,"lake view"],lakeChoice,headings)==-1 &&
+                Desktop.ResolveCardTitle([enrichedKey],lakeChoice,[..headings,..headings])==-1,
+                "Caption movement and duplicate evidence prevent ambiguous selection");
             var cropFrame=new System.Drawing.Rectangle(-500,150,520,260);
             Assert(Desktop.FitsCardFrame(cardA.Box,cropFrame,32) &&
                 Desktop.FitsCardFrame(new(-30,382,50,28),cropFrame,28),"Card crops include exact monitor edges");
