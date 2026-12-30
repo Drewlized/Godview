@@ -132,7 +132,7 @@ internal sealed class Conversation
         var last=steps.FirstOrDefault();
         var follow=Asked(s,last,pc);
         if(follow!=null || q.TrimEnd().EndsWith('?') && !linked && !Is(s,@"(?:what|how) about .+") && Regex.IsMatch(s,"^(?:is|are|was|were|does|do|did|why|when|who|where|which|what|how)\\b"))return follow;
-        if(choosing!="" && pc.Now<choosingUntil && pc.App(Regex.Replace(s,"^the ","")) is {} picked){string kind=choosing;if(!only)choosing="";return Named(kind,picked,pc);}
+        if(choosing!="" && pc.Now<choosingUntil && pc.App(Regex.Replace(s,"^the ","")) is {} picked){string kind=choosing;if(!only)choosing="";return Named(kind,picked,pc,said:true);}
         return Repeat(s,last,pc)??Undo(s,last,pc)??Window(s,linked,last,pc)??Screen(s,linked,last,pc)??Return(s,pc)??Other(s,last,pc)??
             Lookup(s,pc)??Open(s,last,pc)??Swap(s,linked,pc);
     }
@@ -171,7 +171,7 @@ internal sealed class Conversation
     static string Tell(Step x)
     {
         string name=x.Thing?.Name??"the window";
-        if(!x.Done)return "Nothing yet. You asked me to "+Lower(x.Request)+", and I left it.";
+        if(!x.Done)return "You asked me to "+Lower(x.Request)+". That isn’t done.";
         return x.Kind switch{
             "open"=>"I opened "+name+".","site"=>"I opened "+name+".","newtab"=>"I opened a new tab.","closetab"=>"I closed a tab.",
             "maximize"=>"I maximized "+name+".","minimize"=>"I minimized "+name+".","restore"=>"I brought "+name+" back to its normal size.",
@@ -206,13 +206,18 @@ internal sealed class Conversation
         return found;
     }
 
-    Desktop.NamedWindow Aim(string kind,Desktop.WindowFact f,string? display=null)=>new(kind,f.App,display,f.Handle);
+    // Closing asks nothing when the window is clearly the one from the last requests and nothing can be lost.
+    Desktop.NamedWindow Aim(string kind,Desktop.WindowFact f,string? display=null)=>new(kind,f.App,display,f.Handle,
+        kind=="close" && CloseRequest.Safe(f.Program) && things.Any(t=>t.Is(f)));
     internal static string Place(string display)=>display.StartsWith("display ")?display:"the "+display;
     static string Say(Desktop.NamedWindow w)=>w.Kind=="move"?"move "+w.App+" to "+Place(w.Display!):w.Kind=="show"?"bring "+w.App+" to the front":w.Kind+" "+w.App;
     Follow Change(string kind,Desktop.WindowFact f,string? display=null){var w=Aim(kind,f,display);return new(Say(w),[w]);}
-    Follow Named(string kind,string app,Pc pc,string? display=null)
+    static Follow Unsure(Follow f)=>f with{Windows=[..f.Windows!.Select(w=>w with{Sure=false})]};
+    Follow Named(string kind,string app,Pc pc,string? display=null,bool said=false)
     {
-        if(things.FirstOrDefault(t=>Same(t.Name,app) && t.Window!=0) is {} t && pc.Read(t.Window) is {} f && t.Is(f))return Change(kind,f,display);
+        if(things.FirstOrDefault(t=>Same(t.Name,app) && t.Window!=0) is {} t && pc.Read(t.Window) is {} f && t.Is(f)){
+            var known=Change(kind,f,display);return said?known:Unsure(known);
+        }
         var w=new Desktop.NamedWindow(kind,app.ToLowerInvariant(),display);return new(Say(w with{App=app}),[w]);
     }
     List<Desktop.WindowFact> Alive(Pc pc)
@@ -374,7 +379,7 @@ internal sealed class Conversation
         bool plain=word is "it" or "that" or "this" or "that one" or "this one" || word.EndsWith("window") && !word.StartsWith("the other") || word.EndsWith("app") && !word.StartsWith("the other");
         if(plain){
             // Just after a close, "close it" is most likely the same request heard twice.
-            if(kind=="close" && things.Count==0)return last is {Kind:"close",Done:true}?new(s,Reply:"I already closed "+last.Thing!.Name+". Say the name of anything else to close."):null;
+            if(things.Count==0 && last is {Kind:"close",Done:true})return new(s,Reply:kind=="close"?"I already closed "+last.Thing!.Name+". Say the name of anything else to close.":"I closed "+last.Thing!.Name+". Say the name of the window you mean.");
             if(things.Count==0)return null;
             if(Subject(pc) is not {} it)return new(s,Reply:Gone(things[0]));
             bool front=pc.Front?.Handle==it.Now.Handle;
@@ -384,7 +389,9 @@ internal sealed class Conversation
             // A page is one tab. The window with every other tab stays.
             if(kind=="close" && front && it.Now.Browser && (it.Thing==null || it.Thing.Site!=null))return new("close it");
             if(kind=="show" && it.Now.Min)kind="restore";
-            return Change(kind,it.Now,display==""?null:display);
+            var change=Change(kind,it.Now,display==""?null:display);
+            // Another window came to the front since. It may be the one, so its name is asked.
+            return it.Thing==null?Unsure(change):change;
         }
         if(Pick(word,kind,pc) is not {} pick)return null;
         if(pick.Reply!=null)return new(s,Reply:pick.Reply);
@@ -424,7 +431,7 @@ internal sealed class Conversation
     Follow? Bring(Pc pc,string kind="show")
     {
         if(Pick("the other one",kind,pc) is not {} pick)return null;
-        return pick.Reply!=null?new("the other one",Reply:pick.Reply):Change(kind=="show" && pick.Windows[0].Min?"restore":kind,pick.Windows[0]);
+        return pick.Reply!=null?new("the other one",Reply:pick.Reply):Unsure(Change(kind=="show" && pick.Windows[0].Min?"restore":kind,pick.Windows[0]));
     }
 
     static string? Engine(string? site)=>site?.Replace(" ","").ToLowerInvariant() switch{"youtube"=>"YouTube","google"=>"Google",_=>null};

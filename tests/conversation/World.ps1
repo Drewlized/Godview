@@ -23,6 +23,7 @@ Set-Stub 'Apps.cs' 'private static App[] Discover()' 'return [..Known,new App("W
 Set-Stub 'Apps.cs' 'internal static bool MatchesProcess(string name,int pid)' 'return World.Now.Is(name,pid);'
 # The shipped answers, because what was opened is read from them.
 Set-Stub 'Intent.cs' 'public string Launch(string utterance="")' 'return SpokenProbe.Act(SpokenProbe.Launched(this),Kind is "app" or "site"?"Opening "+Value+".":"Searching "+(Kind=="youtube"?"YouTube":"Google")+" for "+Value+".");'
+Set-Once 'StudioTasks.cs' '"app:Paint":"paint:"+shape,"Drew.")' '"app:Paint":"paint:"+shape,(shape==""?"Paint is":"Opened "+shape+" in Paint")+(shape==""?" open on Display 1.":" on Display 1. Saved."))'
 if((Get-Code 'Desktop.cs').Contains('WindowFact? ReadWindow(')){Set-Stub 'Desktop.cs' 'internal static WindowFact? ReadWindow(' 'return World.Now.Fact(h);'}
 elseif(Test-Path "$work/ConversationTurn.cs"){Set-Stub 'ConversationTurn.cs' 'internal static WindowFact? ReadWindow(' 'return World.Now.Fact(h);'}
 # The clock can be moved on between turns.

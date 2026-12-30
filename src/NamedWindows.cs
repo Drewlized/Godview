@@ -9,7 +9,7 @@ namespace DrewOrbit;
 /// <summary>Move, minimize, maximize, restore, show or close an open app by its name, even when another app is in front.</summary>
 public static partial class Desktop
 {
-    internal sealed record NamedWindow(string Kind,string App,string? Display=null,nint Window=0);
+    internal sealed record NamedWindow(string Kind,string App,string? Display=null,nint Window=0,bool Sure=false);
     internal static NamedWindow? NamedWindowGoal(string q)
     {
         if(q.Length>120 || Intent.IsDiscussion(q) || q.IndexOfAny(['"','“','”'])>=0)return null;
@@ -140,7 +140,8 @@ public partial class Popup
         if(result.Window is not {} window)return result.Missing;
         // The app in front already has its own close route.
         if(request.Kind=="close" && window.Handle==target && Desktop.CloseGoal(Actions.CommandText(q).ToLowerInvariant())!=null)return null;
-        string question=request.Kind=="close"?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):"";
+        // It is clear which window is meant, and its app asks about unsaved work itself.
+        string question=request.Kind=="close" && !request.Sure?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):"";
         if(Navigate.IsChecked!=true)
             await Review(q,question!=""?question:char.ToUpperInvariant(request.Kind[0])+request.Kind[1..]+" "+window.Name+(request.Display==null?"":" to "+Conversation.Place(request.Display))+"?","Continue",token);
         else if(question!=""){

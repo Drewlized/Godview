@@ -7,11 +7,11 @@ open Chrome > app:Google Chrome | go to Gmail > site:Gmail | put it on screen tw
 open Spotify > app:Spotify | move it to screen 1 > move:Spotify:1 | no, screen 2 > move:Spotify:2
 maximize Word > maximize:Word | same for Spotify > maximize:Spotify | and Notepad too > maximize:Notepad
 minimize Word > minimize:Word | Notepad too > minimize:Notepad | bring both back > restore:Word+restore:Notepad/restore:Notepad+restore:Word
-minimize Spotify > minimize:Spotify | bring it up again > restore:Spotify | now close it > ?Close Spotify | yes > close:Spotify
+minimize Spotify > minimize:Spotify | bring it up again > restore:Spotify | now close it > close:Spotify
 open Excel > app:Excel | open Word > app:Word | show me the other one > show:Excel | make it bigger > maximize:Excel
 open Excel > app:Excel | open Word > app:Word | move the first one to the second monitor > move:Excel:2
-open Excel > app:Excel | open Word > app:Word | close both > - | close it > ?Close Word | no > -
-open Notepad > app:Notepad | close it please > ?Close Notepad | no leave it > - | make it bigger > maximize:Notepad
+open Excel > app:Excel | open Word > app:Word | close both > - | close it > close:Word
+open Notepad > app:Notepad | close it please > close:Notepad | make it bigger > ?I closed Notepad
 close Notepad > ?Close Notepad | yes > close:Notepad | and Word too > ?Close Word | yes > close:Word | bring it back > app:Word
 close Word > ?Close Word | no > - | close Spotify instead > ?Close Spotify | yes > close:Spotify
 open Calculator > app:Calculator | open Notepad > app:Notepad | back to the calculator > show:Calculator

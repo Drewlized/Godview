@@ -90,7 +90,7 @@ internal sealed class World
         Win Chrome(){var w=All.FirstOrDefault(w=>w.Browser)??Add("Chrome","chrome",1,true);Raise(w);return w;}
         if(x[0]=="app"){
             string app=x[1].Replace("Google ","").Replace("Microsoft ","");
-            Raise(All.FirstOrDefault(w=>w.App==app)??Add(app,app.ToLowerInvariant(),1));
+            Raise(All.FirstOrDefault(w=>w.App==app)??Add(app,app=="Paint"?"mspaint":app.ToLowerInvariant(),1));
         }
         else if(x[0]=="site")Chrome().Page=x[1];
         else if(x[0]=="search")Chrome().Page=x[^1]+" - "+x[1];

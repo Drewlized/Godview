@@ -72,11 +72,11 @@ public partial class Popup
         try{known=conversation.Resolve(words,LookAround(Desktop.Target(previous)),true)!=null;}
         catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
     }
-    async Task<string> FollowWindows(string q,Desktop.NamedWindow[] windows,CancellationToken token)
+    async Task<string> FollowWindows(string q,Desktop.NamedWindow[] windows,CancellationToken token,bool click)
     {
         var replies=new List<string>();
         foreach(var w in windows)
-            replies.Add(await NamedWindowStep(windows.Length==1?q:w.Kind+" "+w.App,w,0,token)??w.App+" isn’t open.");
+            replies.Add(await NamedWindowStep(windows.Length==1?q:w.Kind+" "+w.App,w,0,token,click)??w.App+" isn’t open.");
         return string.Join(" ",replies);
     }
 
@@ -136,7 +136,7 @@ public partial class Popup
         if(Desktop.DisplayMove(cmd)!=null)return Changed("move",window,null);
         if(Desktop.CloseGoal(cmd)!=null)return Regex.IsMatch(answer,@"(?i)\btab\b")?One("closetab",where:conversation.OpenSite(target)):Changed("close",window,null);
 
-        var parts=Regex.Match(answer,@"^Opening (?<x>.+?)(?:\.|$)");
+        var parts=Regex.Match(answer,@"^(?:Opening (?<x>.+?)(?:\.|$)|(?<x>Paint) is open on |Opened \w+ in (?<x>Paint) on )");
         if(parts.Success){
             string x=parts.Groups["x"].Value.Trim();
             string? site=Intent.Sites.Keys.FirstOrDefault(s=>s.Equals(x,StringComparison.OrdinalIgnoreCase));

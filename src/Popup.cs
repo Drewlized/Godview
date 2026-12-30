@@ -664,7 +664,7 @@ public partial class Popup : Window
                 answer=await FollowInTab(steps,target,token,traceId);
             }
             else if(follow?.Windows is {} aimed){
-                answer=await FollowWindows(q,aimed,token);
+                answer=await FollowWindows(q,aimed,token,windowsAsked.Click);
                 recentPage=priorPage;restoredLinks=contextLinks;
             }
             else if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
