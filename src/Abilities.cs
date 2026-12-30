@@ -26,7 +26,6 @@ internal static class Abilities
 {
     static bool Settings(string q)=>WindowsSettings.Parse(Actions.CommandText(q),false)!=null;
     static bool Key(string q)=>KeyRequest.Read(q) is {Key:not null};
-    static bool Common(string q)=>CommonAction.Read(q)!=null;
     static bool Command(string q)=>Actions.Plan(q,0,out _)!=null;
     static string Plain(string q)=>Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
 
@@ -43,10 +42,6 @@ internal static class Abilities
         new("go back",Place.Browser,q=>Desktop.NavigationGoal(Plain(q),"")!=null,"back|previous|last|page","go|return|take|back",Auto:true,Sure:false),
         new("zoom in",Place.Browser,q=>Desktop.ZoomGoal(q)!=null,"page|text|letters|font|print","zoom|enlarge|magnify|increase|bigger|blow",Auto:true,Sure:false),
         new("refresh the page",Place.Browser,q=>Desktop.ToolbarIntent(q)!=null,"page|site|website|tab","refresh|reload|update",Auto:true),
-
-        new("bookmark this page",Place.Browser,Common,"bookmarks?|favou?rites?","bookmark|save|add|keep",Sure:false),
-        new("print this page",Place.Browser,Common,"page|site|website|paper","print",Sure:false),
-        new("make the browser full screen",Place.Browser,Common,"full screen|fullscreen|browser","make|go|fill|expand",Sure:false),
 
         new("select all",Place.Text,Key,"text|words|everything|all|page","select|highlight|mark",Sure:false),
         new("undo that",Place.Text,Key,"typing|changes?|mistakes?|edits?|that","undo|revert|reverse|fix",Sure:false),
@@ -74,7 +69,6 @@ internal static class Abilities
         new("mute the sound",Place.Anywhere,q=>SoundRequest.Resolve(q)!=null,"sounds?|audio|volume|speakers?|noise","mute|silence|kill|cut|hush|stop",Auto:true),
         new("open display settings",Place.Anywhere,Settings,"brightness|resolution|display|monitors?|screen|hdr","dim|brighten|darken|turn|lower|raise|change|set|adjust|reduce|increase|rotate|flip"),
         new("open Windows Update",Place.Anywhere,Settings,"updates?|windows|pc|computer|drivers?","update|check|install|upgrade"),
-        new("lock the computer",Place.Anywhere,Common,"pc|computer|laptop|screen","lock|secure"),
         new("open background settings",Place.Anywhere,Settings,"background|wallpaper","change|set|make|replace|pick|switch"),
         new("open printer settings",Place.Anywhere,Settings,"printers?|scanner","print|add|connect|set|install|fix|turn|open")
     ];

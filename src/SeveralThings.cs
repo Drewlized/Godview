@@ -89,14 +89,10 @@ internal static class SeveralThings
     static bool OtherWindow(List<SentencePart> parts)
     {
         bool opened=false,gone=false;
-        // Nothing can be done on a locked PC.
-        if(parts.SkipLast(1).Any(p=>CommonAction.Read(p.Text)?.Kind==CommonAction.Do.Lock))return true;
         foreach(var part in parts){
             if(opened && part.NeedsFront && !TakesRest(part) && Regex.IsMatch(part.Text,@"\b(?:this|that|these|those)\b",Loose))return true;
             if(gone && (part.Kind is PartKind.Type or PartKind.Key or PartKind.Close or PartKind.Front or PartKind.Copy || part.Kind==PartKind.Browse && !Desktop.NewTabGoal(part.Text)))return true;
             if(part.Opens){opened=true;gone=false;}
-            // The print window waits for the person now.
-            else if(CommonAction.Read(part.Text)?.Kind==CommonAction.Do.Print)gone=true;
             else if(part.Kind is PartKind.Named or PartKind.Front or PartKind.Windows or PartKind.Close && Regex.IsMatch(part.Text,@"\b(?:close|quit|exit|shut|minimi[sz]e|desktop)\b",Loose) && !Regex.IsMatch(part.Text,@"\btab\b",Loose))gone=true;
         }
         return false;
@@ -299,7 +295,6 @@ internal static class SeveralThings
         if(TypeRequest.Read(q)!=null || Desktop.Dictated(q) is {Length:>0})return Is(PartKind.Type);
         if(Wait(q) is {} wait)return wait.Text==""?Is(PartKind.Wait,wait.Kind):null;
         if(Intent.IsDiscussion(q) || q.Contains('?'))return null;
-        if(CommonAction.Read(q) is {} common)return Is(common.Kind==CommonAction.Do.Lock?PartKind.Windows:PartKind.Key);
         if(KeyRequest.Read(q) is {Key:not null})return Is(PartKind.Key);
         if(VolumeRequest.Read(q)!=null)return Is(PartKind.Sound);
         // This one also accepts words that it doesn't know. Here every word has to be placed.

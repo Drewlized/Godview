@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [grounding, flow, windows, features, projects]
+        group: [grounding, flow, windows, features, trial, projects]
     steps:
       - uses: actions/checkout@v4
         with:

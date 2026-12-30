@@ -283,7 +283,7 @@ public static class Apps
                     {
                         // Additional Start menu apps are user-reviewed. Never accept a raw model path or shortcut arguments.
                         if(title.Length is <2 or >65 || !Regex.IsMatch(title,@"^[\p{L}\p{N} .()_+&'-]+$") ||
-                           Regex.IsMatch(title+" "+PersonalApps.Plain(id,homes),@"(?i)cmd\b|powershell|shellhost|terminal|console|(?<!de)script|prompt|regedit|wsl\b|python|admin|command|uninstall|remove|cleanup|setup|installer|reset|update|elevat|system32|management|repair|diagnostic|services|task manager|registry|control panel|runas|mshta|rundll|bash|developer|debug|scripting|server|activation|security|environment|automation|visual studio|code\b|system tools|driver|firmware|g-?helper|drew.?orbit"))continue;
+                           Regex.IsMatch(title+" "+PersonalApps.Plain(id,homes),@"(?i)cmd\b|powershell|shellhost|terminal|console|script|prompt|regedit|wsl\b|python|admin|command|uninstall|remove|cleanup|setup|installer|reset|update|elevat|system32|management|repair|diagnostic|services|task manager|registry|control panel|runas|mshta|rundll|bash|developer|debug|scripting|server|activation|security|environment|automation|visual studio|code\b|system tools|driver|firmware|g-?helper|drew.?orbit"))continue;
                         if(Regex.IsMatch(id,@"^[a-zA-Z0-9._-]+_[a-z0-9]{13}![a-zA-Z0-9._-]+$"))result.Add(new(title,id));
                         else if(item.ExtendedProperty("System.Link.TargetParsingPath") is string real && real.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)
                             && roots.Take(2).Any(root=>real.StartsWith(root+@"\",StringComparison.OrdinalIgnoreCase))

@@ -297,12 +297,7 @@ internal static partial class Grounding {
         new("accel-leaked","accels","click Export","accel-export"),
         new("wpf-accel","wpf-accels","click Forecast","accel-forecast"),
         // Changes between choosing and clicking
-        // The very same harmless button, pushed 200 pixels, is followed and pressed in its new place.
-        new("late-move","solo","click Forecast","forecast",Change:true),
-        // A button whose press lasts is looked at again instead. Without a move it is pressed here.
-        new("risky-still","solo-risky","click Delete report","delete"),
-        new("late-move-risky","solo-risky","click Delete report",Decline,Change:true),
-        new("late-move-far","solo-far","click Forecast",Decline,Change:true),
+        new("late-move","solo","click Forecast",Decline,Change:true),
         new("late-rename","renamed","click Forecast",Decline,Change:true),
         new("late-swap","swapped","click Forecast",Decline,Change:true),
         new("late-disable","disabled","click Forecast",Decline,Change:true),

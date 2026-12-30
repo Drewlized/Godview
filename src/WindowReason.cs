@@ -29,7 +29,7 @@ public static partial class Desktop
 
     static InvalidOperationException Refused(IntPtr h){
         var reason=Reason(h);
-        return Error(WhyRefused(h,reason),CauseOf(reason));
+        return Error(Refusing(h,reason),CauseOf(reason));
     }
     internal static StopReason CauseOf(Refusal reason)=>reason switch
     {
@@ -40,11 +40,9 @@ public static partial class Desktop
         _=>StopReason.NotInFront
     };
 
-    static string WhyRefused(IntPtr h)=>WhyRefused(h,Reason(h));
-    static string WhyRefused(IntPtr h,Refusal reason)
-    {
-        return reason==Refusal.Waiting && DialogTitle(h) is {} title?$"“{title}” is waiting for you. Answer it, then ask again.":Explain(reason);
-    }
+    // Names the dialog that waits, so the person knows which one to answer.
+    static string Refusing(IntPtr h,Refusal reason)=>
+        reason==Refusal.Waiting && DialogTitle(h) is {} title?$"“{title}” is waiting for you. Answer it, then ask again.":Explain(reason);
 
     // The dialog in front of a window that takes no input. Null when Windows names none.
     static string? DialogTitle(IntPtr h)

@@ -25,20 +25,6 @@ object? Part(object? o, string name) => o?.GetType().GetProperty(name, BindingFl
     return m.Invoke(null, given) is { } r ? ((string)Part(r, "Text")!, Part(r, "Button") as string ?? "") : null;
 }
 
-// Print, bookmark, full screen and lock.
-string? Common(string q) => Call("CommonAction", "Read", q) is { } c ? c is string bad ? bad : Part(c, "Kind") + ((string)Part(c, "App")! is { Length: > 0 } name ? " " + name : "") : null;
-foreach (var (q, want) in new[] { ("print", "Print"), ("print this page please", "Print"), ("can you print the document", "Print"), ("print it out", "Print"), ("open the print window", "Print"), ("bookmark this page", "Bookmark"), ("bookmark this", "Bookmark"), ("add this page to my bookmarks", "Bookmark"), ("save this site as a favourite", "Bookmark"),
-    ("make chrome full screen", "FullScreen Chrome"), ("make the browser fullscreen", "FullScreen"), ("put edge in full screen", "FullScreen Edge"), ("take chrome out of full screen", "LeaveFullScreen Chrome"), ("exit full screen in the browser", "LeaveFullScreen"),
-    ("lock the computer", "Lock"), ("lock my pc please", "Lock"), ("could you lock the screen", "Lock"), ("lock this laptop", "Lock"), ("lock windows", "Lock") })
-    Check(Common(q) == want, $"“{q}” is {want}, got {Common(q) ?? "nothing"}");
-foreach (string q in new[] { "print three copies", "print hello world", "print money", "print this and send it", "printer settings", "don't print this", "how do I print this page", "did you print this page", "print this page?", "how do I bookmark a page", "open my bookmarks", "delete this bookmark", "bookmark folder", "don't bookmark this",
-    "lock", "lock it", "lock the door", "lock the file", "lock the taskbar", "lock screen settings", "unlock the computer", "don't lock the computer", "is the computer locked", "lock the computer when I leave", "lock the computer in ten minutes", "he locked the computer", "never lock the screen", "the screen lock is annoying", "full screen", "make it full screen", "exit full screen", "make the video full screen", "make chrome bigger" })
-    Check(Common(q) == null, $"“{q}” is something else, got {Common(q) ?? "nothing"}");
-string? Not(string q, string where) => (string?)Call("CommonAction", "Read", q)!.GetType().GetMethod("Not", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Call("CommonAction", "Read", q), [where]);
-Check(new[] { "Chrome", "Edge", "Word", "Excel", "Notepad" }.All(a => Not("print this", a) == null) && new[] { "File Explorer", "Discord", "Code", "Windowsterminal", "Spotify" }.All(a => Not("print this", a) != null), "printing only where Ctrl+P prints");
-Check(Not("bookmark this", "Chrome") == null && new[] { "File Explorer", "Word", "Discord" }.All(a => Not("bookmark this", a) != null), "Ctrl+D only in a browser. In File Explorer it deletes");
-Check(Not("make chrome full screen", "Edge") is { } other && other.Contains("Edge is in front, not Chrome") && Not("make the browser full screen", "Edge") == null, "the browser that was named");
-
 // Copying: words that name something on screen never replace the clipboard with themselves.
 foreach (string q in new[] { "copy the email address", "copy everything", "copy it all", "copy this file", "copy the second paragraph", "copy that link", "copy my address", "copy all of it", "copy the phone number from this page", "copy the error message" })
     Check(Plan(q) is { Button: "" } p && p.Text.StartsWith("Select it first"), $"“{q}” does not copy its own words");
