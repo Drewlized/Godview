@@ -325,6 +325,35 @@ Check(Equals(Call("Desktop", "ClickComplete", "choose the eraser tool", "Click B
     foreach (var (q, label) in new[] { ("start recording", "Start Recording"), ("stop recording", "Stop Recording"), ("turn on studio mode", "Studio Mode"), ("turn off studio mode", "Studio Mode"), ("loop this song", "Loop"), ("use the eraser tool", "Eraser"), ("add", "Add") })
         Check(Look(q, label) == "Fine", $"The second look agrees with “{q}”: {Look(q, label)}");
 }
+// One item in the list or tree of the program in front.
+object? Listed(string q) => Method("ListItemRequest", "Read")!.Invoke(null, [q]);
+string ListWords(string q) => Listed(q) is { } r ? string.Join("|", new[] { "Name", "Kind", "Expand", "Clear" }.Select(n => r.GetType().GetProperty(n)!.GetValue(r))) : "";
+foreach (var (q, want) in new[] { ("open notes.txt", "notes.txt||False|True"), ("Please open the recipes folder.", "recipes|folder|False|True"), ("open pictures.zip", "pictures.zip||False|True"), ("open notes dot txt", "notes.txt||False|True"), ("open the file notes.txt", "notes.txt|file|False|True"),
+    ("open the folder called salt and pepper", "salt and pepper|folder|False|True"), ("open recipes", "recipes||False|False"), ("double-click notes.txt", "notes.txt||False|True"), ("expand the src folder", "src|folder|True|True"), ("open the new folder", "|folder|False|True"), ("open new plan.docx", "new plan.docx||False|True"),
+    // Apps, websites and Windows' own folders keep their route: these are never clear.
+    ("open spotify", "spotify||False|False"), ("open amazon.com", "amazon.com||False|False"), ("open the downloads folder", "downloads|folder|False|False"), ("open my documents folder", "documents|folder|False|False"), ("open spotify.txt", "spotify.txt||False|True"),
+    // No item is named.
+    ("open this folder", ""), ("open this folder's properties", ""), ("open that file", ""), ("open it", ""), ("open a new file", ""), ("don't open notes.txt", ""), ("never open notes.txt", ""), ("how do I open notes.txt", ""), ("should I open notes.txt", ""), ("select notes.txt", ""), ("close notes.txt", ""), ("delete notes.txt", ""), (@"open C:\Windows\notes.txt", ""), ("open https://example.com/a.txt", ""), ("type notes.txt", "") })
+    Check(ListWords(q) == want, $"“{q}” reads as “{ListWords(q)}”, not “{want}”");
+string Picked(string q, params (string, bool?)[] items) => string.Join(",", (int[])Method("ListItemRequest", "Pick")!.Invoke(null, [Listed(q), items])!);
+(string, bool?)[] trial = [("recipes", null), ("budget.csv", null), ("holiday.png", null), ("notes.txt", null), ("pictures.zip", null), ("song.wav", null)];
+foreach (var (q, want) in new[] { ("open notes.txt", "3"), ("open the recipes folder", "0"), ("open pictures.zip", "4"), ("open notes", "3"), ("open the notes file", "3"), ("open the notes folder", ""), ("open note", ""), ("open notes.md", ""), ("open notes.txt and print it", ""), ("open notes.txt with paint", ""), ("open notes.txt tomorrow", ""), ("open the new folder", "") })
+    Check(Picked(q, trial) == want, $"“{q}” picks “{Picked(q, trial)}”, not “{want}”");
+Check(Picked("open pictures", ("pictures", null), ("pictures.zip", null)) == "0" && Picked("open the pictures file", ("pictures", null), ("pictures.zip", null)) == "1" && Picked("open the pictures folder", ("pictures", true), ("pictures.zip", false)) == "0", "The whole name, or the word file or folder, decides");
+Check(Picked("open notes", ("notes.txt", null), ("notes.md", null)) == "0,1" && Picked("open notes.txt", ("notes.txt", null), ("notes.txt", null)) == "0,1", "Two matches are a question");
+Check(Picked("open the recipes file", ("recipes", true)) == "" && Picked("open the recipes folder", ("recipes", false)) == "" && Picked("open the new folder", ("New folder", null)) == "0", "A folder is no file");
+Check(Picked("open c#", ("C++", null)) == "" && Picked("open my notes", ("my-notes.txt", null)) == "0", "A said symbol counts, a missing one does not");
+Check(Picked("open my notes", ("my-notes.txt", null), ("notes.pdf", null)) == "0,1" && Picked("open the plan.docx", ("The plan.docx", null)) == "0", "An article can belong to the name");
+Check(AppPart2("MayBe", Listed("open notes.txt"), "notes") is true && AppPart2("MayBe", Listed("open notes.txt"), "notebook") is false && Picked("open notes.txt", ("notes.exe", false)) == "", "A hidden ending is looked up first");
+object? AppPart2(string name, params object?[] a) => Call("ListItemRequest", name, a);
+foreach (string file in new[] { "setup.exe", "Setup.EXE", "run.bat", "clean.ps1", "app.msi", "Game.lnk", "photo.jpg.exe", "a.vbs", "disk.iso", "site.url", "key.reg", "setup.exe." })
+    Check(AppPart2("Question", file, false, false) is string and not "", $"“{file}” asks first");
+foreach (string file in new[] { "notes.txt", "pictures.zip", "song.wav", "exe", "report v1.2" }) Check(AppPart2("Question", file, null, false) is null, $"“{file}” opens at once");
+Check(AppPart2("Question", "setup", null, true) is string && AppPart2("Question", "recipes", true, true) is null && AppPart2("Question", "tools.exe", true, true) is null, "An unknown kind in File Explorer asks, a folder never does");
+Check(AppPart2("InDialog", "Open", false, false, "a.txt") is "" && AppPart2("InDialog", "Save", false, true, "recipes") is "", "An open dialog opens, and folders always do");
+Check(AppPart2("InDialog", "&Save", false, false, "a.txt") is "no" && AppPart2("InDialog", "", false, false, "a.txt") is "no" && AppPart2("InDialog", "Select Folder", false, false, "a") is "no", "A save dialog never takes an existing file");
+Check(AppPart2("InDialog", "Open", true, false, "a.txt") is string { Length: > 5 } && AppPart2("InDialog", "Attach", false, false, "a.txt") is string { Length: > 5 }, "A file for a website or a message asks first");
+Check(AppPart2("Line", "notes.txt", "", "") is string none && !none.StartsWith("Opened") && AppPart2("Line", "notes.txt", "front", "notes - Notepad") is "Opened “notes.txt”." && AppPart2("Line", "a.xyz", "message", "Pick an app") is string note && !note.StartsWith("Opened"), "Only a visible change counts as opened");
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

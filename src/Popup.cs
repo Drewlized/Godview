@@ -960,6 +960,10 @@ public partial class Popup : Window
                 answer=await brain.Ask(q,null,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);
             }
             else if(learned!=null)answer=learned;
+            // An item with a file ending, or called a file or folder, comes before apps and websites. A bare name comes after them.
+            else if(direct && await ListItemTurn(q,true,target,token) is string openedItem){
+                answer=openedItem;read=false;TraceStep("list item");
+            }
             else if(!check && Navigate.IsChecked==true && placeRequest!=null)answer=await Task.Run(()=>Desktop.Place(target,placeRequest,token),token);
             else if(!check && Navigate.IsChecked==true && builtin!=null){
                 State(2,"Acting");await TaskCheckpoint(token);TraceStep("launch dispatch");answer=new Intent("app",builtin).Launch(q);
@@ -1125,6 +1129,10 @@ public partial class Popup : Window
             else if(request==0 && direct && await PressNamed(q,target,token,traceId) is string pressedName)
             {
                 answer=pressedName;
+            }
+            else if(direct && request==0 && await ListItemTurn(q,false,target,token) is string namedItem)
+            {
+                answer=namedItem;read=false;TraceStep("list item");
             }
             else
             {
