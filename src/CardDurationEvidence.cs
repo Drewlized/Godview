@@ -36,12 +36,23 @@ internal static class CardDurationEvidence
         return Read(caption);
     }
 
+    // An animated player may show elapsed or remaining time in place of length.
+    // Keep ordinary title separators ("Lake - 3:15") and total-duration labels.
+    static readonly Regex ProgressBefore = new(
+        @"(?:\b(?:remaining|elapsed)(?:\s+time)?\s*[:=]?\s*|(?<!\S)[-−]|−\s*)\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly Regex ProgressAfter = new(
+        @"^\s*(?:remaining|elapsed|left)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     internal static int Read(string text)
     {
         if (UnsupportedClock.IsMatch(text)) return Conflict;
         var marker = Marker.Match(text);
         if (!marker.Success) return Missing;
-        if (marker.NextMatch().Success) return Conflict;
+        if (marker.NextMatch().Success ||
+            ProgressBefore.IsMatch(text.AsSpan(0,marker.Index)) ||
+            ProgressAfter.IsMatch(text.AsSpan(marker.Index+marker.Length))) return Conflict;
         var time = Valid.Match(Regex.Replace(marker.Value, @"\s+", ""));
         if (!time.Success) return Conflict;
         int minutes = int.Parse(time.Groups[2].Value);
