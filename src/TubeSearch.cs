@@ -79,7 +79,8 @@ public static partial class Desktop
         if(!Valid(true))throw Error("The browser didn't focus the search field.");
         ct.ThrowIfCancellationRequested();guard();RequireFocus(h);
         ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
-        if(ct.WaitHandle.WaitOne(125))ct.ThrowIfCancellationRequested();
+        // The browser may still add its own suggestion to an address. A page's field needs no fixed pause.
+        ShortPause.Wait(()=>!address && Val(box)==value && Valid(true),125,ct);
         var submit=address?null:SubmitNear(doc,box);
         Verify();
         if(submit!=null && !OwnedElement(h,submit,false,doc))throw Error("The search button changed.");

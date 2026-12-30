@@ -29,9 +29,11 @@ internal static class BestChoice
             .ThenByDescending(i=>all.Any(o=>o!=all[i] && Area(o.Box)>Area(all[i].Box) && o.Box.Contains(all[i].Box))).ThenBy(i=>all[i].Box.Top).ThenBy(i=>i))
             if(!kept.Any(k=>Same(all[k],all[i])))kept.Add(i);
         var score=kept.ToDictionary(i=>i,i=>Score(i,kept,all,clues));
-        var order=kept.OrderByDescending(i=>score[i]).ThenBy(i=>all[i].Box.Top/12).ThenBy(i=>all[i].Box.Left).ToArray();
+        // The keyboard focus only says which one to ask about first. Windows puts it on a button by itself, so it never decides
+        // between two equal ones.
+        var order=kept.OrderByDescending(i=>score[i]+(all[i].Focused?1:0)).ThenBy(i=>all[i].Box.Top/12).ThenBy(i=>all[i].Box.Left).ToArray();
         if(order.Length==1)return new(order,true,Question(order[0],order,all,clues));
-        bool sure=score[order[0]]-score[order[1]]>=Clear && !order.Any(i=>all[i].Lasting);
+        bool sure=score[order[0]]-order.Skip(1).Max(i=>score[i])>=Clear && !order.Any(i=>all[i].Lasting);
         return new(order,sure,Question(order[0],order,all,clues));
     }
     static long Area(Rectangle r)=>(long)r.Width*r.Height;
@@ -62,7 +64,8 @@ internal static class BestChoice
         // "Save" fits "Save file" better than "Save a copy to the cloud".
         if(c.Near<4)score+=Math.Min(2,2.0*NameLength(clues.Words)/Math.Max(1,c.Name.Length));
         if(c.InFront)score+=5; // An open menu or a dialog is what the person looks at.
-        if(c.Focused)score+=3;
+        // Of two open dialogs, the one with the keyboard focus is on top. Inside one dialog it says nothing.
+        if(c.InFront && c.Focused && c.Group.Length>0 && !kept.Any(i=>i!=at && all[i].InFront && all[i].Group==c.Group))score+=3;
         if(clues.Pointer is {} p)score+=Closest(at,kept,all,p,clues.Scale,6,3,90);
         if(clues.LastUsed is {} last){
             var centre=new Point(last.Left+last.Width/2,last.Top+last.Height/2);

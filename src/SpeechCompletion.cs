@@ -63,8 +63,9 @@ public partial class Popup{
             ClearQueuedSpeech();
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
-            if(ex is not OperationCanceledException)
-                Caption(ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.");
+            string said=ex is OperationCanceledException?"":ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.";
+            PartsCutOff(ref said);
+            if(said.Length>0)Caption(said.TrimStart());
             return;
         }
         if(session!=owner)return;
@@ -72,6 +73,7 @@ public partial class Popup{
         ContinueSpeech();
     }
     readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
+    const int TypedLifetimeMs=10*60*1000;
     void ClearQueuedSpeech(){
         // The last accepted follow-up may now be retried with fresh audio.
         if(pendingTurns.Count==0)return;
@@ -80,7 +82,10 @@ public partial class Popup{
         issuedAt=0;
     }
     bool ExpireQueuedSpeech(long now){
-        if(!pendingTurns.TryPeek(out var first) || now-first.at<=15000)return false;
+        bool expired=false;
+        // Speech goes stale quickly. A typed request waits for a longer task.
+        foreach(var item in pendingTurns)expired|=now-item.at>(item.id<0?TypedLifetimeMs:15000);
+        if(!expired)return false;
         // Later steps may depend on the expired one. Keep the sequence together.
         ClearQueuedSpeech();
         Caption("Queued requests expired. Please repeat the sequence.");
@@ -89,8 +94,10 @@ public partial class Popup{
     // The last spoken request. A correction may name only the part that changes.
     string priorSpeech="";
     long priorAt;
-    bool replacementExpected;
+    bool replacementExpected,micMuted;
     partial void DropWindowsQuestion();
+    partial void StartNextPart(ref bool started);
+    partial void PartsCutOff(ref string message);
     partial void SettleEarly(string? finished);
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
@@ -104,7 +111,10 @@ public partial class Popup{
     }
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
-        bool active=session!=null && mode==2;
+        if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}
+        // Typed requests have negative ids. They also wait behind a step review,
+        // and never answer it.
+        bool active=session!=null && (mode==2 || id<0 && mode==4);
         // A pause before the target is short. A finished request stays correctable a little longer.
         string prior=Now-priorAt<=(SpokenRepair.Dangling(priorSpeech)?8000:12000) || active && !SpokenRepair.Dangling(priorSpeech)?priorSpeech:"";
         // "No" to an open Windows question is its answer, not a correction of the request.
@@ -139,12 +149,12 @@ public partial class Popup{
         }
         priorSpeech=words;priorAt=Now;
         SettleEarly(words);
-        if(session!=null && mode==2){
+        if(active && session!=null){
             QueueSpeech(words,point,id);
             return;
         }
         issuedAt=Now;lastLive=transcript;
-        Run(words,fromMic:true,point:point,turn:id);
+        Run(words,fromMic:id>=0,point:point,turn:id);
     }
     void QueueSpeech(string words,Desktop.Pointing? point,int id){
         long now=Now;
@@ -166,7 +176,12 @@ public partial class Popup{
     }
     void ContinueSpeech(){
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
-        if(!Live || standby || session!=null || ExpireQueuedSpeech(Now) || !pendingTurns.TryDequeue(out var next))return;
+        // The next part of the last sentence comes before anything that was said later.
+        bool part=false;StartNextPart(ref part);
+        if(part)return;
+        // Accepted requests still run after the microphone was switched off.
+        bool mayRun=Live || micMuted || pendingTurns.TryPeek(out var first) && first.id<0;
+        if(!mayRun || standby || session!=null || ExpireQueuedSpeech(Now) || !pendingTurns.TryDequeue(out var next))return;
         if(next.point?.QueuedControl is {} control && (!control.IsCompletedSuccessfully || control.Result==null)){
             ClearQueuedSpeech();
             lastLive="";issuedAt=0;
@@ -184,6 +199,6 @@ public partial class Popup{
             return;
         }
         DropLateWindowsAnswer(next.at);
-        Run(next.words,fromMic:true,point:next.point,turn:next.id);
+        Run(next.words,fromMic:next.id>=0,point:next.point,turn:next.id);
     }
 }

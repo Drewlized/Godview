@@ -12,7 +12,11 @@ public static partial class Desktop{
         string title=m.Groups[1].Value+m.Groups[2].Value;
         return title.Length>=3 && !Regex.IsMatch(title,@"\b(?:and|then|other|previous|next|last|first|new|current|this|that|close|delete|instead|not)\b")?title:null;
     }
-    internal static string TabName(string text)=>Regex.Replace(text,@"(?i)(?: - memory usage| - playing audio| - high memory usage| - muted).*","").Trim();
+    internal static string TabName(string text)=>TabState().Replace(text,"").Trim();
+    // Chrome and Edge add these to a tab's accessible name. They change while the
+    // tab stays the same. Only a complete ending counts, never words in a title.
+    [GeneratedRegex(@"(?i)(?: - (?:audio playing|playing audio|audio muted|muted|inactive tab|crashed|network error|(?:camera and microphone |microphone |camera )recording|(?:tab|desktop) content shared|(?:bluetooth|usb|hid) device connected|bluetooth scan active|serial port connected|video playing in picture-in-picture mode|(?:high )?memory usage(?: - .*)?|[\d.,]+ ?[KMG]B freed up))+$")]
+    private static partial Regex TabState();
     internal static string FocusNamedTab(string goal,CancellationToken ct,string request="",Action? before=null){
         var found=new List<(IntPtr h,AutomationElement tab,string name,int score)>();
         var idle=Measure();
