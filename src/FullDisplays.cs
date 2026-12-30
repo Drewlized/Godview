@@ -27,8 +27,11 @@ public static partial class Desktop {
     }
     internal static async Task<(string image,string info)> FullView(string q,IntPtr target,CancellationToken token){
         var layout=Monitors();
-        return await Compose(q,layout,Viewable(target)?Dominant(layout,Bounds(target)):null,
-            (dc,area)=>Latest(dc,area,layout),token,true);
+        // Compose reads and scales each picture only after this has blacked it out.
+        bool hidden=false;
+        var view=await Compose(q,layout,Viewable(target)?Dominant(layout,Bounds(target)):null,
+            (dc,area)=>hidden|=Latest(dc,area,layout),token,true);
+        return hidden?(view.image,view.info+"Some black areas are protected windows that Godview left out on purpose. Say so if asked about them. Never guess what they show.\n"):view;
     }
     internal static async Task<(string image,string info)> Compose(string q,Monitor[] layout,Monitor? current,Action<Graphics,Rectangle> draw,CancellationToken token,bool live=false){
         var selected=DisplayScope(q,layout,current);
