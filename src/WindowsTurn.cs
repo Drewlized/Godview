@@ -30,8 +30,11 @@ public partial class Popup
         if(windowsOpen!=nothingOpen && Now<windowsOpenUntil && WindowsControl.YesNo(words)==false)prior="";
     }
     // A reply spoken before the question was asked can't be its answer.
-    partial void DropLateWindowsAnswer(long spokenAt){if(spokenAt<=windowsAskedAt)DropWindowsQuestion();}
-    partial void DropWindowsQuestion()=>windowsOpen=nothingOpen;
+    partial void DropLateWindowsAnswer(long spokenAt){
+        if(spokenAt<=windowsAskedAt)windowsOpen=nothingOpen;
+        if(spokenAt<=heardOpen?.Asked)heardOpen=null;
+    }
+    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;}
     void Ask(WindowsOpen open,int seconds){windowsOpen=open;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
     WindowsOpen TakeWindowsTurn()
     {

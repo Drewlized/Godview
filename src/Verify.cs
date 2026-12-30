@@ -784,17 +784,40 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     "Queued correction retires draft without dispatch: "+revision);
                 ResetTurns();
             }
-            Assert(!UnconfirmedAction("close this tab","Close this tab.") &&
-                !UnconfirmedAction("delete   the note","Delete the note!") &&
-                !UnconfirmedAction("close that tab","stop") && !UnconfirmedAction("open Paint",""),
-                "Matching full action, stop and ordinary short requests remain eligible");
-            Assert(UnconfirmedAction("close this tab","") && UnconfirmedAction("close this tab","don't close this tab") &&
-                UnconfirmedAction("delete this","delete that") && UnconfirmedAction("please read the note","please delete the note") &&
-                UnconfirmedAction("remove 2","remove 3") && UnconfirmedAction("don't close","don't close"),
-                "Missing, substituted and negated close or delete instructions cannot reach dispatch");
+            bool Asks(string first,string final,string? chosen=null)=>UnconfirmedAction(chosen??(final.Length>0?final:first),first,final);
+            Assert(!Asks("close this tab","Close this tab.") && !Asks("delete   the note","Please delete the note!") &&
+                !Asks("close chrome","Can you close Chrome, please?") && !Asks("close tab two","close tab 2") && !Asks("close chat gpt","Close ChatGPT.") &&
+                !Asks("close that tab","stop") && !Asks("open Paint","") && !Asks("delete the note","read the note"),
+                "A clearly heard close or delete never asks again");
+            Assert(Asks("close this tab","") && Asks("delete this","delete that") && Asks("please read the note","please delete the note") &&
+                Asks("remove 2","remove 3") && Asks("close Chrome","close Chrome tab") && Asks("delete the note","read the note","delete the note"),
+                "Missing or different close and delete words are asked about first");
+            Assert(HeardRequest.Question("Hey Godview, could you close Chrome, please.")=="Close Chrome?" && HeardRequest.Question("delete the note")=="Delete the note?",
+                "The question names what was heard");
+            Assert(HeardRequest.Negative("please don't close it") && HeardRequest.Negative("Do not delete this") && !HeardRequest.Negative("close it without saving"),
+                "Only a real refusal counts as one");
             var beforeShortAction=(issuedAt,lastLive,pendingTurns.Count);
             await FinalizeWords("close this tab",new float[4799],phrase,default,null,speechEpoch);
-            Assert(beforeShortAction==(issuedAt,lastLive,pendingTurns.Count),"Short unconfirmed close is never issued or queued");
+            Assert(beforeShortAction==(issuedAt,lastLive,pendingTurns.Count) && heardOpen?.Words=="close this tab","An unsure close asks and does nothing yet");
+            await FinalizeWords("no",new float[4799],phrase,default,null,speechEpoch);
+            Assert(beforeShortAction==(issuedAt,lastLive,pendingTurns.Count) && heardOpen==null,"No closes the question and does nothing");
+            using(var busy=new CancellationTokenSource()){
+                session=busy;State(2,"Acting");
+                await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
+                Assert(!pendingTurns.Any(t=>t.Item1.Contains("close")),"A yes without a question closes nothing");
+                ResetTurns();
+                foreach(var (reply,runs) in new[]{("yes",true),("close this tab",true),("open Paint",false)}){
+                    await FinalizeWords("close this tab",new float[4799],phrase,default,null,speechEpoch);
+                    Assert(pendingTurns.Count==0 && heardOpen!=null,"Asked while busy: "+reply);
+                    await FinalizeWords(reply,new float[4799],phrase,default,null,speechEpoch);
+                    Assert(heardOpen==null && pendingTurns.Count(t=>t.Item1=="close this tab")==(runs?1:0),"Reply to the question: "+reply);
+                    ResetTurns();
+                }
+                await FinalizeWords("close this tab",new float[4799],phrase,default,null,speechEpoch);
+                DropLateWindowsAnswer(heardOpen!.Asked);
+                Assert(heardOpen==null,"Speech from before the question cannot answer it");
+                session=null;State(0,"Ready");ResetTurns();ClearCard();
+            }
             await FinalizeWords("don't close",new float[4799],phrase,default,null,speechEpoch);
             Assert(HoldNegatedSpeech("this tab",true),"A withheld negative fragment still protects the following target");
             // Drive the real live finalizer with a controllable decoder task.
@@ -1069,7 +1092,9 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(sources.Length>=10,"The model lists were read");
             Assert(addresses.All(m=>System.Text.RegularExpressions.Regex.IsMatch(m.Value,@"^https://huggingface\.co/[\w.-]+/[\w.-]+/resolve/[0-9a-f]{40}/")),"Every Hugging Face address names one exact revision");
             Assert(!sources.Any(p=>avoided.Contains(p,StringComparer.OrdinalIgnoreCase)),"No model comes from an avoided publisher");
-            using(var interrupt=new CancellationTokenSource()){
+            // A private test desktop has no readable mouse, and the trip refuses to start without one.
+            bool mouseReadable=true;try{Desktop.Measure();}catch(InputTakeoverException){mouseReadable=false;}
+            if(mouseReadable)using(var interrupt=new CancellationTokenSource()){
                 var prior=Desktop.PointerFeedback;int arrivals=0;bool dispatched=false;
                 try{
                     Desktop.PointerFeedback=(_,_,ownerToken)=>{if(ownerToken==interrupt.Token)arrivals++;interrupt.Cancel();};

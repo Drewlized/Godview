@@ -828,14 +828,9 @@ public partial class Popup
         @"\b(?:close|delete|remove|erase|discard|uninstall)\b|\bempty\s+(?:the\s+)?(?:trash|recycle bin)\b",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
-    internal static bool UnconfirmedAction(string streaming,string decoded){
-        if(!NeedsCompleteSpeech(streaming) && !NeedsCompleteSpeech(decoded))return false;
-        if(StopWords(decoded))return false;
-        const string negation=@"(?i)\b(?:never|not|no|don(?:['’]|\s+)?t|do\s+n['’]?t|avoid|without|unless)\b";
-        if(Regex.IsMatch(streaming,negation) || Regex.IsMatch(decoded,negation))return true;
-        static string Key(string s)=>Regex.Replace(s.Trim().TrimEnd('.','!'),@"\s+"," ");
-        return !string.Equals(Key(streaming),Key(decoded),StringComparison.OrdinalIgnoreCase);
-    }
+    // True when a close or delete request was not read the same way twice.
+    internal static bool UnconfirmedAction(string words,string streaming,string decoded)=>
+        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded);
     static bool ConflictingPolarity(string first,string final){
         const string negative=@"(?i)\b(?:never|not|don(?:['’]|\s+)?t|do\s+n['’]?t|without|avoid)\b";
         const string action=@"(?i)\b(?:"+GuardedAction+@"|volume|louder|quieter)\b";
@@ -934,8 +929,7 @@ public partial class Popup
                 if(!string.IsNullOrWhiteSpace(refined) && !IsEcho(refined)){
                     if(ConflictingPolarity(words,refined)){
                         HoldNegatedSpeech(streaming,true);
-                        predictions.Reset();Caption("I heard conflicting instructions. Please repeat the request.");
-                        Flow(id,"negation disagreement");return;
+                        Flow(id,"negation disagreement");AskHeard(refined,reference,id);return;
                     }
                     if(SelectionConflict(streaming,decoded) is {} issue){
                         predictions.Reset();Caption(issue);
@@ -983,11 +977,12 @@ public partial class Popup
                 Caption("I missed that. Please repeat.");return;
             }
             if(StopWords(words)){Cancel(this,new());return;}
-            if(UnconfirmedAction(streaming,decoded)){
-                HoldNegatedSpeech(decoded,true,streaming);
-                predictions.Reset();Flow(id,"action wording unconfirmed");
-                Caption("No action taken. Please repeat the full request or type it.");return;
+            if(AnswerHeard(words,id))return;
+            if(NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){
+                HoldNegatedSpeech(words,true,streaming);
+                predictions.Reset();Flow(id,"negative instruction held");Caption("No action taken.");return;
             }
+            if(UnconfirmedAction(words,streaming,decoded)){AskHeard(words,reference,id);return;}
             if(SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
             if(SuppressRepeat(lastLive,words,Now-issuedAt,streaming,decoded,
                 token.CanBeCanceled && samples.Length>=4800 && !check,voice.RecentOutput || mode==3)){
