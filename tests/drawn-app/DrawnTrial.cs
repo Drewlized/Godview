@@ -67,6 +67,14 @@ internal static class DrawnTrial
             Desktop.ClickSpot(h,spot,default,()=>{});
             return (spot.Label,Desktop.SeeChange(h,before,px,py,default));
         }
+        await Part("Questions",async()=>{
+            Front();Desktop.Inspect(h);
+            async Task<Desktop.Spot> Read(int x,int y,string goal){var (px,py)=Place(x,y);return await Desktop.ReadSpot(h,px,py,goal,default);}
+            var asked=await Read(115,62,"click shuffle");
+            Check(asked.Plain,"13 A clear, harmless name that was asked for needs no question",asked.Problem??asked.Label);
+            Check(!(await Read(115,62,"press it")).Plain,"14 The same button is asked when nobody named it");
+            Check(!(await Read(315,62,"click broken")).Plain,"15 A name that isn't known as harmless is asked");
+        });
         await Part("Clicks",async()=>{
             var time=Stopwatch.StartNew();
             var good=await Press(115,62);
