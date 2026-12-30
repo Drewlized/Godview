@@ -18,14 +18,15 @@ $scripts=@{
 1..5 | ForEach-Object {$scripts["SpokenIntent-$_"]=$scripts.SpokenIntent}
 $groups=@{
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
+  grounding=@('Grounding')
   flow=@('Offline','WindowsFlow','SpokenIntent');windows=@('Obstruction','HitTest','StalledControls','TabStep','WindowReasons','VerticalTabs')
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }
 # Projects that need the built app. Everything else runs without arguments.
-$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors'
+$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','no-numbers'
 $dllArg='explorer-tabs','spoken-apps','display-sheet-integration','window-placement','clipboard-mark','desktop'
 # Need models, recordings or a second account. Listed as skipped, never as passed.
-$skip='stream-compare','paced','wasapi','tab-identity','inference-load'
+$skip='personal-apps','stream-compare','paced','wasapi','tab-identity','inference-load'
 $rows=@()
 function Invoke-Test($name,$file,$argList,$minutes=12){
   $log="out/logs/$name.log";$watch=[Diagnostics.Stopwatch]::StartNew()
