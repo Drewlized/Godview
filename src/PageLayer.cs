@@ -50,7 +50,7 @@ public static partial class Desktop{
             int[] linkId=link.GetRuntimeId(),layerId=hit.GetRuntimeId();
             // The slow parts were just done for this very link, layer and picture. A cover
             // that arrives later changes the hit or the picture. Both were read again above.
-            if(layerPass is {} pass && Environment.TickCount64-pass.At<4000 && pass.Link.SequenceEqual(linkId) &&
+            if(!unseen && layerPass is {} pass && Environment.TickCount64-pass.At<4000 && pass.Link.SequenceEqual(linkId) &&
                pass.Layer.SequenceEqual(layerId) && pass.Box==box && pass.Url==url && pass.Page==address &&
                pass.Picture.SequenceEqual(picture.Value.Digest))return OpenAt(h,p);
             bool words=LayerRule.WordsShown(name,ReadLink(image,token));
@@ -71,7 +71,8 @@ public static partial class Desktop{
             // The spots can take over a second. Nothing may have moved meanwhile.
             if(link.Current.BoundingRectangle!=box || link.Current.Name!=name || Val(link)!=url || Val(WebPage(h))!=address ||
                !OpenAt(h,p) || SettledHit(p,token) is not {} last || !Automation.Compare(last,hit))return false;
-            layerPass=new(linkId,layerId,box,url,address,picture.Value.Digest,Environment.TickCount64);
+            // An unseen layer answers the same before and after a pop-up arrives, so it is looked at every time.
+            if(!unseen)layerPass=new(linkId,layerId,box,url,address,picture.Value.Digest,Environment.TickCount64);
             return true;
         }catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException or ArgumentException or
             System.ComponentModel.Win32Exception or TimeoutException){return false;}
@@ -97,45 +98,63 @@ public static partial class Desktop{
         }
         return new();
     }
-    static LayerRule.Around? LookAround(IntPtr h,AutomationElement link,AutomationElement hit,AutomationElement page,Rectangle visible,Point p,CancellationToken token){
-        var own=Pixels(link.Current.BoundingRectangle);
-        var all=page.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
+    static AutomationElement[] ShownItems(AutomationElement page)=>
+        page.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
                 new OrCondition(new[]{ControlType.Hyperlink,ControlType.Button,ControlType.Edit,ControlType.CheckBox,ControlType.ComboBox,ControlType.MenuItem,ControlType.TabItem}
                     .Append(ControlType.Text).Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray())))
             .Cast<AutomationElement>().Take(1500).ToArray();
+    // The next link of the same list has the same kinds of parts between it and what holds them both.
+    static bool Peer(System.Collections.Generic.List<AutomationElement> own,AutomationElement other,AutomationElement page){
+        var its=Above(other,page);
+        int at=its.FindIndex(a=>own.Any(o=>Automation.Compare(a,o)));
+        if(at<0 || own.Count<=at || !Automation.Compare(own[at],its[at]))return false;
+        return Enumerable.Range(0,at).All(i=>own[i].Current.ControlType==its[i].Current.ControlType);
+    }
+    static LayerRule.Around? LookAround(IntPtr h,AutomationElement link,AutomationElement hit,AutomationElement page,Rectangle visible,Point p,CancellationToken token){
+        var own=Pixels(link.Current.BoundingRectangle);
+        var all=ShownItems(page);
         int place=Array.FindIndex(all,e=>Automation.Compare(e,link));
         if(place<0)return null;
-        int before=-1;
-        var near=new System.Collections.Generic.List<(AutomationElement Element,Rectangle Box)>();
+        var near=new System.Collections.Generic.List<(int Place,AutomationElement Element,Rectangle Box)>();
         for(int i=0;i<all.Length;i++){
             var box=Pixels(all[i].Current.BoundingRectangle);
-            if(box.Width<3 || box.Height<3 || !visible.Contains(Middle(box)) || own.IntersectsWith(box))continue;
-            if(i<place)before=near.Count;
-            near.Add((all[i],box));
+            if(i==place || box.Width<3 || box.Height<3 || !visible.Contains(Middle(box)))continue;
+            if(Within(all[i],link))continue;
+            near.Add((i,all[i],box));
         }
-        // Not something above the page, and not hidden by this layer.
-        bool Free(int i){
-            if(i<0 || i>=near.Count || !OpenAt(h,Middle(near[i].Box)) || SettledHit(Middle(near[i].Box),token,1) is not {} there || Automation.Compare(there,hit))return false;
-            return Within(there,near[i].Element) || Within(near[i].Element,there);
-        }
-        bool neighbours=Free(before) && Free(before+1);
+        AutomationElement? Answer(Rectangle box)=>OpenAt(h,Middle(box))?SettledHit(Middle(box),token,1):null;
         var items=near.Where(e=>e.Element.Current.ControlType!=ControlType.Text).ToArray();
-        var parts=Above(link,page).SkipLast(1).ToArray();
-        int blocked=0,reached=0,beside=0,other=0;
+        int blocked=0,above=0;
         var covered=own;
-        var open=new System.Collections.Generic.List<Point>();
+        var open=new System.Collections.Generic.Dictionary<int,Point>();
+        var asked=new System.Collections.Generic.HashSet<int>();
         foreach(int i in LayerRule.Sample(items.Select(e=>e.Box).ToArray(),p)){
-            var (element,box)=items[i];
-            var at=Middle(box);
-            if(!OpenAt(h,at) || SettledHit(at,token,1) is not {} there)return null;
-            if(Automation.Compare(there,hit)){blocked++;covered=Rectangle.Union(covered,box);continue;}
-            open.Add(at);
-            if(!Within(there,element)){other++;continue;}
-            reached++;
-            if(parts.Length>0 && Above(element,page).Any(a=>parts.Any(part=>Automation.Compare(a,part))))beside++;
+            var (at,_,box)=items[i];
+            if(Answer(box) is not {} there)return null;
+            asked.Add(at);
+            if(Automation.Compare(there,hit)){blocked++;covered=Rectangle.Union(covered,box);}
+            else{above++;open[at]=Middle(box);}
         }
         covered=Rectangle.Intersect(covered,visible);
-        return new(blocked,reached,beside,other,(double)covered.Width*covered.Height/Math.Max(1,(double)visible.Width*visible.Height),open.Any(covered.Contains),neighbours);
+        double share=(double)covered.Width*covered.Height/Math.Max(1,(double)visible.Width*visible.Height);
+        bool peers=false,whole=above==0 && near.Count<=LayerRule.MostItems;
+        if(above>0){
+            var parts=Above(link,page);
+            var alike=items.Where(e=>e.Element.Current.ControlType==ControlType.Hyperlink && LayerRule.SamePlace(own,e.Box,visible.Height) && Peer(parts,e.Element,page)).ToArray();
+            var next=alike.Where(e=>e.Place<place).TakeLast(1).Concat(alike.Where(e=>e.Place>place).Take(1)).ToArray();
+            // The list itself may surround the covered part. Only something else in there lies above it.
+            foreach(var e in alike)open.Remove(e.Place);
+            peers=next.Length>0 && next.All(e=>Answer(e.Box) is {} there && !Automation.Compare(there,hit) && Within(there,e.Element));
+        }
+        if(whole)foreach(var (at,_,box) in near)
+            if(asked.Add(at)){
+                if(Answer(box) is not {} there)return null;
+                if(!Automation.Compare(there,hit)){above++;break;}
+            }
+        // Asking takes a while. A box that was added meanwhile was not asked.
+        var now=ShownItems(page);
+        if(now.Length!=all.Length || !Automation.Compare(now[^1],all[^1]))return null;
+        return new(blocked,above,share,open.Values.Any(covered.Contains),peers,whole);
     }
     static bool Within(AutomationElement? node,AutomationElement owner){
         for(int up=0;node!=null && up<12;up++,node=TreeWalker.RawViewWalker.GetParent(node))if(Automation.Compare(node,owner))return true;

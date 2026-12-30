@@ -10,7 +10,7 @@ namespace DrewOrbit;
 // exactly like the dimmed background of a pop-up, so its answer alone proves nothing.
 // Every fact here has to hold, and anything unknown must be passed in as a failure.
 internal static class LayerRule{
-    internal const int Rows=5,SpotCount=Rows*Rows;
+    internal const int Rows=5,SpotCount=Rows*Rows+8;
     internal readonly record struct Facts(bool OrdinaryLink,bool DialogOpen,bool WordsShown,bool SameAddress,
         bool PlainLayer,double PageShare,bool Followed,int SpotsOnLayer);
     internal static bool NeedsSpots(double pageShare)=>!(pageShare<=.5);
@@ -21,18 +21,25 @@ internal static class LayerRule{
     // with whatever contains the box, most often the page itself, so the box can't be looked at. What
     // happens at other places on the page tells the two cases apart.
     /// <param name="Blocked">Other buttons and links that also answer with that container.</param>
-    /// <param name="Reached">Other buttons and links that can be reached as usual.</param>
-    /// <param name="Beside">Those of them in the same part of the page as the link.</param>
-    /// <param name="Other">Places where something else answered.</param>
+    /// <param name="Above">Places and items where something else answered.</param>
     /// <param name="OpenInside">Something in the covered part can be reached, so it lies above the layer.</param>
-    /// <param name="Neighbours">What comes right before and right after the link in the page can both be reached.</param>
-    internal readonly record struct Around(int Blocked,int Reached,int Beside,int Other,double BlockedShare,bool OpenInside,bool Neighbours);
-    // Over the whole page: nothing may stand out above the layer. A pop-up always leaves something to reach.
-    internal static bool WholePage(Around a)=>a.Reached==0 && a.Other==0;
-    // Over one link or card. A page-wide layer also covers what stands before or after the link. Or most of
-    // the same list is reachable, only a small part is covered, and nothing sits on top of that part.
-    internal static bool OneCard(Around a)=>a.Neighbours ||
-        a.Reached>=3 && a.Beside>=2 && a.Blocked<=4 && a.BlockedShare<=.25 && !a.OpenInside;
+    /// <param name="Peers">The nearest links of the same list, before and after this one, can all be reached.</param>
+    /// <param name="All">Every visible item was asked, not only a sample.</param>
+    internal readonly record struct Around(int Blocked,int Above,double BlockedShare,bool OpenInside,bool Peers,bool All);
+    // Over the whole page: every visible item was asked, and none stands out above the layer.
+    internal static bool WholePage(Around a)=>a.All && a.Above==0;
+    // Over one link or card. A page-wide layer also covers the next link of the same list. Buttons of a
+    // cookie bar or a fixed header can be reached too, so they prove nothing.
+    internal static bool OneCard(Around a)=>a.Peers && a.Blocked<=4 && a.BlockedShare<=.25 && !a.OpenInside;
+    // The most items asked one by one. A busier page keeps its refusal.
+    internal const int MostItems=40;
+    // The next link of a list stands under or beside this one, at the same place in the page's structure.
+    internal static bool SamePlace(Rectangle link,Rectangle other,int pageHeight){
+        bool under=Math.Abs(link.Left-other.Left)<=4 && Math.Max(link.Height,other.Height)*10<=Math.Min(link.Height,other.Height)*16 &&
+            Math.Max(other.Top-link.Bottom,link.Top-other.Bottom)*10<=pageHeight*4;
+        bool beside=Math.Abs(link.Top-other.Top)<=4 && Math.Abs(link.Height-other.Height)<=4;
+        return under || beside;
+    }
     // The first and last ones are where pop-ups are added. The nearest ones show how far the layer goes.
     internal static int[] Sample(IReadOnlyList<Rectangle> items,Point p){
         long Far(int i){long x=items[i].Left+items[i].Width/2-p.X,y=items[i].Top+items[i].Height/2-p.Y;return x*x+y*y;}
@@ -79,5 +86,11 @@ internal static class LayerRule{
     internal static IEnumerable<Point> Spots(Rectangle page){
         for(int row=0;row<Rows;row++)for(int column=0;column<Rows;column++)
             yield return new(page.Left+(2*column+1)*page.Width/(2*Rows),page.Top+(2*row+1)*page.Height/(2*Rows));
+        // A low bar can lie along an edge, outside those rows.
+        int x=Math.Min(24,page.Width/4),y=Math.Min(24,page.Height/4);
+        foreach(int part in new[]{1,3}){
+            yield return new(page.Left+page.Width*part/4,page.Top+y);yield return new(page.Left+page.Width*part/4,page.Bottom-1-y);
+            yield return new(page.Left+x,page.Top+page.Height*part/4);yield return new(page.Right-1-x,page.Top+page.Height*part/4);
+        }
     }
 }
