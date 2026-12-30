@@ -67,6 +67,24 @@ public static partial class Desktop{
     static bool FormatsDisk(string kind,string label)=>
         Regex.IsMatch(PlainLabel(label),@"^(?:re)?format$",Meaning) && (kind is "Button" or "Hyperlink" || Regex.IsMatch(label,@"(?:\u2026|\.{2,})\s*$"));
 
+    // Complete names of controls that only change the view, the text style or the clipboard, and can be
+    // undone at once. Matched whole, before the word rules, because "Close menu" contains "close".
+    // "Mute", "Close" and "Copy" alone are not here: what they affect is not in the name.
+    static readonly Regex Harmless=new(@"^(?:"+
+        @"bold|italics?|underline|strikethrough|superscript|subscript|(?:align (?:text )?|text align )(?:left|right|cent(?:er|re))|(?:bulleted|bullet|numbered) list|"+
+        @"(?:grid|list|card|compact|comfortable|tile|tiles|gallery|table|outline|split|reading|reader|day|week|work week|month|year|agenda|schedule|calendar|timeline|map|satellite|icon|thumbnail|column|details|page|single page|two page|print layout|web layout|focus) view|calendar|"+
+        @"sort (?:by )?(?:date|date (?:added|created|modified)|name|title|author|artist|album|size|type|length|duration|rating|price|popularity|relevance|recent|newest|oldest|most recent)(?:,? (?:ascending|descending|newest first|oldest first|low to high|high to low))?|sort (?:ascending|descending|a to z|z to a|a-z|z-a|newest first|oldest first)|(?:newest|oldest|most recent|latest) first|"+
+        @"(?:scroll|jump|go|back|return) to (?:the )?(?:top|bottom)(?: of (?:the )?page)?|"+
+        @"open (?:link |image |video |page )?in (?:a )?new (?:tab|window|background tab)|"+
+        @"close (?:the )?(?:menu|navigation|navigation menu|main menu|side ?bar|side panel|search|search bar|filters?|help|table of contents)|"+
+        @"copy (?:link|link address|page link|video link|url|page url|video url)|"+
+        @"print preview|actual size|(?:reset|default) zoom|fit (?:to )?(?:width|height)|exit (?:full ?screen|theat(?:er|re) mode|print preview|reader mode|reading mode)"+
+        @")$",Meaning);
+    static bool HarmlessControl(string kind,string label){
+        if(kind is not ("Button" or "MenuItem") || label.Any(c=>c>0x7e))return false;
+        string text=Regex.Replace(PlainLabel(label),@" ?\((?:(?:ctrl|alt|shift|win)\+)*(?:[a-z0-9]|f\d\d?|esc)\)$","",Meaning);
+        return Harmless.IsMatch(text);
+    }
     // One short word in a script this file can't fully cover, or a word that mixes
     // scripts. Longer text is a title far more often than a command.
     internal static bool UnclearCommand(string kind,string label){
