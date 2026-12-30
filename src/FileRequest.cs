@@ -55,6 +55,8 @@ internal sealed record FileRequest(bool Open,string Kind,string[] Terms,string A
         if(Regex.IsMatch(r,@" (?:on|from|in) (?:youtube|google|the web|the internet|the site|this site|the website|this website|wikipedia|(?:the|this|my) (?:page|screen|tab|window|email|inbox)|gmail|outlook|chrome|edge) | tabs? | file (?:explorer|manager|menu|location|history|tab|settings|name|type|size) | new (?:\w+ )?(?:documents?|files?|spreadsheets?|presentations?|notes?|docs?) "))return null;
 
         string act=verb.StartsWith("where did i ") || verb.StartsWith("did i ")?Action(verb.Split(' ')[^1]):"";
+        // "Most recent" names the newest one. "Recent" alone means the last two weeks.
+        r=Regex.Replace(r," (?:the )?most recent(?:ly)?(?= )",m=>m.Value.StartsWith(" the ")?" the latest":" latest");
         var time=Time(ref r,now);
         bool newest=false;
         r=Regex.Replace(r,$@" (?:that |which )?(?:i|ive|i have|i had|we|weve) (?<how>(?:just|recently|last|already|have|had|probably|think i) )*(?<act>{Does})(?: (?:on|to|onto|in) (?:my |this |the )?(?:pc|computer|laptop))?(?: from (?:the internet|online|the web|chrome|edge|gmail|my email|email))?(?= )",m=>{
