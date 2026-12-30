@@ -393,6 +393,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             });
             Log("Corner: "+edgeMatch+" / "+Desktop.ScreenTerm("find pluto across all three screens"));
             Assert(edgeMatch.area.X>3700 && edgeMatch.area.Y>1900 && Desktop.ScreenTerm("find pluto across all three screens")=="pluto","Full resolution corner search across three displays with negative offsets");
+            int displayPaints=0;
+            var vanishedLabel=await Desktop.LocateScreen("pluto",default,
+                [new Desktop.Monitor(2,"LEFT",new(-800,0,800,400),false)],(dc,r)=>{
+                    dc.Clear(System.Drawing.Color.Black);
+                    if(Interlocked.Increment(ref displayPaints)!=1)return;
+                    using var f=new System.Drawing.Font("Arial",60,System.Drawing.GraphicsUnit.Pixel);
+                    dc.DrawString("PLUTO",f,System.Drawing.Brushes.White,200,120);
+                });
+            Assert(displayPaints==2 && vanishedLabel.area.IsEmpty && vanishedLabel.text.Contains("changed"),
+                "A disappearing OCR label must not get a guide after the last monitor completes");
             const string tabGoal="Could you switch to the Journal tab and then click Archive?";
             Assert(Operator.TabStep(tabGoal,"31 TabItem Journal\n5 Button Archive",0) is {Action:"click",Value:"31"},"Tab before same-label control on prior page");
             Assert(Operator.TabStep(tabGoal,"2 TabItem Journal [selected]\n19 Hyperlink Archive",1) is {Action:"click",Value:"19"},"Re-read IDs after tab switch");

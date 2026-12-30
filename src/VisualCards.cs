@@ -117,15 +117,24 @@ public static partial class Desktop
             var b=boxes[i];
             var rect=Rectangle.FromLTRB((int)Math.Floor(b.Left)-area.Left,(int)Math.Floor(b.Top)-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
             int zoom=Math.Max(rect.Width,rect.Height)<=700?3:2;
-            using var enlarged=new Bitmap(rect.Width*zoom,rect.Height*zoom);
-            using(var g=Graphics.FromImage(enlarged)){
-                g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
-                g.DrawImage(image,new Rectangle(Point.Empty,enlarged.Size),rect,GraphicsUnit.Pixel);
+            async Task<string> ReadAtScale(int scale){
+                ct.ThrowIfCancellationRequested();
+                using var enlarged=new Bitmap(rect.Width*scale,rect.Height*scale);
+                using(var g=Graphics.FromImage(enlarged)){
+                    g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    g.DrawImage(image,new Rectangle(Point.Empty,enlarged.Size),rect,GraphicsUnit.Pixel);
+                }
+                return await PanelReader.Read(enlarged,ct).ConfigureAwait(false);
             }
             string caption;
-            try{caption=await PanelReader.Read(enlarged,ct).ConfigureAwait(false);}
-            catch(InvalidOperationException){return [];}
+            try{
+                caption=await ReadAtScale(zoom).ConfigureAwait(false);
+                // Large glyphs can disappear at 3x. Retry only a blank crop on
+                // the same frame, never replace a malformed or competing label.
+                if(zoom==3 && string.IsNullOrWhiteSpace(caption))
+                    caption=await ReadAtScale(2).ConfigureAwait(false);
+            }catch(InvalidOperationException){return [];}
             ct.ThrowIfCancellationRequested();
             printed[i]=CardDurationEvidence.Read(caption);
             if(printed[i]<=0 || (labels[i]!=-1 && labels[i]!=printed[i]))return [];

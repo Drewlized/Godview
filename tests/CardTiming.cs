@@ -14,8 +14,8 @@ internal static class CardTiming
     internal static async Task Run(Action<string> log)
     {
         using var frame=new Bitmap(480,100);
-        using(var g=Graphics.FromImage(frame))
-        using(var font=new Font("Arial",32,FontStyle.Bold,GraphicsUnit.Pixel)){
+        using var font=new Font("Arial",32,FontStyle.Bold,GraphicsUnit.Pixel);
+        using(var g=Graphics.FromImage(frame)){
             g.Clear(Color.Black);
             g.DrawString("7:12",font,Brushes.White,65,28);
             g.DrawString("8:35",font,Brushes.White,305,28);
@@ -75,6 +75,26 @@ internal static class CardTiming
                 log(FormattableString.Invariant($"CARD cached={cached} n=30 exact={ok} hits={PanelReader.Hits-hits} median_ms={(times[14]+times[15])/2:F3} p95_ms={times[28]:F3} max_ms={times[29]:F3}"));
             }
             if(wrong!=0 || correct!=60)throw new Exception($"Card OCR exact={correct}/60 wrong={wrong}");
+            // Change only synthetic pixels while retaining the same bounds and cache.
+            async Task Expect(string left,string right,int expected){
+                using(var g=Graphics.FromImage(frame)){
+                    g.Clear(Color.Black);
+                    g.DrawString(left,font,Brushes.White,65,28);
+                    g.DrawString(right,font,Brushes.White,305,28);
+                }
+                using var updated=new MemoryStream();
+                frame.Save(updated,ImageFormat.Png);
+                png=Convert.ToBase64String(updated.ToArray());
+                var values=await Read();
+                int actual=CardDurationEvidence.Select(labels,values,432,default);
+                log($"CARD mutation [{left},{right}] selected={actual} values={string.Join(",",values)}");
+                if(actual!=expected || (right=="" && values.Length!=0) ||
+                    (right!="" && !values.SequenceEqual(left==right?new[]{432,432}:new[]{515,432})))
+                    throw new Exception("Unexpected decision after crop mutation");
+            }
+            await Expect("8:35","7:12",1);
+            await Expect("7:12","7:12",CardDurationEvidence.Conflict);
+            await Expect("7:12","",CardDurationEvidence.Conflict);
         }finally{PanelReader.Clear();}
     }
 }

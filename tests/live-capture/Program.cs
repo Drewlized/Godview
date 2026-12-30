@@ -1,3 +1,5 @@
+using System.Drawing;
+using System.Runtime.InteropServices;
 using DrewOrbit;
 
 static void Check(bool ok,string caseName){
@@ -55,3 +57,19 @@ timings.SkipBusy();timings.SkipExpired();timings.Fail();
 Check(timings.Busy==1 && timings.Expired==1 && timings.Failures==1,"separate capture loss reasons");
 timings.Reset();
 Check(timings.P95()==null && timings.Busy==0 && timings.Expired==0 && timings.Failures==0,"capture timing reset");
+var image=new Size(320,180);
+Check(DisplayPatch.Crop(new(-2.5f,170.4f,13.7f,20),image,new(4,176))==new Rectangle(0,170,12,10),"outward rounding and clipping");
+Check(DisplayPatch.Crop(new(310,20,5,10),image,new(306,25)).IsEmpty,"center outside crop");
+Check(DisplayPatch.Crop(new(float.NaN,0,10,10),image,new(4,5)).IsEmpty,"invalid geometry");
+Check(DisplayPatch.Crop(new(320,0,10,10),image,new(319,5)).IsEmpty,"padded OCR outside monitor");
+byte[] Samples(byte[] data,int start,int stride){
+    var pin=GCHandle.Alloc(data,GCHandleType.Pinned);
+    try{return DisplayPatch.Rows(IntPtr.Add(pin.AddrOfPinnedObject(),start),stride,new Size(1,2));}
+    finally{pin.Free();}
+}
+var expected=Samples([1,2,3,45,6,7,8,9,4,5,6,77],0,8);
+Check(expected.SequenceEqual(new byte[]{1,2,3,4,5,6}),"skip parent stride");
+Check(expected.SequenceEqual(Samples([4,5,6,9,1,2,3,8],4,-4)),"bottom-up and padding");
+Check(!expected.SequenceEqual(Samples([1,2,3,0,4,5,7,0],0,4)),"last visible byte changed");
+try{Samples(new byte[8],0,2);throw new Exception("accepted short stride");}
+catch(ArgumentException){Console.WriteLine("PASS short row rejected");}
