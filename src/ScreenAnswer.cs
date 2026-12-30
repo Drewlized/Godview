@@ -16,6 +16,7 @@ public partial class Popup
     Task<ScreenReading?>? readingScreen;IntPtr readingWindow;long readingAt;
     const int ReadingLife=2500,TopicLife=120000;
 
+    partial void ScreenOwns(string q,ref bool owns)=>owns=ScreenFollowUp(q);
     internal bool ScreenFollowUp(string q)=>screenTopic is {} t && Now-t.At<TopicLife && ScreenQuestion.FollowUp(q) && Desktop.Viewable(t.Window) && Desktop.Target(previous)==t.Window;
     // Which window a question means. "This" is where the mouse was when it was said.
     IntPtr AskedWindow(string q,IntPtr target,Desktop.Pointing? point)=>ScreenQuestion.Points(q)?point!=null && Desktop.Viewable(point.Window)?point.Window:Desktop.AtCursor(target):target;
