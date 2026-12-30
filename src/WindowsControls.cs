@@ -99,6 +99,8 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
 
     /// <summary>"Okay" is not clear enough to cut someone off.</summary>
     internal static bool Heard(string cmd)=>WindowsSettings.Words(cmd) is "ok" or "okay" or "alright" or "all right";
+    /// <summary>Too easily said to someone else to approve anything that disconnects or changes this PC.</summary>
+    internal static bool Unclear(string cmd)=>Heard(cmd) || WindowsSettings.Words(cmd) is "sure" or "yeah" or "yep" or "yup";
     /// <summary>A question mark without "can you" or "please" asks about the state.</summary>
     internal static bool OnlyAsks(string q)=>q.Contains('?') && !Regex.IsMatch(q,@"(?i)\b(?:(?:can|could|would|will) (?:you|we)|please|mind)\b");
     /// <summary>Reads the reply to a question. A null answer means the person moved on.</summary>
