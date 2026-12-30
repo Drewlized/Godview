@@ -35,14 +35,16 @@ public partial class Popup
         }
         return true;
     }
-    async Task CheckWake(float[] audio,int id,CancellationToken token){
-        var words=await Refine(audio,token);
-        if(standby && id==phrase && !token.IsCancellationRequested && Wake(Actions.CommandText(words).ToLowerInvariant()))Park(false);
+    async Task CheckWake(Task<string> decode,int id,CancellationToken token){
+        int epoch=speechEpoch;
+        var words=await decode;
+        if(standby && id==phrase && StillOwned(null,epoch,token) && Wake(Actions.CommandText(words).ToLowerInvariant()))Park(false);
     }
-    async Task CheckReview(string partial,float[] audio,int expected,CancellationToken token){
+    async Task CheckReview(string partial,Task<string> decode,int expected,CancellationToken token){
+        int epoch=speechEpoch;
         var pending=consent;
-        var refined=await Refine(audio,token);
-        if(token.IsCancellationRequested || mode!=4 || reviewCode!=expected || !ReferenceEquals(pending,consent))return;
+        var refined=await decode;
+        if(!StillOwned(null,epoch,token) || mode!=4 || reviewCode!=expected || !ReferenceEquals(pending,consent))return;
         var first=Actions.CommandText(partial).ToLowerInvariant();
         var final=Actions.CommandText(refined).ToLowerInvariant();
         if(MatchesReview(first,expected) && MatchesReview(final,expected))

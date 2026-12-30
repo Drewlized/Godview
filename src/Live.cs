@@ -688,17 +688,17 @@ public partial class Popup
             var sleeping=Actions.CommandText(words).ToLowerInvariant();
             if(StopWords(sleeping)){Cancel(this,new());return;}
             if(Wake(sleeping))Park(false);
-            else if(samples.Length>4800 && session==null)_=CheckWake(samples,++phrase,token);
+            else if(samples.Length>4800 && session==null)_=CheckWake(Refine(samples,token),++phrase,token);
             return;
         }
         if(mode==4 && final && reviewCode!=0 && samples.Length>=4800 &&
            Regex.IsMatch(words,@"(?i)^(?:please )?(?:confirm|approve)\b")){
-            _=CheckReview(words,samples,reviewCode,token);return;
+            _=CheckReview(words,Refine(samples,token),reviewCode,token);return;
         }
         if(ReviewWords(words,final))return;
         if(final && SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
         if(final && string.IsNullOrWhiteSpace(words)){
-            if(samples.Length>0 && mode!=3 && session==null && heard=="")_=RecoverMissed(samples,++phrase,token);
+            if(samples.Length>0 && mode!=3 && session==null && heard=="")_=RecoverMissed(Refine(samples,token),++phrase,token);
             return;
         }
         string cmd=Actions.CommandText(words).ToLowerInvariant();
@@ -756,10 +756,11 @@ public partial class Popup
         var reference=spokenPoint;spokenPoint=null;
         var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner);track?.Invoke(completion);
     }
-    async Task RecoverMissed(float[] samples,int id,CancellationToken token)
+    async Task RecoverMissed(Task<string> decode,int id,CancellationToken token)
     {
-        string text=await Refine(samples,token);
-        if(token.IsCancellationRequested || id!=phrase || heard!="" || session!=null || IsEcho(text))return;
+        int epoch=speechEpoch;
+        string text=await decode;
+        if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null || IsEcho(text))return;
         if(StopWords(text)){Cancel(this,new());return;}
         if(Intent.MicCheck(text)){Run(text,conversationOnly:true,fromMic:true);return;}
         Flow(id,"uncorroborated recovery ignored");

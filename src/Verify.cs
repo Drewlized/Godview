@@ -1021,8 +1021,20 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             OnWords("pause listening",true,[],simulated.Token);
             OnWords("open notepad",true,[],simulated.Token);
             Assert(standby && Live && session==null && heard=="","Standby suppresses new requests");
+            var delayedWake=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var waking=CheckWake(delayedWake.Task,phrase,simulated.Token);
+            ResetTurns();
+            delayedWake.SetResult("wake up");
+            await waking.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert(standby,"A late wake result cannot cross a turn reset");
             OnWords("Orbit, wake up.",true,[],simulated.Token);
             Assert(!standby && Live,"Resume hands-free from standby");
+            var missedStop=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var recovering=RecoverMissed(missedStop.Task,phrase,simulated.Token);
+            ResetTurns();
+            missedStop.SetResult("stop");
+            await recovering.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert(Live,"A recovered stop cannot cross a turn reset");
             bool autoStopped=false;
             try{await Review("Unknown target","Unverified control","Allow step",default).WaitAsync(TimeSpan.FromMilliseconds(300));}
             catch(InvalidOperationException){autoStopped=true;}
@@ -1035,7 +1047,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 OnWords("confirm "+(expectedCode+1),true,[],simulated.Token);
                 Assert(!approval.IsCompleted,"Wrong code cannot grant review");
                 Assert(MatchesReview("approve this step",expectedCode) && !MatchesReview("yes",expectedCode),"Optional manual mode uses plain speech review");
-                ReviewWords("approve this step",true,true);
+                var delayedReview=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var reviewing=CheckReview("approve this step",delayedReview.Task,expectedCode,simulated.Token);
+                ResetTurns();
+                delayedReview.SetResult("approve this step");
+                await reviewing.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert(!approval.IsCompleted && reviewCode==expectedCode,"Late speech cannot grant review after reset");
+                await CheckReview("approve this step",Task.FromResult("approve this step"),expectedCode,simulated.Token);
                 await approval.WaitAsync(TimeSpan.FromSeconds(3));
                 Assert(reviewCode==0 && consent==null,"Voice review consumed once");
                 EndTurn();State(1,"Listening");
