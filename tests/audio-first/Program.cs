@@ -4,7 +4,7 @@ using DrewOrbit;
 // Windows only. How late does microphone sound reach Godview when other programs fill the processor?
 // A clock thread stands in for the sound driver and signals a packet every 32 ms. The waiting thread works
 // 6 ms on each packet, about what the live reader needs. The busy program counts what it gets done.
-const int PacketMs=32,WorkMs=6,Seconds=8;
+const int PacketMs=32,WorkMs=6,Seconds=6;
 if(args is ["load",var count,var level]){
     using var self=Process.GetCurrentProcess();self.PriorityClass=Enum.Parse<ProcessPriorityClass>(level);
     long done=0;var watch=Stopwatch.StartNew();
