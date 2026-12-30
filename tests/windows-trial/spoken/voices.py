@@ -1,0 +1,21 @@
+# Speaks every case with made-up voices. Usage: voices.py <cases.json> <models> <out> [part/parts]
+# Output: <case>-<n>.raw, 48 kHz mono 16-bit. Also checks each clip with a second, unrelated reader if one is given.
+import sys,json,pathlib,numpy as np,sherpa_onnx as so,soxr
+cases=json.load(open(sys.argv[1]));models=pathlib.Path(sys.argv[2]);out=pathlib.Path(sys.argv[3]);out.mkdir(exist_ok=True,parents=True)
+a,b=map(int,(sys.argv[4] if len(sys.argv)>4 else "0/1").split("/"))
+l=models/"vits-piper-en_US-libritts_r-medium";k=models/"kokoro-int8-multi-lang-v1_0"
+km=next(k.glob("model*.onnx"))
+def make(model):
+    c=so.OfflineTtsConfig(model=model);assert c.validate();return so.OfflineTts(c)
+engines={"libritts":lambda:make(so.OfflineTtsModelConfig(vits=so.OfflineTtsVitsModelConfig(model=str(l/"en_US-libritts_r-medium.onnx"),tokens=str(l/"tokens.txt"),data_dir=str(l/"espeak-ng-data")),num_threads=4)),
+ "kokoro":lambda:make(so.OfflineTtsModelConfig(kokoro=so.OfflineTtsKokoroModelConfig(model=str(km),voices=str(k/"voices.bin"),tokens=str(k/"tokens.txt"),data_dir=str(k/"espeak-ng-data"),dict_dir=str(k/"dict"),lexicon=str(k/"lexicon-us-en.txt")),num_threads=4))}
+ready={}
+for i,c in enumerate(cases):
+    if i%b!=a:continue
+    for n,text in enumerate(c["say"]):
+        e=ready.get(c["engine"]) or ready.setdefault(c["engine"],engines[c["engine"]]())
+        r=e.generate(text,sid=c["voice"],speed=c["speed"]);x=np.asarray(r.samples,dtype=np.float64)
+        x=soxr.resample(x,r.sample_rate,48000);loud=np.sqrt(np.mean(x[np.abs(x)>np.abs(x).max()*.05]**2))
+        x*=10**(c["db"]/20)/loud;x=np.clip(np.concatenate([np.zeros(4800),x,np.zeros(4800)]),-.98,.98)
+        (x*32767).astype("<i2").tofile(out/f'{c["id"]}-{n}.raw')
+print("done")

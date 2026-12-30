@@ -1,0 +1,50 @@
+# Second list, written on 30 December 2026 before the fixes it checks, and not run until they were finished.
+# Same format as phrases.tsv.
+11001	single	Go to the second tab, or no, the fourth tab.	tab:4
+11002	single	Open Notepad, or wait, Calculator.	app:Calculator
+11003	single	Scroll down, or actually scroll up.	scroll:up
+11004	single	Set the volume to thirty, or rather forty.	volume:40
+11005	single	Open the first tab, not the first, the last.	tab:last
+11006	single	Go to the fourth tab, not the fourth one, the seventh.	tab:7
+11007	single	Open Paint, not Paint, Notepad.	app:Notepad
+11008	single	Set the volume to sixty, not sixty, sixteen.	volume:16
+11009	single	Go to the next tab, not the next one, the previous one.	tab:previous
+11010	single	Open the fifth tab, not the second, the third.	none
+11011	single	Search Google for yes or no questions.	search:Google:yes or no questions
+11012	single	Search YouTube for now or never.	search:YouTube:now or never
+11013	single	Open the fourth tab, not the second one.	tab:4
+11014	single	Type trick or treat, or actually maybe not.	none
+11015	single	Open Chrome or Edge.	none
+12001	desktop-everyday	Check for Windows update.	path:ms-settings:windowsupdate
+12002	desktop-everyday	Can you check for updates?	path:ms-settings:windowsupdate
+12003	everyday	Please check for Windows updates.	path:ms-settings:windowsupdate
+12004	desktop-everyday	See if there are any Windows updates.	path:ms-settings:windowsupdate
+12005	desktop-everyday	Don't check for Windows updates.	none
+12006	desktop-everyday	Did you check for updates?	none
+13001	split-repair	Open Paint. || Stop, please stop.	none
+13002	split-repair	Open the third tab. || Okay stop now.	none
+13003	split-repair	Close this tab. || Stop stop.	none
+13004	split-repair	Scroll down. || Can you stop?	none
+13005	split-repair	Open Spotify. || Stop everything.	none
+13006	split-repair	Search Google for train times. || Stop it right now.	none
+13007	split-repair	Go back. || Stop doing that.	none
+13008	split-repair	Open Notepad. || I said stop.	none
+13009	split-repair	Open Calculator. || Just stop already.	none
+13010	split-repair	Set the volume to ninety five. || Whoa, stop!	none
+13011	split-repair	Open the last tab. || Alright, that's enough.	none
+13012	split-repair	Open Chrome. || Okay, enough.	none
+13013	split-repair	Open YouTube. || Halt.	none
+13014	split-repair	Scroll up. || Abort.	none
+13015	split-repair	Open Paint. || Wait, stop that.	none
+13016	split-repair	Open a new tab in Chrome. || Cancel it.	none
+13017	split-repair	Close this tab. || Stop whatever you are doing.	none
+13018	split-repair	Open the second tab. || Oh no, stop.	none
+13019	split-repair	Open the second tab. || That's great.	tab:2
+13020	split-repair	Open the second tab. || Is that enough?	tab:2
+13021	single	Search YouTube for enough is enough.	search:YouTube:enough is enough
+13022	single	Search Google for how to stop a nosebleed.	search:Google:how to stop a nosebleed
+13023	single	Open the tab called Stop Right There.	tab-named:stop right there
+13024	single	Type that's enough.	type:that's enough
+13025	single	Don't stop the music.	none
+13026	single	Why did you stop?	none
+13027	single	Open Paint, stop, open Notepad.	app:Notepad

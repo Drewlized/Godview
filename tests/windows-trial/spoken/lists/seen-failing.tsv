@@ -1,0 +1,7 @@
+# Sentences that failed on a real PC. Each is spoken 20 times, in other voices, speeds and levels.
+31001	everyday	Come on, scroll down a little bit.	scroll:down
+31002	everyday	New tab.	tab:new
+31003	desktop-everyday	Open Spotify.	app:Spotify
+31004	settings-open	Open Notepad.	app:Notepad
+31005	desktop-everyday	Godview, open Notepad.	app:Notepad
+31006	everyday	Minimize Chrome.	window:minimize:Chrome
