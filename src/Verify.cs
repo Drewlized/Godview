@@ -686,6 +686,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 using var bFrame=new System.Drawing.Bitmap(streamB);
                 using var cFrame=new System.Drawing.Bitmap(streamC);
                 var roi=ChangeArea(aFrame,cFrame,default);
+                Assert(roi==ChangeArea(aFrame,cFrame,default,false),"Vectorized and scalar change regions agree");
+                double TileTime(bool simd){
+                    long start=Stopwatch.GetTimestamp();
+                    for(int i=0;i<16;i++)ChangeArea(aFrame,cFrame,default,simd);
+                    return Stopwatch.GetElapsedTime(start).TotalMilliseconds/16;
+                }
+                Log($"Change area 640x360 vector256={System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated} scalar={TileTime(false):F3} ms optimized={TileTime(true):F3} ms");
                 Assert(WindowMotion.Estimate(aFrame,bFrame,cFrame,roi,250,1001,default)=="","Long observation gaps reject motion");
                 var durations=new double[50];
                 int correct=0;
