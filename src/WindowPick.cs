@@ -1,0 +1,48 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace DrewOrbit;
+
+// Holds the numbered question for one turn. The next request either answers it
+// or drops it, so an old list can never catch a later "two".
+public partial class Popup
+{
+    internal sealed record WindowPick(WindowCard[] Cards,Func<WindowCard,CancellationToken,Task<string>> Then,long Until);
+    WindowPick? windowPick;
+    WindowPick? TakeWindowPick(){
+        var pick=windowPick;windowPick=null;
+        return pick!=null && Now<pick.Until?pick:null;
+    }
+    string AskWindow(WindowCard[] cards,Func<WindowCard,CancellationToken,Task<string>> then){
+        windowPick=new(cards,then,Now+45000);
+        return WindowChoice.Question(cards);
+    }
+    // A switch that fits several windows used to end there.
+    void KeepWindowChoice(Exception failure,string request){
+        if(failure is WindowChoice.NeededException needed)AskWindow(needed.Cards,(card,token)=>SwitchTo(request,card,token));
+    }
+    async Task<string?> WindowPicked(string words,WindowPick pick,IntPtr near,CancellationToken token){
+        int? display=null;
+        try{display=Desktop.ChosenDisplay(words,near);}catch(InvalidOperationException){}
+        if(WindowChoice.Answer(Actions.CommandText(words),pick.Cards,display) is not int index)return null;
+        if(index<0)return "Okay. I left those windows alone.";
+        var card=pick.Cards[index];
+        var now=await Task.Run(()=>Desktop.WindowCardOf(card.Handle),token).WaitAsync(TimeSpan.FromSeconds(3),token);
+        if(!card.Unchanged(now))return "That window changed or closed. Please ask again.";
+        return await pick.Then(now!,token);
+    }
+    async Task<string> SwitchTo(string request,WindowCard card,CancellationToken token){
+        if(Navigate.IsChecked!=true)await Review(request,"Switch to "+card.Label+"?","Switch",token);
+        await TaskCheckpoint(token);
+        State(2,"Switching");
+        await Task.Run(()=>{
+            token.ThrowIfCancellationRequested();
+            if(!card.Unchanged(Desktop.WindowCardOf(card.Handle)))throw new InvalidOperationException("That window changed or closed. Please ask again.");
+            RequireReadyToDispatch();
+            Desktop.Focus(card.Handle);
+        },token);
+        previous=card.Handle;
+        return "Switched to "+card.Label+". If there was more to do, ask for it now.";
+    }
+}

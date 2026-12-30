@@ -47,7 +47,7 @@ public partial class Popup
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
-    void ForgetWindowsTurn(){DropWindowsQuestion();windowsFix=null;}
+    void ForgetWindowsTurn(){DropWindowsQuestion();windowsFix=null;windowPick=null;}
 
     // "Yeah, close it" after "Close Spotify?" is a yes to that question, never a request to close the window in front.
     string ReplyTo(WindowsOpen open,string cmd)=>
