@@ -22,3 +22,9 @@ jobs:
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolution not changed: $_" }
       - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
+      - shell: powershell
+        env: { ICON_PRESS_WIDE: "1" }
+        run: |
+          try { Set-DisplayResolution -Width 2560 -Height 1440 -Force } catch { "Resolution not changed: $_" }
+          pwsh -NoProfile -File tests/icon-press/IconPress.ps1
+          if ($LASTEXITCODE) { exit 1 }

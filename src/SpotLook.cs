@@ -28,24 +28,39 @@ internal static partial class Spot{
             string names=string.Join("\n",list.Select((c,i)=>$"{i+1} {c.Kind} {c.Name.ReplaceLineEndings(" ")}"));
             if(list.Length is >0 and <=400 && names.Length<=9000 && int.TryParse(await brain.Short(Pick(names,named),null,PickGrammar,6,limit.Token,PickRules),out int n) && n<=list.Length)
                 return new Proposal("click",list[n-1].Id.ToString(),0,0){View=seen.View,Seen=list[n-1].Name.Trim()};
-            Proposal Missing()=>new("stop",$"I can’t see the {named} in this window.",0,0);
-            if(await Look(brain,picture,named,limit.Token) is not {} at)return Missing();
-            // A control under that spot that has the name after all needs no second look and no question.
-            if(await Task.Run(()=>Desktop.GroundPoint(h,at.X,at.Y,goal),limit.Token) is {Length:>0} id)return new Proposal("click",id,0,0);
-            // Neighbouring icons are easily mixed up in a picture of the whole window. Enlarged, they aren't.
+            // One picture for every look, so they all show the same moment.
             string full=await Task.Run(()=>Operator.Capture(h,true),limit.Token);
-            var (part,near,size)=await Task.Run(()=>Enlarge(full,at,Part,2),limit.Token);
-            if(await Look(brain,near,named,limit.Token) is not {} closer)return Missing();
-            at=Whole(size,part,closer);
-            var (shows,fits)=await Fits(brain,full,at,named,limit.Token);
-            // Where the two didn't fit, the spot was wrong 35 of 40 times in the tests. A question about it would only waste a moment.
-            if(!fits)return new("stop",Unsure(named,shows),0,0);
-            bool sure=!Costly(named) && !Costly(shows);
-            // A star on every row: with the first one painted over, does another one fit as well? Then the person decides.
-            if(sure && await Look(brain,await Task.Run(()=>Without(picture,size,at),limit.Token),named,limit.Token) is {} other)
-                sure=!(await Fits(brain,full,other,named,limit.Token)).Fits;
+            var (size,views)=await Task.Run(()=>Views(full,picture),limit.Token);
+            (int X,int Y)? found=null;string unsure="";bool seenAny=false,sure=false;
+            foreach(var (part,shown) in views){
+                if(await Look(brain,shown,named,limit.Token) is not {} at)continue;
+                seenAny=true;at=SpotFinder.Whole(size,part,at);
+                // Another place that fits as well, such as a star on every row: then the person decides.
+                if(found is {} one){
+                    if(Apart(size,one,at) && (await Fits(brain,full,at,named,limit.Token)).Fits)sure=false;
+                    if(!sure)break;
+                    continue;
+                }
+                // A control under that spot that has the name after all needs no second look and no question.
+                if(await Task.Run(()=>Desktop.GroundPoint(h,at.X,at.Y,goal),limit.Token) is {Length:>0} id)return new Proposal("click",id,0,0);
+                // Neighbouring icons are easily mixed up in a picture of the whole window. Enlarged, they aren't.
+                var (near,close,_)=await Task.Run(()=>Enlarge(full,at,Part,2),limit.Token);
+                if(await Look(brain,close,named,limit.Token) is not {} closer)continue;
+                at=Whole(size,near,closer);
+                // Where the two names didn't fit, the spot was wrong 35 of 40 times in the tests. A question about it would only waste a moment.
+                var (shows,fits)=await Fits(brain,full,at,named,limit.Token);
+                if(!fits){if(unsure=="")unsure=Unsure(named,shows);continue;}
+                found=at;sure=!Costly(named) && !Costly(shows);
+                if(!sure)break;
+                // The same picture with that one painted over.
+                if(await Look(brain,await Task.Run(()=>Without(full,part,shown,at),limit.Token),named,limit.Token) is {} other){
+                    other=SpotFinder.Whole(size,part,other);
+                    if(Apart(size,at,other) && (await Fits(brain,full,other,named,limit.Token)).Fits){sure=false;break;}
+                }
+            }
             // The picture that was judged goes along, so that the click can tell when the spot has changed since.
-            return new Proposal("click","",at.X,at.Y){Image=full,Seen=named,Sure=sure};
+            if(found is {} spot)return new Proposal("click","",spot.X,spot.Y){Image=full,Seen=named,Sure=sure};
+            return new("stop",unsure!=""?unsure:$"I can’t see the {named} {(seenAny?"clearly ":"")}in this window.",0,0);
         }catch(Exception)when(!token.IsCancellationRequested){return null;}
     }
     // Where in this picture is it? From 0 to 1000 both ways, or nothing when it isn't there.
@@ -57,12 +72,23 @@ internal static partial class Spot{
         string shows=(await brain.Short(Shows,icon,"",12,token)).Trim();
         return (shows,shows.Length>0 && await brain.Short(Same(shows,named),null,YesNo,2,token)=="yes");
     }
-    static string Without(string picture,Size window,(int X,int Y) at){
-        using var bytes=new MemoryStream(Convert.FromBase64String(picture));
-        using var all=new Bitmap(bytes);
-        var part=Around(all.Size,at,new(Math.Max(8,Icon.Width*all.Width/window.Width),Math.Max(8,Icon.Height*all.Height/window.Height)));
+    // A window up to one picture wide is shown whole, as captured for the planner. A wider one is shown in parts at full size.
+    static (Size Window,(Rectangle Part,string Picture)[]) Views(string full,string picture){
+        using var bytes=new MemoryStream(Convert.FromBase64String(full));using var all=new Bitmap(bytes);
+        var parts=SpotFinder.Parts(all.Width,all.Height);
+        return (all.Size,parts.Length<2?[(new(Point.Empty,all.Size),picture)]:parts.Select(p=>(p,SpotFinder.Cut(all,p))).ToArray());
+    }
+    static bool Apart(Size window,(int X,int Y) a,(int X,int Y) b)=>
+        Math.Max(Math.Abs(a.X-b.X)*window.Width,Math.Abs(a.Y-b.Y)*window.Height)>Icon.Width*1000*3/4;
+    static string Without(string full,Rectangle part,string shown,(int X,int Y) at){
+        using var whole=new MemoryStream(Convert.FromBase64String(full));using var window=new Bitmap(whole);
+        using var bytes=new MemoryStream(Convert.FromBase64String(shown));using var all=new Bitmap(bytes);
+        var hide=Around(window.Size,at,Icon);
+        var colour=window.GetPixel(hide.X,hide.Y);
+        // The shown picture can be smaller than the part it shows.
+        double sx=(double)all.Width/part.Width,sy=(double)all.Height/part.Height;
         using(var g=Graphics.FromImage(all))
-        using(var brush=new SolidBrush(all.GetPixel(part.X,part.Y)))g.FillRectangle(brush,part);
+        using(var brush=new SolidBrush(colour))g.FillRectangle(brush,(float)((hide.X-part.X)*sx),(float)((hide.Y-part.Y)*sy),(float)(hide.Width*sx),(float)(hide.Height*sy));
         using var stream=new MemoryStream();all.Save(stream,ImageFormat.Jpeg);
         return Convert.ToBase64String(stream.GetBuffer(),0,checked((int)stream.Length));
     }

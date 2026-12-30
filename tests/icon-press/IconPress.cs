@@ -22,6 +22,7 @@ static class IconPress{
     static readonly string Out=Environment.GetEnvironmentVariable("ICON_PRESS_OUT")!;
     static string Orders=>Path.Combine(Out,"orders.txt");
     static string Heard=>Path.Combine(Out,"heard.txt");
+    static readonly bool Wide=Environment.GetEnvironmentVariable("ICON_PRESS_WIDE")=="1";
     static int failed;
     static void Check(bool ok,string what,string seen=""){if(!ok)failed++;Console.WriteLine((ok?"PASS ":"FAIL ")+what+(seen==""?"":" · "+seen));}
     static string[] Lines(string file){try{return File.ReadAllLines(file);}catch(IOException){return [];}}
@@ -47,6 +48,7 @@ static class IconPress{
         nint h=app.MainWindowHandle;Thread.Sleep(600);
         void Front(){for(int i=0;i<10 && Desktop.Target(0)!=h;i++){try{Desktop.FrontForTest(h);}catch(InvalidOperationException){}Thread.Sleep(100);}}
         Front();Check(Desktop.Target(0)==h,"The made-up window is in front");
+        if(Wide){using var all=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))));Check(SpotFinder.Parts(all.Width,all.Height).Length>1,"The window is wide enough to be shown in parts",all.Size.ToString());}
         var brain=(Brain)RuntimeHelpers.GetUninitializedObject(typeof(Brain));
         async Task<Proposal?> Find(string goal){Front();Desktop.InspectFor(h,goal,out var seen);return await Spot.Find(brain,h,goal,Operator.Capture(h),seen,default);}
         async Task<string> Press(Proposal plan,string goal,Action? between=null){
@@ -92,10 +94,10 @@ static class IconPress{
         readonly string orders,heard;readonly WF.Form cover=new(){FormBorderStyle=WF.FormBorderStyle.None,TopMost=true,ShowInTaskbar=false,StartPosition=WF.FormStartPosition.Manual,BackColor=Color.Beige};
         bool swapped,risky;int done;
         (string Name,Rectangle Box)[] Icons=>[(swapped?"house":"moon",new(612,84,20,20)),("bug",new(644,84,20,20)),("flag",new(676,84,20,20)),(swapped?"moon":"house",new(12,300,20,20)),
-            ("gear",new(ClientSize.Width-34,ClientSize.Height-34,20,20)),("star",new(300,420,20,20)),("star",new(300,460,20,20)),("trash can",new(900,84,20,20))];
+            ("gear",new(ClientSize.Width-34,ClientSize.Height-34,20,20)),("star",new(300,420,20,20)),("star",new(Wide?ClientSize.Width-300:300,460,20,20)),("trash can",new(900,84,20,20))];
         internal Drawn(string orders,string heard){
             this.orders=orders;this.heard=heard;Text="Made-up drawing";StartPosition=WF.FormStartPosition.Manual;var area=WF.Screen.PrimaryScreen!.WorkingArea;
-            Bounds=new(area.X+60,area.Y+60,Math.Min(1700,area.Width-90),Math.Min(900,area.Height-90));BackColor=Color.WhiteSmoke;DoubleBuffered=true;ResizeRedraw=true;
+            Bounds=Wide?area:new(area.X+60,area.Y+60,Math.Min(1700,area.Width-90),Math.Min(900,area.Height-90));BackColor=Color.WhiteSmoke;DoubleBuffered=true;ResizeRedraw=true;
             var timer=new WF.Timer{Interval=40,Enabled=true};timer.Tick+=(_,_)=>Listen();
         }
         void Say(string text)=>File.AppendAllText(heard,text+"\n");
