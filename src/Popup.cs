@@ -593,6 +593,9 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            if(!check && !fieldMode && !conversationOnly && request!=1 && fromMic && await DictationTurn(q,token) is string writingReply){
+                predictions.Reset();TraceStep("dictated writing");Caption(writingReply);return;
+            }
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;

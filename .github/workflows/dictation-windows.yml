@@ -1,0 +1,26 @@
+name: Dictating into text boxes on real windows
+on:
+  push:
+    branches: [windows-tests/dictation]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-dictation
+  cancel-in-progress: true
+jobs:
+  dictation:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/dictation-windows/DictationTrial.ps1 -DisposableSession
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: dictation-windows
+          path: artifacts/dictation-windows

@@ -93,6 +93,7 @@ partial class Popup{
     readonly dynamic ThreadPane=null!,Question=null!,Answer=null!;
     internal enum Visibility{Visible,Collapsed}
     static bool StraySpeech(string live,string decoded)=>false;
+    static bool DictationWords(string words,bool final,float[] samples,CancellationToken t)=>false;static void DropDictation(){}
     static string? ScreenWords(string quick,bool final)=>quick;
     sealed class Remote{internal string? Secret;}sealed class Models{internal object? Online;}readonly Models brain=new();
     static string? SelectionConflict(string live,string decoded)=>null;

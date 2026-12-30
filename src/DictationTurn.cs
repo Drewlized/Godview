@@ -1,0 +1,138 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+namespace DrewOrbit;
+
+// "Start dictating", "write this down" and "answer him that I'm coming at six": what is said goes into the
+// text box with the cursor until "stop writing". Nothing said in between is run, shown, logged or kept.
+public partial class Popup
+{
+    const string WritingNow="Writing · say “stop writing” to end";
+    const int QuietEnd=120000,BoxWait=30000,FixTime=30000;
+    sealed class Writing(Dictation text,CancellationTokenSource mic,bool once)
+    {
+        internal readonly Dictation Text=text;internal readonly CancellationTokenSource Mic=mic,End=new();internal readonly bool Once=once;
+        internal readonly SemaphoreSlim Changed=new(0);
+        internal Desktop.DictationField? Field;internal Task Tail=Task.CompletedTask,Typing=Task.CompletedTask;
+        internal long Last,Began;internal bool Talking;internal volatile bool Finish;internal int Letters;
+    }
+    Writing? writing;bool dropRest;
+    bool Dictating=>writing is {Once:false};
+
+    /// <summary>What to say when this began a dictation, otherwise null.</summary>
+    async Task<string?> DictationTurn(string q,CancellationToken token){
+        if(live is not {} mic || standby || DictationStart.Of(q) is not {} ask)return null;
+        string? refuse=null;
+        var field=await Task.Run(()=>Desktop.DictationField.Find(out refuse),token);
+        string before=field==null?"":await Task.Run(()=>field.Before(300)??"",token);
+        token.ThrowIfCancellationRequested();
+        if(live!=mic)return null;
+        // "Tell him …" without a box is a message for somebody. That goes the usual way.
+        if(field==null && ask.Once)return null;
+        if(refuse!=null)return refuse;
+        DropDictation();
+        var w=new Writing(new Dictation(before,voice.Dictated,AssistantAddress.Named),mic,ask.Once){Field=field,Last=Now,Began=Now};
+        writing=w;lastLive="";priorSpeech="";
+        if(ask.Text!="")w.Text.Add(ask.Text);
+        w.Text.OnlyCorrections=ask.Once;
+        w.Typing=Task.Run(()=>TypeAlong(w));w.Changed.Release();
+        Flow(phrase,"dictated writing began, box "+(field!=null));
+        return field==null?"Click in the box where it should go. I’m listening.":ask.Once?"Written. I didn’t send it.":WritingNow;
+    }
+    // One at a time, off the window's thread. It types the newest text and watches the box in between.
+    async Task TypeAlong(Writing w){
+        DictationTypist? typist=null;long looked=0;string? why=null;
+        try{
+            while(!w.End.IsCancellationRequested){
+                await w.Changed.WaitAsync(250,w.End.Token);
+                while(w.Changed.Wait(0)){}
+                bool last=w.Finish;
+                if(w.Field==null){
+                    if(Now-w.Began>BoxWait && !last){why="I didn’t find a box to write in.";break;}
+                    if((w.Field=Desktop.DictationField.Find(out why))==null){if(last || why!=null)break;continue;}
+                    w.Text.Place(w.Field.Before(300)??"");
+                    _=Dispatcher.InvokeAsync(()=>{if(writing==w)Caption(WritingNow);});
+                }
+                typist??=new(w.Field);
+                bool all=Now-looked>900;if(all)looked=Now;
+                w.Field.Require(all);
+                typist.Update(w.Text.Text);w.Letters=typist.Typed;
+                if(last)break;
+                if(Now-w.Last>(w.Once?FixTime:QuietEnd)){why=w.Once?null:"It was quiet for two minutes, so I stopped writing.";break;}
+            }
+        }catch(OperationCanceledException){}
+        catch(DictationLeft e){why=e.Message;}
+        catch(Exception e){why="I couldn’t go on writing there.";_=Dispatcher.InvokeAsync(()=>Flow(phrase,"dictated writing failed "+e.GetType().Name));}
+        _=Dispatcher.InvokeAsync(()=>Ended(w,why));
+    }
+    void Ended(Writing w,string? why){
+        Flow(phrase,$"dictated writing ended, {w.Letters} letters");
+        w.End.Cancel();
+        if(writing!=w)return;
+        writing=null;
+        // The rest of this sentence was meant for the box. It must not run as a request.
+        dropRest=w.Talking && !w.Once;
+        if(why!=null && !w.Once && live==w.Mic)Caption(why);
+    }
+    void DropDictation(){if(writing is not {} w)return;writing=null;w.End.Cancel();}
+    // What was said before "stop writing" is still read and written.
+    async void FinishDictation(Writing w,string? say=null){
+        if(writing==w)writing=null;
+        try{await w.Tail;}catch(Exception){}
+        w.Finish=true;w.Changed.Release();
+        if(say!=null && live==w.Mic)Caption(say);
+    }
+    bool DictationHears(string words){
+        if(writing is not {} w)return false;
+        if(w.Once)return false;
+        if(!IsEcho(words)){w.Last=Now;w.Text.Hear(words);w.Changed.Release();}
+        return true;
+    }
+    /// <summary>True when these words are for the box.</summary>
+    bool DictationWords(string words,bool final,float[] samples,CancellationToken token){
+        if(dropRest){
+            if(final)dropRest=false;
+            if(!StopWords(words))return true;
+        }
+        if(writing is not {} w)return false;
+        if(w.Once && (!final || !Dictation.IsCorrection(words))){
+            if(final && words.Trim()!="")DropDictation();
+            return false;
+        }
+        if(!final){if(!string.IsNullOrWhiteSpace(words)){w.Talking=true;w.Last=Now;}return true;}
+        w.Talking=false;
+        if(words.Split(' ').Length<=2 && StopWords(words)){Flow(phrase,"dictated writing stopped");FinishDictation(w,"Done writing.");return true;}
+        if(samples.Length==0)return true;
+        w.Last=Now;w.Text.Ended();
+        bool mine=IsMine(words,samples);
+        w.Tail=ReadDictation(w,w.Tail,words,samples,mine,token);
+        return true;
+    }
+    async Task ReadDictation(Writing w,Task prior,string words,float[] samples,bool mine,CancellationToken token){
+        await prior;
+        if(w.End.IsCancellationRequested)return;
+        try{
+            if(mine || SpeakerFilter.Enabled && !await Task.Run(()=>SpeakerFilter.Allow(samples),token)){w.Text.Skip();return;}
+            long began=Now;
+            var end=await Task.Run(()=>w.Text.Finish(samples),token);
+            Flow(phrase,$"dictated part read in {Now-began}ms");
+            if(w.End.IsCancellationRequested)return;
+            w.Changed.Release();
+            if(end==DictationEnd.None)return;
+            FinishAfter(w,end==DictationEnd.Stop?"Done writing.":null);
+            // "Send it" and "Godview, …" are requests like any other, with the same questions.
+            if(end==DictationEnd.Request && live==w.Mic && !token.IsCancellationRequested){
+                await w.Typing.WaitAsync(TimeSpan.FromSeconds(3),token);
+                if(SpeakerFilter.Enabled)QueueSpeakerFinal(words,samples,token,true,false);
+                else{matching++;HandleWords(words,true,samples,token);}
+            }
+        }catch(OperationCanceledException){}
+        catch(TimeoutException){}
+        catch(Exception e){w.Text.Skip();Flow(phrase,"dictated part failed "+e.GetType().Name);if(writing==w)Caption("I couldn’t read that sentence.");}
+    }
+    void FinishAfter(Writing w,string? say){
+        if(writing==w)writing=null;
+        w.Finish=true;w.Changed.Release();
+        if(say!=null && live==w.Mic)Caption(say);
+    }
+}

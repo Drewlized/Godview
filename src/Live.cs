@@ -335,7 +335,7 @@ public partial class Popup
                     engineLoad.Result.Lag=(waiting,gone)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)Lagging(waiting,gone);});
                     ExactWords.Wanted=()=>ExactOn && session==null && !standby;
                     engineLoad.Result.Exact.Shown=words=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)ShowExact(words);});
-                    engineLoad.Result.Lost=(why,words)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !standby && session==null && heard=="")NotHeard(why,words);});
+                    engineLoad.Result.Lost=(why,words)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !Dictating && !standby && session==null && heard=="")NotHeard(why,words);});
                 }
                 if(token.IsCancellationRequested || live!=mic)return;
                 Flow(phrase,$"can hear after {Now-pressed}ms");
@@ -439,6 +439,7 @@ public partial class Popup
     void DropDraft()=>SpeechDraft.Take(ref draft)?.Dispose();
     void EarlyDecode(float[]? samples,CancellationToken token)
     {
+        if(Dictating)return;
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
@@ -584,7 +585,7 @@ public partial class Popup
     StepLog? steps;
     
     void ResetTurns(){
-        ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
+        DropDictation();ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
@@ -622,6 +623,7 @@ public partial class Popup
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
+        if(DictationWords(words,final,samples,token))return;
         Hearing(words,final);
         if(draft!=null && !draft.Matches(LivePlanner.Key(words))){
             DropDraft();

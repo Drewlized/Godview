@@ -1,0 +1,94 @@
+using System;
+using System.Linq;
+using System.Text;
+namespace DrewOrbit;
+
+internal interface IDictationBox
+{
+    /// <summary>Up to this many characters in front of the cursor, with \n for line ends. Null when the app doesn't say.</summary>
+    string? Before(int most);
+    /// <summary>Whether the person used the keyboard or mouse since the last call.</summary>
+    bool Touched();
+    /// <summary>Presses Backspace so often and types the words. Throws when the box is no longer the one in use.</summary>
+    void Write(int back,string words);
+}
+
+// Makes the box match the dictated text with as few keys as possible. It only takes back characters that it
+// typed itself and that still stand right in front of the cursor. When the person or the app changed them,
+// what stands there stays, and the rest goes on from the cursor.
+internal sealed class DictationTypist(IDictationBox box)
+{
+    const int MostBack=900;
+    string shown="",locked="",last="";bool doubt;
+    internal int Typed{get;private set;}
+    internal int Locks{get;private set;}
+    internal void Update(string wanted){
+        string now=Rest(wanted);
+        if(now==shown)return;
+        // The app would not say what is there right after a change. Ask again now.
+        if(shown.Length>0 && !Mine() || doubt)Lock(ref now,wanted);
+        int same=0;while(same<now.Length && same<shown.Length && now[same]==shown[same])same++;
+        if(same>0 && same<now.Length && char.IsLowSurrogate(now[same]))same--;
+        if(shown.Length-same>MostBack){Lock(ref now,wanted);same=0;}
+        string add=now[same..];
+        if(shown.Length==0 && locked.Length>0 && add.Length>0)add=Fit(add);
+        int back=shown.Length-same;
+        if(back==0 && add.Length==0){last=wanted;return;}
+        if(locked.Length>0 && shown.Length==0)now=add;
+        box.Write(back,add);Typed+=add.Length;
+        shown=now;last=wanted;
+        doubt=!Settled();
+    }
+    // The part behind what is locked. A later reading may have changed the locked part, so count its words.
+    string Rest(string wanted){
+        if(locked=="")return wanted;
+        string rest;
+        if(wanted.StartsWith(locked,StringComparison.Ordinal))rest=wanted[locked.Length..];
+        else{
+            int words=Count(locked),i=0;
+            for(;words>0 && i<wanted.Length;words--){while(i<wanted.Length && char.IsWhiteSpace(wanted[i]))i++;while(i<wanted.Length && !char.IsWhiteSpace(wanted[i]))i++;}
+            rest=wanted[i..];
+        }
+        // The first space was already fitted to the text in the box.
+        if(shown.Length==0 || rest.Length==0)return rest;
+        return shown[0]!=' '?rest.TrimStart(' '):rest[0]==' '?rest:" "+rest;
+    }
+    static int Count(string s)=>s.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).Length;
+    void Lock(ref string now,string wanted){
+        Locks++;locked=last;shown="";doubt=false;now=Rest(wanted);
+    }
+    string Fit(string add){
+        string? there=box.Before(1);
+        if(there==null)return add;
+        if(there.Length==0 || char.IsWhiteSpace(there[^1]))return add.TrimStart(' ');
+        return char.IsWhiteSpace(add[0]) || char.IsPunctuation(add[0])?add:" "+add;
+    }
+    // Whether the end of what was typed still stands right in front of the cursor.
+    bool Mine(){
+        bool touched=box.Touched();
+        string? there=box.Before(60);
+        return there==null?!touched:Same(there,shown);
+    }
+    bool Settled(){
+        for(int i=0;i<30;i++){
+            string? there=box.Before(60);
+            if(there==null || Same(there,shown)){box.Touched();return true;}
+            System.Threading.Thread.Sleep(20);
+        }
+        return false;
+    }
+    internal static bool Same(string there,string typed){
+        string a=Even(there),b=Even(typed);int n=Math.Min(40,Math.Min(a.Length,b.Length));
+        return b.Length==0 || n>0 && a.Length>=Math.Min(b.Length,20) && a[^n..]==b[^n..];
+    }
+    // Apps swap straight and curly marks, and show line ends and spaces in their own way.
+    static string Even(string s){
+        var o=new StringBuilder();
+        foreach(char c in s){
+            char n=c switch{'’' or '‘'=>'\'','“' or '”'=>'"','\u00a0'=>' ',_=>c};
+            if(n is '\r' or '\n' or '\u200b' or '\ufeff' or '\ufffc' or ' ')continue;
+            o.Append(n);
+        }
+        return o.ToString();
+    }
+}

@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Automation;
+using System.Windows.Automation.Text;
+
+namespace DrewOrbit;
+
+/// <summary>The box where the dictation began is no longer the one in use. The message says why.</summary>
+internal sealed class DictationLeft(string why):Exception(why);
+
+// The one text box that a dictation types into. It checks before every write that the same window is in front
+// and the same box has the cursor. It never presses Enter alone in an app that could send with it.
+public static partial class Desktop
+{
+    internal sealed class DictationField:IDictationBox
+    {
+        const string Moved="You left the box, so I stopped writing.";
+        static readonly Regex editors=new(@"^(?:notepad|winword|wordpad|soffice(?:\.bin)?)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        readonly IntPtr window;readonly string process;AutomationElement box;TextPattern? texts;
+        readonly bool lines,plainEnter;uint input;
+        internal bool TakesLines=>lines;
+        DictationField(IntPtr window,string process,AutomationElement box){
+            this.window=window;this.process=process;this.box=box;Texts();
+            var c=box.Current;bool native=(c.ClassName??"").Contains("edit",StringComparison.OrdinalIgnoreCase) && c.NativeWindowHandle!=0;
+            bool editor=editors.IsMatch(process);
+            // Only a box that says it holds several lines gets one. In a single line, Enter would send the form.
+            lines=editor || native && (Style(c.NativeWindowHandle,-16)&4)==4 || WebLines();
+            plainEnter=editor;
+        }
+        /// <summary>Null when no text box has the cursor. Refuse says why this one is left alone.</summary>
+        internal static DictationField? Find(out string? refuse){
+            refuse=null;
+            var h=GetForegroundWindow();if(h==0)return null;
+            GetWindowThreadProcessId(h,out uint pid);if(pid==Environment.ProcessId)return null;
+            try{pid=Check(h);}catch(Exception e){refuse=e.Message;return null;}
+            string process=ProcessName(pid);
+            try{
+                var a=AutomationElement.FocusedElement;
+                if(a==null || !InWindow(h,a))return null;
+                var c=a.Current;
+                if(c.ControlType!=ControlType.Edit && c.ControlType!=ControlType.Document || !c.IsEnabled)return null;
+                if(c.IsPassword){refuse="That’s a password box. I leave those to you.";return null;}
+                if(Hosts.IsMatch(process) || process is "excel"){refuse="I can’t dictate into this app.";return null;}
+                if(a.TryGetCurrentPattern(ValuePattern.Pattern,out var value)){if(((ValuePattern)value).Current.IsReadOnly)return null;}
+                else if(c.ControlType!=ControlType.Edit && !editors.IsMatch(process) && !(c.ClassName??"").Contains("rich",StringComparison.OrdinalIgnoreCase))return null;
+                // The title of a document can hold any word. The name of a box says what it is for.
+                if(c.ControlType==ControlType.Edit && !editors.IsMatch(process) && Private(c)){refuse="That box can hold something private, so I leave it alone.";return null;}
+                return new(h,process,a);
+            }catch(Exception e)when(Gone(e)){return null;}
+        }
+        static bool Private(AutomationElement.AutomationElementInformation c)=>
+            Protected.IsMatch(Regex.Replace(Regex.Replace(c.Name+" "+c.HelpText+" "+c.AutomationId,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," "));
+        static bool Gone(Exception e)=>e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException;
+        void Texts(){try{texts=box.TryGetCurrentPattern(TextPattern.Pattern,out var t)?(TextPattern)t:null;}catch(Exception e)when(Gone(e)){texts=null;}}
+
+        public string? Before(int most){
+            if(texts==null)return null;
+            for(int i=0;i<2;i++)
+                try{
+                    var chosen=texts.GetSelection();if(chosen.Length==0)return null;
+                    var r=chosen[0].Clone();r.MoveEndpointByRange(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End);
+                    if(r.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,-most)==0)return "";
+                    return r.GetText(most*2+8).Replace("\r\n","\n").Replace('\r','\n');
+                }catch(Exception e)when(Gone(e)){Texts();if(texts==null)return null;}
+            return null;
+        }
+        public bool Touched(){uint now=Measure().At;bool other=now!=input;input=now;return other;}
+
+        /// <summary>Throws when the person went somewhere else. Looking at the window alone is much faster.</summary>
+        internal void Require(bool all=true){
+            for(int i=0;;i++){
+                var front=GetForegroundWindow();
+                if(front==window){
+                    if(!all)return;
+                    try{
+                        var now=AutomationElement.FocusedElement;
+                        if(now!=null){
+                            if(now.Current.IsPassword)throw new DictationLeft("That’s a password box, so I stopped writing.");
+                            if(Automation.Compare(now,box) || Adopt(now))return;
+                        }
+                    }catch(Exception e)when(Gone(e)){}
+                }
+                // Focus is nowhere for a moment while a menu or a word list opens.
+                if(i>=(front==window || front==0?12:3))throw new DictationLeft(front==window?Moved:"You went to another window, so I stopped writing.");
+                Thread.Sleep(25);
+            }
+        }
+        // Some pages build their box again while text goes in. It is the same one when it stands in the same place.
+        bool Adopt(AutomationElement now){
+            try{
+                var c=now.Current;
+                try{_=box.Current.ProcessId;return false;}catch(ElementNotAvailableException){}
+                if(c.ControlType!=ControlType.Edit && c.ControlType!=ControlType.Document || !c.IsEnabled || !InWindow(window,now) || Private(c))return false;
+                if(Math.Abs(c.BoundingRectangle.X-place.X)>8 || Math.Abs(c.BoundingRectangle.Width-place.Width)>8 || c.Name!=name)return false;
+                box=now;Texts();return true;
+            }catch(Exception e)when(Gone(e)){return false;}
+        }
+        System.Windows.Rect place;string name="";
+        internal static Action? Typing{get;set;} // Only a test listens.
+
+        public void Write(int back,string words){
+            // A key that is held down would turn letters into shortcuts.
+            for(int i=0;i<80 && new[]{16,17,18,91,92}.Any(k=>GetAsyncKeyState(k)<0);i++)Thread.Sleep(25);
+            Require();RequireFocus(window);
+            try{place=box.Current.BoundingRectangle;name=box.Current.Name??"";}catch(Exception e)when(Gone(e)){}
+            var keys=new List<Input>();
+            // Typing over selected text would delete it.
+            if(back==0 && Selected()){keys.Add(Key(39,1));keys.Add(Key(39,3));}
+            for(int i=0;i<back;i++){keys.Add(Key(8));keys.Add(Key(8,2));}
+            foreach(char ch in words){
+                if(ch!='\n'){keys.Add(Key(0,4,ch));keys.Add(Key(0,6,ch));continue;}
+                if(!lines){keys.Add(Key(0,4,' '));keys.Add(Key(0,6,' '));continue;}
+                if(!plainEnter)keys.Add(Key(16));
+                keys.Add(Key(13));keys.Add(Key(13,2));
+                if(!plainEnter)keys.Add(Key(16,2));
+            }
+            if(keys.Count==0)return;
+            Typing?.Invoke();
+            if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
+            Send(keys.ToArray()); // One call, so nothing of the person's can land in between.
+            input=Measure().At;
+        }
+        bool Selected(){
+            try{return texts!=null && texts.GetSelection().Any(r=>r.GetText(1).Length>0);}catch(Exception e)when(Gone(e)){return false;}
+        }
+
+        [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int Style(IntPtr h,int which);
+        // Browsers say whether a box holds several lines only in this property, which the .NET library leaves out.
+        [ComImport,Guid("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAutomation{void A();void B();void C();void D();void E();[PreserveSig]int GetFocusedElement(out IElement? element);}
+        [ComImport,Guid("d22108aa-8ac5-49a5-837b-37bbb3d7591e"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IElement{void A();void B();void C();void D();void E();void F();void G();[PreserveSig]int GetCurrentPropertyValue(int property,[MarshalAs(UnmanagedType.Struct)]out object? value);}
+        internal static string AriaOfFocus(){
+            object? made=null;IElement? e=null;
+            try{
+                made=Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("ff48dba4-60ef-4201-aa87-54103eef594e"))!);
+                if(((IAutomation)made!).GetFocusedElement(out e)!=0 || e==null)return "";
+                return e.GetCurrentPropertyValue(30102,out var value)==0?value as string??"":"";
+            }catch(Exception x)when(x is COMException or InvalidCastException or MissingMethodException or TypeLoadException){return "";}
+            finally{if(e!=null)Marshal.ReleaseComObject(e);if(made!=null)Marshal.ReleaseComObject(made);}
+        }
+        static bool WebLines()=>Regex.IsMatch(AriaOfFocus(),@"\bmultiline\s*=\s*true\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    }
+}

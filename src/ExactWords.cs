@@ -79,6 +79,7 @@ public partial class Popup
         return char.ToUpperInvariant(s[0])+s[1..];
     }
     void ShowExact(string words){
+        if(DictationHears(words))return;
         if(standby || session!=null || mode is 2 or 3 or 4 || SmallTalk(words) || IsEcho(words))return;
         exact=CloseName.Fix(words,Apps.SpokenNames());exactAt=Now;
         Caption(exact);
