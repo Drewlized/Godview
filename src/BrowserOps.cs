@@ -238,16 +238,17 @@ public static partial class Desktop{
         var cachedUrl=a.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string;
         if(LastingEffect(name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
         var r=a.Cached.BoundingRectangle;
+        bool Open(System.Drawing.Point at)=>Receives(a,at) || !test && LinkUnderLayer(h,a,at,false,ct);
         if(!test){
             ct.ThrowIfCancellationRequested();BrowserFocus(h,ct);
             var p=ActionPoint(a); // A link over two lines has other text in the middle of its box.
             if(TopAt(p)!=h)throw Error(Covering(h,p,"That link"));
-            RequireFocus(h);if(!Receives(a,p))throw Error(Covering(h,p,"That link"));AnnounceIndependent(p,ct);
+            RequireFocus(h);if(!Open(p))throw Error(Covering(h,p,"That link"));AnnounceIndependent(p,ct);
             // The page may have pushed this same link a little. Everything is checked again below.
             var place=a.Current.BoundingRectangle;
             if(SmallMove(r,place) && area.Contains(place.Left+place.Width/2,place.Top+place.Height/2)){
                 r=place;p=ActionPoint(a);
-                if(TopAt(p)!=h || !Receives(a,p))throw Error(Covering(h,p,"That link"));
+                if(TopAt(p)!=h || !Open(p))throw Error(Covering(h,p,"That link"));
                 AnnounceIndependent(p,ct);
             }
         }
@@ -255,14 +256,14 @@ public static partial class Desktop{
         if(Val(doc)!=original || a.Current.Name!=name || r!=a.Current.BoundingRectangle || a.Current.IsOffscreen || !Uri.TryCreate(Val(a),UriKind.Absolute,out var again)||again!=dest)throw Error("The link changed.");
         var point=ActionPoint(a);
         if(!a.Current.IsEnabled || Val(WebPage(h))!=original || bounds!=Bounds(h) ||
-           (tabKey!="" && CurrentTabKey(h,doc)!=tabKey) || TopAt(point)!=h || !Receives(a,point))
+           (tabKey!="" && CurrentTabKey(h,doc)!=tabKey) || TopAt(point)!=h || !Open(point))
             throw Error("The link or page changed. I stopped.");
         void BeforeLink(){
             ct.ThrowIfCancellationRequested();
             if(!test)RequireFocus(h);
             if(a.Current.Name!=name || a.Current.BoundingRectangle!=r || !a.Current.IsEnabled || a.Current.IsOffscreen ||
                Val(a)!=cachedUrl || Val(WebPage(h))!=original || Bounds(h)!=bounds ||
-               (tabKey!="" && CurrentTabKey(h,doc)!=tabKey) || TopAt(point)!=h || !Receives(a,point))
+               (tabKey!="" && CurrentTabKey(h,doc)!=tabKey) || TopAt(point)!=h || !Open(point))
                 throw Error("The link changed before activation.");
             ct.ThrowIfCancellationRequested();
         }
