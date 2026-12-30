@@ -271,6 +271,15 @@ class Voice
         Check(await v.Decode([1],default)==v.primary && v.checks==0,"negation preserved in default route");
         v.primary="close the tab";
         Check(await v.Decode([1],default)==v.primary && v.checks==0,"qualified close unchanged");
+        foreach(int length in new[]{2*Rate+1,33280,Rate*5/2,Rate*5/2+1}){
+            var complete=new float[length];
+            complete[0]=.1f;complete[^1]=.2f;
+            v.contexts.Clear();v.controlSamples=0;v.firstPass="Do not mute.";
+            bool guarded=length<=Rate*5/2;
+            var heard=await v.ProcessWhisper(complete,"en","tiny.en",default,true);
+            Check(heard==(guarded?"":v.firstPass) && v.controlSamples==(guarded?length:0) && v.contexts[0]==(guarded?1500:320) && complete[^1]==.2f,
+                $"mute check keeps the whole {length} sample endpoint");
+        }
         const string loop="Go back. go BACK! Go back";
         async Task Probe(string phrase,bool reject,string model="tiny.en",int size=Rate)
         {
