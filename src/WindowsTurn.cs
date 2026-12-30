@@ -19,7 +19,7 @@ public partial class Popup
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,OwnQuestion? Own=null);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,OwnQuestion? Own=null,AttachAsk? Attach=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -67,6 +67,7 @@ public partial class Popup
         open.Direct is {YesNo:true} direct?DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,direct.Asked,direct.Button,direct.Sends)?"yes":cmd:
         // "Undo it" is a yes too, because that is all that may be left of "yeah, undo it".
         open.Window==undoQuestion.Window?UndoRequest.Reply(cmd):
+        open.Attach is {} attach && HeardRequest.Agrees(cmd,attach.Question)?"yes":
         open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
@@ -118,6 +119,7 @@ public partial class Popup
             }
         }
         if(open.CloseWhat && await CloseReply(q,cmd,target,token,open.Click) is string closing)return closing;
+        if(await AttachTurn(q,cmd,target,open,token) is string attached)return attached;
         if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
         // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
         if(open.Files!=null)DropParts();
@@ -180,6 +182,7 @@ public partial class Popup
     {
         if(open==nothingOpen with{Click=true} || WindowsControl.YesNo(cmd)==false)return null;
         if(open.Direct is {} files)return DirectClick(files,cmd);
+        if(open.Attach is {} attach)return AttachRequest.Yes(cmd) || WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?(attach.Question,"Attach"):null;
         if(open.Files!=null || open.CloseWhat || open.Fix || open.Pages!=null || open.Each is {OnlyWords:true})return null;
         (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):open.Window==undoQuestion.Window?("Undo my last job?","Undo"):null;
         if(known==null)return ("Is this your answer? “"+cmd+"”","Continue");
