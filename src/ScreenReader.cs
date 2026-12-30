@@ -14,13 +14,15 @@ namespace DrewOrbit;
 
 // Reads one window for a question: its controls and, beside them, the words in its picture.
 // Both run on the processor, so they may run while the person is still talking.
-internal sealed record ScreenReading(Desktop.Snapshot View,ScreenNotes Notes,byte[] Digest,IReadOnlyList<ScreenNotes.Word> Words)
+internal sealed record ScreenReading(Desktop.Snapshot View,ScreenNotes Notes,byte[] Digest,IReadOnlyList<ScreenNotes.Word> Words,Rectangle[] Secrets)
 {
     internal bool Shows(IntPtr window)=>View.Window==window && Desktop.Current(View);
     // A small picture of the part that a question is about.
     internal string Picture(Rectangle part){
         using var bytes=new MemoryStream(Convert.FromBase64String(View.Image));
         using var all=new Bitmap(bytes);
+        if(Secrets.Length>0)using(var hide=Graphics.FromImage(all))foreach(var box in Secrets)
+            hide.FillRectangle(Brushes.Black,box.Left-View.Area.Left,box.Top-View.Area.Top,box.Width,box.Height);
         part.Offset(-View.Area.Left,-View.Area.Top);
         part=Rectangle.Intersect(part,new Rectangle(Point.Empty,all.Size));
         if(part.Width<8 || part.Height<8)part=new Rectangle(Point.Empty,all.Size);
@@ -53,8 +55,12 @@ internal static class ScreenReader
         try{seen=await parts.ConfigureAwait(false);}
         catch(Exception e)when(!token.IsCancellationRequested && e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException or UnauthorizedAccessException){}
         token.ThrowIfCancellationRequested();
+        // Without the controls nobody knows which words belong to a password.
+        if(seen==null)throw new InvalidOperationException("The controls could not be read.");
+        var secrets=seen.Where(c=>c.Secret).Select(c=>c.Box).ToArray();
+        words=words.Where(w=>!secrets.Any(s=>s.IntersectsWith(w.Box))).ToArray();
         if(!Desktop.Current(view))throw new InvalidOperationException("The active window changed.");
-        return new(view,ScreenNotes.Build(view.Title,view.Area,seen??[],words),digest,words);
+        return new(view,ScreenNotes.Build(view.Title,view.Area,seen,words),digest,words,secrets);
     }
     static async Task<IReadOnlyList<ScreenNotes.Word>> Words(Desktop.Snapshot view,CancellationToken token){
         try{
@@ -79,21 +85,24 @@ internal static class ScreenReader
         var list=new List<ScreenNotes.Control>();
         foreach(AutomationElement e in found){
             token.ThrowIfCancellationRequested();
-            if(list.Count==3000)break;
-            var c=e.Cached;var box=c.BoundingRectangle;
+            var c=e.Cached;
+            if(list.Count>=3000 && !c.IsPassword)continue;
+            var box=c.BoundingRectangle;
             if(box.IsEmpty || double.IsInfinity(box.Width) || box.Width<2 || box.Height<2)continue;
             string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
-            // Never even hold what a password box contains.
-            string value=c.IsPassword?"":e.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string??"";
+            // Never even hold what a password box contains. "Show password" can turn it into an ordinary box.
+            bool secret=c.IsPassword || kind=="Edit" && SecretName.IsMatch(c.Name??"");
+            string value=secret?"":e.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string??"";
             // A whole document as one value has no rows. The picture's words have them.
             if(value.Length>200 || value.Contains('\n')){value="";if(kind=="Edit")kind="Document";}
             if(kind is "Hyperlink" or "Text" or "Image")value=""; // An address is not what a link says.
             bool? on=kind is "Button" or "CheckBox" or "MenuItem" or "ListItem" && e.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState t && t!=ToggleState.Indeterminate?t==ToggleState.On:null;
-            list.Add(new(kind=="HeaderItem"?"Text":kind,Cut(c.Name),value,Cut(c.HelpText),c.IsPassword,on,e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true) is true,
+            list.Add(new(kind=="HeaderItem"?"Text":kind,Cut(c.Name),value,Cut(c.HelpText),secret,on,e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true) is true,
                 Rectangle.FromLTRB((int)box.Left,(int)box.Top,(int)box.Right,(int)box.Bottom),
                 kind=="Window" || e.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true));
         }
         return list.ToArray();
     }
+    static readonly System.Text.RegularExpressions.Regex SecretName=new(@"\b(?:pass ?(?:word|code|phrase)|pin|cvv|cvc|security code|contraseña|passwort|mot de passe|senha)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     static string Cut(string? s)=>s==null?"":s.Length>1500?s[..1500]+"…":s;
 }

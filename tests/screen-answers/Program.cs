@@ -19,9 +19,9 @@ if(args.Contains("--serve")){
             bool picture=(bool)input["picture"]!;
             var reply=ScreenQuestion.Read((string)input["text"]!,picture);
             if(reply==null){Out(new JsonObject{["do"]="broken"});continue;}
-            if(reply.End==ScreenQuestion.End.Other && ScreenQuestion.About(q)==ScreenQuestion.Sort.Yes)reply=new(ScreenQuestion.End.Answer,ScreenQuestion.NotHere,true);
             step=picture?null:ScreenQuestion.Second(notes!,q,reply);
             if(step==null){
+                if(ScreenQuestion.Leaves(q,reply,false)){Out(new JsonObject{["do"]="other"});continue;}
                 var place=reply.Unseen?null:!asked.IsEmpty?(Box:asked,Label:"",Sure:true):picture?null:notes!.Place(reply.Text);
                 Out(new JsonObject{["do"]=reply.End==ScreenQuestion.End.Other?"other":"done",["text"]=reply.Text,["unseen"]=reply.Unseen,["about"]=place is {} p?Box(p.Box):null});
                 continue;
@@ -57,9 +57,17 @@ foreach(var q in new[]{"what does this error mean?","which of these is cheaper?"
     Is(ScreenQuestion.About(q)!=ScreenQuestion.Sort.No,"a screen question: "+q);
 foreach(var q in new[]{"open chrome","can you close this","click this","what time is it","how much battery do I have","could you delete that file","what did you just do","turn it off","play this","move this to the left","send it","search for red shoes","who are you","tell me a joke"})
     Is(ScreenQuestion.About(q)==ScreenQuestion.Sort.No,"left to the rest: "+q);
+foreach(var q in new[]{"do that again","do this for all of them","when you're done, close this tab","have this window closed","what does this say, then close it","read this and close it","when this is finished, tell me","do the same here","what is 15 times 12","have that email deleted","explain this and send it to Ana","have the tabs on this page closed","does this page have a next button? click it","what is this. close it","is this open? if not open it","how do I save this? do it"})
+    Is(ScreenQuestion.About(q)==ScreenQuestion.Sort.No,"a request, not a question: "+q);
+foreach(var q in new[]{"do these come in black?","have they answered this message?","when is this due?","when does this offer end?","how do I select this and copy it?","what happens if I press this and close it?","where do I click to open this and save it?","do these shoes fit wide feet, and what do they cost?","has this been paid?","what does this button do?","do I have to sign this?","have these prices changed?","have you seen this error?","which is bigger, 5 x 7 or 8 x 10 on this page?","is this open? and until when?"})
+    Is(ScreenQuestion.About(q)==ScreenQuestion.Sort.Yes,"still a question: "+q);
+foreach(var (q,raw,leaves) in new[]{("what does this mean?","other|",true),("what's the weather tomorrow?","none|I can’t see the weather",true),("how do I bake bread?","none|I can’t see that",true),("who sent this email?","none|I can’t see who",false),("when is dinner?","answer|At seven.",false)})
+    Is(ScreenQuestion.Leaves(q,ScreenQuestion.Read(raw)!,false)==leaves,"goes the ordinary way: "+leaves+" "+q);
 foreach(var q in new[]{"and the other one?","what about the blue one?","why?","and in euros?","are you sure?"})Is(ScreenQuestion.FollowUp(q),"follow-up: "+q);
 foreach(var q in new[]{"close the other one","click it","do the same with Word","and Spotify","what about Word?","where is it?","what did you just do?","which screen is it on?","open the second one"})Is(!ScreenQuestion.FollowUp(q),"no follow-up: "+q);
 
+Is(ScreenQuestion.First(Notes(C("Text","Some words here",50,200)),"who wrote Hamlet?",null) is ScreenQuestion.Ask{Grammar:var plain} && plain.Contains("\"none|\"") && !plain.Contains("look|") && !plain.Contains("can’t see"),"a general question stops at the first word");
+Is(ScreenQuestion.First(Notes(C("Text","Some words here",50,200)),"who wrote this?",null) is ScreenQuestion.Ask{Grammar:var here} && here.Contains("can’t see"),"a question about the window says what is missing");
 var secret=ScreenNotes.Build("Test",new(0,0,1000,800),[C("Edit","Password",50,100,300,30,value:"tulip",secret:true)],[new("tulip",new(60,105,60,18)),new("Welcome",new(50,200,90,20))]);
 Is(!secret.Text().Contains("tulip"),"a password is never in the text");Is(secret.Text().Contains("hidden")&&secret.Text().Contains("Welcome"),"but the rest is, and it says that something was left out");
 var black=ScreenNotes.Build("Test",new(0,0,1000,800),[C("Text","Bank balance",500,300)],[new("4,211.90",new(510,340,80,20))],[new(480,280,400,300)]);

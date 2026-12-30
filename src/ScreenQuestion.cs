@@ -18,12 +18,19 @@ internal static class ScreenQuestion
     static readonly Regex Here=new(@"\b(?:this|that|these|those|here|screen|page|window|tab|dialog|popup|pop-up|message|error|warning|notification|button|icon|menu|picture|image|photo|chart|graph|table|list|column|row|article|paragraph|headline|selected|highlighted|showing|shown|on (?:my|the) (?:screen|display|monitor))\b",I);
     static readonly Regex Elsewhere=new(@"^(?:what (?:time|day|date) is it|what[’']?s the (?:time|date)|how are you|who are you|what can you do|what (?:did|have|were) (?:i|we|you)\b|what do you think|where are you)|\b(?:you said|did you (?:just )?(?:do|say)|we (?:discussed|talked)|your name|in general|in the world|capital of|meaning of life|tell me (?:a|another) (?:joke|story)|online|on the (?:web|internet))\b",I);
     static readonly Regex Machine=new(@"\b(?:battery|volume|brightness|disk space|storage space|ip address|graphics card|processor|cpu|gpu|ram|windows version|my computer|my pc|this pc|this computer|this laptop)\b",I);
+    // "Do that again", "when you're done, close this tab" and "what does it say, then close it" want something done.
+    const string Verbs=@"(?:click|tap|press|open|close|launch|start|type|write|paste|scroll|switch|move|drag|delete|send|play|pause|turn|search|google|create|make|draw|remind|remember|set|install|uninstall|download|minimi[sz]e|maximi[sz]e|save|copy|email|print|share|reply|do|go|put|fix|change|add|remove)";
+    static readonly Regex Request=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait)[, ]+)*(?:do (?:this|that|it|them|these|those|the same)(?= (?:again|for|with|in|on|to|here|now|please|then|later|first|instead|once|every|before|after|and|too|yourself)\b|[?.!,]*$)|have (?:this|that|it|them|these|those|the|my|all)\b(?!.*\bbeen\b).*\b(?:closed|opened|sent|deleted|moved|saved|printed|copied|shared|removed|installed|uninstalled|turned|minimi[sz]ed|maximi[sz]ed|shut|played|paused|started|emailed)\b|(?:when|where)(?:ever)? (?:you|i|we|this|that|it|the|he|she|they)\b.*,)|(?:,|\band)? ?\bthen,? (?:please )?(?:you )?"+Verbs+@"\b|\band (?:please )?"+Verbs+@" (?:it|this|that|them|these|those|the|my|me)\b",I);
+    // "What is this? Close it." The second sentence would be lost.
+    static readonly Regex Next=new(@"[.?!;]\s+(?:(?:if (?:it is|it isn[’']?t|so|not|yes|no)|and|then|please|now|ok|okay)[, ]+)*"+Verbs+@"\b",I);
+    static readonly Regex OwnSteps=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait)[, ]+)*(?:how (?:do|can|would|should) i|where (?:do|can|should|would) i|what happens|should i|why)\b",I);
+    static readonly Regex Sum=new(@"\b\d[\d.,]* ?(?:times|plus|minus|divided by|multiplied by|x|\*|\+|percent of|% of) ?\d",I);
     internal enum Sort{No,Maybe,Yes}
     internal static Sort About(string q){
         q=q.Trim();
-        if(q.Length is <5 or >300 || !Asking.IsMatch(q) || Elsewhere.IsMatch(q))return Sort.No;
+        if(q.Length is <5 or >300 || !Asking.IsMatch(q) || Elsewhere.IsMatch(q) || Sum.IsMatch(q) && !Here.IsMatch(q) || Next.IsMatch(q) || Request.IsMatch(q) && !OwnSteps.IsMatch(q))return Sort.No;
         if(Acting.IsMatch(q) && !AboutActing.IsMatch(q))return Sort.No;
-        if(Regex.IsMatch(q,@"^(?:(?:can|could|would|will) you|do you|are you|have you)\b",I) && !Regex.IsMatch(q,@"\b(?:read|explain|describe|summari[sz]e|tell me|translate|see|identify)\b",I))return Sort.No;
+        if(Regex.IsMatch(q,@"^(?:(?:can|could|would|will) you|do you|are you|have you)\b",I) && !Regex.IsMatch(q,@"\b(?:read|explain|describe|summari[sz]e|tell me|translate|see|seen|identify)\b",I))return Sort.No;
         if(Here.IsMatch(q))return Sort.Yes;
         return Machine.IsMatch(q) && !Regex.IsMatch(q,@"\bwhich\b",I)?Sort.No:Sort.Maybe;
     }
@@ -68,7 +75,10 @@ You are Godview. You answer spoken questions about a picture of one window, or a
         if(points && !under!.Named)return Picture(notes,q,under,before);
         if(Look.IsMatch(q) && !Colored.IsMatch(q) && Pictures(notes).Any())return Picture(notes,q,points && under!.Kind=="Image"?under:null,before);
         if(notes.Empty)return Picture(notes,q,null,before);
-        return new Ask(Rules,notes.Text(q)+Earlier(before)+ScreenFacts.For(notes,q)+(points?$"The person points at: {under!.Line()}\n":"")+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}.\nQuestion: "+q,points || notes.Rows.Length>=6 && !Pictures(notes).Any() && notes.Pieces.All(p=>p.Named)?Grammar.Replace(" | \"look|\"",""):Grammar,null,points?under!.Box:default,points?under!.Text:"");
+        string grammar=points || notes.Rows.Length>=6 && !Pictures(notes).Any() && notes.Pieces.All(p=>p.Named)?Grammar.Replace(" | \"look|\"",""):Grammar;
+        // "Who wrote Hamlet?" gets "none" too. It goes the ordinary way at once, so nothing more is written.
+        if(before==null && About(q)!=Sort.Yes)grammar=(Pictures(notes).Any() || Look.IsMatch(q)?grammar:grammar.Replace(" | \"look|\"","")).Replace("\"none|I can’t see \" text","\"none|\"");
+        return new Ask(Rules,notes.Text(q)+Earlier(before)+ScreenFacts.For(notes,q)+(points?$"The person points at: {under!.Line()}\n":"")+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}.\nQuestion: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
     }
     static string Earlier(Before? b)=>b==null?"":$"Just before, the person asked: {b.Question}\nYou answered: {b.Answer}\n";
     static ScreenNotes.Piece[] Pictures(ScreenNotes notes)=>notes.Pieces.Where(p=>p.Kind=="Image" && p.Box.Width>=40 && p.Box.Height>=40).ToArray();
@@ -96,8 +106,6 @@ You are Godview. You answer spoken questions about a picture of one window, or a
         string near=string.Join(" | ",notes.Pieces.Where(p=>p.Text.Length>0 && crop.IntersectsWith(p.Box)).Select(p=>p.Text).Take(40));
         return new(LookRules,$"Window: {notes.Title}\n"+(near.Length>0?"Text in this picture: "+near+"\n":"")+Earlier(before)+hint+"Question: "+q,"",crop,spot,about?.Text??"");
     }
-    // The person pointed at something on the screen, so the question can't be about anything else.
-    internal const string NotHere="I can’t see that in this window.";
     internal enum End{Answer,Look,Other}
     internal sealed record Reply(End End,string Text,bool Unseen);
     // What the model wrote so far. Null while the marker is still incomplete.
@@ -111,7 +119,9 @@ You are Godview. You answer spoken questions about a picture of one window, or a
             "none"=>new(End.Answer,text,true),
             _=>new(End.Answer,text,false)};
     }
+    // "Other" always goes the ordinary way. So does a fact that isn't here, unless the question names something on the screen.
+    internal static bool Leaves(string q,Reply reply,bool followsUp)=>reply.End==End.Other || reply.Unseen && !followsUp && About(q)!=Sort.Yes;
     // The text had no answer. A picture on the screen may still have one.
     internal static Ask? Second(ScreenNotes notes,string q,Reply reply,Before? before=null)=>
-        reply.End==End.Look || reply.Unseen && Pictures(notes).Any(p=>!p.Named && p.Box.Width*(long)p.Box.Height>20000)?Picture(notes,q,null,before):null;
+        reply.End==End.Look || reply.Unseen && (before!=null || About(q)==Sort.Yes) && Pictures(notes).Any(p=>!p.Named && p.Box.Width*(long)p.Box.Height>20000)?Picture(notes,q,null,before):null;
 }

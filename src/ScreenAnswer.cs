@@ -35,8 +35,15 @@ public partial class Popup
         async Task<ScreenReading?> Read(){
             try{
                 var fresh=await ScreenReader.Read(window,prior,token).WaitAsync(TimeSpan.FromSeconds(4),token);
-                return screenReading=fresh;
+                screenReading=fresh;_=Drop(fresh);
+                return fresh;
             }catch(Exception){return null;}
+        }
+        // The words and the picture stay only as long as they are current.
+        async Task Drop(ScreenReading old){
+            await Task.Delay(ReadingLife);
+            if(ReferenceEquals(screenReading,old))screenReading=null;
+            if(readingScreen is {IsCompletedSuccessfully:true} done && ReferenceEquals(done.Result,old))readingScreen=null;
         }
     }
     async Task<ScreenReading?> Reading(IntPtr window,CancellationToken token){
@@ -80,6 +87,8 @@ public partial class Popup
             catch(Exception){return null;}
         }
     }
+    // False when the early answer turned out not to be about the window, so that sorting can still begin early.
+    async Task<bool> EarlyAnswerHolds()=>earlyAnswer is {} early && (await early.Work is {Other:false} || !ReferenceEquals(early,earlyAnswer));
     bool AsksAboutScreen(string q){
         if(brain.Online!=null || Navigate==null)return false;
         if(ScreenFollowUp(q))return true;
@@ -126,7 +135,7 @@ public partial class Popup
     async Task<ScreenResult?> AnswerFrom(string q,IntPtr window,Desktop.Pointing? point,Action<string,Rectangle,string> show,CancellationToken token){
         var before=ScreenFollowUp(q)?new ScreenQuestion.Before(screenTopic!.Question,screenTopic.Answer):null;
         var reading=await Reading(window,token);
-        if(reading==null)return null;
+        if(reading==null)return new("",default,"",false,true,window);
         var notes=reading.Notes;
         var mouse=point is {} p && p.Window==window?p.Cursor:Desktop.PointNow() is {} now && now.Window==window?now.Cursor:(Point?)null;
         var step=ScreenQuestion.First(notes,q,mouse,before);
@@ -147,13 +156,13 @@ public partial class Popup
                     else if(part.Text.Length<24)return;
                 }
                 // A picture has no text of its own to check, so what it can't show may still be in the rows.
-                if(part.Unseen && !picture && ScreenQuestion.Second(notes,q,part)!=null)return;
+                if(part.Unseen && !picture && ScreenQuestion.Second(notes,q,part)!=null || ScreenQuestion.Leaves(q,part,before!=null))return;
                 placed=true;show(part.Text,area,label);
             },token);
             var reply=ScreenQuestion.Read(raw,picture);
-            if(reply?.End==ScreenQuestion.End.Other && before==null && ScreenQuestion.About(q)==ScreenQuestion.Sort.Yes)reply=new(ScreenQuestion.End.Answer,ScreenQuestion.NotHere,true);
             if(reply==null || reply.End==ScreenQuestion.End.Other)return new("",default,"",false,true,window);
             if(!picture && ScreenQuestion.Second(notes,q,reply,before) is {} look){step=look;continue;}
+            if(ScreenQuestion.Leaves(q,reply,before!=null))return new("",default,"",false,true,window);
             if(!placed && !reply.Unseen){
                 if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);else if(!picture && notes.Place(reply.Text) is {} place)(area,label)=(place.Box,place.Label);
             }
