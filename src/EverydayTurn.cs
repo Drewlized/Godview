@@ -26,6 +26,7 @@ public partial class Popup
                 return Actions.Volume.Read().Text;
             },token);
         }
+        if(TypeRequest.Read(q) is {} typing && Navigate.IsChecked==true && await TypeTurn(q,typing,target,token) is string typed)return typed;
         return await CloseTurn(q,target,token);
     }
     // Automatic actions off always waits for the button. Otherwise a question waits for a spoken or typed yes.
@@ -34,6 +35,14 @@ public partial class Popup
         if(Navigate.IsChecked!=true)await Review(q,question??summary,button,token);
         else if(question!=null){Ask(new(null,0,null,false,Each:new(question,run)),45);return question;}
         return await run(token);
+    }
+    // Null when the cursor is not in a text box, so another route can look for one.
+    async Task<string?> TypeTurn(string q,TypeRequest typing,IntPtr target,CancellationToken token)
+    {
+        await TaskCheckpoint(token);RequireReadyToDispatch();
+        if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token),token))return null;
+        // The text is in. Sending it is a separate step with its own question.
+        return typing.Send?"Typed. "+await KeyTurn(q,new("Enter",13),target,token):"Typed.";
     }
     async Task<string> KeyTurn(string q,KeyRequest key,IntPtr target,CancellationToken token)
     {
