@@ -1,0 +1,41 @@
+name: Floating reply on real windows
+on:
+  push:
+    branches: [windows-tests/floating-reply]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-floating-reply
+  cancel-in-progress: true
+jobs:
+  recording:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/windows-trial/reply/Run.ps1
+  pictures:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          Get-CimInstance Win32_VideoController | Format-List Name, CurrentRefreshRate, CurrentHorizontalResolution, CurrentVerticalResolution
+          dotnet run -c Release --project tests/reply-pictures -- --save out 2>&1
+          $code = $LASTEXITCODE
+          foreach ($n in 'letters-Ink-100', 'letters-Trail-100', 'letters-Ink-150', 'letters-Trail-150') {
+            $f = "out/$n.png"; if (!(Test-Path $f)) { "missing $n"; continue }
+            "FILE-BEGIN $n.png"; $d = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f)); for ($i = 0; $i -lt $d.Length; $i += 4000) { $d.Substring($i, [Math]::Min(4000, $d.Length - $i)) }; "FILE-END"
+          }
+          exit $code
