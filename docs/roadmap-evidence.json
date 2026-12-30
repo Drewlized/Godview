@@ -62,18 +62,18 @@
     "scope": "fixture",
     "evidence": "docs/verification/movement-and-cancellation.md",
     "additionalEvidence": [
-        {
-          "status": "in-progress",
-          "revision": "6a470d0e35c37871843f23e8697988f90930966a",
-          "scope": "fixture",
-          "checks": [
-            "dotnet run --project tests/live-capture -c Release",
-            "pwsh -NoProfile -File tests/Offline.ps1"
-          ],
-          "result": "Four timing assertions and 222 Windows offline checks passed.",
-          "limitations": "Physical multi-display rate, resource use and hotplug remain unmeasured.",
-          "evidence": "docs/verification/live-capture.md"
-        },
+      {
+        "status": "in-progress",
+        "revision": "6a470d0e35c37871843f23e8697988f90930966a",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run --project tests/live-capture -c Release",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Four timing assertions and 222 Windows offline checks passed.",
+        "limitations": "Physical multi-display rate, resource use and hotplug remain unmeasured.",
+        "evidence": "docs/verification/live-capture.md"
+      },
       {
         "status": "in-progress",
         "revision": "0243145f09b7440e8afc5bdf2af2f8d6bedc8f63",
@@ -94,6 +94,11 @@
         ],
         "result": "Eight assertions passed including the 350 ms match boundary.",
         "limitations": "Live overlay and provider revocation trial pending."
+      },
+      {
+        "revision": "c97b67f323c294d1b2341cc395981712cf99a947",
+        "evidence": "docs/verification/display-and-card-ocr.md",
+        "scope": "fixture"
       }
     ]
   },
@@ -192,5 +197,11 @@
     "result": "Windows x64 Release cross-build on Linux passed with zero warnings and errors. GuideLayout.Frame and Plate adapt the guide to the monitor. Popup.FindOnDisplays hides old guides before OCR. Passed 36 layout positions, taskbar, missing display and undersized area plus 14 guide/inspection cases.",
     "limitations": "120 by 160 minimum is a layout choice. On mixed-DPI Windows displays check actual pixels, taskbar visibility, long labels, click-through and stale labels during repeated OCR.",
     "evidence": "docs/verification/inspection-and-toggle.md"
+  },
+  "P0-08": {
+    "status": "in-progress",
+    "revision": "923e7e27bdbedda253cf6f2411dd3f4b31b9593b",
+    "evidence": "docs/verification/display-and-card-ocr.md",
+    "scope": "fixture"
   }
 }
