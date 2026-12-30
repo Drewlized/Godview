@@ -1276,6 +1276,22 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 HandleWords("stop",true,[],default);
                 Assert(working.IsCancellationRequested && pendingTurns.Count==0,"Stop clears pending input and cancels work");
             }
+            using(var steered=new CancellationTokenSource())
+            using(var steeredMic=new CancellationTokenSource()){
+                session=steered;live=steeredMic;State(2,"Acting");
+                Assert(SteerTyped("open calculator") && session==steered && pendingTurns.Count==1,"A typed follow-up joins the running task");
+                Assert(MuteMic() && !Live && steeredMic.IsCancellationRequested && session==steered && pendingTurns.Count==1,
+                    "Switching the microphone off keeps the task and its follow-up");
+                bool wasMini=mini;mini=true;Input.Clear();live=steeredMic;
+                session=new CancellationTokenSource();var pressed=session.Token;State(2,"Acting");
+                TalkClick(this,new());
+                Assert(pressed.IsCancellationRequested && session==null && !Live && pendingTurns.Count==0,"One press of the mini bar button stops the task and live voice");
+                mini=wasMini;session=steered;State(2,"Acting");Assert(SteerTyped("open calculator"),"Follow-up before a review");
+                State(4,"Review");consent=new();var unapproved=consent.Task;
+                Assert(SteerTyped("approve this step") && !unapproved.IsCompleted && session==steered,"Typed words never approve a step");
+                Assert(Steering.EndsTask("Stop the task.") && Steering.EndsTask("cancel everything") && !Steering.EndsTask("stop the music"),"Only words about the task stop it");
+                Assert(SteerTyped("stop") && steered.IsCancellationRequested && session==null && pendingTurns.Count==0,"Typed stop ends the task and its follow-ups");
+            }
             using(var retractOwner=new CancellationTokenSource()){
                 session=retractOwner;State(2,"Acting");
                 HandleWords("open calculator",true,[],default);
