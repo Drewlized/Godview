@@ -881,6 +881,9 @@ public partial class Popup : Window
             else if(!check && !conversationOnly && request==0 && await SkillHow(q,target,token) is string how){
                 answer=how;read=true;TraceStep("skill explained");
             }
+            else if(!check && !conversationOnly && request==0 && await SourceTurn(originalRequest,target,token) is string sourceAnswer){
+                answer=sourceAnswer;TraceStep("other window");
+            }
             else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsAsked,token) is string windowsAnswer){
                 answer=windowsAnswer;TraceStep("windows request");
             }
