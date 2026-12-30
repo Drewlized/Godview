@@ -363,7 +363,7 @@
         "(half|0.5|point five|0.5x) speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}},
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
         {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
         {"do": "press", "name": ["0.5"], "role": "RadioButton", "then": {"unsure": true}}
       ],
@@ -381,7 +381,7 @@
         "(0.75|0.75x|three quarter) speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}},
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
         {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
         {"do": "press", "name": ["0.75"], "role": "RadioButton", "then": {"unsure": true}}
       ],
@@ -399,7 +399,7 @@
         "(1.25|1.25x|one and a quarter|one point two five) speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}},
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
         {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
         {"do": "press", "name": ["1.25"], "role": "RadioButton", "then": {"unsure": true}}
       ],
@@ -417,7 +417,7 @@
         "(1.5|1.5x|one and a half|one point five) speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}},
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
         {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
         {"do": "press", "name": ["1.5"], "role": "RadioButton", "then": {"unsure": true}}
       ],
@@ -435,7 +435,7 @@
         "(1.75|1.75x|one and three quarters|one point seven five) speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}},
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
         {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
         {"do": "press", "name": ["1.75"], "role": "RadioButton", "then": {"unsure": true}}
       ],
@@ -453,7 +453,7 @@
         "(2|2x|double|two times|twice the) speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}},
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
         {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
         {"do": "press", "name": ["2"], "role": "RadioButton", "then": {"unsure": true}}
       ],
@@ -471,7 +471,7 @@
         "(normal|1x|regular|default) speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}},
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
         {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
         {"do": "press", "name": ["Normal"], "role": "RadioButton", "then": {"unsure": true}}
       ],
@@ -492,7 +492,7 @@
         "[why is] (this|the) video [so|is] blurry"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Quality"]}},
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Quality"]}, "in": "YouTube Video Player"},
         {"do": "press", "name": ["Quality"], "role": "MenuItem", "then": {"see": ["Auto"]}},
         {"do": "yours", "text": "Choose the quality you want."}
       ],

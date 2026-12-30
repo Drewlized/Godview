@@ -24,6 +24,10 @@ internal static class SkillTrial{
     [DllImport("user32.dll")] static extern bool ShowWindow(nint h,int how);
     [DllImport("user32.dll")] static extern bool SetWindowPos(nint h,nint after,int x,int y,int w,int t,uint flags);
     [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,nuint extra);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int which);
+    [DllImport("user32.dll")] static extern int GetClassName(nint h,StringBuilder name,int most);
+    [DllImport("user32.dll")] static extern nint GetWindow(nint h,uint which);
+    [DllImport("user32.dll")] static extern int GetWindowLong(nint h,int which);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out Box box);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action,uint value,nint data,uint how);
@@ -79,13 +83,13 @@ internal static class SkillTrial{
             if(depth<9)Tree(a,depth+1,ref left);
         }catch(ElementNotAvailableException){}
     }
-    sealed record Item(string Kind,string Name,string State,string Id);
+    sealed record Item(string Kind,string Name,string State,string Id,double Left=0);
     static Item[] Items(nint h){
         var read=Task.Run(()=>{
             // Found before the cache is on. What comes from inside it can only be read, not searched.
             var root=AutomationElement.FromHandle(h);
             var want=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.Full};
-            foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.AutomationIdProperty,AutomationElement.IsPasswordProperty})want.Add(p);
+            foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.AutomationIdProperty,AutomationElement.IsPasswordProperty,AutomationElement.BoundingRectangleProperty})want.Add(p);
             AutomationElementCollection all;
             using(want.Activate())all=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
             int read=0;var clock=Stopwatch.StartNew();
@@ -99,7 +103,7 @@ internal static class SkillTrial{
                     if(kind=="ComboBox" && a.TryGetCurrentPattern(SelectionPattern.Pattern,out var c) && ((SelectionPattern)c).Current.GetSelection() is {Length:1} chosen)s+="="+chosen[0].Current.Name;
                     if(a.TryGetCurrentPattern(RangeValuePattern.Pattern,out var r))s+="="+((RangeValuePattern)r).Current.Value;
                 }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
-                return new Item(kind,a.Cached.Name??"",s,a.Cached.AutomationId??"");
+                return new Item(kind,a.Cached.Name??"",s,a.Cached.AutomationId??"",a.Cached.BoundingRectangle is {IsEmpty:false} box?box.Left:-1);
             }).ToArray();
         });
         try{return read.Wait(8000)?read.Result:[];}catch(AggregateException e){Log("  not read: "+e.InnerException?.GetType().Name+" "+Cut(e.InnerException?.Message??"",120));return [];}
@@ -118,13 +122,16 @@ internal static class SkillTrial{
         if(e[0]=='+')return now.Items.Any(i=>Named(i,e[1..]));
         if(e[0]=='-')return now.Items.Length>0 && !now.Items.Any(i=>Named(i,e[1..]));
         var p=e.Split(':',2);string v=p.Length>1?p[1]:"";
-        bool full=now.Place is {L:<=0,T:<=0} && now.Place.R>=1024 && now.Place.B>=768;
+        bool full=now.Place is {L:<=0,T:<=0} && now.Place.R>=GetSystemMetrics(0) && now.Place.B>=GetSystemMetrics(1) && now.Items.All(i=>i.Kind!="TitleBar");
+        double Tab(string n)=>now.Items.FirstOrDefault(i=>i.Kind=="TabItem" && i.Name.StartsWith(n,StringComparison.OrdinalIgnoreCase))?.Left??-1;
+        int Tabs(Scene s)=>s.Items.Count(i=>i.Kind=="TabItem");
         return p[0] switch{
             "new"=>now.Items.Any(i=>Named(i,v)) && !was.Items.Any(i=>Named(i,v)),
             "on"=>now.Items.Any(i=>Named(i,v) && (i.State.Contains("[On]") || i.State.Contains("[Selected]"))),
             "off"=>now.Items.Any(i=>Named(i,v)) && !now.Items.Any(i=>Named(i,v) && (i.State.Contains("[On]") || i.State.Contains("[Selected]"))),
             "value"=>now.Items.Any(i=>Named(i,v.Split('=')[0]) && i.State.Contains("="+v.Split('=',2)[1],StringComparison.OrdinalIgnoreCase)),
             "title"=>Regex.IsMatch(now.Title,v,RegexOptions.IgnoreCase),"focus"=>Regex.IsMatch(now.Focus,v,RegexOptions.IgnoreCase),
+            "left"=>Tab(v.Split('<')[0]) is >=0 and var a && a<Tab(v.Split('<')[1]),"tabs"=>Tabs(now)-Tabs(was)==int.Parse(v),
             "full"=>full,"notfull"=>!full,"windows"=>now.Count-was.Count==int.Parse(v),
             _=>throw new Exception("unknown expectation "+e)};
     }
@@ -233,7 +240,9 @@ internal static class SkillTrial{
             try{
                 var r=await new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System).Carry(KnownSteps.Fill(found.Skill.Steps,found.Values)!,true,notes,limit.Token);
                 ran=$"{(r.Finished?"finished":r.Why.ToString())}, {r.Done} of {found.Skill.Steps.Length}, {(r.Confirmed?"checked":"not checked")}, {time.ElapsedMilliseconds} ms";
-                if(!r.Finished){Log("  trouble "+desk.Trouble);foreach(var n in notes.Read())Log($"  note {n.What} {n.Label} {n.Why}");Log("  godview saw: "+Cut(saw,2500));}
+                if(!r.Finished){Log("  trouble "+desk.Trouble);foreach(var n in notes.Read())Log($"  note {n.What} {n.Label} {n.Why}");Log("  godview saw: "+Cut(saw,2500));
+                    // Menus and panels are windows of their own. Which ones GODVIEW counts as part of the program depends on this.
+                    EnumWindows((w,_)=>{if(IsWindowVisible(w) && Process_(w)==process[row.App]){var c=new StringBuilder(120);GetClassName(w,c,120);Log($"  window {c} owner {(GetWindow(w,4)==0?"none":"yes")} style {GetWindowLong(w,-16):X}");}return true;},0);}
             }catch(Exception e) when(e is not OutOfMemoryException){ran=e.GetType().Name+" "+Cut(e.Message,200);Log("  trouble "+desk.Trouble);}
         }
         Log("  ran: "+ran+(asked.Count>0?", asked: "+string.Join(" / ",asked):""));

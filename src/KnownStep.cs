@@ -86,7 +86,7 @@ internal static class KnownSteps{
             if(s.Then!=null && checks!=1)Bad("“then” has one of “see”, “gone”, “title” and “unsure”.");
             if(s.Then?.Unsure==true && (s.Do==KnownDo.Wait || i<steps.Count-1))Bad("only the last step can be “unsure”, because the next one would build on it.");
             if(s.Do==KnownDo.Wait && checks!=1)Bad("a wait needs “then”.");
-            if(s.Match is not ("" or "starts") || s.Match!="" && (s.Do!=KnownDo.Press || !filled && !names.All(n=>slot.IsMatch(n))))Bad("“match” can only be “starts”, for a press with a slot in its name.");
+            if(s.Match is not ("" or "starts") || s.Match!="" && (s.Do!=KnownDo.Press || !filled && !names.All(n=>slot.IsMatch(n) || s.Role is "Button" or "Edit" && n.Length>=5)))Bad("“match” can only be “starts”, for a press with a slot in its name, or a button or field whose name ends with the folder it is about.");
             if(s.Unless!=null && (Parts(s.Unless)!=1 || !(s.Unless.See?.Length>0) || s.Do is KnownDo.Wait or KnownDo.Yours))Bad("“unless” needs “see”, and can't skip a wait or a step of the person.");
             if(s.Unless!=null && names.Any(FastScope.Answer))Bad("“unless” can't skip a question.");
             if(s.Do is KnownDo.Set or KnownDo.Fill && s.Then!=null)Bad("set and fill are read back, so they have no “then”.");

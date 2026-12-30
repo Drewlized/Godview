@@ -19,6 +19,9 @@ if($Plan -like 'obs*'){
     $null=New-Item -ItemType Directory -Force "$env:APPDATA/obs-studio"
     foreach($f in 'global.ini','user.ini'){Set-Content "$env:APPDATA/obs-studio/$f" "[General]`nFirstRun=true`nEnableAutoUpdates=false"}
 }
+# A larger display, so that no window reaches below its edge.
+try{Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop}catch{"The display stays as it is: $_"}
+Add-Type -AssemblyName System.Windows.Forms;"Display $([Windows.Forms.Screen]::PrimaryScreen.Bounds)"
 # First-start pages are answered already, as on a computer in daily use.
 $edge='HKLM:\SOFTWARE\Policies\Microsoft\Edge';$null=New-Item -Force $edge;Set-ItemProperty $edge HideFirstRunExperience 1 -Type DWord
 $files=(New-Item -ItemType Directory -Force "$env:PUBLIC/Skill trial").FullName

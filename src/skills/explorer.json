@@ -172,9 +172,10 @@
         "(see|show me|show) what is in [the|a] (file|files) [without opening it|without opening them]"
       ],
       "steps": [
-        {"do": "key", "key": "Alt+P", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["Preview pane"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Alt+P. It works both ways.",
+      "how": "View > Preview pane.",
       "source": "keys",
       "checked": "page",
       "undo": "Alt+P"
@@ -186,9 +187,10 @@
         "(show|hide|toggle|open|close|turn on|turn off) [me] [the] (details|details pane|file details|details panel|info pane)"
       ],
       "steps": [
-        {"do": "key", "key": "Shift+Alt+P", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["Details pane"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Alt+Shift+P. It works both ways.",
+      "how": "View > Details pane.",
       "source": "keys",
       "checked": "page",
       "undo": "Alt+Shift+P"
@@ -202,9 +204,10 @@
         "use (extra large icons|huge icons|very large icons)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+1", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["Extra large icons"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Ctrl+Shift+1.",
+      "how": "View > Extra large icons.",
       "source": "keys",
       "checked": "part"
     },
@@ -217,9 +220,10 @@
         "use (large icons|big icons|thumbnails|large thumbnails)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+2", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["Large icons"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Ctrl+Shift+2.",
+      "how": "View > Large icons.",
       "source": "keys",
       "checked": "part"
     },
@@ -232,9 +236,10 @@
         "use (medium icons|medium thumbnails)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+3", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["Medium icons"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Ctrl+Shift+3.",
+      "how": "View > Medium icons.",
       "source": "keys",
       "checked": "part"
     },
@@ -247,9 +252,10 @@
         "use (small icons)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+4", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["Small icons"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Ctrl+Shift+4.",
+      "how": "View > Small icons.",
       "source": "keys",
       "checked": "part"
     },
@@ -262,9 +268,10 @@
         "use (a list|list|list view|the list view)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+5", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["List"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Ctrl+Shift+5.",
+      "how": "View > List.",
       "source": "keys",
       "checked": "part"
     },
@@ -277,9 +284,10 @@
         "use (details|details view|the details view|columns|a table)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+6", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["Details"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Ctrl+Shift+6.",
+      "how": "View > Details.",
       "source": "keys",
       "checked": "part"
     },
@@ -292,9 +300,10 @@
         "use (tiles|tile view)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+7", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["Tiles"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Ctrl+Shift+7.",
+      "how": "View > Tiles.",
       "source": "keys",
       "checked": "part"
     },
@@ -307,9 +316,10 @@
         "use (content|content view)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+8", "then": {"unsure": true}}
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["Content"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Press Ctrl+Shift+8.",
+      "how": "View > Content.",
       "source": "keys",
       "checked": "part"
     },
@@ -320,7 +330,7 @@
         "(open|make|create|add|start) [me] [a|an|another] [new] [explorer|folder] tab"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+T", "then": {"unsure": true}}
+        {"do": "press", "name": ["Add New Tab"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Press Ctrl+T.",
       "source": "keys",
@@ -333,7 +343,7 @@
         "(open|make|create|start) [me] [a|an|another] [new] [explorer|folder|file explorer] window"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+        {"do": "yours", "text": "Press Ctrl+N."}
       ],
       "how": "Press Ctrl+N.",
       "source": "keys",
@@ -347,7 +357,7 @@
         "(go to|open|show) [the] (parent|folder above|parent folder|containing folder)"
       ],
       "steps": [
-        {"do": "key", "key": "Alt+Up", "then": {"unsure": true}}
+        {"do": "press", "name": ["Up to"], "role": "Button", "match": "starts", "then": {"unsure": true}}
       ],
       "how": "Press Alt+Up.",
       "source": "keys",
@@ -361,7 +371,7 @@
         "[go to|open] [the] previous folder"
       ],
       "steps": [
-        {"do": "key", "key": "Alt+Left", "then": {"unsure": true}}
+        {"do": "press", "name": ["Back"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Press Alt+Left.",
       "source": "keys",
@@ -374,7 +384,7 @@
         "go forward [to the next folder|a folder|one folder|again]"
       ],
       "steps": [
-        {"do": "key", "key": "Alt+Right", "then": {"unsure": true}}
+        {"do": "press", "name": ["Forward"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Press Alt+Right.",
       "source": "keys",
@@ -388,7 +398,7 @@
         "(how big|how large|what size) is (this|the) (file|folder)"
       ],
       "steps": [
-        {"do": "press", "name": ["See more"], "role": "Button", "then": {"see": ["Properties"]}},
+        {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Properties"]}},
         {"do": "press", "name": ["Properties"], "role": "MenuItem", "then": {"see": ["General"]}}
       ],
       "how": "Select it and press Alt+Enter, or choose the three dots, Properties.",
@@ -405,7 +415,7 @@
         "give (this|the) (file|folder) (a new|another|a different) name"
       ],
       "steps": [
-        {"do": "key", "key": "F2", "then": {"unsure": true}}
+        {"do": "press", "name": ["Rename"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Select it, press F2, type the name, then Enter.",
       "source": "keys",
@@ -420,7 +430,7 @@
         "(refresh|reload|update) (this|the|it) [folder|window|list|files]"
       ],
       "steps": [
-        {"do": "key", "key": "F5", "then": {"unsure": true}}
+        {"do": "press", "name": ["Refresh"], "role": "Button", "match": "starts", "then": {"unsure": true}}
       ],
       "how": "Press F5.",
       "source": "keys",
@@ -433,7 +443,7 @@
         "(go to|click|select|focus|jump to|edit|copy) [the] (address bar|path|folder path|address)"
       ],
       "steps": [
-        {"do": "key", "key": "Alt+D", "then": {"unsure": true}}
+        {"do": "press", "name": ["Address Bar"], "role": "Edit", "then": {"unsure": true}}
       ],
       "how": "Press Alt+D. The path is selected, so you can copy or type.",
       "source": "keys",
@@ -447,7 +457,7 @@
         "search (this|the) (folder|drive|directory)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+        {"do": "press", "name": ["Search"], "role": "Edit", "match": "starts", "then": {"unsure": true}}
       ],
       "how": "Press Ctrl+F and type a part of the name.",
       "source": "keys",
@@ -461,7 +471,7 @@
         "expand (all [the] folders|the navigation pane|the tree)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+E", "then": {"unsure": true}}
+        {"do": "yours", "text": "Press Ctrl+Shift+E."}
       ],
       "how": "Press Ctrl+Shift+E.",
       "source": "keys",
@@ -475,7 +485,7 @@
         "(enter|exit|leave|toggle) (full screen|fullscreen) [mode]"
       ],
       "steps": [
-        {"do": "key", "key": "F11", "then": {"unsure": true}}
+        {"do": "yours", "text": "Press F11."}
       ],
       "how": "Press F11. It works both ways.",
       "source": "keys",
@@ -489,7 +499,7 @@
         "+open((folder options|file explorer options|explorer options|view options))"
       ],
       "steps": [
-        {"do": "press", "name": ["See more"], "role": "Button", "then": {"see": ["Options"]}},
+        {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Options"]}},
         {"do": "press", "name": ["Options"], "role": "MenuItem", "then": {"title": ["Folder Options"]}}
       ],
       "how": "Choose the three dots at the top, then Options.",
@@ -504,7 +514,7 @@
         "keep this folder in [the] (sidebar|quick access)"
       ],
       "steps": [
-        {"do": "press", "name": ["See more"], "role": "Button", "then": {"see": ["Pin to Quick access"]}},
+        {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Pin to Quick access"]}},
         {"do": "press", "name": ["Pin to Quick access"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "Right-click the folder and choose Pin to Quick access.",

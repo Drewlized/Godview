@@ -26,6 +26,8 @@ internal sealed record Skill(string Id,string Do,string[] Say,KnownStep[] Steps,
 {
     [JsonIgnore] internal string[] Apps{get;init;}=[];
     [JsonIgnore] internal SkillSource? From{get;init;}
+    // Ran in the real program, or leaves every step to the person.
+    [JsonIgnore] internal bool Proven=>Tested!="none" || Steps.All(s=>s.Do==KnownDo.Yours);
     [JsonIgnore] internal string AppName=>SkillApps.Find(Apps[0])!.Name;
 }
 internal sealed record SkillFile(int Format,string[] Apps,string Version,string Language,Dictionary<string,SkillSource> Sources,Skill[] Skills);

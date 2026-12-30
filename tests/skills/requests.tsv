@@ -768,3 +768,133 @@ powerpoint	email this deck to Anna	none
 powerpoint	make a slide about penguins	none
 powerpoint	turn on my microphone	none
 excel	insert a slicer	excel.slicer
+photoshop	get rid of whats behind this guy	photoshop.remove-background
+photoshop	grab the person for me	photoshop.select-subject
+photoshop	this pic is too dark, open levels	photoshop.levels
+photoshop	flip the selection the other way round	photoshop.invert-selection
+photoshop	make a second copy of this layer	photoshop.duplicate-layer
+photoshop	how big is this image	photoshop.image-size
+photoshop	i need more room around the picture	photoshop.canvas-size
+photoshop	turn this pic black n white	photoshop.black-white
+photoshop	gimme the brush	photoshop.brush
+photoshop	where'd my layers go	photoshop.layers-panel
+photoshop	lemme see the whole picture	photoshop.fit
+photoshop	make the marching ants go away	photoshop.deselect
+illustrator	gimme the pen thing	illustrator.pen
+illustrator	stick these together as one group	illustrator.group
+illustrator	show me just the wireframe	illustrator.outline
+illustrator	lemme see the whole artboard at full size	illustrator.actual-size
+illustrator	turn the letters into shapes	illustrator.outlines
+illustrator	lock this so i dont move it	illustrator.lock
+illustrator	do that move again	illustrator.transform-again
+illustrator	mask it with the top shape	illustrator.clip
+illustrator	let me draw a circle	illustrator.ellipse
+illustrator	rulers please	illustrator.rulers
+illustrator	pop open the layers	illustrator.layers-panel
+illustrator	smush these two paths together	illustrator.join
+premiere	chop it here	premiere.cut
+premiere	slice the clip where the line is	premiere.cut
+premiere	make this clip go faster	premiere.speed
+premiere	i'm done, render it out to a file	premiere.export
+premiere	throw a crossfade in there	premiere.transition
+premiere	drop a marker	premiere.marker
+premiere	jump to the start of the timeline	premiere.start
+premiere	gimme the razor	premiere.razor
+premiere	bring in some footage	premiere.import
+premiere	where are my effects	premiere.effects-panel
+premiere	stop it snapping to everything	premiere.snap
+premiere	start the clip from here	premiere.mark-in
+resolve	take me to colour	resolve.color-page
+resolve	chop the clip right here	resolve.split
+resolve	i wanna export, go to deliver	resolve.deliver-page
+resolve	show me the whole timeline	resolve.zoom-fit
+resolve	make the preview full screen	resolve.cinema
+resolve	pop a marker here	resolve.marker
+resolve	back to editing	resolve.edit-page
+resolve	throw a cross dissolve on that cut	resolve.transition
+resolve	gimme the audio page	resolve.fairlight-page
+resolve	slow this clip down	resolve.retime
+resolve	forget the in and out points	resolve.clear-in-out
+resolve	show me my projects	resolve.projects
+blender	add a cube	none
+blender	render this	blender.render
+blender	i lost my model, show me everything	blender.frame-all
+blender	make it see through	blender.xray
+blender	go into edit mode	blender.edit-mode
+blender	i want to add something to the scene	blender.add
+blender	only show me this object	blender.isolate
+blender	play the animation	blender.play
+blender	search for a command	blender.search
+blender	make this panel huge	blender.maximize
+blender	show the last render again	blender.render-view
+blender	give me the wire view	blender.wireframe
+gimp	gimme the paintbrush	gimp.brush
+gimp	fit the pic on my screen	gimp.fit
+gimp	save it as a png	gimp.export
+gimp	swap the two colors	gimp.swap-colors
+gimp	i want to cut the edges off	gimp.crop
+gimp	select the opposite	gimp.invert-selection
+gimp	squash all the layers into one	gimp.merge-visible
+gimp	let me erase stuff	gimp.eraser
+gimp	where are the layers	gimp.layers
+gimp	put some text on it	gimp.text
+gimp	copy this layer	gimp.duplicate-layer
+gimp	make this layer smaller	gimp.scale
+photoshop	delete this layer	none
+photoshop	make the sky more dramatic	none
+photoshop	flatten the image and then save it	none
+photoshop	put a hat on this guy	none
+illustrator	delete this shape	none
+illustrator	draw me a logo	none
+illustrator	make it red	none
+illustrator	print this	none
+premiere	delete this clip	none
+premiere	edit my whole video for me	none
+premiere	cut it here and then add a transition	none
+premiere	make a trailer	none
+resolve	delete all the markers	none
+resolve	resolve this problem	none
+resolve	color grade it like a movie	none
+resolve	close the project	none
+blender	delete this object	none
+blender	make me a donut	none
+blender	quit blender	none
+gimp	delete this layer	none
+gimp	remove the background	none
+gimp	make it look like a painting	none
+gimp	close the image	none
+gimp	make the picture smaller	none
+premiere	cut this	premiere.cut
+premiere	go to the last clip	none
+premiere	mute this clip	none
+photoshop	remove the person behind this guy	none
+resolve	cut it	resolve.split
+blender	delete everything	none
+photoshop	i wanna draw on this	photoshop.brush
+photoshop	shrink this photo down	photoshop.image-size
+photoshop	mash these layers into one	photoshop.merge-layers
+photoshop	slap some text on it	photoshop.type
+illustrator	make these one thing	illustrator.group
+illustrator	need a new layer	illustrator.new-layer
+illustrator	convert the font to shapes	illustrator.outlines
+illustrator	line these up	illustrator.align-panel
+premiere	split it right there	premiere.cut
+premiere	slow mo this clip	premiere.speed
+premiere	get me an mp4 of this	premiere.export
+premiere	hop to the next cut	premiere.next-edit
+premiere	zoom in closer on the timeline	premiere.zoom-in
+premiere	unhook the audio from the video	premiere.link
+resolve	open the color tab	resolve.color-page
+resolve	go full screen	resolve.cinema
+resolve	cut the clip in half	resolve.split
+resolve	jump back to the beginning	resolve.start
+resolve	new node please	resolve.node
+resolve	fade between these clips	resolve.transition
+blender	let me edit the mesh	blender.edit-mode
+blender	hide everything except this object	blender.isolate
+blender	save a copy with another name	blender.save-as
+gimp	chop off the sides	gimp.crop
+gimp	pick up that color	gimp.color-picker
+gimp	oops undo that	gimp.undo
+gimp	fill it with the bucket	gimp.bucket
+gimp	turn it into a jpg	gimp.export

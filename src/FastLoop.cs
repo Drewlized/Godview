@@ -15,7 +15,7 @@ internal enum FastAnswer{Wait,Ordinary,Strange}
 internal interface IFastModel{Task<FastAnswer> Look(FastQuestion question,CancellationToken token);}
 
 // What to look for. Any of the names will do. Role "" is a control of any kind, and with Text also plain text.
-internal sealed record FastTarget(string[] Names,string Role="",string In="",bool Starts=false,bool Text=false);
+internal sealed record FastTarget(string[] Names,string Role="",string In="",bool Starts=false,bool Text=false,bool Switch=false);
 internal readonly record struct FastSeen(SceneMatch Match,Rectangle Box=default,string Label=""){
     internal bool There=>Match is SceneMatch.Unique or SceneMatch.Ambiguous;
     // Several names for one thing. Two different places are two things.
@@ -111,7 +111,7 @@ internal sealed class FastLoop(IFastWorld world,IFastModel? model,Func<string,bo
     }
 
     static string Label(KnownStep s)=>s.Do==KnownDo.Key?s.Key:s.Name?.FirstOrDefault()??"";
-    static FastTarget? Target(KnownStep s)=>s.Name is {Length:>0} n?new(n,s.Role,s.In,s.Match=="starts"):null;
+    static FastTarget? Target(KnownStep s)=>s.Name is {Length:>0} n?new(n,s.Role,s.In,s.Match=="starts",Switch:s.Do==KnownDo.Set):null;
     static FastTarget Words(string[] names)=>new(names,Text:true);
     async Task<bool> Shows(KnownCheck check)=>await Ready() && (await world.Find(Words(check.See!),token)).There;
 

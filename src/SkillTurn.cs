@@ -102,7 +102,8 @@ public partial class Popup
             if(window==0)return $"{app.Name} didn’t come to the front. Open it, then ask again.";
         }
         previous=window;
-        if(await CarrySkill(q,window,app.Id,steps,token,traceId) is {} carried)return carried;
+        // Steps that never ran in the real program go through the planner: it looks before each one, with these steps as a hint.
+        if(skill.Proven && await CarrySkill(q,window,app.Id,steps,token,traceId) is {} carried)return carried;
         // The planner does it one step at a time, looks before each one and asks what it asks today.
         Attach(2);
         SkillHint.Set(skill);
