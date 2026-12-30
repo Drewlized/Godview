@@ -1144,7 +1144,7 @@ public partial class Popup : Window
         TraceStep(outcome.Step!=null?"verified page":pageRequest.Copies?"copy response":"link response");
         return answer;
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null)
     {
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
@@ -1163,12 +1163,14 @@ public partial class Popup : Window
         var steps=new List<string>();bool routineApproved=false;
         var evidence=DraftEvidence.IsDraft(goal)?new DraftEvidence():null;
         int verifiedDraftFields=0;
+        // After a question the task goes on where it was. Nothing that was already done is done again.
+        if(done!=null)steps=done;
         var idle=await Desktop.ReadyForRequest(token);
-        for(int i=0;i<=8;i++)
+        for(int i=steps.Count;i<=8;i++)
         {
             token.ThrowIfCancellationRequested();
             string step=$"Control   /   {i+1} of 8";
-            State(2,"Observing");Thread(goal,i==0?"Reading controls on "+Desktop.DisplayLabel(h)+"…":"Checking the result…\n"+steps[^1]);
+            State(2,"Observing");Thread(goal,steps.Count==0?"Reading controls on "+Desktop.DisplayLabel(h)+"…":"Checking the result…\n"+steps[^1]);
             var purpose=intended==null?goal:"click "+intended;
             idle.RequireUnchanged();
             if(Desktop.AtPointer(goal))anchor?.CheckClick(h);
@@ -1188,7 +1190,8 @@ public partial class Popup : Window
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
             // Two or more fit equally well. Ask about the best one instead of showing numbers.
-            if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)return AskDoubt(unsure);
+            if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)
+                return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,steps,token,traceId);
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
             if(i==8)return "Stopped at eight steps. Review the result before continuing.";
             string desc=act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
@@ -1206,6 +1209,7 @@ public partial class Popup : Window
             // A yes to "The “Save” in the toolbar?" says which one. What can send, buy, delete or close is still reviewed below.
             bool said=act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
             if(!auto && said && Navigate.IsChecked==true && !Desktop.LastingEffect(desc) && !Desktop.LastingEffect(Desktop.DirectLabel(goal)))auto=true;
+            if(said && Desktop.LastingEffect(desc))auto=false;
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
@@ -1213,7 +1217,7 @@ public partial class Popup : Window
                 if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
                     Flow(traceId,"click needs a yes");
-                    if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return AskDoubt(known);
+                    if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return await AskDoubt(known,steps,token,traceId);
                     return await PointGuide(label,h,token);
                 }
                 bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose),token);

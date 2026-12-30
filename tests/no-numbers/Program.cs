@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 int failed = 0, passed = 0;
 bool loud = args.Contains("-v");
 void Check(bool ok, string name) { if (ok) passed++; else failed++; if (!ok || loud) Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
-if (args.Length == 0) { Console.WriteLine("Give the folder of the built app."); return 2; }
+if (args.Length == 0) { Console.WriteLine("Give the folder of the built app, for example bin/Release/net10.0-windows10.0.19041.0. It needs the Windows desktop libraries: use Windows, or on Linux put their .dll files in that folder."); return 2; }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
 var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
@@ -21,7 +21,7 @@ Type candidate = T("Candidate"), clueType = T("ChoiceClues"), best = T("BestChoi
 var ctor = candidate.GetConstructors(Any).First(c => c.GetParameters().Length > 5);
 var clueCtor = clueType.GetConstructors(Any).First(c => c.GetParameters().Length == 5);
 MethodInfo M(Type t, string n, int count) => t.GetMethods(Any).First(m => m.Name == n && m.GetParameters().Length == count);
-var pick = M(best, "Pick", 2); var answer = M(best, "Answer", 1); var named = M(best, "Named", 3);
+var pick = M(best, "Pick", 2); var answer = M(best, "Answer", 1); var named = M(best, "Named", 3); var read = M(best, "Read", 5);
 var lasting = M(desktop, "LastingEffect", 1); var score = M(desktop, "LabelScore", 2); var direct = M(desktop, "DirectLabel", 1); var words = M(desktop, "Words", 1); var harmless = M(best, "Harmless", 1);
 bool Lasting(string s) => (bool)lasting.Invoke(null, [s])! && !(bool)harmless.Invoke(null, [s])!;
 var window = new Rectangle(0, 0, 1600, 1040);
@@ -40,7 +40,7 @@ var window = new Rectangle(0, 0, 1600, 1040);
     var clues = clueCtor.Invoke([(string)words.Invoke(null, [say])!, pointer, last, window, 1d]);
     var p = pick.Invoke(null, [list, clues])!;
     object? Get(string n) => p.GetType().GetProperty(n, Any)!.GetValue(p);
-    lastList = list;
+    lastList = list; lastClues = clues;
     return ((int[])Get("Order")!, (bool)Get("Sure")!, (string)Get("Question")!);
 }
 
@@ -110,18 +110,32 @@ Console.WriteLine($"  With a real clue (pointer on or near it, same row as the l
 
 // ---- 3. The answers ----
 foreach (var (said, want) in new[] { ("yes", "Yes"), ("Yeah.", "Yes"), ("yep, that one", "Yes"), ("okay", "Yes"), ("um, yes please", "Yes"), ("that's the one", "Yes"), ("click it", "Yes"), ("no", "No"), ("nope", "No"), ("no, not that one", "No"),
-    ("next one", "No"), ("the other one", "Other"), ("no, the other one", "Other"), ("no thanks open chrome", "None"), ("yes but open paint", "None"), ("stop", "None"), ("open the other window", "None"), ("what is that", "None"), ("right click it", "None"), ("next song", "None"), ("", "None") })
+    ("next one", "No"), ("next", "None"), ("don't click it", "None"), ("yes, don't", "None"), ("the other one", "Other"), ("no, the other one", "Other"), ("no thanks open chrome", "None"), ("yes but open paint", "None"), ("stop", "None"), ("open the other window", "None"), ("what is that", "None"), ("right click it", "None"), ("next song", "None"), ("", "None") })
 {
     string got = answer.Invoke(null, [said])!.ToString()!;
     Check(got == want, $"\"{said}\" answers {got}, should be {want}");
 }
 Thing[] pair = [new("Save", "Button", new(1500, 44, 70, 32), "", "toolbar", "", false, false), new("Save", "Button", new(820, 860, 90, 34), "", "Profile", "", false, false)];
 var asks = Choose("click save", pair, null, null);
-foreach (var (said, want) in new (string, int?)[] { ("the top one", 0), ("the bottom one", 1), ("no, the bottom one", 1), ("the left one", 1), ("the one on the right", 0), ("the one in the toolbar", 0), ("the profile one", 1), ("the one in profile", 1), ("open the bottom drawer app", null), ("scroll to the bottom", null), ("that's right", null) })
+foreach (var (said, want) in new (string, int?)[] { ("the top one", 0), ("the bottom one", 1), ("no, the bottom one", 1), ("the left one", 1), ("the one on the right", 0), ("the one in the toolbar", 0), ("the profile one", 1), ("the one in profile", 1), ("open the bottom drawer app", null), ("scroll to the bottom", null), ("that's right", null), ("left", 1), ("on the left, please", 1), ("click the left one", 1),
+    ("don't click the left one", null), ("not the left one", null), ("no, not the left one", null), ("delete the left one", null), ("stop, the left one is wrong", null), ("is the left one a trap", null), ("what is the left one", null), ("never the bottom one", null), ("close the one in profile", null), ("send the profile one", null), ("the left one is wrong", null) })
 {
     var got = (int?)named.Invoke(null, [said, asks.Order, lastList]);
     Check(got == want, $"\"{said}\" names {got?.ToString() ?? "nothing"}, should be {want?.ToString() ?? "nothing"}");
 }
+
+// When the question names a side, "right" is that side.
+Thing[] sides = [new("Save", "Button", new(100, 500, 70, 32), "", "", "", false, false), new("Save", "Button", new(900, 500, 70, 32), "", "", "", false, false)];
+var sideAsk = Choose("click save", sides, null, null);
+int L = 0, R = 1;
+foreach (var (said, want) in new (string, string)[] { ("right", "None 1"), ("the right one", "None 1"), ("left", "None 0"), ("yes", "Yes "), ("yes, right", "Yes "), ("no", "No "), ("the other one", "Other "), ("don't click the right one", "None ") })
+    for (int first = 0; first < 2; first++)
+    {
+        int[] order = first == 0 ? [L, R] : [R, L];
+        var got = read.Invoke(null, [said, order, 0, lastList, lastClues])!;
+        string text = got.GetType().GetField("Item1")!.GetValue(got) + " " + got.GetType().GetField("Item2")!.GetValue(got);
+        Check(text == want, $"\"The Save on the {(first == 0 ? "left" : "right")}?\" \"{said}\" gives {text}, should be {want}");
+    }
 
 // ---- 4. The practice screens (see README) ----
 int at = Array.IndexOf(args, "--screens");
@@ -153,4 +167,4 @@ return failed == 0 ? 0 : 1;
 static Rectangle Box(int[] n) => new(n[0], n[1], n[2], n[3]);
 sealed record Thing(string Name, string Kind, Rectangle Box, string Leads, string Group, string Row, bool Front, bool Focus);
 sealed record Scene(string Say, string Meant, Point? Pointer, Rectangle? Last, List<Thing> Things);
-partial class Program { static Array? lastList; }
+partial class Program { static Array? lastList; static object? lastClues; }

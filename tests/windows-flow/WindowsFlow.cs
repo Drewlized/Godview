@@ -156,6 +156,7 @@ public partial class Popup
             await Turn("Yes.");Is(Effects=="picked:0","yes takes it");await Turn("Yes.");Is(Effects=="picked:0","a second yes does nothing");
             Guess();await Turn("No.");Is(Effects=="" && Answer.Text=="The “Save” in “Profile”?","no names the next one");await Turn("Yeah.");Is(Effects=="picked:1","and yes takes that one");
             Guess();await Turn("The one in notes.");Is(Effects=="picked:2","its place names it");
+            Guess();await Turn("Don't click the left one.");await Turn("Yes.");Is(!Effects.Contains("picked"),"“don’t” is never a pick, and a later yes isn’t either");
             Guess();await Turn("What time is it?");await Turn("Yes.");Is(!Effects.Contains("picked"),"a later yes is not its answer");
             Guess();Say("Stop.");await Idle(mic);live=mic=new();await Turn("Yes.");Is(!Effects.Contains("picked"),"stop ends the question");
             log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");

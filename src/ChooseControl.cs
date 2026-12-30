@@ -202,12 +202,14 @@ public partial class Popup
         }catch(System.ComponentModel.Win32Exception){guideArrow=null;}
         return BestChoice.Question(order[at],order[at..],things,clues);
     }
+    static (BestChoice.Reply Reply,int? Named) ReadPick(OpenPick open,string words)=>BestChoice.Read(words,open.Order,open.At,open.Things,open.Clues);
     /// <summary>The answer to an open question, or null when these words are a request of their own. The question is over either way.</summary>
     Func<CancellationToken,int,Task<string>>? TakePick(string words)
     {
         var open=PickOpen?pick:null;pick=null;
         if(open==null)return null;
-        var reply=BestChoice.Answer(words);
+        HideGuide();
+        var (reply,named)=ReadPick(open,words);
         int left=open.Order.Length-open.At;
         if(reply==BestChoice.Reply.Yes)return (token,trace)=>open.Do(open.Order[open.At],token,trace);
         // With two, "the other one" can only mean one thing.
@@ -216,18 +218,22 @@ public partial class Popup
             string text=left>1 && open.At<3?AskPick(open.Things,open.Order,open.At+1,open.Clues,open.Do):"Okay, I left it alone. Point at the one you want and say “click this”.";
             return (_,_)=>Task.FromResult(text);
         }
-        if(BestChoice.Named(words,open.Order,open.Things) is int named)return (token,trace)=>open.Do(named,token,trace);
+        if(named is int chosen)return (token,trace)=>open.Do(chosen,token,trace);
         return null;
     }
     // Yes only says which one. Everything that asks before it acts still asks.
-    string AskDoubt(Desktop.Doubt found)
+    // Steps: what this task has already done.
+    async Task<string> AskDoubt(Desktop.Doubt found,List<string> steps,CancellationToken now,int id)
     {
-        return AskPick(found.Things,found.Order,0,found.Clues,async(n,token,trace)=>{
+        // Save, delete and the like go through the usual approval below, which never presses them by itself. A question first would only be a second one.
+        if(found.Things.All(t=>Desktop.LastingEffect(t.Name)))return await Use(found.Order[0],now,id);
+        return AskPick(found.Things,found.Order,0,found.Clues,Use);
+        async Task<string> Use(int n,CancellationToken token,int trace){
             var thing=found.Things[n];
             if(!Desktop.Viewable(found.Window))return "That window isn’t available anymore.";
             Desktop.Decide(new(found.Window,found.Goal,thing.Kind,thing.Name,thing.Box,thing.Kind==""?new Point(thing.Box.Left+thing.Box.Width/2,thing.Box.Top+thing.Box.Height/2):null));
-            try{Attach(2);return await Operate(found.Goal,found.Window,token,trace);}
+            try{Attach(2);return await Operate(found.Goal,found.Window,token,trace,done:steps);}
             finally{Desktop.Decide(null);}
-        });
+        }
     }
 }

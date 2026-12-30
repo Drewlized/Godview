@@ -29,7 +29,7 @@ public partial class Popup
     {
         if(windowsOpen!=nothingOpen && Now<windowsOpenUntil && WindowsControl.YesNo(words)==false)prior="";
         // "No, the other one" answers the question about the best guess.
-        if(PickOpen && (BestChoice.Answer(words)!=BestChoice.Reply.None || BestChoice.Named(words,pick!.Order,pick.Things)!=null))prior="";
+        if(PickOpen && ReadPick(pick!,words)!=(BestChoice.Reply.None,null))prior="";
     }
     // A reply spoken before the question was asked can't be its answer.
     partial void DropLateWindowsAnswer(long spokenAt){

@@ -62,9 +62,7 @@ public static partial class Desktop{
             var matches=tabs.Where(t=>(" "+Words(TabName(t.Cached.Name))+" ").Contains(" "+wanted+" ")).ToArray();
             var exact=matches.Where(t=>Words(TabName(t.Cached.Name))==wanted).ToArray();
             if(exact.Length==1)matches=exact;
-            if(matches.Length==0)return "I cannot find that tab in this browser window.";
-            // Showing a tab changes nothing. Take the exact name, then the one that starts with the words, then the first.
-            matches=[(exact.Length>0?exact:matches).OrderByDescending(t=>(Words(TabName(t.Cached.Name))+" ").StartsWith(wanted+" ")).First()];
+            if(matches.Length!=1)return matches.Length==0?"I cannot find that tab in this browser window.":"More than one tab matches. Which one?";
             ix=Array.IndexOf(tabs,matches[0]);
         }
         if(ix<0||ix>=tabs.Length)return "That tab is not visible.";
