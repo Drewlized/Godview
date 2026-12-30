@@ -1360,7 +1360,7 @@ public partial class Popup : Window
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
         // "Double-click this" is bound to where the person pointed, like "click this".
         bool atPoint=Desktop.AtPointer(goal) || gesture is {Pointed:true};
-        await Desktop.HandOver(h,token);
+        await HandOver(h,token);
         var idle=await Desktop.ReadyForRequest(token);
         // LongTask ends the job. This bound only makes that plain here.
         for(int i=0;i<=LongTask.Most;i++)
@@ -1420,7 +1420,7 @@ public partial class Popup : Window
                 await Review(goal,step+"\n\n"+(mouse.Ask??desc)+(rest?"\nThe other items of this job go there too.":""),"Allow step",token,click:mouse.Ask!=null);
                 job.Waited(asked);
                 if(rest)dropsAllowed=mouse.Place;
-                await Desktop.HandOver(h,token);idle=Desktop.Measure();
+                await HandOver(h,token);idle=Desktop.Measure();
             }
             else if(!auto){
                 if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
@@ -1434,7 +1434,7 @@ public partial class Popup : Window
                 await Review(goal,step+"\n\n"+desc+(ordinary?"\nIncludes verified navigation for this task.":""),ordinary?"Allow task":"Allow step",token);
                 job.Waited(asked);
                 if(ordinary)routineApproved=true;
-                await Desktop.HandOver(h,token);idle=Desktop.Measure();
+                await HandOver(h,token);idle=Desktop.Measure();
             }
             // Lets everything that came in first, such as a click on Stop or new words, be handled before the action.
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
@@ -1442,7 +1442,7 @@ public partial class Popup : Window
                 long looked=job.Now;
                 var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
                 if(objection!=null)return objection;
-                if(asked){job.Waited(looked);await Desktop.HandOver(h,token);idle=Desktop.Measure();}
+                if(asked){job.Waited(looked);await HandOver(h,token);idle=Desktop.Measure();}
             }
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
@@ -1538,7 +1538,7 @@ public partial class Popup : Window
                     await Review(goal,"Continue in “"+approvedTitle+"”?","Inspect",token);
                     token.ThrowIfCancellationRequested();
                     if(Desktop.Target(next)!=next || Desktop.Name(next)!=approvedTitle)return "The window changed during review.";
-                    idle=Desktop.Measure();
+                    await HandOver(next,token);idle=Desktop.Measure();
                 }
                 idle.RequireInput(Desktop.Measure(),true);
                 h=previous=next;
