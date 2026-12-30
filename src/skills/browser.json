@@ -28,7 +28,8 @@
       ],
       "how": "Press Ctrl+T.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.reopen-tab",
@@ -45,7 +46,8 @@
       ],
       "how": "Press Ctrl+Shift+T. Every press brings back one more.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.next-tab",
@@ -58,7 +60,8 @@
       ],
       "how": "Press Ctrl+Page Down or Ctrl+Tab.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.previous-tab",
@@ -72,7 +75,8 @@
       ],
       "how": "Press Ctrl+Page Up.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.last-tab",
@@ -85,7 +89,8 @@
       ],
       "how": "Press Ctrl+9.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.tab-1",
@@ -100,7 +105,8 @@
       ],
       "how": "Press Ctrl+1.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.tab-2",
@@ -115,7 +121,8 @@
       ],
       "how": "Press Ctrl+2.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.tab-3",
@@ -130,7 +137,8 @@
       ],
       "how": "Press Ctrl+3.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.tab-4",
@@ -145,7 +153,8 @@
       ],
       "how": "Press Ctrl+4.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.tab-5",
@@ -160,7 +169,8 @@
       ],
       "how": "Press Ctrl+5.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.tab-6",
@@ -175,7 +185,8 @@
       ],
       "how": "Press Ctrl+6.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.tab-7",
@@ -190,7 +201,8 @@
       ],
       "how": "Press Ctrl+7.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.tab-8",
@@ -205,7 +217,8 @@
       ],
       "how": "Press Ctrl+8.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.tab-left",
@@ -219,7 +232,8 @@
       "how": "Press Ctrl+Shift+Page Up.",
       "source": "chrome",
       "checked": "page",
-      "undo": "Ctrl+Shift+PageDown"
+      "undo": "Ctrl+Shift+PageDown",
+      "tested": "github"
     },
     {
       "id": "browser.tab-right",
@@ -233,7 +247,8 @@
       "how": "Press Ctrl+Shift+Page Down.",
       "source": "chrome",
       "checked": "page",
-      "undo": "Ctrl+Shift+PageUp"
+      "undo": "Ctrl+Shift+PageUp",
+      "tested": "github"
     },
     {
       "id": "browser.new-window",
@@ -246,7 +261,8 @@
       ],
       "how": "Press Ctrl+N.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.bookmark",
@@ -262,7 +278,8 @@
       "how": "Press Ctrl+D. Choose a folder, then Done.",
       "source": "chrome",
       "checked": "page",
-      "undo": "Press Ctrl+D again and choose Remove."
+      "undo": "Press Ctrl+D again and choose Remove.",
+      "tested": "github"
     },
     {
       "id": "browser.bookmark-all",
@@ -275,7 +292,8 @@
       ],
       "how": "Press Ctrl+Shift+D and name the folder.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.bookmarks-bar",
@@ -289,7 +307,8 @@
       ],
       "how": "Press Ctrl+Shift+B. It works both ways.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.bookmarks",
@@ -302,7 +321,8 @@
       ],
       "how": "Press Ctrl+Shift+O.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.history",
@@ -317,7 +337,8 @@
       ],
       "how": "Press Ctrl+H.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.downloads",
@@ -332,7 +353,8 @@
       ],
       "how": "Press Ctrl+J.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.find",
@@ -346,7 +368,8 @@
       ],
       "how": "Press Ctrl+F and type the word. Enter goes to the next one.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.find-what",
@@ -361,7 +384,8 @@
       ],
       "how": "Press Ctrl+F and type it. Enter goes to the next place.",
       "source": "chrome",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "browser.find-next",
@@ -375,7 +399,8 @@
       "how": "Press Ctrl+G or Enter.",
       "source": "chrome",
       "checked": "page",
-      "needs": "an open find bar"
+      "needs": "an open find bar",
+      "tested": "github"
     },
     {
       "id": "browser.find-previous",
@@ -389,7 +414,8 @@
       "how": "Press Ctrl+Shift+G.",
       "source": "chrome",
       "checked": "page",
-      "needs": "an open find bar"
+      "needs": "an open find bar",
+      "tested": "github"
     },
     {
       "id": "browser.zoom-in",
@@ -406,7 +432,8 @@
       "how": "Press Ctrl and Plus. Ctrl+0 sets it back.",
       "source": "chrome",
       "checked": "page",
-      "undo": "Ctrl+0"
+      "undo": "Ctrl+0",
+      "tested": "github"
     },
     {
       "id": "browser.zoom-out",
@@ -422,7 +449,8 @@
       "how": "Press Ctrl and Minus. Ctrl+0 sets it back.",
       "source": "chrome",
       "checked": "page",
-      "undo": "Ctrl+0"
+      "undo": "Ctrl+0",
+      "tested": "github"
     },
     {
       "id": "browser.zoom-reset",
@@ -436,7 +464,8 @@
       ],
       "how": "Press Ctrl+0.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.full-screen",
@@ -451,7 +480,8 @@
       "how": "Press F11. Press it again to go back.",
       "source": "chrome",
       "checked": "page",
-      "undo": "F11"
+      "undo": "F11",
+      "tested": "github"
     },
     {
       "id": "browser.reload",
@@ -465,7 +495,8 @@
       ],
       "how": "Press F5.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.reload-hard",
@@ -479,7 +510,8 @@
       ],
       "how": "Press Ctrl+Shift+R.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.address-bar",
@@ -492,7 +524,8 @@
       ],
       "how": "Press Ctrl+L.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.home",
@@ -505,7 +538,8 @@
       ],
       "how": "Press Alt+Home.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.save-page",
@@ -518,7 +552,8 @@
       ],
       "how": "Press Ctrl+S, choose a place, then Save.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.source",
@@ -531,7 +566,8 @@
       ],
       "how": "Press Ctrl+U.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.developer-tools",
@@ -544,7 +580,8 @@
       ],
       "how": "Press F12. Only paste code there when you wrote it yourself.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.open-file",
@@ -557,7 +594,8 @@
       ],
       "how": "Press Ctrl+O and choose the file.",
       "source": "edge",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.top",
@@ -571,7 +609,8 @@
       ],
       "how": "Press Home.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.bottom",
@@ -585,7 +624,8 @@
       ],
       "how": "Press End.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.caret",
@@ -598,7 +638,8 @@
       ],
       "how": "Press F7. The first time, the browser asks. It works both ways.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.profile",
@@ -612,7 +653,8 @@
       ],
       "how": "Press Ctrl+Shift+M and choose the profile.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.page-back",
@@ -626,7 +668,8 @@
       ],
       "how": "Press Alt+Left.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "browser.page-forward",
@@ -639,7 +682,8 @@
       ],
       "how": "Press Alt+Right.",
       "source": "chrome",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     }
   ]
 }
