@@ -14,6 +14,7 @@ public partial class Popup
 
     async Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)
     {
+        if(CommonAction.Read(q) is {} common && await CommonTurn(q,common,target,token) is {} said)return said;
         if(KeyRequest.Read(q) is {} key){
             if(undoPage is {} page && page.Window==target && Environment.TickCount64-page.Time is >=0 and <=45000 && Desktop.RecoveryRequest(q))return null;
             return key.Key is {} wanted?await KeyTurn(q,wanted,target,token):key.Reply;
