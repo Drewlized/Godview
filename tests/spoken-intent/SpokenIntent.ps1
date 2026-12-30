@@ -1,0 +1,123 @@
+#Requires -Version 7
+# Drives spoken requests through the shipped delivery, parsing and dispatch code on a
+# private desktop. Text only: no microphone, no model, no process, no input is used.
+param(
+    [ValidateSet('Development','Heldout','All')][string]$Set='Development',
+    [string]$Phrases="$PSScriptRoot/phrases.tsv",
+    [string]$Source,       # another revision's src folder, to compare before and after
+    [int]$MaxWrong=-1,     # fail when more wrong actions than this are seen
+    [int]$MinPass=-1,
+    [switch]$Trace
+)
+$ErrorActionPreference='Stop'
+$project=(Resolve-Path "$PSScriptRoot/../..").Path
+if(!$Source){$Source=Join-Path $project 'src'}
+$work=Join-Path $project ('artifacts/spoken-'+[guid]::NewGuid().ToString('N').Substring(0,10))
+New-Item -ItemType Directory -Path $work | Out-Null
+Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $work
+Copy-Item "$PSScriptRoot/../PrivateDesktop.ps1","$PSScriptRoot/Harness.cs" $work
+Get-Content -LiteralPath $Phrases | Where-Object {
+    if($_ -match '^#' -or !$_){return $false}
+    $held=[int]($_ -split "`t")[0] % 3 -eq 0
+    $Set -eq 'All' -or ($Set -eq 'Heldout') -eq $held
+} | Set-Content -LiteralPath "$work/phrases.tsv" -Encoding utf8
+
+$code=@{}
+function Get-Code($file){if(!$code.ContainsKey($file)){$code[$file]=[IO.File]::ReadAllText("$work/$file")};$code[$file]}
+# Every replacement must match exactly once, so a renamed method fails loudly instead of running for real.
+function Set-Once($file,$old,$new){
+    $s=Get-Code $file;$at=$s.IndexOf($old,[StringComparison]::Ordinal)
+    if($at -lt 0 -or $s.IndexOf($old,$at+1,[StringComparison]::Ordinal) -ge 0){throw "Update the probe: '$old' in $file"}
+    $code[$file]=$s.Substring(0,$at)+$new+$s.Substring($at+$old.Length)
+}
+function Set-Stub($file,$signature,$body){
+    $s=Get-Code $file;$at=$s.IndexOf($signature,[StringComparison]::Ordinal)
+    if($at -lt 0 -or $s.IndexOf($signature,$at+1,[StringComparison]::Ordinal) -ge 0){throw "Update the probe: '$signature' in $file"}
+    $open=$s.IndexOf('{',$at+$signature.Length)
+    if($s.Substring($at,$open-$at) -match '=>|;'){throw "Not a block body: $signature"}
+    $code[$file]=$s.Substring(0,$open+1)+' if(SpokenProbe.Window!=0){'+$body+'} '+$s.Substring($open+1)
+}
+try{
+    Set-Once 'Popup.cs' 'await TypedPaint();' 'await SpokenIntent();'
+    # One ordinary browser window, with no page, pointer or video.
+    Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return SpokenProbe.Window;'
+    Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return "Example Domain - Google Chrome";'
+    Set-Stub 'Desktop.cs' 'public static bool Viewable(IntPtr h)' 'return true;'
+    Set-Stub 'Desktop.cs' 'public static IntPtr RequestedTarget(string q,IntPtr fallback)' 'return fallback;'
+    Set-Stub 'BrowserOps.cs' 'internal static bool Browser(IntPtr h)' 'return true;'
+    Set-Stub 'OrdinalTabs.cs' 'internal static IntPtr BrowserTarget(IntPtr old)' 'return old;'
+    Set-Stub 'YouTube.cs' 'internal static bool VideoWindow(IntPtr h)' 'return false;'
+    Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
+    Set-Stub 'PageLinks.cs' 'internal static bool PageAnchor(nint h,Pointing point,CancellationToken ct)' 'return false;'
+    Set-Once 'WorkDisplay.cs' 'BrowserFrames()=>Windows()' 'BrowserFrames()=>SpokenProbe.Window!=0?[]:Windows()'
+    Set-Stub 'WorkDisplay.cs' 'internal static async Task<string> PositionLaunch(' 'await Task.CompletedTask;return "";'
+    # Let a second utterance arrive while the first request waits at its first checkpoint.
+    Set-Once 'Live.cs' 'async Task TaskCheckpoint(CancellationToken ct){' 'async Task TaskCheckpoint(CancellationToken ct){await SpokenProbe.Hold(ct);'
+    # Effects.
+    Set-Stub 'OrdinalTabs.cs' 'internal static string ChooseTab(IntPtr h,int index,CancellationToken ct,bool test=false,Action? before=null)' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Tab(index),"Tab.");'
+    Set-Stub 'TabFocus.cs' 'internal static string FocusNamedTab(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("tab-named:"+goal,"Tab.");'
+    Set-Stub 'TabWork.cs' 'internal static string RunTabWork(' 'ct.ThrowIfCancellationRequested();SpokenProbe.Act(task.Index==0?"tab-named:"+task.Title:SpokenProbe.Tab(task.Index));if(task.Query!=null)SpokenProbe.Act("page-search:"+task.Query);verified?.Invoke(()=>{});return "Tab.";'
+    Set-Stub 'Desktop.cs' 'public static void Navigate(IntPtr h,string value,CancellationToken token)' 'token.ThrowIfCancellationRequested();SpokenProbe.Act(SpokenProbe.Nav(value));return;'
+    Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Nav(value),"Scrolled.");'
+    Set-Stub 'Navigation.cs' 'internal static string FollowResult(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page:"+goal,"Done.");'
+    Set-Stub 'BrowserToolbar.cs' 'internal static string ToolbarAction(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page:"+verb,"Done.");'
+    Set-Stub 'WebQuery.cs' 'internal static string GoogleInTab(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("search:Google:"+text,"Searched.");'
+    Set-Stub 'BrowserOps.cs' 'internal static string InPage(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page-search:"+text,"Searched.");'
+    Set-Stub 'BrowserOps.cs' 'internal static string PickLink(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("link:"+position,"Opened.");'
+    Set-Stub 'Wiki.cs' 'internal static string SearchWiki(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("search:Wikipedia:"+term,"Searched.");'
+    Set-Stub 'PageLinks.cs' 'internal static LinkOutcome UsePage(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page-link:"+request.Kind+":"+request.Index+request.Title,new LinkOutcome("Opened.",null));'
+    Set-Stub 'WindowActions.cs' 'internal static string CloseRequested(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act(goal is "tab" or "browser tab"?"tab:close":"close:"+goal,"Closed.");'
+    Set-Stub 'DirectInput.cs' 'internal static bool InsertFocused(' 'ct.ThrowIfCancellationRequested();SpokenProbe.Act("type:"+text);return true;'
+    Set-Stub 'DirectInput.cs' 'internal static bool AccessibleClick(' 'SpokenProbe.Act("click");return true;'
+    Set-Stub 'WorkDisplay.cs' 'internal static string Place(IntPtr h,string q,CancellationToken ct)' 'return SpokenProbe.Act("place:"+q,"Moved.");'
+    Set-Stub 'StudioTasks.cs' 'internal static string PaintWork(' 'return SpokenProbe.Act(shape==""?"app:Paint":"paint:"+shape,"Drew.");'
+    Set-Stub 'StudioTasks.cs' 'internal static string Shot(' 'return SpokenProbe.Act("screenshot","Saved.");'
+    Set-Stub 'FineControl.cs' 'internal static string SetSlider(' 'return SpokenProbe.Act("slider:"+label+":"+percent,"Moved.");'
+    Set-Stub 'CommentDraft.cs' 'internal static string DraftComment(' 'return SpokenProbe.Act("comment:"+text,"Drafted.");'
+    Set-Stub 'ExplorerRename.cs' 'async Task<string> RenameFolder(' 'await Task.CompletedTask;return SpokenProbe.Act("rename:"+name,"Renamed.");'
+    Set-Stub 'WindowControl.cs' 'async Task<string> RunWindowGoal(' 'await Task.CompletedTask;return SpokenProbe.Act("window:"+request.Kind,"Done.");'
+    Set-Stub 'CopyText.cs' 'internal static string Commit(string text,string message)' 'return SpokenProbe.Act("copy:"+text,message);'
+    Set-Stub 'Playback.cs' 'async Task<string> Playback(' 'await TaskCheckpoint(token);return SpokenProbe.Act(SpokenProbe.Video(goal),"Playing.");'
+    Set-Stub 'Intent.cs' 'public string Launch(string utterance="")' 'return SpokenProbe.Act(SpokenProbe.Launched(this),"Opening.");'
+    Set-Stub 'Apps.cs' 'public static void Open(string exactName)' 'SpokenProbe.Act("app:"+exactName);return;'
+    Set-Stub 'Actions.cs' 'private static void Open(string path)' 'SpokenProbe.Act("path:"+path);return;'
+    Set-Once 'Actions.cs' 'public static void Apply(string? mode, int percent) =>' 'public static void Apply(string? mode, int percent) { if(SpokenProbe.Window!=0)SpokenProbe.Act(SpokenProbe.Volume(mode,percent)); else Unused(mode,percent); } static void Unused(string? mode, int percent) =>'
+    Set-Stub 'Actions.cs' 'public static Reply Read()' 'return new("Volume.");'
+    Set-Stub 'PublicLibrary.cs' 'public static async Task<Entry?> Fetch(' 'await Task.CompletedTask;return null;'
+    # Reads of the screen, and everything the language model would decide or answer.
+    Set-Stub 'SearchDisplays.cs' 'async Task<string> FindOnDisplays(' 'await Task.CompletedTask;return "Read.";'
+    Set-Stub 'ScreenText.cs' 'async Task<string> ReadVisible(' 'await Task.CompletedTask;return "Read.";'
+    Set-Stub 'HandsFree.cs' 'async Task<string> Numbers(' 'await Task.CompletedTask;return "Numbers.";'
+    Set-Stub 'GuideOverlay.cs' 'async Task<string> PointGuide(' 'await Task.CompletedTask;return "Guide.";'
+    Set-Stub 'VisualCards.cs' 'async Task<string> PickVisualCard(' 'await Task.CompletedTask;return SpokenProbe.Model("card:"+goal,"Card.");'
+    Set-Stub 'Popup.cs' 'async Task<string> Operate(' 'await TaskCheckpoint(token);return SpokenProbe.Model("operate:"+goal,"Planned.");'
+    Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();if(route)return SpokenProbe.Model("route:"+prompt[(prompt.LastIndexOf("Newest user utterance: ",StringComparison.Ordinal)+23)..],"{\"kind\":\"chat\",\"value\":\"\"}");return planner!=null?SpokenProbe.Model("plan","{}"):"Answer.";'
+    Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'
+    foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
+        $s=Get-Code $file.Name
+        if($file.Name -ne 'Harness.cs'){
+            $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
+            $s=[regex]::Replace($s,'(?<![\w.])(?:System\.Diagnostics\.)?Process\.Start\(','SpokenProbe.NoStart(')
+        }
+        [IO.File]::WriteAllText($file.FullName,$s)
+    }
+    Push-Location $work
+    try{
+        $build=dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app
+        if($LASTEXITCODE){$build | Select-String 'error' | Select-Object -First 20 | Out-Host;throw 'Build failed'}
+        powershell.exe -NoProfile -File ./PrivateDesktop.ps1 | Out-Null
+        if($LASTEXITCODE){Get-Content ./run-*/verification.txt -Tail 5 | Out-Host;throw 'Private test desktop failed'}
+        $log=@(Get-Content ./run-*/verification.txt)
+        if($log[-1] -ne 'END OF SPOKEN INTENT'){$log[-1] | Out-Host;throw 'Run incomplete'}
+        $rows=$log | Select-Object -SkipLast 1
+        $rows | Where-Object {$_ -notmatch '^PASS'} | Sort-Object {('WRONG','MISS','MODEL').IndexOf(($_ -split "`t")[0])} -Stable | Write-Output
+        if($Trace){Get-Content ./run-*/trace.txt}
+        $count=@{};foreach($name in 'PASS','WRONG','MISS','MODEL'){$count[$name]=@($rows -match "^$name`t").Count}
+        "$Set · $($rows.Count) phrases · pass $($count.PASS) · wrong action $($count.WRONG) · missed $($count.MISS) · left to the model $($count.MODEL)"
+        if($MaxWrong -ge 0 -and $count.WRONG -gt $MaxWrong){throw "$($count.WRONG) wrong actions, at most $MaxWrong allowed"}
+        if($MinPass -ge 0 -and $count.PASS -lt $MinPass){throw "$($count.PASS) passed, at least $MinPass required"}
+    }finally{Pop-Location}
+}finally{
+    # Only this run's own temporary copy.
+    if($work -like "$project*artifacts*spoken-*"){Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue}
+}
