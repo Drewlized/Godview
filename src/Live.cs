@@ -400,6 +400,7 @@ public partial class Popup
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
+        if(NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
         draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,source.Token),source);
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
@@ -786,6 +787,20 @@ public partial class Popup
         "cancelled" or "canceled"=>"cancel",
         _=>""
     };
+    // A pause preview can predate the word that changes the user's intent.
+    // For close/delete actions compare the two complete endpoint readings.
+    static bool NeedsCompleteSpeech(string text)=>Regex.IsMatch(text,
+        @"\b(?:close|delete|remove|erase|discard|uninstall)\b|\bempty\s+(?:the\s+)?(?:trash|recycle bin)\b",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+
+    internal static bool UnconfirmedAction(string streaming,string decoded){
+        if(!NeedsCompleteSpeech(streaming) && !NeedsCompleteSpeech(decoded))return false;
+        if(StopWords(decoded))return false;
+        const string negation=@"(?i)\b(?:never|not|no|don(?:['’]|\s+)?t|do\s+n['’]?t|avoid|without|unless)\b";
+        if(Regex.IsMatch(streaming,negation) || Regex.IsMatch(decoded,negation))return true;
+        static string Key(string s)=>Regex.Replace(s.Trim().TrimEnd('.','!'),@"\s+"," ");
+        return !string.Equals(Key(streaming),Key(decoded),StringComparison.OrdinalIgnoreCase);
+    }
     static bool ConflictingPolarity(string first,string final){
         const string negative=@"(?i)\b(?:never|not|don(?:['’]|\s+)?t|do\s+n['’]?t|without|avoid)\b";
         const string action=@"(?i)\b(?:"+GuardedAction+@"|volume|louder|quieter)\b";
@@ -866,6 +881,7 @@ public partial class Popup
             string streaming=words,decoded="";
             if(samples.Length>=4800)
             {
+                if(NeedsCompleteSpeech(streaming))DropDraft();
                 var precomputed=SpeechDraft.Take(ref draft);
                 string refined;
                 try{refined=await ConfirmTranscript(precomputed?.Text,()=>Refine(samples,token),token);}
@@ -882,6 +898,7 @@ public partial class Popup
                 if(owner==null && StraySpeech(streaming,refined)){Flow(id,"unconfirmed speech skipped");predictions.Reset();return;}
                 if(!string.IsNullOrWhiteSpace(refined) && !IsEcho(refined)){
                     if(ConflictingPolarity(words,refined)){
+                        HoldNegatedSpeech(streaming,true);
                         predictions.Reset();Caption("I heard conflicting instructions. Please repeat the request.");
                         Flow(id,"negation disagreement");return;
                     }
@@ -931,6 +948,11 @@ public partial class Popup
                 Caption("I missed that. Please repeat.");return;
             }
             if(StopWords(words)){Cancel(this,new());return;}
+            if(UnconfirmedAction(streaming,decoded)){
+                HoldNegatedSpeech(decoded,true,streaming);
+                predictions.Reset();Flow(id,"action wording unconfirmed");
+                Caption("No action taken. Please repeat the full request or type it.");return;
+            }
             if(SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
             if(SuppressRepeat(lastLive,words,Now-issuedAt,streaming,decoded,
                 token.CanBeCanceled && samples.Length>=4800 && !check,voice.RecentOutput || mode==3)){

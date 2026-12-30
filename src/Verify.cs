@@ -779,6 +779,19 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     "Queued correction retires draft without dispatch: "+revision);
                 ResetTurns();
             }
+            Assert(!UnconfirmedAction("close this tab","Close this tab.") &&
+                !UnconfirmedAction("delete   the note","Delete the note!") &&
+                !UnconfirmedAction("close that tab","stop") && !UnconfirmedAction("open Paint",""),
+                "Matching full action, stop and ordinary short requests remain eligible");
+            Assert(UnconfirmedAction("close this tab","") && UnconfirmedAction("close this tab","don't close this tab") &&
+                UnconfirmedAction("delete this","delete that") && UnconfirmedAction("please read the note","please delete the note") &&
+                UnconfirmedAction("remove 2","remove 3") && UnconfirmedAction("don't close","don't close"),
+                "Missing, substituted and negated close or delete instructions cannot reach dispatch");
+            var beforeShortAction=(issuedAt,lastLive,pendingTurns.Count);
+            await FinalizeWords("close this tab",new float[4799],phrase,default,null,speechEpoch);
+            Assert(beforeShortAction==(issuedAt,lastLive,pendingTurns.Count),"Short unconfirmed close is never issued or queued");
+            await FinalizeWords("don't close",new float[4799],phrase,default,null,speechEpoch);
+            Assert(HoldNegatedSpeech("this tab",true),"A withheld negative fragment still protects the following target");
             // Drive the real live finalizer with a controllable decoder task.
             foreach(bool cancelToken in new[]{true,false}){
                 using var micLifetime=new CancellationTokenSource();
