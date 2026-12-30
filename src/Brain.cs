@@ -182,6 +182,8 @@ internal sealed class Brain : IDisposable
     internal ReplyMemory? Preferences {get;set;}
     public bool Ready { get { lock(lifecycle)return startup?.IsCompletedSuccessfully == true && process is { HasExited:false }; } }
     public bool Failed => startup?.IsFaulted == true;
+    // The model or its engine was never installed. Nothing else counts as missing.
+    internal bool Missing => startup?.Exception?.GetBaseException() is FileNotFoundException;
     readonly SemaphoreSlim switching=new(1,1);
     public string Profile {get; private set;}="Manual";
     public string ActiveModel {get;private set;}="";

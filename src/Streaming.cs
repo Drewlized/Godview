@@ -15,6 +15,7 @@ internal sealed class Streaming : IDisposable
     internal Action<float[]>? Observe;
     internal int Dropped;
     internal volatile MicHealth? Health;
+    internal readonly ExactWords Exact=new(Voice.ReadSoFar);
     internal int CaptureRate {get;private set;}
     internal static Func<bool>? PartialVoice;
     readonly OnlineRecognizer decoder;
@@ -82,9 +83,10 @@ internal sealed class Streaming : IDisposable
                 }
             }
         }
+        readonly Streaming owner;
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
-            completion=engine.Completion;this.pause=pause;
+            owner=engine;completion=engine.Completion;this.pause=pause;
             decoder=engine.decoder;stream=decoder.CreateStream();update=callback;
         }
                 readonly Voice.Endpoint gate=new();
@@ -113,6 +115,7 @@ internal sealed class Streaming : IDisposable
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
+            if(owner.Exact.Shown!=null && voiced>=2400 && Speech(false))owner.Exact.Hear(recorded,quiet==0);
             if(endpoint<0)return;
             int gap=Gap(last);
             if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
@@ -127,6 +130,7 @@ internal sealed class Streaming : IDisposable
                 // A missed short utterance gets a second chance via offline ASR.
                 update("",true,recorded.ToArray());
             }
+            owner.Exact.End();
             speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";recorded.Clear();pending=false;quiet=0;endpoint=-1;voiced=0;
 
         }

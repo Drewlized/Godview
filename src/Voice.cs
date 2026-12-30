@@ -460,6 +460,19 @@ public sealed class Voice : IDisposable
             return stream.Result.Text.Trim();
         }
     }
+    /// <summary>The careful reader's words and their times for a sentence that isn't finished. Empty while a finished one is being read.</summary>
+    internal static (string Text,string[] Tokens,float[] Times) ReadSoFar(float[] data)
+    {
+        var decoder=Recognizer();
+        if(!Monitor.TryEnter(decoder))return ("",[],[]);
+        try{
+            using var stream=decoder.CreateStream();
+            stream.AcceptWaveform(16000,data);
+            decoder.Decode(stream);
+            var r=stream.Result;
+            return (r.Text,r.Tokens,r.Timestamps);
+        }finally{Monitor.Exit(decoder);}
+    }
     internal async Task<string> Decode(float[] data, CancellationToken ct)
     {
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
