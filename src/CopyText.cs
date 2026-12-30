@@ -18,11 +18,23 @@ internal static class CopyText
         if(Regex.IsMatch(text,@"(?i)^(?:on|in|under|from) (?:the|this|my) (?:screen|window|page|cursor|pointer|mouse)\b"))return null;
         return text;
     }
+    // Windows keeps content with this format out of clipboard history and sync.
+    // Pasting works as usual.
+    internal const string Excluded="ExcludeClipboardContentFromMonitorProcessing";
+    internal static System.Windows.DataObject Package(string text)
+    {
+        var data=new System.Windows.DataObject();
+        data.SetText(text);
+        if(PrivateText.KeepOffClipboardHistory(text))data.SetData(Excluded,new System.IO.MemoryStream(new byte[4]));
+        return data;
+    }
+    // Copy, so the text stays after Godview closes.
+    internal static void Put(string text)=>System.Windows.Clipboard.SetDataObject(Package(text),true);
     internal static string Commit(string text,string message)
     {
         if(string.IsNullOrWhiteSpace(text)||text.IndexOf('\0')>=0)return "I didn’t find any text to copy.";
         try{
-            System.Windows.Clipboard.SetText(text);
+            Put(text);
             return System.Windows.Clipboard.GetText()==text?message:"I couldn’t verify the clipboard.";
         }catch(System.Runtime.InteropServices.ExternalException){return "The clipboard is busy. I couldn’t verify the copy.";}
     }
