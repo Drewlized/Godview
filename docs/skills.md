@@ -65,3 +65,16 @@ A microphone or camera goes by the name of its button and never by its shortcut,
 `dotnet run -c Release --project tests/skills -- .` needs no Windows and about 20 seconds.
 
 `requests.tsv` holds 378 requests in ordinary words. Two sets of 50 in it were first run before any phrase was changed for them: 30 and 29 found the right skill and none found a wrong one. Of the 21 that the second set missed, 16 had the right skill among the two hints. These are the honest numbers for new wording. The 378 of 378 after that only guards what works.
+
+`dotnet run -c Release --project tests/skill-pick -- .` checks `SkillPick` with a stand-in for the model. `-- --model URL FILE` runs a set of requests through the same code with a real llama-server.
+
+Measured on 2026-12-30 with Qwen3-VL-8B Q4_K_M, phrases included, each request once:
+
+| Set | Right skill | Nothing | Wrong question | Question for a request marked "no skill" |
+|---|---|---|---|---|
+| 89 + 47 requests, used while building | 77 | 8 | 4 | 12 |
+| 89 + 37 requests, run once at the end | 72 | 13 | 4 | 4 |
+
+The marks are older than some skills. Several of the requests in the last column have a fitting skill now, such as "I need a contents page". The first set ran in two parts, because the server ran out of memory in between.
+
+On a busy processor a request took 2 to 7 seconds in the middle, and over a minute when the list of another app had to be read first. The time on a graphics card has not been measured. If both readings take longer than 4 seconds there, no question comes.
