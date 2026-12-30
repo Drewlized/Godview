@@ -6,7 +6,7 @@ using System.Threading;
 using System.Windows.Forms;
 namespace DrewOrbit;
 
-// Copied into a test build by Trial.ps1, behind what the person of tests/show-once-windows can do.
+// Copied into a test build by Trial.ps1, behind what Person.cs can do.
 // It runs in the person's own process, so its window is another program's window to the real app.
 static class TrialPractice{
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h,int how);

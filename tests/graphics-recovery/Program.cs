@@ -67,7 +67,11 @@ string gatePath=Path.Combine(dir,"turn");
 
 // The real Brain.cs with a stand-in engine.
 Environment.SetEnvironmentVariable("STAND_DIR",dir);ModelStore.EngineRuntimeDirectory=dir;
-File.CreateSymbolicLink(Path.Combine(dir,"llama-server.exe"),Environment.ProcessPath!);
+// On Windows a program finds its own files beside it, also through a link, so they come along.
+if(OperatingSystem.IsWindows()){
+    foreach(string file in Directory.GetFiles(AppContext.BaseDirectory))File.Copy(file,Path.Combine(dir,Path.GetFileName(file)));
+    File.Copy(Environment.ProcessPath!,Path.Combine(dir,"llama-server.exe"));
+}else File.CreateSymbolicLink(Path.Combine(dir,"llama-server.exe"),Environment.ProcessPath!);
 Brain.ReturnAfterMs=Brain.RestAfterMs=300;
 Engine.Behave("ok");
 using var brain=new Brain{Model="4B"};
@@ -145,7 +149,7 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
             await ask();used+=File.ReadAllText(Path.Combine(dir,"slot"));}
         return File.ReadAllText(Path.Combine(dir,"slots"))+": "+used;
     }
-    Check(await Slots("4B")=="4: 1023","chat, planner and both routers have a slot each");
+    Check(await Slots("4B")=="5: 1023","chat, planner and both routers have a slot each");
     Check(await Slots("27B")=="2: 1000","27B keeps its two slots");
 }
 brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);

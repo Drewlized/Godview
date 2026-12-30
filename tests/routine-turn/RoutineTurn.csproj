@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/RoutineTurn.cs;../../src/JobTurn.cs;../../src/SpeechCompletion.cs;../../src/Routine.cs;../../src/ShownJob.cs;../../src/JobRecorder.cs;../../src/JobStore.cs;../../src/JobPlayer.cs;../../src/JobSlots.cs;../../src/JobFiles.cs;../../src/ExplorerJobs.cs;../../src/ExplorerRequest.cs;../../src/DirectJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/InspectionGuard.cs" />
+    <Compile Include="../../src/RoutineTurn.cs;../../src/RoutineHost.cs;../../src/SpeechCompletion.cs;../../src/Routine.cs;../../src/ShownJob.cs;../../src/JobStore.cs;../../src/JobSlots.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/InspectionGuard.cs" />
     <Compile Include="../../src/SpokenRepair.cs;../../src/SpokenDictation.cs;../../src/Steering.cs;../../src/StopRequest.cs;../../src/Pointing.cs;../../src/QueuedControl.cs" />
   </ItemGroup>
 </Project>

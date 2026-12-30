@@ -2,7 +2,7 @@
 
 "Tell me when the download is done", "when Smith answers, show me", "when the render finishes, open the folder". "Stop watching" ends it, "what are you watching?" lists it.
 
-It works only while "Watch for something" is on (Settings, More). When it is off, a clear request is answered with where to turn it on, and nothing else reacts. While other sound plays, a watch begins only with a click on "Start watching". "Stop", "wait", "never mind" and "stop watching" end it, after an open question got its answer.
+It works only while "Watch for something" is on (a checkbox in Settings, below “Keep timers and reminders after a restart”). When it is off, a clear request is answered with where to turn it on, and nothing else reacts. While other sound plays, a watch begins only with a click on "Start watching". "Stop", "wait", "never mind" and "stop watching" end it, after an open question got its answer.
 
 ## What it looks at
 - A download: names, sizes and file numbers directly in the Downloads folder. No file is opened for reading.
@@ -37,6 +37,8 @@ Tell, bring the watched window forward, or open a folder, file, app or site by t
 `WatchForEyes.cs` and `SteadyClock.cs` need Windows. Here they only build.
 
 ## On real Windows
+These runs were of the joined version for the third series. This version for main has the same rules, eyes and trial. New here are the checkbox, `WatchForGuards.cs` (the refusals, the file number and the folder window, cut from the taught jobs) and the way the folder window is found.
+
 Hosted Windows (10.0.26100), the real app with real windows, once in an ordinary account that signs in by itself (OwnSession, 1600 x 900) and once in the runner's account (ThisAccount, 1024 x 768). ThisAccount switches off one protection in the test build: the check for administrator programs. OwnSession changes no protection. All windows, files and messages were made up.
 
 | Run | OwnSession | ThisAccount |

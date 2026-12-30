@@ -301,7 +301,9 @@ internal sealed class RoutineRun(string name,IReadOnlyList<string> steps,Guid id
         if(a.Length==0)return (StepEnd.Failed,"nothing happened");
         string first=Regex.Match(a,@"^.*?[.!?](?= |$)").Value is {Length:>0} s?s:a;
         if(Regex.IsMatch(a,@"^Okay\. (?:I (?:left|stopped|won’t)|Nothing)"))return (StepEnd.Declined,"you said no");
-        if(Regex.IsMatch(a,@"^(?:I (?:can['’]?t|couldn['’]?t|could not|cannot|don['’]t|didn['’]t)|That (?:isn['’]t|took too long|window|is no longer)|There (?:is|are) no|Windows (?:did not|didn['’]t|declined|kept|blocked|refused)|No (?:action|music|video|app)|Which |What |Those are|The (?:display|local|window|app)\b.*\b(?:changed|not|isn['’]t|didn['’]t)|.{2,40} isn['’]t (?:open|installed)|Stopped · )",RegexOptions.IgnoreCase))return (StepEnd.Failed,first);
+        if(Regex.IsMatch(a,@"^(?:I (?:can['’]?t|couldn['’]?t|could not|cannot|don['’]t|didn['’]t)|That (?:isn['’]t|took too long|window|is no longer)|There (?:is|are) no|Windows (?:did not|didn['’]t|declined|kept|blocked|refused)|No (?:action|music|video|app)|Which |What |Those are|Bring the browser |The (?:display|local|window|app)\b.*\b(?:changed|not|isn['’]t|didn['’]t)|.{2,40} isn['’]t (?:open|installed)|Stopped · )",RegexOptions.IgnoreCase))return (StepEnd.Failed,first);
+        // Windows' own words for an error, such as a PC without speakers.
+        if(Regex.IsMatch(a,@"\(0x[0-9A-Fa-f]{8}\)$"))return (StepEnd.Failed,"Windows gave an error");
         string quiet=a; // Names in it can hold any words, also a quoted one inside another.
         for(string before="";before!=quiet;){before=quiet;quiet=Regex.Replace(quiet,"“(?!…”)(?:[^“”]|“…”)*”","“…”");}
         string[] said=Regex.Split(quiet,@"(?<=[.!?…])\s+");
@@ -312,7 +314,7 @@ internal sealed class RoutineRun(string name,IReadOnlyList<string> steps,Guid id
     // The answers of Godview's own rules after something worked. Any other answer counts as not sure.
     const string Aside=@"If Windows shows a different page, this PC may not support it|The last step was “…”|Check that it did what you wanted";
     static readonly Regex aside=new("^(?:"+Aside+@")\.$"),known=new("^(?:"+Aside+@"|Done|Here['’]s the desktop|I brought the windows back|(?:System )?volume(?: is| now)? \d+ ?%(?:(?: and|,) (?:un)?muted)?|Volume (?:up|down)|Audio (?:un)?muted|"+
-        @"Opening [^?…]+|Opened [^?…]+|YouTube is open|Verified on [^?…]+|Already on display \d+|Moved to display \d+|(?:Closed|Minimized|Maximized|Restored) [^?…]+|[^?…]{2,60} is already (?:minimized|maximized|open|on|off|playing|paused)|Brought [^?…]+ to the front|"+
+        @"Opening [^?…]+|Opened [^?…]+|YouTube is open|Verified on [^?…]+|Already on display \d+|Already (?:minimized|maximized)|The window is already at its normal size|Moved to display \d+|(?:Closed|Minimized|Maximized|Restored) [^?…]+|[^?…]{2,60} is already (?:minimized|maximized|open|on|off|playing|paused)|Brought [^?…]+ to the front|"+
         @"(?:Wi-?Fi|Bluetooth|Night light|Energy saver|Airplane mode|Dark mode) is (?:now )?(?:on|off)|I turned (?:Wi-?Fi|Bluetooth) off and on|It is on again|Brightness now reads \d+%|Brightness on \d+ screens now reads [\d%, ]+|"+
         @"(?:Playing|Paused)(?: in)? (?:“…”|[^?…]+)|Now [^?…]+|Nothing is playing(?: in [^?…]+)?|I did (?:the one step|all \d+ steps) of “…”(?: for (?:“…”|[^?…]+))?|I did “…” for all \d+: .+)[.!]$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static string Why(string reason){

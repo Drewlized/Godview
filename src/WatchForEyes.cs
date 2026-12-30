@@ -12,7 +12,7 @@ using System.Windows.Automation;
 namespace DrewOrbit;
 
 internal sealed class WatchEyes:IWatchEyes{
-    readonly WindowsFiles numbers=new();
+    readonly FileNumbers numbers=new();
     // Another number for the same words in every run, so a key means nothing outside this program.
     static readonly byte[] salt=RandomNumberGenerator.GetBytes(16);
     internal static ulong Key(string words)=>BitConverter.ToUInt64(HMACSHA256.HashData(salt,System.Text.Encoding.UTF8.GetBytes(words)));
@@ -38,7 +38,7 @@ internal sealed class WatchEyes:IWatchEyes{
     public (WatchPlace?,WindowSight?,string) Find(WatchAsk ask,IntPtr front,CancellationToken token)=>Desktop.WatchFind(this,ask,front,token);
     public WindowSight Look(WatchPlace place,WatchAsk ask,CancellationToken token)=>Desktop.WatchLook(place,ask,token);
     public bool Show(WatchPlace place){
-        if(!Desktop.WatchThere(place) || !Desktop.JobAllowed(place.Window))return false;
+        if(!Desktop.WatchThere(place) || !Desktop.WatchAllowed(place.Window))return false;
         return Desktop.WatchShow(place.Window);
     }
 
@@ -58,9 +58,7 @@ internal sealed class WatchEyes:IWatchEyes{
         using(Process.Start(explorer)){}
         // Only what can be seen is said to be there.
         for(long end=Environment.TickCount64+4500;Environment.TickCount64<end;System.Threading.Tasks.Task.Delay(200).Wait()){
-            nint window=0;
-            try{window=DirectTurns.Sta(()=>new ExplorerShell().Views().FirstOrDefault(v=>v.Folder.TrimEnd('\\').Equals(folder.TrimEnd('\\'),StringComparison.OrdinalIgnoreCase))?.Window??0).WaitAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();}
-            catch(Exception){} // A window that is still being made can't answer yet.
+            var window=Desktop.WatchFolderWindow(folder);
             if(window!=0)return Desktop.WatchShow(window)?null:"The folder is open, behind your other windows.";
         }
         return "I asked Windows to open the folder, but I can’t see it yet.";
@@ -83,7 +81,7 @@ public static partial class Desktop{
     // then comes into sight above the others, and what the person types stays where it was.
     internal static bool WatchShow(IntPtr h){
         try{Focus(h);return true;}
-        catch(Exception e) when(e is not OperationCanceledException && IsWindowVisible(h) && JobAllowed(h)){
+        catch(Exception e) when(e is not OperationCanceledException && IsWindowVisible(h) && WatchAllowed(h)){
             if(IsIconic(h))ShowWindowAsync(h,4);
             const uint still=0x0001|0x0002|0x0010|0x4000; // Same place, same size, not made active, not waited for.
             if((WatchStyle(h,-20)&8)!=0)return WatchStack(h,-1,0,0,0,0,still);
@@ -93,25 +91,25 @@ public static partial class Desktop{
 
     // Null when this window may be read. The same guards as for everything else that looks at a window.
     static string? WatchRefusal(IntPtr h,CancellationToken token){
-        if(JobApp(h)==null)return "I can’t find that window.";
-        if(!JobAllowed(h))return "I don’t watch that app. It is protected, runs as administrator, or isn’t answering.";
-        if(JobPrivateWindow(h,token)==true)return "That is a private browser window, or I can’t tell. I don’t watch those.";
-        if(Browser(h) && WatchAddress(h,token) is var address && (address.Length==0 || JobRules.PrivatePage(JobRules.Address(address)) || JobRules.PrivatePage(address)))return "I don’t watch sign-in and payment pages, or a page whose address I can’t read.";
+        if(WatchApp(h)==null)return "I can’t find that window.";
+        if(!WatchAllowed(h))return "I don’t watch that app. It is protected, runs as administrator, or isn’t answering.";
+        if(WatchPrivateWindow(h,token)==true)return "That is a private browser window, or I can’t tell. I don’t watch those.";
+        if(Browser(h) && WatchAddress(h,token) is var address && (address.Length==0 || WatchPages.PrivatePage(address)))return "I don’t watch sign-in and payment pages, or a page whose address I can’t read.";
         return null;
     }
     // A browser that nobody asked anything yet gives no address at the first question. It stays unread when none comes.
     static string WatchAddress(IntPtr h,CancellationToken token){
-        string address=JobAddress(h);
+        string address=WatchPageAddress(h);
         for(int i=0;i<5 && address.Length==0;i++){
             if(token.WaitHandle.WaitOne(350))token.ThrowIfCancellationRequested();
-            address=JobAddress(h);
+            address=WatchPageAddress(h);
         }
         return address;
     }
     internal static (WatchPlace?,WindowSight?,string) WatchFind(IWatchEyes eyes,WatchAsk ask,IntPtr front,CancellationToken token){
         var tries=new List<IntPtr>();
         if(ask.App.Length>0){
-            var found=FindNamed(new("show",JobRules.Plain(ask.App)));
+            var found=FindNamed(new("show",WatchPages.Plain(ask.App)));
             if(found is not {} f)return (null,null,$"I don’t know an app called “{ask.App}”.");
             if(f.Window is not {} w)return (null,null,f.Missing??$"“{ask.App}” isn’t open.");
             tries.Add(w.Handle);
@@ -124,7 +122,7 @@ public static partial class Desktop{
         foreach(var h in tries){
             token.ThrowIfCancellationRequested();
             if(WatchRefusal(h,token) is {} no){why=no;continue;}
-            var place=new WatchPlace(h,WatchOwner(h),JobApp(h)!.Value.App);
+            var place=new WatchPlace(h,WatchOwner(h),WatchApp(h)!.Value.App);
             // Browsers and apps made like one start to describe a page only after the first question.
             WindowSight sight=default!;
             for(int i=0;i<4;i++){
@@ -152,13 +150,13 @@ public static partial class Desktop{
         bool person=false;
         try{var now=Measure();person=now.Window==h && unchecked((uint)Environment.TickCount-now.At)<6000;}catch(InputTakeoverException){person=true;}
         var shut=new WindowSight(true,false,title,PersonThere:person);
-        if(IsIconic(h) || !JobAllowed(h))return shut;
+        if(IsIconic(h) || !WatchAllowed(h))return shut;
         try{
             // A tab can lead to another page at any time.
-            if(Browser(h) && (JobAddress(h) is not {Length:>0} address || JobRules.PrivatePage(address)))return shut with{Title=""};
+            if(Browser(h) && (WatchPageAddress(h) is not {Length:>0} address || WatchPages.PrivatePage(address)))return shut with{Title=""};
             var root=AutomationElement.FromHandle(h);
             return ask.Kind==WatchKind.Reply?shut with{Readable=true,Rows=WatchRows(h,root,ask.Who,token)}:WatchBar(place,root,shut,token);
-        }catch(Exception e) when(JobGone(e)){return shut;}
+        }catch(Exception e) when(WatchGone(e)){return shut;}
     }
     static CacheRequest WatchCache(params AutomationProperty[] more){
         var cache=new CacheRequest{AutomationElementMode=AutomationElementMode.Full};

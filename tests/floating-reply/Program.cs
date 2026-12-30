@@ -14,12 +14,19 @@ string Long=string.Join(" ",Enumerable.Range(1,70).Select(i=>"word"+i));
     Check(ReplyText.Clean("**Bold** and `code`\r\n\r\n* x\u202E  y")=="Bold and code\n* x y","marks and hidden characters go: "+ReplyText.Clean("**Bold** and `code`\r\n\r\n* x\u202E  y"));
     Check(ReplyText.Clean("2 * 3 = 6, file_name")=="2 * 3 = 6, file_name","a multiplication sign stays");
     var pages=ReplyText.Pages(Long,Wid,Wide);
+    string essay=string.Join(" ",Enumerable.Range(1,700).Select(i=>"word"+i));var book=ReplyText.Pages(essay,Wid,Wide);
+    Check(string.Join(" ",book.SelectMany(p=>p).Select(r=>r.Text))==essay && book.Length>6,"a very long answer goes on to its end: "+essay.Length+" letters on "+book.Length+" pages");
     Check(pages.All(p=>p.Length<=S.Lines) && pages.SelectMany(p=>p).All(r=>r.Width<=Wid) && string.Join(" ",pages.SelectMany(p=>p).Select(r=>r.Text))==Long,"nothing is lost across lines and plates");
+    for(int n=1;n<=S.Lines*S.Pages;n++){
+        string words=string.Join("\n",Enumerable.Range(1,n).Select(i=>"Row "+i));var some=ReplyText.Pages(words,Wid,Wide);
+        Check(string.Join("\n",some.SelectMany(p=>p).Select(r=>r.Text))==words && (n==1 || some[^1].Length>1) && some.All(p=>p.Length<=S.Lines+1) && some.Length==(n==S.Lines+1?1:(n+S.Lines-1)/S.Lines),$"no page with one line left over: {n}");
+    }
+    Check(ReplyText.Pages("a\nb\nc\nd\ne\nf\ng",Wid,Wide,S.Lines+1) is [{Length:6},{Length:1}],"rows that are written stay on their page while the reply grows");
     var address=ReplyText.Pages("https://example.com/"+new string('a',200),Wid,Wide);
     Check(address.SelectMany(p=>p).All(r=>r.Width<=Wid) && string.Concat(address.SelectMany(p=>p).Select(r=>r.Text)).Length==220,"a long address is broken");
     var face="👩‍👩‍👧";Check(string.Concat(ReplyText.Pages(string.Concat(Enumerable.Repeat(face,80)),Wid,Wide).SelectMany(p=>p).Select(r=>r.Text)).Length==80*face.Length &&
         ReplyText.Pages(string.Concat(Enumerable.Repeat(face,80)),Wid,Wide).SelectMany(p=>p).All(r=>r.Text.Length%face.Length==0),"joined emoji are never cut");
-    var endless=ReplyText.Pages(string.Join(" ",Enumerable.Repeat("again",2000)),Wid,Wide);
+    var endless=ReplyText.Pages(string.Join(" ",Enumerable.Repeat("again",9000)),Wid,Wide);
     Check(endless.Length==S.Pages && endless[^1][^1].Text.EndsWith('…') && endless[^1][^1].Width<=Wid,"a very long reply ends with a mark");
     // Streaming: lines that are finished do not change.
     for(int n=20;n<Long.Length-10;n+=17){
@@ -39,7 +46,8 @@ foreach(double scale in new[]{1,1.25,1.5,2,3})foreach(var look in new[]{S.Trail,
     var rows=ReplyText.Pages(Short,Wid*scale,t=>Wide(t)*scale)[0];
     var m=new ReplyMotion(rows,scale,look,ReplyText.Speed(Short.Length,look));
     double em=S.Font*scale;
-    Check(Math.Abs(m.Size.Height-em*(S.Row+2*look.Top))<.01 && Math.Abs(m.Size.Width-rows[0].Width-2*look.Side*em)<.01,"the background is only as big as the words need, "+at);
+    Check(S.Crisp(scale)*S.Font%2<.001 && Math.Abs(S.Crisp(scale)/scale-1)<.06 && (S.RowHeight(em)-S.Baseline(em))*2==S.RowHeight(em)-(int)Math.Round(S.Capital*em),"even text size, and capitals in the middle of a line, "+at);
+    Check(Math.Abs(m.Size.Height-em*(S.Row+2*look.Top))<=2 && Math.Abs(m.Size.Width-rows[0].Width-2*look.Side*em)<=1,"the background is only as big as the words need, "+at);
     Check(m.At(0).Radius==0 && m.At(look.Appear).Radius>m.Radius*.99,"the circle grows, "+at);
     Check(Math.Abs(m.Written-look.Appear-Short.Length*1000/look.Letters)<1,"writing speed, "+at);
     double last=-1;bool ahead=true,forward=true,inside=true;
@@ -157,15 +165,24 @@ foreach(var (rest,question) in new[]{("show me what this is","What is on display
     Check(ReplyPlace.Choose(one,new(330,80),1,new(200,200,60,60),[],[],busy.Level) is {} near && near.Left<700,"but stays near what it explains");
     var chosen=ReplyPlace.Choose(one,new(330,80),1,null,[],[],null,ReplyPlace.At(one,1,0,0))!.Value;
     Check(chosen.Location==new Point(18,18),"a chosen place comes first");
+    foreach(var (x,y) in new[]{(0d,0d),(1d,0d),(0d,1d),(1d,1d),(.5,0d)})foreach(var bar in new Rectangle[]{new(0,0,424,552),new(1496,0,424,552),new(748,0,424,190),new(0,860,238,190)}){
+        Size big=new(700,190);var wish=new Rectangle(ReplyPlace.At(one,1,x,y)(big),big);
+        var got=ReplyPlace.Choose(one,big,1,null,[bar],[],_=>10,ReplyPlace.At(one,1,x,y))!.Value;
+        Check(!got.IntersectsWith(bar) && (wish.IntersectsWith(bar)?got.X==wish.X || got.Y==wish.Y:got==wish) && Math.Abs(got.X-wish.X)+Math.Abs(got.Y-wish.Y)<600,$"at the named place, or right beside the bar: {x},{y} {bar} {got}");
+    }
     Check(ReplyPlace.Choose(one,new(330,80),1,null,[],[new(new(0,0,500,300),true)],null,ReplyPlace.At(one,1,0,0)) is {} other && !other.IntersectsWith(new(0,0,500,300)),"but never over a private window");
 }
 // Changing it by voice or typing
 {
-    void Says(string q,ReplyChange.Kind? kind,string value="",bool showing=true,bool acted=false){var c=ReplyChange.Read(q,showing,acted);Check(kind==null?c==null:c!=null && c.Kind==kind && c.Value==value,$"“{q}” is {c}");}
+    void Says(string q,ReplyChange.Kind? kind,string value="",bool showing=true,bool acted=false,bool faded=false){var c=ReplyChange.Read(q,showing,acted,faded);Check(kind==null?c==null:c!=null && c.Kind==kind && c.Value==value,$"“{q}” is {c}");}
     foreach(string q in new[]{"make it bigger","Can you make the text bigger?","make that a little bit larger","bigger","make the font bigger please","increase the font size","even bigger","expand it","make it a lot bigger"})Says(q,ReplyChange.Kind.Bigger);
     foreach(string q in new[]{"make it smaller","smaller","make your text smaller","shrink it"})Says(q,ReplyChange.Kind.Smaller);
     Says("make it normal size",ReplyChange.Kind.NormalSize);
-    Says("change the style",ReplyChange.Kind.Style);Says("use another style",ReplyChange.Kind.Style);Says("use ink",ReplyChange.Kind.Style,"Ink",false);Says("switch to the trail style",ReplyChange.Kind.Style,"Trail",false);Says("change the style to ink",ReplyChange.Kind.Style,"Ink",false);
+    Says("change the style",ReplyChange.Kind.Style);Says("use another style",ReplyChange.Kind.Style);Says("use ink",ReplyChange.Kind.Style,"Ink");Says("use ink",null,"",false);Says("switch to ink",null,"",true,false,true);Says("use the ink style",ReplyChange.Kind.Style,"Ink",false);
+    // The answer has gone and an app is in front.
+    foreach(string q in new[]{"increase the font size","make the words red","make this bigger","bigger","make the text bigger","change the style","normal size","change the color","write in red","make the font smaller"}){Says(q,null,"",true,false,true);Check(ReplyChange.Read(q,true)!=null,"while it is up: "+q);}
+    Says("make it bigger",ReplyChange.Kind.Bigger,"",true,false,true);Says("make the answer bigger",ReplyChange.Kind.Bigger,"",true,false,true);Says("make your text bigger",ReplyChange.Kind.Bigger,"",true,false,true);Says("make it red",ReplyChange.Kind.Color,"red",true,false,true);Says("make the last reply smaller",null,"",true,false,true);
+    Says("switch to the trail style",ReplyChange.Kind.Style,"Trail",false);Says("change the style to ink",ReplyChange.Kind.Style,"Ink",false);
     Says("make it red",ReplyChange.Kind.Color,"red");Says("change the color of the text to blue",ReplyChange.Kind.Color,"blue");Says("change color of the fonts",null);Says("change the color of the fonts",ReplyChange.Kind.AskColor);
     Says("change the color",ReplyChange.Kind.AskColor);Says("turn it grey",ReplyChange.Kind.Color,"gray");Says("make your text green",ReplyChange.Kind.Color,"green",false);Says("normal color",ReplyChange.Kind.NormalColor);
     Says("move it there",ReplyChange.Kind.Move,"there");Says("put it over here",ReplyChange.Kind.Move,"there");Says("move it to the top left",ReplyChange.Kind.Move,"top left");Says("put it in the bottom right corner",ReplyChange.Kind.Move,"bottom right");
@@ -174,7 +191,9 @@ foreach(var (rest,question) in new[]{("show me what this is","What is on display
     Says("take it away",ReplyChange.Kind.Clear);Says("hide the text",ReplyChange.Kind.Clear);
     foreach(string q in new[]{"make it bigger","make the text bigger","make it red","move it to the other screen","move it there","change the style","change the color","hide it","bigger"})Says(q,null,"",false);
     foreach(string q in new[]{"make it bigger","move it to the other screen","hide it","make it red"})Says(q,null,"",true,true);
-    Says("make the text bigger",ReplyChange.Kind.Bigger,"",true,true);
+    foreach(string q in new[]{"make the text bigger","make the font smaller","bigger text","bigger","normal size","change the color","make the words red"})Says(q,null,"",true,true);
+    foreach(string q in new[]{"make your text bigger","make the reply bigger","make the answer bigger"})Says(q,ReplyChange.Kind.Bigger,"",true,true);
+    Says("make the text bigger",ReplyChange.Kind.Bigger);
     foreach(string q in new[]{"move this window to the left","move the window to monitor 2","open ink","what is ink","delete it","close it","make it a pdf","make the window bigger","don't make it bigger","how do I make it bigger","move it to the trash","put it in my calendar","send it to Anna","make the volume louder",
         "make the pointer faster","faster","slower","make it slower","write hello","write in the box","change the wallpaper","show it to me","turn it up","turn it off","left","top","take a screenshot"})Says(q,null);
     Check(ReplyChange.Color("red please")=="red" && ReplyChange.Color("make it grey")=="gray" && ReplyChange.Color("Notepad")==null,"the answer to which color");
@@ -223,6 +242,8 @@ foreach(var (rest,question) in new[]{("show me what this is","What is on display
     Check(Say(h,"go to monitor 7",0,single).Reply=="I only see one screen.","and it says so");
     Say(h,"what is on display 2",0,both,true);Check(h.Once=="B" && h.Home==null,"a question about a display is answered there");
     Check(Say(h,"go to YouTube") is {Reply:null,Q:"go to YouTube"},"a site is not a display");
+    string Under(string q,string device){string said=q;var home=new ReplyHome();Check(home.Turn(ref said,()=>both,Two,_=>false,0,()=>device)==null && home.Once==device && home.Home==null,"the pointer shows which display: "+q);return said;}
+    Check(Under("what is this over there","B")=="what is this over there" && Under("what's there over there","B") is var there2 && Under("show me what this is over there","A")=="What is on display 1?","a thing under the pointer keeps its words, a display is named");
     string three=ReplyDisplay.Ask([(1,new(0,0,100,100)),(2,new(100,0,100,100)),(3,new(200,0,100,100))]);
     Check(three.Contains("2 is in the middle"),"three in a row: "+three);
 }

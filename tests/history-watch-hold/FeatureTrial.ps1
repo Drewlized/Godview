@@ -30,11 +30,9 @@ try{
     Set-Once 'Popup.cs' '    if(args.Contains("--virtual-pointer-target"))' '    if(args.Contains("--phase")){StartPhase();return;} if(args.Contains("--verify-typed-paint")){try{Feature.Control();}catch(Exception e){File.WriteAllText("trace.txt","controller: "+e);}return;}
     if(args.Contains("--virtual-pointer-target"))'
     $s=Get-Code 'Popup.cs'
-    $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n        GetReadyToHear\(\);\r?\n    \}\r?\n    async Task Prepare\(\))')
+    $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n    \}\r?\n    async Task Prepare\(\))')
     if($end.Count -ne 1){throw 'Update the trial: end of startup'}
     $code['Popup.cs']=$s.Insert($end[0].Groups[1].Index,'await RunPhase();')
-    # The speech models load by themselves soon after a real start. The trial has none.
-    Set-Stub 'Live.cs' 'async void GetReadyToHear()' 'return;'
     # Shortcuts, tray, notifications and the talk key.
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint code);' 'static bool RegisterHotKey(IntPtr h,int id,uint mods,uint code)=>Feature.Register(id,mods,code);'
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);' 'static bool UnregisterHotKey(IntPtr h,int id)=>Feature.Unregister(id);'

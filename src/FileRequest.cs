@@ -112,7 +112,7 @@ internal sealed record FileRequest(bool Open,string Kind,string[] Terms,string A
         "edited" or "changed" or "updated" or "wrote" or "typed" or "modified" or "finished" or "worked on" or "was working on" or "been working on"=>"edited",
         _=>"made"};
 
-    internal static (DateTime? From,DateTime? To,string Said) Time(ref string r,DateTime now)
+    static (DateTime? From,DateTime? To,string Said) Time(ref string r,DateTime now)
     {
         DateTime today=now.Date,monday=today.AddDays(-(((int)today.DayOfWeek+6)%7)),month=new(today.Year,today.Month,1);
         const string count=@"(?<n>\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten|a couple(?: of)?|a few|several)";
@@ -276,8 +276,8 @@ internal sealed record FileList(FileRequest Request,FileMatches Matches,int Star
         if(Single)return (Matches.Note!=""?Matches.Note+(Matches.Note.EndsWith("found")?" ":" is "):"I found ")+Line(Matches.Files[0],now)+"."+limit+" Should I open it?";
         int count=Matches.Files.Length,last=Start+Shown.Length;
         string head=Start>0?$"Matches {Start+1} to {last} of {count}:":Matches.Note!=""?Matches.Note+(Matches.Note.EndsWith("found")?":":" are:"):$"I found {count} {(count==1?Request.Label:Request.Plural)} that fit:";
-        return head+"\n"+string.Join("\n",Shown.Select((f,i)=>$"{Start+i+1}. {Line(f,now)}"))+
-            "\n"+(limit==""?"":limit.Trim()+" ")+"Which one should I open?"+(last<count?" Say a number, or “more”.":" Say a number.");
+        return head+"\n"+string.Join("\n",Shown.Select(f=>Line(f,now)))+
+            "\n"+(limit==""?"":limit.Trim()+" ")+$"Should I open “{Shown[0].Name}”?"+(last<count?" Or say another name, or “more”.":" Or say another name.");
     }
 
     /// <summary>Requests the app already has a fixed meaning for, on any PC.</summary>
@@ -300,7 +300,7 @@ internal sealed record FileList(FileRequest Request,FileMatches Matches,int Star
         if(Regex.IsMatch(q,"^(?:show (?:me )?)?(?:more|the rest|the others|more of them|more files|next page)$"))return (Reply.More,null);
         if(Single && Regex.IsMatch(q,"^(?:yes )?open (?:it|that|that one|the file)$"))return (Reply.Open,Matches.Files[0]);
         if(WindowsControl.Unclear(cmd))return (Reply.Repeat,null);
-        if(WindowsControl.YesNo(cmd)==true)return Single?(Reply.Open,Matches.Files[0]):(Reply.Repeat,null);
+        if(WindowsControl.YesNo(cmd)==true)return (Reply.Open,Shown[0]);
         string verb=Regex.Match(q,"^(?:open|pick|choose|select|take|play|show me|show) (?:up )?").Value;
         q=q[verb.Length..];
         string slot=Regex.Replace(Regex.Replace(q,"^(?:the )?(?:number |option |file number )?",""),"(?: (?:one|file|option|result))$","");

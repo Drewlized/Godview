@@ -98,7 +98,7 @@ public partial class Popup{
         return $"I’m watching for {ask.Thing} and will {ask.Promise}. I look only at {where}, for up to {WatchAsk.Long(ask.For)}{(ask.Shortened?", which is the most I do":"")}.{note}"+
             (Navigate.IsChecked!=true && ask.Then!=WatchThen.Tell?" I’ll ask you before I do it.":"")+" Say “stop watching” or press its cross to end it.";
     }
-    const string WatchForOff="I can do that once “Watch for something” is on. It is in Settings, under More.";
+    const string WatchForOff="I can do that once “Watch for something” is on. It is in Settings.";
     static WaitingItem WatchRow(string text,DateTimeOffset now,DateTimeOffset until)=>new(Guid.NewGuid(),DelayKind.Action,text,now,until);
 
     string? WatchForCommand(WatchCommand command){

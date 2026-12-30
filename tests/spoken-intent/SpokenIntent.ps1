@@ -67,6 +67,14 @@ try{
     if(Test-Path "$work/DelayTurn.cs"){
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn' '!conversationOnly && !discussingName && request!=1 && await DelayTurn'
     }
+    # Several requests in one sentence are skipped in this field mode too. What a part opened is in front at once.
+    if(Test-Path "$work/SeveralTurn.cs"){
+        Set-Once 'Popup.cs' '!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)' '!mine && !check && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)'
+        Set-Stub 'SeveralTurn.cs' 'internal static bool ShowsOpened(nint h,SentencePart opened,(nint Window,string Title) before)' 'return true;'
+        Set-Once 'SteeringWindow.cs' 'internal static IntPtr Front()=>' 'internal static IntPtr Front()=>SpokenProbe.Window!=0?SpokenProbe.Window:'
+    }
+    # The pointer can't be read on a private desktop, so nothing would ever count as the PC being free.
+    if(Test-Path "$work/DelayTurn.cs"){Set-Once 'DelayTurn.cs' 'unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=1000' '(SpokenProbe.Window!=0 || unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=1000)'}
     # Both readings of a spoken sentence agree, as when the recorder heard it well.
     if((Get-Code 'Live.cs').Contains('string streaming=words,decoded="";')){Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=SpokenProbe.Window!=0?words:"";'}
     if((Get-Code 'Popup.cs').Contains('PaceTurn(q)')){Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn' '!conversationOnly && !discussingName && request!=1 && PaceTurn'}
@@ -121,7 +129,7 @@ try{
     Set-Stub 'Playback.cs' 'async Task<string> Playback(' 'await TaskCheckpoint(token);return SpokenProbe.Act(SpokenProbe.Video(goal),"Playing.");'
     Set-Stub 'Intent.cs' 'public string Launch(string utterance="")' 'return SpokenProbe.Act(SpokenProbe.Launched(this),"Opening.");'
     Set-Stub 'Apps.cs' 'public static void Open(string exactName)' 'SpokenProbe.Act("app:"+exactName);return;'
-    Set-Stub 'Actions.cs' 'private static void Open(string path)' 'SpokenProbe.Act("path:"+path);return;'
+    Set-Stub 'Actions.cs' 'private static void Open(string path)' 'SpokenProbe.Act(SpokenProbe.Opened(path));return;'
     Set-Once 'Actions.cs' 'public static void Apply(string? mode, int percent) =>' 'public static void Apply(string? mode, int percent) { if(SpokenProbe.Window!=0)SpokenProbe.Act(SpokenProbe.Volume(mode,percent)); else Unused(mode,percent); } static void Unused(string? mode, int percent) =>'
     Set-Stub 'Actions.cs' 'public static Reply Read()' 'return new("Volume.");'
     Set-Stub 'PublicLibrary.cs' 'public static async Task<Entry?> Fetch(' 'await Task.CompletedTask;return null;'

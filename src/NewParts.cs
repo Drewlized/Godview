@@ -1,34 +1,36 @@
 using System;
 using System.IO;
-using System.Linq;
 
 namespace DrewOrbit;
 
-// New abilities that are off until the person turns them on, in Settings under More.
-// One small file with a line for each one that is on. A missing or damaged file means off.
+// These are off until the person turns them on, in Settings. Each has a small file that exists only while it is on.
 internal static class NewParts{
-    internal static bool Jobs,Routines,Watch;
-    static string file="";
-    internal static void Load(string folder){
-        file=Path.Combine(folder,"new-parts.txt");
-        string[] on=[];
-        try{on=File.ReadAllLines(file);}catch(Exception e) when(e is IOException or UnauthorizedAccessException){}
-        Jobs=on.Contains("jobs");Routines=on.Contains("routines");Watch=on.Contains("watch");
-    }
+    internal static bool Watch,Routines;
+    internal static readonly bool Jobs=false; // Teaching by showing isn’t here yet.
+    static string folder="";
+    static string Of(string name)=>Path.Combine(folder,name+".txt");
+    internal static void Load(string where){folder=where;Watch=File.Exists(Of("watch-for-something"));Routines=File.Exists(Of("routines"));}
     // False when it could not be kept. It then counts only until Godview closes.
     internal static bool Save(){
-        try{
-            File.WriteAllLines(file,new[]{(Jobs,"jobs"),(Routines,"routines"),(Watch,"watch")}.Where(p=>p.Item1).Select(p=>p.Item2));
-            return true;
-        }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
+        try{Keep("watch-for-something",Watch);Keep("routines",Routines);return true;}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
     }
+    static void Keep(string name,bool on){if(on)File.WriteAllText(Of(name),"on");else File.Delete(Of(name));}
 }
 public partial class Popup{
-    SettingRow[] NewPartRows(){
-        void Kept(){panelTrouble=NewParts.Save()?"":"That could not be saved. It counts until Godview closes.";}
-        return [
-            new SwitchRow("Learn jobs you show once",()=>NewParts.Jobs,v=>{NewParts.Jobs=v;if(!v)ForgetJobs();Kept();},"New. Say “watch me do this”"),
-            new SwitchRow("Routines with a name",()=>NewParts.Routines,v=>{NewParts.Routines=v;Kept();},"New. Say “when I say streaming time, open …”"),
-            new SwitchRow("Watch for something",()=>NewParts.Watch,v=>{NewParts.Watch=v;if(!v)StopWatchFor();Kept();},"New. Say “tell me when the download is done”")];
+    void SetupNewParts(){
+        if(!check)NewParts.Load(Folder);
+        WatchForSwitch.IsChecked=NewParts.Watch;RoutineSwitch.IsChecked=NewParts.Routines;
+        void Kept(){if(!NewParts.Save())Caption("That could not be saved. It counts until Godview closes.");}
+        WatchForSwitch.Click+=(_,_)=>{
+            NewParts.Watch=WatchForSwitch.IsChecked==true;
+            if(!NewParts.Watch)StopWatchFor();
+            Kept();
+        };
+        RoutineSwitch.Click+=(_,_)=>{
+            NewParts.Routines=RoutineSwitch.IsChecked==true;
+            if(!NewParts.Routines)ForgetJobs();
+            Kept();
+        };
     }
 }

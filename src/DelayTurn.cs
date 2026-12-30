@@ -31,13 +31,13 @@ public partial class Popup
 
     void SetupWaiting()
     {
+        SetupNewParts();
         waitClock=new(()=>WaitTick());
         Closed+=(_,_)=>{waitClock?.Stop();waitBoard?.Close();waitBoard=null;};
         try{waiting.Load(waitingFile.Load());}
         catch(Exception ex) when(StorageProblem(ex)){TellWaiting("I couldn’t read the timers and reminders from before the restart. Please set them again.");}
         KeepWaiting.IsChecked=waitingFile.Enabled;
         KeepWaiting.Click+=(_,_)=>KeepAfterRestart(KeepWaiting.IsChecked==true);
-        ComingSettings.KeepTimers=new(()=>waitingFile.Enabled,keep=>{string said=KeepAfterRestart(keep);panelTrouble=waitingFile.Enabled==keep?"":said;});
         WaitingChanged();
     }
     string KeepAfterRestart(bool keep)

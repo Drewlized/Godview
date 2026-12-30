@@ -1,4 +1,4 @@
-// Stand-ins for the parts of the app around RoutineTurn.cs, JobTurn.cs and SpeechCompletion.cs, which are the real files.
+// Stand-ins for the parts of the app around RoutineTurn.cs, RoutineHost.cs and SpeechCompletion.cs, which are the real files.
 // Run, the open question and the end of a turn follow the order of the real Popup.Run.
 #pragma warning disable CS0649,CS0169,CS0414,CS8321
 using DrewOrbit;
@@ -15,59 +15,13 @@ namespace DrewOrbit{
     static class Actions{internal static string CommandText(string t)=>System.Text.RegularExpressions.Regex.Replace(t.Trim(),@"(?i)^(?:please|okay,?) (?=.)","");}
     sealed class WindowsControl{internal static bool OnlyAsks(string c)=>false;internal static bool Unclear(string c)=>WindowsSettings.Words(c) is "okay" or "ok" or "alright";
         internal static bool? YesNo(string c)=>WindowsSettings.Words(c) switch{"yes" or "yeah" or "yep" or "sure" or "yes please" or "yes do it" or "do it" or "go ahead" or "confirm"=>true,"no" or "nope" or "nah" or "no thanks" or "not now" or "leave it" or "skip" or "skip it" or "skip that"=>false,_=>null};}
-    static class NewParts{internal static bool Jobs=true,Routines=true,Watch=true;}
+    static class NewParts{internal static bool Jobs=false,Routines=true,Watch=true;}
     static class WindowsSettings{internal sealed class Page;internal static string RequestWords(string t)=>Words(t);internal static string Words(string t)=>System.Text.RegularExpressions.Regex.Replace(t.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();}
-    static class DirectTurns{internal static Func<string,string?>? StampOf;internal static List<JobReport> Done=new();internal static void Finish(JobReport r)=>Done.Add(r);internal static Task<T> Sta<T>(Func<T> f)=>Task.Run(f);}
-    // Real folders on this computer, with a selection that the test chooses.
-    sealed class Shelf:IExplorer{
-        internal List<ExplorerView> Open=new();
-        public ExplorerView[] Views()=>Open.ToArray();public string[] Order(ExplorerView v)=>[];public string? Sort(ExplorerView v,string c,bool d)=>null;public string? Show(ExplorerView v,string h)=>null;
-        public void Mark(ExplorerView v,string p,bool on,bool c){}public void Clear(ExplorerView v){}public string Recycle(string p){File.Delete(p);return "";}public string? Place(string n)=>null;
-    }
-    static class UndoLog{internal static void Begin(string t){}}
     sealed class Box{public bool? IsChecked=true;}
     sealed class Label{public string Text="";}
     sealed class Ball{public double Input;}
     sealed class Speaker{public string Language="en";public List<string> Said=new();public Task SpeakAsync(string t,Action<double> v,CancellationToken c){Said.Add(t);return Task.CompletedTask;}}
     sealed class Queue{public void BeginInvoke(Action a)=>a();}
-    sealed class JobWatch(Action changed){
-        internal static Func<JobRecorder.Draft> Next=()=>throw new Exception("no draft");
-        internal static JobWatch? Last;
-        internal int Count=3;internal string State="Watching";internal bool Looking=true,Full,Ended;
-        internal static bool Refuse;
-        internal static JobWatch Make(Action a)=>Refuse?throw new InvalidOperationException("no mouse"):Last=new(a);
-        internal void Away(bool on){State=on?"Not looking":"Watching";changed();}
-        internal JobRecorder.Draft Finish(){Ended=true;return Next();}
-    }
-    sealed class JobSign{
-        internal static JobSign? Last;internal readonly Action Done,Discard,Look;internal bool InSight,Closed;internal string Shown="";
-        internal JobSign(Action done,Action discard,Action look){(Done,Discard,Look)=(done,discard,look);Last=this;}
-        internal void Show()=>InSight=true;internal void Close(){InSight=false;Closed=true;}internal void Say(string s,int n,bool l)=>Shown=s+n;internal void Follow(){}
-    }
-    sealed class JobNameWindow(string q,Func<string,string?> save,Action closed){
-        internal static JobNameWindow? Last;internal bool Open;internal string? Problem;internal string Question=q;
-        internal void Show(){Open=true;Last=this;}
-        internal void Save(string n){Problem=save(n);if(Problem==null)Close();}
-        internal void Close(){if(!Open)return;Open=false;closed();}
-    }
-    sealed class JobsWindow(JobStore store){internal event EventHandler? Closed;internal static Guid Chosen;internal JobStore Store=store;internal void Show(){}internal void Select(Guid g)=>Chosen=g;internal void Activate(){}internal void Shut()=>Closed?.Invoke(this,EventArgs.Empty);}
-    sealed class JobHands:IJobWorld{
-        internal static readonly List<string> Did=new();
-        internal static Func<JobStep,bool> Risky=_=>false;internal static Func<JobStep,JobFound> See=s=>new(JobSight.One,s.Name,s.On,Fields!.GetValueOrDefault(s.Name,""));
-        internal static readonly Dictionary<string,string> Fields=new();
-        internal static bool Taken;
-        internal static Task<JobHands> Start(Popup p,IntPtr last,Func<CancellationToken,Task> a,Action b,CancellationToken t)=>Task.FromResult(new JobHands());
-        public bool Sent{get;private set;}public uint Clip=>1;
-        public Task Hold(CancellationToken t){t.ThrowIfCancellationRequested();if(Taken){Taken=false;throw new InputTakeoverException("You took over.");}return Task.CompletedTask;}
-        public Task<JobWindow> Bring(JobStep s,CancellationToken t)=>Task.FromResult(JobWindow.Ready);
-        public Task<JobFound> Find(JobStep s,CancellationToken t)=>Task.FromResult(See(s));
-        public bool Asks(JobStep s,string l)=>Risky(s);
-        public Task Act(JobStep s,JobFound f,string? w,CancellationToken t){Did.Add(s.Do+" "+s.Name+(w==null?"":"="+w));if(w!=null)Fields[s.Name]=w;Sent=true;return Task.CompletedTask;}
-        public Task Wait(int ms,CancellationToken t)=>Task.CompletedTask;
-        internal static IExplorer? Files;
-        public Task<(string? Why,string Path)> File(FileStep f,string path,string? name,CancellationToken t)=>JobFileWork.Do(Files!,f,path,name,()=>t.ThrowIfCancellationRequested());
-        public string? FileId(string path)=>null;public string? FileNow(string id)=>null;
-    }
     static class AppWindows{internal static readonly Dictionary<string,string[]> Programs=new(){["chrome"]=["chrome"]};}
     static class Apps{internal static HashSet<string> All=new(["obs","discord","spotify"]);internal static bool Has(string n)=>All.Contains(n.ToLowerInvariant());}
     public static partial class Desktop{
@@ -129,7 +83,7 @@ namespace DrewOrbit{
         internal async Task<string> Ask(string words,bool spoken=true){int n=Threads.Count;if(spoken)Say(words);else Type(words);await Until(()=>Threads.Count>n && session==null);return Threads.Count>n?Threads[^1]:"";}
         internal static async Task<bool> Until(Func<bool> f,int ms=4000){for(int i=0;i<ms/10 && !f();i++)await Task.Delay(10);return f();}
         internal async Task End(){int quiet=0;await Until(()=>(quiet=routine!=null || session!=null?0:quiet+1)>8,12000);}
-        internal string Open=>WindowsQuestionOpen?windowsOpen.Job is {} j?j.Kind+(j.Kind==JobQuestion.Run?" "+j.Why:""):asking:"";
+        internal string Open=>WindowsQuestionOpen?windowsOpen.Job is {} j?j.Kind.ToString():asking:"";
         internal bool Going=>routine!=null;internal JobStore Store=>jobs;
 
         // --- The parts of Popup that these files use
@@ -138,7 +92,7 @@ namespace DrewOrbit{
         long expires,issuedAt;string lastLive="";readonly HashSet<int> clickTurns=new();int phrase=1;Task speakerTail=Task.CompletedTask;TaskCompletionSource? pausedTask,possibleStop;CancellationTokenSource? holdOwner;bool StrongHold=>false;bool standby=>false;
         void AbortUnresolved(TaskCompletionSource h,string r){}
         internal static string Folder="";
-        internal Box Navigate=new(),Speak=new();internal Shelf explorer=new();internal Ball Orb=new(),SmallOrb=new();internal Speaker voice=new();internal Queue Dispatcher=new();
+        internal Box Navigate=new(),Speak=new();internal Ball Orb=new(),SmallOrb=new();internal Speaker voice=new();internal Queue Dispatcher=new();
         internal bool Live=true,cancelKey;internal IntPtr handle,previous;internal int speakerPending;internal string heard="",echo="";internal long echoEnd;
         internal bool IsVisible=true;DateTime hidden;void Hide()=>IsVisible=false;void ShowBar()=>IsVisible=true;
         internal List<string> Captions=new(),Threads=new(),Flows=new(),Reviews=new();

@@ -74,7 +74,11 @@ public partial class Popup
         if(action=="--hide"){Dismiss(this,new());return;}
         if(action=="--stop"){StopSaid("stop");return;}
         if(action=="--open"){Reveal(false);return;}
-        if(action=="--settings")ShowPanel();
+        if(action=="--settings")
+        {
+            Reveal(false);
+            if(!Options.IsVisible)Settings(this,new());
+        }
     }
     void CreateTasks()
     {
@@ -109,10 +113,6 @@ public partial class Popup
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);
-        // Automatic control never shows a review, so ask in words. The same words
-        // said as a search then run straight away. Real details still stop below.
-        if(auto && intent.Kind is "search" or "youtube" && !PrivateText.Details(q) && !PrivateText.Details(intent.Value) && PrivateText.AskFirst(q,intent.Value))
-            return PrivateText.Question(intent.Value,intent.Kind=="youtube" || VideoContext(target));
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
         if(!check && !Intent.IsDiscussion(q)){
             bool youtube=VideoContext(target);
@@ -139,7 +139,7 @@ public partial class Popup
                 if(auto && intent.Kind=="app" && intent.Value=="G-Helper" && Apps.HelperRunning()){
                     Apps.ShowRunningHelper();return "Showing G-Helper.";
                 }
-                if(!auto || intent.Kind=="app" && !Intent.DirectApp(intent.Value) && Apps.NeedsReview(intent.Value) && !Apps.NamedLaunch(intent.Value,q) || (intent.Kind is "search" or "youtube") && (PrivateText.Details(q) || PrivateText.Details(intent.Value)))
+                if(!auto || intent.Kind=="app" && !Intent.DirectApp(intent.Value) && Apps.NeedsReview(intent.Value) && !Apps.NamedLaunch(intent.Value,q) || (intent.Kind is "search" or "youtube") && Sensitive(q))
                     await Review(q,intent.Value=="G-Helper"?"Open G-Helper? It can apply saved hardware settings.":$"Proceed with {intent.Kind} · {intent.Value}?","Continue",token);
                 token.ThrowIfCancellationRequested();
                 await TaskCheckpoint(token);
@@ -158,7 +158,8 @@ public partial class Popup
             case "navigation":
                 if(!auto)await Review(q,intent.Value+" in "+Desktop.Name(target)+"?","Continue",token);
                 State(2,"Navigating");
-                return await Task.Run(()=>Desktop.NavigateChecked(target,intent.Value,token),token);
+                await Task.Run(()=>Desktop.Navigate(target,intent.Value,token),token);
+                return "Done.";
             case "view":
                 Attach(2);
                 return await Operate(q,target,token,traceId,intent.Value);
@@ -251,14 +252,14 @@ public partial class Popup
             try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
         }
     }
-    static bool Sensitive(string q)=>PrivateText.Mentions(q);
+    static bool Sensitive(string q)=>Regex.IsMatch(q,@"(?i)@|\b(password|secret|token|credit card|social security|bank|pin code|address|phone number|private|medical)\b|\d{6,}");
     void RefreshPill()
     {
         if(PillTitle==null)return;
         CaptureLabel.Visibility=VisibleIf(Live);
         PillTitle.Text=mode switch{1=>"Listening",2=>Status.Text,3=>"Speaking",4=>"Review",_=>Live?"Listening":"Godview"};
         PillMic.Content=Live||mode!=0?"\uE71A":"\uE720";
-        PillMic.Background=Brush(BarLook.Plain?BarLook.Control:Live?"#E9FAFC":"#77E6F6");
+        PillMic.Background=Brush(Live?"#E9FAFC":"#77E6F6");
         PillMic.ToolTip=Live?"Stop live voice · Esc":mode!=0?"Stop":"Talk · "+combo;
         if(brain.Online!=null && mode is 0 or 1)PillTitle.Text+=" · "+(brain.CloudNotice??brain.Online.Provider);
         PillDot.Fill=Brush(Live?"#5FF5CF":mode==2?"#FFBD7A":"#77DFFA");
@@ -306,11 +307,11 @@ public partial class Popup
     }
     void EndLive()
     {
-        ResetTurns();Desktop.DropPanels();HideGuide();ClearDrawings();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
+        ResetTurns();Desktop.DropPanels();HideGuide();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
-        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
+        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;ForgetScreen();frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
     }
     async void BeginLive(bool keepTask=false)
     {
@@ -327,7 +328,7 @@ public partial class Popup
         else{
         Home("Listening…","Live mic and all displays · Esc stops");
         State(1,"Live mic");
-        Caption(LiveHint);
+        Caption("Live mic and all displays  ·  Esc stops");
         }
         try
         {
@@ -343,7 +344,7 @@ public partial class Popup
             try
             {
                 for(int attempt=0;!token.IsCancellationRequested;attempt++){
-                long listening=Now;bool waiting=attempt>0;
+                long listening=Now;
                 try{
                 long attemptId=Interlocked.Increment(ref captureAttempt);
                 bool CurrentAttempt()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
@@ -353,13 +354,8 @@ public partial class Popup
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
                         },v=>{
-                            if(v>=LivePictures.Audible){
-                                Interlocked.Exchange(ref soundAt,Now);
-                                if(!standby && CurrentAttempt())Desktop.SceneHeard(()=>!standby,token);
-                            }
+                            if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
                             if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
-                            // Sound arrives again, so don't keep saying that it is reconnecting.
-                            if(waiting && CurrentAttempt()){waiting=false;_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && PillText.Text==Reconnecting)Caption(LiveHint);});}
                         },token,samples=>{
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,token))EarlyDecode(samples,token);});
@@ -367,13 +363,11 @@ public partial class Popup
                     }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
                 },token);
                 break;
-                }catch(Exception ex)when(!token.IsCancellationRequested && (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or TimeoutException or NAudio.MmException){
-                    // A lost device can also fail to close in time. That is no reason to give up.
+                }catch(Exception ex)when(!token.IsCancellationRequested && (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or NAudio.MmException){
                     // Count only failures close together. Hours apart they are separate events.
                     if(Now-listening>30000)attempt=0;
                     DropDraft();heard="";earlyDone="";phrase++;
-                    Caption(Reconnecting);
-                    Flow(phrase,"microphone lost, try "+(attempt+1)+" "+ex.GetType().Name);
+                    Caption("Reconnecting microphone…");
                     await Task.Delay(MicRetries[Math.Min(attempt,MicRetries.Length-1)],token);
                 }
                 }
@@ -384,7 +378,6 @@ public partial class Popup
         catch(Exception ex)
         {
             if(live!=mic)return;
-            Flow(phrase,"voice ended "+ex.GetType().Name);
             if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+ex.Message);return;}
             StopSession();
             Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
@@ -469,7 +462,6 @@ public partial class Popup
         return await full().WaitAsync(token);
     }
     // A waking PC or a Bluetooth headset can take several seconds to offer its microphone again.
-    const string Reconnecting="Reconnecting microphone…",LiveHint="Live mic and all displays  ·  Esc stops";
     static readonly int[] MicRetries=[360,360,700,1300,2500,4000,6000];
     bool IsEcho(string words)
     {
@@ -507,7 +499,7 @@ public partial class Popup
         lastInterruption=Now;
         bool accepted=await Task.Run(()=>SpeakerFilter.Allow(audio));
         if(!ct.IsCancellationRequested && accepted && mode==3 && session==previousTurn && !IsEcho(text)){
-            CutReply();EndTurn();State(1,"Listening");Caption("Listening…");
+            EndTurn();State(1,"Listening");Caption("Listening…"); // The written answer stays until a request is accepted.
         }
     }
     TaskCompletionSource? pausedTask;
@@ -568,7 +560,7 @@ public partial class Popup
     }
     
     void ResetTurns(){
-        ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
+        ReleaseStopHold();speechEpoch++;DropParts();ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
@@ -827,6 +819,7 @@ public partial class Popup
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
             spokenPoint=Desktop.PointNow();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
+        if(!check && !final){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;
         if(session==null)
         {
@@ -839,7 +832,6 @@ public partial class Popup
         }
         if(!final)
         {
-            if(JobListening)return; // Not a request, so nothing is opened or prepared from it.
             ConsiderEarly(words,token);
             if(numberBoard!=null || NumberRequest(cmd) || !check && VideoGoal.Read(words,Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase))!=null)return;
             Predict(words,token);

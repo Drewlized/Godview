@@ -2,11 +2,11 @@
 
 "When I say streaming time, open OBS and Discord, put OBS on the left screen, and set the volume to 30." GODVIEW repeats the list and saves it after one yes. Later the name alone runs it.
 
-It is off until the person turns on "Routines with a name" in Settings, under More. Until then a sentence that makes a routine gets one line that says where the switch is, and nothing else reacts. It works while shown jobs are off, except for steps that are shown jobs.
+It is off until the person turns on "Routines with a name" in Settings. Until then a sentence that makes a routine gets one line that says where the switch is, and nothing else reacts. It works while shown jobs are off, except for steps that are shown jobs.
 
 ## What a routine is
-- A saved job whose steps are plain requests, up to 20. Each step must be one that a fixed rule already handles, or a job that was shown. A step that no rule knows is named and is not saved.
-- It is kept in the same encrypted file as shown jobs, on this PC only, and listed in "My jobs".
+- A saved job whose steps are plain requests, up to 20. Each step must be one that a fixed rule already handles. A step that no rule knows is named and is not saved.
+- It is kept in one encrypted file, on this PC only. "What routines do I have" lists them.
 - A name that already means something is refused, also when a routine is renamed by voice: answers ("one", "fine"), words that end something ("hold on", "enough"), requests and questions.
 - No step can start a routine, this one or another. That is checked when it is made and again when it runs.
 - "Don't save it", "scrap that", "not yet", "wait" and the like drop it. By voice, "no, set the volume to 20" changes the routine and is not carried out.
@@ -21,12 +21,10 @@ It is off until the person turns on "Routines with a name" in Settings, under Mo
 
 ## Automatic checks
 - `dotnet run --project tests/routines -c Release`: the words, the list, changes to it and the order of steps.
-- `dotnet run --project tests/routine-turn -c Release`: the real `RoutineTurn.cs`, `JobTurn.cs` and `SpeechCompletion.cs` with stand-ins around them. Everything a person can say or do while a routine is made or runs, through the real speech entry `SubmitSpeech`. It takes about a minute.
-- `dotnet run --project tests/show-once-turn -c Release`: the real `RoutineTurn.cs` and `JobTurn.cs` with stand-ins around them.
-- Part 22 of `tests/show-once-windows` makes and runs a routine on a hosted Windows desktop.
+- `dotnet run --project tests/routine-turn -c Release`: the real `RoutineTurn.cs`, `RoutineHost.cs` and `SpeechCompletion.cs` with stand-ins around them. Everything a person can say or do while a routine is made or runs, through the real speech entry `SubmitSpeech`. It takes about a minute.
+- `tests/routine-windows` makes and runs a routine on a hosted Windows desktop.
 
 ## Limits
-- A rename in the "My jobs" window does not check the name. A name that already means something then keeps its first meaning.
 - A reminder or timer action that comes due between two steps ends the routine, like any other request.
 - No start at a time of day, and no steps with "if".
 - With automatic actions off, each step asks.

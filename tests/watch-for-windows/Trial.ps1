@@ -10,8 +10,8 @@ $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Out=(New-Item -ItemType Directory -Force $Out).FullName
 $work=(New-Item -ItemType Directory -Force (Join-Path $Out 'source')).FullName
 Get-ChildItem (Join-Path $root 'src') -File | Copy-Item -Destination $work
-# The person is the one of the other trial, with a few more things to do.
-Copy-Item "$root/tests/show-once-windows/Person.cs","$PSScriptRoot/Practice.cs","$PSScriptRoot/Trial.cs" $work
+# A person at the mouse and keyboard, with a few more things to do.
+Copy-Item "$PSScriptRoot/Person.cs","$PSScriptRoot/Practice.cs","$PSScriptRoot/Trial.cs" $work
 function Update-Source($file,$old,$new){
     $path=Join-Path $work $file;$s=Get-Content -Raw -LiteralPath $path
     if($s.Split($old).Count -ne 2){throw "Update the trial boundary in $file"}
@@ -21,14 +21,17 @@ Update-Source Popup.cs '    if(args.Contains("--virtual-pointer-target"))' '    
     if(args.Contains("--virtual-pointer-target"))'
 # The end of a normal start, so everything before it is what the person gets too.
 Update-Source Popup.cs '        clock.Start();
-        GetReadyToHear();' '        clock.Start();
-        GetReadyToHear();
-        if(Environment.GetCommandLineArgs().Contains("--watch-for-trial"))_=RunWatchTrial();'
+' '        clock.Start();
+        if(Environment.GetCommandLineArgs().Contains("--watch-for-trial"))_=RunWatchTrial();
+'
 Update-Source Person.cs '    static IntPtr Window(string title)' '    internal static IntPtr Window(string title)'
 Update-Source Person.cs '    static string Title(IntPtr h)' '    internal static string Title(IntPtr h)'
 Update-Source Person.cs 'throw new Exception("unknown "+a[0]);' 'return TrialPractice.Act(a);'
 Update-Source DelayTurn.cs '        if(IsVisible && session==null && !modal)Caption(message);' '        told.Add(message);
         if(IsVisible && session==null && !modal)Caption(message);'
+# What a step really answered, so that a step the routine couldn't confirm can be understood.
+Update-Source RoutineTurn.cs '            var (how,why)=RoutineRun.Read(routineSaid??Answer.Text);' '            System.IO.File.AppendAllText("verification.txt","  step · "+step+" · "+Regex.Replace(routineSaid??Answer.Text,"[\r\n]+"," / ")+"\n");
+            var (how,why)=RoutineRun.Read(routineSaid??Answer.Text);'
 if($ThisAccount){
     # Without User Account Control every program of this account counts as an administrator's.
     Update-Source Desktop.cs '    static bool StandardUser(uint pid)' '    static bool StandardUser(uint pid)=>true;

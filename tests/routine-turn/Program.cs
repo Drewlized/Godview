@@ -1,6 +1,6 @@
 using DrewOrbit;
 
-// The real RoutineTurn.cs, JobTurn.cs and SpeechCompletion.cs: making a routine by voice, running it, and everything
+// The real RoutineTurn.cs, RoutineHost.cs and SpeechCompletion.cs: making a routine by voice, running it, and everything
 // a person can say or do in the middle. Nothing of Windows, no sound, no model.
 int passed=0;var bad=new List<string>();string? last=null;
 void Check(bool ok,string name){if(ok)passed++;else bad.Add(name);}
@@ -9,13 +9,12 @@ void Has(string? got,string want,string name)=>Check(got?.Contains(want)==true,$
 Popup New(){
     if(last!=null)Directory.Delete(last,true);
     Popup.Folder=last=Directory.CreateTempSubdirectory("routine-turn").FullName;
-    JobHands.Did.Clear();JobHands.Fields.Clear();JobHands.Risky=_=>false;JobHands.Taken=false;Desktop.Open.Clear();Desktop.Held=false;Popup.Speed=1;NewParts.Jobs=NewParts.Routines=true;
+    Desktop.Open.Clear();Desktop.Held=false;Popup.Speed=1;NewParts.Routines=true;
     return new();
 }
 async Task<Popup> Made(params string[] said){var p=New();foreach(string s in said){Has(await p.Ask(s),"Should I save it?","asks: "+s);Has(await p.Ask("yes"),"Saved","saved: "+s);}return p;}
 string Did(Popup p)=>string.Join("|",p.Did);
 Task<bool> Asks(Popup p,string what)=>Popup.Until(()=>p.Open==what && !p.CardOpen);
-JobStep Press(string n)=>new(JobDo.Press,"excel","Excel","Button",n);
 const string night="When I say night time, close Discord, close Spotify and open OBS",stream="When I say streaming time, open OBS, open Discord and open Spotify";
 
 { // 1. What became of a question
@@ -86,14 +85,6 @@ const string night="When I say night time, close Discord, close Spotify and open
     p=await Made(stream);p.During=_=>Desktop.Moves++;p.Say("streaming time");await p.End();Has(p.Threads[^1],"all 3 steps","what Godview moves itself is no takeover");
     p=await Made(night);p.Say("night time");await Asks(p,"close Discord");Desktop.Moves+=5;p.Say("yes");Check(await Asks(p,"close Spotify"),"the mouse while a question waits is no takeover");p.Say("stop");await p.End();
     p=await Made(stream);p.World=s=>s=="open Discord"?"!You used the mouse, so I stopped.":Popup.Usual(s);p.Say("streaming time");await p.End();Is(Did(p),"open OBS|open Discord","a takeover inside a step");Has(p.Captions[^1],"You took over","said");
-    // Inside a job that was shown
-    async Task<Popup> Job(){var x=New();JobWatch.Next=()=>new([Press("Refresh"),Press("Export")],new(),0);await x.Ask("watch me do this");await x.Ask("done");await x.Ask("report");Has(await x.Ask("When I say morning, do my report job and open OBS"),"(asks first)","a job as a step");await x.Ask("yes");x.Did.Clear();return x;}
-    p=await Job();p.Say("morning");await p.End();Is(string.Join("|",JobHands.Did),"Press Refresh|Press Export","the job runs");Is(Did(p),"open OBS","and what follows");Has(p.Threads[^1],"all 2 steps","both");
-    p=await Job();JobHands.Taken=true;p.Say("morning");await p.End();Is(Did(p),"","a takeover inside it ends the routine");Has(p.Captions[^1],"You took over, so I stopped “morning”","and it is said");Is(p.Open,"Run Takeover","the job itself can still go on");
-    p=await Job();JobHands.Risky=s=>s.Name=="Export";p.Say("morning");await Popup.Until(()=>p.Open=="Run Approve");p.Clock+=46000;await p.End();Is(Did(p),"","its question ran out");Has(p.Threads[^1],"no answer","said");
-    p=await Job();JobHands.Risky=s=>s.Name=="Export";p.Say("morning");await Popup.Until(()=>p.Open=="Run Approve");p.Say("yes");await p.End();Is(Did(p),"open OBS","its answer goes on");
-    p=await Job();JobHands.Risky=s=>s.Name=="Export";p.Say("morning");await Popup.Until(()=>p.Open=="Run Approve");p.Say("what time is it");await p.End();Is(Did(p),"what time is it","another request ends both");
-    NewParts.Jobs=false;p.Did.Clear();p.Say("morning");await p.End();Has(p.Threads[^1],"“do my report job” didn’t work","a shown job needs its own switch");Is(Did(p),"open OBS","the rest works without it");
 }
 { // 7 and 8. Names
     foreach(string name in "one|both|go on|fine|forget it|enough|hold on|close everything|shut down|what time is it".Split('|')){var p=New();string said=await p.Ask("When I say "+name+", open OBS");Check(!said.Contains("Should I save it"),"not a name: "+name+": "+said);Is(p.Open,"","no question for "+name);}
@@ -122,10 +113,10 @@ const string night="When I say night time, close Discord, close Spotify and open
 }
 { // The switch
     var p=await Made(stream);NewParts.Routines=false;
-    Has(await p.Ask("When I say work mode, open OBS"),"Settings, under More","one sentence where to turn it on");Check(!p.Threads[^1].Contains('\n'),"only that");Is(p.Open,"","no question");
+    Has(await p.Ask("When I say work mode, open OBS"),"in Settings.","one sentence where to turn it on");Check(!p.Threads[^1].Contains('\n'),"only that");Is(p.Open,"","no question");
     p.Did.Clear();foreach(string s in new[]{"streaming time","what routines do I have","forget streaming time","continue streaming time"}){p.Say(s);await p.End();Is(p.Did.LastOrDefault(),s,"means nothing: "+s);}
     NewParts.Routines=true;p.Did.Clear();p.StepMs=100;p.Say("streaming time");await Popup.Until(()=>p.Did.Count==1);NewParts.Routines=false;await p.End();Is(Did(p),"open OBS","turning it off ends it");
-    p=New();NewParts.Jobs=false;await p.Ask(stream);await p.Ask("yes");p.Say("streaming time");await p.End();Is(Did(p),"open OBS|open Discord|open Spotify","works while shown jobs are off");
+    p=New();await p.Ask(stream);await p.Ask("yes");p.Say("streaming time");await p.End();Is(Did(p),"open OBS|open Discord|open Spotify","works without teaching by showing");
     Check(p.Flows.All(f=>!f.Contains("OBS") && !f.Contains("streaming")),"nothing of it in the log");
 }
 if(last!=null)Directory.Delete(last,true);

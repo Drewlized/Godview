@@ -74,7 +74,7 @@ SeenFile F(string n,long s)=>new(n,s,"7");
 }
 { // switched off
     var p=Popup.Make();NewParts.Watch=false;WatchEyes.Last.Files=[F("a.crdownload",5)];
-    Has(await p.Say("tell me when the download is done"),"under More","it says where the switch is");Check(p.Watching==0 && WatchEyes.Last.Looks==0,"and looks at nothing");
+    Has(await p.Say("tell me when the download is done"),"It is in Settings.","it says where the switch is");Check(p.Watching==0 && WatchEyes.Last.Looks==0,"and looks at nothing");
     foreach(string s in new[]{"stop watching","wait","what are you watching?","when he answers, delete it","tell me when Done appears","open Notepad"})Check(await p.Say(s)==null,"off, not mine: "+s);NewParts.Watch=true;
 }
 { // another app plays sound

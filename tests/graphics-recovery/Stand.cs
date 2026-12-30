@@ -57,8 +57,6 @@ public sealed class Remote{
 }
 
 // This program, started under the name of the engine. What it should do is in a file.
-// The one number of the fast planner that Brain needs. Nothing calls that planner here.
-static class FastPlanning{internal const int ModelTokens=1;}
 static class Engine{
     internal static string Dir="";
     static string Log=>Path.Combine(Dir,"log");
@@ -81,11 +79,10 @@ static class Engine{
         var http=new System.Net.Sockets.TcpListener(IPAddress.Loopback,int.Parse(args[Array.IndexOf(args,"--port")+1]));http.Start();
         var open=new List<System.Net.Sockets.TcpClient>();
         while(true){
-            var c=http.AcceptTcpClient();string? path=Request(c.GetStream(),out string sent);string reply="{}";int status=200;
+            var c=http.AcceptTcpClient();string? path=Request(c.GetStream());string reply="{}";int status=200;
             if(path==null){c.Dispose();continue;}
             if(path=="/props")reply=$"{{\"is_sleeping\":{(How()=="resting"?"true":"false")}}}";
             if(path.EndsWith("completions")){
-                using(var body=JsonDocument.Parse(sent))File.WriteAllText(Path.Combine(Dir,"slot"),body.RootElement.GetProperty("id_slot").ToString());
                 if(How()=="die")Environment.Exit(134);
                 if(How()=="hang"){open.Add(c);continue;}
                 if(How()=="refuse"){status=400;}
@@ -98,9 +95,8 @@ static class Engine{
             c.Dispose();
         }
     }
-    // Reads one whole request and returns its path and body, or null when the caller left.
-    static string? Request(Stream stream,out string sent){
-        sent="";
+    // Reads one whole request and returns its path, or null when the caller left.
+    static string? Request(Stream stream){
         var all=new MemoryStream();var part=new byte[65536];
         try{
             while(true){
@@ -111,19 +107,9 @@ static class Engine{
                 string top=text[..head],body=text[(head+4)..];
                 var length=System.Text.RegularExpressions.Regex.Match(top,@"(?i)\ncontent-length: *(\d+)");
                 if(length.Success?body.Length<int.Parse(length.Groups[1].Value):top.Contains("chunked",StringComparison.OrdinalIgnoreCase) && !body.EndsWith("0\r\n\r\n",StringComparison.Ordinal))continue;
-                sent=length.Success?body:Joined(body);
+                if(System.Text.RegularExpressions.Regex.Match(body,"\"id_slot\":(\\d+)") is {Success:true} slot)File.WriteAllText(Path.Combine(Dir,"slot"),slot.Groups[1].Value);
                 return top.Split(' ')[1].Split('?')[0];
             }
         }catch(IOException){return null;}
-    }
-    // The parts of a body that was sent in chunks.
-    static string Joined(string body){
-        var all=new StringBuilder();
-        for(int at=0;;){
-            int end=body.IndexOf("\r\n",at,StringComparison.Ordinal);if(end<0)break;
-            int size=Convert.ToInt32(body[at..end].Split(';')[0].Trim(),16);if(size==0)break;
-            all.Append(body,end+2,size);at=end+2+size+2;
-        }
-        return all.ToString();
     }
 }

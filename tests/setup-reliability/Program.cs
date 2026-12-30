@@ -164,9 +164,7 @@ await Case("space held by a partial counts when the server restarts the file",as
     string path=Path.Combine(root,"large.gguf");
     using(var partial=File.Create(path+".partial"))partial.SetLength(512L*MiB);
     long bytes=new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace+(256-32)*(long)MiB;
-    // Asked for a part first, then for the whole file.
-    Loopback.Reply whole=async (s,_,_)=>{await Loopback.Head(s,"200 OK","Content-Length: "+bytes);await s.WriteAsync(new byte[100]);};
-    server.Next(whole,whole);
+    server.Next(async (s,_,_)=>{await Loopback.Head(s,"200 OK","Content-Length: "+bytes);await s.WriteAsync(new byte[100]);});
     var error=await Fails(()=>ModelInstaller.InstallRemoteFileAsync("large","large",bytes,new string('0',64),"https://fixture.invalid/large",path,null,default));
     Expect(!error.Message.StartsWith("Free at least"),"refused: "+error.Message);
     Expect(Length(path+".partial")==100,"restart did not reuse the space");

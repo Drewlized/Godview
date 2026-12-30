@@ -13,6 +13,7 @@ namespace DrewOrbit;
 // it out of screen copies before it is first shown.
 internal class ReplySurface:LabelSurface{
     internal bool Frame(Bitmap image,Point where){DropGlyph();return ShowGlyph(image,where);}
+    internal bool Frame(ReplyCanvas image,Point where,Rectangle? dirty,double alpha)=>ShowPicture(image.Dc,image.Size,where,dirty,(byte)Math.Round(255*Math.Clamp(alpha,0,1)));
     protected override void WndProc(ref F.Message m){
         if(m.Msg==0x84){m.Result=-1;return;} // Hit test: not here.
         if(m.Msg==0x21){m.Result=3;return;}  // Mouse activation: never.
@@ -34,24 +35,25 @@ internal sealed class ReplyClose:LabelSurface{
 
 // Paints what ReplyMotion and ReplyTrip describe, in the chosen look.
 internal sealed class ReplyPaint:IDisposable{
-    // About a letter: where it is in its line's picture, and when it comes.
-    readonly record struct Part(int Left,int Width,double Start);
-    readonly Bitmap[] lines;
-    readonly Part[][] parts;
+    readonly (uint[] Pixels,int Width)[] lines; // One picture for each line of text.
+    readonly int[] full;
+    ReplyCanvas? canvas;
+    double painted=double.NaN;
     readonly double em;
     readonly ReplyLook look;
     readonly int edge; // Space around the letters in a line's picture.
     internal readonly int Soft;
     internal ReplyPaint(ReplyText.Row[] rows,double scale,ReplyLook look){
         this.look=look;em=ReplyStyle.Font*scale;edge=(int)Math.Ceiling(em*.55);Soft=(int)Math.Ceiling(em*.8);
-        int tall=(int)Math.Ceiling(ReplyStyle.Row*em)+2*edge;
+        int tall=ReplyStyle.RowHeight(em)+2*edge;
         using var font=Font(scale);using var format=Format();
-        parts=new Part[rows.Length][];
-        lines=rows.Select((row,n)=>{
-            var image=new Bitmap(Math.Max(1,(int)Math.Ceiling(row.Width))+2*edge,tall,PixelFormat.Format32bppPArgb);
+        lines=rows.Select(row=>{
+            using var image=new Bitmap(Math.Max(1,(int)Math.Ceiling(row.Width))+2*edge,tall,PixelFormat.Format32bppPArgb);
             using var g=Graphics.FromImage(image);
-            g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.HighQuality;g.TextRenderingHint=TextRenderingHint.AntiAlias;
-            float y=edge+(float)((ReplyStyle.Row*em-font.GetHeight(g))/2);
+            g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.HighQuality;
+            // The letters stand on the edge of a pixel. That keeps them sharp.
+            var face=font.FontFamily;
+            float y=edge+ReplyStyle.Baseline(em)-font.Size*face.GetCellAscent(font.Style)/face.GetEmHeight(font.Style);
             using(var path=new GraphicsPath()){
                 path.AddString(row.Text,font.FontFamily,(int)font.Style,font.Size,new PointF(edge,y),format);
                 if(look.Halo.A>0){
@@ -61,15 +63,14 @@ internal sealed class ReplyPaint:IDisposable{
                 }
                 using var ink=new SolidBrush(look.Text);g.FillPath(ink,path);
             }
-            const int slices=64;int across=image.Width-2*edge;
-            parts[n]=Enumerable.Range(0,slices).Select(k=>{int l=across*k/slices;return new Part(edge+l,across*(k+1)/slices-l,(k+.5)/slices);}).Where(p=>p.Width>0).ToArray();
-            // The first and last part carry the soft edge at the ends.
-            if(parts[n].Length>0){
-                parts[n][0]=parts[n][0] with{Left=0,Width=parts[n][0].Width+edge};
-                var last=parts[n][^1];parts[n][^1]=last with{Width=image.Width-last.Left};
-            }
-            return image;
+            g.Flush(FlushIntention.Sync);
+            var pixels=new uint[image.Width*image.Height];
+            var data=image.LockBits(new(Point.Empty,image.Size),ImageLockMode.ReadOnly,PixelFormat.Format32bppPArgb);
+            try{for(int i=0;i<image.Height;i++)System.Runtime.InteropServices.Marshal.Copy(data.Scan0+i*data.Stride,(int[])(object)pixels,i*image.Width,image.Width);}
+            finally{image.UnlockBits(data);}
+            return (pixels,image.Width);
         }).ToArray();
+        full=new int[lines.Length==0?0:lines.Max(l=>l.Width)];Array.Fill(full,256);
     }
     void Outline(Graphics g,GraphicsPath path,Color color,double wide){using var pen=new Pen(color,(float)(wide*em)){LineJoin=LineJoin.Round};g.DrawPath(pen,path);}
     static Font Font(double scale)=>new(ReplyStyle.Face,(float)(ReplyStyle.Font*scale),FontStyle.Regular,GraphicsUnit.Pixel);
@@ -80,12 +81,28 @@ internal sealed class ReplyPaint:IDisposable{
         return use(t=>g.MeasureString(t,font,int.MaxValue,format).Width);
     }
     internal static Size Room(ReplyMotion m)=>new((int)Math.Ceiling(m.Size.Width+m.Room),(int)Math.Ceiling(m.Size.Height));
-    internal Bitmap Frame(ReplyMotion m,double t){
-        var size=Room(m);
-        var image=new Bitmap(size.Width+2*Soft,size.Height+2*Soft,PixelFormat.Format32bppPArgb);
-        try{
-            var now=m.At(t);
-            using var g=Graphics.FromImage(image);
+    internal Bitmap Frame(ReplyMotion m,double t){Paint(m,t);return new(canvas!.Image);}
+    internal ReplyCanvas Canvas=>canvas!;
+    // Brings the page's picture to this moment. Returns the part that is new.
+    internal Rectangle Paint(ReplyMotion m,double t){
+        var size=Room(m)+new Size(2*Soft,2*Soft);
+        if(canvas==null || canvas.Size!=size){canvas?.Dispose();canvas=null;canvas=new(size);painted=double.NaN;}
+        var now=m.At(t);int from=0,to=size.Height;
+        if(!double.IsNaN(painted)){
+            if(painted==t)return Rectangle.Empty;
+            var was=m.At(painted);
+            // Finished lines stay as they are, unless the plate behind them changes too.
+            if(now.Wiped==0 && was.Wiped==0 && t>painted && painted>=look.Appear && (look.Plate.A==0 || now.Plate.Width==was.Plate.Width)){
+                double row=m.Text(1).Y-m.Text(0).Y,high=m.Text(m.Unwritten(painted)).Y-edge-(look.Plate.A>0?row:0);
+                foreach(double moment in new[]{t,painted})
+                    for(int i=0;i<=look.Tail;i++)high=Math.Min(high,m.Dot(Math.Max(0,moment-i*ReplyStyle.TailStep)).Y-m.Radius*1.4-look.Rim*em-2);
+                from=Math.Clamp((int)Math.Floor(high)+Soft,0,to);
+            }
+        }
+        painted=double.NaN; // Until it is finished.
+        canvas.Clear(from,to);
+        using(var g=Graphics.FromImage(canvas.Image)){
+            g.SetClip(new Rectangle(0,from,size.Width,to-from));
             g.SmoothingMode=SmoothingMode.AntiAlias;g.TranslateTransform(Soft,Soft);
             if(look.Plate.A>0 && now.Plate.Width>1 && now.Plate.Height>1){
                 g.PixelOffsetMode=PixelOffsetMode.HighQuality;
@@ -95,7 +112,8 @@ internal sealed class ReplyPaint:IDisposable{
                 g.FillPath(fill,path);
                 g.PixelOffsetMode=PixelOffsetMode.Default;
             }
-            for(int i=0;i<lines.Length;i++)Line(g,m,i,t);
+            g.Flush(FlushIntention.Sync);
+            for(int i=0;i<lines.Length;i++)Line(m,i,t,from,to);
             if(now.Radius>.5){
                 for(int i=look.Tail;i>0;i--){
                     var was=m.Dot(Math.Max(0,t-i*ReplyStyle.TailStep));double k=1-i/(look.Tail+1d);
@@ -103,9 +121,17 @@ internal sealed class ReplyPaint:IDisposable{
                 }
                 Circle(g,new(now.Circle,now.Radius/m.Radius,0,0),now.Core);
             }
-            if(now.Wiped>0)Wipe(image,now.Wiped);
-            return image;
-        }catch{image.Dispose();throw;}
+            g.Flush(FlushIntention.Sync);
+        }
+        if(now.Wiped>0)Wipe(now.Wiped);
+        painted=t;
+        return new(0,from,size.Width,to-from);
+    }
+    // Everything left of the edge is gone.
+    internal void Wipe(double part){
+        int clear=(int)Math.Clamp(canvas!.Size.Width*part,0,canvas.Size.Width);
+        for(int y=0;y<canvas.Size.Height;y++)canvas.Pixels.Slice(y*canvas.Size.Width,clear).Clear();
+        painted=double.NaN;
     }
     // The link between the plate and the circle that slides out of it.
     void Neck(Graphics g,Brush fill,ReplyMotion.Frame now){
@@ -118,20 +144,17 @@ internal sealed class ReplyPaint:IDisposable{
         path.AddBezier(cx,cy+r*.85f,middle,cy+thick,middle,cy+thick,from,cy+r*.95f);
         path.CloseFigure();g.FillPath(fill,path);
     }
-    void Line(Graphics g,ReplyMotion m,int i,double t){
-        var at=Point.Round(m.Text(i));var image=lines[i];
-        for(int k=0;k<parts[i].Length;){
-            var part=parts[i][k];double ink=m.Ink(i,part.Start,t);int width=part.Width,to=k+1;
-            // Neighbours that look the same are drawn at once.
-            while(to<parts[i].Length && Math.Abs(m.Ink(i,parts[i][to].Start,t)-ink)<.004)width+=parts[i][to++].Width;
-            if(ink>.004){
-                using var fade=ink>.996?null:new ImageAttributes();
-                fade?.SetColorMatrix(new ColorMatrix{Matrix33=(float)ink});
-                float x=at.X-edge+part.Left,y=at.Y-edge;
-                g.DrawImage(image,[new(x,y),new(x+width,y),new(x,y+image.Height)],new RectangleF(part.Left,0,width,image.Height),GraphicsUnit.Pixel,fade);
-            }
-            k=to;
+    void Line(ReplyMotion m,int i,double t,int from,int to){
+        var at=Point.Round(m.Text(i))+new Size(Soft-edge,Soft-edge);var (pixels,width)=lines[i];
+        if(at.Y+pixels.Length/width<=from || m.Ink(i,0,t)<=.004)return;
+        ReadOnlySpan<int> level=full;
+        if(m.Ink(i,1,t)<.996){
+            // Every column fades in by itself, so the letters come up evenly.
+            var some=new int[width];double across=Math.Max(1,width-2*edge);
+            for(int x=0;x<width;x++)some[x]=(int)Math.Round(256*m.Ink(i,Math.Clamp((x-edge+.5)/across,0,1),t));
+            level=some;
         }
+        ReplyBlend.Put(canvas!.Pixels,canvas.Size.Width,from,to,pixels,width,at,level);
     }
     void Dot(Graphics g,PointF c,double radius,double alpha){
         using var b=new SolidBrush(Color.FromArgb((int)(255*alpha),look.Dot));
@@ -188,11 +211,6 @@ internal sealed class ReplyPaint:IDisposable{
         g.DrawImage(image,new Rectangle(0,0,image.Width,image.Height),0,0,image.Width,image.Height,GraphicsUnit.Pixel,fade);
         return faded;
     }
-    // Everything left of the edge is gone.
-    internal static void Wipe(Bitmap image,double part){
-        int clear=(int)Math.Clamp(image.Width*part,0,image.Width);if(clear==0)return;
-        using var g=Graphics.FromImage(image);g.CompositingMode=CompositingMode.SourceCopy;g.FillRectangle(Brushes.Transparent,0,0,clear,image.Height);
-    }
     internal static Bitmap Cross(double scale){
         int s=(int)Math.Round(24*scale);
         var b=new Bitmap(s,s,PixelFormat.Format32bppPArgb);
@@ -208,5 +226,5 @@ internal sealed class ReplyPaint:IDisposable{
         p.AddArc(r.X,r.Y,d,d,180,90);p.AddArc(r.Right-d,r.Y,d,d,270,90);p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.X,r.Bottom-d,d,d,90,90);
         p.CloseFigure();return p;
     }
-    public void Dispose(){foreach(var b in lines)b.Dispose();}
+    public void Dispose(){canvas?.Dispose();canvas=null;}
 }

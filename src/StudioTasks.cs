@@ -20,20 +20,12 @@ public static partial class Desktop{
         if(q.Contains("window") && GetForegroundWindow()!=h)throw Error("The window is not in front.");
         ct.ThrowIfCancellationRequested();using var b=new Bitmap(a.Width,a.Height);
         HiddenCover.Settle();
-        // The file can be opened, synced or shared later, so it follows the same rule as
-        // a picture that Godview reads.
-        var before=SettledAreas();Rectangle[] parts;
-        ct.ThrowIfCancellationRequested();
-        using(var g=Graphics.FromImage(b)){
-            g.CopyFromScreen(a.Location,Point.Empty,a.Size);
-            parts=ScreenMask.On(a,before.Concat(ProtectedAreas()));
-            Blacken(g,parts);
-        }
+        using(var g=Graphics.FromImage(b))g.CopyFromScreen(a.Location,Point.Empty,a.Size);
         ct.ThrowIfCancellationRequested();if(!layout.SequenceEqual(Monitors()))throw Error("Displays changed.");
         var path=testPath??PictureFile("Screenshot");b.Save(path,ImageFormat.Png);
         using var check=Image.FromFile(path);
         if(check.Size!=b.Size)throw Error("Screenshot verification failed.");
-        return $"Saved {b.Width} × {b.Height} to "+path+(parts.Length>0?". Protected windows are blacked out.":"");
+        return $"Saved {b.Width} × {b.Height} to "+path;
     }
     internal static string? PaintGoal(string q){
         var cleaned=Words(Actions.CommandText(q));

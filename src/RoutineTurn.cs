@@ -34,7 +34,7 @@ public partial class Popup{
     // The mouse and keyboard as they were after the last step.
     Desktop.Activity? routineRest;
     bool RoutineQuiet=>routine!=null && routineActing==routine && !WindowsQuestionOpen;
-    const string RoutinesOff="I can keep a routine with a name, but that is switched off. Turn on “Routines with a name” in Settings, under More.";
+    const string RoutinesOff="I can keep a routine with a name, but that is switched off. Turn on “Routines with a name” in Settings.";
     const int RoutineWindowMs=20000;
 
     // The names are compared with every short sentence, so the file is read again only after a change.

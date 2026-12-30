@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -209,7 +208,6 @@ public static class Actions
 
     private static void Open(string path)
     {
-        if (Intent.OpenSite?.Invoke(path, "") == true) return;
         using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
 
@@ -355,10 +353,8 @@ public static class Actions
                 throw new InvalidOperationException("I couldn’t confirm the new volume. Check the speaker level.");
         }
 
-        public static void Apply(string? mode, int percent) => WithEndpoint((endpoint, id) =>
+        public static void Apply(string? mode, int percent) => WithEndpoint(endpoint =>
         {
-            endpoint.GetMute(out int silent);
-            endpoint.GetMasterVolumeLevelScalar(out float loud);
             if (mode is "mute" or "unmute")
                 ApplyMute(mode == "mute", value => endpoint.SetMute(value ? 1 : 0, IntPtr.Zero),
                     () => { endpoint.GetMute(out int muted); return muted != 0; });
@@ -369,41 +365,9 @@ public static class Actions
                 ApplyLevel(next, value => endpoint.SetMasterVolumeLevelScalar(value, IntPtr.Zero),
                     () => { endpoint.GetMasterVolumeLevelScalar(out float actual); return actual; });
             }
-            Remember(endpoint, id, silent, loud);
         });
-        static void Remember(IEndpoint endpoint, string id, int silent, float loud)
-        {
-            endpoint.GetMute(out int muted);
-            endpoint.GetMasterVolumeLevelScalar(out float level);
-            if ((muted != 0) != (silent != 0))
-                UndoLog.Add(new("setting", muted != 0 ? "muted the sound" : "unmuted the sound", id, To: "mute", Before: silent != 0 ? "1" : "0", After: muted != 0 ? "1" : "0"));
-            if (Math.Abs(level - loud) > .001f)
-                UndoLog.Add(new("setting", $"changed the volume from {loud:P0} to {level:P0}", id, To: "volume", Before: loud.ToString("R", CultureInfo.InvariantCulture), After: level.ToString("R", CultureInfo.InvariantCulture),
-                    Why: loud >= .8f ? $"sets the volume to {loud:P0}" : null) { Asks = loud >= .8f && loud > level });
-        }
-        // Null when it was put back. Anything the person changed since is left alone.
-        internal static string? PutBack(UndoStep step)
-        {
-            string? why = null;
-            WithEndpoint((endpoint, id) =>
-            {
-                if (id != step.From) { why = "another speaker or headset is in use now"; return; }
-                if (step.To == "mute")
-                {
-                    endpoint.GetMute(out int muted);
-                    if ((muted != 0) != (step.After == "1")) { why = "it changed since"; return; }
-                    ApplyMute(step.Before == "1", value => endpoint.SetMute(value ? 1 : 0, IntPtr.Zero), () => { endpoint.GetMute(out int now); return now != 0; });
-                    return;
-                }
-                endpoint.GetMasterVolumeLevelScalar(out float level);
-                if (Math.Abs(level - float.Parse(step.After!, CultureInfo.InvariantCulture)) > .0101f) { why = "it changed since"; return; }
-                ApplyLevel(float.Parse(step.Before!, CultureInfo.InvariantCulture), value => endpoint.SetMasterVolumeLevelScalar(value, IntPtr.Zero), () => { endpoint.GetMasterVolumeLevelScalar(out float actual); return actual; });
-            });
-            return why;
-        }
 
-        private static void WithEndpoint(Action<IEndpoint> use) => WithEndpoint((endpoint, _) => use(endpoint));
-        private static void WithEndpoint(Action<IEndpoint, string> use)
+        private static void WithEndpoint(Action<IEndpoint> use)
         {
             IDevices? devices = null;
             IDevice? device = null;
@@ -414,8 +378,7 @@ public static class Actions
                 devices.GetDefaultAudioEndpoint(0, 1, out device);
                 var iid = typeof(IEndpoint).GUID;
                 device.Activate(ref iid, 23, IntPtr.Zero, out endpoint);
-                device.GetId(out string id);
-                use(endpoint, id);
+                use(endpoint);
             }
             finally
             {
@@ -432,12 +395,7 @@ public static class Actions
             void GetDefaultAudioEndpoint(int flow, int role, out IDevice device);
         }
         [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IDevice
-        {
-            void Activate(ref Guid iid, int context, IntPtr args, out IEndpoint endpoint);
-            void OpenPropertyStore();
-            void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
-        }
+        private interface IDevice { void Activate(ref Guid iid, int context, IntPtr args, out IEndpoint endpoint); }
         [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IEndpoint
         {

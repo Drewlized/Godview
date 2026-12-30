@@ -17,9 +17,7 @@ public static partial class Desktop{
         if(title=="" && (index==0 || !task.Success))return null;
         if(!task.Success)return new(title,0,null,false);
         string term=Regex.Replace(task.Groups[3].Value,@"(?i) (?:in|into) (?:the |its )?search (?:box|field|bar)$","").Trim();
-        bool asked=Regex.IsMatch(task.Groups[2].Value,"(?i)^(?:search|look up)");
-        if(term=="" || Sensitive(term) || (asked?PrivateText.Details(term):PrivateText.Private(term)) ||
-           Regex.IsMatch(term,@"(?i)\b(?:then|and (?:click|open|send|press|submit|buy|delete|type)|clipboard)\b|[\p{Cc}\p{Cf}@]|\d{5}"))return null;
+        if(term=="" || Sensitive(term) || Regex.IsMatch(term,@"(?i)\b(?:then|and (?:click|open|send|press|submit|buy|delete|type)|password|secret|token|clipboard|passcode|private)\b|[\p{Cc}\p{Cf}@]|\d{5}"))return null;
         return new(title,index,term,!Regex.IsMatch(task.Groups[2].Value,"(?i)^(type|enter)$"),index==0?TabWay.Any:WayToTab(lead));
     }
     internal static string RunTabWork(IntPtr h,TabTask task,CancellationToken ct,Action? before=null,Action<Action>? verified=null){

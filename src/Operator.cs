@@ -62,7 +62,7 @@ internal static class Operator
         var covers=new List<Rectangle>();
         for(var p=GetWindow(h,3);p!=IntPtr.Zero;p=GetWindow(p,3)){
             if(seen.Count>1024 || !seen.Add(p))return null;
-            if(!IsWindowVisible(p) || IsIconic(p) || TeachOverlay.Owns(p))continue;
+            if(!IsWindowVisible(p) || IsIconic(p))continue;
             if(DwmGetWindowAttribute(p,14,out int cloaked,4)==0 && cloaked!=0)continue; // Visible by flag, but not drawn.
             if(!GetWindowRect(p,out var r))return null;
             var part=Rectangle.Intersect(region,Rectangle.FromLTRB(r.L,r.T,r.R,r.B));
@@ -88,6 +88,12 @@ internal static class Operator
         var first=image.GetPixel(image.Width/2,image.Height/2);
         for(int i=1;i<=12;i++)for(int j=1;j<=10;j++)
             if(image.GetPixel(i*image.Width/13,j*image.Height/11)!=first)return false;
+        // A window that drew nothing comes out black. A light page with few words is not
+        // empty: its words can fall between those points, so look closer.
+        if((first.R|first.G|first.B)==0)return true;
+        int marks=0;
+        for(int y=2;y<image.Height;y+=4)for(int x=2;x<image.Width;x+=4)
+            if(image.GetPixel(x,y)!=first && ++marks>20)return false;
         return true;
     }
     // Leave out the invisible resize borders. The screen shows other windows there.
@@ -253,7 +259,7 @@ Prepare a draft only. Match each proposed value to the relevant source field. Le
 If a required value is missing, ask for it. Do not guess. Never save, submit, send or publish.
 """;
         var prompt=JsonSerializer.Serialize(new{userGoal=goal,currentView=tree,screenText,priorEvidence,installedApps=apps,attemptedActions=steps});
-        var result=await brain.Plan(Rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree)+SkillHint.Text,prompt,image,token,goal);
+        var result=await brain.Plan(Rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree),prompt,image,token,goal);
         token.ThrowIfCancellationRequested();
         if(priorEvidence!=null){
             using var plan=JsonDocument.Parse(result);

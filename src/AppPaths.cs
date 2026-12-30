@@ -14,8 +14,6 @@ internal static class AppPaths
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 #endif
 
-    internal static bool Isolated=>isolatedLocalDataRoot!=null;
-
     // The Windows acceptance harness sets this before touching any app type with persisted state.
     internal static void UseIsolatedLocalDataRoot(string root)
     {

@@ -65,6 +65,8 @@ public partial class Popup{
         TaskAction("--settings");await Picture("settings");
         Expect(!mini && PaceGrid.Children.Count==4,"settings hold the four pointer speeds",PaceGrid.Children.Count);
         CloseOptions();SetMini(true);
+        // Windows without animations starts at the fastest pace.
+        SavePace(PointerPace.Normal);
         string said=await Ask("move the mouse slower");
         Expect(Desktop.Pace==PointerPace.Slow,"the pointer slows down by voice",said);
     }

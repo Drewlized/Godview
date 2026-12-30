@@ -27,7 +27,16 @@ internal static class ReplyPlace{
         var area=Rectangle.Inflate(work,-S(ReplyStyle.Margin),-S(ReplyStyle.Margin));
         if(size.Width>area.Width || size.Height>area.Height)return null;
         var wanted=new List<(Point At,int Cost)>();
-        if(spot!=null)wanted.Add((spot(size),-1000));
+        if(spot!=null){
+            // A place the person named counts more than anything else. When the small bar or the
+            // thing it explains is there, the reply goes right next to it.
+            var at=spot(size);wanted.Add((at,-100000));
+            var there=new Rectangle(new(Math.Clamp(at.X,area.Left,area.Right-size.Width),Math.Clamp(at.Y,area.Top,area.Bottom-size.Height)),size);
+            int gap=S(ReplyStyle.Away)/2;
+            foreach(var k in about is {} thing?keepClear.Append(thing):keepClear)if(k.IntersectsWith(there))
+                foreach(var p in new Point[]{new(there.X,k.Bottom+gap),new(there.X,k.Top-gap-size.Height),new(k.Right+gap,there.Y),new(k.Left-gap-size.Width,there.Y)})
+                    wanted.Add((p,-90000+Math.Abs(p.X-there.X)+Math.Abs(p.Y-there.Y)));
+        }
         void Add(int cost,params Point[] places){foreach(var p in places)wanted.Add((p,cost++));}
         if(about is {} a && a.IntersectsWith(work)){
             int gap=S(ReplyStyle.Away);

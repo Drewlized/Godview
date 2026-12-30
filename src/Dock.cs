@@ -9,7 +9,7 @@ using Point=System.Drawing.Point;
 namespace DrewOrbit;
 
 internal readonly record struct DockArea(nint Monitor, Rectangle Bounds, Rectangle Work, double Scale){
-    internal (Rectangle Box,double Fit) Place(double width,double height,bool corner=false,double space=12){
+    internal (Rectangle Box,double Fit) Place(double width,double height,bool corner=false){
         var work=Rectangle.Intersect(Bounds,Work);
         if(work.IsEmpty || work.Width<=0 || work.Height<=0 || Scale<=0 || width<=0 || height<=0)
             throw new ArgumentOutOfRangeException(nameof(Work));
@@ -18,7 +18,7 @@ internal readonly record struct DockArea(nint Monitor, Rectangle Bounds, Rectang
         int h=Math.Clamp((int)Math.Round(height*Scale*fit),1,work.Height);
         if(corner){
             // The menu opens beside the tray, in the lower right corner.
-            int gap=(int)Math.Round(space*Scale);
+            int gap=(int)Math.Round(12*Scale);
             return(new Rectangle(work.Right-w-Math.Min(gap,work.Width-w),work.Bottom-h-Math.Min(gap,work.Height-h),w,h),fit);
         }
         return(new Rectangle(work.Left+(work.Width-w)/2,work.Top+Math.Min(work.Height-h,(int)Math.Round(14*Scale)),w,h),fit);

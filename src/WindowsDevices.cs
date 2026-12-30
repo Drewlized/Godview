@@ -54,8 +54,6 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
             if(before==(on?RadioPower.On:RadioPower.Off))return name+" is already "+state+".";
             token.ThrowIfCancellationRequested();
             var (accepted,now)=await Send(wifi,on);
-            if(now==(on?RadioPower.On:RadioPower.Off))UndoLog.Add(new("setting","turned "+name+" "+state,To:wifi?"wifi":"bluetooth",Before:on?"off":"on",After:state,
-                Why:on?"turns "+name+" off, which can disconnect what uses it":null){Asks=on});
             return now==(on?RadioPower.On:RadioPower.Off)?name+" is "+state+".":
                 (accepted?"I asked Windows to turn "+name+" "+state+", but it still reports "+Say(now)+".":"Windows didn’t turn "+name+" "+state+". It reports "+Say(now)+".");
         }finally{radioTurn.Release();}
@@ -108,11 +106,11 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
     internal string Brightness(WindowsControl request,IntPtr window,CancellationToken token)
     {
         bool read=request.Action=="read";
-        var levels=new List<int>();var problems=new List<string>();int at=-1;
+        var levels=new List<int>();var problems=new List<string>();
         var screens=hardware.Screens(request.Scope,window,token);
         try{
             foreach(var screen in screens){
-                at++;token.ThrowIfCancellationRequested();
+                token.ThrowIfCancellationRequested();
                 if(screen.Read() is not int now)continue;
                 if(read){levels.Add(now);continue;}
                 // A step never makes the screen too dark to read. Only a named level can, and that asks first.
@@ -128,10 +126,7 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
                 }
                 if(after==null)problems.Add($"I asked for {wanted}%, but couldn’t read the brightness afterwards.");
                 else if(Math.Abs(after.Value-wanted)>5)problems.Add((sent?$"I asked for {wanted}%, but ":"The change wasn’t accepted, and ")+$"a screen still reads {after}%.");
-                else{
-                    levels.Add(after.Value);
-                    if(after!=now)UndoLog.Add(new("setting",$"changed the brightness from {now}% to {after}%",To:$"{request.Scope}|{window}|{at}|{screens.Count}",Before:now.ToString(),After:after.ToString()));
-                }
+                else levels.Add(after.Value);
             }
         }finally{foreach(var screen in screens)screen.Dispose();}
         if(levels.Count==0 && problems.Count==0)return request.Scope=="laptop"?"This PC has no built-in screen that accepts brightness changes.":
@@ -139,27 +134,6 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         string all=string.Join(", ",levels.Distinct().Select(x=>x+"%"));
         string said=levels.Count==0?"":read?"Brightness is "+all+".":levels.Count==1?"Brightness now reads "+all+".":$"Brightness on {levels.Count} screens now reads {all}.";
         return string.Join(" ",problems.Prepend(said).Where(x=>x!=""));
-    }
-
-    /// <summary>Null when it was put back. Anything the person changed since is left alone.</summary>
-    internal async Task<string?> RadioBack(UndoStep step,CancellationToken token)
-    {
-        bool wifi=step.To=="wifi";
-        if(await State(wifi)!=(step.After=="on"?RadioPower.On:RadioPower.Off))return "it changed since";
-        await SetRadio(wifi,step.Before=="on",token);
-        return await State(wifi)==(step.Before=="on"?RadioPower.On:RadioPower.Off)?null:"Windows didn’t change it";
-    }
-    internal string? BrightnessBack(UndoStep step,CancellationToken token)
-    {
-        var place=step.To!.Split('|');int at=int.Parse(place[2]),wanted=int.Parse(step.Before!);
-        var screens=hardware.Screens(place[0],(IntPtr)long.Parse(place[1]),token);
-        try{
-            if(screens.Count!=int.Parse(place[3]))return "the screens changed since";
-            if(screens[at].Read() is not int now || Math.Abs(now-int.Parse(step.After!))>1)return "it changed since";
-            screens[at].Write(wanted);
-            for(int i=0;i<5;i++){Thread.Sleep(Tick);if(screens[at].Read() is int level && Math.Abs(level-wanted)<=5)return null;}
-            return "the screen didn’t change";
-        }finally{foreach(var screen in screens)screen.Dispose();}
     }
 
     /// <summary>Null means no app offers a media session for this request, so the existing button route can try.</summary>
@@ -181,8 +155,17 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         if(action=="play" && playing.Length>0)return playing[0].App+" is already playing.";
         if(action=="pause" && playing.Length==0)return "Nothing is playing"+(request.Scope==""?".":" in "+players[0].Player.App+".");
         var choices=playing.Length>0?playing:players.Select(p=>p.Player).ToArray();
-        if(choices.Length>1)return Which(action,choices,playing.Length>0);
-        var player=choices[0];string app=player.App;
+        // "Pause" with two apps playing means silence. Anything else goes to the one Windows lists first, the last one used.
+        if(choices.Length>1 && action=="pause"){
+            var said=new List<string>();
+            foreach(var each in choices)said.Add(await Send(each,action,token));
+            return string.Join(" ",said);
+        }
+        return await Send(choices.FirstOrDefault(p=>p.Can(action))??choices[0],action,token);
+    }
+    async Task<string> Send(IWindowsPlayer player,string action,CancellationToken token)
+    {
+        string app=player.App;
         if(!player.Can(action))return app+" doesn’t offer that right now.";
         string before=action is "next" or "previous"?await player.Title(token):"";
         token.ThrowIfCancellationRequested();
@@ -201,14 +184,5 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         }
         return action is "pause" or "play"?app+" didn’t confirm that it "+(action=="play"?"started":"paused")+". I asked once. Please check it before asking again.":
             "I asked "+app+" for the "+action+" track once, but couldn’t confirm that it changed. Please check it before asking again.";
-    }
-    static string Which(string action,IWindowsPlayer[] choices,bool playing)
-    {
-        string say=playing?" playing":" paused";
-        var apps=choices.Select(p=>p.App).Distinct().ToArray();
-        if(apps.Length==1)return $"{apps[0]} has {choices.Length} players{say}. Please choose the one you mean in its own window.";
-        string example=apps.Select(a=>action switch{"pause"=>"pause "+a,"play"=>"resume "+a,_=>action+" song on "+a})
-            .FirstOrDefault(x=>WindowsControl.Parse(x,_=>null)!=null)??"";
-        return "More than one app is"+say+": "+string.Join(" and ",apps)+"."+(example==""?" Please choose the one you mean in its own window.":" Say which one, for example “"+example+"”.");
     }
 }

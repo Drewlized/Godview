@@ -25,7 +25,6 @@ public static partial class Desktop {
         bool caseOnly=info.Name!=name && info.Name.Equals(name,StringComparison.OrdinalIgnoreCase);
         if(!caseOnly && (File.Exists(dest)||Directory.Exists(dest)))throw Error("That name is already in use. I left the folder unchanged.");
         Directory.Move(info.FullName,dest);
-        if(Directory.Exists(dest))UndoLog.Add(new("move","renamed "+info.Name+" to "+name,path,dest,After:UndoLog.Stamp(dest)));
         return Directory.Exists(dest)?"Renamed "+info.Name+" to "+name+".":"I couldn't verify the new name.";
     }
     // Explorer tabs share one window handle. The window title starts with the visible tab's folder.

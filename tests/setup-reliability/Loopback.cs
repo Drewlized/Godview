@@ -37,7 +37,7 @@ internal sealed class Loopback:IDisposable
             string[] lines=head.ToString().Split("\r\n");
             string name=Uri.UnescapeDataString(lines[0].Split(' ')[1].TrimStart('/'));
             string? range=lines.FirstOrDefault(l=>l.StartsWith("Range:",StringComparison.OrdinalIgnoreCase));
-            long offset=range==null?0:long.Parse(range.Split('=')[1].Split('-')[0]);
+            long offset=range==null?0:long.Parse(range.Split('=')[1].TrimEnd('-'));
             Reply reply;
             lock(requests){requests.Add(new(name,offset));reply=scripted.Count>0?scripted.Dequeue():Normal;}
             string path=Path.Combine(payload,name.Replace('/',Path.DirectorySeparatorChar));

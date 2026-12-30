@@ -77,7 +77,7 @@ foreach (var (q, place, want) in new[] { ("crank the audio way up to eleven", "A
     ("shrink all the windows except one", "Anywhere", "minimize this window"), ("repair the network adapter", "Anywhere", "my internet is not working"), ("replace my wallpaper with a beach", "Anywhere", "open background settings"),
     ("add a tab group", "Browser", "open a new tab"), ("freeze the playback", "YouTube", "pause the video") })
     Check(Near(q, place, false) == want, $"“{q}” is closest to “{want}”, got “{Near(q, place, false)}”");
-foreach (var (q, place, want) in new[] { ("highlight the first paragraph of text", "Text", "select all"), ("click the blue link", "Browser", windows ? "show numbers" : "open the second link"), ("tell me once the upload is done", "Anywhere", "tell me when Done appears") })
+foreach (var (q, place, want) in new[] { ("highlight the first paragraph of text", "Text", "select all"), ("click the blue link", "Browser", "open the second link"), ("tell me once the upload is done", "Anywhere", "tell me when Done appears") })
     Check(Near(q, place, true) == want, $"After a failed step, “{q}” is closest to “{want}”, got “{Near(q, place, true)}”");
 Check(Near("add a tab group", "Text", false) != "open a new tab", "A browser example is not suggested in Word");
 Check(Near("crank the audio way up to eleven", "Anywhere", false, false) == null, "Nothing that needs automatic actions is suggested while they are off");
