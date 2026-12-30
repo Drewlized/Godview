@@ -218,6 +218,13 @@
        <DockPanel Margin="0,7,0,0"><TextBlock x:Name="FloatSpeedLabel" Width="154" FontSize="13" Foreground="#B8CDDF" VerticalAlignment="Center"/>
         <Slider x:Name="FloatSpeed" Minimum=".25" Maximum="2" TickFrequency=".05" IsSnapToTickEnabled="True" SmallChange=".05" LargeChange=".25" Value="1" ValueChanged="FloatSpeedChanged" VerticalAlignment="Center" AutomationProperties.Name="Floating answer speed" ToolTip="How fast the circle moves and writes"/></DockPanel>
       </StackPanel>
+      <StackPanel Margin="1,0,0,10"><DockPanel Margin="0,0,0,5"><Button x:Name="OpeningPlay" DockPanel.Dock="Right" Content="Play" Click="PlayOpeningClick" Background="#124359" Foreground="#92F5FF" FontSize="13" Padding="12,2" Height="26" AutomationProperties.Name="Play the opening" ToolTip="Shows the chosen opening now. A click or Esc ends it."/>
+        <TextBlock Text="Opening" FontSize="13" Foreground="#B8CDDF" VerticalAlignment="Center" ToolTip="Plays while Godview starts. You can also say: change the opening to the rings, no opening, play the opening."/></DockPanel>
+       <UniformGrid x:Name="OpeningStyles" Columns="3"/>
+       <TextBlock Text="Menu style" FontSize="13" Foreground="#B8CDDF" Margin="0,8,0,5" ToolTip="How the menu and the small bar open and close. You can also say: change the menu style to light line."/>
+       <UniformGrid x:Name="MenuStyles" Columns="3"/>
+       <CheckBox x:Name="OpeningSounds" Content="Opening and menu sounds" IsChecked="True" FontSize="12" Margin="0,8,0,0" Click="OpeningSoundsChanged"/>
+      </StackPanel>
       <Border Background="#111E2E" CornerRadius="10" Padding="10,7">
        <Grid><TextBlock x:Name="StyleHint" Text="Reply style, e.g. Keep answers brief" IsHitTestVisible="False" FontSize="13" Foreground="#93AABC" VerticalAlignment="Center"/>
         <TextBox x:Name="ReplyStyle" ToolTip="Saved locally. Used only for chat and screen answers." Foreground="White" FontSize="13" MaxLength="160" BorderThickness="0" CaretBrush="#83F6FF" TextChanged="ReplyChanged" Background="Transparent"/>
