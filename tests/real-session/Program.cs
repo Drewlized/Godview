@@ -65,6 +65,9 @@ static class Program{
         try{var b=F.Screen.PrimaryScreen!.Bounds;using var p=new Bitmap(b.Width,b.Height);using(var g=Graphics.FromImage(p))g.CopyFromScreen(b.Location,Point.Empty,b.Size);
             Directory.CreateDirectory("out/photos");p.Save($"out/photos/{++photos:00}-{name}.png",System.Drawing.Imaging.ImageFormat.Png);if(photos<=14)Log(p);}catch(Exception e){Say("  no picture: "+e.Message);}
     }
+    static string Everything()=>string.Join(" · ",AutomationElement.RootElement.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ProcessIdProperty,app.Id)).Cast<AutomationElement>()
+        .SelectMany(w=>w.FindAll(TreeScope.Descendants,new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit))).Cast<AutomationElement>())
+        .Select(e=>e.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?((ValuePattern)v).Current.Value:e.Current.Name).Where(x=>x.Length>0).Distinct());
     static string State()=>string.Join(" | ",new[]{"PillText","Status","Question","Answer"}.Select(x=>x+"="+Words(x)))+" | "+string.Join(" ",Shown().Select(w=>$"[{w.Area.X},{w.Area.Y} {w.Area.Width}x{w.Area.Height}]"))+(GetForegroundWindow()==garden.Window?" garden in front":" garden not in front");
 
     // ---- a made-up program in front
@@ -143,7 +146,12 @@ static class Program{
             if(c.ElapsedMilliseconds>=told+2500){if(misses<2 && told==0)Photo(name);told=c.ElapsedMilliseconds;story.Add($"    {told} ms {State()}");}
             Thread.Sleep(2);
         }
-        if(garden.Heard!=name+";" && misses++<2)story.ForEach(Say);
+        if(garden.Heard!=name+";" && misses++<2){
+            story.ForEach(Say);
+            // The answer beside the bar can't be photographed. The open menu shows the same words.
+            try{Push("Open menu");Thread.Sleep(1200);Say("    in the menu: "+Everything());}catch(Exception e){Say("    no menu: "+e.Message);}
+            Quit();Start();
+        }
         Thread.Sleep(200);return(seen.Count>1?seen[^1].At-seen[0].At:0,seen.Count,garden.Heard==name+";",Words("Answer"));
     }
     static void Speed(){
@@ -163,7 +171,8 @@ static class Program{
         // The floating answer shows beside the small bar.
         Ask("What time is it?");Thread.Sleep(400);Say("  windows: "+string.Join(" ",Shown().Select(w=>w.Area)));
         Until(()=>Reply()!=Rectangle.Empty,3000);Thread.Sleep(900);var first=Reply();Say($"  the answer is at {first}, it says “{Words("Answer")}”");
-        foreach(var (ask,good) in new(string,Func<Rectangle,Rectangle,bool>)[]{("make your text bigger",(a,b)=>b.Height>a.Height || b.Width>a.Width),("move your answer to the top left",(a,b)=>b.X<200 && b.Y<250),("make your text smaller",(a,b)=>b.Height<a.Height || b.Width<a.Width)}){
+        foreach(var (ask,good) in new(string,Func<Rectangle,Rectangle,bool>)[]{("make your text bigger",(a,b)=>b.Height>a.Height || b.Width>a.Width),("move your answer to the top left",(a,b)=>b.X<200 && b.Y<250),("make your text smaller",(a,b)=>b.Height<a.Height || b.Width<a.Width),
+            ("move your answer to the bottom right",(a,b)=>b.X>1200 && b.Y>650),("move your answer to the top right",(a,b)=>b.X>1200 && b.Y<250),("move your answer to the bottom left",(a,b)=>b.X<200 && b.Y>650),("move your answer to the top",(a,b)=>b.X is >500 and <1200 && b.Y<250)}){
             var old=Reply();Ask(ask);Thread.Sleep(1600);var now=Reply();Check(good(old,now),$"“{ask}”: {old} became {now}. {Words("Answer")}");
         }
         foreach(string ask in new[]{"make your text red","change your style to ink","make your orb blue","change your color to red","turn on serious mode","turn off serious mode"}){Ask(ask);Thread.Sleep(1200);Photo("look");Say($"  “{ask}”: {Words("Answer")} | {Words("PillText")}");}

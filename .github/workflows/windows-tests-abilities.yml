@@ -9,6 +9,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   displays:
+    # Only when a commit asks for it, so that a computer is free for others.
+    if: contains(github.event.head_commit.message, 'Run the displays')
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
