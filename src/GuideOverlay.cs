@@ -54,10 +54,6 @@ public static partial class Desktop{
         if(q.StartsWith("where is ") && !Regex.IsMatch(name,@"\b(button|menu|option|icon|tab|link|field|setting|control)\b"))return null;
         return DirectLabel("click "+name);
     }
-    internal static Choice? MatchGuide(Choice[] items,string name){
-        var ranked=items.Select(x=>(x,n:LabelScore(name,x.Label))).Where(x=>x.n>0).OrderByDescending(x=>x.n).Take(2).ToArray();
-        return ranked.Length==0 || ranked.Length>1 && ranked[0].n==ranked[1].n?null:ranked[0].x;
-    }
 }
 public partial class Popup{
     string? teachTarget;
@@ -67,11 +63,11 @@ public partial class Popup{
         HideGuide();
         if(label.Length<2)return await Numbers("show numbers",h,ct);
         var board=await Task.Run(()=>Desktop.NumberControls(h),ct).WaitAsync(TimeSpan.FromSeconds(5),ct);
-        var match=Desktop.MatchGuide(board.Items,label);
+
         ct.ThrowIfCancellationRequested();
         if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
-        if(match==null && !check && Lessons.Mine.Suggest(label,board.Items.Select(c=>c.Label).ToArray()) is string prior)
-            match=Desktop.MatchGuide(board.Items,prior);
+        var match=Desktop.MatchGuide(board.Items,label,
+            check ? null : ()=>Lessons.Mine.Suggest(label,board.Items.Select(c=>c.Label).ToArray()));
         if(match==null){
             var msg=await Numbers("show numbers",h,ct);teachTarget=label;return msg;
         }
