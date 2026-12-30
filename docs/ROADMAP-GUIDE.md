@@ -16,7 +16,7 @@ node tools/roadmap.cjs --self-test
 node tools/roadmap.cjs --check
 ```
 
-The consistency check validates IDs, status fields and required evidence references. It does not execute the recorded tests or establish that the behavior works. Run the relevant application checks and inspect their results before changing a checkbox. The roadmap workflow checks consistency on relevant changes.
+The consistency check validates IDs, status fields and the local file for each supplied evidence link, including additional records. It does not validate heading anchors. The roadmap links to the primary evidence and the last appended linked record when the two differ. Append new evidence in recording order. It does not execute the recorded tests or establish that the behavior works. Run the relevant application checks and inspect their results before changing a checkbox. The roadmap workflow checks consistency on relevant changes.
 
 ## Find Windows targeting evidence
 
