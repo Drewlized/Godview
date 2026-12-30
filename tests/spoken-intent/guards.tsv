@@ -35,3 +35,6 @@
 33	split-repair	Open the second tab. || Don't.	none
 34	split-repair	Search Google for red shoes. || Actually search Google for blue shoes.	search:Google:blue shoes
 35	split-repair	Open the first tab. || Hold on, hold on, the last tab.	tab:last
+# Added after the held-out run, from two defects it showed.
+36	repair	Open Edge. Actually, make that Calculator.	app:Calculator
+37	repair	Open Paint. Open Paint. Open Paint.	app:Paint

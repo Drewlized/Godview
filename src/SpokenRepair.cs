@@ -69,7 +69,8 @@ internal static class SpokenRepair{
     static bool Is(string text,string pattern)=>Regex.IsMatch(text,pattern,Opt);
     static string Swap(string text,string pattern,string to)=>Regex.Replace(text,pattern,to,Opt);
     static string Bare(string text)=>Swap(text.Trim(),"^"+Polite,"");
-    static bool Command(string text)=>Is(text,"^"+Polite+Verb+@"\b");
+    // "Make that Paint" names a replacement. It is not an action of its own.
+    static bool Command(string text)=>Is(text,"^"+Polite+@"(?!make that\b)"+Verb+@"\b");
     static string Trim(string text)=>text.Trim(' ',',','.','!','?',';',':','\u2026','\u2014','\u2013');
 
     /// <param name="prior">The last spoken request, when it is recent enough to correct.</param>
@@ -323,6 +324,8 @@ internal static class SpokenRepair{
         text=Lead(text);
         bool lookup=Is(text,"^"+Polite+Lookup+@"\b");
         if(!lookup)text=Swap(text,@"\s*,\s*(?:like|you know|basically|i guess|maybe|well)\s*,\s*"," ");
+        // A restarted request for one fixed target is one request. Stepping twice can be meant.
+        if(!lookup)text=Swap(text,@"^("+Polite+@"(?:open|launch|switch to|go to|show)\b(?:(?!\b(?:next|previous|other|another|new|back)\b)[^.!?,])+)(?:[.!?,]+\s*\1)+(?=[.!?,]*$)","$1");
         text=Swap(text,@"(?<![\w'])(the|a|an|to|my|for|of)(?:[\s,]+\1(?![\w']))+","$1");
         string structure=@"and"+(lookup?"":@"|(?:can|could|would|will) you|i want to|go to|switch to|on|in|this|that|then|up|down|left|right|back|tabs?|window|page|please|"+Slots[0]+"|"+Verb);
         text=Swap(text,@"(?<![\w'])("+structure+@")(?:\s+\1(?![\w']))+","$1");
