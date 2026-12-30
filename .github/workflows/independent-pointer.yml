@@ -21,12 +21,44 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Change a disposable WinForms target on pointer arrival
+      - name: Change disposable WinForms and WPF targets on pointer arrival
         shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or ![Environment]::UserInteractive) { throw 'Requires a disposable hosted desktop' }
+          $id = 'gv' + [guid]::NewGuid().ToString('N').Substring(0,12)
+          $work = New-Item -ItemType Directory (Join-Path $env:PUBLIC $id)
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "$work/app"
           if ($LASTEXITCODE) { throw 'Publish failed' }
-          $p = Start-Process -FilePath "$PWD/app/DrewOrbit.exe" -ArgumentList '--verify-virtual-pointer' -PassThru -Wait
-          $result = Get-Content -Raw virtual-pointer-test.txt
-          Write-Host $result
-          if ($p.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Pointer trial failed' }
+          $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) + 'Aa9!'
+          $account = New-LocalUser -Name $id -Password (ConvertTo-SecureString $password -AsPlainText -Force)
+          try {
+            Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
+            $out = New-Item -ItemType Directory "$work/result"
+            icacls.exe $out.FullName /grant "*$($account.SID.Value):(OI)(CI)M"
+            if ($LASTEXITCODE) { throw 'Cannot prepare result directory' }
+            $start = [Diagnostics.ProcessStartInfo]::new("$work/app/DrewOrbit.exe")
+            $start.UseShellExecute = $false
+            $start.LoadUserProfile = $true
+            $start.UserName = $id
+            $start.Domain = [Environment]::MachineName
+            $start.PasswordInClearText = $password
+            $start.WorkingDirectory = $out.FullName
+            $start.ArgumentList.Add('--verify-virtual-pointer')
+            foreach ($kind in 'WinForms','WPF') {
+              Write-Host "POINTER_TARGET $kind"
+              if ($kind -eq 'WPF') { $start.ArgumentList.Add('--wpf-fixture') }
+              Remove-Item -LiteralPath "$out/virtual-pointer-test.txt" -ErrorAction SilentlyContinue
+              $p = [Diagnostics.Process]::Start($start)
+              if (!$p.WaitForExit(90000)) { $p.Kill($true); throw 'Pointer fixture timed out' }
+              $result = Get-Content -Raw "$out/virtual-pointer-test.txt"
+              Write-Host $result
+              if ($p.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Pointer trial failed' }
+            }
+          } finally {
+            Remove-LocalUser -SID $account.SID
+            $tempProfile = Get-CimInstance Win32_UserProfile -Filter "SID='$($account.SID.Value)'"
+            if ($tempProfile -and !$tempProfile.Loaded) { $tempProfile | Remove-CimInstance -ErrorAction Continue }
+            Remove-Item -LiteralPath $work.FullName -Recurse -Force -ErrorAction Continue
+          }

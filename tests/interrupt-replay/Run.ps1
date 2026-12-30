@@ -1,3 +1,4 @@
+param([switch]$CompareThreads)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $work=Join-Path ([IO.Path]::GetTempPath()) ('gv-blank-'+[guid]::NewGuid().ToString('N'))
@@ -9,11 +10,11 @@ try {
     foreach($file in Get-ChildItem -Filter '*.cs'){
         $s=Get-Content -Raw -LiteralPath $file
         $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
-        if($file.Name -eq 'Voice.cs'){
-            # Test copy only. Use the unmodified production setting in both surrounding passes.
-            $setting='cfg.ModelConfig.NumThreads=5;'
+        if($CompareThreads -and $file.Name -eq 'Voice.cs'){
+            # Test copy only. Run the actual policy twice, with a single-thread alternative and five-thread references.
+            $setting='cfg.ModelConfig.NumThreads=FinalDecoderThreads(Environment.ProcessorCount);'
             if(!$s.Contains($setting)){throw 'Revisit the production thread baseline'}
-            $s=$s.Replace($setting,'cfg.ModelConfig.NumThreads=Environment.GetEnvironmentVariable("GV_REPLAY_TWO")=="1"?2:5;')
+            $s=$s.Replace($setting,'cfg.ModelConfig.NumThreads=Environment.GetEnvironmentVariable("GV_REPLAY_THREADS") switch { "5"=>5,"1"=>1,_=>FinalDecoderThreads(Environment.ProcessorCount) };')
         }
         if($file.Name -eq 'Popup.cs'){
             if(!$s.Contains('fieldMode=true;var trial') -or !$s.Contains('await TypedPaint();')){throw 'Missing test entry'}
@@ -32,13 +33,14 @@ try {
     New-Item -ItemType Directory -Force app/voice/parakeet | Out-Null
     tar.exe -xjf final.tar.bz2 -C app/voice/parakeet --strip-components 1
     if($LASTEXITCODE){throw 'Model extraction'}
-    $prior=$env:GV_REPLAY_TWO
+    $prior=$env:GV_REPLAY_THREADS
     try {
-        foreach($threads in 5,2,5){
+        $passes=if($CompareThreads){5,'production',1,'production',5}else{'production'}
+        foreach($threads in $passes){
             Write-Host "REPLAY_THREADS $threads"
-            $env:GV_REPLAY_TWO=if($threads -eq 2){'1'}else{'0'}
+            $env:GV_REPLAY_THREADS=[string]$threads
             powershell.exe -NoProfile -File ./PrivateDesktop.ps1 | Tee-Object -Variable replayOutput
             if($LASTEXITCODE -or $replayOutput[-1] -ne 'END REPLAY'){throw 'Replay incomplete'}
         }
-    }finally{$env:GV_REPLAY_TWO=$prior}
+    }finally{$env:GV_REPLAY_THREADS=$prior}
 }finally{Pop-Location;Remove-Item -Recurse -Force -LiteralPath $work}

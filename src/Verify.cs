@@ -818,6 +818,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(heardOpen==null,"Speech from before the question cannot answer it");
                 session=null;State(0,"Ready");ResetTurns();ClearCard();
             }
+            // "Don't close this" in either reading never closes anything by itself.
+            var refusedAction=(issuedAt,lastLive,pendingTurns.Count);
+            var sessionBefore=session;
+            await FinalizeWords("don't close this",new float[4799],phrase,default,null,speechEpoch);
+            Assert(refusedAction==(issuedAt,lastLive,pendingTurns.Count) && heardOpen==null && session==sessionBefore,"A refused close does nothing");
+            Assert(ConflictingPolarity("don't close this","close this") && HeardRequest.Negative("Don't close this."),"A refusal heard in only one reading is caught either way");
+            negativeUntil=0;
             await FinalizeWords("don't close",new float[4799],phrase,default,null,speechEpoch);
             Assert(HoldNegatedSpeech("this tab",true),"A withheld negative fragment still protects the following target");
             // Drive the real live finalizer with a controllable decoder task.

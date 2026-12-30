@@ -18,7 +18,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-10 · Browser history and tabs** — In progress · [Evidence](../docs/verification/tab-identity.md)
 - [ ] **P0-11 · Smooth scrolling** — In progress · [Evidence](../docs/verification/scroll-settlement.md)
 - [ ] **P0-12 · Launching and window placement** — In progress · [Evidence](../docs/verification/window-placement.md)
-- [ ] **P0-13 · Independent pointer** — Open
+- [ ] **P0-13 · Independent pointer** — In progress · [Evidence](../docs/verification/endpoint-and-pointer.md)
 - [ ] **P0-14 · Takeover and recovery** — In progress · [Evidence](../docs/verification/input-takeover.md)
 - [ ] **P0-15 · Windows actions** — Open
 - [ ] **P0-16 · Load and response time** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md)

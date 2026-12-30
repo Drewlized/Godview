@@ -15,6 +15,9 @@ public partial class Popup
     async Task ReplayBlankEndpoints(){
         void Log(string line)=>File.AppendAllText("verification.txt",line+Environment.NewLine);
         try{
+            if(!new[]{1,2,3,4,5,8,32}.Select(Voice.FinalDecoderThreads).SequenceEqual(new[]{1,2,2,2,5,5,5}))
+                throw new Exception("Unexpected endpoint CPU policy");
+            Log($"PRODUCTION_POLICY logical={Environment.ProcessorCount} threads={Voice.FinalDecoderThreads(Environment.ProcessorCount)}");
             var files=Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"clips"),"*.wav").Order().ToArray();
             if(files.Length!=36)throw new InvalidDataException("Missing replay clips");
             var elapsed=new List<double>();

@@ -159,8 +159,8 @@ internal sealed class FakeMic:IDisposable{
                 var data=new byte[1024];
                 if(Feature.Speaking(n))for(int i=0;i<512;i++)BitConverter.TryWriteBytes(data.AsSpan(i*2),(short)(i%2==0?6000:-6000));
                 DataAvailable?.Invoke(this,new(data,data.Length));
-                // About eight times faster than speech.
-                if(n%4==3)Thread.Sleep(1);
+                // Many times faster than speech, but slow enough that a real press stays under the length limit.
+                if(n%4==3)Thread.Sleep(2);
             }
             RecordingStopped?.Invoke(this,new());
         }){IsBackground=true}.Start();
@@ -500,10 +500,11 @@ public partial class Popup{
         Feature.Speaking=n=>{sent=n;return n<PerSecond || n>PerSecond*3 && n<PerSecond*4;};
         Feature.Words="what is a heron";
         Hide();
-        PressKey();
+        long pressedAt=Now;PressKey();
         Expect(await Until(()=>FakeMic.Open==1),"pressing opens the microphone",FakeMic.Open);
         Expect(IsVisible && hold.Active && !Live,"the window shows without live voice",$"{IsVisible} {hold.Active} {Live}");
         await Until(()=>sent>PerSecond*5);
+        await Until(()=>Now-pressedAt>300); // The fake microphone is fast. A press under 250 ms counts as a slip.
         Expect(FakeMic.Open==1 && sent>PerSecond*5,"a two second pause does not end it",sent);
         // The same press repeated.
         PostMessage(handle,0x312,3,0);await Task.Delay(60);Expect(FakeMic.Starts==1 && FakeMic.Open==1,"a repeated message changes nothing",FakeMic.Starts);
