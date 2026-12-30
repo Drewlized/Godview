@@ -54,14 +54,14 @@ void Cover()=>World.Cover=new(0,0,1000,800);
 foreach(var (name,scene,run) in new (string,Action,Func<string>)[]{("scroll",Page,Scroll),("tab by name",Folders,Named),("tab by number",Folders,Second)}){
     scene();var said=run();
     Check(World.Sent.Count==1 && (said.StartsWith("Scrolled down") || said.StartsWith("Showing")),name+" works when nothing happens: "+said);
-    // The third route waits for its window first. What happened before that is judged by the caller, as before.
+    // The third route waits for its window first. Which window was in front before that is judged by the caller, as before.
     int from=1;
     if(run==(Func<string>)Second){scene();World.Front=World.Other;int focus=0;World.Event=()=>{};
         for(int i=1;focus==0 && i<60;i++){scene();World.Front=World.Other;World.Trigger=i;World.Event=()=>{if(World.Front==World.App)focus=World.Reads;};run();}
         from=focus;}
-    AtEveryRead(name+", a held button",scene,run,from,Press);
-    AtEveryRead(name+", a click or wheel turn",scene,run,from,Click);
-    AtEveryRead(name+", the mouse over the window",scene,run,from,Move);
+    AtEveryRead(name+", a held button",scene,run,1,Press);
+    AtEveryRead(name+", a click or wheel turn",scene,run,1,Click);
+    AtEveryRead(name+", the mouse over the window",scene,run,1,Move);
     AtEveryRead(name+", a stop",scene,run,1,()=>World.Stop.Cancel());
     AtEveryRead(name+", a possible spoken stop",scene,run,1,()=>World.VoiceStop=true);
     AtEveryRead(name+", another app in front",scene,run,from,()=>World.Front=World.Other);
@@ -72,6 +72,7 @@ AtEveryRead("scroll, another page in the same place",Page,Scroll,1,()=>World.Swa
 
 // Moving the mouse on another display has never stopped a scroll, and must not start to.
 for(int at=1;at<60;at+=4){Page();World.Trigger=at;World.Event=Elsewhere;Scroll();if(World.Sent.Count!=1){Check(false,"the mouse on another display stopped a scroll");break;}}
+for(int at=1;at<60;at+=2){Folders();World.Trigger=at;World.Event=Elsewhere;Second();if(World.Sent.Count!=1){Check(false,"the mouse on another display stopped a tab by number, read "+at);break;}}
 
 // A tab that can't be seen is never chosen.
 Folders();World.Cover=new(150,0,300,40);var hidden=Named();
