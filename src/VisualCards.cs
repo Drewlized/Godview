@@ -62,6 +62,7 @@ public static partial class Desktop
     }
     internal sealed record CardView(nint Window,string Tab,string Url,int[] Document,Snapshot Frame,
         string[] Keys,string[] Titles,System.Windows.Rect[] Boxes,Activity Idle,int Length,int[] Labels){
+        internal RepeatCrop[] Repeats {get;init;}=[];
         internal CaptionEvidence[] Captions {get;init;}=[];
         internal System.Windows.Rect[] LinkBoxes {get;init;}=[];
     }
@@ -77,7 +78,7 @@ public static partial class Desktop
             if(!card.Thumbnail)continue;
             string full=CardTitleKey(card.Title);
             foreach(var link in videos){
-                if(link.Thumbnail || link.Url!=card.Url || link.Box.Top<card.Box.Bottom ||
+                if(link.Url!=card.Url || link.Box.Top<card.Box.Bottom ||
                    link.Box.Top-card.Box.Bottom>Math.Min(48,card.Box.Height/3))continue;
                 double center=link.Box.Left+link.Box.Width/2;
                 if(center<card.Box.Left || center>=card.Box.Right)continue;
@@ -90,30 +91,69 @@ public static partial class Desktop
                 string value=suffix.Groups["value"].Value;
                 bool views=Regex.IsMatch(value,@"^(?:[0-9]{1,12}|[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,3}(?:\.[0-9]{1,2})?[kmb]) views?$");
                 if(!views && !(Regex.IsMatch(value,@"^(?:[0-9]{1,2}:)?[0-9]{1,2}:[0-5][0-9]$") && ClipLength(value)>0))continue;
+                if(link.Thumbnail && !WrappedHeading(card,link,title))continue;
                 result.Add(new(i,title,link.Box));
             }
         }
         return result.ToArray();
     }
+    // A wrapped heading can exceed the coarse thumbnail height threshold.
+    // Require actual visible text in that link, not just an accessible name.
+    static bool WrappedHeading(WebLink card,WebLink link,string title){
+        if(link.Node==null || link.Id=="thumbnail" || link.Box.Height>card.Box.Height/2 ||
+           link.Box.Width<2.5*link.Box.Height || link.Box.Left<card.Box.Left-1 ||
+           link.Box.Right>card.Box.Right+1)return false;
+        var words=new List<string>();
+        foreach(var child in Controls(link.Node,ControlType.Text)){
+            var text=child.Current;
+            if(text.IsOffscreen || text.BoundingRectangle.IsEmpty || !link.Box.Contains(text.BoundingRectangle))return false;
+            if(!string.IsNullOrWhiteSpace(text.Name))words.Add(text.Name);
+        }
+        return words.Count>0 && CardTitleKey(string.Join(" ",words))==title;
+    }
+
+    internal readonly record struct RepeatCrop(int Index,System.Windows.Rect Bounds);
     internal static bool SameCardLayout(WebLink[] cards,WebLink[] videos,string[] titles,
-        System.Windows.Rect[] boxes,System.Windows.Rect[] linkBoxes) =>
-        cards.Length>0 && boxes.Length==cards.Length && cards.Select(c=>c.Box).SequenceEqual(linkBoxes) &&
-        cards.Select(c=>CardTitleKey(c.Title)).SequenceEqual(titles) &&
-        CardBoxes(cards,videos).SequenceEqual(boxes);
-    static System.Windows.Rect[] CardBoxes(WebLink[] cards,WebLink[] links){
-        // OrderedLinks groups destinations, not screen regions. Identical UIA
-        // bounds may share one crop, but a second region can show a different
-        // duration. Never let the larger thumbnail hide that competitor.
+        System.Windows.Rect[] boxes,System.Windows.Rect[] linkBoxes,
+        CaptionEvidence[]? captions=null,RepeatCrop[]? repeats=null){
+        if(cards.Length==0 || boxes.Length!=cards.Length ||
+           !cards.Select(c=>c.Box).SequenceEqual(linkBoxes) ||
+           !cards.Select(c=>CardTitleKey(c.Title)).SequenceEqual(titles))return false;
+        var live=captions==null?Array.Empty<CaptionEvidence>():CardCaptions(cards,videos);
+        if(captions!=null && !live.SequenceEqual(captions))return false;
+        var crops=CardBoxes(cards,videos,live,repeats!=null,out var extra);
+        return crops.SequenceEqual(boxes) && (repeats==null || extra.SequenceEqual(repeats));
+    }
+
+    internal static System.Windows.Rect[] CardBoxes(WebLink[] cards,WebLink[] links,
+        CaptionEvidence[] captions,bool duration,out RepeatCrop[] repeats){
+        repeats=[];
+        var extra=new List<RepeatCrop>();
         var boxes=new System.Windows.Rect[cards.Length];
         for(int i=0;i<cards.Length;i++){
-            System.Windows.Rect? crop=null;
+            var card=cards[i];
+            System.Windows.Rect? crop=card.Thumbnail?card.Box:null;
             foreach(var link in links){
-                if(!link.Thumbnail || !SameVideo(cards[i].Url,link.Url))continue;
-                if(crop.HasValue && crop.Value!=link.Box)return [];
-                crop=link.Box;
+                if(!link.Thumbnail || !SameVideo(card.Url,link.Url))continue;
+                if(link.Url==card.Url && link.Id!="thumbnail" &&
+                   captions.Any(c=>c.Index==i && c.Bounds==link.Box && c.Title==CardTitleKey(link.Title)))continue;
+                if(!crop.HasValue){crop=link.Box;continue;}
+                if(crop.Value==link.Box)continue;
+                // Only an explicit duration can establish agreement across
+                // repeated placements. Keep the clicked representative fixed.
+                if(!duration || crop.Value!=card.Box || !card.Thumbnail ||
+                   card.Url!=link.Url || card.Box.Size!=link.Box.Size ||
+                   CardTitleKey(card.Title).Length<3 || CardTitleKey(card.Title)!=CardTitleKey(link.Title) ||
+                   card.Box.IntersectsWith(link.Box))return [];
+                var other=new RepeatCrop(i,link.Box);
+                if(extra.Contains(other))continue;
+                if(cards.Length+extra.Count>=12 || extra.Any(x=>x.Bounds.IntersectsWith(link.Box)))return [];
+                extra.Add(other);
             }
-            boxes[i]=crop??cards[i].Box;
+            boxes[i]=crop??card.Box;
         }
+        if(extra.Any(x=>boxes.Any(b=>b.IntersectsWith(x.Bounds))))return [];
+        repeats=extra.ToArray();
         return boxes;
     }
     internal static CardView ObserveCards(nint h,CancellationToken ct,int length=-1){
@@ -126,18 +166,29 @@ public static partial class Desktop
         var links=pageLinks.Where(x=>x.Video).ToArray();
         var cards=OrderedLinks(links);
         if(cards.Length==0 || cards.Length>(length>0?12:36))throw Error("I need a clearer view of the video links. Try scrolling to the row you mean.");
-        var boxes=CardBoxes(cards,links);
+        var captions=CardCaptions(cards,links);
+        var boxes=CardBoxes(cards,links,captions,length>0,out var repeats);
         if(boxes.Length!=cards.Length)throw Error("The same video has multiple visible previews. I stopped before clicking.");
         int[] labels=length>0?CardLabels(cards,pageLinks,ct):[];
         var frame=CaptureMoment(h,length>0);
         idle.RequireUnchanged();ct.ThrowIfCancellationRequested();
         if(!Current(frame) || CurrentTabKey(h,page)!=tab || Val(page)!=url)throw Error("The page changed while I was looking.");
-        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>CardTitleKey(c.Title)).ToArray(),boxes,idle,length,labels){LinkBoxes=cards.Select(c=>c.Box).ToArray(),Captions=length>0?[]:CardCaptions(cards,links)};
+        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>CardTitleKey(c.Title)).ToArray(),boxes,idle,length,labels){LinkBoxes=cards.Select(c=>c.Box).ToArray(),Captions=captions,Repeats=repeats};
     }
     // Chrome can expose only the link's aria-label and omit the visible caption.
     // Read each bounded card at native resolution, never treating OCR as a click location.
-    internal static Task<int[]> PrintedDuration(CardView view,CancellationToken ct) =>
-        PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Labels,view.Length,ct);
+    internal static async Task<int[]> PrintedDuration(CardView view,CancellationToken ct){
+        if(view.Repeats.Length==0)
+            return await PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Labels,view.Length,ct).ConfigureAwait(false);
+        var boxes=view.Boxes.Concat(view.Repeats.Select(r=>r.Bounds)).ToArray();
+        var labels=view.Labels.Concat(view.Repeats.Select(r=>view.Labels[r.Index])).ToArray();
+        var values=await PrintedDuration(view.Frame.Image,view.Frame.Area,boxes,labels,view.Length,ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        if(values.Length!=boxes.Length)return [];
+        for(int i=0;i<view.Repeats.Length;i++)
+            if(values[view.Boxes.Length+i]!=values[view.Repeats[i].Index])return [];
+        return values[..view.Boxes.Length];
+    }
     internal static bool FitsCardFrame(System.Windows.Rect box,Rectangle area,int minHeight) =>
         area.Width>0 && area.Height>0 && !box.IsEmpty &&
         double.IsFinite(box.Left) && double.IsFinite(box.Top) &&
@@ -262,7 +313,7 @@ public static partial class Desktop
             if(fresh.Frame.Area!=original.Frame.Area || fresh.Tab!=original.Tab || fresh.Url!=original.Url || !fresh.Document.SequenceEqual(original.Document) ||
                !fresh.Keys.SequenceEqual(original.Keys) || !fresh.Boxes.SequenceEqual(original.Boxes) ||
                !fresh.LinkBoxes.SequenceEqual(original.LinkBoxes) ||
-               !fresh.Captions.SequenceEqual(original.Captions) || !fresh.Titles.SequenceEqual(original.Titles) || !fresh.Labels.SequenceEqual(original.Labels))
+               !fresh.Repeats.SequenceEqual(original.Repeats) || !fresh.Captions.SequenceEqual(original.Captions) || !fresh.Titles.SequenceEqual(original.Titles) || !fresh.Labels.SequenceEqual(original.Labels))
                 throw Error("The video choices changed. I stopped before clicking.");
             // Only identical encoded frames at the same origin with identical
             // crops can reuse pixel evidence. Always recheck live UIA and activity.
@@ -283,8 +334,7 @@ public static partial class Desktop
             var ordered=OrderedLinks(videos);
             if(Val(doc)!=original.Url || !doc.GetRuntimeId().SequenceEqual(original.Document) || CurrentTabKey(h,doc)!=original.Tab ||
                !ChoiceKeys(ordered).SequenceEqual(original.Keys) ||
-               original.Length<=0 && !CardCaptions(ordered,videos).SequenceEqual(original.Captions) ||
-               !SameCardLayout(ordered,videos,original.Titles,original.Boxes,original.LinkBoxes) ||
+               !SameCardLayout(ordered,videos,original.Titles,original.Boxes,original.LinkBoxes,original.Captions,original.Length>0?original.Repeats:null) ||
                original.Length>0 && !CardLabels(ordered,links,ct).SequenceEqual(original.Labels))
                 throw Error("The selected video changed.");
             Check();
