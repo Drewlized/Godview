@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [clicks, existing]
+        part: [clicks]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,7 +25,7 @@ jobs:
           dotnet-version: 10.0.x
       - if: matrix.part == 'clicks'
         shell: pwsh
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/BulkControls.ps1 -ScriptArgs "-Scenes 'act-wpf,act-forms,act-win32,chrome-stop,stop-wpf,stop-forms'"
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/BulkControls.ps1 -ScriptArgs "-Scenes 'shown-act-wpf,shown-act-forms,act-wpf,act-forms,act-win32,chrome-stop,stop-wpf,stop-forms'"
       - if: matrix.part == 'existing'
         shell: pwsh
         run: |

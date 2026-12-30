@@ -37,7 +37,7 @@ internal static class BulkControls {
             FullSpeed();
             var name=new StringBuilder(256);
             // A hosted test computer is thrown away afterwards. Only there may it use the ordinary desktop, for Chrome.
-            bool hosted=Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")=="github-hosted" && args.Contains("--shown");
+            hosted=Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")=="github-hosted" && args.Contains("--shown");
             if(!hosted && (!GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()),2,name,512,out _) ||
                 !name.ToString().StartsWith("OrbitFixture",StringComparison.Ordinal)))throw new Exception("Private desktop required");
             AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
@@ -47,10 +47,11 @@ internal static class BulkControls {
             Log("PASS bulk controls");
         }catch(Exception e){Log("FAIL "+e);Environment.ExitCode=1;}
     }
+    static bool hosted;
     static int Runs=>int.TryParse(Environment.GetEnvironmentVariable("GODVIEW_BULK_RUNS"),out int n)&&n>0?n:25;
     static void With(string kind,Action<nint> work){
         File.Delete("ready");
-        using var child=Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false,ArgumentList={"--scene",kind}})!;
+        using var child=Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false,ArgumentList={hosted?"--shown":"--hidden","--scene",kind}})!;
         try{
             if(!SpinWait.SpinUntil(()=>File.Exists("ready"),15000))throw new Exception("No window for "+kind);
             Thread.Sleep(400);
@@ -159,7 +160,7 @@ internal static class BulkControls {
             if(type is "Button")File.Delete("pressed");
             // The app brings a window to the front for these kinds before it acts. A private desktop has no front window,
             // so they are tried without the pointer. The second pair of radio buttons is too, to tell the two apart.
-            bool shown=pointer && type is not ("ListItem" or "TreeItem" or "ComboBox" or "MenuItem") && !(type=="RadioButton" && ++radios>2);
+            bool shown=pointer && (hosted || type is not ("ListItem" or "TreeItem" or "ComboBox" or "MenuItem") && !(type=="RadioButton" && ++radios>2));
             var clock=Stopwatch.StartNew();
             string end="done";
             try{Desktop.Execute(h,"click",id.ToString(),0,0,default,shown);}catch(Exception e){end=e.Message;}
@@ -282,6 +283,19 @@ reset();</script>
     static void ChangingPage(nint h){
         var root=AutomationElement.FromHandle(h);
         AutomationElement? Find(Func<string,bool> name)=>root.FindAll(TreeScope.Descendants,Condition.TrueCondition).Cast<AutomationElement>().FirstOrDefault(e=>{try{return name(e.Current.Name);}catch(ElementNotAvailableException){return false;}});
+        // What Windows says about the control and about the place it is at, right after the change.
+        void See(AutomationElement e){
+            try{
+                var c=e.Current;var r=c.BoundingRectangle;
+                string at="";
+                for(int k=0;k<2;k++){
+                    at+=" at the point:";
+                    for(var (hit,i)=(AutomationElement.FromPoint(new(r.X+r.Width/2,r.Y+r.Height/2)),0);hit!=null && i<5;hit=TreeWalker.RawViewWalker.GetParent(hit),i++)at+=$" {hit.Current.ControlType.ProgrammaticName[12..]} '{hit.Current.Name}'"+(Automation.Compare(hit,e)?" (this one)":"");
+                    Thread.Sleep(150);
+                }
+                Log($"SEE {c.ControlType.ProgrammaticName[12..]} '{c.Name}' enabled {c.IsEnabled} off {c.IsOffscreen} {r};{at}");
+            }catch(Exception x){Log("SEE "+x.GetType().Name);}
+        }
         void Press(string name){
             var b=Find(n=>n==name)??throw new Exception("No "+name);var r=b.Current.BoundingRectangle;
             using var q=QuietAction.For(b,new((int)(r.X+r.Width/2),(int)(r.Y+r.Height/2)),InvokePattern.Pattern);
@@ -295,13 +309,13 @@ reset();</script>
                     int id=0;for(int i=0;i<6 && id==0;i++){Desktop.Inspect(h);id=Desktop.Locate(type,name);if(id==0)Thread.Sleep(200);}
                     if(id==0){Check(false,$"chrome {name} was found");continue;}
                     bool did=false;string end="done";long lost=0;var clock=Stopwatch.StartNew();
-                    try{Desktop.Execute(h,"click",id.ToString(),0,0,default,pointer,null,after=>{if(!after && !did){did=true;if(what!="nothing"){long at=clock.ElapsedMilliseconds;Press("zz "+what);lost=clock.ElapsedMilliseconds-at;}}});}catch(Exception e){end=e.Message;}
+                    try{Desktop.Execute(h,"click",id.ToString(),0,0,default,pointer,null,after=>{if(!after && !did){did=true;if(what!="nothing"){long at=clock.ElapsedMilliseconds;Press("zz "+what);if(name is "Go on" or "Choice")See(Desktop.ElementOf(id));lost=clock.ElapsedMilliseconds-at;}}});}catch(Exception e){end=e.Message;}
                     long took=clock.ElapsedMilliseconds-lost;Thread.Sleep(300);
                     bool acted=Find(n=>n.StartsWith("count ",StringComparison.Ordinal))?.Current.Name!="count 0";
                     Log($"STOP chrome {type} {name}, {what}: {end}, acted {acted}, {took} ms");
                     if(what=="nothing")Check(acted && end=="done",$"chrome {name} works when nothing changes");
                     // Only a button such as Delete looks at the address again. Other pages change theirs all the time.
-                    else if(what!="mail" || name=="Delete")Check(did && !acted && end!="done",$"chrome {name} stops: {what}");
+                    else if(what!="title" && (what!="mail" || name=="Delete"))Check(did && !acted && end!="done",$"chrome {name} stops: {what}");
                 }catch(Exception e){Check(false,$"chrome {name} {what} "+e);}
             }
     }

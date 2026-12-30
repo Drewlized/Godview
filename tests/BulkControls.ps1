@@ -16,8 +16,8 @@ try {
     $failed=@()
     # One private desktop for each window, so a stuck one cannot hide the others.
     foreach($scene in @($Scenes -split ',')+@(if($Browser){'chrome'})){
-        $env:GODVIEW_BULK_SCENE=$scene
-        if($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $scene -like 'chrome*'){
+        $env:GODVIEW_BULK_SCENE=$scene -replace '^shown-'
+        if($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $scene -match '^(chrome|shown-)'){
             # Chrome shows no window on a private desktop there.
             $d=New-Item -ItemType Directory ('run-'+[guid]::NewGuid().ToString('N').Substring(0,8))
             $p=Start-Process ./app/DrewOrbit.exe -ArgumentList '--shown' -WorkingDirectory $d -PassThru
