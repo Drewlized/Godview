@@ -326,7 +326,11 @@ public partial class Popup
                 Check(last is 3 && said.Contains("changed nothing"),"11 A job that changes nothing ends after three steps",$"{said} · {last} steps");
             });
             await Part("Words to the end",async()=>{
-                await Fresh();string said=await Job("drag a.txt to Trip",(_,_)=>Done);
+                // A program that isn't File Explorer: the card comes first, and only its button lets the item go.
+                await Fresh();var job=Job("drag a.txt to Trip",(_,_)=>Done);
+                bool card=await Until(()=>consent!=null,15000);await Task.Delay(300);
+                Check(card && !Seen().Contains("down"),"5 A drop in another program waits for the button",$"[{Seen()}]");
+                consent?.TrySetResult();string said=await job;
                 Check(lines.Contains("drop a.txt > Trip"),"The whole request, from the words to the reply",$"{said} [{Seen()}]");
             });
             target.StandardInput.Close();target.WaitForExit(3000);
@@ -368,6 +372,8 @@ public partial class Popup
             var one=await Do(h,"drag c.txt to Trip");await Until(()=>In("c.txt"),5000);await Task.Delay(500);
             Check(one.Error==null && In("c.txt") && Stayed("d.txt") && File.Exists(Path.Combine(root,"setup.exe")),"2 File Explorer: with everything selected, only the named file moves",$"{one} c moved {In("c.txt")}, d stayed {Stayed("d.txt")}");
             if(In("c.txt"))File.Move(Path.Combine(root,"Trip","c.txt"),Path.Combine(root,"c.txt"));await Task.Delay(1000);
+            // File Explorer shows a file that comes back at the end of the list, out of sight, until it is refreshed.
+            await Ready();keybd_event(0x74,0,0,0);keybd_event(0x74,0,2,0);await Task.Delay(1500);
             foreach(var (name,file,person) in new[]{("stop","c.txt",false),("the person's mouse","d.txt",true)}){
                 await Ready();using var stop=new CancellationTokenSource();
                 var r=await Do(h,$"drag {file} to Trip",stop.Token,()=>Midway(()=>{if(person)mouse_event(1,160,80,0,0);else stop.Cancel();}));

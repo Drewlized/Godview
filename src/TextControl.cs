@@ -54,6 +54,7 @@ public static partial class Desktop
     }
     // An ordinary text box that says it has many lines and wants the Enter key for itself.
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int BoxStyle(IntPtr h,int which);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern IntPtr PutLines(IntPtr h,uint message,nuint undo,string words,uint how,uint wait,out nuint result);
     static bool TakesEnter(TextSpot spot)=>spot.Field.Current is {NativeWindowHandle:not 0} c && c.ClassName.Contains("edit",StringComparison.OrdinalIgnoreCase) && (BoxStyle(c.NativeWindowHandle,-16)&0x1004)==0x1004;
     static bool IsRich(string? name)=>name!=null && name.Contains("rich",StringComparison.OrdinalIgnoreCase) && name.Contains("edit",StringComparison.OrdinalIgnoreCase);
     static TextPattern Texts(TextSpot spot)=>(TextPattern)spot.Field.GetCurrentPattern(TextPattern.Pattern);
@@ -203,6 +204,10 @@ public static partial class Desktop
     }
     static void TypeOver(TextSpot spot,string words){
         if(words==""){Press(46);return;}
+        // Windows' own rich text boxes make another kind of line with Shift+Enter, and Enter alone can send. They take whole lines as one change.
+        if(words.Contains('\n') && !Editors.IsMatch(spot.Process) && spot.Field.Current is {NativeWindowHandle:not 0} box && IsRich(box.ClassName)){
+            PutLines(box.NativeWindowHandle,0xC2,1,words.Replace("\n","\r\n"),2,1500,out _);return;
+        }
         // On a page or in a chat, Enter alone can send a message.
         bool web=!Editors.IsMatch(spot.Process) && !TakesEnter(spot);var keys=new List<Input>();
         foreach(char ch in words){

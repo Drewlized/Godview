@@ -203,10 +203,10 @@ public partial class Popup
                 string script="""
                     const T=TEXTS;let box;const hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h};
                     const read=()=>box.value??box.innerText;
-                    const tell=()=>{const t=read().replace(/\u00a0/g,' ').replace(/\n+$/,'');document.title='edit-trial '+T.n+' '+t.length+' '+hash(t)+' '+(/<b>|<strong|font-weight/i.test(box.innerHTML)?'bold':'plain')};
-                    const go=(id,n)=>{box=document.getElementById(id);T.n=n+'-'+Date.now()%100000;if('value' in box){box.value=T[n];box.focus();box.setSelectionRange(0,0)}else{box.textContent=T[n];box.focus();const r=document.createRange();r.setStart(box,0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}tell()};
+                    const tell=()=>{if(!T.told)return;const t=read().replace(/\u00a0/g,' ').replace(/\n+$/,'');document.title='edit-trial '+T.n+' '+t.length+' '+hash(t)+' '+(/<b>|<strong|font-weight/i.test(box.innerHTML)?'bold':'plain')};
+                    const go=(id,n)=>{box=document.getElementById(id);T.told=0;T.n=n+'-'+Date.now()%100000;if('value' in box){box.value=T[n];box.focus();box.setSelectionRange(0,0)}else{box.textContent=T[n];box.focus();const r=document.createRange();r.setStart(box,0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}document.title='edit-trial '+T.n};
                     addEventListener('input',tell);
-                    addEventListener('keydown',e=>{const k={F6:['a',0],F7:['a',1],F8:['b',0],F9:['b',1]}[e.key];if(k){e.preventDefault();go(k[0],k[1])}});
+                    addEventListener('keydown',e=>{if(e.key=='F2'){e.preventDefault();T.told=!T.told;if(T.told)tell();else document.title='edit-trial '+T.n;return}const k={F6:['a',0],F7:['a',1],F8:['b',0],F9:['b',1]}[e.key];if(k){e.preventDefault();go(k[0],k[1])}});
                     addEventListener('load',()=>go('a',0));
                     """.Replace("TEXTS",System.Text.Json.JsonSerializer.Serialize(new Dictionary<string,string>{["0"]=Letter,["1"]=Bad}));
                 File.WriteAllText(page,"<!doctype html><meta charset=utf-8><title>edit-trial</title><body style='font:16px sans-serif'><textarea id=a aria-label='Message' style='width:90%;height:220px;font:16px sans-serif' spellcheck=false></textarea><div id=b contenteditable=true role=textbox aria-multiline=true aria-label='Formatted text' spellcheck=false style='white-space:pre-wrap;border:1px solid;width:90%;height:220px;margin-top:8px'></div><script>"+script+"</script>");
@@ -220,14 +220,16 @@ public partial class Popup
                             Bring(h);byte key=(byte)(first+(t==Bad?1:0));string was=Desktop.Name(h);keybd_event(key,0,0,0);keybd_event(key,0,2,0);
                             await Until(()=>Desktop.Name(h)!=was,3000);await Task.Delay(250);
                         }
+                        // Only when it is asked, because the title of a real page doesn't change with every word.
+                        async Task Tell(bool on){keybd_event(0x71,0,0,0);keybd_event(0x71,0,2,0);await Until(()=>Regex.IsMatch(Desktop.Name(h),@"edit-trial \S+ \d+ \d+")==on,3000);await Task.Delay(60);}
                         // The title must agree with what Windows says the text is. Otherwise the reading itself is wrong.
                         async Task<string> Get(){
-                            await Task.Delay(150);var spot=await Task.Run(()=>Desktop.ReadTextSpot(h));string text=(spot?.Text??"nothing").TrimEnd('\n');
-                            var m=Regex.Match(Desktop.Name(h),@"edit-trial \S+ (\d+) (\d+)");
+                            await Task.Delay(150);await Tell(true);var spot=await Task.Run(()=>Desktop.ReadTextSpot(h));string text=(spot?.Text??"nothing").TrimEnd('\n');
+                            var m=Regex.Match(Desktop.Name(h),@"edit-trial \S+ (\d+) (\d+)");await Tell(false);
                             return m.Success && int.Parse(m.Groups[1].Value)==text.Length && uint.Parse(m.Groups[2].Value)==Hash(text)?text:$"PAGE SAYS {m.Groups[1].Value}, WINDOWS SAYS {text.Length}: {text}";
                         }
                         await App(app,h,Set,Get);
-                        await Set(Letter);string said=await Say("make the title bold",h);await Task.Delay(300);bool bold=Desktop.Name(h).Contains(" bold");
+                        await Set(Letter);string said=await Say("make the title bold",h);await Task.Delay(300);await Tell(true);bool bold=Desktop.Name(h).Contains(" bold");await Tell(false);
                         Check(first==0x75?!bold && !said.StartsWith("I made"):bold && said.StartsWith("I made") && await Get()==Letter,$"{app}: make the title bold",said);
                     }
                 }
