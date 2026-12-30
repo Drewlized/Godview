@@ -1,8 +1,42 @@
 using System;
 using System.Drawing;
+using System.Threading;
 using System.Drawing.Drawing2D;
 using Forms=System.Windows.Forms;
 namespace DrewOrbit;
+// Producers may run on a worker. Drain and Close run on the UI thread.
+internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> render)
+{
+    readonly object gate=new();
+    bool closed,queued;
+    (Point Position,bool Arrived,CancellationToken Token,long At) latest;
+
+    internal void Offer(Point position,bool arrived,CancellationToken token){
+        if(token.IsCancellationRequested)return;
+        lock(gate){
+            if(closed)return;
+            latest=(position,arrived,token,Environment.TickCount64);
+            if(queued)return;
+            queued=true;
+        }
+        post(Drain);
+    }
+    void Drain(){
+        (Point Position,bool Arrived,CancellationToken Token,long At) frame;
+        lock(gate){
+            if(closed)return;
+            frame=latest;
+            latest=default;
+            queued=false;
+        }
+        if(!frame.Token.IsCancellationRequested && Environment.TickCount64-frame.At<=100)
+            render(frame.Position,frame.Arrived);
+    }
+    internal void Close(){
+        lock(gate){closed=true;latest=default;}
+    }
+}
+
 internal sealed class OrbitPointer : LabelSurface {
     readonly Forms.Timer refresh=new(){Interval=200};
     readonly Bitmap sprite=new(23,23,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);

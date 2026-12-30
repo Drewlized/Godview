@@ -474,7 +474,7 @@ public static partial class Desktop
         catch{return false;}
     }
     public static volatile float PointerSpeed=1;
-    internal static Action<Point,bool>? PointerFeedback;
+    internal static Action<Point,bool,CancellationToken>? PointerFeedback;
     internal static void AnnounceIndependent(Point target,CancellationToken token){
         token.ThrowIfCancellationRequested();
         if(PointerFeedback!=null)MovePointer(0,target,token);
@@ -512,7 +512,7 @@ public static partial class Desktop
             double t=duration==0?1:clock.Elapsed.TotalMilliseconds/duration;
             bool done=t>=1;
             var point=MotionSample(layout,start,end,t);
-            if(done || point!=previous)PointerFeedback?.Invoke(point,done);
+            if(done || point!=previous)PointerFeedback?.Invoke(point,done,token);
             token.ThrowIfCancellationRequested();
             if(done){lock(pointerLock){lastPointer=end;lastPointerTime=Environment.TickCount64;}return;}
             previous=point;

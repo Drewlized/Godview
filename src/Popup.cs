@@ -114,17 +114,15 @@ public partial class Popup : Window
         PreviewMouseLeftButtonUp+=(_,_)=>SmallOrb.Held=Orb.Held=false;
         if(!check){
             OrbitPointer? ring=null;
-            int cursorRevision=0;
-            Desktop.PointerFeedback=(pos,end)=>{
-                long queued=Environment.TickCount64;
-                int revision=Interlocked.Increment(ref cursorRevision);
-                Dispatcher.BeginInvoke(DispatcherPriority.Render,new Action(()=>{
-                    if(revision!=Volatile.Read(ref cursorRevision) || !IsVisible || Environment.TickCount64-queued>100)return;
+            var frames=new PointerFrames(
+                draw=>Dispatcher.BeginInvoke(DispatcherPriority.Render,draw),
+                (pos,end)=>{
+                    if(!IsVisible)return;
                     try{(ring??=new OrbitPointer()).Track(pos,end);}
                     catch(System.ComponentModel.Win32Exception){ring?.Dispose();ring=null;}
-                }));
-            };
-            Closed+=(_,_)=>{Interlocked.Increment(ref cursorRevision);Desktop.PointerFeedback=null;ring?.Dispose();};
+                });
+            Desktop.PointerFeedback=frames.Offer;
+            Closed+=(_,_)=>{frames.Close();Desktop.PointerFeedback=null;ring?.Dispose();};
         }
         previous=Desktop.Target(0);
         var area=SystemParameters.WorkArea;

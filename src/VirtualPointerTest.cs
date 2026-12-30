@@ -46,7 +46,7 @@ internal static class VirtualPointerTest
             if (!match.Success) throw new Exception("Button missing from: " + report);
             var before = Forms.Cursor.Position;
             using var cancel=new CancellationTokenSource();
-            Desktop.PointerFeedback=(_,_)=>cancel.Cancel();
+            Desktop.PointerFeedback=(_,_,_)=>cancel.Cancel();
             try{
                 Desktop.Execute(handle,"click",match.Groups[1].Value,0,0,cancel.Token,true);
                 throw new Exception("Cancellation ignored");

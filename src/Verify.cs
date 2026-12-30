@@ -1027,6 +1027,39 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(sources.Length>=10,"The model lists were read");
             Assert(addresses.All(m=>System.Text.RegularExpressions.Regex.IsMatch(m.Value,@"^https://huggingface\.co/[\w.-]+/[\w.-]+/resolve/[0-9a-f]{40}/")),"Every Hugging Face address names one exact revision");
             Assert(!sources.Any(p=>avoided.Contains(p,StringComparer.OrdinalIgnoreCase)),"No model comes from an avoided publisher");
+            using(var interrupt=new CancellationTokenSource()){
+                var prior=Desktop.PointerFeedback;int arrivals=0;bool dispatched=false;
+                try{
+                    Desktop.PointerFeedback=(_,_,ownerToken)=>{if(ownerToken==interrupt.Token)arrivals++;interrupt.Cancel();};
+                    var panel=System.Windows.Forms.Screen.PrimaryScreen?.Bounds??System.Windows.Forms.Screen.AllScreens[0].Bounds;
+                    try{Desktop.AnnounceIndependent(new System.Drawing.Point(panel.Left+panel.Width/2,panel.Top+panel.Height/2),interrupt.Token);dispatched=true;}catch(OperationCanceledException){}
+                    try{Desktop.Execute(IntPtr.Zero,"click","1",0,0,interrupt.Token,true);dispatched=true;}catch(OperationCanceledException){}
+                    Assert(arrivals==1&&!dispatched,"Cancel at pointer feedback and reject queued click before inspection");
+                }finally{Desktop.PointerFeedback=prior;}
+            }
+            {
+                var posted=new System.Collections.Generic.Queue<Action>();
+                int rendered=0;
+                var frames=new PointerFrames(posted.Enqueue,(pos,arrived)=>{
+                    if(!arrived || pos.X!=-73 || pos.Y!=44)throw new Exception("Stale pointer frame");
+                    rendered++;
+                });
+                for(int n=0;n<500;n++)frames.Offer(new(n,48),false,default);
+                frames.Offer(new(-73,44),true,default);
+                bool single=posted.Count==1;
+                posted.Dequeue()();
+                Assert(single && rendered==1,"501 queued pointer samples render the latest hotspot once");
+                using var stoppedMotion=new CancellationTokenSource();
+                frames.Offer(new(5,8),true,stoppedMotion.Token);
+                stoppedMotion.Cancel();
+                posted.Dequeue()();
+                Assert(rendered==1,"Cancel after enqueue suppresses the pending pointer frame");
+                frames.Offer(new(10,20),false,default);
+                frames.Close();
+                posted.Dequeue()();
+                frames.Offer(new(30,40),true,default);
+                Assert(rendered==1 && posted.Count==0,"Closing the pointer rejects queued and later samples");
+            }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");
@@ -1067,16 +1100,6 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             var enc=new System.Windows.Media.Imaging.PngBitmapEncoder();
             enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(picture));
             using(var output=System.IO.File.Create("listening-glow.png"))enc.Save(output);
-            using(var interrupt=new CancellationTokenSource()){
-                var prior=Desktop.PointerFeedback;int arrivals=0;bool dispatched=false;
-                try{
-                    Desktop.PointerFeedback=(_,_)=>{arrivals++;interrupt.Cancel();};
-                    var panel=System.Windows.Forms.Screen.PrimaryScreen?.Bounds??System.Windows.Forms.Screen.AllScreens[0].Bounds;
-                    try{Desktop.AnnounceIndependent(new System.Drawing.Point(panel.Left+panel.Width/2,panel.Top+panel.Height/2),interrupt.Token);dispatched=true;}catch(OperationCanceledException){}
-                    try{Desktop.Execute(IntPtr.Zero,"click","1",0,0,interrupt.Token,true);dispatched=true;}catch(OperationCanceledException){}
-                    Assert(arrivals==1&&!dispatched,"Cancel at pointer feedback and reject queued click before inspection");
-                }finally{Desktop.PointerFeedback=prior;}
-            }
             Assert(AudioSetup.CheckModelConfig(),"Whisper selection persistence, old configuration and language gates");
             Assert(AudioSetup.CheckRecognizerUi(voice),"Actual WPF model list, dark dropdown menus and language switching without saving");
             bool visualOnly=Environment.GetCommandLineArgs().Contains("--visual-only");
