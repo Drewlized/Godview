@@ -211,6 +211,7 @@ public partial class Popup
     {
         readonly System.Threading.Channels.Channel<string> chunks=System.Threading.Channels.Channel.CreateUnbounded<string>();
         Task? playback;
+        SpokenReply? reply;
         int sent;
         public bool Active=>playback!=null;
         internal static int Boundary(string text)
@@ -235,6 +236,7 @@ public partial class Popup
         }
         public void Push(string text)
         {
+            if(reply!=null && !token.IsCancellationRequested)reply.Text=text;
             if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
             var next=text[sent..];
             int n=Boundary(next);
@@ -246,17 +248,25 @@ public partial class Popup
             if(playback==null)
             {
                 popup.State(3,"Speaking");popup.FollowWords(part);
-                playback=popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader);
+                reply=popup.StartReply(text,false);
+                playback=Play(part,reply);
             }
             else chunks.Writer.TryWrite(part);
         }
         public async Task Finish(string text)
         {
             if(playback==null)return;
-            popup.echo=text;
+            popup.echo=text;reply!.Text=text;reply.Whole=true;
             if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
             chunks.Writer.TryComplete();
             try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
+        }
+        // Also notes the end when the answer is cut off before Finish.
+        async Task Play(string part,SpokenReply told)
+        {
+            bool done=false;
+            try{await popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader,told);done=true;}
+            finally{told.Over(done,Now);}
         }
     }
     static bool Sensitive(string q)=>Regex.IsMatch(q,@"(?i)@|\b(password|secret|token|credit card|social security|bank|pin code|address|phone number|private|medical)\b|\d{6,}");
