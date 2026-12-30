@@ -47,6 +47,9 @@ internal static class SecondCheck
         // 1. The person said not to.
         if(!payload && (target.Any(q.Forbidden) || q.ForbidsIt(action)))
             return new(Look.Stop,action=="key"?"You said not to send it, so I left it there.":$"You said not to, so I left {Quote(step.Target)} alone.","","negated");
+        if(action=="type" && q.OnlyRefused(Split(step.Target)))return new(Look.Stop,$"You said not to type {Quote(step.Target)}, so I left it out.","","negated");
+        // "No abras Chrome" and "öffne Chrome nicht". Without a full reading, a short question is safer than a guess.
+        if(!payload && q.MayRefuse && (action!="click" || target.Any(q.Says)))return Ask(step,"negated");
         // 2. A question about something, or someone else's words, is not a request for it.
         if(action is not ("search" or "youtube")){
             if(q.IsQuestion)return Ask(step,"question");
@@ -117,6 +120,7 @@ internal static class SecondCheck
         readonly List<string[]> clauses=new();        // What was asked for, in order.
         readonly HashSet<string> wanted=new(),refused=new();
         readonly bool refusedIt;
+        readonly List<string[]> refusedParts=new();
         internal readonly bool English;
 
         internal Request(string text)
@@ -131,6 +135,7 @@ internal static class SecondCheck
                     // The verb of "don't press enter" is one command, not two.
                     while(end<words.Length && !(commands.Contains(words[end]) && !commands.Contains(words[end-1]) && ++verbs>1))end++;
                     refusedIt|=words[(at+1)..end].Any(w=>w is "it" or "that" or "this" or "them" or "anything" or "any");
+                    refusedParts.Add(words[(at+1)..end]);
                     foreach(var w in words[(at+1)..end])if(!small.Contains(w))refused.Add(Stem(w));
                     words=[..words[..at],..words[end..]];
                 }
@@ -158,6 +163,15 @@ internal static class SecondCheck
         internal bool ForbidsIt(string action)=>refusedIt && (action switch{
             "open" or "site"=>new[]{"open","launch","start"},"click"=>new[]{"click","press","tap","hit"},_=>[]}) is {Length:>0} verbs &&
             verbs.Any(v=>refused.Contains(Stem(v))) && !clauses.Any(c=>c.Any(w=>verbs.Contains(w)));
+        /// <summary>"Type hello, not goodbye": this text appears only where the person said not to.</summary>
+        internal bool OnlyRefused(string[] text)
+        {
+            int bad=refusedParts.Sum(p=>Count(p,text));
+            return bad>0 && bad>=Count(All,text);
+            static int Count(string[] words,string[] text)=>text.Length==0?0:Enumerable.Range(0,Math.Max(0,words.Length-text.Length+1)).Count(i=>words.AsSpan(i,text.Length).SequenceEqual(text));
+        }
+        /// <summary>A word for "not" in another common language. "No" counts only before a Spanish, Portuguese or Italian verb.</summary>
+        internal bool MayRefuse=>All.Any(foreignNo.Contains) || All.Zip(All.Skip(1)).Any(p=>p.First=="no" && noVerbs.Contains(p.Second));
         internal bool Says(string word)=>All.Any(w=>Alike(w,word)) || word.Length>=5 && string.Concat(All).Contains(word,StringComparison.Ordinal);
         internal bool Has(string phrase)=>(" "+string.Join(' ',All)+" ").Contains(" "+phrase+" ",StringComparison.Ordinal);
 
@@ -293,6 +307,8 @@ internal static class SecondCheck
     static readonly HashSet<string> wishes=Set("want need wanna gotta gonna would could can get let lets have wish where wheres time please ready");
     static readonly HashSet<string> asks=Set("what whats why who whos when which whose how where wheres");
     static readonly HashSet<string> lead=Set("so well hey hi hello okay ok um uh oh and but godview orbit actually now right alright yeah yes no please just also then");
+    static readonly HashSet<string> foreignNo=Set("não nao nunca jamás jamas nicht kein keine niemals ne pas jamais niet geen nie ikke inte не нет لا");
+    static readonly HashSet<string> noVerbs=Set("abras abra abran abrir cierres cierre cerrar pulses pulsar presiones presionar toques tocar hagas haga hacer pongas poner inicies iniciar lances ejecutes ejecutar envíes envies enviar mandes borres borrar elimines quiero quites uses usar vayas aprire chiudere cliccare premere inviare avviare");
     // After these, "don't" says how things are.
     static readonly HashSet<string> states=Set("have see know think mind care remember understand hear like love believe get find feel seem work");
     static readonly HashSet<string> pointing=Set("this that here there first second third fourth fifth sixth seventh eighth ninth tenth last next other top bottom left right middle center corner each every all everything both red green blue yellow orange purple black white grey gray big small number icon arrow gear cross pointing cursor mouse pointer it");
