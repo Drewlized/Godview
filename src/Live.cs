@@ -350,7 +350,7 @@ public partial class Popup
         {
             _=brain.WakeIfResting();
             var engineLoad=StartRecognizer();
-            if(!check)_=ObserveWindow(token);
+            if(!check){_=ObserveWindow(token);_=FollowMouse(token);}
             var engine=await engineLoad.WaitAsync(token);
             token.ThrowIfCancellationRequested();
             RefreshPill();CheckNumbers();
@@ -860,7 +860,7 @@ public partial class Popup
             Predict(words,token);
             return;
         }
-        heard="";int id=++phrase;StampTurn(id,samples);
+        heard="";int id=++phrase;StampTurn(id,samples);NotePhrase(id,samples);
         var reference=spokenPoint;spokenPoint=null;
         var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner);track?.Invoke(completion);
     }

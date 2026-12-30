@@ -10,7 +10,7 @@ namespace DrewOrbit;
 public static partial class Desktop
 {
     /// <summary>One window as it is now. App is a plain name such as "Word", never the title of a page or document.</summary>
-    internal sealed record WindowFact(nint Handle,uint Process,string Class,string Program,string App,bool Browser,bool Min,bool Max,int Screen,int Screens);
+    internal sealed record WindowFact(nint Handle,uint Process,string Class,string Program,string App,bool Browser,bool Min,bool Max,int Screen,int Screens,System.Drawing.Rectangle Area=default);
     internal static WindowFact? ReadWindow(nint h)
     {
         try{
@@ -21,7 +21,7 @@ public static partial class Desktop
             // Windows remembers the screen of a minimized window.
             string device=System.Windows.Forms.Screen.FromHandle(h).DeviceName;
             return new(h,pid,AutomationClass(h),program,program=="explorer"?"File Explorer":AppLabel(program,Name(h)),Browser(h),IsIconic(h),IsZoomed(h),
-                screens.FirstOrDefault(m=>m.Device==device)?.Number??0,screens.Length);
+                screens.FirstOrDefault(m=>m.Device==device)?.Number??0,screens.Length,Bounds(h));
         }catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return null;}
     }
     internal static bool NamesScreen(string words)=>RequestedMonitor(words)!=null;
@@ -57,11 +57,13 @@ public partial class Popup
         return new(Now,Desktop.ReadWindow(target),Desktop.ReadWindow,Find,App,Site,Desktop.NamesScreen,Desktop.ScreenCount());
     }
     // Runs before any other route and before any AI model. While a question is open, the words belong to that question.
-    async Task<Conversation.Follow?> FollowTurn(string q,nint target,WindowsOpen asked,CancellationToken token)
+    async Task<Conversation.Follow?> FollowTurn(string q,nint target,WindowsOpen asked,CancellationToken token,int turn=0)
     {
         bool screen=false;ScreenOwns(q,ref screen);
         // Other sound only means that a "yes" needs a click. The words still belong to the conversation.
-        if(screen || asked with{Click=false}!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null || !conversation.Worth(q) && !conversation.Asks(q))return null;
+        if(screen || asked with{Click=false}!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null)return null;
+        if(await PointTurn(q,target,turn,token) is {} pointed)return pointed;
+        if(!conversation.Worth(q) && !conversation.Asks(q))return null;
         // "The first one" can be a link that was just offered.
         if((pendingChoice is {Expired:false} || restoredLinks!=null) && Regex.IsMatch(q,@"(?i)\bones?\b"))return null;
         return await Task.Run(()=>conversation.Resolve(q,LookAround(target)),token).WaitAsync(TimeSpan.FromSeconds(4),token);
@@ -120,17 +122,18 @@ public partial class Popup
         Conversation.Step[] One(string kind,string way="",Conversation.Thing? thing=null,int? level=null,int from=0,string term="",string where="")=>
             [new(kind,q,now,thing,way,done,from,Level:level,Term:term,Where:where)];
         // A window that did not change was not changed by this request, so "undo that" must leave it alone.
-        Conversation.Step[]? Changed(string kind,nint window,string? app)
+        Conversation.Step[]? Changed(string kind,nint window,string? app,bool spot=false)
         {
             var was=beforeTurn.GetValueOrDefault(window);var f=Desktop.ReadWindow(window);
             if((f??was) is not {} known)return null;
             var thing=conversation.Known(known,app);
             bool changed=kind switch{"close"=>f==null,"minimize"=>f!=null && f.Min && was?.Min!=true,"maximize"=>f!=null && f.Max && !f.Min && !(was is {Max:true,Min:false}),
-                "restore"=>f!=null && was!=null && (was.Min && !f.Min || was.Max && !f.Max),"move"=>f!=null && was!=null && f.Screen!=was.Screen,_=>f!=null};
-            return changed?[new(kind,q,now,thing,"",true,was?.Screen??0,f?.Screen??0,was?.Min==true,was?.Max==true)]:[new(kind,q,now,thing,"",false,known.Screen,known.Screen)];
+                "restore"=>f!=null && was!=null && (was.Min && !f.Min || was.Max && !f.Max),"move"=>f!=null && was!=null && (f.Screen!=was.Screen || spot && f.Area!=was.Area),_=>f!=null};
+            return changed?[new(kind,q,now,thing,"",true,was?.Screen??0,f?.Screen??0,was?.Min==true,was?.Max==true,Was:spot && was is {Max:false,Min:false}?was.Area:default)]:[new(kind,q,now,thing,"",false,known.Screen,known.Screen)];
         }
-        if(waits.Named is {} ask && Desktop.ReadWindow(ask.Window.Handle) is {} open)return [new(ask.Request.Kind,q,now,conversation.Known(open,ask.Window.Name),Done:false)];
-        if(follow?.Windows is {} aimed)return aimed.Select(w=>w.Window!=0?Changed(w.Kind,w.Window,w.App):touched!=0?Changed(w.Kind,touched,null):null).OfType<Conversation.Step[]>().SelectMany(s=>s).ToArray() is {Length:>0} all?all:null;
+        if(waits.Named is {} ask && Desktop.ReadWindow(ask.Window.Handle) is {} open)return [new(ask.Request.Kind,q,now,conversation.Known(open,ask.Window.Name),Done:false,
+            From:open.Screen,To:ask.Request.At is {} spot?Desktop.ScreenAt(spot):0,Was:ask.Request.At!=null && !open.Max && !open.Min?open.Area:default)];
+        if(follow?.Windows is {} aimed)return aimed.Select(w=>w.Window!=0?Changed(w.Kind,w.Window,w.App,w.At!=null):touched!=0?Changed(w.Kind,touched,null):null).OfType<Conversation.Step[]>().SelectMany(s=>s).ToArray() is {Length:>0} all?all:null;
         string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
         nint window=touched!=0?touched:target;
         if(Desktop.NamedWindowGoal(q) is {} named && touched!=0)return Changed(named.Kind,touched,null);
