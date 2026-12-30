@@ -9,7 +9,7 @@ namespace DrewOrbit;
 // "I mean") and the replacement. The replacement is aligned to the slot it changes, and the
 // rest of the request is kept. Quoted and dictated text is never edited. When the alignment is
 // not certain the result is Unclear, which asks instead of acting.
-internal static class SpokenRepair{
+internal static partial class SpokenRepair{
     internal enum Kind{
         Same,       // nothing to repair, use the words unchanged
         Rewritten,  // the same request without its hesitations or replaced words
@@ -77,6 +77,17 @@ internal static class SpokenRepair{
     /// <param name="active">That request has not finished.</param>
     /// <param name="expected">The previous turn was taken back, so a bare target is its replacement.</param>
     internal static Turn Resolve(string words,string prior="",bool active=false,bool expected=false){
+        if(string.IsNullOrWhiteSpace(words) || words.Length>400 || words.IndexOfAny(['\r','\n','\0'])>=0)return new(Kind.Same,words);
+        // Spoken quotation marks protect their text from every later repair.
+        string quoted=SpokenQuotes(words.Replace('\u2019','\''));
+        bool marked=quoted!=words.Replace('\u2019','\'');
+        var turn=Repair(marked?quoted:words,prior,active,expected);
+        if(turn.Kind is not (Kind.Same or Kind.Rewritten or Kind.Replace))return turn;
+        string text=turn.Text.Replace('\u2019','\''),ended=DictationEnding(text);
+        if(ended!=text)return new(turn.Kind==Kind.Same?Kind.Rewritten:turn.Kind,ended);
+        return marked && turn.Kind==Kind.Same?new(Kind.Rewritten,turn.Text):turn;
+    }
+    static Turn Repair(string words,string prior,bool active,bool expected){
         var same=new Turn(Kind.Same,words);
         if(string.IsNullOrWhiteSpace(words) || words.Length>400 || words.IndexOfAny(['\r','\n','\0'])>=0)return same;
         var (text,spans)=Mask(words.Trim().Replace('\u2019','\''));

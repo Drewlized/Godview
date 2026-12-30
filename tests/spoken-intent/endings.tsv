@@ -1,0 +1,107 @@
+# Words said around dictated text, and tab directions. Rows 1-60: every third row was held out. Rows 61-84 and 85-105
+# were written after the rules and run once before any change. See docs/verification/vertical-tabs.md.
+1	ending	Type hello full stop.	type:hello.
+2	ending	Type see you at noon, full stop.	type:see you at noon.
+3	ending	Dictate the meeting is on Monday full stop	type:the meeting is on Monday.
+4	ending	Type goodbye.	type:goodbye
+5	ending	Please type done.	type:done
+6	ending	Type yes.	type:yes
+7	ending	Type hello, no wait, type thanks.	type:thanks
+8	ending	Type full stop.	type:.
+9	ending	Type are you coming? Full stop.	type:are you coming?
+10	ending	Type the word hello.	type:hello
+11	ending	Type the words no thanks.	type:the words no thanks.
+12	ending	Type the phrase good morning everyone.	type:the phrase good morning everyone.
+13	ending	Type the words stop listening.	type:the words stop listening.
+14	ending	Type the word cancel.	type:cancel
+15	ending	Type the words "never mind".	type:never mind
+16	ending	Type quote scratch that unquote.	type:scratch that
+17	ending	Type, quote, I will be late, unquote.	type:I will be late
+18	ending	Dictate quote no wait, type hello end quote.	type:no wait, type hello
+19	ending	Type quote open Paint unquote please.	type:open Paint
+20	ending	Type the words quote never mind unquote.	type:never mind
+21	ending	Insert quote don't scroll down unquote.	type:don't scroll down
+22	ending	Type the train came to a full stop.	type:the train came to a full stop.
+23	ending	Type we came to a complete full stop.	type:we came to a complete full stop.
+24	ending	Type hello without a full stop.	type:hello without a full stop.
+25	ending	Type I am on my way.	type:I am on my way.
+26	ending	Type scratch that and start again.	type:scratch that and start again.
+27	ending	Type that is final. Thank you.	type:that is final. Thank you.
+28	ending	Type etc.	type:etc.
+29	ending	Type e.g.	type:e.g.
+30	ending	Type Dr.	type:Dr.
+31	ending	Type I like the words you chose.	type:I like the words you chose.
+32	ending	Type quote of the day.	type:quote of the day.
+33	ending	Type the quote was too high.	type:the quote was too high.
+34	ending	Type a quote unquote smart phone.	type:a quote unquote smart phone.
+35	ending	Type he said full stop and left.	type:he said full stop and left.
+36	ending	Type the full stop key is broken.	type:the full stop key is broken.
+37	ending	Don't type hello full stop.	none
+38	ending	Don't type the words I mean it.	none
+39	ending	Never type quote hello unquote.	none
+40	ending	Did you type hello full stop?	none
+41	ending	Why did you type the words I mean it?	none
+42	ending	What does type quote hello unquote do?	none
+43	ending	Type hello full stop, no wait, never mind.	none
+44	ending	Type the word hello, no wait, cancel that.	none
+45	ending	He told me to type the word hello.	none
+46	ending	Search Google for full stop.	search:Google:full stop
+47	ending	Search YouTube for the words I mean it.	search:YouTube:the words i mean it
+48	ending	Search Google for quote of the day.	search:Google:quote of the day
+49	ending	Go to the next tab.	tab:next
+50	ending	Go to the tab below.	tab:next
+51	ending	Switch to the tab above.	tab:previous
+52	ending	Go down one tab.	tab:next
+53	ending	Move up a tab.	tab:previous
+54	ending	Scroll down.	scroll:down
+55	ending	Don't go down a tab.	none
+56	ending	What is the tab below?	none
+57	ending	Type go down one tab.	type:go down one tab.
+58	ending	Switch to the left tab.	tab:previous
+59	ending	Open the next tab down.	tab:next
+60	ending	Should I go to the tab above?	none
+61	ending	Type thank you so much full stop.	type:thank you so much.
+62	ending	Can you type okay?	type:okay?
+63	ending	Type the word minimum.	type:minimum
+64	ending	Type the words in order.	type:the words in order.
+65	ending	Type the words and numbers separately.	type:the words and numbers separately.
+66	ending	Type the word processor crashed.	type:the word processor crashed.
+67	ending	Type the word limit is 500.	type:the word limit is 500.
+68	ending	Type the words matter to me.	type:the words matter to me.
+69	ending	Type the phrase book is missing.	type:the phrase book is missing.
+70	ending	Type the words I love you.	type:I love you
+71	ending	Type the words I wrote yesterday.	type:the words I wrote yesterday.
+72	ending	Type quote to be or not to be unquote.	type:to be or not to be
+73	ending	Type quote hello unquote and press enter.	none
+74	ending	Type this is the end full stop thanks.	type:this is the end full stop thanks.
+75	ending	Type he played with every stop out, full stop.	type:he played with every stop out.
+76	ending	Type the car came to a sudden full stop.	type:the car came to a sudden full stop.
+77	ending	Type the word problem is hard.	type:the word problem is hard.
+78	ending	Type the words on the screen.	type:the words on the screen.
+79	ending	Do not type the word hello.	none
+80	ending	Who said type quote hi unquote?	none
+81	ending	Type vs.	type:vs.
+82	ending	Type my name is Sam full stop	type:my name is Sam.
+83	ending	Type the words sound good full stop.	type:the words sound good.
+84	ending	Copy the following: hello full stop.	copy:hello full stop.
+85	ending	Type the word maximum please.	type:the word maximum please.
+86	ending	Type the word banana.	type:banana
+87	ending	Type the words you need are here.	type:the words you need are here.
+88	ending	Type the words they love me.	type:they love me
+89	ending	Type the words, see you soon.	type:see you soon
+90	ending	Type the words: open the door.	type:open the door
+91	ending	Type the words matter.	type:the words matter.
+92	ending	Type the phrase stuck with me.	type:the phrase stuck with me.
+93	ending	Type the word is out.	type:the word is out.
+94	ending	Insert I will call you tomorrow full stop.	type:I will call you tomorrow.
+95	ending	Type that puts a full stop to it.	type:that puts a full stop to it.
+96	ending	Type quote stop unquote.	type:stop
+97	ending	Type quote the price is ten dollars.	type:quote the price is ten dollars.
+98	ending	Could you please type quote close the window unquote?	type:close the window
+99	ending	Dictate congratulations.	type:congratulations
+100	ending	Type Inc.	type:Inc.
+101	ending	I typed the word hello already.	none
+102	ending	Please never type quote hello unquote.	none
+103	ending	Should I type hello full stop?	none
+104	ending	Search for the word banana.	page-search:the word banana.
+105	ending	Type the words I mean it, no wait, type the word sorry.	type:sorry

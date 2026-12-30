@@ -45,6 +45,8 @@ double[] insidePage = [400, 300, 120, 30];
 Check(Equals(Strip([0, 90, 1600, 900], [10, 8, 200, 34], [210, 8, 200, 34], insidePage), "0,1"), "Tabs above the page are used, tabs inside it are not");
 Check(Equals(Strip([240, 90, 1360, 900], [8, 120, 220, 34], [8, 160, 220, 34], insidePage), "0,1"), "Vertical tabs beside the page are used");
 Check(Equals(Strip([0, 90, 1300, 900], [10, 8, 200, 34], [1310, 120, 100, 30]), "0"), "A side panel does not compete with a normal tab row");
+Check(Equals(Strip([240, 90, 1360, 900], [8, 40, 220, 34], [8, 80, 220, 34], [8, 120, 220, 34], insidePage), "0,1,2"), "A vertical list that starts above the page keeps its first tabs");
+Check(Equals(Strip([240, 90, 1360, 900], [8, 8, 150, 34], [160, 8, 200, 34], [8, 120, 220, 34]), "0,1"), "A left side panel does not turn a tab row into a list");
 
 foreach (var (q, term) in new[] {
     ("search google for c++ tutorials", "c++ tutorials"), ("google c# string format", "c# string format"), ("google what is 15% of 80?", "what is 15% of 80"),
