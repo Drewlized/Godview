@@ -84,8 +84,9 @@ public static class Apps
     {
         if(name=="G-Helper" || name.Length<2 || !Installed.Any(a=>a.Name==name))return false;
         string words=Regex.Replace(request.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
-        string app=Regex.Replace(name.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
-        return app.Length>=2 && (" "+words+" ").Contains(" "+app+" ") &&
+        // "Open 7-Zip" names 7-Zip File Manager as clearly as its full name does, when no other app is called that.
+        string[] names=[name,..new[]{AppNames.WithoutVersion(name),AppNames.Short(name)}.Where(n=>n.Length>0 && n!=name && Find(n)?.Name==name)];
+        return names.Select(n=>Regex.Replace(n.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim()).Any(app=>app.Length>=2 && (" "+words+" ").Contains(" "+app+" ")) &&
             !Regex.IsMatch(name,@"(?i)setup|driver|security|installer|uninstall|update|script|terminal|backup|recovery|reset|cleaner|hardware|firmware|password|shutdown|restart|utility|partition|antivirus|repair");
     }
     public static bool NeedsReview(string name)=>name=="G-Helper" || !Known.Any(a=>a.Name.Equals(name,StringComparison.OrdinalIgnoreCase));
