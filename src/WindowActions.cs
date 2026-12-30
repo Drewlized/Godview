@@ -13,6 +13,19 @@ public static partial class Desktop{
     }
     // In a tabbed app "close it" means the tab in view, not every other open tab.
     internal static bool ClosesTab(string goal,bool tabbed)=>goal.EndsWith("tab") || tabbed && goal is "it" or "this" or "that";
+    [DllImport("user32.dll")] static extern nint GetLastActivePopup(nint hwnd);
+    [DllImport("user32.dll",EntryPoint="GetWindow")] static extern nint RelatedWindow(nint hwnd,uint relation);
+    internal const string TabAsks="The browser is asking you something first, perhaps about unsaved text. I pressed nothing more. Choose there.";
+    /// <summary>
+    /// The browser shows a box such as "Leave site?". Asked to close once more, it would close the tab without an answer,
+    /// and what the person typed there is gone. A small bubble closes by itself when the window comes forward. Such a box stays.
+    /// </summary>
+    static bool BrowserAsks(nint h)
+    {
+        if(RelatedWindow(h,4)!=0 || !IsWindowEnabled(h))return true;
+        nint box=GetLastActivePopup(h);
+        return box!=h && box!=0 && IsWindowVisible(box);
+    }
     internal static bool IsSettings(string proc,string title)=>proc=="systemsettings" || proc=="applicationframehost" && title.Equals("Settings",StringComparison.OrdinalIgnoreCase);
     internal static string CloseRequested(IntPtr target,string goal,CancellationToken ct){
         if(goal.StartsWith("settings")){
@@ -35,10 +48,19 @@ public static partial class Desktop{
         if(!match)return "I couldn’t verify that window. I left it open.";
         if(!goal.StartsWith("settings") && Target(target)!=target)return "The active app changed.";
         ct.ThrowIfCancellationRequested();
+        if(browser){
+            if(BrowserAsks(target)){Focus(target);if(!SpinWait.SpinUntil(()=>ct.IsCancellationRequested || !BrowserAsks(target),300))return TabAsks;}
+            ct.ThrowIfCancellationRequested();
+        }
         if(ClosesTab(goal,browser || explorer)){
             Focus(target);RequireFocus(target);ct.ThrowIfCancellationRequested();
             if(Name(target)!=title || Check(target)!=pid)return "The tab changed.";
             Send(Key(17,0),Key(87,0),Key(87,2),Key(17,2));
+            if(browser){
+                bool asks=false;
+                SpinWait.SpinUntil(()=>ct.IsCancellationRequested || !IsWindow(target) || (asks=BrowserAsks(target)) || Name(target)!=title,500);
+                if(asks && IsWindow(target))return TabAsks;
+            }
             return "Requested tab close.";
         }
         if(Check(target)!=pid || Name(target)!=title || !RequestClose(target,0x10,0,0))return "The window changed or blocked closing.";
