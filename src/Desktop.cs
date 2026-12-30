@@ -1284,7 +1284,7 @@ public static partial class Desktop
                     void Validate()
                     {
                         token.ThrowIfCancellationRequested();
-                        bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && TopAt(p)==hwnd;
+                        bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && OwnsPoint(hwnd,item,p);
                         // The strict rule for a link under an empty layer runs only after every normal try was refused.
                         if(!Settled(()=>Ready() && Receives(a,p),token) && !(Ready() && LinkUnderLayer(hwnd,a,p,view.DialogVisible,token)))
                             throw Error(Unchanged(item)?Covering(hwnd,p):"The target changed or is covered. I stopped.");
