@@ -31,8 +31,9 @@ void Run()
         return titles.ToArray();
     };
     try{
-        if(!args.Contains("impress"))WriterChecks.Run(Check,Same,root);
-        if(!args.Contains("writer"))ImpressChecks.Run(Check,Same,root);
+        if(args.Length==0 || args.Contains("writer"))WriterChecks.Run(Check,Same,root);
+        if(args.Length==0 || args.Contains("impress"))ImpressChecks.Run(Check,Same,root);
+        if(args.Length==0 || args.Contains("across"))AcrossChecks.Run(Check,Same,root);
         if(wire!=null)Console.WriteLine($"{wire.Calls} calls");
     }
     finally{

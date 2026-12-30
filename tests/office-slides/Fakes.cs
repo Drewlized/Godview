@@ -62,7 +62,7 @@ sealed class FakePowerPoint:ISlide
         Write(Slide(k,id),p,all[..w.Start]+w.Now+all[(w.Start+w.Old.Length)..]);
     }
     public string AddBox(string k,int id){Act("box");string key=(next++).ToString();Slide(k,id).Pieces.Add(new(key,"other",""));return key;}
-    public void DeleteBox(string k,int id,string p){Act("unbox");Slide(k,id).Pieces.RemoveAll(x=>x.Key==p);}
+    public void DeleteBox(string k,int id,string p){Act("unbox");var s=Slide(k,id);s.Pieces.RemoveAll(x=>x.Key==p || x.Key.StartsWith(p+":"));s.Extra=s.Extra.Replace("table "+p,"").Replace("picture "+p,"");}
     internal Dictionary<(int,string),TextLook[]> Shown=[];internal HashSet<int> Numbers=[];
     internal static readonly TextLook Plain=new(false,false,false,24,-1001,"Calibri",0);
     /// <summary>A look for each letter. A text that changed starts again as plain.</summary>
@@ -85,7 +85,18 @@ sealed class FakePowerPoint:ISlide
     public void StepShow(string k,bool f){Act("step");var d=Deck(k);int i=d.Slides.FindIndex(s=>s.Id==d.Showing)+(f?1:-1);if(i<0)i=0;d.Showing=i<d.Slides.Count?d.Slides[i].Id:0;}
     public void EndShow(string k){Act("end");Deck(k).Show=0;}
     public void Save(string k){Act("save");Deck(k).Dirty=false;}
-    public string? FileMark(string p)=>Files.GetValueOrDefault(p);
-    public void Pdf(string k,string p,bool r){Act("pdf");if(Files.ContainsKey(p) && !r)throw new InvalidOperationException("taken");Files[p]="new";}
-    public string New(){Act("new");return "Presentation1";}
+    static bool Real(string path)=>Directory.Exists(Path.GetDirectoryName(path));
+    public string? FileMark(string p)=>Files.GetValueOrDefault(p)??(Real(p) && File.Exists(p)?File.ReadAllText(p):null);
+    public void Pdf(string k,string p,bool r){Act("pdf");if(FileMark(p)!=null && !r)throw new InvalidOperationException("taken");if(Real(p))File.WriteAllText(p,"%PDF slides "+Guid.NewGuid());else Files[p]="new";}
+    public string AddTable(string k,int id,string[][] cells,bool titled)
+    {
+        Act("table");string key=(next++).ToString();var s=Slide(k,id);
+        for(int r=0;r<cells.Length;r++)for(int c=0;c<cells[r].Length;c++)s.Pieces.Add(new($"{key}:{r+1}:{c+1}","other",cells[r][c]));
+        s.Extra+="table "+key;return key;
+    }
+    internal List<string> Pictures=[];
+    public string AddPicture(string k,int id,string path,string alt){Act("picture");string key=(next++).ToString();Slide(k,id).Extra+="picture "+key;Pictures.Add(File.ReadAllText(path)+"|"+alt);return key;}
+    public string New(){Act("new");if(Growing)Decks.Add(new(){Name="Presentation1",Path="",Window=70});return "Presentation1";}
+    /// <summary>A new presentation is really there afterwards.</summary>
+    internal bool Growing;
 }

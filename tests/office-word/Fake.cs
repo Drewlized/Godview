@@ -94,8 +94,16 @@ sealed class FakeWord:IWord
     public int Changes(WordView v)=>Of(v).Changes;
     public void Settle(WordView v,bool accept){var d=Change(v,"settle");d.Changes=0;d.Body.RemoveAll(s=>accept?s.Gone:s.New);d.Body.ForEach(s=>s.Gone=s.New=false);}
     public void Save(WordView v){Log.Add("save");Of(v).Saved=true;}
-    public string? Stamp(string path)=>Files.GetValueOrDefault(path);
-    public void Pdf(WordView v,string path){Log.Add("pdf");if(!Stubborn)Files[path]="made "+ ++stamps;}
+    static bool Real(string path)=>Directory.Exists(Path.GetDirectoryName(path));
+    public string? Stamp(string path)=>Files.GetValueOrDefault(path)??(Real(path) && File.Exists(path)?File.ReadAllText(path):null);
+    public void Pdf(WordView v,string path){Log.Add("pdf");if(Stubborn)return;if(Real(path))File.WriteAllText(path,"%PDF made "+ ++stamps);else Files[path]="made "+ ++stamps;}
+    public void Fill(WordView v,int at,string[][] cells,bool titled)
+    {
+        var d=Change(v,"fill");
+        foreach(var row in cells){foreach(string cell in row){foreach(char c in cell)d.Body.Insert(at,new(){C=c,Table=d.Body[at++].Table,Bold=titled && row==cells[0]});at++;}at++;}
+    }
+    internal List<string> Pictures=[];
+    public void Picture(WordView v,int at,string path,string alt){var d=Change(v,"picture");Pictures.Add(File.ReadAllText(path)+"|"+alt);var s=d.Mark(at).Copy();s.C='/';d.Body.Insert(at,s);}
     public string New(){Log.Add("new");Docs.Add(new FakeDoc(90,"Document9","").Add(""));return "Document9";}
     public void Group(WordView v,string? name){if(name!=null){open++;Groups.Add(name);}else open--;}
     internal bool GroupsClosed=>open==0;

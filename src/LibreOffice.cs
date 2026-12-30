@@ -85,6 +85,21 @@ internal static class LibreOffice
         catch(Exception e)when(e is IOException or UnauthorizedAccessException){throw new InvalidOperationException("I couldn’t put the PDF in that folder. It may be open in another program, or the folder may be protected.");}
         finally{try{File.Delete(made);}catch(Exception e)when(e is IOException or UnauthorizedAccessException){}}
     }
+    /// <summary>A picture from a file, and its size in hundredths of a millimeter.</summary>
+    internal static (object Graphic,int Wide,int High) Picture(string path)
+    {
+        // By its address it gives nothing back for a file on this PC (24.2). As an open file it works.
+        dynamic file=Manager().createInstance("com.sun.star.ucb.SimpleFileAccess").openFileRead(Url(path));object? graphic;
+        try{graphic=Manager().createInstance("com.sun.star.graphic.GraphicProvider").queryGraphic(Settings(("InputStream",(object)file)));}
+        finally{file.closeInput();}
+        if(graphic==null)throw new InvalidOperationException("LibreOffice couldn’t read the picture.");
+        dynamic size=Get((dynamic)graphic,"Size100thMM")!;int wide=Whole((object?)size.Width),high=Whole((object?)size.Height);
+        if(wide<=0 || high<=0){
+            // Without a size on paper, 96 dots are an inch.
+            size=Get((dynamic)graphic,"SizePixel")!;wide=(int)(Whole((object?)size.Width)*2540L/96);high=(int)(Whole((object?)size.Height)*2540L/96);
+        }
+        return wide>0 && high>0?(graphic,wide,high):throw new InvalidOperationException("LibreOffice couldn’t read the picture.");
+    }
     internal static string New(string kind)=>Calls.Do(()=>{
         dynamic made=Desk().loadComponentFromURL("private:factory/"+kind,"_blank",0,Array.Empty<object>());
         return Name(made);
