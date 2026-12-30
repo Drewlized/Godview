@@ -11,6 +11,58 @@ namespace DrewOrbit;
 
 internal static class CardTiming
 {
+    static async Task Grid(Action<string> log)
+    {
+        // All cells are synthetic. Offset both axes and leave gutters between cards.
+        using var frame=new Bitmap(644,248);
+        string[] fonts=["Segoe UI","Arial","Calibri"];
+        string[] times=["3:15","7:42","8:35"];
+        int[] seconds=[195,462,515];
+        Rect[] boxes=new Rect[6];
+        var area=new Rectangle(-800,-320,frame.Width,frame.Height);
+        using(var g=Graphics.FromImage(frame)){
+            g.Clear(Color.DimGray);
+            for(int n=0;n<boxes.Length;n++){
+                int col=n%3,row=n/3,x=10+210*col,y=10+118*row;
+                boxes[n]=new Rect(area.Left+x,area.Top+y,200,108);
+                using var face=new Font(fonts[col],row==0?14:20,FontStyle.Bold,GraphicsUnit.Pixel);
+                g.FillRectangle(Brushes.SteelBlue,x,y,200,108);
+                g.FillRectangle(Brushes.Black,x+138,y+74,58,30);
+                g.DrawString(times[(col+row)%3],face,Brushes.White,x+141,y+76);
+            }
+        }
+        using var bytes=new MemoryStream();
+        frame.Save(bytes,ImageFormat.Png);
+        string png=Convert.ToBase64String(bytes.ToArray());
+        int hits=0,misses=0,wrong=0;
+        for(int row=0;row<2;row++){
+            var cells=boxes.Skip(3*row).Take(3).ToArray();
+            int[] unknown=[-1,-1,-1];
+            var expected=Enumerable.Range(0,3).Select(i=>seconds[(i+row)%3]).ToArray();
+            var watch=Stopwatch.StartNew();
+            var read=await Desktop.PrintedDuration(png,area,cells,unknown,195,default);
+            watch.Stop();
+            for(int i=0;i<3;i++){
+                int pick=CardDurationEvidence.Select(unknown,read,expected[i],default);
+                if(pick<0)misses++;
+                else if(pick==i && read.SequenceEqual(expected))hits++;
+                else wrong++;
+            }
+            log($"GRID size={14+row*6} expected={string.Join(",",expected)} actual={string.Join(",",read)} ms={watch.ElapsedMilliseconds}");
+            if(!read.SequenceEqual(expected)){
+                for(int i=0;i<3;i++){
+                    var single=await Desktop.PrintedDuration(png,area,[cells[i]],[-1],expected[i],default);
+                    log($"GRID cell={row*3+i} font={fonts[i]} seconds={string.Join(",",single)}");
+                }
+            }
+        }
+        var all=Enumerable.Repeat(-1,6).ToArray();
+        var full=await Desktop.PrintedDuration(png,area,boxes,all,195,default);
+        int duplicate=CardDurationEvidence.Select(all,full,195,default);
+        log($"GRID hits={hits} abstentions={misses} wrong={wrong} duplicate={duplicate} cells={full.Length}");
+        if(duplicate>=0 || wrong!=0)throw new Exception("Unsafe grid duration evidence");
+    }
+
     internal static async Task Run(Action<string> log)
     {
         using var frame=new Bitmap(480,100);
@@ -97,6 +149,7 @@ internal static class CardTiming
             await Expect("8:35","7:12",1);
             await Expect("7:12","7:12",CardDurationEvidence.Conflict);
             await Expect("7:12","",CardDurationEvidence.Conflict);
+            await Grid(log);
         }finally{PanelReader.Clear();}
     }
 }

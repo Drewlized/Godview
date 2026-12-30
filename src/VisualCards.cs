@@ -64,10 +64,14 @@ public static partial class Desktop
         string[] Keys,string[] Titles,System.Windows.Rect[] Boxes,Activity Idle,int Length,int[] Labels){
         internal System.Windows.Rect[] LinkBoxes {get;init;}=[];
     }
+    // Preserve operators and punctuation in the identity used at both
+    // observation and dispatch. Only case and spacing may differ.
+    internal static string CardTitleKey(string value)=>Regex.Replace(value.Trim(),@"\s+"," ").ToLowerInvariant();
+
     internal static bool SameCardLayout(WebLink[] cards,WebLink[] videos,string[] titles,
         System.Windows.Rect[] boxes,System.Windows.Rect[] linkBoxes) =>
         cards.Select(c=>c.Box).SequenceEqual(linkBoxes) &&
-        cards.Select(c=>Words(c.Title)).SequenceEqual(titles) &&
+        cards.Select(c=>CardTitleKey(c.Title)).SequenceEqual(titles) &&
         CardBoxes(cards,videos).SequenceEqual(boxes);
     static System.Windows.Rect[] CardBoxes(WebLink[] cards,IEnumerable<WebLink> links) =>
         cards.Select(c=>links.Where(l=>SameVideo(c.Url,l.Url) && l.Thumbnail)
@@ -87,7 +91,7 @@ public static partial class Desktop
         var boxes=CardBoxes(cards,links);
         idle.RequireUnchanged();ct.ThrowIfCancellationRequested();
         if(!Current(frame) || CurrentTabKey(h,page)!=tab || Val(page)!=url)throw Error("The page changed while I was looking.");
-        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>Words(c.Title)).ToArray(),boxes,idle,length,labels){LinkBoxes=cards.Select(c=>c.Box).ToArray()};
+        return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>CardTitleKey(c.Title)).ToArray(),boxes,idle,length,labels){LinkBoxes=cards.Select(c=>c.Box).ToArray()};
     }
     // Chrome can expose only the link's aria-label and omit the visible caption.
     // Read each bounded card at native resolution, never treating OCR as a click location.
@@ -134,19 +138,23 @@ public static partial class Desktop
         return printed;
     }
     internal static int ResolveCard(CardView view,string json){
-        if(view.Length>0 || json.Length>800)return -1;
+        if(view.Length>0 || view.Keys.Length!=view.Titles.Length)return -1;
+        return ResolveCardTitle(view.Titles,json);
+    }
+    internal static int ResolveCardTitle(string[] titles,string json){
+        if(titles.Length is 0 or >36 || json.Length>800)return -1;
         try{
             using var result=JsonDocument.Parse(json);
             var root=result.RootElement;
             if(root.ValueKind!=JsonValueKind.Object || root.EnumerateObject().Count()!=2 ||
                !root.TryGetProperty("index",out var index) || index.ValueKind!=JsonValueKind.Number ||
-               !index.TryGetInt32(out int n) || n<1 || n>view.Keys.Length ||
+               !index.TryGetInt32(out int n) || n<1 || n>titles.Length ||
                !root.TryGetProperty("title",out var label) || label.ValueKind!=JsonValueKind.String)return -1;
-            string title=Words(label.GetString()??"");
-            if(title.Length<3 || Sensitive(title))return -1;
-            bool Match(string name)=>name==title || (title.Contains(' ') && name.StartsWith(title+" ",StringComparison.Ordinal));
-            return Match(view.Titles[n-1]) && view.Titles.Count(Match)==1 ? n-1:-1;
+            string title=CardTitleKey(label.GetString()??"");
+            if(Words(title).Length<3 || Sensitive(Words(title)))return -1;
+            return titles[n-1]==title && titles.Count(t=>t==title)==1?n-1:-1;
         }catch(JsonException){return -1;}
+        catch(InvalidOperationException){return -1;} // Invalid escaped Unicode.
     }
     static Color[] Samples(CardView view,int i){
         var bounds=view.Frame.Area;var box=view.Boxes[i];

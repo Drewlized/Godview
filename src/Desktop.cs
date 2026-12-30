@@ -29,10 +29,6 @@ public static partial class Desktop
         public object? DraftOwner;
         public string? ApprovedSearch;
     }
-    // The manifest opts into PerMonitorV2. Window rectangles, UI Automation,
-    // pointer positions and monitor rectangles therefore share physical pixels,
-    // including negative virtual-desktop origins. Never scale these by WPF DPI.
-    internal sealed record Monitor(int Number,string Device,Rectangle Bounds,bool Primary);
     static Monitor[] Monitors() => System.Windows.Forms.Screen.AllScreens
         .OrderBy(s=>int.TryParse(Regex.Match(s.DeviceName,@"\d+$").Value,out var n)?n:int.MaxValue)
         .ThenBy(s=>s.DeviceName,StringComparer.Ordinal)
