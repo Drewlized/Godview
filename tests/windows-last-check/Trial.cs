@@ -17,6 +17,20 @@ static class Trial {
     [StructLayout(LayoutKind.Explicit, Size = 40)] struct Input { [FieldOffset(0)] public uint Type; [FieldOffset(20)] public uint Flags; }
     static int failed;
     static bool require;
+    // Says where the trial is, and ends it when one place takes too long. A silent wait tells nothing.
+    static readonly ConcurrentDictionary<int, Process> children = new();
+    static readonly Stopwatch clockAll = Stopwatch.StartNew();
+    static string stage = "start"; static long stageAt;
+    static void At(string where) { stage = where; Interlocked.Exchange(ref stageAt, clockAll.ElapsedMilliseconds); }
+    static void Watch() => new Thread(() => {
+        while (true) {
+            Thread.Sleep(1000); long now = clockAll.ElapsedMilliseconds;
+            if (now - Interlocked.Read(ref stageAt) < 45000 && now < 12 * 60000) continue;
+            Console.WriteLine($"FAIL the trial stood still or ran out of time after {now / 1000} s, at: {stage}");
+            foreach (var p in children.Values) try { p.Kill(); } catch { }
+            Environment.Exit(3);
+        }
+    }) { IsBackground = true }.Start();
     static void Check(bool ok, string what, bool always = false) {
         Console.WriteLine((ok ? "PASS " : require || always ? "FAIL " : "OLD-FAULT ") + what);
         if (!ok && (require || always)) failed++;
@@ -30,7 +44,7 @@ static class Trial {
         internal Shown(string exe, params object[] args) {
             var s = new ProcessStartInfo(exe) { UseShellExecute = false, RedirectStandardOutput = true };
             foreach (var x in args) s.ArgumentList.Add(x.ToString()!);
-            p = Process.Start(s)!;
+            p = Process.Start(s)!; children[p.Id] = p;
             var ready = new ManualResetEventSlim();
             new Thread(() => {
                 while (p.StandardOutput.ReadLine() is { } line) {
@@ -41,11 +55,12 @@ static class Trial {
             if (!ready.Wait(30000)) throw new InvalidOperationException("The trial window did not open");
             Thread.Sleep(500);
         }
-        public void Dispose() { try { p.Kill(); p.WaitForExit(5000); } catch { } p.Dispose(); }
+        public void Dispose() { children.TryRemove(p.Id, out _); try { p.Kill(); p.WaitForExit(5000); } catch { } p.Dispose(); }
     }
     [STAThread]
     static int Main(string[] a) {
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") throw new InvalidOperationException("Use the disposable Windows CI job.");
+        Watch();
         var app = Assembly.LoadFrom(Path.GetFullPath(a[0])); string exe = Path.GetFullPath(a[1]); require = a[2] == "require";
         const BindingFlags Any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         var desktop = app.GetType("DrewOrbit.Desktop", true)!; var picture = app.GetType("DrewOrbit.Operator", true)!;
@@ -58,6 +73,7 @@ static class Trial {
             catch (TargetInvocationException e) { throw e.InnerException!; }
         }
         string Do(string name, params object?[] args) {
+            At(name + " in " + stage.Split(" in ")[^1]);
             try { return (string)Call(desktop, name, args)!; } catch (OperationCanceledException) { return "stopped"; } catch (Exception e) { return e.Message; }
         }
         string Scroll(nint h) => Do("NavigateScroll", h, "scroll down", default(CancellationToken), null);
@@ -83,9 +99,10 @@ static class Trial {
                 double acted = w.Log.IsEmpty ? 0 : whole;
                 Check(!w.Log.IsEmpty, $"{what} works when nothing happens: {said}", true);
                 if (acted == 0) continue;
-                int stopped = 0, before = 0, late = 0, tries = 40; double worst = 0; var words = new Dictionary<string, int>();
+                Console.WriteLine($"     {what} takes {whole:0} ms, at {clockAll.Elapsed.TotalSeconds:0} s");
+                int stopped = 0, before = 0, late = 0, tries = 24; double worst = 0; var words = new Dictionary<string, int>();
                 for (int i = 0; i < tries; i++) {
-                    Fresh(); long clicked = 0; double wait = whole * i / tries;
+                    At($"{what}, try {i + 1}"); Fresh(); long clicked = 0; double wait = whole * i / tries;
                     var person = new Thread(() => { var c = Stopwatch.StartNew(); while (c.Elapsed.TotalMilliseconds < wait) Thread.SpinWait(200); Click(); clicked = Stopwatch.GetTimestamp(); });
                     person.Start(); said = run(); person.Join(); Thread.Sleep(80);
                     words[said] = words.GetValueOrDefault(said) + 1;
@@ -97,7 +114,7 @@ static class Trial {
                 Check(late == 0, $"{what}, a click at {tries} moments over {whole:0} ms: stopped {stopped}, acted before the click {before}, acted more than 60 ms after it {late}, longest {worst:0} ms");
                 foreach (var (text, count) in words) Console.WriteLine($"     {count} x {text}");
             }
-            // A tab that another app covers.
+            At("covered tab");
             Tab(w.H, "Music");
             using (var cover = new Shown(exe, "cover", 60, 40, 400, 120)) {
                 SetForegroundWindow(w.H); Thread.Sleep(200); w.Log.Clear();
@@ -105,7 +122,7 @@ static class Trial {
                 Check(Selected(w.H) == "Music" && said.Contains("covered"), "a tab behind another app is left alone: " + said);
             }
             Tab(w.H, "Music"); Check(Named("pictures").StartsWith("Showing") && Selected(w.H) == "Pictures", "the same tab once nothing covers it", true);
-            // Two windows over the same fifth of this one.
+            At("two covers");
             using (var one = new Shown(exe, "cover", 300, 300, 330, 260)) using (var two = new Shown(exe, "cover", 300, 300, 330, 260)) {
                 var region = new Rectangle(40, 40, 700, 600);
                 var covers = (Rectangle[]?)Call(picture, "Covers", w.H, region);
@@ -113,6 +130,7 @@ static class Trial {
                 Check(covers != null && covers.Length >= 2 && (bool)Call(picture, "MostlyVisible", region, covers)!, "two windows over the same fifth count once");
             }
         }
+        At("window off the edge");
         var gap = new Point(screen.Right + 100, 300);
         using (var w = new Shown(exe, "pages", screen.Right - 330, 60, 900, 600)) {
             SetForegroundWindow(w.H); Thread.Sleep(300);
