@@ -12,10 +12,11 @@ public static partial class Desktop{
     internal static int? ChosenDisplay(string words,nint near)=>words.Contains("left")?1:words.Contains("right")?2:null;
     internal static void Focus(nint h){Focused=h;Did.Add("focus");}
     internal static readonly SourceReader.Eyes SourceEyes=new(WindowCardOf,
-        (h,_)=>{Did.Add("text "+h);During?.Invoke();return Task.FromResult(Shows[h].Text);},
+        (c,_)=>{Did.Add("text "+c.Handle);During?.Invoke();return Task.FromResult(new SourceReader.Seen(Shows[c.Handle].Text,Side));},
         (h,_)=>{Did.Add("picture "+h);return Shows[h].Picture=="!"?throw new InvalidOperationException("Focus the app"):Task.FromResult(Shows[h].Picture);},
         (c,_)=>Task.FromResult(PrivateWindow.Applies(c.Process,c.Class)?PrivateWindow.Judge(c.Process,c.Title,Signs??PrivateWindow.None):PrivateWindow.Answer.Normal));
     internal static PrivateWindow.Signs? Signs;
+    internal static string Side="";
 }
 internal static class Actions{internal static string CommandText(string text)=>text.Trim();}
 public partial class Popup{
@@ -39,6 +40,7 @@ public partial class Popup{
     static async Task<string?> Turn(string words=Ask,nint front=3,Popup? p=null)=>await (p??new()).SourceTurn(words,front,default);
 
     static async Task Main(){
+        System.Globalization.CultureInfo.CurrentCulture=new("en-US");
         Reset();
         var popup=new Popup();
         var answer=await Turn(p:popup);
@@ -88,6 +90,12 @@ public partial class Popup{
         }
         // W2, as far as it can be tested here.
         foreach(string empty in new[]{"","!"}){Reset(picture:empty);answer=await Turn();Check(answer!.Contains("Bring it to the front") && !answer.Contains("January"),"an empty picture gives no answer");}
+        Reset("Wed 12/30/2020 4:20 PM\nYour visit is on January 12.");answer=await Turn();
+        Check(answer!.StartsWith("Date: January 12") && answer.Contains("left out"),"the date above the message is left out: "+answer);
+        Reset("Your visit is on 1/12/2027.");answer=await Turn();
+        Check(answer!.Contains("(read as January 12)"),"says how it read the date: "+answer);
+        Check(SourceReader.MonthFirst(new("en-US"))==true && SourceReader.MonthFirst(new("de-DE"))==false && SourceReader.MonthFirst(new("en-GB"))==false && SourceReader.MonthFirst(new("sv-SE"))==null,"the way each region writes dates");
+        Check(SourceReader.Without("Anna\nLunch\nYour visit\nYour visit\nHello",["Anna","Lunch\nYour visit"])=="Your visit\nHello" && SourceReader.Without("a\nb",[])=="a\nb","the list is taken out once");
         // L7, L11, L12
         Reset("Your visit is on January 12.\nJanuary 14 is free too.");answer=await Turn();
         Check(answer!.Contains("Which one") && answer.Contains("1. January 12") && answer.Contains("2. January 14"),"two dates: "+answer);
