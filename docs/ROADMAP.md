@@ -13,7 +13,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-05 · Conversational intent** — In progress · [Evidence](../docs/verification/negative-commands.md)
 - [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md)
 - [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md)
-- [ ] **P0-08 · Video and content cards** — In progress · [Evidence](../docs/verification/display-and-card-ocr.md)
+- [ ] **P0-08 · Video and content cards** — In progress · [Evidence](../docs/verification/card-retry.md)
 - [ ] **P0-09 · Browser scope** — Open
 - [ ] **P0-10 · Browser history and tabs** — Open
 - [ ] **P0-11 · Smooth scrolling** — In progress · [Evidence](../docs/verification/scroll-settlement.md)

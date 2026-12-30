@@ -209,6 +209,17 @@
         "result": "Six guide decisions passed. Four additional inspection binding cases passed. Windows passed 167 offline checks including five new control cases.",
         "limitations": "Windows used the production label scorer with fixture controls. No physical targeting checks.",
         "evidence": "docs/verification/inspection-and-toggle.md"
+      },
+      {
+        "revision": "86a3610abc84092242aa49b49718fa1a13eba100",
+        "scope": "Hosted Windows Chrome and synthetic OCR",
+        "evidence": "docs/verification/card-drift-and-ocr.md",
+        "checks": [
+          "https://github.com/Drewlized/Godview/actions/runs/52745325374",
+          "https://github.com/Drewlized/Godview/actions/runs/52745325394"
+        ],
+        "result": "One verified destination, five abstentions and zero wrong or unverified actions, including a stationary target with moving competitor. 225 offline checks passed.",
+        "limitations": "Single hosted display, synthetic page and text. Physical mixed DPI, changing workloads and live speech latency pending."
       }
     ]
   },
@@ -216,7 +227,20 @@
     "status": "in-progress",
     "revision": "711bafbf35d58fc83bec6c78f970562df920cbf0",
     "scope": "fixture",
-    "evidence": "docs/verification/visual-context-and-timing.md"
+    "evidence": "docs/verification/visual-context-and-timing.md",
+    "additionalEvidence": [
+      {
+        "revision": "86a3610abc84092242aa49b49718fa1a13eba100",
+        "scope": "Hosted Windows Chrome and synthetic OCR",
+        "evidence": "docs/verification/card-drift-and-ocr.md",
+        "checks": [
+          "https://github.com/Drewlized/Godview/actions/runs/52745325374",
+          "https://github.com/Drewlized/Godview/actions/runs/52745325394"
+        ],
+        "result": "Two-card OCR and selection 60/60 exact. Cleared median 202.903 ms, p95 218.469 ms. Repeated median 13.238 ms, p95 44.580 ms.",
+        "limitations": "Single hosted display, synthetic page and text. Physical mixed DPI, changing workloads and live speech latency pending."
+      }
+    ]
   },
   "P0-20": {
     "status": "in-progress",
@@ -238,10 +262,16 @@
   },
   "P0-08": {
     "status": "in-progress",
-    "revision": "923e7e27bdbedda253cf6f2411dd3f4b31b9593b",
-    "evidence": "docs/verification/display-and-card-ocr.md",
+    "revision": "ada03b57437594c2905d84c0cbaa039de46f63b4",
+    "evidence": "docs/verification/card-retry.md",
     "scope": "fixture",
     "additionalEvidence": [
+      {
+        "status": "in-progress",
+        "revision": "923e7e27bdbedda253cf6f2411dd3f4b31b9593b",
+        "evidence": "docs/verification/display-and-card-ocr.md",
+        "scope": "fixture"
+      },
       {
         "status": "in-progress",
         "revision": "004f8f1dd0bd67a8b8f805e186bbcbd0d52de209",
@@ -254,7 +284,13 @@
         "result": "Eight crop decisions, three cancellation boundaries and 625 synthetic cases passed. Windows missed the initial duration.",
         "limitations": "Fixed-size OCR regression unresolved at this revision. Chrome evidence is scoped to a separate earlier fixture."
       }
-    ]
+    ],
+    "checks": [
+      "dotnet run --project tests/card-consensus -c Release",
+      "Windows run 52745259740 jobs 163248301615 and 163248302042"
+    ],
+    "result": "60/60 exact synthetic decisions. Chrome verified one stable click and four abstentions with zero wrong clicks.",
+    "limitations": "One synthetic font and two cards. Physical DPI, ads, additional layouts and full spoken flow remain open."
   },
   "P0-11": {
     "status": "in-progress",
