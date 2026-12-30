@@ -85,6 +85,7 @@ partial class Popup{
     static void Attach(int kind){}
     static bool MuteMic(bool spoken=false)=>false;
     static void Hearing(string words,bool final){}
+    static void WordDuringOpening(string words){}
     static void Typing(object? s,EventArgs? e){}
     static void RefreshPill(){}
     static string OfferFiles(FileList list)=>"Which one should I open?";
