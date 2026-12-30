@@ -245,6 +245,51 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(Desktop.PageIntent("I would like to watch the second one") is {Kind:"video",Index:2} &&
                 Desktop.PageIntent("I would not like to watch the second one")==null,"Ordinary viewing language preserves negation");
             var screens=new Desktop.Monitor[]{new(1,"DISPLAY1",new(0,0,2560,1440),true),new(2,"DISPLAY2",new(-2560,0,2560,1600),false),new(3,"DISPLAY3",new(2560,-1269,1440,3440),false)};
+            var pairLayout=new Desktop.Monitor[]{new(1,"L",new(-80,0,80,60),false),new(2,"R",new(0,0,80,60),true)};
+            using(var leftSample=new System.Drawing.Bitmap(80,60,System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+            using(var rightSample=new System.Drawing.Bitmap(80,60,System.Drawing.Imaging.PixelFormat.Format32bppRgb)){
+                var sourceSet=new System.Collections.Generic.Dictionary<System.Drawing.Rectangle,System.Drawing.Bitmap>{
+                    [pairLayout[0].Bounds]=leftSample,[pairLayout[1].Bounds]=rightSample};
+                var copies=new System.Drawing.Bitmap?[2];
+                leftSample.SetPixel(20,20,System.Drawing.Color.Red);
+                try{
+                    Assert(!Desktop.CopyPanelSet(pairLayout,copies,pairLayout,sourceSet,375,default) &&
+                        !Desktop.CopyPanelSet(pairLayout,copies,[pairLayout[0],pairLayout[1] with {Device="replacement"}],sourceSet,1,default) &&
+                        copies.All(b=>b==null),"Expired or replaced monitors reject the entire sample");
+                    Assert(Desktop.CopyPanelSet(pairLayout,copies,pairLayout,sourceSet,374,default),"Complete display sample accepted within freshness budget");
+                    leftSample.SetPixel(20,20,System.Drawing.Color.Blue);
+                    Assert(copies[0]!.GetPixel(20,20).R==255,"Recycled display buffers cannot alter an in-flight view");
+                }finally{foreach(var copy in copies)copy?.Dispose();}
+                using var cancelDraw=new CancellationTokenSource();
+                int drawn=0;
+                try{
+                    await Desktop.Compose("describe all monitors",pairLayout,null,(_,_)=>{drawn++;cancelDraw.Cancel();},cancelDraw.Token);
+                    Assert(false,"Cancelled panels were published");
+                }catch(OperationCanceledException){Assert(drawn==1,"Cancellation stops before the next panel");}
+            }
+            if(Environment.GetEnvironmentVariable("GODVIEW_VERIFY_CAPTURE")=="1"){
+                await Task.Run(async ()=>{
+                    PanelReader.Clear();
+                    using var sample=new System.Drawing.Bitmap(800,280,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+                    using var font=new System.Drawing.Font("Arial",86);
+                    void PaintLabel(string label){
+                        using var canvas=System.Drawing.Graphics.FromImage(sample);
+                        canvas.Clear(System.Drawing.Color.DarkBlue);
+                        canvas.DrawString(label,font,System.Drawing.Brushes.White,65,65);
+                    }
+                    PaintLabel("OCEAN");
+                    var ocean=await PanelReader.Read(sample,default);
+                    int hits=PanelReader.Hits;
+                    var again=await PanelReader.Read(sample,default);
+                    Assert(ocean.Contains("OCEAN",StringComparison.OrdinalIgnoreCase) && again==ocean && PanelReader.Hits==hits+1,
+                        "Identical screen pixels reuse a verified OCR result");
+                    PaintLabel("FOREST");
+                    var forest=await PanelReader.Read(sample,default);
+                    Assert(forest.Contains("FOREST",StringComparison.OrdinalIgnoreCase) && PanelReader.Hits==hits+1,
+                        "Changed screen pixels force fresh OCR");
+                    PanelReader.Clear();
+                });
+            }
             var pointerStart=new System.Drawing.Point(-1120,1200);
             var pointerEnd=new System.Drawing.Point(3997,-1200);
             var startInput=new Desktop.Activity(165,new System.Drawing.Point(50,50),431);
