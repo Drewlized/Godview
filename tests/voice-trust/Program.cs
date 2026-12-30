@@ -71,6 +71,7 @@ partial class Popup{
     Action? cardYes;
     void Notice(string text,string more,string button,Action yes)=>cardYes=yes;
     void ClearCard()=>cardYes=null;
+    readonly VoiceOnset onset=new();
     static void ConsiderEarly(string words,CancellationToken token){}
     // The place the last request points at, and the Settings page around the code from Run.
     int? pointedAt;
