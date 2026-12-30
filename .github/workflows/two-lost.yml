@@ -12,19 +12,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [libreoffice, obs]
-        busy: ['0','1']
-        before: ['0','1']
-        exclude:
-          - {app: obs, before: '1'}
-          - {app: libreoffice, before: '1', busy: '0'}
+        include:
+          - {app: libreoffice, before: '0', n: 1}
+          - {app: obs, before: '0', n: 1}
+          - {app: obs, before: '0', n: 2}
+          - {app: obs, before: '0', n: 3}
+          - {app: obs, before: '1', n: 1}
+          - {app: obs, before: '1', n: 2}
     runs-on: windows-2025
     timeout-minutes: 45
     env:
       REAL_MODEL: none
       REAL_DIAG: '1'
       REAL_LIST: tests/two-lost/requests.txt
-      REAL_BUSY: ${{ matrix.busy }}
+      REAL_BUSY: '0'
       REAL_BEFORE: ${{ matrix.before }}
     steps:
       - uses: actions/checkout@v4

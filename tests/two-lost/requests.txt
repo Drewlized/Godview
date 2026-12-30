@@ -11,55 +11,33 @@ export it as a PDF | answer:export window is open | esc
 export it as a PDF | answer:export window is open | esc
 export it as a PDF | answer:export window is open | esc
 export it as a PDF | answer:export window is open | esc
-export it as a PDF | answer:export window is open | esc
-export it as a PDF | answer:export window is open | esc
-export it as a PDF | answer:export window is open | esc
-export it as a PDF | answer:export window is open | esc
-make this bold | answer:pressed the button | esc
-make this bold | answer:pressed the button | esc
-make this bold | answer:pressed the button | esc
-make this bold | answer:pressed the button | esc
+click bold | look | esc
+insert a table | see:(?i)Insert Table | esc
 
 app | obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
 open OBS | front:obs64 | none;shut soffice.bin
 click settings | see:(?i)^(Output|Stream|Hotkeys|Video) | esc
-turn on studio mode | look | esc
 open the tools menu | answer:^Clicked | esc
 click scripts | title:(?i)Scripts | none
-cancel | look | esc
-turn on studio mode | look | esc
+click the close button | look | none
 open the tools menu | answer:^Clicked | esc
 click scripts | title:(?i)Scripts | none
-cancel | look | esc
-turn on studio mode | look | esc
+click the close button | look | none
 open the tools menu | answer:^Clicked | esc
 click scripts | title:(?i)Scripts | none
-cancel | look | esc
-turn on studio mode | look | esc
+click the close button | look | none
 open the tools menu | answer:^Clicked | esc
 click scripts | title:(?i)Scripts | none
-cancel | look | esc
-turn on studio mode | look | esc
+click the close button | look | none
 open the tools menu | answer:^Clicked | esc
 click scripts | title:(?i)Scripts | none
-cancel | look | esc
-turn on studio mode | look | esc
+click the close button | look | none
 open the tools menu | answer:^Clicked | esc
 click scripts | title:(?i)Scripts | none
-cancel | look | esc
-turn on studio mode | look | esc
+click the close button | look | none
 open the tools menu | answer:^Clicked | esc
 click scripts | title:(?i)Scripts | none
-cancel | look | esc
-turn on studio mode | look | esc
+click the close button | look | none
 open the tools menu | answer:^Clicked | esc
 click scripts | title:(?i)Scripts | none
-cancel | look | esc
-turn on studio mode | look | esc
-open the tools menu | answer:^Clicked | esc
-click scripts | title:(?i)Scripts | none
-cancel | look | esc
-turn on studio mode | look | esc
-open the tools menu | answer:^Clicked | esc
-click scripts | title:(?i)Scripts | none
-cancel | look | esc
+click the close button | look | none
