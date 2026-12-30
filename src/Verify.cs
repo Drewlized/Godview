@@ -594,6 +594,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(await planner.Take("open a browser",1,"",default)==null,"Cancelled prediction discarded");
             }
             var savedQwen=System.Text.Json.JsonSerializer.Deserialize<Pref>(System.Text.Json.JsonSerializer.Serialize(new Pref(Version:4,Model:ModelSafety.Qwen4,Profile:"Manual")))!;
+            Assert(MotionPolicy.Follow(null) && !MotionPolicy.Follow(false) && MotionPolicy.Follow(true),"Legacy motion setting follows Windows by default");
+            Assert(MotionPolicy.Still(true,false) && !MotionPolicy.Still(true,true) && !MotionPolicy.Still(false,false),"Windows animation preference controls still mode");
+            Assert(MotionPolicy.Reduced(true,false,true) && MotionPolicy.Reduced(false,true,false) && !MotionPolicy.Reduced(false,false,false),"Manual slow motion and Windows preference combine");
+            var motionPref=System.Text.Json.JsonSerializer.Deserialize<Pref>(System.Text.Json.JsonSerializer.Serialize(new Pref(FollowWindowsMotion:false)))!;
+            Assert(motionPref.FollowWindowsMotion==false,"Windows motion preference survives serialization");
             Assert(SavedModel(savedQwen)==ModelSafety.Qwen4 && SavedModel(new Pref(Model:"2B"))=="8B" && SavedModel(new Pref(Version:4,Model:"27B"))=="27B" && SavedModel(new Pref(Model:"unavailable"))=="8B","Qwen4 preference round trip and old choices");
             using(var chooser=new Brain()){
                 chooser.SetProfile("Manual",ModelSafety.Qwen4);

@@ -61,7 +61,7 @@ internal static class Program
             Console.Error.WriteLine("P018_UI FAIL " + failure);
             return 1;
         }
-        Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, general checkbox recovery, voice filter, voice selection persistence, locked-read preservation, locked-save recovery, close guard and audio endpoint selectors, malformed audio recovery, locked-save retry and exact endpoint persistence; capture and synthesis deliberately not started.");
+        Console.WriteLine("P018_UI PASS settings window, malformed-settings preservation and explicit recovery, general checkbox recovery, voice filter, voice selection persistence, Windows motion preference restart, locked-read preservation, locked-save recovery, close guard and audio endpoint selectors, malformed audio recovery, locked-save retry and exact endpoint persistence; capture and synthesis deliberately not started.");
         return 0;
     }
 
@@ -252,7 +252,26 @@ internal static class Program
         Find(reopenedAudio,"Speakers, Windows default",ControlType.Button);
         Invoke(reopenedAudio,"Cancel");
         Wait(()=>!ui.Invoke(()=>reopenedAudioWindow.IsVisible));
+        Invoke(secondRoot,"Appearance");
+        var motionSetting=Find(secondRoot,"Follow Windows animation settings",ControlType.CheckBox);
+        var motionToggle=(TogglePattern)motionSetting.GetCurrentPattern(TogglePattern.Pattern);
+        if(motionToggle.Current.ToggleState!=ToggleState.On)throw new InvalidOperationException("Windows motion following was not enabled by default.");
+        motionToggle.Toggle();DrainUiDispatcher();
+        Invoke(secondRoot,"Done");
+        Wait(()=>!OptionsVisible(second));
+        using(var motionDocument=JsonDocument.Parse(File.ReadAllText(prefFile))){
+            if(motionDocument.RootElement.GetProperty("FollowWindowsMotion").GetBoolean())
+                throw new InvalidOperationException("Windows motion preference was not saved.");
+        }
         ui.Invoke(()=>second.Close());
+        Window motionRestart=ui.Invoke(CreatePopup);
+        var motionRoot=Root(motionRestart);
+        Invoke(motionRoot,"Open settings, models and voices");
+        Wait(()=>OptionsVisible(motionRestart));
+        Invoke(motionRoot,"Appearance");
+        var restoredMotion=(TogglePattern)Find(motionRoot,"Follow Windows animation settings",ControlType.CheckBox).GetCurrentPattern(TogglePattern.Pattern);
+        if(restoredMotion.Current.ToggleState!=ToggleState.Off)throw new InvalidOperationException("Windows motion preference did not survive restart.");
+        ui.Invoke(()=>motionRestart.Close());
 
         File.WriteAllText(prefFile, "{ deliberately malformed preferences");
         Window third = ui.Invoke(CreatePopup);
