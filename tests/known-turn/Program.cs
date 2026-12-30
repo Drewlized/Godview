@@ -11,14 +11,14 @@ return failed;
 namespace DrewOrbit{
     static class Actions{internal static string CommandText(string s)=>Regex.Replace(s.Trim(),"[.!?]+$","");}
     static class DraftEvidence{internal static bool IsDraft(string s)=>s.StartsWith("draft");}
-    static class Intent{internal static bool IsDiscussion(string s)=>s.StartsWith("how ");}
+    static class Intent{internal static bool IsDiscussion(string s)=>s.StartsWith("how ") || s.EndsWith("please thanks");}
     sealed class MouseWords{internal static MouseWords? Read(string s)=>Regex.IsMatch(s,"^(?:double|right)-click ")?new():null;}
     static class ClearView{internal static Task<IDisposable> Begin(object p,nint h,CancellationToken t)=>Task.FromResult<IDisposable>(new Nothing());sealed class Nothing:IDisposable{public void Dispose(){}}}
     public static partial class Desktop{
         internal readonly record struct Activity(int At,nint Window);
         internal static nint Front=7;
         internal static Task<Activity> ReadyForRequest(CancellationToken t)=>Task.FromResult(new Activity(1,Front));
-        internal static bool AtPointer(string s)=>s.Contains("this");
+        internal static bool AtPointer(string s)=>s.Contains("here");
         internal static bool LastingEffect(string s)=>Regex.IsMatch(s,"(?i)delete|send");
         // The screen the stand-in window shows.
         internal static readonly List<string> Shown=[];
@@ -99,7 +99,7 @@ namespace DrewOrbit{
 
             p=Fresh("Library");Desktop.FastDesk.PressesOn=false;Opens("Library","Photos");Opens("Photos","Recent");
             Check(!await p.KnownPresses(ask,7,default) && (await Go(p,ask)).Answer==null && Did() && Desktop.Screens==0,"switched off: nothing is read or pressed");
-            foreach(string q in new[]{"click Library","click this then Photos","how do I click Library then Photos","double-click Library then Photos","draft Library then Photos","play Library then Photos","don't click Library then Photos","click Library and then delete it"}){
+            foreach(string q in new[]{"click Library","click Library here then Photos","how do I click Library then Photos","click Library then Photos please thanks","double-click Library then Photos","draft Library then Photos","play Library then Photos","don't click Library then Photos","click Library and then delete it"}){
                 p=Fresh("Library","Photos");Check(!await p.KnownPresses(q,7,default) && (await Go(p,q)).Answer==null && Did(),"stays on today's way: "+q);
             }
             p=Fresh("Library");p.Navigate.IsChecked=false;Check(!await p.KnownPresses(ask,7,default) && (await Go(p,ask)).Answer==null && Did(),"with automatic actions off, today's questions come");
@@ -113,6 +113,10 @@ namespace DrewOrbit{
             p=Fresh("Library");Desktop.On["Library"]=()=>Desktop.Front=9;
             a=await Go(p,"click Library then Photos");
             Check(a.Answer?.Contains("another window")==true && Did("Library"),"another window came in front: stops and says so. "+a.Answer);
+            p=Fresh("Library","Other");Desktop.On["Library"]=()=>{Desktop.Shown.Add("Photos");};Desktop.On["Photos"]=()=>Desktop.Front=9;
+            a=await Go(p,"click Library then Photos then Recent");
+            Check(a.Answer!=null && Did("Library","Photos") && p.complete==0,"the window changed after a later press: it doesn’t go on there. "+a.Answer);
+            Check(KnownWords.Presses(new(FastWhy.WindowChanged,1,false,false),["Library"])=="Another window came in front, so I stopped. Before that I clicked “Library”.","a window that came in front between two presses ends it too");
             p=Fresh("Library","Photos");
             // Two looks alike in a row, and the job's own limits.
             job=new();steps=[];pressed=[];for(int i=0;i<LongTask.Most;i++){job.Saw("v"+i);job.Did("click","x"+i);}
@@ -145,7 +149,7 @@ namespace DrewOrbit{
             p=Fresh("Insert");r=await Skill(p,"add a table",new KnownStep(KnownDo.Press,["Insert"],"Button"));
             Check(r.Why==FastWhy.BadPlan && Did(),"a skill without a check does not start");
             p=Fresh("Insert");Desktop.Front=8;r=await Skill(p,"add a table",Press("Insert","Table"));
-            Check(r.Why==FastWhy.WindowChanged && Did(),"another window in front: a skill does not start");
+            Check(r.Why==FastWhy.WindowChanged && Did() && r.Text.Contains("didn’t start"),"another window in front: a skill does not start");
             p=Fresh("Insert","Other");Opens("Insert","Table");int looks=0;
             r=await p.RunKnown("add a table",7,[Press("Insert","Table"),Press("Other","Grid")],default,1,_=>looks++==0);
             Check(r is {Why:FastWhy.Refused,Done:1,Sent:false} && Did("Insert"),"steps that belong to one site stop when the site changes, and say at which step");

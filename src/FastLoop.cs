@@ -120,7 +120,9 @@ internal sealed class FastLoop(IFastWorld world,IFastModel? model,Func<string,bo
     async Task AskOnce(IReadOnlyList<KnownStep> steps){
         var need=steps.Where(s=>s.Do is KnownDo.Press or KnownDo.Double or KnownDo.Right or KnownDo.Key or KnownDo.Set && !FastScope.Answer(Label(s)) && world.Expected(s)==FastMay.Ask).ToArray();
         if(need.Length==0)return;
-        await world.Consent("Press "+string.Join(", then ",need.Select(s=>"“"+Label(s)+"”"))+"?","Press",token);
+        static string Verb(KnownStep s)=>s.Do==KnownDo.Set?s.On==true?"turn on":"turn off":"press";
+        string text=string.Join(", then ",need.Select((s,i)=>(i>0 && Verb(s)==Verb(need[i-1])?"":Verb(s)+" ")+"“"+Label(s)+"”"));
+        await world.Consent(char.ToUpperInvariant(text[0])+text[1..]+"?",need.Any(s=>s.Do==KnownDo.Set)?"Go ahead":"Press",token);
         foreach(var s in need)agreed.Add(s);
     }
 

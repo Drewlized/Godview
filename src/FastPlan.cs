@@ -64,7 +64,7 @@ internal static class FastAsked{
     static readonly Regex Ends=new("^"+Tail+"(?:$|(?="+Join+" ))",Plain);
     static readonly Regex Object=new("^(.+? )"+Tail+"(?:$|(?="+Join+" ))",Plain);
     // Only for a part that is not the name of a known control.
-    static readonly Regex Doubt=new(@"\b(?:don|dont|not|never|without|except|unless|if|avoid|instead|rather|but|skip|no|nope|only|until|till|when|once|before|after|later|tomorrow|tonight|today|again|twice|times|or|maybe|wait|stop|cancel|forget|leave|scratch|nevermind|undo|ignore|besides|everything|anything|nothing|kidding|joking|oops|hold on|hang on|actually|sorry|mean|said|says|told|let me|ask me|with me)\b|^(?:play|pause|type|write|enter|search|find|look|scroll|close|quit|exit|delete|remove|clear|turn|set|make|mute|unmute|go|tell|show|read|send|say|drag|move|copy|paste|rename|save|start|run|do|put|add|buy|call|check|see|i|you|it|he|she|they|we|that|this)\b",Plain);
+    static readonly Regex Doubt=new(@"\b(?:don|dont|not|never|without|except|unless|if|avoid|instead|rather|but|skip|no|nope|only|until|till|when|once|before|after|later|tomorrow|tonight|today|again|twice|times|or|maybe|wait|stop|cancel|forget|leave|scratch|nevermind|undo|ignore|besides|everything|anything|nothing|kidding|joking|oops|hold on|hang on|actually|sorry|mean|said|says|told|let me|ask me|with me|(?:my|your) mind)\b|^(?:play|pause|type|write|enter|search|find|look|scroll|close|quit|exit|delete|remove|clear|turn|set|make|mute|unmute|go|tell|show|read|send|say|drag|move|copy|paste|rename|save|start|run|do|put|add|buy|call|check|see|i|you|it|he|she|they|we|that|this)\b",Plain);
 
     // The names in the order they were asked for. A control's own name may hold "and" or a comma,
     // so names that are known are read first.
@@ -92,7 +92,7 @@ internal static class FastAsked{
             else{
                 if(!verb && !word || Object.Match(rest) is not {Success:true} found)return null;
                 name=found.Groups[1].Value.Trim();
-                if(name.Contains(',') || name.Count(c=>c==' ')>5 || Doubt.IsMatch(name))return null;
+                if(name.Contains(',') || name.Count(c=>c==' ')>3 || Doubt.IsMatch(name))return null;
                 parts.Add(name);rest=rest[found.Length..];
                 continue;
             }
@@ -116,23 +116,30 @@ internal static class FastAsked{
     // Nearly the same name: every word that was said is in it, give or take one letter in a long
     // word, and it has at most two more words.
     internal static bool Near(string part,string label)=>Extra(part,label) is >=0 and <=2;
-    // How many words the name has that were not said. 0 is only another spelling, an ending or a
-    // small word: "picture" and "Pictures". -1 is another name.
+    // How many words the name has that were not said, or that differ in a letter: "resent" is not "recent",
+    // so that is a question and not a yes. 0 is only an ending, British or American spelling, or a small
+    // word: "picture" and "Pictures". -1 is another name.
     internal static int Extra(string part,string label){
         static string[] Main(string text)=>FastScope.Words(text).Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(w=>!glue.Contains(w)).ToArray();
         // "Inbox (3)" and "Library (Ctrl+L)"
         var said=Main(part);var has=Main(Regex.Replace(label,@"\([^()]*\)\s*$","")).ToList();
         if(said.Length==0)return -1;
+        int doubts=0;
         foreach(string w in said){
             int at=has.FindIndex(h=>h==w);
-            if(at<0)at=has.FindIndex(h=>Alike(h,w));
+            if(at<0)at=has.FindIndex(h=>Same(h,w));
+            if(at<0 && (at=has.FindIndex(h=>Alike(h,w)))>=0)doubts++;
             if(at<0)return -1;
             has.RemoveAt(at);
         }
-        return has.Any(Acts.IsMatch)?-1:has.Count;
+        return has.Any(Acts.IsMatch)?-1:has.Count+doubts;
     }
+    static bool Same(string a,string b){
+        a=Spelled(a);b=Spelled(b);
+        return a==b || a+"s"==b || b+"s"==a;
+    }
+    static string Spelled(string w)=>Regex.Replace(Regex.Replace(Regex.Replace(w,@"(?<=^(?:col|fav|behavi|neighb|hon|lab|harb|hum))our","or",Plain),@"(?<=\p{L}{4})is(?=e[sd]?$|ing$|ation)","iz",Plain),@"(?<=cen|thea|me)tre(?=s?$)","ter",Plain);
     static bool Alike(string a,string b){
-        if(a+"s"==b || b+"s"==a)return true;
         if(Math.Min(a.Length,b.Length)<5 || Math.Abs(a.Length-b.Length)>1 || a[0]!=b[0] || a.Any(char.IsDigit) || b.Any(char.IsDigit))return false;
         int from=0,end=0,most=Math.Min(a.Length,b.Length);
         while(from<most && a[from]==b[from])from++;
