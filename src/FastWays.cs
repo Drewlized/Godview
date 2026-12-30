@@ -64,9 +64,17 @@ public static partial class Desktop{
             for(int i=0;i<3 && a!=null;i++,a=walker.GetParent(a)){
                 var c=a.Current;
                 string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
-                if(Same(c.Name??"",at.Label) && kind!="Text")return c.IsEnabled && !c.IsOffscreen && !c.IsPassword && (step.Role=="" || KnownSteps.Kinds(step.Role).Contains(kind))?a:null;
+                if(Same(c.Name??"",at.Label) && kind!="Text")return c.IsEnabled && !c.IsOffscreen && !c.IsPassword && (step.Role=="" || KnownSteps.Kinds(step.Role).Contains(kind))?Usable(a,middle):null;
             }
             return null;
+        }
+        // Some lists answer with a part of the item that can't be chosen itself.
+        AutomationElement? Usable(AutomationElement a,Point middle){
+            static bool Can(AutomationElement x)=>x.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _) || x.TryGetCurrentPattern(InvokePattern.Pattern,out _);
+            if(Can(a))return a;
+            var alike=new AndCondition(new PropertyCondition(AutomationElement.NameProperty,a.Current.Name),new PropertyCondition(AutomationElement.ControlTypeProperty,a.Current.ControlType));
+            return Popups().Append(active).SelectMany(h=>AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,alike).Cast<AutomationElement>())
+                .FirstOrDefault(x=>x.Current.BoundingRectangle.Contains(middle.X,middle.Y) && Can(x));
         }
         static void Choose(AutomationElement a){
             if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pick))((SelectionItemPattern)pick).Select();
@@ -201,7 +209,9 @@ public static partial class Desktop{
             if(host.AskAll || LastingEffect(c.Name) || FastScope.Answer(c.Name))return false;
             Looking=Looked=true;
             try{
-                if(c.Open==false)return await Unfold(a,c,token).ConfigureAwait(false);
+                if(c.Open==false && await Unfold(a,c,token).ConfigureAwait(false))return true;
+                // It says that it unfolds, and did not. Only a button that is known to open a menu is pressed instead.
+                if(c.Open==false && (c.Kind is not ("Button" or "MenuItem") || !DrewOrbit.Ways.Opener(c.Name)))return false;
                 // A tab, or a "More" button that doesn't say that it unfolds: a press like any other.
                 var step=new KnownStep(KnownDo.Press,[c.Name],c.Kind);
                 var at=new FastSeen(SceneMatch.Unique,Rectangle.Intersect(c.Box,Bounds(active)),c.Name);
@@ -226,9 +236,17 @@ public static partial class Desktop{
                 Typed();
                 return true;
             },token).ConfigureAwait(false);
-            if(done)host.Did?.Invoke("look",c.Name,text);
-            return done;
+            if(!done)return false;
+            for(int i=0;i<15 && await Folded(a,token).ConfigureAwait(false);i++)await Task.Delay(20,token).ConfigureAwait(false);
+            if(await Folded(a,token).ConfigureAwait(false))return false;
+            host.Did?.Invoke("look",c.Name,text);
+            return true;
         }
+        // One that vanished when it opened, as some menus do, is not folded.
+        Task<bool> Folded(AutomationElement a,CancellationToken token)=>Task.Run(()=>{
+            try{return a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p) && ((ExpandCollapsePattern)p).Current.ExpandCollapseState==ExpandCollapseState.Collapsed;}
+            catch(Exception e) when(Passing(e)){return false;}
+        },token).WaitAsync(TimeSpan.FromMilliseconds(ReadMs),token);
         static string LookText(WayControl c,nint target)=>"Look in "+c.Kind+" “"+c.Name+"” in "+Name(target);
 
         public async Task<bool> Close(WayControl c,CancellationToken token){

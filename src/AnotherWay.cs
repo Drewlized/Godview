@@ -171,7 +171,7 @@ internal static class Ways{
 
 // What was tried for one control, for one sentence to the person.
 internal sealed class WayTrail(string name){
-    internal readonly List<string> Opened=[],Tabs=[];
+    internal readonly List<string> Opened=[],Tabs=[],Shut=[];
     internal bool Waited,Scrolled,Searched;
     internal string Key="",Stuck="";
     internal string? Front="";
@@ -202,7 +202,7 @@ internal sealed class WayTrail(string name){
         if(Tabs.Count>0)did.Add("looked at the "+(Tabs.Distinct().Count()==1?"tab ":"tabs ")+List(Tabs));
         if(Scrolled)did.Add("scrolled through the window");
         if(Searched)did.Add("used the app’s own search");
-        string stuck=Stuck.Length>0?" “"+Short(Stuck)+"” is still open.":"";
+        string stuck=(Shut.Count>0?" I didn’t open "+List(Shut)+", because I wasn’t sure what that would do.":"")+(Stuck.Length>0?" “"+Short(Stuck)+"” is still open.":"");
         if(did.Count==0)return $"I couldn’t find {it} in this window."+stuck;
         return $"I couldn’t find {it}. I {And(did)}, and it isn’t there."+(End==WayEnd.Time?" I stopped there so that it wouldn’t take too long.":"")+stuck;
     }
@@ -260,8 +260,10 @@ internal sealed partial class FastLoop{
                     case WayDo.There:break;
                     case WayDo.Wait:trail.Waited|=way.Key=="busy";break;
                     case WayDo.Show:
+                        // Some windows say no although they have scrolled, so it is looked at again either way.
+                        changes++;
                         if(!await ways.Show(way.At!,token))continue;
-                        changes++;trail.Scrolled=true;
+                        trail.Scrolled=true;
                         await Next(inbox.Version,StillMs);
                         break;
                     case WayDo.Name:
@@ -279,8 +281,9 @@ internal sealed partial class FastLoop{
                     case WayDo.Open or WayDo.Tab:
                         var before=Ways.Names(view);
                         long was=inbox.Version;
-                        if(way.Do==WayDo.Tab)home??=view.Controls.FirstOrDefault(c=>c.Kind=="TabItem" && c.Picked);
-                        if(!await ways.Open(way.At!,token))continue;
+                        // The tab that was chosen has been searched already. It is only chosen again at the end.
+                        if(way.Do==WayDo.Tab && home==null && (home=view.Controls.FirstOrDefault(c=>c.Kind=="TabItem" && c.Picked))!=null)tried.Add(new Way(WayDo.Tab,home).Mark);
+                        if(!await ways.Open(way.At!,token)){trail.Shut.Add(way.At!.Name);continue;}
                         (way.Do==WayDo.Tab?trail.Tabs:trail.Opened).Add(way.At!.Name);
                         changes++;
                         if(way.Do==WayDo.Open)open.Add((way.At!,before));

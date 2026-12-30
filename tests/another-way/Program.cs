@@ -160,6 +160,51 @@ Check(true,"the person at 93 moments: the same");
     r=room.Desk.Clock.Run(()=>FastTask.Run("click crop picture",Plan(),loop,new(),default));
     Check(!r.Finished && room.Opened.Count==3 && loop.Tried.Length>0,"a name that is nowhere is looked for once, not once for every plan");
 }
+Order("a menu before a button, when nothing points to either",V(C("Colors",open:false),M("Extras")),Press("Crop"),"Open Extras, Open Colors");
+{
+    // Inside a menu, only what it holds. The chosen tab, the shortcut and the search wait until it is closed.
+    var v=V(M("File"),C("Find a setting","Edit"),C("Sounds","TabItem"),C("New thing"));
+    Check(Ways.Next(v,Press("Find"),[],["MenuItem|File"],1,1,true,out _)==null,"in an open menu nothing else is tried");
+}
+{
+    // Each step gets few tries, and the whole job too.
+    var room=new Room();for(int i=0;i<60;i++)room.Folder("Part "+i,["thing "+i]);
+    var loop=new FastLoop(room.Desk,null,Lasting,room.Desk.Clock,room);
+    for(int i=0;i<5;i++)room.Desk.Clock.Run(()=>loop.Carry([Press("Crop "+(char)('a'+i))],true,new(),default));
+    Check(room.Opened.Count<=Ways.MostJob,"a whole job looks in at most "+Ways.MostJob+" places: "+room.Opened.Count);
+}
+{
+    var room=new Room();room.Desk.Show("Family photos",new(10,10,40,20));room.Desk.On["Family photos"]=()=>room.Desk.Show("Ready",new(500,10,40,20));
+    var r=Go(room,[Press("Photos")]).R;
+    Check(r.Finished && room.Desk.Questions.SequenceEqual(["I don’t see “Photos”. Use “Family photos” instead?"]),"a longer name is asked about once: "+string.Join(" / ",room.Desk.Questions));
+    room=new Room();room.Desk.Show("Family photos",new(10,10,40,20));room.Desk.Says=false;
+    try{Go(room,[Press("Photos")]);}catch(OperationCanceledException){}
+    Check(room.Desk.Pressed.Count==0,"and not pressed after a no");
+}
+{
+    var room=new Room();room.Tab("General",["one"],true);room.Tab("Sounds",["two"]);room.Tab("Mouse",["three"]);
+    var (r,loop,_,_)=Go(room,[Press("Crop picture")]);
+    Check(!r.Finished && room.Opened.SequenceEqual(["Sounds","Mouse","General"]),"nothing in the other tabs: the first one is chosen again");
+}
+{
+    // The control comes up in a menu, is pressed, and nothing shows that it worked.
+    var room=Menus();room.Desk.On["Status bar"]=()=>{};
+    var r=Go(room,[Press("Status bar")]).R;
+    Check(r is {Why:FastWhy.NotConfirmed,Sent:true} && room.Desk.Pressed.SequenceEqual(["Status bar"]) && room.Opened.Count==1,"found, pressed once, no result: no second way");
+}
+{
+    // Words of the person ask nothing here. A shortcut that would need a question is passed over, and the menu is tried.
+    var room=Menus("Ruler");room.Away="Ruler";room.Desk.Rule=s=>s.Do==KnownDo.Key?FastMay.Ask:FastMay.Go;
+    var loop=new FastLoop(room.Desk,null,Lasting,room.Desk.Clock,room);
+    var r=room.Desk.Clock.Run(()=>FastTask.Run("click ruler",new FastPlanner(_=>Task.FromResult<FastScreen?>(room.Desk.Screen),null,Lasting,room.Desk.Clock,true),loop,new(),default));
+    Check(r.Finished && room.Desk.Questions.Count==0 && room.Desk.Pressed.SequenceEqual(["Ruler"]),"a shortcut that needs a question is passed over");
+}
+foreach(string was in new[]{"","my own words"}){
+    var room=new Room();room.Desk.Show("Find a setting","Edit",new(10,10,90,20));room.Desk.Texts["Find a setting"]=was;
+    room.Desk.On["Find a setting"]=()=>room.Desk.Show("Night light","ListItem",new(10,60,90,20));room.Desk.On["Night light"]=()=>room.Desk.Show("Ready",new(500,10,40,20));
+    var r=Go(room,[Press("Night light")]).R;
+    Check(was==""?r.Finished:!r.Finished && room.Desk.Texts["Find a setting"]==was,was==""?"the app’s own search finds it":"a search field with something in it is left alone");
+}
 Console.WriteLine(passed+" checks passed.");
 
 // The stand-in window with folders of controls that are not on the screen.
@@ -169,19 +214,21 @@ sealed class Room:IFastWays{
     readonly HashSet<string> open=[];
     internal readonly HashSet<string> Grey=[];
     internal readonly List<string> Opened=[],Closed=[];
-    internal bool Busy,Stuck;internal int Slow=50;
+    internal bool Busy,Stuck;internal string Away="";internal int Slow=50;
     int row;
     Rectangle Next()=>new(10,60+30*(row++%22),60,20);
     internal void Folder(string name,string[] what){inside[name]=what;Desk.Show(name,"Button",Next());}
+    string? tab;readonly Dictionary<string,string[]> tabs=[];
+    internal void Tab(string name,string[] what,bool on=false){tabs[name]=what;Desk.Show(name,"TabItem",Next());if(on){tab=name;foreach(string s in what)Desk.Show(s,"Button",new(300,400,60,20));}}
     async Task Take(CancellationToken t){if(!Desk.SameWindow())throw new Exception("another window");await Task.Delay(TimeSpan.FromMilliseconds(Slow),Desk.Clock,t);t.ThrowIfCancellationRequested();if(!Desk.SameWindow())throw new Exception("another window");}
     public async Task<WayView?> Survey(CancellationToken t){
         await Task.Delay(TimeSpan.FromMilliseconds(Slow),Desk.Clock,t);
-        return new("app",false,Busy,0,[..Desk.Screen.Controls.Select(c=>new WayControl(c.Name,c.Kind,Open:inside.ContainsKey(c.Name)?open.Contains(c.Name):null)),..Grey.Select(g=>new WayControl(g,"Button",Enabled:false))]);
+        return new("app",false,Busy,0,[..Desk.Screen.Controls.Select(c=>new WayControl(c.Name,c.Kind,Open:inside.ContainsKey(c.Name)?open.Contains(c.Name):null,Picked:c.Name==tab)),..Grey.Select(g=>new WayControl(g,"Button",Enabled:false)),..Away==""?Array.Empty<WayControl>():[new(Away,"Button",Shown:false,Keys:"Ctrl+R")]]);
     }
     public Task<bool> Show(WayControl c,CancellationToken t)=>Task.FromResult(false);
     public Task<bool> Page(int part,bool first,string name,CancellationToken t)=>Task.FromResult(false);
     public Task Return(int part,CancellationToken t)=>Task.CompletedTask;
-    public async Task<bool> Open(WayControl c,CancellationToken t){await Take(t);if(!open.Add(c.Name))throw new Exception("FAIL opened twice: "+c.Name);Opened.Add(c.Name);foreach(string s in inside[c.Name])Desk.Show(s,"Button",new(300,60+Opened.Count%20*30,60,20));return true;}
+    public async Task<bool> Open(WayControl c,CancellationToken t){await Take(t);if(tabs.TryGetValue(c.Name,out var page)){foreach(string s in tabs[tab!])Desk.Hide(s);tab=c.Name;Opened.Add(tab);foreach(string s in page)Desk.Show(s,"Button",new(300,400,60,20));return true;}if(!open.Add(c.Name))throw new Exception("FAIL opened twice: "+c.Name);Opened.Add(c.Name);foreach(string s in inside[c.Name])Desk.Show(s,"Button",new(300,60+Opened.Count%20*30,60,20));return true;}
     public async Task<bool> Close(WayControl c,CancellationToken t){await Take(t);if(Stuck)return false;open.Remove(c.Name);Closed.Add(c.Name);foreach(string s in inside[c.Name])Desk.Hide(s);return true;}
     public Task Clear(KnownStep f,CancellationToken t)=>Task.CompletedTask;
     public Task<string?> Front(WayControl c,CancellationToken t)=>Task.FromResult<string?>("");

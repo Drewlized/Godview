@@ -56,8 +56,8 @@ public static partial class Desktop{
         public string Title=>Name(active);
         public bool SameWindow(){
             var next=measure();
-            // While a dialog opens or closes, for a moment no window is in front.
-            for(int i=0;next.Window==0 && i<25;i++){Thread.Sleep(10);next=measure();}
+            // While a dialog opens or closes, for a moment no window is in front, or the dialog is there and not drawn yet.
+            for(int i=0;(next.Window==0 || next.Window!=window && !IsWindowVisible(next.Window) && OwnerOf(next.Window)==window) && i<25;i++){Thread.Sleep(10);next=measure();}
             if(Volatile.Read(ref personal)>0){idle=next;Follow(next.Window);return true;}
             idle.RequireInput(next,false);
             return Follow(next.Window);
@@ -226,7 +226,7 @@ public static partial class Desktop{
                     }
                     // The person's own words are looked up the way they are today. A known step also says the kind.
                     string id=step.Role.Length==0?DirectClick(target,purpose):Number(step,at);
-                    if(id.Length==0 && Above(step,at) is {} above){
+                    if((id.Length==0 || step.Role!="MenuItem") && Above(step,at) is {} above && (id.Length==0 || above.Current.ControlType!=ControlType.MenuItem)){
                         string called=above.Current.ControlType.ProgrammaticName.Replace("ControlType.","");
                         ready=new(step,at,"",null,target,"Click "+called+" “"+at.Label+"” in "+Name(target),true,above);
                         return Both(LastingEffect(at.Label) && !FastScope.Answer(at.Label) || FormatsDisk(called,at.Label) || UnclearCommand(called,at.Label)?FastMay.Person:
