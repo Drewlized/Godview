@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -14,9 +15,7 @@ public sealed record Reply(string Text, Action? Confirm = null, string? Button =
 /// <summary>Only call Match for a final user utterance. Never pass model output or screen data here.</summary>
 public static class Actions
 {
-    public static string Help =>
-        "Try “open Notepad”, “open Downloads”, “open sound settings”, “what time is it?” or “set volume to 40%”. " +
-        "I’ll ask first for “minimize this window”, “search the web for auroras”, “copy hello”, or “type hello” in Notepad.";
+    public static string Help =>"You can say "+string.Join(", ",Abilities.Examples(Place.Anywhere,true).Select(s=>"“"+s+"”"))+". Ask “what can I say here?” for examples that fit the app in front.";
 
     public static Reply? Match(string text, IntPtr previousWindow)
     {
