@@ -20,4 +20,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - shell: pwsh
-        run: ./tests/interrupt-replay/Run.ps1
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors
+          ./tests/interrupt-replay/Run.ps1 -CompareThreads
