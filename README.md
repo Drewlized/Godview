@@ -27,6 +27,7 @@ For the intended experience and release criteria, see [Product goal](docs/GOAL.m
 | See current verification results | [Status](docs/STATUS.md) |
 | Find unfinished work | [Backlog](docs/BACKLOG.md) |
 | Contribute or work with an AI agent | [Engineering instructions](AGENTS.md) |
+| Find research and implementation goals | [Research and roadmap](docs/RESEARCH-AND-ROADMAP.md) |
 
 ## Build on Windows
 

@@ -1,0 +1,27 @@
+# Research and roadmap
+
+GODVIEW development uses a separate research library for source material, tutorials and experiment records. This repository holds the Windows application and its current verification status.
+
+![Research informs goals, application implementation and evidence](assets/research-flow.svg)
+
+## Find the right starting point
+
+| Need | Open |
+|---|---|
+| Browse the research and tutorials | [GODVIEW Knowledge research hub](https://github.com/Drewlized/GODVIEW-Knowledge/blob/docs/clear-research-navigation/RESEARCH-HUB.md) |
+| Understand the main engineering goal | [GODVIEW engineering goal](https://github.com/Drewlized/GODVIEW-Knowledge/blob/docs/clear-research-navigation/engineering/GODVIEW-NORTH-STAR.md) |
+| Select a concrete engineering goal | [Knowledge goal map](https://github.com/Drewlized/GODVIEW-Knowledge/blob/docs/clear-research-navigation/engineering/goal-map/README.md) |
+| Inspect the application goal | [Product goal](GOAL.md) |
+| Find current unfinished work | [Backlog](BACKLOG.md) |
+| Check verified behavior | [Status](STATUS.md) |
+
+The knowledge repository may require GitHub access. Its links currently point to the research review branch.
+
+## Work with the research
+
+1. Select a user-facing goal and open its linked source and tutorial.
+2. Inspect the current application files and existing implementation.
+3. Make a focused change and check the relevant outcome on an isolated fixture.
+4. Record the application revision, results and limitations in the research ledger.
+
+Keep application behavior and build instructions here. Keep the full archive and detailed research in the knowledge repository so agents can retrieve only the material needed for a task.

@@ -1,5 +1,7 @@
 # Godview development
 
+For research-led work, use [Research and roadmap](docs/RESEARCH-AND-ROADMAP.md) to find the relevant goal, source and tutorial. Inspect the current application revision before applying a proposal.
+
 Owner-directed transition: Astra is the sole lead engineer for GODVIEW, with application-wide engineering ownership. Previous AI-specific file reservations, claims, worker partitions and Luna-only integration requirements are superseded. Brain.cs and AdapterBudget.cs (if present, otherwise create only if justified), related production files and focused tests are approved for Astra's candidate work. Before editing, stop concurrent writers and reconcile existing candidate diffs, preserving all useful work and history. Astra may integrate reviewed candidates itself; retain normal build, regression, security, privacy, rollback and release safeguards. No force-push, blind overwrite, deployment or external audio configuration changes. Use current source and actual evidence; implement functionality, not merely tests. Historical comments remain evidence, not active ownership rules.
 
 Read README.md, docs/GOAL.md, docs/BACKLOG.md and docs/STATUS.md. Use the knowledge repository to implement real functionality. Build Release and run tests/Offline.ps1; verify actual effects on isolated fixtures. Preserve technical IDs, local processing defaults, user privacy and existing safeguards. Record exact commits, before/after evidence and limitations. Continue feasible implementation work.

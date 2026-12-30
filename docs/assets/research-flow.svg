@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 170" role="img" aria-label="Research informs goals, application implementation and evidence">
+  <title>Research to application</title>
+  <defs>
+    <linearGradient id="base" x2="1" y2="1"><stop stop-color="#0a1425"/><stop offset="1" stop-color="#11283b"/></linearGradient>
+    <linearGradient id="accent" x2="1" y2="0"><stop stop-color="#48dce8"/><stop offset="1" stop-color="#697cff"/></linearGradient>
+  </defs>
+  <rect width="960" height="170" rx="18" fill="url(#base)"/>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <g fill="#142238" stroke="#37536c">
+      <rect x="18" y="20" width="210" height="130" rx="14"/>
+      <rect x="256" y="20" width="210" height="130" rx="14"/>
+      <rect x="494" y="20" width="210" height="130" rx="14"/>
+      <rect x="732" y="20" width="210" height="130" rx="14"/>
+    </g>
+    <g fill="url(#accent)"><rect x="34" y="36" width="36" height="3" rx="1"/><rect x="272" y="36" width="36" height="3" rx="1"/><rect x="510" y="36" width="36" height="3" rx="1"/><rect x="748" y="36" width="36" height="3" rx="1"/></g>
+    <g fill="#72e1ee" font-size="12" font-weight="700"><text x="34" y="58">01 · FIND</text><text x="272" y="58">02 · SELECT</text><text x="510" y="58">03 · BUILD</text><text x="748" y="58">04 · MEASURE</text></g>
+    <g fill="#f1f5ff" font-size="22" font-weight="700"><text x="34" y="88">Research</text><text x="272" y="88">Goal</text><text x="510" y="88">Implementation</text><text x="748" y="88">Evidence</text></g>
+    <g fill="#b9c7df" font-size="14"><text x="34" y="116">Knowledge library</text><text x="272" y="116">User outcome</text><text x="510" y="116">GODVIEW source</text><text x="748" y="116">Results and limits</text></g>
+    <g fill="none" stroke="#65d6ef" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M232 85h19m-6-5 6 5-6 5"/><path d="M470 85h19m-6-5 6 5-6 5"/><path d="M708 85h19m-6-5 6 5-6 5"/></g>
+  </g>
+</svg>

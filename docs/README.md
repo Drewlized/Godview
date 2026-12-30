@@ -4,6 +4,7 @@
 
 - [Windows setup](SETUP.md) covers building, first launch and local models.
 - [Product goal](GOAL.md) defines expected user journeys and release criteria.
+- [Research and roadmap](RESEARCH-AND-ROADMAP.md) connects the application to research goals and tutorials.
 
 ## Track work
 
