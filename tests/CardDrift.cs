@@ -92,7 +92,7 @@ internal static class CardDrift
             if (path == "/change") html = mutate ? "yes" : "no";
             else if (path == "/applied") { applied = true; html = "ok"; }
             else if (path is "/lake" or "/other" or "/videos/lake" or "/videos/other") html = "<title>Destination "+path+"</title>Arrived";
-            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/peer") {
+            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/peer" or "/symbol" or "/duplicate") {
                 html = """
                 <title>Fixture PATH</title>
                 <style>body{margin:40px}a{display:inline-block;width:240px;height:130px}</style>
@@ -117,6 +117,16 @@ internal static class CardDrift
                     const targetY=a.getBoundingClientRect().top, peerY=other.getBoundingClientRect().top;
                     other.style.transform='translateY(40px)';
                     if(a.getBoundingClientRect().top!==targetY || other.getBoundingClientRect().top!==peerY+40)return;
+                  }
+                  else if(location.pathname==='/symbol'){
+                    // Same URL, geometry, visible pixels and word tokens.
+                    a.setAttribute('aria-label','Alpine lake+');
+                    if(a.getAttribute('aria-label')!=='Alpine lake+')return;
+                  }
+                  else if(location.pathname==='/duplicate'){
+                    const other=document.querySelectorAll('a')[1];
+                    other.setAttribute('aria-label',a.getAttribute('aria-label'));
+                    if(other.getAttribute('aria-label')!=='Alpine lake')return;
                   }
                   else if(location.pathname==='/rename')a.setAttribute('aria-label','Different lake');
                   else a.style.transform='translateY(40px)';
@@ -161,7 +171,7 @@ internal static class CardDrift
         var screens=Screen.AllScreens;
         bool requireMultiple=args.Contains("--require-multiple");
         if(requireMultiple && screens.Length<2)throw new Exception("At least two active extended displays are required");
-        var modes=new[]{"stable","move","late-move","rename","swap","peer"};
+        var modes=new[]{"stable","move","late-move","rename","swap","peer","symbol","duplicate"};
         foreach (var screen in screens)
         foreach (string mode in modes)
         {
@@ -235,7 +245,7 @@ internal static class CardDrift
                     int index=CardDurationEvidence.Select(view.Labels,printed,195,timeout.Token);
                     Console.WriteLine($"OBSERVE {mode} printed={string.Join(",",printed)} index={index}");
                     if(index!=0 || !printed.SequenceEqual(new[]{195,462}))throw new Exception("Invalid starting evidence");
-                    if(mode is "move" or "rename")Change();
+                    if(mode is "move" or "rename" or "symbol" or "duplicate")Change();
                     int guardCalls=0;
                     result=Desktop.ActivateCard(view,index,timeout.Token,()=>{
                         Isolated();
