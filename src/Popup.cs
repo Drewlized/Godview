@@ -543,6 +543,7 @@ public partial class Popup : Window
         }
         if(text==null && Follow.IsChecked==true && !hold.Active){BeginLive();return;}
         var target=previous=Desktop.Target(previous);
+        Desktop.DisplayTarget.Value=null; // A queued request must not inherit the last one's window.
         int request=attach;
         EndTurn();Attach(request);ClearCard();
         using var current=new CancellationTokenSource();
@@ -741,7 +742,10 @@ public partial class Popup : Window
                 if(!Desktop.Viewable(point.Window))throw new InvalidOperationException("That window isn’t available anymore.");
                 target=point.Window;
             }
-            else if(!shellIcon && !shot && orbitMark==null && !fullView && placeRequest==null && namedSite==null && launchName==null && builtin==null)target=Desktop.RequestedTarget(q,target);
+            else if(!shellIcon && !shot && orbitMark==null && !fullView && placeRequest==null && namedSite==null && launchName==null && builtin==null){
+                target=Desktop.RequestedTarget(q,target);
+                Desktop.DisplayTarget.Value=Desktop.NameTarget(q,target);
+            }
             if(!fullView && cmd!=localCmd && (NumberRequest(localCmd) || Desktop.TabPosition(localCmd)!=0 || Desktop.LinkNumber(localCmd)!=0 || Desktop.SearchFocus(localCmd)))cmd=localCmd;
             if(!check && (NumberRequest(cmd) || Desktop.LinkNumber(cmd)!=0 || Desktop.SearchFocus(cmd) || Desktop.DirectLabel(cmd)=="image") && localCmd==Actions.CommandText(q).ToLowerInvariant()){
                 var pointed=Desktop.AtCursor(target);
