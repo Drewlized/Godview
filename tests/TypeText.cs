@@ -52,6 +52,8 @@ static class TypeText
             if(Class(GetForegroundWindow())=="Windows.UI.Core.CoreWindow"){Tap(27);Thread.Sleep(400);}
             // A window that opened by itself is only made small, never closed.
             else if(i>0)ShowWindow(GetForegroundWindow(),6);
+            // The first-use page of a new computer covers the whole screen. An empty desktop doesn't have it.
+            if(i==2 && Class(GetForegroundWindow())=="Windows.UI.Core.CoreWindow"){ShowWindow(GetForegroundWindow(),0);dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;shell.MinimizeAll();Thread.Sleep(1000);Log("NOTE a page covered the screen, now in front is "+Class(GetForegroundWindow()));}
             ShowWindow(h,9);SetForegroundWindow(h);Thread.Sleep(300);if(GetForegroundWindow()==h)return true;
             uint mine=GetCurrentThreadId(),other=GetWindowThreadProcessId(GetForegroundWindow(),out _);
             AttachThreadInput(mine,other,true);BringWindowToTop(h);SetForegroundWindow(h);AttachThreadInput(mine,other,false);Thread.Sleep(300);if(GetForegroundWindow()==h)return true;
