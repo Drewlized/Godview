@@ -109,7 +109,7 @@ internal static class DetailReader {
     static async Task<Result> ReadCore(Bitmap input,string label,CancellationToken token,bool detail,List<Word>? observations,bool display=false){
         token.ThrowIfCancellationRequested();
         var engine=OcrEngine.TryCreateFromUserProfileLanguages()??throw new InvalidOperationException("Windows needs an OCR language pack.");
-        RectangleF? hit=null;
+        RectangleF? hit=null,second=null;
         int matchedScales=0;
         var lines=new List<string>();
         bool search=display?DisplayPhrase.Searchable(label):label.Length>=2;
@@ -166,13 +166,16 @@ internal static class DetailReader {
                                 if(phrase.Length>label.Length)break;
                                 if(phrase!=label)continue;
                             }
-                            // Reject clipped words along interior tile edges.
-                            if((tile.Left>0 && span.Left<=tile.Left+2) || (tile.Top>0 && span.Top<=tile.Top+2) ||
-                               (tile.Right<input.Width && span.Right>=tile.Right-2) ||
+                            // Reject words along interior tile edges. The cut can fall between two
+                            // letters, so leave half a line of room. The overlap covers the rest.
+                            float room=Math.Max(2,span.Height/2);
+                            if((tile.Left>0 && span.Left<=tile.Left+room) || (tile.Top>0 && span.Top<=tile.Top+2) ||
+                               (tile.Right<input.Width && span.Right>=tile.Right-room) ||
                                (tile.Bottom<input.Height && span.Bottom>=tile.Bottom-2))break;
-                            if(hit is {} old && !Same(old,span) &&
-                               !(display && matchedScales==1 && scale==2 && DisplayPatch.SameCenter(old,span)))
+                            if(hit is {} old && !Same(old,span) && !(second is {} other && Same(other,span)) &&
+                               !(second==null && matchedScales==1 && scale==2 && DisplayPatch.SameCenter(old,span)))
                                 return new(string.Join("\n",lines),-2,-2);
+                            if(scale==2 && (matchedScales&1)!=0)second??=span;
                             matchedScales|=scale;
                             hit??=span;
                             break;
