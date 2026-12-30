@@ -185,9 +185,12 @@ public partial class Popup{
         if(!workPart)yield break;
         yield return ("read the window",8,()=>{previous=Day.WindowHandle;return DayTyped("read the window","what do you see",DayAnswered);});
         yield return ("read while live",3,()=>{previous=Day.WindowHandle;return DaySpoken("read while live",DayOther("what do you see","what can you see"),DayAnswered);});
-        yield return ("click a control",8,()=>{
-            previous=Day.WindowHandle;int before=Volatile.Read(ref Day.Clicks);
-            return DayTyped("click a control","click the "+new[]{"blue","green","orange"}[dayRandom.Next(3)]+" button",()=>Volatile.Read(ref Day.Clicks)!=before);
+        yield return ("click a control",8,async()=>{
+            previous=Day.WindowHandle;int before=Volatile.Read(ref Day.Clicks);bool Clicked()=>Volatile.Read(ref Day.Clicks)!=before;
+            // A name that Godview doesn't know as harmless gets a question first.
+            bool fine=await DayTyped("","click the "+new[]{"blue","green","orange"}[dayRandom.Next(3)]+" button",()=>Clicked() || PickOpen);
+            if(!Clicked())fine=await DayTyped("","yes",Clicked) && fine;
+            DayResult("click a control",fine);
         });
         yield return ("numbers",3,async()=>{
             previous=Day.WindowHandle;bool shown=await DayTyped("","show numbers",()=>numberBoard!=null);
