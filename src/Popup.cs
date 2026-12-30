@@ -693,6 +693,9 @@ public partial class Popup : Window
                 recentPage=priorPage;restoredLinks=contextLinks;
                 TraceStep("local appearance");
             }
+            else if(!check && !conversationOnly && request==0 && await SourceTurn(originalRequest,target,token) is string sourceAnswer){
+                answer=sourceAnswer;TraceStep("other window");
+            }
             else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsAsked,token) is string windowsAnswer){
                 answer=windowsAnswer;TraceStep("windows request");
             }else{
