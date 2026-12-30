@@ -129,8 +129,15 @@ foreach (var page in new[] { "chrome://settings/", "chrome://settings/passwords"
 foreach (var (q, draft) in new[] {
     ("search google for nba draft results", false), ("google fill dirt prices", false), ("play fill the void", false),
     ("draft a reply to this email", true), ("fill out this form", true), ("write a draft of a thank you email", true),
-    ("search my notes and fill in the form", true), ("look up the address, then fill it in", true), ("google the address, fill in the form", true) })
+    ("search my notes and fill in the form", true), ("look up the address, then fill it in", true), ("google the address, fill in the form", true),
+    ("choose the fill tool", false), ("select the fill color button", false), ("select the fill tool and fill out the form", true) })
     Check(Equals(Call("DraftEvidence", "IsDraft", q), draft), $"“{q}” is {(draft ? "" : "not ")}form filling");
+
+foreach (var (texts, buttons, fields, want) in new[] {
+    (new[]{"You must select one or more files"}, new[]{"OK","Close"}, false, "A message came up: “You must select one or more files”"),
+    (new[]{"You have no sources.","Start anyway?"}, new[]{"&Yes","&No"}, false, "A message came up: “You have no sources. Start anyway?” You can choose Yes or No."),
+    (new[]{"Name"}, new[]{"OK","Cancel"}, true, ""), (new[]{"Tip"}, new[]{"A","B","C","D","E"}, false, "") })
+    Check(Equals(Call("AfterClick", "Line", "7-Zip", texts, buttons, fields), want), $"after a click: {(want == "" ? "a form or a full window is no message" : want)}");
 
 Type stopReason = app.GetType("DrewOrbit.StopReason") ?? typeof(DayOfWeek);
 string Cause(object? error) => error is Exception e ? Call("StopReasons", "Of", e)?.ToString() ?? "" : "missing";

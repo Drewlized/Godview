@@ -838,6 +838,9 @@ public static partial class Desktop
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
+            // Some programs answer with the whole menu bar for a point on one of its menus.
+            if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.MenuBar &&
+               TreeWalker.ControlViewWalker.GetParent(node) is {} bar && Automation.Compare(bar,hit))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
                 // Words or a picture inside a link: the browser may answer with the link itself.
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);

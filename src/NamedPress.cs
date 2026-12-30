@@ -189,6 +189,8 @@ public partial class Popup
         if(!answer.StartsWith("Clicked ",StringComparison.Ordinal))return answer;
         bool recording=Regex.IsMatch(name,@"^(?:start|stop|pause|resume|unpause) .*recording$");
         if(ask.On==null && !recording)return answer;
+        // "No sources. Start recording anyway?" The program waits for the person.
+        if(answer.Contains("A message came up:"))return answer;
         var now=await Task.Run(()=>Desktop.SettledState(found,ask.On,token),token);
         if(ask.On is bool wanted)return now.On==wanted?shown+" is "+(wanted?"on.":"off."):"I pressed "+shown+", but couldn’t confirm that it’s "+(wanted?"on.":"off.");
         return now.Name!=found.Label && now.Name.Length>0?"Pressed "+shown+". The button now says “"+now.Name+"”.":"I pressed "+shown+", but the button didn’t change, so please check it.";

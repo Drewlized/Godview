@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -40,6 +41,10 @@ public static partial class Desktop
             id=DirectClick(h,goal,out why);
             if(id=="" && why!="")return why;
         }
+        if(id=="" && ShowField(h,entry.Field,token)){
+            InspectFor(h,goal,out _);id=DirectClick(h,goal,out why);
+            if(id=="" && why!="")return why;
+        }
         if(id=="")return null;
         var view=RequireView(h);
         if(view.Named is not {} field || !Field(field))return null;
@@ -53,6 +58,18 @@ public static partial class Desktop
         if(!field.Element.Current.HasKeyboardFocus || focus==null || !Automation.Compare(focus,field.Element))return "I found the field, but the cursor didn’t go into it.";
         guard();
         return InsertFocused(h,entry.Text,token)?"":"I leave that field to you.";
+    }
+    // A field further down or up the page is there, but out of view. Only the one field with that name is brought in.
+    static bool ShowField(IntPtr h,string name,CancellationToken token)
+    {
+        try{
+            var hits=Controls(AutomationElement.FromHandle(h),ControlType.Edit).Where(e=>SameName(name,e.Current.Name??"")).Take(2).ToArray();
+            if(hits.Length!=1 || !hits[0].Current.IsOffscreen || !hits[0].TryGetCurrentPattern(ScrollItemPattern.Pattern,out var p))return false;
+            token.ThrowIfCancellationRequested();RequireFocus(h);
+            ((ScrollItemPattern)p).ScrollIntoView();
+            for(int i=0;i<12;i++){if(token.WaitHandle.WaitOne(60))token.ThrowIfCancellationRequested();if(!hits[0].Current.IsOffscreen)return true;}
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){}
+        return false;
     }
     /// <summary>The browser's own search inside the page, for a page without a search field.</summary>
     internal static string FindOnPage(IntPtr h,string text,CancellationToken token,Action guard)

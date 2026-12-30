@@ -34,11 +34,31 @@ public static partial class Desktop{
                 string name=ShortTitle(hits[0].Current.Name);
                 if(selection.Current.IsSelected)return name+" is already open.";
                 ct.ThrowIfCancellationRequested();before();RequireFocus(h);
-                selection.Select();
+                // Qt programs mark the row as selected and keep showing the old page. The arrow keys turn the page.
+                if(hits[0].Current.FrameworkId!="Qt" || !StepTo(h,hits[0],ct,before))selection.Select();
                 return SpinWait.SpinUntil(()=>ct.IsCancellationRequested || selection.Current.IsSelected,1200) && !ct.IsCancellationRequested?"Showing "+name+".":"I couldn’t verify the tab.";
             }
         }catch(ElementNotAvailableException){}catch(System.ComponentModel.Win32Exception){}
         return null;
+    }
+    static bool StepTo(IntPtr h,AutomationElement row,CancellationToken ct,Action before){
+        var walker=TreeWalker.ControlViewWalker;
+        var list=walker.GetParent(row);if(list==null)return false;
+        var rows=Controls(list,row.Current.ControlType).Take(60).ToArray();
+        int At(){var f=AutomationElement.FocusedElement;return f==null?-1:Array.FindIndex(rows,r=>Automation.Compare(r,f));}
+        int to=Array.FindIndex(rows,r=>Automation.Compare(r,row)),from=At();
+        if(to<0)return false;
+        if(from<0){
+            // From another part of the window the row itself takes the cursor first.
+            try{row.SetFocus();}catch(InvalidOperationException){return false;}
+            if(ct.WaitHandle.WaitOne(80))ct.ThrowIfCancellationRequested();
+            if((from=At())<0)return false;
+        }
+        if(from==to)return false;
+        ct.ThrowIfCancellationRequested();before();RequireFocus(h);
+        ushort key=(ushort)(to>from?40:38);
+        Send(Enumerable.Range(0,Math.Abs(to-from)).SelectMany(_=>new[]{Key(key),Key(key,2)}).ToArray());
+        return SpinWait.SpinUntil(()=>ct.IsCancellationRequested || At()==to,800) && !ct.IsCancellationRequested;
     }
     internal static string FocusNamedTab(string goal,CancellationToken ct,string request="",Action? before=null){
         var found=new List<(IntPtr h,AutomationElement tab,string name,int score)>();

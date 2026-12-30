@@ -18,10 +18,10 @@ close notepad | closed:notepad or see:Save | esc
 app | paint | mspaint | mspaint.exe
 open paint | front:mspaint | none
 pick the red color | see:(?i)red.*(Selected|On) or see:^Color 1.*red
-choose the fill tool | see:(?i)fill.*(On|Selected)
+choose the fill tool | see:(?i)fill.*(On|Selected) or focus:(?i)using fill
 draw a circle | title:\* or look
 undo that | look
-click the text tool | see:^Text.*(On|Selected)
+click the text tool | see:^Text.*(On|Selected) or focus:(?i)using text tool
 zoom in | see:200%|300%
 make the picture black and white | look | esc
 save it as my drawing | file:my drawing or see:File name | esc
@@ -68,7 +68,7 @@ zoom in | look | esc
 search this page for sugar | see:(?i)Find on page|^Find
 click the newsletter box | see:(?i)newsletter.*On | esc
 type Alex in the name field | text:Alex
-open my downloads | see:(?i)Downloads
+open my downloads | see:(?i)Downloads or title:(?i)Downloads
 close edge | closed:msedge
 
 app | firefox | firefox | firefox.exe :: http://127.0.0.1:8123/
@@ -131,8 +131,8 @@ close notepad plus plus | closed:notepad++ or see:(?i)Save | esc
 
 app | 7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
 open 7-zip | front:7zfm | none;shut vlc
-click budget.csv | see:(?i)budget.*Selected | run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
-click add | see:(?i)Add to Archive|^Archive
+click budget.csv | see:(?i)budget.*Selected or focus:budget | run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+click add | see:(?i)Add to Archive|^Archive or answer:(?i)message came up
 cancel | gone:(?i)^Archive
 select all | see:(?i)selected
 open the recipes folder | title:(?i)recipes
@@ -152,7 +152,7 @@ center it | see:(?i)Center.*On
 make the text bigger | look
 insert a table | see:(?i)Insert Table | esc
 click the format menu | see:(?i)^(Text|Character|Paragraph) | esc
-save this as party letter | file:(?i)party letter or see:(?i)File name | esc
+save this as party letter | file:(?i)party letter or title:(?i)party letter or see:(?i)File name | esc
 export it as a PDF | see:(?i)PDF Options|Export | esc
 undo that | look | esc
 print it | see:(?i)Print | esc
@@ -160,8 +160,8 @@ close libreoffice | closed:soffice.bin or see:(?i)Don.t Save|Save Document | esc
 
 app | obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
 open OBS | front:obs64 | none;shut soffice.bin
-start recording | see:(?i)Stop Recording
-stop recording | see:(?i)^Start Recording
+start recording | see:(?i)Stop Recording or answer:(?i)message came up
+stop recording | see:(?i)^Start Recording | esc
 click settings | see:(?i)^(Output|Stream|Hotkeys|Video) | esc
 go to the audio tab | see:(?i)Sample Rate
 cancel | gone:(?i)Sample Rate

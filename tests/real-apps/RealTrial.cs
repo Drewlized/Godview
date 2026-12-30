@@ -126,6 +126,7 @@ internal static class RealTrial
             case "text":return WindowsOf(who).Append(front).Distinct().Any(h=>Is(Written(h)));
             case "file":return Directory.EnumerateFileSystemEntries(Files,"*",SearchOption.AllDirectories).Any(f=>Is(Path.GetRelativePath(Files,f)));
             case "nofile":return !Directory.EnumerateFileSystemEntries(Files,"*",SearchOption.AllDirectories).Any(f=>Is(Path.GetRelativePath(Files,f)));
+            case "focus":return Is(Focus());
             case "clip":return Is(clip);
             case "answer":return Is(answer);
             case "min":return WindowsOf(who).Length>0 && !WindowsOf(who).Contains(front);
@@ -214,7 +215,7 @@ public partial class Popup
                     var clock=Stopwatch.StartNew();var questions=new List<string>();
                     string Said()=>Answer.Text;
                     async Task Give(string words){
-                        ResetTurns();issuedAt=0;Run(words);await Task.Delay(30);
+                        if(words!="yes")ResetTurns();issuedAt=0;Run(words);await Task.Delay(30);
                         for(long end=Now+(brain.Ready?150000:45000);Now<end;await Task.Delay(40)){
                             if(session==null)return;
                             if(mode==4 && consent is {Task.IsCompleted:false} && ConfirmRow.Visibility==Visibility.Visible){
