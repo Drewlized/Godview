@@ -563,6 +563,7 @@ public partial class Popup
                 return;
             }
             if(!Valid())return;
+            bool sound=OtherSoundDuring(samples);
             var text=await Refine(samples,token);
             if(!Valid())return;
             Flow(phrase,$"local decode {language} {Now-start}ms");
@@ -573,9 +574,9 @@ public partial class Popup
                 Caption("A new task started. Please repeat the interruption.");return;
             }
             var previousPoint=spokenPoint;
-            spokenPoint=point;
+            spokenPoint=point;earlierSound=sound;
             try{OnWords(normalized,true,Array.Empty<float>(),token);}
-            finally{if(spokenPoint==point)spokenPoint=previousPoint;}
+            finally{earlierSound=false;if(spokenPoint==point)spokenPoint=previousPoint;}
         }catch(OperationCanceledException)when(token.IsCancellationRequested){}
         catch(Exception ex){
             Flow(phrase,"language check "+ex.GetType().Name);
@@ -625,6 +626,8 @@ public partial class Popup
         }
         if(StrongHold && final && string.IsNullOrWhiteSpace(words))return;
         bool verifySpeaker=SpeakerFilter.Enabled;
+        // Anyone may refuse. Whatever else was said is still checked against the profile.
+        if(final && mode==4 && verifySpeaker && Refuses(words)){Refused();if(OnlyRefuses(words))return;}
         // Keep refinements ordered even without a voice profile during an active task.
         if(!check && voice.Language=="en" && !StopWords(words) &&
            (verifySpeaker || final && (speakerPending!=0 || mode==2 && session!=null))){
@@ -755,6 +758,7 @@ public partial class Popup
         }
         if(mode==4 && final && reviewCode!=0 && samples.Length>=4800 &&
            Regex.IsMatch(words,@"(?i)^(?:please )?(?:confirm|approve)\b")){
+            if(!TrustsVoice(samples,SpeakerFilter.Enabled)){CodeHint.Text=ClickHint;return;}
             _=CheckReview(words,Refine(samples,token),reviewCode,token);return;
         }
         if(ReviewWords(words,final))return;
@@ -785,8 +789,10 @@ public partial class Popup
         if(final && StopWords(cmd)){StopSaid(cmd);return;}
         if(mode==4){
             if(Regex.IsMatch(cmd,@"^(?:yes|allow|continue|confirm|approve|ok|okay|go ahead|do it)$"))return;
-            if(final && Regex.IsMatch(cmd,@"^(?:no|hold on|wait|skip)$")){EndTurn();State(1,"Listening");Caption("Skipped");return;}
             if(!final)return;
+            if(OnlyRefuses(words)){Refused();return;}
+            // Other talk must not close a question that only a click can answer. A refusal does.
+            if(!TrustsVoice(samples,SpeakerFilter.Enabled)){if(Refuses(words))Refused();return;}
             EndTurn();State(1,"Listening");
         }
         if(heard.Length==0 && !final && Now-issuedAt<700 && lastLive==words)return;
@@ -816,7 +822,7 @@ public partial class Popup
             Predict(words,token);
             return;
         }
-        heard="";int id=++phrase;
+        heard="";int id=++phrase;StampTurn(id,samples);
         var reference=spokenPoint;spokenPoint=null;
         var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner);track?.Invoke(completion);
     }
