@@ -739,7 +739,12 @@ public partial class Popup
                 if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null &&
                    !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel" or "stop it" or "cancel that")Cancel(this,new());
                 else if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null && !IsMine(recovered,samples) &&
-                   recovered.Contains(' ') && !SmallTalk(recovered)){Flow(ticket,"read once");SubmitOnce(recovered,point,ticket);}
+                   recovered.Contains(' ') && !SmallTalk(recovered)){
+                    bool second=!NeedsSecondReader(recovered,samples) || await Witness(samples,recovered,token);
+                    if(!second || !StillOwned(owner,epoch,token) || session!=owner || possibleStop!=null)return;
+                    // Its own number, so a spoken yes over another app's sound still needs a click.
+                    int once=++phrase;StampTurn(once,samples);Flow(once,"read once");SubmitOnce(recovered,point,once);
+                }
                 return;
             }
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
@@ -863,8 +868,8 @@ public partial class Popup
             return;
         }
         if(SmallTalk(text)){Flow(id,"noise ignored");return;}
-        // One or two words that aren't a request GODVIEW knows need a second reader. Noise rarely fools two.
-        if(text.Trim().Split(' ').Length<=2 && !ShortRequest(VideoGoal.Clean(text)) && !await Witness(samples,text,token)){
+        StampTurn(id,samples);
+        if(NeedsSecondReader(text,samples) && !await Witness(samples,text,token)){
             if(StillOwned(null,epoch,token) && id==phrase && heard=="" && session==null)NotHeard(HearReason.NoWords,text);
             return;
         }
@@ -885,6 +890,9 @@ public partial class Popup
         return !ShortRequest(b) && !SameSound(string.Concat(terms),string.Concat(other)) &&
                CloseName.Near(string.Concat(terms),string.Concat(other))<.5;
     }
+    // Words that only one reader caught need another reader, unless they are a short request in a quiet room.
+    // Noise rarely fools two, and a TV or a video is most often half heard.
+    bool NeedsSecondReader(string text,float[] samples)=>!ShortRequest(VideoGoal.Clean(text)) || OtherSoundDuring(samples);
     static bool ShortRequest(string text)=>Regex.IsMatch(text,@"^(?:(?:un)?mute|pause|resume|continue|play|stop|cancel|back|next|previous|forward|skip|undo|redo|copy|paste|cut|save|refresh|reload|screenshot|scroll|enter|escape|(?:open|launch|start|close|quit|minimi[sz]e|maximi[sz]e|restore|scroll|click|press|type|search|find|show|hide|play|pause|resume|skip|switch|next|previous|new|go|zoom|volume|turn|select|copy|paste|save|read|delete|remove|take|snap|move|lock) [a-z0-9]{2,})$",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // "You tube" live and "Open YouTube" afterwards are one request. Spaces and a lost first word don't matter.
