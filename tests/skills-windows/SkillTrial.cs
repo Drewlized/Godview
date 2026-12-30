@@ -24,6 +24,7 @@ internal static class SkillTrial{
     [DllImport("user32.dll")] static extern bool ShowWindow(nint h,int how);
     [DllImport("user32.dll")] static extern bool SetWindowPos(nint h,nint after,int x,int y,int w,int t,uint flags);
     [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,nuint extra);
+    [DllImport("user32.dll")] static extern nint WindowFromPoint(Point p);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int which);
     [DllImport("user32.dll")] static extern int GetClassName(nint h,StringBuilder name,int most);
     [DllImport("user32.dll")] static extern nint GetWindow(nint h,uint which);
@@ -82,6 +83,19 @@ internal static class SkillTrial{
             Log($"  tree {new string('.',depth*2)}{Kind(c.ControlType)} “{Cut(c.Name??"",40)}” {c.ClassName} off={c.IsOffscreen} {(r.IsEmpty?"empty":$"{r.Left:0},{r.Top:0},{r.Width:0}x{r.Height:0}")}");
             if(depth<9)Tree(a,depth+1,ref left);
         }catch(ElementNotAvailableException){}
+    }
+    // What Windows answers at the middle of a few toolbar buttons, and what is around that.
+    static void Hits(AutomationElement top){
+        foreach(string n in new[]{"View","New","Add New Tab","Address Bar"})try{
+            var a=top.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,n));
+            if(a==null){Log("  hit "+n+": not found");continue;}
+            var r=a.Current.BoundingRectangle;var p=new System.Windows.Point(r.Left+r.Width/2,r.Top+r.Height/2);
+            var c=new StringBuilder(120);GetClassName(WindowFromPoint(new Point((int)p.X,(int)p.Y)),c,120);
+            string line=$"  hit {n} at {p.X:0},{p.Y:0} window {c}:";
+            var hit=AutomationElement.FromPoint(p);
+            for(int i=0;hit!=null && i<12;i++,hit=TreeWalker.RawViewWalker.GetParent(hit))line+=$" < {Kind(hit.Current.ControlType)} “{Cut(hit.Current.Name??"",30)}” {hit.Current.ClassName}{(Automation.Compare(hit,a)?" SAME":"")}";
+            Log(line);
+        }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException){Log("  hit "+n+": "+e.GetType().Name+" "+Cut(e.Message,100));}
     }
     sealed record Item(string Kind,string Name,string State,string Id,double Left=0);
     static Item[] Items(nint h){
@@ -195,16 +209,20 @@ internal static class SkillTrial{
         }else if(row.App=="settings"){
             CloseAll("systemsettings");return Windows("explorer").FirstOrDefault();
         }else{
-            h=Windows(name).FirstOrDefault(w=>Desktop.Name(w).StartsWith("OBS"));
+            // Windows that an earlier row left open, such as the multiview, are closed first.
+            foreach(nint w in Windows(name))if(!Regex.IsMatch(Desktop.Name(w),@"^OBS (Studio )?\d"))PostMessage(w,0x10,0,0);
+            Thread.Sleep(400);
+            h=Windows(name,@"^OBS (Studio )?\d").FirstOrDefault();
+            if(h==0)CloseAll(name);
             if(h==0){
                 string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\obs-studio\bin\64bit\obs64.exe");
                 using(Process.Start(new ProcessStartInfo(file,"--disable-shutdown-check --disable-updater --disable-missing-files-check"){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(file)})){}
-                h=Wait(name,"^OBS",[],60000);Thread.Sleep(6000);
+                h=Wait(name,@"^OBS (Studio )?\d",[],60000);Thread.Sleep(6000);
                 Log("  windows: "+string.Join(" | ",Windows(name).Select(Desktop.Name)));
             }
         }
         Front(h);
-        if(row.App=="explorer" && !drawn){drawn=true;int left=130;Tree(AutomationElement.FromHandle(h),0,ref left);}
+        if(row.App=="explorer" && !drawn){drawn=true;int left=130;var top=AutomationElement.FromHandle(h);Tree(top,0,ref left);Hits(top);}
         foreach(string key in row.Setup.Split(' ').Skip(1)){if(key[0]=='"')Type(key.Trim('"').Replace('_',' '));else if(key[0]=='~')Thread.Sleep(int.Parse(key[1..]));else Press(key);}
         Thread.Sleep(500);
         return GetForegroundWindow();

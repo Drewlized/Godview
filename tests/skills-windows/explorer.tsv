@@ -21,5 +21,5 @@ explorer	explorer.rename	- Down Down	rename this file	focus:^Edit
 explorer	explorer.address	-	go to the address bar	focus:Address
 explorer	explorer.search	-	search in this folder	focus:Search
 explorer	explorer.view-list	-	show files as a list	
-explorer	explorer.view-details-view	-	show the details of the files	
+explorer	explorer.view-details-view	-	show files in details view	
 explorer	explorer.view-tiles	-	show files as tiles	

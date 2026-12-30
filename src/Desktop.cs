@@ -800,6 +800,7 @@ public static partial class Desktop
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
         TopAt(p);
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+        var first=hit;
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
@@ -807,7 +808,15 @@ public static partial class Desktop
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
-        return false;
+        return first!=null && ToolbarOfExplorer(node,first,p);
+    }
+    // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
+    // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
+    static bool ToolbarOfExplorer(AutomationElement node,AutomationElement area,Point p){
+        if(ProcessName((uint)node.Current.ProcessId)!="explorer" || area.Current.ClassName is not ("InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge"))return false;
+        var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
+        if(name.ToString() is not ("InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge"))return false;
+        return Inside(node,area);
     }
     static bool Inside(AutomationElement node,AutomationElement owner){
         var up=TreeWalker.RawViewWalker.GetParent(node);
