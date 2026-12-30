@@ -7,7 +7,10 @@ using System.Runtime.InteropServices;
 using F=System.Windows.Forms;
 namespace DrewOrbit;
 
-internal class LabelSurface:F.Form {
+internal unsafe class LabelSurface:F.Form {
+    [StructLayout(LayoutKind.Sequential)] struct Edges{public int Left,Top,Right,Bottom;}
+    [StructLayout(LayoutKind.Sequential)] struct Layer{public int Size;public nint Target,Position,Extent,Source,Origin;public uint Key;public nint Blend;public uint Flags;public nint Dirty;}
+    [DllImport("user32.dll",SetLastError=true)]static extern bool UpdateLayeredWindowIndirect(nint h,ref Layer layer);
     [StructLayout(LayoutKind.Sequential,Pack=1)]
     struct Blend {public byte Op,Flags,Alpha,Format;}
     [DllImport("user32.dll",SetLastError=true)]static extern bool UpdateLayeredWindow(nint h,nint dest,ref Point position,ref Size size,nint source,ref Point origin,uint key,ref Blend blend,uint flags);
@@ -26,6 +29,7 @@ internal class LabelSurface:F.Form {
     long start,expires;
     bool transient;
     internal LabelSurface(){
+        Text="Godview words"; // Never shown. Always left out of captures.
         AutoScaleMode=F.AutoScaleMode.None;FormBorderStyle=F.FormBorderStyle.None;
         ShowInTaskbar=false;TopMost=true;StartPosition=F.FormStartPosition.Manual;
         pulse.Tick+=(_,_)=>{if(!PaintLayer())Hide();};
@@ -50,7 +54,7 @@ internal class LabelSurface:F.Form {
         path.AddArc(6,6,d,d,180,90);path.AddArc(w-6-d,6,d,d,270,90);
         path.AddArc(w-6-d,h-6-d,d,d,0,90);path.AddArc(6,h-6-d,d,d,90,90);path.CloseFigure();
         for(int i=5;i>=1;i--){using var soft=new Pen(Color.FromArgb(8,0,0,0),i*2);g.DrawPath(soft,path);}
-        using var black=new SolidBrush(Color.FromArgb(244,2,3,5));
+        using var black=new SolidBrush(Color.Black);
         using var hairline=new Pen(Color.FromArgb(43,255,255,255));
         g.FillPath(black,path);g.DrawPath(hairline,path);
         if(state>=0){
@@ -58,10 +62,28 @@ internal class LabelSurface:F.Form {
             g.FillEllipse(dot,pad+6,h/2f-4,8,8);
         }
         using var brush=new SolidBrush(ink);
-        g.DrawString(text,font,brush,new RectangleF(6+pad+side,6,w-12-2*pad-side,h-12-(underline?6:0)),fmt);
+        // Lines are taller below the letters than above them. Seen from the letters,
+        // the space above and below is equal.
+        fmt.LineAlignment=StringAlignment.Near;
+        g.MeasureString(text,font,new SizeF(inner,9999),fmt,out _,out int lines);
+        var letters=Letters(font,fmt,size,Math.Max(1,lines));
+        float middle=(h-(underline?6:0))/2f,start=middle-(letters.Top+letters.Bottom)/2f;
+        g.DrawString(text,font,brush,new RectangleF(6+pad+side,(float)Math.Round(start),w-12-2*pad-side,h-12-(underline?6:0)),fmt);
         if(underline){using var line=new Pen(Color.Gold,3){StartCap=LineCap.Round,EndCap=LineCap.Round};g.DrawLine(line,6+pad,h-16,w-6-pad,h-16);}
         return image;
     }
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Size,int Lines),(int Top,int Bottom)> heights=new();
+    // From the top of the first capital to the foot of the last one, as Windows really draws them.
+    static (int Top,int Bottom) Letters(Font font,StringFormat fmt,int size,int lines)=>heights.GetOrAdd((size,lines),_=>{
+        using var image=new Bitmap(size*3,size*2*(lines+1),PixelFormat.Format32bppPArgb);
+        using(var g=Graphics.FromImage(image)){
+            g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+            g.DrawString(string.Join("\n",System.Linq.Enumerable.Repeat("H",lines)),font,Brushes.White,new RectangleF(0,0,image.Width,image.Height),fmt);
+        }
+        int top=-1,bottom=0;
+        for(int y=0;y<image.Height;y++)for(int x=0;x<image.Width;x++)if(image.GetPixel(x,y).A>127){if(top<0)top=y;bottom=y+1;break;}
+        return (Math.Max(0,top),bottom);
+    });
     [DllImport("user32.dll")] static extern nint MonitorFromPoint(Point point,uint flags);
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(nint monitor,int kind,out uint x,out uint y);
     internal static double ScaleAt(Rectangle area){
@@ -149,6 +171,23 @@ internal class LabelSurface:F.Form {
         }
         return true;
     }
+    bool Send(nint picture,Size size,Point where,Rectangle? dirty,byte alpha){
+        var origin=Point.Empty;var blend=new Blend{Alpha=alpha,Format=1};var part=dirty??default;
+        var changed=new Edges{Left=part.Left,Top=part.Top,Right=part.Right,Bottom=part.Bottom};
+        var layer=new Layer{Size=sizeof(Layer),Position=(nint)(&where),Extent=(nint)(&size),Source=picture,Origin=(nint)(&origin),
+            Blend=(nint)(&blend),Flags=2,Dirty=part.IsEmpty?0:(nint)(&changed)};
+        return UpdateLayeredWindowIndirect(Handle,ref layer);
+    }
+    // A picture that Windows reads directly. Only the part in dirty is new.
+    protected bool ShowPicture(nint picture,Size size,Point where,Rectangle? dirty,byte alpha){
+        if(!Send(picture,size,where,Visible?dirty:null,alpha) && !Send(picture,size,where,null,alpha)){Hide();return false;}
+        if(!Visible){
+            SetWindowDisplayAffinity(Handle,17);Show();
+            if(!Send(picture,size,where,null,alpha)){Hide();return false;}
+        }
+        return true;
+    }
+    protected void DropGlyph()=>Free();
     void Free(){if(dc!=0){SelectObject(dc,prior);DeleteObject(bits);DeleteDC(dc);dc=bits=prior=0;}}
     protected override void Dispose(bool disposing){if(disposing){pulse.Dispose();Free();}base.Dispose(disposing);}
 }

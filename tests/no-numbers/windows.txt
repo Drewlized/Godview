@@ -1,0 +1,131 @@
+# Made-up windows with repeated names. Written before the first run of the new rule.
+# > request | what is meant: a letter, or "ask" when nobody could know | pointer x,y or - | last used control x,y,w,h or -
+# letter | name | kind | x,y,w,h | where a link goes | group | row text | f = in an open menu or dialog, k = has the keyboard
+> click save | b | - | -
+a | Save | Button | 1500,44,70,32 | | toolbar | |
+b | Save | Button | 820,560,90,34 | | Save changes? | | f
+> click save | ask | - | -
+a | Save | Button | 1500,44,70,32 | | toolbar | |
+b | Save | Button | 820,860,90,34 | | Profile | |
+> click save | b | 860,870 | -
+a | Save | Button | 1500,44,70,32 | | toolbar | |
+b | Save | Button | 820,860,90,34 | | Profile | |
+> click cancel | b | - | -
+a | Cancel | Button | 1400,900,90,34 | | Upload | |
+b | Cancel | Button | 900,560,90,34 | | Replace file? | | f
+> click edit | c | - | 300,322,200,30
+a | Edit | Button | 1300,200,60,30 | | | Alpha report |
+b | Edit | Button | 1300,260,60,30 | | | Beta report |
+c | Edit | Button | 1300,320,60,30 | | | Gamma report |
+d | Edit | Button | 1300,380,60,30 | | | Delta report |
+> click edit | ask | - | -
+a | Edit | Button | 1300,200,60,30 | | | Alpha report |
+b | Edit | Button | 1300,260,60,30 | | | Beta report |
+c | Edit | Button | 1300,320,60,30 | | | Gamma report |
+> click edit | b | 1320,275 | -
+a | Edit | Button | 1300,200,60,30 | | | Alpha report |
+b | Edit | Button | 1300,260,60,30 | | | Beta report |
+c | Edit | Button | 1300,320,60,30 | | | Gamma report |
+> click download | a | - | -
+a | Download | Hyperlink | 300,400,90,20 | https://x.test/file | | |
+b | Download | Hyperlink | 280,380,300,90 | https://x.test/file | | |
+> click download | ask | - | -
+a | Download | Hyperlink | 300,400,90,20 | https://x.test/windows | | Windows |
+b | Download | Hyperlink | 300,460,90,20 | https://x.test/mac | | Mac |
+> click home | a | - | -
+a | Home | Hyperlink | 40,90,60,24 | https://x.test/ | Main menu | |
+b | Home | Hyperlink | 40,1010,60,18 | https://x.test/ | Footer | |
+> click settings | b | - | -
+a | Settings | Text | 60,60,120,30 | | | |
+b | Settings | Button | 1500,60,80,30 | | toolbar | |
+> click settings | ask | - | -
+a | Settings | TabItem | 60,60,120,30 | | | |
+b | Settings | Button | 1500,60,80,30 | | toolbar | |
+> click the settings tab | a | - | -
+a | Settings | TabItem | 60,60,120,30 | | | |
+b | Settings | Button | 1500,60,80,30 | | toolbar | |
+> click copy | b | - | -
+a | Copy | Button | 200,60,70,30 | | toolbar | |
+b | Copy | MenuItem | 640,420,180,28 | | menu | | f
+> open reports | a | - | -
+a | Reports | TreeItem | 30,300,180,26 | | Folders | |
+b | Reports | Text | 500,120,200,40 | | | |
+> open budget | ask | - | -
+a | Budget 2025 | ListItem | 260,226,900,36 | | Files | |
+b | Budget 2026 | ListItem | 260,266,900,36 | | Files | |
+> open budget | a | - | -
+a | Budget | ListItem | 260,226,900,36 | | Files | |
+b | Budget copy for the accountant | ListItem | 260,266,900,36 | | Files | |
+> click search | b | - | -
+a | Search | Text | 70,64,60,20 | | | |
+b | Search | Button | 420,60,40,30 | | toolbar | |
+> click more | ask | - | -
+a | More | Button | 500,300,60,30 | | | First post |
+b | More | Button | 500,600,60,30 | | | Second post |
+> click more | b | - | 420,602,70,30
+a | More | Button | 500,300,60,30 | | | First post |
+b | More | Button | 500,600,60,30 | | | Second post |
+> click more | a | 480,340 | -
+a | More | Button | 500,300,60,30 | | | First post |
+b | More | Button | 500,600,60,30 | | | Second post |
+> click delete | ask | 1330,275 | -
+a | Delete | Button | 1300,200,60,30 | | | Alpha report |
+b | Delete | Button | 1300,260,60,30 | | | Beta report |
+> click send | ask | - | -
+a | Send | Button | 1300,200,60,30 | | Message | |
+b | Send | Button | 1300,860,60,30 | | Reply | | f
+> click buy now | ask | 700,410 | -
+a | Buy now | Button | 660,400,90,30 | | | Desk lamp |
+b | Buy now | Button | 960,400,90,30 | | | Floor lamp |
+> click close | ask | 810,310 | -
+a | Close | Button | 1560,4,40,30 | | | |
+b | Close | Button | 800,300,30,30 | | What is new | | f
+> click next | ask | - | -
+a | Next | Button | 900,300,60,30 | | Photos | |
+b | Next | Button | 900,800,60,30 | | Reviews | |
+> click next | b | - | 840,802,50,30
+a | Next | Button | 900,300,60,30 | | Photos | |
+b | Next | Button | 900,800,60,30 | | Reviews | |
+> click play | a | 400,300 | -
+a | Play | Button | 380,280,60,60 | | | Paper Boats |
+b | Play | Button | 380,480,60,60 | | | Night Train |
+> click name | b | - | -
+a | Name | Text | 100,200,60,20 | | | |
+b | Name | Edit | 180,196,300,30 | | | | k
+> click apply | a | - | -
+a | Apply | Button | 1100,700,80,30 | | Filters | | k
+b | Apply | Text | 100,700,80,30 | | | |
+> click ok | b | - | -
+a | OK | Button | 900,900,80,30 | | Options | | f
+b | OK | Button | 800,560,80,30 | | Warning | | fk
+> click format | ask | - | -
+a | Format | MenuItem | 140,30,60,24 | | menu | |
+b | Format | Button | 900,60,70,30 | | toolbar | |
+> click subscribe | ask | - | -
+a | Subscribe | Button | 900,300,90,34 | | | Kestrel Films |
+b | Subscribe | Button | 900,700,90,34 | | | Harbour Radio |
+> click view | b | - | 60,640,500,28
+a | View | Hyperlink | 1200,580,40,20 | https://x.test/1 | | March invoice |
+b | View | Hyperlink | 1200,644,40,20 | https://x.test/2 | | April invoice |
+c | View | Hyperlink | 1200,708,40,20 | https://x.test/3 | | May invoice |
+> click notifications | a | - | -
+a | Notifications | CheckBox | 60,400,200,26 | | Privacy | |
+b | Notifications | Text | 60,360,200,26 | | | |
+> click like | b | 620,540 | -
+a | Like | Button | 600,200,40,40 | | | Ada |
+b | Like | Button | 600,520,40,40 | | | Bo |
+c | Like | Button | 600,840,40,40 | | | Cy |
+> click like | ask | 620,380 | -
+a | Like | Button | 600,200,40,40 | | | Ada |
+b | Like | Button | 600,520,40,40 | | | Bo |
+c | Like | Button | 600,840,40,40 | | | Cy |
+> click add | ask | - | -
+a | Add | Button | 300,500,60,30 | | | Red mug |
+b | Add | Button | 600,500,60,30 | | | Blue mug |
+c | Add | Button | 900,500,60,30 | | | Green mug |
+> click share | b | - | -
+a | Share | Button | 1400,44,70,32 | | toolbar | |
+b | Share | MenuItem | 700,300,160,28 | | menu | | f
+> open wiki | a | - | -
+a | Wiki | Hyperlink | 300,90,60,24 | https://x.test/wiki | Main menu | |
+b | Wiki news and updates from the whole team | Hyperlink | 300,500,400,24 | https://x.test/news | | |

@@ -52,7 +52,7 @@ public partial class Popup
         else CodeHint.Text="Say “approve this step”";
     }
     void Park(bool value){
-        ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();
+        ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();CutReply();DropReplyAsk();
         EndTurn();ClearNumbers();standby=value;earlyDone="";phrase++;
         liveCapture.Invalidate();moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
         CaptureLabel.Text=value?"Mic only":"";
@@ -99,6 +99,9 @@ public partial class Popup
             if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
             liveCapture.Invalidate();
             numberBoard=board;
+            // Numbers asked for right after a name wasn't found: the choice teaches that name.
+            if(missedName!=null && Now-missedAt<60000)teachTarget=missedName;
+            missedName=null;
         }else if(cmd is "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"){
             ClearNumbers();return "Numbers hidden.";
         }else if(numberBoard!=null && cmd is ("next numbers" or "more numbers" or "previous numbers" or "next page" or "previous page")){

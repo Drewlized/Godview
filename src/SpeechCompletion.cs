@@ -108,6 +108,7 @@ public partial class Popup{
     // Stop everything pending, but remember what a bare target would replace.
     void TakeBackSpeech(){
         string prior=priorSpeech;
+        CutReply();
         ResetTurns();
         EndTurn();
         priorSpeech=prior;priorAt=Now;replacementExpected=prior.Length>0;

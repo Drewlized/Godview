@@ -268,7 +268,7 @@ public partial class Popup : Window
     {
         if(mini==on)return;
         ShowBox(false);
-        mini=on;if(!on)floatingWords?.Hide();
+        mini=on;if(!on){floatingWords?.Hide();EndReply();}
         PlaceReview(on);
         Height=on?SmallHeight:552;if(on)VisualOptions();
         if(!check && !fieldMode)PollDock();
@@ -322,6 +322,7 @@ public partial class Popup : Window
             if(ListeningCue.Enabled)_=ListeningCue.Play(voice,lastListening);
         }
         if(next==4)liveCapture.Invalidate();
+        if(next==2){floating?.HideCross();if(label=="Acting")replyActed=true;}
         mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
@@ -377,7 +378,7 @@ public partial class Popup : Window
     void Cancel(object? s,RoutedEventArgs e){StopSession();ShowBox(false);ClearCard();Home();}
     void StopSession()
     {
-        pendingChoice=null;
+        pendingChoice=null;pick=null;
         SettleEarly(null);
         ForgetWindowsTurn();
         lastSpoken=null;
@@ -443,7 +444,7 @@ public partial class Popup : Window
             };
             throw new InvalidOperationException(reason);
         }
-        State(4,"Review");floatingWords?.Hide();clickOnly=click;
+        State(4,"Review");floatingWords?.Hide();CutReply();clickOnly=click;
         Thread(question,text);
         reviewCode=Live && !click?++nextReview:0;
         expires=Now+45000;
@@ -597,8 +598,19 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
             }
+            if(!check && !fieldMode){
+                if(!conversationOnly && request!=1 && ReplyChangeTurn(q) is string changed){
+                    predictions.Reset();TraceStep("floating answer changed");
+                    if(changed!="")SayBeside(q,changed);
+                    return;
+                }
+                NewReplyTurn();
+            }
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
+            // Any words close the question about the best guess, so a later "yes" can't mean it.
+            var picked=check || conversationOnly || discussingName || request!=0?null:TakePick(q);
+            if(picked==null)pick=null;
             if(discussingName)predictions.Reset();
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn(q) is string watchReply){
                 predictions.Reset();TraceStep("screen watch");
@@ -615,6 +627,10 @@ public partial class Popup : Window
             }
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && AbilitiesTurn(q,target)){
                 predictions.Reset();TraceStep("examples");return;
+            }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && ReplyPlaceTurn(ref q) is string placeReply){
+                predictions.Reset();TraceStep("reply display");
+                Thread(q,placeReply);if(Live)Caption(placeReply);return;
             }
             onlySuggested=false;
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
@@ -654,7 +670,11 @@ public partial class Popup : Window
             State(2,"Thinking");
             var toolbar=!check && !discussingName && !conversationOnly && request!=1 && Navigate.IsChecked==true
                 ?Desktop.ToolbarIntent(q):null;
-            if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
+            if(picked!=null){
+                predictions.Reset();TraceStep("answer to which one");
+                answer=await picked(token,traceId);
+            }
+            else if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
                Desktop.ContinueOnTab(q) is {} steps && Desktop.Browser(target)){
                 answer=await FollowInTab(steps,target,token,traceId);
             }
@@ -742,6 +762,7 @@ public partial class Popup : Window
             var shellIcon=point!=null && Desktop.AtPointer(q) && Desktop.IconHost(point.Window);
             if(Desktop.AtPointer(q) && point!=null)target=point.Window;
             else if(VisualMemory.AskAboutPoint(q))target=point?.Window??Desktop.AtCursor(target);
+            PointReply(q,point??(VisualMemory.AskAboutPoint(q)?Desktop.PointNow():null));
             bool fullView=guideLabel==null && !conversationOnly && Desktop.FullQuestion(q) && !Desktop.AskingDisplay(q);
             string localCmd=Desktop.RemoveDisplay(cmd);
             var placeRequest=Desktop.DisplayMove(cmd);
@@ -1159,6 +1180,14 @@ public partial class Popup : Window
         var outcome=await Uncovered(target,deadline,()=>Desktop.UsePage(target,pageRequest,point,deadline,Gate,RequireReadyToDispatch,replyTo));
         token.ThrowIfCancellationRequested();
         if(session!=current)throw new OperationCanceledException(token);
+        if(outcome.Several is {} several && !pageRequest.Copies)
+            return AskPick(several.Things,several.Order,0,several.Clues,(n,ct,trace)=>{
+                // The same title can be there twice. Then its place among those counts.
+                string title=Desktop.Words(several.Things[n].Name);
+                bool Same(Candidate c)=>Desktop.Words(c.Name)==title;
+                int place=several.Things.Count(Same)>1?several.Things.Take(n+1).Count(Same):0;
+                return RunPageRequest(target,pageRequest with{Kind="exact",Title=title,Index=place,Point=false},null,null,ct,trace,null);
+            });
         pendingChoice=outcome.Choices;
         if(pendingChoice!=null)_=ForgetChoice(pendingChoice);
         if(outcome.Clipboard is string content){
@@ -1170,7 +1199,7 @@ public partial class Popup : Window
         TraceStep(outcome.Step!=null?"verified page":pageRequest.Copies?"copy response":"link response");
         return answer;
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null)
     {
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
@@ -1189,12 +1218,14 @@ public partial class Popup : Window
         var steps=new List<string>();bool routineApproved=false;
         var evidence=DraftEvidence.IsDraft(goal)?new DraftEvidence():null;
         int verifiedDraftFields=0;
+        // After a question the task goes on where it was. Nothing that was already done is done again.
+        if(done!=null)steps=done;
         var idle=await Desktop.ReadyForRequest(token);
-        for(int i=0;i<=8;i++)
+        for(int i=steps.Count;i<=8;i++)
         {
             token.ThrowIfCancellationRequested();
             string step=$"Control   /   {i+1} of 8";
-            State(2,"Observing");Thread(goal,i==0?"Reading controls on "+Desktop.DisplayLabel(h)+"…":"Checking the result…\n"+steps[^1]);
+            State(2,"Observing");Thread(goal,steps.Count==0?"Reading controls on "+Desktop.DisplayLabel(h)+"…":"Checking the result…\n"+steps[^1]);
             var purpose=intended==null?goal:"click "+intended;
             idle.RequireUnchanged();
             if(Desktop.AtPointer(goal))anchor?.CheckClick(h);
@@ -1215,6 +1246,9 @@ public partial class Popup : Window
             if(evidence!=null && act=="done")
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
+            // Two or more fit equally well. Ask about the best one instead of showing numbers.
+            if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)
+                return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,steps,token,traceId);
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
             if(i==8)return "Stopped at eight steps. Review the result before continuing.";
             string desc=act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
@@ -1229,13 +1263,18 @@ public partial class Popup : Window
             }
             string? destination=act=="click" && !Operator.Sequence(goal)?await Task.Run(()=>Desktop.LinkDestination(h,value),token):null;
             bool auto=(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose) || act=="open" && Apps.NamedLaunch(value,goal),token);
+            // A yes to "The “Save” in the toolbar?" says which one. What can send, buy, delete or close is still reviewed below.
+            bool said=act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
+            if(!auto && said && Navigate.IsChecked==true && !Desktop.LastingEffect(desc) && !Desktop.LastingEffect(Desktop.DirectLabel(goal)))auto=true;
+            if(said && Desktop.LastingEffect(desc))auto=false;
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
             if(!auto){
-                if(Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
+                if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
-                    Flow(traceId,"click deferred to guide");
+                    Flow(traceId,"click needs a yes");
+                    if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return await AskDoubt(known,steps,token,traceId);
                     return await PointGuide(label,h,token);
                 }
                 bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose),token);
@@ -1272,7 +1311,7 @@ public partial class Popup : Window
                             if(!dispatched){idle.RequireUnchanged();RequireReadyToDispatch();}
                             else{idle.RequireInput(Desktop.Measure(),true);independentDispatch=true;}
                         },plan.View);
-                        if(act=="click")Flow(traceId,"click execution returned");
+                        if(act=="click"){Flow(traceId,"click execution returned");Desktop.NoteUsed(h,value);}
                         if(evidence!=null && act=="type")verifiedDraftFields++;
                     },token);
                 }

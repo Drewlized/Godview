@@ -25,6 +25,7 @@ public partial class Popup{
     void Flow(int id,string stage){}
     void ResetTurns()=>ClearQueuedSpeech();
     void Cancel(object? sender,object e){ResetTurns();EndTurn();}
+    void CutReply(){}
     void State(int value,string label)=>mode=value;
     void EndTurn(){
         ends++;

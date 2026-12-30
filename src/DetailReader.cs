@@ -18,6 +18,8 @@ namespace DrewOrbit;
 internal static class DetailReader {
     internal readonly record struct Word(string Text,RectangleF Bounds);
     internal readonly record struct Result(string Text,int X,int Y,RectangleF MatchBounds=default) {
+        /// <summary>The places that fit, when there is more than one. Still image pixels.</summary>
+        internal RectangleF[]? Twins {get;init;}
         internal (string text,int x,int y) Normalized(Size s){
             if(X<0)return (Text,X,Y);
             return (Text,(int)Math.Round(X*1000d/Math.Max(1,s.Width-1)),
@@ -174,7 +176,7 @@ internal static class DetailReader {
                                (tile.Bottom<input.Height && span.Bottom>=tile.Bottom-2))break;
                             if(hit is {} old && !Same(old,span) && !(second is {} other && Same(other,span)) &&
                                !(second==null && matchedScales==1 && scale==2 && DisplayPatch.SameCenter(old,span)))
-                                return new(string.Join("\n",lines),-2,-2);
+                                return new(string.Join("\n",lines),-2,-2){Twins=second is {} third && !Same(third,span)?[old,third,span]:[old,span]};
                             if(scale==2 && (matchedScales&1)!=0)second??=span;
                             matchedScales|=scale;
                             hit??=span;
