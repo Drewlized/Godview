@@ -10,6 +10,7 @@ GODVIEW development uses a separate research library for source material, tutori
 |---|---|
 | Browse the research and tutorials | [GODVIEW Knowledge research hub](https://github.com/Drewlized/GODVIEW-Knowledge/blob/docs/clear-research-navigation/RESEARCH-HUB.md) |
 | Understand the main engineering goal | [GODVIEW engineering goal](https://github.com/Drewlized/GODVIEW-Knowledge/blob/docs/clear-research-navigation/engineering/GODVIEW-NORTH-STAR.md) |
+| Compare adapters and alternatives | [Compatibility guide](https://github.com/Drewlized/GODVIEW-Knowledge/blob/docs/clear-research-navigation/engineering/COMPATIBILITY-AND-ALTERNATIVES.md) |
 | Select a concrete engineering goal | [Knowledge goal map](https://github.com/Drewlized/GODVIEW-Knowledge/blob/docs/clear-research-navigation/engineering/goal-map/README.md) |
 | Inspect the application goal | [Product goal](GOAL.md) |
 | Find current unfinished work | [Backlog](BACKLOG.md) |
