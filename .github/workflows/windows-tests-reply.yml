@@ -19,3 +19,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: pwsh -NoProfile -Command "tests/windows-trial/reply/Run.ps1 -Modes hidden,extra; exit $LASTEXITCODE"
+  reply-pictures:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: dotnet run -c Release --project tests/reply-pictures -- --save out 2>&1
