@@ -33,7 +33,7 @@ partial class Popup{
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
     void StopSession(){ResetTurns();live?.Cancel();live=null;EndTurn();}
     // No question about a best guess is open in these checks.
-    sealed record OpenPick(long Asked);OpenPick? pick=null;bool PickOpen=>false;static (BestChoice.Reply,int?) ReadPick(OpenPick open,string words)=>(BestChoice.Reply.None,null);
+    sealed record OpenPick(long Asked);OpenPick? pick=null;bool PickOpen=>pick!=null;partial void DropPick(long at){pick=null;}static (BestChoice.Reply,int?) ReadPick(OpenPick open,string words)=>(BestChoice.Reply.None,null);
     void Cancel(object s,EventArgs e)=>StopSession();
     void Run(string text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0){
         pointedAt=point?.Cursor.X;
@@ -279,6 +279,12 @@ partial class Popup{
             Is(h.ran.Contains("close chrome tab")!=blocked && (h.heardOpen!=null)==blocked,"yes to an unsure close: "+at);
             if(blocked){Is(h.caption==ClickHint,"unsure close hint: "+at);h.cardYes!();await h.Settle();Is(h.ran.Contains("close chrome tab"),"unsure close by click: "+at);}
             h=await Heard();await h.Say("no");Is(h.ran.Count==0 && h.heardOpen==null,"no to an unsure close: "+at);
+            // "The “Save” in the toolbar?" is a question too. A no in either reading never becomes a yes to it.
+            foreach(var (live,full,taken) in new[]{("no","Yes.",false),("nope","Yeah.",false),("no","Mm.",false),("yes","Yes.",true),("the one in notes","The one in notes.",true)}){
+                SpeakerFilter.Enabled=trained;Hear(room);var g=Open();g.pick=new(Now);g.decoded=full;
+                g.OnWords(live,true,new float[16000],g.live!.Token);await g.Settle();
+                Is(taken?g.caption!="Okay. Nothing was changed.":g.ran.Count==0 && g.pick==null && g.caption=="Okay. Nothing was changed.",$"best guess heard as “{live}” and “{full}”: {at}, ran={string.Join(",",g.ran)}, “{g.caption}”");
+            }
         }
         SpeakerFilter.Enabled=false;
 

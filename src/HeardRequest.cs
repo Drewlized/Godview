@@ -104,7 +104,7 @@ public partial class Popup
         // The same for a later part of the sentence that is under way.
         bool removed=false;TakePartBack(said,id,ref removed);
         if(removed)return true;
-        bool asked=heardOpen!=null || WindowsQuestionOpen;
+        bool asked=AnswerExpected;
         // Another task goes on when a different app or file was named.
         bool running=session!=null && (mode==2 || mode==4) && (priorSpeech.Length==0 || NeedsCompleteSpeech(priorSpeech) || HeardRequest.RefusesThis(said) || NeedsCompleteSpeech(workingText) && HeardRequest.RefusesNamed(said,workingText));
         if(!asked && !running)return false; // Nothing to end. The rules below keep it from starting anything.
@@ -118,9 +118,11 @@ public partial class Popup
         Caption(running?"Stopped. I won’t do that.":declined);
         return true;
     }
+    // Any question that waits for a spoken answer: a close heard two ways, one about Windows, or "The “Save” in the toolbar?".
+    bool AnswerExpected=>heardOpen!=null || WindowsQuestionOpen || PickOpen;
     // A no in either reading ends an open question. It never becomes a yes, and nobody has to say it again.
     bool LostNo(string live,string full,int id){
-        if(heardOpen==null && !WindowsQuestionOpen || StopWords(full))return false;
+        if(!AnswerExpected || StopWords(full))return false;
         bool approves=WindowsControl.YesNo(Actions.CommandText(full))==true || Regex.IsMatch(full,@"(?i)^\W*(?:yes|yeah|yep|sure)\b") ||
             HeardRequest.Agrees(full,heardOpen?.Words??"") || heardOpen is {} open && HeardRequest.Same(full,open.Words);
         bool lost=HeardRequest.Declines(live) && !HeardRequest.Declines(full) && (approves || !full.Trim().Contains(' '));
@@ -132,7 +134,7 @@ public partial class Popup
         return true;
     }
     // "Yeah" and "yes" are one answer, however little the words resemble each other.
-    bool SameYes(string live,string full)=>(heardOpen!=null || WindowsQuestionOpen) && WindowsControl.YesNo(Actions.CommandText(live))==true &&
+    bool SameYes(string live,string full)=>AnswerExpected && WindowsControl.YesNo(Actions.CommandText(live))==true &&
         (WindowsControl.YesNo(Actions.CommandText(full))==true || heardOpen is {} open && HeardRequest.Same(full,open.Words));
     // Said by the live reading alone, these still end the work. A refusal needs no second reading.
     bool EndsWork(string live)=>StopWords(live) || Steering.EndsTask(live) || HeardRequest.Refuses(live) ||

@@ -910,7 +910,7 @@ public partial class Popup
         }
         StampTurn(id,samples);
         // A question waits for an answer. "No" always counts, a yes only from the person's own place in the room.
-        if((heardOpen!=null || WindowsQuestionOpen) && WindowsControl.YesNo(text) is {} answer && (!answer || !FarVoice(samples) && !OtherSoundDuring(samples))){SubmitOnce(text,point,id);return;}
+        if(AnswerExpected && WindowsControl.YesNo(text) is {} answer && (!answer || !FarVoice(samples) && !OtherSoundDuring(samples))){SubmitOnce(text,point,id);return;}
         if(SmallTalk(text)){Flow(id,"noise ignored");return;}
         if(!await ReadOnceCounts(text,samples,token)){
             if(StillOwned(null,epoch,token) && id==phrase && heard=="" && session==null)HalfHeard(HearReason.NoWords,text,samples);
@@ -937,7 +937,7 @@ public partial class Popup
     async Task<bool> ReadOnceCounts(string text,float[] samples,CancellationToken token){
         string said=VideoGoal.Clean(text);bool request=ShortRequest(said);
         // One or two words that ask for nothing are most often a voice from somewhere else.
-        if(FarVoice(samples) || !request && said.Split(' ').Length<=2 && heardOpen==null && !WindowsQuestionOpen)return false;
+        if(FarVoice(samples) || !request && said.Split(' ').Length<=2 && !AnswerExpected)return false;
         return request && KnowsVoice && (!OtherSoundDuring(samples) || NearVoice.StoodOut(samples)) || await Witness(samples,text,token);
     }
     // The live reader often misspells a short request ("Mewe" for "Mute"), and changes its mind with every small
