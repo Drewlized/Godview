@@ -41,7 +41,7 @@ namespace DrewOrbit
         long now = 1000; long Now => now;
         TaskCompletionSource? consent; CancellationTokenSource session = new();
         bool TrustsVoice(float[] a, bool matched) => matched || Trusted;
-        static bool Sensitive(string s) => false; static void ClearTarget() { }
+        static bool Sensitive(string s) => false; static void ClearTarget() { } static void CutReply() { }
         internal int questionsDropped; void DropWindowsQuestion() => questionsDropped++;
         string priorSpeech = ""; readonly Queue<(string words, int id)> pendingTurns = new();
         void ResetTurns() { pendingTurns.Clear(); priorSpeech = ""; DropWindowsQuestion(); }
