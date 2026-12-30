@@ -44,3 +44,21 @@ On Windows x64 with .NET SDK 10.0.405, the 11 entries in strong-models.txt match
 - Run `pwsh -NoProfile -File tests/Offline.ps1`. 260 checks passed on a private Windows desktop. Two new WPF checks exercised the displayed Balanced plan and the routed cancel event against an in-progress fixture.
 
 P2-01 remains open. Next run an isolated cold install, interrupt and resume a transfer, restart, check the loaded projector and compare actual image and action outcomes on 4B and 8B. No weights were downloaded, no live inference speed was measured and no personal settings were changed.
+
+## Setup failures reproduced and fixed
+
+`pwsh -NoProfile -File tests/setup-reliability/Run.ps1` builds a temporary copy of the production setup and engine sources. The pinned sizes and digests in that copy describe small synthetic files. A loopback server supplies them and a stand-in executable answers `/health`. No model or runtime is downloaded. Pass `-Source` with another `src` folder to compare revisions. At 0bc1931 15 of 25 cases passed. With the changes below all 25 pass.
+
+| Failure at 0bc1931 | Now |
+|---|---|
+| A web page returned in place of a file overwrote the partial download | The page is refused and the partial is kept |
+| A complete response of the wrong size and without a length was later resumed as model data | Its bytes are discarded and the next attempt starts clean |
+| A restart by a server that ignores Range asked for free space beside the partial it was about to overwrite | The space held by the partial is counted |
+| Cancelling runtime extraction deleted the verified archive | The archive is kept until the runtime is installed |
+| A second copy of the app installing the same files failed with a file-in-use error | It waits, can be cancelled, then reuses the verified files |
+| A port taken before the engine bound it ended the start | One retry on a new port. The port is now chosen after device discovery |
+| Another program answering `/health` on that port was reported as the ready engine | Windows' listener table must not name a program older than the launch |
+
+These cases already worked: cancel between runtime and weights, resume after a cancelled or dropped transfer, a Range answered with 200 or 416, partial data from another file, damaged files of the right size, a missing or wrong projector, mixed shards, low disk space, lock files left behind and an engine that exits during start. The shorter size check in `ModelSafety.PresentFile` is reached only by tests. The hash check follows it in every case.
+
+The real llama-server, the pinned hosts and a full disk were not exercised.
