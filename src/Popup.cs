@@ -190,6 +190,7 @@ public partial class Popup : Window
         SetupHoldToTalk();SetupSteering();
         if(!check)WatchOtherSound();
         if(!check){OpeningSound.Speaker=()=>voice.ResolveDevice?.Invoke(false,voice.OutputDevice)??voice.OutputDevice;OpeningSound.Reference=voice.OutputReference;}
+        if(!check && !fieldMode)WatchCard();
         if(!check && !fieldMode)SetupWaiting();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
@@ -362,7 +363,7 @@ public partial class Popup : Window
         Typing(null,null);
         RefreshPill();
     }
-    void UpdateIdle(){Status.Text=Live?"Live mic":brain.Online!=null?brain.CloudNotice??brain.Online.Provider:GraphicsGuard.Paused?"AI on processor":brain.Ready||check?"Local AI":brain.Failed?"AI offline":"Loading AI";RefreshPill();}
+    void UpdateIdle(){Status.Text=Live?"Live mic":brain.Online!=null?brain.CloudNotice??brain.Online.Provider:GraphicsGuard.Paused || CardWatch.Aside?"AI on processor":brain.Ready||check?"Local AI":brain.Failed?"AI offline":"Loading AI";RefreshPill();}
     void Typing(object? s,RoutedEventArgs? e)
     {
         if(MicIcon==null)return;

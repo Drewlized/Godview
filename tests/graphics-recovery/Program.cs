@@ -152,6 +152,80 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     Check(await Slots("4B")=="5: 1023","chat, planner and both routers have a slot each");
     Check(await Slots("27B")=="2: 1000","27B keeps its two slots");
 }
+// Another program, such as a game, needs the card.
+{
+    var time=new FakeTimeProvider(t0);var room=new CardRoom(time);
+    void Later(double seconds)=>time.Advance(TimeSpan.FromSeconds(seconds));
+    const long FourB=3L<<30;
+    room.Placed(FourB,16000);room.Look(1200);Later(10);
+    Check(Enumerable.Range(0,20).All(_=>{Later(2);return room.Look(1100)==CardNeed.None;}),"little room since the start is the model's own doing");
+    room.Placed(FourB,16000);room.Look(9000);Later(3);room.Look(3000);Later(3);room.Look(1200);Later(10);
+    Check(room.Look(1200)==CardNeed.None && room.Look(1100)==CardNeed.None,"what the model takes while it loads is its own doing");
+    room.Placed(FourB,16000);room.Look(1300);Later(10);room.Look(5000);
+    Check(room.Look(1400)==CardNeed.None && room.Look(1400)==CardNeed.Soon,"a resting model gives memory back, and what falls after that is somebody else's");
+    room.Placed(FourB,16000);room.Look(9000);Later(10);
+    Check(room.Look(1400)==CardNeed.None && room.Look(6000)==CardNeed.None && room.Look(1400)==CardNeed.None,"one low reading is not enough");
+    Check(room.Look(1400)==CardNeed.Soon,"two in a row are");
+    Check(room.Look(600)==CardNeed.Now,"a nearly full card doesn't wait for a second one");
+    Check(room.Look(null)==CardNeed.None && room.Look(1400)==CardNeed.None,"an unreadable counter moves nothing");
+    Check(!room.Return(16000),"there is nothing to return from");
+    room.Leave();Check(room.Aside && room.Look(100)==CardNeed.None,"standing aside, it asks for nothing more");
+    bool After(double seconds,int? free){bool back=false;for(double t=0;t<seconds && !back;t+=2){Later(2);back=room.Return(free);}return back;}
+    Check(!After(600,6100),"it needs room for the model and its reserve");
+    Check(!After(50,8000) && !After(2,5000) && !After(50,8000) && After(14,8000) && !room.Aside,"and that for a whole minute without a break");
+    room.Placed(FourB,16000);room.Leave();
+    Check(!After(290,9000) && After(20,9000),"pushed out again soon, it waits at least 5 minutes");
+    room.Placed(FourB,16000);room.Leave();Check(!After(1190,9000) && After(20,9000),"then 20");
+    Later(3600);room.Placed(FourB,16000);room.Leave();Check(After(64,9000),"after a calm hour it starts from the beginning");
+    // 27B takes most of a 16 GB card. The desktop uses 1,400 MiB of it.
+    const long TwentySevenB=13421L<<20;const int Empty=16376-1400;
+    Later(3600);room.Placed(TwentySevenB,Empty);room.Look(Empty-13421);Later(10);
+    Check(room.Look(1100)==CardNeed.None && room.Look(1100)==CardNeed.Soon,"beside a large model a game is noticed too");
+    room.Leave();Check(!After(1200,1100+13421),"with the game still there, a large model stays away");
+    Check(After(64,Empty-100),"when the game is closed, a large model comes back");
+    Later(3600);room.Placed(TwentySevenB,null);room.Leave();Check(!After(600,Empty),"without that number it needs its whole reserve");
+    Later(3600);room.Placed(FourB,6000);room.Leave();Check(!After(300,5600) && After(64,5800),"on a card that was half full before, a small model wants no more than there was");
+}
+{
+    void Game(int? free){CardWatch.Look(free);}
+    void Wait(double seconds)=>GraphicsGuard.Clock.Advance(TimeSpan.FromSeconds(seconds));
+    async Task Settled(Func<bool> done,string name){for(int i=0;i<100 && !done();i++)await Task.Delay(50);Check(done(),name);}
+    async Task Home(){for(int i=0;i<700 && CardWatch.Aside;i++){Wait(2);Game(12000);}Check(!CardWatch.Aside,"the card has room again");await Task.Delay(300);if(!brain.Ready)await Ask();await Settled(()=>Last().Contains("Vulkan0") && brain.Ready,"and the model is back on it");Wait(3600);}
+    GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));AdapterBudget.Free=16000;Engine.Behave("ok");brain.Release();brain.Model="4B";
+    int said=0;brain.SteppedAside+=()=>said++;bool talking=false,open=false;brain.Hearing=()=>talking;brain.Listening=()=>open;
+    await Ask();Game(9000);Wait(10);Check(Last().Contains("Vulkan0"),"before the game, the model is on the card");
+    int before=Loads();Game(1200);Game(1200);
+    await Settled(()=>!brain.Ready && CardWatch.Aside,"the game gets the card within a moment");
+    Check(said==1 && Loads()==before,"it is said once, and nothing is loaded that nobody waits for");
+    Check(await Ask()=="Hello." && Last()=="4B none other [,]" && brain.Backend.Contains("Another program"),"the next answer comes from the processor");
+    for(int i=0;i<5;i++)await Ask();Check(Loads()==before+1,"and it stays there");
+    brain.Model="27B";Check(await Ask()=="Hello." && Last().StartsWith("4B none"),"a large model is not loaded beside a game");brain.Model="4B";
+    await Home();
+    // The microphone is on and someone is speaking.
+    open=talking=true;Game(9000);Wait(10);Game(9000);Game(1200);Game(1200);await Task.Delay(400);
+    Check(brain.Ready && Last().Contains("Vulkan0"),"it doesn't move while the person speaks");
+    talking=false;await Settled(()=>Last().Contains(" none ") && brain.Ready,"it moves right after, and is ready before the next question");
+    open=false;await Home();
+    // It waits politely for the person, and then the card gets full.
+    int polite=Brain.HurriedMs;Brain.HurriedMs=200;talking=true;Game(9000);Wait(10);Game(9000);Game(1200);Game(1200);await Task.Delay(300);
+    Check(brain.Ready && Last().Contains("Vulkan0"),"it waits while the person speaks");
+    var hurry=Stopwatch.StartNew();Game(300);await Settled(()=>CardWatch.Aside,$"a card that gets full meanwhile makes it hurry");
+    Check(hurry.ElapsedMilliseconds<1500,"within its short limit");Brain.HurriedMs=polite;talking=false;await Settled(()=>said>=3,"and it is said");await Home();
+    // In the middle of an answer.
+    Game(9000);Wait(10);Game(9000);Engine.Behave("slow");var running=Ask();await Task.Delay(300);Game(1200);Game(1200);
+    Check(await running=="Hello." && Last().Contains("Vulkan0"),"an answer is finished first");
+    await Settled(()=>!brain.Ready,"then the model leaves");Engine.Behave("ok");await Home();
+    Brain.HurriedMs=200;Game(9000);Wait(10);Game(9000);Engine.Behave("hang");running=Ask();await Task.Delay(300);Game(100);
+    await Task.Delay(150);Engine.Behave("ok");
+    Check(await running=="Hello." && Last().Contains(" none ") && !GraphicsGuard.Paused,"a nearly full card can't wait: the same question is answered on the processor");
+    await Home();
+    Game(9000);Wait(10);Game(9000);Engine.Behave("stall");running=Ask();await Task.Delay(500);Game(100);
+    Check((await running).Contains("had to stop that answer") && !GraphicsGuard.Paused,"with words already out, it says why it stopped");
+    Engine.Behave("ok");await Ask();await Home();
+    GraphicsGuard.Pause.Report(Bad);await Ask();Game(100);await Task.Delay(300);
+    Check(Last().Contains(" none ") && brain.Ready,"during a driver pause a full card changes nothing");
+    Check(!Engine.Started.Contains("OVERLAP"),"there was never a second engine");
+}
 brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
 return 0;
