@@ -55,6 +55,7 @@ internal sealed class Plans{internal void Reset(){}}
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     internal static Action? Closing;
     static Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
+    static Task<string?> UndoReply(string q,string cmd,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
     static Task<string> FilesTurn(string q,FileRequest wanted,CancellationToken token)=>throw new NotSupportedException();
     static Task<bool?> NamesSomethingElse(string q,string cmd,CancellationToken token)=>Task.FromResult<bool?>(false);
     static Task<string> Playback(VideoGoal goal,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token)=>throw new NotSupportedException();
