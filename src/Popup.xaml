@@ -209,6 +209,14 @@
         <Button Content="Fast" Tag="Fast" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed fast" ToolTip="A short glide"/>
         <Button Content="Instant" Tag="Instant" Click="ChoosePace" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Pointer speed instant" ToolTip="No glide"/>
        </UniformGrid></StackPanel>
+      <StackPanel Margin="1,0,0,10"><TextBlock Text="Floating answers" FontSize="13" Foreground="#B8CDDF" Margin="0,0,0,5" ToolTip="How answers write themselves on the screen. You can also say: make it bigger, change the style, make it red, move it there."/>
+       <UniformGrid x:Name="FloatStyles" Columns="2">
+        <Button Content="Trail" Tag="Trail" Click="ChooseFloatStyle" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Floating answer style Trail" ToolTip="No background. A circle writes the words."/>
+        <Button Content="Ink" Tag="Ink" Click="ChooseFloatStyle" FontSize="13" Margin="1" Padding="3" Height="30" AutomationProperties.Name="Floating answer style Ink" ToolTip="White words on solid black"/>
+       </UniformGrid>
+       <DockPanel Margin="0,7,0,0"><TextBlock x:Name="FloatSpeedLabel" Width="154" FontSize="13" Foreground="#B8CDDF" VerticalAlignment="Center"/>
+        <Slider x:Name="FloatSpeed" Minimum=".25" Maximum="2" TickFrequency=".05" IsSnapToTickEnabled="True" SmallChange=".05" LargeChange=".25" Value="1" ValueChanged="FloatSpeedChanged" VerticalAlignment="Center" AutomationProperties.Name="Floating answer speed" ToolTip="How fast the circle moves and writes"/></DockPanel>
+      </StackPanel>
       <Border Background="#111E2E" CornerRadius="10" Padding="10,7">
        <Grid><TextBlock x:Name="StyleHint" Text="Reply style, e.g. Keep answers brief" IsHitTestVisible="False" FontSize="13" Foreground="#93AABC" VerticalAlignment="Center"/>
         <TextBox x:Name="ReplyStyle" ToolTip="Saved locally. Used only for chat and screen answers." Foreground="White" FontSize="13" MaxLength="160" BorderThickness="0" CaretBrush="#83F6FF" TextChanged="ReplyChanged" Background="Transparent"/>
