@@ -32,23 +32,25 @@ internal static class CardTiming
             var initial=await Read();
             log("CARD first="+string.Join(",",initial));
             if(initial.Length==0){
-                foreach(bool light in new[]{false,true})
-                foreach(int size in new[]{32,26})
-                foreach(string label in new[]{"7:12","8:35","3:15","7:42"}){
+                bool light=false;
+                int size=32;
+                string label="7:12";
+                foreach(double zoom in new[]{1.0,1.25,1.5,2.0,2.25,2.5,2.75,3.0})
+                foreach(var interpolation in new[]{System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic,System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor}){
                     using var probe=new Bitmap(240,100);
                     using(var canvas=Graphics.FromImage(probe))
                     using(var face=new Font("Arial",size,FontStyle.Bold,GraphicsUnit.Pixel)){
                         canvas.Clear(light?Color.White:Color.Black);
                         canvas.DrawString(label,face,light?Brushes.Black:Brushes.White,65,28);
                     }
-                    using var scaled=new Bitmap(720,300);
+                    using var scaled=new Bitmap((int)(240*zoom),(int)(100*zoom));
                     using(var canvas=Graphics.FromImage(scaled)){
-                        canvas.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        canvas.InterpolationMode=interpolation;
                         canvas.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
-                        canvas.DrawImage(probe,new Rectangle(0,0,720,300),new Rectangle(0,0,240,100),GraphicsUnit.Pixel);
+                        canvas.DrawImage(probe,new Rectangle(0,0,scaled.Width,scaled.Height),new Rectangle(0,0,240,100),GraphicsUnit.Pixel);
                     }
                     var raw=await PanelReader.Read(scaled,default);
-                    log($"CARD probe light={light} size={size} label={label} text=[{raw}] parsed={CardDurationEvidence.Read(raw)}");
+                    log($"CARD probe zoom={zoom} mode={interpolation} label={label} text=[{raw}] parsed={CardDurationEvidence.Read(raw)}");
                 }
                 throw new Exception("Initial duration decision failed");
             }

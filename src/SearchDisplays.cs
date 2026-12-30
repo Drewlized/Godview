@@ -23,10 +23,8 @@ public static partial class Desktop{
             ct.ThrowIfCancellationRequested();
             var a=m.Bounds;using var b=new Bitmap(a.Width,a.Height,PixelFormat.Format24bppRgb);
             using(var g=Graphics.FromImage(b)){if(draw!=null)draw(g,a);else g.CopyFromScreen(a.Location,Point.Empty,a.Size);}
-            using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);
-            deadline.CancelAfter(7800);
-            var match=await DetailReader.Read(b,label,deadline.Token).ConfigureAwait(false);
-            deadline.Token.ThrowIfCancellationRequested();
+            var match=await DetailReader.Read(b,label,ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
             var crop=DisplayPatch.Crop(match.MatchBounds,b.Size,new Point(match.X,match.Y));
             var pixels=crop.IsEmpty?Array.Empty<byte>():ReadDisplayPatch(b,crop);
             return(m,x:match.X,y:match.Y,crop,pixels);
@@ -64,7 +62,7 @@ public partial class Popup{
     CancellationTokenSource? displaySearch;
     double displayOpacity;
     async Task<(Rectangle area,string text)> RunDisplaySearch(
-        Func<CancellationToken,Task<(Rectangle area,string text)>> search,CancellationToken token){
+        Func<CancellationToken,Task<(Rectangle area,string text)>> search,CancellationToken token,int timeoutMs=8000){
         Dispatcher.VerifyAccess();
         token.ThrowIfCancellationRequested();
         var owner=CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -77,9 +75,15 @@ public partial class Popup{
             owner.Token.ThrowIfCancellationRequested();
             Opacity=0;
             work=search(owner.Token);
-            var result=await work.WaitAsync(owner.Token);
+            // Bound the whole UI wait, even when a native OCR call ignores
+            // cancellation. RetireDisplaySearch keeps its resources alive.
+            var result=await work.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs),owner.Token);
             owner.Token.ThrowIfCancellationRequested();
             return result;
+        }catch(TimeoutException){
+            owner.Token.ThrowIfCancellationRequested();
+            owner.Cancel();
+            return (Rectangle.Empty,"The display search timed out. Please try again.");
         }finally{
             // A decoder may outlive the UI wait. Keep its source until it retires.
             if(work==null)owner.Dispose();

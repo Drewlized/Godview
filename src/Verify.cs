@@ -207,6 +207,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                             "Cancel restores visibility before stalled OCR completes");
                     }finally{delayedOcr.TrySetException(new InvalidOperationException("Late OCR failure fixture"));}
                 }
+                var stalledSearch=new TaskCompletionSource<(System.Drawing.Rectangle,string)>(TaskCreationOptions.RunContinuationsAsynchronously);
+                CancellationToken stalledToken=default;
+                try{
+                    var expired=await RunDisplaySearch(ct=>{stalledToken=ct;return stalledSearch.Task;},default,0);
+                    Assert(expired.area.IsEmpty && expired.text.Contains("timed out") && stalledToken.IsCancellationRequested &&
+                        Opacity==0.75 && displaySearch==null && !stalledSearch.Task.IsCompleted,
+                        "A stalled decoder cannot keep the assistant hidden past the search deadline");
+                    var retry=await RunDisplaySearch(_=>Task.FromResult((System.Drawing.Rectangle.Empty,"fresh")),default);
+                    Assert(retry.text=="fresh" && Opacity==0.75,"Display search recovers before the old decoder returns");
+                }finally{stalledSearch.TrySetResult((new System.Drawing.Rectangle(2,2,8,8),"stale"));}
                 foreach(bool oldFirst in new[]{true,false}){
                     var older=new TaskCompletionSource<(System.Drawing.Rectangle,string)>(TaskCreationOptions.RunContinuationsAsynchronously);
                     var newer=new TaskCompletionSource<(System.Drawing.Rectangle,string)>(TaskCreationOptions.RunContinuationsAsynchronously);
