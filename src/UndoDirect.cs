@@ -18,12 +18,15 @@ internal static class UndoDirect
         switch(c.Kind){
             case "move":return new("move","moved "+to,c.From,c.To,After:c.Stamp);
             case "rename":return new("move",$"renamed {from} to {to}",c.From,c.To,After:c.Stamp);
+            // The original is in the Recycle Bin. Taking this copy away as well would leave neither.
+            case "move-drive":return new("none",$"moved {to} to another drive",Why:"the original is in the Recycle Bin, so I left the copy alone");
             case "copy":return new("copy","copied "+from,c.From,c.To,After:c.Stamp);
             case "create-folder":return new("folder","made the folder "+to,To:c.To,After:c.Stamp);
             case "recycle":return new("none",$"deleted {from}",Why:"it is in the Recycle Bin");
             case "cells" or "clear" or "sort":
                 string did=c.Kind switch{"clear"=>"cleared","sort"=>"sorted",_=>"changed"};
-                return new("cells",$"{did} {c.To} in {from}",c.From,c.To){Back=token=>DirectTurns.PutBack(c,token)};
+                string stays=c.Kind=="sort"?" (not the cell colors)":"";
+                return new("cells",$"{did} {c.To} in {from}{stays}",c.From,c.To){Back=token=>DirectTurns.PutBack(c,token)};
             case "table" or "table-row" or "table-column":return new("none","changed a table in "+from,Why:"use Undo in Excel");
             case "filter":return new("none","changed a filter in "+from,Why:"use Undo in Excel");
             case "workbook":return new("none","made a workbook",Why:"delete it yourself if you don’t want it");
