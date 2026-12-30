@@ -788,6 +788,7 @@ public partial class Popup : Window
                 Thread(q,"No change to serious mode.");return;
             }
             var priorPage=recentPage;
+            var windowPicked=TakeWindowPick();
             var choices=pendingChoice;pendingChoice=null;
             var contextLinks=restoredLinks;restoredLinks=null;
             recentPage=null;undoPage=priorPage;
@@ -825,6 +826,8 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("answer to which one");
                 answer=await picked(token,traceId);
             }
+            else if(windowPicked!=null && !check && !conversationOnly && !discussingName && request!=1 &&
+               await WindowPicked(originalRequest,windowPicked,target,token) is string pickedAnswer){answer=pickedAnswer;windowsPrivate=true;}
             else if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
                follow?.Windows==null && Desktop.ContinueOnTab(q) is {} steps && Desktop.Browser(target)){
                 answer=await FollowInTab(steps,target,token,traceId);
@@ -1328,6 +1331,7 @@ public partial class Popup : Window
             Thread(text??"Voice input",mine?PartFailed(problem):problem);
             needsAi=AiMissing && ex.GetBaseException() is FileNotFoundException;
             if(!needsAi)BarAnswers(ex is TimeoutException or OperationCanceledException?"That took too long":"Stopped · "+ex.Message);
+            KeepWindowChoice(ex,text??"Voice input");
         }
         finally
         {
