@@ -102,12 +102,30 @@ public partial class Popup{
             if(!floating.Show(words,scene,sample))return false;
             if(scene.Ring!=null && replyPoint is {} point && ringWatch!=point)_=WatchRing(point);
             floatingWords?.Hide();
+            if(!guarding)_=KeepOffPrivate();
             if(!sample)Remember(words,scene.Work);
             return true;
         }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){
             Trace.WriteLine("Floating reply unavailable: "+e.GetType().Name);
             EndReply();return false;
         }
+    }
+    // A private window or a game that comes to the front later must not stay covered.
+    bool guarding;
+    async Task KeepOffPrivate(){
+        guarding=true;nint front=0;
+        try{
+            while(floating is {Visible:true} reply){
+                await Task.Delay(400);
+                var covers=await Task.Run(()=>{
+                    nint now=Desktop.Target(0);
+                    if(now!=front){front=now;Desktop.CheckPrivate();}
+                    return Desktop.ReplyCovers();
+                });
+                if(floating==reply && reply.Where is {} box && ReplyPlace.Blocked(box,covers))reply.Drop();
+            }
+        }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){Trace.WriteLine("Reply guard ended: "+e.GetType().Name);}
+        finally{guarding=false;}
     }
     FloatingReply NewFloating(){
         if(!replyReady){replyReady=true;Closed+=(_,_)=>EndReply();}
@@ -197,6 +215,6 @@ public partial class Popup{
 
     // "Go to monitor 1", also with something to do there.
     string? ReplyPlaceTurn(ref string q)=>replyHome.Turn(ref q,()=>Desktop.ReplyScreens().Select(s=>new ReplyHome.Screen(s.Number,s.Device,s.Bounds)).ToArray(),
-        words=>Desktop.NamedScreen(words,Here())?.Device,Desktop.DisplayQuestion,Now);
+        words=>Desktop.NamedScreen(words,Here())?.Device,Desktop.DisplayQuestion,Now,()=>F.Screen.FromPoint(F.Cursor.Position).DeviceName);
     string? Here()=>replyHome.Home??Desktop.ReplyScreenOf(Desktop.Target(previous))?.Device;
 }

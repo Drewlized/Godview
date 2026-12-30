@@ -64,15 +64,26 @@ internal unsafe class LabelSurface:F.Form {
         using var brush=new SolidBrush(ink);
         // Lines are taller below the letters than above them. Seen from the letters,
         // the space above and below is equal.
-        using var capital=new GraphicsPath();
-        capital.AddString("H",font.FontFamily,(int)font.Style,font.Size,PointF.Empty,StringFormat.GenericTypographic);
-        var cap=capital.GetBounds();fmt.LineAlignment=StringAlignment.Near;
-        float all=g.MeasureString(text,font,new SizeF(inner,9999),fmt,out _,out int lines).Height,one=g.MeasureString("H",font,new SizeF(inner,9999),fmt).Height;
-        float middle=(h-(underline?6:0))/2f,start=middle-(all-one+cap.Height)/2-cap.Top;
+        fmt.LineAlignment=StringAlignment.Near;
+        g.MeasureString(text,font,new SizeF(inner,9999),fmt,out _,out int lines);
+        var letters=Letters(font,fmt,size,Math.Max(1,lines));
+        float middle=(h-(underline?6:0))/2f,start=middle-(letters.Top+letters.Bottom)/2f;
         g.DrawString(text,font,brush,new RectangleF(6+pad+side,(float)Math.Round(start),w-12-2*pad-side,h-12-(underline?6:0)),fmt);
         if(underline){using var line=new Pen(Color.Gold,3){StartCap=LineCap.Round,EndCap=LineCap.Round};g.DrawLine(line,6+pad,h-16,w-6-pad,h-16);}
         return image;
     }
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Size,int Lines),(int Top,int Bottom)> heights=new();
+    // From the top of the first capital to the foot of the last one, as Windows really draws them.
+    static (int Top,int Bottom) Letters(Font font,StringFormat fmt,int size,int lines)=>heights.GetOrAdd((size,lines),_=>{
+        using var image=new Bitmap(size*3,size*2*(lines+1),PixelFormat.Format32bppPArgb);
+        using(var g=Graphics.FromImage(image)){
+            g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+            g.DrawString(string.Join("\n",System.Linq.Enumerable.Repeat("H",lines)),font,Brushes.White,new RectangleF(0,0,image.Width,image.Height),fmt);
+        }
+        int top=-1,bottom=0;
+        for(int y=0;y<image.Height;y++)for(int x=0;x<image.Width;x++)if(image.GetPixel(x,y).A>127){if(top<0)top=y;bottom=y+1;break;}
+        return (Math.Max(0,top),bottom);
+    });
     [DllImport("user32.dll")] static extern nint MonitorFromPoint(Point point,uint flags);
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(nint monitor,int kind,out uint x,out uint y);
     internal static double ScaleAt(Rectangle area){
