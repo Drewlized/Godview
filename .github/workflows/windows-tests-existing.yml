@@ -37,3 +37,22 @@ jobs:
           name: existing-${{ matrix.group }}
           path: out/
           retention-days: 14
+  two-tests:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          foreach ($t in 'black-areas', 'page-layer', 'no-numbers') {
+            "== $t"
+            if ($t -eq 'no-numbers') { dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program; dotnet run -c Release --project tests/no-numbers -- (Resolve-Path artifacts/program).Path 2>&1 }
+            else { dotnet run -c Release --project tests/$t 2>&1 }
+            "exit $LASTEXITCODE"; if ($LASTEXITCODE) { $bad = 1 }
+          }
+          exit [int]$bad
