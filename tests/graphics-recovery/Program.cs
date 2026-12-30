@@ -82,11 +82,11 @@ int Loads()=>Engine.Started.Count(l=>l!="scan");
 Check(await Ask()=="Hello." && Last()=="4B Vulkan0 full []","normally the model uses the card");
 Engine.Behave("refuse");Check((await Ask()).Contains("HTTP 400") && !GraphicsGuard.Paused && Loads()==1,"a refused request is not a graphics problem");
 foreach(string how in new[]{"compute error","late compute error","die"}){
-    Engine.Behave(how);int before=Loads();
-    var said=await Ask();
-    Check(said.StartsWith("IOException: The AI engine stopped") && said.EndsWith("Please ask again.") && GraphicsGuard.Paused,how+": says so plainly and pauses");
-    Engine.Behave("ok");
-    Check(await Ask()=="Hello." && Loads()==before+1 && Last()=="4B none other [,]",how+": the next answer comes from the processor, without touching the card");
+    Engine.Behave(how+", then ok");int before=Loads(),asked=Engine.Asked;
+    // A word that is already out can't be taken back, so that answer ends and the next one comes from the processor.
+    bool late=how.StartsWith("late");var said=await Ask();
+    Check((late?said.EndsWith("I had to stop that answer.") && Engine.Asked==asked+1 && await Ask()=="Hello.":said=="Hello.") && GraphicsGuard.Paused,how+": it pauses, and "+(late?"says why the answer ends":"the same question is answered"));
+    Check(Loads()==before+1 && Engine.Asked==asked+2 && Last()=="4B none other [,]",how+": by the processor, once, without touching the card");
     await Ask();await Ask();Check(Loads()==before+1,how+": and it stays loaded");
     GraphicsGuard.Clock.Advance(TimeSpan.FromHours(7));await Task.Delay(400);
     Check(await Ask()=="Hello." && Last()=="4B Vulkan0 full []",how+": it returns to the card after the pause");
@@ -94,15 +94,24 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
 }
 {
     Engine.Behave("hang");var stuck=Ask();await Task.Delay(500);
-    var clock2=Stopwatch.StartNew();GraphicsGuard.Pause.Report(Bad);
-    Check((await stuck).StartsWith("IOException: The graphics driver had a problem"),$"a driver error during an answer stops the engine in {clock2.ElapsedMilliseconds} ms and says why");
+    var clock2=Stopwatch.StartNew();Engine.Behave("ok");GraphicsGuard.Pause.Report(Bad);
+    Check(await stuck=="Hello." && Last().Contains(" none "),$"a driver error during an answer stops the engine, and the processor answers after {clock2.ElapsedMilliseconds} ms");
+    GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));await Task.Delay(400);await Ask();
+    Engine.Behave("stall");stuck=Ask();await Task.Delay(700);int asked=Engine.Asked;GraphicsGuard.Pause.Report(Bad);
+    Check((await stuck).EndsWith("I had to stop that answer.") && Engine.Asked==asked,"with words already out, it says why it stopped and doesn't begin again");
+    GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));await Task.Delay(400);Engine.Behave("ok");await Ask();
+    using(var stop=new CancellationTokenSource()){
+        Engine.Behave("hang");var mine=brain.Ask("Hi",null,_=>{},stop.Token);await Task.Delay(500);asked=Engine.Asked;stop.Cancel();GraphicsGuard.Pause.Report(Bad);
+        bool ended=false;try{await mine;}catch(OperationCanceledException){ended=true;}await Task.Delay(300);
+        Check(ended && Engine.Asked==asked,"a request that was stopped is not asked again");
+    }
     Engine.Behave("ok");int before=Engine.Started.Length;brain.Model="27B";
     Check(await brain.Ask("Hi",null,_=>{},default)=="Hello." && Last()=="4B none other [,]" && !Engine.Started[before..].Contains("scan"),"27B is replaced by 4B on the processor, and the card is not even listed");
     brain.Model="4B";GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));await Task.Delay(400);
 }
 {
-    Engine.Behave("fail to load");brain.Release();int before=Loads();
-    Check((await Ask()).Contains("Please ask again") && Loads()==before+1,"a load that fails on the card is not tried there again");
+    Engine.Behave("fail to load");brain.Release();int cards=Engine.Started.Count(l=>l.Contains("Vulkan0"));
+    await Ask();Check(Engine.Started.Count(l=>l.Contains("Vulkan0"))==cards+1 && Last().Contains(" none "),"a load that fails on the card is not tried there again");
     var tries=new List<string>();for(int i=0;i<5;i++){await Ask();tries.Add(Last());}
     Check(tries.All(l=>l.Contains(" none ")),"five more requests never touch the card");
     Engine.Behave("ok");GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));Check(await Ask()=="Hello." && Last().Contains("Vulkan0"),"it recovers by itself");
@@ -152,7 +161,7 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
         return File.ReadAllText(Path.Combine(dir,"slots"))+": "+used;
     }
     Check(await Slots("4B")=="5: 1023","chat, planner and both routers have a slot each");
-    Check(await Slots("27B")=="2: 1000","27B keeps its two slots");
+    string two=await Slots("27B");Check(two=="2: 1000","27B keeps its two slots, "+two);
 }
 // Another program, such as a game, needs the card.
 {
@@ -235,7 +244,7 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     for(int i=0;i<80;i++){GraphicsGuard.Pause.Report(Bad);} // A long pause, so everything here is on the processor.
     Engine.Behave("ok");brain.Release();Check(await Ask()=="Hello." && Last().Contains(" none "),"the processor answers during the pause");
     Engine.Behave("die");int before=Loads();var tries=new List<string>();for(int i=0;i<3;i++)tries.Add(await Ask());
-    Check(tries[1].Contains("keeps failing") && !tries[0].Contains("keeps failing") && Loads()==before+2,"a failed question is tried once more by itself, and the third failure in a row gives the model a rest");
+    Check(tries[1].Contains("keeps failing") && !tries[0].Contains("keeps failing") && Loads()==before+2,"a failed question is tried once more by itself, and the third failure in a row gives the model a rest, "+(Loads()-before)+" "+string.Join(" | ",tries));
     before=Loads();var watch=Stopwatch.StartNew();
     Check((await Ask()).Contains("Simple commands still work") && Loads()==before && watch.ElapsedMilliseconds<100,"during the rest it says so at once and loads nothing");
     Engine.Behave("ok");brain.Listening=()=>true;Wait(21);for(int i=0;i<60 && !brain.Ready;i++)await Task.Delay(50);

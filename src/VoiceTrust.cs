@@ -19,13 +19,14 @@ public partial class Popup
     // A final carries the answer from the moment it arrived, because decoding can outlast the sound.
     bool OtherSoundDuring(float[] audio)=>
         !check && (earlierSound || (receipts.TryGetValue(audio,out var receipt)?receipt.OtherSound:SoundWithin(audio)));
-    static bool SoundWithin(float[] audio)=>OtherSound.Within(audio.Length/16+2000);
+    static bool SoundWithin(float[] audio,int late=0)=>OtherSound.Within(audio.Length/16+2000+late);
     // Set while a translated final is delivered without its audio.
     bool earlierSound;
     // Spoken turns that may ask for something, but only a click can approve for them.
     readonly HashSet<int> clickTurns=new();
     /// <summary>Keeps when the sentence was said, for "move this over there".</summary>
     partial void NotePhrase(int id,float[] samples);
+    partial void SoundCame(float[] samples,long at);
     void StampTurn(int id,float[] audio)
     {
         clickTurns.RemoveWhere(x=>x<id-32);

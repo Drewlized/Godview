@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace DrewOrbit;
 
 // Compiled only into the copy made by StartUp.ps1. Says when each piece of the start was reached, counted from
-// the moment Windows started the program. The last one is the moment the microphone would be opened.
+// the moment Windows started the program. The last one is the moment the first word can be read. The microphone opens on its own and keeps the sound until then.
 internal static class Marks{
     static readonly DateTime began=Process.GetCurrentProcess().StartTime.ToUniversalTime();
     static readonly List<string> seen=[];
@@ -20,7 +20,7 @@ internal static class Marks{
             seen.Add($"{what}={ms:0}");
             string? file=Environment.GetEnvironmentVariable("GODVIEW_MARKS");
             // One write at the end, so that writing doesn't slow the start.
-            if(file!=null && seen.Any(s=>s.StartsWith(Environment.GetCommandLineArgs().Contains("--talk")?"hears=":"reader ready=")) && seen.Any(s=>s.StartsWith("shown=")))File.WriteAllLines(file,seen);
+            if(file!=null && seen.Any(s=>s.StartsWith("reader ready=")) && seen.Any(s=>s.StartsWith("shown=")))File.WriteAllLines(file,seen);
         }
     }
     internal static async Task Install(){

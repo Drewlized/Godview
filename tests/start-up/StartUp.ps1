@@ -24,7 +24,6 @@ function New-Copy([string]$name,[bool]$loadsBeside,[bool]$readsOnce,[bool]$ready
     Set-Once "$src/Popup.cs" "        GetReadyToHear();`n    }`n" "        _=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>Marks.Now(`"shown`"));GetReadyToHear();`n    }`n"
     Set-Once "$src/Streaming.cs" "        var cfg=new OnlineRecognizerConfig();`n" "        Marks.Now(`"reader begins`");var cfg=new OnlineRecognizerConfig();`n"
     Set-Once "$src/Streaming.cs" "        decoder=new OnlineRecognizer(cfg);`n" "        decoder=new OnlineRecognizer(cfg);Marks.Now(`"reader ready`");`n"
-    Set-Once "$src/Live.cs" "            _=Task.Run(voice.LoadCommandModel);`n" "            Marks.Now(`"hears`");_=Task.Run(voice.LoadCommandModel);`n"
     $said=dotnet publish "$src/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false "-p:PublishReadyToRun=$ready" -o "$work/$name" 2>&1
     if($LASTEXITCODE){$said | Out-String | Write-Output;throw 'publish failed'}
     $size=(Get-ChildItem "$work/$name" -File | Measure-Object Length -Sum).Sum/1MB
