@@ -101,6 +101,7 @@ public partial class Popup
             windows.OpenPage(chosen.Uri);
             return WindowsSettings.Opening(new(chosen,false,true));
         }
+        if(await UndoReply(q,cmd,open,token) is string undone)return undone;
         // Existing routes press the real update button and answer microphone checks.
         if(Intent.MicCheck(q))return null;
         if(Desktop.UpdateCheck(q)){

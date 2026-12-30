@@ -595,6 +595,11 @@ public partial class Popup : Window
                 }
                 NewReplyTurn();
             }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && await UndoTurn(q,token) is string undoReply){
+                predictions.Reset();TraceStep("undo job");
+                Thread(q,undoReply);if(Live)Caption(undoReply);return;
+            }
+            UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
             if(discussingName)predictions.Reset();
