@@ -94,7 +94,7 @@ public partial class Popup
         Flow(phrase,"nothing done · "+reason);
         if(mode is 3 or 4)return; // Never cover a reply or a question that waits.
         lastHeard="";
-        story.Why(reason,words==null || BarHides(words)?null:AppKnowledge.SpeechName(words),Now);
+        story.Why(reason,words==null || ScreenHides(words)?null:AppKnowledge.SpeechName(words),Now);
         if(mode!=2 && reason!=HearReason.AlreadyDoing && story.Heard is {} line)Caption(line);
         else{
             // An older "I heard" must not stand under a new reason. An answer stays as long as it should.
