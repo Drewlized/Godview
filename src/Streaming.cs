@@ -69,13 +69,16 @@ internal sealed class Streaming : IDisposable
         }
         // Start the second pass only during a real pause. Any renewed audio
         // invalidates the partial transcription, including a soft final word.
-        void WatchPause(float[] block)
+        readonly NearVoice near=new();
+        // Says whether this block can belong to the person, and not to a softer voice behind them.
+        bool WatchPause(float[] block)
         {
             double square=0;
             foreach(var v in block)square+=v*v;
             double rms=Math.Sqrt(square/Math.Max(1,block.Length));
             floor=Math.Clamp(floor+(rms-floor)*(rms<floor?.12:.0018),.0001,.008);
-            if(rms>Math.Max(.0015,floor*2.25)){
+            bool mine=near.Hear(block,rms);
+            if(mine && rms>Math.Max(.0015,floor*2.25)){
                 voiced+=block.Length;
                 quiet=0;
                 if(pending){pending=false;probability=null;pause?.Invoke(null);}
@@ -83,14 +86,15 @@ internal sealed class Streaming : IDisposable
                 quiet+=block.Length;
                 if((pause!=null || completion!=null) && !pending && quiet>=2240 && last!="" && recorded.Count>=6400){
                     pending=true;
-                    var buffer=recorded.ToArray();
-                    probability=completion?.Invoke(buffer);
-                    pause?.Invoke(buffer);
+                    var buffer=near.Mine(recorded.ToArray());
+                    if(buffer.Length>=6400){probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
                 }
             }
+            return mine;
         }
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
+            near.Usual=()=>engine.Level is {Sure:true} level?level.Usual:0;
             completion=engine.Completion;owner=engine;this.pause=pause;
             decoder=engine.decoder;stream=decoder.CreateStream();update=callback;
         }
@@ -110,9 +114,9 @@ internal sealed class Streaming : IDisposable
         public void Push(float[] buffer)
         {
             recorded.AddRange(buffer);
-            WatchPause(buffer);
+            bool mine=WatchPause(buffer);
             if(recorded.Count>16000*28)recorded.RemoveRange(0,16000);
-            stream.AcceptWaveform(16000,buffer);
+            stream.AcceptWaveform(16000,near.Quieted(buffer,mine));
             while(decoder.IsReady(stream))
             {
                 decoder.Decode(stream);
@@ -125,6 +129,8 @@ internal sealed class Streaming : IDisposable
             }
             // Nothing was read live, but somebody spoke. Let the careful reader have it after a normal pause.
             if(endpoint<0 && pendingText=="" && voiced>=3072 && quiet>=12800 && recorded.Count>=8000)endpoint=recorded.Count;
+            // Behind the person somebody talks on, so the live reader never hears the end.
+            if(endpoint<0 && near.Behind && last!="" && quiet>=8000)endpoint=recorded.Count;
             if(endpoint<0)return;
             // The live reader also calls an end after a stretch without words. One that comes just before or inside
             // a short word must not close it early: without live words, wait as long as the careful reader needs.
@@ -136,25 +142,29 @@ internal sealed class Streaming : IDisposable
             bool silent=quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
             if(!silent && !noiseTimeout && recorded.Count<24*16000)return;
-            if(!Speech(true)){
+            var said=near.Mine(recorded.ToArray());
+            if(said.Length==0){Suppressed++;pause?.Invoke(null);Ignored?.Invoke("feed softer voice only");}
+            else if(!Speech(true)){
                 Suppressed++;pause?.Invoke(null);
                 if(voiced>=3072)Ignored?.Invoke($"feed not speech voiced={voiced/16}ms "+StepLog.Level(recorded.ToArray()));
                 // Words that only one reader found in a sound that isn't speech. Single ones are common in noise.
                 if(pendingText.Contains(' '))owner.Lost?.Invoke(HearReason.NotSpeech,pendingText);
             }
-            else if(pendingText!="")update(pendingText,true,recorded.ToArray());
+            else if(pendingText!="")update(pendingText,true,said);
             else if(voiced>=3072 && recorded.Count>=8000 && quiet>=Missed){
                 // A missed short utterance gets a second chance via offline ASR.
-                update("",true,recorded.ToArray());
+                update("",true,said);
             }
             else{
                 if(voiced>=1536)owner.Lost?.Invoke(HearReason.TooShort,"");
                 Ignored?.Invoke($"feed too short voiced={voiced/16}ms quiet={quiet/16}ms length={recorded.Count/16}ms "+StepLog.Level(recorded.ToArray()));
             }
             // Nobody spoke yet, but a soft first sound may already be in here. Keep the last 0.3 s for the next sentence.
-            int keep=voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
+            // Without live words the wait can also run out in the middle of a word. That word starts the next sentence.
+            int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
             recorded.RemoveRange(0,recorded.Count-keep);
-            speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=0;
+            near.End(speech && said.Length>0);
+            speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
