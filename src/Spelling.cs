@@ -27,7 +27,7 @@ internal static class Spelling
                 if(best==null || wrong.Count<best.Count){best=wrong;checker=each;}
                 if(best.Count==0)break;
             }
-            if(best==null || checker==null || best.Count>Math.Max(2,words*2/5))return null;
+            if(best==null || checker==null || best.Count>Math.Max(3,words*3/5))return null;
             var found=new List<Misspelling>();
             foreach(var (start,length,kind,replacement) in best){
                 if(kind is not (1 or 2) || start<0 || length<1 || start+length>text.Length)continue;

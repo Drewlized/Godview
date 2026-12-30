@@ -52,9 +52,18 @@ public static partial class Desktop
         int start=Math.Min(text.Length,Before(pattern,chosen[0]));
         return new(h,pid,process,a,text,start,Math.Min(text.Length-start,TextEdit.Flat(chosen[0].GetText(-1)).Length));
     }
+    // An ordinary text box that says it has many lines and wants the Enter key for itself.
+    [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int BoxStyle(IntPtr h,int which);
+    static bool TakesEnter(TextSpot spot)=>spot.Field.Current is {NativeWindowHandle:not 0} c && c.ClassName.Contains("edit",StringComparison.OrdinalIgnoreCase) && (BoxStyle(c.NativeWindowHandle,-16)&0x1004)==0x1004;
     static bool IsRich(string? name)=>name!=null && name.Contains("rich",StringComparison.OrdinalIgnoreCase) && name.Contains("edit",StringComparison.OrdinalIgnoreCase);
     static TextPattern Texts(TextSpot spot)=>(TextPattern)spot.Field.GetCurrentPattern(TextPattern.Pattern);
-    static string AllText(TextSpot spot)=>TextEdit.Flat(Texts(spot).DocumentRange.GetText(LongestText*2));
+    // A box that is being typed in can get shorter between two questions. That is no reason to give up.
+    static string AllText(TextSpot spot){
+        for(int i=0;;i++)
+            try{return TextEdit.Flat(Texts(spot).DocumentRange.GetText(LongestText*2));}
+            catch(Exception e)when(TextGone(e) && i<8){Thread.Sleep(15);}
+    }
+    internal static Action<string>? EditTrace{get;set;} // Only a test listens.
     // Some apps add an empty line at the very end by themselves.
     static bool SameText(string a,string b)=>a==b || a.TrimEnd('\n')==b.TrimEnd('\n');
     static int Before(TextPattern pattern,TextPatternRange range){
@@ -75,13 +84,25 @@ public static partial class Desktop
                 if(off!=0 && p.Move(TextUnit.Character,off)==0)return null;
                 p.MoveEndpointByRange(TextPatternRangeEndpoint.End,p,TextPatternRangeEndpoint.Start);
                 off=at-Before(pattern,p);
-                if(off==0)return p;
+                if(off==0)return AfterLineEnd(p);
+                EditTrace?.Invoke($"place {at}: step {i}, {off} left");
             }
             return null;
         }
+        // Some boxes count a line end as two characters. Between those two is no place to type.
+        TextPatternRange AfterLineEnd(TextPatternRange p){
+            string Lead(TextPatternRange at){var lead=pattern.DocumentRange.Clone();lead.MoveEndpointByRange(TextPatternRangeEndpoint.End,at,TextPatternRangeEndpoint.Start);return lead.GetText(-1);}
+            string before=Lead(p);if(!before.EndsWith('\r'))return p;
+            var next=p.Clone();if(next.Move(TextUnit.Character,1)==0)return p;
+            next.MoveEndpointByRange(TextPatternRangeEndpoint.End,next,TextPatternRangeEndpoint.Start);
+            return Lead(next)==before+"\n"?next:p;
+        }
         if(Point(start) is not {} range || Point(start+length) is not {} end)return null;
         range.MoveEndpointByRange(TextPatternRangeEndpoint.End,end,TextPatternRangeEndpoint.Start);
-        return TextEdit.Flat(range.GetText(-1))==text.Substring(start,length)?range:null;
+        string got=TextEdit.Flat(range.GetText(-1));
+        if(got==text.Substring(start,length))return range;
+        EditTrace?.Invoke($"part {start}+{length}: got “{got}”");
+        return null;
     }
     // One look for the whole part and nothing placed inside it. Null when it is mixed.
     static string? LookOf(TextPatternRange range){
@@ -101,7 +122,7 @@ public static partial class Desktop
     }
     static bool Wait(Func<bool> done,int ms){
         for(long end=Environment.TickCount64+ms;;Thread.Sleep(15)){
-            if(done())return true;
+            try{if(done())return true;}catch(Exception e)when(TextGone(e)){}
             if(Environment.TickCount64>=end)return false;
         }
     }
@@ -142,7 +163,7 @@ public static partial class Desktop
         if(AllText(spot)!=plan.Before)return "The text changed, so I left it alone. Say it again.";
         if(plan.Changes.Length==0){Choose(spot,plan.Before,plan.Start,plan.Length,ready,token);return plan.Done;}
         var order=plan.Changes.OrderByDescending(c=>c.Start).ToArray();
-        if(order.Any(c=>c.New.Contains('\n')) && !(plan.Before.Contains('\n') && (Editors.IsMatch(spot.Process) || WebPages.IsMatch(spot.Process) || IsRich(spot.Field.Current.ClassName))))
+        if(order.Any(c=>c.New.Contains('\n')) && !(plan.Before.Contains('\n') && (Editors.IsMatch(spot.Process) || WebPages.IsMatch(spot.Process) || IsRich(spot.Field.Current.ClassName) || TakesEnter(spot))))
             return "I can’t add a line in this app safely, so I changed nothing.";
         // New words take the look of what they replace, or of the part that moves. That only works when it has one look.
         var pattern=Texts(spot);
@@ -154,13 +175,13 @@ public static partial class Desktop
             look=LookOf(part);
             if(look==null)return "That part has mixed formatting that I could lose, so I left it alone.";
         }
-        string text=plan.Before;int done=0;
+        string text=plan.Before;int done=0;bool typed=false;
         try{
             foreach(var c in order){
                 string want=text[..c.Start]+c.New+text[(c.Start+c.Length)..];
                 Choose(spot,text,c.Start,c.Length,ready,token);
                 RequireSpot(spot,ready,token);
-                TypeOver(spot,c.New);
+                typed=true;TypeOver(spot,c.New);
                 string seen=text;
                 if(!Wait(()=>SameText(seen=AllText(spot),want),1500+c.New.Length*4)){
                     if(seen==text)return done==0?"This app didn’t take the change. The text is as it was.":Partly(spot,plan,text,done);
@@ -171,7 +192,12 @@ public static partial class Desktop
                 text=seen;done++;
             }
         }
-        catch when(done>0){Remember(spot,plan.Before,text);throw;}
+        catch when(typed){
+            // Whatever went wrong, "undo that" must still know what was typed.
+            try{text=AllText(spot);}catch(Exception e)when(TextGone(e)){}
+            if(text!=plan.Before)Remember(spot,plan.Before,text);
+            throw;
+        }
         if(moved!=null){
             int at=moved.Start+order.Where(c=>c.Start<moved.Start).Sum(c=>c.New.Length-c.Length)+(moved.New.Length-moved.New.TrimStart('\n',' ').Length);
             var now=RangeAt(pattern,text,at,moved.New.Trim('\n',' ').Length);

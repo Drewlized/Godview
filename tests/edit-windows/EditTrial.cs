@@ -24,6 +24,12 @@ static class EditTarget
         var plain=new Forms.TextBox{Bounds=new(10,320,740,120),Multiline=true,AcceptsReturn=true,Name="Notes",AccessibleName="Notes",ScrollBars=Forms.ScrollBars.Vertical};
         var secret=new Forms.TextBox{Bounds=new(10,450,340,26),UseSystemPasswordChar=true,Name="Pass",AccessibleName="Password"};
         var code=new Forms.TextBox{Bounds=new(370,450,340,26),Name="CardNumber",AccessibleName="Card number"};
+        // The shortcuts of an ordinary editor.
+        rich.KeyDown+=(_,e)=>{
+            var style=e.KeyData switch{Forms.Keys.Control|Forms.Keys.B=>FontStyle.Bold,Forms.Keys.Control|Forms.Keys.I=>FontStyle.Italic,Forms.Keys.Control|Forms.Keys.U=>FontStyle.Underline,_=>FontStyle.Regular};
+            if(style==FontStyle.Regular || rich.SelectionFont is not {} font)return;
+            rich.SelectionFont=new(font,font.Style^style);e.SuppressKeyPress=e.Handled=true;
+        };
         form.Controls.AddRange([rich,plain,secret,code]);
         void Out(string s){Console.Out.WriteLine(s);Console.Out.Flush();}
         form.Shown+=(_,_)=>Out("window "+form.Handle);
@@ -128,6 +134,7 @@ public partial class Popup
             Check(spot!=null && spot.Text.Substring(spot.Start,spot.Length)=="The hotel is close to the beach. Bring a towel." && (await get()).TrimEnd('\n')==Letter,$"{app}: select the second paragraph",chose);
             Shot(app.Replace(' ','-').ToLowerInvariant(),h);
         }
+        Desktop.EditTrace=line=>Log("look "+Show(line));
         try{
             // 1. A letter and notes in a program with Windows' own text controls.
             var lines=new BlockingCollection<string>();nint window=0;
@@ -150,8 +157,8 @@ public partial class Popup
                 Check((await Say("make the title bold",window)).Contains("already"),"Rich text: already bold");
                 string undone=await Undo(),b2=(await Ask("bold")).Split(' ')[^1];
                 // "Already bold" changed nothing, so the last job is still the first one.
-                Check(b2==b0,"Rich text: undo that, after bold",undone);
-                await Ask("chooserich","towel");said=await Say("make it italic",window);Check(said.Contains("italic"),"Rich text: make it italic, with a word selected",said);
+                Check(b2==b0 && undone.StartsWith("I undid"),"Rich text: undo that, after bold",undone);
+                await Ask("chooserich","towel");said=await Say("make it italic",window);Check(said.StartsWith("I made") && said.Contains("italic"),"Rich text: make it italic, with a word selected",said);
                 await Ask("setrich",Letter);await Ask("mix");Bring(window);said=await Say("move the second paragraph to the top",window);
                 Check(said.Contains("mixed formatting") && await Get("getrich")==Letter,"Rich text: mixed formatting is not lost",said);
                 said=await Say("delete the second paragraph",window);string gone=await Get("getrich");await Undo();string mixed=(await Ask("bold")).Split(' ')[^1];
