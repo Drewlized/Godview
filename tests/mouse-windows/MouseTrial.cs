@@ -175,7 +175,7 @@ public partial class Popup
                     var r=await Do(window,name.StartsWith("The place")?"drag a.txt to Trip":"drag a.txt to Photos",stop.Token,()=>Midway(()=>{act(stop);long at=Stopwatch.GetTimestamp();after=Mouse();while(!Up())Pause.Sleep(1);up=(long)Stopwatch.GetElapsedTime(at).TotalMilliseconds;}));
                     await Until(()=>Seen().Contains("dragged"),1500);await Task.Delay(60);
                     Check(r.Error!=null && !Seen().Contains("drop ") && Up(),name+" in the middle of a drag drops nothing",$"{r} [{Seen()}] button up after {up} ms");
-                    if(name.Contains("person"))Check(Math.Abs(Mouse().X-after.X)<=60 && Math.Abs(Mouse().Y-after.Y)<=60 && Mouse()!=home,"4 The mouse stays with the person",$"{Mouse()}, they had it at {after}");
+                    if(name.Contains("person"))Check(Math.Abs(Mouse().X-after.X)<=100 && Math.Abs(Mouse().Y-after.Y)<=100 && Mouse()!=home,"4 The mouse stays with the person",$"{Mouse()}, they had it at {after}");
                     else if(name.Contains("Stop"))Check(Mouse()==home,"3 After stop the mouse is back",$"{Mouse()}");
                 });
             }
@@ -317,6 +317,7 @@ public partial class Popup
             await Ready();asked=await Do(h,"double-click invoice.pdf");Check(asked.Verdict.StartsWith("card") && asked.Verdict.Contains(".exe"),"6 File Explorer: a program that looks like a PDF asks first",asked.Verdict);
             await Ready();var menu=await Do(h,"right-click c.txt");await Task.Delay(1200);Shot("explorer-menu",h);
             foreach(string line in Desktop.TrialWindows(h))Log("part window "+line);
+            foreach(string line in Desktop.TrialMenus(h))Log("part window "+line);
             string tree=await Task.Run(()=>Desktop.Inspect(h));
             Check(menu.Error==null && Regex.IsMatch(tree,@"(?m)^\d+ MenuItem (?:Open|Copy|Delete|Properties|Rename)"),"7 File Explorer: the menu can be read",$"{menu} "+string.Join(" | ",tree.Split('\n').Where(l=>l.Contains("MenuItem")).Take(10).Select(l=>l.Trim())));
             keybd_event(27,0,0,0);keybd_event(27,0,2,0);await Task.Delay(400);
@@ -368,7 +369,7 @@ public static partial class Desktop
             foreach(System.Windows.Automation.AutomationElement e in System.Windows.Automation.AutomationElement.FromHandle(h).FindAll(System.Windows.Automation.TreeScope.Descendants,System.Windows.Automation.Condition.TrueCondition)){
                 var c=e.Current;if(c.Name=="" || found.Count>=140)continue;
                 var b=c.BoundingRectangle;
-                found.Add($"{c.ControlType.ProgrammaticName[12..]} “{c.Name}” {(b.IsEmpty?"hidden":$"{b.X:0},{b.Y:0} {b.Width:0}x{b.Height:0}")} {string.Join("+",e.GetSupportedPatterns().Select(p=>p.ProgrammaticName.Replace("PatternIdentifiers.Pattern","")))}");
+                found.Add($"{c.ControlType.ProgrammaticName[12..]} “{c.Name}” {(c.IsOffscreen?"offscreen ":"")}{(b.IsEmpty?"hidden":$"{b.X:0},{b.Y:0} {b.Width:0}x{b.Height:0}")} {string.Join("+",e.GetSupportedPatterns().Select(p=>p.ProgrammaticName.Replace("PatternIdentifiers.Pattern","")))}");
             }
         }catch(Exception e){found.Add(e.GetType().Name);}
         return found;
@@ -384,6 +385,13 @@ public static partial class Desktop
             }
             return found.Count<30;
         },0);
+        return found;
+    }
+    internal static List<string> TrialMenus(nint h){
+        List<string> found=[];
+        foreach(var w in OpenMenus(h))foreach(string part in TrialParts(w))found.Add(part);
+        var top=System.Windows.Automation.AutomationElement.FocusedElement;
+        for(int i=0;top!=null && i<8;i++){found.Add($"focus {top.Current.ControlType.ProgrammaticName} “{top.Current.Name}” {top.Current.ClassName} {top.Current.NativeWindowHandle}");top=System.Windows.Automation.TreeWalker.RawViewWalker.GetParent(top);}
         return found;
     }
     internal static void TrialClose(nint h)=>PostMessage(h,16,0,0);

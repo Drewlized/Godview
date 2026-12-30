@@ -305,7 +305,8 @@ public static partial class Desktop
                 for(int i=0;;i++){
                     if(GetForegroundWindow()!=h)return false;
                     if(Still(target,end))return true;
-                    if(i==9){MouseTrace?.Invoke($"place unchanged {Unchanged(target)} was {target.Rect} now {target.Element.Current.BoundingRectangle} top {TopAt(end)==h} hit {ReceivesNow(target.Element,end)}");return false;}
+                    if(i is 0 or 5)MouseTrace?.Invoke($"look {i} place unchanged {Unchanged(target)} was {target.Rect} now {target.Element.Current.BoundingRectangle} top {TopAt(end)==h} hit {ReceivesNow(target.Element,end)} at {end}: {HitTrail(end)}");
+                    if(i==9)return false;
                     if(token.WaitHandle.WaitOne(80))return false;
                 }
             }
@@ -321,6 +322,12 @@ public static partial class Desktop
             return found.Count<4;
         },IntPtr.Zero);
         return found.ToArray();
+    }
+    static string HitTrail(Point p){
+        var trail=new List<string>();
+        try{for(var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));hit!=null && trail.Count<7;hit=TreeWalker.RawViewWalker.GetParent(hit))trail.Add(hit.Current.ControlType.ProgrammaticName[12..]+" "+hit.Current.ClassName);}
+        catch(Exception e)when(e is ElementNotAvailableException or COMException){}
+        return string.Join(" < ",trail);
     }
     internal static Action<string>? MouseTrace{get;set;} // Only a test listens.
     static bool MenuOf(IntPtr h,IntPtr w){

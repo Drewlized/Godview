@@ -117,8 +117,10 @@ internal sealed class HeldButton:IDisposable
             if(!held)return;
             held=false;
             var at=hand.At;
-            var now=wire.Taken()??wire.Where();
+            var now=wire.Where();
             bool took=wire.Taken()!=null;
+            // A step of ours can have covered their movement. Then this is where it was going.
+            if(took && (now==null || MouseGesture.Near(now,at)))now=wire.Taken();
             Up(safe);
             if(safe is {} back)hand.At=back;
             // The person moved it. Give it back where they have it, not where the drag began.
