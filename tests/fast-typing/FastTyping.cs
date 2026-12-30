@@ -44,10 +44,30 @@ static class FastTyping {
         int gap=int.Parse(name.Split(' ')[^2]);
         foreach(char c in text){Send(Keys(c.ToString()).ToArray());Thread.Sleep(gap);}
     }
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(nint h,StringBuilder s,int n);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint what,uint a,nint b,uint c);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a,uint b,bool on);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(nint h);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out System.Drawing.Rectangle r);
+    [DllImport("user32.dll")] static extern void mouse_event(int f,int x,int y,int d,nint e);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("kernel32.dll")] static extern nint GetConsoleWindow();
+    static string Title(nint h){var s=new StringBuilder(200);GetWindowText(h,s,200);return s.ToString();}
+    // This is a disposable computer, so the fixture may be clicked to bring it forward.
+    static bool Front(nint h){
+        SystemParametersInfo(0x2001,0,0,2);ShowWindow(GetConsoleWindow(),6);
+        for(int i=0;i<4;i++){
+            ShowWindow(h,9);SetForegroundWindow(h);Thread.Sleep(500);if(GetForegroundWindow()==h)return true;
+            uint mine=GetCurrentThreadId(),other=GetWindowThreadProcessId(GetForegroundWindow(),out _);
+            AttachThreadInput(mine,other,true);BringWindowToTop(h);SetForegroundWindow(h);AttachThreadInput(mine,other,false);Thread.Sleep(300);if(GetForegroundWindow()==h)return true;
+            GetWindowRect(h,out var r);SetCursorPos((r.X+r.Width)/2,(r.Y+r.Height)/2);mouse_event(2,0,0,0,0);mouse_event(4,0,0,0,0);Thread.Sleep(500);if(GetForegroundWindow()==h)return true;
+            Send(K(27),K(27,2));Thread.Sleep(200);
+        }
+        return false;
+    }
     static void Target(string name,nint h,string[] ways,int runs){
-        ShowWindow(h,9);SetForegroundWindow(h);Thread.Sleep(700);
-        if(GetForegroundWindow()!=h){Send(K(18),K(18,2));SetForegroundWindow(h);Thread.Sleep(500);}
-        if(GetForegroundWindow()!=h){Console.WriteLine($"SKIP {name}: not in front");return;}
+        if(!Front(h)){var f=GetForegroundWindow();Console.WriteLine($"SKIP {name}: not in front, in front is {f} {Class(f)} \"{Title(f)}\"");return;}
         Console.WriteLine($"INFO {name}: box {Class(Focused(h))}");
         foreach(int length in new[]{40,200,800})foreach(var way in ways){
             if(way.EndsWith("ms") && length==800 && runs>3)runs=3;
@@ -93,6 +113,14 @@ static class FastTyping {
         string web="--no-first-run --no-default-browser-check --force-renderer-accessibility --user-data-dir=\""+Path.GetFullPath("web-")+"{0}\" --app=\"file:///"+page.Replace('\\','/')+"\"";
         One("Edge",Find(px+@"\Microsoft\Edge\Application\msedge.exe",pf+@"\Microsoft\Edge\Application\msedge.exe"),web.Replace("{0}","e"),"Typing fixture web",keyed);
         One("Chrome",Find(pf+@"\Google\Chrome\Application\chrome.exe",px+@"\Google\Chrome\Application\chrome.exe"),web.Replace("{0}","c"),"Typing fixture web",keyed);
+        string fire="-no-remote -profile \""+Directory.CreateDirectory("web-f").FullName+"\" \"file:///"+page.Replace('\\','/')+"\"";
+        One("Firefox",Find(pf+@"\Mozilla Firefox\firefox.exe"),fire,"Typing fixture web",keyed);
+        // Notepad once more while every processor is busy, as during a model answer.
+        using(var stop=new CancellationTokenSource()){
+            for(int i=0;i<Environment.ProcessorCount;i++)new Thread(()=>{while(!stop.IsCancellationRequested){}}){IsBackground=true}.Start();
+            One("Notepad on a busy PC","notepad.exe","\""+note+"\"","Typing fixture notepad",[..keyed,"message"]);
+            stop.Cancel();
+        }
         Console.WriteLine("END fast typing");return 0;
     }
 }
