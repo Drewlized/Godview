@@ -51,14 +51,14 @@ static class UnsavedTab
         });
         string profile = Path.Combine(Path.GetTempPath(), "unsaved-tab-" + Guid.NewGuid().ToString("N"));
         var start = new ProcessStartInfo(args[1]) { UseShellExecute = false };
-        foreach (string a in new[] { "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--window-position=10,10", "--window-size=900,650", root + "one", root + "permission", root + "two", root + "unsaved" }) start.ArgumentList.Add(a);
+        foreach (string a in new[] { "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--window-position=10,10", "--window-size=900,650", root + "one", root + "permission", root + "permission", root + "two", root + "unsaved" }) start.ArgumentList.Add(a);
         using var browser = Process.Start(start)!;
         try
         {
             string Title() { browser.Refresh(); return browser.HasExited ? "" : browser.MainWindowTitle; }
             if (!SpinWait.SpinUntil(() => Title().Contains("Plain page"), 60000)) { Console.WriteLine("FAIL the browser didn't open"); return 1; }
             nint window = browser.MainWindowHandle; SetForegroundWindow(window); Thread.Sleep(500);
-            string Ask(string goal = "tab") { try { return (string)close.Invoke(null, [window, goal, CancellationToken.None])!; } catch (TargetInvocationException e) { return "refused: " + e.InnerException!.Message; } }
+            string Ask(string goal = "tab", nint at = 0) { try { return (string)close.Invoke(null, [at == 0 ? window : at, goal, CancellationToken.None])!; } catch (TargetInvocationException e) { return "refused: " + e.InnerException!.Message; } }
             // "Close Chrome" takes another way. Versions before update 2 don't have it.
             string? Named()
             {
@@ -79,8 +79,19 @@ static class UnsavedTab
             // People close exactly these pages. The browser's question about a permission must not stop that.
             Check(SpinWait.SpinUntil(() => Title().Contains("Wants permission"), 4000), "the page that wants a permission is in front"); Thread.Sleep(2000);
             Show("the page wants a permission");
-            string wants = Ask();
-            Check(wants == "Requested tab close." && SpinWait.SpinUntil(() => !Title().Contains("Wants permission"), 2000), "a page that wants a permission closes at once: " + wants);
+            // "This" may mean the bubble, so the page stays until the person names the tab.
+            nint inFront = GetForegroundWindow();
+            Check(inFront != window, "its bubble is in front");
+            foreach (string word in new[] { "this", "it", "window" })
+            {
+                string unclear = Ask(word, inFront); Thread.Sleep(700);
+                Check(unclear == "Say close this tab, or choose in the small window." && Title().Contains("Wants permission"), "\"close " + word + "\" with the bubble in front leaves the page open: " + unclear);
+            }
+            // Two such pages: once asked of the window, once of what is in front, as the app does it.
+            string wants = Ask(); Thread.Sleep(2500); Show("the second one");
+            Check(wants == "Requested tab close." && Title().Contains("Wants permission"), "a page that wants a permission closes at once: " + wants);
+            wants = Ask("tab", GetForegroundWindow());
+            Check(wants == "Requested tab close." && SpinWait.SpinUntil(() => !Title().Contains("Wants permission"), 2000), "also when its bubble is in front: " + wants);
             // The page with text is the last tab.
             keybd_event(17, 0, 0, 0); Press(0x39); keybd_event(17, 0, 2, 0); Thread.Sleep(700);
             Check(Title().Contains("Unsaved letter") && Alive(), "the page with text is in front");
@@ -90,9 +101,9 @@ static class UnsavedTab
             {
                 string first = Ask(); Thread.Sleep(900); Show("asked once");
                 Check(first.Contains("asking you something"), $"round {round}, the first time says that the browser asks: {first}");
-                foreach (string goal in new[] { "tab", "it", "window" })
+                foreach (string goal in new[] { "tab", "it", "window", "front" })
                 {
-                    string again = Ask(goal); Thread.Sleep(700);
+                    string again = goal == "front" ? Ask("tab", GetForegroundWindow()) : Ask(goal); Thread.Sleep(700);
                     Check(!again.StartsWith("Requested") && again != "Window closed.", $"round {round}, “close {goal}” while it asks presses nothing: {again}");
                 }
                 if (Named() is { } named) { Thread.Sleep(700); Check(named.Contains("asking you something") || named.StartsWith("refused"), $"round {round}, “close Chrome” while it asks sends nothing: {named}"); }
