@@ -14,6 +14,7 @@ public partial class Popup{
     bool StrongHold,standby;
     bool Live=true;
     TaskCompletionSource? possibleStop;
+    CancellationTokenSource? holdOwner;
     void AbortUnresolved(TaskCompletionSource hold,string reason){pendingTurns.Clear();caption=reason;}
     void Run(string words,bool fromMic,Desktop.Pointing? point,int turn){
         if(words!=expected || !fromMic || turn!=5)throw new Exception("lost queued request");
@@ -200,9 +201,40 @@ public partial class Popup{
             if(action=="replace")p.session!.Dispose();
         }
 
+        foreach(string outcome in new[]{"stop","release","another hold","new final","replace","expire"}){
+            var p=new Popup();
+            using var owner=p.session!;
+            p.pendingTurns.Enqueue(("next",null,0,5));
+            var hold=p.possibleStop=new();
+            p.holdOwner=owner;
+            var done=p.FinishWithSpeech(owner);
+            Check(!done.IsCompleted && p.dispatches==0 && p.session==owner && p.ends==0,
+                "retain owner for a partial interruption "+outcome);
+            if(outcome=="stop")owner.Cancel();
+            else if(outcome=="replace"){
+                p.session=new();
+                owner.Cancel();
+            }else{
+                if(outcome=="expire")p.Now=15001;
+                var later=new TaskCompletionSource();
+                p.possibleStop=outcome=="another hold"?later:null;
+                if(outcome=="new final")p.speakerTail=later.Task;
+                hold.SetResult();
+                if(outcome is "another hold" or "new final"){
+                    Check(!done.IsCompleted && p.dispatches==0,"recheck "+outcome);
+                    p.possibleStop=null;
+                    later.SetResult();
+                }
+            }
+            await done.WaitAsync(TimeSpan.FromSeconds(2));
+            bool resumed=outcome is "release" or "another hold" or "new final";
+            Check(p.dispatches==(resumed?1:0) && p.ends==(outcome=="replace"?0:1) &&
+                p.pendingTurns.Count==(outcome=="replace"?1:0),"partial interruption outcome "+outcome);
+            if(outcome=="replace")p.session!.Dispose();
+        }
         foreach(string state in new[]{"fresh","expired","standby","disabled","held stop","empty"}){
             var p=new Popup{Now=state=="expired"?15001:15000,standby=state=="standby",
-                Live=state!="disabled",StrongHold=state=="held stop",possibleStop=new()};
+                Live=state!="disabled",StrongHold=state=="held stop",possibleStop=state=="held stop"?new():null};
             using var owner=p.session!;
             if(state!="empty")p.pendingTurns.Enqueue(("next",null,0,5));
             p.pausedTask=new();
