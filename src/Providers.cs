@@ -84,12 +84,14 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         return JsonSerializer.SerializeToUtf8Bytes(new{model=Model,system,messages,max_tokens=plan?600:1200});
     }
     internal static string Failure(int status)=>status switch{401 or 403=>"Check key and model access.",429=>"Rate limit or quota reached.",404=>"Model unavailable.",400=>"Check model ID, image and JSON support.",_=>"Service unavailable."};
-    internal async Task<string> ClaudeReply(HttpClient client,byte[] body,CancellationToken ct){
+    internal async Task<string> ClaudeReply(HttpClient client,byte[] body,CancellationToken ct,bool partial=false){
         using var content=new ByteArrayContent(body);content.Headers.ContentType=new("application/json");
         using var response=await client.PostAsync("v1/messages",content,ct);
         if(!response.IsSuccessStatusCode)throw new IOException(Claude+" · "+Failure((int)response.StatusCode));
         using var data=JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
         var result=string.Concat(data.RootElement.GetProperty("content").EnumerateArray().Where(b=>b.GetProperty("type").ToString()=="text").Select(b=>b.GetProperty("text").ToString()));
+        string? reason=data.RootElement.TryGetProperty("stop_reason",out var stop) && stop.ValueKind==JsonValueKind.String?stop.GetString():null;
+        result=Brain.Settle(result,reason,partial);
         return result.Length>0?result:throw new IOException("Claude returned no text.");
     }
     public async Task<string> Send(List<object> messages,bool plan,Action<string>? report,CancellationToken ct)
@@ -102,8 +104,8 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         wait.CancelAfter(TimeSpan.FromSeconds(24));
         if(Provider==Claude){
             http.DefaultRequestHeaders.Add("x-api-key",Secret);http.DefaultRequestHeaders.Add("anthropic-version","2023-06-01");
-            return await ClaudeReply(http,Payload(messages,plan),wait.Token);
+            return await ClaudeReply(http,Payload(messages,plan),wait.Token,!plan);
         }
-        return await Brain.Complete(http,Payload(messages,plan),report,wait.Token,Provider==Google?"chat/completions":"v1/chat/completions",Provider);
+        return await Brain.Complete(http,Payload(messages,plan),report,wait.Token,Provider==Google?"chat/completions":"v1/chat/completions",Provider,partial:!plan);
     }
 }

@@ -7,7 +7,7 @@ $startupStart=$source.IndexOf('    internal static Task AwaitStartup(')
 $startupEnd=$source.IndexOf("`n    internal static object BuildUserMessage(",$startupStart)
 $payloadStart=$source.IndexOf('    internal static object BuildUserMessage(')
 $payloadEnd=$source.IndexOf("`n    async Task<string> GenerateCore(",$payloadStart)
-$streamStart=$source.IndexOf('    internal readonly record struct CompletionTiming(')
+$streamStart=$source.IndexOf('    internal readonly record struct DecodeTiming(')
 $streamEnd=$source.IndexOf("`n    void StopWorker()",$streamStart)
 if($windowStart -lt 0 -or $windowEnd -lt $windowStart -or $startupStart -lt 0 -or $startupEnd -lt $startupStart -or $payloadStart -lt 0 -or $payloadEnd -lt $payloadStart -or $streamStart -lt 0 -or $streamEnd -lt $streamStart){throw 'Could not find the production Brain startup/timing/payload boundaries.'}
 $window=$source.Substring($windowStart,$windowEnd-$windowStart)

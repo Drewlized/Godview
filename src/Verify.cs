@@ -19,7 +19,7 @@ public partial class Popup
         protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
         {
             if(request.RequestUri?.AbsolutePath=="/v1/messages")
-                return Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new System.Net.Http.StringContent("""{"content":[{"type":"text","text":"claude ok"}]}""")});
+                return Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new System.Net.Http.StringContent("""{"content":[{"type":"text","text":"claude ok"}],"stop_reason":"end_turn"}""")});
             const string data="""
 data: {"choices":[{"delta":{"content":"test "}}]}
 

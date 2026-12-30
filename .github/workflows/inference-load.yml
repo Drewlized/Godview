@@ -5,6 +5,7 @@ on:
     branches: [integration/lead-audio-baseline-20261229, main]
     paths:
       - 'src/Brain.cs'
+      - 'src/Providers.cs'
       - 'src/ModelSafety.cs'
       - 'src/LocalModelSetup.cs'
       - 'src/ModelInstaller.cs'
@@ -12,12 +13,14 @@ on:
       - 'src/strong-models.txt'
       - 'src/speech-models.txt'
       - 'tests/inference-load/**'
+      - 'tests/truncated-replies/**'
       - 'src/DrewOrbit.csproj'
       - '.github/workflows/inference-load.yml'
   pull_request:
     branches: [integration/lead-audio-baseline-20261229]
     paths:
       - 'src/Brain.cs'
+      - 'src/Providers.cs'
       - 'src/ModelSafety.cs'
       - 'src/LocalModelSetup.cs'
       - 'src/ModelInstaller.cs'
@@ -25,6 +28,7 @@ on:
       - 'src/strong-models.txt'
       - 'src/speech-models.txt'
       - 'tests/inference-load/**'
+      - 'tests/truncated-replies/**'
       - 'src/DrewOrbit.csproj'
       - '.github/workflows/inference-load.yml'
   workflow_dispatch:

@@ -477,12 +477,12 @@ internal sealed class Brain : IDisposable
                 CloudNotice=null;
                 if(planner==null){
                     stream(output);
-                    cloudHistory.Add((userWords,output));
+                    cloudHistory.Add((userWords,WithoutNotice(output)));
                     while(cloudHistory.Count>4)cloudHistory.RemoveAt(0);
                 }
                 return output;
-            }catch(Exception)when(!token.IsCancellationRequested){
-                CloudNotice=started?"Interrupted":"Unavailable";throw;
+            }catch(Exception e)when(!token.IsCancellationRequested){
+                CloudNotice=started || e is IncompleteReplyException?"Interrupted":"Unavailable";throw;
             }
         }
         HttpClient http;
@@ -511,13 +511,13 @@ internal sealed class Brain : IDisposable
             var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter,timing.Decode);
             Volatile.Write(ref latestInference,sample);
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
-        },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):null,requestContext:()=>RequestContext(requestGeneration,measured));
+        },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):null,requestContext:()=>RequestContext(requestGeneration,measured),partial:planner==null);
         progress.Dispose();
         if(!CurrentRequest())throw new OperationCanceledException("The local model changed while this response was running.");
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
         stream(response);
-        if(!localFrame)history.Add((userWords,response));
+        if(!localFrame)history.Add((userWords,WithoutNotice(response)));
         int length=0;
         for(int i=history.Count-1;i>=0;--i)
         {
@@ -552,7 +552,27 @@ internal sealed class Brain : IDisposable
         return string.Join(" + ",causes.Distinct(StringComparer.Ordinal));
     }
 
-    internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null,TimeSpan? timeout=null,TimeProvider? timeProvider=null,Func<string?>? requestContext=null)
+    // A reply that ended for any reason other than the model finishing it.
+    internal sealed class IncompleteReplyException(string message):IOException(message);
+    const string CutOff=" … This reply was cut off ";
+    internal static string WithoutNotice(string reply)=>reply.LastIndexOf(CutOff,StringComparison.Ordinal) is var i && i>0?reply[..i]:reply;
+    // Covers chat completion finish_reason and Messages API stop_reason values.
+    // Unknown and missing reasons count as unfinished. Only an answer meant for
+    // reading may be partial, and it says so. A plan or choice never is.
+    internal static string Settle(string text,string? reason,bool partial){
+        if(reason is "stop" or "tool_calls" or "function_call" or "end_turn" or "stop_sequence" or "tool_use")return text;
+        string why=reason switch{
+            "length" or "max_tokens" or "model_context_window_exceeded"=>"at the length limit",
+            "content_filter" or "refusal"=>"by the provider's content filter",
+            _=>"before it finished"
+        };
+        if(partial && text.Length>0)return text+CutOff+why+".";
+        throw new IncompleteReplyException(partial?$"The reply was cut off {why}. Please try again.":
+            $"That step was cut off {why}, so I didn't run it. Try a shorter or simpler request.");
+    }
+
+    // Callers that act on the reply keep the default and never see a partial one.
+    internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null,TimeSpan? timeout=null,TimeProvider? timeProvider=null,Func<string?>? requestContext=null,bool partial=false)
     {
         var total=Stopwatch.StartNew();
         double? firstContentMs=null;
@@ -572,16 +592,20 @@ internal sealed class Brain : IDisposable
         using var reader = new StreamReader(await result.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false));
         var answer=new StringBuilder();
         var frame=new Stopwatch();
-        bool complete=false;
+        bool ended=false;
+        string? reason=null;
         while(await reader.ReadLineAsync(limit.Token).ConfigureAwait(false) is string line)
         {
             limit.Token.ThrowIfCancellationRequested();
             if(!line.StartsWith("data: ")) continue;
-            if(line.Trim()=="data: [DONE]"){complete=true;break;}
+            if(line.Trim()=="data: [DONE]"){ended=true;break;}
             using var data=JsonDocument.Parse(line.AsMemory(6));
             decode=ReadDecodeTiming(data.RootElement)??decode;
+            // The engine reports a failure inside a stream that already returned 200.
+            if(data.RootElement.ValueKind==JsonValueKind.Object && data.RootElement.TryGetProperty("error",out var error) && error.ValueKind!=JsonValueKind.Null)
+                throw new IOException($"{provider} reported an error before the reply finished. Please try again.");
             var choices=data.RootElement.GetProperty("choices");
-            if(choices.GetArrayLength()>0 && choices[0].TryGetProperty("finish_reason",out var finish) && finish.ToString()=="stop")complete=true;
+            if(choices.GetArrayLength()>0 && choices[0].TryGetProperty("finish_reason",out var finish) && finish.ValueKind==JsonValueKind.String && finish.GetString() is {Length:>0} why){reason=why;ended=true;}
             if(choices.GetArrayLength()>0 && choices[0].GetProperty("delta").TryGetProperty("content",out var part))
             {
                 string chunk=part.GetString()??"";
@@ -593,7 +617,7 @@ internal sealed class Brain : IDisposable
                 answer.Append(chunk);
                 if(report!=null && answer.Length>16 && ".!?".Contains(answer[answer.Length-1])){
                     var duplicate=System.Text.RegularExpressions.Regex.Match(answer.ToString(),@"(?i)(?:^|(?<=[.!?])\s+)(?<sentence>[^.!?\r\n]{8,180}[.!?])\s+\k<sentence>$");
-                    if(duplicate.Success){answer.Length=duplicate.Groups["sentence"].Index+duplicate.Groups["sentence"].Length;complete=true;break;}
+                    if(duplicate.Success){answer.Length=duplicate.Groups["sentence"].Index+duplicate.Groups["sentence"].Length;reason="stop";ended=true;break;}
                 }
                 if(report!=null && answer.Length!=0 && (!frame.IsRunning || frame.ElapsedMilliseconds>=42))
                 {
@@ -604,10 +628,11 @@ internal sealed class Brain : IDisposable
         }
         limit.Token.ThrowIfCancellationRequested();
         string response=answer.ToString().Trim();
-        if(response.Length==0 || !complete) throw new IOException("The reply was interrupted. Please try again.");
-        outcome="complete";
-        return response;
-        }catch(OperationCanceledException e){outcome=CancellationOutcome(e,token.IsCancellationRequested,deadline.IsCancellationRequested,requestContext?.Invoke());throw;}catch{outcome=requestContext?.Invoke()??"failed";throw;}
+        if(!ended || response.Length==0 && reason=="stop") throw new IOException("The reply was interrupted. Please try again.");
+        string settled=Settle(response,reason,partial);
+        outcome=settled.Length==response.Length?"complete":"cut off";
+        return settled;
+        }catch(IncompleteReplyException){outcome="cut off";throw;}catch(OperationCanceledException e){outcome=CancellationOutcome(e,token.IsCancellationRequested,deadline.IsCancellationRequested,requestContext?.Invoke());throw;}catch{outcome=requestContext?.Invoke()??"failed";throw;}
         finally{
             var timing=new CompletionTiming(firstContentMs,firstContentMs is double first?Math.Max(0,total.Elapsed.TotalMilliseconds-first):0,total.Elapsed.TotalMilliseconds,contentChunks,outputCharacters,outcome,decode);
             try{observe?.Invoke(timing);}catch{}
