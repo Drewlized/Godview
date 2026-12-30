@@ -25,7 +25,7 @@ Allowed("clear layer over the page",Clear());
 Allowed("small clear layer over a card",Box(80,80,400,120,5));
 {var card=Box(80,80,400,120,5,"Story card",ControlType.Hyperlink);card.Url=Url;Allowed("whole-card link to the same address",card);}
 {var card=Box(80,80,400,120,5,"",ControlType.Hyperlink);card.Url=Url;card.Add(Box(80,80,400,120,6,"Story",ControlType.Text));Allowed("words of a link to the same address",card);}
-{Scene();AutomationElement.Settle(Clear());Check(!Desktop.Receives(link,new(250,115)) && Ask() && Desktop.Reads==0,"a wrong first answer is corrected without reading the screen");}
+{Scene();AutomationElement.Settle(Clear());Check(!Desktop.ReceivesNow(link,new(250,115)) && Ask() && Desktop.Reads==0,"a wrong first answer is corrected without reading the screen");}
 
 {var card=Box(80,80,400,120,5,"Offer",ControlType.Hyperlink);card.Url="https://ads.example/x";Refused("link to another address",card);}
 {var card=Box(80,80,400,120,5,"",ControlType.Hyperlink);card.Url=Url+"?x=1";Refused("nearly the same address",card);}
