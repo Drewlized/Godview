@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 
 record MemoryItem(Guid Id, string Text, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
-    string Source, bool LocalReply = false);
+    string Source, bool LocalReply = false, string Kind = "");
 record MemoryFile(int Version, List<MemoryItem> Items);
 
 sealed class MemoryStore
@@ -85,14 +85,14 @@ sealed class MemoryStore
         return Load().AsReadOnly();
     }
 
-    public MemoryItem Add(string text, bool localReply = false)
+    public MemoryItem Add(string text, bool localReply = false, string kind = "")
     {
         text = Check(text);
         using var lease = Lease();
         var items = Load();
         if (items.Count >= 500) throw new InvalidOperationException("Memory is full.");
         var now = DateTimeOffset.UtcNow;
-        var item = new MemoryItem(Guid.NewGuid(), text, now, now, "user-explicit", localReply);
+        var item = new MemoryItem(Guid.NewGuid(), text, now, now, "user-explicit", localReply, kind);
         items.Add(item);
         Save(items);
         return item;
@@ -107,7 +107,7 @@ sealed class MemoryStore
         return true;
     }
 
-    public bool Replace(Guid id, string text, bool localReply = false, MemoryItem? expected = null)
+    public bool Replace(Guid id, string text, bool localReply = false, MemoryItem? expected = null, string kind = "")
     {
         text = Check(text);
         using var lease = Lease();
@@ -116,7 +116,7 @@ sealed class MemoryStore
         if (i < 0 || (expected != null && items[i] != expected)) return false;
         // The PC clock can move backwards between saving and editing an entry.
         var now = DateTimeOffset.UtcNow;
-        items[i] = items[i] with { Text = text, LocalReply = localReply, UpdatedAt = now < items[i].CreatedAt ? items[i].CreatedAt : now };
+        items[i] = items[i] with { Text = text, LocalReply = localReply, Kind = kind, UpdatedAt = now < items[i].CreatedAt ? items[i].CreatedAt : now };
         Save(items);
         return true;
     }

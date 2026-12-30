@@ -43,7 +43,7 @@ public partial class Popup
             if(goal.Terms.Length>220 || goal.Terms.Any(char.IsControl))return "Please use a shorter video title.";
             var url=goal.Mode=="home" || visibleOnly?"https://www.youtube.com/":Desktop.TubeUrl(goal.Terms);
             videoAt=Now;
-            using(Process.Start(new ProcessStartInfo(url){UseShellExecute=true})){}
+            if(Intent.OpenSite?.Invoke(url,q)!=true)using(Process.Start(new ProcessStartInfo(url){UseShellExecute=true})){}
             for(int i=0;i<50;i++){
                 await Task.Delay(220,token);
                 h=Desktop.FindVideoWindow();
