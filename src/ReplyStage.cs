@@ -182,7 +182,7 @@ internal sealed class ReplyStage:IDisposable{
         // On its way the circle needs the same first letter to go to.
         if(trips && place!=new Point(at.X+paint.Soft,at.Y+paint.Soft))return false;
         text=words;pages=made;Load(finished?shown:0);
-        if(!trips)began=clock.Elapsed.TotalMilliseconds-Math.Max(motion!.Still?0:look.Appear,motion.TimeOf(shown));
+        if(!trips)began=clock.Elapsed.TotalMilliseconds-Math.Max(motion!.Still?0:look.Appear,shown==0?Math.Min(t,motion.TimeOf(0)):motion.TimeOf(shown));
         at=new(place.X-paint.Soft,place.Y-paint.Soft);drawn=null;
         Run();
         return true;
