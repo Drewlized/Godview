@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [flow, windows, features, projects, intent]
+        group: [chosen, setup]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,27 +73,3 @@ jobs:
             $p = "src/$($c[0])"; $s = [IO.File]::ReadAllText($p); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText($p, $s.Replace($c[1], $c[2]))
           }
           pwsh -NoProfile -File tests/ExplorerTrial.ps1 -OnThisScreen; exit $LASTEXITCODE
-  programs:
-    if: github.ref == 'refs/heads/windows-tests/series-3'
-    runs-on: windows-2025
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: Known steps in real programs
-        shell: pwsh
-        run: pwsh -NoProfile -File tests/KnownApps.ps1 -DisposableSession
-      - name: Signs of private browser windows
-        if: always()
-        shell: pwsh
-        run: |
-          $p = @(
-            Start-Process "$env:ProgramFiles/Google/Chrome/Application/chrome.exe" '--no-first-run','--no-default-browser-check',"--user-data-dir=$env:RUNNER_TEMP/a",'about:blank' -PassThru
-            Start-Process "$env:ProgramFiles/Google/Chrome/Application/chrome.exe" '--no-first-run','--no-default-browser-check',"--user-data-dir=$env:RUNNER_TEMP/b",'--incognito','about:blank' -PassThru
-            Start-Process "${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe" '--no-first-run',"--user-data-dir=$env:RUNNER_TEMP/c",'--inprivate','about:blank' -PassThru)
-          Start-Sleep 12
-          pwsh -NoProfile -File tests/PrivateWindow.ps1

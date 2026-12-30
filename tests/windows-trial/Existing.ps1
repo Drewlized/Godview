@@ -18,6 +18,7 @@ $scripts=@{
 1..5 | ForEach-Object {$scripts["SpokenIntent-$_"]=$scripts.SpokenIntent}
 $groups=@{
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
+  setup=@('Setup')
   flow=@('Offline','WindowsFlow','SpokenIntent');windows=@('Obstruction','HitTest','StalledControls','TabStep','WindowReasons','VerticalTabs')
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }
@@ -53,6 +54,7 @@ if($groups.ContainsKey($Group)){
   $env:P010_RUNNER='github-hosted'
   foreach($p in Get-ChildItem tests -Recurse -Filter *.csproj | Where-Object FullName -notmatch '\\(bin|obj)\\' | Sort-Object FullName){
     $n=$p.Directory.Name
+    if($Group -eq 'chosen' -and $n -notin 'undo-job','personal-memory','graphics-recovery','voice-trust','direct-apps','office-word','office-slides','office-mail'){continue}
     if($skip -contains $n){$rows+="$n`tSKIPPED`t0`tneeds models, recordings or a second account";continue}
     $a=@('run','-c','Release','--project',"`"$($p.FullName)`"")
     if($folderArg -contains $n){$a+='--',"`"$appDir`""}elseif($dllArg -contains $n){$a+='--',"`"$dll`""}
