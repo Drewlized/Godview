@@ -105,7 +105,7 @@ public partial class Popup{
         if(!fresh || !Desktop.BoardValid(board))return Desktop.BoardValid(board)?Desktop.Covering(h,new Point(match.Bounds.Left+match.Bounds.Width/2,match.Bounds.Top+match.Bounds.Height/2)):"The window changed. Ask again.";
         guideArrow=GuideOverlay.Create(match.Bounds,match.Label);
         if(guideArrow==null)return "I found "+match.Label+" but couldn’t fit an arrow on that display.";
-        guideArrow.Show();
+        guideArrow.Show();replyAbout=match.Bounds;
         return "I marked "+match.Label+" with an arrow.";
     }
 }

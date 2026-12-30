@@ -40,6 +40,7 @@ public partial class Popup{
     Task FinishTyping(){finished++;return Task.CompletedTask;}
     void BeginLive(bool keep){if(!keep)throw new Exception("the task was not kept");live=new();KeepTaskWithMic();}
     void ResetTurns(){speechEpoch++;ClearQueuedSpeech();priorSpeech="";replacementExpected=false;}
+    void CutReply(){}
     void EndTurn(){
         var ending=session;session=null;ending?.Cancel();
         pausedTask?.TrySetCanceled();pausedTask=null;consent=null;reviewCode=0;mode=0;
