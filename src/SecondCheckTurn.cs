@@ -12,7 +12,7 @@ public partial class Popup
 {
     // True only while a second-look question is open.
     bool secondLook;
-    // For the voice trust change: the request came while another app played sound.
+    // The request came while another app played sound.
     bool askedOverSound=false;
 
     /// <summary>Checks the routed request. Returns what to say when it must not go on, or null.</summary>
@@ -58,6 +58,8 @@ public partial class Popup
     {
         if(!secondLook || mode!=4 || reviewCode==0 || WindowsControl.YesNo(Actions.CommandText(words)) is not bool agreed)return false;
         if(!agreed){EndTurn();State(1,"Listening");Caption("Okay. Nothing was changed.");return true;}
+        // Another app's sound could be the one saying yes.
+        if(!TrustsVoice(samples,SpeakerFilter.Enabled)){CodeHint.Text=ClickHint;return true;}
         if(samples.Length>=4800)_=CheckReview("approve this step",HeardYes(Refine(samples,token)),reviewCode,token);
         return true;
     }

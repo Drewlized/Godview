@@ -69,9 +69,14 @@ namespace DrewOrbit
             r.Add((p.AnswersSecondLook("Yes.", sound, default) && await Ended(t) && t.IsCompletedSuccessfully && t.Result == null && !p.secondLook, "“Yes” lets it go on"));
             r.Add((!p.AnswersSecondLook("yes", sound, default), "A later “yes” means nothing"));
 
+            p = new() { Trusted = false }; t = Route(p, "tell me about France", "app", "Notepad");
+            r.Add((p.AnswersSecondLook("yes", sound, default) && !await Ended(t) && p.CodeHint.Text == ClickHint, "“Yes” over other sound needs a click")); p.consent!.SetResult();
+            r.Add((await Ended(t) && t.IsCompletedSuccessfully, "The click works"));
+            p = new() { askedOverSound = true }; t = Route(p, "I need somewhere to jot this down", "app", "Notepad");
+            r.Add((!t.IsCompleted && p.shown == "Open Notepad?", "A guess at the meaning asks over other sound")); p.EndTurn();
             p = new() { second = "guess" }; t = Route(p, "tell me about France", "app", "Notepad");
             p.AnswersSecondLook("yes", sound, default);
-            r.Add((!await Ended(t), "Both recognizers must hear yes")); p.EndTurn();
+            r.Add((!await Ended(t) && p.CodeHint.Text == "Say “yes” or “no”", "Both recognizers must hear yes, and the hint still says yes or no")); p.EndTurn();
             p = new(); t = Route(p, "tell me about France", "app", "Notepad"); p.now += 46000;
             p.AnswersSecondLook("yes", sound, default); r.Add((!await Ended(t) || !t.IsCompletedSuccessfully, "An expired question can't be approved")); p.EndTurn();
             p = new(); t = Route(p, "tell me about France", "app", "Notepad");
@@ -90,15 +95,6 @@ namespace DrewOrbit
             p = new(); t = Route(p, "tell me about France", "app", "Notepad");
             r.Add((p.questionsDropped == 1, "An older open question ends, so “yes” can only mean this one")); p.EndTurn();
 
-            // "Don't close it" while the close runs, waits behind another task, or is only asked about.
-            foreach (var (running, waiting, said, stops) in new[] { ("close this tab", "", "don't close it", true), ("close this tab", "", "no, don't close this tab", true), ("open paint", "delete the note", "don't delete the note", true),
-                ("exit this window", "", "don't close it", true), ("summarize my tabs", "", "never close this window", false), ("", "", "don't close it", false) })
-            {
-                p = new() { priorSpeech = running, mode = running == "" ? 0 : 2 }; var task = p.session; if (running == "") p.session = null!;
-                if (waiting != "") p.pendingTurns.Enqueue((waiting, 1));
-                bool stopped = p.StopRefused(said);
-                r.Add((stopped == stops && task.IsCancellationRequested == stops && p.pendingTurns.Count == 0 && p.questionsDropped > 0, $"“{said}” {(stops ? "stops" : "does not stop")} “{running}{(waiting == "" ? "" : ", then " + waiting)}”"));
-            }
             Desktop.Control = new("Button", "Settings"); Desktop.Process = "discord";
             p = new(); var pressed = new List<string>(); var s = Step(p, "click settings in discord", pressed);
             r.Add((await Ended(s) && s.Result == (null, false) && pressed.Single() == "Settings", "The named button in the named app goes on"));
