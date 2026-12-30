@@ -15,7 +15,7 @@ public static partial class Desktop{
         if(Regex.IsMatch(text,@"(?i)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|^(?:this|that|it|something|here)$|\b(?:in|into|on) (?:the |this |my )?(?:\w+ ){0,2}(?:field|editor|box|document|notepad|browser|bar)\b|\band (?:then|click|send|press|submit|hit)\b"))return null;
         return text;
     }
-    internal static bool InsertFocused(IntPtr h,string text,CancellationToken ct,bool look=false){
+    internal static bool InsertFocused(IntPtr h,string text,CancellationToken ct,bool look=false,Action<string>? tell=null){
         if(h==0 || GetForegroundWindow()!=h)return false;
         var pid=Check(h);
         if(ProcessName(pid) is "explorer" or "searchhost" or "searchapp" or "startmenuexperiencehost")return false;
@@ -31,11 +31,12 @@ public static partial class Desktop{
         if(a.TryGetCurrentPattern(TextPattern.Pattern,out var pattern) && ((TextPattern)pattern).GetSelection().Any(r=>r.GetText(1).Length>0))return false;
         if(look)return true; // Only asked whether the cursor is in a text box.
         var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
+        var before=tell==null?null:BoxText(a,text.Length);
         ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(!InWindow(h,a) || !Automation.Compare(a,AutomationElement.FocusedElement))throw Error("Focus changed before typing.");
-        Send(keys);return true;
+        Send(keys);tell?.Invoke(TypedSeen(a,before,text.Length,ct));return true;
     }
-    internal static bool AccessibleClick(IntPtr h,Pointing? anchor,CancellationToken ct){
+    internal static bool AccessibleClick(IntPtr h,Pointing? anchor,CancellationToken ct,Action<string>? tell=null){
         if(anchor==null || h!=anchor.Window)return false;
         Check(h);anchor.CheckClick(h);
         var p=anchor.Cursor;
@@ -62,9 +63,13 @@ public static partial class Desktop{
         if(hit==null || !Automation.Compare(el,hit) || hit.Current.Name!=title || hit.Current.BoundingRectangle!=rect ||
             !hit.Current.IsEnabled || hit.Current.IsOffscreen)return false;
         ct.ThrowIfCancellationRequested();RequireFocus(h);
-        if(kind==ControlType.Edit){el.SetFocus();return el.Current.HasKeyboardFocus;}
-        if(el.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select)){((SelectionItemPattern)select).Select();return true;}
-        if(el.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)){((InvokePattern)invoke).Invoke();return true;}
+        string named=title.Length>0?"“"+ShortTitle(title)+"”":"that box";
+        if(kind==ControlType.Edit){el.SetFocus();tell?.Invoke("The cursor is in "+named+".");return el.Current.HasKeyboardFocus;}
+        if(el.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select)){((SelectionItemPattern)select).Select();
+            // A choice that opens something may be gone at once.
+            bool chosen=true;if(tell!=null)chosen=Until(()=>{try{return ((SelectionItemPattern)select).Current.IsSelected;}catch(ElementNotAvailableException){return true;}},400,ct);
+            tell?.Invoke(chosen?"Selected "+named+".":"I pressed "+named+", but it isn’t selected.");return true;}
+        if(el.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)){((InvokePattern)invoke).Invoke();tell?.Invoke("Pressed "+named+".");return true;}
         return false;
     }
 }

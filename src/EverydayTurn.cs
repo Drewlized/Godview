@@ -30,8 +30,7 @@ public partial class Popup
         if(DesktopRequest.Read(q) is bool show && !Intent.IsDiscussion(q))
             return await Everyday(q,null,show?"Minimize all windows?":"Bring the windows back?","Continue",async ct=>{
                 await TaskCheckpoint(ct);RequireReadyToDispatch();
-                windows.ShowDesktop(show);
-                return show?"Here’s the desktop. Say “bring everything back” to undo that.":"I brought the windows back.";
+                return await windows.ShowDesktop(show,ct);
             },token);
         if(TypeRequest.Read(q) is {} typing && Navigate.IsChecked==true && await TypeTurn(q,typing,target,token) is string typed)return typed;
         return await CloseTurn(q,target,token);
@@ -58,9 +57,10 @@ public partial class Popup
             return typing.Question;
         }
         await TaskCheckpoint(token);RequireReadyToDispatch();
-        if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token),token))return null;
-        // The text is in. Sending it is a separate step with its own question.
-        return typing.Send?"Typed. "+await KeyTurn(q,new("Enter",13),target,token):"Typed.";
+        string said="Typed.";
+        if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token,tell:s=>said=s),token))return null;
+        // Sending is a separate step with its own question, and never for text that isn't there.
+        return typing.Send && said.StartsWith("Typed",StringComparison.Ordinal)?said+" "+await KeyTurn(q,new("Enter",13),target,token):said;
     }
     async Task<string> KeyTurn(string q,KeyRequest key,IntPtr target,CancellationToken token)
     {

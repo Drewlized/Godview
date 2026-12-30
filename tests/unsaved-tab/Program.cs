@@ -74,7 +74,7 @@ static class UnsavedTab
             bool Alive() { long now = Environment.TickCount64; return SpinWait.SpinUntil(() => Volatile.Read(ref beat) > now, 4000); }
 
             string plain = Ask();
-            Check(plain == "Requested tab close.", "an ordinary tab closes without a question: " + plain); Thread.Sleep(600);
+            Check(plain == "Closed the tab.", "an ordinary tab closes without a question: " + plain); Thread.Sleep(600);
             Check(!browser.HasExited, "the browser stays open");
             // People close exactly these pages. The browser's question about a permission must not stop that.
             Check(SpinWait.SpinUntil(() => Title().Contains("Wants permission"), 4000), "the page that wants a permission is in front"); Thread.Sleep(2000);
@@ -89,9 +89,9 @@ static class UnsavedTab
             }
             // Two such pages: once asked of the window, once of what is in front, as the app does it.
             string wants = Ask(); Thread.Sleep(2500); Show("the second one");
-            Check(wants == "Requested tab close." && Title().Contains("Wants permission"), "a page that wants a permission closes at once: " + wants);
+            Check(wants == "Closed the tab." && Title().Contains("Wants permission"), "a page that wants a permission closes at once: " + wants);
             wants = Ask("tab", GetForegroundWindow());
-            Check(wants == "Requested tab close." && SpinWait.SpinUntil(() => !Title().Contains("Wants permission"), 2000), "also when its bubble is in front: " + wants);
+            Check(wants == "Closed the tab." && SpinWait.SpinUntil(() => !Title().Contains("Wants permission"), 2000), "also when its bubble is in front: " + wants);
             // The page with text is the last tab.
             keybd_event(17, 0, 0, 0); Press(0x39); keybd_event(17, 0, 2, 0); Thread.Sleep(700);
             Check(Title().Contains("Unsaved letter") && Alive(), "the page with text is in front");

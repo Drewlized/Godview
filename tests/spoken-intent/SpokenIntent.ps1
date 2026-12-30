@@ -110,6 +110,7 @@ try{
     Set-Stub 'TabFocus.cs' 'internal static string FocusNamedTab(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("tab-named:"+goal,"Tab.");'
     Set-Stub 'TabWork.cs' 'internal static string RunTabWork(' 'ct.ThrowIfCancellationRequested();SpokenProbe.Act(task.Index==0?"tab-named:"+task.Title:SpokenProbe.Tab(task.Index));if(task.Query!=null)SpokenProbe.Act("page-search:"+task.Query);verified?.Invoke(()=>{});return "Tab.";'
     Set-Stub 'Desktop.cs' 'public static void Navigate(IntPtr h,string value,CancellationToken token)' 'token.ThrowIfCancellationRequested();SpokenProbe.Act(SpokenProbe.Nav(value));return;'
+    Set-Stub 'Seen.cs' 'internal static string NavigateSeen(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Nav(value),"Done.");'
     Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Nav(value),"Scrolled.");'
     Set-Stub 'Navigation.cs' 'internal static string FollowResult(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page:"+goal,"Done.");'
     Set-Stub 'BrowserToolbar.cs' 'internal static string ToolbarAction(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page:"+verb,"Done.");'

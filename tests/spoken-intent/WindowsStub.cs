@@ -48,7 +48,7 @@ internal sealed class SpokenWindows:IWindowsHardware
     public Task<IReadOnlyList<IWindowsPlayer>> Players(CancellationToken token)=>Task.FromResult<IReadOnlyList<IWindowsPlayer>>(Media.ToArray());
     public void OpenPage(string uri)=>SpokenProbe.Act("path:"+uri);
     public string Sound()=>Muted?"Volume is 40%, muted.":"Volume is 40%.";
-    public void ShowDesktop(bool show)=>SpokenProbe.Act(show?"desktop:show":"desktop:back");
+    public Task<string> ShowDesktop(bool show,CancellationToken token){SpokenProbe.Act(show?"desktop:show":"desktop:back");return Task.FromResult(show?"Here’s the desktop.":"I brought the windows back.");}
     public void Unmute(){Muted=false;SpokenProbe.Act("unmute");}
 }
 
