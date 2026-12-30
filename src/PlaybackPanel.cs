@@ -15,7 +15,7 @@ namespace DrewOrbit;
 public partial class Popup
 {
     // Only questions about already captured speech. No spoken request may start capture.
-    static bool AboutPlayback(string command)=>Regex.IsMatch(command,@"(?ix)^
+    static bool AboutPlayback(string command)=>PlaybackPanel.RepeatCaption(command) || Regex.IsMatch(command,@"(?ix)^
         (?:(?:hey|please|can\s+you|could\s+you|would\s+you|tell\s+me)[,\s]+)*
         (?:
            (?:what|why|how|when|where|who|which|did|does|was|were|is|are|explain|translate|summari[sz]e|repeat|recap)\b
@@ -38,7 +38,30 @@ public partial class Popup
 
 internal sealed class PlaybackPanel : Window
 {
-    readonly Queue<(long At,string Text)> recent=new();
+    internal readonly record struct Segment(long At,string Text,bool Gap);
+    readonly Queue<Segment> recent=new();
+    bool captionsChanged;
+    internal static bool RepeatCaption(string question)=>Regex.IsMatch(Actions.CommandText(question),
+        @"(?i)\A(?:repeat|read|show me|what was) (?:the )?(?:last|latest|most recent) (?:audio |desktop |computer audio )?caption\z");
+    internal static (string Evidence,string? Direct) CaptionContext(string prompt,IEnumerable<Segment> history,long now){
+        var duration=Regex.Match(prompt,@"(?i)\b(?:last|past|previous) (?:(?<n>[a-z0-9-]+(?: [a-z]+)?) )?(?<unit>seconds?|minutes?|hours?)\b");
+        int seconds=45;
+        if(duration.Success){
+            int? n=duration.Groups["n"].Success?Actions.SpokenNumber(duration.Groups["n"].Value.ToLowerInvariant()):1;
+            if(n is not (>=1 and <=45) || !duration.Groups["unit"].Value.StartsWith("sec",StringComparison.OrdinalIgnoreCase))
+                return ("","I can use up to 45 seconds of recent captions. Please specify a number of seconds from 1 to 45.");
+            seconds=n.Value;
+        }
+        var selected=history.Where(s=>now>=s.At && now-s.At<=seconds*1000 && !string.IsNullOrWhiteSpace(s.Text)).ToArray();
+        if(selected.Length==0)return ("",$"I don’t have a caption ending in the last {seconds} seconds.");
+        if(RepeatCaption(prompt)){
+            var last=selected[^1];
+            return ("",$"Latest caption, about {(now-last.At)/1000} seconds ago. “{last.Text}”");
+        }
+        string evidence=string.Join("\n",selected.Select(s=>
+            $"{(s.Gap?"[Gap before this segment] ":"")}[ended {(now-s.At)/1000}s ago] {s.Text}"));
+        return (evidence,null);
+    }
     readonly TextBlock state=new(){Text="Off",TextWrapping=TextWrapping.Wrap,Foreground=Brushes.PaleTurquoise};
     readonly TextBlock captions=new(){TextWrapping=TextWrapping.Wrap,FontSize=16};
     readonly TextBlock answer=new(){TextWrapping=TextWrapping.Wrap,Foreground=Brushes.PaleTurquoise};
@@ -88,9 +111,14 @@ internal sealed class PlaybackPanel : Window
     }
 
     void Refresh(){
-        while(recent.Count>0 && Environment.TickCount64-recent.Peek().At>45000)recent.Dequeue();
-        var text=string.Join("\n",recent.Select(x=>x.Text));
-        if(text!=captions.Text){captions.Text=text;feed.ScrollToEnd();}
+        while(recent.Count>0 && Environment.TickCount64-recent.Peek().At>45000){
+            recent.Dequeue();captionsChanged=true;
+        }
+        if(captionsChanged){
+            captions.Text=string.Join("\n",recent.Select(x=>x.Gap?"[Gap in captions] "+x.Text:x.Text));
+            captionsChanged=false;
+            feed.ScrollToEnd();
+        }
         ask.IsEnabled=listening!=null && inquiry==null && brain.Online==null;
         ask.ToolTip=brain.Online!=null?"Select a local model to ask about playback.":"Only the visible transcript is used.";
     }
@@ -120,12 +148,15 @@ internal sealed class PlaybackPanel : Window
         Title="● Listening · Computer audio";
         clock.Start();
         try{
-            Task Publish(long at,string status,string words){
+            Task Publish(long at,string status,string words,bool gap){
                 if(session.IsCancellationRequested)return Task.CompletedTask;
                 return Dispatcher.InvokeAsync(()=>{
                     if(listening!=session || session.IsCancellationRequested)return;
                     state.Text=status;
-                    if(words.Length>0)recent.Enqueue((at,words[..Math.Min(800,words.Length)]));
+                    if(!string.IsNullOrWhiteSpace(words)){
+                        recent.Enqueue(new(at,words[..Math.Min(800,words.Length)],gap));
+                        captionsChanged=true;
+                    }
                     Refresh();
                 }).Task;
             }
@@ -152,8 +183,9 @@ internal sealed class PlaybackPanel : Window
             work.Token.ThrowIfCancellationRequested();
             if(!current)return answer.Text="I missed the latest audio. Please replay that part and ask again.";
             Refresh();
-            if(captions.Text.Length==0)return answer.Text="I haven’t picked up clear speech in the last 45 seconds.";
-            var result=await brain.ExplainPlayback(prompt.Length==0?"Summarize the recent speech.":prompt,captions.Text,
+            var context=CaptionContext(prompt,recent,Environment.TickCount64);
+            if(context.Direct!=null)return answer.Text=context.Direct;
+            var result=await brain.ExplainPlayback(prompt.Length==0?"Summarize the recent speech.":prompt,context.Evidence,
                 text=>{if(inquiry==work){answer.Text=text;progress(text);}},work.Token);
             work.Token.ThrowIfCancellationRequested();
             return answer.Text=result;

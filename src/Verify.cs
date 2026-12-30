@@ -1044,6 +1044,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 !Desktop.MatchesMedia(new(Age:"10d"),"110 days ago"),"Posted time and unit checks");
             Assert(Desktop.PageIntent("Play the video with 1.4 million views or 7 million views")==null &&
                 Desktop.PageIntent("Don't open the video with 4 million views")==null,"Conflicting and negated metadata abstention");
+            PlaybackPanel.Segment[] excerpts=[new(5000,"old topic",false),new(42000,"current topic",true),new(49000,"new detail",false)];
+            var excerpt=PlaybackPanel.CaptionContext("summarize the last ten seconds",excerpts,50000);
+            Assert(excerpt.Direct==null && !excerpt.Evidence.Contains("old topic") && excerpt.Evidence.Contains("current topic") &&
+                excerpt.Evidence.Contains("Gap before") && excerpt.Evidence.Contains("ended 1s ago"),"Caption reasoning uses timed evidence and marks missing speech");
+            Assert(AboutPlayback("repeat the last caption") && PlaybackPanel.CaptionContext("repeat the last caption",excerpts,50000).Direct!.Contains("new detail") &&
+                PlaybackPanel.CaptionContext("explain the last five seconds",excerpts,60000).Evidence=="" &&
+                PlaybackPanel.CaptionContext("summarize the last minute",excerpts,50000).Direct!=null,
+                "Exact caption replay bypasses inference and out-of-range requests abstain");
             // Synthetic PCM through the same caption pump, without opening a device.
             using(var cancel=new CancellationTokenSource(TimeSpan.FromSeconds(5))){
                 var listener=new PlaybackListener(voice);
@@ -1057,7 +1065,9 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     captionPcm=pcm;
                     return Task.FromResult<string?>(++calls==2?null:"sample");
                 }
-                Task Publish(long at,string status,string words){
+                bool sawCaptionGap=false;
+                Task Publish(long at,string status,string words,bool gap){
+                    if(gap && words=="sample")sawCaptionGap=true;
                     publishing.TrySetResult();
                     return rendered.Task;
                 }
@@ -1067,14 +1077,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 var pump=listener.Pump(Decode,Publish,Task.Delay(Timeout.Infinite,cancel.Token),cancel.Token);
                 try{
                     await publishing.Task.WaitAsync(cancel.Token);
-                    Assert(!firstFlush.IsCompleted,"Caption flush waits for panel publication");
+                    Assert(!firstFlush.IsCompleted && listener.Flush()==firstFlush,"Caption flush shares in-flight publication without duplicating work");
                     rendered.SetResult();
                     Assert(await firstFlush.WaitAsync(cancel.Token) && calls==1,"First question drains sub-window audio");
                     Send();
                     Assert(!await listener.Flush().WaitAsync(cancel.Token) && !await listener.Flush().WaitAsync(cancel.Token),
                         "Mic priority prevents answers from stale captions");
                     Send();
-                    Assert(await listener.Flush().WaitAsync(cancel.Token) && calls==3,"Fresh playback restores caption answers");
+                    Assert(await listener.Flush().WaitAsync(cancel.Token) && calls==3 && sawCaptionGap,"Fresh playback restores caption answers and marks the missed segment");
                     listener.Append(null,new WaveInEventArgs(packet,4000));
                     Assert(!await listener.Flush().WaitAsync(cancel.Token) && calls==3,"Short audio never substitutes older captions");
                     Send();
