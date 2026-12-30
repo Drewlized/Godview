@@ -585,7 +585,9 @@ public partial class Popup
             if(IsEcho(text))return;
             string normalized=TaskLanguage.Normalize(text,language);
             if(owner==null && session!=null && mode==2 && (StopWords(normalized) || normalized is "pause task" or "resume task")){
-                NotHeard(HearReason.Cancelled,text);return;
+                // A stop always stops, even when it was said just before this task began.
+                if(StopWords(normalized)){StopSaid(normalized);return;}
+                NotHeard(HearReason.Unsure,text);return;
             }
             var previousPoint=spokenPoint;
             spokenPoint=point;earlierSound=sound;
@@ -973,7 +975,10 @@ public partial class Popup
                 if(owner==null && StraySpeech(streaming,refined)){
                     Flow(id,"unconfirmed speech skipped");predictions.Reset();
                     // Say what was heard, so nobody has to wonder whether it listened.
-                    if(id==phrase && heard=="" && session==null && VideoGoal.Clean(refined).Length>3)NotHeard(HearReason.Unsure,refined);
+                    if(id==phrase && heard=="" && session==null && VideoGoal.Clean(refined).Length>3){
+                        // A film or a call is not a request. Its words stay off the bar.
+                        if(OtherSoundDuring(samples))NotHeard(HearReason.NotSpeech);else NotHeard(HearReason.Unsure,refined);
+                    }
                     return;
                 }
                 if(!string.IsNullOrWhiteSpace(refined) && !IsEcho(refined)){

@@ -13,11 +13,11 @@ if(!(Test-Path $log)){throw 'FAILED bar pictures: the app wrote no log'}
 $text=Get-Content $log -Encoding utf8;$text
 Add-Type -AssemblyName System.Drawing
 $files=Get-ChildItem $full -Filter *.png | Where-Object Name -ne 'sheet.png' | Sort-Object Name
-$sheet=[Drawing.Bitmap]::new(1290,[int][Math]::Ceiling($files.Count/3)*110);$g=[Drawing.Graphics]::FromImage($sheet);$g.Clear([Drawing.Color]::FromArgb(223,233,236))
+$sheet=[Drawing.Bitmap]::new(1290,[int][Math]::Ceiling($files.Count/3)*140);$g=[Drawing.Graphics]::FromImage($sheet);$g.Clear([Drawing.Color]::FromArgb(223,233,236))
 for($i=0;$i -lt $files.Count;$i++){
   $p=[Drawing.Image]::FromFile($files[$i].FullName);$w=[Math]::Min($p.Width,860);$h=[Math]::Min($p.Height,480)
-  $top=[Math]::Min(280,[Math]::Max(0,$p.Height-200))
-  $g.DrawImage($p,[Drawing.Rectangle]::new(($i%3)*430,[Math]::Floor($i/3)*110,$w/2,100),[Drawing.Rectangle]::new(0,$top,$w,200),[Drawing.GraphicsUnit]::Pixel);$p.Dispose()
+  $top=[Math]::Min(225,[Math]::Max(0,$p.Height-260))
+  $g.DrawImage($p,[Drawing.Rectangle]::new(($i%3)*430,[Math]::Floor($i/3)*140,$w/2,130),[Drawing.Rectangle]::new(0,$top,$w,260),[Drawing.GraphicsUnit]::Pixel);$p.Dispose()
 }
 $png=Join-Path $full 'sheet.png';$sheet.Save($png,[Drawing.Imaging.ImageFormat]::Png)
 Write-Host 'SHEET-BEGIN';[Convert]::ToBase64String([IO.File]::ReadAllBytes($png),'InsertLineBreaks');Write-Host 'SHEET-END'

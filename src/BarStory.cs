@@ -11,7 +11,7 @@ internal enum HearReason{
     TooQuiet,TooLoud,NotSpeech,TooShort,NoWords,ReadingsDiffer,SoundedLikeMe,ComputerBusy,MicrophoneGap,VoiceNotRecognised,AlreadyDoing,Standby,Cancelled,
     InstalledCopyOpen,MicrophoneInUse,MicrophoneBlocked,MicrophoneLost,CheckFailed,QueueFull,QueueExpired,PointerMoved,Unclear,Unsure,SettingsOpen,WindowWaits
 }
-internal enum BarKind{Listening,Working,Done,Problem,Setup}
+internal enum BarKind{Listening,Working,Done,Said,Problem,Setup}
 /// <summary>What the bar shows now. Null keeps the text it had before this file existed.</summary>
 internal readonly record struct BarView(BarKind Kind,string Title,bool Level,bool Tail=false);
 internal readonly record struct BarNow(long Time,int Mode,bool Live,bool Standby,string Health,bool AiStarting);
@@ -19,7 +19,7 @@ internal readonly record struct BarNow(long Time,int Mode,bool Live,bool Standby
 // Decides the bar's words. No windows and no timers, so the tests run it anywhere.
 internal sealed class BarStory
 {
-    internal const int ReasonMs=6000,WordsMs=4000,DoneMs=1600,AmbientMs=2500,AmbientEveryMs=15000,LoudEveryMs=300_000;
+    internal const int ReasonMs=6000,WordsMs=4000,DoneMs=1600,SaidMs=2500,AmbientMs=2500,AmbientEveryMs=15000,LoudEveryMs=300_000;
     string words="",doing="",outcome="",reason="",heard="";
     BarKind outcomeKind,reasonKind;
     long wordsAt=-WordsMs,outcomeUntil,reasonUntil,ambientAt=-AmbientEveryMs,loudAt=-LoudEveryMs,loudUntil;
@@ -40,8 +40,8 @@ internal sealed class BarStory
         HearReason.AlreadyDoing=>"Already doing that",
         HearReason.Standby=>"Paused. Say “Godview, wake up”",
         HearReason.Cancelled=>"Stopped",
-        HearReason.InstalledCopyOpen=>"Your other Godview has the microphone",
-        HearReason.MicrophoneInUse=>"Another program is using the microphone",
+        HearReason.InstalledCopyOpen=>"My other copy has the microphone",
+        HearReason.MicrophoneInUse=>"Another app has the microphone",
         HearReason.MicrophoneBlocked=>"Windows is blocking the microphone",
         HearReason.MicrophoneLost=>"The microphone is unplugged",
         HearReason.CheckFailed=>"My speech check failed",
@@ -74,27 +74,50 @@ internal sealed class BarStory
         doing=hidden?"Doing it":"Doing it: "+Lower(request.Trim().TrimEnd('.','!'));
         words="";reasonUntil=0;outcomeUntil=0;
     }
+    internal void HideDoing(){if(doing!="")doing="Doing it";}
     internal void End(){doing="";}
-    /// <summary>The words that GODVIEW answered with decide the ending. "Done" needs an answer that says so.</summary>
-    internal void Answer(string answer,long now){
+    /// <summary>"Done" needs proof: something GODVIEW saw or read back. Without it the bar shows the answer's own words.</summary>
+    internal void Answer(string answer,long now,bool proven=false,bool hidden=false){
         doing="";words="";
-        if(Ending(answer) is not {} end)return;
+        if(Ending(answer,proven) is not {} end)return;
         (outcomeKind,outcome)=end;
-        outcomeUntil=now+(outcomeKind==BarKind.Done?DoneMs:ReasonMs);
+        if(hidden && outcomeKind!=BarKind.Done)outcome=outcomeKind==BarKind.Problem?"That didn’t work":"I tried that";
+        outcomeUntil=now+(outcomeKind==BarKind.Problem?ReasonMs:outcomeKind==BarKind.Done?DoneMs:SaidMs);
     }
-    const string DoneWords="opened|closed|clicked|copied|inserted|moved|switched|pressed|typed|turned|muted|unmuted|paused|resumed|played|saved|added|removed|deleted|renamed|minimized|maximized|restored|scrolled|"+
-        "selected|started|created|cleared|changed|filled|drafted|enabled|disabled|canceled|cancelled|increased|lowered|raised|connected|disconnected|locked|unlocked|finished|completed";
-    internal static (BarKind,string)? Ending(string answer){
-        string first=Regex.Match(answer.Trim(),@"^[^\n]*?(?:[.!?…](?=\s|$)|(?=\n)|$)").Value.Trim();
-        if(first.Length==0 || answer.TrimEnd().EndsWith('?') || first.EndsWith('…'))return null;
-        string plain=answer.Replace('’','\'');
-        if(Regex.IsMatch(plain,@"(?i)^(?:stopped\b|no action|nothing )|\b(?:couldn't|can't|cannot|didn't|won't|wasn't|isn't|unable|not (?:sure|found|available|installed)|failed|unavailable|may have|timed out|took too long)\b"))
+    const string DidWords="opened|closed|clicked|copied|inserted|moved|switched|pressed|typed|turned|muted|unmuted|paused|resumed|played|saved|added|removed|deleted|renamed|minimized|maximized|restored|scrolled|"+
+        "selected|started|created|cleared|filled|drafted|enabled|disabled|canceled|cancelled|increased|lowered|raised|connected|disconnected|locked|unlocked|finished|completed|sent|set|put|brought";
+    const string Doubts=@"\b(?:couldn't|can't|cannot|could not|didn't|did not|won't|wasn't|were not|isn't|is not|aren't|unable|not (?:yet|sure|found|available|installed|confirmed|verified)|failed|unavailable|may (?:have|be|not)|might|timed out|took too long|but|however|nothing|unknown|still|empty|already)\b|\b\d+ of \d+\b";
+    internal static (BarKind,string)? Ending(string answer,bool proven=false){
+        answer=answer.Trim();
+        if(answer.Length==0 || answer.EndsWith('?') || answer.EndsWith('…'))return null;
+        string[] parts=Regex.Split(answer,@"(?<=[.!?…])\s+|\n+").Select(x=>x.Trim()).Where(x=>x.Length>0).ToArray();
+        static string Plain(string text)=>text.Replace('’','\'');
+        string first=parts[0];
+        bool did=first.Length<=90 && Regex.IsMatch(first,@"(?i)^(?:I )?(?:done|"+DidWords+@")\b");
+        bool under=Regex.IsMatch(first,@"(?i)^(?:opening|searching|showing|playing|going|starting|closing|switching|setting)\b") && first.Length<=40 && first.Split(' ').Length<=6;
+        // The doubt is the news, wherever it stands in the answer.
+        if(did || under){
+            string? doubt=parts.FirstOrDefault(x=>Regex.IsMatch(Plain(x),"(?i)"+Doubts));
+            if(doubt!=null)return (BarKind.Problem,Doubt(doubt));
+            if(did && (proven || Regex.IsMatch(answer,@"(?i)^copied(?: (?:your|the) [\w ]{3,30})?\.$")))return (BarKind.Done,"Done");
+            return (BarKind.Said,Regex.IsMatch(first,@"(?i)^done\b")?"Windows got the command":first.TrimEnd('.'));
+        }
+        if(Regex.IsMatch(Plain(first),@"(?i)^(?:stopped\b|no action|(?:changed )?nothing\b)|\b(?:couldn't|can't|cannot|didn't|won't|wasn't|isn't|unable|not (?:sure|found|available|installed)|failed|unavailable|may have|timed out|took too long)\b"))
             return (BarKind.Problem,first.TrimEnd('.'));
-        if(first.Length<=90 && Regex.IsMatch(first,@"(?i)^(?:done|sent|set|put|"+DoneWords+@")\b"))return (BarKind.Done,"Done");
-        // "Opening Notepad." is all that is known, so it isn't called done.
-        if(Regex.IsMatch(first,@"(?i)^(?:opening|searching|showing|playing|going|starting|closing|switching)\b") && first.Length<=40 && first.Split(' ').Length<=5)return (BarKind.Done,first.TrimEnd('.'));
-        return null; // An answer to a question. The reply itself shows it.
+        return proven?(BarKind.Done,"Done"):null; // An answer to a question. The reply itself shows it.
     }
+    // "Clicked Save, but nothing visible changed" is too long for the bar. Its second half matters.
+    static string Doubt(string sentence){
+        sentence=sentence.TrimEnd('.');
+        var turn=Regex.Match(sentence,@"(?i),? \b(?:but|however)\b,? (.+)$");
+        if(!turn.Success || sentence.Length<=36)return sentence;
+        string rest=turn.Groups[1].Value;
+        return char.ToUpperInvariant(rest[0])+rest[1..];
+    }
+    /// <summary>Words that must not show on a screen others may see. Stricter than the rule for captions.</summary>
+    internal static bool Private(string text)=>Regex.IsMatch(text,
+        @"(?i)\b(?:my|the|your|his|her|our|their) (?:\w+ )?(?:pin|code|passcode|cvv|cvc)\b|\b(?:passcode|passphrase|cvv|cvc)\b|\b(?:pin|code)\b.*\d|"+
+        @"(?:\d[ -]?){6,}|(?:\b(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b[\s,-]*){4,}");
     internal void Why(HearReason why,string? said,long now){
         // A cough or a video in the room is not news. It shows briefly, and not again for a while.
         bool ambient=string.IsNullOrWhiteSpace(said) && why is (HearReason.NotSpeech or HearReason.TooShort or HearReason.SoundedLikeMe);

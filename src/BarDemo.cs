@@ -12,8 +12,8 @@ public partial class Popup{
    State(1,"Mic on");quietUntil=0;RefreshPill();await Snap("listening");
    hearMeter.Offer(.7f);BarHears("open");await Snap("word",250);
    BarHears("move the browser to my left screen and make the window half as wide");await Snap("long",200);hearMeter.Offer(0);
-   BarBegins("Open Chrome");State(2,"Thinking");await Snap("doing");
-   State(0);BarAnswers("Opened Chrome.");await Snap("done");
+   BarBegins("Open Chrome");State(2,"Thinking");await Snap("doing",600);
+   State(0);BarAnswers("Opened Chrome.");await Snap("said");BarAnswers("Copied your words.");await Snap("done");BarAnswers("Clicked Save, but nothing visible changed.");await Snap("doubt");story.Clear();BarHears("my code is four eight two one");await Snap("private",300);
    await Snap("after",2000);
    NotHeard(HearReason.TooQuiet);await Snap("quiet");
    NotHeard(HearReason.ReadingsDiffer,"turn it up to fifteen");await Snap("differ",150);

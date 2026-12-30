@@ -15,9 +15,9 @@ public partial class Popup
 {
     // The bar's colors for each state live only here.
     static readonly Dictionary<BarKind,string> barColors=new(){
-        [BarKind.Listening]="#5FF5CF",[BarKind.Working]="#FFBD7A",[BarKind.Done]="#7CF29B",[BarKind.Problem]="#FF8A7A",[BarKind.Setup]="#77DFFA"
+        [BarKind.Listening]="#5FF5CF",[BarKind.Working]="#FFBD7A",[BarKind.Done]="#7CF29B",[BarKind.Said]="#77DFFA",[BarKind.Problem]="#FF8A7A",[BarKind.Setup]="#77DFFA"
     };
-    const double BarText=155,BarWords=270,DockWords=257,DockLevel=28;
+    const double BarText=155,BarWords=270,DockWords=232,DockLevel=28;
     readonly BarStory story=new();
     readonly HearMeter hearMeter=new();
     DispatcherTimer? meterTimer;
@@ -29,12 +29,46 @@ public partial class Popup
     /// <summary>The words as they are heard. Its own voice never shows as yours.</summary>
     void BarHears(string words){
         if(string.IsNullOrWhiteSpace(words) || mode is 3 or 4 || standby || IsEcho(words))return;
-        if(Sensitive(words))story.HearPrivate();else story.Hear(AppKnowledge.SpeechName(words),Now);
+        lastHeard=words;
+        // Where the keyboard is decides first. That takes a moment, and never on this thread.
+        if(Now-secretAt>=700)LookForSecretField();
+        if(secretAt>0 && Now-secretAt<1500)ShowHeard(words);
+    }
+    void ShowHeard(string words){
+        if(BarHides(words))story.HearPrivate();else story.Hear(AppKnowledge.SpeechName(words),Now);
         RefreshPill();
     }
+    // Private words, or the keyboard in a password field.
+    string lastHeard="";
+    bool secretField,lookingForSecret,doingHidden;
+    long secretAt;
+    bool BarHides(string words)=>Sensitive(words) || BarStory.Private(words) || secretField && Now-secretAt<5000;
+    async void LookForSecretField(){
+        if(lookingForSecret)return;
+        lookingForSecret=true;
+        var look=System.Threading.Tasks.Task.Run(Desktop.KeyboardInSecret);
+        try{secretField=await look.WaitAsync(TimeSpan.FromMilliseconds(400));}
+        catch(Exception){secretField=true;} // An app that doesn't answer could hold a password.
+        secretAt=Now;
+        if(lastHeard!="" && mode is not (3 or 4) && !standby)ShowHeard(lastHeard);
+        if(waitingRequest is {} request){waitingRequest=null;if(story.Working)ShowDoing(request);}
+        else if(secretField && story.Working && !doingHidden){doingHidden=true;story.HideDoing();RefreshPill();}
+        try{await look;}catch(Exception){}
+        lookingForSecret=false;
+    }
     bool BarShowsWords=>mini && IsVisible;
-    void BarBegins(string request){waitsForAi=false;story.Begin(request,Sensitive(request));RefreshPill();}
-    void BarAnswers(string answer){waitsForAi=false;story.Answer(answer,Now);RefreshPill();}
+    string? waitingRequest,oldCaption;
+    void BarBegins(string request){
+        waitsForAi=false;lastHeard="";waitingRequest=null;
+        oldCaption=PillText.Text;quietUntil=0; // What stood under the bar belongs to an earlier request.
+        if(check || !lookingForSecret && secretAt>0 && Now-secretAt<1500){ShowDoing(request);return;}
+        // "Doing it" shows at once, and the words follow when they may.
+        waitingRequest=request;doingHidden=true;story.Begin(request,true);RefreshPill();LookForSecretField();
+    }
+    void ShowDoing(string request){doingHidden=BarHides(request);story.Begin(request,doingHidden);RefreshPill();}
+    void BarAnswers(string answer,bool proven=false){waitsForAi=false;story.Answer(answer,Now,proven,doingHidden);RefreshPill();}
+    /// <summary>True only when the end of the task was seen. The part that proves results fills this in.</summary>
+    partial void BarProof(ref bool seen);
     void BarEnds(){waitsForAi=false;if(story.Working){story.End();RefreshPill();}}
 
     /// <summary>
@@ -45,7 +79,8 @@ public partial class Popup
         if(PillTitle==null)return;
         Flow(phrase,"nothing done · "+reason);
         if(mode is 3 or 4)return; // Never cover a reply or a question that waits.
-        story.Why(reason,words==null || Sensitive(words)?null:AppKnowledge.SpeechName(words),Now);
+        lastHeard="";
+        story.Why(reason,words==null || BarHides(words)?null:AppKnowledge.SpeechName(words),Now);
         if(mode!=2 && reason!=HearReason.AlreadyDoing && story.Heard is {} line)Caption(line);
         else{
             // An older "I heard" must not stand under a new reason. An answer stays as long as it should.
@@ -86,6 +121,7 @@ public partial class Popup
             if(PillTitle.Text!=title)PillTitle.Text=title;
             PillTitle.ToolTip=setupLine;
             PillDot.Fill=Brush(barColors[show.Kind]);
+            if(Now>=quietUntil && (show.Kind==BarKind.Listening || show.Kind==BarKind.Working && PillText.Text==oldCaption))CaptionPill.Visibility=Visibility.Collapsed;
             if(show.Tail)CaptionPill.Visibility=Visibility.Collapsed; // The bar has them already.
         }else PillTitle.ToolTip=setupLine;
         bool idle=mode==0 && Now>=quietUntil && heard=="";

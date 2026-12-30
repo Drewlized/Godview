@@ -1083,7 +1083,7 @@ public partial class Popup : Window
             }
             token.ThrowIfCancellationRequested();
             if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");Thread(q,answer);HistoryEnded(traceId);BarAnswers(answer);
+            TraceStep("response");bool proven=false;BarProof(ref proven);Thread(q,answer);HistoryEnded(traceId);BarAnswers(answer,proven);
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
