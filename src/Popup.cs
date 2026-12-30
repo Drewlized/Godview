@@ -81,8 +81,10 @@ public partial class Popup : Window
         if(!first){ if(!check && EventWaitHandle.TryOpenExisting(Unique+"."+operation,out var e)) {e.Set();e.Dispose();} return; }
         if(operation is "--stop" or "--hide" or "--quit")return;
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
+        bool hidden=!check && operation=="show" && args.Contains("--tray");
+        hearSoon=!check && !hidden;
         var window=new Popup();
-        if(!check && operation=="show" && args.Contains("--tray")){
+        if(hidden){
             window.trayStartup=true;
             window.ShowActivated=false;
             window.Opacity=0;
@@ -99,6 +101,7 @@ public partial class Popup : Window
     }
     public Popup()
     {
+        if(hearSoon)LoadReader();
         if(!check && !fieldMode)brain.Preferences=new ReplyMemory(Path.Combine(Folder,"memory-v2.bin"));
         InitializeComponent();
         if(!check && !fieldMode){
@@ -130,7 +133,7 @@ public partial class Popup : Window
         Left=check?-5000:area.Left+(area.Width-Width)/2;
         Top=check?0:area.Top+14;
         if(!check && !fieldMode)SourceInitialized+=(_,_)=>PollDock(initial:true);
-        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;}}SyncEdges();};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;GetReadyToHear();}}SyncEdges();};
         Loaded+=Start;
         Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
