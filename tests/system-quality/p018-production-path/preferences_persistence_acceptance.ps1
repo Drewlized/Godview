@@ -8,6 +8,6 @@ Get-ChildItem (Join-Path $repo 'src') -File | Copy-Item -Destination $source
 Copy-Item (Join-Path $PSScriptRoot 'preferences_persistence_acceptance.cs') (Join-Path $source 'PreferencesPersistenceAcceptance.cs')
 dotnet publish (Join-Path $source 'DrewOrbit.csproj') -c Release -r win-x64 --self-contained false -o $app -p:StartupObject=DrewOrbit.PreferencesPersistenceAcceptance -p:OutputType=Exe
 if ($LASTEXITCODE -ne 0) { throw "Preferences acceptance harness build failed: $LASTEXITCODE" }
-$exe = Join-Path $app 'DrewOrbit.exe'
+$exe = Join-Path $app 'Godview.exe'
 & $exe
 if ($LASTEXITCODE -ne 0) { throw "Preferences persistence acceptance failed: $LASTEXITCODE" }

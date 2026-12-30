@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
@@ -26,7 +27,37 @@ public static partial class Desktop
         _=>"That window just changed. Please ask again."
     };
 
-    static string WhyRefused(IntPtr h)=>Explain(Reason(h));
+    static InvalidOperationException Refused(IntPtr h){
+        var reason=Reason(h);
+        return Error(Refusing(h,reason),CauseOf(reason));
+    }
+    internal static StopReason CauseOf(Refusal reason)=>reason switch
+    {
+        Refusal.Administrator=>StopReason.Administrator,
+        Refusal.Uninspected=>StopReason.Protected,
+        Refusal.Waiting or Refusal.Frozen=>StopReason.AppBusy,
+        Refusal.Changed or Refusal.Closed=>StopReason.TargetChanged,
+        _=>StopReason.NotInFront
+    };
+
+    // Names the dialog that waits, so the person knows which one to answer.
+    static string Refusing(IntPtr h,Refusal reason)=>
+        reason==Refusal.Waiting && DialogTitle(h) is {} title?$"“{title}” is waiting for you. Answer it, then ask again.":Explain(reason);
+
+    // The dialog in front of a window that takes no input. Null when Windows names none.
+    static string? DialogTitle(IntPtr h)
+    {
+        var dialog=GetWindow(h,6);
+        if(dialog==IntPtr.Zero || dialog==h)dialog=GetLastActivePopup(h);
+        if(dialog==IntPtr.Zero || dialog==h || !IsWindowVisible(dialog) || !IsWindowEnabled(dialog))return null;
+        GetWindowThreadProcessId(h,out uint pid);
+        GetWindowThreadProcessId(dialog,out uint owner);
+        if(pid==0 || owner!=pid)return null;
+        var text=new StringBuilder(200);
+        GetWindowText(dialog,text,text.Capacity);
+        string title=Regex.Replace(text.ToString(),@"[\p{C}\s]+"," ").Trim();
+        return title.Length==0?null:title.Length>60?title[..59].TrimEnd()+"…":title;
+    }
 
     // The cause that must be fixed first comes first. Closing a dialog does not help with an administrator app.
     static Refusal Reason(IntPtr h)
@@ -61,4 +92,6 @@ public static partial class Desktop
     }
 
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h,uint which);
+    [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr h);
 }

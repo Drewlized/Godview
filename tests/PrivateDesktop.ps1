@@ -43,6 +43,6 @@ public static class OrbitFixtureLauncher {
 }
 '@
 $d=New-Item -ItemType Directory ("run-"+[guid]::NewGuid().ToString('N').Substring(0,8))
-$d.Name;[OrbitFixtureLauncher]::Run((Resolve-Path app/DrewOrbit.exe).Path,$d.FullName);Get-Content "$d/verification.txt"
+$d.Name;[OrbitFixtureLauncher]::Run((Resolve-Path app/Godview.exe).Path,$d.FullName);Get-Content "$d/verification.txt"
 
 

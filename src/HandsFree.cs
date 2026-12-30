@@ -49,10 +49,10 @@ public partial class Popup
         var final=Actions.CommandText(refined).ToLowerInvariant();
         if(MatchesReview(first,expected) && MatchesReview(final,expected))
             ReviewWords(refined,true,true);
-        else CodeHint.Text="Say “approve this step”";
+        else CodeHint.Text=secondLook?"Say “yes” or “no”":"Say “approve this step”";
     }
     void Park(bool value){
-        ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();CutReply();DropReplyAsk();
+        ResetTurns();ForgetReplies();Desktop.DropPanels();HideGuide();floatingWords?.Hide();CutReply();DropReplyAsk();
         EndTurn();ClearNumbers();standby=value;earlyDone="";phrase++;
         liveCapture.Invalidate();moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
         CaptureLabel.Text=value?"Mic only":"";
@@ -71,7 +71,7 @@ public partial class Popup
         overlay.Show();shownAt=Now;
     }
     void CheckNumbers(){
-        if(mode==4 && reviewCode!=0 && Now>=expires){
+        if(mode==4 && Live && Now>=expires){
             EndTurn();Caption("Review expired. Ask again.");return;
         }
         CloseStaleNumbers();

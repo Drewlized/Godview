@@ -28,7 +28,7 @@ try{
     foreach($file in 'AppPaths.cs','ModelStore.cs','ModelInstaller.cs','ModelSafety.cs','LocalModelSetup.cs','Brain.cs','AdapterBudget.cs'){
         Copy-Item (Join-Path $Source $file) "$root/app/"
     }
-    foreach($file in 'PortOwner.cs','EngineJob.cs'){if(Test-Path (Join-Path $Source $file)){Copy-Item (Join-Path $Source $file) "$root/app/"}}
+    foreach($file in 'PortOwner.cs','EngineJob.cs','GraphicsGuard.cs','GraphicsPause.cs','EngineRest.cs','GraphicsTurn.cs'){if(Test-Path (Join-Path $Source $file)){Copy-Item (Join-Path $Source $file) "$root/app/"}}
     $installer=Get-Content -Raw "$root/app/ModelInstaller.cs"
     $installer=Swap $installer '6C7B5B12A95352B7F1B58A3BC073A11B221CB269228636E250296BF2D9E00E54' $digest
     Set-Content -NoNewline -LiteralPath "$root/app/ModelInstaller.cs" $installer
@@ -75,6 +75,7 @@ try{
     <EmbeddedResource Include="speech-models.txt" LogicalName="speech-models.txt" />
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.0" />
   </ItemGroup>
 </Project>
 '@ | Set-Content "$root/app/SetupReliability.csproj"

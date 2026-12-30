@@ -205,7 +205,7 @@ public static class Apps
     static void Launch(string exactName)
     {
         var app = Installed.FirstOrDefault(x => string.Equals(x.Name, exactName, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("That app isn’t in Orbit’s local app list.");
+            ?? throw new InvalidOperationException("That app isn’t in my list of apps on this PC.");
         if (app != Helper && !app.Packaged) app = app with { Target = PersonalApps.Current(app.Target) };
         if (app.Packaged)
         {
@@ -333,11 +333,11 @@ public static class Apps
                 var h = process.MainWindowHandle;
                 if (h == IntPtr.Zero || !IsWindowVisible(h)) continue;
                 if (IsIconic(h)) ShowWindowAsync(h, 9);
-                if (!SetForegroundWindow(h)) throw new InvalidOperationException($"{app.Name} is open, but Windows didn’t allow focus.");
+                if (!SetForegroundWindow(h)) throw StopReasons.Mark(new InvalidOperationException($"{app.Name} is open, but Windows kept another app in front. Click it once."), StopReason.WindowsRefused);
                 return true;
             }
             if (app != Helper || processes.Length == 0) return false;
-            if (!helperRunning) throw new InvalidOperationException("G-Helper is running but Orbit couldn’t verify it. Please use its tray icon.");
+            if (!helperRunning) throw new InvalidOperationException("G-Helper is running, but I couldn’t check that it’s the real one. Please use its tray icon.");
             OpenHiddenHelper();
             return true;
         }

@@ -10,7 +10,7 @@ namespace DrewOrbit;
 internal sealed record WindowsControl(string Kind,string Action,int Amount=0,string Scope="")
 {
     // Kind        Action                         Amount        Scope
-    // wifi/bluetooth  on, off, read
+    // wifi/bluetooth  on, off, restart, read
     // brightness  set, change, read              percent       "", laptop, external, all
     // media       play, pause, next, previous, read            "" or an app name
 
@@ -37,6 +37,8 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         if(!m.Success)m=Regex.Match(q,@"^(?<s>enable|disable) "+Radio+"$");
         if(!m.Success)m=Regex.Match(q,@"^(?<radio>wifi|bluetooth) (?<s>on|off)$");
         if(m.Success)return new(m.Groups["radio"].Value,m.Groups["s"].Value is "on" or "enable"?"on":"off");
+        m=Regex.Match(q,@"^(?:restart|reboot|power cycle) "+Radio+@"$|^(?:turn|switch) "+Radio+@" off and (?:then )?(?:back )?on$|^(?:turn|switch) off and (?:back )?on "+Radio+"$");
+        if(m.Success)return new(m.Groups["radio"].Value,"restart");
         m=Regex.Match(q,@"^(?:is|check if|see if) "+Radio+@"(?: is)?(?: turned| switched)? (?:on|off|enabled|disabled)$");
         return m.Success?new(m.Groups["radio"].Value,"read"):null;
     }
@@ -63,7 +65,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     }
     static int? Level(string words,Func<string,int?> number)=>words switch{
         "max" or "maximum" or "full" or "the max" or "the maximum" or "all the way up"=>100,
-        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest"=>0,
+        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest" or "all the way down"=>0,
         _=>number(words) is >=0 and <=100 and int n?n:null};
     static string Where(Match m)=>m.Groups["scope"].Value switch{"all" or "every" or "both"=>"all","laptop"=>"laptop","external"=>"external",_=>""};
 
@@ -74,14 +76,14 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         if(!m.Success)m=Regex.Match(q,"^pause "+Player+"$");
         if(m.Success)return new("media","pause",0,app(m)!);
         m=Regex.Match(q,@"^(?:play|resume|unpause|continue|continue playing|keep playing|start) "+Song+"(?: (?:on|in) "+Player+")?$");
-        if(!m.Success)m=Regex.Match(q,"^(?:resume|unpause) "+Player+"$");
+        if(!m.Success)m=Regex.Match(q,"^(?:resume|unpause) "+Player+"$|^(?:turn|put|switch) (?:back )?on "+Song+"$|^(?:turn|put|switch) "+Song+" (?:back )?on$");
         if(m.Success)return new("media","play",0,app(m)!);
         const string piece=@"(?:song|track)";
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|skip to|skip) )?(?:the )?next "+piece+"|skip (?:this |the |that )?"+piece+")(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","next",0,app(m)!);
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|go back to) )?(?:the )?previous|(?:play|go back to) the last) "+piece+"(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","previous",0,app(m)!);
-        m=Regex.Match(q,@"^(?:(?:what|which) (?:song|track|music) is (?:this|that|playing|on)|(?:whats|what is) (?:this|that|the current) (?:song|track)|(?:whats|what is) playing|who sings this(?: song)?|(?:whats|what is) (?:the )?name of (?:this|that) song)(?: on "+Player+")?$");
+        m=Regex.Match(q,@"^(?:(?:what|which) (?:song|track|music) is (?:this|that|playing|on)|(?:whats|what is) (?:this|that|the current) (?:song|track)|(?:whats|what is) playing|who sings this(?: song)?|(?:whos|who is) singing(?: this| that)?(?: song)?(?: right now)?|(?:whats|what is) (?:this|that) (?:song|track) called|(?:whats|what is) (?:the )?name of (?:this|that) (?:song|track))(?: on "+Player+")?$");
         return m.Success?new("media","read",0,app(m)!):null;
     }
 
@@ -89,16 +91,20 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     internal string? Warning=>(Kind,Action) switch{
         ("wifi","off")=>"Turning Wi-Fi off can disconnect this PC from the internet, and online AI stops until it is back. Do you want that?",
         ("bluetooth","off")=>"Turning Bluetooth off disconnects Bluetooth headphones, microphones, mice and keyboards. Do you want that?",
+        ("wifi","restart")=>"Restarting Wi-Fi drops the connection for a few seconds. Do you want that?",
+        ("bluetooth","restart")=>"Restarting Bluetooth disconnects Bluetooth headphones, microphones, mice and keyboards for a moment. Do you want that?",
         ("brightness","set") when Amount<10=>$"At {Amount}% the screen can be too dark to read. Do you want that?",
         _=>null};
-    internal string Button=>Kind=="brightness"?"Set brightness":Kind=="media"?"Continue":"Turn "+Action;
+    internal string Button=>Kind=="brightness"?"Set brightness":Kind=="media" || Action=="restart"?"Continue":"Turn "+Action;
     internal string Summary=>Kind switch{
-        "wifi"=>"Turn Wi-Fi "+Action+"?","bluetooth"=>"Turn Bluetooth "+Action+"?",
+        "wifi" or "bluetooth"=>(Action=="restart"?"Restart ":"Turn ")+(Kind=="wifi"?"Wi-Fi":"Bluetooth")+(Action=="restart"?"":" "+Action)+"?",
         "brightness"=>Action=="set"?$"Set brightness to {Amount}%?":$"Change brightness by {Amount:+0;-0}%?",
         _=>Action switch{"next"=>"Skip to the next track?","previous"=>"Go to the previous track?","play"=>"Resume the music?",_=>"Pause the music?"}};
 
     /// <summary>"Okay" is not clear enough to cut someone off.</summary>
     internal static bool Heard(string cmd)=>WindowsSettings.Words(cmd) is "ok" or "okay" or "alright" or "all right";
+    /// <summary>Too easily said to someone else to approve anything that disconnects or changes this PC.</summary>
+    internal static bool Unclear(string cmd)=>Heard(cmd) || WindowsSettings.Words(cmd) is "sure" or "yeah" or "yep" or "yup";
     /// <summary>A question mark without "can you" or "please" asks about the state.</summary>
     internal static bool OnlyAsks(string q)=>q.Contains('?') && !Regex.IsMatch(q,@"(?i)\b(?:(?:can|could|would|will) (?:you|we)|please|mind)\b");
     /// <summary>Reads the reply to a question. A null answer means the person moved on.</summary>

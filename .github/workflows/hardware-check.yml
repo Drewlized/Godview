@@ -87,9 +87,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'Build failed' }
           $env:GITHUB_SHA | Set-Content artifacts/program/source-revision.txt
           Copy-Item source-tree.txt artifacts/program/
-          Get-AuthenticodeSignature artifacts/program/DrewOrbit.exe | Format-List Status
+          Get-AuthenticodeSignature artifacts/program/Godview.exe | Format-List Status
           & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$pwd\artifacts\program"
-          if ($LASTEXITCODE -ne 0 -or (Get-MpThreatDetection) -or !(Test-Path artifacts/program/DrewOrbit.exe)) { throw 'No clean Defender result' }
+          if ($LASTEXITCODE -ne 0 -or (Get-MpThreatDetection) -or !(Test-Path artifacts/program/Godview.exe)) { throw 'No clean Defender result' }
       - run: pwsh -NoProfile -File tests/lead/StartupPreview.ps1 -AppDirectory artifacts/program -Evidence artifacts/startup-evidence.json
       - run: pwsh -NoProfile -File tests/Offline.ps1
       - name: Exercise production WPF button and simulated hardware boundaries
@@ -98,4 +98,4 @@ jobs:
           Copy-Item tests/hardware-check/HardwareChecks.cs.txt src/HardwareChecks.cs
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.HardwareChecks -p:OutputType=Exe -o artifacts/check
           if ($LASTEXITCODE) { throw 'Test build failed' }
-          ./artifacts/check/DrewOrbit.exe
+          ./artifacts/check/Godview.exe

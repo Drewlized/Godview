@@ -19,6 +19,7 @@ public static partial class Desktop{
         var a=q.Contains("window")?Bounds(h):monitor!.Bounds;
         if(q.Contains("window") && GetForegroundWindow()!=h)throw Error("The window is not in front.");
         ct.ThrowIfCancellationRequested();using var b=new Bitmap(a.Width,a.Height);
+        HiddenCover.Settle();
         using(var g=Graphics.FromImage(b))g.CopyFromScreen(a.Location,Point.Empty,a.Size);
         ct.ThrowIfCancellationRequested();if(!layout.SequenceEqual(Monitors()))throw Error("Displays changed.");
         var path=testPath??PictureFile("Screenshot");b.Save(path,ImageFormat.Png);
@@ -59,7 +60,7 @@ public static partial class Desktop{
         ct.ThrowIfCancellationRequested();
         string? file=null;
         if(shape!=""){
-            file=PictureFile("Orbit "+shape);
+            file=PictureFile("Godview "+shape);
             using var b=new Bitmap(900,560);using var g=Graphics.FromImage(b);
             g.Clear(Color.White);g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             using var pen=new Pen(Color.FromArgb(0,89,176),9);
@@ -114,6 +115,7 @@ public static partial class Desktop{
             var area=Bounds(h);area.Inflate(-14,-14);
             if(area.Width<100||area.Height<100)continue;
             using var image=new Bitmap(area.Width,area.Height);
+            HiddenCover.Settle();
             using(var screen=Graphics.FromImage(image))screen.CopyFromScreen(area.Location,Point.Empty,area.Size);
             ct.ThrowIfCancellationRequested();if(GetForegroundWindow()!=h||Bounds(h).Width!=area.Width+28)continue;
             if(BlueDrawing(image,shape=="circle",Math.Max(128,image.Height/6))){trace?.Invoke("paint title and blue pixels verified");return $"Opened {shape} in Paint on {DisplayLabel(h)}. Saved to "+file;}

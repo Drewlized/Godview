@@ -18,8 +18,17 @@ namespace DrewOrbit;
 internal sealed record BrainStartupTiming(string Model,string EngineVersion,string Outcome,double DiscoveryMs,double? VerificationMs,double? HardwareDiscoveryMs,double? EngineReadyMs,long? ReadyWorkingSetBytes);
 internal sealed record BrainInferenceTiming(string Model,double PayloadBuildMs,double? TimeToFirstContentMs,double StreamMs,double TotalMs,int ContentChunks,int OutputCharacters,string Outcome,long? CpuMs,long? WorkingSetBeforeBytes,long? WorkingSetAfterBytes,Brain.DecodeTiming? Decode=null);
 
-// One local server, two independent slots: planning and conversation keep
-// separate prompt caches while sharing the same weights and total context.
+// One local server. Each kind of request keeps its own slot, so the engine reads
+// that kind's long instructions once and later only what is new. The slots share
+// the same weights and the same total context, so more of them take no more memory.
+internal static class EngineSlots{
+    internal const int Planner=0,Chat=1,Router=2,WindowsRouter=3,Screen=4;
+    // The other models may keep extra state for each slot, and that would take memory.
+    internal static int Count(string model)=>model is "2B" or "4B" or "8B"?5:2;
+    internal static int ForScreen(string model)=>Count(model)==2?Chat:Screen;
+    internal static int For(string model,bool planner,bool route,bool windows)=>
+        !planner?Chat:!route || Count(model)==2?Planner:windows?WindowsRouter:Router;
+}
 internal sealed class BrainTimingWindow
 {
     internal readonly record struct Summary(int Count,double MedianMs,double? P95Ms,double? P99Ms);
@@ -93,6 +102,21 @@ internal sealed class Brain : IDisposable
     Process? process;
     HttpClient? client;
     VerifiedModelFiles? verifiedFiles;
+    // Fixed: every layer is on the card, whatever else needs it later.
+    // Parked: on the processor only because graphics work is paused.
+    (long Bytes,string? Card,bool Fixed,bool Parked) placed;
+    long used=Environment.TickCount64;
+    int running;
+    // The engine rests after 180 seconds. A test can shorten both.
+    internal static int RestAfterMs=170_000,ReturnAfterMs=20_000,CloseMs=10_000,OthersMs=45_000,BusyMs=600_000;
+    long returnAt;
+    // Kept for the life of the app, because a disposed Brain can be used again.
+    public Brain(){_=GraphicsGuard.Started;GraphicsGuard.Changed+=GraphicsChanged;}
+    void GraphicsChanged(){lock(lifecycle)if(GraphicsGuard.Paused && placed.Card!=null)Release("graphics driver problem");}
+    // The last closed engine has left the card.
+    internal Task Retired {get{lock(lifecycle)return retirement;}}
+    static string Suited(string model)=>GraphicsGuard.Paused?
+        GraphicsPause.Lighter(model,m=>ModelSafety.Required(ModelSafety.Suffix(m)).All(ModelSafety.Present)):model;
     Task retirement=Task.CompletedTask;
     Task? startup;
     CancellationTokenSource? starting;
@@ -110,6 +134,7 @@ internal sealed class Brain : IDisposable
         FileNotFoundException=>"The model or llama.cpp runtime files are missing. Open Settings · Models to install the selected model and check the runtime folder.",
         InvalidDataException=>"A model file failed verification. Loading stopped.",
         UnauthorizedAccessException=>"Windows denied access to the local model.",
+        IOException when GraphicsGuard.Paused=>GraphicsGuard.Notice,
         _=>"The local engine could not load this model. Check available memory or choose another model."
     };
     readonly object lifecycle=new();
@@ -190,14 +215,50 @@ internal sealed class Brain : IDisposable
             System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         return detailed?"27B":"4B";
     }
-    public Task Prepare()=>Ensure(null);
+    public Task Prepare()=>GraphicsGuard.Started.IsCompleted?Ensure(null):PrepareLater();
+    async Task PrepareLater(){await GraphicsGuard.Started.ConfigureAwait(false);await Ensure(null).ConfigureAwait(false);}
+    // Move a model to where it belongs now, between requests. The engine loads a resting
+    // model again exactly as before, even if the card has filled up since. And a model
+    // that a pause kept on the processor can return to the card.
+    async Task Replace(CancellationToken token){
+        HttpClient http;int seen;var spot=placed;bool back;
+        lock(lifecycle){
+            spot=placed;back=spot.Parked && !GraphicsGuard.Paused && Environment.TickCount64>=returnAt;
+            long idle=Environment.TickCount64-Volatile.Read(ref used);
+            if(!Ready || client is not {} current || running>0 || idle<(back?ReturnAfterMs:RestAfterMs) || !back && !(spot.Fixed && spot.Card!=null))return;
+            http=current;seen=generation;
+        }
+        if(!back && (!await EngineRest.Resting(http,token).ConfigureAwait(false) ||
+            EngineRest.Room(spot.Bytes,true,()=>AdapterBudget.HeadroomMiB(spot.Card!),EngineRest.FreeMemoryMiB)))return;
+        lock(lifecycle)if(seen==generation && running==0)Release("model moved");
+    }
+    // For the moment that a microphone starts. Never starts or swaps a model.
+    internal Task<bool> WakeIfResting(){
+        lock(lifecycle){
+            // Balanced routes every spoken request with 4B, so waking 27B would only delay it.
+            if(Online!=null || !Ready || client is not {} http || Profile=="Balanced" && ActiveModel!="4B")return Task.FromResult(false);
+            if(placed.Parked && !GraphicsGuard.Paused && Environment.TickCount64>=returnAt)return Task.Run(async()=>{
+                await Replace(CancellationToken.None).ConfigureAwait(false);
+                await Prepare().ConfigureAwait(false);
+                return true;
+            });
+            var (bytes,card,_,_)=placed;
+            var room=()=>EngineRest.Room(bytes,card!=null,()=>AdapterBudget.HeadroomMiB(card??""),EngineRest.FreeMemoryMiB);
+            return Task.Run(async()=>{
+                try{
+                    using var turn=await GraphicsTurn.Take(CancellationToken.None,TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                    return await EngineRest.Wake(http,room,CancellationToken.None).ConfigureAwait(false);
+                }catch(IOException){return false;} // Something else is loading.
+            });
+        }
+    }
     Task Ensure(string? wanted)
     {
         lock(lifecycle)
         {
             if(startup is not null && (wanted==null || ActiveModel==wanted) && (!startup.IsCompleted || Ready)) return startup;
             Release("model replacement");
-            ActiveModel=wanted??Model;
+            ActiveModel=wanted??Suited(Model);
             starting=new CancellationTokenSource();
             Volatile.Write(ref integrity,0);
             Backend="Detecting";
@@ -208,20 +269,34 @@ internal sealed class Brain : IDisposable
             var prior=retirement;
             return startup=Task.Run(async ()=>{
                 // Cancel only this wait. The prior process still owns its pins.
-                await prior.WaitAsync(TimeSpan.FromSeconds(10),token).ConfigureAwait(false);
+                bool gone=true;
+                try{await prior.WaitAsync(TimeSpan.FromMilliseconds(CloseMs),token).ConfigureAwait(false);}
+                catch(TimeoutException){gone=false;}
                 token.ThrowIfCancellationRequested();
-                await Start(request,chosen,gaming,token).ConfigureAwait(false);
+                // The old engine can't be closed, so the driver is stuck. Leave the card alone.
+                if(!gone && !GraphicsGuard.Paused)GraphicsGuard.EngineLost();
+                if(GraphicsGuard.Paused && Suited(chosen)!=chosen)throw new IOException(GraphicsGuard.AskAgain);
+                // Work on the processor needs no turn, so nothing that is stuck can hold it up.
+                GraphicsTurn? turn=null;
+                bool card=!gaming && !GraphicsGuard.Paused;
+                try{
+                    if(card)try{turn=await GraphicsTurn.Take(token,others:TimeSpan.FromMilliseconds(OthersMs)).ConfigureAwait(false);}
+                    // Another copy keeps the card. A small model still works on the processor.
+                    catch(IOException)when(GraphicsPause.Lighter(chosen,_=>true)==chosen){card=false;returnAt=Environment.TickCount64+BusyMs;}
+                    await Start(request,chosen,gaming,card,token).ConfigureAwait(false);
+                }finally{turn?.Dispose();}
+                Volatile.Write(ref used,Environment.TickCount64);
             },token);
         }
     }
 
-    async Task Start(int request,string model,bool gaming,CancellationToken ct)
+    async Task Start(int request,string model,bool gaming,bool card,CancellationToken ct)
     {
         var trace=new StartupTrace(model);
         string outcome="failed";
         try{
-            try{await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);}
-            catch(PortTakenException){await StartCore(request,model,gaming,ct,trace).ConfigureAwait(false);}
+            try{await StartCore(request,model,gaming,card,ct,trace).ConfigureAwait(false);}
+            catch(PortTakenException){await StartCore(request,model,gaming,card,ct,trace).ConfigureAwait(false);}
             outcome="ready";
         }
         catch(OperationCanceledException){outcome="canceled";RetireFailedStartup(request);throw;}
@@ -235,7 +310,7 @@ internal sealed class Brain : IDisposable
 
     void RetireFailedStartup(int expected){lock(lifecycle)if(generation==expected)StopWorker();}
 
-    async Task StartCore(int request,string model,bool gaming,CancellationToken ct,StartupTrace trace)
+    async Task StartCore(int request,string model,bool gaming,bool card,CancellationToken ct,StartupTrace trace)
     {
         string runtime=ModelStore.EngineRuntimeDirectory;
         if(!File.Exists(Path.Combine(runtime,"llama-server.exe")))
@@ -272,11 +347,11 @@ internal sealed class Brain : IDisposable
         // The larger, hybrid model can use host RAM when the graphics card is busy.
         // Disable long reasoning traces for short spoken turns and JSON routing.
         string device="none";
-        int availableMiB=0;
         int? reported=null,budget=null;
         string adapter="";
         var hardwareDiscovery=Stopwatch.StartNew();
-        if(!gaming && model!=ModelSafety.Qwen4Cpu)try{
+        bool parked=(!card || GraphicsGuard.Paused) && !gaming && model!=ModelSafety.Qwen4Cpu;
+        if(!gaming && !parked && model!=ModelSafety.Qwen4Cpu)try{
             ct.ThrowIfCancellationRequested();
             var scan=Process.Start(new ProcessStartInfo(Path.Combine(runtime,"llama-server.exe"),"--list-devices"){WorkingDirectory=runtime,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true});
             if(scan!=null){
@@ -288,19 +363,19 @@ internal sealed class Brain : IDisposable
                     if(mb.Success && int.TryParse(mb.Groups[1].Value,out var free))reported=free;
                     adapter=System.Text.RegularExpressions.Regex.Replace(options[0].Groups[2].Value,@"\s*\(\d+ MiB.*$","").Trim();
                     budget=AdapterBudget.HeadroomMiB(adapter);
-                    if(adapter.Contains("NVIDIA",StringComparison.OrdinalIgnoreCase))
-                        availableMiB=AdapterBudget.Limit(reported,budget)??0;
                 }
             }
         }catch(Exception) when(!ct.IsCancellationRequested){}
         ct.ThrowIfCancellationRequested();
+        bool crowded=device!="none" && GraphicsPause.Crowded(AdapterBudget.Limit(reported,budget));
+        if(crowded)device="none";
         trace.HardwareDiscoveryMs=hardwareDiscovery.Elapsed.TotalMilliseconds;
-        lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=device=="none"?"CPU":$"{device} {adapter}"+
+        lock(lifecycle){if(request!=generation)throw new OperationCanceledException();Backend=parked?"CPU · "+(GraphicsGuard.Paused?GraphicsGuard.Notice:"The graphics card is in use"):crowded?"CPU · Graphics memory is nearly full":device=="none"?"CPU":$"{device} {adapter}"+
             (reported.HasValue?$" · Vulkan free {reported} MiB":"")+
             (budget.HasValue?$" · DXGI headroom {budget} MiB":"")+" at startup";}
         // Weight size excludes KV cache, projector scratch and desktop allocations.
         bool tight=AdapterBudget.NeedsFit(modelPin.TotalBytes,reported,budget);
-        string placement=q4?Qwen4Placement(device,availableMiB):
+        string placement=q4?Qwen4Placement(device):
             device=="none"?"-ngl 0 --no-mmproj-offload":model=="27B" ? "-ngl auto --fit on --fit-target 4096 --no-mmproj-offload --reasoning off -ub 128 -ctk q8_0 -ctv q8_0 -fa on" : tight?"-ngl auto --fit on --fit-target 2048 -ub 128":"-ngl 99 -ub 128";
         string modelFile=modelPin.ModelPath;
         string visionFile=modelPin.ProjectorPath;
@@ -310,11 +385,13 @@ internal sealed class Brain : IDisposable
         int port = ((IPEndPoint)probe.LocalEndpoint).Port;
         probe.Stop();
         var info = new ProcessStartInfo(Path.Combine(runtime,"llama-server.exe"),
-            $"--host 127.0.0.1 --port {port} -m \"{modelFile}\" --mmproj \"{visionFile}\" -c 12288 -np 2 -kvu --kv-unified-per-slot 11264 --no-cache-idle-slots --offline --no-slots -t {(gaming?4:6)} {placement} -dev {device} --no-webui --log-disable --sleep-idle-seconds 180 --cache-ram 0")
+            $"--host 127.0.0.1 --port {port} -m \"{modelFile}\" --mmproj \"{visionFile}\" -c 12288 -np {EngineSlots.Count(model)} -kvu --kv-unified-per-slot 11264 --no-cache-idle-slots --offline --no-slots -t {(gaming?4:6)} {placement} -dev {device} --no-webui --log-disable --sleep-idle-seconds 180 --cache-ram 0")
         {
             WorkingDirectory=runtime, CreateNoWindow=true, UseShellExecute=false
         };
         info.Environment["LLAMA_API_KEY"] = key;
+        // An empty list. Otherwise the engine opens the card even when told not to use it.
+        if(device=="none")info.Environment["GGML_VK_VISIBLE_DEVICES"]=",";
         Process worker;
         HttpClient http;
         int workerId;
@@ -324,7 +401,9 @@ internal sealed class Brain : IDisposable
         {
             // Verification can outlive a change of model, a reset or closing Orbit.
             if(request!=generation) throw new OperationCanceledException();
+            if(device!="none" && GraphicsGuard.Paused)throw new IOException(GraphicsGuard.AskAgain);
             worker = process = Process.Start(info) ?? throw new IOException("Could not start the local engine.");
+            placed=(modelPin.TotalBytes,device=="none"?null:adapter,placement.StartsWith("-ngl 99",StringComparison.Ordinal),parked);
             verifiedFiles=modelPin.Transfer();
             workerId=worker.Id;
             EngineJob.Bind(worker);
@@ -362,13 +441,14 @@ internal sealed class Brain : IDisposable
             StopWorker();
         }
         if(PortOwner.IsOther(port,workerId,launched))throw new PortTakenException();
+        // Trying the card again for every request would load and fail in a loop.
+        if(device!="none"){GraphicsGuard.EngineLost();throw new IOException(GraphicsGuard.AskAgain);}
         throw new IOException("Local AI could not start. Check engine files and available GPU memory, then retry.");
     }
 
-    internal static string Qwen4Placement(string device,int availableMiB=0) =>
+    internal static string Qwen4Placement(string device) =>
         "--load-mode mmap --lazy-mode on --reasoning off -ub 128 "+
-        (device=="none"?"-ngl 0 --no-mmproj-offload":availableMiB>=13200?
-        "-ngl 17 --fit off -fa on -ot per_layer_token_embd=CPU":"-ngl auto --fit on --fit-target 4800 -fa on");
+        (device=="none"?"-ngl 0 --no-mmproj-offload":"-ngl auto --fit on --fit-target 4800 -fa on");
 
     public async Task<string> Ask(string prompt, string? picture, Action<string> stream, CancellationToken token)
         => await Generate(prompt,picture,stream,token,null);
@@ -397,16 +477,26 @@ internal sealed class Brain : IDisposable
     };
     public Task<string> Route(string instructions, string prompt, CancellationToken token)
         => Generate(prompt,null,_=>{},token,instructions,true);
+    public Task<string> RouteWindows(string instructions, string prompt, CancellationToken token)
+        => Generate(prompt,null,_=>{},token,instructions,true,windows:true);
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false)
+    // A question about the window. The rules come first and stay the same, so the engine keeps them.
+    internal Task<string> Screen(string rules,string prompt,string? picture,string grammar,Action<string> stream,CancellationToken token)
+        => Generate(prompt,picture,stream,token,rules,offlineOnly:true,screen:grammar);
+    // Screen answers belong to the conversation, like any other reply. In memory only.
+    internal void RememberScreen(string question,string answer)=>Remember(history,question,answer);
+
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,string? screen=null)
     {
         bool adaptive=Online==null && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
         try{
             token.ThrowIfCancellationRequested();
             string request=planner==null && !localFrame?prompt:goal;
+            if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
-            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly);
+            if(Online==null)wanted=Suited(wanted);
+            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,windows,screen);
         }finally{if(adaptive)switching.Release();}
     }
 
@@ -466,7 +556,7 @@ internal sealed class Brain : IDisposable
             writer.WriteStringValueSegment(remaining,true);
         }
     }
-    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false)
+    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,bool windows=false,string? screen=null)
     {
         var remote=Online;
         if(offlineOnly && remote!=null)throw new OperationCanceledException("Local vision is no longer selected.");
@@ -479,12 +569,14 @@ internal sealed class Brain : IDisposable
             throw new IOException("Use a local model or enable vision and desktop context for this provider.");
         int requestGeneration=0;
         if(!send){
+            await Replace(token);
             Task ready;
             lock(lifecycle){
                 ready=AwaitStartup(Ensure(wanted),token);
                 requestGeneration=generation;
             }
-            await ready;
+            try{await ready;}
+            catch(OperationCanceledException)when(!token.IsCancellationRequested && GraphicsStopped(requestGeneration)){throw new IOException(GraphicsGuard.AskAgain);}
         }
         token.ThrowIfCancellationRequested();
         bool CurrentRequest()=>ReferenceEquals(remote,Online) && (send || Volatile.Read(ref generation)==requestGeneration);
@@ -526,31 +618,43 @@ internal sealed class Brain : IDisposable
         }
         HttpClient http;
         Process? measured;
+        bool onCard;
         lock(lifecycle){
             if(!CurrentRequest() || ActiveModel!=wanted)throw new OperationCanceledException("The local model changed.");
             http=client ?? throw new IOException("The local engine stopped. Please retry.");
-            measured=process;
+            measured=process;onCard=placed.Card!=null;
         }
         // A screen attachment can exceed a megabyte. Keep UTF-8 encoding and SSE
         // parsing off the render thread, and coalesce bursts of decoded tokens.
         byte[] Serialize(){
             messages.Add(BuildUserMessage(prompt,preferences,picture));
-            return planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=1,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
-                JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=0,temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
+            if(screen!=null)return screen.Length>0?
+                JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=EngineSlots.ForScreen(wanted),temperature=0.0,max_tokens=220,stream=true,grammar=screen}):
+                JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=EngineSlots.ForScreen(wanted),temperature=0.0,max_tokens=220,stream=true});
+            return planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=EngineSlots.Chat,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
+                JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=EngineSlots.For(wanted,true,route,windows),temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
         }
         var payloadBuild=Stopwatch.StartNew();
         var payload=picture==null?Serialize():await Task.Run(Serialize,token);
         double payloadBuildMs=payloadBuild.Elapsed.TotalMilliseconds;
         TimeSpan? cpuBefore=ReadCpu(measured);
         long? workingSetBefore=ReadWorkingSet(measured);
-        var response=await Complete(http,payload,planner!=null?null:Report,token,observe:timing=>{
+        string response;
+        Interlocked.Increment(ref running);
+        try{response=await Complete(http,payload,planner!=null && screen==null?null:Report,token,observe:timing=>{
             TimeSpan? cpuAfter=ReadCpu(measured);
             long? workingSetAfter=ReadWorkingSet(measured);
             long? cpuMs=cpuBefore is TimeSpan beforeCpu && cpuAfter is TimeSpan afterCpu?Math.Max(0,(long)(afterCpu-beforeCpu).TotalMilliseconds):null;
             var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter,timing.Decode);
             Volatile.Write(ref latestInference,sample);
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
-        },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):null,requestContext:()=>RequestContext(requestGeneration,measured),partial:planner==null);
+        },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):null,requestContext:()=>RequestContext(requestGeneration,measured),partial:planner==null || screen!=null);
+        }catch(Exception e)when(onCard && !token.IsCancellationRequested){
+            // An engine that lost the card fails every later request, so it has to go.
+            if(CurrentRequest() && (e is EngineFaultException || await Ended(measured)) && CurrentRequest())GraphicsGuard.EngineLost();
+            if(GraphicsStopped(requestGeneration))throw new IOException(GraphicsGuard.AskAgain,e);
+            throw;
+        }finally{Volatile.Write(ref used,Environment.TickCount64);Interlocked.Decrement(ref running);}
         progress.Dispose();
         if(!CurrentRequest())throw new OperationCanceledException("The local model changed while this response was running.");
         token.ThrowIfCancellationRequested();
@@ -586,6 +690,8 @@ internal sealed class Brain : IDisposable
     }
 
     // A reply that ended for any reason other than the model finishing it.
+    // The local engine itself failed, not the request.
+    internal sealed class EngineFaultException(string message):IOException(message);
     internal sealed class IncompleteReplyException(string message):IOException(message);
     const string CutOff=" … This reply was cut off ";
     internal static string WithoutNotice(string reply)=>reply.LastIndexOf(CutOff,StringComparison.Ordinal) is var i && i>0?reply[..i]:reply;
@@ -604,6 +710,10 @@ internal sealed class Brain : IDisposable
             $"That step was cut off {why}, so I didn't run it. Try a shorter or simpler request.");
     }
 
+    // What llama-server says when the graphics card fails under it.
+    const string Compute="Compute error";
+    static async Task<bool> ComputeError(HttpResponseMessage reply,CancellationToken token)=>
+        (await reply.Content.ReadAsStringAsync(token).ConfigureAwait(false)).Contains(Compute,StringComparison.Ordinal);
     // Callers that act on the reply keep the default and never see a partial one.
     internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null,TimeSpan? timeout=null,TimeProvider? timeProvider=null,Func<string?>? requestContext=null,bool partial=false)
     {
@@ -624,6 +734,8 @@ internal sealed class Brain : IDisposable
         };
         req.Content.Headers.ContentType=new("application/json");
         using var result=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,limit.Token).ConfigureAwait(false);
+        if(provider=="Local AI" && result.StatusCode==System.Net.HttpStatusCode.InternalServerError && await ComputeError(result,limit.Token).ConfigureAwait(false))
+            throw new EngineFaultException("The local engine stopped working. Please try again.");
         if(!result.IsSuccessStatusCode) throw new IOException($"{provider} · {Remote.Failure((int)result.StatusCode)}");
         using var reader = new StreamReader(await result.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false));
         var answer=new StringBuilder();
@@ -639,7 +751,7 @@ internal sealed class Brain : IDisposable
             decode=ReadDecodeTiming(data.RootElement)??decode;
             // The engine reports a failure inside a stream that already returned 200.
             if(data.RootElement.ValueKind==JsonValueKind.Object && data.RootElement.TryGetProperty("error",out var error) && error.ValueKind!=JsonValueKind.Null)
-                throw new IOException($"{provider} reported an error before the reply finished. Please try again.");
+                throw provider=="Local AI" && error.ToString().Contains(Compute,StringComparison.Ordinal)?new EngineFaultException("The local engine stopped working. Please try again."):new IOException($"{provider} reported an error before the reply finished. Please try again.");
             var choices=data.RootElement.GetProperty("choices");
             if(choices.GetArrayLength()>0 && choices[0].TryGetProperty("finish_reason",out var finish) && finish.ValueKind==JsonValueKind.String && finish.GetString() is {Length:>0} why){reason=why;ended=true;}
             if(choices.GetArrayLength()>0 && choices[0].GetProperty("delta").TryGetProperty("content",out var part))
@@ -676,7 +788,16 @@ internal sealed class Brain : IDisposable
         }
     }
 
+    bool GraphicsStopped(int expected){lock(lifecycle)return generation!=expected && GraphicsGuard.Paused;}
+    // The connection can close a moment before Windows reports that the engine ended.
+    static async Task<bool> Ended(Process? engine){
+        try{
+            for(int i=0;i<10;i++){if(engine is not {HasExited:false})return engine!=null;await Task.Delay(50).ConfigureAwait(false);}
+            return false;
+        }catch(InvalidOperationException){return false;}catch(System.ComponentModel.Win32Exception){return false;}
+    }
     void StopWorker(){
+        placed=default;
         client?.Dispose();client=null;
         var ending=process;process=null;
         var pins=verifiedFiles;verifiedFiles=null;

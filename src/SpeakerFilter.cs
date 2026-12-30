@@ -7,7 +7,7 @@ namespace DrewOrbit;
 
 internal static class SpeakerFilter
 {
-    static readonly string path=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","speaker.dat");
+    static string path=>AppPaths.Data("speaker.dat");
     static readonly Lazy<SpeakerEmbeddingExtractor> model=new(()=>{
         var file=Path.Combine(AppContext.BaseDirectory,"wespeaker_en_voxceleb_resnet34.onnx");
         if(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))!="6928C40C3B5C695352998C261CB6F2250C4E52A991E324C0F63C2E10FE7C31F8")
@@ -37,6 +37,8 @@ internal static class SpeakerFilter
         var p=profile;if(p==null)return true;
         try{return Score(p,Extract(samples))>=.52f;}catch{return false;}
     }
+    // Unlike Allow, this is false when no voice was trained.
+    internal static bool Matches(float[] samples)=>profile is {Length:>0} && Allow(samples);
     public static float[] Train(float[] data){
         if(data.Count(x=>Math.Abs(x)>.01f)<7000)throw new InvalidDataException("Too quiet. Speak for the full ten seconds.");
         int mid=data.Length/2;
