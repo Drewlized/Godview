@@ -250,6 +250,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 using var g=System.Drawing.Graphics.FromImage(tile);g.Clear(System.Drawing.Color.Black);
                 Assert(Symbols.Read(tile)==null,"Blank controls cannot identify a symbol");
             }
+            foreach(var clock in new[]{"7:12.5","7:12,50","1:07:12.5","3.7:12","7：12","7∶12","7::12","7 : : 12","7:12 or 8：30"}){
+                var goalText="Play the video with "+clock;
+                Assert(CardDurationEvidence.Read(clock)==CardDurationEvidence.Conflict &&
+                    CardDurationEvidence.NeedsClarification(goalText,Desktop.RequestedLength(goalText)),
+                    "Reject ambiguous clock "+clock);
+            }
+            Assert(CardDurationEvidence.Read("7:12.")==432 && CardDurationEvidence.Read("4.5 stars 7 : 12")==432 &&
+                !CardDurationEvidence.NeedsClarification("Play the 7:12 video",432),"Preserve complete clocks and ordinary punctuation");
             Assert(Desktop.RequestedLength("Show me the 07:12 clip")==432 && Desktop.RequestedLength("Play the 7:12 video")==432 &&
                 Desktop.ClipLength("Duration 01:10:55")==4255,"Time labels identify a video without requiring image inference");
             Assert(Desktop.RequestedLength("Skip to 07:12")==-1 && Desktop.RequestedLength("Play the green 07:12 video")==-1 &&
