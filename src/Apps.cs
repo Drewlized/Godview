@@ -156,6 +156,7 @@ public static class Apps
         return matches[0].Name;
     }
     internal static bool Has(string name)=>Find(name)!=null;
+    internal static string? CanonicalName(string name)=>Find(name)?.Name;
     public static Reply? Match(string text)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length > 200 || text.Any(char.IsControl)) return null;
