@@ -673,6 +673,11 @@ public partial class Popup : Window
             var picked=check || conversationOnly || discussingName || request!=0?null:TakePick(q,windowsAsked.Click);
             if(picked==null)pick=null;
             if(discussingName)predictions.Reset();
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await WatchForTurn(q,target,windowsAsked,token) is string watchForReply){
+                token.ThrowIfCancellationRequested();
+                predictions.Reset();TraceStep("watching for something");
+                Thread(q,watchForReply);if(Live)Caption(watchForReply);return;
+            }
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn(q) is string watchReply){
                 predictions.Reset();TraceStep("screen watch");
                 Thread(q,watchReply);if(Live)Caption(watchReply);return;
