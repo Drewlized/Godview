@@ -87,6 +87,7 @@ static class Program{
             Controls.Add(new F.Label{Text=Secret,AutoSize=true,Location=new(ClientSize.Width/2,100),Font=new("Segoe UI",20)});KeyPreview=true;KeyDown+=(_,e)=>{if(e.KeyCode==F.Keys.Enter)Enters++;};
             Shown+=(_,_)=>{Window=Handle;box.Focus();Other=new F.Form{Text="Letter to nobody",StartPosition=F.FormStartPosition.Manual,Bounds=new(w.X+w.Width/2-150,w.Bottom-260,300,120)};Other.Show();Activate();};
         }
+        internal void Clear(){Controls.OfType<F.TextBox>().First().Text="";Typed="";Heard="";}
         internal void Front(){Invoke(()=>{for(int i=0;i<10 && GetForegroundWindow()!=Handle;i++){Press(0x87);SetForegroundWindow(Handle);F.Application.DoEvents();Thread.Sleep(30);}});}
     }
     const string Secret="Osprey ledger 7391 quince";
@@ -136,6 +137,13 @@ static class Program{
         foreach(string name in new[]{"Red tulip","Blue heron","Red tulip"}){garden.Heard="";Ask("click "+name);bool ok=Pressed(name);Check(ok,$"typed “click {name}” presses it once: {garden.Heard}");if(!ok)Say("  "+Reason());}
         // A finger that stays on Enter must not press Enter in the other program.
         garden.Heard="";garden.Enters=0;Ask("click Blue heron",400);Check(Pressed("Blue heron"),"with Enter held for 0.4 seconds it still presses once: "+garden.Heard);Check(garden.Enters==0,$"the held Enter does not arrive in the other program ({garden.Enters})");
+        // Somebody who goes on typing after Enter: no letter may arrive in the other program. Whether the click happens is not the point.
+        for(int i=0;i<3;i++){
+            garden.Invoke(()=>garden.Clear());Ask("click Red tulip");
+            foreach(char letter in "and then the blue one please".ToUpperInvariant()){Press(letter);Thread.Sleep(i==0?60:i==1?110:170);}
+            Thread.Sleep(1500);Check(garden.Typed=="",$"letters typed right after Enter stay out of the other program ({(i==0?60:i==1?110:170)} ms apart): “{garden.Typed}”, pressed “{garden.Heard}”");
+        }
+        Quit();Start();
         // The person goes to another window while the arrow is on its way: no press.
         Ask("make the mouse slow");Thread.Sleep(900);int stopped=0;
         for(int i=0;i<3;i++){
