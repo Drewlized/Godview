@@ -301,12 +301,15 @@ public partial class SettingsPanel : Window
         bool leaving=closing;
         closing=true;if(!leaving)Leaving?.Invoke();
         Settle();
-        if(now || still || !IsLoaded){Close();return;}
+        if(now || still || !IsLoaded){End();return;}
         if(leaving)return;
         // A clock closes it, because a hidden or busy screen may never finish an animation.
         _=Gone();
         Sheet.BeginAnimation(OpacityProperty,new DoubleAnimation(0,TimeSpan.FromSeconds(.12)));
         Rise.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(8,TimeSpan.FromSeconds(.12)));
-        async Task Gone(){await Task.Delay(130);if(!closed)Close();}
+        async Task Gone(){await Task.Delay(130);End();}
     }
+    // Closing takes the focus away, and losing the focus closes. Windows' "Close" must not run inside itself.
+    bool ending;
+    void End(){if(ending || closed)return;ending=true;Close();}
 }

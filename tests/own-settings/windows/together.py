@@ -43,7 +43,7 @@ def until(test,seconds,step=1):
     return bool(test())
 def alive(when):
     if not psutil.pid_exists(gv.pid):
-        check(False,"the app is still running "+when);print(subprocess.run(["powershell","-NoProfile","-Command","Get-WinEvent -FilterHashtable @{LogName='Application';Level=2} -MaxEvents 4 | ForEach-Object {$_.ProviderName;$_.Message}"],capture_output=True,text=True).stdout[:5000]);return False
+        check(False,"the app is still running "+when);print((time.sleep(6),subprocess.run(["powershell","-NoProfile","-Command","Get-WinEvent -FilterHashtable @{LogName='Application';Level=2} -MaxEvents 4 | ForEach-Object {$_.ProviderName;$_.Message}"],capture_output=True,text=True))[1].stdout[:5000]);return False
     return True
 first=level.read();room=Room();models=gv.app/"LocalProfile"/"Drew Orbit"/"Models"
 def files():return sorted((p.name,p.stat().st_size) for p in models.rglob("*") if p.is_file() and p.stat().st_size>20_000_000)
@@ -86,7 +86,7 @@ try:
     click(named("Back","ButtonControl"),"Back");click(named("More",part=True,kind="ButtonControl"),"More")
     big=named("Very large AI for hard questions","CheckBoxControl");click(big,"very large AI");check(saved("LargeAi")==True,"clicked: the very large AI is allowed")
     click(big,"it again");check(saved("LargeAi")==False and not any("27B" in n for n,_ in files()),"and not any more, and nothing was downloaded")
-    print("in front:",ui.GetForegroundControl().Name);ui.SendKeys("{Esc}");time.sleep(1);alive("after Esc");check(not panel(),"Esc closes the panel");check("Listening" in bar(),"and it still listens: "+bar())
+    print("in front:",ui.GetForegroundControl().Name);ui.SendKeys("{Esc}");time.sleep(4);alive("after Esc");check(not panel(),"Esc closes the panel");check("Listening" in bar(),"and it still listens: "+bar())
 
     if "Listening" not in bar():
         dump();sys.exit("Without a working microphone the rest says nothing.")
@@ -108,6 +108,24 @@ try:
     print("== Esc with the microphone off")
     click(find("PillMic"),"the microphone",3);print("bar",bar());click(find("BarSettings"),"the settings button",2);check(bool(panel()),"the panel opens")
     ui.SendKeys("{Esc}");time.sleep(1.5);check(not panel() and alive("after Esc") and bar()!="","Esc closes only the panel: "+bar())
+    print("== another app, and the list of voices")
+    other=subprocess.Popen(["notepad.exe"]);time.sleep(4);click(find("BarSettings"),"the settings button",2);click(named("Voice",part=True,kind="ButtonControl"),"Voice")
+    box=named("Voice","ComboBoxControl");click(box,"the list of voices",1.5);items=[c for w in ui.GetRootControl().GetChildren() if w.ProcessId==gv.pid for c,_ in ui.WalkControl(w,maxDepth=14) if c.ControlTypeName=="ListItemControl" and c.BoundingRectangle.width()>0]
+    check(len(items)>1 and bool(panel()),f"the list opens with {len(items)} voices and the panel stays")
+    if len(items)>1:click(items[1],"the second voice",1.5);check(bool(panel()),"choosing keeps the panel open")
+    pad=next((w for w in ui.GetRootControl().GetChildren() if "Notepad" in w.Name),None)
+    if pad:
+        q=pad.BoundingRectangle;ui.Click(q.left+60,q.bottom-60,waitTime=0);time.sleep(1.5);check(not panel() and alive("after a click elsewhere"),"a click in Notepad closes the panel")
+    else:check(False,"Notepad is here")
+    subprocess.run(["taskkill","/PID",str(other.pid),"/T","/F"],capture_output=True)
+    print("== another AI than the one in use")
+    say("use the small AI");card=named("Get it","ButtonControl",3);check(saved("Profile")=="Balanced" and bool(card),"the small AI is offered, and the everyday one stays")
+    if card:
+        click(card,"Get it",2);ask();began=time.time();kept=True
+        while time.time()-began<240 and saved("Profile")!="Gaming":
+            kept=kept and (saved("Profile")=="Balanced");time.sleep(1)
+        check(kept and saved("Profile")=="Gaming" and any(n=="model-2B.gguf" for n,_ in files()),f"it changes when the download is done, after {time.time()-began:.0f} s")
+        time.sleep(3);print("bar",bar());say("put it back");until(lambda:saved("Profile")=="Balanced",15);check(saved("Profile")=="Balanced","put it back: the everyday AI again")
     print("== the everyday AI");say("why is the sky blue");until(lambda:len(words("Answer"))>40,150);print("answer after up to 150 s:",repr(words("Answer")[:200]))
     print("== the next start");stop();launch(15);print("bar",bar(),"|",words("PillText"),"|",repr(words("CardText")))
     check("files" not in words("CardText") and saved("LightPanel")==True and saved("Read")==False,"nothing is asked again, and the settings are kept")

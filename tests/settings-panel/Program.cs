@@ -50,6 +50,19 @@ static class Program{
         foreach(var bad in new string?[]{null,"","3","3:","3:79:1","x:y","-3:79","2:67","3: 79"})Is(OpenShortcut.Read(bad)==null,"unreadable keys are ignored: "+bad);
     }
     static void Key(UIElement on,System.Windows.Input.Key key)=>on.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(on)!,0,key){RoutedEvent=UIElement.PreviewKeyDownEvent});
+    // As Godview uses it: losing the focus closes it, and closing takes the focus. Without motion both happen in one go.
+    static void Focus(){
+        foreach(bool still in new[]{true,false}){
+            bool closed=false;string fault="";
+            var behind=new Window{Width=80,Height=60,Left=0,Top=0};behind.Show();
+            var p=new SettingsPanel([new("One",()=>"",[new SwitchRow("One switch",()=>true,_=>{})])],()=>"",false,still);
+            p.Deactivated+=(_,_)=>{try{p.Leave();}catch(InvalidOperationException e){fault=e.Message;}};p.Closed+=(_,_)=>closed=true;
+            p.Show();p.Activate();Wait(80);
+            try{p.Escape();}catch(InvalidOperationException e){fault=e.Message;}
+            Wait(400);Is(closed && fault=="","it closes once, "+(still?"without":"with")+" motion "+fault);
+            behind.Close();
+        }
+    }
     static void Memory(string? folder){
         SettingsPanel.Layout=SettingsLayout.List;SettingsPanel.Extra=MemoryLines.Draw;
         MemoryItem Item(string text,string kind)=>new(Guid.NewGuid(),text,DateTimeOffset.UtcNow,DateTimeOffset.UtcNow,"user-explicit",false,kind);
@@ -140,6 +153,7 @@ static class Program{
             p.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(p)!,0,System.Windows.Input.Key.Escape){RoutedEvent=UIElement.PreviewKeyDownEvent});
             Wait(50);Is(closed,at+": Esc closes");
         }
+        Focus();
         Memory(folder);
         Console.WriteLine($"{passed} passed, {failed} failed");
         return failed==0?0:1;
