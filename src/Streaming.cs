@@ -146,6 +146,7 @@ internal sealed class Streaming : IDisposable
         }
         public void Push(float[] buffer)
         {
+            pushed=Environment.TickCount64; // Reading takes time of its own.
             recorded.AddRange(buffer);
             bool mine=WatchPause(buffer);
             if(half)calm=quiet==0?0:calm+buffer.Length;
@@ -218,8 +219,9 @@ internal sealed class Streaming : IDisposable
         // pauses, it is only good for a stop. A pause inside a sentence is shorter than this.
         const int Rest=12800;
         bool half;int calm;
+        long pushed;
         void Tell(string words,bool final,float[] samples){
-            Half=half;
+            Half=half;Began=pushed-Late-(recorded.Count-(samples.Length>0 && final?near.CutBefore:0))/16;
             try{update(words,final,samples);}finally{Half=false;}
         }
         /// <summary>Sound is missing from here. The unfinished sentence goes, so two halves never become one.</summary>
@@ -238,6 +240,8 @@ internal sealed class Streaming : IDisposable
     // in the queue and is read as soon as the model is ready.
     // How long the sound now being read has waited, in milliseconds.
     internal static volatile int Late;
+    // When the first sample of the words now given out was heard, in TickCount64. Only for the one who takes them.
+    internal static long Began;
     // The words now given out follow a gap in the sound and may be half a sentence. They may only stop something.
     internal static volatile bool Half;
     internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
