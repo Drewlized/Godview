@@ -17,7 +17,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-09 · Browser scope** — In progress · [Evidence](../docs/verification/display-search-routing.md)
 - [ ] **P0-10 · Browser history and tabs** — Open
 - [ ] **P0-11 · Smooth scrolling** — In progress · [Evidence](../docs/verification/scroll-settlement.md)
-- [ ] **P0-12 · Launching and window placement** — Open
+- [ ] **P0-12 · Launching and window placement** — In progress · [Evidence](../docs/verification/window-placement.md)
 - [ ] **P0-13 · Independent pointer** — Open
 - [ ] **P0-14 · Takeover and recovery** — Open
 - [ ] **P0-15 · Windows actions** — Open

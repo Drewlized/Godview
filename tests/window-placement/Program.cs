@@ -30,6 +30,10 @@ internal static class Program
                 .Single(c => c.GetParameters().Length == 4);
             var verifier = desktop.GetMethod("PlacementStillMatches", BindingFlags.Static | BindingFlags.NonPublic)
                 ?? throw new MissingMethodException("Desktop.PlacementStillMatches");
+            var fitter = desktop.GetMethod("FitOnDisplay", BindingFlags.Static | BindingFlags.NonPublic)
+                ?? throw new MissingMethodException("Desktop.FitOnDisplay");
+            Rectangle Fit(Rectangle window, Rectangle source, Rectangle destination) =>
+                (Rectangle)fitter.Invoke(null, new object[] { window, source, destination })!;
 
             object Monitor(int number, string device, Rectangle bounds, bool primary) =>
                 constructor.Invoke(new object[] { number, device, bounds, primary });
@@ -79,7 +83,21 @@ internal static class Program
                     Layout(Monitor(1, "DISPLAY1", new Rectangle(0, 0, 1920, 1080), true)),
                     new Rectangle(40, 40, 800, 600), single.GetValue(0)!),
                 "unchanged single-display topology confirms placement");
-            Console.WriteLine("Window placement topology checks: " + passed + "/6 passed.");
+            var source = new Rectangle(-1920, 0, 1920, 1040);
+            var destination = new Rectangle(0, 0, 2560, 1400);
+            Check(Fit(new Rectangle(-1720, 100, 800, 600), source, destination) == new Rectangle(314, 182, 800, 600),
+                "moving preserves relative position and window size across unequal work areas");
+            Check(Fit(new Rectangle(-800, 440, 800, 600), source, destination) == new Rectangle(1760, 800, 800, 600),
+                "bottom-right alignment respects the usable work area");
+            Check(Fit(new Rectangle(-2100, -80, 800, 600), source, destination) == new Rectangle(0, 0, 800, 600),
+                "off-screen source positions are clamped");
+            Check(Fit(new Rectangle(0, 0, 1500, 1100), destination, new Rectangle(-900, -100, 900, 800)) == new Rectangle(-900, -100, 900, 800),
+                "oversized windows fit a smaller negative-origin work area");
+            Check(Fit(new Rectangle(0, 0, 800, 600), Rectangle.Empty, new Rectangle(-1000, 0, 1000, 1000)) == new Rectangle(-900, 200, 800, 600),
+                "unknown source work area falls back to centered placement");
+            Check(Fit(new Rectangle(0, 0, 800, 600), source, Rectangle.Empty).IsEmpty,
+                "unusable destination does not produce a placement");
+            Console.WriteLine("Window placement checks: " + passed + " passed.");
             return 0;
         }
         catch (Exception error)
