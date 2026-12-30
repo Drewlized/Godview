@@ -239,11 +239,7 @@ public partial class Popup
         Mark(Prefs,page==0);Mark(Library,page==1);Mark(StyleTab,page==2);
         ModelsPane.Visibility=VisibleIf(page==3);Mark(ModelTab,page>=3);
         if(page==1)Picker.ScrollIntoView(voice.Selected);
-        if(page==3){
-            M4Q.IsEnabled=true;
-            M4Cpu.IsEnabled=true;
-            ModelInfo();
-        }
+        if(page==3)ModelInfo();
     }
     void ShowModels(object? s,RoutedEventArgs e)=>Switch(3);
     int modelScan;
@@ -273,8 +269,15 @@ public partial class Popup
         ArtModel.Text=DrewOrbit.Art.Available?"Images    ·    Z-Image-Turbo    ·    Local":"Image model unavailable";
         UpdateModelStatus();
         if(aiModelInstall!=null)return;
+        var plan=new LocalModelSetup(brain.Profile,brain.Model,LocalModelSetup.Scope.Profile);
+        string planName=brain.Profile=="Manual"?brain.Model:brain.Profile;
+        SetUpLocal.IsEnabled=brain.Online==null;
+        SetUpLocal.Content="Set up and start "+planName;
+        LocalPlan.Text=brain.Online!=null?"Choose a local model to leave the online provider before setup.":
+            $"{plan.Contents} with vision files. Full download {plan.Bytes/1e9:F2} GB. Verified files are reused. No API key needed.";
+        InstallLocalModel.Content="Install or verify "+brain.Model+" only";
         int scan=++modelScan;
-        string suffix=brain.Model switch{"2B"=>"-2B","4B"=>"-4B","8B"=>"","27B"=>"-27B",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>ModelSafety.Q4Suffix,_=>""};
+        string suffix=ModelSafety.Suffix(brain.Model);
         string[] required=ModelSafety.Required(suffix);
         var (installed,managed,legacy,q4)=await Task.Run(()=>
             (required.Length>0&&required.All(ModelSafety.Present),ModelInstaller.ManagedRuntimePresent(),
@@ -283,7 +286,7 @@ public partial class Popup
         _=Dispatcher.BeginInvoke(()=>{
             if(scan!=modelScan||aiModelInstall!=null)return;
             QwenBadge.Text=q4?"Installed":"Download";
-            string size=brain.Model switch{"2B"=>"about 1.55 GB","4B"=>"about 2.95 GB","8B"=>"about 5.78 GB","27B"=>"about 14.07 GB",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>"about 36.1 GB",_=>"the selected size"};
+            string size=$"{required.Sum(ModelSafety.PinnedBytes)/1e9:F2} GB";
             EngineRuntimeStatus.Text=managed
                 ?"Pinned Windows runtime is installed and verified."
                 :legacy
@@ -295,64 +298,73 @@ public partial class Popup
         });
     }
 
-    async void InstallEngineRuntimeClick(object? sender,RoutedEventArgs e)
+    void SetInstallationControls(Button? active)
     {
-        if(aiModelInstall!=null){aiModelInstall.Cancel();return;}
-        ++modelScan;
-        var cancellation=aiModelInstall=new CancellationTokenSource();
-        InstallEngineRuntime.Content="Cancel runtime download";
-        InstallLocalModel.IsEnabled=false;
-        EngineRuntimeStatus.Text="Downloading the pinned llama.cpp Windows runtime. SHA-256 is checked before installation.";
-        try
-        {
-            await ModelInstaller.InstallEngineRuntimeAsync(progress=>Dispatcher.BeginInvoke(()=>{if(aiModelInstall==cancellation)
-                EngineRuntimeStatus.Text=$"{progress.Stage} {progress.Item} · {progress.Completed/1048576d:F1} / {Math.Max(progress.Total,1)/1048576d:F1} MiB";}),cancellation.Token);
-            EngineRuntimeStatus.Text="Windows AI runtime installed and verified. Choose the selected model again to start local inference.";
-        }
-        catch(OperationCanceledException){EngineRuntimeStatus.Text="Runtime download cancelled. Partial data can resume on retry.";}
-        catch(Exception error){EngineRuntimeStatus.Text="Runtime setup failed. Retry after checking the connection or available disk space.";EngineRuntimeStatus.ToolTip=error.Message;}
-        finally
-        {
-            aiModelInstall=null;cancellation.Dispose();
-            InstallEngineRuntime.Content="Install Windows AI runtime";
-            InstallLocalModel.IsEnabled=true;
-            UpdateModelStatus();
-        }
+        foreach(var b in new[]{SetUpLocal,InstallEngineRuntime,InstallLocalModel})
+            b.IsEnabled=active==null || b==active;
+        ProfileGrid.IsEnabled=active==null;
+        foreach(var b in new[]{M2B,M4B,M8B,M27B,M4Q,M4Cpu})b.IsEnabled=active==null;
     }
 
-    async void InstallLocalModelClick(object? sender,RoutedEventArgs e)
+    async void InstallLocalAssetsClick(object sender,RoutedEventArgs e)
     {
         if(aiModelInstall!=null){aiModelInstall.Cancel();return;}
-        string model=brain.Model;
-        string suffix=model switch{"2B"=>"-2B","4B"=>"-4B","8B"=>"","27B"=>"-27B",ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>ModelSafety.Q4Suffix,_=>""};
-        if(ModelSafety.Required(suffix).Length==0){ModelInstallStatus.Text="Choose a supported local model first.";return;}
+        var button=(Button)sender;
+        var scope=button==SetUpLocal?LocalModelSetup.Scope.Profile:
+            button==InstallEngineRuntime?LocalModelSetup.Scope.Runtime:LocalModelSetup.Scope.Model;
+        bool complete=scope==LocalModelSetup.Scope.Profile;
+        if(complete && brain.Online!=null)return;
+        string profile=brain.Profile,model=brain.Model;
+        var plan=new LocalModelSetup(profile,model,scope);
+        var status=complete?LocalProgress:button==InstallEngineRuntime?EngineRuntimeStatus:ModelInstallStatus;
         ++modelScan;
         var cancellation=aiModelInstall=new CancellationTokenSource();
-        InstallLocalModel.Content="Cancel model download";
-        InstallLocalModel.IsEnabled=true;
-        InstallEngineRuntime.IsEnabled=false;
-        OpenModelsFolder.IsEnabled=false;
-        ModelInstallStatus.Text="Downloading pinned model files. Each file is SHA-256 checked before activation.";
+        void StopOnClose(object? _,EventArgs args)=>cancellation.Cancel();
+        Closed+=StopOnClose;
+        SetInstallationControls(button);
+        object original=button.Content;
+        button.Content="Cancel setup";
+        LocalProgress.Text="";
+        status.ToolTip=null;
+        status.Text="Checking "+plan.Contents+"…";
+        bool installed=false;
         try
         {
-            await ModelSafety.Install(suffix,cancellation.Token,progress=>{
-                string detail=progress.Total>0
-                    ?$"{progress.Completed/1073741824d:F2} / {progress.Total/1073741824d:F2} GiB"
-                    :$"{progress.Completed/1073741824d:F2} GiB";
-                Dispatcher.BeginInvoke(()=>{if(aiModelInstall==cancellation)ModelInstallStatus.Text=$"Downloading {progress.Item} · {detail}";});
-            });
-            ModelInstallStatus.Text="Model installed and passed SHA-256 and GGUF checks. Choose it again to start local inference.";
+            var token=cancellation.Token;
+            await Task.Run(()=>plan.Install(message=>Dispatcher.BeginInvoke(()=>{
+                if(aiModelInstall==cancellation && !token.IsCancellationRequested)status.Text=message;
+            }),token),token);
+            token.ThrowIfCancellationRequested();
+            installed=true;
+            status.Text=plan.Contents+" verified.";
         }
-        catch(OperationCanceledException){ModelInstallStatus.Text="Model download cancelled. Verified files remain installed; partial files can resume on retry.";}
-        catch(Exception error){ModelInstallStatus.Text="Model setup failed. Retry after checking the connection or available disk space.";ModelInstallStatus.ToolTip=error.Message;}
+        catch(OperationCanceledException) when(cancellation.IsCancellationRequested)
+        {
+            status.Text="Setup cancelled. Retry to resume. Verified files remain installed.";
+        }
+        catch(Exception error)
+        {
+            status.Text=error is InvalidDataException?"File verification failed. Retry setup.":
+                error is UnauthorizedAccessException?"Windows denied access to the model folder.":
+                "Setup failed. Check the connection and available space, then retry.";
+            status.ToolTip=error.Message;
+        }
         finally
         {
-            aiModelInstall=null;cancellation.Dispose();
-            InstallLocalModel.Content="Install or verify selected model";
-            InstallEngineRuntime.IsEnabled=true;
-            OpenModelsFolder.IsEnabled=true;
+            Closed-=StopOnClose;
+            aiModelInstall=null;
+            cancellation.Dispose();
+            button.Content=original;
+            SetInstallationControls(null);
             UpdateModelStatus();
         }
+        if(!installed)return;
+        ModelInfo();
+        // Never replace an active task, a new selection or an online provider.
+        if(!complete || check || brain.Online!=null || brain.Model!=model || brain.Profile!=profile ||
+           Live || session!=null || brain.Ready)return;
+        await Prepare();
+        UpdateModelStatus();
     }
 
     void OpenModelsFolderClick(object? sender,RoutedEventArgs e)
@@ -367,6 +379,7 @@ public partial class Popup
     async void ChooseProfile(object s,RoutedEventArgs e){
         string next=(string)((Button)s).Tag;
         if(brain.Online!=null || (brain.Profile==next && !brain.Failed))return;
+        LocalProgress.Text="";
         MarkPreferenceRecoveryAuthorized();
         StopSession();brain.Release();ApplyProfile(next,brain.Model);
         Save();ModelInfo();
@@ -378,6 +391,7 @@ public partial class Popup
         var next=(string)((Button)s).Tag;
         if(brain.Online!=null){LeaveProvider();brain.Use(null);if(!check)Remote.Save(null);recent="";}
         if(brain.Profile=="Manual" && next==brain.Model && !brain.Failed){ModelInfo();return;}
+        LocalProgress.Text="";
         AuthorizePreferenceRecovery(s,e);
         StopSession();brain.Release();ApplyProfile("Manual",next);
         Save();ModelInfo();

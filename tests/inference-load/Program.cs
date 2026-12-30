@@ -12,6 +12,7 @@ void Check(bool condition,string name)
 
 var ct=CancellationToken.None;
 Check(ModelInstaller.CheckManifest(),"pinned speech, Whisper and llama.cpp setup manifest is complete");
+await SetupChecks.Run(Check);
 if(Environment.GetEnvironmentVariable("GODVIEW_TEST_RUNTIME_ZIP") is string archive){
     var sandbox=Directory.CreateTempSubdirectory("runtime-repair-");
     AppPaths.UseIsolatedLocalDataRoot(sandbox.FullName);

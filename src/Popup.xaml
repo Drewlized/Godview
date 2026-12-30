@@ -245,6 +245,14 @@
        <Button Content="Maximum" Tag="Maximum" Click="ChooseProfile" ToolTip="Use Qwen3.8 27B for every AI request" Padding="3,6"/>
       </UniformGrid>
       <TextBlock Name="ProfileHint" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,3"/>
+      <Border Padding="10" Background="#0E2537" BorderBrush="#275368" BorderThickness="1" CornerRadius="8" Margin="2,4,2,6">
+       <StackPanel>
+        <TextBlock Text="Local chat and screen vision" FontSize="15" FontWeight="SemiBold" Foreground="#CFE9F1"/>
+        <TextBlock x:Name="LocalPlan" TextWrapping="Wrap" Foreground="#ACCFDB" FontSize="12" Margin="0,4,0,7"/>
+        <Button x:Name="SetUpLocal" Click="InstallLocalAssetsClick" Height="34" Background="#124359" Foreground="#92F5FF" FontWeight="SemiBold"/>
+        <TextBlock x:Name="LocalProgress" TextWrapping="Wrap" Foreground="#D0EBF6" FontSize="12" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+       </StackPanel>
+      </Border>
       <Grid Margin="2,6,0,6"><TextBlock Text="Manual selection" FontSize="17" VerticalAlignment="Center" FontWeight="SemiBold"/>
       <Button Content="Local only" IsEnabled="False" Foreground="#8BE9FA" Background="#14283C" HorizontalAlignment="Right" Click="OnlineSettings"/></Grid>
       <Button Tag="Qwen4" Click="ChooseModel" Padding="4,3" Height="54" Margin="0,0,0,5" x:Name="M4Q"
@@ -262,9 +270,9 @@
        </StackPanel><TextBlock Text="No GPU" HorizontalAlignment="Right" FontSize="12" Foreground="#80EEEF"/></Grid>
       </Button>
       <TextBlock Name="ModelHint" Foreground="#8CB5C8" FontSize="12" TextWrapping="Wrap" Margin="3,0,2,6"/>
-      <Button x:Name="InstallEngineRuntime" Click="InstallEngineRuntimeClick" Content="Install Windows AI runtime" Height="34" Margin="2,2,2,2" Background="#10374A" Foreground="#92F5FF" FontWeight="SemiBold" AutomationProperties.Name="Install or verify pinned Windows local AI runtime"/>
+      <Button x:Name="InstallEngineRuntime" Click="InstallLocalAssetsClick" Content="Install Windows AI runtime" Height="34" Margin="2,2,2,2" Background="#10374A" Foreground="#92F5FF" FontWeight="SemiBold"/>
       <TextBlock x:Name="EngineRuntimeStatus" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,1,2,4"/>
-      <Button x:Name="InstallLocalModel" Click="InstallLocalModelClick" Content="Install or verify selected model" Height="36" Margin="2,2,2,2" Background="#10374A" Foreground="#92F5FF" FontWeight="SemiBold" AutomationProperties.Name="Install or verify selected local AI model"/>
+      <Button x:Name="InstallLocalModel" Click="InstallLocalAssetsClick" Content="Install or verify selected model" Height="36" Margin="2,2,2,2" Background="#10374A" Foreground="#92F5FF" FontWeight="SemiBold"/>
       <TextBlock x:Name="ModelInstallStatus" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,2,2,6"/>
       <Button x:Name="OpenModelsFolder" Click="OpenModelsFolderClick" Content="Open local model folder" Height="30" Margin="2,0,2,6" Background="#14283C" Foreground="#B8D7E6"/>
       <Button Tag="2B" Click="ChooseModel" Padding="4,3" Height="49" Margin="0,0,0,5" x:Name="M2B">
