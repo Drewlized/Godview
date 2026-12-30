@@ -75,6 +75,12 @@ def seen(what):return sum("dictated writing "+what in l for l in lines())
 def wait(what,old,s):
     end=time.time()+s
     while time.time()<end and seen(what)==old:time.sleep(.1)
+def settled(read):
+    was,since,end=read(),time.time(),time.time()+20
+    while time.time()<end and time.time()-since<2:
+        time.sleep(.2);now=read()
+        if now!=was:was,since=now,time.time()
+    return was
 def note():
     kill("notepad.exe");gone=time.time()+8
     while time.time()<gone and find(lambda t,c:c=="Notepad",0.1):time.sleep(.1)
@@ -107,7 +113,7 @@ for where,make in (("Notepad",note),("Web text box",web)):
                     grew.append(t);last=now
                 if ended:break
                 time.sleep(.08)
-            t1=time.time();say(f"stop-{v}",0);wait("ended",e0,60);print(f"   finished {time.time()-t1:.1f} s after the last word");time.sleep(.6);got=read().rstrip("\n");a=plain(c["want"]);e=dist(a,plain(got));x=dist(exact(c["want"]),exact(got));n=totals.setdefault(where,[0,0,0,0]);n[0]+=e;n[1]+=len(a);n[2]+=x;n[3]+=len(exact(c["want"]))
+            t1=time.time();say(f"stop-{v}",0);wait("ended",e0,60);print(f"   finished {time.time()-t1:.1f} s after the last word");got=settled(read).rstrip("\n");a=plain(c["want"]);e=dist(a,plain(got));x=dist(exact(c["want"]),exact(got));n=totals.setdefault(where,[0,0,0,0]);n[0]+=e;n[1]+=len(a);n[2]+=x;n[3]+=len(exact(c["want"]))
             gaps=[(b-a)/1000 for a,b in zip(grew,grew[1:])];r=[z[3] for z in hook(f"/state?since={mark}")["events"] if z[2]=="run"]
             print(f"DICTATED {where}, {c['id']}: {e} of {len(a)} words wrong, {x} with marks and capitals, first letters after {first/1000:.1f} s, longest wait {max(gaps or [0]):.1f} s, run as requests: {[q for q in r[1:]]}")
             print("   "+got.replace("\n","⏎"))
