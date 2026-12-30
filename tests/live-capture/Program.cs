@@ -264,7 +264,7 @@ void WindowTrial(int reject,bool afterCopy,string reason){
     bool Signal(int condition)=>reject!=condition || (afterCopy && copies==0);
     string error="";
     try{
-        VisibleCapture.Copy(()=>Signal(1),()=>Signal(2),()=>Signal(3),()=>Signal(4),
+        VisibleCapture.Copy(()=>Signal(1),()=>Signal(2),()=>Signal(3)?null:VisibleCapture.Covered,()=>Signal(4),
             ()=>copies++,()=>{blankTests++;return reject==5;});
     }catch(InvalidOperationException ex){error=ex.Message;}
     Check(copies==(afterCopy || reject==0?1:0) && blankTests==(reject is 0 or 5?1:0) &&
@@ -274,10 +274,12 @@ WindowTrial(0,false,"");
 foreach(bool after in new[]{false,true}){
     WindowTrial(1,after,"moved");
     WindowTrial(2,after,"front");
-    WindowTrial(3,after,"entire");
-    WindowTrial(4,after,"read");
+    WindowTrial(3,after,"quarter");
+    WindowTrial(4,after,"belongs");
 }
 WindowTrial(5,true,"empty");
+// Each reason says what happened. Only a real cover asks for a window to be moved.
+Check(new[]{VisibleCapture.Unknown,VisibleCapture.Changed}.All(s=>!s.Contains("cover",StringComparison.OrdinalIgnoreCase) && !s.Contains("Move ")),"an unknown or changing view is not called covered");
 
 // Windows on top of each other hide the same pixels. Checked against a count of every pixel.
 {

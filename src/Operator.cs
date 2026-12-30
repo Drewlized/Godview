@@ -161,11 +161,12 @@ internal static class Operator
             // Limit the fallback to the visible foreground client, inside this window.
             var region=Rectangle.Intersect(new Rectangle(r.L,r.T,w,ht),System.Windows.Forms.SystemInformation.VirtualScreen);
             Rectangle[]? covers=null;
-            bool Shareable(){
+            string? Obstruction(){
                 var now=Covers(h,region);
-                if(now==null || !MostlyVisible(region,now))return false;
+                if(now==null)return VisibleCapture.Unknown;
+                if(!MostlyVisible(region,now))return VisibleCapture.Covered;
                 covers??=now;
-                return covers.SequenceEqual(now); // Nothing in front may move during the copy.
+                return covers.SequenceEqual(now)?null:VisibleCapture.Changed; // Nothing in front may move during the copy.
             }
             bool OwnsPoints(){
                 for(int i=1;i<6;i++)for(int j=1;j<5;j++){
@@ -178,7 +179,7 @@ internal static class Operator
             HiddenCover.Settle();
             VisibleCapture.Copy(
                 ()=>GetWindowRect(h,out var bounds) && r.Equals(bounds) && Desktop.Viewable(h),
-                ()=>GetForegroundWindow()==h,Shareable,OwnsPoints,()=>{
+                ()=>GetForegroundWindow()==h,Obstruction,OwnsPoints,()=>{
                     using var g=Graphics.FromImage(target);
                     g.Clear(Color.Black);
                     g.CopyFromScreen(region.Left,region.Top,region.Left-r.L,region.Top-r.T,region.Size);
