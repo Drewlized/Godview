@@ -16,6 +16,7 @@ internal sealed class Streaming : IDisposable
     internal int Dropped;
     internal volatile MicHealth? Health;
     /// <summary>The microphone is set so high that the tops of the sound are cut off. At most once in ten minutes.</summary>
+    internal readonly ExactWords Exact=new(Voice.ReadSoFar);
     internal Action? TooLoud;
     internal AutoLevel? Level;
     /// <summary>Says why a sound was dropped before it became a request, with any words read from it. Runs on the reading thread.</summary>
@@ -127,6 +128,7 @@ internal sealed class Streaming : IDisposable
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
+            if(owner.Exact.Shown!=null && voiced>=2400 && Speech(false))owner.Exact.Hear(recorded,quiet==0,near.Mine);
             // Nothing was read live, but somebody spoke. Let the careful reader have it after a normal pause.
             if(endpoint<0 && pendingText=="" && voiced>=3072 && quiet>=12800 && recorded.Count>=8000)endpoint=recorded.Count;
             // Behind the person somebody talks on, so the live reader never hears the end.
@@ -159,6 +161,7 @@ internal sealed class Streaming : IDisposable
                 if(voiced>=1536)owner.Lost?.Invoke(HearReason.TooShort,"");
                 Ignored?.Invoke($"feed too short voiced={voiced/16}ms quiet={quiet/16}ms length={recorded.Count/16}ms "+StepLog.Level(recorded.ToArray()));
             }
+            owner.Exact.End();
             // Nobody spoke yet, but a soft first sound may already be in here. Keep the last 0.3 s for the next sentence.
             // Without live words the wait can also run out in the middle of a word. That word starts the next sentence.
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
