@@ -135,7 +135,7 @@ Check(UndoText.Blocked("Dear ","Anna","Dear Anna!")!=null && UndoText.Blocked("D
     Check(UndoRequest.Question(UndoLog.Newest().Job!.Steps)!.Contains("turns Bluetooth off"),"turning Bluetooth back off asks first");
 }
 #if DIRECT
-passed+=await Direct.Run(Check,P,Fresh,Tree,()=>Undo());
+await Direct.Run(Check,P,Fresh,Tree,()=>Undo());
 #endif
 Directory.Delete(root,true);
 Console.WriteLine(passed+" checks passed.");
