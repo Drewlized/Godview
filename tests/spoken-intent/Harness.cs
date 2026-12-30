@@ -27,6 +27,9 @@ internal static class SpokenProbe{
     internal static async Task Hold(CancellationToken token){
         if(Gate is {} gate){Reached.TrySetResult();await gate.Task.WaitAsync(token);}
     }
+    // Where the app list lacks a Windows program, Godview starts it by its file. That is the same app.
+    internal static string Opened(string path)=>path.Replace('/','\\').Split('\\')[^1].ToLowerInvariant() switch{
+        "notepad.exe"=>"app:Notepad","calc.exe"=>"app:Calculator","microsoft-edge:"=>"app:Microsoft Edge",_=>"path:"+path};
     internal static string Tab(int index)=>"tab:"+index switch{-1=>"last",-2=>"previous",-3=>"other",-4=>"next",_=>index.ToString()};
     internal static string Nav(string value)=>value switch{
         "next tab" or "previous tab" or "new tab"=>"tab:"+value[..^4],

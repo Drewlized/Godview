@@ -15,8 +15,9 @@ Three additions people ask of similar assistants. Each is separate and can be te
 
 ## Rules kept
 
-- History keeps the request, including search words, the apps opened and the names of buttons pressed. It says so when it is turned on.
-- Words to type, write or send are cut from the saved request, as is anything in quotation marks. Such a request is shown but never run again. This works on wording, so an unusual phrasing can still be saved. Typed text, page titles and window names are never saved from the steps.
+- History keeps the request, the apps opened and the names of common buttons pressed, from a fixed list. Any other label is saved only as “a Button”. It says so when it is turned on.
+- Entries leave the file at startup and whenever the list is read, once they are 7 days old.
+- Words to search for, type, write or send are cut from the saved request, as is anything in quotation marks. Such a request is shown but never run again. This works on wording, so an unusual phrasing can still be saved. Typed text, page titles and window names are never saved from the steps.
 - Requests that mention things like passwords, bank details or email addresses are skipped.
 - Only opening an app, switching windows or tabs, and scrolling count as safe to repeat. Any typing, key press, link, button or point click does not.
 - Turning history off deletes the file, its lock and any partly written copy.

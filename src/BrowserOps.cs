@@ -39,13 +39,62 @@ public static partial class Desktop{
         if(Regex.IsMatch(m.Groups[1].Value,@"(?i)^(?:google|bing|github|youtube|wikipedia)(?: for |$)"))return null;
         var term=m.Groups[1].Value;
         if(Regex.IsMatch(term,@"(?i)\binstead of\b") && !Regex.IsMatch(term,"^(?:“[^“”]+”|\"[^\"]+\")$"))return null;
-        return term;
+        return Actions.WithoutPlease(term);
     }
     internal static bool SearchFocus(string q)=>Regex.IsMatch(Words(Actions.CommandText(q)),@"^(?:go to|select|click|hit|focus|press|tap|activate)(?: on)? (?:the |this )?(?:website |page |wikipedia )?search (?:box|bar|field|input)$");
+    // Chrome describes a page only after someone asks for it, so the first read after it
+    // starts can be empty. Waits up to 600 ms, only before anything is sent, and stops
+    // waiting when the person does something.
+    internal static T FirstRead<T>(Func<T> read,Func<T,bool> ready,Func<bool> wait){
+        for(int i=0;i<4;i++){
+            try{var value=read();if(ready(value))return value;}
+            catch(InvalidOperationException){}
+            if(!wait())break;
+        }
+        return read();
+    }
+    static Func<bool> QuietWait(CancellationToken ct){
+        var start=Measure();
+        return ()=>{
+            if(ct.WaitHandle.WaitOne(150))ct.ThrowIfCancellationRequested();
+            return !InputHeld() && start.SameInput(Measure());
+        };
+    }
+    static AutomationElement FirstPage(IntPtr h,CancellationToken ct,Func<IntPtr,AutomationElement> read){
+        if(!Browser(h))return read(h);
+        return FirstRead(()=>read(h),page=>Val(page).Length>0,QuietWait(ct));
+    }
     static AutomationElement WebPage(IntPtr h){
         if(!Browser(h))throw Error("I need a browser window.");
         var d=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen && Uri.TryCreate(Val(x),UriKind.Absolute,out var uri)&&uri.Scheme is "http" or "https");
-        return d??throw Error("The browser didn’t expose a web page.");
+        return d??throw (MainDocument(AutomationElement.FromHandle(h)) is {} own && Val(own).Length>0
+            ?Error("This browser page isn’t a website, so I can’t do that here.",StopReason.PageType)
+            :Error("The browser hasn’t shown me this page yet. Try again in a moment.",StopReason.PageNotReady));
+    }
+    // Switching tabs, scrolling, Back and Reload never need a website. They also
+    // work from the browser's own reading pages. Settings, extensions, passwords
+    // and flags stay out, and so does every unlisted internal page.
+    internal static bool ReadablePage(string? address){
+        if(!Uri.TryCreate(address,UriKind.Absolute,out var uri))return false;
+        if(uri.Scheme is "http" or "https" or "file")return true;
+        return uri.Scheme is "chrome" or "edge" or "brave" or "opera" or "vivaldi" &&
+            uri.Host is "newtab" or "new-tab-page" or "new-tab-page-third-party" or "history" or "downloads" or "bookmarks" or "favorites";
+    }
+    // A website always wins, so a side panel can't replace the page next to it.
+    static AutomationElement? MainDocument(AutomationElement root,Func<AutomationElement,bool>? other=null){
+        var visible=Controls(root,ControlType.Document).Where(x=>!x.Current.IsOffscreen).ToArray();
+        return visible.FirstOrDefault(x=>Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https")
+            ??visible.FirstOrDefault(other??(_=>true));
+    }
+    static AutomationElement ReadingPage(IntPtr h){
+        if(!Browser(h))throw Error("I need a browser window.");
+        return MainDocument(AutomationElement.FromHandle(h),x=>ReadablePage(Val(x)))
+            ??throw Error("I don’t scroll, go back or reload on this browser page.",StopReason.PageType);
+    }
+    // Only for switching between tabs. Nothing inside the page is used.
+    static AutomationElement TabPage(IntPtr h){
+        if(!Browser(h))throw Error("I need a browser window.");
+        return MainDocument(AutomationElement.FromHandle(h))??throw Error("The browser hasn’t shown me this page yet. Try again in a moment.",StopReason.PageNotReady);
     }
     internal static bool SiteSearchResult(string origin,string url,string text){
         if(string.IsNullOrWhiteSpace(text) || url==origin || !Uri.TryCreate(origin,UriKind.Absolute,out var before) ||
@@ -57,7 +106,7 @@ public static partial class Desktop{
         return queries.Length==1 && queries[0].Length==2 && System.Net.WebUtility.UrlDecode(queries[0][1])==text;
     }
     internal static string InPage(IntPtr h,string? text,CancellationToken ct,bool submit=true,Action? guard=null){
-        var doc=WebPage(h);string original=Val(doc);
+        var doc=FirstPage(h,ct,WebPage);string original=Val(doc);
         string tab=CurrentTabKey(h,doc);
         if(tab.Length==0)throw Error("I couldn't verify the search tab.");
         var document=doc.GetRuntimeId();
@@ -113,7 +162,8 @@ public static partial class Desktop{
         var writer=(ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern);
         ct.ThrowIfCancellationRequested();
         writer.SetValue(text);
-        ct.WaitHandle.WaitOne(140);ct.ThrowIfCancellationRequested();RequireFocus(h);
+        // The page reports the text only after it has taken it.
+        ShortPause.Wait(()=>Val(box)==text && box.Current.HasKeyboardFocus,140,ct);ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(Val(doc)!=original || Val(box)!=text || !box.Current.HasKeyboardFocus)throw Error("I couldn’t verify the search field after typing.");
         guard?.Invoke();
         ValidateField(text,true);
@@ -155,7 +205,7 @@ public static partial class Desktop{
         return "I submitted once but could not verify the results.";
     }
     internal static string PickLink(IntPtr h,int position,string q,CancellationToken ct,bool test=false,Action<PageStep>? record=null,PageStep? restored=null){
-        var doc=WebPage(h);string original=Val(doc);var area=doc.Current.BoundingRectangle;
+        var doc=FirstPage(h,ct,WebPage);string original=Val(doc);var area=doc.Current.BoundingRectangle;
         var tabKey=CurrentTabKey(h,doc);
         var bounds=Bounds(h);
         var cache=new CacheRequest();
@@ -193,6 +243,13 @@ public static partial class Desktop{
             var p=ActionPoint(a); // A link over two lines has other text in the middle of its box.
             if(TopAt(p)!=h)throw Error(Covering(h,p,"That link"));
             RequireFocus(h);if(!Receives(a,p))throw Error(Covering(h,p,"That link"));AnnounceIndependent(p,ct);
+            // The page may have pushed this same link a little. Everything is checked again below.
+            var place=a.Current.BoundingRectangle;
+            if(SmallMove(r,place) && area.Contains(place.Left+place.Width/2,place.Top+place.Height/2)){
+                r=place;p=ActionPoint(a);
+                if(TopAt(p)!=h || !Receives(a,p))throw Error(Covering(h,p,"That link"));
+                AnnounceIndependent(p,ct);
+            }
         }
         ct.ThrowIfCancellationRequested();
         if(Val(doc)!=original || a.Current.Name!=name || r!=a.Current.BoundingRectangle || a.Current.IsOffscreen || !Uri.TryCreate(Val(a),UriKind.Absolute,out var again)||again!=dest)throw Error("The link changed.");
