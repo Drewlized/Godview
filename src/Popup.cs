@@ -1400,7 +1400,13 @@ public partial class Popup : Window
                 try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
                 // A slow app can fail after the person takes over. The takeover
                 // decides what happens next, so queued requests stay cleared.
-                catch(Exception) when(!token.IsCancellationRequested){await TaskCheckpoint(token);idle.RequireUnchanged();throw;}
+                catch(Exception e) when(!token.IsCancellationRequested){
+                    await TaskCheckpoint(token);idle.RequireUnchanged();
+                    // The steps so far stay as they are and are never done again.
+                    if(steps.Count>0 && e is (IOException or TimeoutException or System.Net.Http.HttpRequestException or OperationCanceledException))
+                        throw new IOException(LongTask.Unfinished(steps,e is IOException?e.Message:"The AI model didn’t answer."),e);
+                    throw;
+                }
                 finally{Thinking(false);}
             await TaskCheckpoint(token);
             idle.RequireUnchanged();
