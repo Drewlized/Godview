@@ -212,14 +212,25 @@ internal sealed class VisualMemory
         }
         Prune(frame.At);
         if(frames.Count==Capacity){
-            int oldest=0;
-            while(Reserved(frames[oldest].At))oldest++;
-            frames.RemoveAt(oldest);
+            // Keep recent motion samples and speech anchors. Thin the densest
+            // older interval first, preferring redundant pixels on ties.
+            int victim=-1;
+            long cost=long.MaxValue;
+            for(int i=1;i<frames.Count-3;i++){
+                var item=frames[i];
+                if(Reserved(item.At))continue;
+                long span=frames[i+1].At-frames[i-1].At;
+                bool duplicate=ReferenceEquals(item.Image,frames[i-1].Image) ||
+                    ReferenceEquals(item.Image,frames[i+1].Image);
+                long score=span*2+(duplicate?0:1);
+                if(score<cost){cost=score;victim=i;}
+            }
+            frames.RemoveAt(victim);
         }
         frames.Add(frame);
         return frame;
     }
-    internal (Desktop.Snapshot? Before,Desktop.Snapshot? After) RecentChange(IntPtr window,long now,Desktop.Pointing? speech=null){
+    internal (Desktop.Snapshot? Before,Desktop.Snapshot? After) RecentChange(IntPtr window,long now,Desktop.Pointing? speech=null,int intervalMs=0){
         var after=Near(window,now,now);
         if(after==null)return default;
         // Use the timestamp only. An unrelated cursor cannot select another window.
@@ -228,6 +239,18 @@ internal sealed class VisualMemory
             var observed=PointFrame(speech,now,false,false);
             if(observed==null || !observed.SameWindow(after))return default;
             after=observed;
+        }
+        if(intervalMs!=0){
+            if(intervalMs is <1000 or >4000)return default;
+            Desktop.Snapshot? nearest=null;
+            long distance=351;
+            foreach(var sample in frames){
+                if(sample.At>=after.At || !sample.SameWindow(after))continue;
+                long delta=Math.Abs(after.At-sample.At-intervalMs);
+                if(delta<distance){nearest=sample;distance=delta;}
+            }
+            // Identical endpoints are evidence too. Never substitute an unrelated change.
+            return (nearest,after);
         }
         Desktop.Snapshot? before=beforeChange?.At<after.At && beforeChange.Image!=after.Image?beforeChange:null;
         // On an animated view, prefer separated observations over two adjacent frames.
@@ -244,6 +267,8 @@ internal sealed class VisualMemory
         long distance=long.MaxValue;
         foreach(var frame in frames){
             if(frame.At<=first.At || frame.At>=last.At || !frame.SameWindow(first) || !frame.SameWindow(last))continue;
+            if(frame.Image==first.Image || frame.Image==last.Image ||
+                frame.At-first.At is <80 or >1000 || last.At-frame.At is <80 or >1000)continue;
             long delta=Math.Abs((frame.At-first.At)-(last.At-frame.At));
             if(delta<distance){best=frame;distance=delta;}
         }

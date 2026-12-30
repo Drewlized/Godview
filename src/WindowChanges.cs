@@ -13,20 +13,27 @@ namespace DrewOrbit;
 public partial class Popup
 {
     CancellationTokenSource? comparingView;
-    static bool ChangeQuestion(string command)=>Regex.IsMatch(command,
-        @"\A(?:(?:tell me|describe|explain|show me) )?what (?:(?:has )?just (?:changed|moved|appeared|disappeared)|(?:has )?changed|moved|just happened (?:here|on (?:my |the )?screen))(?: (?:here|on (?:my |the |this )?(?:screen|page)|in (?:this|the|my|the current) window))?\z");
+    static readonly Regex ChangeRequest=new(
+        @"\A(?:(?:tell me|describe|explain|show me) )?what (?:(?:has )?just (?:changed|moved|appeared|disappeared)|(?:has )?changed|moved|just happened (?:here|on (?:my |the )?screen))(?: (?:here|on (?:my |the |this )?(?:screen|page)|in (?:this|the|my|the current) window))?(?: (?:in|over|during) the (?:last|past) (?<duration>one|two|three|four|[1-4]) seconds?)?\z");
+    static bool ChangeQuestion(string command)=>ChangeRequest.IsMatch(command);
+    static int ChangeInterval(string command)=>ChangeRequest.Match(command).Groups["duration"].Value switch{
+        "1" or "one"=>1000,"2" or "two"=>2000,"3" or "three"=>3000,"4" or "four"=>4000,_=>0
+    };
 
-    async Task<string> DescribeChange(string question,IntPtr target,Desktop.Pointing? speech,CancellationToken token){
+    async Task<string> DescribeChange(string question,IntPtr target,Desktop.Pointing? speech,int intervalMs,CancellationToken token){
         if(brain.Online!=null)return "Recent window comparisons use local vision. Select a local model to compare these views.";
         var sessionAtStart=live;
         int revision=viewRevision;
         long requested=Now;
-        var (before,after)=moments.RecentChange(target,requested,speech);
+        var (before,after)=moments.RecentChange(target,requested,speech,intervalMs);
         if(after==null || !Desktop.Current(after))return "I don’t have a fresh view of that window yet.";
+        if(before==null && intervalMs>0)return "I don’t have a matching earlier view for that interval.";
         if(before==null)return "I don’t have two different recent views of this window to compare.";
         bool Valid()=>sessionAtStart!=null && live==sessionAtStart && !standby && viewRevision==revision &&
             brain.Online==null && Desktop.Target(previous)==target && Desktop.Current(after);
         if(!Valid())return "I lost the window you were asking about.";
+        if(before.Image==after.Image)
+            return $"The two captured views look identical, about {(after.At-before.At)/1000.0:0.0} seconds apart. Something could have changed in between.";
         using var guard=CancellationTokenSource.CreateLinkedTokenSource(token);
         comparingView=guard;
         try{

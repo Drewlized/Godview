@@ -608,6 +608,20 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                 "Motion requires matching window and scale throughout");
             Assert(history.RecentChange(1,2010,pin with {At=1500}).After==midpoint &&
                 history.RecentChange(1,2010,pin with {At=500}).After==null,"Missing speech frame cannot select a later change");
+            var recall=new VisualMemory();
+            for(int n=0;n<=30;n++)recall.Push(beginning with {At=1000+170*n,Image=$"frame {n}"});
+            var interval=ChangeInterval("what changed on my screen in the last three seconds");
+            var comparison=recall.RecentChange(1,6100,null,interval);
+            Assert(interval==3000 && recall.Count==12 && comparison.Before!=null && comparison.After!=null &&
+                Math.Abs(comparison.After.At-comparison.Before.At-interval)<=350 &&
+                !ChangeQuestion("click what changed in the last three seconds") &&
+                history.RecentChange(1,2010,null,4000).Before==null,"Timed visual recall respects interval, capacity and missing samples");
+            var motionHistory=new VisualMemory();
+            motionHistory.Push(beginning);
+            var useful=motionHistory.Push(midpoint with {At=1400});
+            motionHistory.Push(beginning with {At=1500});
+            motionHistory.Push(ending);
+            Assert(motionHistory.Middle(beginning,ending)==useful,"Skip duplicate motion midpoint in favor of an informative frame");
             var timed=new VisualMemory();
             var oldView=timed.Push(beginning);
             var midView=timed.Push(midpoint with {At=1750});
