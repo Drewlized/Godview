@@ -1,0 +1,30 @@
+name: screen-answers
+on:
+  push:
+    branches: [windows-tests/screen-answers]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-screen-answers
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The made-up screens are 1280 by 800, larger than this computer's display.
+      - shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolution not changed: $_" }
+          Add-Type -AssemblyName System.Windows.Forms; "$([Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+      - shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/screen-answers/OnWindows.ps1 -Minutes 20
