@@ -89,11 +89,9 @@ internal static class PictureProof
     /// A page that draws its own text, such as Google Docs, takes the keys in a box nobody can see.
     /// Only a real text box counts, never the window itself, where letters could be shortcuts.
     /// </summary>
-    /// <summary>A window of its own that takes typed text, by its kind or because a text cursor blinks in it.</summary>
-    internal static bool EditorWindow(string kind,string title,bool caret)=>
-        kind.StartsWith("Scintilla",StringComparison.OrdinalIgnoreCase) ||
-        kind=="SALFRAME" && title.EndsWith("LibreOffice Writer",StringComparison.Ordinal) ||
-        caret && !kind.Contains("Console",StringComparison.OrdinalIgnoreCase) && !kind.Contains("Terminal",StringComparison.OrdinalIgnoreCase);
+    /// <summary>The two kinds of window that take typed text without a text box. Others with a text cursor can be terminals.</summary>
+    internal static bool EditorWindow(string kind,string title)=>
+        kind=="Scintilla" || kind=="SALFRAME" && title.EndsWith("LibreOffice Writer",StringComparison.Ordinal);
     internal static bool HiddenBox(string kind,bool offscreen,double width,double height,bool password,bool enabled,bool? readOnly)=>
         !password && enabled && (offscreen || width<=4 || height<=4) &&
         (kind=="Edit"?readOnly!=true:kind is "Document" or "Group" or "Custom" && readOnly==false);

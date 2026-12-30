@@ -237,6 +237,7 @@ public static partial class Desktop
 
     static string FindText(ProgramWay way,CancellationToken ct,Action guard)
     {
+        var was=AutomationElement.FocusedElement;
         Start(way,ct,guard);
         AutomationElement? box=null;nint place=0;
         Until(()=>{
@@ -244,8 +245,11 @@ public static partial class Desktop
             var a=AutomationElement.FocusedElement;
             if(a==null || GetForegroundWindow()!=front || !InWindow(front,a) || a.Current.IsPassword || a.Current.ControlType!=ControlType.Edit && a.Current.ControlType!=ControlType.ComboBox)return false;
             // The document itself also takes words. Only a box that is called find, or sits in something called find, counts.
+            // The cursor has to move there. A note in a window whose title begins with "Find" is not a search box.
+            if(was!=null && Automation.Compare(was,a))return false;
             var node=a;
             for(int i=0;i<4 && node!=null;i++,node=TreeWalker.ControlViewWalker.GetParent(node)){
+                if(front==way.Handle && (node.Current.ControlType==ControlType.Window || node.Current.NativeWindowHandle==(int)way.Handle))return false;
                 if(Regex.IsMatch(node.Current.Name??"",@"(?i)^(?:find|search)\b") && (node.Current.ControlType!=ControlType.Document)){box=a;place=front;return true;}
                 if(node.Current.ControlType==ControlType.Document)return false;
             }

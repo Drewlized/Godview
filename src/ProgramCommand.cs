@@ -52,6 +52,8 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
             string name=SpokenRepair.Unquote(save.Groups["name"].Value.Trim());
             bool quoted=name!=save.Groups["name"].Value.Trim();
             if(!quoted && Regex.IsMatch(name,"^(?:a |an )?pdf(?: file| document)?$",i))return new(ProgramAct.ExportPdf);
+            // "Save it as soon as you can" gives no name.
+            if(!quoted && Regex.IsMatch(name,@"^(?:soon|quick\w*|fast|early|often|well|usual|always|normal|before|is|it|you|i|we|they|if|though|needed|requested|possible|necessary|planned|discussed)\b",i))return null;
             return FileName(name,quoted)?new(ProgramAct.SaveAs,name):null;
         }
         var find=Regex.Match(cmd,$@"^(?:find|look for|locate) the (?:words?|text|phrase|name|number) (?<term>.+?)(?: (?:in|on) (?:the|this|my) {Paper})?$",i);

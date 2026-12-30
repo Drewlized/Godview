@@ -415,7 +415,9 @@ public static partial class Desktop
     static bool ClassicMenu(AutomationElement a)=>a.Current.ControlType==ControlType.MenuItem && a.Current.FrameworkId=="Win32";
     // A check box the person named is ticked at once and can be unticked. Agreements, permissions,
     // protection and money keep their question.
-    internal static bool PlainTick(string label,string goal)=>label.Length is >0 and <=70 && !SaidNot(goal) && !LastingEffect(label) && !UnclearCommand("CheckBox",label) &&
+    // Switches that change what others see, what is protected or how this PC is reached. They always keep their question.
+    internal const string Exposes=@"\b(?:wi ?fi|bluetooth|network|internet|vpn|proxy|location|airplane|flight|online|offline|live|stream\w*|broadcast\w*|virtual|remote|shar\w*|public|private|privacy|visible|visibility|profile|like|favou?rite|auto ?save|lock\w*|arm\w*|power|mic|microphone|camera|webcam|factor|2fa|authenticat\w*|verif\w*|warrant\w*|track\w*|cookies?|telemetry|diagnostic\w*|updates?)\b";
+    internal static bool PlainTick(string label,string goal)=>label.Length is >0 and <=70 && !SaidNot(goal) && !Regex.IsMatch(Words(label),Exposes) && !LastingEffect(label) && !UnclearCommand("CheckBox",label) &&
         !Regex.IsMatch(Words(label),@"\b(?:agree\w*|accept\w*|terms|conditions|consent\w*|policy|authori[sz]\w*|permi\w*|allow\w*|acknowledge\w*|confirm\w*|certify|declare|understand|years|age|trust\w*|protect\w*|secur\w*|firewall|antivirus|defender|encrypt\w*|admin\w*|password|remember|signed in|log ?in|sign|sync|backup|renew\w*|auto ?pay|pay\w*|charge|bill\w*|donat\w*|insurance|select all|all)\b");
     internal static bool OrdinaryOpen(string name,string goal)
     {
@@ -509,7 +511,7 @@ public static partial class Desktop
             if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _))return false;
             bool toggle=item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out _);
             if(!(bounded && !pointed && NamedPress.Reversible(item.Kind,Named(item),goal,toggle,ProcessName(view.Pid),Browser(h) || PageApp(h))) &&
-               !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && PlainTick(Named(item),goal)) &&
+               !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
                !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)))return false;
             if(pointed)

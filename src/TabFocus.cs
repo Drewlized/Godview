@@ -22,7 +22,9 @@ public static partial class Desktop{
     internal static string? TabInProgram(IntPtr h,string title,string request,CancellationToken ct,Action before){
         if(h==0 || GetForegroundWindow()!=h || Regex.IsMatch(request,@"\b(?:browser|folder|explorer|notepad) tab\b"))return null;
         try{
-            if(Browser(h) || ProcessName(Check(h)) is "explorer" or "notepad")return null;
+            // A program that can't be operated has no tabs for this. The title can still be an open page.
+            try{if(Browser(h) || ProcessName(Check(h)) is "explorer" or "notepad")return null;}
+            catch(InvalidOperationException){return null;}
             string wanted=Words(title);
             var root=AutomationElement.FromHandle(h);
             foreach(var kind in new[]{ControlType.TabItem,ControlType.ListItem,ControlType.TreeItem}){

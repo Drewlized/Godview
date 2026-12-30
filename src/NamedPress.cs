@@ -69,10 +69,11 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb)
         if(Regex.IsMatch(name,Recording))return kind is "Button" or "MenuItem" && !WithPeople(process);
         if(Desktop.LastingEffect(label) || Desktop.UnclearCommand(kind,label) || WithPeople(process))return false;
         if(ToolButton(name,Desktop.DirectLabel(goal)))return true;
-        if(kind=="Button" && Regex.IsMatch(name,@"^(?:add|new|properties|info|loop|repeat|repeat (?:one|all)|shuffle)$"))return true;
+        if(kind=="Button" && Regex.IsMatch(name,@"^(?:properties|info|loop|repeat|repeat (?:one|all)|shuffle)$"))return true;
+        // "Add" can also buy, invite or publish. It counts where a window follows, or where it is known to be harmless.
+        if(kind=="Button" && name is ("add" or "new"))return Regex.IsMatch(label.Trim(),@"(?:…|\.\.\.)$") || process is "7zfm" or "obs64" or "notepad++";
         // A switch that shows its state is turned back the same way.
-        return toggle && kind is "Button" or "MenuItem" && Desktop.PlainTick(label,goal) &&
-            !Regex.IsMatch(name,@"\b(?:wi ?fi|bluetooth|network|internet|vpn|proxy|location|airplane|flight|online|offline|live|stream\w*|broadcast\w*|virtual|remote|shar\w*|public|visible|visibility|like|favou?rite|auto ?save|lock\w*|arm\w*|power|mic|webcam)\b");
+        return toggle && kind is "Button" or "MenuItem" && Desktop.PlainTick(label,goal);
     }
     // Choosing a drawing tool changes nothing yet. Some of their names are also commands, such as
     // "Move", and those count only when the word tool is there.
@@ -135,7 +136,7 @@ public static partial class Desktop
             var found=all[hits[0]];
             string label=Clean(found.Cached.Name??"",300),kind=KindOf(found.Cached.ControlType),goal="click "+ControlName(label);
             bool toggle=found.TryGetCurrentPattern(TogglePattern.Pattern,out _);
-            bool plain=OrdinaryClick(kind,label,goal,false,toggle) || kind=="CheckBox" && PlainTick(label,goal) ||
+            bool plain=OrdinaryClick(kind,label,goal,false,toggle) || kind=="CheckBox" && !browser && !PageApp(h) && PlainTick(label,goal) ||
                 ClosedMenu(new(found,kind,label,default),goal) || NamedPress.Reversible(kind,label,goal,toggle,process,browser || PageApp(h));
             return new(label,kind,found,IsOn(found,kind),hits.Length>1,plain);
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException){return null;}
@@ -190,7 +191,7 @@ public partial class Popup
         bool recording=Regex.IsMatch(name,@"^(?:start|stop|pause|resume|unpause) .*recording$");
         if(ask.On==null && !recording)return answer;
         // "No sources. Start recording anyway?" The program waits for the person.
-        if(answer.Contains("A message came up:"))return answer;
+        if(answer.Contains("A message came up"))return answer;
         var now=await Task.Run(()=>Desktop.SettledState(found,ask.On,token),token);
         if(ask.On is bool wanted)return now.On==wanted?shown+" is "+(wanted?"on.":"off."):"I pressed "+shown+", but couldn’t confirm that it’s "+(wanted?"on.":"off.");
         return now.Name!=found.Label && now.Name.Length>0?"Pressed "+shown+". The button now says “"+now.Name+"”.":"I pressed "+shown+", but the button didn’t change, so please check it.";

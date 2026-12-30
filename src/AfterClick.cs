@@ -14,7 +14,9 @@ internal static class AfterClick
     {
         string said=Regex.Replace(string.Join(" ",texts.Select(t=>t.Trim()).Where(t=>t.Length>0 && t!=title).Distinct()),@"\s+"," ");
         var choices=buttons.Select(b=>b.Replace("&","").Trim()).Where(b=>b.Length is >0 and <40 && !Regex.IsMatch(b,"(?i)^(?:close|minimi[sz]e|maximi[sz]e|restore|help)$")).Distinct().ToArray();
-        if(fields || said.Length==0 || choices.Length is 0 or >4 || PrivateText.Mentions(said))return "";
+        if(fields || said.Length==0 || choices.Length is 0 or >4)return "";
+        // Codes and keys stay on the screen. This line may be read aloud.
+        if(PrivateText.Mentions(said) || Regex.IsMatch(said,@"(?i)\b(?:code|key|pin|token|secret|serial|recovery|password|passcode)\b|\d[\d -]{2,}\d|\b(?=\w*\d)[a-z0-9]{8,}\b|\b[a-z0-9]{4,}(?:-[a-z0-9]{4,}){2,}\b"))return "A message came up. Please read it on the screen.";
         if(said.Length>220)said=said[..219].TrimEnd()+"…";
         return "A message came up: “"+said+"”"+(choices.Length>1?" You can choose "+string.Join(", ",choices[..^1])+" or "+choices[^1]+".":"");
     }

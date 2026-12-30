@@ -59,9 +59,11 @@ public static partial class Desktop
     /// <summary>Null when these words don't mean this program. Otherwise the text is in its one search field, or why not.</summary>
     internal static string? SearchProgram(IntPtr h,ProgramSearch search,CancellationToken token,Action guard)
     {
-        if(h==0 || Browser(h) || ProcessName(Check(h)) is "explorer" or "searchhost" or "searchapp" or "startmenuexperiencehost")return null;
+        if(h==0 || Browser(h))return null;
+        // A web search works from everywhere, also with a protected program in front.
         bool settings=InSettings(h);
         if(!search.Means(settings,Name(h)))return null;
+        if(ProcessName(Check(h)) is "explorer" or "searchhost" or "searchapp" or "startmenuexperiencehost")return null;
         BrowserFocus(h,token);
         var idle=Measure();
         var fields=SearchFields(h,settings);

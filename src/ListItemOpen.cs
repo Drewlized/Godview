@@ -24,7 +24,7 @@ internal sealed record ListItemRequest(string Name,string Whole,string Kind,bool
     const string Site="^(?:com|org|net|io|ai|tv|co|uk|edu|gov|app|dev|de|fr|es|it|nl|eu|us|ca|me|so|gg|fm|ly|be|info|biz|shop|store|online|site|xyz)$";
     // Opening one of these can run something, or leads to something else that does.
     static readonly HashSet<string> programs=new(("exe com bat cmd ps1 ps1xml ps2 psm1 psd1 psc1 vb vbs vbe js jse mjs ws wsf wsh wsc msi msp mst msix msixbundle appx appxbundle appinstaller application appref-ms "+
-        "lnk url website scr pif cpl msc reg hta jar jnlp py pyw pyz rb pl sh bash dll ocx sys inf ahk au3 gadget scf sct settingcontent-ms library-ms search-ms iso img vhd vhdx diagcab diagpkg chm hlp xll rdp theme themepack").Split(' '),StringComparer.OrdinalIgnoreCase);
+        "lnk url website scr pif cpl msc reg hta jar jnlp py pyw pyz rb pl sh bash dll ocx sys inf ahk au3 gadget scf sct settingcontent-ms library-ms search-ms iso img vhd vhdx diagcab diagpkg chm hlp xll rdp theme themepack msu wsb iqy slk vsix docm dotm xlsm xltm xlam xlsb pptm potm ppam ppsm sldm one library-ms pyzw msh inx isu job").Split(' '),StringComparer.OrdinalIgnoreCase);
 
     internal static ListItemRequest? Read(string text)
     {
@@ -49,7 +49,8 @@ internal sealed record ListItemRequest(string Name,string Whole,string Kind,bool
     /// <summary>The file ending without its dot, or "". A number such as "v1.2" is no ending.</summary>
     internal static string Ending(string name)=>Regex.Match(name,@"(?i)(?<=[^\s.]\.)(?=[a-z0-9-]*[a-z])[a-z0-9-]{1,18}$").Value;
     static string Stem(string name)=>Ending(name) is {Length:>0} e?name[..^(e.Length+1)]:name;
-    internal static bool Runs(string file)=>programs.Contains(Ending(file.TrimEnd(' ','.')));
+    // The way Windows reads the ending, from the whole name: "setup .exe" and "invoice..exe" are programs.
+    internal static bool Runs(string file)=>programs.Contains(System.IO.Path.GetExtension(file.Trim().TrimEnd(' ','.')).TrimStart('.').Trim());
 
     /// <summary>2 for the exact name, 1 when only the ending or a symbol is left out, 0 for another item. Folder is null when nobody says.</summary>
     internal static int Fit(ListItemRequest wanted,string file,bool? folder)
@@ -91,8 +92,8 @@ internal sealed record ListItemRequest(string Name,string Whole,string Kind,bool
         if(!Regex.IsMatch(word,"(?i)^(?:open|import|insert|select|choose|load|add|play|attach|upload|send|share)\\b") || Regex.IsMatch(word,"(?i)\\bfolder\\b"))return "no";
         return website || Regex.IsMatch(word,"(?i)^(?:attach|upload|send|share)")?$"Give “{file}” to {(website?"this website":"the program")}? It may be sent right away.":"";
     }
-    internal static string? Question(string file,bool? folder,bool hidden)=>
-        folder!=true && Runs(file)?$"“{file}” can run a program or a script. Open it?":
+    internal static string? Question(string file,bool? folder,bool hidden,string whole="")=>
+        folder!=true && Runs(whole==""?file:whole)?$"“{file}” can run a program or a script. Open it?":
         // Explorer can hide the ending, and then a program looks like a document.
         hidden && folder==null?$"I can’t see what kind of file “{file}” is. It could be a program. Open it?":null;
 
@@ -172,7 +173,7 @@ public static partial class Desktop
             // In other programs a list can hold commands. Only a plain name is opened there.
             if(!explorer && !dialog && !wanted.Clear && ListItemRequest.Ending(file)=="" && (LastingEffect(file) || UnclearCommand("Button",file)))return null;
             var look=new ListItemLook{Window=h,Title=Name(h),File=Clean(file,90),Label=row.Label,Element=row.Element,Tree=tree,Explorer=explorer,Expand=wanted.Expand};
-            look.Question=ListItemRequest.Question(look.File,folder,explorer);
+            look.Question=ListItemRequest.Question(look.File,folder,explorer,file);
             if(dialog || !explorer && OwnerWindow(h,4)!=0){
                 // In any other dialog Enter can press a button that has nothing to do with the list.
                 if(!InShellView(h,row.Element))return !dialog && CanOpenItself(row)?look:null;

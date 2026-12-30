@@ -136,7 +136,7 @@ foreach (var (q, draft) in new[] {
 foreach (var (texts, buttons, fields, want) in new[] {
     (new[]{"You must select one or more files"}, new[]{"OK","Close"}, false, "A message came up: “You must select one or more files”"),
     (new[]{"You have no sources.","Start anyway?"}, new[]{"&Yes","&No"}, false, "A message came up: “You have no sources. Start anyway?” You can choose Yes or No."),
-    (new[]{"Name"}, new[]{"OK","Cancel"}, true, ""), (new[]{"Tip"}, new[]{"A","B","C","D","E"}, false, "") })
+    (new[]{"Name"}, new[]{"OK","Cancel"}, true, ""), (new[]{"Your recovery key is AB12-CD34-EF56"}, new[]{"OK"}, false, "A message came up. Please read it on the screen."), (new[]{"Enter 482913 on your phone"}, new[]{"OK"}, false, "A message came up. Please read it on the screen."), (new[]{"Tip"}, new[]{"A","B","C","D","E"}, false, "") })
     Check(Equals(Call("AfterClick", "Line", "7-Zip", texts, buttons, fields), want), $"after a click: {(want == "" ? "a form or a full window is no message" : want)}");
 
 Type stopReason = app.GetType("DrewOrbit.StopReason") ?? typeof(DayOfWeek);
@@ -277,7 +277,7 @@ Check(AppPart("OpensMenu", "MenuItem", "Playback", "click playback", true, false
 Check(AppPart("OpensMenu", "MenuItem", "Media", "click the media menu", false, true) is true && AppPart("OpensMenu", "MenuItem", "Exit", "click exit", false, true) is false, "On the menu bar only a plain name opens");
 Check(AppPart("OpensMenu", "MenuItem", "Media", "click media", false, false) is false && AppPart("OpensMenu", "Button", "Media", "click media", true, false) is false && AppPart("OpensMenu", "MenuItem", "Media", "don't click media", true, true) is false, "A command, a button or a refusal is not an opening menu");
 foreach (string label in new[] { "Newsletter", "Match case", "Show hidden files", "Gift wrap" }) Check(AppPart("PlainTick", label, "click the " + label + " box") is true, $"“{label}” is ticked at once");
-foreach (string label in new[] { "", "I agree to the terms", "Remember my password", "Allow remote access", "Real-time protection", "Donate 5 dollars", "Delete my files", "Select all", "I am over 18 years old" }) Check(AppPart("PlainTick", label, "click it") is false, $"“{label}” keeps its question");
+foreach (string label in new[] { "", "I agree to the terms", "Remember my password", "Allow remote access", "Real-time protection", "Donate 5 dollars", "Delete my files", "Select all", "I am over 18 years old", "Make my profile public", "Two-factor authentication", "Extended warranty", "Location", "Use VPN", "Send diagnostic data" }) Check(AppPart("PlainTick", label, "click it") is false, $"“{label}” keeps its question");
 Check(AppPart("PlainTick", "Newsletter", "don't click newsletter") is false, "A refusal ticks nothing");
 string Entry(string q) => Method("FieldEntry", "Read")!.Invoke(null, [q]) is { } e ? $"{e.GetType().GetProperty("Text")!.GetValue(e)}|{e.GetType().GetProperty("Field")!.GetValue(e)}" : "";
 foreach (var (q, want) in new[] { ("type Alex in the name field", "Alex|name"), ("Type New York into the city box.", "New York|city"), ("put 12 in the quantity field", "12|quantity"), ("fill in the first name field with Alex", "Alex|first name"), ("type \"it\" in the title field", "it|title"),
@@ -315,6 +315,7 @@ Check(Press("settings", true) == "" && Press("open the playlist", true) == "" &&
 Check(Press("add", false, ["Button|Add", "Button|Add"]) == "Add+Add", "Two controls with the name are both seen, so it is asked");
 bool Back(string kind, string label, string? goal = null, bool toggle = false, string process = "obs64", bool web = false) => Equals(press.GetMethod("Reversible", Any)!.Invoke(null, [kind, label, goal ?? "click " + label, toggle, process, web]), true);
 foreach (string label in new[] { "Start Recording", "Stop Recording", "Pause Recording", "Add", "Add...", "Loop", "Eraser", "Paintbrush", "Fill with color" }) Check(Back("Button", label), $"“{label}” is pressed when it is the whole request");
+Check(!Back("Button", "Add", null, false, "shop") && !Back("Button", "New", null, false, "crm") && Back("Button", "New...", null, false, "crm"), "“Add” and “New” are asked in an unknown program unless a window follows");
 Check(Back("Button", "Studio Mode", null, true) && !Back("Button", "Studio Mode"), "A switch that shows its state is pressed, an unknown button is asked");
 Check(Back("Button", "Text", "click text tool") && Back("Button", "Move", "choose the move tool") && !Back("Button", "Text") && !Back("Button", "Move"), "“Move” counts as a tool only when the word is there");
 foreach (string label in new[] { "Start Streaming", "Stop Streaming", "Start Virtual Camera", "Go live", "Record", "Mute", "Delete", "Send", "Save", "Print", "Buy", "Add to cart", "Add and pay", "Close", "Yes", "Allow", "Extract", "Export", "Install", "Reset", "Start", "Stop", "Delete Recording", "Start Recording and share" })
@@ -354,10 +355,13 @@ Check(Picked("open c#", ("C++", null)) == "" && Picked("open my notes", ("my-not
 Check(Picked("open my notes", ("my-notes.txt", null), ("notes.pdf", null)) == "0,1" && Picked("open the plan.docx", ("The plan.docx", null)) == "0", "An article can belong to the name");
 Check(AppPart2("MayBe", Listed("open notes.txt"), "notes") is true && AppPart2("MayBe", Listed("open notes.txt"), "notebook") is false && Picked("open notes.txt", ("notes.exe", false)) == "", "A hidden ending is looked up first");
 object? AppPart2(string name, params object?[] a) => Call("ListItemRequest", name, a);
+foreach (string file in new[] { "setup.exe", "setup .exe", "invoice..exe", "invoice.pdf.exe", "setup.exe. .", new string('a', 200) + ".exe", "patch.msu", "play.wsb", "query.iqy", "sheet.slk", "tool.vsix", "letter.docm", "budget.xlsm" }) Check(Equals(AppPart2("Runs", file), true), $"“{file}” is asked before it opens");
+Check(AppPart2("Question", "invoice", false, true, "invoice" + new string(' ', 95) + ".exe") is string, "A program with a long name is asked, also when its ending is cut off on the screen");
+foreach (string file in new[] { "notes.txt", "budget.xlsx", "exe", "my exe notes", "party letter.odt" }) Check(Equals(AppPart2("Runs", file), false), $"“{file}” opens at once");
 foreach (string file in new[] { "setup.exe", "Setup.EXE", "run.bat", "clean.ps1", "app.msi", "Game.lnk", "photo.jpg.exe", "a.vbs", "disk.iso", "site.url", "key.reg", "setup.exe." })
-    Check(AppPart2("Question", file, false, false) is string and not "", $"“{file}” asks first");
-foreach (string file in new[] { "notes.txt", "pictures.zip", "song.wav", "exe", "report v1.2" }) Check(AppPart2("Question", file, null, false) is null, $"“{file}” opens at once");
-Check(AppPart2("Question", "setup", null, true) is string && AppPart2("Question", "recipes", true, true) is null && AppPart2("Question", "tools.exe", true, true) is null, "An unknown kind in File Explorer asks, a folder never does");
+    Check(AppPart2("Question", file, false, false, "") is string and not "", $"“{file}” asks first");
+foreach (string file in new[] { "notes.txt", "pictures.zip", "song.wav", "exe", "report v1.2" }) Check(AppPart2("Question", file, null, false, "") is null, $"“{file}” opens at once");
+Check(AppPart2("Question", "setup", null, true, "") is string && AppPart2("Question", "recipes", true, true, "") is null && AppPart2("Question", "tools.exe", true, true, "") is null, "An unknown kind in File Explorer asks, a folder never does");
 Check(AppPart2("InDialog", "Open", false, false, "a.txt") is "" && AppPart2("InDialog", "Save", false, true, "recipes") is "", "An open dialog opens, and folders always do");
 Check(AppPart2("InDialog", "&Save", false, false, "a.txt") is "no" && AppPart2("InDialog", "", false, false, "a.txt") is "no" && AppPart2("InDialog", "Select Folder", false, false, "a") is "no", "A save dialog never takes an existing file");
 Check(AppPart2("InDialog", "Open", true, false, "a.txt") is string { Length: > 5 } && AppPart2("InDialog", "Attach", false, false, "a.txt") is string { Length: > 5 }, "A file for a website or a message asks first");
@@ -367,7 +371,7 @@ string Wants(string q) => Method("ProgramCommand", "Read")!.Invoke(null, [q]) is
 foreach (var (q, want) in new[] { ("zoom in", "ZoomIn"), ("Zoom out a little please", "ZoomOut"), ("reset the zoom", "ZoomReset"), ("make the text bigger", "TextBigger"), ("make the text a bit smaller", "TextSmaller"),
     ("find milk", "Find:milk"), ("find the word milk", "Find:milk"), ("Find the phrase New York in this document.", "Find:New York"), ("search this document for butter and eggs", "Find:butter and eggs"),
     ("make a new tab", "NewTab"), ("open another tab", "NewTab"), ("make a new file", "NewFile"), ("create a blank document", "NewFile"), ("new picture", "NewPicture"),
-    ("select all and copy it", "CopyAll"), ("save this as party letter", "SaveAs:party letter"), ("Save it as My Drawing", "SaveAs:My Drawing"), ("save the document as \"pdf\"", "SaveAs:pdf"),
+    ("select all and copy it", "CopyAll"), ("save this as party letter", "SaveAs:party letter"), ("Save it as My Drawing", "SaveAs:My Drawing"), ("save it as soon as you can", ""), ("save this as quickly as possible", ""), ("save it as \"soon\"", "SaveAs:soon"), ("save the document as \"pdf\"", "SaveAs:pdf"),
     ("save this as a PDF", "ExportPdf"), ("export it as a PDF", "ExportPdf"), ("export it", "Export"), ("make this bold", "Bold"), ("italicize the text", "Italic"), ("underline that", "Underline"), ("center it", "Center"), ("align the text to the right", "AlignRight"),
     ("print this", "Print"), ("print it", "Print"), ("close this tab", "CloseTab"), ("turn on word wrap", "WrapOn"), ("turn word wrap off", "WrapOff") })
     Check(Wants(q) == want, $"“{q}” gives “{Wants(q)}”, not “{want}”");

@@ -62,8 +62,8 @@ Check(PictureProof.Start("12345678901😀x") is var (f,m) && !char.IsHighSurroga
 Check(PictureProof.HiddenBox("Edit",true,1,1,false,true,null) && PictureProof.HiddenBox("Group",true,0,0,false,true,false),"the hidden box of a drawn page");
 Check(!PictureProof.HiddenBox("Edit",false,300,30,false,true,false),"an ordinary box has its own way");
 Check(!PictureProof.HiddenBox("Edit",true,1,1,true,true,false) && !PictureProof.HiddenBox("Edit",true,1,1,false,false,false) && !PictureProof.HiddenBox("Edit",true,1,1,false,true,true),"passwords, turned off and read-only boxes stay out");
-Check(PictureProof.EditorWindow("Scintilla","new 1 - Notepad++",false) && PictureProof.EditorWindow("SALFRAME","Untitled 1 — LibreOffice Writer",false) && PictureProof.EditorWindow("EditArea","My notes",true),"a window that takes typed text without a text box");
-Check(!PictureProof.EditorWindow("SALFRAME","Untitled 1 — LibreOffice Calc",false) && !PictureProof.EditorWindow("Qt5152QWindowIcon","OBS",false) && !PictureProof.EditorWindow("ConsoleWindowClass","Prompt",true),"a sheet, a plain window and a console are left alone");
+Check(PictureProof.EditorWindow("Scintilla","new 1 - Notepad++") && PictureProof.EditorWindow("SALFRAME","Untitled 1 — LibreOffice Writer"),"a window that takes typed text without a text box");
+Check(!PictureProof.EditorWindow("SALFRAME","Untitled 1 — LibreOffice Calc") && !PictureProof.EditorWindow("Qt5152QWindowIcon","OBS") && !PictureProof.EditorWindow("KiTTY","Prompt"),"a sheet, a plain window and a console are left alone");
 foreach(string kind in new[]{"Window","Pane","Button"})Check(!PictureProof.HiddenBox(kind,true,0,0,false,true,false),kind+" never takes text");
 Check(!PictureProof.HiddenBox("Document",true,0,0,false,true,null),"a page that doesn't say it can be edited stays out");
 (string,RectangleF)[] shown=[("LIBRARY",new(100,20,80,16)),("Play",new(100,200,40,16)),("Show",new(300,20,40,16)),("more",new(346,20,40,16)),("Play",new(500,300,40,16)),("now",new(546,300,30,16)),

@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -68,16 +69,21 @@ public static partial class Desktop
         catch(Exception)when(!token.IsCancellationRequested){return "";}
     }
     // Notepad++ and LibreOffice show their text as a plain area without a text box. Windows still knows that the
-    // keyboard is in it: it's their own kind of window, or it holds a text cursor.
+    // keyboard is in it.
     static bool InEditor(IntPtr h,AutomationElement a){
         var c=a.Current;
         if(!InWindow(h,a) || c.IsPassword || !c.IsEnabled || c.ControlType!=ControlType.Pane && c.ControlType!=ControlType.Custom && c.ControlType!=ControlType.Window && c.ControlType!=ControlType.Document)return false;
         if(PrivateBox(c.Name+" "+c.HelpText+" "+c.AutomationId) || OwnerWindow(h,4)!=0 || AutomationClass(h)=="#32770")return false;
         uint thread=GetWindowThreadProcessId(h,out _);
         var gui=new EditorFocus{Size=Marshal.SizeOf<EditorFocus>()};
-        if(!GetGUIThreadInfo(thread,ref gui) || gui.Focus==0 || gui.MenuOwner!=0 || GetAncestor(gui.Focus,2)!=h || !PictureProof.EditorWindow(AutomationClass(gui.Focus),Name(h),gui.Caret!=0))return false;
-        return !(a.TryGetCurrentPattern(TextPattern.Pattern,out var words) && ((TextPattern)words).GetSelection().Any(r=>r.GetText(1).Length>0));
+        if(!GetGUIThreadInfo(thread,ref gui) || gui.Focus==0 || gui.MenuOwner!=0 || GetAncestor(gui.Focus,2)!=h || !PictureProof.EditorWindow(AutomationClass(gui.Focus),Name(h)))return false;
+        // Typing replaces what is selected, so it has to be certain that nothing is.
+        if(AutomationClass(gui.Focus)=="Scintilla")return SendMessageTimeout(gui.Focus,2650,0,0,2,300,out nint empty)!=0 && empty==1;
+        // Writer greys out Cut while nothing is selected.
+        var cut=Controls(AutomationElement.FromHandle(h),ControlType.Button).Where(b=>Regex.IsMatch(b.Current.Name??"",@"^Cut\b")).Take(2).ToArray();
+        return cut.Length==1 && !cut[0].Current.IsEnabled;
     }
+    [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(IntPtr h,uint message,nint w,nint l,uint how,uint limit,out nint result);
     [StructLayout(LayoutKind.Sequential)] struct EditorFocus{public int Size,Flags;public IntPtr Active,Focus,Capture,MenuOwner,MoveSize,Caret;public int Left,Top,Right,Bottom;}
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref EditorFocus gui);
     static bool InHiddenBox(IntPtr h,AutomationElement a){
