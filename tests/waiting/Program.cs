@@ -44,6 +44,28 @@ var paris=TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");var eve=new DateTi
 Check(DelayRequest.Read("remind me tomorrow at 8 am to vote",eve,paris).Request!.Due==new DateTimeOffset(2026,3,29,8,0,0,TimeSpan.FromHours(2)),"a clock change keeps the spoken hour");
 Check(DelayRequest.Read("remind me tomorrow at 2:30 am to vote",eve,paris).Request!.Due==new DateTimeOffset(2026,3,29,3,30,0,TimeSpan.FromHours(2)),"an hour that does not exist moves to the next one");
 
+// Other people's words.
+foreach(var (q,want) in new[]{("wake me up on Friday at 5 in the morning, I need to catch the train","Timer [Alarm] 01 05:00:00"),("start the timer now","when"),("start the timer on the page","none"),("fix an alarm","when"),("set an alarm for next tuesdays meeting","when"),
+    ("remind me at five to read the daily news","Reminder [read the daily news] 30 17:00:00"),("wake me at 5, I mean 6","none"),("wake me up at six, I have to go but not before Friday","none")})Check(Show(q)==want,$"“{q}” → {want}, got {Show(q)}");
+foreach(string q in new[]{"I want a reminder that repeats every week","set a daily alarm at 7","remind me to call mom every day at five","wake me up at 7 every morning"})Check(DelayRequest.Read(q,now,zone).Problem==DelayRequest.Once,$"“{q}” says that it rings once");
+foreach(var (q,want) in new[]{("cancel all alarms for tomorrow","cancel-all||tomorrow"),("delete my alarm for Friday morning","cancel||friday"),("remove the alarm set for four hundred am","cancel|four hundred am|"),("pls turn off the alarm","cancel||"),("what alarms will wake me up tomorrow","list||"),
+    ("Can you tell me about the alarm called 'Bed'?","list||"),("What's the alarm situation for tomorrow?","list||"),("alarm settings","list||"),("what reminders are good for studying","none"),("tell me about alarms","none")}){
+    var c=DelayCommand.Read(q);string got=c==null?"none":$"{c.Action}|{c.Name}|{c.Day}";Check(got==want,$"“{q}” → {want}, got {got}");}
+{
+    var l=With(("set an alarm for 6 am",5),("set an alarm for 6 pm",5),("set an alarm for friday at 4 am",5),("set a timer for 6 minutes",0));
+    string Picked(string q)=>string.Join(" ",l.Named(DelayCommand.Read(q)!,now,zone).Select(i=>TimeZoneInfo.ConvertTime(i.Due,zone).ToString("ddHH")).Order());
+    foreach(var (q,want) in new[]{("cancel all alarms for tomorrow","3106"),("cancel the alarm for six am","3106"),("remove the alarm set for four hundred am","0104"),("delete my alarm for Friday","0104"),("cancel the alarm for 9 am",""),("cancel the 6 minute timer","3014")})
+        Check(Picked(q)==want,$"“{q}” picks {want}, got {Picked(q)}");
+}
+// Mute that ends by itself.
+{
+    var sound=new WaitingItem(Guid.NewGuid(),DelayKind.Action,"unmute",now.AddHours(-2),now.AddHours(-1));
+    Check(WaitingList.Next(sound,now,true)==WaitingStep.Run && WaitingList.Next(sound,now,false)==WaitingStep.None,"the sound comes back late rather than never");
+    Check(WaitingList.Next(new(Guid.NewGuid(),DelayKind.Action,"open Chrome",now.AddHours(-2),now.AddHours(-1)),now,true)==WaitingStep.Missed,"other actions are not done an hour late");
+}
+foreach(var (q,want) in new[]{("mute for 1 hour","30 15:30"),("Go silent for a day.","31 14:30"),("please mute the sound for ten minutes","30 14:40"),("mute until 5","30 17:00"),("mute the computer until tomorrow","-"),("mute","-"),("mute the video for a minute","-"),("mute for real","-"),("don't mute for an hour","-"),("mute for 30 days","-")}){
+    string got=DelayRequest.MuteUntil(q,now,zone) is {} due?TimeZoneInfo.ConvertTime(due,zone).ToString("dd HH:mm"):"-";Check(got==want,$"“{q}” → {want}, got {got}");}
+
 foreach(var (q,want) in new[]{("what are you waiting for?","list"),("Show me my timers","list"),("when does my alarm go off","list"),("have I set any alarms for the morning","list"),("my alarms","list"),("what alarms are coming up","list"),("how much time is left on the timer","list"),("how long is left","list"),("do I have any reminders","list"),("what timers do I have","list"),
     ("cancel all my timers","cancel-all Timer"),("cancel everything that's waiting","cancel-all"),("delete all reminders","cancel-all Reminder"),("cancel all waiting requests","cancel-all"),
     ("cancel the timer","cancel [] Timer"),("stop the timer please","cancel [] Timer"),("cancel the pasta timer","cancel [pasta] Timer"),("cancel the reminder to call Sam","cancel [call sam] Reminder"),("cancel my last reminder","cancel [] Reminder"),
