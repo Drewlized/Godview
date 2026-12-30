@@ -26,6 +26,8 @@ internal readonly record struct Swap(int Start,string Old,string Now);
 /// </summary>
 internal interface ISlide
 {
+    /// <summary>The name that people know the program by.</summary>
+    string Program=>"PowerPoint";
     bool Installed{get;}
     /// <summary>Why there is nothing to work with, or null: not installed, or not open.</summary>
     string? Missing();
@@ -90,7 +92,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
         if(job.Verb==SlideVerb.New)return app.Installed?new(){Summary="Start a new presentation?",Button="Create",Run=gate=>One("make a new presentation",gate,"presentation",keep=>{
             string name=app.New();
             keep(Office.Change(name,"",new("made a presentation",Why:"close it without saving if you don’t want it")));
-            return $"{Quote(name)} is open. It isn’t saved yet.";})}:Say(app.Missing()??"PowerPoint isn’t installed on this PC.");
+            return $"{Quote(name)} is open. It isn’t saved yet.";})}:Say(app.Missing()??$"{app.Program} isn’t installed on this PC.");
         if(app.Missing() is {} why)return Say(why);
         const string shut="That presentation is in Protected View, so I can only leave it as it is. Choose Enable Editing first, if you trust the file.";
         var barred=app.Protected();
@@ -100,14 +102,14 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
         // The presenter's own view is another window than the show.
         if(app.Ours(front) && decks.Where(d=>d.Show!=0).ToArray() is [var showing])return On(job,showing);
         if(decks.Length==1)return On(job,decks[0]);
-        if(decks.Length==0)return Say(barred.Length>0?shut:"I can’t reach an open presentation in PowerPoint. Open one first, then ask again.");
+        if(decks.Length==0)return Say(barred.Length>0?shut:$"I can’t reach an open presentation in {app.Program}. Open one first, then ask again.");
         var some=decks.Take(6).ToArray();
         return new(){Question="Which presentation do you mean: "+string.Join(", ",some.Select((d,i)=>$"{i+1}. {Quote(d.Name)}"))+"?",Choices=some.Select(d=>(d.Name,(Func<DirectStep>)(()=>On(job,d)))).ToArray()};
     }
     DirectStep On(SlideJob job,DeckView d)
     {
         if(d.Final && job.Verb is SlideVerb.Add or SlideVerb.Title or SlideVerb.Bullet or SlideVerb.NotesSet or SlideVerb.NotesAdd or SlideVerb.Box or SlideVerb.Replace or SlideVerb.Duplicate or SlideVerb.Move or SlideVerb.Hide or SlideVerb.Unhide or SlideVerb.Delete or SlideVerb.Look or SlideVerb.Numbers)
-            return Say($"{Quote(d.Name)} is marked as final, so I left it alone. Choose Edit Anyway in PowerPoint first.");
+            return Say($"{Quote(d.Name)} is marked as final, so I left it alone. Choose Edit Anyway in {app.Program} first.");
         switch(job.Verb){
             case SlideVerb.Add:return Add(job,d);
             case SlideVerb.Count:{
@@ -151,7 +153,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
             case "number":return Array.Find(d.Slides,s=>s.Number==at.N) is {} n?Use(n):Say($"There is no slide {at.N}. {Range(d)}");
             case "about":return About(at.Text,d,Use);
         }
-        if(now<0)return Say(InShow(d)?"The slide show is at its end, so no slide is showing.":"I can’t tell which slide you mean. Click one in PowerPoint, or say its number.");
+        if(now<0)return Say(InShow(d)?"The slide show is at its end, so no slide is showing.":$"I can’t tell which slide you mean. Click one in {app.Program}, or say its number.");
         if(at.Kind=="next")return now+1<d.Slides.Length?Use(d.Slides[now+1]):Say("This is the last slide.");
         if(at.Kind=="previous")return now>0?Use(d.Slides[now-1]):Say("This is the first slide.");
         return Use(d.Slides[now]);
@@ -173,7 +175,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
     {
         if(at.Kind=="selected"){
             var chosen=d.Slides.Where(s=>d.Selected.Contains(s.Id)).ToArray();
-            return chosen.Length>0?then(chosen):Say("No slides are selected. Click them in PowerPoint first, or say their numbers.");
+            return chosen.Length>0?then(chosen):Say($"No slides are selected. Click them in {app.Program} first, or say their numbers.");
         }
         if(at.Kind!="numbers")return Where(at,d,s=>then([s]));
         int[] none=at.Numbers.Where(n=>d.Slides.All(s=>s.Number!=n)).ToArray();
@@ -181,12 +183,12 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
     }
 
     /// <summary>One item. The act hands over its undo as soon as something has changed, so a later failure still keeps it.</summary>
-    static (JobReport,Exception?) One(string asked,Action gate,string name,Func<Action<JobChange>,string> act)
+    (JobReport,Exception?) One(string asked,Action gate,string name,Func<Action<JobChange>,string> act)
     {
         var run=new JobRun(asked,gate);string said="";JobChange? change=null;
         if(run.Next(name))
             try{said=act(c=>change=c);run.Done(name,change);}
-            catch(ChangedAnyway e){run.Failed(name,e.Message,change??Office.Change(name,"",new("changed "+name,Why:"use Undo in PowerPoint")));}
+            catch(ChangedAnyway e){run.Failed(name,e.Message,change??Office.Change(name,"",new("changed "+name,Why:$"use Undo in {app.Program}")));}
             catch(InvalidOperationException e){run.Failed(name,e.Message,change);}
         return (run.Report(r=>r.Stopped?"Stopped. Nothing was changed.":r.Failed>0?r.Items[0].Why:said),run.Reason);
     }
@@ -210,11 +212,11 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
             if(Gone(now,s.Id) is {} gone)return gone;
             if(!Same(app.Text(d.Key,s.Id,piece),left))return "that text was changed since";
             app.SetText(d.Key,s.Id,piece,before);
-            return Same(app.Text(d.Key,s.Id,piece),before)?null:"PowerPoint didn’t put it back";
+            return Same(app.Text(d.Key,s.Id,piece),before)?null:$"{app.Program} didn’t put it back";
         }));
         Keep(text);
         string? after=app.Text(d.Key,s.Id,piece);
-        if(!Same(after,text)){if(after!=null)Keep(after);throw new InvalidOperationException($"PowerPoint changed slide {s.Number}, but not to what you said. Please check it.");}
+        if(!Same(after,text)){if(after!=null)Keep(after);throw new InvalidOperationException($"{app.Program} changed slide {s.Number}, but not to what you said. Please check it.");}
         return after!;
     }
     /// <summary>
@@ -440,9 +442,9 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
                         if(Gone(now,s.Id) is {} gone)return gone;
                         if(app.Numbered(d.Key,s.Id)!=job.On)return "that was changed since";
                         app.Number(d.Key,s.Id,!job.On);
-                        return app.Numbered(d.Key,s.Id)==!job.On?null:"PowerPoint didn’t put it back";
+                        return app.Numbered(d.Key,s.Id)==!job.On?null:$"{app.Program} didn’t put it back";
                     });
-                    if(app.Numbered(d.Key,s.Id)!=job.On)throw new InvalidOperationException("PowerPoint didn’t take it");
+                    if(app.Numbered(d.Key,s.Id)!=job.On)throw new InvalidOperationException($"{app.Program} didn’t take it");
                     run.Done(place,made);
                 }catch(InvalidOperationException e){run.Failed(place,e.Message.TrimEnd('.'),made);}
             }
@@ -480,11 +482,11 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
             if(Gone(now,id) is {} gone)return gone;
             if(mark==null || app.Mark(d.Key,id)!=mark)return "that slide was changed since";
             app.Delete(d.Key,id);
-            return app.Find(d.Key)?.Slides.Any(s=>s.Id==id)==true?"PowerPoint didn’t remove it":null;
+            return app.Find(d.Key)?.Slides.Any(s=>s.Id==id)==true?$"{app.Program} didn’t remove it":null;
         }));
     }
     void Look(DeckView d,int id){if(d.Window!=0 && !InShow(d))try{app.Go(d,id);}catch(InvalidOperationException){/* It is there, only not in view. */}}
-    SlideInfo Now(DeckView d,int id)=>app.Find(d.Key)?.Slides.FirstOrDefault(s=>s.Id==id)??throw new InvalidOperationException("PowerPoint added a slide, but I can’t find it. Please check the presentation.");
+    SlideInfo Now(DeckView d,int id)=>app.Find(d.Key)?.Slides.FirstOrDefault(s=>s.Id==id)??throw new InvalidOperationException($"{app.Program} added a slide, but I can’t find it. Please check the presentation.");
 
     DirectStep Add(SlideJob job,DeckView d)
     {
@@ -498,7 +500,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
     }
     DirectStep AddAt(SlideJob job,DeckView d,int at,SlideInfo? near)
     {
-        if(Layout(job.Kind,app.Layouts(d.Key,near?.Id??0)) is not int layout)return Say($"This presentation has no layout for {job.Kind switch{"blank"=>"a blank slide","titleonly"=>"a slide with only a title","section"=>"a section header","title"=>"a title slide",_=>"a slide with a title and content"}}. Choose one under New Slide in PowerPoint.");
+        if(Layout(job.Kind,app.Layouts(d.Key,near?.Id??0)) is not int layout)return Say($"This presentation has no layout for {job.Kind switch{"blank"=>"a blank slide","titleonly"=>"a slide with only a title","section"=>"a section header","title"=>"a title slide",_=>"a slide with a title and content$"}}}}. Choose one under New Slide in {app.Program}.");
         string kind=job.Kind switch{"blank"=>"a blank slide","section"=>"a section slide","title"=>"a title slide",_=>"a slide"};
         string with=(job.Text==""?"":" called "+Quote(job.Text))+(job.Points.Length>0?" with "+Count(job.Points.Length,"point"):"");
         string where=near==null?"":at==d.Slides.Length?" at the end":$" before slide {d.Slides[at].Number}";
@@ -546,9 +548,9 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
                 keep(Change(d,"slide "+d.Slides[to].Number,"moved slide "+s.Number,now=>{
                     if(!Order(now).SequenceEqual(want))return "the slides were changed since";
                     app.Move(d.Key,s.Id,from);
-                    return app.Find(d.Key) is {} back && Order(back).SequenceEqual(Order(d))?null:"PowerPoint didn’t put it back";
+                    return app.Find(d.Key) is {} back && Order(back).SequenceEqual(Order(d))?null:$"{app.Program} didn’t put it back";
                 }));
-                if(app.Find(d.Key) is not {} after || !Order(after).SequenceEqual(want))throw new InvalidOperationException("PowerPoint moved something, but not as you asked. Please check the order.");
+                if(app.Find(d.Key) is not {} after || !Order(after).SequenceEqual(want))throw new InvalidOperationException($"{app.Program} moved something, but not as you asked. Please check the order.");
                 return $"{(s.Title==""?"The slide":Quote(s.Title))} is now slide {d.Slides[to].Number}, moved from {s.Number}."+Note(d);
             })};
         }
@@ -584,7 +586,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
                         app.Hide(d.Key,s.Id,!hide);
                         return null;
                     });
-                    if(app.Find(d.Key)?.Slides.FirstOrDefault(o=>o.Id==s.Id)?.Hidden!=hide)throw new InvalidOperationException("PowerPoint didn’t take it");
+                    if(app.Find(d.Key)?.Slides.FirstOrDefault(o=>o.Id==s.Id)?.Hidden!=hide)throw new InvalidOperationException($"{app.Program} didn’t take it");
                     run.Done(name,change);
                 }catch(InvalidOperationException e){run.Failed(name,e.Message.TrimEnd('.'),change);}
             }
@@ -605,18 +607,18 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
             foreach(var s in slides){
                 string name="slide "+s.Number;
                 if(!run.Next(name))continue;
-                var change=Office.Change(d.Key,name,new($"deleted {name} in {Quote(d.Name)}",Why:"use Undo in PowerPoint"));bool sent=false;
+                var change=Office.Change(d.Key,name,new($"deleted {name} in {Quote(d.Name)}",Why:$"use Undo in {app.Program}"));bool sent=false;
                 try{
                     if(app.Find(d.Key) is not {} now){run.Skipped(name,"the presentation isn’t open any more");continue;}
                     if(now.Final || now.Slides.All(o=>o.Id!=s.Id) || app.Mark(d.Key,s.Id)!=marks[s.Id]){run.Skipped(name,"it changed after I asked");continue;}
                     app.Delete(d.Key,s.Id);sent=true;
-                    if(app.Find(d.Key)?.Slides.Any(o=>o.Id==s.Id)==true){sent=false;throw new InvalidOperationException("PowerPoint kept it");}
+                    if(app.Find(d.Key)?.Slides.Any(o=>o.Id==s.Id)==true){sent=false;throw new InvalidOperationException($"{app.Program} kept it");}
                     run.Done(name,change);
                 }catch(InvalidOperationException e){run.Failed(name,(sent?"it was deleted, but I couldn’t check it. ":"")+e.Message.TrimEnd('.'),sent?change:null);}
             }
             return (run.Report(r=>{
                 var done=r.Items.Where(i=>i.State==JobState.Done).Select(i=>i.Name[6..]).ToArray();
-                return Tell(r,(done.Length==1?"Deleted slide "+done[0]:$"Deleted {done.Length} slides: "+string.Join(", ",done.Take(20))+(done.Length>20?" and more":""))+". To get "+(done.Length==1?"it":"them")+" back, use Undo in PowerPoint."+Note(d));
+                return Tell(r,(done.Length==1?"Deleted slide "+done[0]:$"Deleted {done.Length} slides: "+string.Join(", ",done.Take(20))+(done.Length>20?" and more":""))+". To get "+(done.Length==1?"it":"them")+$" back, use Undo in {app.Program}."+Note(d));
             }),run.Reason);
         }};
     }
@@ -632,7 +634,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
     }
     DirectStep Go(DeckView d,SlideInfo s)=>new(){Summary=$"Go to {Named(s)}?",Button="Go",Run=gate=>One("go to slide "+s.Number,gate,"slide "+s.Number,_=>{
         if(InShow(d) || d.Window==0)app.StartShow(d.Key,s.Id);else app.Go(d,s.Id);
-        if(app.Find(d.Key) is {} now && (InShow(d)?now.Showing:now.Current) is not 0 and var at && at!=s.Id && now.Window==d.Window)throw new InvalidOperationException($"PowerPoint didn’t go to slide {s.Number}.");
+        if(app.Find(d.Key) is {} now && (InShow(d)?now.Showing:now.Current) is not 0 and var at && at!=s.Id && now.Window==d.Window)throw new InvalidOperationException($"{app.Program} didn’t go to slide {s.Number}.");
         return $"This is {Named(s)}.";
     })};
     DirectStep Step(DeckView d,bool forward)=>new(){Summary=forward?"Show the next slide?":"Show the previous slide?",Button="Go",Run=gate=>One(forward?"next slide":"previous slide",gate,"slide show",_=>{
@@ -649,7 +651,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
         return new(){Summary=$"Start the slide show{(s==null?"":" from slide "+s.Number)}?",Button="Start",Run=gate=>One("start the slide show",gate,"slide show",_=>{
             // Without a slide the show begins as the person set it up, which may leave slides out.
             app.StartShow(d.Key,s==null && d.Show==0?0:first.Id);
-            if(app.Find(d.Key) is not {Show:not 0})throw new InvalidOperationException("PowerPoint didn’t start the slide show.");
+            if(app.Find(d.Key) is not {Show:not 0})throw new InvalidOperationException($"{app.Program} didn’t start the slide show.");
             return d.Show!=0?$"The slide show was already running. It is at slide {first.Number} now.":$"The slide show is running{(s==null?"":" from slide "+s.Number)}. Say “end the slide show” to stop.";
         })};
     }
@@ -658,14 +660,14 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
     static bool Web(string path)=>path.Contains("://");
     DirectStep Save(DeckView d)
     {
-        if(d.Path=="")return Say($"{Quote(d.Name)} has never been saved, so it needs a name and a place. Press Ctrl+S in PowerPoint to choose them.");
-        if(d.ReadOnly || d.Final)return Say($"{Quote(d.Name)} is {(d.Final?"marked as final":"open as read-only")}, so I can’t save over it. Use Save As in PowerPoint.");
+        if(d.Path=="")return Say($"{Quote(d.Name)} has never been saved, so it needs a name and a place. Press Ctrl+S in {app.Program} to choose them.");
+        if(d.ReadOnly || d.Final)return Say($"{Quote(d.Name)} is {(d.Final?"marked as final":"open as read-only")}, so I can’t save over it. Use Save As in {app.Program}.");
         return new(){Summary=$"Save {Quote(d.Name)}?",Button="Save",Run=gate=>One("save "+Quote(d.Name),gate,Quote(d.Name),_=>{app.Save(d.Key);return $"Saved {Quote(d.Name)}.";})};
     }
     DirectStep Pdf(DeckView d)
     {
         if(d.Path=="")return Say($"{Quote(d.Name)} has never been saved, so I don’t know where the PDF should go. Save it first.");
-        if(Web(d.Path))return Say($"{Quote(d.Name)} is saved online, so there is no folder on this PC to put the PDF in. Use Export in PowerPoint.");
+        if(Web(d.Path))return Say($"{Quote(d.Name)} is saved online, so there is no folder on this PC to put the PDF in. Use Export in {app.Program}.");
         if(d.Slides.Length==0)return Say("This presentation has no slides, so there is nothing to put in a PDF.");
         int slash=d.Path.LastIndexOfAny(['\\','/']),dot=d.Path.LastIndexOf('.');
         string path=(dot>slash?d.Path[..dot]:d.Path)+".pdf",name=path[(slash+1)..];
@@ -674,7 +676,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
             if(app.FileMark(path)!=old)throw new InvalidOperationException($"{Quote(name)} changed after I looked, so I left it alone.");
             app.Pdf(d.Key,path,old!=null);
             keep(Office.Change(d.Key,path,new((old==null?"made ":"replaced ")+Quote(name),Why:old==null?"delete the PDF yourself if you don’t want it":"the old PDF is gone")));
-            if(app.FileMark(path) is null)throw new InvalidOperationException("PowerPoint finished, but the PDF isn’t there.");
+            if(app.FileMark(path) is null)throw new InvalidOperationException($"{app.Program} finished, but the PDF isn’t there.");
             return $"Saved {Quote(name)} beside the presentation.";
         })};
     }
