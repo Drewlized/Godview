@@ -57,7 +57,7 @@ public partial class Popup
         string? question=key.Question(seen.App,seen.Field,seen.Selection,seen.Explorer,seen.Button);
         return await Everyday(q,question,$"Press {key.Said} in {seen.App}?","Press",async ct=>{
             await TaskCheckpoint(ct);State(2,"Acting");
-            return await Task.Run(()=>Desktop.PressKey(key,seen,question!=null,ct,RequireReadyToDispatch),ct);
+            return await Task.Run(()=>Desktop.PressKey(key,seen,question!=null,ct,RequireReadyToDispatch,send=>PressEscape(send,ct)),ct);
         },token);
     }
 }
