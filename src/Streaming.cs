@@ -164,7 +164,10 @@ internal sealed class Streaming : IDisposable
             var health=new MicHealth(deviceName,stereo?48000:16000,Dropped);
             using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=32,NumberOfBuffers=5};
             // A missing packet invalidates this utterance; never concatenate audio across a gap.
-            var queue=Channel.CreateBounded<(float[] pcm,long at)>(new BoundedChannelOptions(64){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
+            const int capacity=64;
+            long maxAge=capacity*mic.BufferMilliseconds;
+            long? processingAt=null;
+            var queue=Channel.CreateBounded<(float[] pcm,long at,long received)>(new BoundedChannelOptions(capacity){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
             var clean=new MicrophoneFilter(voice.OutputReference);
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var callbacks=new object();
@@ -180,6 +183,12 @@ internal sealed class Streaming : IDisposable
                 ct.ThrowIfCancellationRequested();
                 if(!route.Current())throw new IOException("Microphone selection changed.");
                 if(Volatile.Read(ref failure) is Exception error)throw new IOException("Continuous microphone capture failed: "+error.Message,error);
+                // A stalled consumer can exceed the entire queue's time budget
+                // without overflowing it. Never publish that packet's transcript.
+                if(processingAt is long received && Environment.TickCount64-received>=maxAge){
+                    Interlocked.Increment(ref Dropped);
+                    throw new IOException("Microphone processing fell behind. Please repeat the request.");
+                }
             }
             void CheckDevice()
             {
@@ -197,7 +206,12 @@ internal sealed class Streaming : IDisposable
                         if(count<0 || count>e.Buffer.Length || count%(stereo?4:2)!=0)
                             throw new IOException("Invalid microphone packet.");
                         if(count==0)return;
-                        Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
+                        long received=Environment.TickCount64;
+                        long prior=Interlocked.Exchange(ref lastPacket,received);
+                        if(prior!=0 && received-prior>=3000){
+                            Fail(new IOException("Microphone stopped sending audio."));
+                            return;
+                        }
                         float gain=Math.Clamp(voice.Gain,.25f,4f);
                         float[] block=converter?.Convert(e.Buffer.AsSpan(0,count),gain)??new float[count/2];
                         if(converter==null)
@@ -208,7 +222,7 @@ internal sealed class Streaming : IDisposable
                         if(block.Length==0)return;
                         health.Observe(block,Environment.TickCount64);
                         Observe?.Invoke(block);
-                        if(!queue.Writer.TryWrite((block,voice.OutputReference.Position)))
+                        if(!queue.Writer.TryWrite((block,voice.OutputReference.Position,received)))
                         {
                             Interlocked.Increment(ref Dropped);
                             Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
@@ -248,6 +262,7 @@ internal sealed class Streaming : IDisposable
                 Health=health;CaptureRate=mic.WaveFormat.SampleRate;
                 await foreach(var chunk in queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
                 {
+                    processingAt=chunk.received;
                     RequireCurrent();
                     long now=Environment.TickCount64;
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}

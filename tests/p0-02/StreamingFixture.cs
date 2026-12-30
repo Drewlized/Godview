@@ -85,6 +85,12 @@ internal sealed class StreamingFixture
             check(result,"streaming "+name+"; deliveries="+delivered+" opens="+string.Join(",",WaveInEvent.Opens.Select(x=>x.Rate))+" error="+error?.GetType().Name);
         }
         await Case("positive complete packet",(mic,_)=>mic.Packet(),true,[48000],true);
+        await Case("expired packet below queue capacity",(mic,_)=>{
+            mic.Packet();Thread.Sleep(2100);mic.Packet();
+        },false,[48000],expectedDrops:1);
+        await Case("packet after watchdog gap cannot revive buffered speech",(mic,_)=>{
+            mic.Packet();Thread.Sleep(3050);mic.Packet();
+        },false,[48000],expectedDrops:0);
         await Case("malformed stereo packet invalidates queued audio",(mic,_)=>{mic.Packet();mic.Packet(3);},false,[48000]);
         await Case("out-of-range packet",(mic,_)=>mic.Packet(3842),false,[48000]);
         await Case("zero byte packets are not valid speech",(mic,_)=>{mic.Packet(0);mic.Disconnect();},false,[48000]);
