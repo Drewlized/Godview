@@ -851,6 +851,18 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(heardOpen==null,"Speech from before the question cannot answer it");
                 session=null;State(0,"Ready");ResetTurns();ClearCard();
             }
+            Assert(new[]{("yeah, close it","Close Spotify"),("close it","Close Spotify"),("yes, close Spotify","Close Spotify"),("yeah go ahead and close it","Quit Spotify"),
+                    ("sure, go ahead","Close Spotify"),("yep, do it","Close Spotify"),("yes, turn it off","Turn off the Wi-Fi"),("yeah, press it","Press Enter"),("yes, ninety","Turn it up to ninety")}.All(x=>HeardRequest.Agrees(x.Item1,x.Item2)) &&
+                !new[]{("yeah, close Notepad","Close Spotify"),("close this window","Close Spotify"),("close Spotify","Close Spotify"),("don't close it","Close Spotify"),("no, close it later","Close Spotify"),("close it?","Close Spotify"),
+                    ("yeah, open it","Close Spotify"),("yeah","Close Spotify"),("okay","Close Spotify"),("yes, turn off the Wi-Fi","Turn off the Wi-Fi and the Bluetooth"),("turn it down","Turn it up to ninety")}.Any(x=>HeardRequest.Agrees(x.Item1,x.Item2)),
+                "Only words from the question itself agree to it");
+            using(var busy=new CancellationTokenSource()){
+                session=busy;State(2,"Acting");
+                AskHeard("close Spotify",null,phrase);
+                await FinalizeWords("yeah close it",new float[4799],phrase,default,null,speechEpoch);
+                Assert(heardOpen==null && pendingTurns.Count==1 && pendingTurns.Peek().Item1=="close Spotify","Agreeing with it closes the app that was asked about");
+                session=null;State(0,"Ready");ResetTurns();ClearCard();
+            }
             // "Don't close this" in either reading never closes anything by itself.
             var refusedAction=(issuedAt,lastLive,pendingTurns.Count);
             var sessionBefore=session;
