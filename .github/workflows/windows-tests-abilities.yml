@@ -57,7 +57,7 @@ jobs:
         shell: pwsh
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
         shell: pwsh
-      - run: ./tests/windows-trial/AsUser.ps1 tests/real-session/Run.ps1 -Minutes 9
+      - run: ./tests/windows-trial/AsUser.ps1 tests/real-session/Run.ps1 -Minutes 14
         shell: pwsh
       # Only made-up windows are on this computer's screen.
       - if: always()

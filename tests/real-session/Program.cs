@@ -24,6 +24,7 @@ static class Program{
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint h);
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags,int x,int y,int data,nint extra);
     [StructLayout(LayoutKind.Sequential)] struct Box{public int L,T,R,B;public readonly Rectangle Area=>Rectangle.FromLTRB(L,T,R,B);}
     static void Press(params ushort[] codes){
         var keys=codes.Select(c=>new Key{Type=1,Code=c}).Concat(codes.Reverse().Select(c=>new Key{Type=1,Code=c,Flags=2})).ToArray();
@@ -44,13 +45,17 @@ static class Program{
     static void Tell(string word){using var p=Process.Start(new ProcessStartInfo(exe,word){UseShellExecute=false})!;p.WaitForExit(8000);}
     static void Quit(){Tell("--quit");if(!app.WaitForExit(9000)){Say("  it did not quit by itself");app.Kill();app.WaitForExit(3000);}}
     // As a person does it: the shortcut for the small text box, the words, Enter.
-    static void Ask(string words){
+    static void Ask(string words,int hold=0){
         garden.Front();Thread.Sleep(120);
         if(Part("Input") is not {} box || !box.Current.HasKeyboardFocus){
             Press(0x11,0x12,0x49);if(!Until(()=>{try{return Part("Input") is {} b && b.Current.HasKeyboardFocus;}catch(ElementNotAvailableException){return false;}},3000))Say("  the text box did not get the keyboard: "+State());
             box=Part("Input")??throw new Exception("No text box. "+State());
         }
-        ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(words);Thread.Sleep(80);Press(0x0D);
+        ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(words);Thread.Sleep(80);
+        if(hold==0){Press(0x0D);return;}
+        // Windows repeats a held key itself only for a real keyboard, so the repeats are sent as well.
+        for(var c=Stopwatch.StartNew();c.ElapsedMilliseconds<hold;Thread.Sleep(33))SendInput(1,[new Key{Type=1,Code=0x0D}],Marshal.SizeOf<Key>());
+        SendInput(1,[new Key{Type=1,Code=0x0D,Flags=2}],Marshal.SizeOf<Key>());
     }
     // The app's own windows as a picture. Everything on this throwaway computer's screen is made up.
     static int photos;
@@ -72,14 +77,15 @@ static class Program{
 
     // ---- a made-up program in front
     sealed class Garden:F.Form{
-        internal volatile string Heard="",Typed="";internal nint Window;
+        internal volatile string Heard="",Typed="";internal nint Window;internal int Enters;internal F.Form Other=null!;
         internal Garden(){
             Text="Garden list";AutoScaleMode=F.AutoScaleMode.None;StartPosition=F.FormStartPosition.Manual;var w=F.Screen.PrimaryScreen!.WorkingArea;Bounds=new(w.X+20,w.Y+120,w.Width-40,w.Height-140);
             foreach(var (name,right) in new[]{("Red tulip",false),("Blue heron",true)}){
                 var b=new F.Button{Text=name,AccessibleName=name,Size=new(120,40),Location=right?new(ClientSize.Width-160,ClientSize.Height-80):new(30,30)};b.Click+=(_,_)=>Heard+=name+";";Controls.Add(b);
             }
             var box=new F.TextBox{Location=new(ClientSize.Width/2,40),Width=200};box.TextChanged+=(_,_)=>Typed=box.Text;Controls.Add(box);
-            Controls.Add(new F.Label{Text=Secret,AutoSize=true,Location=new(ClientSize.Width/2,100),Font=new("Segoe UI",20)});Shown+=(_,_)=>{Window=Handle;box.Focus();};
+            Controls.Add(new F.Label{Text=Secret,AutoSize=true,Location=new(ClientSize.Width/2,100),Font=new("Segoe UI",20)});KeyPreview=true;KeyDown+=(_,e)=>{if(e.KeyCode==F.Keys.Enter)Enters++;};
+            Shown+=(_,_)=>{Window=Handle;box.Focus();Other=new F.Form{Text="Letter to nobody",StartPosition=F.FormStartPosition.Manual,Bounds=new(w.X+w.Width/2-150,w.Bottom-260,300,120)};Other.Show();Activate();};
         }
         internal void Front(){Invoke(()=>{for(int i=0;i<10 && GetForegroundWindow()!=Handle;i++){Press(0x87);SetForegroundWindow(Handle);F.Application.DoEvents();Thread.Sleep(30);}});}
     }
@@ -120,6 +126,38 @@ static class Program{
     }
 
     // ---- the checks
+    static bool Pressed(string name,int ms=6000)=>Until(()=>garden.Heard!="",ms) && !Until(()=>garden.Heard!=name+";",700);
+    static string Reason(){try{Push("Open menu");Thread.Sleep(900);return Everything();}catch(Exception e){return e.Message;}finally{Quit();Start();}}
+    static void Auto(bool on){
+        Quit();string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Drew Orbit","preferences.json"),was=File.ReadAllText(own),now=was.Replace($"\"Auto\":{(on?"false":"true")}",$"\"Auto\":{(on?"true":"false")}");
+        if(was==now)Say("  the setting was not found: "+was);File.WriteAllText(own,now);Start();
+    }
+    static void Typed(){
+        foreach(string name in new[]{"Red tulip","Blue heron","Red tulip"}){garden.Heard="";Ask("click "+name);bool ok=Pressed(name);Check(ok,$"typed “click {name}” presses it once: {garden.Heard}");if(!ok)Say("  "+Reason());}
+        // A finger that stays on Enter must not press Enter in the other program.
+        garden.Heard="";garden.Enters=0;Ask("click Blue heron",400);Check(Pressed("Blue heron"),"with Enter held for 0.4 seconds it still presses once: "+garden.Heard);Check(garden.Enters==0,$"the held Enter does not arrive in the other program ({garden.Enters})");
+        // The person goes to another window while the arrow is on its way: no press.
+        Ask("make the mouse slow");Thread.Sleep(900);int stopped=0;
+        for(int i=0;i<3;i++){
+            garden.Heard="";string to=i%2==0?"Red tulip":"Blue heron";Ask("click "+to);
+            bool own=Until(()=>GetForegroundWindow()==garden.Window,3000),arrow=Until(()=>Shown().Any(w=>w.Area.Width is >=20 and <=60 && w.Area.Width==w.Area.Height),3000);
+            bool changed=false;garden.Invoke(()=>{changed=SetForegroundWindow(garden.Other.Handle);});Thread.Sleep(2500);
+            Say($"  other window in front: {changed}, garden was in front: {own}, arrow: {arrow}, pressed: “{garden.Heard}”");if(own && arrow && changed && garden.Heard=="")stopped++;
+        }
+        Check(stopped==3,$"a change of window by the person still stops the click: {stopped} of 3");string why=Reason();Check(why.Contains("active window changed"),"and it says why: "+why);
+        Ask("make the mouse normal");Thread.Sleep(900);
+        // Every step with a yes: a real press of the button in GODVIEW's own window.
+        Auto(false);
+        foreach(string name in new[]{"Red tulip","Blue heron"}){
+            garden.Heard="";Ask("click "+name);AutomationElement? yes=null;
+            bool shown=Until(()=>{try{return (yes=Part("Approve")) is {} b && !b.Current.IsOffscreen && b.Current.BoundingRectangle.Width>5;}catch(ElementNotAvailableException){return false;}},6000);
+            if(!shown){Check(false,"no question for a yes. "+Reason());continue;}
+            Thread.Sleep(400);Check(garden.Heard=="","nothing is pressed before the yes");
+            var r=yes!.Current.BoundingRectangle;Say($"  the button “{yes.Current.Name}” is at {r}");SetCursorPos((int)(r.X+r.Width/2),(int)(r.Y+r.Height/2));Thread.Sleep(200);mouse_event(2,0,0,0,0);Thread.Sleep(60);mouse_event(4,0,0,0,0);
+            bool ok=Pressed(name);Check(ok,$"after a mouse press on the yes, “click {name}” presses it once: {garden.Heard}");if(!ok)Say("  "+Reason());
+        }
+        Auto(true);
+    }
     static void Shortcut(){
         var bar=()=>Shown().Any(w=>w.Area.Width>60 && w.Area.Height>20);var times=new List<long>();int opened=0;
         for(int i=0;i<10;i++){
@@ -208,7 +246,7 @@ static class Program{
         foreach(string? root in new[]{Environment.GetEnvironmentVariable("USERPROFILE"),Path.GetDirectoryName(exe)}){var x=new FileSystemWatcher(root!){IncludeSubdirectories=true,InternalBufferSize=65536};void Add(object _,FileSystemEventArgs e){lock(changed)changed.Add(e.FullPath);}x.Created+=Add;x.Renamed+=(o,e)=>Add(o,e);x.Error+=(_,_)=>Say("  the watcher missed something");x.EnableRaisingEvents=true;watchers.Add(x);}
         try{
             Start();
-            foreach(var (name,job) in new(string,Action)[]{("shortcut",Shortcut),("speed",Speed),("look",Look),("disk",()=>Disk(start,changed))}){
+            foreach(var (name,job) in new(string,Action)[]{("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
                 Say("== "+name);try{job();}catch(Exception e){Check(false,name+" stopped: "+e.GetType().Name+" "+e.Message);if(app.HasExited)Start();}
             }
         }catch(Exception e){Check(false,"stopped: "+e.Message);}
