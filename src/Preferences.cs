@@ -259,7 +259,7 @@ public partial class Popup
         foreach(Button b in ProfileGrid.Children)Mark(b,(string)b.Tag==brain.Profile);
         ProfileHint.Text=brain.Profile switch{
             "Gaming"=>"2B on CPU  ·  Leaves GPU space for games",
-            "Balanced"=>"4B everyday  ·  27B for detail and multi-screen vision",
+            "Balanced"=>"4B for everything  ·  Choose Maximum for the large 27B",
             "Maximum"=>"Fixed 27B  ·  Qwen3.8 for every AI request",
             _ when brain.Model==ModelSafety.Qwen4=>"Qwen4 shares work between RAM and GPU. Images may take 10–25 seconds.",
             _ when brain.Model==ModelSafety.Qwen4Cpu=>"Uses system memory for inference. Expect slower image responses.",
