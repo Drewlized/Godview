@@ -1,0 +1,37 @@
+name: All-day test
+on:
+  push:
+    branches: [windows-tests/all-day]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-all-day
+  cancel-in-progress: true
+jobs:
+  day:
+    name: ${{ matrix.name }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {name: voice, args: "-Part 1 -Seed 1"}
+          - {name: work, args: "-Part 2 -Seed 2 -Shown"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Check the verdict rules
+        run: dotnet run -c Release --project tests/all-day/verdict
+      # The runner's own window belongs to the administrator and would be in front of the test window.
+      - name: Clear the screen
+        shell: pwsh
+        run: (New-Object -ComObject Shell.Application).MinimizeAll()
+      - name: Run the day
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 35 ${{ matrix.args }}" -Minutes 50
