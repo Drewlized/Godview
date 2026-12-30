@@ -12,6 +12,7 @@ namespace DrewOrbit;
 public partial class Popup{
     internal static void RunIconRequests(){fieldMode=true;new Application{ShutdownMode=ShutdownMode.OnMainWindowClose}.Run(new Popup());}
     async Task IconRequests(){
+        Operator.Locate=ScreenText.Locate; // The app sets this when it starts; its test mode returns before that line.
         using var app=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"window"){UseShellExecute=false})!;
         try{
             nint h=0;
