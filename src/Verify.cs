@@ -117,6 +117,34 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             using(var liveTest=new CancellationTokenSource()){
                 live=liveTest;
                 try{
+                    using(var oldInput=CancellationTokenSource.CreateLinkedTokenSource(liveTest.Token))
+                    using(var newInput=CancellationTokenSource.CreateLinkedTokenSource(liveTest.Token)){
+                        captureInput=oldInput.Token;
+                        int priorEpoch=speechEpoch;
+                        Assert(StillOwned(null,priorEpoch,oldInput.Token),"Current microphone attempt owns its recognition");
+                        pendingTurns.Enqueue(("scroll down",null,Now,phrase,null));
+                        heard="scroll";earlyDone="preview";
+                        using var activeReply=new CancellationTokenSource();
+                        session=activeReply;State(3,"Speaking");
+                        var pendingStamp=StampDelivery();
+                        var priorCheck=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        speakerPending++;
+                        var delayedInput=CheckSpeaker(priorCheck.Task,"hang on",[],oldInput.Token,priorEpoch,
+                            null,null,null,++matching,false,null,null,holdRevision);
+                        await oldInput.CancelAsync();
+                        Assert(!StillOwned(null,priorEpoch,oldInput.Token) && !liveTest.IsCancellationRequested,
+                            "A disconnected input revokes in-flight recognition before retry");
+                        Assert(PrepareReconnect() && pendingTurns.Count==0 && heard=="" && earlyDone=="",
+                            "Reconnect clears queued and partial input without ending live mode");
+                        captureInput=newInput.Token;
+                        Assert(!AcceptDelivery(pendingStamp,newInput.Token) && AcceptDelivery(StampDelivery(),newInput.Token) &&
+                            !CurrentStream(oldInput.Token) && Live,"Replacement input accepts only its own fresh callbacks");
+                        priorCheck.SetResult();await delayedInput;
+                        Assert(!activeReply.IsCancellationRequested && session==activeReply && speakerPending==0,
+                            "A delayed final from the failed connection cannot interrupt replacement input");
+                        EndTurn();
+                        captureInput=default;
+                    }
                     foreach(string hush in new[]{"stop","stop talking","wait a second","hold on a moment","please stop speaking","hang on"}){
                         using var reply=new CancellationTokenSource();
                         session=reply;State(3,"Speaking");echo="The answer is four.";echoEnd=Now+1400;
@@ -203,6 +231,17 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     OnWords("stop listening",true,[],liveTest.Token);
                     Assert(!Live && liveTest.IsCancellationRequested,"Explicit stop listening still ends the microphone session");
                 }finally{EndLive();EndTurn();}
+            }
+            using(var brokenStream=new CancellationTokenSource())
+            using(var blockedTask=new CancellationTokenSource()){
+                live=brokenStream;session=holdOwner=blockedTask;State(2,"Acting");
+                possibleStop=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                stopPrefix="stop";
+                var waiting=TaskCheckpoint(blockedTask.Token);
+                Assert(!waiting.IsCompleted && !PrepareReconnect() && blockedTask.IsCancellationRequested && !Live,
+                    "A lost microphone during stop confirmation cancels the held action");
+                try{await waiting;Assert(false,"Lost stop confirmation released an action");}
+                catch(OperationCanceledException){Assert(true,"Pending action checkpoint observes cancellation on disconnect");}
             }
             Assert(Desktop.UniqueBrowser([])==0 && Desktop.UniqueBrowser([0,11,11])==11,"Only one distinct browser is a safe fallback");
             foreach(nint[] candidates in new nint[][]{[11,22],[22,11],[11,11,0,22]}){

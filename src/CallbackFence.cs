@@ -5,12 +5,14 @@ namespace DrewOrbit;
 partial class Popup {
     // The single Feed reader stamps events before dispatch. Do not infer identity from text.
     long callbackSequence, lastDelivery;
+    // An individual device attempt can end while the live session stays open.
+    CancellationToken captureInput;
     long holdRevision;
     readonly record struct Delivery(long Sequence,int Epoch,CancellationTokenSource? Owner);
     Delivery StampDelivery()=>new(Interlocked.Increment(ref callbackSequence),
         Volatile.Read(ref speechEpoch),Volatile.Read(ref session));
     bool CurrentStream(CancellationToken token)=>
-        !token.IsCancellationRequested && (check || !token.CanBeCanceled || (live!=null && live.Token==token));
+        !token.IsCancellationRequested && (check || !token.CanBeCanceled || (live!=null && !live.IsCancellationRequested && (live.Token==token || captureInput==token)));
     bool AcceptDelivery(Delivery stamp,CancellationToken token){
         if(!CurrentStream(token) || stamp.Sequence<=lastDelivery || stamp.Epoch!=speechEpoch ||
            stamp.Owner!=session || stamp.Owner?.IsCancellationRequested==true)return false;

@@ -341,28 +341,34 @@ public partial class Popup
             try
             {
                 for(int attempt=0;!token.IsCancellationRequested;attempt++){
-                try{
-                long attemptId=Interlocked.Increment(ref captureAttempt);
-                bool CurrentAttempt()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
-                await Task.Run(async ()=>{
+                    using var connection=CancellationTokenSource.CreateLinkedTokenSource(token);
+                    var input=captureInput=connection.Token;
+                    long attemptId=Interlocked.Increment(ref captureAttempt);
+                    bool CurrentAttempt()=>!input.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
                     try{
-                        await engine.Listen(voice,(words,final,samples)=>{
-                            var stamp=StampDelivery();
-                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
-                        },v=>{
-                            if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
-                        },token,samples=>{
-                            var stamp=StampDelivery();
-                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,token))EarlyDecode(samples,token);});
-                        }).ConfigureAwait(false);
-                    }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
-                },token);
-                break;
-                }catch(Exception ex)when(!token.IsCancellationRequested && attempt<2 && ex is IOException or NAudio.MmException){
-                    DropDraft();heard="";earlyDone="";phrase++;
-                    Caption("Reconnecting microphone…");
-                    await Task.Delay(360,token);
-                }
+                        await Task.Run(async ()=>{
+                            try{
+                                await engine.Listen(voice,(words,final,samples)=>{
+                                    var stamp=StampDelivery();
+                                    if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,input);});
+                                },v=>{
+                                    if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
+                                },input,samples=>{
+                                    var stamp=StampDelivery();
+                                    if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,input))EarlyDecode(samples,input);});
+                                }).ConfigureAwait(false);
+                            }finally{
+                                Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);
+                                // Revoke work already dispatched to speaker, review and recognition
+                                // checks before their continuations can enter a replacement stream.
+                                await connection.CancelAsync().ConfigureAwait(false);
+                            }
+                        },token);
+                        break;
+                    }catch(Exception ex)when(!token.IsCancellationRequested && attempt<2 && ex is IOException or NAudio.MmException){
+                        if(!PrepareReconnect())return;
+                        await Task.Delay(360,token);
+                    }finally{if(captureInput==input)captureInput=default;}
                 }
             }
             finally{streamLock.Release();}
@@ -374,6 +380,16 @@ public partial class Popup
             StopSession();SetMini(false);Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
         }
         finally{if(live==mic)StopSession();}
+    }
+    bool PrepareReconnect(){
+        if(StrongHold && session==holdOwner){
+            AbortUnresolved(possibleStop!,"microphone disconnected");
+            return false;
+        }
+        ResetTurns();predictions.Reset();DropDraft();
+        heard=earlyDone="";spokenPoint=null;phrase++;
+        Caption("Reconnecting microphone…");
+        return true;
     }
     async Task ObservePanels(CancellationToken token){
         try{while(!token.IsCancellationRequested){
