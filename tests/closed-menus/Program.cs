@@ -22,6 +22,7 @@ static class ClosedMenus
     [DllImport("user32.dll")] static extern bool PostMessage(nint h,uint m,nint w,nint l);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(nint h,StringBuilder s,int n);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out uint pid);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,nint extra);
     static string Title(nint h){var s=new StringBuilder(200);GetWindowText(h,s,200);return s.ToString();}
     static (nint H,string T)[] Windows(string process){
         var all=new List<(nint,string)>();
@@ -34,7 +35,7 @@ static class ClosedMenus
     static IAccessible? Bar(IAccessible a,int depth){
         if(clock.ElapsedMilliseconds>20000)return null;
         foreach(var k in Kids(a))if(k is IAccessible c){
-            if(Try(()=>Convert.ToInt32(c.get_accRole(0)),0)==2 && !Try(()=>c.get_accName(0),"").StartsWith("System",StringComparison.Ordinal) && Kids(c).Length>2)return c;
+            if(Try(()=>Convert.ToInt32(c.get_accRole(0)),0)==2 && !(Try(()=>c.get_accName(0),"")??"").StartsWith("System",StringComparison.Ordinal) && Kids(c).Length>2)return c;
             if(depth<7 && Bar(c,depth+1) is {} deep)return deep;
         }
         return null;
@@ -82,7 +83,13 @@ static class ClosedMenus
         nint h=0;for(int i=0;i<120 && h==0;i++){Thread.Sleep(500);h=Windows(process).Where(w=>w.T.Contains(a[2])).Select(w=>w.H).FirstOrDefault();}
         if(h==0){Console.WriteLine($"RESULT {app}: no window. "+string.Join(", ",Windows(process).Select(w=>w.T)));return;}
         Thread.Sleep(5000);SetForegroundWindow(h);
-        var all=Report(h,app,"closed");foreach(var name in a.Skip(3))Choose(all,app,name,process);
+        var all=Report(h,app,"closed");
+        // Some programs fill a menu only when it opens, and keep the names afterwards.
+        foreach(var top in all.Where(e=>e.Path.Count(c=>c=='>')==1).ToArray()){
+            var work=Task.Run(()=>{try{top.On.accDoDefaultAction(top.Self);}catch(Exception x){Console.WriteLine($"  open{top.Path}: {x.GetType().Name}");}});work.Wait(2000);
+            Thread.Sleep(400);foreach(var k in new byte[]{27,27}){keybd_event(k,0,0,0);keybd_event(k,0,2,0);Thread.Sleep(150);}
+        }
+        all=Report(h,app,"after each menu was open once");foreach(var name in a.Skip(3))Choose(all,app,name,process);
         all=Report(h,app,"a second time");
         Uia(h,app);
         Console.WriteLine("END "+app);Environment.Exit(0);
