@@ -14,7 +14,7 @@ internal sealed class ScreenNotes
 {
     internal sealed record Control(string Kind,string Name,string Value,string Help,bool Secret,bool? On,bool Selected,Rectangle Box,bool Dialog=false);
     internal sealed record Word(string Text,Rectangle Box);
-    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false){
+    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false){
         internal bool Named=>Text.Length>0 || Value.Length>0;
         internal string Line(){
             var line=new StringBuilder();
@@ -85,7 +85,7 @@ internal sealed class ScreenNotes
             // Marks that a text reader makes out of icons are not words.
             if((line.Text.Count(char.IsLetterOrDigit)>=3 || line.Text.Any(char.IsDigit) || line.Text.Length==2 && line.Text.All(char.IsUpper)) && line.Text.Count(char.IsLetterOrDigit)*2>line.Text.Count(c=>!char.IsWhiteSpace(c)) && !(line.Box.Bottom<area.Top+48 && Plain(title).Contains(line.Text)))
                 pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8));
-        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Rows=Arrange(pieces)};
+        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Rows=Arrange(Aside(pieces,area))};
     }
     static double Middle(Rectangle r)=>r.Top+r.Height/2d;
     // Words into lines, cut where a gap is too wide for a space.
@@ -98,11 +98,24 @@ internal sealed class ScreenNotes
         }
         return open.Select(l=>(string.Join(" ",l.Select(w=>w.Text)),l.Select(w=>w.Box).Aggregate(Rectangle.Union)));
     }
+    // The list of places down the left side of many programs is not part of the rows beside it. Read across, its words
+    // would end up in the middle of a message.
+    static List<Piece> Aside(List<Piece> pieces,Rectangle area){
+        var back=pieces.Where(p=>!p.Front).ToArray();
+        var list=back.Where(p=>p.Kind is "Button" or "Hyperlink" or "ListItem" or "TabItem" or "TreeItem" or "RadioButton" && p.Text.Length>0 && p.Box.Left<area.Left+area.Width*.12 && p.Box.Right<area.Left+area.Width*.3).ToArray();
+        if(list.Length<3)return pieces;
+        int top=list.Min(p=>p.Box.Top),bottom=list.Max(p=>p.Box.Bottom),edge=list.Max(p=>p.Box.Right);
+        var beside=back.Where(p=>!list.Contains(p) && p.Box.Bottom>top && p.Box.Top<bottom).ToArray();
+        // Something runs across the edge, or the rows match and it is the first column of a table.
+        if(beside.Length<2 || beside.Any(p=>p.Box.Left<edge && p.Box.Right>edge) || beside.Count(p=>p.Box.Left>=edge)<2 ||
+            list.Count(p=>beside.Any(q=>q.Box.Left>=edge && Math.Abs(Middle(p.Box)-Middle(q.Box))<=2))>list.Length*.6)return pieces;
+        return pieces.Select(p=>!p.Front && p.Box.Right<=edge && p.Box.Bottom>top && p.Box.Top<bottom?p with{Side=true}:p).ToList();
+    }
     static Piece[][] Arrange(List<Piece> pieces){
         var rows=new List<List<Piece>>();
-        foreach(var p in pieces.OrderBy(p=>p.Front?0:1).ThenBy(p=>Middle(p.Box)).ThenBy(p=>p.Box.Left)){
+        foreach(var p in pieces.OrderBy(p=>p.Front?0:1).ThenBy(p=>p.Side?0:1).ThenBy(p=>Middle(p.Box)).ThenBy(p=>p.Box.Left)){
             var row=rows.Count==0?null:rows[^1];
-            if(row!=null && row[0].Front==p.Front && Math.Abs(Middle(row[0].Box)-Middle(p.Box))<=Math.Max(5,Math.Min(row[0].Box.Height,p.Box.Height)*.4))row.Add(p);
+            if(row!=null && row[0].Front==p.Front && row[0].Side==p.Side && Math.Abs(Middle(row[0].Box)-Middle(p.Box))<=Math.Max(5,Math.Min(row[0].Box.Height,p.Box.Height)*.4))row.Add(p);
             else rows.Add([p]);
         }
         return rows.Select(r=>r.OrderBy(p=>p.Box.Left).ToArray()).ToArray();
