@@ -1104,7 +1104,7 @@ public partial class Popup : Window
                 try{await speechTurn.Finish(answer);}
                 catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";}
             }
-            else if(read && Speak.IsChecked==true && pendingTurns.Count==0 && speakerPending==0 && heard=="")
+            else if(read && Speak.IsChecked==true && !RoutineQuiet && pendingTurns.Count==0 && speakerPending==0 && heard=="")
             {
                 State(3,"Speaking");FollowWords(answer);
                 echo=answer;echoEnd=Now+1300;
@@ -1119,7 +1119,7 @@ public partial class Popup : Window
             HistoryEnded(traceId,TaskOutcome.Stopped);
             bool queued=pendingTurns.Count>0;
             if(!EndForTakeover(current))return;
-            TraceStep("input takeover");RecordStop(ex);
+            TraceStep("input takeover");RecordStop(ex);routineTakeover=true;
             string message=ex.Message+(queued?" I cleared queued requests.":"");
             Thread(text??"Voice input",message);
             if(Live)Caption(message);

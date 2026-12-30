@@ -11,10 +11,10 @@ using System.Windows.Threading;
 
 namespace DrewOrbit;
 
-internal enum JobQuestion{Name,Keep,Delete,Run}
+internal enum JobQuestion{Name,Keep,Delete,Run,Save,Change}
 // One open question about a job. It lives in WindowsOpen, with every other question, so the
 // same rules decide who may answer it and for how long.
-internal sealed record JobOpen(JobQuestion Kind,JobRecorder.Draft? Draft=null,ShownRun? Run=null,JobStop Why=JobStop.Finished,ShownJob? Job=null,bool Again=false);
+internal sealed record JobOpen(JobQuestion Kind,JobRecorder.Draft? Draft=null,ShownRun? Run=null,JobStop Why=JobStop.Finished,ShownJob? Job=null,bool Again=false,RoutineOpen? Routine=null);
 
 // Dispatcher-owned. "Watch me do this", "done", a name, and later "do my report job".
 // Replies are shown and spoken here, and never become part of what a model is asked next.
@@ -45,7 +45,9 @@ public partial class Popup{
         if(StopWords(Actions.CommandText(q).TrimEnd('.','?','!')))return null;
         try{
             if(jobWatch!=null)return JobWatching(q);
-            if(asked.Job==null && !JobAsked(q)){jobLast=default;return null;}
+            if(asked.Job==null && !JobAsked(q) && !RoutineAsked(q)){jobLast=default;return null;}
+            // Another voice in the room, or a video, can say a name. While something else plays, the start needs a click.
+            if(asked is {Job:null,Click:true} && RoutineText.Read(q,RoutineNames()) is {Ask:RoutineAsk.Run or RoutineAsk.GoOn} start)await Review(q,"Start “"+start.Name+"”?","Start",token,true);
             jobTurn=true;
             // A new job request is never the answer to another open question.
             try{return await WindowsTurn(q,target,asked.Job==null?nothingOpen:asked,token);}finally{jobTurn=false;}
@@ -74,7 +76,9 @@ public partial class Popup{
     }
 
     async Task<string?> JobAnswer(string q,JobOpen? open,CancellationToken token){
-        if(open!=null && await JobReplyTo(q,open,token) is string answer)return answer;
+        if(open is null or {Routine:not null} && await RoutineAnswer(q,open,token) is string routine)return routine;
+        if(open is {Routine:null} && await JobReplyTo(q,open,token) is string answer)return answer;
+        if(open is {Routine:null} && await RoutineAnswer(q,null,token) is string other)return other;
         if(JobPhrases.Maybe(q) && JobWanted(q,JobNames()) is {} want)return await JobFor(q,want,token);
         var (ask,name,to)=JobPhrases.Read(q,JobNames());
         switch(ask){
@@ -97,6 +101,7 @@ public partial class Popup{
                 waiting.Reset();
                 if(waiting.Sent)waiting.GoOn(false);
                 return await JobPlay(q,waiting,token);
+            case JobAsk.Run when jobs.Find(name) is {} job && RoutineText.Is(job):JobIsLast(job);_=RoutineGo(new(job.Name,job.Steps.Select(s=>s.Name).ToList()));return "";
             case JobAsk.Run when jobs.Find(name) is {} job:
                 // A job with a file is about the one that is selected now.
                 if(JobSlots.Files(job).Length>0)return await JobFor(q,new(job.Name,true,0,[],true),token,true);
@@ -231,7 +236,7 @@ public partial class Popup{
     static string JobUse(ShownJob job)=>JobSlots.Files(job).Length>0?"Select another file and say “do my "+job.Name+" job”, or “do the same for these” for several.":"Say “do my "+job.Name+" job” when you want it.";
     // Stop, Esc, quitting and the settings windows end all of it.
     void ForgetJobs(){
-        jobWaiting=null;jobLast=default;
+        jobWaiting=null;jobLast=default;routine=routineWaiting=null;
         if(jobWatch!=null)EndWatching();
         DropDraftJob();
     }
@@ -350,7 +355,7 @@ public partial class Popup{
     // --- The list
     JobsWindow? jobsWindow;
     string JobList(){
-        var all=jobs.List();
+        var all=jobs.List().Where(j=>!RoutineText.Is(j)).ToList();
         if(all.Count==0)return "I don’t know any jobs yet. Say “watch me do this” and show me once.";
         OpenJobs();
         return $"I know {(all.Count==1?"1 job":all.Count+" jobs")}: {string.Join(", ",all.Take(8).Select(j=>"“"+j.Name+"”"))}{(all.Count>8?" and more":"")}.";

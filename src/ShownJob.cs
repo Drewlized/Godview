@@ -8,7 +8,7 @@ namespace DrewOrbit;
 // A job the person showed once. It says which controls were used and what for. There is
 // no place in it for a screen position, a picture, a key that was typed or a window title.
 // Values are saved, so only append.
-internal enum JobDo{Press,Open,Set,Fill,Key,Go,Show,Yours,File}
+internal enum JobDo{Press,Open,Set,Fill,Key,Go,Show,Yours,File,Say}
 // Role and Name are how Windows describes the control. Id and Place only tell two alike apart.
 // Words: what to type. Null means ask each time. On: the state a check box was left in.
 // Slot: a later step uses the words of this field, as "{customer}" in its name. Starts: the name is only the beginning.
@@ -115,6 +115,7 @@ internal static class JobRules{
         JobDo.Go=>"Go to "+Host(s.Site),
         JobDo.Show=>"Bring up "+s.AppName,
         JobDo.File=>File(s.File!),
+        JobDo.Say=>char.ToUpperInvariant(s.Name[0])+s.Name[1..], // A request in plain words, in a routine.
         _=>s.Name.Length>0?"You: "+s.Name:"You do a private part"};
     internal static string Folder(string path)=>Quoted(path.TrimEnd('\\','/').Split('\\','/')[^1]);
     static string File(FileStep f){
@@ -127,17 +128,18 @@ internal static class JobRules{
 
     // Shown before saving and in the list. Numbers are the ones that questions use.
     internal static string List(ShownJob job)=>string.Join("\n",job.Steps.Select((s,i)=>
-        $"{i+1}. {Say(s)}"+(s.Do is JobDo.Yours or JobDo.Go or JobDo.Show or JobDo.File || i>0 && job.Steps[i-1].App==s.App?"":" in "+s.AppName)));
+        $"{i+1}. {Say(s)}"+(s.Do is JobDo.Yours or JobDo.Go or JobDo.Show or JobDo.File or JobDo.Say || i>0 && job.Steps[i-1].App==s.App?"":" in "+s.AppName)));
 
     // A damaged or hand-made file must not bring in a step that recording would never write.
     internal static bool Valid(ShownJob? job)=>job!=null && job.Id!=Guid.Empty && JobPhrases.Name(job.Name)==job.Name &&
-        job.Steps is {Count:>0 and <=MaxSteps} && job.Steps.All(Valid);
+        job.Steps is {Count:>0 and <=MaxSteps} && job.Steps.All(Valid) && (job.Steps.All(s=>s.Do==JobDo.Say) || job.Steps.All(s=>s.Do!=JobDo.Say));
     static bool Valid(JobStep? s)=>s!=null && Enum.IsDefined(s.Do) && s.App!=null && s.AppName!=null && s.Role!=null && s.Name!=null && s.Id!=null && s.Place!=null && s.Site!=null &&
         s.Name.Length<=300 && s.AppName.Length<=80 && (s.Words==null || s.Do==JobDo.Fill && Typeable(s.Words)) &&
         (s.Site=="" || Address(s.Site)==s.Site) && (s.Do!=JobDo.Go || s.Site!="") && (s.Site=="" || s.Do is not (JobDo.Show or JobDo.Yours)) && (s.Do!=JobDo.Set || s.On!=null) &&
         (s.Do!=JobDo.Key || JobKeys.Names.Contains(s.Name)) && (s.Do is not (JobDo.Press or JobDo.Open or JobDo.Set) || s.Name.Trim().Length>0) &&
         (s.Do==JobDo.File)==(s.File!=null) && (s.File==null || Valid(s.File)) && s.Slot!=null && (s.Slot=="" || s.Do==JobDo.Fill && Regex.IsMatch(s.Slot,"^[a-z][a-z0-9_]{0,23}$")) && (!s.Starts || JobSlots.Uses(s.Name)) &&
-        (s.Do switch{JobDo.Yours or JobDo.Key or JobDo.Show or JobDo.Go or JobDo.File=>true,JobDo.Fill=>!Private(s.Name) && !PrivateName(s.Name),_=>!PrivateName(s.Name)}) && !PrivateName(s.Place);
+        (s.Do!=JobDo.Say || s==new JobStep(JobDo.Say,"","",Name:s.Name) && s.Name.Length>2 && s.Name.Trim()==s.Name && Typeable(s.Name) && !PrivateText(s.Name)) &&
+        (s.Do switch{JobDo.Say or JobDo.Yours or JobDo.Key or JobDo.Show or JobDo.Go or JobDo.File=>true,JobDo.Fill=>!Private(s.Name) && !PrivateName(s.Name),_=>!PrivateName(s.Name)}) && !PrivateName(s.Place);
     static bool Valid(FileStep f)=>f.How is "rename" or "move" or "copy" or "recycle" or "open" && f.Item is >0 and <=9 && f.At is {Length:<=400} && f.To is {Length:<=400} && f.From is {Length:<=300} && f.New is {Length:<=300} &&
         (f.How is "move" or "copy")==(f.To.Length>0) && (f.How=="rename" || f.From.Length+f.New.Length==0) && !f.New.Any(c=>char.IsControl(c) || "\\/:*?\"<>|".Contains(c));
     internal static bool Typeable(string words)=>words.Length is >0 and <=MaxWords && !Regex.IsMatch(words,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]");

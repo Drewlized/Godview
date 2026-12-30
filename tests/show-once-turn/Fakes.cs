@@ -66,15 +66,48 @@ namespace DrewOrbit{
         public Task<(string? Why,string Path)> File(FileStep f,string path,string? name,CancellationToken t)=>JobFileWork.Do(Files!,f,path,name,()=>t.ThrowIfCancellationRequested());
         public string? FileId(string path)=>null;public string? FileNow(string id)=>null;
     }
+    static class AppWindows{internal static readonly Dictionary<string,string[]> Programs=new(){["chrome"]=["chrome"]};}
+    static class Apps{internal static HashSet<string> All=new(["obs","discord","spotify"]);internal static bool Has(string n)=>All.Contains(n.ToLowerInvariant());}
+    static class Desktop{
+        internal sealed record NamedWindow(string Kind,string App,string? Display=null);
+        internal sealed record FoundWindow(nint Handle);
+        internal static readonly HashSet<string> Open=new();
+        internal static NamedWindow? NamedWindowGoal(string q)=>System.Text.RegularExpressions.Regex.Match(q,@"(?i)^(put|close|maximize) (.+?)(?: on the (left|right) screen)?$") is {Success:true} m && (m.Groups[1].Value.ToLowerInvariant()!="put" || m.Groups[3].Success)?new(m.Groups[1].Value.ToLowerInvariant() is "close"?"close":"move",m.Groups[2].Value.ToLowerInvariant()):null;
+        internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow w)=>Apps.Has(w.App)?Open.Contains(w.App)?(new(1),null):(null,"not open"):null;
+    }
     public partial class Popup{
+        internal Label Answer=new();internal int mode;CancellationTokenSource? session;bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
+        internal static int Speed;readonly System.Diagnostics.Stopwatch run=System.Diagnostics.Stopwatch.StartNew();
+        // What the rest of the app does with a step.
+        internal readonly List<string> Did=new();internal Func<string,string> World=s=>s.StartsWith("close")?"?Close "+s[6..]+"?":"Done.";internal Action<string>? During;
+        sealed record DelayedAct(string? Question,Func<string,IntPtr,CancellationToken,Task<string>>? Do);
+        Task<DelayedAct?> ReadDelayed(string s,CancellationToken t){
+            var m=System.Text.RegularExpressions.Regex.Match(s,@"(?i)^(?:open (?<app>\w+)|set the volume to (?<n>\d+)|play music)$");
+            return Task.FromResult(!m.Success || m.Groups["app"].Success && !Apps.Has(m.Groups["app"].Value) && m.Groups["app"].Value!="YouTube"?null:
+                new DelayedAct(m.Groups["n"].Success && int.Parse(m.Groups["n"].Value)>=80?"Loud?":null,m.Groups["n"].Success?(q,_,_)=>Task.FromResult("Volume "+m.Groups["n"].Value+"%."):null));
+        }
+        void RunWaiting(string s,DelayedAct a)=>Run(s);
+        async void Run(string s){
+            var own=session=new();await Task.Delay(5);
+            Did.Add(s);During?.Invoke(s);if(session!=own)return;
+            if(s.StartsWith("open ") && World(s)=="Done.")Desktop.Open.Add(s[5..].ToLowerInvariant());
+            string a=World(s);
+            if(a[0]=='?'){a=a[1..];Ask(new(null,0,null,true),45);}
+            Answer.Text=a;Threads.Add(a);session=null;
+        }
+        Task FinishWithSpeech(CancellationTokenSource s){if(session==s)session=null;return Task.CompletedTask;}
+        internal void TakeOver(){routineTakeover=true;Answer.Text="You moved the mouse, so I stopped.";session=null;}
+        internal void Say(string answer){windowsOpen=nothingOpen;Answer.Text=answer;}
+        internal bool Going=>routine!=null;internal bool Quiet=>RoutineQuiet;
+        internal async Task<string> End(){for(int i=0;i<800 && (routine!=null || session!=null);i++)await Task.Delay(10);return Threads.Count>0?Threads[^1]:"";}
         internal static string Folder="";
         internal Box Navigate=new(),Speak=new();internal Shelf explorer=new();internal Label Question=new();internal Ball Orb=new(),SmallOrb=new();internal Speaker voice=new();internal Queue Dispatcher=new();
         internal bool Live,cancelKey;internal IntPtr handle,previous;internal List<int> pendingTurns=new();internal int speakerPending;internal string heard="",echo="";internal long echoEnd;
         internal bool IsVisible=true;DateTime hidden;void Hide()=>IsVisible=false;void ShowBar()=>IsVisible=true;
-        internal long Clock;long Now=>Clock;
+        internal long Clock;long Now=>Clock+run.ElapsedMilliseconds*Speed;
         internal List<string> Captions=new(),Threads=new(),Flows=new(),Reviews=new();
         internal bool Allow=true;
-        sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,JobOpen? Job=null);
+        sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,JobOpen? Job=null,bool Click=false);
         static readonly WindowsOpen nothingOpen=new(null,0,null,false);
         WindowsOpen windowsOpen=nothingOpen;long windowsOpenUntil;
         void DropWindowsQuestion()=>windowsOpen=nothingOpen;
@@ -85,8 +118,8 @@ namespace DrewOrbit{
         void Thread(string q,string a)=>Threads.Add(a);void Attach(int k){}void Caption(string t)=>Captions.Add(t);void State(int n,string? l=null){}void FollowWords(string t){}void Flow(int i,string t)=>Flows.Add(t);
         static bool RegisterHotKey(IntPtr h,int i,uint m,uint k)=>true;
         Task TaskCheckpoint(CancellationToken t)=>Task.CompletedTask;void RequireReadyToDispatch(){}
-        Task Review(string q,string text,string button,CancellationToken t){
-            if(Navigate.IsChecked==true)throw new Exception("Review with automatic actions on");
+        Task Review(string q,string text,string button,CancellationToken t,bool click=false){
+            if(!click && Navigate.IsChecked==true)throw new Exception("Review with automatic actions on");
             Reviews.Add(button+": "+text);if(!Allow)throw new OperationCanceledException();return Task.CompletedTask;
         }
         async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token){
@@ -94,8 +127,8 @@ namespace DrewOrbit{
             return null;
         }
         // The same order as Run. The answer is what is shown, or null when the request goes on.
-        internal async Task<string?> Turn(string q){
-            var asked=Now<windowsOpenUntil?windowsOpen:nothingOpen;windowsOpen=nothingOpen;
+        internal async Task<string?> Turn(string q,bool click=false){
+            var asked=(Now<windowsOpenUntil?windowsOpen:nothingOpen) with{Click=click};windowsOpen=nothingOpen;
             if(await JobTurn(q,0,asked,CancellationToken.None) is string reply){await SayJob(q,reply,CancellationToken.None);return reply;}
             if(StopWords(q))ForgetAll();
             if(await WindowsTurn(q,0,asked,CancellationToken.None)!=null)throw new Exception("a job was answered on the ordinary route");

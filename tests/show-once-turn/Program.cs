@@ -117,6 +117,49 @@ async Task<Popup> Taught(params JobStep[] steps){
     w=new(sight,began);w.See(Enumerable.Range(0,101).Select(n=>In(a,n+".txt")).ToArray());Is(w.Any,false,"too many are not followed");
     Directory.Delete(root,true);
 }
+{ // Routines, made by talking
+    Popup Fresh(){Desktop.Open.Clear();Popup.Speed=0;return New();}
+    const string wish="When I say streaming time, open OBS, Discord and Spotify, put OBS on the left screen, and set the volume to 30.";
+    async Task<Popup> Made(string said=wish){var p=Fresh();await p.Turn(said);Has(await p.Turn("yes"),"Saved","saved");return p;}
+    var p=Fresh();
+    Has(await p.Turn("what routines do I have"),"no routines yet","none yet");
+    var back=await p.Turn(wish);Has(back,"When you say “streaming time”, I’ll open OBS, open Discord, open Spotify, put OBS on the left screen and set the volume to 30. Should I save it?","it says all of it back");Has(back,"4. Put OBS on the left screen","as a list");
+    Is(p.Waiting,"Save","the question is with the others");Is(p.Store.List().Count,0,"nothing is saved before the yes");Is(p.Did.Count,0,"and nothing runs");
+    Has(await p.Turn("no"),"saved nothing","no");Is(p.Store.List().Count,0,"nothing");
+    await p.Turn(wish);Has(await p.Turn("Yes."),"Saved. Say “streaming time”","yes");Is(p.Store.List().Count,1,"one");
+    Is(await p.Turn("streaming time is fun"),null,"only the name alone");Is(await p.Turn("I said streaming time"),null,"not inside a sentence");Is(p.Did.Count,0,"nothing ran");
+    Is(await p.Turn("Streaming time."),"","starts");Has(await p.End(),"“streaming time” is done, all 5 steps.","the end is told once");
+    Is(string.Join("|",p.Did),"open OBS|open Discord|open Spotify|put OBS on the left screen|set the volume to 30","every step, the normal way");Is(p.voice.Said.Count(s=>s.Contains("is done")),1,"spoken once");
+    Check(p.Flows.All(f=>!f.Contains("OBS") && !f.Contains("streaming")),"nothing of it in the log");
+    Has(await p.Turn("what routines do I have?"),"1 routine: “streaming time”","the list");Has(await p.Turn("what does streaming time do"),"open Discord","what it does");
+    Has(await p.Turn("what jobs do you know"),"don’t know any jobs","a routine is not a job that was shown");
+    // Changing
+    Has(await p.Turn("change streaming time"),"What should I change?","change");Has(await p.Turn("remove Discord"),"I’ll open OBS, open Spotify, put","says it back");Is(p.Store.Find("streaming time")!.Steps.Count,5,"not before the yes");
+    Has(await p.Turn("no, set the volume to 20"),"set the volume to 20. Should I save that change?","another change instead of a yes");await p.Turn("yes");Is(string.Join("|",p.Store.Find("streaming time")!.Steps.Select(s=>s.Name)),"open OBS|open Spotify|put OBS on the left screen|set the volume to 20","both are saved");
+    Has(await p.Turn("add Discord to streaming time"),"open Discord","add");await p.Turn("no");Is(p.Store.Find("streaming time")!.Steps.Count,4,"no leaves it");
+    Has(await p.Turn("add the calendar to streaming time"),"I don’t know how to do “open the calendar”","a step it can’t do");Has(await p.Turn("leave it out"),"Should I save that change?","leave it out");await p.Turn("no");
+    Has(await p.Turn("what does streaming time do"),"does this","talked about");Has(await p.Turn("forget it"),"Forget “streaming time”?","forget it");await p.Turn("no");Is(p.Store.List().Count,1,"kept");
+    await p.Turn("what does streaming time do");await p.Turn("forget it");Has(await p.Turn("yes"),"deleted","gone");Is(p.Store.List().Count,0,"gone from the file");Is(await p.Turn("streaming time"),null,"and from the names");
+    Is(await p.Turn("forget it"),null,"without a routine that was just named it means something else");
+    // What it won't hold
+    p=Fresh();Has(await p.Turn("When I say party, open OBS and send Anna a message"),"I don’t know how to do “send Anna a message”","only known steps");Has(await p.Turn("open Spotify"),"I’ll open OBS and open Spotify","another step instead");await p.Turn("yes");Is(p.Store.List().Count,1,"saved");
+    Has(await p.Turn("when I say Discord, open OBS"),"already means something","a name that is taken by an app");
+    p=Fresh();Has(await p.Turn("When I say work mode"),"What should I do when you say “work mode”?","only the name");Has(await p.Turn("open Chrome2 and Discord"),"I don’t know how to do","unknown app");
+    p=Fresh();await p.Turn("When I say work mode");Has(await p.Turn("Open OBS and Discord."),"Should I save it?","then the steps");
+    // Running into trouble
+    p=await Made();Apps.All.Remove("discord");p.World=s=>s=="open OBS"?"I couldn't find OBS installed on this PC.":"Done.";await p.Turn("streaming time");var end=await p.End();Apps.All.Add("discord");
+    Has(end,"2 of 5 steps","others go on");Has(end,"“open OBS” didn’t work: I couldn't find OBS","named");Has(end,"“open Discord” didn’t work","an app that is gone");Has(end,"left out “put OBS on the left screen”","the one that needs it is left out");Is(string.Join("|",p.Did),"open OBS|open Spotify|set the volume to 30","only what is safe");
+    p=await Made("when I say quiet time, close Discord and open Spotify");await p.Turn("quiet time");for(int i=0;i<200 && !p.Threads[^1].Contains("Close Discord?");i++)await Task.Delay(10);await Task.Delay(200);
+    Is(string.Join("|",p.Did),"close Discord","a question stops the rest until it is answered");Check(p.Going && !p.Quiet,"and is spoken");p.Say("Okay. I left it open.");Has(await p.End(),"left out “close Discord”, as you said","no is respected");Is(p.Did[^1],"open Spotify","the rest goes on");
+    p=await Made();p.During=s=>{if(s=="open Discord")p.ForgetAll();};await p.Turn("streaming time");await p.End();await Task.Delay(200);Is(string.Join("|",p.Did),"open OBS|open Discord","“stop” ends all of it");Has(await p.Turn("continue streaming time"),"isn’t waiting","for good");
+    p=await Made();p.During=s=>{if(s=="open Discord"){p.During=null;p.TakeOver();}};await p.Turn("streaming time");await p.End();Has(p.Captions[^1],"You took over","the person’s own mouse too");Is(p.Did.Count,2,"nothing more");await p.Turn("continue streaming time");Has(await p.End(),"all 5","and goes on when asked");Is(p.Did.Count(d=>d=="open OBS"),1,"without doing the first again");
+    p=await Made();Popup.Speed=60;p.World=s=>s=="open OBS"?"Opening OBS.":"Done.";await p.Turn("streaming time");end=await p.End();Popup.Speed=0;Has(end,"“put OBS on the left screen” didn’t work: its window didn’t appear","a window that never comes");Has(end,"couldn’t confirm “open OBS”","and the app isn’t called open");
+    p=await Made();p.Allow=false;try{await p.Turn("streaming time",true);}catch(OperationCanceledException){}Has(p.Reviews[^1],"Start: Start “streaming time”?","heard over other sound, it needs a click");Is(p.Did.Count,0,"and does nothing before");
+    // Next to jobs that were shown
+    JobWatch.Next=()=>Draft(Press("Refresh"));p=await Made();await p.Turn("watch me do this");await p.Turn("done");Has(await p.Turn("streaming time"),"already have a job","one name, one thing");
+    Has(await p.Turn("report"),"saved it as “report”","another name");Has(await p.Turn("When I say report, open OBS"),"a job you showed me","the other way round");
+    Has(await p.Turn("When I say morning, do my report job and open OBS"),"(asks first)","a shown job as a step");
+}
 { // The same job for other names
     var p=await Taught(Fill("Customer"),Press("Show Miller"));await p.Turn("ask me");
     Has(await p.Turn("do that with Smith"),"for “Smith”","one name");Is(string.Join("|",JobHands.Did),"Fill Customer=Smith|Press Show Miller","typed");

@@ -393,6 +393,27 @@ public partial class Popup{
                 Finished(await Say("do my order job for Smith, Jones and Lee"));
                 foreach(string n in new[]{"Smith","Jones","Lee"})Check(await Hit("order "+n+" true"),"the page got "+n,string.Join(", ",pages.Hits));
             });
+            await Part("22 A routine made by talking",async()=>{
+                await Person("close","Notepad");await Person("close","Calculator");
+                string reply=await Say("When I say practice time, open Notepad and Calculator, maximize Notepad, open Bluetooth settings and set the volume to 30.");
+                Check(reply.Contains("Should I save it?") && reply.Contains("5. "),"it says the steps back",reply);
+                Check((await Person("title","Notepad"))=="","nothing runs before it is saved");
+                reply=await Say("yes");Check(reply.StartsWith("Saved."),"saved",reply);
+                async Task<string> Routine(string words){
+                    long from=Now;await Say(words);
+                    if(!await Until(()=>routine==null && session==null,120000))throw new Exception("the routine has no end");
+                    await Task.Delay(100);Log($"  routine · {Now-from} ms · {Answer.Text}");return Answer.Text;
+                }
+                reply=await Routine("practice time");
+                Check((await Person("title","Notepad"))!="" && (await Person("title","Calculator"))!="","both apps are open",await Person("titles"));
+                // This computer has no sound device. That step has to be named, and the others still done.
+                Check(reply.Contains("4 of 5 steps") && reply.Contains("“set the volume to 30” didn’t work") || reply.Contains("all 5 steps"),"it tells how it went",reply);
+                reply=await Say("change practice time");reply=await Say("remove the volume");reply=await Say("yes");Check(reply.StartsWith("Saved."),"changed",reply);
+                reply=await Routine("start practice time");Check(reply.Contains("all 4 steps"),"without that step everything is done",reply);
+                reply=await Say("what routines do I have");Check(reply.Contains("1 routine: “practice time”"),"the list",reply);
+                await Say("forget practice time");reply=await Say("yes");Check(reply.Contains("deleted"),"forgotten",reply);
+                await Person("close","Notepad");await Person("close","Calculator");await Person("close","Settings");
+            });
             await Part("21 The file",()=>{
                 var again=new JobStore(Path.Combine(Folder,"shown-jobs.bin"),b=>System.Security.Cryptography.ProtectedData.Protect(b,null,System.Security.Cryptography.DataProtectionScope.CurrentUser),b=>System.Security.Cryptography.ProtectedData.Unprotect(b,null,System.Security.Cryptography.DataProtectionScope.CurrentUser));
                 Check(again.List().Count==jobs.List().Count && again.List().Count>0,"all jobs are there after a restart",again.List().Count.ToString());

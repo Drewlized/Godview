@@ -7,6 +7,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/JobTurn.cs;../../src/ShownJob.cs;../../src/JobRecorder.cs;../../src/JobStore.cs;../../src/JobPlayer.cs;../../src/JobSlots.cs;../../src/JobFiles.cs;../../src/ExplorerJobs.cs;../../src/ExplorerRequest.cs;../../src/DirectJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/InspectionGuard.cs" />
+    <Compile Include="../../src/JobTurn.cs;../../src/RoutineTurn.cs;../../src/Routine.cs;../../src/ShownJob.cs;../../src/JobRecorder.cs;../../src/JobStore.cs;../../src/JobPlayer.cs;../../src/JobSlots.cs;../../src/JobFiles.cs;../../src/ExplorerJobs.cs;../../src/ExplorerRequest.cs;../../src/DirectJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/InspectionGuard.cs" />
   </ItemGroup>
 </Project>
