@@ -1,0 +1,409 @@
+{
+  "format": 1,
+  "apps": [
+    "blender"
+  ],
+  "version": "Blender 5 for Windows, with its own key map",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://raw.githubusercontent.com/blender/blender/main/scripts/presets/keyconfig/keymap_data/blender_default.py",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "blender.search",
+      "do": "Search for a command",
+      "say": [
+        "(search|look) for (a|some) (command|tool|operator|function|menu)",
+        "(find|search) [a|the] (command|commands|operator|tool)",
+        "+open((search|command search|operator search))"
+      ],
+      "steps": [
+        {"do": "key", "key": "F3", "then": {"unsure": true}}
+      ],
+      "how": "Press F3 and type what you look for.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed"
+    },
+    {
+      "id": "blender.render",
+      "do": "Render the picture",
+      "say": [
+        "render (it|this|the image|an image|the scene|this scene|the picture|a picture|my scene|the frame|this frame)",
+        "(start|run|do|make) [a|the] render"
+      ],
+      "steps": [
+        {"do": "key", "key": "F12", "then": {"unsure": true}}
+      ],
+      "how": "Press F12.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed",
+      "undo": "Esc stops it."
+    },
+    {
+      "id": "blender.render-view",
+      "do": "Show the last render",
+      "say": [
+        "(show|open|see|view|hide) [me] [the|my] (last|latest|finished|rendered) (render|picture|image) [again]",
+        "+open(render window)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F11", "then": {"unsure": true}}
+      ],
+      "how": "Press F11.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed"
+    },
+    {
+      "id": "blender.preferences",
+      "do": "Open Blender’s preferences",
+      "say": [
+        "+open((preferences|blender settings|program settings|user preferences))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Comma.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed"
+    },
+    {
+      "id": "blender.new-file",
+      "do": "Open the menu for a new file",
+      "say": [
+        "+make((file|project|blend file))",
+        "start (over with|from) a (new|blank|empty) file"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N and choose the kind of file, such as General.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed",
+      "wrong": "Blender asks first when the open file has changes. That answer is yours."
+    },
+    {
+      "id": "blender.open-file",
+      "do": "Open a file",
+      "say": [
+        "open [a|my|another|an existing] (blend file|file|project|scene)",
+        "load a (file|project|scene)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+O and choose the file.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed"
+    },
+    {
+      "id": "blender.save",
+      "do": "Save the file",
+      "say": [
+        "save (it|this|the file|my file|this file|the project|my project|my work|the scene)",
+        "!save"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+S. A new file asks for its name.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed"
+    },
+    {
+      "id": "blender.save-as",
+      "do": "Save under another name",
+      "say": [
+        "save [it|this|the file|this file] as [a] (new|another|different) (file|name|copy)",
+        "save (it|this|the file) under (a new|another|a different) name",
+        "+open(save as window)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+S.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed"
+    },
+    {
+      "id": "blender.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing))",
+        "take that back",
+        "!undo"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed",
+      "undo": "Ctrl+Shift+Z"
+    },
+    {
+      "id": "blender.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing))",
+        "!redo"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed"
+    },
+    {
+      "id": "blender.next-workspace",
+      "do": "Go to the next workspace",
+      "say": [
+        "(go|switch|jump|move) to the next workspace",
+        "next workspace"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Down.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed",
+      "undo": "Ctrl+Page Up"
+    },
+    {
+      "id": "blender.previous-workspace",
+      "do": "Go to the workspace before",
+      "say": [
+        "(go|switch|jump|move) [back] to the previous workspace",
+        "previous workspace"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Up.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Blender window in front and no number or name being typed",
+      "undo": "Ctrl+Page Down"
+    },
+    {
+      "id": "blender.maximize",
+      "do": "Make the area under the mouse fill the window",
+      "say": [
+        "(maximize|enlarge|expand|blow up) (this|the) (area|panel|editor|view|viewport)",
+        "make (this|the) (area|panel|editor|view|viewport) (big|bigger|huge|larger|really big|full size|full screen|fill the window|fill the screen)",
+        "(make|put) (this|the) (area|panel|editor|view|viewport) back [to normal|to its old size]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Space", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Space. The same key puts it back.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the area you mean",
+      "undo": "Ctrl+Space again"
+    },
+    {
+      "id": "blender.play",
+      "do": "Play or stop the animation",
+      "say": [
+        "(play|preview|stop|pause) (the|this|my) animation"
+      ],
+      "steps": [
+        {"do": "key", "key": "Space", "then": {"unsure": true}}
+      ],
+      "how": "Press the space bar.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the 3D view or the timeline, and Space set to Play, as it is at first",
+      "undo": "Space again",
+      "wrong": "The same key plays and stops. In the preferences Space can be set to something else."
+    },
+    {
+      "id": "blender.first-frame",
+      "do": "Go to the first frame",
+      "say": [
+        "(go|jump|skip) [back] to (the|my) (first frame|start of the animation|beginning of the animation)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift and the Left arrow.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the 3D view and nothing being typed"
+    },
+    {
+      "id": "blender.last-frame",
+      "do": "Go to the last frame",
+      "say": [
+        "(go|jump|skip) to (the|my) (last frame|end of the animation)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift and the Right arrow.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the 3D view and nothing being typed"
+    },
+    {
+      "id": "blender.frame-all",
+      "do": "Show everything in the 3D view",
+      "say": [
+        "(show|see|frame|fit) [me] (everything|the whole scene|all [the] objects|all of it) [(in|into) [the] (view|viewport)]",
+        "zoom (to fit|out to everything)",
+        "[i] (lost|can't find|can't see) (my|the) (model|object|mesh|scene) [show me everything|anymore|any more]",
+        "where (is|did) (my|the) (model|object|mesh) [go]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Home", "then": {"unsure": true}}
+      ],
+      "how": "Press Home.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the 3D view and nothing being typed"
+    },
+    {
+      "id": "blender.isolate",
+      "do": "Show only the chosen object, or everything again",
+      "say": [
+        "(isolate|solo) (this|the|my) (object|mesh|model)",
+        "hide everything (except|but) (this|the selected|the chosen) (object|mesh|one)",
+        "[only] show [me] only (this|the selected|the chosen) (object|mesh|one)",
+        "(go into|enter|leave|exit|toggle) local view"
+      ],
+      "steps": [
+        {"do": "key", "key": "Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press the slash key above the letters.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an object chosen and the mouse over the 3D view",
+      "undo": "Slash again"
+    },
+    {
+      "id": "blender.xray",
+      "do": "Switch X-ray on or off",
+      "say": [
+        "(turn on|turn off|toggle|enable|disable) [the] (x ray|xray) [mode|view]",
+        "make (it|this|the object|the model|the mesh|everything) (see through|transparent)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the 3D view and nothing being typed",
+      "undo": "Alt+Z again"
+    },
+    {
+      "id": "blender.wireframe",
+      "do": "Switch the wire view on or off",
+      "say": [
+        "(show|see|give|gimme|turn on|turn off|toggle|go to|switch to|leave) [me] [the|a|just the] (wireframe|wire frame|wire view|wireframe view|wireframe mode)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the 3D view and nothing being typed",
+      "undo": "Shift+Z again"
+    },
+    {
+      "id": "blender.overlays",
+      "do": "Show or hide the grid and other overlays",
+      "say": [
+        "(show|hide|toggle|turn on|turn off) [the|all] (overlays|overlay|viewport overlays|grid and overlays)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+Alt+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the 3D view and nothing being typed",
+      "undo": "Shift+Alt+Z again"
+    },
+    {
+      "id": "blender.edit-mode",
+      "do": "Go in or out of Edit Mode",
+      "say": [
+        "(go into|enter|leave|exit|switch to|go to|toggle|get out of|open) [the] edit mode",
+        "edit (this|the) (mesh|vertices|faces|edges)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Tab", "then": {"unsure": true}}
+      ],
+      "how": "Press Tab.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh chosen and the mouse over the 3D view",
+      "undo": "Tab again"
+    },
+    {
+      "id": "blender.add",
+      "do": "Open the Add menu",
+      "say": [
+        "+open((add menu|add object menu))",
+        "add [me] (an|a new|another|some) object",
+        "add something [new] [(to|in|into) (the|my) scene]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+A and choose, for example, Mesh and then Cube.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "Object Mode, the mouse over the 3D view and nothing being typed"
+    },
+    {
+      "id": "blender.select-all",
+      "do": "Select everything in the 3D view",
+      "say": [
+        "select (all|everything|all [the] objects|all of it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "A", "then": {"unsure": true}}
+      ],
+      "how": "Press A.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the 3D view and nothing being typed"
+    },
+    {
+      "id": "blender.snap",
+      "do": "Switch snapping on or off",
+      "say": [
+        "(turn on|turn off|switch on|switch off|toggle|enable|disable) [the] (snap|snapping)",
+        "turn [the] (snap|snapping) (on|off)",
+        "stop (it|this|the clips|clips|everything) [from] snapping [to everything|together|to things]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Tab", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+Tab.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the mouse over the 3D view and nothing being typed",
+      "undo": "Shift+Tab again",
+      "wrong": "The same key does both, so look whether the magnet was blue before."
+    }
+  ]
+}
