@@ -674,7 +674,7 @@ public partial class Popup : Window
             if(picked==null)pick=null;
             // Half a sentence, "it" or "again" becomes the whole request first. Everything below sees only that.
             // A part of a longer sentence is already whole.
-            var follow=mine || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token);
+            var follow=mine || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
             token.ThrowIfCancellationRequested();
             if(follow?.Reply is string recalled){
                 predictions.Reset();TraceStep("from the conversation");

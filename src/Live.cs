@@ -358,7 +358,7 @@ public partial class Popup
             Streaming.Feed.Watched=(voiced,quiet)=>onset.Hear(voiced,quiet,Now,mode==2 && session!=null,voice.RecentOutput);
             Streaming.Feed.Ignored=reason=>Dispatcher.InvokeAsync(()=>Flow(phrase+1,reason));
             if(!check)_=FollowPointer(engineLoad,token);
-            if(!check)_=ObserveWindow(token);
+            if(!check){_=ObserveWindow(token);_=FollowMouse(token);}
             RefreshPill();CheckNumbers();
             _=Task.Run(voice.LoadCommandModel);
             if(check)CaptureLive();
@@ -390,6 +390,7 @@ public partial class Popup
                 await Task.Run(async ()=>{
                     try{
                         await Streaming.Listen(engineLoad,voice,(words,final,samples)=>{
+                            if(final)SoundCame(samples,Streaming.SoundEnd);
                             var stamp=StampDelivery();int waited=Streaming.Late;bool half=Streaming.Half;
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token,waited,half);});
                         },v=>{
@@ -915,7 +916,7 @@ public partial class Popup
             Predict(words,token);
             return;
         }
-        heard="";int id=++phrase;StampTurn(id,samples);
+        heard="";int id=++phrase;StampTurn(id,samples);NotePhrase(id,samples);
         var reference=spokenPoint;spokenPoint=null;
         var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner);track?.Invoke(completion);
     }
