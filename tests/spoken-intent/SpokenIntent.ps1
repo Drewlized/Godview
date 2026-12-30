@@ -63,6 +63,10 @@ try{
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && request!=1 && HistoryTurn' '!conversationOnly && request!=1 && HistoryTurn'
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn' '!conversationOnly && !discussingName && request!=1 && WatchTurn'
     }
+    # Waiting requests are skipped in this field mode too.
+    if(Test-Path "$work/DelayTurn.cs"){
+        Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn' '!conversationOnly && !discussingName && request!=1 && await DelayTurn'
+    }
     # One ordinary browser window, with no page, pointer or video.
     Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return SpokenProbe.Window;'
     Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return SpokenProbe.Browsing?"Example Domain - Google Chrome":"Notes - Notepad";'

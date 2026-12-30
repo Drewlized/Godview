@@ -177,6 +177,7 @@ public partial class Popup : Window
         }
         else hot=true;
         SetupHoldToTalk();
+        if(!check && !fieldMode)SetupWaiting();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
         Restore();
@@ -516,6 +517,7 @@ public partial class Popup : Window
     }
     async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0)
     {
+        bool stopTaken=StopIsForSomethingElse;
         var windowsAsked=TakeWindowsTurn();
         if(fromMic && text!=null && !conversationOnly && attach!=1){
             var single=SingleBrowserTurn(text,pendingChoice is {Expired:false});
@@ -577,6 +579,11 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("screen watch");
                 Thread(q,watchReply);if(Live)Caption(watchReply);return;
             }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn(q,target,windowsAsked,token) is string delayReply){
+                token.ThrowIfCancellationRequested();
+                predictions.Reset();TraceStep("waiting request");
+                Thread(q,delayReply);if(Live)Caption(delayReply);return;
+            }
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn(q) is string paceReply){
                 predictions.Reset();TraceStep("pointer speed");
                 Thread(q,paceReply);if(Live)Caption(paceReply);return;
@@ -602,7 +609,7 @@ public partial class Popup : Window
             TraceStep("route");
             if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=SpokenSites.Normalize(q);
             string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
-            if(StopWords(cmd)){Cancel(this,new());return;}
+            if(StopWords(cmd)){StopSaid(cmd,stopTaken);return;}
             if(HoldNegatedSpeech(q,fromMic || spoken,originalRequest)){
                 predictions.Reset();TraceStep("negative instruction held");
                 Thread(q,"No action taken.");return;
