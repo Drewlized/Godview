@@ -16,6 +16,7 @@ public partial class Popup
     {
         if(KeyRequest.Read(q) is {} key){
             if(undoPage is {} page && page.Window==target && Environment.TickCount64-page.Time is >=0 and <=45000 && Desktop.RecoveryRequest(q))return null;
+            if(key.Key is {} plain && Desktop.OtherMeaning(target,plain,q) is string other)return other;
             return key.Key is {} wanted?await KeyTurn(q,wanted,target,token):key.Reply;
         }
         if(VolumeRequest.Read(q) is {} volume && !(Intent.MicCheck(q) || Intent.IsDiscussion(q))){
@@ -33,7 +34,7 @@ public partial class Popup
                 return show?"Here’s the desktop. Say “bring everything back” to undo that.":"I brought the windows back.";
             },token);
         if(TypeRequest.Read(q) is {} typing && Navigate.IsChecked==true && await TypeTurn(q,typing,target,token) is string typed)return typed;
-        return await CloseTurn(q,target,token);
+        return await CloseTurn(q,target,token) ?? await ProgramTurn(q,target,token);
     }
     // Automatic actions off always waits for the button. Otherwise a question waits for a spoken or typed yes.
     async Task<string> Everyday(string q,string? question,string summary,string button,Func<CancellationToken,Task<string>> run,CancellationToken token)

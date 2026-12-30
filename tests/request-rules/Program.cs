@@ -354,6 +354,43 @@ Check(AppPart2("InDialog", "Open", false, false, "a.txt") is "" && AppPart2("InD
 Check(AppPart2("InDialog", "&Save", false, false, "a.txt") is "no" && AppPart2("InDialog", "", false, false, "a.txt") is "no" && AppPart2("InDialog", "Select Folder", false, false, "a") is "no", "A save dialog never takes an existing file");
 Check(AppPart2("InDialog", "Open", true, false, "a.txt") is string { Length: > 5 } && AppPart2("InDialog", "Attach", false, false, "a.txt") is string { Length: > 5 }, "A file for a website or a message asks first");
 Check(AppPart2("Line", "notes.txt", "", "") is string none && !none.StartsWith("Opened") && AppPart2("Line", "notes.txt", "front", "notes - Notepad") is "Opened “notes.txt”." && AppPart2("Line", "a.xyz", "message", "Pick an app") is string note && !note.StartsWith("Opened"), "Only a visible change counts as opened");
+// Everyday commands in programs without a route of their own.
+string Wants(string q) => Method("ProgramCommand", "Read")!.Invoke(null, [q]) is { } c ? $"{c.GetType().GetProperty("Act")!.GetValue(c)}:{c.GetType().GetProperty("Text")!.GetValue(c)}".TrimEnd(':') : "";
+foreach (var (q, want) in new[] { ("zoom in", "ZoomIn"), ("Zoom out a little please", "ZoomOut"), ("reset the zoom", "ZoomReset"), ("make the text bigger", "TextBigger"), ("make the text a bit smaller", "TextSmaller"),
+    ("find milk", "Find:milk"), ("find the word milk", "Find:milk"), ("Find the phrase New York in this document.", "Find:New York"), ("search this document for butter and eggs", "Find:butter and eggs"),
+    ("make a new tab", "NewTab"), ("open another tab", "NewTab"), ("make a new file", "NewFile"), ("create a blank document", "NewFile"), ("new picture", "NewPicture"),
+    ("select all and copy it", "CopyAll"), ("save this as party letter", "SaveAs:party letter"), ("Save it as My Drawing", "SaveAs:My Drawing"), ("save the document as \"pdf\"", "SaveAs:pdf"),
+    ("save this as a PDF", "ExportPdf"), ("export it as a PDF", "ExportPdf"), ("export it", "Export"), ("make this bold", "Bold"), ("italicize the text", "Italic"), ("underline that", "Underline"), ("center it", "Center"), ("align the text to the right", "AlignRight"),
+    ("print this", "Print"), ("print it", "Print"), ("close this tab", "CloseTab"), ("turn on word wrap", "WrapOn"), ("turn word wrap off", "WrapOff") })
+    Check(Wants(q) == want, $"“{q}” gives “{Wants(q)}”, not “{want}”");
+foreach (string q in new[] { "don't zoom in", "how do I zoom in", "how do I make this bold?", "should I print this?", "never save this as party letter", "make it bigger", "make it bold and send it", "find my downloads", "find me a restaurant", "find a recipe for pancakes", "find notes.txt",
+    "find the budget file", "find out who won", "find the settings", "find it", "find milk and replace it with bread", "find cheap flights online", "search for pancakes", "open a new window", "make a new folder", "make a new file called holiday", "save this", "save it", "save this as a template",
+    "save this as a word document", "save this as letter on the desktop", "save this as a/b", "save this as letter and close it", "save this as con", "print 5 copies", "print this on the kitchen printer", "undo that", "select all", "copy it", "close this window", "close the settings tab", "center the window", "export my contacts", "print this and close it" })
+    Check(Wants(q) == "", $"“{q}” is left to its own route, not “{Wants(q)}”");
+var acts = app.GetType("DrewOrbit.ProgramAct", true)!;
+object Act(string name) => Enum.Parse(acts, name);
+string Keys(string process, string act, string title = "", bool tabs = false) => Method("ProgramCommand", "Known")!.Invoke(null, [process, title, Act(act), tabs]) is { } k ? (string)k.GetType().GetProperty("Name")!.GetValue(k)! : "";
+const string Writer = "Untitled 1 — LibreOffice Writer", Calc = "Untitled 1 — LibreOffice Calc";
+foreach (var (process, act, title, keys) in new[] { ("notepad", "ZoomIn", "", "Ctrl+Plus"), ("notepad", "Find", "", "Ctrl+F"), ("notepad", "NewTab", "", ""), ("notepad", "Bold", "", ""), ("notepad", "SaveAs", "", "Ctrl+Shift+S"),
+    ("notepad++", "Bold", "", ""), ("notepad++", "SaveAs", "", "Ctrl+Alt+S"), ("notepad++", "ZoomIn", "", "Ctrl+Num +"), ("notepad++", "CloseTab", "", "Ctrl+W"), ("mspaint", "ZoomIn", "", "Ctrl+Page Up"), ("mspaint", "Find", "", ""), ("mspaint", "Center", "", ""), ("mspaint", "CloseTab", "", ""),
+    ("soffice.bin", "Bold", Writer, "Ctrl+B"), ("soffice.bin", "Center", Writer, "Ctrl+E"), ("soffice.bin", "TextBigger", Writer, "Ctrl+]"), ("soffice.bin", "TextBigger", Calc, ""), ("soffice.bin", "ZoomIn", Calc, ""), ("soffice.bin", "CloseTab", Writer, ""), ("soffice.bin", "Bold", "Welcome to LibreOffice!", ""),
+    ("gimp-3", "ZoomIn", "", ""), ("gimp-3", "Export", "", "Ctrl+Shift+E"), ("gimp-3", "Print", "", ""), ("vlc", "Find", "", ""), ("vlc", "Print", "", ""), ("vlc", "NewFile", "", ""), ("obs64", "Find", "", ""), ("obs64", "Center", "", ""), ("7zfm", "NewFile", "", ""), ("7zfm", "Find", "", ""), ("unknown", "Find", "", ""), ("unknown", "Print", "", "") })
+    Check(Keys(process, act, title) == keys, $"{act} in {process} {title} is “{Keys(process, act, title)}”, not “{keys}”");
+Check(Keys("notepad", "NewTab", "", true) == "Ctrl+N", "Notepad with tabs opens one");
+string Printed(string text) => Method("Chord", "Read")!.Invoke(null, [text]) is { } k ? $"{k.GetType().GetProperty("Key")!.GetValue(k)} {k.GetType().GetProperty("Ctrl")!.GetValue(k)} {k.GetType().GetProperty("Shift")!.GetValue(k)} {k.GetType().GetProperty("Alt")!.GetValue(k)}" : "";
+foreach (var (text, want) in new[] { ("Ctrl+N", "78 True False False"), ("Ctrl+Shift+S", "83 True True False"), ("Ctrl+Alt+S", "83 True False True"), ("Ctrl+Plus", "187 True False False"), ("Ctrl++", "187 True False False"), ("Ctrl+Num +", "107 True False False"), ("F12", "123 False False False"), ("Ctrl+PgUp", "33 True False False"),
+    ("N", ""), ("Shift+S", ""), ("Alt+F4", ""), ("Alt+Enter", ""), ("Enter", ""), ("Del", ""), ("Shift+[Grey +]", ""), ("Strg+N", ""), ("", "") })
+    Check(Printed(text) == want, $"The printed shortcut “{text}” is “{Printed(text)}”, not “{want}”");
+bool Fits(string act, string label) => (bool)Method("ProgramCommand", "EntryFits")!.Invoke(null, [Act(act), label])!;
+foreach (var (act, label, fits) in new[] { ("SaveAs", "Save &As...\tCtrl+Shift+S", true), ("Print", "&Print...\tCtrl+P", true), ("Print", "Print", false), ("Print", "Print Setup...", false), ("Print", "Print Now!", false), ("Find", "&Find...\tCtrl+F", true), ("Find", "Find Next\tF3", false), ("Find", "Find in Files...", false),
+    ("NewFile", "&New\tCtrl+N", true), ("NewFile", "New Window\tCtrl+Shift+N", false), ("ZoomIn", "Zoom &In (Ctrl+Mouse Wheel Up)\tCtrl+Num +", true), ("ZoomIn", "Zoom Out", false), ("WrapOn", "&Word Wrap", true), ("CloseTab", "Close All", false) })
+    Check(Fits(act, label) == fits, $"The menu entry “{label}” for {act}: {fits}");
+bool Free(string name, params string[] files) => !(bool)Method("ProgramCommand", "Taken")!.Invoke(null, [files, name])!;
+Check(Free("party letter", "party.odt", "party letter 2.odt") && !Free("party letter", "Party Letter.odt") && !Free("party letter", "party letter") && !Free("list.txt", "LIST.TXT") && !Free("list.txt", "list"), "A name that is there with any ending is taken");
+Check(Method("ProgramCommand", "Percent")!.Invoke(null, [new[] { "Ln 1", " 100%", "CPU: 8.2%" }]) is 100 && Method("ProgramCommand", "Percent")!.Invoke(null, [new[] { "50%", "100%" }]) is null, "Only a single zoom level is trusted");
+string? Differs(string process, string q) { var key = Method("KeyRequest", "Read")!.Invoke(null, [q])!; key = key.GetType().GetField("Item1")!.GetValue(key)!; return (string?)Method("ProgramCommand", "OtherMeaning")!.Invoke(null, [process, key, q]); }
+Check(Differs("7zfm", "undo that") != null && Differs("obs64", "save it") != null && Differs("obs64", "undo that") == null && Differs("notepad", "save it") == null && Differs("7zfm", "press ctrl z") == null, "Undo and save are not pressed where the key does something else");
+foreach (string name in new[] { "chrome", "firefox", "explorer", "excel", "applicationframehost" }) Check(Method("ProgramCommand", "OwnRoute")!.Invoke(null, [name]) is true, $"{name} keeps its own route");
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 
