@@ -295,6 +295,11 @@ def play(case,app,b):
     if page:expected_page(page)
     said=" ".join(case["say"]).lower()
     note=0;start=0;br=None
+    mistake="mistake" in case["group"]
+    if mistake:
+        b.stop()
+        if case["group"].endswith("chrome"):run([CHROME,"--no-first-run","--no-default-browser-check","--disable-search-engine-choice-screen","about:blank"]);wait_window(APPS["chrome"]);time.sleep(1)
+        if case["group"].endswith("notepad"):(OUT/"kept-note.txt").write_text("keep me");run(["notepad.exe",str(OUT/"kept-note.txt")]);wait_window(APPS["notepad"])
     if "spotify" in said and not any(w=="app:Spotify" for w in want):run([str(DUMMY/"Spotify.exe")]);wait_window(APPS["spotify"])
     if scene=="browser":
         used={dict(last=7,first=1).get(w[4:],int(w[4:]) if w[4:].isdigit() else 0) for w in want if w.startswith("tab:")};start=next(i for i in(4,3,5,2) if i not in used)
@@ -345,7 +350,7 @@ def play(case,app,b):
         v=state();busy=v["view"] and (v["view"]["busy"] or v["speaking"])
         if want and len(met)==len(want):
             settle=settle or now
-            if now-settle>1100:break
+            if now-settle>(6000 if mistake else 1100):break
         elif not busy and now-ended>(4200 if v["view"]["live"] else 2500):
             idle=[e[1] for e in v["events"]];
             live=[e[1] for e in v["events"] if e[2]=="live-final"];careful=[e[1] for e in v["events"] if e[2]=="careful"]
@@ -359,6 +364,10 @@ def play(case,app,b):
     r["heard_live"]=" | ".join(texts("live-final"));r["heard"]=" | ".join(x for x in texts("careful") if x);r["ran"]=" | ".join(texts("run"));r["answer"]=(v["view"]["answer"] or "")[:220];r["pill"]=(v["view"]["pill"] or "")[:160]
     hits={satisfied(w,got,start,True) for w in met};extra=[g for g in got if g not in hits and not related(g,want,start)];r["did"]=[g[:120] for g in got][:8]
     if len(met)==len(want) and want:r["ms"]=int(max(met.values())-ended)
+    if mistake:
+        r["opened_and_closed"]=[x for x in [y.split(" ",2)[-1] for y in v["view"]["log"]] if "corrected" in x]
+        lost=[z0 for h,z0 in ((h,w[2][:60]) for h,w in a["win"].items()) if h not in z["win"]]
+        if lost:r.update(result="fail",cause="CLOSED A WINDOW FROM BEFORE",extra=lost);return r
     # A correction said a second later can't undo what was already done. That is neither right nor wrong.
     split=len(case["say"])>1 and case["group"] in("split-repair","repair")
     log=" / ".join(x.split(" ",2)[-1] for x in v["view"]["log"][-14:]);r["trace"]=log[:500];asked=(v["view"]["review"] or r["answer"].rstrip().endswith("?") or r["pill"].rstrip().endswith("?"))
@@ -385,7 +394,7 @@ def clean(keep):
     if ep:
         try:ep.SetMute(0,None)
         except Exception:pass
-    kill("notepad.exe","mspaint.exe","win32calc.exe","systemsettings.exe","msedge.exe","snippingtool.exe","practice.exe","spotify.exe","firefox.exe","calculatorapp.exe","wordpad.exe")
+    kill("notepad.exe","mspaint.exe","win32calc.exe","systemsettings.exe","msedge.exe","snippingtool.exe","practice.exe","spotify.exe","firefox.exe","calculatorapp.exe","wordpad.exe",*(["chrome.exe"] if any(c["list"]=="mistakes" for c in cases) else []))
     for h,w in windows().items():
         if h not in keep and w[0] not in("chrome.exe",):
             try:win32gui.PostMessage(h,win32con.WM_CLOSE,0,0)

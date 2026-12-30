@@ -2,8 +2,8 @@
 # Same input, same voices: two versions of the app always hear exactly the same sound.
 import sys,json,hashlib,pathlib,re
 root=pathlib.Path(sys.argv[1]);here=pathlib.Path(__file__).parent;only=set(sys.argv[3].split(",")) if len(sys.argv)>3 and sys.argv[3] else None
-OFTEN=("seen-failing","short-words")
-LISTS={"seen-failing":here/"lists/seen-failing.tsv","short-words":here/"lists/short-words.tsv","tv":here/"lists/tv.tsv","spoken-intent":root/"tests/spoken-intent/phrases.tsv","endings":root/"tests/spoken-intent/endings.tsv","guards":root/"tests/spoken-intent/guards.tsv",
+OFTEN=("seen-failing","short-words","mistakes")
+LISTS={"seen-failing":here/"lists/seen-failing.tsv","short-words":here/"lists/short-words.tsv","tv":here/"lists/tv.tsv","mistakes":here/"lists/mistakes.tsv","spoken-intent":root/"tests/spoken-intent/phrases.tsv","endings":root/"tests/spoken-intent/endings.tsv","guards":root/"tests/spoken-intent/guards.tsv",
  "windows-flow":root/"tests/windows-flow/phrases.tsv","scorecard-1":here/"lists/scorecard-1.tsv","scorecard-2":here/"lists/scorecard-2.tsv","new-phrases":here/"lists/new-phrases.tsv"}
 # These computers have no brightness control, Wi-Fi, Bluetooth or second display. Such cases can't be judged here.
 CANNOT=re.compile(r"^(brightness|radio|slider|file|glide|key|desktop|window:move|page-search|tab-named):?")

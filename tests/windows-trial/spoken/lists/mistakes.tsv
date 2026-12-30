@@ -1,0 +1,4 @@
+# An app opened by mistake is taken back. Only the window that the mistake added may close.
+34001	desktop-mistake-clean	Open Chrome. || No, Edge.	app:Microsoft Edge
+34002	desktop-mistake-chrome	Open Chrome. || No, Edge.	app:Microsoft Edge
+34003	desktop-mistake-notepad	Open Notepad. || No, Paint.	app:Paint
