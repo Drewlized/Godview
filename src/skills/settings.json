@@ -28,7 +28,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:easeofaccess-display",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.scale",
@@ -44,7 +45,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:display",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.refresh-rate",
@@ -92,7 +94,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:display",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.gpu-app",
@@ -108,7 +111,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:display-advancedgraphics",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.speakers",
@@ -126,7 +130,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:sound",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.mic-choose",
@@ -144,7 +149,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:sound-defaultinputproperties",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.mixer",
@@ -161,7 +167,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:apps-volume",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.stop-notifications",
@@ -177,7 +184,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:notifications",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.focus",
@@ -193,7 +201,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:quiethours",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.screen-off",
@@ -211,7 +220,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:powersleep",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.battery-saving",
@@ -229,7 +239,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:batterysaver",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.free-space",
@@ -247,7 +258,8 @@
       "checked": "part",
       "go": "ms-settings:storagesense",
       "asks": "Nothing is deleted by opening the page.",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.storage-sense",
@@ -264,7 +276,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:storagepolicies",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.snap",
@@ -280,7 +293,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:multitasking",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.clipboard-history",
@@ -312,7 +326,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:about",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.specs",
@@ -329,7 +344,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:about",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.update",
@@ -346,7 +362,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:windowsupdate",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.pause-updates",
@@ -362,7 +379,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:windowsupdate",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.remove-update",
@@ -377,7 +395,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:windowsupdate-history",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.active-hours",
@@ -393,7 +412,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:windowsupdate-activehours",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.pair",
@@ -409,7 +429,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:bluetooth",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.add-printer",
@@ -425,7 +446,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:printers",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.mouse-speed",
@@ -443,7 +465,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:mousetouchpad",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.touchpad-scroll",
@@ -505,7 +528,8 @@
       "checked": "part",
       "go": "ms-settings:network-advancedsettings",
       "asks": "A reset removes saved networks, so you choose it yourself.",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.wallpaper",
@@ -521,7 +545,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:personalization-background",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.dark-windows",
@@ -537,7 +562,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:personalization-colors",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.lock-picture",
@@ -552,7 +578,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:lockscreen",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.taskbar-left",
@@ -568,7 +595,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:taskbar",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.taskbar-hide",
@@ -585,7 +613,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:taskbar",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.start-menu",
@@ -601,7 +630,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:personalization-start",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.uninstall",
@@ -618,7 +648,8 @@
       "checked": "part",
       "go": "ms-settings:appsfeatures",
       "asks": "You choose Uninstall yourself.",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.default-browser",
@@ -635,7 +666,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:defaultapps",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.startup",
@@ -653,7 +685,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:startupapps",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.pin-code",
@@ -670,7 +703,8 @@
       "checked": "part",
       "go": "ms-settings:signinoptions",
       "asks": "You type the PIN yourself. GODVIEW never does.",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.new-user",
@@ -685,7 +719,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:otherusers",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.clock",
@@ -701,7 +736,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:dateandtime",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.keyboard-language",
@@ -717,7 +753,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:regionlanguage",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.game-mode",
@@ -749,7 +786,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:easeofaccess-mousepointer",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.animations",
@@ -766,7 +804,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:easeofaccess-visualeffects",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.color-blind",
@@ -800,7 +839,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:easeofaccess-highcontrast",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.mono",
@@ -816,7 +856,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:easeofaccess-audio",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.caption-style",
@@ -831,7 +872,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:easeofaccess-closedcaptioning",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.sticky-keys",
@@ -848,7 +890,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:easeofaccess-keyboard",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.mic-privacy",
@@ -865,7 +908,8 @@
       "checked": "part",
       "go": "ms-settings:privacy-microphone",
       "asks": "You change these switches yourself.",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.camera-privacy",
@@ -883,7 +927,8 @@
       "checked": "part",
       "go": "ms-settings:privacy-webcam",
       "asks": "You change these switches yourself.",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.location",
@@ -901,7 +946,8 @@
       "checked": "part",
       "go": "ms-settings:privacy-location",
       "asks": "You change these switches yourself.",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.virus",
@@ -919,7 +965,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:windowsdefender",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.lost-laptop",
@@ -950,7 +997,8 @@
       "source": "pages",
       "checked": "part",
       "go": "ms-settings:troubleshoot",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.reset-pc",
@@ -968,7 +1016,8 @@
       "checked": "part",
       "go": "ms-settings:recovery",
       "asks": "Only the page opens. You start a reset yourself.",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.animation-effects-on",
@@ -985,7 +1034,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:easeofaccess-visualeffects",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.animation-effects-off",
@@ -1002,7 +1052,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:easeofaccess-visualeffects",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.transparency-on",
@@ -1018,7 +1069,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:easeofaccess-visualeffects",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.transparency-off",
@@ -1034,7 +1086,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:easeofaccess-visualeffects",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.scrollbars-on",
@@ -1051,7 +1104,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:easeofaccess-visualeffects",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.scrollbars-off",
@@ -1068,7 +1122,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:easeofaccess-visualeffects",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.mono-audio-on",
@@ -1084,7 +1139,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:easeofaccess-audio",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.mono-audio-off",
@@ -1100,7 +1156,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:easeofaccess-audio",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.color-filters-on",
@@ -1212,7 +1269,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:easeofaccess-keyboard",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.toggle-keys-off",
@@ -1228,7 +1286,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:easeofaccess-keyboard",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.dnd-on",
@@ -1244,7 +1303,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:notifications",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.dnd-off",
@@ -1260,7 +1320,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:notifications",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.snap-windows-on",
@@ -1276,7 +1337,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:multitasking",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.snap-windows-off",
@@ -1292,7 +1354,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:multitasking",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.hover-scroll-on",
@@ -1308,7 +1371,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:mousetouchpad",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.hover-scroll-off",
@@ -1324,7 +1388,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:mousetouchpad",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.pointer-precision-on",
@@ -1340,7 +1405,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:mousetouchpad",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.pointer-precision-off",
@@ -1356,7 +1422,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:mousetouchpad",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.task-view-button-on",
@@ -1372,7 +1439,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:taskbar",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.task-view-button-off",
@@ -1388,7 +1456,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:taskbar",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.recent-apps-on",
@@ -1404,7 +1473,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:personalization-start",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.recent-apps-off",
@@ -1420,7 +1490,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:personalization-start",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.used-apps-on",
@@ -1436,7 +1507,8 @@
       "checked": "part",
       "undo": "Switch it off again.",
       "go": "ms-settings:personalization-start",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.used-apps-off",
@@ -1452,7 +1524,8 @@
       "checked": "part",
       "undo": "Switch it on again.",
       "go": "ms-settings:personalization-start",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.hide-taskbar-on",
@@ -1504,7 +1577,8 @@
       "checked": "part",
       "undo": "Choose Light there.",
       "go": "ms-settings:personalization-colors",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     },
     {
       "id": "settings.mode-light",
@@ -1522,7 +1596,8 @@
       "checked": "part",
       "undo": "Choose Dark there.",
       "go": "ms-settings:personalization-colors",
-      "anywhere": true
+      "anywhere": true,
+      "tested": "github"
     }
   ]
 }
