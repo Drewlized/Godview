@@ -2,7 +2,7 @@ name: Tab identity
 on:
   push:
     branches: [integration/lead-audio-baseline-20261229, main]
-    paths: ['src/Desktop.cs','src/InspectionGuard.cs','src/Presence.cs','src/QuietInput.cs','src/OrdinalTabs.cs','src/TabContinuation.cs','src/TabWork.cs','src/Recovery.cs','tests/tab-identity/**','.github/workflows/tab-identity.yml']
+    paths: ['src/Desktop.cs','src/InspectionGuard.cs','src/Presence.cs','src/QuietInput.cs','src/OrdinalTabs.cs','src/TabContinuation.cs','src/TabWork.cs','src/TabFocus.cs','src/Recovery.cs','src/WindowActions.cs','src/WindowControl.cs','src/Navigation.cs','src/ExplorerRename.cs','tests/tab-identity/**','tests/explorer-tabs/**','.github/workflows/tab-identity.yml']
   pull_request:
     branches: [integration/lead-audio-baseline-20261229]
     paths: ['src/OrdinalTabs.cs','src/TabContinuation.cs','src/TabWork.cs','src/Recovery.cs', 'tests/tab-identity/**', '.github/workflows/tab-identity.yml']
@@ -50,4 +50,25 @@ jobs:
             }
           } finally {
             Remove-LocalUser -SID $account.SID
+          }
+  explorer:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Real File Explorer tabs in a disposable hosted session
+        shell: pwsh
+        env:
+          P010_RUNNER: ${{ runner.environment }}
+        run: |
+          dotnet run --project tests/explorer-tabs -c Release -- artifacts/program/DrewOrbit.dll 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable log
+          if ($LASTEXITCODE) {
+            $log | Select-String -Pattern 'Exception' | Select-Object -First 5 | ForEach-Object { Write-Host "::error title=Explorer tabs::$($_.Line)" }
+            throw "Explorer tab checks failed: $LASTEXITCODE"
           }

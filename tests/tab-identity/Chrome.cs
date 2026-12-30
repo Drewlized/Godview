@@ -274,7 +274,7 @@ internal static partial class Chrome
             Invoke(Unique(chrome, ControlType.Hyperlink, "Visit Delta"));
             Verify("Delta");
             Thread.Sleep(300);
-            string back = (string)Method("FollowResult").Invoke(null, [window,"back",timeout.Token,null,false,null,null])!;
+            string back = (string)Method("FollowResult").Invoke(null, [window,"back",timeout.Token,null,false,null,null,false])!;
             Require(back.StartsWith("Showing "), "Back unverified: " + back);
             Verify("Bravo");
             Console.WriteLine("PASS back -> Bravo");
@@ -283,6 +283,37 @@ internal static partial class Chrome
             Verify("Delta");
             Require(GetCursorPos(out var after) && after == pointer, "Physical pointer moved");
             Console.WriteLine("PASS forward -> Delta, cursor unchanged");
+
+            // A saved step older than its limit must not refuse a plain "go back".
+            // An explicit undo of that step must still refuse.
+            var expired = Activator.CreateInstance(desktop.GetNestedType("PageStep", BindingFlags.NonPublic)!,
+                window, (uint)browser.Id, "expired", root + "Bravo", root + "Delta", 0L);
+            bool undone = true;
+            try { Method("FollowResult").Invoke(null, [window,"back",timeout.Token,null,false,expired,null,false]); }
+            catch (TargetInvocationException e) when (e.InnerException is InvalidOperationException) { undone = false; }
+            Require(!undone, "Undo accepted an expired step");
+            Verify("Delta");
+            string plain = (string)Method("FollowResult").Invoke(null, [window,"back",timeout.Token,null,false,expired,null,true])!;
+            Require(plain.StartsWith("Showing "), "Plain back refused: " + plain);
+            Verify("Bravo");
+            Require(toolbar(window, "forward", timeout.Token, Guard, _ => {}) == "Went forward one page.", "Forward after plain back");
+            Verify("Delta");
+            Console.WriteLine("PASS go back works after the saved step expires, undo still refuses");
+
+            // "Close it" must close only the tab in view.
+            int Tabs() => chrome.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))
+                .Cast<AutomationElement>().Count(t => t.Current.Name.StartsWith("P010 "));
+            int open = Tabs();
+            Require(open == 3, $"Expected three tabs, found {open}");
+            string closed = (string)Method("CloseRequested").Invoke(null, [window, "it", timeout.Token])!;
+            Require(closed == "Requested tab close.", "Close it: " + closed);
+            Require(SpinWait.SpinUntil(() => Tabs() == 2, 4000), $"Close it left {Tabs()} tabs");
+            Guard();
+            Require(reopen(window, timeout.Token, Guard) == "The browser reopened a tab.", "Reopen after close it");
+            Verify("Delta");
+            Require(Tabs() == 3, "The closed tab did not return");
+            Console.WriteLine("PASS close it closed one tab and left the browser open");
 
             // Losing the foreground is distinct from a switch within the same window.
             // Minimize only our verified fixture. A delayed request must not restore it.
