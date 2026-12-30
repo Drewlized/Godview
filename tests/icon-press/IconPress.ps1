@@ -12,6 +12,8 @@ Copy-Item "$PSScriptRoot/IconPress.cs" "$work/src"
 function Swap($file,$from,$to){$t=Get-Content -Raw $file;if(($t -split [regex]::Escape($from)).Count -ne 2){throw "Not found once: $from"};$t.Replace($from,$to)|Set-Content -NoNewline $file}
 Swap "$work/src/Desktop.cs" 'static bool StandardUser(uint pid)' "static bool StandardUser(uint pid)=>true;`n    static bool RealStandardUser(uint pid)"
 Swap "$work/src/Brain.cs" '=> Generate(question,picture,_=>{},token,rules,offlineOnly:true,shape:new(tokens,grammar));' '=> MadeUpModel.Answer(question,picture,grammar);'
+# A hosted computer has no display wider than 1920. Smaller parts make its window count as a wide one.
+if($env:ICON_PRESS_WIDE -eq '1'){Swap "$work/src/SpotParts.cs" 'MostPixels=2_400_000,LongestSide=2100' 'MostPixels=700_000,LongestSide=1100'}
 dotnet publish "$work/src/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.IconPress -p:OutputType=Exe -v q -o "$work/app"
 if($LASTEXITCODE){throw 'Build failed'}
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
