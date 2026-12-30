@@ -411,6 +411,8 @@ def prepare():
     for n in("Practice","Spotify"):
         subprocess.run([r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe","/nologo","/target:winexe",f"/out:{(DUMMY/(n+'.exe')).resolve()}",str(here/"Dummy.cs")],check=True)
         s=shell.CreateShortcut(str(menu/f"{n}.lnk"));s.TargetPath=str((DUMMY/(n+".exe")).resolve());s.Save()
+    # This account has no filled Start menu, so Paint, which every person has, gets its entry here.
+    s=shell.CreateShortcut(str(menu/"Paint.lnk"));s.TargetPath=os.path.join(os.environ["WINDIR"],"System32","mspaint.exe");s.Save();print("Paint is there",os.path.exists(s.TargetPath))
     class DM(ctypes.Structure):_fields_=[("n",ctypes.c_wchar*32),("a",ctypes.c_ushort*4),("fields",ctypes.c_uint),("b",ctypes.c_byte*16),("c",ctypes.c_short*5),("form",ctypes.c_wchar*32),("lp",ctypes.c_ushort),("bpp",ctypes.c_uint),("w",ctypes.c_uint),("h",ctypes.c_uint),("rest",ctypes.c_uint*10)]
     d=DM();d.a[2]=ctypes.sizeof(d);u.EnumDisplaySettingsW(None,-1,ctypes.byref(d));d.w,d.h,d.fields=1920,1080,0x180000;print("display",u.ChangeDisplaySettingsW(ctypes.byref(d),0))
     folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit";folder.mkdir(exist_ok=True)
