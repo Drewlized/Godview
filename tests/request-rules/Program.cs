@@ -59,6 +59,11 @@ Check(Call("Desktop", "WebGoal", "google my password", "") == null, "Private sea
 foreach (var (q, text) in new[] { ("put the following on my clipboard: call me right now", "call me right now"), ("copy the following: call me now", "call me now") })
     Check(Equals(Call("CopyText", "Literal", q), text), $"“{q}” copies every word");
 
+foreach (var page in new[] { "https://example.com/", "http://localhost:8080/", "file:///C:/Users/a/Documents/guide.pdf", "chrome://newtab/", "chrome://new-tab-page/", "edge://newtab/", "chrome://history/", "chrome://downloads/", "chrome://bookmarks/" })
+    Check(Equals(Call("Desktop", "ReadablePage", page), true), $"{page} can be scrolled, reloaded and left with Back");
+foreach (var page in new[] { "chrome://settings/", "chrome://settings/passwords", "chrome://password-manager/passwords", "chrome://extensions/", "chrome://flags/", "edge://settings/profiles", "chrome://newtab@settings/", "chrome-extension://newtab/x.html", "devtools://devtools/x", "javascript:alert(1)", "data:text/html,x", "", null })
+    Check(Equals(Call("Desktop", "ReadablePage", page), false), $"{(string.IsNullOrEmpty(page) ? "An empty address" : page)} stays protected");
+
 foreach (var (q, draft) in new[] {
     ("search google for nba draft results", false), ("google fill dirt prices", false), ("play fill the void", false),
     ("draft a reply to this email", true), ("fill out this form", true), ("write a draft of a thank you email", true),
